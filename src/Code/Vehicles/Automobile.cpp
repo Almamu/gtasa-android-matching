@@ -3627,7 +3627,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
 
     if ((nProcContFlags & 1) || CCheat::IsCheatActive(CCheat::STRONGGRIP_CHEAT))
     {
-        m_vecCOM.z = 0.3f * m_fSuspensionLength[0] - m_fHeightAboveRoad;
+        // arm64 loads m_fHeightAboveRoad first (column 22, the product at 47-48); armv7 matches either way
+        m_vecCOM.z = -m_fHeightAboveRoad + 0.3f * m_fSuspensionLength[0];
     }
     else if (GetStatus() == STATUS_PHYSICS)
     {
@@ -3954,10 +3955,11 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
             m_cHorn = 0;
         break;
     case STATUS_TRAILER:
-        SetIsHandbrakeOn(false);
-        SetGasPedal(0.0f);
+        // the order of the inlined setters' lines in the arm64 DWARF (6537-6540)
         SetBrakePedal(0.0f);
+        SetIsHandbrakeOn(false);
         SetSteerAngle(0.0f);
+        SetGasPedal(0.0f);
 
         if (m_pTowingVehicle == NULL)
             BreakTowLink();

@@ -2549,7 +2549,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             else
             {
                 CAutomobile *pThisCar = (CAutomobile *)this;
-                fSpeedThroRotor = CMaths::Min(CMaths::Max(fSpeedThroRotor, -AUTOGYRO_ROTORSPIN_MULTLIMIT), 0.0f);
+                // macros: the DWARF has no inlined CMaths::Min/Max on this line
+                fSpeedThroRotor = MIN(MAX(fSpeedThroRotor, -AUTOGYRO_ROTORSPIN_MULTLIMIT), 0.0f);
                 pThisCar->m_aWheelAngularVelocity[1] -=
                     CTimer::GetTimeStep() * (AUTOGYRO_ROTORSPIN_MULT * fSpeedThroRotor);
                 pThisCar->m_aWheelAngularVelocity[1] *= CMaths::Pow(AUTOGYRO_ROTORSPIN_DAMP, CTimer::GetTimeStep());
@@ -2597,8 +2598,10 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             }
 
             fThrottleMult = fThrottleControl * pFlyingHandling->fThrust + 0.45f;
-            ApplyMoveForce(CTimer::GetTimeStep() *
-                           (m_fMass * ((0.5f - m_vecMoveSpeed.z) * CVector(0.0f, 0.0f, 1.0f) * 0.008f)));
+            // one product, the mass and time step last (arm64 loads m_fMass after the subtraction); the columns (the
+            // subtraction at 51, m_fMass at 93) suggest more text before it: unconfirmed
+            ApplyMoveForce((0.5f - m_vecMoveSpeed.z) * CVector(0.0f, 0.0f, 1.0f) * 0.008f * m_fMass *
+                           CTimer::GetTimeStep());
             fThrottleMult -= fSpeedThroRotor * pFlyingHandling->fThrustFallOff;
             if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
                 fThrottleMult *= 10.0f / (HeightAboveCeiling(GetPosition().z, nType) + 10.0f);
@@ -3506,7 +3509,8 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float 
 {
     CVector vecDeltaV;
 
-    float fWaterResistance = m_fMass * (pHandling->fSuspensionForce * 0.001f * fVolumeUnderWater * fVolumeUnderWater);
+    // m_fMass last: its load and the last product are at columns 98 and 97
+    float fWaterResistance = pHandling->fSuspensionForce * 0.001f * fVolumeUnderWater * fVolumeUnderWater * m_fMass;
 
     if (GetModelIndex() == 460)
         fWaterResistance *= 30.0f;
@@ -3514,7 +3518,9 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float 
     float fDragDv = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
     fDragDv = fWaterResistance * (fDragDv * fDragDv + 0.05f);
 
-    fDragDv = 1.0f / CMaths::Abs(1.0f + fDragDv);
+    // the macro (no inlined CMaths::Abs in the DWARF): its compare is what lets the SLP vectoriser pair the dot
+    // product's y and z products on arm64
+    fDragDv = 1.0f / ABS(1.0f + fDragDv);
 
     vecDeltaV.x = CMaths::Pow(pBoatHandling->vecMoveResistance.x * fDragDv, 0.5f * CTimer::GetTimeStep());
     vecDeltaV.y = CMaths::Pow(pBoatHandling->vecMoveResistance.y * fDragDv, 0.5f * CTimer::GetTimeStep());

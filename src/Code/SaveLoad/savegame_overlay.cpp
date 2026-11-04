@@ -2,9 +2,6 @@
 // task headers' ::Serialize bodies inline AddDataFence (defined here), as the original's discarded copies did (the
 // DWARF has 44 inlined AddDataFence ranges at address 0), so funcdiff reports them against the linked copies from
 // other units, which call it.
-// arm64: every owned function matches but CTheScripts::Save, where two zeroing movs in the invisibility loop's else
-// block come out in the other order (a phi order: declaring EntType before EntityIndex fixes arm64 and breaks
-// armv7, every order of the four UInt32s was tried; work it from the IR, docs/decompiling.md §5).
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
 #include "../Audio/AudioEngine.h"
@@ -2286,11 +2283,14 @@ void CopyToSerializedScript(CRunningScript *pNewScript, CRunningScriptSerialize 
 void CTheScripts::Save()
 {
     Int32 NumberOfBytesForGlobalVariables, NumberOfActiveScripts;
-    UInt32 loop, EntityIndex, EntType, BuildingIndex;
+    UInt32 loop, EntType, BuildingIndex, EntityIndex;
     UInt8 *pTempProgramCounter;
+    Int8 TempInt8;
+    Int16 TempInt16;
     CRunningScript *pCurrActiveScript;
     UInt32 StackPointer;
     UInt16 ScriptIndex;
+    UInt16 number_of_scripts_written = 0;
     Int32 ScriptSpaceIndex, BytesToSave;
 
     pTempProgramCounter = &ScriptSpace[3];
@@ -2425,12 +2425,12 @@ void CTheScripts::Save()
             }
             CGenericGameStorage::SaveDataToWorkBuffer(&ScriptIndex, sizeof(ScriptIndex));
 
-            int StreamedScriptIndex;
+            // initialised, then an if with no else: the line table has the save on 2697 and baseStackSpace on 2699.
+            // Its two stores keep it off mem2reg's quick path, which sets the invisibility loop's phi order on arm64
+            int StreamedScriptIndex = -1;
             if (pCurrActiveScript->bIsThisAStreamedScript)
                 StreamedScriptIndex =
                     StreamedScripts.GetStreamedScriptWithThisStartAddress(pCurrActiveScript->BaseAddressOfThisScript);
-            else
-                StreamedScriptIndex = -1;
             CGenericGameStorage::SaveDataToWorkBuffer(&StreamedScriptIndex, sizeof(StreamedScriptIndex));
 
             UInt8 *baseStackSpace = ScriptSpace;
