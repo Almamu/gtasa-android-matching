@@ -312,7 +312,11 @@ RxPipeline *RwIm3DSetTransformPipeline(RxPipeline *pipeline)
     // stores stay apart and the return's loads come after them. The original's hoisted loads have no row of their own
     // (ours carry this local's line), and its frontend IR must have had each arm's address computation before the
     // stored value: moving the `pipeline` arm's parameter load after it, or using the compare's load, gives the
-    // original exactly (64 bytes, location-less hoist). arm64 also needs the single address (#484)
+    // original exactly (64 bytes, location-less hoist). arm64 also needs the single address (#484). Also ruled out
+    // (76 bytes): `X = pipeline ? pipeline : P;` and `X = pipeline ?: P;` straight into the global, `(void)&X, X =
+    // pipeline;` in the arm; `X = pipeline;` then `if (pipeline == NULL)`/`if ((X = pipeline) == NULL) X = P;` are 88.
+    // A memcpy of the parameter in the `pipeline` arm (its address first) is 64 bytes with the original's select
+    // and single store, but the return's GOT loads stay after the store, and arm64 doesn't match.
     rwImmediGlobals *globals = RWPLUGINOFFSET(rwImmediGlobals, RwEngineInstance, _rwIm3DModule.globalsOffset);
 
     if (pipeline == NULL)

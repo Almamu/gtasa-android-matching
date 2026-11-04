@@ -10,7 +10,10 @@
 // (docs/symptoms/lsr-base-register-from-use-list-order.md); the macro's one-word flags/stride clear gets it and is a
 // FAKEMATCH (#1062). arm64 agrees: separate flags/stride stores give two strh at different bases (316 bytes
 // against 312), the original has one `str wzr` at the cluster-index base + 0x28; memset((_cl), 0, 8), which also
-// matches armv7, clears 8 bytes there (`str xzr`, 292 bytes); memset((_cl), 0, 4) matches both.
+// matches armv7, clears 8 bytes there (`str xzr`, 292 bytes); memset((_cl), 0, 4) matches both, and gives the same
+// object as this cast on armv7 (every function) and the same code on arm64, so the binaries can't tell the two
+// one-word spellings apart (memset isn't declared by this unit's headers). Open: whether two field stores can get
+// that base at all (#1062).
 #include "p2altmdl.h"
 #include "p2heap.h"
 
