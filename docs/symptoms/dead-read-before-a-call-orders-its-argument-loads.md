@@ -15,3 +15,12 @@ builds' code and the DWARF match; the load takes the call's row (it's folded int
 table can't show the dead statement. A dead read that only feeds a local or an empty `if` doesn't work: SROA and the
 first SimplifyCFG delete it before EarlyCSE runs. What the original's read was (an assertion that still evaluates its
 condition?) stays open, so it's still marked FAKEMATCH.
+
+**Why (trace, 2026-11-04):** argument order can't do it: clang evaluates call arguments left to right except under
+the MS ABI (`EmitCallArgs`, `areArgsDestroyedLeftToRightInCallee()` is `isMicrosoft()`). The pass is the pre-inline
+EarlyCSE (`-debug-only=early-cse`: `CSE LOAD: <the argument's load> to: <the dead read's load>`): the read's load
+still has a user when it's visited, so it becomes an available load; its user is then deleted as trivially dead. So
+the read must compute a value from the member and discard it (`!= -1`, `!x`, a `&&` range check all work).
+`(void)x;` emits no load; an empty inline function's argument doesn't work (the call may write memory at that point,
+and once inlined the load is dead before it can be reused); `?:` and an empty `if` are dropped by the SimplifyCFG
+that runs before EarlyCSE. An assertion macro whose release form is `((void)(e))` fits.
