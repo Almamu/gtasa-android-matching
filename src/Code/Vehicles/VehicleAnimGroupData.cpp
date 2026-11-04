@@ -132,25 +132,25 @@ CVector CVehicleAnimGroup::ComputeAnimDoorOffsets(const int offsetType)
         int animID;
         switch (offsetType)
         {
-        case 1:
+        case ANIM_OFFSET_GET_IN_REAR_DOOR:
             animID = ANIM_VEH_GETIN_REAR_LHS;
             break;
-        case 2:
+        case ANIM_OFFSET_GET_IN_WINDOW:
             animID = ANIM_VEH_GETIN_WINDOW;
             break;
-        case 3:
+        case ANIM_OFFSET_GET_OUT_FRONT_DOOR:
             animID = ANIM_VEH_GETOUT_FRONT_LHS;
             break;
-        case 4:
+        case ANIM_OFFSET_GET_OUT_REAR_DOOR:
             animID = ANIM_VEH_GETOUT_REAR_LHS;
             break;
-        case 5:
+        case ANIM_OFFSET_JACKED_LHS:
             animID = ANIM_VEH_JACKED_LHS;
             break;
-        case 6:
+        case ANIM_OFFSET_JACKED_RHS:
             animID = ANIM_VEH_JACKED_RHS;
             break;
-        case 0:
+        case ANIM_OFFSET_GET_IN_FRONT_DOOR:
         default:
             animID = ANIM_VEH_GETIN_FRONT_LHS;
             break;
