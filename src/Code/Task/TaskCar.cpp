@@ -2248,8 +2248,8 @@ CTask *CTaskComplexLeaveCar::CreateNextSubTask(CPed *pPed)
             if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
                 ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
             {
-                const uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor);
-                ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus + 1);
+                const uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
+                ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus);
             }
         }
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_SET_PED_OUT, pPed);
@@ -2457,10 +2457,9 @@ CTask *CTaskComplexLeaveCarAndWander::CreateNextSubTask(CPed *pPed)
     const int iTaskType = m_pSubTask->GetTaskType();
     if (iTaskType == CTaskTypes::TASK_COMPLEX_LEAVE_CAR || iTaskType == CTaskTypes::TASK_NONE)
     {
-        CTask *pTask = pPed->GetPedIntelligence()->GetTaskManager()->GetTask(TASK_PRIMARY_DEFAULT);
+        CTask *pTask = pPed->GetPedIntelligence()->GetTaskDefault();
         if (pTask == NULL || pTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_WANDER)
-            pPed->GetPedIntelligence()->GetTaskManager()->SetTask(CTaskComplexWander::GetWanderTaskByPedType(*pPed),
-                                                                  TASK_PRIMARY_DEFAULT, false);
+            pPed->GetPedIntelligence()->AddTaskDefault(CTaskComplexWander::GetWanderTaskByPedType(*pPed), false);
     }
     return CreateSubTask(CTaskTypes::TASK_FINISHED);
 }
@@ -2660,12 +2659,12 @@ CTask *CTaskComplexScreamInCarThenLeave::CreateSubTask(const int iSubTaskType, C
             pSubTask = new CTaskComplexLeaveCarAndFlee(m_pTargetVehicle, m_pTargetVehicle->GetPosition(), 0, 0, false);
         else
         {
-            if ((CGeneral::GetRandomNumber() & 1023) <= 512)
-                pSubTask =
-                    new CTaskComplexLeaveCarAndFlee(m_pTargetVehicle, m_pTargetVehicle->GetPosition(), 0, 0, true);
-            else
+            if ((CGeneral::GetRandomNumber() & 1023) > 512)
                 pSubTask =
                     new CTaskComplexLeaveCarAndFlee(m_pTargetVehicle, m_pTargetVehicle->GetPosition(), 0, 0, false);
+            else
+                pSubTask =
+                    new CTaskComplexLeaveCarAndFlee(m_pTargetVehicle, m_pTargetVehicle->GetPosition(), 0, 0, true);
         }
         break;
     }
@@ -3310,7 +3309,8 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed *pPed, bool8 active, float dist
             }
             if (CTimer::GetTimeInMilliseconds() - m_armBopStartTime > 5000)
             {
-                if (CGeneral::GetRandomNumberInRange(0, 1000) >= 996)
+                // arm64 compares `< 996` and branches on its negation (`cmp #0x3e4; b.ge`); `>= 996` becomes `> 995`
+                if (!(CGeneral::GetRandomNumberInRange(0, 1000) < 996))
                     active = false;
             }
         }
@@ -3671,8 +3671,10 @@ void CTaskComplexDriveToPoint::SetUpCar() const
 
 CTask *CTaskComplexDriveToPoint::Drive(CPed *pPed)
 {
-    CTask *pReturnTask;
-    CVector vDiff = m_vTarget - m_pVehicle->GetPosition();
+    CTask *pReturnTask = m_pSubTask;
+
+    CVector vDiff;
+    vDiff.FromSubtract(m_vTarget, m_pVehicle->GetPosition());
     const float fDistance = vDiff.Magnitude();
     if (fDistance < m_fTargetRadius)
     {
@@ -3680,7 +3682,6 @@ CTask *CTaskComplexDriveToPoint::Drive(CPed *pPed)
         m_bAchievedTarget = true;
         return NULL;
     }
-    pReturnTask = m_pSubTask;
     if (fDistance < ms_fSlowDownDistance && m_pVehicle->AutoPilot.Mission == 0)
     {
         m_bAchievedTarget = true;
