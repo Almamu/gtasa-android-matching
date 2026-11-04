@@ -354,6 +354,10 @@ void CMenuManager::DrawBackground()
     // BackGroundBox (CRect, line 741), both without a location, and its function order has StretchX before StretchY
     // and PrintMap before DrawStandardMenus (clang places a function where it is first referenced). This dead code
     // stands in for what the original computed and threw away, referencing them in that order.
+    // Traced: a function's place in the module (and .text) is fixed when GetOrCreateLLVMFunction first creates it,
+    // at its first reference, even for an external one defined later; EmitIfStmt drops a constant-false `if` body
+    // without labels, so the original's references weren't under `if (0)`: they reached the IR and the optimiser
+    // removed them (arm64 has the same order). Nothing left in the binary says what they computed (#1106).
     uint8 backgroundToDraw = CurrentScreen;
     CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(640.0f), StretchY(448.0f));
     PrintMap();
