@@ -208,7 +208,7 @@ void CAEAudioHardware::PlaySound(Int16 ClientHandle, UInt16 Channel, UInt16 Soun
 
                     SoundLengthMs = m_pPhysicalAudioChannels[channel]->GetLength();
 
-                    if (StartOffsetMs > 0 && (SoundFlags & 8))
+                    if ((SoundFlags & 8) && StartOffsetMs > 0)
                         StartOffsetMs = (Int16)CMaths::Floor((float)StartOffsetMs / 100.0f * SoundLengthMs);
 
                     if (StartOffsetMs > SoundLengthMs)
@@ -233,12 +233,12 @@ void CAEAudioHardware::GetChannelPlayTimes(Int16 ClientHandle, Int16 *pPlayTimes
 {
     UInt32 firstChannel = ClientHandle;
     UInt32 numChannels = m_ClientChannelAllocationList[ClientHandle];
-    UInt32 idx = 0;  // unused
+    UInt32 idx = 0;
 
     if (pPlayTimes)
     {
         for (UInt32 i = firstChannel; i < firstChannel + numChannels - 1; i++)
-            *pPlayTimes++ = m_pPhysicalAudioChannels[i]->GetPlayTime();
+            pPlayTimes[idx++] = (UInt16)m_pPhysicalAudioChannels[i]->GetPlayTime();
     }
 }
 
@@ -369,7 +369,9 @@ void CAEAudioHardware::RescaleChannelVolumes()
         else if ((m_nRequestedChannelSoundFlagsList[Channel] & 0x40) && m_pPhysicalAudioChannels[Channel] &&
                  m_pPhysicalAudioChannels[Channel]->GetPlayTime() > -1)
         {
-            SoundLengthMs = m_pPhysicalAudioChannels[Channel]->GetLength();
+            // FAKEMATCH: both originals sign-extend at the assignment (the line table puts it at the `)` of an (Int16) cast),
+            // as if the value went through an int, but the DWARF's SoundLengthMs is an Int16
+            SoundLengthMs = (int)(Int16)m_pPhysicalAudioChannels[Channel]->GetLength();
             fCompressionContribution = m_fLinearChannelVolumeList[Channel] *
                                        (SoundLengthMs - m_pPhysicalAudioChannels[Channel]->GetPlayTime()) /
                                        SoundLengthMs;
