@@ -246,13 +246,16 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
     if (dataLen > 1 && dataLen < 16)
     {
         const char *findstr = findDataNextToken(databuf);
-        int fcount = 1;
-        if (strlen(findstr) != 1)
+        int fcount = strlen(findstr);
+        // FAKEMATCH: cpuCount's location list starts with 0 in the original, 1 here (`cpuCount = 0` and the Max after the
+        // if changes the code on both builds)
+        cpuCount = 1;
+        if (fcount != 1)
         {
             cpuCount = atoi(findstr + 2) + 1;
-            fcount = cpuCount > 1 ? cpuCount : 1;
+            cpuCount = cpuCount > 1 ? cpuCount : 1;
         }
-        syscaps->cpu_num_cores = fcount;
+        syscaps->cpu_num_cores = cpuCount;
     }
 
     dataLen = readDataFile("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", databuf, sizeof(databuf));

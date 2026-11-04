@@ -15,14 +15,16 @@ CBoundingBox::CBoundingBox()
 
 CCollisionData::CCollisionData()
 {
-    m_useDisksNotLines = false;
-    m_useColModelSections = false;
-    m_hasShadowTris = false;
-
     m_nNoOfSpheres = 0;
     m_nNoOfBoxes = 0;
     m_nNoOfTriangles = 0;
     m_nNoOfLines = 0;
+    // FAKEMATCH: the line table has these three at lines 34-36, after the first pointers' memset (line 29), but with
+    // the load of their byte before the run of NULL stores MemCpyOpt stops short of one 72-byte memset; only this order
+    // gives the original's code on both builds
+    m_useDisksNotLines = false;
+    m_useColModelSections = false;
+    m_hasShadowTris = false;
     m_pSphereArray = NULL;
     m_pBoxArray = NULL;
     m_pLineArray = NULL;
@@ -431,14 +433,15 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, i
     m_useSingleAlloc = true;
     m_deleteUncompressed = false;
 
-    size = sizeof(CCollisionData) + numSpheres * sizeof(CColSphere);
+    size = sizeof(CCollisionData);
+    size += sizeof(CColSphere) * numSpheres;
     if (bUseDisksNotLines)
-        size += numLines * sizeof(CColDisk);
+        size += sizeof(CColDisk) * numLines;
     else
-        size += numLines * sizeof(CColLine);
-    size += numBoxes * sizeof(CColBox);
-    size += numVertices * sizeof(CollisionVector);
-    size += numTriangles * sizeof(CColTriangle);
+        size += sizeof(CColLine) * numLines;
+    size += sizeof(CColBox) * numBoxes;
+    size += sizeof(CollisionVector) * numVertices;
+    size += sizeof(CColTriangle) * numTriangles;
 
     m_pColData = (CCollisionData *)CMemoryMgr::Malloc(size);
     m_pColData->m_nNoOfSpheres = numSpheres;

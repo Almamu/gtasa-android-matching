@@ -274,7 +274,8 @@ void *mallocAlignPC(int32 size, int32 align)
 {
     void *memAddr = CMemoryMgr::Malloc(size + align);
 
-    void *pAlignedMem = (void *)(((uintptr_t)memAddr + align) & ~(align - 1));
+    // the mask in 64 bits on arm64 (`neg x8, x8` of the sign-extended align)
+    void *pAlignedMem = (void *)(((uintptr_t)memAddr + align) & ~((uintptr_t)align - 1));
     *((void **)pAlignedMem - 1) = memAddr;
 
     return pAlignedMem;

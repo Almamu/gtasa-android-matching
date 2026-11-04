@@ -1792,98 +1792,97 @@ CTask *CTaskComplexCopInCar::ControlSubTask(CPed *pPed)
     {
         if (pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
             pSubTask = NULL;
-        return pSubTask;
     }
-
-    if (m_pCopVehicle && m_pCopVehicle->pDriver == NULL && m_pCopVehicle->AutoPilot.Mission)
-        m_pCopVehicle->AutoPilot.Mission = 0;
-
-    if (!m_bIsDriver && (m_pColleague == NULL || m_pColleague->GetPedState() == PED_DEAD))
-        m_bIsDriver = true;
-
-    switch (m_pSubTask->GetTaskType())
+    else
     {
-    case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION:
-        if (m_pTargetPed->m_nPedFlags.bInVehicle != m_bTargetInVehicleAtDriveMissionStart &&
-            pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+        if (m_pCopVehicle && m_pCopVehicle->pDriver == NULL && m_pCopVehicle->AutoPilot.Mission)
+            m_pCopVehicle->AutoPilot.Mission = 0;
+
+        if (!m_bIsDriver && (m_pColleague == NULL || m_pColleague->GetPedState() == PED_DEAD))
+            m_bIsDriver = true;
+
+        switch (m_pSubTask->GetTaskType())
         {
-            m_bTargetInVehicleAtDriveMissionStart = m_pTargetPed->m_nPedFlags.bInVehicle;
-            return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, pPed);
-        }
-        if (m_bArrivedAtDestination && pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
-            pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, pPed);
-        break;
-    case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
-        if (!m_bArrivedAtDestination)
-            break;
-        if (!m_bIsDriver)
-        {
-            if (pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+        case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION:
+            if (m_pTargetPed->m_nPedFlags.bInVehicle != m_bTargetInVehicleAtDriveMissionStart &&
+                pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
             {
-                m_bArrivedAtDestination = false;
-                return CreateNextSubTask(pPed);
+                m_bTargetInVehicleAtDriveMissionStart = m_pTargetPed->m_nPedFlags.bInVehicle;
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, pPed);
             }
+            if (m_bArrivedAtDestination && pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, pPed);
             break;
-        }
-        if (!m_DriverGetOutTimer.IsSet())
-        {
-            int delay = CGeneral::GetRandomNumberInRange(m_bFirstTimeStoppedVehicle ? 3000 : 250,
-                                                         m_bFirstTimeStoppedVehicle ? 5000 : 1500);
-            m_DriverGetOutTimer.Set(CTimer::GetTimeInMilliseconds(), delay);
-            break;
-        }
-        if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
-            m_pTargetPed->m_pMyVehicle != m_pCopVehicle)
-        {
-            CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
-            CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
-            float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
-            CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
-            float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
-            if (fDistToTargetCarSqr > 100.0f || fMoveSpeedSqr > 1.0f)
+        case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
+            if (!m_bArrivedAtDestination)
+                break;
+            if (!m_bIsDriver)
             {
                 if (pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
                 {
-                    m_DriverGetOutTimer.Unset();
                     m_bArrivedAtDestination = false;
-                    m_bFirstTimeStoppedVehicle = false;
-                    m_bTargetInVehicleAtDriveMissionStart = m_pTargetPed->m_nPedFlags.bInVehicle;
-                    return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, pPed);
+                    return CreateNextSubTask(pPed);
                 }
-                if (!m_DriverGetOutTimer.IsSet())
-                    break;
+                break;
             }
-        }
-        if (m_DriverGetOutTimer.IsOutOfTime() && pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
-        {
-            m_DriverGetOutTimer.Unset();
-            m_bArrivedAtDestination = false;
-            return CreateNextSubTask(pPed);
-        }
-        break;
-    case CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT:
-        if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
-            m_pTargetPed->m_pMyVehicle != m_pCopVehicle && m_pCopVehicle && m_bIsDriver &&
-            m_pCopVehicle->m_nHealth > 0.0f && m_pCopVehicle->m_pFire == NULL && !m_pCopVehicle->IsUpsideDown() &&
-            !m_pCopVehicle->IsOnItsSide())
-        {
-            CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
-            CVector vVecToCopCar = m_pCopVehicle->GetPosition() - pPed->GetPosition();
-            float fDistToCopCarSqr = vVecToCopCar.MagnitudeSqr();
-            CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
-            float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
-            CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
-            float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
-            if ((fDistToTargetCarSqr > 100.0f || fMoveSpeedSqr > 1.0f) && fDistToCopCarSqr < 16.0f &&
+            if (!m_DriverGetOutTimer.IsSet())
+            {
+                int delay = CGeneral::GetRandomNumberInRange(m_bFirstTimeStoppedVehicle ? 3000 : 250,
+                                                             m_bFirstTimeStoppedVehicle ? 5000 : 1500);
+                m_DriverGetOutTimer.Set(CTimer::GetTimeInMilliseconds(), delay);
+                break;
+            }
+            if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
+                m_pTargetPed->m_pMyVehicle != m_pCopVehicle)
+            {
+                CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
+                CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
+                float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
+                CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
+                float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
+                if (fDistToTargetCarSqr > 100.0f || fMoveSpeedSqr > 1.0f)
+                {
+                    if (pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                    {
+                        m_bArrivedAtDestination = false;
+                        m_bFirstTimeStoppedVehicle = false;
+                        m_DriverGetOutTimer.Unset();
+                        m_bTargetInVehicleAtDriveMissionStart = m_pTargetPed->m_nPedFlags.bInVehicle;
+                        return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, pPed);
+                    }
+                }
+            }
+            if (m_DriverGetOutTimer.IsOutOfTime() && pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+            {
+                m_bArrivedAtDestination = false;
+                m_DriverGetOutTimer.Unset();
+                return CreateNextSubTask(pPed);
+            }
+            break;
+        case CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT:
+            if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
+                m_pTargetPed->m_pMyVehicle != m_pCopVehicle && m_pCopVehicle && m_bIsDriver &&
+                m_pCopVehicle->m_nHealth > 0.0f && m_pCopVehicle->m_pFire == NULL && !m_pCopVehicle->IsUpsideDown() &&
+                !m_pCopVehicle->IsOnItsSide())
+            {
+                CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
+                CVector vVecToCopCar = m_pCopVehicle->GetPosition() - pPed->GetPosition();
+                float fDistToCopCarSqr = vVecToCopCar.MagnitudeSqr();
+                CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
+                float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
+                CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
+                float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
+                if ((fMoveSpeedSqr > 1.0f || fDistToTargetCarSqr > 100.0f) && fDistToCopCarSqr < 16.0f &&
+                    pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                    pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
+            }
+            break;
+        case CTaskTypes::TASK_COMPLEX_WANDER:
+            if (m_NextPursuitAttemptTimer.IsOutOfTime() &&
                 pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
-                pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
+                pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT, pPed);
+            break;
         }
-        break;
-    case CTaskTypes::TASK_COMPLEX_WANDER:
-        if (m_NextPursuitAttemptTimer.IsOutOfTime() &&
-            pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
-            pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT, pPed);
-        break;
     }
     return pSubTask;
 }

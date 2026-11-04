@@ -655,18 +655,15 @@ bool CEventVehicleCollision::AffectsPed(CPed *pPed) const
             float dists[4];
             CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(pPed->GetPosition().z, *m_pVehicle, normals, dists);
             int s;
-            int p1 = 0, t1 = 0;
-            for (s = 0; s < 4; s++)
-            {
-                if (DotProduct(normals[s], pPed->GetPosition()) + dists[s] < 0.0f)
-                    p1++;
-            }
+            int t1 = 0, p1 = 0;
             for (s = 0; s < 4; s++)
             {
                 if (DotProduct(vTargetPos, normals[s]) + dists[s] < 0.0f)
                     t1++;
+                if (DotProduct(pPed->GetPosition(), normals[s]) + dists[s] < 0.0f)
+                    p1++;
             }
-            if (p1 != 4 && t1 != 4)
+            if (t1 != 4 && p1 != 4)
                 return false;
         }
     }
@@ -2354,27 +2351,24 @@ bool CEventPotentialWalkIntoPed::AffectsPed(CPed *pPed) const
         pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
     if (pTask)
     {
-        CTask *pOtherTask =
-            m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
-        if (!pOtherTask)
-            pOtherTask = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_BE_IN_COUPLE);
-        if (!pOtherTask)
-            pOtherTask =
-                m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
-        if (pOtherTask && pTask->GetTaskType() == pOtherTask->GetTaskType())
+        CTask *pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
+        if (!pTask2)
+            pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_BE_IN_COUPLE);
+        if (!pTask2)
+            pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
+        if (pTask2 && pTask->GetTaskType() == pTask2->GetTaskType())
             return false;
     }
-    CTaskComplexFollowPedFootsteps *pFollowTask =
-        (CTaskComplexFollowPedFootsteps *)pPed->GetPedIntelligence()->FindTaskActiveByType(
-            CTaskTypes::TASK_COMPLEX_FOLLOW_PED_FOOTSTEPS);
-    if (pFollowTask && pFollowTask->GetTargetPed() == m_pOtherPed)
+    pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_FOLLOW_PED_FOOTSTEPS);
+    if (pTask && ((CTaskComplexFollowPedFootsteps *)pTask)->GetTargetPed() == m_pOtherPed)
         return false;
-    CTaskComplexKillPedOnFoot *pKillTask = (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()->FindTaskByType(
-        CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
-    if (pKillTask && pKillTask->GetTargetPed() == m_pOtherPed)
+    const CTask *killTask = pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+    if (killTask && ((CTaskComplexKillPedOnFoot *)killTask)->GetTargetPed() == m_pOtherPed)
         return false;
     pTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
-    return pTask && CTask::IsGoToTask(pTask);
+    if (pTask == NULL || !CTask::IsGoToTask(pTask))
+        return false;
+    return true;
 }
 
 bool CEventPotentialWalkIntoPed::TakesPriorityOver(const CEvent &otherEvent) const

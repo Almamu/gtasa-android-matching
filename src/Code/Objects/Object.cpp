@@ -299,9 +299,11 @@ void CObject::Init()
 
     SetAreaCode(13);
     m_nObjectFlags.bCanBeTargettedByPlayer = false;
+    // m_remapTxdName is line 451 (armv7's line table) and m_pRemapTexture 456: arm64 then stores both with one stp
+    // before m_pControlListNode
+    m_remapTxdName = NULL;
     SetNeverGoStatic(false);
 
-    m_remapTxdName = NULL;
     m_pRemapTexture = NULL;
 
     m_pControlListNode = NULL;

@@ -424,22 +424,27 @@ bool CCollision::ProcessSphereBox(const CColSphere &sphere, const CColBox &box, 
 
 bool CCollision::PointInTriangle(const CVector &testPoint, const CVector *triPts)
 {
-    CVector v1 = triPts[1] - triPts[0];
-    CVector v0 = triPts[2] - triPts[0];
-    CVector v2 = testPoint - triPts[0];
-    float dot00 = DotProduct(v0, v0);
-    float dot01 = DotProduct(v0, v1);
-    float dot02 = DotProduct(v0, v2);
-    float dot11 = DotProduct(v1, v1);
-    float dot12 = DotProduct(v1, v2);
-    float fDenom = dot00 * dot11 - dot01 * dot01;
-    float u = dot00 * dot12 - dot01 * dot02;
-    if (u < 0.0f)
+    CVector e10 = triPts[1] - triPts[0];
+    CVector e20 = triPts[2] - triPts[0];
+
+    float a = DotProduct(e10, e10);
+    float c = DotProduct(e20, e20);
+    float b = DotProduct(e10, e20);
+
+    float ac_bb = a * c - b * b;
+
+    CVector vp = testPoint - triPts[0];
+
+    float d = DotProduct(vp, e10);
+    float e = DotProduct(vp, e20);
+
+    float x = d * c - e * b;
+    if (x < 0.0f)
         return false;
-    float v = dot11 * dot02 - dot01 * dot12;
-    if (v < 0.0f)
+    float y = e * a - d * b;
+    if (y < 0.0f)
         return false;
-    if (u + v > fDenom)
+    if (x + y > ac_bb)
         return false;
     return true;
 }
@@ -691,22 +696,27 @@ bool CCollision::ProcessSphereTriangle(const CColSphere &sphere, const Collision
 
 bool CCollision::TestLineSphere(const CColLine &line, const CColSphere &sphere)
 {
-    CVector vecLine = line.m_vecEnd - line.m_vecStart;
-    CVector vecToSphere = sphere.m_vecCentre - line.m_vecStart;
-    float fLength = vecLine.Magnitude();
-    if (fLength < 0.000001f)
-        return vecToSphere.MagnitudeSqr() <= CMaths::Sqr(sphere.m_fRadius);
+    CVector vecDirection = line.m_vecEnd - line.m_vecStart;
+    float fMagnitude = vecDirection.Magnitude();
 
-    float a = CMaths::Sqr(fLength);
-    float b = -2.0f * DotProduct(vecLine, vecToSphere);
-    float c = line.m_vecStart.MagnitudeSqr() + sphere.m_vecCentre.MagnitudeSqr() -
-              2.0f * DotProduct(line.m_vecStart, sphere.m_vecCentre) - CMaths::Sqr(sphere.m_fRadius);
-    float fDiscriminant = CMaths::Sqr(b) - 4.0f * a * c;
-    if (fDiscriminant < 0.0f)
+    CVector vec = sphere.m_vecCentre - line.m_vecStart;
+
+    if (fMagnitude < 0.000001f)
+        return vec.MagnitudeSqr() <= sphere.m_fRadius * sphere.m_fRadius;
+
+    float fDistance = DotProduct(vecDirection, vec);
+
+    float b = -2.0f * fDistance;
+    float c = sphere.m_vecCentre.MagnitudeSqr() + line.m_vecStart.MagnitudeSqr() -
+              2.0f * DotProduct(line.m_vecStart, sphere.m_vecCentre) - sphere.m_fRadius * sphere.m_fRadius;
+    float d = b * b - 4.0f * CMaths::Sqr(fMagnitude) * c;
+    if (d < 0.0f)
         return false;
 
-    float t = (-b - CMaths::Sqrt(fDiscriminant)) / (2.0f * a);
-    return t >= 0.0f && t <= 1.0f;
+    float fRatio = (-b - CMaths::Sqrt(d)) / (2.0f * CMaths::Sqr(fMagnitude));
+    if (fRatio < 0.0f || fRatio > 1.0f)
+        return false;
+    return true;
 }
 
 float CCollision::DistToLine(const CVector *pVecStart, const CVector *pVecEnd, const CVector *pPoint)
@@ -747,11 +757,14 @@ float CCollision::DistToLineSqr(const CVector *pVecStart, const CVector *pVecEnd
 
 float CCollision::DistToMathematicalLine(const CVector *pVecStart, const CVector *pVecEnd, const CVector *pPoint)
 {
-    CVector vecLine = *pVecEnd - *pVecStart;
-    CVector vecPoint = *pPoint - *pVecStart;
-    float fDistSqr = vecPoint.MagnitudeSqr() - CMaths::Sqr(DotProduct(vecLine, vecPoint)) / vecLine.MagnitudeSqr();
-    if (fDistSqr > 0.0f)
-        return CMaths::Sqrt(fDistSqr);
+    CVector vecDirection = *pVecEnd - *pVecStart;
+
+    CVector vec = *pPoint - *pVecStart;
+    float fDistanceAlongLine = DotProduct(vec, vecDirection);
+
+    float Val = vec.MagnitudeSqr() - fDistanceAlongLine * fDistanceAlongLine / vecDirection.MagnitudeSqr();
+    if (Val > 0.0f)
+        return CMaths::Sqrt(Val);
     return 0.0f;
 }
 
@@ -2946,17 +2959,18 @@ bool CCollision::PointInPoly(CVector *pP, CColTriangle *pPoly, CVector *pNormal,
 
 void CCollision::ClosestPointOnLine(CVector *pP, CVector *pS, CVector *pE, CVector *pClosest)
 {
-    CVector dir = *pE - *pS;
-    float len = dir.Magnitude();
-    dir /= len;
+    CVector c = *pP - *pS;
+    CVector d = *pE - *pS;
+    float l = d.Magnitude();
+    d /= l;
 
-    float t = DotProduct(*pP - *pS, dir);
+    float t = DotProduct(d, c);
     if (t < 0.0f)
         *pClosest = *pS;
-    else if (t > len)
+    else if (t > l)
         *pClosest = *pE;
     else
-        *pClosest = *pS + dir * t;
+        *pClosest = *pS + d * t;
 }
 
 void CCollision::ClosestPointsOnPoly(CColTriangle *pP, CVector *pV, CVector *pClosest, CVector *pVec)

@@ -1875,11 +1875,15 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
                                                CEntity *pEntityAttachedTo, UInt32 StartTimeDelay, float Probability,
                                                Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd)
 {
-    Int16 PedTypeSpecificSpeechContext;
     Int16 FreeSlot;
+    Int16 PedTypeSpecificSpeechContext;
     Int16 SoundVariation;
 
-    if (!pEntityAttachedTo || !b_Initialised)
+    // `|`, not `||`: both tests are in the entry block, so the -1 for their early returns is set once before them
+    // (arm64's `mov w24, #0xffff` ahead of the first `cbz`, and its two tests branch straight to the return); with
+    // `||` the second test gets its own block and its own copy of the -1. The original's spelling is unconfirmed
+    // (its line table puts both tests at the `if`'s column).
+    if (!pEntityAttachedTo | !b_Initialised)
         return -1;
 
     if (s_bAllSpeechDisabled)
@@ -1919,7 +1923,8 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
     if (CStreaming::GetNumberModelsRequested() >= 16 && CAEVehicleAudioEntity::s_pPlayerAttachedForRadio)
         return -1;
 
-    if ((pEntityAttachedTo->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > 3600.0f)
+    CVector RelativePosition = pEntityAttachedTo->GetPosition() - TheCamera.GetPosition();
+    if (RelativePosition.MagnitudeSqr() > 3600.0f)
         return -1;
 
     FreeSlot = CanWePlayGlobalSpeechContext(GlobalSpeechContext);
@@ -2006,6 +2011,10 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // that form's optimised IR gives the original once the 5-byte bool memset is replaced by `store i32 0` then
     // `store i8 0` at its location (arm64 matches with the memset or byte-then-word stores, not word-then-byte). So the
     // source order is the natural one, and the armv7 IR differs in how the bools reach the DAG: unknown how.
+    // Ruled out (2026-11-04, wave 7): all 5040 orders of the seven statements (none matches both builds: 24 match
+    // armv7, 120 arm64), the five bools as one chained assignment in every order (none), and the Windows clang.exe
+    // for the natural order. The natural order's IR is the same on both targets but for offsets, so the difference
+    // is in something that leaves no code (docs/journal/2026-11-04-2132-arm64-audio-w7.md).
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;
