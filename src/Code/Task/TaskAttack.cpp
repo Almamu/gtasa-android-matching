@@ -1,6 +1,6 @@
 // TaskAttack.cpp (chunk #165): builds from src/; every function matches.
-// - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
-//   pool's order (cleanup #1122).
+// - KillPedOnFootArmed::ControlSubTask's switch has an empty case (its label can't be told from the binaries) that
+//   fixes the literal pool's order (#1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
 //   the table into that function's literal pool (adr) and FightHitPed stops matching.
 // - Globals are defined where the compile unit's variable DIEs put them (their .data order); the header's
@@ -5051,9 +5051,10 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
             return pNewSubtask;
         switch (pNewSubtask->GetTaskType())
         {
-        // FAKEMATCH (#1122): an empty case before the seek-entity case puts line 7359's CTimer word third in the literal pool
+        // An empty case before the seek-entity case (#1122) puts line 7359's CTimer word third in the literal pool
         // (SimplifyCFG drops it and moves the last case into its slot, so ISel's reverse post-order visits the
-        // seek-entity case first); the line table has room for it (7340-7348), but its label is a guess.
+        // seek-entity case first); the line table has room for it (7340-7348). Its label is undecidable: any value gives
+        // the same bytes and DWARF on armv7, and arm64 (no literal pool) matches with or without the empty case.
         case CTaskTypes::TASK_SIMPLE_PAUSE:
             break;
         case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
