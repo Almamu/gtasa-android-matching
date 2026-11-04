@@ -242,7 +242,8 @@ void CCover::AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 U
     m_aPoints[Slot].m_Usage = Usage;
     m_NumPoints++;
 
-    m_aPoints[Slot].m_pPedsUsingThisCover[0] = m_aPoints[Slot].m_pPedsUsingThisCover[1] = NULL;
+    for (Int32 i = 0; i < 2; i++)
+        m_aPoints[Slot].m_pPedsUsingThisCover[i] = NULL;
 
     m_aPoints[Slot].m_pEntity = pEntity;
     if (pEntity)
@@ -321,19 +322,20 @@ CVector CCover::FindVectorFromFirstToMissingVertex(CColTriangle *pTriangle, Int3
 
 float CCover::CalculateHorizontalSize(CColTriangle *pTriangle, CVector *pVertices)
 {
-    float MinX, MinY, MaxX, MaxY;
+    float MinX, MaxX, MinY, MaxY;
 
     MinX = MaxX = pVertices[pTriangle->m_nIndex1].x;
     MinY = MaxY = pVertices[pTriangle->m_nIndex1].y;
 
-    MinX = CMaths::Min(MinX, pVertices[pTriangle->m_nIndex2].x);
-    MinY = CMaths::Min(MinY, pVertices[pTriangle->m_nIndex2].y);
-    MinX = CMaths::Min(MinX, pVertices[pTriangle->m_nIndex3].x);
-    MinY = CMaths::Min(MinY, pVertices[pTriangle->m_nIndex3].y);
-    MaxX = CMaths::Max(MaxX, pVertices[pTriangle->m_nIndex2].x);
-    MaxY = CMaths::Max(MaxY, pVertices[pTriangle->m_nIndex2].y);
-    MaxX = CMaths::Max(MaxX, pVertices[pTriangle->m_nIndex3].x);
-    MaxY = CMaths::Max(MaxY, pVertices[pTriangle->m_nIndex3].y);
+    MinX = MIN(MinX, pVertices[pTriangle->m_nIndex2].x);
+    MinX = MIN(MinX, pVertices[pTriangle->m_nIndex3].x);
+    MaxX = MAX(MaxX, pVertices[pTriangle->m_nIndex2].x);
+    MaxX = MAX(MaxX, pVertices[pTriangle->m_nIndex3].x);
+
+    MinY = MIN(MinY, pVertices[pTriangle->m_nIndex2].y);
+    MinY = MIN(MinY, pVertices[pTriangle->m_nIndex3].y);
+    MaxY = MAX(MaxY, pVertices[pTriangle->m_nIndex2].y);
+    MaxY = MAX(MaxY, pVertices[pTriangle->m_nIndex3].y);
 
     return CMaths::Sqrt((MaxX - MinX) * (MaxX - MinX) + (MaxY - MinY) * (MaxY - MinY));
 }

@@ -81,8 +81,8 @@ CCopPed::CCopPed(eCopType CopType)
         SetShootingAccuracy(60);
         break;
     }
-    m_nAttackTimer = 0;
     m_bRoadBlockCop = false;
+    m_nAttackTimer = 0;
     m_bRemoveIfNonVisible = false;
     m_nStuckCounter = 0;
     SetWeaponLockOnTarget(NULL);
