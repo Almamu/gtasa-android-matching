@@ -1569,10 +1569,11 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
     else
     {
         fImpulse = GetDamageImpulseMagnitude();
-        pDamageEntity = GetDamageEntity();
         nPieceType = GetDamagedPieceType();
 
         fDamageThreshhold = m_fMass / 1500.0f * 25.0f;
+
+        pDamageEntity = GetDamageEntity();
 
         pVecDamagePos = &m_vecDamagePos;
         pVecDamageNormal = &m_vecDamageNormal;

@@ -1642,16 +1642,16 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
         CVector vPos;
         if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
         {
-            CVector v1;
-            v1.FromSubtract(m_vTarget, pPed->GetPosition());
-            v1.z = 0.0f;
             ThePaths.FindNodePointer(Node)->GetCoors(vPos);
+            CVector v1;
+            v1.FromSubtract(m_vTarget, vPos);
+            v1.z = 0.0f;
             CVector v2;
-            v2.FromSubtract(m_vTarget, vPos);
+            v2.FromSubtract(m_vTarget, pPed->GetPosition());
             v2.z = 0.0f;
             const float f1 = v1.Magnitude();
             const float f2 = v2.Magnitude();
-            if (f2 > f1 + 3.0f)
+            if (f1 > f2 + 3.0f)
                 m_pNodeRoute->SetSize(0);
         }
     }
@@ -1661,16 +1661,16 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
         CVector vPos;
         if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
         {
-            CVector v1;
-            v1.FromSubtract(m_vTarget, pPed->GetPosition());
-            v1.z = 0.0f;
             ThePaths.FindNodePointer(Node)->GetCoors(vPos);
+            CVector v1;
+            v1.FromSubtract(m_vTarget, vPos);
+            v1.z = 0.0f;
             CVector v2;
-            v2.FromSubtract(m_vTarget, vPos);
+            v2.FromSubtract(m_vTarget, pPed->GetPosition());
             v2.z = 0.0f;
             const float f1 = v1.Magnitude();
             const float f2 = v2.Magnitude();
-            if (f2 > f1 + 50.0f)
+            if (f1 > f2 + 50.0f)
                 m_pNodeRoute->SetSize(0);
         }
     }

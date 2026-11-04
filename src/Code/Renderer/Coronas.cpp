@@ -532,6 +532,17 @@ float FadeVectorLocation(CVector Location, float Range)
     return (Dist - Range) / 100.0f;
 }
 
+// FAKEMATCH: arm64 needs TempBufferVerticesStored's value unknown to IndVars: it then can't prove the 16-bit index values
+// don't wrap, widens the counter fully (`add x26`, `cmp w26, #45`) and truncates at each use. The promoted load has to
+// stay until GVN, so InstCombine's 6-instruction scan back to the `= 4` store has to fail: at least 3 more instructions
+// than the time and CamFront loads between them. This helper gives those: the loop's first colour isn't the same as
+// the earlier ones to EarlyCSE, LICM hoists it, GVN merges it after IndVars. The original's real source of those
+// instructions is unknown (`-mllvm -available-load-scan-limit=3` gives the same bytes without the helper).
+static inline UInt32 SameChannel(UInt32 c)
+{
+    return c & 255;
+}
+
 void CCoronas::RenderSunReflection()
 {
     if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.05f)
@@ -623,19 +634,20 @@ void CCoronas::RenderSunReflection()
                 TempBufferRenderIndexList[TempBufferIndicesStored + 4] = TempBufferVerticesStored + 1;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 5] = TempBufferVerticesStored - 1;
 
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 4], Red, Green, Blue, 255);
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2 + 4],
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], SameChannel(Red),
+                                    SameChannel(Green), SameChannel(Blue), 255);
+                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0],
                                    SunOffset.x + Distance * CamFront.x + SideDistance * CamFront.y,
                                    SunOffset.y + Distance * CamFront.y - SideDistance * CamFront.x, SunOffset.z);
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 5], Red, Green, Blue, 255);
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2 + 5],
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Red, Green, Blue, 255);
+                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1],
                                    SunOffset.x + Distance * CamFront.x - SideDistance * CamFront.y,
                                    SunOffset.y + Distance * CamFront.y + SideDistance * CamFront.x, SunOffset.z);
 
-                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[Segment * 2 + 4], 0.0f);
-                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[Segment * 2 + 4], 0.5f);
-                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[Segment * 2 + 5], 1.0f);
-                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[Segment * 2 + 5], 0.5f);
+                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.0f);
+                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.5f);
+                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 1.0f);
+                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 0.5f);
                 TempBufferIndicesStored += 6;
                 TempBufferVerticesStored += 2;
             }

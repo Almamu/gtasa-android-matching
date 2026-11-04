@@ -2129,8 +2129,8 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
                         vecTempColNorm = Multiply3x3(matBA, aColPoints[nNoOfCollisions].GetNormal());
 
                         {
-                            vecTempColPt.x -= pColDataA->m_pDiskArray[i].m_vecCentre.x;
                             vecTempColPt.y -= pColDataA->m_pDiskArray[i].m_vecCentre.y;
+                            vecTempColPt.x -= pColDataA->m_pDiskArray[i].m_vecCentre.x;
                             fWheelOffsetCalc =
                                 pColDataA->m_pDiskArray[i].m_fRadius * pColDataA->m_pDiskArray[i].m_fRadius -
                                 vecTempColPt.y * vecTempColPt.y - vecTempColPt.x * vecTempColPt.x;
@@ -2160,8 +2160,8 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
 
                         if (vecTempColPt.z < pColDataA->m_pDiskArray[i].m_vecCentre.z && vecTempColNorm.z > 0.5f)
                         {
-                            vecTempColPt.x -= pColDataA->m_pDiskArray[i].m_vecCentre.x;
                             vecTempColPt.y -= pColDataA->m_pDiskArray[i].m_vecCentre.y;
+                            vecTempColPt.x -= pColDataA->m_pDiskArray[i].m_vecCentre.x;
                             fWheelOffsetCalc =
                                 pColDataA->m_pDiskArray[i].m_fRadius * pColDataA->m_pDiskArray[i].m_fRadius -
                                 vecTempColPt.y * vecTempColPt.y - vecTempColPt.x * vecTempColPt.x;
@@ -3172,7 +3172,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
         {
             if (*pNumCacheEntries > 98)
                 return true;
-            pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+            if (bCollided)
+                pCache[*pNumCacheEntries].AddNewEnt(NULL);
+            else
+                pCache[*pNumCacheEntries].AddNewEnt(pEntity);
             bCollided = true;
             pCache[(*pNumCacheEntries)++].AddNewSph(i);
         }
@@ -3206,7 +3209,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                             {
                                 if (*pNumCacheEntries > 98)
                                     return true;
-                                pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+                                if (bCollided)
+                                    pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                                else
+                                    pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                                 bCollided = true;
                                 pCache[(*pNumCacheEntries)++].AddNewTri(i);
                             }
@@ -3215,7 +3221,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                             {
                                 if (*pNumCacheEntries > 98)
                                     return true;
-                                pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+                                if (bCollided)
+                                    pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                                else
+                                    pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                                 bCollided = true;
                                 pCache[(*pNumCacheEntries)++].AddNewTri(0xffff - i);
                             }
@@ -3233,7 +3242,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                     {
                         if (*pNumCacheEntries > 98)
                             return true;
-                        pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+                        if (bCollided)
+                            pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                        else
+                            pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                         bCollided = true;
                         pCache[(*pNumCacheEntries)++].AddNewTri(i);
                     }
@@ -3242,7 +3254,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                     {
                         if (*pNumCacheEntries > 98)
                             return true;
-                        pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+                        if (bCollided)
+                            pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                        else
+                            pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                         bCollided = true;
                         pCache[(*pNumCacheEntries)++].AddNewTri(0xffff - i);
                     }
@@ -3258,7 +3273,10 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
         {
             if (*pNumCacheEntries > 98)
                 return true;
-            pCache[*pNumCacheEntries].AddNewEnt(bCollided ? NULL : pEntity);
+            if (bCollided)
+                pCache[*pNumCacheEntries].AddNewEnt(NULL);
+            else
+                pCache[*pNumCacheEntries].AddNewEnt(pEntity);
             bCollided = true;
             pCache[(*pNumCacheEntries)++].AddNewBox(i);
         }
@@ -3377,8 +3395,8 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel, int32 numTest
                 continue;
 
             pVertices = pColData->m_pTriCompressedVectorArray;
-            pTriangles = pColData->m_pTriangleArray;
             pPlanes = pColData->m_pTrianglePlaneArray;
+            pTriangles = pColData->m_pTriangleArray;
 
             CMatrix matTransform;
             Invert(*pMat, matTransform);

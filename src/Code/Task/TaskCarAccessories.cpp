@@ -320,7 +320,10 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
         }
         else if (0 == m_iTargetSeat)
         {
-            const CVector vPreviousTarget = m_vTarget;
+            // FAKEMATCH: the original keeps line 483's address of m_vTarget (column 49, as in an aligned
+            // `vPreviousTarget = m_vTarget;`) for every later store to it, which only a constructor call (not inlined
+            // before EarlyCSE) reproduces; a plain copy is deleted by SROA first (arm64's x22). #2023
+            const CVector vPreviousTarget(m_vTarget.x, m_vTarget.y, m_vTarget.z);
             const int iPreviousTargetDoor = m_iTargetDoor;
             int iNewTargetDoor = 0;
             bool bFoundValidDoor;
@@ -375,6 +378,7 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
         {
             vNewTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
             CVector vDiff;
+            vDiff.FromSubtract(vNewTarget, m_vTarget);
             m_vTarget = vNewTarget;
             CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
             p->SetTarget(m_vTarget, m_fTargetRadius, false);

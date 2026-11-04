@@ -1165,16 +1165,20 @@ void CEntity::ModifyMatrixForTreeInWind()
 
     if (CWeather::Wind < 0.5f)
     {
-        pRwMatrix->at.x = CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) *
-                          (CWeather::Wind < 0.2f ? 0.005f : 0.008f);
+        if (CWeather::Wind < 0.2f)
+            pRwMatrix->at.x =
+                CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) * 0.005f;
+        else
+            pRwMatrix->at.x =
+                CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) * 0.008f;
     }
     else
     {
-        uint32 TabelEntry65536 = (RandomSeed + CTimer::GetTimeInMilliseconds() * 8) & 0xFFFF;
+        uint32 TabelEntry65536 = ((CTimer::GetTimeInMilliseconds() << 3) + RandomSeed) & 0xFFFF;
         uint32 TabelEntry16 = TabelEntry65536 >> 12;
 
         float Inter = (TabelEntry65536 & 4095) / 4096.0f;
-        float WindValue = WindTabel[TabelEntry16] * (1.0f - Inter) + 1.0f + WindTabel[(TabelEntry16 + 1) & 15] * Inter;
+        float WindValue = 1.0f + (1.0f - Inter) * WindTabel[TabelEntry16] + Inter * WindTabel[(TabelEntry16 + 1) & 15];
 
         pRwMatrix->at.x = WindValue * 0.015f * CWeather::Wind;
     }

@@ -1137,9 +1137,9 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
             if (!GetIsStatic())
                 RemoveFromMovingList();
             m_nFlags.bIsStatic = true;
+            SetIgnoresExplosions(true);
             m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
             m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
-            SetIgnoresExplosions(true);
             DeleteRwObject();
             fxSystemHitType = 1;
             break;
@@ -1151,9 +1151,9 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
                 if (!GetIsStatic())
                     RemoveFromMovingList();
                 m_nFlags.bIsStatic = true;
+                SetIgnoresExplosions(true);
                 m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
                 m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
-                SetIgnoresExplosions(true);
                 DeleteRwObject();
                 fxSystemHitType = 1;
             }

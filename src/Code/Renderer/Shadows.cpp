@@ -536,19 +536,19 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
             {
                 if (pVehicle->GetMatrix().GetUp().z > 0.0f)
                 {
-                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
-                                            ShadowLength * 0.5f * ParamL.y, ShadowWidth * 0.5f * ParamW.x,
-                                            ShadowWidth * 0.5f * ParamW.y, ShadowStrength, ShadowStrength,
-                                            ShadowStrength, ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL,
-                                            bIsPlayerVehicle);
+                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                                            ParamL.x * (ShadowLength * 0.5f), ParamL.y * (ShadowLength * 0.5f),
+                                            ParamW.x * (ShadowWidth * 0.5f), ParamW.y * (ShadowWidth * 0.5f),
+                                            ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, ShadowDepth,
+                                            bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
                 }
                 else
                 {
-                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
-                                            ShadowLength * 0.5f * ParamL.y, -(ShadowWidth * 0.5f * ParamW.x),
-                                            -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength, ShadowStrength,
-                                            ShadowStrength, ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL,
-                                            bIsPlayerVehicle);
+                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                                            ParamL.x * (ShadowLength * 0.5f), ParamL.y * (ShadowLength * 0.5f),
+                                            -(ParamW.x * (ShadowWidth * 0.5f)), -(ParamW.y * (ShadowWidth * 0.5f)),
+                                            ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, ShadowDepth,
+                                            bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
                 }
             }
             else
@@ -556,15 +556,15 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                 if (pVehicle->GetMatrix().GetUp().z > 0.0f)
                 {
                     StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
-                                      ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
-                                      ShadowWidth * 0.5f * ParamW.x, ShadowWidth * 0.5f * ParamW.y, ShadowStrength,
+                                      ParamL.x * (ShadowLength * 0.5f), ParamL.y * (ShadowLength * 0.5f),
+                                      ParamW.x * (ShadowWidth * 0.5f), ParamW.y * (ShadowWidth * 0.5f), ShadowStrength,
                                       ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
                 }
                 else
                 {
                     StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
-                                      ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
-                                      -(ShadowWidth * 0.5f * ParamW.x), -(ShadowWidth * 0.5f * ParamW.y),
+                                      ParamL.x * (ShadowLength * 0.5f), ParamL.y * (ShadowLength * 0.5f),
+                                      -(ParamW.x * (ShadowWidth * 0.5f)), -(ParamW.y * (ShadowWidth * 0.5f)),
                                       ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f,
                                       false, 0.1f);
                 }
@@ -666,10 +666,18 @@ bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
         return false;
 
     float Dist = CMaths::Sqrt(DistSqr);
-    Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
-    if (Dist >= MAX_DISTANCE_PED_SHADOWS * 0.5f)
-        ShadowStrength =
-            (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f)) * ShadowStrength;
+    // The DWARF declares ShadowStrength at 1291 and inlines GetShadowStrength at 1294, inside the if; the else's columns
+    // (1298: the conversion at 25, `*` at 57, the two `-` at 65 and 73, `/` at 108) put GetShadowStrength() first
+    Int16 ShadowStrength;
+    if (Dist < MAX_DISTANCE_PED_SHADOWS * 0.5f)
+    {
+        ShadowStrength = CTimeCycle::GetShadowStrength();
+    }
+    else
+    {
+        ShadowStrength = CTimeCycle::GetShadowStrength() *
+                         (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f));
+    }
     ShadowStrength = ShadowStrength * (pRealTimeShadow->m_fadeVal / 100.0f);
 
     RwTexture *pTexture = pRealTimeShadow->GetShadowRwTexture();
@@ -2079,30 +2087,31 @@ void CShadows::RenderExtraPlayerShadows()
                     ShadowPos.y -= Diff.y * 1.2f;
 
                     const float ShadowLength =
-                        (pCar->GetColModel().GetBoundBoxMax().y - pCar->GetColModel().GetBoundBoxMin().y) * 0.5f;
+                        pCar->GetColModel().GetBoundBoxMax().y - pCar->GetColModel().GetBoundBoxMin().y;
                     const float ShadowWidth =
-                        (pCar->GetColModel().GetBoundBoxMax().x - pCar->GetColModel().GetBoundBoxMin().x) * 0.5f;
+                        pCar->GetColModel().GetBoundBoxMax().x - pCar->GetColModel().GetBoundBoxMin().x;
 
-                    const float Displace = ShadowLength - pCar->GetColModel().GetBoundBoxMax().y;
+                    const float Displace = ShadowLength * 0.5f - pCar->GetColModel().GetBoundBoxMax().y;
                     ShadowPos.x -= Displace * pCar->GetMatrix().GetForward().x;
                     ShadowPos.y -= Displace * pCar->GetMatrix().GetForward().y;
 
                     if (pCar->GetMatrix().GetUp().z > 0.0f)
                     {
-                        StoreShadowToBeRendered(
-                            SHAD_TYPE_DARK, gpShadowCarTex, &ShadowPos, ShadowLength * pCar->GetMatrix().GetForward().x,
-                            ShadowLength * pCar->GetMatrix().GetForward().y,
-                            ShadowWidth * pCar->GetMatrix().GetRight().x, ShadowWidth * pCar->GetMatrix().GetRight().y,
-                            Darkness, 0, 0, 0, 4.5f, false, 1.0f, NULL, false);
+                        StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowCarTex, &ShadowPos,
+                                                ShadowLength * 0.5f * pCar->GetMatrix().GetForward().x,
+                                                ShadowLength * 0.5f * pCar->GetMatrix().GetForward().y,
+                                                ShadowWidth * 0.5f * pCar->GetMatrix().GetRight().x,
+                                                ShadowWidth * 0.5f * pCar->GetMatrix().GetRight().y, Darkness, 0, 0, 0,
+                                                4.5f, false, 1.0f, NULL, false);
                     }
                     else
                     {
                         StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowCarTex, &ShadowPos,
-                                                ShadowLength * pCar->GetMatrix().GetForward().x,
-                                                ShadowLength * pCar->GetMatrix().GetForward().y,
-                                                -(ShadowWidth * pCar->GetMatrix().GetRight().x),
-                                                -(ShadowWidth * pCar->GetMatrix().GetRight().y), Darkness, 0, 0, 0,
-                                                4.5f, false, 1.0f, NULL, false);
+                                                ShadowLength * 0.5f * pCar->GetMatrix().GetForward().x,
+                                                ShadowLength * 0.5f * pCar->GetMatrix().GetForward().y,
+                                                -(ShadowWidth * 0.5f * pCar->GetMatrix().GetRight().x),
+                                                -(ShadowWidth * 0.5f * pCar->GetMatrix().GetRight().y), Darkness, 0, 0,
+                                                0, 4.5f, false, 1.0f, NULL, false);
                     }
                 }
             }

@@ -1546,8 +1546,12 @@ void CFileLoader::LoadPickup(const char *pLine)
         CVector vecSetPos(x, y, z);
         int32 iModeID = -1;
 
+        // unconfirmed: the original's first case goes to the default (its lookup table's holes hold the last case's
+        // 371: SimplifyCFG removes that case and moves the last one into its slot); its value is a guess
         switch (type)
         {
+        case 0:
+            break;
         case 4:
             iModeID = 331;
             break;
@@ -1854,7 +1858,12 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
 
     while (size > 8)
     {
-        memcpy(&tag, pBuffer, sizeof(ColTag));
+        // FAKEMATCH (#2025): the original copies the tag with one 64-bit load (arm64 keeps it in x27 and takes the size as
+        // `(tag - (24 << 32)) >> 32`), and its `tag` has no DWARF location: `&tag` escapes the first SROA and the
+        // copy only becomes an i64 load/store in InstCombine. The builtin memcpy is split by that SROA into two
+        // 32-bit loads; `(*memcpy)` is a library call until InstCombine. What the original wrote is unknown (any
+        // use of &tag that is gone after inlining, such as an empty helper, would do the same)
+        (*memcpy)(&tag, pBuffer, sizeof(ColTag));
         pBuffer += sizeof(ColTag);
 
         switch (*(uint32 *)tag.tag)

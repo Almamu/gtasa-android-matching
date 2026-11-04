@@ -58,9 +58,14 @@ public:
         x = x < 119 ? x : 119;
         y = y > 0 ? y : 0;
         y = y < 119 ? y : 119;
-        return ms_aSectors[y * 120 + x];
+        return ms_aSectors[x + y * 120];
     }
-    static CRepeatSector &GetRepeatSector(int32 x, int32 y) { return ms_aRepeatSectors[(y & 15) * 16 + (x & 15)]; }
+    static CRepeatSector &GetRepeatSector(int32 x, int32 y)
+    {
+        x = x & 15;
+        y = y & 15;
+        return ms_aRepeatSectors[x + y * 16];
+    }
     static CPtrListSingleLink &GetLodPtrList(int32 x, int32 y) { return ms_aLodPtrLists[y * 30 + x]; }
     static CPtrListDoubleLink &GetMovingEntityPtrList();
     static CPtrListDoubleLink &GetObjectsWithControlCodePtrList();
