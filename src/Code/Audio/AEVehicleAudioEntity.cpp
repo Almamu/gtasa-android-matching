@@ -1859,10 +1859,14 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
     float fVol;
     Bool8 bBackwards;
 
-    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree). A dead
-    // read of the slot before the call gives that without the local the DWARF doesn't have: EarlyCSE reuses its load
-    // for the call's argument before the compare is deleted, and the load takes the call's row. What the original's
-    // read was (an assertion that evaluates its condition?) is unknown
+    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
+    // evaluates ARM call arguments left to right (only the MS ABI reverses them), so an earlier read of the slot was
+    // reused for the argument. The pre-inline EarlyCSE does it: it keeps this load (its compare still uses it) as an
+    // available load, deletes the dead compare, then CSEs the argument's load onto it; the load takes the call's row.
+    // Works: any value computed from the slot and discarded (`!= -1`, `!x`, a `&&` range check). Doesn't: `(void)x;`
+    // (no load), an empty inline function's argument (the call clobbers at that point; once inlined the load is dead
+    // first), `?:` or an empty `if` (SimplifyCFG drops them before EarlyCSE). So probably an assertion macro that
+    // evaluates its condition in release builds; its spelling is unknown
     (void)(m_DummySlot != -1);
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;
@@ -5671,10 +5675,14 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
     static float s_VolumeSprintIncrease = 0.0f;
     float FreqShift, LeanAngle;
 
-    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree). A dead
-    // read of the slot before the call gives that without the local the DWARF doesn't have: EarlyCSE reuses its load
-    // for the call's argument before the compare is deleted, and the load takes the call's row. What the original's
-    // read was (an assertion that evaluates its condition?) is unknown
+    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
+    // evaluates ARM call arguments left to right (only the MS ABI reverses them), so an earlier read of the slot was
+    // reused for the argument. The pre-inline EarlyCSE does it: it keeps this load (its compare still uses it) as an
+    // available load, deletes the dead compare, then CSEs the argument's load onto it; the load takes the call's row.
+    // Works: any value computed from the slot and discarded (`!= -1`, `!x`, a `&&` range check). Doesn't: `(void)x;`
+    // (no load), an empty inline function's argument (the call clobbers at that point; once inlined the load is dead
+    // first), `?:` or an empty `if` (SimplifyCFG drops them before EarlyCSE). So probably an assertion macro that
+    // evaluates its condition in release builds; its spelling is unknown
     (void)(m_DummySlot != -1);
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;

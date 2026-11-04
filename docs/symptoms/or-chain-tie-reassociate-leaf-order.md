@@ -15,3 +15,10 @@ Its stable sort by rank keeps D before B when they tie, and they do when the ope
 direct leaf, `A || (B | (C | D))`, gives the original's bytes, but then the branch takes the condition's first column
 (a FAKEMATCH). Look for a source where B's compare ranks above D's. Moving D's block before C's in the frontend IR fixes
 the order but not the layout (the merged block can't fold into B any more).
+
+**Trace (2026-11-04):** the tie is structural: `getRank` is 1 + the highest operand rank, and only loads and calls
+get position-based ranks (`BuildRankMap`), so two compares against the same GEP always tie; only a load placed after
+the GEP's (one EarlyCSE can't merge) would break it. Trees that give `[B, D, C]`: `or(B, or(C, D))`,
+`or(or(C, D), B)`, `or(or(B, D), C)`, `or(C, or(B, D))`; the `||` order A, B, D, C builds the third but changes the
+layout (if-converted `cmp; cmpls`). `A || B | (C || D)` (one `|`) also matches both builds, with the same line-table
+objection.

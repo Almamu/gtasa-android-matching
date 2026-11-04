@@ -515,10 +515,14 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
     if (pPed2->m_PedSpeechAudioEntity.IsSpeechDisabled())
         return false;
 
-    // FAKEMATCH (#891): every ret of the original carries line 890 column 34, inside this block: a conditional branch
-    // whose two sides only become the same `return false` once the dead store to RelativePosition (the DWARF's local
-    // with no location) is gone, which SimplifyCFG then folds into an early ret that the other returns share (so the
-    // reservation's failures branch back to it). What the original tested and stored here is invented.
+    // The original's shape, its contents undecidable (#891): every ret of the original carries line 890 column 34, a
+    // conditional branch inside this block. SimplifyCFG's SimplifyCondBranchToTwoReturns (from SimplifyReturn, in the
+    // SimplifyCFG after TailCallElim) makes that ret: once the then-side is empty it is merged into the return block,
+    // leaving `br %c, %cleanup, %cleanup`, and the new `ret` takes the branch's location. The then-side must empty only
+    // after inlining (dead code through an inline helper; an empty block folds before inlining: 608 bytes), and the
+    // return block must be pure by then (RelativePosition's lifetime markers gone). Any such dead computation under
+    // any test gives the same code on armv7 and arm64, so what the original tested and computed here is unknown.
+    // Column 34 is the test's first `&&`/`||` (a chain's surviving branch keeps its first operator's column).
     if (s_bPedConversationHappening)
     {
         if (s_pConversationPed1 == pPed1 && s_pConversationPed2 == pPed2)
