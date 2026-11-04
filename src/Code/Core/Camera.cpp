@@ -6190,9 +6190,8 @@ void CCam::Process_Cam_TwoPlayer()
         else if (StickBetaOffset < -128.0f)
             StickBetaOffset = -128.0f;
 
-        StickBetaOffset = StickBetaOffset *
-                          (CMaths::Abs(StickBetaOffset) * (AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS)) *
-                          ((FOV / 80.0f) * (1.0f / 14.0f));
+        StickBetaOffset = AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickBetaOffset) * StickBetaOffset *
+                          ((1.0f / 14.0f) * (FOV / 80.0f));
 
         if (StickBetaOffset > 0.01f)
             TestBeta += 0.15f;
@@ -14305,8 +14304,10 @@ bool CCam::Process_DW_PlaneCam3(bool bCheckValid)
 
 bool CCam::IsTimeToExitThisDWCineyCamMode(int32 camId, CVector *pSrc, CVector *pDst, float t, bool bLineOfSightCheck)
 {
-    // camId: 20 (heli chase) to 28 (plane cam 3), not the CCam mode (DWARF: the inlined copies' camId ends as 0..8)
-    camId -= 20;
+    // camId: 20 (heli chase) to 28 (plane cam 3), not the CCam mode (DWARF: the inlined copies' camId ends as 0..8).
+    // The subtraction is unsigned: arm64 subtracts in 32 bits and sign-extends the result (a signed one would have nsw
+    // and be widened first); how the original spells the unsigned 20 is unconfirmed
+    camId -= 20u;
 
     if (gbExitCam[camId])
         return true;
