@@ -81,7 +81,7 @@ void *_rwSListGetNewEntries(RwSList *sList, RwInt32 count, RwUInt32 hint)
         }
 
         sList->listElements = newElements;
-        sList->numElementsAlloced += count + (sList->numElementsAlloced / 4);
+        sList->numElementsAlloced = sList->numElementsAlloced + count + (sList->numElementsAlloced / 4);
     }
 
     entry = &sList->listElements[sList->numElementsFilled * sList->entrySize];

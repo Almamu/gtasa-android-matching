@@ -15,9 +15,9 @@
     { \
         const RwInt32 matrixIn1Flags = rwMatrixGetFlags(_src1), matrixIn2Flags = rwMatrixGetFlags(_src2), \
                       identityOptimization = 0; \
-        RWMATRIXGLOBAL(multMatrix)((_dst), (_src1), (_src2)); \
         { \
             const RwInt32 matrixFlags = matrixIn2Flags & matrixIn1Flags; \
+            RWMATRIXGLOBAL(multMatrix)((_dst), (_src1), (_src2)); \
             rwMatrixSetFlags((_dst), matrixFlags); \
         } \
     }
@@ -300,9 +300,7 @@ static const RwMatrix *MatrixQueryRotate(const RwMatrix *matrix, RwV3d *unitAxis
         MatrixQueryRotateDegenerateUnitAxis(matrix, unitAxis);
     }
 
-    mISubMat.pos.x = ((RwReal)0);
-    mISubMat.pos.y = ((RwReal)0);
-    mISubMat.pos.z = ((RwReal)0);
+    mISubMat.pos.x = mISubMat.pos.y = mISubMat.pos.z = ((RwReal)0);
     mISubMat.right.x = ((RwReal)1) - matrix->right.x;
     mISubMat.right.y = ((RwReal)0) - matrix->right.y;
     mISubMat.right.z = ((RwReal)0) - matrix->right.z;
@@ -327,12 +325,7 @@ static const RwMatrix *MatrixQueryRotate(const RwMatrix *matrix, RwV3d *unitAxis
 
 RwBool _rwMatrixSetMultFn(rwMatrixMultFn multMat)
 {
-    if (!multMat)
-    {
-        multMat = MatrixMultiply;
-    }
-
-    RWMATRIXGLOBAL(multMatrix) = multMat;
+    RWMATRIXGLOBAL(multMatrix) = multMat == NULL ? MatrixMultiply : multMat;
 
     return TRUE;
 }
@@ -587,7 +580,7 @@ RwMatrix *RwMatrixRotateOneMinusCosineSine(RwMatrix *matrix, const RwV3d *unitAx
 RwMatrix *RwMatrixRotate(RwMatrix *matrix, const RwV3d *axis, RwReal angle, RwOpCombineType combineOp)
 {
     RwV3d unitAxis;
-    RwReal oneMinusCosVal, sinVal;
+    RwReal sinVal, oneMinusCosVal;
     RwReal radians;
     RwReal recip;
 
@@ -602,9 +595,8 @@ RwMatrix *RwMatrixRotate(RwMatrix *matrix, const RwV3d *axis, RwReal angle, RwOp
     unitAxis.y = recip * axis->y;
     unitAxis.z = recip * axis->z;
 
-    oneMinusCosVal = (RwReal)cos(radians);
     sinVal = (RwReal)sin(radians);
-    oneMinusCosVal = ((RwReal)1) - oneMinusCosVal;
+    oneMinusCosVal = ((RwReal)1) - (RwReal)cos(radians);
 
     RwMatrixRotateOneMinusCosineSine(matrix, &unitAxis, oneMinusCosVal, sinVal, combineOp);
 
@@ -613,7 +605,7 @@ RwMatrix *RwMatrixRotate(RwMatrix *matrix, const RwV3d *axis, RwReal angle, RwOp
 
 RwMatrix *RwMatrixInvert(RwMatrix *dst, const RwMatrix *src)
 {
-    if (RWMATRIXGLOBAL(matrixOptimizations) & rwMatrixGetFlags(src) & rwMATRIXINTERNALIDENTITY)
+    if (rwMatrixGetFlags(src) & RWMATRIXGLOBAL(matrixOptimizations) & rwMATRIXINTERNALIDENTITY)
     {
         RwMatrixCopy(dst, src);
         return dst;

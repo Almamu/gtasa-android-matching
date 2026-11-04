@@ -495,7 +495,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
     }
 
     case rwRENDERSTATEVERTEXALPHAENABLE:
-        if (param)
+        if ((RwBool)(RwInt32)(u_native)param)
         {
             if (!RenderState.alphaBlendingOn)
             {
@@ -539,7 +539,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
         if (RenderState.srcBlend != blendFunc)
         {
             RenderState.srcBlend = blendFunc;
-            EMU_QUEUE2(rqBlendFunc, unsigned int, SrcBlendModes[RenderState.srcBlend], unsigned int,
+            EMU_QUEUE2(rqBlendFunc, unsigned int, SrcBlendModes[blendFunc], unsigned int,
                        DstBlendModes[RenderState.destBlend]);
         }
         break;
@@ -576,7 +576,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
         {
             RenderState.depthTestOn = (RwBool)(RwInt32)(u_native)param;
 
-            if (RenderState.depthTestOn)
+            if (param)
             {
                 EMU_QUEUE1(rqDepthFunc, unsigned int, RDF_LEqual);
             }

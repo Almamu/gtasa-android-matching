@@ -53,8 +53,12 @@ static RwInt32 CharsetProcessString(const RwChar *string, RwUInt32 length, RtCha
     {
         if (string[i] != space[0])
         {
-            if ((x + (RwInt32)i * desc.width + desc.width > 0) && (y + desc.height > 0) && (y < rasHeight) &&
-                (x + (RwInt32)i * desc.width < rasWidth))
+            rectQuad.x = x + (RwInt32)i * desc.width;
+            rectQuad.y = y;
+            rectQuad.w = rectQuad.x + desc.width;
+            rectQuad.h = y + desc.height;
+
+            if ((rectQuad.y < rasHeight) && (rectQuad.h > 0) && (rectQuad.x < rasWidth) && (rectQuad.w > 0))
             {
                 index = string[i] - ' ';
 
@@ -64,11 +68,6 @@ static RwInt32 CharsetProcessString(const RwChar *string, RwUInt32 length, RtCha
                 rectUV.y = j * desc.height_internal;
                 rectUV.w = rectUV.x + desc.width;
                 rectUV.h = rectUV.y + desc.height;
-
-                rectQuad.x = x + (RwInt32)i * desc.width;
-                rectQuad.y = y;
-                rectQuad.w = x + (RwInt32)i * desc.width + desc.width;
-                rectQuad.h = y + desc.height;
 
                 if (rectQuad.y < 0)
                 {
@@ -88,7 +87,7 @@ static RwInt32 CharsetProcessString(const RwChar *string, RwUInt32 length, RtCha
                     rectQuad.x = 0;
                 }
 
-                if (rectQuad.w >= rasWidth)
+                if (rectQuad.w > (rasWidth - 1))
                 {
                     rectQuad.w = rasWidth - 1;
                     rectUV.w = rectUV.x + (rectQuad.w - rectQuad.x);
@@ -153,17 +152,20 @@ static RtCharset *CharsetPrintNoSubRaster(RtCharset *charSet, const RwChar *stri
         RwIm2DVertex *vertices;
         RwImVertexIndex *indices;
 
-        vertices = (RwIm2DVertex *)RwMalloc(sizeof(RwIm2DVertex) * 4 * numChars, 0);
-        indices = (RwImVertexIndex *)RwMalloc(sizeof(RwImVertexIndex) * 6 * numChars, 0);
+        vertices = (RwIm2DVertex *)RwMalloc(sizeof(RwIm2DVertex) * (4 * numChars), 0);
+        indices = (RwImVertexIndex *)RwMalloc(sizeof(RwImVertexIndex) * (6 * numChars), 0);
 
         if (!vertices || !indices)
         {
+            RwUInt32 i;
+
             if (vertices)
                 RwFree(vertices);
             if (indices)
                 RwFree(indices);
 
-            RWERROR((E_RW_NOMEM, (sizeof(RwIm2DVertex) * 4 + sizeof(RwImVertexIndex) * 6) * numChars));
+            i = sizeof(RwIm2DVertex) * (4 * numChars) + sizeof(RwImVertexIndex) * (6 * numChars);
+            RWERROR((E_RW_NOMEM, i));
             return NULL;
         }
 
@@ -293,7 +295,15 @@ RtCharset *RtCharsetPrintBuffered(RtCharset *charSet, const RwChar *string, RwIn
 
         while ((length = strlen(string)) != 0)
         {
-            if (length >= rtCHARSETBUFFERSIZE - _rtgBuffer.numChars)
+            if (length < rtCHARSETBUFFERSIZE - _rtgBuffer.numChars)
+            {
+                _rtgBuffer.numChars +=
+                    CharsetProcessString(string, length, charSet, x, y, &_rtgBuffer.vertices[_rtgBuffer.numChars * 4],
+                                         &_rtgBuffer.indices[_rtgBuffer.numChars * 6],
+                                         (RwImVertexIndex)(_rtgBuffer.numChars * 4), hideSpaces);
+                break;
+            }
+            else
             {
                 length = rtCHARSETBUFFERSIZE - _rtgBuffer.numChars;
 
@@ -307,14 +317,6 @@ RtCharset *RtCharsetPrintBuffered(RtCharset *charSet, const RwChar *string, RwIn
                 _rtgBuffer.charSet = charSet;
                 x += desc.width * length;
                 string += length;
-            }
-            else
-            {
-                _rtgBuffer.numChars +=
-                    CharsetProcessString(string, length, charSet, x, y, &_rtgBuffer.vertices[_rtgBuffer.numChars * 4],
-                                         &_rtgBuffer.indices[_rtgBuffer.numChars * 6],
-                                         (RwImVertexIndex)(_rtgBuffer.numChars * 4), hideSpaces);
-                break;
             }
         }
 

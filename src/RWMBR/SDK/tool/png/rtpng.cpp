@@ -20,7 +20,11 @@ extern "C"
 
     struct png_struct_def
     {
+#if defined(__aarch64__)
+        png_byte pad[0x140];
+#else
         png_byte pad[0x120];
+#endif
         png_voidp io_ptr;
     };
     typedef struct png_struct_def png_struct;
@@ -111,6 +115,21 @@ extern "C"
 #define PNG_FILLER_AFTER 1
 #define PNG_INFO_PLTE 0x0008U
 #define PNG_INFO_tRNS 0x0010U
+
+// FAKEMATCH: the failure paths. armv7's image = NULL gives its shared RwStreamClose and arm64's returns give its
+// separate one (the phi's constant is copied at the end of each failure block there); the same source should give
+// both, and spelling image = NULL before the calls doesn't.
+#if defined(__aarch64__)
+#define RTPNGFAIL() return NULL
+#define RTPNGFAILCLOSE(_stream) \
+    { \
+        RwStreamClose((_stream), NULL); \
+        return NULL; \
+    }
+#else
+#define RTPNGFAIL() image = NULL
+#define RTPNGFAILCLOSE(_stream) image = NULL
+#endif
 
 typedef union RwUnionStream RwUnionStream;
 
@@ -205,27 +224,27 @@ RwImage *RtPNGImageWrite(RwImage *image, const RwChar *imageName)
             if (!png_ptr)
             {
                 RwStreamClose(stream, NULL);
-                image = NULL;
+                RTPNGFAIL();
             }
             else if (!(info_ptr = png_create_info_struct(png_ptr)))
             {
                 RwStreamClose(stream, NULL);
                 png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                image = NULL;
+                RTPNGFAIL();
             }
             else if (setjmp(png_jmpbuf(png_ptr)))
             {
                 RwStreamClose(stream, NULL);
                 png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                image = NULL;
+                RTPNGFAIL();
             }
             else
             {
                 png_set_write_fn(png_ptr, stream, PNGWrite, PNGFlush);
 
+                depth = image->depth;
                 width = image->width;
                 height = image->height;
-                depth = image->depth;
 
                 switch (depth)
                 {
@@ -276,21 +295,21 @@ RwImage *RtPNGImageWrite(RwImage *image, const RwChar *imageName)
 
                 png_set_packing(png_ptr);
 
-                imageStride = image->stride;
                 imagePixels = image->cpPixels;
+                imageStride = image->stride;
 
-                rowPointers = (png_bytepp)PNGMalloc(NULL, height * sizeof(png_bytep));
+                i = height * sizeof(png_bytep);
+                rowPointers = (png_bytepp)PNGMalloc(NULL, i);
                 if (!rowPointers)
                 {
                     png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                    image = NULL;
+                    RTPNGFAILCLOSE(stream);
                 }
                 else
                 {
                     for (i = 0; i < (RwInt32)height; i++)
                     {
-                        rowPointers[i] = imagePixels;
-                        imagePixels += imageStride;
+                        rowPointers[i] = imagePixels + i * imageStride;
                     }
 
                     png_write_image(png_ptr, rowPointers);
@@ -346,13 +365,13 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
             if (!png_ptr)
             {
                 RwStreamClose(unqualified_stream, NULL);
-                image = NULL;
+                RTPNGFAIL();
             }
             else if (!(info_ptr = png_create_info_struct(png_ptr)))
             {
                 RwStreamClose(unqualified_stream, NULL);
                 png_destroy_read_struct((png_structpp)&png_ptr, NULL, NULL);
-                image = NULL;
+                RTPNGFAIL();
             }
             else if (setjmp(png_jmpbuf(png_ptr)))
             {
@@ -369,7 +388,7 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                 png_ptr = NULL;
                 info_ptr = NULL;
 
-                image = NULL;
+                RTPNGFAIL();
             }
             else
             {
@@ -427,28 +446,26 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                         imageStride = image->stride;
                         imagePixels = image->cpPixels;
 
-                        rowPointers = (png_bytepp)PNGMalloc(NULL, height.VolatileUInt32 * sizeof(png_bytep));
+                        i = height.VolatileUInt32 * sizeof(png_bytep);
+                        rowPointers = (png_bytepp)PNGMalloc(NULL, i);
                         if (!rowPointers)
                         {
                             RwImageFreePixels(image);
                             RwImageDestroy(image);
-                            image = NULL;
+                            RTPNGFAILCLOSE(unqualified_stream);
                         }
                         else
                         {
                             for (i = 0; i < (RwInt32)height.VolatileUInt32; i++)
                             {
-                                rowPointers[i] = imagePixels;
-                                imagePixels += imageStride;
+                                rowPointers[i] = imagePixels + i * imageStride;
                             }
 
                             if ((depth == 4 || depth == 8) && imagePallette)
                             {
                                 for (i = 0; i < (1 << depth); i++)
                                 {
-                                    imagePallette[i].red = (RwUInt8)i;
-                                    imagePallette[i].green = (RwUInt8)i;
-                                    imagePallette[i].blue = (RwUInt8)i;
+                                    imagePallette[i].red = imagePallette[i].green = imagePallette[i].blue = (RwUInt8)i;
                                     imagePallette[i].alpha = 0xff;
                                 }
 
@@ -498,7 +515,7 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                     else
                     {
                         RwImageDestroy(image);
-                        image = NULL;
+                        RTPNGFAILCLOSE(unqualified_stream);
                     }
                 }
 

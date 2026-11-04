@@ -173,10 +173,10 @@ public:
     }
     void Translate3D(float x, float y, float z)
     {
-        f14 = f14 + (f11 * x + f12 * y + f13 * z);
-        f24 = f24 + (f21 * x + f22 * y + f23 * z);
-        f34 = f34 + (f31 * x + f32 * y + f33 * z);
-        f44 = f44 + (f41 * x + f42 * y + f43 * z);
+        f14 = f11 * x + f12 * y + f13 * z + f14;
+        f24 = f21 * x + f22 * y + f23 * z + f24;
+        f34 = f31 * x + f32 * y + f33 * z + f34;
+        f44 = f41 * x + f42 * y + f43 * z + f44;
         dirty = true;
     }
 };

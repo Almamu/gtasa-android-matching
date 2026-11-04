@@ -202,12 +202,12 @@ RwImage *RwImageCreate(RwInt32 width, RwInt32 height, RwInt32 depth)
         return NULL;
     }
 
-    image->cpPixels = NULL;
-    image->palette = NULL;
-    image->flags = 0;
     image->width = width;
     image->height = height;
     image->depth = depth;
+    image->cpPixels = NULL;
+    image->palette = NULL;
+    image->flags = 0;
 
     _rwPluginRegistryInitObject(&imageTKList, image);
 
@@ -298,11 +298,11 @@ RwImage *RwImageResize(RwImage *image, RwInt32 width, RwInt32 height)
         RwUInt32 totalSize;
         const RwBool imagePalette = (image->depth == 4) || (image->depth == 8);
 
-        stride = ((width * ((image->depth + 7) >> 3)) + 3) & ~3;
-        pixelsSize = stride * height;
-
         {
             const RwUInt32 paletteSize = imagePalette ? (sizeof(RwRGBA) << image->depth) : 0;
+
+            stride = ((width * ((image->depth + 7) >> 3)) + 3) & ~3;
+            pixelsSize = stride * height;
 
             totalSize = pixelsSize + paletteSize;
 
@@ -336,9 +336,9 @@ RwImage *RwImageResize(RwImage *image, RwInt32 width, RwInt32 height)
 
         RwFree(image->cpPixels);
 
-        image->stride = stride;
         image->cpPixels = cpNewPixels;
         image->palette = newPalette;
+        image->stride = stride;
     }
 
     image->width = width;
@@ -478,7 +478,9 @@ RwImage *RwImageApplyMask(RwImage *image, const RwImage *mask)
 
                 for (j = 0; j < image->width; j++)
                 {
-                    dstRGB[j].alpha = rpPal[srcInd[j]].alpha;
+                    dstRGB->alpha = rpPal[*srcInd].alpha;
+                    srcInd++;
+                    dstRGB++;
                 }
 
                 break;
@@ -489,7 +491,9 @@ RwImage *RwImageApplyMask(RwImage *image, const RwImage *mask)
 
                 for (j = 0; j < image->width; j++)
                 {
-                    dstRGB[j].alpha = srcRGB[j].alpha;
+                    dstRGB->alpha = srcRGB->alpha;
+                    srcRGB++;
+                    dstRGB++;
                 }
 
                 break;
@@ -561,7 +565,7 @@ static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 ex
 
     if (_rwpathisabsolute(filename) || !pathElement || !pathElement[0])
     {
-        pathsize = rwstrlen(filename) + extraBytes;
+        pathsize = (RwInt32)rwstrlen(filename) + extraBytes;
 
         fullname = (RwChar *)ImageGetScratchMem(pathsize);
         if (!fullname)
@@ -591,7 +595,7 @@ static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 ex
             nextPathElement = NULL;
         }
 
-        pathsize = pathElementLength + extraBytes + rwstrlen(filename);
+        pathsize = (RwInt32)rwstrlen(filename) + pathElementLength + extraBytes;
 
         fullname = (RwChar *)ImageGetScratchMem(pathsize);
         if (!fullname)
@@ -635,23 +639,14 @@ RwImage *RwImageRead(const RwChar *imageName)
     const RwChar *testSeparator;
     const RwChar *extender;
 
-    lastSeparator = rwstrrchr(imageName, ':');
-    if (!lastSeparator)
-    {
-        lastSeparator = imageName;
-    }
+    testSeparator = rwstrrchr(imageName, ':');
+    lastSeparator = testSeparator ? testSeparator : imageName;
 
     testSeparator = rwstrrchr(lastSeparator, '/');
-    if (testSeparator)
-    {
-        lastSeparator = testSeparator;
-    }
+    lastSeparator = testSeparator ? testSeparator : lastSeparator;
 
     testSeparator = rwstrrchr(lastSeparator, '\\');
-    if (testSeparator)
-    {
-        lastSeparator = testSeparator;
-    }
+    lastSeparator = testSeparator ? testSeparator : lastSeparator;
 
     extender = rwstrrchr(lastSeparator, '.');
     if (extender)
@@ -686,22 +681,26 @@ RwImage *RwImageRead(const RwChar *imageName)
 
 static RwChar *ImageDetermineExtender(RwChar *pathname, void *data)
 {
-    RwInt32 length = rwstrlen(pathname);
-    rwImageFormat *imageFormat = RWIMAGEGLOBAL(imageFormats);
+    RwChar **extender = (RwChar **)data;
+    rwImageFormat *imageFormat;
+    RwChar *extPos;
+
+    extPos = pathname + rwstrlen(pathname);
+    imageFormat = RWIMAGEGLOBAL(imageFormats);
 
     while (imageFormat)
     {
-        rwstrcpy(&pathname[length], imageFormat->lcExtension);
+        rwstrcpy(extPos, imageFormat->lcExtension);
         if (RwFexist(pathname))
         {
-            *(RwChar **)data = imageFormat->lcExtension;
+            *extender = imageFormat->lcExtension;
             return NULL;
         }
 
-        rwstrcpy(&pathname[length], imageFormat->ucExtension);
+        rwstrcpy(extPos, imageFormat->ucExtension);
         if (RwFexist(pathname))
         {
-            *(RwChar **)data = imageFormat->ucExtension;
+            *extender = imageFormat->ucExtension;
             return NULL;
         }
 
@@ -873,7 +872,7 @@ static RwBool ImageStraightCopy(RwImage *ipDestin, const RwImage *ipSource)
 
     if (ipDestin->palette && ipSource->palette && (ipDestin->depth <= 8))
     {
-        memcpy(ipDestin->palette, ipSource->palette, sizeof(RwRGBA) << ipDestin->depth);
+        memcpy(ipDestin->palette, ipSource->palette, (1 << ipDestin->depth) * sizeof(RwRGBA));
     }
 
     nSpanLength = ((ipDestin->depth + 7) >> 3) * ipDestin->width;
@@ -995,11 +994,12 @@ RwInt32 RwImageStreamGetSize(const RwImage *image)
 {
     RwInt32 size;
 
-    size = sizeof(_rwImage) + rwCHUNKHEADERSIZE + (image->height * image->stride);
+    size = image->height * image->stride;
     if (image->depth <= 8)
     {
-        size += sizeof(RwRGBA) << image->depth;
+        size += (1 << image->depth) * sizeof(RwRGBA);
     }
+    size += sizeof(_rwImage) + rwCHUNKHEADERSIZE;
 
     return size;
 }
@@ -1048,7 +1048,7 @@ RwImage *RwImageStreamRead(RwStream *stream)
 
     if (image->depth <= 8)
     {
-        RwStreamRead(stream, image->palette, sizeof(RwRGBA) << image->depth);
+        RwStreamRead(stream, image->palette, (1 << image->depth) * sizeof(RwRGBA));
     }
 
     return image;
@@ -1079,7 +1079,7 @@ const RwImage *RwImageStreamWrite(const RwImage *image, RwStream *stream)
 
     if (image->depth <= 8)
     {
-        RwStreamWrite(stream, image->palette, sizeof(RwRGBA) << image->depth);
+        RwStreamWrite(stream, image->palette, (1 << image->depth) * sizeof(RwRGBA));
     }
 
     return image;
