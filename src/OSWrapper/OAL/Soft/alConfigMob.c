@@ -71,7 +71,7 @@ void MOB_FreeALConfig(void)
 int MOB_ConfigGetEnumByName(const char *blockName, const char *keyName)
 {
     const int arrayLength = sizeof(g_ex_configPairs) / sizeof(g_ex_configPairs[0]);
-    const char *blockSearchName = blockName ? blockName : "root";
+    const char *blockSearchName = blockName == NULL ? "root" : blockName;
     int i;
 
     for (i = 0; i < arrayLength; i++)

@@ -279,8 +279,9 @@ What else it took:
 | The pieces have the original objects' section counts | ld names a veneer `e843419@<bfd id>_<section id>_<offset>`: the owner's bfd number (object order + 2) and the global number of the input section (every section ld has read so far, from `0x10`). So the sum of the objects' section counts before each veneer's object is fixed, discarded COMDAT copies included. `plan_counts` estimates each object's count (the highest mapping symbol number gives the sections with contents, discarded ones included: they're the missing numbers, each with a group; then the empty ones: `.text`, `.debug_loc`, `.debug_ranges`, `.note.GNU-stack`, `.bss`) and corrects it at each of the 27 veneers; pieces are padded with empty `.note.GNU-stack` sections (ld drops them from the output). A C unit with commons also gets ld's `COMMON` section. Two veneers sit in COMDAT sections (`MobileMenu.o`, `Events.o`): their sections are placed at the index the veneer gives |
 | Calls through the PLT and GOT loads need relocations, data pointers too | `R_AARCH64_CALL26`/`JUMP26` for `bl`/`b` into the PLT (entry `i` is `.rela.plt`'s `i`th symbol), `R_AARCH64_ADR_GOT_PAGE` and `LD64_GOT_LO12_NC` for an `adrp` to a GOT page and its load (the post-RA scheduler moves the load up to ~30 instructions down), `R_AARCH64_ABS64` for `.rela.dyn`'s `RELATIVE` (against the piece's section) and `ABS64` (against the symbol) |
 | `DisabledEffects` is a common after the libraries | As on armv7: the only defined symbol with version index 0, so its common comes after `libOpenAL64.so` on the link line (`late_commons.o`); the APK's library is fine (its `.bss` alignment, 16, is the original's) |
-| Constant pools and string literals are mergeable sections again | ld merged clang's `.rodata.cst4/8/16` and `.rodata.str1.1` in place: each object keeps the entries no earlier object had. As plain `.rodata` the relink is identical too, but a unit built from source would keep its copies. `_constant_pools` cuts them out of the pieces' `.rodata`: runs of entries the code loads whole into a SIMD&FP register (one size; never inside named data) by entry size and alignment (floats and doubles aligned to their size, small arrays copied with one load to 4; an entry goes to the first class that doesn't have it yet), and sections of non-empty ASCII strings that the code or a pointer in data each uses. A string section whose first string was merged away as another's suffix starts where that string does. Sections whose strings would merge (one a suffix of another) stay plain. Where the extra sections don't fit an object's count, it goes without (3 objects) |
-| A mapping symbol that pointed into an earlier object's merged copy stays there | It's written relative to one of the piece's plain `.rodata` sections (or an empty one, which ld puts right after the previous object's), never a mergeable one (ld would map it through the merge) |
+| Constant pools and string literals are mergeable sections again | ld merged clang's `.rodata.cst4/8/16` and `.rodata.str1.1` in place: each object keeps the entries no earlier object had. As plain `.rodata` the relink is identical too, but a unit built from source would keep its copies. `_constant_pools` cuts them out of the pieces' `.rodata`: runs of entries the code loads whole into a SIMD&FP register (one size) by entry size and alignment (floats and doubles aligned to their size, small arrays copied with one load to 4; an entry goes to the first class that doesn't have it yet), a file's own named constants of 4, 8, 16 or 32 bytes next to a pool or at either end of a section (LLVM's `getKindForGlobal` puts `unnamed_addr` constants of those sizes in the same sections; in the middle of plain arrays they stay plain), short plain runs next to a pool whose values no pool has, and sections of ASCII strings. An unreferenced string doesn't disqualify a section, since clang folds `strcpy(x, "Gift")` into immediates and keeps the literal, unless it's under 2 characters, a NUL-split array's tail. A string section whose first string was merged away as another's suffix starts where that string does. Sections whose strings would merge (one a suffix of another) stay plain. Where the extra sections don't fit an object's count, it goes without, in one piece (`plain_sections`) |
+| A mergeable entry belongs to the first object that has it | A mergeable section whose first entry an earlier object had has a mapping symbol pointing back there, out of link order, so it gets no ownership point and looks like the end of the object before. `_foreign_tails` gives what ends an object's `.rodata`, which its own code doesn't touch and a later object's does, to that later object, entry by entry or literal by literal. A pool or literal in the wrong piece fails twice: the unit before loses bytes, the owner adds them |
+| A mapping symbol that pointed into an earlier object's merged copy stays there | It's written relative to one of the piece's plain `.rodata` sections. With only mergeable ones, the entry goes back at the end of the piece's section of its class, as the original had it: ld drops it again and maps the symbol through the merge (`merged_entry`), with no extra section. Failing that, an empty section, which ld puts right after the previous object's |
 
 ## The arm64 build
 
@@ -294,8 +295,13 @@ What else it took:
   linked from source; `make report-arm64` counts them whole, and linked, when the build is identical.
 - `tools/graft.py` grafts AArch64 objects too: the compiled object's code, data, `.eh_frame` and symbols; the
   piece's debug sections, `.comment` and `FILE` symbol; the locals sorted by name (as LLVM writes them); and the
-  piece's section count (padded; a compiled object with more sections than the original's is reported, and its
-  veneers' names will differ). Its mapping symbols are renamed after the original's: LLVM numbers them in emission
+  piece's section count (padded; a compiled object with more gives up COMDAT copies the original's object doesn't
+  have, which ld discards anyway, with their unwind entries; if it still has more it's reported, and its veneers'
+  names will differ). COMDAT data sections take the piece's names (`.data.rel.ro._ZTV1A` becomes `.data.rel.ro`): ld
+  makes one section per input section name with dynamic relocations (`.rela.data.rel.ro._ZTV1A`, in the dynamic
+  object, while reading the object), each takes the next section number, and a name the piece doesn't have moves
+  every later section's, so every later veneer's name, and with those names their hash order in the stub section.
+  Its mapping symbols are renamed after the original's: LLVM numbers them in emission
   order, discarded COMDAT copies included, so a unit that doesn't emit an inline function the original did (and ld
   discarded) numbers the rest differently. Within each output section the kept sections' symbols, in number
   order, take the original's names in number order (armv7's graft renames its mapping symbols after the original's
@@ -308,6 +314,12 @@ What else it took:
 - First run: **288 of the 711 compiled units link from source** and the build is identical. Of the 423 others, 155
   have code of another size (everything after them moves), 64 differ only in `.text`, and most of the rest in
   `.rodata` (constants or strings the split still writes as plain `.rodata`, or that the unit emits differently).
+  Most of those were the split's and graft's (2026-11-04, `docs/journal/2026-11-04-1551-arm64-link-only.md`).
+- When a unit whose functions all match doesn't link, compare the link with the original section by section (not
+  just funcdiff, which ignores bytes the linker fills in). `.text .symtab .strtab` with a few bytes around `0x344564`
+  of `.text`: veneer names, a section number off. An `adrp`/`add` pair at another address, in several units with the
+  same `add`: a string's tail merge host is in a piece as plain `.rodata`. `.dynsym .text .rodata .eh_frame_hdr
+  .eh_frame`: `.rodata`'s size changed, a mergeable entry in the wrong piece or not mergeable there.
 
 ## Next
 
