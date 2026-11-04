@@ -1860,7 +1860,8 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
     Bool8 bBackwards;
 
     // FAKEMATCH (#731): the original loads m_DummyEngineBank before m_DummySlot for this call; only reading the slot
-    // first (a local the DWARF doesn't have) gives that order
+    // first (a local the DWARF doesn't have) gives that order. arm64 agrees (the natural form loads
+    // the slot first there too): the original's IR loads the slot first
     Int16 DummySlot = m_DummySlot;
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, DummySlot))
         return;
@@ -5670,7 +5671,8 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
     float FreqShift, LeanAngle;
 
     // FAKEMATCH (#731): the original loads m_DummyEngineBank before m_DummySlot for this call; only reading the slot
-    // first (a local the DWARF doesn't have) gives that order
+    // first (a local the DWARF doesn't have) gives that order. arm64 agrees (the natural form loads
+    // the slot first there too): the original's IR loads the slot first
     Int16 DummySlot = m_DummySlot;
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, DummySlot))
         return;

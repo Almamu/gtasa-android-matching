@@ -44,6 +44,12 @@ public:
     // after the second strd instead of between the mesh gate and the flags. These stores all go to one object (the
     // AudioEngine global), so the DAG unchains them (docs/symptoms/store-order-from-unchained-stores.md) and their
     // order is the scheduler's: look for a difference in the stores before them (the other members' constructors)
+    // Found (2026-11-04): arm64 tells the orders apart. With the line grouping kept, the 24 orders with the time first on
+    // line 65 and the crane before the envelope phase on line 67 match arm64's _GLOBAL__sub_I_AudioEngine.cpp, and this
+    // order doesn't (4 bytes longer). All 24 give the same armv7 code, the crane store out of place. In the IR of
+    // `time, mesh gate, volume / flags / frequency, crane, envelope`, all 40320 orders of the eight stores miss armv7
+    // (the use-list directives left as emitted)
+    // (docs/symptoms/arm64-confirms-natural-store-order.md)
     CAEScriptAudioEntity()
     {
         m_nMeshGateTriggerCount = 0;
