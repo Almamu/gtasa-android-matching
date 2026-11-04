@@ -43,6 +43,12 @@ uint8 *FxMemoryPool_c::GetMem(int32 numBytes, int32 alignment)
     if (rem > 0)
         m_currByte += alignment - rem;
 
+    // The line table has this sum on its own line (123, between the alignment and pMem) on both architectures, and
+    // arm64's code keeps that order: a check whose body compiles to nothing in this build (unconfirmed what it held).
+    if (m_currByte + numBytes > m_size)
+    {
+    }
+
     uint8 *pMem = &m_pMem[m_currByte];
     m_currByte += numBytes;
 
