@@ -6,7 +6,8 @@
 The AArch64 counterpart of tools/split.py (docs/source-layout.md#the-arm64-relink). The arm64 original keeps more
 than armv7's: every object's own FILE symbol (its source, as the compiler was given it) and LLVM's numbered mapping
 symbols ($x.N, $d.N) at the start of every section it had contents in, debug sections included. So each object's
-input sections, and its slice of every debug section, can be read off its local symbols. The pieces hold:
+input sections, and its slice of every debug section, can be read off its local symbols (but a .data that starts with
+a fill has its first mapping symbol further in: _unmarked_starts). The pieces hold:
 
 - their bytes, split into the original's input sections ($x.N in .text; $d.N in the data sections; .bss from its
   variables, which don't all have a mapping symbol), with the instruction ld moved into a Cortex-A53 erratum 843419
@@ -240,6 +241,8 @@ class Model:
                 for a, o, _ in self.marks.get(name, ()):
                     if isinstance(o, int) and (a not in first or o < first[a]):
                         first[a] = o
+                if name == ".data":
+                    self._unmarked_starts(sec, first)
                 pts = sorted(first.items())
             if name == ".bss":
                 pts = self._commons(pts)
@@ -301,11 +304,25 @@ class Model:
             for s in syms:
                 if s.shndx == bss.index and s.type in (0, 1):
                     add(s.value, o)
-        self.cu_vars = {}
-        for o, addrs in self._cu_variables().items():
+        self.cu_vars = self._cu_variables()
+        for o, addrs in self.cu_vars.items():
             for a in addrs:
                 add(a, o)
         return sorted(pts.items())
+
+    def _unmarked_starts(self, sec, first):
+        """An input section can start before its first mapping symbol: a variable that's all one byte value is
+        emitted as a fill, which doesn't make one (VehicleModelInfo.o's .data starts with ms_compsToUse, {-1, -1}, and
+        its $d.16 is 4 bytes in). Such a variable is in its compile unit's DWARF and not in the one of the object
+        whose mark is before it. Adds those starts to `first` ({address: owner})."""
+        marks = sorted(first.items())
+        for (pa, po), (a, o) in zip(marks, marks[1:]):
+            if o != po:
+                before = set(self.cu_vars.get(po, ()))
+                hidden = [v for v in self.cu_vars.get(o, ()) if pa < v < a and sec.addr <= v and v not in before]
+                if hidden:
+                    del first[a]
+                    first[min(hidden)] = o
 
     def _commons(self, pts):
         """C tentative definitions (common symbols) end .bss: ld gives each object a COMMON block after every .bss
