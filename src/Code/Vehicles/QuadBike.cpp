@@ -94,16 +94,19 @@ void CQuadBike::ProcessControl()
 
         fSpeedMultY = TurnResistance.y * (1.0f / (1.0f + m_vecTurnSpeedTemp.y * m_vecTurnSpeedTemp.y));
 
-        float fTempTurnForceX =
-            m_vecTurnSpeedTemp.x * CMaths::Pow(fSpeedMultX, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.x;
-        float fTempTurnForceY =
-            m_vecTurnSpeedTemp.y * CMaths::Pow(fSpeedMultY, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.y;
+        fSpeedMultX = CMaths::Pow(fSpeedMultX, CTimer::GetTimeStep());
+        fSpeedMultY = CMaths::Pow(fSpeedMultY, CTimer::GetTimeStep());
 
-        TurnResistance = fTempTurnForceY * GetMatrix().GetUp() * m_fTurnMass;
-        ApplyTurnForce(-TurnResistance, GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM));
+        float fTempTurnForceX = m_vecTurnSpeedTemp.x * fSpeedMultX - m_vecTurnSpeedTemp.x;
+        float fTempTurnForceY = m_vecTurnSpeedTemp.y * fSpeedMultY - m_vecTurnSpeedTemp.y;
 
-        TurnResistance = fTempTurnForceX * GetMatrix().GetUp() * m_fTurnMass;
-        ApplyTurnForce(TurnResistance, GetMatrix().GetForward() + Multiply3x3(GetMatrix(), m_vecCOM));
+        TurnResistance = -1.0f * GetMatrix().GetUp() * fTempTurnForceY * m_fTurnMass;
+        CVector TurnOffset = GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM);
+        ApplyTurnForce(TurnResistance, TurnOffset);
+
+        TurnResistance = GetMatrix().GetUp() * fTempTurnForceX * m_fTurnMass;
+        TurnOffset = GetMatrix().GetForward() + Multiply3x3(GetMatrix(), m_vecCOM);
+        ApplyTurnForce(TurnResistance, TurnOffset);
     }
 
     CAutomobile::ProcessControl();

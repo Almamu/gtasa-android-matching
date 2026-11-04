@@ -2809,7 +2809,7 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
     if (posPlayer.y >= minY && posPlayer.y <= maxY)
         case2 = 1;
 
-    if (case1 + case2 + case3 == 3)
+    if (case2 + case1 + case3 == 3)
     {
         gbPlayerIsInsideWaterFog = true;
     }
@@ -2835,7 +2835,7 @@ void CWaterLevel::RenderWaterFog()
 
     Int32 volumeDensity;
 
-    volumeDensity = m_WaterFogDensity * CWeather::WaterFogFXControl;
+    volumeDensity = CWeather::WaterFogFXControl * m_WaterFogDensity;
 
     if (volumeDensity == 0)
     {

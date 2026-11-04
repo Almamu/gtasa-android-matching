@@ -20,3 +20,7 @@ so exact ties like this one are decided by rounding.
 branches (`!prof` 20:12, 12:20 and 1:1 on each, codegen only): in `CRunningScript::ProcessCommands1400To1499`'s case
 1456 (#1015) only case 1456's own branches flip it. The source that keeps the second term's operand in the first
 block (so all eight terms merge) isn't known yet.
+
+**Try:** corrected 2026-11-04: case 1456 didn't need all eight terms merged. The first test stays a 50/50 branch in the
+source that matches; the tie went the original's way once the enclosing `if` had its arms swapped
+(`inverted-if-decides-a-block-frequency-tie.md`). The mechanism above is still right, so try that first.

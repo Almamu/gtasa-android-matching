@@ -90,9 +90,7 @@ bool8 WaterCreature_c::Init(int32 id, CVector *pos, WaterCreature_c *pLeader, fl
     }
     else
     {
-        m_offsetPos.x = 0.0f;
-        m_offsetPos.y = 0.0f;
-        m_offsetPos.z = 0.0f;
+        m_offsetPos.x = m_offsetPos.y = m_offsetPos.z = 0.0f;
         m_pObject->SetPosition(*pos);
         m_targetHeading = CGeneral::GetRandomNumberInRange(-PI, PI);
         m_speed = CGeneral::GetRandomNumberInRange(creatureInfo.minSpeed, creatureInfo.maxSpeed);

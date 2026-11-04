@@ -29,6 +29,11 @@
 // `j++`). The parameter checks are written `pipeline && pipeline->locked && ...` (perm-tested).
 // PipelineCalcNumUniqueClusters matched with its declarations on the DWARF's lines (newAddress and lastAddress on
 // one line, then numUniqueClusters, then i, j).
+// arm64 (24/28): RxLockedPipeUnlock (the shared numNodes * numUniqueClusters, line 1767 column 34),
+// RxPipelineInsertDebugNode (the `after` index test's block layout: `b.hi` to the rest, then `b` to the exit),
+// _NodeClone (the size sum's order and `node` kept in x19, not spilled; the parts are rxP2ALIGNed, R and the
+// RxOutputSpec part possibly too, columns 499:13 and 502:14) and _NodeCreate (the outputs loop's counter is 64-bit in
+// the original, its base recomputed in the preheader) differ.
 #include "p2define.h"
 #include "bapipe.h"
 #include "../../plcore/baerr.h"
@@ -42,7 +47,7 @@ static P2MemoryLimits gMemoryLimits;
 
 void *StalacTiteAlloc(RwUInt32 size)
 {
-    size = (size + 3) & ~3;
+    size = (size + rxSTALACMASK) & ~rxSTALACMASK;
 
     gMemoryLimits.StalacTiteBase -= size;
 
@@ -59,7 +64,7 @@ void *StalacTiteAlloc(RwUInt32 size)
 
 void *StalacMiteAlloc(RwUInt32 size)
 {
-    size = (size + 3) & ~3;
+    size = (size + rxSTALACMASK) & ~rxSTALACMASK;
 
     gMemoryLimits.StalacMiteBase += size;
 
@@ -279,15 +284,15 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
         destnumcli++;
     }
 
-    size = sizeof(RxNodeDefinition) + ((strlen(source->name) + 4) & ~3) + destnumcli * sizeof(RxClusterRef) +
-           destnumcli * sizeof(RxClusterValidityReq);
+    size = sizeof(RxNodeDefinition) + rxP2ALIGN(strlen(source->name) + 1) + destnumcli * sizeof(RxClusterRef) +
+           rxP2ALIGN(destnumcli * sizeof(RxClusterValidityReq));
 
     size += source->io.numOutputs * sizeof(RxOutputSpec);
 
     for (i = 0; i < source->io.numOutputs; i++)
     {
-        size += destnumcli * sizeof(RxClusterValid);
-        size += (strlen(source->io.outputs[i].name) + 4) & ~3;
+        size += rxP2ALIGN(strlen(source->io.outputs[i].name) + 1);
+        size += rxP2ALIGN(destnumcli * sizeof(RxClusterValid));
     }
 
     block = (RwUInt8 *)RwMalloc(size, 0);
@@ -298,7 +303,7 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
         block += sizeof(RxNodeDefinition);
 
         result->name = (RwChar *)block;
-        block += (strlen(source->name) + 4) & ~3;
+        block += rxP2ALIGN(strlen(source->name) + 1);
         strcpy(result->name, source->name);
 
         result->nodeMethods = source->nodeMethods;
@@ -326,7 +331,7 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
         }
 
         result->io.inputRequirements = (RxClusterValidityReq *)block;
-        block += destnumcli * sizeof(RxClusterValidityReq);
+        block += rxP2ALIGN(destnumcli * sizeof(RxClusterValidityReq));
         memcpy(result->io.inputRequirements, source->io.inputRequirements,
                source->io.numClustersOfInterest * sizeof(RxClusterValidityReq));
 
@@ -344,11 +349,11 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
             RxOutputSpec *outputspec;
 
             result->io.outputs[i].name = (RwChar *)block;
-            block += (strlen(source->io.outputs[i].name) + 4) & ~3;
+            block += rxP2ALIGN(strlen(source->io.outputs[i].name) + 1);
             strcpy(result->io.outputs[i].name, source->io.outputs[i].name);
 
             result->io.outputs[i].outputClusters = (RxClusterValid *)block;
-            block += destnumcli * sizeof(RxClusterValid);
+            block += rxP2ALIGN(destnumcli * sizeof(RxClusterValid));
             memcpy(result->io.outputs[i].outputClusters, source->io.outputs[i].outputClusters,
                    source->io.numClustersOfInterest * sizeof(RxClusterValid));
 
@@ -434,8 +439,8 @@ static RwBool _NodeCreate(RxPipeline *pipeline, RxPipelineNode *node, RxNodeDefi
     outputs = (RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)];
     outputs += pipeline->numNodes * RXNODEMAXOUTPUTS;
 
-    node->numOutputs = n;
     node->outputs = outputs;
+    node->numOutputs = n;
 
     for (n = 0; n < node->numOutputs; n++)
     {
@@ -587,12 +592,13 @@ static RwUInt32 PipelineNode2Index(RxPipeline *pipeline, RxPipelineNode *node)
 {
     RwUInt32 nodeIndex = node - pipeline->nodes;
 
-    if (nodeIndex >= pipeline->numNodes)
+    // The index must give the node back (arm64 keeps that test, line 947; armv7's 32-bit arithmetic folds it away)
+    if (&pipeline->nodes[nodeIndex] == node && nodeIndex < pipeline->numNodes)
     {
-        return (RwUInt32)-1;
+        return nodeIndex;
     }
 
-    return nodeIndex;
+    return (RwUInt32)-1;
 }
 
 static RxPipeline *PipelineUnlockTopSort(RxPipeline *pipeline)
@@ -665,11 +671,12 @@ RwUInt32 *RxPipelineNodeFindOutputByName(RxPipelineNode *node, const RwChar *out
     {
         int n;
         int numouts = node->nodeDef->io.numOutputs;
-        RxOutputSpec *out = node->nodeDef->io.outputs;
+        RxOutputSpec *out;
 
-        for (n = 0; n < numouts; n++)
+        // `out` is set and stepped by the loop (line 1153:45, and 1154's increments: arm64's 32-bit counter)
+        for (n = 0, out = node->nodeDef->io.outputs; n < numouts; n++, out++)
         {
-            if (!rwstrcmp(out[n].name, outputname))
+            if (!rwstrcmp(out->name, outputname))
             {
                 return &node->outputs[n];
             }

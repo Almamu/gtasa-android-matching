@@ -229,7 +229,7 @@ void CWeaponEffects::Render()
                         triPts[1].y = triPts[2].y + fTempPedSin * 15.0f + fTempPedCos * 7.5f;
                         CSprite::RenderOneXLUSprite_Triangle(triPts[2].x, triPts[2].y, triPts[0].x, triPts[0].y,
                                                              triPts[1].x, triPts[1].y, 2.5f, 0, 0, 0, 255, 1.0f, 255);
-                        triPts[2].x += fTempPedCos * 1.5;
+                        triPts[2].x = triPts[2].x + fTempPedCos * 1.5;
                         triPts[2].y += fTempPedSin * TEST_EXTRA_TRI_SIZE;
                         triPts[0].x = triPts[2].x + (fTempPedCos * 15.0f + fTempPedSin * 7.5f) * 0.8f;
                         triPts[0].y = triPts[2].y + (fTempPedSin * 15.0f - fTempPedCos * 7.5f) * 0.8f;
@@ -377,8 +377,8 @@ void CWeaponEffects::Render()
                     ScaleY *= Mult;
                 }
                 Int32 TimeAlreadyTriggered = CTimer::GetTimeInMilliseconds() - TimeEntityFound;
-                float SizeMult = CMaths::Max(3.0f - TimeAlreadyTriggered / 512.0f, 1.0f);
-                Int32 Alpha = TimeAlreadyTriggered < 744 ? 70 + TimeAlreadyTriggered / 4 : 255;
+                float SizeMult = MAX(3.0f - TimeAlreadyTriggered / 512.0f, 1.0f);
+                Int32 Alpha = MIN(255, 70 + TimeAlreadyTriggered / 4);
                 CSprite::RenderOneXLUSprite_Rotate_Aspect(
                     ScreenCoords.x, ScreenCoords.y, ScreenCoords.z, SizeMult * ScaleX, SizeMult * ScaleY, Alpha, 0, 0,
                     Alpha, 0.01f, (CTimer::GetTimeInMilliseconds() % 1024) * (TWOPI / 1024.0f), 255);
