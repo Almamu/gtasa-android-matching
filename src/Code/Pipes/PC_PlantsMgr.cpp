@@ -145,11 +145,10 @@ bool8 CPlantMgr::Update(const CVector &cameraPos)
     bending = CalculateWindBending();
     CGrassRenderer::SetGlobalWindBending(bending);
 
-    nUpdateEntCache++;
-    if (nUpdateEntCache & 31)
-        _ColEntityCache_Update(cameraPos, true);
-    else
+    if (!(++nUpdateEntCache & 31))
         _ColEntityCache_Update(cameraPos, false);
+    else
+        _ColEntityCache_Update(cameraPos, true);
     const int32 iTriProcessSkipMask = nLocTriSkipCounter++ & 7;
     _UpdateLocTris(cameraPos, iTriProcessSkipMask);
 
@@ -158,7 +157,6 @@ bool8 CPlantMgr::Update(const CVector &cameraPos)
 
 void CPlantMgr::UpdateAmbientColor()
 {
-    uint16 ambientColorRed, ambientColorGreen, ambientColorBlue;
     CVector vecAmbientColor;
 
     vecAmbientColor.x = CTimeCycle::GetAmbientRed();
@@ -166,15 +164,15 @@ void CPlantMgr::UpdateAmbientColor()
     vecAmbientColor.z = CTimeCycle::GetAmbientBlue();
     vecAmbientColor *= 2.5f;
 
-    ambientColorRed = vecAmbientColor.x * 255.0f;
-    ambientColorGreen = vecAmbientColor.y * 255.0f;
-    ambientColorBlue = vecAmbientColor.z * 255.0f;
+    uint16 ambientColorRed = (uint16)(vecAmbientColor.x * 255.0f) + 64;
+    uint16 ambientColorGreen = (uint16)(vecAmbientColor.y * 255.0f) + 64;
+    uint16 ambientColorBlue = (uint16)(vecAmbientColor.z * 255.0f) + 64;
 
-    if ((ambientColorRed += 64) > 255)
+    if (ambientColorRed > 255)
         ambientColorRed = 255;
-    if ((ambientColorGreen += 64) > 255)
+    if (ambientColorGreen > 255)
         ambientColorGreen = 255;
-    if ((ambientColorBlue += 64) > 255)
+    if (ambientColorBlue > 255)
         ambientColorBlue = 255;
 
     m_AmbientColor.red = ambientColorRed;
@@ -189,18 +187,17 @@ float CPlantMgr::CalculateWindBending()
 
     if (CWeather::Wind < 0.5f)
     {
-        bending = CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) * (6.28f / 4096.0f));
         if (CWeather::Wind < 0.2f)
-            bending *= 0.005f;
+            bending = 0.005f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) * (6.28f / 4096.0f));
         else
-            bending *= 0.008f;
+            bending = 0.008f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) * (6.28f / 4096.0f));
     }
     else
     {
-        uint32 TabelEntry65536 = (RandomSeed + CTimer::GetTimeInMilliseconds() * 8) & 0xFFFF;
+        uint32 TabelEntry65536 = ((CTimer::GetTimeInMilliseconds() * 8 + RandomSeed) & 0xFFFF);
         uint32 TabelEntry16 = TabelEntry65536 >> 12;
         float Inter = (TabelEntry65536 & 4095) / 4096.0f;
-        float WindValue = WindTabel[TabelEntry16] * (1.0f - Inter) + 1.0f + WindTabel[(TabelEntry16 + 1) & 15] * Inter;
+        float WindValue = 1.0f + (1.0f - Inter) * WindTabel[TabelEntry16] + Inter * WindTabel[(TabelEntry16 + 1) & 15];
         bending = WindValue * 0.015f * CWeather::Wind;
     }
 

@@ -1101,23 +1101,26 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical)
 
 CRealTimeShadow *CRealTimeShadowManager::GetRealTimeShadow(CPhysical *pPhysical)
 {
-    bool8 isPlayer = pPhysical->GetIsTypePed() && ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
-    bool8 shadowsAllowed = m_initialised;
     CRealTimeShadow *pRealTimeShadow = NULL;
+    bool8 shadowsAllowed = true;
 
-    if (!shadowsAllowed)
-        return NULL;
+    bool8 isPlayer = false;
+    if (pPhysical->GetIsTypePed())
+        isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-    if (isPlayer)
+    if (m_initialised && shadowsAllowed)
     {
-        pRealTimeShadow = m_pRealTimeShadows[0];
-    }
-    else
-    {
-        for (int32 i = 1; i < 40; i++)
+        if (isPlayer)
         {
-            if (m_pRealTimeShadows[i]->m_pPhysical == NULL)
-                pRealTimeShadow = m_pRealTimeShadows[i];
+            pRealTimeShadow = m_pRealTimeShadows[0];
+        }
+        else
+        {
+            for (int32 i = 1; i < 40; i++)
+            {
+                if (m_pRealTimeShadows[i]->m_pPhysical == NULL)
+                    pRealTimeShadow = m_pRealTimeShadows[i];
+            }
         }
     }
 

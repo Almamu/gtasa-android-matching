@@ -97,12 +97,12 @@ float FxInterpInfoFloat_c::GetVal(int32 attribId, float t, float dt)
 
         if (timeThis == t)
         {
-            count += (timeThis - time1) * (val1 + (m_keys[attribId][i] - val1) * 0.5f);
+            count += (val1 + (m_keys[attribId][i] - val1) * 0.5f) * (timeThis - time1);
             break;
         }
         else if (timeThis < t)
         {
-            count += (timeThis - time1) * (val1 + (m_keys[attribId][i] - val1) * 0.5f);
+            count += (val1 + (m_keys[attribId][i] - val1) * 0.5f) * (timeThis - time1);
             val1 = m_keys[attribId][i];
             time1 = timeThis;
         }
@@ -110,7 +110,7 @@ float FxInterpInfoFloat_c::GetVal(int32 attribId, float t, float dt)
         {
             float d = (t - timeLast) / (timeThis - timeLast);
             float val2 = m_keys[attribId][i - 1] + d * (m_keys[attribId][i] - m_keys[attribId][i - 1]);
-            count += (t - time1) * (val1 + (val2 - val1) * 0.5f);
+            count += (val1 + (val2 - val1) * 0.5f) * (t - time1);
             break;
         }
     }

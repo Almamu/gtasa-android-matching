@@ -474,11 +474,11 @@ void SwapColors(RpAtomic *at)
     uint32 *dayColors = (uint32 *)geom->preLitLum;
 
     if (nightColors && dayColors)
-        for (uint32 i = 0; i < geom->numVertices; i++)
+        for (uint32 i = 0; i < geom->numVertices; i++, dayColors++, nightColors++)
         {
-            uint32 cur = dayColors[i];
-            dayColors[i] = nightColors[i];
-            nightColors[i] = cur;
+            uint32 cur = *dayColors;
+            *dayColors = *nightColors;
+            *nightColors = cur;
         }
 }
 
