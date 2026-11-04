@@ -86,7 +86,7 @@ CPhysical::CPhysical()
     // m_fDamageImpulseMagnitude (lines 126-129 of the original, which the line table leaves empty): its load ends
     // MemCpyOpt's run of zero stores there, so the damage fields' memset starts after the vectors' memset call and
     // their address isn't kept across it. Which statement the original has there is unknown; this flag is moved here
-    // from the group below (the flag word's final store covers it on both builds).
+    // from the group below (the flag word's final store covers it on both builds). Cleanup: #2009
     m_nPhysicalFlags.bUsesCollisionRecords = false;
 
     m_fDamageImpulseMagnitude = 0.0f;
