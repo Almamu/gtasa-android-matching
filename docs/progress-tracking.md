@@ -148,8 +148,9 @@ functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binari
   targets, GOT slots), also masks a B or BL that leaves the function with no relocation (a call to a local function,
   resolved by the assembler, whose offset moves with the sizes of the functions in between; its target isn't
   checked), and puts back the 27 instructions ld moved into Cortex-A53 erratum veneers
-  ([binaries.md](binaries.md#code-size-arm64)). `non_matching` stays 0, and `config/nonmatching.csv` and the `wip/`
-  drafts (armv7's) aren't used. With no arm64 objects, everything is unmatched, and the report is still written.
+  ([binaries.md](binaries.md#code-size-arm64)). A function its object has but with other bytes is `non_matching`,
+  whatever its size: decompiled, not there yet (the site's partially matched). `config/nonmatching.csv` and the
+  `wip/` drafts (armv7's) aren't used. With no arm64 objects, everything is unmatched, and the report is still written.
 - **`make report-arm64` compiles first**: it runs `make -k compile ARCH=arm64` (every unit with a source, into
   `build/arm64/cc`; with all cores unless make already runs in parallel), then the arm64 build and compare, then the
   report. A unit that doesn't compile is only warned about, and its functions count as unmatched. It doesn't depend
