@@ -333,10 +333,16 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             // on the NumNeighbours line. The line table has no row for this assignment (the loop's first row, 427, is
             // the region test) and a free line between the DistanceAlongRoad and aNodesFoundSoFar lines at the end, so
             // the original most likely wrote `CurrentNode = NewNode;` there: with that and the region test first, arm64
-            // matches (2928 bytes, either order) but armv7 is 12 bytes long. SROA splits CurrentNode into i16
-            // region/index phis and the index stays a phi of lshrs; the original computes lshr(phi) after the test
-            // with no line (an InstCombine fold of a phi of lshrs leaves line 0, unconfirmed); this order gives that code
-            // with the lshr on this load's line (#819).
+            // matches (2928 bytes, either order) but armv7 is 12 bytes long. Trace (#819): the post-inline SROA splits
+            // CurrentNode into region [0,2) and index [2,4) slices (the IsEmpty/GetRegion loads and SetEmpty's store
+            // are i16 slices). The first InstCombine after it folds the region phi to an i32 phi, but the index phi of
+            // `lshr X, 16`s stays: InstCombiner::visitPHINode/FoldPHIArgOpIntoPHI (InstCombinePHI.cpp:891, 526) need
+            // every incoming lshr to have one use, and the latch's is EarlyCSE's merged copy of the extract of the
+            // inlined FindNodePointer(NewNode)'s by-value argument, which also feeds pNewNode's GEP. IR edit confirmed:
+            // one i32 phi with `lshr phi, 16` in the header (no line, as PHIArgMergedDebugLoc gives) and CurrentNode's
+            // whole copies taken from that phi gives 2924/2924. So the original's latch lshr had one use at that
+            // InstCombine; no source found. This order gets the same code from GVN's PRE of the loop-top load instead,
+            // with the lshr on this load's line.
             pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
