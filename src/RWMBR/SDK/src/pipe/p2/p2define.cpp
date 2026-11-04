@@ -29,11 +29,13 @@
 // `j++`). The parameter checks are written `pipeline && pipeline->locked && ...` (perm-tested).
 // PipelineCalcNumUniqueClusters matched with its declarations on the DWARF's lines (newAddress and lastAddress on
 // one line, then numUniqueClusters, then i, j).
-// arm64 (24/28): RxLockedPipeUnlock (the shared numNodes * numUniqueClusters, line 1767 column 34),
-// RxPipelineInsertDebugNode (the `after` index test's block layout: `b.hi` to the rest, then `b` to the exit),
-// _NodeClone (the size sum's order and `node` kept in x19, not spilled; the parts are rxP2ALIGNed, R and the
-// RxOutputSpec part possibly too, columns 499:13 and 502:14) and _NodeCreate (the outputs loop's counter is 64-bit in
-// the original, its base recomputed in the preheader) differ.
+// arm64 (26/28): RxPipelineInsertDebugNode and _NodeClone differ. RxPipelineInsertDebugNode: only the `after` index
+// test's `b.ls` / `b` against the original's `b.hi` / `b`. A branch weight favouring the rest of the function on that
+// IR branch gives the original's bytes (machine block placement puts the likelier target first), so something in the
+// source leaves that edge likelier or the block out of fallthrough at ISel; which spelling is unknown.
+// _NodeClone: the size sum's order and `node` kept in x19, not spilled. The original adds the 0x78 last and shifts
+// destnumcli in 32 bits (`lsl w9, w27, #4`, the name and cluster parts masked with a 32-bit ~7, the requirements part
+// with a 64-bit one); no order of the five terms gave both builds. _NodeCreate's outputs loop walks the pointer.
 #include "p2define.h"
 #include "bapipe.h"
 #include "../../plcore/baerr.h"
@@ -444,7 +446,7 @@ static RwBool _NodeCreate(RxPipeline *pipeline, RxPipelineNode *node, RxNodeDefi
 
     for (n = 0; n < node->numOutputs; n++)
     {
-        outputs[n] = (RwUInt32)-1;
+        *outputs++ = (RwUInt32)-1;
     }
 
     topSortData = (RxPipelineNodeTopSortData *)((RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)] +
@@ -833,18 +835,19 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             // (docs/decompiling.md §4.9, tools/m2rorder.py). The initialiser takes it off the quick path but leaves a
             // constant 0 in its location list that the original lacks (numUniqueClusters = 0 or topSortBlockSize = 0
             // work the same way, with the same kind of trace). arm64 can't judge it: its code is the same with and
-            // without the initialiser (1760 bytes against 1756; what's left there is that the original shares `numNodes
-            // * numUniqueClusters` between the inlined CalcUnlockPersistentMemSize and the last term below, the shared
-            // mul on line 1767 column 34, while ours computes it twice).
+            // without the initialiser. The two numNodes * numUniqueClusters terms stay apart so that the multiply has
+            // two users before Reassociate, which factors them and shares it with the inlined
+            // CalcUnlockPersistentMemSize on arm64.
+            depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
             topSortBlockSize =
                 RXPIPELINEGLOBAL(maxNodesPerPipe) *
                 (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
 
-            depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
             depChaseBlockSize += CalcNodesOutputsCompactedMemSize(pipeline);
             depChaseBlockSize += pipeline->numNodes * sizeof(rxReq);
-            depChaseBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters) +
-                                 pipeline->numNodes * numUniqueClusters * (sizeof(RwReqEntry) + sizeof(RwScopeTrace));
+            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * sizeof(RwReqEntry);
+            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * sizeof(RwScopeTrace);
+            depChaseBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
 
             unlockStartBlockSize = topSortBlockSize;
             if (depChaseBlockSize > unlockStartBlockSize)

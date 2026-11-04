@@ -156,15 +156,14 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
         }
         else
         {
-            RwInt16 *compressedUVs = (RwInt16 *)malloc(geometry->numVertices * 2 * sizeof(RwInt16));
+            RwInt16 *compressedUVs = (RwInt16 *)malloc(geometry->numVertices * sizeof(RwInt16) * 2);
             RwInt16 *outUV = compressedUVs;
             RwTexCoords *curUV = geometry->texCoords[0];
 
             for (int i = 0; i < geometry->numVertices; i++)
             {
-                outUV[0] = _rpGeometryNativeCompressTexCoord(curUV->u);
-                outUV[1] = _rpGeometryNativeCompressTexCoord(curUV->v);
-                outUV += 2;
+                *outUV++ = _rpGeometryNativeCompressTexCoord(curUV->u);
+                *outUV++ = _rpGeometryNativeCompressTexCoord(curUV->v);
                 curUV++;
             }
 
@@ -174,8 +173,8 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
 
     if (geometry->flags & rpGEOMETRYNORMALS)
     {
-        const int compressedSize = 4;
-        RwInt8 *compressedNormals = (RwInt8 *)malloc(geometry->numVertices * compressedSize);
+        const int compressedSize = geometry->numVertices * sizeof(RwUInt32);
+        RwInt8 *compressedNormals = (RwInt8 *)malloc(compressedSize);
         RwInt8 *outNormal = compressedNormals;
         RwV3d *curNormal = geometry->morphTarget[0].normals;
 
@@ -185,11 +184,11 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
             outNormal[1] = _rpGeometryNativeCompressNormal(curNormal->y);
             outNormal[2] = _rpGeometryNativeCompressNormal(curNormal->z);
             outNormal[3] = 0;
-            outNormal += compressedSize;
+            outNormal += 4;
             curNormal++;
         }
 
-        RegisterStream(VAT_Normal, 3, VAF_Byte, true, compressedSize, compressedNormals, true);
+        RegisterStream(VAT_Normal, 3, VAF_Byte, true, 4, compressedNormals, true);
     }
 
     if (geometry->flags & rpGEOMETRYPRELIT)
@@ -226,7 +225,7 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
 
         if (_rpGeometryNeedsPreciseSkin(geometry, skin))
         {
-            RwUInt16 *compressedWeights = (RwUInt16 *)malloc(geometry->numVertices * 4 * sizeof(RwUInt16));
+            RwUInt16 *compressedWeights = (RwUInt16 *)malloc(geometry->numVertices * sizeof(RwUInt16) * 4);
             RwUInt16 *outWeights = compressedWeights;
 
             for (int i = 0; i < geometry->numVertices; i++)
@@ -243,7 +242,7 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
         }
         else
         {
-            RwUInt8 *compressedWeights = (RwUInt8 *)malloc(geometry->numVertices * 4);
+            RwUInt8 *compressedWeights = (RwUInt8 *)malloc(geometry->numVertices * sizeof(RwUInt8) * 4);
             RwUInt8 *outWeights = compressedWeights;
 
             for (int i = 0; i < geometry->numVertices; i++)
@@ -277,11 +276,12 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
 
         for (int i = 0; i < geometry->numVertices; i++)
         {
-            outIndices[0] = (RwUInt8)boneIndices[i];
-            outIndices[1] = (RwUInt8)(boneIndices[i] >> 8);
-            outIndices[2] = (RwUInt8)(boneIndices[i] >> 16);
-            outIndices[3] = (RwUInt8)(boneIndices[i] >> 24);
+            outIndices[0] = (RwUInt8)*boneIndices;
+            outIndices[1] = (RwUInt8)(*boneIndices >> 8);
+            outIndices[2] = (RwUInt8)(*boneIndices >> 16);
+            outIndices[3] = (RwUInt8)(*boneIndices >> 24);
             outIndices += 4;
+            boneIndices++;
         }
 
         RegisterStream(VAT_BoneIndices, 4, VAF_UByte, false, 4, compressedIndices, true);
