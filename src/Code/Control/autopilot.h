@@ -185,7 +185,7 @@ public:
         SlowingDownForCar = false;
         NumPathNodes = 0;
         pTargetEntity = NULL;
-        LastTimeNotStuck = LastTimeMoving = CTimer::GetTimeInMilliseconds();
+        LastTimeMoving = LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
         SlowingDownForPed = false;
         bAlwaysInFastLane = false;
         bAlwaysInSlowLane = false;
