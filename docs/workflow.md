@@ -70,6 +70,11 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   and its chunk is usually closed, so this is what keeps those functions visible. They're claimed, parked
   (`tools/release.py` lists the object's rows left) and listed by `tools/claims.py` like chunks; a pull request that
   makes one match removes its row and says `Part of #N`, or `Closes #N` when it removes the object's last row.
+- **arm64 issues** (label `arm64`, titled `Match on arm64: <chunk>`): one per chunk with a unit in
+  `config/nonmatching-arm64.csv`, opened by `tools/chunks.py --arm64 --create` (user decision, 2026-11-04). They're
+  claimed, parked and listed like chunks. A pull request removes the rows of the units that now link
+  (`tools/arm64link.py --write`), says `Part of #N`, or `Closes #N` when the issue's last unit links, and has to keep
+  both `make` and `make ARCH=arm64` identical.
 - **Keeping them current**: the maintainer runs `tools/claims.py` now and then. It lists the claimed chunk issues
   with their claimant and last activity (comments, and pull requests titled `#N: ...`), and flags the stale ones;
   `--stale` shows only those, to ask on. `--available` lists the open chunks and nonmatching issues nobody holds,
