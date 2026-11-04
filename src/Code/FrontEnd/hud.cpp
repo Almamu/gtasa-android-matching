@@ -980,7 +980,8 @@ void CHud::DrawSubtitles()
                                      CMaths::Max(RsGlobal.screenWidth / 640.0f * 40.0f,
                                                  RsGlobal.screenWidth * 0.0f + RsGlobal.screenWidth * 0.0f));
 
-                float fScale = (OS_SystemForm() == OSDF_Phone ? 1.02f : 0.85f) * (RsGlobal.screenHeight / 448.0f);
+                float fScale = OS_SystemForm() == OSDF_Phone ? RsGlobal.screenHeight / 448.0f * 1.02f
+                                                             : RsGlobal.screenHeight / 448.0f * 0.85f;
 
                 CFont::SetScale(fScale);
 
@@ -1012,7 +1013,7 @@ void CHud::DrawSubtitles()
             if (CTheScripts::bUseMessageFormatting)
             {
                 CFont::SetCentreSize(CTheScripts::MessageWidth * (RsGlobal.screenWidth / 640.0f));
-                CFont::PrintString(RsGlobal.screenWidth / 640.0f * CTheScripts::MessageCentre,
+                CFont::PrintString(CTheScripts::MessageCentre * (RsGlobal.screenWidth / 640.0f),
                                    RsGlobal.screenHeight + RsGlobal.screenHeight / 448.0f * -105.0f +
                                        RsGlobal.screenHeight / 448.0f * -2.0f,
                                    m_Message);

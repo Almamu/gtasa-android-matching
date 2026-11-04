@@ -1661,14 +1661,15 @@ void CDecisionSimple::MakeDecision(const int iTaskTypeToSeek, int16 &iTaskType, 
 bool CDecisionMakerTypes::m_bIsActive[20];
 UInt16 CDecisionMakerTypes::ScriptReferenceIndex[20];
 uint8 CDecisionMakerTypes::m_types[20];
-char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {"m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped",
-                                                           "m_steal.ped"};
-char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
-
 void CDecisionMakerTypes::LoadEventIndices()
 {
     LoadEventIndices(m_eventIndices, "PedEvent.txt");
 }
+
+// Defined after LoadEventIndices: the arm64 string pool has "PedEvent.txt" before these names.
+char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {"m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped",
+                                                           "m_steal.ped"};
+char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
 
 void CDecisionMakerTypes::MakeDecision(const CPed &ped, const int iEventType, const int iEventSourceType,
                                        const bool bInVehicle, const int iTaskToAvoid1, const int iTaskToAvoid2,

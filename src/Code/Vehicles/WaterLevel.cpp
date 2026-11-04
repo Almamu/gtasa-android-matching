@@ -754,9 +754,10 @@ bool CWaterLevel::TestQuadToGetWaterLevel(CWaterQuad *pQuad, float x, float y, f
 
         if (AlongX + AlongY > 1.0f)
         {
+            // each difference before its (1 - Along): arm64's columns put the subtraction at 44 and `1.0f - Along` at 90
             *pWaterZ = m_aVertices[pQuad->Index4].m_P.m_Z +
-                       (1.0f - AlongX) * (m_aVertices[pQuad->Index3].m_P.m_Z - m_aVertices[pQuad->Index4].m_P.m_Z) +
-                       (1.0f - AlongY) * (m_aVertices[pQuad->Index2].m_P.m_Z - m_aVertices[pQuad->Index4].m_P.m_Z);
+                       (m_aVertices[pQuad->Index3].m_P.m_Z - m_aVertices[pQuad->Index4].m_P.m_Z) * (1.0f - AlongX) +
+                       (m_aVertices[pQuad->Index2].m_P.m_Z - m_aVertices[pQuad->Index4].m_P.m_Z) * (1.0f - AlongY);
 
             if (pBigWaves)
             {
@@ -1368,22 +1369,14 @@ void CWaterLevel::ScanThroughBlocks()
 
     const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
     float farPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
-    RwV3d frustumPoints[5];
-    frustumPoints[0].x = -farPlane * pVw->x;
-    frustumPoints[0].y = farPlane * pVw->y;
-    frustumPoints[0].z = farPlane;
-    frustumPoints[1].x = farPlane * pVw->x;
-    frustumPoints[1].y = farPlane * pVw->y;
-    frustumPoints[1].z = farPlane;
-    frustumPoints[2].x = farPlane * pVw->x;
-    frustumPoints[2].y = -farPlane * pVw->y;
-    frustumPoints[2].z = farPlane;
-    frustumPoints[3].x = -farPlane * pVw->x;
-    frustumPoints[3].y = -farPlane * pVw->y;
-    frustumPoints[3].z = farPlane;
-    frustumPoints[4].x = 0.0f;
-    frustumPoints[4].y = 0.0f;
-    frustumPoints[4].z = 0.0f;
+    // An initialiser, one point per line (arm64's line table: lines 2493-2497, each point's stores at column 3, the
+    // products' columns 11 and 28 fit `{-pVw->x*farPlane, pVw->y*farPlane, farPlane},` two tabs in); `-pVw->x` is
+    // what arm64's single fnmul per product needs (a shared `-farPlane` stays an fneg)
+    RwV3d frustumPoints[5] = {{-pVw->x * farPlane, pVw->y * farPlane, farPlane},
+                              {pVw->x * farPlane, pVw->y * farPlane, farPlane},
+                              {pVw->x * farPlane, -pVw->y * farPlane, farPlane},
+                              {-pVw->x * farPlane, -pVw->y * farPlane, farPlane},
+                              {0.0f, 0.0f, 0.0f}};
 
     RwV2d FrustumPoints[5];
     RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
@@ -2460,14 +2453,16 @@ void CWaterLevel::RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D 
             RenderAndEmptyRenderBuffer();
         }
 
+        // (uint8) alphas: arm64 converts them with fcvtzs where armv7 has vcvt.u32 (the macro's own (RwUInt32) alone
+        // gives fcvtzu); uint8 or uint16 is unconfirmed (same code)
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 255, 255, 255,
-                            fAlphaA * aAlphaFade[nCurrentSlice]);
+                            (uint8)(fAlphaA * aAlphaFade[nCurrentSlice]));
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 255, 255, 255,
-                            fAlphaA * aAlphaFade[nCurrentSlice + 1]);
+                            (uint8)(fAlphaA * aAlphaFade[nCurrentSlice + 1]));
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], 255, 255, 255,
-                            fAlphaB * aAlphaFade[nCurrentSlice + 1]);
+                            (uint8)(fAlphaB * aAlphaFade[nCurrentSlice + 1]));
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], 255, 255, 255,
-                            fAlphaB * aAlphaFade[nCurrentSlice]);
+                            (uint8)(fAlphaB * aAlphaFade[nCurrentSlice]));
 
         fCurrentWakeFractionA = nCurrentSlice * 0.25f;
         fCurrentWakeFractionB = (nCurrentSlice + 1) * 0.25f;

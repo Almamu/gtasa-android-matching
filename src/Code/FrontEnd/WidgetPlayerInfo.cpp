@@ -357,7 +357,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
         CFont::SetScale(fTextScale);
     }
 
-    CFont::PrintString(RectWeapon.Width() * 0.5 + RectWeapon.left, RectWeapon.Height() * 0.9f + RectWeapon.bottom,
+    CFont::PrintString(RectWeapon.left + RectWeapon.Width() * 0.5, RectWeapon.bottom + RectWeapon.Height() * 0.9f,
                        gGxtString);
 }
 
