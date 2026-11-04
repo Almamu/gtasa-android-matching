@@ -99,10 +99,8 @@ public:
     void SetLinkPtr(CLink<CCollisionData *> *pLink);
     CLink<CCollisionData *> *GetLinkPtr();
     int32 GetNoOfColModelSections() { return m_useColModelSections ? m_modelSec[0] : 0; }
-    const CColModelSection &GetColModelSection(int32 i)
-    {
-        return ((const CColModelSection *)m_modelSec)[-1 - i];
-    }  // the sections are stored before the count
+    // the sections are stored before the count; pointer arithmetic (64-bit on arm64: the original's `mvn x`)
+    const CColModelSection &GetColModelSection(int32 i) { return *((const CColModelSection *)m_modelSec - (i + 1)); }
     int32 GetNoVectors() const;
     int32 GetNoShadVectors() const;
 };

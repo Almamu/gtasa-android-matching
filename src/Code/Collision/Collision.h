@@ -30,29 +30,30 @@ public:
     uint16 triId;  // 0x8
     uint16 sphId;  // 0xa
     uint16 boxId;  // 0xc
-    // inline (Collision.h lines 39-42 in the DWARF; no out-of-line copies)
+    // inline (Collision.h lines 39-42 in the DWARF; no out-of-line copies); arm64's line table stores the id or
+    // entity (column 39/43) before the type (column 52/60)
     bool AddNewEnt(CEntity *pNewEnt)
     {
-        type = 0;
         pEnt = pNewEnt;
+        type = 0;
         return true;
     }
     bool AddNewTri(int32 id)
     {
-        type = 1;
         triId = id;
+        type = 1;
         return true;
     }
     bool AddNewSph(int32 id)
     {
-        type = 2;
         sphId = id;
+        type = 2;
         return true;
     }
     bool AddNewBox(int32 id)
     {
-        type = 3;
         boxId = id;
+        type = 3;
         return true;
     }
 };
