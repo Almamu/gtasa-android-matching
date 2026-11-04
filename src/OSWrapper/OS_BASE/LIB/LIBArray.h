@@ -113,7 +113,9 @@ unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
 template <typename Type>
 void OSArray<Type>::Remove(unsigned int index)
 {
-    memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(Type));
+    // The source as `dataPtr + index + 1` (unconfirmed spelling): arm64's OALSource::UnqueueBuffers adds 8 to the first
+    // address rather than indexing with a 32-bit `index + 1`
+    memmove(&dataPtr[index], dataPtr + index + 1, (numEntries - 1 - index) * sizeof(Type));
     numEntries--;
 }
 
