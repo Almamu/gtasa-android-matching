@@ -318,14 +318,15 @@ void CHud::DrawCrossHairs()
     Int16 CameraMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
     eWeaponType WeaponType = pPlayerPed->GetWeapon()->m_eWeaponType;
 
-    if (CameraMode == 16)
+    if (CameraMode == CCam::MODE_1STPERSON)
     {
         if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == 520 ||
                                              FindPlayerVehicle(-1, false)->GetModelIndex() == 425))
             bOrig1stPersonMode = true;
     }
-    else if (CameraMode == 7 || CameraMode == 8 || CameraMode == 34 || CameraMode == 45 || CameraMode == 46 ||
-             CameraMode == 51)
+    else if (CameraMode == CCam::MODE_SNIPER || CameraMode == CCam::MODE_ROCKETLAUNCHER ||
+             CameraMode == CCam::MODE_M16_1STPERSON || CameraMode == CCam::MODE_HELICANNON_1STPERSON ||
+             CameraMode == CCam::MODE_CAMERA || CameraMode == CCam::MODE_ROCKETLAUNCHER_HS)
     {
         if (!pPlayerPed->GetWeapon()->IsTypeMelee())
             bOrig1stPersonMode = true;
@@ -333,7 +334,8 @@ void CHud::DrawCrossHairs()
 
     bool bExtraCrossHairMode = false;
 
-    if (CameraMode == 39 || CameraMode == 40 || CameraMode == 42 || CameraMode == 52)
+    if (CameraMode == CCam::MODE_SNIPER_RUNABOUT || CameraMode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT ||
+        CameraMode == CCam::MODE_M16_1STPERSON_RUNABOUT || CameraMode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS)
         bExtraCrossHairMode = true;
 
     bool bDoFreeAimTarget = false;
@@ -342,12 +344,13 @@ void CHud::DrawCrossHairs()
         (!pPlayerPed->GetPedIntelligence()->GetTaskUseGun() ||
          !pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->GetSkipAim()))
     {
-        if ((CameraMode == 53 || CameraMode == 55 || CameraMode == 65) && pPlayerPed->GetPedState() != 57 &&
-            pPlayerPed->GetPedState() != 59 &&
+        if ((CameraMode == CCam::MODE_AIMWEAPON || CameraMode == CCam::MODE_AIMWEAPON_FROMCAR ||
+             CameraMode == CCam::MODE_AIMWEAPON_ATTACHED) &&
+            pPlayerPed->GetPedState() != PED_CARJACK && pPlayerPed->GetPedState() != PED_ENTER_CAR &&
             ((WeaponType >= WEAPONTYPE_FLAMETHROWER && WeaponType <= WEAPONTYPE_MINIGUN) ||
              (WeaponType >= WEAPONTYPE_PISTOL && WeaponType <= WEAPONTYPE_COUNTRYRIFLE)))
         {
-            bExtraCrossHairMode = CameraMode != 53 || !TheCamera.m_uiTransitionState;
+            bExtraCrossHairMode = CameraMode != CCam::MODE_AIMWEAPON || !TheCamera.m_uiTransitionState;
         }
     }
 
@@ -359,7 +362,8 @@ void CHud::DrawCrossHairs()
         RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-        if (bExtraCrossHairMode && (CameraMode == 53 || CameraMode == 55 || CameraMode == 65))
+        if (bExtraCrossHairMode && (CameraMode == CCam::MODE_AIMWEAPON || CameraMode == CCam::MODE_AIMWEAPON_FROMCAR ||
+                                    CameraMode == CCam::MODE_AIMWEAPON_ATTACHED))
         {
             float f3rdPersonAimX = CCamera::m_f3rdPersonCHairMultX * RsGlobal.screenWidth;
             float f3rdPersonAimY = CCamera::m_f3rdPersonCHairMultY * RsGlobal.screenHeight;
@@ -391,7 +395,8 @@ void CHud::DrawCrossHairs()
         else
         {
             if (CTheScripts::bDrawCrossHair != SCRIPT_CROSSHAIR_CAMERA &&
-                (CameraMode == 34 || CameraMode == 41 || CameraMode == 42 || CameraMode == 45))
+                (CameraMode == CCam::MODE_M16_1STPERSON || CameraMode == CCam::MODE_1STPERSON_RUNABOUT ||
+                 CameraMode == CCam::MODE_M16_1STPERSON_RUNABOUT || CameraMode == CCam::MODE_HELICANNON_1STPERSON))
             {
                 float ch_size_y = RsGlobal.screenHeight / 448.0f * 64.0f;
                 float ch_size_x = ch_size_y;
@@ -446,7 +451,10 @@ void CHud::DrawCrossHairs()
                 }
                 else
                 {
-                    if (CameraMode == 8 || CameraMode == 16 || CameraMode == 40 || CameraMode == 51 || CameraMode == 52)
+                    if (CameraMode == CCam::MODE_ROCKETLAUNCHER || CameraMode == CCam::MODE_1STPERSON ||
+                        CameraMode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT ||
+                        CameraMode == CCam::MODE_ROCKETLAUNCHER_HS ||
+                        CameraMode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS)
                     {
                         fSizex = fScreenSize * 0.04f;
                         fSizey = fSizex;
@@ -458,7 +466,7 @@ void CHud::DrawCrossHairs()
 
                 if (pTexture)
                 {
-                    if (CameraMode == 7)
+                    if (CameraMode == CCam::MODE_SNIPER)
                     {
                         CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, fCenterY - fSizex + 1.0f),
                                             CRGBA(0, 0, 0, 255));
