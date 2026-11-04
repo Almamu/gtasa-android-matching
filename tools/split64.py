@@ -731,10 +731,12 @@ class Model:
                 x.start -= k
         for o in self.insecs:
             self.insecs[o] = [x for x in self.insecs[o] if x.end > x.start]
+        self._named_strings()
         self._string_conflicts()
         self._foreign_tails()
         self._foreign_heads()
         self._join_pools(inside)
+        self._join_fills()
         self._aligned_strings()
         # zeros between a pool and the next section that the next section's alignment puts back were padding
         rod = sorted((x for lst in self.insecs.values() for x in lst if x.out == ".rodata"), key=lambda x: x.start)
@@ -751,6 +753,38 @@ class Model:
         self._all = sorted((s for lst in self.insecs.values() for s in lst if s.end > s.start),
                            key=lambda s: s.start)
         self._starts = [s.start for s in self._all]
+
+    def _own_marks(self, o):
+        """Object o's mapping symbols in .rodata: where its sections start, whoever's bytes they point at."""
+        return {s.value for s in self.locals.get(o, ()) if self.secname.get(s.shndx) == ".rodata" and
+                s.name.startswith("$")}
+
+    def _named_strings(self):
+        """A file's own char arrays are string literals too when they end in a NUL (LLVM's getKindForGlobal): they
+        open the object's .rodata.str1.1, and being named data they aren't taken for strings, which then seem to start
+        after them. So plain bytes that are whole strings with a local symbol each, right before an object's string
+        section that has no mapping symbol of its own, with one where they start, are that section's
+        (pngerror.o's digits and valid_parameters)."""
+        arrays = collections.defaultdict(set)  # order -> {(start, end)} of its local arrays
+        for o in self.orders:
+            for s in self.locals.get(o, ()):
+                if self.secname.get(s.shndx) == ".rodata" and s.type == 1 and s.size:
+                    arrays[o].add((s.value, s.value + s.size))
+        for o in self.orders:
+            marks = self._own_marks(o)
+            rod = sorted((x for x in self.insecs.get(o, []) if x.out == ".rodata"), key=lambda x: x.start)
+            for prev, x in zip(rod, rod[1:]):
+                if prev.end != x.start or prev.entsize or prev.signature or not x.name.startswith(".rodata.str") or \
+                        x.start in marks or prev.start not in marks:
+                    continue
+                data = self.f.read(prev.start, prev.end - prev.start)
+                if data[-1:] != b"\0" or b"\0\0" in data or \
+                        any((b < 0x20 or b > 0x7E) and b not in (0, 9, 10, 13) for b in data):
+                    continue
+                edges = [prev.start] + [prev.start + i + 1 for i, b in enumerate(data) if b == 0]
+                if set(zip(edges, edges[1:])) == {a for a in arrays[o] if prev.start <= a[0] < prev.end}:
+                    x.start = prev.start
+                    self.insecs[o].remove(prev)
 
     def _foreign_tails(self):
         """A mergeable section's mapping symbol points at its first entry, and when an earlier object had that entry
@@ -922,7 +956,8 @@ class Model:
         bytes next to a pool can be entries of it, that the code reaches in ways _rodata_refs doesn't take as a
         constant load (an integer load, an address and a copy). A short run of them joins it, entry by entry from the
         pool, as long as no pool has the value (ld would have dropped it); anything longer is a section of its own,
-        whose chunks would all pass that test."""
+        whose chunks would all pass that test. So is what starts at one of the object's own mapping symbols, which is
+        a section's start (batexdb_runtime.o's 8-byte .rodata.cst8 of two floats after its .rodata.cst4)."""
         values = collections.defaultdict(set)
         for lst in self.insecs.values():
             for x in lst:
@@ -948,8 +983,9 @@ class Model:
 
         for o, lst in self.insecs.items():
             rod = sorted((x for x in lst if x.out == ".rodata"), key=lambda x: x.start)
+            marks = self._own_marks(o)
             for prev, x in zip(rod, rod[1:]):
-                if prev.end != x.start or prev.signature or x.signature:
+                if prev.end != x.start or prev.signature or x.signature or x.start in marks:
                     continue
                 if prev.entsize > 1 and not x.entsize:
                     n = entries(prev, x.start, x.end, 1)
@@ -969,6 +1005,23 @@ class Model:
                     continue
                 out.append(x)
             self.insecs[o] = [x for x in lst if x.end > x.start]
+
+    def _join_fills(self):
+        """A variable that starts with a run of one byte value starts with a fill, which makes no mapping symbol, so
+        the object's mark is further in (_unmarked_starts, in .rodata): a mark inside a variable isn't a section's start
+        (rtcharse.o's charSetBits, 15 zeros in)."""
+        for o, lst in self.insecs.items():
+            spans = [(s.value, s.value + s.size) for s in self.locals.get(o, ())
+                     if self.secname.get(s.shndx) == ".rodata" and s.size]
+            out = []
+            for x in sorted(lst, key=lambda x: x.start):
+                if out and x.out == ".rodata" and out[-1].out == ".rodata" and out[-1].end == x.start and \
+                        not out[-1].entsize and not x.entsize and not out[-1].signature and not x.signature and \
+                        any(a < x.start < b for a, b in spans):
+                    out[-1].end = x.end
+                else:
+                    out.append(x)
+            self.insecs[o] = out
 
     def _string_conflicts(self):
         """ld merges equal strings and drops a string that ends another (tail merging), across every mergeable
@@ -1274,6 +1327,7 @@ class Builder:
     def __init__(self, m, comment):
         self.m = m
         self.comment = comment
+        self.plain = set()  # the objects without their pools: nothing can merge into their sections
         f = m.f
         self.debug_data = {name: f.section_data(f.sec[name]) for name in DEBUG + [".debug_str"] if name in f.sec}
 
@@ -1286,13 +1340,13 @@ class Builder:
         return bytearray(m.f.read(sec.start, sec.end - sec.start))
 
     def merged_entry(self, w, sym, sym_owner, made):
-        """A mapping symbol at an entry an earlier object's mergeable section has, and the piece has only mergeable
-        sections: what the original had. The piece's section of that class (a new one if it has none) gets the entry
-        back, last so that nothing else moves; ld drops it again and maps the symbol through the merge. Returns
-        (section, offset) or None."""
+        """A mapping symbol at an entry an earlier object's mergeable section has: what the original had. The piece's
+        section of that class (a new one if it has none) gets the entry back, last so that nothing else moves; ld
+        drops it again and maps the symbol through the merge. The object then has the section it had, whose number
+        plan_counts must count (rtpng.o's "1.6.34", in pngwrite.o's strings). Returns (section, offset) or None."""
         m = self.m
         there = m.owner_section(sym.value, ".rodata")
-        if there is None or not there.entsize:
+        if there is None or not there.entsize or there.owner in self.plain:
             return None
         if there.entsize > 1:
             if (sym.value - there.start) % there.entsize:
@@ -1301,6 +1355,7 @@ class Builder:
         else:
             data = m.f.read(sym.value, there.end - sym.value)
             entry = data[:data.index(b"\0") + 1]
+        w.merged = True
         x = next((x for s2, x in made if s2.out == ".rodata" and
                   (s2.name, s2.entsize, s2.align) == (there.name, there.entsize, there.align)), None)
         if x is None:  # the object's section of that class held only what was merged away
@@ -1418,15 +1473,15 @@ class Builder:
                         best = (x, s.value - s2.start)
                         if s2.start <= s.value < s2.end:
                             break
+                if best is None and name == ".rodata":
+                    best = self.merged_entry(w, s, o, made)
                 if best is None:
-                    # a mapping symbol of a merged section that pointed at an earlier object's copy: keep it at
-                    # that address, relative to the piece's first section there
+                    # a mapping symbol that isn't at an entry: keep it at that address, relative to the piece's first
+                    # section there
                     cands = [(s2, x) for s2, x in made if s2.out == name and not s2.entsize]
                     if cands:
                         s2, x = cands[0]
                         best = (x, (s.value - s2.start) & 0xFFFFFFFFFFFFFFFF)
-                if best is None and name == ".rodata":
-                    best = self.merged_entry(w, s, o, made)
                 if best is None and name in INPUT:
                     # the object has no section left there (all its constants or strings were merged into an
                     # earlier object's): an empty one, which ld places where the object's would be
@@ -1592,10 +1647,11 @@ def main(argv=None):
                 plain.add(o)
                 writers[o] = w
                 deficit -= gain
+        b.plain = plain
     if plain:
         print(f"{len(plain)} objects without their constant pools split out (section counts)")
         for o, w in list(writers.items()):
-            if getattr(w, "uses_position", False):
+            if getattr(w, "uses_position", False) or getattr(w, "merged", False):
                 writers[o] = b.build(o, plain=o in plain)
     for o, w in writers.items():
         targets = {sec: placed[o, s.start] for s, sec in w.made if (o, s.start) in placed and s.name != ".text"}
