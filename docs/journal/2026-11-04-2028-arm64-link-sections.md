@@ -27,6 +27,8 @@ object, both fixed in `tools/split64.py`. The list removals land after the tool 
   (3/7 functions in funcdiff) until `make compile ARCH=arm64`.
 - `baim3doc.o`, `pipequat.o`, `rpdbgerr.o` and `rwdbgerr.o`'s pieces have 12 sections against 10 compiled: empty debug
   sections the piece always writes. **Unconfirmed** whether the original objects had them; it doesn't stop them linking.
+  (**Corrected:** the two are `.debug_pubnames` and `.debug_pubtypes`, with contents, in the original's slices:
+  `2026-11-04-2115-arm64-link-veneers.md`.)
 
 - `tools/foldsymptoms.py` refused two files for their wording, not their family: it wants `**Symptom:**` and `**Try:**`
   exactly, and `arm64-chained-assignment-store-order.md` had `**Symptom.**`, `**Cause.**` and `**Fix.**`,

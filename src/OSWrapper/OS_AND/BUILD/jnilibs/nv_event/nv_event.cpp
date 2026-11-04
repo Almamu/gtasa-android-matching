@@ -330,9 +330,9 @@ static void NVEventInit(JNIEnv *env, jobject thiz)
     pthread_mutex_init(&q->m_mutex, NULL);
     syncInit(&q->m_nativeSync);
     syncInit(&q->m_javaSync);
-    q->m_waitEventTypes = NULL;
-    q->m_waitEventTypeCount = 0;
     q->m_processingPause = false;
+    q->m_waitEventTypeCount = 0;
+    q->m_waitEventTypes = NULL;
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Leave NVEventInit");
 
     WarGamepadInit(env);
@@ -651,9 +651,9 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
     static int ACTION_POINTER_INDEX_MASK = env->GetStaticIntField(KeyCode_class, ACTION_POINTER_INDEX_MASK_id);
 
     NVEvent ev;
-    ev.m_type = NV_EVENT_MULTITOUCH;
-    int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
     int actionOnly = action & ~ACTION_POINTER_INDEX_MASK;
+    int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
+    ev.m_type = NV_EVENT_MULTITOUCH;
     if (actionOnly == ACTION_UP)
         ev.m_data.m_multi.m_action = NV_MULTITOUCH_UP;
     else if (actionOnly == ACTION_DOWN)

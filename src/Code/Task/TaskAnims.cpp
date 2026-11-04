@@ -472,8 +472,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
-                    CAnimBlendStaticAssociation *pAssoc = CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
-                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pAssoc->GetAnimHierarchy(), 0);
+                    CAnimBlendStaticAssociation *pBlendStaticAssoc =
+                        CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
+                    CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pBlendHier, 0);
                     CObject::nNoTempObjects++;
                 }
             }
@@ -483,8 +485,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
-                    CAnimBlendStaticAssociation *pAssoc = CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
-                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pAssoc->GetAnimHierarchy(), 0);
+                    CAnimBlendStaticAssociation *pBlendStaticAssoc =
+                        CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
+                    CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pBlendHier, 0);
                     CObject::nNoTempObjects++;
                 }
             }
@@ -503,8 +507,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
-                    CAnimBlendStaticAssociation *pAssoc = CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
-                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pAssoc->GetAnimHierarchy(), 0);
+                    CAnimBlendStaticAssociation *pBlendStaticAssoc =
+                        CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
+                    CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pBlendHier, 0);
                     CObject::nNoTempObjects++;
                 }
             }
@@ -514,8 +520,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
-                    CAnimBlendStaticAssociation *pAssoc = CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
-                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pAssoc->GetAnimHierarchy(), 0);
+                    CAnimBlendStaticAssociation *pBlendStaticAssoc =
+                        CAnimManager::GetAnimAssociation((AssocGroupId)79, m_animId);
+                    CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                    CAnimManager::AddAnimation((RpClump *)m_pLeftHand->GetRwObject(), pBlendHier, 0);
                     CObject::nNoTempObjects++;
                 }
             }
@@ -528,10 +536,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                     if (m_pRightHand)
                     {
                         CWorld::Add(m_pRightHand);
-                        CAnimBlendStaticAssociation *pAssoc =
+                        CAnimBlendStaticAssociation *pBlendStaticAssoc =
                             CAnimManager::GetAnimAssociation((AssocGroupId)80, m_animId);
-                        CAnimManager::AddAnimation((RpClump *)m_pRightHand->GetRwObject(), pAssoc->GetAnimHierarchy(),
-                                                   0);
+                        CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                        CAnimManager::AddAnimation((RpClump *)m_pRightHand->GetRwObject(), pBlendHier, 0);
                         CObject::nNoTempObjects++;
                     }
                 }
@@ -541,10 +549,10 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                     if (m_pRightHand)
                     {
                         CWorld::Add(m_pRightHand);
-                        CAnimBlendStaticAssociation *pAssoc =
+                        CAnimBlendStaticAssociation *pBlendStaticAssoc =
                             CAnimManager::GetAnimAssociation((AssocGroupId)80, m_animId);
-                        CAnimManager::AddAnimation((RpClump *)m_pRightHand->GetRwObject(), pAssoc->GetAnimHierarchy(),
-                                                   0);
+                        CAnimBlendHierarchy *pBlendHier = pBlendStaticAssoc->GetAnimHierarchy();
+                        CAnimManager::AddAnimation((RpClump *)m_pRightHand->GetRwObject(), pBlendHier, 0);
                         CObject::nNoTempObjects++;
                     }
                 }
