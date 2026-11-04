@@ -687,9 +687,7 @@ void CCam::Process()
         KeepTrackOfTheSpeed(Source, m_cvecTargetCoorsForFudgeInter, Up, m_fTrueAlpha, m_fTrueBeta, FOV);
     }
 
-    LookingBehind = false;
-    LookingLeft = false;
-    LookingRight = false;
+    LookingBehind = LookingLeft = LookingRight = false;
     SourceBeforeLookBehind = Source;
 
     if (this == &TheCamera.Cams[TheCamera.ActiveCam])
@@ -2678,12 +2676,10 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         {
             static float AMOUNT_OF_SPEED_TO_ADD = 0.01f;
             float fMagnitude = pPed->m_pGroundPhysical->GetMoveSpeed().Magnitude();
-            m_aTargetHistoryPos[0] += CTimer::GetTimeStep() * (pPed->m_pGroundPhysical->GetMoveSpeed() *
-                                                               (CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
-                                                                CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD)));
-            m_aTargetHistoryPos[1] += (CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
-                                       CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD)) *
-                                      pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
+            fMagnitude = CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
+                         CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD);
+            m_aTargetHistoryPos[0] += CTimer::GetTimeStep() * (pPed->m_pGroundPhysical->GetMoveSpeed() * fMagnitude);
+            m_aTargetHistoryPos[1] += fMagnitude * pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
         }
     }
 
@@ -2915,8 +2911,8 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         float fStickX = pPad->AimWeaponLeftRight(pPed, &bTouchInputX);
         float fStickY = pPad->AimWeaponUpDown(pPed, &bTouchInputY);
 
-        float fSensitivityX = MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0008f + 0.00025f;
-        float fSensitivityY = MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0006f + 0.00025f;
+        float fSensitivityX = 0.00025f + MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0008f;
+        float fSensitivityY = 0.00025f + MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0006f;
 
         StickBetaOffset = -CTimer::GetTimeStep() * (FOV / 80.0f * (fStickX * fSensitivityX));
         StickAlphaOffset = CTimer::GetTimeStep() * (fSensitivityY * fStickY * (FOV / 80.0f));
@@ -3469,8 +3465,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         float fStickX = pPad->AimWeaponLeftRight(NULL, NULL);
         float fStickY = pPad->AimWeaponUpDown(NULL, NULL);
 
-        float fSensitivityX = MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0005f + 0.000175f;
-        float fSensitivityY = MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0004f + 0.000175f;
+        float fSensitivityX = 0.000175f + MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0005f;
+        float fSensitivityY = 0.000175f + MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0004f;
 
         StickBetaOffset = -(fStickX * fSensitivityX * (FOV / 80.0f) * CTimer::GetTimeStep());
         StickAlphaOffset = fStickY * fSensitivityY * (FOV / 80.0f) * CTimer::GetTimeStep();
@@ -4479,9 +4475,8 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
     if (HackPlayerOnStoppingTrain)
         Beta = TargetOrientation;
 
-    Front.x = -CMaths::Cos(Beta) * CMaths::Cos(Alpha);
-    Front.y = -CMaths::Cos(Alpha) * CMaths::Sin(Beta);
-    Front.z = CMaths::Sin(Alpha);
+    Front =
+        CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Cos(Alpha) * CMaths::Sin(Beta), CMaths::Sin(Alpha));
 
     Source = vecTargetCoords - fDefaultDistFromPed * Front;
     m_cvecTargetCoorsForFudgeInter = vecTargetCoords;
@@ -5189,9 +5184,8 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
         else if (Alpha < -MaxRotationDown)
             Alpha = -MaxRotationDown;
 
-        Front.x = -CMaths::Cos(Beta) * CMaths::Cos(Alpha);
-        Front.y = -CMaths::Cos(Alpha) * CMaths::Sin(Beta);
-        Front.z = CMaths::Sin(Alpha);
+        Front = CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Cos(Alpha) * CMaths::Sin(Beta),
+                        CMaths::Sin(Alpha));
 
         GetVectorsReadyForRW();
 
@@ -5988,7 +5982,7 @@ void CCam::ProcessPedsDeadBaby()
         vecTempRight.Normalise();
 
         float fTimeOffset = CTimer::GetTimeInMilliseconds() - TheCamera.m_uiTimeLastChange;
-        float fWaftOffset = CMaths::Sin(fTimeOffset / DEADCAM_WAFT_RATE) * (MIN(fTimeOffset, 1000.0f) / 1000.0f);
+        float fWaftOffset = (MIN(fTimeOffset, 1000.0f) / 1000.0f) * CMaths::Sin(fTimeOffset / DEADCAM_WAFT_RATE);
         CVector vecWaftPos = vecTempRight * DEADCAM_WAFT_AMPLITUDE * fWaftOffset;
         vecWaftPos.x += PlayerPosition.x;
         vecWaftPos.y += PlayerPosition.y;
@@ -6192,9 +6186,8 @@ void CCam::Process_Cam_TwoPlayer()
         else if (StickBetaOffset < -128.0f)
             StickBetaOffset = -128.0f;
 
-        StickBetaOffset = StickBetaOffset *
-                          (CMaths::Abs(StickBetaOffset) * (AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS)) *
-                          ((FOV / 80.0f) * (1.0f / 14.0f));
+        StickBetaOffset = AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickBetaOffset) * StickBetaOffset *
+                          ((1.0f / 14.0f) * (FOV / 80.0f));
 
         if (StickBetaOffset > 0.01f)
             TestBeta += 0.15f;
@@ -6681,14 +6674,15 @@ void CCam::Process_Cam_TwoPlayer_Separate_Cars()
         }
     }
 
-    float TimeS = CTimer::GetTimeStep() * 0.04f;
+    // the DWARF's TimeS (line 8454) has no location: the time step is read in each arm (inlined at 8457)
+    float TimeS;
     if (CarWeAreFocussingOn)
     {
-        CarWeAreFocussingOnI = MIN(CarWeAreFocussingOnI + TimeS, 1.0f);
+        CarWeAreFocussingOnI = MIN(CarWeAreFocussingOnI + CTimer::GetTimeStep() * 0.04f, 1.0f);
     }
     else
     {
-        CarWeAreFocussingOnI = MAX(CarWeAreFocussingOnI - TimeS, 0.0f);
+        CarWeAreFocussingOnI = MAX(CarWeAreFocussingOnI - CTimer::GetTimeStep() * 0.04f, 0.0f);
     }
 }
 
@@ -8935,8 +8929,11 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
     {
         if (stickXAbs > stickRange * 0.75f && !gRightStickCinematicCameraSwitchReturnedToZero)
         {
+            if (fStickX > 0.0f)
+                gCinematicModeSwitchDir = 1;
+            else
+                gCinematicModeSwitchDir = -1;
             gRightStickCinematicCameraSwitchReturnedToZero = true;
-            gCinematicModeSwitchDir = fStickX > 0.0f ? 1 : -1;
             return true;
         }
     }
@@ -12098,7 +12095,7 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
 
     // the camera's radius grows with its distance from the target
     float len = delta.Magnitude();
-    float radius = gpCamColVars->camRad * (gRadiusScalarForLengthToVehicle * len);
+    float radius = gRadiusScalarForLengthToVehicle * len * gpCamColVars->camRad;
 
     // stay out of the entity the camera ignores (the player's vehicle)
     if (gCurCamColVars >= 10)
@@ -12108,7 +12105,7 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
         {
             static uint32 DIST_LOWEST_Z_STORED;
             static float DIST_LOWEST_Z;
-            if (DIST_LOWEST_Z_STORED != pEntity->GetModelIndex())
+            if (pEntity->GetModelIndex() != DIST_LOWEST_Z_STORED)
             {
                 CColModel &colModel = pEntity->GetColModel();
                 CCollisionData *pColData = colModel.GetCollisionData();
@@ -12362,22 +12359,23 @@ void CCamera::CameraVehicleModeSpecialCases(CVehicle *pVehicle)
 {
     static float SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES = 0.2f;
 
-    float speedSqr = pVehicle->GetMoveSpeed().MagnitudeSqr();
+    float speedSqr = pVehicle->m_vecMoveSpeed.MagnitudeSqr();
 
     // every store is merged from both arms (line 0 in LookBehind's inlined copy, the if's line here); this order of
     // the arms' statements is the one that puts the Peds and Objects stores in the original's order both here and in
-    // the inlined copies (the line count, 16620-16636, fits four statements per arm)
+    // the inlined copies (the line count, 16620-16636, fits four statements per arm). relVelCamCollisionVehiclesSqr
+    // comes first: arm64 loads its GOT entry before bCamCollideWithVehicles' (here, LookBehind and LookRight)
     if (speedSqr > SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES * SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES)
     {
-        CCollision::bCamCollideWithVehicles = true;
         CCollision::relVelCamCollisionVehiclesSqr = 1.0f * 1.0f;
+        CCollision::bCamCollideWithVehicles = true;
         CCollision::bCamCollideWithPeds = false;
         CCollision::bCamCollideWithObjects = false;
     }
     else
     {
-        CCollision::bCamCollideWithVehicles = true;
         CCollision::relVelCamCollisionVehiclesSqr = 0.1f * 0.1f;
+        CCollision::bCamCollideWithVehicles = true;
         CCollision::bCamCollideWithPeds = true;
         CCollision::bCamCollideWithObjects = true;
     }
@@ -13329,8 +13327,8 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
     if (t < pS->zoomInTime && !pS->gbNoZoom)
     {
         newFOV = pS->zoomFOVStart +
-                 (newFOV - pS->zoomFOVStart) *
-                     ((CMaths::Sin((270.0f - t * (1.0f / pS->zoomInTime) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f);
+                 ((CMaths::Sin((270.0f - t * (1.0f / pS->zoomInTime) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) *
+                     (newFOV - pS->zoomFOVStart);
     }
 
     float lessFOV = 0.0f;
@@ -13340,7 +13338,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
     {
         float t = CLAMP((dist - pS->gHeliDistFOVZoomMore) / (pS->gHeliDistFOVZoomMoreMax - pS->gHeliDistFOVZoomMore),
                         0.0f, 1.0f);
-        lessFOV += pS->gLessFOV * ((CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f);
+        lessFOV += ((CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * pS->gLessFOV;
     }
 
     newFOV -= lessFOV;
@@ -13562,7 +13560,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
     {
         static float startFOV = 70.0f;
         float tToZoom = CLAMP(t / timeToZoomInAtStart, 0.0f, 1.0f) * 180.0f;
-        newFOV = startFOV + (newFOV - startFOV) * ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f);
+        newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
     }
 
     if (IsTimeToExitThisDWCineyCamMode(camId + 20, &src, &dst, t, false))
@@ -13886,7 +13884,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
             float tToZoom = t / timeToZoomInAtStart < 0.0f
                                 ? 0.0f
                                 : (t / timeToZoomInAtStart > 1.0f ? 180.0f : t / timeToZoomInAtStart * 180.0f);
-            newFOV = startFOV + (newFOV - startFOV) * ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f);
+            newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
         }
     }
 
@@ -14306,8 +14304,10 @@ bool CCam::Process_DW_PlaneCam3(bool bCheckValid)
 
 bool CCam::IsTimeToExitThisDWCineyCamMode(int32 camId, CVector *pSrc, CVector *pDst, float t, bool bLineOfSightCheck)
 {
-    // camId: 20 (heli chase) to 28 (plane cam 3), not the CCam mode (DWARF: the inlined copies' camId ends as 0..8)
-    camId -= 20;
+    // camId: 20 (heli chase) to 28 (plane cam 3), not the CCam mode (DWARF: the inlined copies' camId ends as 0..8).
+    // The subtraction is unsigned: arm64 subtracts in 32 bits and sign-extends the result (a signed one would have nsw
+    // and be widened first); how the original spells the unsigned 20 is unconfirmed
+    camId -= 20u;
 
     if (gbExitCam[camId])
         return true;

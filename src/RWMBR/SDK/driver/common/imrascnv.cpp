@@ -42,27 +42,36 @@ void _rwRGBAFromImage8(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *imag
 
 void _rwRGBAFromImage32(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *image, RwInt32 size)
 {
-    RwInt32 red = 0, green = 0, blue = 0, alpha = 0;
-    RwInt32 x, y;
+    RwInt32 red, green, blue, alpha;
+    RwInt32 y, x;
+    RwInt32 useSize = 1 << size;
 
-    for (y = 0; y < (1 << size); y++)
+    red = 0;
+    green = 0;
+    blue = 0;
+    alpha = 0;
+    for (y = 0; y < useSize; y++)
     {
-        for (x = 0; x < (1 << size); x++)
-        {
-            const RwRGBA *col = &((const RwRGBA *)pixel)[x];
+        const RwRGBA *cur = (const RwRGBA *)pixel;
 
-            red += col->red;
-            green += col->green;
-            blue += col->blue;
-            alpha += col->alpha;
+        for (x = 0; x < useSize; x++)
+        {
+            red += cur->red;
+            green += cur->green;
+            blue += cur->blue;
+            alpha += cur->alpha;
+            cur++;
         }
+
         pixel += image->stride;
     }
 
-    colOut->red = (RwUInt8)(red >> (size * 2));
-    colOut->green = (RwUInt8)(green >> (size * 2));
-    colOut->blue = (RwUInt8)(blue >> (size * 2));
-    colOut->alpha = (RwUInt8)(alpha >> (size * 2));
+    size *= 2;
+
+    colOut->red = (RwUInt8)(red >> size);
+    colOut->green = (RwUInt8)(green >> size);
+    colOut->blue = (RwUInt8)(blue >> size);
+    colOut->alpha = (RwUInt8)(alpha >> size);
 }
 
 static const mipmapPixFn mipmapPixFns[32] = {
@@ -146,30 +155,34 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
 
 RwInt32 _rwImageFindNearestPaletteColor(RwRGBA *palette, RwRGBA *color, RwInt32 palSize)
 {
-    RwInt32 i;
-    RwInt32 nearestDist = 0x7fffffff;
-    RwInt32 nearest = 0;
+    // The DWARF has the three on one line; i goes last for the loop header's phi order (the preheader sets i first,
+    // which keeps BranchFolding from hoisting nearestColor's zero over the guard)
+    RwInt32 nearestColor, nearestError, i;
+
+    nearestError = 0x7fffffff;
+    nearestColor = 0;
 
     for (i = 0; i < palSize; i++)
     {
-        RwRGBA diff;
-        RwInt32 dist;
+        RwRGBA colorError;
+        RwInt32 error;
 
-        diff.red = color->red - palette[i].red;
-        diff.green = color->green - palette[i].green;
-        diff.blue = color->blue - palette[i].blue;
-        diff.alpha = color->alpha - palette[i].alpha;
+        colorError.red = color->red - palette->red;
+        colorError.green = color->green - palette->green;
+        colorError.blue = color->blue - palette->blue;
+        colorError.alpha = color->alpha - palette->alpha;
 
-        dist = diff.red * diff.red * 30 + diff.green * diff.green * 59 + diff.blue * diff.blue * 11 +
-               diff.alpha * diff.alpha * 50;
-        if (dist < nearestDist)
+        error = colorError.red * colorError.red * 30 + colorError.green * colorError.green * 59 +
+                colorError.blue * colorError.blue * 11 + colorError.alpha * colorError.alpha * 50;
+        if (error < nearestError)
         {
-            nearest = i;
-            nearestDist = dist;
+            nearestColor = i;
+            nearestError = error;
         }
+        palette++;
     }
 
-    return nearest;
+    return nearestColor;
 }
 
 RwImage *_rwImageSetFromRaster8888(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
@@ -261,10 +274,13 @@ RwImage *_rwImageSetFromRaster4444(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
             RwUInt16 inPixel = *npIn++;
             RwUInt32 pixelAs8888;
 
-            rpOut->blue = (RwUInt8)(inPixel << 4);
-            rpOut->red = (RwUInt8)(inPixel & 0xf0);
-            rpOut->green = (RwUInt8)(inPixel & 0xf0);
+            // pixelAs8888 has no location; its expression is unconfirmed, it gives the rows' order (512, 513, then the
+            // four byte stores on one row, 515)
+            pixelAs8888 = (inPixel & 0xf0) | ((inPixel << 4) & 0xf0) << 8;
             rpOut->alpha = (RwUInt8)((inPixel >> 4) & 0xf0);
+            rpOut->red = (RwUInt8)(pixelAs8888);
+            rpOut->green = (RwUInt8)(pixelAs8888);
+            rpOut->blue = (RwUInt8)(pixelAs8888 >> 8);
             rpOut++;
         }
 
@@ -295,10 +311,10 @@ RwImage *_rwImageSetFromRaster1555(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
         {
             RwUInt16 pixel = *npIn++;
 
-            rpOut->blue = (RwUInt8)(pixel << 3);
-            rpOut->red = (RwUInt8)((pixel >> 7) & 0xf8);
             rpOut->alpha = (RwUInt8)((pixel & 0x8000) ? 0xff : 0x00);
+            rpOut->red = (RwUInt8)((pixel >> 7) & 0xf8);
             rpOut->green = (RwUInt8)((pixel >> 2) & 0xf8);
+            rpOut->blue = (RwUInt8)(pixel << 3);
             rpOut++;
         }
 
@@ -329,10 +345,10 @@ RwImage *_rwImageSetFromRaster565(RwImage *image, RwUInt8 *rasPixels, RwInt32 ra
         {
             RwUInt16 pixel = *npIn++;
 
-            rpOut->blue = (RwUInt8)(pixel << 3);
+            rpOut->alpha = (RwUInt8)(0xff);
             rpOut->red = (RwUInt8)((pixel >> 8) & 0xf8);
             rpOut->green = (RwUInt8)((pixel >> 3) & 0xfc);
-            rpOut->alpha = (RwUInt8)(0xff);
+            rpOut->blue = (RwUInt8)(pixel << 3);
             rpOut++;
         }
 

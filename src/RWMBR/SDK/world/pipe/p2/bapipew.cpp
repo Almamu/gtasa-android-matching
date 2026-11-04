@@ -155,15 +155,17 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
         return NULL;
     }
 
+    currentIndex = 0;
     for (i = 0; i < source->numTriangles; i++)
     {
         RwInt16 matIndex = source->triangles[i].matIndex;
 
         for (j = 0; j < 3; j++)
         {
-            sortVerts[i * 3 + j].matIndex = matIndex;
-            sortVerts[i * 3 + j].origIndex = source->triangles[i].vertIndex[j];
-            sortVerts[i * 3 + j].faceIndex = i | (j << 30);
+            sortVerts[currentIndex].matIndex = matIndex;
+            sortVerts[currentIndex].origIndex = source->triangles[i].vertIndex[j];
+            sortVerts[currentIndex].faceIndex = i | (j << 30);
+            currentIndex++;
         }
     }
 
@@ -181,7 +183,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     }
     numNewVerts = currentIndex + 1;
 
-    vertexMap = (RwUInt16 *)RwMalloc(numNewVerts * sizeof(RwUInt16), 0);
+    vertexMap = (RwUInt16 *)RwMalloc((RwUInt32)(numNewVerts * sizeof(RwUInt16)), 0);
     format = flags | ((source->numTexCoordSets & 0xFF) << 16);
     newGeom = RpGeometryCreate(numNewVerts, source->numTriangles, format);
     newGeom = RpGeometryLock(newGeom, rpGEOMETRYLOCKALL);
@@ -209,8 +211,10 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
         RpTriangle *triangle;
         SortVert *curSortVert = &sortVerts[i];
 
-        triVert = (RwUInt32)curSortVert->faceIndex >> 30;
-        faceIndex = curSortVert->faceIndex & ~(triVert << 30);
+        faceIndex = curSortVert->faceIndex;
+        triVert = faceIndex & 0xC0000000;
+        faceIndex = faceIndex & ~triVert;
+        triVert >>= 30;
 
         if (i == 0 || SortVertsByMaterialCB(curSortVert - 1, curSortVert) != 0)
         {

@@ -1,6 +1,5 @@
-// Matched shapes worth knowing: GetDataAsMips' lastImage offsets group the column term, `((y * 2 + 1) * lastWidth + (x
-// * 2 + 1)) * 4` (written `... + x * 2 + 1)` LSR picks other induction variables and the function is 14 bytes short),
-// and its loops are `while (true)` with the halving in an if/else-break, as the line table's columns put the tests at
+// Matched shapes worth knowing: GetDataAsMips' lastImage offsets are the only mix found that gives both builds' LSR
+// choice (the original text is unconfirmed: the columns only show the `+` before each offset), and its loops are `while (true)` with the halving in an if/else-break, as the line table's columns put the tests at
 // two tabs; d3dToRQ only keeps its A8R8G8B8/X8R8G8B8 case (a separate range test) with the DXT cases first in the
 // switch; ReadTextureDataRaster compares `info.allPixelSize != RwStreamRead(...)` (size loaded before the call) and
 // picks destFormat with an if/else-if chain; the mip halving is `x > 2 ? x >> 1 : 1`; in the D3D9 reader rasterHandled
@@ -156,9 +155,9 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                 else
                 {
                     memcpy(lastUL, lastImage + ((y * 2) * lastWidth + (x * 2)) * 4, 4);
-                    memcpy(lastUR, lastImage + ((y * 2) * lastWidth + (x * 2 + 1)) * 4, 4);
+                    memcpy(lastUR, lastImage + (y * 2 * lastWidth + x * 2 + 1) * 4, 4);
                     memcpy(lastLL, lastImage + ((y * 2 + 1) * lastWidth + (x * 2)) * 4, 4);
-                    memcpy(lastLR, lastImage + ((y * 2 + 1) * lastWidth + (x * 2 + 1)) * 4, 4);
+                    memcpy(lastLR, lastImage + (y * 2 * lastWidth + x * 2 + 1 + lastWidth) * 4, 4);
                 }
 
                 if (hasAlpha)
@@ -328,7 +327,10 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
 
         curMip++;
 
-        if (curWidth == 1 && curHeight == 1)
+        // FAKEMATCH: `curHeight == 1` is what the code tests, but the second term must take two instructions before
+        // SROA, or the first SimplifyCFG folds the && and the first InstCombine sinks curMip++ alone: curData's add then
+        // lands before it (arm64 needs it after; the text that does this in the original is unknown)
+        if (curWidth == 1 && curHeight - 1 == 0)
         {
             break;
         }
