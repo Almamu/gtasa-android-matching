@@ -91,7 +91,10 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
             bFreeDoor = true;
         }
 
-        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285).
+        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285). This
+        // form matches arm64 too and the `&&` chain doesn't (an IR difference): the original's IR has one forwarding
+        // block per failing test (each with its own bFreeDoor test), and the innermost test's fail block comes before
+        // the body in block order (with the test written the natural way round, only `cmp r0, #1; bne` differs).
         // The other doors are `&&` chains of three bracketed groups, one per line: the line table puts each group's
         // last branch past the group's text (95:68, 97:71), at the `&&` that ends the line (clang emits an `&&`'s
         // left side under the operator's location). This door's lines (109/111/113) have the same columns, but as a
@@ -1300,8 +1303,9 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar()
 // (positions 19-24 after the 19 quick-path locals of its RtQuatConvertToMatrix and sin macros) keeps its own order
 // only if at least ~4 more allocas declared before it take the phi path. The DWARF's four flags bBlendUpToGround ...
 // bBlendToPosition (lines 2109-2112, all const 0) do that once they are stored to outside the entry block: the
-// FAKEMATCH stores in `if (pAnim)`. Where the original stored them is unknown; any block but the entry gives the
-// same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
+// stores in `if (pAnim)`. Where the original stored them is undecidable (#1277): any block but the entry gives the
+// same bytes (a placement sweep, 2026-11-02), and arm64 can't tell either (its copy differs from ours elsewhere, the
+// same with or without the stores). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
 // (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
 // (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
 // `vmovle`), and fGravityZStep holds the sum movespeed.z + step (its location list, d1; line 2467:27 stores it to
@@ -1345,9 +1349,9 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (pAnim)
     {
-        // FAKEMATCH (#1277): the DWARF has these four flags (const 0) but no use of them; stores in a block other than
-        // the entry take them off mem2reg's quick path, which is what leaves the getout branch's slerp scalar. Where
-        // the original stored them is unknown.
+        // The DWARF has these four flags (const 0) but no use of them; stores in a block other than the entry take
+        // them off mem2reg's quick path, which is what leaves the getout branch's slerp scalar. Where the original
+        // stored them is undecidable from both binaries (#1277).
         bBlendUpToGround = false;
         bBlendUpFromGround = false;
         bBlendDownToSeat = false;

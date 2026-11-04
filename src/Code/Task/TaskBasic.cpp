@@ -1,7 +1,8 @@
 // Code/Task/TaskBasic.cpp, functions in the original's source order.
 // - CTaskComplexUseSequence::CreateFirstSubTask matches with a FAKEMATCH test order (see there; cleanup #1000), and
 //   CTaskComplexSunbathe::CreateFirstSubTask with a FAKEMATCH second `return NULL` (cleanup #1008).
-// - CTaskSimpleIKChain::Clone passes a guessed string literal for the module's name counter (FAKEMATCH, cleanup #1021).
+// - CTaskSimpleIKChain::Clone passes a string literal for the module's name counter; which literal the original had
+//   (and where) can't be told from the armv7 or the arm64 binary (#1021).
 // - The CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies the original keeps are savegame_overlay.o's (they inline
 //   AddDataFence); this unit's own copies are discarded as COMDATs.
 #include "TaskBasic.h"
@@ -3062,10 +3063,11 @@ CTaskSimpleIKChain::~CTaskSimpleIKChain()
 
 CTask *CTaskSimpleIKChain::Clone() const
 {
-    // FAKEMATCH: the ignored idString is a guessed literal (cleanup #1021): the original module created one more
-    // uniquely named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
-    // __cxx_global_array_dtor.16 in the original and .15 without it. Where that literal was isn't known: an unused
-    // parameter of an inlined callee gets no DIE whether it is passed NULL or a literal, so the DWARF can't place it.
+    // The ignored idString's literal is a stand-in (#1021, undecidable): the original module created one more uniquely
+    // named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
+    // __cxx_global_array_dtor.16 in both originals (armv7 and arm64) and .15 without it. Where that literal was can't
+    // be told: an unused parameter of an inlined callee gets no DIE whether it is passed NULL or a literal, a dead
+    // literal leaves no code or data on either architecture, and the name counter only says that there was one.
     CTaskSimpleIKChain *pTask =
         new CTaskSimpleIKChain("Clone", m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity, m_offsetBoneTag,
                                m_offsetPos, m_speed, m_time, m_blendTime);
@@ -3830,6 +3832,9 @@ CTask *CTaskComplexUseSequence::CreateFirstSubTask(CPed *pPed)
     // `if(p && m_iProgress2!=-1)`), but only this order matches: the p test (no bonus instructions) then folds
     // into the m_iProgress2 test's block as one `or` (FoldBranchToCommonDest), so Value Propagation can't send
     // the `p == NULL` edge to the `return NULL` block; the DAG splits the `or` again, p first. Cleanup: #1000.
+    // From the IR (2026-11-04): the p-first form's optimised IR gives the original's bytes once the return phi's
+    // incoming value from the p test is `p` instead of `null` (Value Propagation's edge fold), so the original kept
+    // two branches, p first, and something kept CVP from proving p == NULL on that edge. arm64 matches either order.
     if (m_iProgress2 != -1 && p)
     {
         if (p->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE)
