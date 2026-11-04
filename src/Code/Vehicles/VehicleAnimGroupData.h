@@ -40,10 +40,13 @@ public:
         m_specialFlags = other.m_specialFlags;
         for (i = 0; i < 5; i++)
             m_criticalBlendTimes[i] = other.m_criticalBlendTimes[i];
+        // one loop for both door-time arrays: the original's copies are on consecutive lines (98, 99), and arm64's
+        // LoadHandlingData interleaves their stores
         for (i = 0; i < 4; i++)
+        {
             m_processDoorStartTimes[i] = other.m_processDoorStartTimes[i];
-        for (i = 0; i < 4; i++)
             m_processDoorStopTimes[i] = other.m_processDoorStopTimes[i];
+        }
     }
     int GetGroup(const int index);
     void Set(const int8 firstGroup, const int8 secondGroup, const int flags, const int specialFlags,
