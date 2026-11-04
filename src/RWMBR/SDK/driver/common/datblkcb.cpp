@@ -49,78 +49,88 @@ RwBool _rwDataBlockMgrDestroy(RwDataBlockMgr *blockMgr)
 
 void *_rwDataBlockMgrCreateBlock(RwDataBlockMgr *blockMgr, RwUInt32 nSize, RwDataBlockCallBack callBack)
 {
-    RwUInt32 blockSize = (nSize + sizeof(RwDataBlockCallBack) + 3) & ~3;
-    RwUInt32 newSize = blockMgr->dataBlocksLevel + blockSize;
-    RwDataBlockCallBack *block;
+    RwUInt32 realSizeWanted;
+    RwDataBlockCallBack *newDataBlock;
 
-    if (newSize > blockMgr->dataBlocksSize)
+    // Rounded to a pointer's alignment: +7 & ~3 on armv7, +15 & ~7 on arm64. The columns (the second `+` at 59, the `&`
+    // at 71) leave 8 characters for the rounding term, a macro perhaps (unconfirmed)
+    realSizeWanted = (nSize + sizeof(RwDataBlockCallBack) + (sizeof(void *) - 1)) & ~(sizeof(void *) - 1);
+
+    if (blockMgr->dataBlocksLevel + realSizeWanted > blockMgr->dataBlocksSize)
     {
-        RwUInt8 *newBlocks;
+        RwUInt8 *newDataBlocks;
+        size_t memSize = blockMgr->dataBlocksLevel + realSizeWanted;
 
         if (blockMgr->dataBlocks)
-            newBlocks = (RwUInt8 *)RwDriverRealloc(blockMgr->dataBlocks, newSize);
+            newDataBlocks = (RwUInt8 *)RwDriverRealloc(blockMgr->dataBlocks, memSize);
         else
-            newBlocks = (RwUInt8 *)RwDriverMalloc(newSize);
+            newDataBlocks = (RwUInt8 *)RwDriverMalloc(memSize);
 
-        if (!newBlocks)
+        if (!newDataBlocks)
         {
-            RWERROR((E_RW_NOMEM, newSize));
+            RWERROR((E_RW_NOMEM, memSize));
             return NULL;
         }
 
-        blockMgr->dataBlocks = newBlocks;
-        blockMgr->dataBlocksSize = blockMgr->dataBlocksLevel + blockSize;
+        blockMgr->dataBlocks = newDataBlocks;
+        blockMgr->dataBlocksSize = blockMgr->dataBlocksLevel + realSizeWanted;
     }
 
     if (blockMgr->numDataBlockEntries >= blockMgr->dataBlockOffsetSize)
     {
-        RwUInt32 *newOffsets;
+        RwUInt32 *newDataBlockOffsets;
+        size_t memSize = (blockMgr->dataBlockOffsetSize + 5) * sizeof(RwUInt32);
 
-        newSize = (blockMgr->dataBlockOffsetSize + 5) * sizeof(RwUInt32);
         if (blockMgr->dataBlockOffsets)
-            newOffsets = (RwUInt32 *)RwDriverRealloc(blockMgr->dataBlockOffsets, newSize);
+            newDataBlockOffsets = (RwUInt32 *)RwDriverRealloc(blockMgr->dataBlockOffsets, memSize);
         else
-            newOffsets = (RwUInt32 *)RwDriverMalloc(newSize);
+            newDataBlockOffsets = (RwUInt32 *)RwDriverMalloc(memSize);
 
-        if (!newOffsets)
+        if (!newDataBlockOffsets)
         {
-            RWERROR((E_RW_NOMEM, newSize));
+            RWERROR((E_RW_NOMEM, memSize));
             return NULL;
         }
 
-        blockMgr->dataBlockOffsets = newOffsets;
+        blockMgr->dataBlockOffsets = newDataBlockOffsets;
         blockMgr->dataBlockOffsetSize += 5;
     }
 
     blockMgr->dataBlockOffsets[blockMgr->numDataBlockEntries] = blockMgr->dataBlocksLevel;
-    block = (RwDataBlockCallBack *)(blockMgr->dataBlocks + blockMgr->dataBlocksLevel);
-    *block = callBack;
+    newDataBlock = (RwDataBlockCallBack *)(blockMgr->dataBlocks + blockMgr->dataBlocksLevel);
+    *newDataBlock = callBack;
     blockMgr->numDataBlockEntries++;
-    blockMgr->dataBlocksLevel += blockSize;
+    blockMgr->dataBlocksLevel += realSizeWanted;
 
-    return block + 1;
+    return newDataBlock + 1;
 }
 
 RwDataBlockMgr *_rwDataBlockMgrRecallBlocks(RwDataBlockMgr *blockMgr, RwRecallDirection direction)
 {
-    RwUInt32 *offsets = blockMgr->dataBlockOffsets;
-    RwUInt32 numEntries = blockMgr->numDataBlockEntries;
-
     if (direction == rwDIRFIFO)
     {
-        while (numEntries--)
+        RwInt32 dataBlockNum = blockMgr->numDataBlockEntries;
+        RwUInt32 *offsets = blockMgr->dataBlockOffsets;
+
+        while (dataBlockNum--)
         {
-            RwDataBlockCallBack *block = (RwDataBlockCallBack *)(blockMgr->dataBlocks + *offsets++);
-            (*block)(block + 1);
+            RwDataBlockCallBack *fppFunction;
+
+            fppFunction = (RwDataBlockCallBack *)(blockMgr->dataBlocks + *offsets++);
+            (*fppFunction)(fppFunction + 1);
         }
     }
     else
     {
-        while (numEntries)
+        RwInt32 dataBlockNum = blockMgr->numDataBlockEntries;
+        RwUInt32 *offsets = &blockMgr->dataBlockOffsets[dataBlockNum - 1];
+
+        while (dataBlockNum--)
         {
-            RwDataBlockCallBack *block = (RwDataBlockCallBack *)(blockMgr->dataBlocks + offsets[numEntries - 1]);
-            (*block)(block + 1);
-            numEntries--;
+            RwDataBlockCallBack *fppFunction;
+
+            fppFunction = (RwDataBlockCallBack *)(blockMgr->dataBlocks + *offsets--);
+            (*fppFunction)(fppFunction + 1);
         }
     }
 

@@ -31,26 +31,14 @@
 
 typedef RwBool (*ClumpVisibilityCallback)(RpClump *);
 
-struct AtomicVisibilityPlugin
-{
-    int16 m_modelId;
-    uint16 m_flags;
-};
-
-struct FrameVisibilityPlugin
-{
-    u_native m_hierarchyId;
-};
-
-struct ClumpVisibilityPlugin
-{
-    ClumpVisibilityCallback m_visibilityCB;
-    int32 m_alpha;
-};
-
-#define ATOMICPLG(atom, var) (RWPLUGINOFFSET(AtomicVisibilityPlugin, atom, ms_atomicPluginOffset)->var)
-#define FRAMEPLG(frame, var) (RWPLUGINOFFSET(FrameVisibilityPlugin, frame, ms_framePluginOffset)->var)
-#define CLUMPPLG(clump, var) (RWPLUGINOFFSET(ClumpVisibilityPlugin, clump, ms_clumpPluginOffset)->var)
+// The plugins aren't structs: the DWARF has no plugin type, only the pointer types these casts retain (int16, uint16,
+// u_native, ClumpVisibilityCallback, int32, in that order). The clump's alpha is at +4 on both architectures, inside
+// the callback pointer on arm64 (the original's code; its registered size is 2 * plugInSize).
+#define ATOMICPLGMODELID(atom) (*RWPLUGINOFFSET(int16, atom, ms_atomicPluginOffset))
+#define ATOMICPLGFLAGS(atom) (RWPLUGINOFFSET(uint16, atom, ms_atomicPluginOffset)[1])
+#define FRAMEPLGHIERARCHYID(frame) (*RWPLUGINOFFSET(u_native, frame, ms_framePluginOffset))
+#define CLUMPPLGVISIBILITYCB(clump) (*RWPLUGINOFFSET(ClumpVisibilityCallback, clump, ms_clumpPluginOffset))
+#define CLUMPPLGALPHA(clump) (RWPLUGINOFFSET(int32, clump, ms_clumpPluginOffset)[1])
 
 RwInt32 CVisibilityPlugins::ms_atomicPluginOffset = -1;
 RwInt32 CVisibilityPlugins::ms_framePluginOffset = -1;
@@ -93,15 +81,15 @@ inline void CVisibilityPlugins::RenderVehicleCB_ControlRenderMultiPassLOD(RpAtom
 
 void *CVisibilityPlugins::AtomicConstructor(void *atom, RwInt32 offset, RwInt32 size)
 {
-    ATOMICPLG(atom, m_modelId) = -1;
-    ATOMICPLG(atom, m_flags) = 0;
+    ATOMICPLGMODELID(atom) = -1;
+    ATOMICPLGFLAGS(atom) = 0;
     return atom;
 }
 
 void *CVisibilityPlugins::AtomicCopyConstructor(void *pDestAtom, const void *pSrcAtom, RwInt32 offset, RwInt32 size)
 {
-    ATOMICPLG(pDestAtom, m_modelId) = ATOMICPLG(pSrcAtom, m_modelId);
-    ATOMICPLG(pDestAtom, m_flags) = ATOMICPLG(pSrcAtom, m_flags);
+    ATOMICPLGMODELID(pDestAtom) = ATOMICPLGMODELID(pSrcAtom);
+    ATOMICPLGFLAGS(pDestAtom) = ATOMICPLGFLAGS(pSrcAtom);
     return pDestAtom;
 }
 
@@ -112,13 +100,13 @@ void *CVisibilityPlugins::AtomicDestructor(void *atom, RwInt32 offset, RwInt32 s
 
 void *CVisibilityPlugins::FrameConstructor(void *pFrame, RwInt32 offset, RwInt32 size)
 {
-    FRAMEPLG(pFrame, m_hierarchyId) = 0;
+    FRAMEPLGHIERARCHYID(pFrame) = 0;
     return pFrame;
 }
 
 void *CVisibilityPlugins::FrameCopyConstructor(void *pDestFrame, const void *pSrcFrame, RwInt32 offset, RwInt32 size)
 {
-    FRAMEPLG(pDestFrame, m_hierarchyId) = FRAMEPLG(pSrcFrame, m_hierarchyId);
+    FRAMEPLGHIERARCHYID(pDestFrame) = FRAMEPLGHIERARCHYID(pSrcFrame);
     return pDestFrame;
 }
 
@@ -129,14 +117,14 @@ void *CVisibilityPlugins::FrameDestructor(void *pFrame, RwInt32 offset, RwInt32 
 
 void *CVisibilityPlugins::ClumpConstructor(void *pClump, RwInt32 offset, RwInt32 size)
 {
-    CLUMPPLG(pClump, m_visibilityCB) = DefaultVisibilityCB;
-    CLUMPPLG(pClump, m_alpha) = 255;
+    CLUMPPLGVISIBILITYCB(pClump) = DefaultVisibilityCB;
+    CLUMPPLGALPHA(pClump) = 255;
     return pClump;
 }
 
 void *CVisibilityPlugins::ClumpCopyConstructor(void *pDestClump, const void *pSrcClump, RwInt32 offset, RwInt32 size)
 {
-    CLUMPPLG(pDestClump, m_visibilityCB) = CLUMPPLG(pSrcClump, m_visibilityCB);
+    CLUMPPLGVISIBILITYCB(pDestClump) = CLUMPPLGVISIBILITYCB(pSrcClump);
     return pDestClump;
 }
 
@@ -147,15 +135,15 @@ void *CVisibilityPlugins::ClumpDestructor(void *pClump, RwInt32 offset, RwInt32 
 
 RwBool CVisibilityPlugins::PluginAttach()
 {
-    int plugInSize = 4;  // DWARF: const 4; where (or whether) it's used is unknown
+    int plugInSize = sizeof(void *);  // DWARF: const 4 (armv7), 8 (arm64)
 
-    ms_atomicPluginOffset = RpAtomicRegisterPlugin(sizeof(AtomicVisibilityPlugin), rwID_VISIBILITYATOMIC,
-                                                   AtomicConstructor, AtomicDestructor, AtomicCopyConstructor);
+    ms_atomicPluginOffset = RpAtomicRegisterPlugin(plugInSize, rwID_VISIBILITYATOMIC, AtomicConstructor,
+                                                   AtomicDestructor, AtomicCopyConstructor);
 
-    ms_framePluginOffset = RwFrameRegisterPlugin(sizeof(FrameVisibilityPlugin), rwID_VISIBILITYFRAME, FrameConstructor,
-                                                 FrameDestructor, FrameCopyConstructor);
+    ms_framePluginOffset = RwFrameRegisterPlugin(plugInSize, rwID_VISIBILITYFRAME, FrameConstructor, FrameDestructor,
+                                                 FrameCopyConstructor);
 
-    ms_clumpPluginOffset = RpClumpRegisterPlugin(sizeof(ClumpVisibilityPlugin), rwID_VISIBILITYCLUMP, ClumpConstructor,
+    ms_clumpPluginOffset = RpClumpRegisterPlugin(plugInSize * 2, rwID_VISIBILITYCLUMP, ClumpConstructor,
                                                  ClumpDestructor, ClumpCopyConstructor);
 
     return ms_atomicPluginOffset != -1 && ms_clumpPluginOffset != -1;
@@ -262,17 +250,17 @@ void CVisibilityPlugins::RenderWeaponPedsForPC()
 
 void CVisibilityPlugins::SetModelInfoIndex(RpAtomic *pAtomic, int32 index)
 {
-    ATOMICPLG(pAtomic, m_modelId) = index;
+    ATOMICPLGMODELID(pAtomic) = index;
 }
 
 int32 CVisibilityPlugins::GetModelInfoIndex(RpAtomic *pAtomic)
 {
-    return ATOMICPLG(pAtomic, m_modelId);
+    return ATOMICPLGMODELID(pAtomic);
 }
 
 CBaseModelInfo *CVisibilityPlugins::GetModelInfo(RpAtomic *pAtomic)
 {
-    int32 index = ATOMICPLG(pAtomic, m_modelId);
+    int32 index = ATOMICPLGMODELID(pAtomic);
     if (index == -1)
         return NULL;
 
@@ -281,12 +269,12 @@ CBaseModelInfo *CVisibilityPlugins::GetModelInfo(RpAtomic *pAtomic)
 
 void CVisibilityPlugins::SetAtomicId(RpAtomic *pAtomic, int32 id)
 {
-    ATOMICPLG(pAtomic, m_flags) = id;
+    ATOMICPLGFLAGS(pAtomic) = id;
 }
 
 void CVisibilityPlugins::SetAtomicFlag(RpAtomic *pAtomic, uint16 flag)
 {
-    ATOMICPLG(pAtomic, m_flags) |= flag;
+    ATOMICPLGFLAGS(pAtomic) |= flag;
 }
 
 static RpAtomic *setClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data)
@@ -302,7 +290,7 @@ void CVisibilityPlugins::SetClumpForAllAtomicsFlag(RpClump *pClump, int32 id)
 
 void CVisibilityPlugins::ClearAtomicFlag(RpAtomic *pAtomic, uint16 flag)
 {
-    ATOMICPLG(pAtomic, m_flags) &= ~flag;
+    ATOMICPLGFLAGS(pAtomic) &= ~flag;
 }
 
 static RpAtomic *clearClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data)
@@ -318,17 +306,17 @@ void CVisibilityPlugins::ClearClumpForAllAtomicsFlag(RpClump *pClump, int32 id)
 
 int32 CVisibilityPlugins::GetAtomicId(RpAtomic *pAtomic)
 {
-    return ATOMICPLG(pAtomic, m_flags);
+    return ATOMICPLGFLAGS(pAtomic);
 }
 
 void CVisibilityPlugins::SetUserValue(RpAtomic *pAtomic, uint16 value)
 {
-    ATOMICPLG(pAtomic, m_flags) = value;
+    ATOMICPLGFLAGS(pAtomic) = value;
 }
 
 uint16 CVisibilityPlugins::GetUserValue(RpAtomic *pAtomic)
 {
-    return ATOMICPLG(pAtomic, m_flags);
+    return ATOMICPLGFLAGS(pAtomic);
 }
 
 void CVisibilityPlugins::SetupVehicleVariables(RpClump *pClump)
@@ -461,51 +449,47 @@ RpAtomic *CVisibilityPlugins::RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic)
 
 float CVisibilityPlugins::GetDotProductWithCameraVector(RwMatrix *pMatrix, RwMatrix *pCarMatrix, uint32 atomicId)
 {
-    RwV3d camToObj;
-    float dotProduct1;
+    RwV3d result;
+    float dotProduct;
     float dotProduct2;
 
-    RwV3dSub(&camToObj, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
+    RwV3dSub(&result, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
 
     if (atomicId & (VEHICLE_ATOMIC_FRONT | VEHICLE_ATOMIC_REAR))
-        dotProduct1 = RwV3dDotProduct(&camToObj, RwMatrixGetUp(pCarMatrix));
+        dotProduct = RwV3dDotProduct(&result, RwMatrixGetUp(pCarMatrix));
     else if (atomicId & (VEHICLE_ATOMIC_LEFT | VEHICLE_ATOMIC_RIGHT))
-        dotProduct1 = RwV3dDotProduct(&camToObj, RwMatrixGetRight(pCarMatrix));
+        dotProduct = RwV3dDotProduct(&result, RwMatrixGetRight(pCarMatrix));
     else
-        dotProduct1 = 0.0f;
+        dotProduct = 0.0f;
 
     if (atomicId & (VEHICLE_ATOMIC_REAR | VEHICLE_ATOMIC_LEFT))
-        dotProduct1 = -dotProduct1;
+        dotProduct = -dotProduct;
 
-    uint32 doorFlags = atomicId & (VEHICLE_ATOMIC_REARDOOR | VEHICLE_ATOMIC_FRONTDOOR);
-
+    const float tailgatMul = 2.5f;
+    const float doorsMul = 0.25f;
     if (atomicId & VEHICLE_ATOMIC_TOP)
     {
-        float dotProduct3 = RwV3dDotProduct(&camToObj, RwMatrixGetAt(pCarMatrix));
-        const float tailgatMul = 2.5f;
-        const float doorsMul = 0.25f;
-
-        if (doorFlags)
-            dotProduct1 += dotProduct3 * doorsMul;
+        if (atomicId & (VEHICLE_ATOMIC_REARDOOR | VEHICLE_ATOMIC_FRONTDOOR))
+            dotProduct += doorsMul * RwV3dDotProduct(&result, RwMatrixGetAt(pCarMatrix));
         else
-            return dotProduct1 + dotProduct3 * tailgatMul;
+            dotProduct += tailgatMul * RwV3dDotProduct(&result, RwMatrixGetAt(pCarMatrix));
     }
 
-    if (doorFlags)
+    if (atomicId & (VEHICLE_ATOMIC_REARDOOR | VEHICLE_ATOMIC_FRONTDOOR))
     {
         if (atomicId & VEHICLE_ATOMIC_REARDOOR)
-            dotProduct2 = -RwV3dDotProduct(&camToObj, RwMatrixGetUp(pCarMatrix));
+            dotProduct2 = -RwV3dDotProduct(&result, RwMatrixGetUp(pCarMatrix));
         else if (atomicId & VEHICLE_ATOMIC_FRONTDOOR)
-            dotProduct2 = RwV3dDotProduct(&camToObj, RwMatrixGetUp(pCarMatrix));
+            dotProduct2 = RwV3dDotProduct(&result, RwMatrixGetUp(pCarMatrix));
 
-        if (dotProduct1 < 0.0f && dotProduct2 < 0.0f)
-            dotProduct1 += dotProduct2;
+        if (dotProduct < 0.0f && dotProduct2 < 0.0f)
+            dotProduct += dotProduct2;
 
-        if (dotProduct1 > 0.0f && dotProduct2 > 0.0f)
-            dotProduct1 += dotProduct2;
+        if (dotProduct > 0.0f && dotProduct2 > 0.0f)
+            dotProduct += dotProduct2;
     }
 
-    return dotProduct1;
+    return dotProduct;
 }
 
 RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailCB(RpAtomic *pAtomic)
@@ -887,12 +871,12 @@ RwBool CVisibilityPlugins::IsAtomicVisible(RpAtomic *pAtomic)
 
 void CVisibilityPlugins::SetFrameHierarchyId(RwFrame *pFrame, u_native value)
 {
-    FRAMEPLG(pFrame, m_hierarchyId) = value;
+    FRAMEPLGHIERARCHYID(pFrame) = value;
 }
 
 u_native CVisibilityPlugins::GetFrameHierarchyId(RwFrame *pFrame)
 {
-    return FRAMEPLG(pFrame, m_hierarchyId);
+    return FRAMEPLGHIERARCHYID(pFrame);
 }
 
 RwBool CVisibilityPlugins::DefaultVisibilityCB(RpClump *pClump)
@@ -943,9 +927,9 @@ void CVisibilityPlugins::SetClumpModelInfo(RpClump *pClump, CClumpModelInfo *pMo
         VehicleType type = ((CVehicleModelInfo *)pModelInfo)->GetVehicleClass();
 
         if (type == VEHICLE_TYPE_TRAIN || type == VEHICLE_TYPE_FAKE_PLANE)
-            CLUMPPLG(pClump, m_visibilityCB) = VehicleVisibilityCB_BigVehicle;
+            CLUMPPLGVISIBILITYCB(pClump) = VehicleVisibilityCB_BigVehicle;
         else
-            CLUMPPLG(pClump, m_visibilityCB) = VehicleVisibilityCB;
+            CLUMPPLGVISIBILITYCB(pClump) = VehicleVisibilityCB;
     }
 }
 
@@ -956,17 +940,17 @@ CClumpModelInfo *CVisibilityPlugins::GetClumpModelInfo(RpClump *pClump)
 
 RwBool CVisibilityPlugins::IsClumpVisible(RpClump *pClump)
 {
-    return CLUMPPLG(pClump, m_visibilityCB)(pClump);
+    return CLUMPPLGVISIBILITYCB(pClump)(pClump);
 }
 
 void CVisibilityPlugins::SetClumpAlpha(RpClump *pClump, int32 alpha)
 {
-    CLUMPPLG(pClump, m_alpha) = alpha;
+    CLUMPPLGALPHA(pClump) = alpha;
 }
 
 int32 CVisibilityPlugins::GetClumpAlpha(RpClump *pClump)
 {
-    return CLUMPPLG(pClump, m_alpha);
+    return CLUMPPLGALPHA(pClump);
 }
 
 void CVisibilityPlugins::InitAlphaAtomicList()

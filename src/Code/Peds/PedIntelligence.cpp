@@ -3790,8 +3790,9 @@ void CInterestingEvents::Add(CInterestingEvents::EType eType, CEntity *pEntity)
                     pEvent.m_pEntity->CleanUpOldReference(&pEvent.m_pEntity);
 
                 pEvent.m_eType = eType;
-                pEvent.m_iStartTime = iTimeMs;
                 pEvent.m_pEntity = pEntity;
+                pEvent.m_iStartTime = iTimeMs;
+
                 pEntity->RegisterReference(&pEvent.m_pEntity);
 
                 if (m_bUseTimeDelayBeforeAddingSimilarEvent)

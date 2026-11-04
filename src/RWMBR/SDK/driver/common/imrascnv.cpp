@@ -74,26 +74,31 @@ static const mipmapPixFn mipmapPixFns[32] = {
 
 rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
 {
-    RwInt32 width = image->width;
-    RwInt32 height = image->height;
-    RwInt32 depth = image->depth;
-    RwInt32 stride = image->stride;
-    RwInt32 x, y;
+    // Locals as the DWARF declares them (y, x; masked; width, height, stride); the loops walk pointers (cpInCur,
+    // rpInCur), so the counters stay 32-bit on arm64
+    RwInt32 y, x;
     RwBool masked = FALSE;
+    RwInt32 width, height, stride;
 
-    switch (depth)
+    width = image->width;
+    height = image->height;
+    stride = image->stride;
+
+    switch (image->depth)
     {
     case 4:
     case 8:
     {
-        RwUInt8 *pixels = image->cpPixels;
+        RwUInt8 *imagePixels = image->cpPixels;
         RwRGBA *palette = image->palette;
 
         for (y = 0; y < height; y++)
         {
+            RwUInt8 *cpInCur = imagePixels;
+
             for (x = 0; x < width; x++)
             {
-                RwUInt8 alpha = palette[pixels[x]].alpha;
+                RwUInt8 alpha = palette[*cpInCur].alpha;
 
                 if (alpha < 0xf0)
                 {
@@ -101,20 +106,23 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
                         return rwIMAGEALPHA_SMOOTH;
                     masked = TRUE;
                 }
+                cpInCur++;
             }
-            pixels += stride;
+            imagePixels += stride;
         }
         break;
     }
     case 32:
     {
-        RwUInt8 *pixels = image->cpPixels;
+        RwUInt8 *imagePixels = image->cpPixels;
 
         for (y = 0; y < height; y++)
         {
+            RwRGBA *rpInCur = (RwRGBA *)imagePixels;
+
             for (x = 0; x < width; x++)
             {
-                RwUInt8 alpha = ((RwRGBA *)pixels)[x].alpha;
+                RwUInt8 alpha = rpInCur->alpha;
 
                 if (alpha != 0xff)
                 {
@@ -122,8 +130,9 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
                         return rwIMAGEALPHA_SMOOTH;
                     masked = TRUE;
                 }
+                rpInCur++;
             }
-            pixels += stride;
+            imagePixels += stride;
         }
         break;
     }
@@ -181,12 +190,13 @@ RwImage *_rwImageSetFromRaster8888(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
 
         for (x = 0; x < width; x++)
         {
-            RwUInt32 pixel = npIn[x];
+            RwUInt32 pixel = *npIn++;
 
-            rpOut[x].alpha = (RwUInt8)(pixel >> 16);
-            rpOut[x].red = (RwUInt8)(pixel >> 8);
-            rpOut[x].green = (RwUInt8)(pixel >> 8);
-            rpOut[x].blue = (RwUInt8)(pixel);
+            rpOut->alpha = (RwUInt8)(pixel >> 16);
+            rpOut->red = (RwUInt8)(pixel >> 8);
+            rpOut->green = (RwUInt8)(pixel >> 8);
+            rpOut->blue = (RwUInt8)(pixel);
+            rpOut++;
         }
 
         imagePixels += imageStride;
@@ -214,12 +224,13 @@ RwImage *_rwImageSetFromRaster888(RwImage *image, RwUInt8 *rasPixels, RwInt32 ra
 
         for (x = 0; x < width; x++)
         {
-            RwUInt32 pixel = npIn[x];
+            RwUInt32 pixel = *npIn++;
 
-            rpOut[x].alpha = (RwUInt8)(0xff);
-            rpOut[x].red = (RwUInt8)(pixel >> 8);
-            rpOut[x].green = (RwUInt8)(pixel >> 8);
-            rpOut[x].blue = (RwUInt8)(pixel);
+            rpOut->alpha = (RwUInt8)(0xff);
+            rpOut->red = (RwUInt8)(pixel >> 8);
+            rpOut->green = (RwUInt8)(pixel >> 8);
+            rpOut->blue = (RwUInt8)(pixel);
+            rpOut++;
         }
 
         imagePixels += imageStride;
@@ -338,12 +349,12 @@ RwBool _rwMipmapRasterSetFromImage8888(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
     RwUInt8 *imagePixels;
     RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
 
-    targetHeight = image->height >> level;
-    targetWidth = image->width >> level;
     getMipmapTexel = mipmapPixFns[image->depth - 1];
     imagePixels = image->cpPixels;
-    xStep = 1 << level;
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
     yStep = image->stride << level;
+    xStep = 1 << level;
 
     for (y = 0; y < targetHeight; y++)
     {
@@ -355,7 +366,7 @@ RwBool _rwMipmapRasterSetFromImage8888(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
             RwRGBA colOut;
 
             getMipmapTexel(&colOut, inCur, image, level);
-            outCur[x] = (RwUInt32)((colOut.alpha << 24) | (colOut.red << 16) | (colOut.green << 8) | colOut.blue);
+            *outCur++ = (RwUInt32)((colOut.alpha << 24) | (colOut.red << 16) | (colOut.green << 8) | colOut.blue);
             inCur += xStep;
         }
 
@@ -372,12 +383,12 @@ RwBool _rwMipmapRasterSetFromImage888(RwUInt8 *rasPixels, RwInt32 rasStride, RwI
     RwUInt8 *imagePixels;
     RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
 
-    targetHeight = image->height >> level;
-    targetWidth = image->width >> level;
     getMipmapTexel = mipmapPixFns[image->depth - 1];
     imagePixels = image->cpPixels;
-    xStep = 1 << level;
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
     yStep = image->stride << level;
+    xStep = 1 << level;
 
     for (y = 0; y < targetHeight; y++)
     {
@@ -389,7 +400,7 @@ RwBool _rwMipmapRasterSetFromImage888(RwUInt8 *rasPixels, RwInt32 rasStride, RwI
             RwRGBA colOut;
 
             getMipmapTexel(&colOut, inCur, image, level);
-            outCur[x] = (RwUInt32)((colOut.red << 16) | (colOut.green << 8) | colOut.blue | 0xff000000);
+            *outCur++ = (RwUInt32)((colOut.red << 16) | (colOut.green << 8) | colOut.blue | 0xff000000);
             inCur += xStep;
         }
 
@@ -406,12 +417,12 @@ RwBool _rwMipmapRasterSetFromImage4444(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
     RwUInt8 *imagePixels;
     RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
 
-    targetHeight = image->height >> level;
-    targetWidth = image->width >> level;
     getMipmapTexel = mipmapPixFns[image->depth - 1];
     imagePixels = image->cpPixels;
-    xStep = 1 << level;
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
     yStep = image->stride << level;
+    xStep = 1 << level;
 
     for (y = 0; y < targetHeight; y++)
     {
@@ -423,7 +434,7 @@ RwBool _rwMipmapRasterSetFromImage4444(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
             RwRGBA colOut;
 
             getMipmapTexel(&colOut, inCur, image, level);
-            outCur[x] = (RwUInt16)(((colOut.alpha << 8) & 0xf000) | ((colOut.red << 4) & 0xf00) |
+            *outCur++ = (RwUInt16)(((colOut.alpha << 8) & 0xf000) | ((colOut.red << 4) & 0xf00) |
                                    (colOut.green & 0xf0) | (colOut.blue >> 4));
             inCur += xStep;
         }
@@ -441,12 +452,12 @@ RwBool _rwMipmapRasterSetFromImage1555(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
     RwUInt8 *imagePixels;
     RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
 
-    targetHeight = image->height >> level;
-    targetWidth = image->width >> level;
     getMipmapTexel = mipmapPixFns[image->depth - 1];
     imagePixels = image->cpPixels;
-    xStep = 1 << level;
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
     yStep = image->stride << level;
+    xStep = 1 << level;
 
     for (y = 0; y < targetHeight; y++)
     {
@@ -458,7 +469,7 @@ RwBool _rwMipmapRasterSetFromImage1555(RwUInt8 *rasPixels, RwInt32 rasStride, Rw
             RwRGBA colOut;
 
             getMipmapTexel(&colOut, inCur, image, level);
-            outCur[x] = (RwUInt16)(((colOut.alpha << 8) & 0x8000) | ((colOut.red << 7) & 0x7c00) |
+            *outCur++ = (RwUInt16)(((colOut.alpha << 8) & 0x8000) | ((colOut.red << 7) & 0x7c00) |
                                    ((colOut.green << 2) & 0x3e0) | (colOut.blue >> 3));
             inCur += xStep;
         }
@@ -476,12 +487,12 @@ RwBool _rwMipmapRasterSetFromImage565(RwUInt8 *rasPixels, RwInt32 rasStride, RwI
     RwUInt8 *imagePixels;
     RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
 
-    targetHeight = image->height >> level;
-    targetWidth = image->width >> level;
     getMipmapTexel = mipmapPixFns[image->depth - 1];
     imagePixels = image->cpPixels;
-    xStep = 1 << level;
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
     yStep = image->stride << level;
+    xStep = 1 << level;
 
     for (y = 0; y < targetHeight; y++)
     {
@@ -493,7 +504,7 @@ RwBool _rwMipmapRasterSetFromImage565(RwUInt8 *rasPixels, RwInt32 rasStride, RwI
             RwRGBA colOut;
 
             getMipmapTexel(&colOut, inCur, image, level);
-            outCur[x] = (RwUInt16)(((colOut.red << 8) & 0xf800) | ((colOut.green << 3) & 0x7e0) | (colOut.blue >> 3));
+            *outCur++ = (RwUInt16)(((colOut.red << 8) & 0xf800) | ((colOut.green << 3) & 0x7e0) | (colOut.blue >> 3));
             inCur += xStep;
         }
 

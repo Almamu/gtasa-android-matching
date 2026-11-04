@@ -10,7 +10,8 @@
 // the division's instructions sit at the `/` of `/ 7` (column 62), where `/ 7 / 16` puts them at the second `/`, and
 // `/ 7 >> 4` divides by 7 with the add fixup and shifts after (44 bytes longer). The constant's spelling (112, 7 * 16,
 // 7 << 4) isn't visible. Both texture creators test `width % 4 != 0 || height % 4 != 0` (the `||` at column 21 of
-// lines 546/685 and 717/908) and allocate `width * height * sizeof(T)` (537:35, 537:44).
+// lines 546/685 and 717/908) and allocate `width * height * 2` (or 4) (537:35, 537:44): a 32-bit size on arm64, so an
+// int constant, not `sizeof(T)`; SwizzlePVR's scratch copy is `s * 8` for the same reason (497:47).
 // The RQTexture overload's format starts at TF_RGB_565 (its location list is const 2 from the block's start) and the
 // UNC switch lists DXT5 then DXT3 as separate cases with no default: two case blocks SimplifyCFG can't fold into the
 // switch (the switch block already reaches the join with 2), so they stay two compares, DXT3's first, tail-merged and
@@ -381,8 +382,8 @@ void dxtSwizzler_SwizzlePVR(GLuint width, GLuint height, const GLvoid *data)
     const int blockHeight = Max<unsigned int>(height / 4, 1);
     int s = blockWidth * blockHeight;
 
-    colorblock *scratch = (colorblock *)malloc(s * sizeof(colorblock));
-    memcpy(scratch, data, s * sizeof(colorblock));
+    colorblock *scratch = (colorblock *)malloc(s * 8);
+    memcpy(scratch, data, s * 8);
 
     colorblock *blocks = scratch;
     pvrblock *dest = (pvrblock *)data;
@@ -410,7 +411,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
                                             GLenum &newFormat)
 {
     const u1 *curBlock = (const u1 *)data;
-    u2 *newData = (u2 *)malloc(width * height * sizeof(u2));
+    u2 *newData = (u2 *)malloc(width * height * 2);
 
     u4 pitch, pitch2, pitch3;
 
@@ -422,7 +423,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
     if (width % 4 != 0 || height % 4 != 0)
     {
         pitch = Max<unsigned int>(width, 4);
-        startPixel = (u2 *)malloc(Max<unsigned int>(height, 4) * pitch * sizeof(u2));
+        startPixel = (u2 *)malloc(Max<unsigned int>(height, 4) * pitch * 2);
         newPixel = startPixel;
     }
     else
@@ -577,7 +578,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
                                             GLenum &newFormat)
 {
     const u1 *curBlock = (const u1 *)data;
-    u4 *newData = (u4 *)malloc(width * height * sizeof(u4));
+    u4 *newData = (u4 *)malloc(width * height * 4);
     newFormat = GL_UNSIGNED_BYTE;
 
     u4 pitch, pitch2, pitch3;
@@ -590,7 +591,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
     if (width % 4 != 0 || height % 4 != 0)
     {
         pitch = Max<unsigned int>(width, 4);
-        startPixel = (u4 *)malloc(Max<unsigned int>(height, 4) * pitch * sizeof(u4));
+        startPixel = (u4 *)malloc(Max<unsigned int>(height, 4) * pitch * 4);
         newPixel = startPixel;
     }
     else

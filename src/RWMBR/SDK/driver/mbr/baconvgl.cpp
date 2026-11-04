@@ -672,13 +672,17 @@ static void OpenGLImageFindFormat(RwImage *image, RwInt32 *format)
 
         for (y = 0; y < height; y++)
         {
+            RwUInt8 *currPixel = pixels;
+
+            // walked with a pointer (the DWARF's currPixel), so x stays 32-bit on arm64
             for (x = 0; x < width; x++)
             {
-                if (palette[pixels[x]].alpha != 0xff)
+                if (palette[*currPixel].alpha != 0xff)
                 {
                     *format = rwRASTERFORMAT8888;
                     return;
                 }
+                currPixel++;
             }
             pixels += stride;
         }
@@ -687,15 +691,16 @@ static void OpenGLImageFindFormat(RwImage *image, RwInt32 *format)
     {
         for (y = 0; y < height; y++)
         {
+            RwRGBA *currPixel = (RwRGBA *)pixels;
+
             for (x = 0; x < width; x++)
             {
-                RwRGBA *currPixel = &((RwRGBA *)pixels)[x];
-
                 if (currPixel->alpha != 0xff)
                 {
                     *format = rwRASTERFORMAT8888;
                     return;
                 }
+                currPixel++;
             }
             pixels += stride;
         }

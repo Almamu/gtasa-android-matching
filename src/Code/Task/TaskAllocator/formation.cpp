@@ -411,39 +411,37 @@ void CFormation::DistributeDestinations(CPedList *pPedList)
 
 void CFormation::DistributeDestinations_CoverPoints(CPedList *pPedList, CVector TargetCoors)
 {
-    Int32 i;
-
     m_Peds = *pPedList;
 
     if (m_Peds.m_nMembers == 0)
         return;
 
-    for (i = 0; i < 8; i++)
+    for (Int32 C = 0; C < 8; C++)
     {
-        m_aFinalPedLinkToDestinations[i] = -1;
+        m_aFinalPedLinkToDestinations[C] = -1;
     }
 
-    for (Int32 Dest = 0; Dest < m_Destinations.m_nPoints; Dest++)
+    for (Int32 Point = 0; Point < m_Destinations.m_nPoints; Point++)
     {
-        float DistDestToTarget = (m_Destinations.m_aPoints[Dest] - TargetCoors).Magnitude2D();
-        float BestScore = 0.4f;
-        Int32 BestPed = -1;
+        float PointDistToTarget = (m_Destinations.m_aPoints[Point] - TargetCoors).Magnitude2D();
 
+        Int32 BestPed = -1;
+        float BestSuitability = 0.4f;
         for (Int32 Ped = 0; Ped < m_Peds.m_nMembers; Ped++)
         {
             CPed *pPed = m_Peds.m_aMembers[Ped];
             if (m_aFinalPedLinkToDestinations[Ped] < 0)
             {
-                float DistPedToTarget = (pPed->GetPosition() - TargetCoors).Magnitude2D();
-                if (DistDestToTarget <= DistPedToTarget + 1.0f)
+                float PedDistToTarget = (pPed->GetPosition() - TargetCoors).Magnitude2D();
+                if (PointDistToTarget <= PedDistToTarget + 1.0f)
                 {
-                    float DistPedToDest = (pPed->GetPosition() - m_Destinations.m_aPoints[Dest]).Magnitude2D();
-                    float oof = (DistDestToTarget + DistPedToDest - DistPedToTarget) / DistPedToTarget;
-                    float Score = 1.0f - oof;
+                    float DistFromPedToPoint = (pPed->GetPosition() - m_Destinations.m_aPoints[Point]).Magnitude2D();
+                    float Wastage = (PointDistToTarget + DistFromPedToPoint - PedDistToTarget) / PedDistToTarget;
+                    float Suitability = 1.0f - Wastage;
 
-                    if (Score > BestScore)
+                    if (Suitability > BestSuitability)
                     {
-                        BestScore = Score;
+                        BestSuitability = Suitability;
                         BestPed = Ped;
                     }
                 }
@@ -452,7 +450,7 @@ void CFormation::DistributeDestinations_CoverPoints(CPedList *pPedList, CVector 
 
         if (BestPed >= 0)
         {
-            m_aFinalPedLinkToDestinations[BestPed] = Dest;
+            m_aFinalPedLinkToDestinations[BestPed] = Point;
         }
     }
 }
