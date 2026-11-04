@@ -238,12 +238,12 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
             aStaticShadows[ShadowNum].ShadowDepth = ShadowDepth;
             aStaticShadows[ShadowNum].TextureScale = TextureScale;
             aStaticShadows[ShadowNum].Coors = *pCoors;
-            aStaticShadows[ShadowNum].UpdatedThisFrame = true;
-            aStaticShadows[ShadowNum].bFromTree = bFromTree;
             aStaticShadows[ShadowNum].ForwardX = ForwardX;
             aStaticShadows[ShadowNum].ForwardY = ForwardY;
             aStaticShadows[ShadowNum].SideX = SideX;
             aStaticShadows[ShadowNum].SideY = SideY;
+            aStaticShadows[ShadowNum].UpdatedThisFrame = true;
+            aStaticShadows[ShadowNum].bFromTree = bFromTree;
             aStaticShadows[ShadowNum].TimeAdded = CTimer::m_snTimeInMilliseconds;
             GeneratePolysForStaticShadow(ShadowNum);
             if (aStaticShadows[ShadowNum].pFirstBunch == NULL)
@@ -386,7 +386,7 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
             Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
             if (Dist >= fMAX_SHADOW_DISTANCE * 0.75f)
                 ShadowStrength =
-                    ((Dist - fMAX_SHADOW_DISTANCE * 0.75f) / (fMAX_SHADOW_DISTANCE * -0.25f) + 1.0f) * ShadowStrength;
+                    ShadowStrength * ((Dist - fMAX_SHADOW_DISTANCE * 0.75f) / (fMAX_SHADOW_DISTANCE * -0.25f) + 1.0f);
 
             const uint32 ModelIndex = pVehicle->GetModelIndex();
             CColModel *pColModel = &pVehicle->GetColModel();
@@ -617,8 +617,8 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
             float Dist = CMaths::Sqrt(DistSqr);
             Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
             if (Dist >= MAX_DISTANCE_PED_SHADOWS * 0.5f)
-                ShadowStrength = (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f)) *
-                                 ShadowStrength;
+                ShadowStrength = ShadowStrength *
+                                 (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f));
 
             if (CGame::currArea != 0)
             {

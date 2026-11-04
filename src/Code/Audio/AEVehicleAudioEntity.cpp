@@ -1198,15 +1198,15 @@ void CAEVehicleAudioEntity::Initialise(CEntity *pVehicle)
     m_ReverseSoundID = -1;
     m_ReverseSoundPtr = NULL;
     m_HornSoundPtr = NULL;
-    m_SirenSoundPtr = NULL;
     m_HornVolume = -100.0f;
+    m_SirenSoundPtr = NULL;
     m_FastSirenSoundPtr = NULL;
 
-    m_CurrentRotorFrequency = -1.0f;
     m_CurrentDummyEngineVolume = -100.0f;
     m_CurrentDummyEngineFrequency = -1.0f;
-    m_fMovingPartSmoothedSpeed = 0.0f;
+    m_CurrentRotorFrequency = -1.0f;
     m_CurrentNitroRatio = -1.0f;
+    m_fMovingPartSmoothedSpeed = 0.0f;
     m_fFadeIn = 1.0f;
     m_fFadeOut = 0.0f;
 
@@ -4483,7 +4483,7 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(cVehicleParams &vp)
             }
         }
 
-        m_nStalledCount = m_nStalledCount > 0 ? m_nStalledCount - 1 : 0;
+        m_nStalledCount = MAX(0, m_nStalledCount - 1);
     }
 
     if (!bEngineShagged || !m_bSilentStalled)
@@ -4713,7 +4713,7 @@ void CAEVehicleAudioEntity::ProcessDummyProp(cVehicleParams &vp)
             }
         }
 
-        m_nStalledCount = m_nStalledCount > 0 ? m_nStalledCount - 1 : 0;
+        m_nStalledCount = MAX(0, m_nStalledCount - 1);
     }
 
     if (!bEngineShagged || !m_bSilentStalled)

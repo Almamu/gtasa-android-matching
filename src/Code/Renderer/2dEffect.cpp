@@ -570,8 +570,8 @@ uint16 C2dEffect::Roadsign_GetNumLinesFromFlags(CRoadsignAttrFlags rsFlags)
 
     switch (rsFlags.nNumLines)
     {
-    case 0:
-        numLines = 4;
+    case 1:
+        numLines = 1;
         break;
     case 2:
         numLines = 2;
@@ -579,8 +579,9 @@ uint16 C2dEffect::Roadsign_GetNumLinesFromFlags(CRoadsignAttrFlags rsFlags)
     case 3:
         numLines = 3;
         break;
+    case 0:
     default:
-        numLines = 1;
+        numLines = 4;
         break;
     }
 
@@ -593,8 +594,8 @@ uint16 C2dEffect::Roadsign_GetNumLettersFromFlags(CRoadsignAttrFlags rsFlags)
 
     switch (rsFlags.nNumLetters)
     {
-    case 0:
-        numLetters = 16;
+    case 1:
+        numLetters = 2;
         break;
     case 2:
         numLetters = 4;
@@ -602,8 +603,9 @@ uint16 C2dEffect::Roadsign_GetNumLettersFromFlags(CRoadsignAttrFlags rsFlags)
     case 3:
         numLetters = 8;
         break;
+    case 0:
     default:
-        numLetters = 2;
+        numLetters = 16;
         break;
     }
 
@@ -616,8 +618,8 @@ uint16 C2dEffect::Roadsign_GetPaletteIDFromFlags(CRoadsignAttrFlags rsFlags)
 
     switch (rsFlags.nPaletteID)
     {
-    case 0:
-        palID = 0;
+    case 1:
+        palID = 1;
         break;
     case 2:
         palID = 2;
@@ -625,8 +627,9 @@ uint16 C2dEffect::Roadsign_GetPaletteIDFromFlags(CRoadsignAttrFlags rsFlags)
     case 3:
         palID = 3;
         break;
+    case 0:
     default:
-        palID = 1;
+        palID = 0;
         break;
     }
 

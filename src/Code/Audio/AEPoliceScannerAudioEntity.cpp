@@ -173,12 +173,12 @@ void CAEPoliceScannerAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, eCrimeTy
         {
             if (gbCrimeAreaWithDirectionsLookup[i])
             {
-                fNorthSouthSize = pZone->y2 - pZone->y1;
                 fEastWestSize = pZone->x2 - pZone->x1;
-                fNorthSouthSegmentSize = fNorthSouthSize * 0.25f;
+                fNorthSouthSize = pZone->y2 - pZone->y1;
+                fCentreX = pZone->x1 + fEastWestSize * 0.5f;
+                fCentreY = pZone->y1 + fNorthSouthSize * 0.5f;
                 fEastWestSegmentSize = fEastWestSize * 0.25f;
-                fCentreY = fNorthSouthSize * 0.5f + pZone->y1;
-                fCentreX = fEastWestSize * 0.5f + pZone->x1;
+                fNorthSouthSegmentSize = fNorthSouthSize * 0.25f;
 
                 if (vPosition.y > fCentreY + fNorthSouthSegmentSize)
                 {
@@ -455,9 +455,9 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
     if (s_nSectionPlaying == 0)
     {
         s_pCurrentSlots = s_ScannerSlotSecond;
+        s_nSectionPlaying = 1;
         PrepSlots();
         s_nPlaybackStartTime = 0;
-        s_nSectionPlaying = 1;
         s_nAbortPlaybackTime = CTimer::GetTimeInMilliseconds() + 5000;
         s_nScannerPlaybackState = AE_PS_LOADING;
     }

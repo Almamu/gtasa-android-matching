@@ -316,15 +316,19 @@ class Model:
         """An input section can start before its first mapping symbol: a variable that's all one byte value is
         emitted as a fill, which doesn't make one (VehicleModelInfo.o's .data starts with ms_compsToUse, {-1, -1}, and
         its $d.16 is 4 bytes in). Such a variable is in its compile unit's DWARF and not in the one of the object
-        whose mark is before it. Adds those starts to `first` ({address: owner})."""
+        whose mark is before it. An object whose .data is only such variables has no mark at all (WeaponEffects.o's
+        increFlag, two zeros), so the objects between the two marks count too. Adds those starts to `first`
+        ({address: owner})."""
         marks = sorted(first.items())
         for (pa, po), (a, o) in zip(marks, marks[1:]):
             if o != po:
                 before = set(self.cu_vars.get(po, ()))
-                hidden = [v for v in self.cu_vars.get(o, ()) if pa < v < a and sec.addr <= v and v not in before]
-                if hidden:
-                    del first[a]
-                    first[min(hidden)] = o
+                for q in [x for x in self.orders if po < x < o] + [o]:
+                    hidden = [v for v in self.cu_vars.get(q, ()) if pa < v < a and sec.addr <= v and v not in before]
+                    if hidden:
+                        if q == o:
+                            del first[a]
+                        first[min(hidden)] = q
 
     def _commons(self, pts):
         """C tentative definitions (common symbols) end .bss: ld gives each object a COMMON block after every .bss
@@ -1020,20 +1024,23 @@ class Model:
 
     def _marked_pool(self, sec, inside, seen):
         """(entry size, alignment) when a plain section with another object's mapping symbol in it is a pool, that
-        the code reaches in ways _rodata_refs doesn't take as a constant load: the symbols sit on entries, so their
-        offsets and the section's size give the entry size. Text after the symbol is a string (_string_start)."""
+        the code reaches in ways _rodata_refs doesn't take as a constant load: the symbols and what the code refers to
+        sit on entries, so their offsets and the section's size give the entry size (a lone symbol at the start says
+        nothing: DXTTextureSwizzler.o's two 16-byte arrays, the first merged with RQES2ATCConversion.o's lut). The
+        alignment is a pool's: the entry's size, or 4 for a small array. Text after the symbol is a string
+        (_string_start)."""
         marks = sorted(a for a in self._foreign_marks if sec.start <= a < sec.end)
         if not marks:
             return None
         if self._marks_text(marks[0], sec.end) or any(x in inside for x in range(sec.start, sec.end)):
             return None
         size = sec.end - sec.start
-        for a in marks:
+        for a in marks + [x for x in self.rodata_users if sec.start <= x < sec.end]:
             size = math.gcd(size, a - sec.start)
         size = next((n for n in (32, 16, 8, 4) if size % n == 0), None)
         if size is None:
             return None
-        align = max(4, align_of(sec.start, min(size, self.out_align[sec.out])))
+        align = min(size, self.out_align[sec.out]) if sec.start % size == 0 else 4
         values = [self.f.read(a, size) for a in range(sec.start, sec.end, size)]
         if sec.start % align or len(set(values)) != len(values) or seen[size, align] & set(values):
             return None

@@ -128,7 +128,7 @@ void CClouds::Render()
     if (MoonBrightNess < 220)
     {
         MoonBrightNess = 220 - MoonBrightNess;
-        MoonBrightNess = MoonBrightNess * (1.0f - MAX(CWeather::CloudCoverage, CWeather::Foggyness));
+        MoonBrightNess *= (1.0f - MAX(CWeather::CloudCoverage, CWeather::Foggyness));
 
         if (MoonBrightNess > 0)
         {
@@ -145,21 +145,21 @@ void CClouds::Render()
                 RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
                 CSprite::RenderOneXLUSprite(ScreenCoors.x, ScreenCoors.y, CDraw::GetFarClipZ(),
-                                            ScaleX * (CCoronas::MoonSize * 2.0f + 4.0f),
-                                            ScaleY * (CCoronas::MoonSize * 2.0f + 4.0f), 0, 0, 0, 255,
+                                            (4.0f + CCoronas::MoonSize * 2.0f) * ScaleX,
+                                            (4.0f + CCoronas::MoonSize * 2.0f) * ScaleY, 0, 0, 0, 255,
                                             1.0f / CDraw::GetFarClipZ(), 255, 0, 0, 0.0f, 0.0f);
 
                 RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpMoonMask));
                 RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
                 RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
-                float ShadowTravelX = ScaleX * (CCoronas::MoonSize * 2.0f + 4.0f) * 2.7f * 2.0f;
+                float ShadowTravelX = ScaleX * (4.0f + CCoronas::MoonSize * 2.0f) * 2.7f * 2.0f;
                 LunarCycle = (LunarCycle - 0.5f) * ShadowTravelX;
-                float ShadowTravelY = ScaleY * (CCoronas::MoonSize * 2.0f + 4.0f) * 0.70000005f;
+                float ShadowTravelY = ScaleY * (4.0f + CCoronas::MoonSize * 2.0f) * 0.70000005f;
 
                 CSprite::RenderOneXLUSprite(ScreenCoors.x + LunarCycle, ScreenCoors.y + ShadowTravelY,
-                                            CDraw::GetFarClipZ(), ScaleX * ((CCoronas::MoonSize * 2.0f + 4.0f) * 1.7f),
-                                            ScaleY * ((CCoronas::MoonSize * 2.0f + 4.0f) * 1.7f), 0, 0, 0, 0,
+                                            CDraw::GetFarClipZ(), ScaleX * ((4.0f + CCoronas::MoonSize * 2.0f) * 1.7f),
+                                            ScaleY * ((4.0f + CCoronas::MoonSize * 2.0f) * 1.7f), 0, 0, 0, 0,
                                             1.0f / CDraw::GetFarClipZ(), 255, 0, 0, 0.0f, 0.0f);
 
                 RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTALPHA);
@@ -169,8 +169,8 @@ void CClouds::Render()
                 RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[2]));
 
                 CSprite::RenderOneXLUSprite(
-                    ScreenCoors.x, ScreenCoors.y, CDraw::GetFarClipZ(), ScaleX * (CCoronas::MoonSize * 2.0f + 4.0f),
-                    ScaleY * (CCoronas::MoonSize * 2.0f + 4.0f), MoonBrightNess, MoonBrightNess, MoonBrightNess * 0.85f,
+                    ScreenCoors.x, ScreenCoors.y, CDraw::GetFarClipZ(), (4.0f + CCoronas::MoonSize * 2.0f) * ScaleX,
+                    (4.0f + CCoronas::MoonSize * 2.0f) * ScaleY, MoonBrightNess, MoonBrightNess, MoonBrightNess * 0.85f,
                     255, 1.0f / CDraw::GetFarClipZ(), 255, 0, 0, 0.0f, 0.0f);
 
                 RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
@@ -191,7 +191,7 @@ void CClouds::Render()
 
         if (StarsBrightNess)
         {
-            StarsBrightNess = StarsBrightNess * (1.0f - MAX(CWeather::CloudCoverage, CWeather::Foggyness));
+            StarsBrightNess *= (1.0f - MAX(CWeather::CloudCoverage, CWeather::Foggyness));
 
             RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[0]));
 
@@ -368,12 +368,12 @@ void CClouds::RenderSkyPolys()
     CRGBA InterpolatedGreyColour;
     float I = CMaths::Max(CMaths::Min((Center.z - 25.0f) / 80.0f, 1.0f), 0.0f);
     I = CMaths::Max(I, CWeather::Foggyness);
-    InterpolatedGreyColour.red =
-        CMaths::MultNorm(I, CTimeCycle::GetFogRed()) + CMaths::MultNorm(1.0f - I, CTimeCycle::GetBelowHorizonGreyRed());
-    InterpolatedGreyColour.green = CMaths::MultNorm(I, CTimeCycle::GetFogGreen()) +
-                                   CMaths::MultNorm(1.0f - I, CTimeCycle::GetBelowHorizonGreyGreen());
-    InterpolatedGreyColour.blue = CMaths::MultNorm(I, CTimeCycle::GetFogBlue()) +
-                                  CMaths::MultNorm(1.0f - I, CTimeCycle::GetBelowHorizonGreyBlue());
+    InterpolatedGreyColour.red = CMaths::MultNorm(CTimeCycle::GetBelowHorizonGreyRed(), (1.0f - I)) +
+                                 CMaths::MultNorm(CTimeCycle::GetFogRed(), I);
+    InterpolatedGreyColour.green = CMaths::MultNorm(CTimeCycle::GetBelowHorizonGreyGreen(), (1.0f - I)) +
+                                   CMaths::MultNorm(CTimeCycle::GetFogGreen(), I);
+    InterpolatedGreyColour.blue = CMaths::MultNorm(CTimeCycle::GetBelowHorizonGreyBlue(), (1.0f - I)) +
+                                  CMaths::MultNorm(CTimeCycle::GetFogBlue(), I);
 
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
