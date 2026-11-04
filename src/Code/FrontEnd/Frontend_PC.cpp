@@ -109,7 +109,7 @@ void CMenuManager::UserInput()
         }
     }
 
-    if (DisplayTheMouse && CurrentOption != oldOption)
+    if (DisplayTheMouse && oldOption != CurrentOption)
     {
         if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 1)
         {
@@ -718,7 +718,8 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
                 if (ColourSwitch)
                 {
                     CFont::SetColor(CRGBA(0, 0, 0, 255));
-                    CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_QUE"));
+                    ControllerActionText = TheText.Get("FEC_QUE");
+                    CFont::PrintString(x_pos, CurrentYPos, ControllerActionText);
                     CFont::SetColor(CRGBA(74, 90, 107, 255));
                 }
             }
