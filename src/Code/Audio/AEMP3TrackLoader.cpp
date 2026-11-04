@@ -100,6 +100,7 @@ bool CAEMP3TrackLoader::LoadTrackLookupTable()
 CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
 {
     char *fileName;
+    int len;
     tTrackHeader *header;
 
     if (TrackID >= m_numTracks)
@@ -110,7 +111,9 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
     if (lookup.PackFile > m_numPacks)
         return NULL;
 
-    fileName = new char[strlen(m_pStreamPackTable[lookup.PackFile].BaseFilename) + 25];
+    // The DWARF's `int len` (line 149): arm64 sign-extends `len + 25` for new[]
+    len = strlen(m_pStreamPackTable[lookup.PackFile].BaseFilename);
+    fileName = new char[len + 25];
     strcpy(fileName, "AUDIO\\STREAMS\\");
     strcat(fileName, m_pStreamPackTable[lookup.PackFile].BaseFilename);
     strcat(fileName, ".osw");

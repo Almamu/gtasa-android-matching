@@ -32,8 +32,8 @@ CTaskComplexPartner::CTaskComplexPartner(char *idString, CPed *pPartner, bool8 i
     m_numLoops = numLoops;
     m_targetPos = targetPos;
 
-    m_abortTask = false;
     m_state = PS_WAITING_TO_SYNC;
+    m_abortTask = false;
     m_firstToTarget = -1;
 
     m_animsReferenced = false;
@@ -191,6 +191,8 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
                 CTaskComplexPartner *pTaskPartner =
                     (CTaskComplexPartner *)m_pPartner->GetPedIntelligence()->FindTaskActiveByType(m_taskType);
                 pTaskPartner->SetTargetPos(&m_targetPosOther);
+                m_state = PS_WAITING_FOR_TARGET_PT;
+                return new CTaskSimpleStandStill(50, false, false, 8.0f);
             }
             m_state = PS_WAITING_FOR_TARGET_PT;
             return new CTaskSimpleStandStill(50, false, false, 8.0f);

@@ -143,7 +143,7 @@ public:
     {
         ALint offset;
         alGetSourcei(sourceId, AL_BYTE_OFFSET, &offset);
-        return posOffset + offset;
+        return offset + posOffset;
     }
     void SetPlaybackPosition(ALuint pos)
     {

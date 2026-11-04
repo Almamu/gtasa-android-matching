@@ -211,7 +211,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle, const int iD
     CEntity *TestEntity = NULL;
     TestColPoint.SetPosition(0.0f, 0.0f, 0.0f);
     float Length, ZCeiling, ZFloor;
-    bool bReturnValue = false;
+    bool bReturnValue = true;
 
     if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
@@ -315,9 +315,9 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle, const int iD
         ZFloor = TestColPoint.GetPosition().z;
     }
 
-    if (ZCeiling >= ZFloor || ZCeiling == 0.0f)
-        bReturnValue = true;
-    return bReturnValue;
+    if (ZCeiling == 0.0f || ZCeiling >= ZFloor)
+        return bReturnValue;
+    return false;
 }
 
 bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle, CVector &vDoorPos, int &iDoor)
@@ -812,6 +812,7 @@ bool CCarEnterExit::IsCarQuickJackPossible(const CVehicle &vehicle, const int iD
 
 bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDoor, const CPed &ped)
 {
+    bool b = false;
     if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
@@ -819,35 +820,43 @@ bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDo
         case CAR_DOOR_RF:
         case CAR_DOOR_LF:
         case CAR_WINDSCREEN:
-            return vehicle.pDriver != NULL;
+            b = vehicle.pDriver != NULL;
+            break;
         case CAR_DOOR_RR:
         case CAR_DOOR_LR:
-            return vehicle.pPassengers[0] != NULL;
+            b = vehicle.pPassengers[0] != NULL;
+            break;
         }
-        return false;
     }
-
-    switch (vehicle.pHandling->AnimGroup)
+    else
     {
-    case 15:
-    case 16:
-        if (iDoor == CAR_DOOR_LF)
-            return vehicle.pDriver != NULL;
-        return false;
+        switch (vehicle.pHandling->AnimGroup)
+        {
+        case 15:
+        case 16:
+            if (iDoor == CAR_DOOR_LF)
+                b = vehicle.pDriver != NULL;
+            break;
+        default:
+            switch (iDoor)
+            {
+            case CAR_DOOR_LF:
+                b = vehicle.pDriver != NULL;
+                break;
+            case CAR_DOOR_RF:
+                b = vehicle.pPassengers[0] != NULL;
+                break;
+            case CAR_DOOR_LR:
+                b = vehicle.pPassengers[1] != NULL;
+                break;
+            case CAR_DOOR_RR:
+                b = vehicle.pPassengers[2] != NULL;
+                break;
+            }
+            break;
+        }
     }
-
-    switch (iDoor)
-    {
-    case CAR_DOOR_LF:
-        return vehicle.pDriver != NULL;
-    case CAR_DOOR_RF:
-        return vehicle.pPassengers[0] != NULL;
-    case CAR_DOOR_LR:
-        return vehicle.pPassengers[1] != NULL;
-    case CAR_DOOR_RR:
-        return vehicle.pPassengers[2] != NULL;
-    }
-    return false;
+    return b;
 }
 
 CPed *CCarEnterExit::ComputeQuickJackedPed(const CVehicle &vehicle, const int iDoor)
