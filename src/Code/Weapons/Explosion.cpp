@@ -167,8 +167,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     {
     case EXP_TYPE_GRENADE:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -179,6 +177,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 9.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
         if (pExplodingEntity)
@@ -203,7 +203,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_MOLOTOV:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -214,6 +213,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 6.0f;
             pExplosion->m_fExplosionForce = 0.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         float TempZ = CWorld::FindGroundZFor3DCoord(vecExplosionPosition.x, vecExplosionPosition.y,
@@ -252,8 +252,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     case EXP_TYPE_ROCKET:
     case EXP_TYPE_ROCKET_WEAK:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -264,6 +262,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         if (ExplosionType == EXP_TYPE_ROCKET_WEAK)
         {
@@ -295,9 +295,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     case EXP_TYPE_CAR:
     case EXP_TYPE_CAR_QUICK:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 4250;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
-        pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -308,6 +305,9 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 9.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 4250;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
+        pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
 
         if (pExplosion->m_pExplodingEntity)
             CCrime::ReportCrime(CRIME_CAUSE_EXPLOSION, pExplosion->m_pExplodingEntity, NULL);
@@ -336,9 +336,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     case EXP_TYPE_BOAT:
     case EXP_TYPE_HELI:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
-        pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -349,6 +346,9 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 25.0f;
             pExplosion->m_fExplosionForce = 600.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
+        pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
 
         FxSystem_c *fxSysPtr = NULL;
         if (pExplodingEntity)
@@ -373,8 +373,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_MINE:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -385,6 +383,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         CVector Temp = vecExplosionPosition;
         CWorld::FindGroundZFor3DCoord(Temp.x, Temp.y, Temp.z + 4.0f, NULL, NULL);
@@ -395,8 +395,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_OBJECT:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -407,6 +405,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         if (pExplosion->m_bMakeSound)
             m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
@@ -414,8 +414,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_TANK_GRENADE:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -426,6 +424,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
         if (pExplodingEntity)
@@ -450,8 +450,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_SMALL:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -462,6 +460,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 3.0f;
             pExplosion->m_fExplosionForce = 90.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
         if (pExplodingEntity)
@@ -486,8 +486,6 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     }
     case EXP_TYPE_TINY:
     {
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
-        pExplosion->m_fExplosionPropagationRate = 0.5f;
         if (noDamage)
         {
             pExplosion->m_fExplosionRadius = 0.0f;
@@ -498,6 +496,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 3.0f;
             pExplosion->m_fExplosionForce = 90.0f;
         }
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
         if (pExplodingEntity)
