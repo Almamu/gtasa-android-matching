@@ -44,6 +44,7 @@ arm64 is matched alongside from the same source:
 |---|---|---|
 | ⬜ | Compare the matched source against the PC executable | Identify shared code and PC-specific behaviour |
 | ⬜ | Plan the platform layer | Renderer (RWMBR on desktop GL vs RW 3.6 D3D9), input, audio, OS wrapper |
+| 🚧 | Native Linux build | i386, SDL2 and the game's GLES2 renderer, in `port/linux` (its [README](../port/linux/README.md)); movies and online services are stubs, 64-bit doesn't compile yet |
 | ⬜ | Working PC build | |
 
 See the [PC port notes](../README.md#notes-on-the-pc-port) in the main README.

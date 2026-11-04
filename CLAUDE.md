@@ -86,7 +86,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`u_native`, `Pools.h`'s pool sizes, `Arch64Serialize.h`; `#if defined(__aarch64__)`, the original's macro
   unconfirmed), and armv7's `make` must stay identical. A change that breaks an arm64 unit shows in `make ARCH=arm64`
   (CI's arm64 step; `verify.yml` doesn't check arm64 yet, #1681): rerun `tools/arm64link.py --write`.
-- **Not started:** the PC port. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
+- **Linux port:** a native i386 build under `port/linux` (SDL2, the game's GLES2 renderer, system OpenAL), from the
+  same `src/`, which it doesn't edit; see its README. The Windows PC port isn't started. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
