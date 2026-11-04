@@ -23,6 +23,10 @@ struct RpHAnimKeyFrame
 {
     RpHAnimKeyFrame *prevFrame;
     RwReal time;
+#if defined(__aarch64__)
+    // Only the arm64 DWARF has it (q at 0x10, size 0x30); the armv7 one doesn't (q at 8, size 0x24)
+    RwUInt32 padding;
+#endif
     RtQuat q;
     RwV3d t;
 };

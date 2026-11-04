@@ -31,7 +31,7 @@ void CWidgetTapMeter::Update()
     switch (m_nState)
     {
     case STATE_ANIMATING:
-        m_fLevel = CMaths::Min(CMaths::Max(m_fLevel + m_fElapsedTime * m_fLevelInc * m_fLevelRate, 0.0f), 1.0f);
+        m_fLevel = CMaths::Min(CMaths::Max(m_fLevel + m_fLevelInc * m_fElapsedTime * m_fLevelRate, 0.0f), 1.0f);
 
         if (m_fLevel == 0.0f || m_fLevel == 1.0f)
             m_fLevelInc = -m_fLevelInc;
@@ -58,7 +58,7 @@ void CWidgetTapMeter::Draw()
             GetGradientColor(1.0f - m_fLevel, m_Color.alpha), GetGradientColor(1.0f - m_fLevel, m_Color.alpha));
 
         CSprite2d::DrawRect(CRect(m_RectScreen.left + 1.0f, m_RectClient.top - 1.0f, m_RectScreen.right - 1.0f,
-                                  m_RectClient.top - 3.0f - m_fSuccessLevelMax * (m_RectClient.Height() - 6.0f)),
+                                  m_RectClient.top - 3.0f - (m_RectClient.Height() - 6.0f) * m_fSuccessLevelMax),
                             CRGBA(128, 128, 128, m_Color.alpha * 0.75f));
     }
 }

@@ -502,9 +502,9 @@ void CWidget::ClearTapHistory()
 void CWidget::ManageAlpha()
 {
     if (m_bEnabled)
-        m_Color.alpha = CMaths::Min(m_Color.alpha + m_fFadeRate * m_fElapsedTime, 255.0f);
+        m_Color.alpha = CMaths::Min(m_Color.alpha + m_fElapsedTime * m_fFadeRate, 255.0f);
     else
-        m_Color.alpha = CMaths::Max(m_Color.alpha - m_fFadeRate * m_fElapsedTime, 0.0f);
+        m_Color.alpha = CMaths::Max(m_Color.alpha - m_fElapsedTime * m_fFadeRate, 0.0f);
 }
 
 void CWidget::UpdateTiming()

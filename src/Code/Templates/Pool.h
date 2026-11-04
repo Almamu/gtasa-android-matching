@@ -61,9 +61,9 @@ public:
     {
         m_aStorage = (StorageType *)pStorage;
         m_aFlags = pFlags;
+        m_bOwnsArrays = false;
         m_nSize = size;
         m_nFreeIndex = -1;
-        m_bOwnsArrays = false;
         for (int32 i = 0; i < size; i++)
         {
             SetIsFree(i, true);
