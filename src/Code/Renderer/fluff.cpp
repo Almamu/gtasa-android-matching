@@ -179,9 +179,8 @@ void CPlaneTrails::Update()
 
     CVector Coors;
 
-    Coors.x = 2590.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.y = 2200.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.z = 550.0f;
+    Coors = CVector(2590.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
+                    2200.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 550.0f);
     RegisterPoint(Coors, 0);
     if (CClock::ms_nGameClockHours > 22 || CClock::ms_nGameClockHours < 7)
     {
@@ -193,9 +192,8 @@ void CPlaneTrails::Update()
             CCoronas::UpdateCoronaCoors(101, Coors, 2000.0f, 0.0f);
     }
 
-    Coors.x = 2000.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.y = -2600.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.z = 500.0f;
+    Coors = CVector(2000.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
+                    -2600.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 500.0f);
     RegisterPoint(Coors, 1);
     if (CClock::ms_nGameClockHours > 21 || CClock::ms_nGameClockHours < 7)
     {
@@ -208,9 +206,8 @@ void CPlaneTrails::Update()
             CCoronas::UpdateCoronaCoors(102, Coors, 2000.0f, 0.0f);
     }
 
-    Coors.x = 2100.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.y = 1300.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000));
-    Coors.z = 600.0f;
+    Coors = CVector(2100.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
+                    1300.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 600.0f);
     RegisterPoint(Coors, 2);
     if (CClock::ms_nGameClockHours > 20 || CClock::ms_nGameClockHours < 6)
     {
@@ -328,8 +325,8 @@ void CEscalator::AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, 
     Point3.z -= ZShift;
     Point4.z -= ZShift;
 
-    LengthA = (Point2 - Point3).Magnitude();
     LengthB = (Point1 - Point2).Magnitude();
+    LengthA = (Point2 - Point3).Magnitude();
     LengthC = (Point3 - Point4).Magnitude();
 
     NumNormalStepsNeeded = LengthA / 0.4f + 1.0f;
@@ -349,9 +346,7 @@ void CEscalator::AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, 
     StepMatrix.xx = Forward.y;
     StepMatrix.yx = -Forward.x;
     StepMatrix.zx = 0.0f;
-    StepMatrix.tx = 0.0f;
-    StepMatrix.ty = 0.0f;
-    StepMatrix.tz = 0.0f;
+    StepMatrix.tx = StepMatrix.ty = StepMatrix.tz = 0.0f;
 
     bGoingDown = ArgGoingDown;
 

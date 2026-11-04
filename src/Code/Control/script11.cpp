@@ -804,7 +804,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CollectParameters(6);
         const int iPedID = ScriptParams[0];
         const int iVehicleID = ScriptParams[1];
-        CVehicle *pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
+        CVehicle *pVehicle = NULL;
+        if (iVehicleID >= 0)
+        {
+            pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
+        }
         const float fCruiseSpeed = *(float *)&ScriptParams[2];
         const int iMode = ScriptParams[3];
         int iDesiredCarModel = ScriptParams[4];
@@ -936,9 +940,10 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         return 0;
     case 2035:
         CollectParameters(4);
-        TempCoors.x = *(float *)&ScriptParams[1];
-        TempCoors.y = *(float *)&ScriptParams[2];
-        TempCoors.z = *(float *)&ScriptParams[3];
+        NewX = *(float *)&ScriptParams[1];
+        NewY = *(float *)&ScriptParams[2];
+        NewZ = *(float *)&ScriptParams[3];
+        TempCoors = CVector(NewX, NewY, NewZ);
         ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 3);
         if (ActualIndex >= 0)
         {
@@ -1236,12 +1241,12 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         XComponent = *(float *)&ScriptParams[3];
         YComponent = *(float *)&ScriptParams[4];
         ZComponent = *(float *)&ScriptParams[5];
-        MinX = MIN(NewX, XComponent);
         MaxX = MAX(NewX, XComponent);
-        MinY = MIN(NewY, YComponent);
+        MinX = MIN(NewX, XComponent);
         MaxY = MAX(NewY, YComponent);
-        MinZ = MIN(NewZ, ZComponent);
+        MinY = MIN(NewY, YComponent);
         MaxZ = MAX(NewZ, ZComponent);
+        MinZ = MIN(NewZ, ZComponent);
         TempVec = ThePaths.FindParkingNodeInArea(MinX, MaxX, MinY, MaxY, MinZ, MaxZ);
         ScriptParams[0] = *(Int32 *)&TempVec.x;
         ScriptParams[1] = *(Int32 *)&TempVec.y;
@@ -1581,7 +1586,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
     {
     case 2100:
         CollectParameters(2);
-        TheCamera.Cams[TheCamera.ActiveCam].DoCamBump(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1]);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        TheCamera.Cams[TheCamera.ActiveCam].DoCamBump(NewX, NewY);
         return 0;
     case 2101:
         ScriptParams[0] = CClock::ms_nGameClockDays;
@@ -1692,9 +1699,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         return 0;
     case 2115:
         CollectParameters(3);
-        TempVec.x = *(float *)&ScriptParams[0];
-        TempVec.y = *(float *)&ScriptParams[1];
-        TempVec.z = *(float *)&ScriptParams[2];
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+        TempVec = CVector(NewX, NewY, NewZ);
         pZone = CTheZones::FindSmallestZoneForPosition(&TempVec, TRUE);
         strncpy((Char *)GetPointerToScriptVariable(2), (Char *)&pZone->TextLabel, 8);
         return 0;
@@ -1761,15 +1769,15 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         FloatDamage = (float)ScriptParams[1];
         if (ScriptParams[2])
         {
-            if (pPed->m_nArmour < FloatDamage)
-            {
-                FloatDamage -= pPed->m_nArmour;
-                pPed->m_nArmour = 0.0f;
-            }
-            else
+            if (FloatDamage <= pPed->m_nArmour)
             {
                 pPed->m_nArmour -= FloatDamage;
                 FloatDamage = 0.0f;
+            }
+            else
+            {
+                FloatDamage -= pPed->m_nArmour;
+                pPed->m_nArmour = 0.0f;
             }
         }
         pPed->m_nHealth -= FloatDamage;
@@ -1809,9 +1817,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         {
             pPed = NULL;
         }
-        TempVec.x = *(float *)&ScriptParams[1];
-        TempVec.y = *(float *)&ScriptParams[2];
-        TempVec.z = *(float *)&ScriptParams[3];
+        NewX = *(float *)&ScriptParams[1];
+        NewY = *(float *)&ScriptParams[2];
+        NewZ = *(float *)&ScriptParams[3];
+        TempVec = CVector(NewX, NewY, NewZ);
         *(float *)&ScriptParams[0] = GetEventGlobalGroup()->GetSoundLevel(pPed, TempVec);
         StoreParameters(1);
         return 0;
@@ -1842,9 +1851,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         return 0;
     case 2138:
         CollectParameters(4);
-        TempVec.x = *(float *)&ScriptParams[1];
-        TempVec.y = *(float *)&ScriptParams[2];
-        TempVec.z = *(float *)&ScriptParams[3];
+        NewX = *(float *)&ScriptParams[1];
+        NewY = *(float *)&ScriptParams[2];
+        NewZ = *(float *)&ScriptParams[3];
+        TempVec = CVector(NewX, NewY, NewZ);
         UpdateCompareFlag(CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0], TempVec));
         return 0;
     case 2139:
@@ -2232,13 +2242,13 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         }
         if (pVehicle->pHandling->fDragCoeff > 0.01f)
         {
-            temp_float *= pVehicle->pHandling->fDragCoeff * 0.5f / 1000.0f;
+            pVehicle->m_fAirResistance = 0.5f * pVehicle->pHandling->fDragCoeff / 1000.0f;
         }
         else
         {
-            temp_float *= pVehicle->pHandling->fDragCoeff;
+            pVehicle->m_fAirResistance = pVehicle->pHandling->fDragCoeff;
         }
-        pVehicle->m_fAirResistance = temp_float;
+        pVehicle->m_fAirResistance *= temp_float;
         return 0;
     case 2188:
         CollectParameters(4);
