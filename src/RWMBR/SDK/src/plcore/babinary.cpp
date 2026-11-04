@@ -197,7 +197,9 @@ RwStream *RwStreamWriteReal(RwStream *stream, const RwReal *reals, RwUInt32 numB
 
     while (numBytes > 0)
     {
-        RwUInt32 bytesToWrite = (numBytes >= sizeof(convertBuffer)) ? sizeof(convertBuffer) : numBytes;
+        // in 32 bits on arm64 (a size_t select otherwise)
+        RwUInt32 bytesToWrite =
+            (numBytes >= (RwUInt32)sizeof(convertBuffer)) ? (RwUInt32)sizeof(convertBuffer) : numBytes;
 
         memcpy(convertBuffer, reals, bytesToWrite);
         RwMemRealToFloat32(convertBuffer, bytesToWrite);

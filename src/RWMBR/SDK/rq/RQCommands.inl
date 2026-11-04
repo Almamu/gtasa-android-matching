@@ -1,55 +1,55 @@
 // The render queue's commands: RQCOMMAND(name, size) for each, in RQCommand's order. size is the bytes a
-// command's data takes in the queue, -1 when it varies. The line of each entry is the original's (from the
-// DWARF line table).
+// command's data takes in the queue, -1 when it varies. Where the data holds pointers, the arm64 original counts 8
+// bytes for each (sizeof(void *)), except in rqFree, rqCopy and rqVertexStateCreate, which keep armv7's numbers. The
+// line of each entry is the original's (from the DWARF line table).
 
 
 
 
-
-RQCOMMAND(rqVertexBufferSelect, 4)
-RQCOMMAND(rqVertexBufferCreate, 4)
+RQCOMMAND(rqVertexBufferSelect, sizeof(void *))
+RQCOMMAND(rqVertexBufferCreate, sizeof(void *))
 RQCOMMAND(rqVertexBufferUpdate, -1)
 RQCOMMAND(rqVertexBufferCPU, -1)
-RQCOMMAND(rqVertexBufferDelete, 4)
+RQCOMMAND(rqVertexBufferDelete, sizeof(void *))
 
 
-RQCOMMAND(rqIndexBufferSelect, 4)
-RQCOMMAND(rqIndexBufferCreate, 4)
+RQCOMMAND(rqIndexBufferSelect, sizeof(void *))
+RQCOMMAND(rqIndexBufferCreate, sizeof(void *))
 RQCOMMAND(rqIndexBufferUpdate, -1)
 RQCOMMAND(rqIndexBufferCPU, -1)
-RQCOMMAND(rqIndexBufferDelete, 4)
+RQCOMMAND(rqIndexBufferDelete, sizeof(void *))
 
 
 RQCOMMAND(rqVertexStateCreate, 152)
-RQCOMMAND(rqVertexStateApply, 4)
-RQCOMMAND(rqVertexStateDelete, 4)
+RQCOMMAND(rqVertexStateApply, sizeof(void *))
+RQCOMMAND(rqVertexStateDelete, sizeof(void *))
 
 
 RQCOMMAND(rqSetVertexDescription, 144)
 
-RQCOMMAND(rqDrawIndexed, 12)
+RQCOMMAND(rqDrawIndexed, 8 + sizeof(void *))
 RQCOMMAND(rqDrawNonIndexed, 12)
 
-RQCOMMAND(rqBuildShader, 16)
+RQCOMMAND(rqBuildShader, 3 * sizeof(void *) + 4)
 RQCOMMAND(rqSelectShader, -1)
-RQCOMMAND(rqDeleteShader, 4)
+RQCOMMAND(rqDeleteShader, sizeof(void *))
 
 
 
 
 
-RQCOMMAND(rqInitTexture, 4)
-RQCOMMAND(rqTextureMipMode, 8)
-RQCOMMAND(rqTextureWrap, 12)
+RQCOMMAND(rqInitTexture, sizeof(void *))
+RQCOMMAND(rqTextureMipMode, sizeof(void *) + 4)
+RQCOMMAND(rqTextureWrap, sizeof(void *) + 8)
 RQCOMMAND(rqTextureMip, -1)
-RQCOMMAND(rqTextureAniso, 8)
-RQCOMMAND(rqSelectTexture, 8)
-RQCOMMAND(rqDeleteTexture, 4)
+RQCOMMAND(rqTextureAniso, sizeof(void *) + 4)
+RQCOMMAND(rqSelectTexture, sizeof(void *) + 4)
+RQCOMMAND(rqDeleteTexture, sizeof(void *))
 
 
-RQCOMMAND(rqTargetCreate, 4)
-RQCOMMAND(rqTargetSelect, 4)
-RQCOMMAND(rqTargetDelete, 4)
+RQCOMMAND(rqTargetCreate, sizeof(void *))
+RQCOMMAND(rqTargetSelect, sizeof(void *))
+RQCOMMAND(rqTargetDelete, sizeof(void *))
 
 
 
