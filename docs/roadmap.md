@@ -36,7 +36,7 @@ arm64 is matched alongside from the same source:
 | ✅ | arm64 compile and report | Every unit compiles for arm64 (`make compile ARCH=arm64`); its own report version. See [toolchain.md](toolchain.md#arm64-flags), [progress-tracking.md](progress-tracking.md#arm64) |
 | ✅ | Split and relink the arm64 binary | `tools/split64.py`: 715 pieces relink into a **byte-identical** arm64 `libGTASA.so`. See [source-layout.md](source-layout.md#the-arm64-relink) |
 | ✅ | arm64 build from source | `make ARCH=arm64`: the units that link from source and the pieces, byte-identical (`config/nonmatching-arm64.csv` lists the others). See [source-layout.md](source-layout.md#the-arm64-build) |
-| ⬜ | arm64 pull request checks | `verify.yml` checks armv7 only (#1681) |
+| ✅ | arm64 pull request checks | `verify / match` compiles the pull request for arm64 and checks `make ARCH=arm64` stays identical. Functions lost in units that don't link yet aren't caught (#1681) |
 
 ## Phase 2: PC build
 

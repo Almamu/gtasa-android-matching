@@ -71,8 +71,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   (`tools/release.py` lists the object's rows left) and listed by `tools/claims.py` like chunks; a pull request that
   makes one match removes its row and says `Part of #N`, or `Closes #N` when it removes the object's last row.
 - **arm64 issues** (label `arm64`, titled `Match on arm64: <chunk>`): one per chunk with a unit in
-  `config/nonmatching-arm64.csv`, opened by `tools/chunks.py --arm64 --create` (user decision, 2026-11-04). They're
-  claimed, parked and listed like chunks. A pull request removes the rows of the units that now link
+  `config/nonmatching-arm64.csv`, and one per third-party library with one (`Match on arm64: third-party <library>`),
+  opened by `tools/chunks.py --arm64 --create` (user decision, 2026-11-04). They're claimed, parked and listed like chunks. A pull request removes the rows of the units that now link
   (`tools/arm64link.py --write`), says `Part of #N`, or `Closes #N` when the issue's last unit links, and has to keep
   both `make` and `make ARCH=arm64` identical.
 - **Keeping them current**: the maintainer runs `tools/claims.py` now and then. It lists the claimed chunk issues
@@ -155,14 +155,19 @@ treated as untrusted all the same: nothing a pull request brings may run where t
   has neither `sudo`, Nix nor Git; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
   `actions/download-artifact`, so these workflows don't need the `gh` CLI. Two jobs, each on a checkout of `main`
   (the Makefile, the tools, `config/units.csv`,
-  `.clang-format`) that takes from the pull request only `src/`, `wip/` and `config/nonmatching.csv`, as data
+  `.clang-format`) that takes from the pull request only `src/`, `wip/`, `config/nonmatching.csv` and
+  `config/nonmatching-arm64.csv`, as data
   (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
-  `nonmatching.csv`'s rows, which end up in recipes):
+  the lists' rows, which end up in recipes):
   - **match**:
-    1. drops the checkout's token and runs `make compile` while the runner has no original and no secrets: the
-       compiler only reads the pull request's files. It then deletes the compiler's dependency files (Makefile
-       fragments written from those sources) and checks with `make -q compile` that nothing is left to compile;
-    2. fetches the original and runs `make report`, which only splits, grafts, links and compares;
+    1. drops the checkout's token and runs `make compile` and `make compile ARCH=arm64` while the runner has no
+       original and no secrets: the compiler only reads the pull request's files. It then deletes the compiler's
+       dependency files (Makefile fragments written from those sources) and checks with `make -q compile`, for both
+       architectures, that nothing is left to compile;
+    2. fetches the originals and runs `make report`, then `make ARCH=arm64`, which only split, graft, link and
+       compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
+       `config/nonmatching-arm64.csv`, which shows in the diff. Functions lost in a unit that's already listed aren't
+       caught (#1681);
     3. checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching function,
        against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/` as the
        `wip_matching` artifact); if no successful build artifact exists, it warns and skips the draft comparison;
@@ -180,7 +185,7 @@ on later runs after they merge into the base branch.
 **Locally: `tools/verify-pr.sh`.** The same checks without GitHub Actions (the fallback while it can't run, and a
 way to check a branch before opening a pull request): `direnv exec . tools/verify-pr.sh 42` for pull request #42, or
 `--ref BRANCH`. It keeps a worktree of `origin/main` at `../gtasa-verify` (`VERIFY_DIR`) and follows `verify.yml`'s
-order: the pull request's `src/`, `wip/` and `config/nonmatching.csv` come in as data (from the local clone, with the
+order: the pull request's `src/`, `wip/` and nonmatching lists come in as data (from the local clone, with the
 refusals of CI's `tools/ci-pr-files.sh`, which checks a separate checkout against the GitHub API and needs a token), then
 `make compile` runs inside a [bubblewrap](https://github.com/containers/bubblewrap) sandbox, and only then do `main`'s
 tools link, compare, report and run `tools/wipcheck.py` against a build of `main` (made once per `main` commit,

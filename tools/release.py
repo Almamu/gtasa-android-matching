@@ -21,6 +21,7 @@ import sys
 
 REPO = "Almamu/gtasa-android-matching"
 UNIT = re.compile(r"^\|[^|]*\|\s*`([^`]+)`\s*\|")
+ARM64_UNIT = re.compile(r"^\|\s*`([^`]+)`\s*\|")  # the arm64 issues' table has the source first
 OBJECT = re.compile(r"^Object: `([^`]+)`", re.M)
 MAX_COMMENT_LINES = 12
 
@@ -114,18 +115,16 @@ def release_nonmatching(args, issue):
         sys.exit(f"#{args.issue}: no Object line in the issue body")
     with open("config/nonmatching.csv") as f:
         rows = [r for r in csv.DictReader(f) if r["object"] == m.group(1)]
+    if not rows:
+        sys.exit(f"#{args.issue}: no rows left in config/nonmatching.csv; close the issue instead of releasing it")
     out = ["Released.", ""]
     if args.note:
         out += [args.note.strip(), ""]
-    if rows:
-        out.append(f"Functions still in `config/nonmatching.csv` for `{m.group(1)}` (anyone may claim this issue now):")
-        out.append("")
-        out += [f"- `{r['function']}`: {r['note'].strip()}" for r in rows]
-        out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
-                "(docs/workflow.md#claims)."]
-    else:
-        print(f"#{args.issue}: no rows left in config/nonmatching.csv; close the issue instead of releasing it",
-              file=sys.stderr)
+    out.append(f"Functions still in `config/nonmatching.csv` for `{m.group(1)}` (anyone may claim this issue now):")
+    out.append("")
+    out += [f"- `{r['function']}`: {r['note'].strip()}" for r in rows]
+    out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
+            "(docs/workflow.md#claims)."]
     body = "\n".join(out) + "\n"
     if args.post:
         print(gh("issue", "comment", str(args.issue), "--body", body, json_out=False).strip())
@@ -134,24 +133,25 @@ def release_nonmatching(args, issue):
 
 
 def release_arm64(args, issue):
-    units = [m.group(1) for line in issue["body"].splitlines() if (m := UNIT.match(line))]
+    units = [m.group(1) for line in issue["body"].splitlines() if (m := ARM64_UNIT.match(line))]
+    if not units:
+        sys.exit(f"#{args.issue}: no unit table in the issue body")
     with open("config/units-arm64.csv") as f:
         objects = {r["source"]: r["object"] for r in csv.DictReader(f)}
     with open("config/nonmatching-arm64.csv") as f:
         listed = {r["object"] for r in csv.DictReader(f)}
     left = [u for u in units if objects.get(u) in listed]
+    if not left:
+        sys.exit(f"#{args.issue}: no units left in config/nonmatching-arm64.csv; close the issue instead of releasing "
+                 "it")
     out = ["Released.", ""]
     if args.note:
         out += [args.note.strip(), ""]
-    if left:
-        out.append("Units still in `config/nonmatching-arm64.csv` (anyone may claim this issue now):")
-        out.append("")
-        out += [f"- `{u}`" for u in left]
-        out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
-                "(docs/workflow.md#claims)."]
-    else:
-        print(f"#{args.issue}: no units left in config/nonmatching-arm64.csv; close the issue instead of releasing it",
-              file=sys.stderr)
+    out.append("Units still in `config/nonmatching-arm64.csv` (anyone may claim this issue now):")
+    out.append("")
+    out += [f"- `{u}`" for u in left]
+    out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
+            "(docs/workflow.md#claims)."]
     body = "\n".join(out) + "\n"
     if args.post:
         print(gh("issue", "comment", str(args.issue), "--body", body, json_out=False).strip())
