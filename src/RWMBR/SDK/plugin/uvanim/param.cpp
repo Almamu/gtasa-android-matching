@@ -10,7 +10,8 @@ void RpUVAnimParamKeyFrameApply(void *pMatrix, void *pVoidIFrame)
 
     {
         RwV3d zAxis = {0.0f, 0.0f, 1.0f};
-        RpUVAnimParamKeyFrameData *param = &((RpUVAnimInterpFrame *)pVoidIFrame)->data.param;
+        // read through RpUVAnimKeyFrame (data at 12 on arm64, 16 in the interpolated frame; 8 in both on armv7)
+        RpUVAnimParamKeyFrameData *param = &((RpUVAnimKeyFrame *)pVoidIFrame)->data.param;
 
         matrix->right.x = param->s0;
         matrix->right.y = param->skew;

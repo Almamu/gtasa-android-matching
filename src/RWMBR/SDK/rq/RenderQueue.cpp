@@ -29,7 +29,8 @@ RenderQueue::RenderQueue()
     queueStart = (char *)malloc(IsLowSpecDevice() ? 0x80000 : 0x100000);
     queueEnd = queueStart + (IsLowSpecDevice() ? 0x80000 : 0x100000);
     renderPointer = queueStart;
-    mainPointer = mainWorkPointer = queueStart;
+    mainPointer = queueStart;
+    mainWorkPointer = queueStart;
     flushQueue = false;
     finishQueue = false;
 #define RQCOMMAND(name, size) \
@@ -60,9 +61,9 @@ void RenderQueue::Reset()
 {
     if (useMutex)
         OS_MutexObtain(commandMutex);
-    __sync_fetch_and_sub((int *)&mainPointer, mainPointer - queueStart);
-    __sync_fetch_and_sub((int *)&mainWorkPointer, mainWorkPointer - queueStart);
-    __sync_fetch_and_sub((int *)&renderPointer, renderPointer - queueStart);
+    __sync_fetch_and_sub((u_native *)&mainPointer, mainPointer - queueStart);
+    __sync_fetch_and_sub((u_native *)&mainWorkPointer, mainWorkPointer - queueStart);
+    __sync_fetch_and_sub((u_native *)&renderPointer, renderPointer - queueStart);
     if (useMutex)
         OS_MutexRelease(commandMutex);
 }
