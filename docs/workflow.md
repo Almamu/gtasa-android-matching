@@ -35,7 +35,7 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    otherwise). Draft PRs are welcome for work in progress. **Start the title with the issue number**
    (`#142: Code/Interiors InteriorOffice and InteriorInit_overlay from source`) so the PR list shows which issue each
    change belongs to (user decision, 2026-10-20).
-6. **Merge it**: a maintainer merges once `verify / match` and `verify / format` pass (or, while GitHub Actions
+6. **Merge it**: a maintainer merges once `verify / match`, `verify / match arm64` and `verify / format` pass (or, while GitHub Actions
    can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
    2026-10-20); invited contributors open the PR and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
@@ -153,26 +153,27 @@ treated as untrusted all the same: nothing a pull request brings may run where t
   cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
   `[self-hosted, Linux, X64]` runner labels. They set up pinned rootless Nix Portable and static Git because the worker
   has neither `sudo`, Nix nor Git; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
-  `actions/download-artifact`, so these workflows don't need the `gh` CLI. Two jobs, each on a checkout of `main`
+  `actions/download-artifact`, so these workflows don't need the `gh` CLI. Three jobs, each on a checkout of `main`
   (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/`, `config/nonmatching.csv` and
   `config/nonmatching-arm64.csv`, as data
   (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
   the lists' rows, which end up in recipes):
-  - **match**:
-    1. drops the checkout's token and runs `make compile` and `make compile ARCH=arm64` while the runner has no
+  - **match**, one job per architecture, side by side (a matrix, so one failing doesn't cancel the other):
+    1. drops the checkout's token and runs `make compile` (`make compile ARCH=arm64`) while the runner has no
        original and no secrets: the compiler only reads the pull request's files. It then deletes the compiler's
-       dependency files (Makefile fragments written from those sources) and checks with `make -q compile`, for both
-       architectures, that nothing is left to compile;
-    2. fetches the originals and runs `make report` and `make ARCH=arm64` at the same time, which only split, graft,
-       link and compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
+       dependency files (Makefile fragments written from those sources) and checks with `make -q compile` that
+       nothing is left to compile;
+    2. fetches that architecture's original and runs `make report` (`make compare ARCH=arm64`), which only split,
+       graft, link and compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
        `config/nonmatching-arm64.csv`, which shows in the diff. Functions lost in a unit that's already listed aren't
        caught (#1681);
-    3. checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching function,
-       against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/` as the
-       `wip_matching` artifact); if no successful build artifact exists, it warns and skips the draft comparison;
-    4. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link
-       to the run and the progress summary.
+    3. on armv7, checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching
+       function, against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/`
+       as the `wip_matching` artifact); if no successful build artifact exists, it warns and skips the draft
+       comparison;
+    4. posts the result on the pull request's head commit as the **`verify / match`** (armv7) or
+       **`verify / match arm64`** commit status, with a link to the run and, on armv7, the progress summary.
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
     `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
     the files to format in the run's summary ([Formatting](#formatting)).
@@ -224,8 +225,8 @@ the Nix store with `nix-community/cache-nix-action` was tried and didn't save an
 `config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
 `config/units.csv`, `CLAUDE.md`) only takes effect once merged, and the merge is what has to be reviewed.
 
-**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match` and
-`verify / format` as required statuses, and "Require review from Code Owners".
+**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match`,
+`verify / match arm64` and `verify / format` as required statuses, and "Require review from Code Owners".
 
 ## Formatting
 
