@@ -170,7 +170,7 @@ struct LoadTask
             unsigned int offset =
                 intoSound.info.LoopStartOffset * intoSound.frequency / intoSound.info.Frequency * intoSound.channels;
 
-            intoSound.buffer = new OALBuffer(data, offset * 2, data + offset, dataSize - offset * 2,
+            intoSound.buffer = new OALBuffer(data, offset * 2, (char *)data + offset * 2, dataSize - offset * 2,
                                              intoSound.frequency, intoSound.channels);
         }
         else
@@ -397,8 +397,12 @@ OALBuffer *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID, UI
     const CAEMP3BankLoader::LoadedBankData &slot = bankSlots[BankSlotID];
 
     if (slot.singleSound == SoundID)
-        SoundID = 0;
-    else if (SoundID >= slot.sounds.n())
+    {
+        *frequency = slot.sounds[0].frequency;
+        return slot.sounds[0].buffer;
+    }
+
+    if (SoundID >= slot.sounds.n())
         return NULL;
 
     *frequency = slot.sounds[SoundID].frequency;

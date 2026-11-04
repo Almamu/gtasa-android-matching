@@ -110,9 +110,9 @@ void CAEAmbienceTrackManager::Reset()
     m_nSpecialMissionAmbienceTrackID = -1;
     m_bOverrideRadio = false;
     m_bLastAmbienceOverrodeRadio = false;
-    m_bStartAmbienceAtBeginning = false;
-    m_nPreviousAmbienceStopTimeMs = 0;
     m_nPreviousAmbiencePlayTimeMs = -1;
+    m_nPreviousAmbienceStopTimeMs = 0;
+    m_bStartAmbienceAtBeginning = false;
     m_nAmbienceRadioStation = -1;
 }
 
@@ -184,9 +184,9 @@ void CAEAmbienceTrackManager::StopSpecialMissionAmbienceTrack()
     m_nSpecialMissionAmbienceTrackID = -1;
     m_bOverrideRadio = false;
     m_bLastAmbienceOverrodeRadio = false;
-    m_bStartAmbienceAtBeginning = false;
-    m_nPreviousAmbienceStopTimeMs = 0;
     m_nPreviousAmbiencePlayTimeMs = -1;
+    m_nPreviousAmbienceStopTimeMs = 0;
+    m_bStartAmbienceAtBeginning = false;
     m_nAmbienceRadioStation = -1;
 }
 
