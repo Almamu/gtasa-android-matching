@@ -91,18 +91,18 @@ unsigned int War_HttpGetData(const char *url, char **intoData)
 {
     WarHttp_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring jurl = env->NewStringUTF(url);
-    jbyteArray result = (jbyteArray)env->CallObjectMethod(s_warHttp, s_warHttpGetData, jurl);
-    env->DeleteLocalRef(jurl);
-    unsigned int size = 0;
-    if (result)
+    jstring urlString = env->NewStringUTF(url);
+    jbyteArray byteArray = (jbyteArray)env->CallObjectMethod(s_warHttp, s_warHttpGetData, urlString);
+    env->DeleteLocalRef(urlString);
+    int len = 0;
+    if (byteArray)
     {
-        size = env->GetArrayLength(result);
-        jbyte *bytes = env->GetByteArrayElements(result, NULL);
-        *intoData = (char *)malloc(size);
-        memcpy(*intoData, bytes, size);
-        env->ReleaseByteArrayElements(result, bytes, JNI_ABORT);
+        len = env->GetArrayLength(byteArray);
+        jbyte *bytes = env->GetByteArrayElements(byteArray, NULL);
+        *intoData = (char *)malloc(len);
+        memcpy(*intoData, bytes, len);
+        env->ReleaseByteArrayElements(byteArray, bytes, JNI_ABORT);
     }
     CHECK_JNI_EXCEPTION(env, 126)
-    return size;
+    return len;
 }
