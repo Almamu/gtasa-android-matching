@@ -8,7 +8,9 @@
 // DWARF's blocks hold outputIndex, nodeTo, packet, outputMask and n, no cluster pointer). Its clearing loop's base
 // register (the cluster's numAlloced) comes from LSR's tie-break on the use-list order of `n - 1`
 // (docs/symptoms/lsr-base-register-from-use-list-order.md); the macro's one-word flags/stride clear gets it and is a
-// FAKEMATCH (#1062).
+// FAKEMATCH (#1062). arm64 agrees: separate flags/stride stores give two strh at different bases (316 bytes
+// against 312), the original has one `str wzr` at the cluster-index base + 0x28; memset((_cl), 0, 8), which also
+// matches armv7, clears 8 bytes there (`str xzr`, 292 bytes); memset((_cl), 0, 4) matches both.
 #include "p2altmdl.h"
 #include "p2heap.h"
 

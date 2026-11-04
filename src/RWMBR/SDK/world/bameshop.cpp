@@ -509,7 +509,11 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     // `nextIsLast = FALSE` in its place. The original's `if (nextIsLast)` and `if (turnResult)` tests have line-0 rows
     // (no location on the branch), which this shape doesn't reproduce either (#1068). `if (!otherIsLast)
     // turnResult = TRUE;` is evidenced: SimplifyCFG speculates it, which puts turnResult's const-1 range at the
-    // otherIsLast compare (+0x206) as in the original.
+    // otherIsLast compare (+0x206) as in the original. arm64 (#1068): this shape is 812 bytes against 804 there; the
+    // arm64 original appends v3 in one block shared by all four paths and loops on `cbnz nextEdge`, with nextEdge
+    // NULL (`mov x12, xzr`, no row of its own) on the turn-odd and no-turn paths. `nextEdge = NULL;` in place of
+    // those two returns, `return addedTris;` in place of the !bestTri break and `while (nextEdge)` give that (804
+    // bytes, only addedTris/currentAttempt swapped in w19/w20 and one mov's order), but 592 bytes on armv7.
     while (!nextIsLast && nextEdge)
     {
         TriBinEntry *bestTri;
