@@ -2532,7 +2532,7 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
             lastPump = OS_TimeMS();
         }
 
-        if (ms_streamingBufferSize < info.size)
+        if (info.size > ms_streamingBufferSize)
             ms_streamingBufferSize = info.size;
 
         info.name[23] = '\0';
@@ -2694,8 +2694,9 @@ RwTexture *CreateCarColourTexture(uint8 r, uint8 g, uint8 b)
         pPixels[i * 4 + 3] = 255;
     }
 
-    pImage->stride = 8;
-    pImage->cpPixels = pPixels;
+    // RenderWare's macros (the arm64 line table: both stores at column 2, the pixels first)
+    RwImageSetPixels(pImage, pPixels);
+    RwImageSetStride(pImage, 8);
 
     RwImageFindRasterFormat(pImage, rwRASTERTYPETEXTURE, &w, &h, &d, &f);
 
