@@ -94,17 +94,16 @@ which the site turns back into bytes exactly.
 
 **Sending it: the GitHub App, no API key** (user decision). decompilati.onl's GitHub App imports every
 `<version>_report` artifact of each successful workflow run on the default branch, at the run's commit.
-`.github/workflows/build.yml` does this:
+`.github/workflows/build.yml` does this, in one job for each architecture, side by side:
 
 1. It downloads the APK from a password-protected location (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`).
 2. It keeps only `lib/armeabi-v7a/*.so`; the relink needs `libOpenAL32.so` and `libImmEmulatorJ.so` too.
 3. It runs `make report` in `nix/ci-shell.nix`: devenv's tools without Ghidra and the like, on devenv's pinned
    nixpkgs.
 4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
-5. Then, still on `main`, it runs `make report-arm64` and uploads `build/arm64/report.json` as the `arm64_report`
-   artifact ([arm64](#arm64)). Both steps are `continue-on-error` and come after everything armv7 does, so a failure
-   there never costs armv7's report (the APK step also extracts `lib/arm64-v8a/libGTASA.so`, with only a warning if
-   it can't).
+5. The arm64 job, also on `main`, fetches `lib/arm64-v8a/*.so`, runs `make report-arm64` and uploads
+   `build/arm64/report.json` as the `arm64_report` artifact ([arm64](#arm64)). The job is `continue-on-error`:
+   decompilati.onl only imports successful runs, so this way a failure there never costs armv7's report.
 
 **Fallback, from a local tree:** use this if the self-hosted runner is unavailable,
 `tools/post-reports.sh` posts the reports through the API instead (`POST https://decompilati.onl/api/v1/progress`
