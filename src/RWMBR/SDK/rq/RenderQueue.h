@@ -6,6 +6,10 @@
 #include "../../../OSWrapper/OS_BASE/OS/OSMutex.h"
 #include "RQEnums.h"
 
+// The queue's alignment, a pointer's size: the arm64 original rounds its data to 8 bytes, in 64-bit arithmetic
+// (`size_t`'s), armv7's to 4. The original's spelling is unconfirmed (no macros in the DWARF)
+#define RQ_ALIGN_MASK (sizeof(u_native) - 1)
+
 enum RQCommand
 {
     rqVertexBufferSelect,
@@ -91,7 +95,7 @@ struct RenderQueue
         if (useMutex)
             OS_MutexObtain(commandMutex);
 
-        __sync_fetch_and_add((int *)&mainPointer, mainWorkPointer - mainPointer);
+        __sync_fetch_and_add((u_native *)&mainPointer, mainWorkPointer - mainPointer);
 
         if (useMutex)
             OS_MutexRelease(commandMutex);
@@ -110,11 +114,15 @@ struct RenderQueue
     }
     void QueueDataAligned(const void *data, unsigned int bytes)
     {
-        mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3);
+        mainWorkPointer = (char *)(((u_native)mainWorkPointer + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK);
         memcpy(mainWorkPointer, data, bytes);
-        mainWorkPointer += (bytes & 3) ? (bytes + 3) & ~3 : bytes;
+        // an if/else: the original's arm64 select tests (bytes & mask) == 0, and the merged add has line 0
+        if (bytes & RQ_ALIGN_MASK)
+            mainWorkPointer += (bytes + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK;
+        else
+            mainWorkPointer += bytes;
     }
-    void QueueAlign() { mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3); }
+    void QueueAlign() { mainWorkPointer = (char *)(((u_native)mainWorkPointer + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK); }
     // keeps the queue word-aligned: QueueImmCPUData queues byte sizes that aren't multiples of 4 back to back
     void QueueData(const void *data, unsigned int bytes)
     {
@@ -126,7 +134,7 @@ struct RenderQueue
         if (!HasFree(size))
             Flush();
     }
-    bool HasFree(unsigned int size) { return mainPointer + size + 3 <= queueEnd; }
+    bool HasFree(unsigned int size) { return mainPointer + size + RQ_ALIGN_MASK <= queueEnd; }
     static void Initialize();
     static void Kill();
 };
@@ -168,7 +176,7 @@ inline T RQ_PopFromQueue(char *&data)
 template <typename T>
 inline T RQ_PopFromQueueAligned(char *&data)
 {
-    data = (char *)(((u_native)data + 3) & ~3);
+    data = (char *)(((u_native)data + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK);
     return RQ_PopFromQueue<T>(data);
 }
 
@@ -188,9 +196,9 @@ inline const T *RQ_GetFromQueue(char *&data)
 
 inline const char *RQ_GetDataQueue(char *&data, unsigned int size)
 {
-    const char *ret = (const char *)(((u_native)data + 3) & ~3);
-    if (size & 3)
-        size = (size + 3) & ~3;
+    const char *ret = (const char *)(((u_native)data + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK);
+    if (size & RQ_ALIGN_MASK)
+        size = (size + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK;
     data = (char *)ret + size;
     return ret;
 }

@@ -86,9 +86,10 @@ void RQVertexBuffer::Delete(RQVertexBuffer *toDelete)
 
 void RQIndexBuffer::Update(const void *data, unsigned int size)
 {
-    Set(this);
+    // the rounding comes first: line 109 against Set's 111 (armv7 schedules it after the call)
     if (size & 3)
         size = (size + 3) & ~3;
+    Set(this);
     renderQueue->PrepareFor(size + 64);
     renderQueue->QueueCommand(rqIndexBufferUpdate);
     {
@@ -205,8 +206,8 @@ void RQVertexState::Apply(RQVertexState *state)
         if (state)
         {
             cachedDescription.attributes[0].count = 0xffff;
-            RQVertexBuffer::curBuffer = (RQVertexBuffer *)-1;
-            RQIndexBuffer::curBuffer = (RQIndexBuffer *)-1;
+            RQVertexBuffer::curBuffer = (RQVertexBuffer *)0xFFFFFFFF;  // 32 bits wide: arm64 stores 0x00000000ffffffff
+            RQIndexBuffer::curBuffer = (RQIndexBuffer *)0xFFFFFFFF;
         }
     }
 }

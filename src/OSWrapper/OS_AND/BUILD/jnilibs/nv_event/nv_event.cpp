@@ -257,15 +257,15 @@ int NVEventGetOrientation()
 char *NVEventLoadFile(const char *file)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring s = env->NewStringUTF(file);
-    jobject rawData = env->CallObjectMethod(s_event_globalThiz, s_loadFile, s);
+    jstring test = env->NewStringUTF(file);
+    jobject rawData = env->CallObjectMethod(s_event_globalThiz, s_loadFile, test);
     jbyteArray data = (jbyteArray)env->GetObjectField(rawData, s_event_dataId);
-    unsigned int length = env->GetIntField(rawData, s_event_lengthId);
-    jbyte *bytes = env->GetByteArrayElements(data, NULL);
-    char *buffer = new char[length + 1];
-    memcpy(buffer, bytes, length);
-    buffer[length] = '\0';
-    env->ReleaseByteArrayElements(data, bytes, 0);
+    int size = env->GetIntField(rawData, s_event_lengthId);
+    unsigned char *data2 = (unsigned char *)env->GetByteArrayElements(data, NULL);
+    char *buffer = new char[size + 1];
+    memcpy(buffer, data2, size);
+    buffer[size] = '\0';
+    env->ReleaseByteArrayElements(data, (jbyte *)data2, 0);
     env->DeleteLocalRef(rawData);
     return buffer;
 }
@@ -348,8 +348,10 @@ static void NVEventShutdown()
     if (!env || !s_event_globalThiz)
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: DestroyingRegisteredObjectInstance no TLS data!");
 
+#if !defined(__aarch64__)
     delete g_touchSense;
     g_touchSense = NULL;
+#endif
 
     env->DeleteGlobalRef(s_event_globalThiz);
     s_event_globalThiz = NULL;
@@ -816,8 +818,8 @@ void android_sigaction(int signal, siginfo_t *info, void *reserved)
 extern "C" jint JNI_OnLoad(JavaVM *vm, void *reserved)
 {
     JNIEnv *env;
-    NVThreadInit(vm);
     globalVM = vm;
+    NVThreadInit(vm);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "JNI_OnLoad called");
     if (vm->GetEnv((void **)&env, JNI_VERSION_1_4) != JNI_OK)
     {
