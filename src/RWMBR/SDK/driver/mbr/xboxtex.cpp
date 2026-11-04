@@ -43,7 +43,8 @@ RwUInt32 GetMipSize(const RwRaster *raster, RwInt32 format, RwUInt8 dxtFormat, R
 {
     if (dxtFormat)
     {
-        return (((width > 4) ? width : 4) * ((height > 4) ? height : 4)) >> ((dxtFormat == 1) ? 1 : 0);
+        return (dxtFormat == 1) ? (((width > 4) ? width : 4) * ((height > 4) ? height : 4)) >> 1
+                                : (((width > 4) ? width : 4) * ((height > 4) ? height : 4));
     }
 
     return raster->stride * height;
@@ -135,11 +136,11 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
 
 RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 width, RwUInt32 height, RwUInt8 hasAlpha)
 {
-    RwUInt32 *ret = (RwUInt32 *)malloc(width * height * sizeof(RwUInt32));
+    RwUInt32 *ret = (RwUInt32 *)malloc(width * height * 4);
 
     if ((width & 3) || (height & 3))
     {
-        memset(ret, 0xFF, width * height * sizeof(RwUInt32));
+        memset(ret, 0xFF, width * height * 4);
         return ret;
     }
 
@@ -148,7 +149,7 @@ RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 wid
     RwUInt32 *newPixel = ret;
     RwUInt32 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);
 
-    memset(ret, 0, width * height * sizeof(RwUInt32));
+    memset(ret, 0, width * height * 4);
 
     pitch = width;
     pitch2 = width * 2;

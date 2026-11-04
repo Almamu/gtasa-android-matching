@@ -31,21 +31,18 @@ RwUInt32 GetNumLevels(RwUInt32 width, RwUInt32 height)
     RwUInt32 curWidth = width;
     RwUInt32 curHeight = height;
 
+    // The line table puts numLevels++ (48) before the shifts, height's first (51, 52), then the clamps (54, 55)
     while (curWidth != 1 || curHeight != 1)
     {
-        curWidth >>= 1;
-        if (curWidth == 0)
-        {
-            curWidth = 1;
-        }
+        numLevels++;
 
         curHeight >>= 1;
-        if (curHeight == 0)
-        {
-            curHeight = 1;
-        }
+        curWidth >>= 1;
 
-        numLevels++;
+        if (curWidth == 0)
+            curWidth = 1;
+        if (curHeight == 0)
+            curHeight = 1;
     }
 
     return numLevels;
@@ -257,7 +254,8 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
 {
     NativeTextureInfo info;
 
-    if (RwStreamRead(stream, &info, sizeof(info)) != sizeof(info))
+    // 20 bytes on both architectures (the arm64 original too, where sizeof(info) is 24): the stream's 32-bit layout
+    if (RwStreamRead(stream, &info, 20) != 20)
     {
         return NULL;
     }
