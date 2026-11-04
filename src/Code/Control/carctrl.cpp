@@ -2052,7 +2052,10 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
         if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
         {
             pVehicle->AutoPilot.TempAction = 0;
-            pVehicle->AutoPilot.LastTimeNotStuck = pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
+            // two statements (lines 3007 and 3008, NotStuck first; arm64 keeps the order). `LastTimeMoving =
+            // LastTimeNotStuck` gives the same code
+            pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
+            pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
         }
         break;
     case 12:
@@ -3372,8 +3375,12 @@ inline void CCarCtrl::WeaveForObject(CEntity *pEntity, CVehicle *pVehicle, float
     }
 
     CollPoint = pEntity->GetPosition();
-    CollPoint.x += CenterPoint.y * pEntity->GetMatrix().xy + CenterPoint.x * pEntity->GetMatrix().xx;
-    CollPoint.y += CenterPoint.y * pEntity->GetMatrix().yy + CenterPoint.x * pEntity->GetMatrix().yx;
+    // GetForward()/GetRight() (the members' columns, 4794:67 and :119, fit them; arm64 keeps the transform's
+    // address in a register for every AllocateMatrix path)
+    CollPoint.x +=
+        CenterPoint.y * pEntity->GetMatrix().GetForward().x + CenterPoint.x * pEntity->GetMatrix().GetRight().x;
+    CollPoint.y +=
+        CenterPoint.y * pEntity->GetMatrix().GetForward().y + CenterPoint.x * pEntity->GetMatrix().GetRight().y;
 
     DiffX = CollPoint.x - pVehicle->GetPosition().x;
     DiffY = CollPoint.y - pVehicle->GetPosition().y;
@@ -5267,17 +5274,20 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
 
                 if (pVehicle->RandomSeed & 2)
                 {
+                    // the matrix operand first (the line table's columns): the fmul then differs between the
+                    // branches, so only the call and the load are hoisted above the test and arm64 fuses the
+                    // rest into fmadd/fmsub
                     RamCoors.x +=
-                        (PlayerCarWidth + OurCarWidth - 0.2f) * FindPlayerVehicle(-1, false)->GetMatrix().GetRight().x;
+                        FindPlayerVehicle(-1, false)->GetMatrix().GetRight().x * (PlayerCarWidth + OurCarWidth - 0.2f);
                     RamCoors.y +=
-                        (PlayerCarWidth + OurCarWidth - 0.2f) * FindPlayerVehicle(-1, false)->GetMatrix().GetRight().y;
+                        FindPlayerVehicle(-1, false)->GetMatrix().GetRight().y * (PlayerCarWidth + OurCarWidth - 0.2f);
                 }
                 else
                 {
                     RamCoors.x -=
-                        (PlayerCarWidth + OurCarWidth - 0.2f) * FindPlayerVehicle(-1, false)->GetMatrix().GetRight().x;
+                        FindPlayerVehicle(-1, false)->GetMatrix().GetRight().x * (PlayerCarWidth + OurCarWidth - 0.2f);
                     RamCoors.y -=
-                        (PlayerCarWidth + OurCarWidth - 0.2f) * FindPlayerVehicle(-1, false)->GetMatrix().GetRight().y;
+                        FindPlayerVehicle(-1, false)->GetMatrix().GetRight().y * (PlayerCarWidth + OurCarWidth - 0.2f);
                 }
 
                 float DistCheck =
@@ -5306,8 +5316,9 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
 
             if (DotPr < 0.0f)
             {
-                RamCoors.x += DotPr * -0.02f * FindPlayerSpeed(-1).x;
-                RamCoors.y += DotPr * -0.02f * FindPlayerSpeed(-1).y;
+                // the call first (7136:39, the product at :51)
+                RamCoors.x += FindPlayerSpeed(-1).x * (DotPr * -0.02f);
+                RamCoors.y += FindPlayerSpeed(-1).y * (DotPr * -0.02f);
             }
 
             if (pVehicle->GetIsLawEnforcer() && FindPlayerVehicle(-1, false)->GetMoveSpeed().Magnitude2D() > 0.4f)
@@ -6275,7 +6286,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
                                                       float *pBrakePedal, bool *pHandBrake)
 {
     float TargetOrientation, BendAngle, DistToBend, CarOrientation, AngleDiff;
-    float CarDirY, CarDirX, Length;
+    float CarDirX, CarDirY, Length;  // the DWARF's order: the join's phis, and which one arm64 spills, follow it
     float DistanceToLink, DistanceToNewLink, SpeedMultiplierBend;
     float dX, dY, dY2, dX2, OldDirX, OldDirY, NewDirX, NewDirY;
     float Speed, ReqSpeed, SpeedDiff;
@@ -6776,8 +6787,9 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
             1.0f - MIN(1.0f, ABS(SteerInForBend)) * 0.6f * (SlowdownForBend - *pDistToBend) / SlowdownForBend;
     }
 
-    float SteerIn = MAX(0.2f, MIN(1.0f, Speed / 30.0f)) * (MIN(1.0f, ABS(SteerInForBend)) * 20.0f);
-    if (*pDistToBend < SteerIn)
+    // no SteerIn local in the DWARF: the product is the test's operand, the ABS part first (arm64 keeps the order;
+    // the line table has it on its own line, 8823, the compare on 8824)
+    if (*pDistToBend < MIN(1.0f, ABS(SteerInForBend)) * 20.0f * MAX(0.2f, MIN(1.0f, Speed / 30.0f)))
     {
         *pTargetOrientation =
             CGeneral::GetATanOfXY(pInPoint->x - pVehicle->GetPosition().x, pInPoint->y - pVehicle->GetPosition().y);
@@ -8652,8 +8664,9 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh)
                 CVehicle *pTargetVeh = (CVehicle *)pVeh->AutoPilot.pTargetEntity;
                 if (pTargetVeh->GetStatus() == STATUS_SIMPLE || pTargetVeh->GetStatus() == STATUS_PHYSICS)
                 {
-                    pTargetVeh->AutoPilot.CruiseSpeed = 100;
+                    // the line table's order (arm64 keeps it)
                     pTargetVeh->AutoPilot.Mission = 1;
+                    pTargetVeh->AutoPilot.CruiseSpeed = 100;
                     pTargetVeh->AutoPilot.DrivingMode = 2;
                     pTargetVeh->SetStatus(STATUS_PHYSICS);
                 }

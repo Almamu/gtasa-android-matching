@@ -114,9 +114,11 @@ UInt8 CTrafficLights::ShouldCarStopForLight(CVehicle *pCar, bool bDontCheckLight
 
     if (!pCar->AutoPilot.VeryOldLink.IsEmpty() && ThePaths.IsRegionLoaded(pCar->AutoPilot.VeryOldLink))
     {
+        // pLink before the status test (the DWARF declares it there, line 438 against the test's 440): arm64 keeps
+        // the region's address from IsRegionLoaded for its load.
+        CCarPathLink *pLink = ThePaths.FindLinkPointer(pCar->AutoPilot.VeryOldLink);
         if (pCar->GetStatus() == STATUS_PHYSICS)
         {
-            CCarPathLink *pLink = ThePaths.FindLinkPointer(pCar->AutoPilot.VeryOldLink);
             if (pLink->TrafficLightsCycle)
             {
                 if ((pLink->TrafficLightsNode1HasMoreNeighbours && pLink->Node1 == pCar->AutoPilot.VeryOldNode) ||
@@ -269,12 +271,15 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
             {
                 if (ThisLight == LightState)
                 {
-                    // the entity's address plus the effect index gives each light its own corona id
+                    // the entity's address plus the effect index gives each light its own corona id. The colours
+                    // are indexed by ThisLight (equal to LightState here; the line table's columns fit its length):
+                    // GVN only makes the index loop-invariant after the first LICM has hoisted RegisterOne's sum,
+                    // which is the original's order on arm64
                     CCoronas::RegisterCorona(
                         (u_native)pEntity + C, NULL,
-                        CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursR[LightState],
-                        CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursG[LightState],
-                        CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursB[LightState], 255, LightCoors,
+                        aTrafficLightColoursR[ThisLight] * (CTimeCycle::GetSpriteBrightness() * 0.7f),
+                        aTrafficLightColoursG[ThisLight] * (CTimeCycle::GetSpriteBrightness() * 0.7f),
+                        aTrafficLightColoursB[ThisLight] * (CTimeCycle::GetSpriteBrightness() * 0.7f), 255, LightCoors,
                         CTimeCycle::GetSpriteSize() * 1.75f, 50.0f, CCoronas::CORONATYPE_SHINYSTAR,
                         CCoronas::FLARETYPE_NONE, 1, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f,
                         false, 15.0f, false, false);
