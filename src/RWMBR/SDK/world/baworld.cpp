@@ -662,7 +662,7 @@ RwBool RpWorldDestroy(RpWorld *world)
 
 RpWorld *RpWorldSetSectorRenderCallBack(RpWorld *world, RpWorldSectorCallBackRender fpCallBack)
 {
-    if (!fpCallBack)
+    if (fpCallBack == NULL)
     {
         fpCallBack = _rpSectorDefaultRenderCallBack;
     }
@@ -710,6 +710,8 @@ RpWorld *RpWorldCreate(RwBBox *boundingBox)
     rwLinkListInitialize(&worldSector->collAtomicsInWorldSector);
     rwLinkListInitialize(&worldSector->noCollAtomicsInWorldSector);
     rwLinkListInitialize(&worldSector->lightsInWorldSector);
+    worldSector->numVertices = 0;
+    worldSector->numPolygons = 0;
     worldSector->polygons = NULL;
     worldSector->vertices = NULL;
     worldSector->normals = NULL;
@@ -722,8 +724,6 @@ RpWorld *RpWorldCreate(RwBBox *boundingBox)
     worldSector->texCoords[6] = NULL;
     worldSector->texCoords[7] = NULL;
     worldSector->preLitLum = NULL;
-    worldSector->numVertices = 0;
-    worldSector->numPolygons = 0;
     worldSector->boundingBox.inf = boundingBox->inf;
     worldSector->boundingBox.sup = boundingBox->sup;
     worldSector->tightBoundingBox.inf = boundingBox->inf;
@@ -732,14 +732,13 @@ RpWorld *RpWorldCreate(RwBBox *boundingBox)
 
     world->rootSector = (RpSector *)worldSector;
     world->numTexCoordSets = 0;
-    world->worldOrigin.x = 0.0f;
-    world->worldOrigin.y = 0.0f;
-    world->worldOrigin.z = 0.0f;
+    // One chained assignment over lines 2013-2015 (x's `=` at column 26, the merged y/z store at 2014:30)
+    world->worldOrigin.x = world->worldOrigin.y = world->worldOrigin.z = 0.0f;
     world->boundingBox.inf = boundingBox->inf;
     world->boundingBox.sup = boundingBox->sup;
+    rwLinkListInitialize(&world->clumpList);
     world->numClumpsInWorld = 0;
     world->currentClumpLink = &world->clumpList.link;
-    rwLinkListInitialize(&world->clumpList);
     rwLinkListInitialize(&world->lightList);
     rwLinkListInitialize(&world->directionalLightList);
     RpWorldSetSectorRenderCallBack(world, NULL);
@@ -932,11 +931,11 @@ RwBool RpWorldPluginAttach()
 {
     RwInt32 state;
 
-    state = RwEngineRegisterPlugin(sizeof(RwInt32), rwID_MATERIALMODULE, _rpMaterialOpen, _rpMaterialClose);
-    state |= RwEngineRegisterPlugin(0x30, rwID_MESHMODULE, _rpMeshOpen, _rpMeshClose);
-    state |= RwEngineRegisterPlugin(sizeof(RwInt32), rwID_GEOMETRYMODULE, _rpGeometryOpen, _rpGeometryClose);
-    state |= RwEngineRegisterPlugin(8, rwID_CLUMPMODULE, _rpClumpOpen, _rpClumpClose);
-    state |= RwEngineRegisterPlugin(sizeof(RwInt32), rwID_LIGHTMODULE, _rpLightOpen, _rpLightClose);
+    state = RwEngineRegisterPlugin(sizeof(rpMaterialGlobals), rwID_MATERIALMODULE, _rpMaterialOpen, _rpMaterialClose);
+    state |= RwEngineRegisterPlugin(sizeof(rpMeshGlobals), rwID_MESHMODULE, _rpMeshOpen, _rpMeshClose);
+    state |= RwEngineRegisterPlugin(sizeof(RwFreeList *), rwID_GEOMETRYMODULE, _rpGeometryOpen, _rpGeometryClose);
+    state |= RwEngineRegisterPlugin(sizeof(rpClumpGlobals), rwID_CLUMPMODULE, _rpClumpOpen, _rpClumpClose);
+    state |= RwEngineRegisterPlugin(sizeof(rpLightGlobals), rwID_LIGHTMODULE, _rpLightOpen, _rpLightClose);
     state |= RwEngineRegisterPlugin(0, rwID_SECTORMODULE, _rpSectorOpen, _rpSectorClose);
     state |= RwEngineRegisterPlugin(sizeof(rpWorldGlobals), rwID_WORLDMODULE, WorldOpen, WorldClose);
     state |= RwEngineRegisterPlugin(0, rwID_BINWORLDMODULE, _rpBinaryWorldOpen, _rpBinaryWorldClose);

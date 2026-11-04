@@ -22,6 +22,10 @@ eWantedLevel CWanted::MaximumWantedLevel = WANTED_LEVEL6;
 int32 CWanted::nMaximumWantedLevel = 9200;
 bool CWanted::bUseNewsHeliInAdditionToPolice;
 
+// statements in the order of the line table's lines and columns (both builds): lines 61-69 the counters (62:29 is
+// m_nWantedLevelBeforeParole's =, 66:19 m_nCopsInPursuit's, 69:23 m_nChanceOnRoadBlock's), 70-75 the bitfields,
+// 76 m_fMultiplier, 77 m_bTimeCounting, 78 m_bStoredPoliceBackOff, 80-81 the levels, m_nCopsBeatingSuspect before
+// the loop at 84 (its line is unconfirmed: arm64's merged store hides it)
 void CWanted::Initialise()
 {
     m_nWantedLevel = 0;
@@ -29,6 +33,9 @@ void CWanted::Initialise()
     m_LastTimeWantedDecreased = 0;
     m_LastTimeWantedLevelChanged = 0;
     m_TimeOfParole = 0;
+    m_nCopsInPursuit = 0;
+    m_nMaxCopsInPursuit = 0;
+    m_nMaxCopCarsInPursuit = 0;
     m_nChanceOnRoadBlock = 0;
     m_PoliceBackOff = false;
     m_PoliceBackOffGarage = false;
@@ -36,16 +43,13 @@ void CWanted::Initialise()
     m_swatRequired = false;
     m_fbiRequired = false;
     m_armyRequired = false;
-    m_nCopsInPursuit = 0;
-    m_nMaxCopsInPursuit = 0;
-    m_nMaxCopCarsInPursuit = 0;
-    m_nCopsBeatingSuspect = 0;
     m_fMultiplier = 1.0f;
     m_bTimeCounting = false;
     m_bStoredPoliceBackOff = false;
 
     m_WantedLevel = WANTED_CLEAN;
     m_WantedLevelBeforeParole = WANTED_CLEAN;
+    m_nCopsBeatingSuspect = 0;
 
     for (int i = 0; i < 10; i++)
     {
@@ -548,11 +552,12 @@ void CWanted::ReportCrimeNow(eCrimeType CrimeType, const CVector &Coors, bool bP
     if (CCheat::IsCheatActive(CCheat::NOTWANTED_CHEAT))
         return;
 
-    Multiplier = m_fMultiplier;
+    // the Max in each branch: arm64's line table has the multiplication at column 48 of the Max line (804), which is
+    // `\t\tMultiplier = CMaths::Max(0.0f, m_fMultiplier * 0.3f);`, and loads m_fMultiplier after the Darkel test
     if (CDarkel::Status == 1)
-        Multiplier *= 0.3f;
-
-    Multiplier = CMaths::Max(0.0f, Multiplier);
+        Multiplier = CMaths::Max(0.0f, m_fMultiplier * 0.3f);
+    else
+        Multiplier = CMaths::Max(0.0f, m_fMultiplier);
     if (CGangWars::GangWarFightingGoingOn())
         Multiplier = 0.0f;
 

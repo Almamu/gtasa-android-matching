@@ -1107,7 +1107,7 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
     {
         damageResponse.m_bKilled = false;
         damageResponse.m_fHealthLost = m_fRawDamage;
-        pVictim->m_nHealth = pVictim->m_nHealth - m_fRawDamage;
+        pVictim->m_nHealth -= m_fRawDamage;
         if (bTriggerPainAudio)
         {
             if (m_eWeaponUsed == WEAPONTYPE_DROWNING)
@@ -2373,10 +2373,8 @@ bool CEventPotentialWalkIntoPed::AffectsPed(CPed *pPed) const
         CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
     if (pKillTask && pKillTask->GetTargetPed() == m_pOtherPed)
         return false;
-    CTask *pSimplestTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
-    if (!pSimplestTask)
-        return false;
-    return CTask::IsGoToTask(pSimplestTask);
+    pTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
+    return pTask && CTask::IsGoToTask(pTask);
 }
 
 bool CEventPotentialWalkIntoPed::TakesPriorityOver(const CEvent &otherEvent) const
@@ -3713,11 +3711,13 @@ bool CEventPotentialWalkIntoFire::AffectsPed(CPed *pPed) const
         CTask *pTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
         if (pTask && CTask::IsGoToTask(pTask))
         {
+            CTaskSimpleGoToPoint *pTaskGoTo = (CTaskSimpleGoToPoint *)pTask;
+            const CVector &vTarget = pTaskGoTo->GetTarget();
             CColSphere sphere;
             sphere.Set(m_fFireRadius, m_vFirePos, 0, 0, 255);
-            CVector vIntersect1, vIntersect2;
-            return sphere.IntersectEdge(pPed->GetPosition(), ((CTaskSimpleGoTo *)pTask)->GetTarget(), vIntersect1,
-                                        vIntersect2);
+            CVector v1;
+            CVector v2;
+            return sphere.IntersectEdge(pPed->GetPosition(), vTarget, v1, v2);
         }
     }
     return false;
@@ -3790,7 +3790,10 @@ bool CEventSoundQuiet::AffectsPed(CPed *pPed) const
             w.FromSubtract(m_vTargetPosAtHeardTime, pCurrentEventSoundQuiet->m_vTargetPosAtHeardTime);
             const float f2 = w.MagnitudeSqr();
             if (dt < 2000 || f2 < 1.0f)
-                return fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(NULL, pPed->GetPosition()) >= 3.0f;
+            {
+                if (fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(NULL, pPed->GetPosition()) < 3.0f)
+                    return false;
+            }
         }
     }
     return true;

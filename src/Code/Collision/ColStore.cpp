@@ -69,10 +69,12 @@ int32 CColStore::AddColSlot(const char *pName)
     pColDef->required = false;
     pColDef->inMemoryAlways = false;
     pColDef->interior = false;
+    // CRect::Init() before the models: the arm64 line table (ColStore.cpp:84, CRect::Init inlined; 85 the models, 87
+    // refCount) and its store order
+    pColDef->bb.Init();
     pColDef->firstModel = 32767;
     pColDef->lastModel = -32768;
     pColDef->refCount = 0;
-    pColDef->bb = CRect();
 
     if (!strcasecmp(pName, "procobj") || !strcasecmp(pName, "proc_int") || !strcasecmp(pName, "proc_int2"))
         pColDef->inMemoryAlways = true;

@@ -265,7 +265,7 @@ void CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle *pCar)
         pVehicleForPlayback[C]->m_nPhysicalFlags.bInfiniteMass = false;
         CVehicleStateEachFrame *pLastVehState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackBufferSize[C]];
         pLastVehState--;
-        RestoreInfoForCar(pCar, pLastVehState, false);
+        RestoreInfoForCar(pVehicleForPlayback[C], pLastVehState, false);
 
         pVehicleForPlayback[C]->ProcessControlCollisionCheck(false);
 
@@ -312,8 +312,8 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
                        pVehNextState < (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackBufferSize[C]])
                 {
                     PlaybackIndex[C] += sizeof(CVehicleStateEachFrame);
-                    pVehState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
-                    pVehNextState = pVehState + 1;
+                    pVehState++;
+                    pVehNextState++;
                 }
 
                 while (PlaybackRunningTime[C] < pVehState->TimeInRecording &&

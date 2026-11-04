@@ -1126,7 +1126,7 @@ Int32 *CRunningScript::GetPointerToLocalVariable(UInt32 VarIndex)
 
 Int32 *CRunningScript::GetPointerToLocalArrayElement(UInt32 BaseAddress, UInt16 ElementNumber, UInt8 SizeOfEachElement)
 {
-    UInt32 VarIndex = BaseAddress + ElementNumber * SizeOfEachElement;
+    UInt32 VarIndex = BaseAddress + SizeOfEachElement * ElementNumber;
 
     if (ThisMustBeTheOnlyMissionRunning)
     {
@@ -3277,9 +3277,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
                                                      *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]) != FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         if (ScriptParams[5])
-            CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
-                                                *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
-                                                *(float *)&ScriptParams[4], -100.0f);
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
+                                                *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                                *(float *)&ScriptParams[3], *(float *)&ScriptParams[4], -100.0f);
         return 0;
     case 164:
         CollectParameters(8);
@@ -3301,9 +3301,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         if (ScriptParams[7])
         {
             CentreZ = (*(float *)&ScriptParams[3] + *(float *)&ScriptParams[6]) * 0.5f;
-            CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
-                                                *(float *)&ScriptParams[2], *(float *)&ScriptParams[4],
-                                                *(float *)&ScriptParams[5], CentreZ);
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
+                                                *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                                *(float *)&ScriptParams[4], *(float *)&ScriptParams[5], CentreZ);
         }
         return 0;
     case 165:
@@ -3313,10 +3313,11 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             CStreaming::RequestModel(ScriptParams[0], STREAMING_KEEP_IN_MEMORY);
             CStreaming::LoadAllRequestedModels(false);
         }
-        pNewVehicle = CCarCtrl::CreateCarForScript(
-            ScriptParams[0],
-            CVector(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]),
-            IsThisAMissionScript);
+        NewX = *(float *)&ScriptParams[1];
+        NewY = *(float *)&ScriptParams[2];
+        NewZ = *(float *)&ScriptParams[3];
+
+        pNewVehicle = CCarCtrl::CreateCarForScript(ScriptParams[0], CVector(NewX, NewY, NewZ), IsThisAMissionScript);
         ScriptParams[0] = CPools::GetVehiclePool().GetIndex(pNewVehicle);
         StoreParameters(1);
         return 0;
@@ -3410,9 +3411,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         if (ScriptParams[5])
-            CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
-                                                *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
-                                                *(float *)&ScriptParams[4], -100.0f);
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
+                                                *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                                *(float *)&ScriptParams[3], *(float *)&ScriptParams[4], -100.0f);
         return 0;
     case 177:
         CollectParameters(8);
@@ -3426,9 +3427,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         if (ScriptParams[7])
         {
             CentreZ = (*(float *)&ScriptParams[3] + *(float *)&ScriptParams[6]) * 0.5f;
-            CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
-                                                *(float *)&ScriptParams[2], *(float *)&ScriptParams[4],
-                                                *(float *)&ScriptParams[5], CentreZ);
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
+                                                *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                                *(float *)&ScriptParams[4], *(float *)&ScriptParams[5], CentreZ);
         }
         return 0;
     case 186:

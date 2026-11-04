@@ -235,8 +235,8 @@ RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStr
         if (((const RwObject *)object)->type == rpGEOMETRY ||
             (((const RwObject *)object)->type == rpWORLD && !(((const RpWorld *)object)->flags & rpWORLDNATIVE)))
         {
-            meshIndices = mesh->indices;
             numIndices = mesh->numIndices;
+            meshIndices = mesh->indices;
 
             if (((const RwObject *)object)->type == rpGEOMETRY &&
                 (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE))
@@ -301,7 +301,9 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
     if (!RwStreamReadInt32(stream, (RwInt32 *)&bmh, sizeof(bmh)))
         return NULL;
 
-    size = sizeof(RpMeshHeader) + (sizeof(RpMesh) + sizeof(RwUInt32)) * bmh.numMeshes;
+    // Pointer-sized on arm64 (40 per mesh where RpMesh is 32; 20 on armv7); the columns (the `*` at 73, numMeshes at
+    // 79) fit an 18-character sizeof: which pointer type is unconfirmed
+    size = sizeof(RpMeshHeader) + (sizeof(RpMesh) + sizeof(RwUInt32 *)) * bmh.numMeshes;
     if (((const RwObject *)object)->type == rpGEOMETRY && (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE))
         isNative = true;
     else
@@ -350,8 +352,8 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
                 mesh->indices = NULL;
                 mesh->indexOffset = curMeshOffset;
                 RwStreamRead(stream, meshIndices, mesh->numIndices * sizeof(RxVertexIndex));
-                curMeshOffset += mesh->numIndices;
                 meshIndices += mesh->numIndices;
+                curMeshOffset += mesh->numIndices;
             }
             else
             {

@@ -48,7 +48,7 @@ RpMaterialList *_rpMaterialListInitialize(RpMaterialList *matList)
 RpMaterial **_rpMaterialListAlloc(RwUInt32 count)
 {
     RpMaterial **result;
-    size_t memSize = sizeof(RpMaterial *) * count;
+    RwUInt32 memSize = sizeof(RpMaterial *) * count;
 
     result = (RpMaterial **)RwMalloc(memSize, 0);
 

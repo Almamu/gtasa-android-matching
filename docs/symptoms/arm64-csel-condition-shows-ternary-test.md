@@ -8,4 +8,6 @@ spelling, so it can't tell them apart.
 
 **Try:** the test the other way round: `p == NULL ? "root" : p` for `p ? p : "root"` (`!p ? "root" : p` and
 `p != NULL ? p : "root"` give ours). `MOB_ConfigGetEnumByName` in `alConfigMob.c`, which also fixed its inlined copy
-in `MOB_ConfigValueStr_KeyStr` (OpenAL Soft, 424/424 on arm64).
+in `MOB_ConfigValueStr_KeyStr` (OpenAL Soft, 424/424 on arm64). The same for an
+`if`: `if (fpCallBack == NULL) fpCallBack = default;` where `if (!fpCallBack)` gives the swapped `csel`
+(`RpWorldSetSectorRenderCallBack`, baworld.cpp).

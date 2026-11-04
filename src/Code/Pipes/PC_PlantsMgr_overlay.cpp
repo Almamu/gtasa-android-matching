@@ -99,14 +99,17 @@ CPlantSurfProp *CPlantSurfPropMgr::AllocSurfProperties(uint16 nSurfaceType, bool
         return NULL;
     }
 
-    if (m_countSurfPropsAllocated < 57)
+    if (m_countSurfPropsAllocated >= 57)
     {
-        CPlantSurfProp *pSurfProp = &m_SurfPropTab[m_countSurfPropsAllocated++];
-        m_SurfPropPtrTab[nSurfaceType] = pSurfProp;
-        return pSurfProp;
+        return NULL;
     }
 
-    return NULL;
+    CPlantSurfProp *pSurfProp = &m_SurfPropTab[m_countSurfPropsAllocated];
+    m_countSurfPropsAllocated++;
+
+    m_SurfPropPtrTab[nSurfaceType] = pSurfProp;
+
+    return pSurfProp;
 }
 
 bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename)

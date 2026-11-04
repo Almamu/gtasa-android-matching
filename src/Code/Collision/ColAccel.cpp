@@ -133,7 +133,9 @@ void CColAccel::addCacheCol(int32 iModelIndex, const CColModel &r_colModel)
     if (m_iCacheState == STATE_SAVING)
     {
         mp_caccColItems[m_iNumColItems].m_iModelIndex = iModelIndex;
-        mp_caccColItems[m_iNumColItems].m_bounds = r_colModel;
+        // a CBoundingBox temporary: arm64 copies it with a memmove (MemCpyOpt forwarding the temporary's memcpy
+        // when the destination may alias the source), not a memcpy; the spelling of the cast is unconfirmed
+        mp_caccColItems[m_iNumColItems].m_bounds = (CBoundingBox)r_colModel;
         mp_caccColItems[m_iNumColItems].m_level = r_colModel.m_level;
         mp_caccColItems[m_iNumColItems].m_hasCollisionVols = r_colModel.m_hasCollisionVolumes;
 
@@ -227,8 +229,11 @@ void CColAccel::cacheIPLSection(CEntity **ppListIn, int32 iListSize)
 
             if (item.m_iActions & 2)
             {
-                CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(item.m_iLodModelIndex);
+                // pModelInfo first: the arm64 DWARF's inlined GetModelInfo calls (lines 359, then 361 with
+                // pLodModelInfo's declaration) and its registers
                 pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
+
+                CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(item.m_iLodModelIndex);
 
                 pLodModelInfo->DeleteCollisionModel();
                 pLodModelInfo->SetColModel(&pModelInfo->GetColModel(), false);

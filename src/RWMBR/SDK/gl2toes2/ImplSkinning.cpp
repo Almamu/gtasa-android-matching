@@ -27,7 +27,8 @@ GLint emu_InternalSkinGetVectorCount()
 
 void emu_SkinSetMatrices(GLfloat *matrices, GLint numMatrices)
 {
-    memcpy(skin_map, matrices, numMatrices * 3 * 4 * sizeof(float));
+    // one smull by 48 on arm64, the outer `*` at 42:48: the constant factors first
+    memcpy(skin_map, matrices, sizeof(float) * 12 * numMatrices);
     skin_num = numMatrices;
     skin_dirty = true;
 }
