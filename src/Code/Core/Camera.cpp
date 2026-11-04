@@ -5187,9 +5187,8 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
         else if (Alpha < -MaxRotationDown)
             Alpha = -MaxRotationDown;
 
-        Front.x = -CMaths::Cos(Beta) * CMaths::Cos(Alpha);
-        Front.y = -CMaths::Cos(Alpha) * CMaths::Sin(Beta);
-        Front.z = CMaths::Sin(Alpha);
+        Front = CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Cos(Alpha) * CMaths::Sin(Beta),
+                        CMaths::Sin(Alpha));
 
         GetVectorsReadyForRW();
 
@@ -5986,7 +5985,7 @@ void CCam::ProcessPedsDeadBaby()
         vecTempRight.Normalise();
 
         float fTimeOffset = CTimer::GetTimeInMilliseconds() - TheCamera.m_uiTimeLastChange;
-        float fWaftOffset = CMaths::Sin(fTimeOffset / DEADCAM_WAFT_RATE) * (MIN(fTimeOffset, 1000.0f) / 1000.0f);
+        float fWaftOffset = (MIN(fTimeOffset, 1000.0f) / 1000.0f) * CMaths::Sin(fTimeOffset / DEADCAM_WAFT_RATE);
         CVector vecWaftPos = vecTempRight * DEADCAM_WAFT_AMPLITUDE * fWaftOffset;
         vecWaftPos.x += PlayerPosition.x;
         vecWaftPos.y += PlayerPosition.y;
