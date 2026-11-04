@@ -4296,7 +4296,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     FromNode = pVehicle->AutoPilot.OldNode;
     CurrNode = pVehicle->AutoPilot.NewNode;
 
-    if (CWeather::WeatherRegion != WEATHER_REGION_DEFAULT && CWeather::WeatherRegion != WEATHER_REGION_DESERT)
+    if (CWeather::WeatherRegion != WEATHERREGION_DEFAULT && CWeather::WeatherRegion != WEATHERREGION_DESERT)
         NodeSearchDist = 999999.9f;
     else
         NodeSearchDist = 50.0f;
@@ -4305,7 +4305,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
                           NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f, false, EmptyNodeAddress,
                           pVehicle->GetModelIndex() == 539, false);  // vortex
 
-    if (CWeather::WeatherRegion == WEATHER_REGION_DEFAULT || CWeather::WeatherRegion == WEATHER_REGION_DESERT)
+    if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
     {
         if (NodesGiven == 0)
             return true;

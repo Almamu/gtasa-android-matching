@@ -3446,7 +3446,7 @@ void CStreaming::StreamVehiclesAndPeds()
     Int32 WhichDealer = -1;
     if (CPopCycle::ShouldDealerBeStreamedIn())
     {
-        if (CWeather::WeatherRegion == WEATHER_REGION_SF)
+        if (CWeather::WeatherRegion == WEATHERREGION_SF)
             WhichDealer = 3;
         else if (CPopCycle::m_pCurrZoneInfo)
         {

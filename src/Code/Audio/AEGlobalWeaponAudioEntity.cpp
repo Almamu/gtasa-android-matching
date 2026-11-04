@@ -136,7 +136,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
     switch (State)
     {
     case 0:
-        if (CWeather::WeatherRegion == WEATHER_REGION_LA)
+        if (CWeather::WeatherRegion == WEATHERREGION_LA)
         {
             if ((CTimer::m_FrameCounter & 0x3ff) == 0)
             {
@@ -150,9 +150,9 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                 PickAmbientGunFire(GunShots, Weapon, Delay);
             }
         }
-        else if (CWeather::WeatherRegion != WEATHER_REGION_VEGAS)
+        else if (CWeather::WeatherRegion != WEATHERREGION_VEGAS)
         {
-            if (CWeather::WeatherRegion != WEATHER_REGION_DESERT)
+            if (CWeather::WeatherRegion != WEATHERREGION_DESERT)
             {
                 if (CWeather::Foggyness_SF >= 0.5f)
                 {
@@ -301,7 +301,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
         break;
     case 5:
         fDistanceToWaterfallSqr = (TheCamera.GetPosition() - vWaterfallPosition2).MagnitudeSqr();
-        if (CWeather::WeatherRegion != WEATHER_REGION_VEGAS || fDistanceToWaterfallSqr > fWaterfallRadiusSqr)
+        if (CWeather::WeatherRegion != WEATHERREGION_VEGAS || fDistanceToWaterfallSqr > fWaterfallRadiusSqr)
         {
             for (int i = 0; i < 3; i++)
             {

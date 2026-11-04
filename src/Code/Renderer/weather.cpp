@@ -110,7 +110,7 @@ void CWeather::Init()
 {
     NewWeatherType = 0;
     OldWeatherType = 0;
-    WeatherRegion = WEATHER_REGION_DEFAULT;
+    WeatherRegion = WEATHERREGION_DEFAULT;
     InterpolationValue = 0.0f;
     WeatherTypeInList = 0;
     ForcedWeatherType = -1;
@@ -518,15 +518,15 @@ void CWeather::UpdateWeatherRegion(CVector *pCoors)
         Coors = *pCoors;
 
     if (Coors.x > 1000.0f && Coors.y > 910.0f)
-        WeatherRegion = WEATHER_REGION_VEGAS;
+        WeatherRegion = WEATHERREGION_VEGAS;
     else if (Coors.x > -850.0f && Coors.x < 1000.0f && Coors.y > 1280.0f)
-        WeatherRegion = WEATHER_REGION_DESERT;
+        WeatherRegion = WEATHERREGION_DESERT;
     else if (Coors.x < -1430.0f && Coors.y > -580.0f && Coors.y < 1430.0f)
-        WeatherRegion = WEATHER_REGION_SF;
+        WeatherRegion = WEATHERREGION_SF;
     else if (Coors.x > 250.0f && Coors.x < 3000.0f && Coors.y > -3000.0f && Coors.y < -850.0f)
-        WeatherRegion = WEATHER_REGION_LA;
+        WeatherRegion = WEATHERREGION_LA;
     else
-        WeatherRegion = WEATHER_REGION_DEFAULT;
+        WeatherRegion = WEATHERREGION_DEFAULT;
 }
 
 void CWeather::ForceWeather(Int16 Type)
@@ -562,13 +562,13 @@ Int8 *CWeather::FindWeatherTypesList()
 {
     switch (WeatherRegion)
     {
-    case WEATHER_REGION_LA:
+    case WEATHERREGION_LA:
         return WeatherTypesListLA;
-    case WEATHER_REGION_SF:
+    case WEATHERREGION_SF:
         return WeatherTypesListSF;
-    case WEATHER_REGION_VEGAS:
+    case WEATHERREGION_VEGAS:
         return WeatherTypesListVegas;
-    case WEATHER_REGION_DESERT:
+    case WEATHERREGION_DESERT:
         return WeatherTypesListDesert;
     default:
         return WeatherTypesListDefault;

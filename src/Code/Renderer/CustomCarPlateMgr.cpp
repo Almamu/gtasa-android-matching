@@ -218,13 +218,13 @@ uint8 CCustomCarPlateMgr::GetMapRegionPlateDesign()
 {
     switch (CWeather::WeatherRegion)
     {
-    case 1:
+    case WEATHERREGION_LA:
         return 2;
-    case 2:
+    case WEATHERREGION_SF:
         return 0;
-    case 3:
+    case WEATHERREGION_VEGAS:
         return 1;
-    case 4:
+    case WEATHERREGION_DESERT:
         return 1;
     }
 

@@ -59,16 +59,16 @@ void CBirds::Update()
 
         if (TheCamera.DistanceToWater < 30.0f)
         {
-            Type = 0;
+            Type = SEAGULL;
         }
-        else if (CWeather::WeatherRegion == 4)
+        else if (CWeather::WeatherRegion == WEATHERREGION_DESERT)
         {
-            Type = 1;
+            Type = VULTURE;
             NumBirdsToBeCreated = MIN(NumBirdsToBeCreated, 3 - NumberOfBirds);
         }
         else
         {
-            Type = 2;
+            Type = PIGEON;
         }
 
         if (NumBirdsToBeCreated > 0)
@@ -78,11 +78,11 @@ void CBirds::Update()
 
             switch (Type)
             {
-            case 0:
+            case SEAGULL:
                 Range = 45.0f;
                 HeightOffset = CGeneral::GetRandomNumberInRange(4.0f, 13.0f);
                 break;
-            case 1:
+            case VULTURE:
                 Range = 80.0f;
                 HeightOffset = CGeneral::GetRandomNumberInRange(15.0f, 25.0f);
                 break;
@@ -181,10 +181,10 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
 
     switch (Type)
     {
-    case 0:
+    case SEAGULL:
         Range = 45.0f;
         break;
-    case 1:
+    case VULTURE:
         Range = 80.0f;
         break;
     default:
@@ -224,7 +224,7 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
 
                 switch (Type)
                 {
-                case 0:
+                case SEAGULL:
                     pBird->DesiredSpeed = FlightDir * (RandomSpeed * 0.02f + 4.0f);
                     pBird->Speed = pBird->DesiredSpeed;
                     pBird->R = pBird->G = pBird->B = (CGeneral::GetRandomNumber() & 63) + 80;
@@ -232,7 +232,7 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
                     pBird->Scale = CGeneral::GetRandomNumberInRange(0.8f, 1.2f);
                     pBird->FlapTime = 1000 - 12 * RandomSpeed;
                     break;
-                case 1:
+                case VULTURE:
                     pBird->DesiredSpeed = FlightDir * (RandomSpeed * 0.02f + 3.0f);
                     pBird->Speed = pBird->DesiredSpeed;
                     pBird->R = 30;
@@ -248,7 +248,7 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
                     if (CGeneral::GetRandomNumber() & 8)
                         pBird->bCircle = true;
                     break;
-                case 2:
+                case PIGEON:
                     pBird->DesiredSpeed = FlightDir * (RandomSpeed * 0.02f + 5.0f);
                     pBird->Speed = pBird->DesiredSpeed;
                     pBird->R = pBird->G = pBird->B = CGeneral::GetRandomNumber() | 128;
