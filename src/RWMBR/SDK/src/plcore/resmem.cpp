@@ -77,10 +77,10 @@ RwBool _rwResHeapInit(void *resHeap, RwUInt32 size)
 
     firstBlock = (rwResHeapBlockHeader *)start;
     firstBlock->heap = heapInfo;
-    firstBlock->next = NULL;
     firstBlock->prev = NULL;
-    firstBlock->size = blockSize;
+    firstBlock->next = NULL;
     firstBlock->flags = (rwResHeapBlockFlags)0;
+    firstBlock->size = blockSize;
 
     heapInfo->firstBlock = firstBlock;
     heapInfo->firstFreeBlock = firstBlock;
@@ -160,7 +160,7 @@ void *_rwResHeapAlloc(void *resHeap, RwUInt32 size)
         return NULL;
     }
 
-    if (targetBlock->size > size + 2 * sizeof(rwResHeapBlockHeader))
+    if (targetBlock->size > size + 64)
     {
         splitBlock(targetBlock, size);
     }
@@ -201,7 +201,7 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
 
     if (size <= block->size)
     {
-        if (block->size > size + 2 * sizeof(rwResHeapBlockHeader))
+        if (block->size > size + 64)
         {
             rwResHeapHeader *heap = block->heap;
 
@@ -230,7 +230,7 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
         {
             rwResHeapHeader *heap = block->heap;
 
-            if (sizeNeeded + 2 * sizeof(rwResHeapBlockHeader) >= sizeAfter)
+            if (sizeNeeded + 64 >= sizeAfter)
             {
                 if (block->next == heap->firstFreeBlock)
                 {

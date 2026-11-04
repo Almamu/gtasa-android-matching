@@ -12,10 +12,10 @@
 \
         while (_elementSize >= sizeof(RwUInt32)) \
         { \
-            RwUInt32 t1, t0; \
+            RwUInt32 t0, t1; \
 \
-            t1 = *(RwUInt32 *)_r; \
             t0 = *(RwUInt32 *)_l; \
+            t1 = *(RwUInt32 *)_r; \
             *(RwUInt32 *)_r = t0; \
             *(RwUInt32 *)_l = t1; \
             _l += sizeof(RwUInt32); \

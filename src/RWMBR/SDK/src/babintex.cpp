@@ -53,7 +53,7 @@ RwUInt32 _rwStringStreamGetSize(const RwChar *string)
         string = nullString;
     }
 
-    return (rwstrlen(string) + 1 + 3) & ~3;
+    return (rwstrlen(string) + sizeof(void *)) & ~(sizeof(void *) - 1);
 }
 
 const RwChar *_rwStringStreamWrite(const RwChar *string, RwStream *stream)
@@ -90,7 +90,7 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
         nativeString = (RwChar *)RwMalloc(length, rwID_STRING);
         if (!nativeString)
         {
-            RWERROR((E_RW_NOMEM, length));
+            RWERROR((E_RW_NOMEM, sizeof(RwChar) * length));
             return NULL;
         }
     }
@@ -102,7 +102,7 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
         RwUInt32 bytesToRead;
         RwUInt32 i;
 
-        bytesToRead = (length > sizeof(multiByteString)) ? sizeof(multiByteString) : length;
+        bytesToRead = (length > (RwUInt32)sizeof(multiByteString)) ? (RwUInt32)sizeof(multiByteString) : length;
 
         if (RwStreamRead(stream, multiByteString, bytesToRead) != bytesToRead)
         {
@@ -147,7 +147,7 @@ static RwChar *UnicodeStringStreamRead(RwChar *nativeString, RwStream *stream, R
         RwUInt32 i;
         RwUInt32 CharCount;
 
-        bytesToRead = (length > sizeof(uniCodeString)) ? sizeof(uniCodeString) : length;
+        bytesToRead = (length > (RwUInt32)sizeof(uniCodeString)) ? (RwUInt32)sizeof(uniCodeString) : length;
 
         if (RwStreamRead(stream, uniCodeString, bytesToRead) != bytesToRead)
         {

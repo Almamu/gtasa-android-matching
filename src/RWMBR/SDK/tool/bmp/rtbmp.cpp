@@ -163,7 +163,7 @@ static RwInt32 BMPWriteRow(RwStream *stream, RwImage *image, RwInt32 y, RwUInt32
             switch (image->depth)
             {
             case 32:
-                pixel = &((RwRGBA *)(image->cpPixels + y * image->stride))[x];
+                pixel = (RwRGBA *)&image->cpPixels[y * image->stride + x * 4];
                 break;
             case 4:
             case 8:
@@ -188,7 +188,7 @@ static RwInt32 BMPWriteRow(RwStream *stream, RwImage *image, RwInt32 y, RwUInt32
             switch (image->depth)
             {
             case 32:
-                pixel = &((RwRGBA *)(image->cpPixels + y * image->stride))[x];
+                pixel = (RwRGBA *)&image->cpPixels[y * image->stride + x * 4];
                 break;
             case 4:
             case 8:
@@ -222,8 +222,8 @@ static RwInt32 BMPWriteBits(RwStream *stream, RwUInt32 cx, RwUInt32 cy, RwUInt32
     RwInt32 nbyte;
     RwPixel24 *packed;
 
-    nbyte = cx * sizeof(RwPixel24);
-    packed = (RwPixel24 *)RwMalloc(nbyte, rwMEMHINTDUR_FUNCTION);
+    nbyte = 0;
+    packed = (RwPixel24 *)RwMalloc(cx * sizeof(RwPixel24), rwMEMHINTDUR_FUNCTION);
 
     for (y = cy - 1; y >= 0; y--)
     {
@@ -562,10 +562,10 @@ RwImage *RtBMPImageRead(const RwChar *imageName)
         stride = (bhHeader.nBitsPixel * bhHeader.width + 7) / 8;
         stride = (stride + 3) & ~3;
 
-        scanLineBuf = (RwUInt8 *)RwMalloc(sizeof(RwPixel24) * ((bhHeader.width + 7) & ~7), rwMEMHINTDUR_FUNCTION);
+        scanLineBuf = (RwUInt8 *)RwMalloc(nX = sizeof(RwPixel24) * ((bhHeader.width + 7) & ~7), rwMEMHINTDUR_FUNCTION);
         if (!scanLineBuf)
         {
-            RWERROR((E_RW_NOMEM, sizeof(RwPixel24) * ((bhHeader.width + 7) & ~7)));
+            RWERROR((E_RW_NOMEM, nX));
             RwImageDestroy(image);
             RwStreamClose(stream, NULL);
             return NULL;

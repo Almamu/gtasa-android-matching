@@ -520,14 +520,14 @@ RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
 
     if (geometry->flags & rpGEOMETRYNORMALS)
     {
-        size += geometry->numVertices * 4;
         numStreams++;
+        size += geometry->numVertices * 4;
     }
 
     if (geometry->flags & rpGEOMETRYPRELIT)
     {
-        size += geometry->numVertices * 4;
         numStreams++;
+        size += geometry->numVertices * 4;
     }
 
     RpSkin *skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);

@@ -13,7 +13,7 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
     RwRGBA *rpSpan;
 
     nArea = rwFIXEDTOREAL(_nEndX - _nStartX);
-    rpSpan = ((RwRGBA *)(_image->cpPixels + (_image->stride * rwFIXEDINTPART(_nY)))) + rwFIXEDINTPART(_nStartX);
+    rpSpan = ((RwRGBA *)((rwFIXEDINTPART(_nY) * _image->stride) + _image->cpPixels)) + rwFIXEDINTPART(_nStartX);
 
     if (rwFIXEDINTPART(_nStartX) == rwFIXEDINTPART(_nEndX))
     {
@@ -104,13 +104,13 @@ RwImage *RwImageResample(RwImage *dstImage, const RwImage *srcImage)
 
     dstImage->flags |= (srcImage->flags & rwIMAGEGAMMACORRECTED);
 
-    nXDelta = (RwFixed)(((RwReal)srcWidth / (RwReal)dstWidth) * ((RwReal)65536));
-    nYDelta = (RwFixed)(((RwReal)srcHeight / (RwReal)dstHeight) * ((RwReal)65536));
+    nXDelta = (RwInt32)(((RwReal)srcWidth / (RwReal)dstWidth) * ((RwReal)65536));
+    nYDelta = (RwInt32)(((RwReal)srcHeight / (RwReal)dstHeight) * ((RwReal)65536));
 
     nYPos = 0;
     for (nY = 0; nY < dstHeight; nY++)
     {
-        RwRGBA *const rpDstSpan = (RwRGBA *)(dstImage->cpPixels + (dstImage->stride * nY));
+        RwRGBA *const rpDstSpan = (RwRGBA *)((dstImage->stride * nY) + dstImage->cpPixels);
 
         nXPos = 0;
         for (nX = 0; nX < dstWidth; nX++)

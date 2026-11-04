@@ -88,7 +88,7 @@ static RwBool PalettizeImage(RwImage **image, RwInt32 depth)
     }
 
     _rwPalQuantAddImage(&palQuant, *image, 1.0f);
-    _rwPalQuantResolvePalette(palette, 1 << depth, &palQuant);
+    _rwPalQuantResolvePalette(palette, 1UL << depth, &palQuant);
 
     palImage = RwImageCreate((*image)->width, (*image)->height, depth);
     if (!palImage)
@@ -98,7 +98,7 @@ static RwBool PalettizeImage(RwImage **image, RwInt32 depth)
 
     RwImageAllocatePixels(palImage);
     _rwPalQuantMatchImage(palImage->cpPixels, palImage->stride, palImage->depth, FALSE, &palQuant, *image);
-    memcpy(palImage->palette, palette, sizeof(RwRGBA) * (1 << depth));
+    memcpy(palImage->palette, palette, sizeof(RwRGBA) * (1UL << depth));
 
     RwImageDestroy(*image);
     *image = palImage;
@@ -445,7 +445,7 @@ static RwTexture *TextureDefaultMipmapRead(const RwChar *name, const RwChar *mas
                 rasterWidth = raster->width;
                 rasterHeight = raster->height;
                 rasterDepth = raster->depth;
-                rasterFlags = raster->cType | RwRasterGetFormat(raster);
+                rasterFlags = RwRasterGetFormat(raster) | raster->cType;
                 RwRasterUnlock(raster);
 
                 mipArray[mipLevel] = TextureImageReadAndSize(mipName, mipmaskName, format, &rasterWidth, &rasterHeight,
@@ -741,23 +741,26 @@ static RwBool StringCompare(const RwChar *cpA, const RwChar *cpB)
 {
     while (*cpA && *cpB)
     {
-        RwChar a = *cpA++;
-        RwChar b = *cpB++;
+        RwChar cA = *cpA;
+        RwChar cB = *cpB;
 
-        if (b >= 'a' && b <= 'z')
+        if ((cA >= 'a') && (cA <= 'z'))
         {
-            b = b - 'a' + 'A';
+            cA = cA - 'a' + 'A';
         }
 
-        if (a >= 'a' && a <= 'z')
+        if ((cB >= 'a') && (cB <= 'z'))
         {
-            a = a - 'a' + 'A';
+            cB = cB - 'a' + 'A';
         }
 
-        if (a != b)
+        if (cA != cB)
         {
             return FALSE;
         }
+
+        cpA++;
+        cpB++;
     }
 
     return *cpA == *cpB;
@@ -974,10 +977,10 @@ RwTexture *RwTextureCreate(RwRaster *raster)
     texture = (RwTexture *)RwFreeListAlloc(RWTEXTUREGLOBAL(textureFreeList), 0);
     if (texture)
     {
-        texture->mask[0] = '\0';
-        texture->name[0] = '\0';
-        texture->raster = raster;
         texture->dict = NULL;
+        texture->name[0] = '\0';
+        texture->mask[0] = '\0';
+        texture->raster = raster;
         texture->filterAddressing = 0;
         texture->refCount = 1;
 
@@ -1340,7 +1343,7 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size)
     textureModule.globalsOffset = offset;
 
     RWTEXTUREGLOBAL(textureFreeList) =
-        RwFreeListCreateAndPreallocateSpace(textureTKList.sizeOfStruct, _rwTextureFreeListBlockSize, sizeof(RwUInt32),
+        RwFreeListCreateAndPreallocateSpace(textureTKList.sizeOfStruct, _rwTextureFreeListBlockSize, sizeof(void *),
                                             _rwTextureFreeListPreallocBlocks, &_rwTextureFreeList);
     if (!RWTEXTUREGLOBAL(textureFreeList))
     {
@@ -1348,7 +1351,7 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size)
     }
 
     RWTEXTUREGLOBAL(texDictFreeList) = RwFreeListCreateAndPreallocateSpace(
-        texDictTKList.sizeOfStruct, _rwTexDictionaryFreeListBlockSize, sizeof(RwUInt32),
+        texDictTKList.sizeOfStruct, _rwTexDictionaryFreeListBlockSize, sizeof(void *),
         _rwTexDictionaryFreeListPreallocBlocks, &_rwTexDictionaryFreeList);
     if (!RWTEXTUREGLOBAL(texDictFreeList))
     {
