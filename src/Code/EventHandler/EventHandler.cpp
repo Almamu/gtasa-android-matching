@@ -2625,7 +2625,8 @@ void CEventHandler::ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive, C
 
 // FAKEMATCH: the original's fDiveChance phi comes before the other three chances' (it reaches the loads of
 // ComputeVehiclePotentialCollisionResponse's chance constants last, which decides the s0/s2 allocation of randNum and
-// |fForwardSpeed|): fDiveChance is promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as
+// |fForwardSpeed|; the fCentreWidth test after the chain makes them JumpThreading's phis, reversed): fDiveChance is
+// promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as
 // when its address is taken by a call in a branch that is only dead once bAchieveHeading is promoted (an out-of-line
 // call does it too). The dead `if (!bAchieveHeading)` accounts for the line table (the chance chain starts with an
 // `else if (` at 4151, after two lines that leave no code) and for bAchieveHeading itself (DWARF: const 1, used nowhere
@@ -2731,10 +2732,14 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
             fStepChance = 0.02f;
             fNoAvoidChance = 0.05f;
         }
-        else
-        {
+
+        // No else: fCentreWidth's initial -100 sends the ped out here. JumpThreading threads this test through the
+        // chain's join, so the chances' phis behind it are SSAUpdater's, with no dbg.values: the original's location
+        // lists keep each chance at its initial constant to the function's end (an `else return;` gives them register
+        // entries after the join), and the test leaves no rows (none in the original's lines 4164-4169).
+        // `< 0.0f`, `== -100.0f` and `<= -100.0f` compile alike (which one is unconfirmed).
+        if (fCentreWidth < 0.0f)
             return;
-        }
 
         if (bCanPedSeeCar)
         {
