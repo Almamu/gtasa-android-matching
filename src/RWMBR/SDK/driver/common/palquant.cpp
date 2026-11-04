@@ -563,8 +563,8 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
     RwUInt8 nodeIndex;
     OctantMap Octs;
 
-    pixels = img->cpPixels;
     stride = img->stride;
+    pixels = img->cpPixels;
 
     if (dstdepth == 4 && dstPacked)
     {
@@ -678,8 +678,7 @@ RwBool _rwPalQuantInit(rwPalQuant *pq)
         splice[i] = 0;
         for (j = 1; j < maxval; j <<= 1)
         {
-            if (i & j)
-                splice[i] |= mask;
+            splice[i] |= (i & j) ? mask : 0;
             mask >>= 4;
         }
     }
