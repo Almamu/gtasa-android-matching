@@ -56,9 +56,10 @@ void LoadMissionScript(int scriptIndex)
 
     if (CTheScripts::NumberOfExclusiveMissionScripts > 0)
     {
-        if (scriptIndex < 65533)
+        if (scriptIndex >= 65533)
+            scriptIndex = 65535 - scriptIndex;
+        else
             return;
-        scriptIndex = 65535 - scriptIndex;
     }
 
     CTimer::Suspend();
