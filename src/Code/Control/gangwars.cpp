@@ -881,11 +881,10 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
                 pDriveByCar->AutoPilot.Mission = 61;
                 pDriveByCar->AutoPilot.CruiseSpeed = 10;
                 pDriveByCar->AutoPilot.pTargetEntity = FindPlayerPed(-1);
-
-                pDriveByCar->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
-                pDriveByCar->AutoPilot.AISwitchToStraightLineDistance = 30;
                 pDriveByCar->AutoPilot.DrivingMode = 2;
                 pDriveByCar->SetStatus(STATUS_PHYSICS);
+                pDriveByCar->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
+                pDriveByCar->AutoPilot.AISwitchToStraightLineDistance = 30;
 
                 CCarCtrl::SetUpDriverAndPassengersForVehicle(pDriveByCar, Gang1 + 14, 1, false, false, 1);
 

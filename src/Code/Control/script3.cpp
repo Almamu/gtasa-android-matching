@@ -457,7 +457,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[2];
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
-        UniqueID = (UInt32)((NewX + 3000.0f) + (UInt32)((NewY + 3000.0f) * 12001.0f));
+        UniqueID = (UInt32)((NewY + 3000.0f) * 12001.0f);
+        UniqueID += NewX + 3000.0f;
         UniqueID += (u_native)this + (u_native)PCPointer;
         CCoronas::RegisterCorona(UniqueID, NULL, ScriptParams[6], ScriptParams[7], ScriptParams[8], 255,
                                  CVector(NewX, NewY, NewZ), *(float *)&ScriptParams[3], 450.0f, ScriptParams[4],
@@ -777,9 +778,9 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         CVector Temp = ThePaths.FindNodeCoorsForScript(ResultNode, &bSuccess);
         if (bSuccess)
         {
-            *(float *)&ScriptParams[0] = Temp.x;
-            *(float *)&ScriptParams[1] = Temp.y;
-            *(float *)&ScriptParams[2] = Temp.z;
+            ScriptParams[0] = *(Int32 *)&Temp.x;
+            ScriptParams[1] = *(Int32 *)&Temp.y;
+            ScriptParams[2] = *(Int32 *)&Temp.z;
             LatestCmpFlagResult = true;
         }
         else
@@ -902,7 +903,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         if (ScriptParams[5])
-            CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
                                                 *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
                                                 *(float *)&ScriptParams[4], -100.0f);
         if (CTheScripts::DbgFlag)

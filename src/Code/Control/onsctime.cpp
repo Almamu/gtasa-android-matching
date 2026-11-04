@@ -11,12 +11,15 @@
 
 void COnscreenTimerEntry::ProcessForDisplayClock()
 {
-    Int32 TotalSeconds = *(Int32 *)&CTheScripts::ScriptSpace[ClockIndex] / 1000;
+    Int32 TotalSeconds, Minutes, Seconds;
+    TotalSeconds = *(Int32 *)&CTheScripts::ScriptSpace[ClockIndex] / 1000;
 
-    Int32 Minutes = TotalSeconds / 60;
-    Int32 Seconds = TotalSeconds % 60;
+    Minutes = TotalSeconds / 60;
+    Seconds = TotalSeconds % 60;
 
-    sprintf(ClockString, "%02d:%02d", Minutes % 100, Seconds);
+    Minutes = Minutes % 100;
+
+    sprintf(ClockString, "%02d:%02d", Minutes, Seconds);
 }
 
 void COnscreenCounterEntry::ProcessForDisplayCounter(UInt16 CounterDisplayMethod)

@@ -371,13 +371,13 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
         pNewPed->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
         pNewPed->m_nPedFlags.bNotAllowedToDuck = true;
 
-        if (nOrientationToCar == 2 && bCarIsVan)
+        if (!bCarIsVan || nOrientationToCar != 2)
         {
-            pNewPed->m_nPedFlags.bCrouchWhenShooting = false;
+            pNewPed->m_nPedFlags.bCrouchWhenShooting = true;
         }
         else
         {
-            pNewPed->m_nPedFlags.bCrouchWhenShooting = true;
+            pNewPed->m_nPedFlags.bCrouchWhenShooting = false;
         }
 
         pNewPed->m_pMyVehicle = pVehicle;

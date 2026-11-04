@@ -179,11 +179,11 @@ bool8 Interior_c::IsPtInside(RwV3d *pos, float widthBias, float depthBias, float
     float dotDepth = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.up));
     float dotHeight = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.at));
 
-    if (dotWidth <= m_box->m_width * 0.5f + widthBias && dotDepth <= m_box->m_depth * 0.5f + depthBias &&
-        dotHeight <= m_box->m_height * 0.5f + heightBias)
-        return true;
+    if (dotWidth > m_box->m_width * 0.5f + widthBias || dotDepth > m_box->m_depth * 0.5f + depthBias ||
+        dotHeight > m_box->m_height * 0.5f + heightBias)
+        return false;
 
-    return false;
+    return true;
 }
 
 void Interior_c::CalcMatrix(RwV3d *pos)
@@ -309,15 +309,19 @@ void Interior_c::CalcExitPts()
                     break;
             }
 
-            if (i == m_numGotoPts)
-            {
-                m_exitPts[4].link1 = m_numGotoPts - 1;
-                m_exitPts[4].link2 = -1;
-            }
-            else
+            // FAKEMATCH: the test is inverted so the else branch comes first. The arm64 line table has the
+            // `m_numGotoPts - 1` branch first (line 503, `i - 2` at 510), as `i == m_numGotoPts` would give; written
+            // that way arm64 computes `i - 2` before `m_numGotoPts - 1` (FoldTwoEntryPHINode hoists the phi's first
+            // incoming block first). armv7 matches either way. Swapping the stores in either branch doesn't help.
+            if (i != m_numGotoPts)
             {
                 m_exitPts[4].link1 = i;
                 m_exitPts[4].link2 = i - 2;
+            }
+            else
+            {
+                m_exitPts[4].link1 = m_numGotoPts - 1;
+                m_exitPts[4].link2 = -1;
             }
 
             GetTileCentre(doorTileX, m_gotoPts[1].tileY + 0.25f, &internalPos);
