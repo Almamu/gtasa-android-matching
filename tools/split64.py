@@ -737,6 +737,7 @@ class Model:
         self._foreign_heads()
         self._join_pools(inside)
         self._join_fills()
+        self._shared_pools(inside)
         self._aligned_strings()
         # zeros between a pool and the next section that the next section's alignment puts back were padding
         rod = sorted((x for lst in self.insecs.values() for x in lst if x.out == ".rodata"), key=lambda x: x.start)
@@ -1023,6 +1024,41 @@ class Model:
                     out.append(x)
             self.insecs[o] = out
 
+    def _shared_pools(self, inside):
+        """Code only reaches another object's .rodata through a merged entry: there's no symbol to go by, so what a
+        later object refers to in a plain section with no named data is a pool, one _rodata_refs couldn't tell (small
+        arrays copied whole, an integer load or a load pair). The references and the end of the entries give the entry
+        size; the zeros after them are the next section's padding. As plain bytes a compiled unit's copy of the entry
+        wouldn't merge (roadblocks.o's .rodata.cst8, whose first entry is in Bike.o's too). The class is what the
+        section's start allows: 4 is LLVM's for such an array, a start aligned to the entry is taken as an entry's."""
+        users = self._rodata_owners
+        refs = sorted(users)
+        values = collections.defaultdict(set)
+        for x in self._all_rodata():
+            if x.entsize > 1:
+                values[x.entsize, x.align].update(self.f.read(a, x.entsize) for a in range(x.start, x.end, x.entsize))
+        for o in self.orders:
+            for x in [x for x in self.insecs.get(o, []) if x.out == ".rodata" and not x.entsize and not x.signature]:
+                seen = refs[bisect.bisect_left(refs, x.start):bisect.bisect_left(refs, x.end)]
+                if not any(users[a] - {o} for a in seen) or any(a in inside for a in range(x.start, x.end)):
+                    continue
+                end = x.start + (len(self.f.read(x.start, x.end - x.start).rstrip(b"\0")) + 3 & ~3)
+                size = end - x.start
+                for a in seen:
+                    size = math.gcd(size, a - x.start)
+                if size not in (8, 16, 32) or x.start % 4:
+                    continue
+                align = size if x.start % size == 0 else 4
+                entries = [self.f.read(a, size) for a in range(x.start, end, size)]
+                if len(set(entries)) != len(entries) or values[size, align] & set(entries):
+                    continue
+                values[size, align].update(entries)
+                if end < x.end:
+                    rest = InSec(".rodata", ".rodata", end, x.end, o)
+                    rest.align = align_of(end, self.out_align[x.out])
+                    self.insecs[o].append(rest)
+                x.name, x.end, x.entsize, x.align = f".rodata.cst{size}", end, size, align
+
     def _string_conflicts(self):
         """ld merges equal strings and drops a string that ends another (tail merging), across every mergeable
         string section: a string that's another's suffix in the original can't have been in one of them (a char
@@ -1214,7 +1250,11 @@ def _model_counts(m):
     """Each object's section count, estimated: LLVM gives every section a numbered mapping symbol when it first
     emits into it, so the highest number says how many sections had contents, discarded COMDAT copies included (the
     numbers ld dropped with them); each discarded copy also had its group. Then the empty ones (.text, .debug_loc,
-    .debug_ranges, .note.GNU-stack), the kept groups and .bss without a mapping symbol."""
+    .debug_ranges, .note.GNU-stack), the kept groups and .bss without a mapping symbol. And a number for each kept
+    COMDAT data section with relocations: reading an object, ld makes a section .rela<name> in the dynamic object for
+    every new name (_bfd_elf_make_dynamic_reloc_section, from check_relocs), and it takes the next id, between that
+    object's sections and the next object's (fxPrim.o's two vtables move Events.o's ids by 2). The pieces have
+    such a section under the output section's name, so their padding stands for those ids (graft.py's piece_name64)."""
     out = {}
     for o in m.orders:
         nums = set()
@@ -1233,7 +1273,10 @@ def _model_counts(m):
         empties += bool(any(x.out == ".bss" for x in insecs) and not where.get(".bss"))
         groups = len({x.signature if isinstance(x.signature, str) else x.signature[0] for x in insecs
                       if x.signature})
-        out[o] = mx + missing + empties + groups
+        relocated = sorted(m.relocs.get(o, ()))
+        dynamic = sum(1 for x in insecs if x.signature and x.out != ".text" and
+                      bisect.bisect_left(relocated, x.start) != bisect.bisect_left(relocated, x.end))
+        out[o] = mx + missing + empties + groups + dynamic
     return out
 
 
