@@ -2676,12 +2676,10 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         {
             static float AMOUNT_OF_SPEED_TO_ADD = 0.01f;
             float fMagnitude = pPed->m_pGroundPhysical->GetMoveSpeed().Magnitude();
-            m_aTargetHistoryPos[0] += CTimer::GetTimeStep() * (pPed->m_pGroundPhysical->GetMoveSpeed() *
-                                                               (CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
-                                                                CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD)));
-            m_aTargetHistoryPos[1] += (CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
-                                       CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD)) *
-                                      pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
+            fMagnitude = CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
+                         CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD);
+            m_aTargetHistoryPos[0] += CTimer::GetTimeStep() * (pPed->m_pGroundPhysical->GetMoveSpeed() * fMagnitude);
+            m_aTargetHistoryPos[1] += fMagnitude * pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
         }
     }
 
@@ -2913,8 +2911,8 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         float fStickX = pPad->AimWeaponLeftRight(pPed, &bTouchInputX);
         float fStickY = pPad->AimWeaponUpDown(pPed, &bTouchInputY);
 
-        float fSensitivityX = MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0008f + 0.00025f;
-        float fSensitivityY = MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0006f + 0.00025f;
+        float fSensitivityX = 0.00025f + MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0008f;
+        float fSensitivityY = 0.00025f + MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0006f;
 
         StickBetaOffset = -CTimer::GetTimeStep() * (FOV / 80.0f * (fStickX * fSensitivityX));
         StickAlphaOffset = CTimer::GetTimeStep() * (fSensitivityY * fStickY * (FOV / 80.0f));
@@ -3467,8 +3465,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         float fStickX = pPad->AimWeaponLeftRight(NULL, NULL);
         float fStickY = pPad->AimWeaponUpDown(NULL, NULL);
 
-        float fSensitivityX = MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0005f + 0.000175f;
-        float fSensitivityY = MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0004f + 0.000175f;
+        float fSensitivityX = 0.000175f + MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0005f;
+        float fSensitivityY = 0.000175f + MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0004f;
 
         StickBetaOffset = -(fStickX * fSensitivityX * (FOV / 80.0f) * CTimer::GetTimeStep());
         StickAlphaOffset = fStickY * fSensitivityY * (FOV / 80.0f) * CTimer::GetTimeStep();
