@@ -233,7 +233,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 {
     Int32 NumNodesToBeCleared;
     Int32 CandidateDist, Node;
-    Int32 CurrentHashValue, CurrentRoughDist, C;
+    // CurrentRoughDist first (the DWARF lists it first): the loop's phis, and arm64's zeroing order, follow
+    Int32 CurrentRoughDist, CurrentHashValue, C;
     Int32 Neighbours, LanesGoingOurWay;
     Int32 dbgNodesProcessed;
     bool bStartNodeFound, bDontConsiderThisNeighbour;
@@ -359,7 +360,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                         }
                     }
 
-                    if (CandidateNode == NodeToAvoid)
+                    // NodeToAvoid on the left: arm64 hoists its Region and Index out of the loop
+                    if (NodeToAvoid == CandidateNode)
                         bDontConsiderThisNeighbour = true;
 
                     if (pCandidateNode->WaterNode != pCurrNode->WaterNode && !bAmphibiousVehicle)
@@ -1350,7 +1352,10 @@ Int32 CPathFind::RecordNodesInCircle(const CVector &Centre, const float Radius, 
 
                     if (fDistanceSquared < fRadiusSquared)
                     {
-                        Nodes[iNoOfNodes++].Set(Region, Node);
+                        // the increment on its own line (the line table: Set at 4086, the add at 4087); in one
+                        // statement arm64 allocates the count to w8 instead of the return register
+                        Nodes[iNoOfNodes].Set(Region, Node);
+                        iNoOfNodes++;
                     }
                     if (iNoOfNodes == NoOfNodes)
                         return iNoOfNodes;
