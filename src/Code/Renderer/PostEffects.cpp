@@ -716,9 +716,9 @@ void CPostEffects::Render()
 
     if (m_bRainEnable || currentStrength)
     {
-        if (CWeather::Rain * 128.0f > currentStrength)
+        if (currentStrength < CWeather::Rain * 128.0f)
             currentStrength++;
-        if (CWeather::Rain * 128.0f < currentStrength)
+        if (currentStrength > CWeather::Rain * 128.0f)
             currentStrength--;
         currentStrength = MAX(currentStrength, 0);
         if (!CCullZones::CamNoRain())
@@ -1108,7 +1108,7 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain)
 
     RwRaster *pDrawBuffer;
     RwUInt8 r, g, b, a;
-    RwReal shift = m_fInfraredVisionFilterRadius * 100.0f;
+    RwReal shift = m_fInfraredVisionFilterRadius;
     RwReal uShift[4];
     RwReal vShift[4];
 
@@ -1128,7 +1128,7 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain)
         DrawQuadSetUVs(ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV1, ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV1,
                        ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV2, ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV2);
         float n = i + 1;
-        float m = shift;
+        float m = shift * 100.0f;
         DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight, colour.red,
                  colour.green, colour.blue, a, ms_imf.pRasterDrawBuffer);
     }
