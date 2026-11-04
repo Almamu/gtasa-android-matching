@@ -1196,8 +1196,11 @@ void CEntity::ProcessLightsForEntity()
                 ColourMult *= CTimeCycle::GetSpriteBrightness();
 
                 // not attached to the entity (the original passes 0 in r1 in both calls): Pos is already in world space
+                // (UInt32)C in the IDs: on arm64 the original widens C to 64 bits but keeps the loop's compare at 32 (`cmp
+                // w21, w8`), which IndVarSimplify does when C's first 64-bit extension is a zero extension (a signed one
+                // widens the compare too). That the cast is spelled this way is unconfirmed.
                 CCoronas::RegisterCorona(
-                    (u_native)this + C, NULL, ColourMult * pEffect->attr.l.m_colour.red,
+                    (u_native)this + (UInt32)C, NULL, ColourMult * pEffect->attr.l.m_colour.red,
                     ColourMult * pEffect->attr.l.m_colour.green, ColourMult * pEffect->attr.l.m_colour.blue,
                     LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize, pEffect->attr.l.m_lodDistance,
                     pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
@@ -1206,15 +1209,15 @@ void CEntity::ProcessLightsForEntity()
             }
             else if (ApplyOffVersion)
             {
-                CCoronas::RegisterCorona((u_native)this + C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
-                                         pEffect->attr.l.m_lodDistance, pEffect->attr.l.m_pCoronaTex,
-                                         pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
-                                         pEffect->attr.l.m_flags & 1, CCoronas::TRAIL_OFF, 0.0f,
-                                         (pEffect->attr.l.m_flags & 0x10) != 0, 1.5f, false, 15.0f, false, false);
+                CCoronas::RegisterCorona(
+                    (u_native)this + (UInt32)C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
+                    pEffect->attr.l.m_lodDistance, pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType,
+                    pEffect->attr.l.m_reflectionType, pEffect->attr.l.m_flags & 1, CCoronas::TRAIL_OFF, 0.0f,
+                    (pEffect->attr.l.m_flags & 0x10) != 0, 1.5f, false, 15.0f, false, false);
             }
             else if (UpdateCoors)
             {
-                CCoronas::UpdateCoronaCoors((u_native)this + C, Pos, pEffect->attr.l.m_lodDistance, 0.0f);
+                CCoronas::UpdateCoronaCoors((u_native)this + (UInt32)C, Pos, pEffect->attr.l.m_lodDistance, 0.0f);
             }
 
             {
@@ -1288,7 +1291,7 @@ void CEntity::ProcessLightsForEntity()
                     UInt8 ColourB = DotP * (510 + CTimeCycle::GetSunCoreBlue()) / 3.0f;
 
                     // one line in the original: the size's `*`s at columns 117 and 124, `0.5f` between them
-                    CCoronas::RegisterCorona((u_native)this + C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
+                    CCoronas::RegisterCorona((u_native)this + (UInt32)C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
                                              CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint), 120.0f,
                                              CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE, 0,
                                              CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false,
