@@ -13327,8 +13327,8 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
     if (t < pS->zoomInTime && !pS->gbNoZoom)
     {
         newFOV = pS->zoomFOVStart +
-                 (newFOV - pS->zoomFOVStart) *
-                     ((CMaths::Sin((270.0f - t * (1.0f / pS->zoomInTime) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f);
+                 ((CMaths::Sin((270.0f - t * (1.0f / pS->zoomInTime) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) *
+                     (newFOV - pS->zoomFOVStart);
     }
 
     float lessFOV = 0.0f;
@@ -13338,7 +13338,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
     {
         float t = CLAMP((dist - pS->gHeliDistFOVZoomMore) / (pS->gHeliDistFOVZoomMoreMax - pS->gHeliDistFOVZoomMore),
                         0.0f, 1.0f);
-        lessFOV += pS->gLessFOV * ((CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f);
+        lessFOV += ((CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * pS->gLessFOV;
     }
 
     newFOV -= lessFOV;
