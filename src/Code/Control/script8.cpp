@@ -281,10 +281,11 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
                 CTheScripts::CardStack[temp_int2] = i;
                 for (int j = temp_int; j < CardStackSpacesAvailable; j++)
                 {
-                    if (j < 311)
-                        CardStackAddresses[j] = CardStackAddresses[j + 1];
-                    else
+                    // The zeroing branch first: arm64's original lays it out as the fall-through (armv7 is the same either way)
+                    if (j >= 311)
                         CardStackAddresses[j] = 0;
+                    else
+                        CardStackAddresses[j] = CardStackAddresses[j + 1];
                 }
                 CardStackSpacesAvailable--;
             }
@@ -559,7 +560,10 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             // (cleanup issue #1015). arm64's original has the plain form's layout (fail block inline), which the
             // cast breaks there, so the original's IR is the canonical `ult` branch; on armv7 the layout is an exact
             // tie in MachineBlockPlacement (hasBetterLayoutPredecessor: 0.125 * 0.8 against 0.5 * 0.2) that block
-            // frequency rounding decides, and the source of the original's rounding is unknown.
+            // frequency rounding decides, and the source of the original's rounding is unknown. Block frequencies are
+            // scaled from the function's least frequent block, so a branch probability anywhere in it can decide the
+            // tie (arm64 shows other layout differences in case 1466). Columns: the 0.01 adjustments (17) and this
+            // test (31) fit one tab deeper than the swaps (8), so both sit in a block the draft lacks.
             if ((bool)!(NewX < temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) &&
                 (NewX <= temp_float7) && (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) &&
                 (NewY <= temp_float8))

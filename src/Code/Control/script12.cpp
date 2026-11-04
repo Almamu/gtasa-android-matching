@@ -72,6 +72,7 @@
 #include "../Weapons/explosion.h"
 #include "../Core/ModelIndices.h"
 #include <string.h>
+#include <utility>
 
 bool IsVecIn2dAngledArea(CVector &vecPos, float TargetX1, float TargetY1, float TargetX2, float TargetY2,
                          float DistanceFrom1To4);
@@ -2624,35 +2625,24 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     case 2499:
     {
         CollectParameters(6);
-        // FAKEMATCH (#1014): the line table has `float fX1 = *(float *)&ScriptParams[0];` (the load at column 16,
-        // as in case 2496), but the original loads the six parameters as integers, swaps them with integer selects
-        // and compares them through moves to VFP registers; only an integer copy into the floats does that here.
-        float fX1, fY1, fZ1, fX2, fY2, fZ2;
-        *(Int32 *)&fX1 = ScriptParams[0];
-        *(Int32 *)&fY1 = ScriptParams[1];
-        *(Int32 *)&fZ1 = ScriptParams[2];
-        *(Int32 *)&fX2 = ScriptParams[3];
-        *(Int32 *)&fY2 = ScriptParams[4];
-        *(Int32 *)&fZ2 = ScriptParams[5];
+        float fX1 = *(float *)&ScriptParams[0];
+        float fY1 = *(float *)&ScriptParams[1];
+        float fZ1 = *(float *)&ScriptParams[2];
+        float fX2 = *(float *)&ScriptParams[3];
+        float fY2 = *(float *)&ScriptParams[4];
+        float fZ2 = *(float *)&ScriptParams[5];
 
+        // Each swap is one line (the line table has the tests two lines apart) and an inline function taking the
+        // floats by reference (#1014): their addresses escape until the inliner, so InstCombine first turns the
+        // parameter loads, only stored then, into integer copies, and the swaps become integer selects on both
+        // builds. Any such inline function gives the same code and DWARF (it leaves no inlined-call entry); a macro
+        // or an open-coded body gives float loads.
         if (fX1 > fX2)
-        {
-            temp_float = fX1;
-            fX1 = fX2;
-            fX2 = temp_float;
-        }
+            std::swap(fX1, fX2);
         if (fY1 > fY2)
-        {
-            temp_float = fY1;
-            fY1 = fY2;
-            fY2 = temp_float;
-        }
+            std::swap(fY1, fY2);
         if (fZ1 > fZ2)
-        {
-            temp_float = fZ1;
-            fZ1 = fZ2;
-            fZ2 = temp_float;
-        }
+            std::swap(fZ1, fZ2);
 
         int32 CarPoolIndex = CPools::GetVehiclePool().GetSize();
         // A bool set to true in the loop (an i1 `orr` and a final `and #1`): the DWARF's `DW_AT_const_value(1)` for

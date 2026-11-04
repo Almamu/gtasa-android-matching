@@ -4,6 +4,11 @@
 
 #include <string.h>
 
+// A clamp as a macro (its name isn't known): MAX(MIN(x, hi), lo) written out, upper bound inside, evaluating `x` up to
+// three times. In CalculateDriveAcceleration every instruction of the clamp, its argument's included, is at one
+// column (308:17), and only this form gives both builds' code: arm64's `cset lt/gt/le` with `tst`/`orr` (#238)
+#define CLAMP(x, lo, hi) (((x) > (hi) ? (hi) : (x)) < (lo) ? (lo) : ((x) > (hi) ? (hi) : (x)))
+
 float TRANSMISSION_FREE_ACCELERATION = 0.1f;
 float TRANSMISSION_SMOOTHER_FRAC = 0.85f;
 float TRANSMISSION_AI_CHEAT_MULT = 1.2f;
@@ -166,19 +171,14 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
             else if (nFasterCheat == 2)
                 fVal *= TRANSMISSION_NITROS_INERTIA_MULT;
 
-            fVal = 1.0f - fVal * m_fEngineInertia;
-            // FAKEMATCH: the original selects 1.0f or 0.1f this way (four selects); no plain clamp gives it. arm64 shows
-            // more (#238): its original keeps `x < 0.1f`, `x > 1.0f` and `x <= 1.0f` as bools (`cset lt/gt/le`),
-            // selects on `lt & le` and guards with `lt | gt` (`tst`, `orr`), where this form gives nested `fcsel`s
-            // and an `fccmp`; armv7 gives its original's bytes from either IR
-            if (fVal < 0.1f || fVal > 1.0f)
-                fVal = fVal < 0.1f ? (fVal > 1.0f ? 1.0f : 0.1f) : 1.0f;
+            // The original clamps into fTempCalc (its location list starts after the selects; fVal's ends before)
+            fTempCalc = CLAMP(1.0f - fVal * m_fEngineInertia, 0.1f, 1.0f);
 
-            fVal = (1.0f - TRANSMISSION_SMOOTHER_FRAC) * fVal + TRANSMISSION_SMOOTHER_FRAC * *pEngineForce;
+            fTempCalc = (1.0f - TRANSMISSION_SMOOTHER_FRAC) * fTempCalc + TRANSMISSION_SMOOTHER_FRAC * *pEngineForce;
 
-            fAcceleration *= fVal;
+            fAcceleration *= fTempCalc;
 
-            *pEngineForce = fVal;
+            *pEngineForce = fTempCalc;
             *pEngineRevs = fNewRevs;
         }
     }
