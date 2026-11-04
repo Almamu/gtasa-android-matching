@@ -101,11 +101,11 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     float fMult, fScale;
     if (m_nNumberOfGears == 1)
     {
-        fMult = 1.0f;
+        fScale = 1.0f;
     }
     else if (nCurrentGear)
     {
-        fMult = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
+        fScale = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
         float fBoost;
         if (m_nFlags & 1)
             fBoost = 5.0f;
@@ -113,23 +113,22 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
             fBoost = 4.0f;
         else
             fBoost = 3.0f;
-        fMult = 1.0f + fBoost * fMult * fMult;
+        fScale = 1.0f + fBoost * fScale * fScale;
     }
     else
     {
-        fMult = 4.5f;
+        fScale = 4.5f;
     }
 
     fCheat = 1.0f;
-    fScale = 1.0f;
+    fMult = 1.0f;
     if (nFasterCheat == 1)
         fCheat = TRANSMISSION_AI_CHEAT_MULT;
     else if (nFasterCheat == 2)
-        fScale = TRANSMISSION_NITROS_MULT;
+        fMult = TRANSMISSION_NITROS_MULT;
 
-    float fVal;
-    fAcceleration = fCheat * (fMult * (fScale * m_fEngineAcceleration)) / 2.5f;
-    fAcceleration = CTimer::GetTimeStep() * (fThrottleSetting * fAcceleration);
+    float fVal = m_fEngineAcceleration * fMult * fScale * fCheat / 2.5f;
+    fAcceleration = fThrottleSetting * fVal * CTimer::GetTimeStep();
 
     if (pEngineRevs && pEngineForce)
     {

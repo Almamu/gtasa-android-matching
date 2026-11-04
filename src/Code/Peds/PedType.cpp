@@ -217,5 +217,6 @@ void CPedType::ClearPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType)
 
 bool CPedType::PoliceDontCareAboutCrimesAgainstPedType(Int32 PedType)
 {
-    return (PedType >= PEDTYPE_GANG1 && PedType <= PEDTYPE_DEALER) || PedType == PEDTYPE_CRIMINAL;
+    return (PedType >= PEDTYPE_GANG1 && PedType <= PEDTYPE_GANG10) || PedType == PEDTYPE_CRIMINAL ||
+           PedType == PEDTYPE_DEALER;
 }

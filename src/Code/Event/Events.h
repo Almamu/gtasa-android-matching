@@ -9,7 +9,6 @@
 #include "../ModelInfo/PedModelInfo.h"
 #include "../Weapons/WeaponInfo.h"
 #include "../Peds/Ped.h"
-#include "../Peds/PedGroup.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PedType.h"
 #include "../Peds/PlayerPed.h"
@@ -2206,3 +2205,7 @@ inline int CEventSoundQuiet::GetEventPriority() const
 {
     return 8;
 }
+
+// after the classes: a class's vtable is marked used at its first in-class constructor, in header order, and PedGroup.o
+// has CEventCreatePartnerTask's and CEventPlayerCommandToGroupAttack's (weak on arm64) before the allocators'
+#include "../Peds/PedGroup.h"

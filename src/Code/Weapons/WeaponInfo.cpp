@@ -26,7 +26,7 @@ CWeaponInfo *CWeaponInfo::GetWeaponInfo(eWeaponType WeaponType, int8 nSkillLevel
     // the skill levels' entries follow the standard ones: poor, pro and special for the 11 weapons from the pistol
     int16 WeaponTypeSlot = WEAPONTYPE_LAST_WEAPONTYPE;
 
-    switch (nSkillLevel)
+    switch ((uint8)nSkillLevel)
     {
     case WEAPONSKILL_POOR:
         WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE - WEAPONTYPE_PISTOL;

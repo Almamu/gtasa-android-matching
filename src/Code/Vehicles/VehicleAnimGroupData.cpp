@@ -92,6 +92,11 @@ float CVehicleAnimGroup::ComputeCriticalBlendTime(const int index)
 {
     switch (index)
     {
+    // An empty case (the function spans lines 101-175 in the original): SimplifyCFG drops it and moves the last case
+    // into its slot. The first case in the list fills the holes of arm64's lookup table (its bit mask skips them), and
+    // the original's holes hold 4; unconfirmed which value it was
+    case ANIM_VEH_PULLOUT_LHS:
+        break;
     case ANIM_VEH_JUMPOUT_LHS:
     case ANIM_VEH_JUMPOUT_RHS:
         return m_criticalBlendTimes[1];
