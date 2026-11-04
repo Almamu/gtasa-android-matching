@@ -1,6 +1,5 @@
 // Code/Task/TaskBasic.cpp, functions in the original's source order.
-// - CTaskComplexUseSequence::CreateFirstSubTask matches with a FAKEMATCH test order (see there; cleanup #1000), and
-//   CTaskComplexSunbathe::CreateFirstSubTask with a FAKEMATCH second `return NULL` (cleanup #1008).
+// - CTaskComplexSunbathe::CreateFirstSubTask matches with a FAKEMATCH second `return NULL` (cleanup #1008).
 // - CTaskSimpleIKChain::Clone passes a string literal for the module's name counter; which literal the original had
 //   (and where) can't be told from the armv7 or the arm64 binary (#1021).
 // - The CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies the original keeps are savegame_overlay.o's (they inline
@@ -3828,14 +3827,12 @@ CTask *CTaskComplexUseSequence::CreateFirstSubTask(CPed *pPed)
         return NULL;
 
     CTask *p = CTaskSequences::ms_taskSequence[m_id].CreateFirstSubTask(pPed, m_iProgress1, m_iRepeatProgress);
-    // FAKEMATCH: the line table puts the original's `cmp p, #0` at 6368:5 (p first in the condition, as in
-    // `if(p && m_iProgress2!=-1)`), but only this order matches: the p test (no bonus instructions) then folds
-    // into the m_iProgress2 test's block as one `or` (FoldBranchToCommonDest), so Value Propagation can't send
-    // the `p == NULL` edge to the `return NULL` block; the DAG splits the `or` again, p first. Cleanup: #1000.
-    // From the IR (2026-11-04): the p-first form's optimised IR gives the original's bytes once the return phi's
-    // incoming value from the p test is `p` instead of `null` (Value Propagation's edge fold), so the original kept
-    // two branches, p first, and something kept CVP from proving p == NULL on that edge. arm64 matches either order.
-    if (m_iProgress2 != -1 && p)
+    // A bitwise `&`, m_iProgress2 first: the original's line 6368 is one row at the condition's start (col 5): the
+    // p compare, the predicated m_iProgress2 load and its compare. `&` gives that (the branch, which the DAG splits p
+    // first, has the condition's location, and m_iProgress2 starts it); `m_iProgress2 != -1 && p` puts the p compare
+    // at the `&&`'s column, and `p && ...` lets Value Propagation fold p's failing edge to a separate `return NULL`
+    // (88 bytes). `m_iProgress2 != -1 ? p != NULL : false` gives the same code and rows. arm64 matches every form.
+    if (m_iProgress2 != -1 & p != NULL)
     {
         if (p->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE)
         {
