@@ -1138,7 +1138,7 @@ void CPlane::PreRender()
             else if (fAveFwdDiffZ < -SKIRT_LEAN_SHEAR_FWD_LIMIT)
                 fAveFwdDiffZ = -SKIRT_LEAN_SHEAR_FWD_LIMIT;
 
-            matrix.GetForward().z = (1.0f - fRate) * fAveFwdDiffZ + fRate * matrix.GetForward().z;
+            matrix.GetForward().z = fRate * matrix.GetForward().z + (1.0f - fRate) * fAveFwdDiffZ;
 
             float fAveRightDiffZ = ((m_aWheelSuspensionHeights[2] - m_aWheelSuspensionHeights[0]) +
                                     (m_aWheelSuspensionHeights[3] - m_aWheelSuspensionHeights[1])) *
@@ -1151,7 +1151,7 @@ void CPlane::PreRender()
             else if (fAveRightDiffZ < -SKIRT_LEAN_SHEAR_SIDE_LIMIT)
                 fAveRightDiffZ = -SKIRT_LEAN_SHEAR_SIDE_LIMIT;
 
-            matrix.GetRight().z = (1.0f - fRate) * fAveRightDiffZ + fRate * matrix.GetRight().z;
+            matrix.GetRight().z = fRate * matrix.GetRight().z + (1.0f - fRate) * fAveRightDiffZ;
 
             float fAveWheelZ = (m_aWheelSuspensionHeights[0] + m_aWheelSuspensionHeights[2] +
                                 m_aWheelSuspensionHeights[1] + m_aWheelSuspensionHeights[3]) *
