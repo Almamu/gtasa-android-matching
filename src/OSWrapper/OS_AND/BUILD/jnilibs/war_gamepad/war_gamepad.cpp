@@ -64,25 +64,26 @@ jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject
     if (viewRootClass)
     {
         jmethodID setProcessPositionEvents = env->GetMethodID(viewRootClass, "setProcessPositionEvents", "(Z)V");
-        if (setProcessPositionEvents)
+        if (!setProcessPositionEvents)
         {
-            env->CallVoidMethod(viewRoot, setProcessPositionEvents, processTouchpad);
             if (env->ExceptionCheck())
             {
-                __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "%s - setProcessPositionEvents() threw exception!",
+                __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad",
+                                    "%s - GetMethodID( 'setProcessPositionEvents' ) threw exception!",
                                     "WarGamepad_ProcessTouchpadAsPointer");
                 env->ExceptionClear();
-                return false;
             }
-            return true;
+            return false;
         }
+        env->CallVoidMethod(viewRoot, setProcessPositionEvents, processTouchpad);
         if (env->ExceptionCheck())
         {
-            __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad",
-                                "%s - GetMethodID( 'setProcessPositionEvents' ) threw exception!",
+            __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "%s - setProcessPositionEvents() threw exception!",
                                 "WarGamepad_ProcessTouchpadAsPointer");
             env->ExceptionClear();
+            return false;
         }
+        return true;
     }
     return false;
 }
