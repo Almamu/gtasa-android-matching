@@ -43,11 +43,12 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed)
 
         if (pVehicle->GetVehicleType() != VEHICLE_TYPE_CAR)
         {
-            return CCollision::ProcessColModels(
-                       pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()), pVehicle->GetMatrix(),
-                       CModelInfo::GetColModel(pVehicle->GetModelIndex()), aTempPedColPts, NULL, NULL, false)
-                       ? p
-                       : NULL;
+            if (CCollision::ProcessColModels(pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()),
+                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->GetModelIndex()),
+                                             aTempPedColPts, NULL, NULL, false) == 0)
+                return NULL;
+            else
+                return p;
         }
         else if (pVehicle->m_nVehicleFlags.bIsBig)
         {
