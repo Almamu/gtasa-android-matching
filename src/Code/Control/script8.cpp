@@ -563,7 +563,15 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             // frequency rounding decides, and the source of the original's rounding is unknown. Block frequencies are
             // scaled from the function's least frequent block, so a branch probability anywhere in it can decide the
             // tie (arm64 shows other layout differences in case 1466). Columns: the 0.01 adjustments (17) and this
-            // test (31) fit one tab deeper than the swaps (8), so both sit in a block the draft lacks.
+            // test (31) fit one tab deeper than the swaps (8), so both sit in a block the draft lacks. Trace: block
+            // ints are floor(freq * 8 / min); the min is case 1415/1416's AddToMovingList block (3/32 of a case), so
+            // the test block is 53 and the chain's first block 26 here: 6 * 0.8 < 26 * 0.2 in BlockFrequency's
+            // truncating arithmetic. No single heuristic flip (20:12, 12:20, 1:1) on any of the function's other 78
+            // branches turns it; only case 1456's own do. The plain form keeps this test as its own 50/50 IR branch
+            // because the first InstCombine sinks `temp_float3 += 0.01` (fpext/fadd/fptrunc) into the second `&&`
+            // block, which then has 3 bonus instructions and SimplifyCFG's FoldBranchToCommonDest (threshold 1) won't
+            // merge it into this one; the other seven merge into one `or`. If all eight were one `or`, ISel's split
+            // would give this test 1:3 (fail:chain), which is a `!prof` that gives the original's bytes.
             if ((bool)!(NewX < temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) &&
                 (NewX <= temp_float7) && (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) &&
                 (NewY <= temp_float8))

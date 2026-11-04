@@ -144,7 +144,9 @@ void CStuntJumpManager::Update()
         // first InstCombine, which canonicalises the final test's trunc to `icmp ne` so the phis stay i8. Any one of the
         // four assignments through the helper is enough. The DWARF can't tell: the helper leaves no inlined-subroutine
         // DIE and no `bool &` type (the original's CU has none either, so it wasn't a member function of a class the
-        // CU describes). A `uint8 bRestore` matched too, but the DWARF says bool.
+        // CU describes). A `uint8 bRestore` matched too, but the DWARF says bool. No branch order avoids the slicing:
+        // SliceUpIllegalIntegerPHI only follows the first-visited phi's users (InstCombinePHI.cpp:710), and the final
+        // join's phi dominates the test's trunc, so InstCombine's DFS worklist reaches a phi of the web first.
         bool bRestore = false;
 
         if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)

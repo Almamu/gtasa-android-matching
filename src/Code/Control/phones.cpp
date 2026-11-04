@@ -219,7 +219,11 @@ void CPhoneInfo::Update()
             // give that: `case VACANT: break;` (dropped by the first SimplifyCFG, moving the last case, 9, into its
             // slot) and a first case whose body only empties after SROA (dropped by a later SimplifyCFG, moving 8 to
             // the front). Their values and that body (here a store to the dead local bIsRinging, which the DWARF lists
-            // without a location) are guesses: any such pair matches
+            // without a location) are guesses: any such pair matches. Trace (#233): with the line-order switch, the IR
+            // before instruction selection is identical to this one's but for the case list's order (every pass's
+            // output, normalised); the code differs from ISel on, which selects blocks in reverse post-order
+            // (SelectionDAGISel.cpp:1281), so the switch's successor order sets the order of the blocks' literal pool
+            // entries. Only the case list at ISel matters, not any IR pass
             switch (ms_aPhone[i].nState)
             {
             case SCRIPT_DISABLED:
