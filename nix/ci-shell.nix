@@ -8,13 +8,15 @@
   }) { } }:
 
 let
-  # only the parts the build uses (tools/cc.sh, tools/split.py)
+  # only the parts the build uses (tools/cc.sh, tools/split.py; the arm64 link's ld.bfd and crtbegin_so.o, tools/split64.py)
   ndk = pkgs.callPackage ./android-ndk-r15c.nix {
     components = [
       "toolchains/llvm/prebuilt/linux-x86_64"
       "toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
+      "toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64"
       "sysroot"
       "platforms/android-24/arch-arm"
+      "platforms/android-24/arch-arm64"
       "sources/cxx-stl/llvm-libc++/include"
       "sources/cxx-stl/llvm-libc++/libs/armeabi-v7a"
       "sources/cxx-stl/llvm-libc++abi/include"
