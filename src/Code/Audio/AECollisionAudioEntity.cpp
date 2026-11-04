@@ -471,8 +471,8 @@ void CAECollisionAudioEntity::ReportObjectDestruction(CEntity *pEntity)
 
 void CAECollisionAudioEntity::ReportGlassCollisionEvent(tAudioEvent AudioEvent, CVector &vPosition, UInt32 PlayDelayMs)
 {
-    float fEventVolume, fFrequencyScaling = 1.0f;
     short SoundID;
+    float fEventVolume, fFrequencyScaling = 1.0f;
 
     switch (AudioEvent)
     {
