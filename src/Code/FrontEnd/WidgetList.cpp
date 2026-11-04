@@ -62,7 +62,7 @@ void CWidgetList::Update()
     ManageAlpha();
 
     m_RectClient = CRect(m_RectScreen.left + 2.0f, m_RectScreen.bottom - m_fScroll + 2.0f, m_RectScreen.right - 2.0f,
-                         m_RectScreen.bottom - m_fScroll + 2.0f + m_fRowHeight * m_nEntries);
+                         m_RectScreen.bottom - m_fScroll + 2.0f + m_nEntries * m_fRowHeight);
 
     m_RectScissor = m_RectScreen;
 
@@ -168,7 +168,7 @@ void CWidgetList::Draw()
 
     if (m_ColorBorder.alpha && m_Color.alpha)
         CSprite2d::DrawRect(m_RectScreen, CRGBA(m_ColorBorder.red, m_ColorBorder.green, m_ColorBorder.blue,
-                                                m_Color.alpha / 255.0f * m_ColorBorder.alpha));
+                                                m_ColorBorder.alpha * (m_Color.alpha / 255.0f)));
 
     CRect RectScissor(m_RectScissor.left + 2.0f, m_RectScissor.bottom + 2.0f, m_RectScissor.right - 2.0f,
                       m_RectScissor.top - 2.0f);

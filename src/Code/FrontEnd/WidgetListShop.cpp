@@ -87,11 +87,9 @@ void CWidgetListShop::Draw()
                 if (m_ItemData[ndx].m_bBorder)
                 {
                     CSprite2d::DrawRect(
-                        RectScreen, CRGBA(0, 0, 0, fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
-                    RectScreen.left += fPadding;
-                    RectScreen.top -= fPadding;
-                    RectScreen.right -= fPadding;
-                    RectScreen.bottom += fPadding;
+                        RectScreen, CRGBA(0, 0, 0, m_Color.alpha * (m_ItemData[ndx].m_Color.alpha / 255.0f) * fAlpha));
+                    RectScreen = CRect(RectScreen.left + fPadding, RectScreen.bottom + fPadding,
+                                       RectScreen.right - fPadding, RectScreen.top - fPadding);
                 }
 
                 if (!strcasecmp(m_ItemData[ndx].m_szItemName, "CARCOL1") ||
@@ -107,15 +105,15 @@ void CWidgetListShop::Draw()
                                                                          : pPlayerPed->m_pMyVehicle->m_colour2];
                         CSprite2d::DrawRect(RectScreen,
                                             CRGBA(CarColor.red, CarColor.green, CarColor.blue,
-                                                  fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
+                                                  m_Color.alpha * (m_ItemData[ndx].m_Color.alpha / 255.0f) * fAlpha));
                     }
                 }
                 else
                 {
-                    CRGBA Color(m_ItemData[ndx].m_Color.red / 255.0f * m_Color.red,
-                                m_ItemData[ndx].m_Color.green / 255.0f * m_Color.green,
-                                m_ItemData[ndx].m_Color.blue / 255.0f * m_Color.blue,
-                                fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha));
+                    CRGBA Color(m_Color.red * (m_ItemData[ndx].m_Color.red / 255.0f),
+                                m_Color.green * (m_ItemData[ndx].m_Color.green / 255.0f),
+                                m_Color.blue * (m_ItemData[ndx].m_Color.blue / 255.0f),
+                                m_Color.alpha * (m_ItemData[ndx].m_Color.alpha / 255.0f) * fAlpha);
 
                     m_ItemData[ndx].m_Sprite.Draw(RectScreen, Color, m_ItemData[ndx].m_RectUVs.left,
                                                   m_ItemData[ndx].m_RectUVs.bottom, m_ItemData[ndx].m_RectUVs.right,
