@@ -56,6 +56,11 @@ struct RtAnimKeyFrameHeader
 {
     void *prevFrame;
     RwReal time;
+    // only in the 64-bit build: the arm64 DWARF has padding on line 288, after time (285), which armv7's lacks; which
+    // macro the original tested is unconfirmed
+#if defined(__aarch64__)
+    RwUInt32 padding;
+#endif
 };
 
 typedef struct RtAnimInterpFrameHeader RtAnimInterpFrameHeader;

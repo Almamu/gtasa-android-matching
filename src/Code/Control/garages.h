@@ -53,6 +53,8 @@ struct CGarageFlags
     UInt8 bFreeResprays : 1;
 };
 
+// Packed to 4 bytes: the arm64 DWARF has m_DoorAudioEntity at 84 and a 244-byte CGarage (no change on armv7)
+#pragma pack(push, 4)
 class CGarage
 {
 public:
@@ -188,6 +190,7 @@ public:
 
     UInt8 GetState() { return State; }
 };
+#pragma pack(pop)
 
 class CGarages
 {
