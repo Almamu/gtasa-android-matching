@@ -356,10 +356,10 @@ void SkinGetBonePositions(RpClump *pClump)
     uint32 nStack = 0;
     int32 parentIndex = 0;
 
-    BoneTranslations[0].parent = -1;
     BoneTranslations[0].offset.x = 0.0f;
     BoneTranslations[0].offset.y = 0.0f;
     BoneTranslations[0].offset.z = 0.0f;
+    BoneTranslations[0].parent = -1;
 
     const int32 numBones = RpSkinGetNumBones(pSkin);
 

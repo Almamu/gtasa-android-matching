@@ -254,8 +254,8 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
 
                     float SideX = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].y -
                                   aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].y;
-                    float SideY = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].x -
-                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].x;
+                    float SideY = -aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].x +
+                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].x;
 
                     float Length = CMaths::Sqrt(SideX * SideX + SideY * SideY);
 
