@@ -1929,7 +1929,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
                     CancelVehicleEngineSound(i);
             }
             m_State = AE_STATE_CAR_OFF;
-            return;
+            break;
         }
 
         AddAudioEvent(103, 0.0f);  // AUDIO_EVENT_START_ENGINE
@@ -2011,7 +2011,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
                 CancelVehicleEngineSound(i);
             m_State = AE_STATE_CAR_OFF;
-            return;
+            break;
         }
 
         if (bBackwards)
@@ -2123,7 +2123,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
                 CancelVehicleEngineSound(i);
             m_State = AE_STATE_CAR_OFF;
-            return;
+            break;
         }
 
         if (bBackwards)
@@ -2217,7 +2217,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
                 CancelVehicleEngineSound(i);
             m_State = AE_STATE_CAR_OFF;
-            return;
+            break;
         }
 
         if (bBackwards)
@@ -2356,7 +2356,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
                 CancelVehicleEngineSound(i);
             m_State = AE_STATE_CAR_OFF;
-            return;
+            break;
         }
 
         if (bBackwards)
@@ -3291,12 +3291,12 @@ float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp, Int
     if (vp.fZOverSpeed > 0.0f)
     {
         PitchWithHeightAdj =
-            MIN(vp.fZOverSpeed, AE_MAX_Z_OVER_SPEED) / AE_MAX_Z_OVER_SPEED * -AE_Z_OVER_SPEED_FREQ_RANGE;
+            -(AE_Z_OVER_SPEED_FREQ_RANGE * (MIN(vp.fZOverSpeed, AE_MAX_Z_OVER_SPEED) / AE_MAX_Z_OVER_SPEED));
     }
     else
     {
         PitchWithHeightAdj =
-            MAX(vp.fZOverSpeed, AE_MIN_Z_OVER_SPEED) / AE_MIN_Z_OVER_SPEED * AE_Z_OVER_SPEED_FREQ_RANGE;
+            AE_Z_OVER_SPEED_FREQ_RANGE * (MAX(vp.fZOverSpeed, AE_MIN_Z_OVER_SPEED) / AE_MIN_Z_OVER_SPEED);
     }
 
     if (bBackwards)
@@ -5990,7 +5990,7 @@ void CAEVehicleAudioEntity::GetSirenState(Bool8 *pbSirenOn, Bool8 *pbFastSirenOn
 void CAEVehicleAudioEntity::PlayHornOrSiren(Bool8 bHornOn, Bool8 bSirenOn, Bool8 bFastSirenOn,
                                             cVehicleParams &VehicleParams)
 {
-    Bool8 bSlowSirenOnLastFrame, bSlowSirenOn;
+    Bool8 bSlowSirenOnLastFrame = FALSE, bSlowSirenOn = FALSE;
     float fEventVolumeSiren, fEventVolumeBell, fEventVolumeHorn;
 
     fEventVolumeHorn = m_pAudioEventVolumes[95];
@@ -6068,8 +6068,8 @@ void CAEVehicleAudioEntity::PlayHornOrSiren(Bool8 bHornOn, Bool8 bSirenOn, Bool8
         m_HornSoundPtr = NULL;
     }
 
-    bSlowSirenOn = (!bFastSirenOn && bSirenOn);
-    bSlowSirenOnLastFrame = (m_bSirenOn && !m_bFastSirenOn);
+    bSlowSirenOn = (bSirenOn && (!bFastSirenOn));
+    bSlowSirenOnLastFrame = (m_bSirenOn && (!m_bFastSirenOn));
 
     if (bSlowSirenOn && !bSlowSirenOnLastFrame)
     {
@@ -6106,16 +6106,13 @@ void CAEVehicleAudioEntity::PlayHornOrSiren(Bool8 bHornOn, Bool8 bSirenOn, Bool8
         }
     }
 
-    if (bFastSirenOn)
+    if (bFastSirenOn && !m_bFastSirenOn)
     {
-        if (!m_bFastSirenOn)
+        if (!AEAudioHardware.IsSoundBankLoaded(74, 17))
+            return;
+
+        if (!m_FastSirenSoundPtr)
         {
-            if (!AEAudioHardware.IsSoundBankLoaded(74, 17))
-                return;
-
-            if (m_FastSirenSoundPtr)
-                return;
-
             ScratchSound.Initialise(17, 11, this, m_pGameEntity->GetPosition(), fEventVolumeSiren, 1.0f, 1.0f, 1.0f, 0,
                                     0, 0.0f, 0);
             ScratchSound.SetRelativeFrequency(1.0f);
@@ -6125,10 +6122,13 @@ void CAEVehicleAudioEntity::PlayHornOrSiren(Bool8 bHornOn, Bool8 bSirenOn, Bool8
             m_FastSirenSoundPtr = AESoundManager.RequestNewSound(&ScratchSound);
         }
     }
-    else if (m_bFastSirenOn && m_FastSirenSoundPtr)
+    else if (m_bFastSirenOn && !bFastSirenOn)
     {
-        m_FastSirenSoundPtr->StopSoundAndForget();
-        m_FastSirenSoundPtr = NULL;
+        if (m_FastSirenSoundPtr)
+        {
+            m_FastSirenSoundPtr->StopSoundAndForget();
+            m_FastSirenSoundPtr = NULL;
+        }
     }
 }
 static float AE_MAX_BOAT_FREQ_OUT_OF_WATER = 1.3f;  // line 8884
@@ -6291,14 +6291,15 @@ void CAEVehicleAudioEntity::StopGenericEngineSound(Int16 SoundType)
 
 void CAEVehicleAudioEntity::ProcessBoatMovingOverWater(cVehicleParams &VehicleParams)
 {
-    CBoat *pBoat = (CBoat *)VehicleParams.pVehicle;
-    float fAbsSpeed = CMaths::Abs(VehicleParams.fSpeed);
     float fRatio;
-    float fLinearVolume;
     float fVolume;
+    float fLinearVolume;
     float fFrequency;
+    CBoat *pBoat;
 
-    fRatio = CMaths::Min(fAbsSpeed, 0.75f) / 0.75f;
+    pBoat = (CBoat *)VehicleParams.pVehicle;
+
+    fRatio = CMaths::Min(CMaths::Abs(VehicleParams.fSpeed), 0.75f) / 0.75f;
 
     if (pBoat->m_nBoatFlags.bBoatInWater)
         fLinearVolume = fRatio;
