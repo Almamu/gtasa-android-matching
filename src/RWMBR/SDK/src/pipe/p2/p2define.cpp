@@ -12,11 +12,15 @@
 // The final ReallocAndFixupSuperBlock's size goes through unlockEndBlockSize (r1 at the call in the DWARF).
 // PipelineTallyInputs (inlined) walks a `nodes` pointer (its DWARF locals: nodes, i; `nodes->topSortData` at
 // column 20, `nodes++` at 823:14) and counts the outputs down in a do-while under `if (nodes->numOutputs != 0)`.
-// CalcNodesOutputsCompactedMemSize (inlined) has the DWARF's `i, size` locals (line 397) and a loop over the nodes
-// (the original's distributed arithmetic). CalcUnlockPersistentMemSize's blockSize starts at 0 (`=0` in its inlined
-// location list; the first sum has no line of its own in the original); its DWARF also has a `node` local (line 420)
-// that ours lacks: a node-pointer loop changes nothing or makes it worse. PipelineCalcNumUniqueClusters' addresses
-// are RxClusterDefinition pointers (their DWARF type; a pointer constant gets a register location, not a const).
+// CalcNodesOutputsCompactedMemSize (inlined) has the DWARF's `i, size` locals (line 397) and a loop over the nodes (the
+// original's distributed arithmetic). CalcUnlockPersistentMemSize's blockSize starts at 0 (`=0` in its inlined location
+// list; the first sum has no line of its own in the original), then its four sums are separate statements: the two
+// per-cluster sizes (their add at 434:15 on armv7), `numNodes * numClusters * sizeof(RxPipelineCluster *)` (437:
+// arm64's `lsl #3` and add) and `numNodes * (numClusters + 1) * sizeof(RwUInt32)` (442: arm64's `mul` at the first `*`,
+// column 36, and the add); grouped as one `numNodes * (...)` sum, arm64 gets a `madd` chain instead. Its DWARF also has
+// a `node` local (line 420) that ours lacks: a node-pointer loop changes nothing or makes it worse.
+// PipelineCalcNumUniqueClusters' addresses are RxClusterDefinition pointers (their DWARF type; a pointer constant gets
+// a register location, not a const).
 // RxLockedPipeAddFragment matched with its errors in an `else` after the body (`if (pipeline == NULL)` NULLP, else
 // UNLOCKEDPIPE: lines 2529 and 2533) and its clean-up as `while (n--)` (line 2511, columns 24/25).
 // RxPipelineInsertDebugNode matched with the `before == NULL` and `after == NULL` cases first (lines 3032-3034,
@@ -237,12 +241,13 @@ static RwUInt32 CalcUnlockPersistentMemSize(RxPipeline *pipeline, RwUInt32 numCl
 
     blockSize = 0;
 
-    blockSize +=
-        pipeline->numNodes * (numClusters * (sizeof(RxPipelineCluster *) + sizeof(RwUInt32)) + sizeof(RwUInt32));
-
     blockSize += numClusters * sizeof(RxPipelineCluster);
 
     blockSize += numClusters * sizeof(RxPipelineRequiresCluster);
+
+    blockSize += pipeline->numNodes * numClusters * sizeof(RxPipelineCluster *);
+
+    blockSize += pipeline->numNodes * (numClusters + 1) * sizeof(RwUInt32);
 
     for (i = 0; i < pipeline->numNodes; i++)
     {
@@ -818,9 +823,12 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             // unlockEndBlockSize has a single store, so mem2reg promotes it on its quick path; that moves totalOutputs
             // into its slot of the alloca list and changes the outputs-compaction loop's phi order (i, outputs,
             // newOutputs, totalOutputs in the original), which swaps i and the offset (r4/r6) there
-            // (docs/decompiling.md §4.9, tools/m2rorder.py). The initialiser takes it off the quick path but
-            // leaves a constant 0 in its location list that the original lacks (numUniqueClusters = 0 or
-            // topSortBlockSize = 0 work the same way, with the same kind of trace).
+            // (docs/decompiling.md §4.9, tools/m2rorder.py). The initialiser takes it off the quick path but leaves a
+            // constant 0 in its location list that the original lacks (numUniqueClusters = 0 or topSortBlockSize = 0
+            // work the same way, with the same kind of trace). arm64 can't judge it: its code is the same with and
+            // without the initialiser (1760 bytes against 1756; what's left there is that the original shares `numNodes
+            // * numUniqueClusters` between the inlined CalcUnlockPersistentMemSize and the last term below, the shared
+            // mul on line 1767 column 34, while ours computes it twice).
             topSortBlockSize =
                 RXPIPELINEGLOBAL(maxNodesPerPipe) *
                 (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));

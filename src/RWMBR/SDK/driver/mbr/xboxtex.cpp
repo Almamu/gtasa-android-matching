@@ -1,7 +1,7 @@
-// Matched shapes worth knowing: the 3-colour arm's alpha stores sit in a block of their own that a branch skips
-// (see the FAKEMATCH in DecodeDXTColorBlock), and both the alpha and the OR sections index pixels[pitch * k + x];
-// CreateUncompressedImage's DXT5 index crossing a byte is `(b >> 6) | ((next & 1) << 2)`; the XBOX reader's DXT1
-// format is `alpha == 0 ? RGB : RGBA`.
+// Matched shapes worth knowing: the 3-colour arm's alpha stores sit in an `if (doColorCompare)` after the colour
+// arms, which the 4-colour arm makes false (see DecodeDXTColorBlock), and both the alpha and the OR sections index
+// pixels[pitch * k + x]; CreateUncompressedImage's DXT5 index crossing a byte is `(b >> 6) | ((next & 1) << 2)`; the
+// XBOX reader's DXT1 format is `alpha == 0 ? RGB : RGBA`.
 #include <stdlib.h>
 #include <string.h>
 
@@ -69,48 +69,47 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
             (((1 * (colorTable[0] & 0x000000FF) + 2 * (colorTable[1] & 0x000000FF)) / 3) << 0) |
             (((1 * ((colorTable[0] & 0x0000FF00) >> 8) + 2 * ((colorTable[1] & 0x0000FF00) >> 8)) / 3) << 8) |
             (((1 * ((colorTable[0] & 0x00FF0000) >> 16) + 2 * ((colorTable[1] & 0x00FF0000) >> 16)) / 3) << 16);
+        doColorCompare = false;
     }
     else
     {
-        colorTable[2] = colorTable[3] =
+        colorTable[2] =
             (((1 * (colorTable[0] & 0x000000FF) + 1 * (colorTable[1] & 0x000000FF)) / 2) << 0) |
             (((1 * ((colorTable[0] & 0x0000FF00) >> 8) + 1 * ((colorTable[1] & 0x0000FF00) >> 8)) / 2) << 8) |
             (((1 * ((colorTable[0] & 0x00FF0000) >> 16) + 1 * ((colorTable[1] & 0x00FF0000) >> 16)) / 2) << 16);
+        colorTable[3] = colorTable[2];
+    }
 
-        // FAKEMATCH (#1081): the guard is always true here (doColorCompare holds in this arm) and leaves no code. Some
-        // conditional block is needed: with a plain block GVN's scalar PRE makes the OR section's pixels/dxtBlock
-        // addresses partially redundant (available here, missing in the 4-colour arm), inserts them in the
-        // 4-colour arm and joins them with phis (932 bytes against 874); a branch around the alpha stores gives
-        // the OR section a third predecessor, so PRE gives up. The DWARF has fullAlpha in a nested lexical block
-        // that excludes the colour mix above (as here), but the alpha stores' columns put them at the else's
-        // depth, and the condition is unknown. A second top-level `if (doColorCompare && colorTable[0] <=
-        // colorTable[1])` after the if/else fits the columns and the scope but gives 892 bytes: the 4-colour arm keeps
-        // the second compare, an icmp identical to the first one's but in a block the first doesn't dominate, so GVN
-        // doesn't merge them and LazyValueInfo (which only compares against constants) can't thread it.
-        if (doColorCompare)
-        {
-            const int fullAlpha = 0xFF000000;
+    // The 4-colour arm clears doColorCompare (the original's location list for it has a constant 0 from there to the
+    // end, on both builds), so jump threading takes the alpha test out of both arms before GVN: the alpha stores keep
+    // a branch around them (with a plain block in the 3-colour arm, GVN's scalar PRE adds phis to the OR section) and
+    // sit at the else's depth (their column, 121:13). The 3-colour arm stores colorTable[3] as a copy: its strd then
+    // has the colorTable[2] statement's row (110:17), while the 4-colour arm's colorTable[3] store, sunk into the join
+    // and threaded back, has line 0, as in the original; a `colorTable[2] = colorTable[3] = ...` chain puts line 0 on
+    // both (#1081).
+    if (doColorCompare)
+    {
+        const int fullAlpha = 0xFF000000;
 
-            pixels[0] = (dxtBlock[4] & 0x03) == 0x03 ? 0 : fullAlpha;
-            pixels[1] = (dxtBlock[4] & 0x0C) == 0x0C ? 0 : fullAlpha;
-            pixels[2] = (dxtBlock[4] & 0x30) == 0x30 ? 0 : fullAlpha;
-            pixels[3] = (dxtBlock[4] & 0xC0) == 0xC0 ? 0 : fullAlpha;
+        pixels[0] = (dxtBlock[4] & 0x03) == 0x03 ? 0 : fullAlpha;
+        pixels[1] = (dxtBlock[4] & 0x0C) == 0x0C ? 0 : fullAlpha;
+        pixels[2] = (dxtBlock[4] & 0x30) == 0x30 ? 0 : fullAlpha;
+        pixels[3] = (dxtBlock[4] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch + 0] = (dxtBlock[5] & 0x03) == 0x03 ? 0 : fullAlpha;
-            pixels[pitch + 1] = (dxtBlock[5] & 0x0C) == 0x0C ? 0 : fullAlpha;
-            pixels[pitch + 2] = (dxtBlock[5] & 0x30) == 0x30 ? 0 : fullAlpha;
-            pixels[pitch + 3] = (dxtBlock[5] & 0xC0) == 0xC0 ? 0 : fullAlpha;
+        pixels[pitch + 0] = (dxtBlock[5] & 0x03) == 0x03 ? 0 : fullAlpha;
+        pixels[pitch + 1] = (dxtBlock[5] & 0x0C) == 0x0C ? 0 : fullAlpha;
+        pixels[pitch + 2] = (dxtBlock[5] & 0x30) == 0x30 ? 0 : fullAlpha;
+        pixels[pitch + 3] = (dxtBlock[5] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch * 2 + 0] = (dxtBlock[6] & 0x03) == 0x03 ? 0 : fullAlpha;
-            pixels[pitch * 2 + 1] = (dxtBlock[6] & 0x0C) == 0x0C ? 0 : fullAlpha;
-            pixels[pitch * 2 + 2] = (dxtBlock[6] & 0x30) == 0x30 ? 0 : fullAlpha;
-            pixels[pitch * 2 + 3] = (dxtBlock[6] & 0xC0) == 0xC0 ? 0 : fullAlpha;
+        pixels[pitch * 2 + 0] = (dxtBlock[6] & 0x03) == 0x03 ? 0 : fullAlpha;
+        pixels[pitch * 2 + 1] = (dxtBlock[6] & 0x0C) == 0x0C ? 0 : fullAlpha;
+        pixels[pitch * 2 + 2] = (dxtBlock[6] & 0x30) == 0x30 ? 0 : fullAlpha;
+        pixels[pitch * 2 + 3] = (dxtBlock[6] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch * 3 + 0] = (dxtBlock[7] & 0x03) == 0x03 ? 0 : fullAlpha;
-            pixels[pitch * 3 + 1] = (dxtBlock[7] & 0x0C) == 0x0C ? 0 : fullAlpha;
-            pixels[pitch * 3 + 2] = (dxtBlock[7] & 0x30) == 0x30 ? 0 : fullAlpha;
-            pixels[pitch * 3 + 3] = (dxtBlock[7] & 0xC0) == 0xC0 ? 0 : fullAlpha;
-        }
+        pixels[pitch * 3 + 0] = (dxtBlock[7] & 0x03) == 0x03 ? 0 : fullAlpha;
+        pixels[pitch * 3 + 1] = (dxtBlock[7] & 0x0C) == 0x0C ? 0 : fullAlpha;
+        pixels[pitch * 3 + 2] = (dxtBlock[7] & 0x30) == 0x30 ? 0 : fullAlpha;
+        pixels[pitch * 3 + 3] = (dxtBlock[7] & 0xC0) == 0xC0 ? 0 : fullAlpha;
     }
 
     pixels[0] |= colorTable[dxtBlock[4] & 0x03];

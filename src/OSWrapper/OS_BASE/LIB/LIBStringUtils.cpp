@@ -17,15 +17,18 @@ int OS_ConvertUTF16toUTF8(unsigned short *utf16, unsigned char *utf8, int buffer
         if (utf16[src] < 0x80)
         {
             charWidth = 1;
-            smallbuf[0] = utf16[src];
+            // `% 256` works on the promoted value, so the loop's zext still has this user when instcombine visits the
+            // 2-byte block (it visits this block last, and only then folds the `% 256` into a plain truncation): the
+            // 2-byte lead's and isn't narrowed to 16 bits and its shift reads the 32-bit value (lsrs r4, r2, #6) as in
+            // the original. With a plain `utf16[src]` (a direct truncation, no zext) the lead only matched when written
+            // as `(utf16[src] >> 6) & 0x1F`, against its column (16:51, a `>>` 28 characters after the `|`); `& 0xFF`,
+            // `& 0x7F`, `| 0`, `+ 0` and casts don't match. This form matches both armv7 and arm64 (#1266).
+            smallbuf[0] = utf16[src] % 256;
         }
         else if (utf16[src] < 0x800)
         {
             charWidth = 2;
-            // FAKEMATCH (#1266): the line table puts this line's shift at 16:51, the ">>" of
-            // 0xC0 | ((utf16[src] & 0x1F << 6) >> 6); written so, the and moves into i16 (the zext of the loop's load
-            // has no other user left when instcombine visits this block), so the original's zext had another user
-            smallbuf[0] = 0xC0 | ((utf16[src] >> 6) & 0x1F);
+            smallbuf[0] = 0xC0 | ((utf16[src] & 0x1F << 6) >> 6);
             smallbuf[1] = (utf16[src] & 0x3F) | 0x80;
         }
         else
