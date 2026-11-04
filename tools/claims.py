@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 REPO = "Almamu/gtasa-android-matching"
-KINDS = ("Decompile ", "Nonmatching: ")
+KINDS = ("Decompile ", "Nonmatching: ", "Match on arm64: ")
 CLAIM = re.compile(r"\bclaim(ed|ing)\b", re.I)
 RELEASE = re.compile(r"\breleas(ed|ing)\b", re.I)
 
@@ -47,6 +47,8 @@ def main():
     issues = gh("issue", "list", "--state", "open", "--search", "Decompile in:title", "-L", "1000",
                 "--json", "number,title,comments")
     issues += gh("issue", "list", "--state", "open", "--label", "nonmatching", "-L", "1000",
+                 "--json", "number,title,comments")
+    issues += gh("issue", "list", "--state", "open", "--label", "arm64", "-L", "1000",
                  "--json", "number,title,comments")
     prs = gh("pr", "list", "--state", "all", "-L", "2000", "--json", "number,title,state,updatedAt,mergedAt")
     by_issue = {}

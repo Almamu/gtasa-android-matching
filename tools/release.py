@@ -55,6 +55,8 @@ def main():
     issue = gh("issue", "view", str(args.issue), "--json", "title,body,state")
     if issue["title"].startswith("Nonmatching: "):
         return release_nonmatching(args, issue)
+    if issue["title"].startswith("Match on arm64: "):
+        return release_arm64(args, issue)
     if not issue["title"].startswith("Decompile"):
         sys.exit(f"#{args.issue} isn't a chunk issue: {issue['title']}")
     units = [m.group(1) for line in issue["body"].splitlines() if (m := UNIT.match(line))]
@@ -123,6 +125,32 @@ def release_nonmatching(args, issue):
                 "(docs/workflow.md#claims)."]
     else:
         print(f"#{args.issue}: no rows left in config/nonmatching.csv; close the issue instead of releasing it",
+              file=sys.stderr)
+    body = "\n".join(out) + "\n"
+    if args.post:
+        print(gh("issue", "comment", str(args.issue), "--body", body, json_out=False).strip())
+    else:
+        sys.stdout.write(body)
+
+
+def release_arm64(args, issue):
+    units = [m.group(1) for line in issue["body"].splitlines() if (m := UNIT.match(line))]
+    with open("config/units-arm64.csv") as f:
+        objects = {r["source"]: r["object"] for r in csv.DictReader(f)}
+    with open("config/nonmatching-arm64.csv") as f:
+        listed = {r["object"] for r in csv.DictReader(f)}
+    left = [u for u in units if objects.get(u) in listed]
+    out = ["Released.", ""]
+    if args.note:
+        out += [args.note.strip(), ""]
+    if left:
+        out.append("Units still in `config/nonmatching-arm64.csv` (anyone may claim this issue now):")
+        out.append("")
+        out += [f"- `{u}`" for u in left]
+        out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
+                "(docs/workflow.md#claims)."]
+    else:
+        print(f"#{args.issue}: no units left in config/nonmatching-arm64.csv; close the issue instead of releasing it",
               file=sys.stderr)
     body = "\n".join(out) + "\n"
     if args.post:
