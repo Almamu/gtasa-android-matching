@@ -17,7 +17,7 @@
 
 WaterCreatureManager_c g_waterCreatureMan;
 
-WaterCreatureInfo_t WaterCreatureManager_c::ms_waterCreatureInfos[7] = {
+WaterCreatureInfo_t WaterCreatureManager_c::ms_waterCreatureInfos[MAX_WATER_CREATURE_MODELS] = {
     {&MI_FISH1SINGLE, 1, 20, 4.0f, 10.0f, 0.5f, 3.0f, 1.0f, 3.5f, 0.1f, 0.005f, 8.0f},
     {&MI_FISH2SINGLE, 1, 20, 4.0f, 10.0f, 0.5f, 3.0f, 1.0f, 3.5f, 0.1f, 0.005f, 8.0f},
     {&MI_FISH3SINGLE, 1, 20, 4.0f, 10.0f, 0.5f, 3.0f, 1.0f, 3.5f, 0.1f, 0.005f, 8.0f},
@@ -68,7 +68,7 @@ bool8 WaterCreature_c::Init(int32 id, CVector *pos, WaterCreature_c *pLeader, fl
     m_pObject->m_nFlags.bUsesCollision = false;
     m_pObject->ObjectCreatedBy = 5;
 
-    if (id == 3 || id == 4)
+    if (id == WC_JELLYFISH1 || id == WC_JELLYFISH2)
         m_pObject->m_nFlags.bDrawLast = true;
 
     m_id = id;
@@ -257,7 +257,7 @@ void WaterCreature_c::Update(float deltaTime)
         m_pObject->SetPosition(currPos);
     }
 
-    if (m_id == 3 || m_id == 4)
+    if (m_id == WC_JELLYFISH1 || m_id == WC_JELLYFISH2)
     {
         float waterLevel;
         CVector pos = m_pObject->GetPosition();
@@ -397,15 +397,15 @@ int32 WaterCreatureManager_c::GetRandomWaterCreatureId()
     int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
 
     if (randNum < 80)
-        return CGeneral::GetRandomNumberInRange(0, 3);
+        return CGeneral::GetRandomNumberInRange(WC_FISH1, WC_JELLYFISH1);
 
     if (randNum < 90)
-        return CGeneral::GetRandomNumberInRange(3, 5);
+        return CGeneral::GetRandomNumberInRange(WC_JELLYFISH1, WC_TURTLE);
 
     if (randNum < 97)
-        return 5;
+        return WC_TURTLE;
 
-    return 6;
+    return WC_DOLPHIN;
 }
 
 bool8 WaterCreatureManager_c::CanAddWaterCreatureAtPos(int32 id, CVector pos)
