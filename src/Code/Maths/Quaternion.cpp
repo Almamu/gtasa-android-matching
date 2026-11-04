@@ -65,13 +65,13 @@ void CQuaternion::Set(float ax, float ay, float az)
 
 void CQuaternion::Set(RwV3d *pVec, float fRotation)
 {
-    float halfAngle = fRotation * 0.5f;
-    float s = CMaths::Sin(halfAngle);
-    x = s * pVec->x;
-    y = s * pVec->y;
-    float c = CMaths::Cos(halfAngle);
-    z = s * pVec->z;
-    w = c;
+    float fCosRotation = CMaths::Cos(fRotation * 0.5f);
+    float fSinRotation = CMaths::Sin(fRotation * 0.5f);
+
+    x = fSinRotation * pVec->x;
+    y = fSinRotation * pVec->y;
+    z = fSinRotation * pVec->z;
+    w = fCosRotation;
 }
 
 void CQuaternion::Get(RwMatrix *pmat) const
@@ -93,25 +93,25 @@ void CQuaternion::Get(RwMatrix *pmat) const
 
 void CQuaternion::Get(float *pax, float *pay, float *paz) const
 {
+    // through the pointers, with saz and caz the arm64 DWARF's locals (lines 206-226)
     RwMatrix mat;
+
     Get(&mat);
 
-    float az = CMaths::ATan2(mat.right.y, mat.up.y);
-    if (az < 0.0f)
-        az += TWOPI;
-    float s = CMaths::Sin(az);
-    float c = CMaths::Cos(az);
-    *paz = az;
+    *paz = CMaths::ATan2(mat.right.y, mat.up.y);
+    if (*paz < 0.0f)
+        *paz += TWOPI;
 
-    float ax = CMaths::ATan2(-mat.at.y, mat.right.y * s + mat.up.y * c);
-    if (ax < 0.0f)
-        ax += TWOPI;
-    *pax = ax;
+    float saz = CMaths::Sin(*paz);
+    float caz = CMaths::Cos(*paz);
 
-    float ay = CMaths::ATan2(-(mat.right.z * c - mat.up.z * s), mat.right.x * c - mat.up.x * s);
-    if (ay < 0.0f)
-        ay += TWOPI;
-    *pay = ay;
+    *pax = CMaths::ATan2(-mat.at.y, mat.right.y * saz + mat.up.y * caz);
+    if (*pax < 0.0f)
+        *pax += TWOPI;
+
+    *pay = CMaths::ATan2(-(mat.right.z * caz - mat.up.z * saz), mat.right.x * caz - mat.up.x * saz);
+    if (*pay < 0.0f)
+        *pay += TWOPI;
 }
 
 void CQuaternion::Get(RwV3d *pVec, float *fRotation) const
