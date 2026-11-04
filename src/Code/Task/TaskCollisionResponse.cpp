@@ -529,14 +529,13 @@ CTaskSimpleKillPedWithCar::~CTaskSimpleKillPedWithCar()
 
 void CTaskSimpleKillPedWithCar::SetPlayerPadJolt() const
 {
-    if (FindPlayerVehicle(-1, false) != m_pVehicle)
-        return;
-    uint8 nTime;
-    if (m_pVehicle->m_vecMoveSpeed.Magnitude() * 100.0f * 2000.0f / m_pVehicle->m_fMass + 80.0f > 250.0f)
-        nTime = 250;
-    else
-        nTime = m_pVehicle->m_vecMoveSpeed.Magnitude() * 100.0f * 2000.0f / m_pVehicle->m_fMass + 80.0f;
-    CPad::GetPad(0)->StartShake(40000 / nTime, nTime, 0);
+    if (FindPlayerVehicle(-1, false) == m_pVehicle)
+    {
+        const uint8 iFreq =
+            MIN(250.0f, m_pVehicle->m_vecMoveSpeed.Magnitude() * 100.0f * 2000.0f / m_pVehicle->m_fMass + 80.0f);
+        const uint16 iLength = 40000 / iFreq;
+        CPad::GetPad(0)->StartShake(iLength, iFreq, 0);
+    }
 }
 
 bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
