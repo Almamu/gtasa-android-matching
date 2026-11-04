@@ -91,7 +91,7 @@ struct RenderQueue
         if (useMutex)
             OS_MutexObtain(commandMutex);
 
-        __sync_fetch_and_add((int *)&mainPointer, mainWorkPointer - mainPointer);
+        __sync_fetch_and_add((s_native *)&mainPointer, mainWorkPointer - mainPointer);
 
         if (useMutex)
             OS_MutexRelease(commandMutex);
@@ -114,19 +114,23 @@ struct RenderQueue
         memcpy(mainWorkPointer, data, bytes);
         mainWorkPointer += (bytes & 3) ? (bytes + 3) & ~3 : bytes;
     }
-    void QueueAlign() { mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3); }
+    // to a pointer's size: +3 on armv7, +7 on arm64
+    void QueueAlign()
+    {
+        mainWorkPointer = (char *)(((u_native)mainWorkPointer + sizeof(void *) - 1) & ~(sizeof(void *) - 1));
+    }
     // keeps the queue word-aligned: QueueImmCPUData queues byte sizes that aren't multiples of 4 back to back
     void QueueData(const void *data, unsigned int bytes)
     {
         memcpy(mainWorkPointer, data, bytes);
-        mainWorkPointer += (bytes + 3) & ~3;
+        mainWorkPointer += (bytes + sizeof(unsigned int) - 1) & ~(sizeof(unsigned int) - 1);
     }
     void PrepareFor(unsigned int size)
     {
         if (!HasFree(size))
             Flush();
     }
-    bool HasFree(unsigned int size) { return mainPointer + size + 3 <= queueEnd; }
+    bool HasFree(unsigned int size) { return mainPointer + size + sizeof(void *) - 1 <= queueEnd; }
     static void Initialize();
     static void Kill();
 };

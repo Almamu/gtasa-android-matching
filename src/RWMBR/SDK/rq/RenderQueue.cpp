@@ -60,9 +60,9 @@ void RenderQueue::Reset()
 {
     if (useMutex)
         OS_MutexObtain(commandMutex);
-    __sync_fetch_and_sub((int *)&mainPointer, mainPointer - queueStart);
-    __sync_fetch_and_sub((int *)&mainWorkPointer, mainWorkPointer - queueStart);
-    __sync_fetch_and_sub((int *)&renderPointer, renderPointer - queueStart);
+    __sync_fetch_and_sub((s_native *)&mainPointer, mainPointer - queueStart);
+    __sync_fetch_and_sub((s_native *)&mainWorkPointer, mainWorkPointer - queueStart);
+    __sync_fetch_and_sub((s_native *)&renderPointer, renderPointer - queueStart);
     if (useMutex)
         OS_MutexRelease(commandMutex);
 }

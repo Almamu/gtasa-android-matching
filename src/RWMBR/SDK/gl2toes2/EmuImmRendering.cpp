@@ -75,8 +75,8 @@ void emu_glBegin(GLenum mode)
 {
     if (!storageInited)
     {
-        storageInited = true;
         memset(&Imm, 0, sizeof(Imm));
+        storageInited = true;
     }
     curEmulatorStateFlags |= 0x40000000;
     Imm.VertexArray.Reset();

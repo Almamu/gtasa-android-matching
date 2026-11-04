@@ -1,8 +1,8 @@
 #include "AEDataStream.h"
 #include <stdio.h>
 #include "AEStreamTransformer.h"
-
-typedef unsigned long DWORD;
+#include "../MSVC PC files/msvc_pch_emu.h"
+#include "../Maths/Maths.h"
 
 CAEStreamTransformer AEStreamTransformer;
 
@@ -35,7 +35,7 @@ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize)
 {
     DWORD dwBytes;
 
-    DWORD toRead = m_size - m_cur > destSize ? destSize : m_size - m_cur;
+    DWORD toRead = MIN((DWORD)destSize, m_size - m_cur);
 
     OSFileError err = OS_FileRead(m_File, dest, toRead);
     dwBytes = toRead;
@@ -55,23 +55,22 @@ long CAEDataStream::GetCurrentPosition()
 
 int CAEDataStream::Seek(long pos, int whence)
 {
-    int p = pos;
-
     switch (whence)
     {
     case SEEK_SET:
-        p = pos + m_start;
+        pos += m_start;
         break;
     case SEEK_CUR:
-        p = OS_FileGetPosition(m_File) + pos;
+        pos += OS_FileGetPosition(m_File);
         break;
     case SEEK_END:
-        p = m_size - pos + m_start;
+        pos = m_size + m_start - pos;
         break;
     }
 
-    OS_FileSetPosition(m_File, p);
-    m_cur = p - m_start;
+    OS_FileSetPosition(m_File, pos);
+    int p = (signed)pos - m_start;
+    m_cur = p;
 
     return m_cur;
 }
