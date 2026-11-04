@@ -426,7 +426,8 @@ CZone *CTheZones::FindSmallestZoneForPosition(const CVector *pPoint, Bool8 bChec
     loop = 1;
     while (loop < TotalNumberOfNavigationZones)
     {
-        if (!bCheckForNavigationZonesOnly || NavigationZoneArray[loop].ZoneType == ZONE_NAVIGATION)
+        // a compare with false, not a !: arm64's loop strength reduction picks another base with the !
+        if (bCheckForNavigationZonesOnly == false || NavigationZoneArray[loop].ZoneType == ZONE_NAVIGATION)
         {
             if (PointLiesWithinZone(pPoint, &NavigationZoneArray[loop]))
             {

@@ -17,8 +17,8 @@ CWidgetRegionHydraulics::CWidgetRegionHydraulics(const char *pszSprite, const Wi
     m_fDeltaX = 0.0f;
     m_fDeltaY = 0.0f;
     m_fFade = 0.0f;
-    for (int i = 0; i < 2; i++)
-        vLastTouchPos[i].Set(0.0f, 0.0f);
+    vLastTouchPos[0].Set(0.0f, 0.0f);
+    vLastTouchPos[1].Set(0.0f, 0.0f);
     ResetHydraulicRegion();
     m_bLocked = false;
     SetTexture(m_Sprite, (char *)"fadeinbox", true);

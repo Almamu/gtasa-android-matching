@@ -260,7 +260,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         CollectParameters(3);
         {
             CVector vecDiff;
-            vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+            vec.x = *(float *)&ScriptParams[0];
+            vec.y = *(float *)&ScriptParams[1];
+            vec.z = *(float *)&ScriptParams[2];
 
             Bool8 bPickupFound = FALSE;
             UInt32 PickupIndex = 0;
@@ -325,7 +327,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         return 0;
     case 2528:
         CollectParameters(5);
-        vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        vec.x = *(float *)&ScriptParams[0];
+        vec.y = *(float *)&ScriptParams[1];
+        vec.z = *(float *)&ScriptParams[2];
         {
             float fTemp = *(float *)&ScriptParams[3];
 
@@ -397,7 +401,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         return 0;
     case 2533:
         CollectParameters(7);
-        vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        vec.x = *(float *)&ScriptParams[0];
+        vec.y = *(float *)&ScriptParams[1];
+        vec.z = *(float *)&ScriptParams[2];
         {
             float RedFloat = ScriptParams[3] / 255.0f;
             float GreenFloat = ScriptParams[4] / 255.0f;
@@ -593,7 +599,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         CollectParameters(3);
         {
             CVector vecDiff;
-            vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+            vec.x = *(float *)&ScriptParams[0];
+            vec.y = *(float *)&ScriptParams[1];
+            vec.z = *(float *)&ScriptParams[2];
 
             CRestart::SetRespawnPointForDurationOfMission(vec);
         }
@@ -688,7 +696,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         CollectParameters(4);
         {
             CVector vecDiff;
-            vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+            vec.x = *(float *)&ScriptParams[0];
+            vec.y = *(float *)&ScriptParams[1];
+            vec.z = *(float *)&ScriptParams[2];
 
             float fHeading = *(float *)&ScriptParams[3];
 
@@ -1077,7 +1087,9 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
         return 0;
     case 2613:
         CollectParameters(5);
-        vec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        vec.x = *(float *)&ScriptParams[0];
+        vec.y = *(float *)&ScriptParams[1];
+        vec.z = *(float *)&ScriptParams[2];
         {
             float fTemp = *(float *)&ScriptParams[3];
 
@@ -1195,10 +1207,13 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
     case 2624:
         CollectParameters(4);
         {
+            vec.x = *(float *)&ScriptParams[0];
+            vec.y = *(float *)&ScriptParams[1];
+            vec.z = *(float *)&ScriptParams[2];
+
             int32 nColID = ScriptParams[3];
 
-            int32 nMarkerIndex = C3dMarkers::User3dMarkerSet(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1],
-                                                             *(float *)&ScriptParams[2], nColID);
+            int32 nMarkerIndex = C3dMarkers::User3dMarkerSet(vec.x, vec.y, vec.z, nColID);
 
             ScriptParams[0] = nMarkerIndex;
         }

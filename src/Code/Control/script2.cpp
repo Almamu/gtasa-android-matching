@@ -270,7 +270,10 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         return 0;
     case 367:
         CollectParameters(10);
-        TempCoors = CVector(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]);
+        TempCoors.x = *(float *)&ScriptParams[1];
+        TempCoors.y = *(float *)&ScriptParams[2];
+        TempCoors.z = *(float *)&ScriptParams[3];
+
         if (*(float *)&ScriptParams[4] == 0.0f)
         {
             CosOfRot = *(float *)&ScriptParams[5];

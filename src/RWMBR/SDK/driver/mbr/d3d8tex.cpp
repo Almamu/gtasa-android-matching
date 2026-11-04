@@ -264,8 +264,8 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
     }
 
     RwInt32 rasFormat = RwRasterGetFormat(raster);
-    if ((rasFormat == nativeRaster.format) && (raster->width == nativeRaster.width) &&
-        (raster->height == nativeRaster.height))
+    if ((rasFormat == nativeRaster.format) && (nativeRaster.width == raster->width) &&
+        (nativeRaster.height == raster->height))
     {
         RwUInt32 autoMipmap;
         _rwGlRasterExt *ext;
@@ -439,7 +439,7 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
 
                         default:
                         {
-                            const RwUInt32 pixelSize = nativeRaster.depth >> 3;
+                            const RwUInt32 pixelSize = nativeRaster.depth / 8;
 
                             for (y = 0; y < height; y++)
                             {
