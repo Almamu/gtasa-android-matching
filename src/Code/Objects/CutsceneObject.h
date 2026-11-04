@@ -32,8 +32,8 @@ public:
     }
     void AttachToBone(CCutsceneObject *pObj, uint32 boneIndex)
     {
-        m_boneIndex = boneIndex;
         m_pObj = pObj;
+        m_boneIndex = boneIndex;
     }
     bool IsAttachedToMatrix() { return m_pFrame != NULL; }
     virtual void PreRender();  // vtable 18

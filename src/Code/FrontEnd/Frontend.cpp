@@ -123,10 +123,10 @@ void CMenuManager::Initialise()
     gMobileMenu.SelectedSlot = 0;
     BriefDisplay = 3;
     CPad::StopPadsShaking();
-    // one chained assignment over two lines: oldMousePosX's store has line 274, oldMousePosY's 275
-    oldMousePosX = oldMousePosY = 0;
-    InOptionsMenu = true;
     CurrentScreen = 43;
+    InOptionsMenu = true;
+    oldMousePosX = 0;
+    oldMousePosY = 0;
     DisplayTheMouse = false;
     m_PrefsRadioStation = AudioEngine.GetCurrentRadioStationID();
     CFileMgr::SetDir("");
@@ -1172,10 +1172,15 @@ Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY, float StartHeigh
 void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen, const char *HeadingText, const char *ErrorText)
 {
     SwitchToNewScreen(NewScreen);
-    if (NewScreen == 20)
+    switch (NewScreen)
+    {
+    case 20:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 1;
-    else if (NewScreen == 21)
+        break;
+    case 21:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 16;
+        break;
+    }
     strncpy(aScreens[CurrentScreen].m_szTitle, HeadingText, 8);
     strncpy(aScreens[CurrentScreen].m_aEntries[0].m_szName, ErrorText, 8);
 }

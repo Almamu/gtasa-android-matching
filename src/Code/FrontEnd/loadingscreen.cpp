@@ -333,9 +333,9 @@ void CLoadingScreen::LoadSplashes(bool8 use_splash_id, uint8 id)
             choice = CGeneral::GetRandomNumberInRange(0, sizeOfChoicesArray);
 
         splashOrder[i] = choices[choice];
-        sizeOfChoicesArray--;
-        for (j = choice; j < sizeOfChoicesArray; j++)
+        for (j = choice; j < sizeOfChoicesArray - 1; j++)
             choices[j] = choices[j + 1];
+        sizeOfChoicesArray--;
     }
 
     splashOrder[6] = choices[0];
