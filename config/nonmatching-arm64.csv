@@ -13,12 +13,8 @@ ARM-Android-NVIDIA/OSWFinalRelease/xboxtex.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/EmuMatrices.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/ImplArrays.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/ImplSkinning.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/multiTex.o,,differs: .text
-ARM-Android-NVIDIA/OSWFinalRelease/skinmbr.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/x86matbl.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/rpuvanim.o,,differs: .dynsym .dynstr .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/RQES2ATCConversion.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/RQES2Shader.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/babintex.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/bacamera.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/baimage.o,,differs: .dynsym .text .eh_frame_hdr .eh_frame .symtab
@@ -42,9 +38,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/rtanim.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/rtbmp.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/chrprint.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/rtcharse.o,,differs: .text
-ARM-Android-NVIDIA/OSWFinalRelease/pngpread.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/pngread.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/pngwrite.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/rtpng.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/babinwor.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/baclump.o,,differs: .text
@@ -55,9 +48,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/baworld.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/baworobj.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/bapipew.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/native.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/opengllights.o,,differs: .text .rodata .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/openglpipe.o,,differs: .text .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/OpenALSoftInt.o,,differs: .dynsym .rela.dyn .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/OSWrapperInt.o,,differs: .hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/AEBankLoader.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/AEMP3BankLoader.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
@@ -71,7 +61,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/MobileMenu.o,,differs: .dynsym .rela.dyn .tex
 ARM-Android-NVIDIA/OSWFinalRelease/MobileMenuImpl.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/TapEffect.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/Telemetry.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/TouchInterface.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Widget.o,,differs: .text .rodata .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/WidgetButton.o,,differs: .text .rodata .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/WidgetButtonEnterCar.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
@@ -86,7 +75,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/WidgetRegionHydraulics.o,,differs: .dynsym .r
 ARM-Android-NVIDIA/OSWFinalRelease/WidgetTapMeter.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/CustomBuildingRenderer.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/CustomBuildingDNPipeline.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/CustomBuildingPipeline.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/CustomCarEnvMapPipeline.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/PC_PlantsMgr.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/PC_PlantsMgr_overlay.o,,differs: .text
@@ -151,7 +139,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/audiozones.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/BugstarInterface.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Camera.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/ControllerConfig.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/Crime.o,,differs: .rodata .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/Directory.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/Entity.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/FileLoader.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
@@ -193,9 +180,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/FileLoader_overlay.o,,differs: .dynsym .rela.
 ARM-Android-NVIDIA/OSWFinalRelease/AudioEngineInit_overlay.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/fxLoad.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Init_overlay.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/Jdapimin.o,,differs: .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/jpeg.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/GenericGameStorage_overlap.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/savegame_overlay.o,,differs: .hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/CopPed.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/EmergencyPed.o,,differs: .text
@@ -232,7 +216,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/TaskSecondary.o,,differs: .dynsym .rela.dyn .
 ARM-Android-NVIDIA/OSWFinalRelease/TaskSeekEntity.o,,differs: .text .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/TaskThreatResponse.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/formation.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/text.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Automobile.o,,differs: .hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Bike.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Bmx.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
@@ -276,4 +259,3 @@ ARM-Android-NVIDIA/OSWFinalRelease/Explosion.o,,differs: .hash .dynsym .dynstr .
 ARM-Android-NVIDIA/OSWFinalRelease/Weapon.o,,differs: .hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/WeaponEffects.o,,differs: .dynsym .rela.dyn .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .dynamic .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/WeaponInfo.o,,differs: .rela.dyn .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .dynamic .symtab
-ARM-Android-NVIDIA/OSWFinalRelease/GameState.o,,differs: .text

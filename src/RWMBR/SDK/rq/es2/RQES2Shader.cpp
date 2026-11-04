@@ -443,7 +443,10 @@ void RQ_Command_rqSelectShader(char *&qData)
             case RQCT_Vec4:
                 RQ_GetDataQueue(qData, sizeof(float) * 4);
                 break;
+            // Two blocks: as one, its doubled frequency puts it first in arm64's layout, before the Float/Vec2 block
             case RQCT_Mat33:
+                RQ_GetDataQueue(qData, sizeof(float) * 16);
+                break;
             case RQCT_Mat44:
                 RQ_GetDataQueue(qData, sizeof(float) * 16);
                 break;

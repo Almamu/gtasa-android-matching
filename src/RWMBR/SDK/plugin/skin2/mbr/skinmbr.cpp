@@ -435,12 +435,12 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
             if (RwHackNoCompressedTexCoords)
             {
                 emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, instanceData->vertexStride);
-                instanceData->vertexStride += numTexCoords << 3;
+                instanceData->vertexStride += numTexCoords * sizeof(RwV2d);
             }
             else
             {
                 emu_ArraysVertexAttrib(1, 2, GL_UNSIGNED_SHORT, GL_FALSE, instanceData->vertexStride);
-                instanceData->vertexStride += numTexCoords << 2;
+                instanceData->vertexStride += numTexCoords * (2 * sizeof(RwUInt16));
             }
 
             if (UseSkinning(geometry))
@@ -479,7 +479,7 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
                 }
             }
 
-            instanceData->vertexDataSize = instanceData->vertexStride * instanceData->numVertices;
+            instanceData->vertexDataSize = instanceData->numVertices * instanceData->vertexStride;
 
             baseVertexMem = (RwUInt8 *)RwMalloc(instanceData->vertexDataSize, 0);
         }
@@ -651,7 +651,7 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *res
                                                        : NULL;
                     RwUInt8 *baseVertexMem = (RwUInt8 *)emu_ArraysLock(instanceData->emuArrayRef);
                     RwUInt8 *vertices = baseVertexMem;
-                    RwUInt8 *normals = originalNormals ? baseVertexMem + sizeof(RwV3d) : NULL;
+                    RwUInt8 *normals = originalNormals == NULL ? NULL : baseVertexMem + sizeof(RwV3d);
                     const RwMatrixWeights *meshBoneWeights = boneWeights + instanceData->minVertexIdx;
                     const RwUInt32 *meshBoneIndices = boneIndices + instanceData->minVertexIdx;
 
