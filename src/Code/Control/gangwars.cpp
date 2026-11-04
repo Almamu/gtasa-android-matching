@@ -389,7 +389,7 @@ void CGangWars::Update()
             {
                 if (State == 0)
                 {
-                    if (CWeather::WeatherRegion == 1)
+                    if (CWeather::WeatherRegion == WEATHERREGION_LA)
                         TimeTillNextAttack -= CTimer::GetTimeElapsedInMilliseconds();
                     else
                         TimeTillNextAttack -= CTimer::GetTimeElapsedInMilliseconds() * 0.06f;

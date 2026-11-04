@@ -153,15 +153,15 @@ void CPopulation::Update(bool bAddPeds)
 {
     switch (CWeather::WeatherRegion)
     {
-    case WEATHER_REGION_DEFAULT:
-    case WEATHER_REGION_LA:
-    case WEATHER_REGION_DESERT:
+    case WEATHERREGION_DEFAULT:
+    case WEATHERREGION_LA:
+    case WEATHERREGION_DESERT:
         CurrentWorldZone = 0;
         break;
-    case WEATHER_REGION_SF:
+    case WEATHERREGION_SF:
         CurrentWorldZone = 1;
         break;
-    case WEATHER_REGION_VEGAS:
+    case WEATHERREGION_VEGAS:
         CurrentWorldZone = 2;
         break;
     }
@@ -1573,7 +1573,7 @@ void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation, Int
     bool bFirstIsMale = true;
     bool bSecondIsMale = false;
 
-    if (CWeather::WeatherRegion == WEATHER_REGION_SF && (CGeneral::GetRandomNumber() & 16))
+    if (CWeather::WeatherRegion == WEATHERREGION_SF && (CGeneral::GetRandomNumber() & 16))
     {
         bFirstIsMale = bSecondIsMale = (CGeneral::GetRandomNumber() & 32) != 0;
     }
