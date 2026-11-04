@@ -588,7 +588,7 @@ void CFont::InitPerFrame()
     CSprite::InitSpriteBuffer();
 }
 
-// Doesn't match (config/nonmatching.csv): same size; in the inlined GetJIndex the original ors the language flags as
+// Without the invented `h` below: same size; in the inlined GetJIndex the original ors the language flags as
 // (Korean | Japanese) | Russian, ours as (Japanese | Russian) | Korean. JumpThreading replaces GetJIndex's Russian load
 // with a phi of the condition's (load PRE, triggered by its `else if (UsingRussianLanguage)`), and Reassociate then
 // ranks the phi lowest. The PRE only happens because the load is at most 6 instructions from the top of its block:
@@ -599,78 +599,84 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
         x > RsGlobal.screenWidth || PS2Symbol)
         return;
 
-    bool8 CharacterIsSpace;
-    float Texx, Texy;
-    float Width;
-
-    CharacterIsSpace = false;
-    if (Character == 0 || Character == '?')
+    // The DWARF puts CharacterIsSpace, Texx, Texy and Width in a lexical block (and the line table has the rest of the
+    // function one tab deeper: the `||` of line 915 at column 22, the AddToBuffer of 953 at column 4); what opened it
+    // (a bare block, an else) gives the same code
     {
-        Character = 0;
-        CharacterIsSpace = true;
-    }
+        bool8 CharacterIsSpace;
+        float Texx, Texy;
+        float Width;
 
-    Width = GetRenderedCharacterWidth(Character) / 32.0f;
-
-    if (RenderState.Style == 2 &&
-        (UsingKoreanLanguage || UsingRussianLanguage || (UsingJapaneseLanguage && IsJapanese)))
-    {
-        wchar_t output;
-        float styleScale;
-        float HeightBase = 32.0f;
-        styleScale = 1.0f;
-        // FAKEMATCH: the DWARF has no `h` (its HeightBase and styleScale are the constants 32 and 1). Computing the
-        // height here puts an instruction before the inlined GetJIndex's language loads, so JumpThreading's
-        // six-instruction scan doesn't PRE UsingRussianLanguage's load; the original had something else there (#865).
-        float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
-        int JIndex = GetJIndex(Character + 32);
-        CSprite2d::AddToBuffer(
-            CRect(x, y, x + GLOBAL_FONT_SCALE * (Width * (RenderState.ScaleX * HeightBase * styleScale)), y + h),
-            RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2, JMet[JIndex].tv2,
-            JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4, JMet[JIndex].tv4);
-        return;
-    }
-
-    if (RenderState.ExtraFont == true && Character == 208)
-        Character = 0;
-
-    Texx = (int16)Character & 0xF;
-    Texy = (int16)Character >> 4;
-    Texx = Texx / 16.0f;
-
-    switch (RenderState.Style)
-    {
-    case 0:
-    case 1:
-    case 2:
-        Texy = Texy / 12.8;
-        if (!CharacterIsSpace && RenderState.Slope == 0.0f)
+        CharacterIsSpace = false;
+        if (Character == 0 || Character == '?')
         {
-            if (Character >= 192)
-                CSprite2d::AddToBuffer(
-                    CRect(x, y, x + RenderState.ScaleX * 32.0f, y + RenderState.ScaleY * 32.0f * 0.5f),
-                    RenderState.Colour, Texx, Texy + 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.0021f, Texx,
-                    Texy + 0.078125f - 0.016f, Texx + 0.0625f - 0.001f, Texy + 0.078125f - 0.015f);
-            else
-                CSprite2d::AddToBuffer(
-                    CRect(x, y, x + RenderState.ScaleX * 32.0f, y + RenderState.ScaleY * 40.0f * 0.5f),
-                    RenderState.Colour, Texx, Texy + 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.0021f, Texx,
-                    Texy + 0.078125f - 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.078125f - 0.0021f);
+            Character = 0;
+            CharacterIsSpace = true;
         }
-        else if (!CharacterIsSpace)
+
+        Width = GetRenderedCharacterWidth(Character) / 32.0f;
+
+        if (RenderState.Style == 2 &&
+            (UsingKoreanLanguage || UsingRussianLanguage || (UsingJapaneseLanguage && IsJapanese)))
+        {
+            wchar_t output;
+            float styleScale;
+            float HeightBase = 32.0f;
+            styleScale = 1.0f;
+            // FAKEMATCH: the DWARF has no `h` (its HeightBase and styleScale are the constants 32 and 1). Computing the
+            // height here puts an instruction before the inlined GetJIndex's language loads, so JumpThreading's
+            // six-instruction scan doesn't PRE UsingRussianLanguage's load; the original had something else there (#865).
+            float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
+            int JIndex = GetJIndex(Character + 32);
             CSprite2d::AddToBuffer(
-                CRect(x, y + 0.015f, x + RenderState.ScaleX * 32.0f, y + 0.015f + RenderState.ScaleY * 40.0f * 0.5f),
-                RenderState.Colour, Texx, Texy + 0.00055f, Texx + 0.0625f - 0.001f, Texy + 0.0021f + 0.01f, Texx,
-                Texy + 0.078125f - 0.009f, Texx + 0.0625f - 0.001f, Texy + 0.078125f - 0.0021f + 0.01f);
-        break;
-    default:
-        Texy = Texy / 16.0f;
-        if (!CharacterIsSpace)
-            CSprite2d::AddToBuffer(
-                CRect(x, y, x + Width * (RenderState.ScaleX * 32.0f), y + RenderState.ScaleY * 32.0f * 0.5f),
-                RenderState.Colour, Texx, Texy, Texx + Width / 16.0f, Texy, Texx, Texy + 0.0625f,
-                Texx + Width / 16.0f - 0.0001f, Texy + 0.0625f - 0.0001f);
-        break;
+                CRect(x, y, x + GLOBAL_FONT_SCALE * (Width * (RenderState.ScaleX * HeightBase * styleScale)), y + h),
+                RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2, JMet[JIndex].tv2,
+                JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4, JMet[JIndex].tv4);
+            return;
+        }
+
+        if (RenderState.ExtraFont == true && Character == 208)
+            Character = 0;
+
+        Texx = (int16)Character & 0xF;
+        Texy = (int16)Character >> 4;
+        Texx = Texx / 16.0f;
+
+        switch (RenderState.Style)
+        {
+        case 0:
+        case 1:
+        case 2:
+            Texy = Texy / 12.8;
+            if (!CharacterIsSpace && RenderState.Slope == 0.0f)
+            {
+                if (Character >= 192)
+                    CSprite2d::AddToBuffer(
+                        CRect(x, y, x + RenderState.ScaleX * 32.0f, y + RenderState.ScaleY * 32.0f * 0.5f),
+                        RenderState.Colour, Texx, Texy + 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.0021f, Texx,
+                        Texy + 0.078125f - 0.016f, Texx + 0.0625f - 0.001f, Texy + 0.078125f - 0.015f);
+                else
+                    CSprite2d::AddToBuffer(
+                        CRect(x, y, x + RenderState.ScaleX * 32.0f, y + RenderState.ScaleY * 40.0f * 0.5f),
+                        RenderState.Colour, Texx, Texy + 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.0021f, Texx,
+                        Texy + 0.078125f - 0.0021f, Texx + 0.0625f - 0.001f, Texy + 0.078125f - 0.0021f);
+            }
+            else if (!CharacterIsSpace)
+                CSprite2d::AddToBuffer(CRect(x, y + 0.015f, x + RenderState.ScaleX * 32.0f,
+                                             y + 0.015f + RenderState.ScaleY * 40.0f * 0.5f),
+                                       RenderState.Colour, Texx, Texy + 0.00055f, Texx + 0.0625f - 0.001f,
+                                       Texy + 0.0021f + 0.01f, Texx, Texy + 0.078125f - 0.009f, Texx + 0.0625f - 0.001f,
+                                       Texy + 0.078125f - 0.0021f + 0.01f);
+            break;
+        default:
+            Texy = Texy / 16.0f;
+            if (!CharacterIsSpace)
+                CSprite2d::AddToBuffer(
+                    CRect(x, y, x + Width * (RenderState.ScaleX * 32.0f), y + RenderState.ScaleY * 32.0f * 0.5f),
+                    RenderState.Colour, Texx, Texy, Texx + Width / 16.0f, Texy, Texx, Texy + 0.0625f,
+                    Texx + Width / 16.0f - 0.0001f, Texy + 0.0625f - 0.0001f);
+            break;
+        }
     }
 }
 

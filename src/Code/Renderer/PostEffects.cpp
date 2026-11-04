@@ -47,13 +47,14 @@
 // FAKEMATCH: the original clamps are MAX(MIN(x, hi), lo) with the MIN in the condition kept as a branch until after
 // inlining (then jump-threaded), and the re-clamps of a field's own value (Render 2711-2716) keep their branches until
 // GVN; peid() is an invented identity inline around every use of x that reproduces exactly that code (the DWARF can't
-// tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown.
-// Cleanup: #956.
+// tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown:
+// every operand order of MAX(MIN()) and MIN(MAX()), and the nested-ternary clamps, miss on armv7 and arm64, and so
+// does peid() around the MIN instead of x. Cleanup: #956.
 static inline float peid(float v)
 {
     return v;
 }
-#define PE_CLAMP(x, lo, hi) ((peid(x) < (hi) ? peid(x) : (hi)) > (lo) ? (peid(x) < (hi) ? peid(x) : (hi)) : (lo))
+#define PE_CLAMP(x, lo, hi) MAX(MIN(peid(x), hi), lo)
 
 // defined in Globals.cpp
 extern float gfLaRiotsLightMult;
