@@ -1940,13 +1940,11 @@ bool8 CMenuManager::CheckRedefineControlInput()
                 }
                 else
                 {
-                    // FAKEMATCH (#847): the operand order isn't settled. The or's column (2301:35) is the first `||`'s,
-                    // so the first operand and a space take 25 columns: none of the plain spellings does
-                    // (MouseButtonJustClicked 22+1, `*pControlEdit != rsNULL` 23+1, `(*pControlEdit) != rsNULL` as on
-                    // line 2277 25+1); Joy first doesn't match. `if((*pControlEdit) != rsNULL || ...)` or
-                    // `((*pControlEdit != rsNULL || ...) || ...)` would fit; with *pControlEdit first both orders of
-                    // the other two match.
-                    if (MouseButtonJustClicked || JoyButtonJustClicked || *pControlEdit != rsNULL)
+                    // The or's column (2301:35) is the first `||`'s, 25 columns after the condition's start (column
+                    // 10): the first operand is 24 characters, which only `(MouseButtonJustClicked)` gives, in the
+                    // parenthesised style of line 2277's `if ((*pControlEdit) != rsNULL)`; Joy first doesn't match.
+                    // The order of the other two is undecidable: both give the same code on armv7 and arm64 (#847).
+                    if ((MouseButtonJustClicked) || (JoyButtonJustClicked) || ((*pControlEdit) != rsNULL))
                         CheckCodesForControls(ControllerTypeJustUsed);
 
                     JustExitedRedefine = true;

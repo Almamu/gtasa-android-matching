@@ -863,15 +863,17 @@ void CHeli::UpdateHelis()
                 pHelis[1] = pNewHeli;
                 pHelis[1]->RegisterReference((CEntity **)&pHelis[1]);
             }
-            // FAKEMATCH: an empty loop. The original's reload of pHelis[0] before the removal loop (both slots full,
-            // or after RegisterReference) has no line-table row: GVN's load PRE inserted it (GVN gives it no DebugLoc,
-            // JumpThreading's PRE copies the load's line). GVN does that only with one unavailable predecessor, a
-            // block joining the three paths here; LoopDeletion leaves a deleted loop's preheader as that block until
-            // GVN. Some loop that left no code was here (lines 1184-1190 have no rows; 1194 is the removal loop's
-            // `for`); its counter, bound and body are unknown. It must be inside this `if`, after the slot tests: in an
-            // `else` (both slots full) or after the timer test it gives the 1080-byte code, after this `if` 1040 bytes
-            // that differ. The DWARF shows no
-            // other local changing here (no location-list entry of any local starts in this block).
+            // A loop that left no code (#966). The original's reload of pHelis[0] before the removal loop (both slots
+            // full, or after RegisterReference) has no line-table row: GVN's load PRE inserted it (GVN gives it no
+            // DebugLoc, JumpThreading's PRE copies the load's line). GVN does that only with one unavailable
+            // predecessor, a block joining the three paths here; LoopDeletion leaves a deleted loop's preheader as
+            // that block until GVN. arm64 needs it too: without a loop here its code lacks the original's reload of
+            // the slot after the first test. Lines 1184-1190 have no rows (1194 is the removal loop's `for`). It must
+            // be inside this `if`, after the slot tests: in an `else` (both slots full) or after the timer test it
+            // gives the 1080-byte code, after this `if` 1040 bytes that differ. Its counter, bound and body are
+            // undecidable from the binary: this empty loop, a search loop with `break` and a loop around an empty
+            // `if` give the same code on armv7 and arm64, and the DWARF keeps no trace of any of them (no location-list
+            // entry of any local starts in this block).
             for (Int32 C = 0; C < 2; C++)
             {
             }

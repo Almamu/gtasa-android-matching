@@ -556,7 +556,10 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             // uge`, not InstCombine's canonical `ult` towards the fail block), which MachineBlockPlacement needs to lay
             // the test chain out inline. Only a negation evaluated as a value gives that; the line table's column 31
             // for the first `&&` fits `if ((NewX >= temp_float1) && ...` (or `!(NewX < temp_float1)`) without the cast
-            // (cleanup issue #1015).
+            // (cleanup issue #1015). arm64's original has the plain form's layout (fail block inline), which the
+            // cast breaks there, so the original's IR is the canonical `ult` branch; on armv7 the layout is an exact
+            // tie in MachineBlockPlacement (hasBetterLayoutPredecessor: 0.125 * 0.8 against 0.5 * 0.2) that block
+            // frequency rounding decides, and the source of the original's rounding is unknown.
             if ((bool)!(NewX < temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) &&
                 (NewX <= temp_float7) && (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) &&
                 (NewY <= temp_float8))
