@@ -192,9 +192,9 @@ void CWidgetHelpText::ProcessMidScreenStyle()
     }
 
     CFont::SetProportional(true);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
     CFont::SetDropShadowPosition(0);
     CFont::SetColor(CRGBA(255, 255, 255, m_fTextAlpha * 255.0f));
@@ -497,9 +497,9 @@ int CWidgetHelpText::SetFontProps(GxtChar *pString)
 
     CFont::SetWrapx(m_RectScreen.right - m_RectScreen.Width() * 0.0125f - fSkipWidth);
     CFont::SetProportional(true);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
     CFont::SetDropShadowPosition(0);
     CFont::SetColor(CRGBA(255, 255, 255, m_fTextAlpha * 255.0f));

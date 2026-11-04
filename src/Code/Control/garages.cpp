@@ -1762,8 +1762,8 @@ void CGarages::PrintMessages()
         CFont::SetProportional(true);
         CFont::SetBackground(false, false);
         CFont::SetCentreSize(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 230.0f);
-        CFont::SetOrientation(0);
-        CFont::SetFontStyle(2);
+        CFont::SetOrientation(FO_CENTRE);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetColor(HudColour.GetRGBA(3));
         CFont::SetEdge(2);
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));

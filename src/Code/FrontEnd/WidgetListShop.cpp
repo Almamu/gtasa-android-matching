@@ -55,7 +55,7 @@ void CWidgetListShop::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetWrapx(RsGlobal.screenWidth);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
     CFont::SetProportional(true);
     CFont::SetEdge(1);
@@ -127,7 +127,7 @@ void CWidgetListShop::Draw()
 
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * m_Color.alpha));
             CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * m_Color.alpha));
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
 
             m_fTextScale = m_fRowHeight * 0.0225f;
             CFont::SetScale(m_fTextScale);
@@ -169,7 +169,7 @@ void CWidgetListShop::Draw()
     CRect RectScissor(0.0f, 0.0f, 0.0f, 0.0f);
     SetScissor(RectScissor);
 
-    CFont::SetFontStyle(0);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetColor(CRGBA(255, 255, 255, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 

@@ -495,9 +495,9 @@ void CSpecialFX::Render2DFXs()
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.5f);
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetColor(CRGBA(0, 255, 0, 200));
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         sprintf(gString, "%d", CTimer::m_FrameCounter & 63);
         AsciiToGxtChar(gString, gGxtString);
@@ -531,10 +531,10 @@ void CSpecialFX::Render2DFXs()
 
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.5f);
         CFont::SetBackground(false, false);
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(100, 100, 100, 200));
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         for (ScanLine = 0; ScanLine < RsGlobal.screenHeight; ScanLine += 4)
         {

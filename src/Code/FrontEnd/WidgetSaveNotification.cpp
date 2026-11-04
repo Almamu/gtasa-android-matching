@@ -31,8 +31,8 @@ void CWidgetSaveNotification::Draw()
 
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
-        CFont::SetFontStyle(1);
-        CFont::SetOrientation(0);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::SetRightJustifyWrap(0.0f);
         CFont::SetEdge(0);
         CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));

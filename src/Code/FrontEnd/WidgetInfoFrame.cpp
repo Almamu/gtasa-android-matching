@@ -64,8 +64,8 @@ void CWidgetInfoFrame::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(2);
-    CFont::SetOrientation(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetRightJustifyWrap(0.0f);
     CFont::SetEdge(0);
     CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
@@ -105,7 +105,7 @@ void CWidgetInfoFrame::RenderRowText(CRect RectCell, const char *pszStat, float 
 {
     CFont::SetWrapx(RsGlobal.screenWidth);
     CFont::SetScale(fTextScale);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::PrintString(RectCell.left + RectCell.Width() * 0.055f,
                        RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, TheText.Get(TextLabel));
 
@@ -142,7 +142,7 @@ void CWidgetInfoFrame::RenderRowText(CRect RectCell, const char *pszStat, float 
         if (fWidth > fWidthLimit)
             CFont::SetScale(fWidthLimit / fWidth * fTextScale);
 
-        CFont::SetOrientation(2);
+        CFont::SetOrientation(FO_RIGHT);
         CFont::PrintString(RectCell.right - RectCell.Width() * 0.052f,
                            RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, GxtTempString);
         CFont::RenderFontBuffer();

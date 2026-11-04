@@ -677,14 +677,14 @@ void CFont::Initialise()
     SetSlantRefPoint(RsGlobal.screenWidth, 0.0f);
     SetSlant(0.0f);
     SetColor(CRGBA(255, 255, 255, 0));
-    SetOrientation(1);
+    SetOrientation(FO_LEFT);
     SetJustify(false);
     SetWrapx(RsGlobal.screenWidth);
     SetCentreSize(RsGlobal.screenWidth);
     SetBackground(false, false);
     SetBackgroundColor(CRGBA(128, 128, 128, 128));
     SetProportional(true);
-    SetFontStyle(0);
+    SetFontStyle(FO_FONT_STYLE_BANK);
     SetRightJustifyWrap(0.0f);
     SetAlphaFade(255.0f);
     SetDropShadowPosition(0);

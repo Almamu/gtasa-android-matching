@@ -261,13 +261,13 @@ void Menu_MapRender()
         if (CTheZones::ZonesRevealed >= 80 ||
             CTheZones::GetCurrentZoneLockedOrUnlocked(gMobileMenu.MAP_AREA_X, gMobileMenu.MAP_AREA_Y))
         {
-            CFont::SetFontStyle(3);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetWrapx(640.0f);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetScale(StretchY(0.8f));
             CFont::SetColor(CRGBA(240, 240, 240, 255));
             CFont::SetEdge(2);
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
 
             CFont::PrintString(CMaths::Min(max_e - StretchX(18.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
                                max_s - StretchY(90.0f), AreaName);
@@ -280,8 +280,8 @@ void Menu_MapRender()
         CFont::SetRightJustifyWrap(84.0f);
         CFont::SetDropShadowPosition(1);
         CFont::SetDropColor(CRGBA(0, 0, 0, mapModeOpacity * 255.0f));
-        CFont::SetOrientation(1);
-        CFont::SetFontStyle(2);
+        CFont::SetOrientation(FO_LEFT);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetScale(StretchY(0.55f));
         CFont::SetColor(CRGBA(0xac, 0xcb, 0xf1, mapModeOpacity * 255.0f));
 

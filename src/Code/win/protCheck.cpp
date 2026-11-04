@@ -43,14 +43,14 @@ void SecuromStateDisplay()
     UInt32 i;
 
     CFont::SetColor(CRGBA(200, 200, 200, 255));
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetScale(0.8f);
     CFont::SetEdge(2);
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
     CFont::SetProportional(true);
     CFont::SetWrapx(640.0f);
     CFont::SetRightJustifyWrap(0.0f);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
 
     GxtChar output_string[256];
     char Str[256];

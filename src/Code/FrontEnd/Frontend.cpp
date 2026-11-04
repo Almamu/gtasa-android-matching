@@ -454,7 +454,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetWrapx(RsGlobal.screenWidth - 10);
     CFont::SetRightJustifyWrap(10.0f);
     CFont::SetCentreSize(RsGlobal.screenWidth);
@@ -463,8 +463,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     {
         if (CurrentScreen != 5 || !InOptionsMenu)
         {
-            CFont::SetOrientation(1);
-            CFont::SetFontStyle(0);
+            CFont::SetOrientation(FO_LEFT);
+            CFont::SetFontStyle(FO_FONT_STYLE_BANK);
             CFont::SetScale(StretchY(2.1f));
             CFont::SetEdge(1);
             CFont::SetColor(HudColour.GetRGBA(3));
@@ -476,9 +476,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
     {
         CFont::SetWrapx(RsGlobal.screenWidth - 40);
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetScale(StretchY(1.2f));
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetEdge(2);
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));
         CFont::SetColor(CRGBA(74, 90, 107, 255));
@@ -553,14 +553,14 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
         {
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(1);
             CFont::SetScale(StretchY(0.95f));
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
         }
         else
         {
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetScale(StretchY(1.0f));
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -581,13 +581,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0])
         {
         case 1:
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             break;
         case 2:
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             break;
         default:
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             break;
         }
 
@@ -617,7 +617,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
             {
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = 80;
-                CFont::SetOrientation(1);
+                CFont::SetOrientation(FO_LEFT);
 
                 int tempOptionLoop;
                 tempOptionLoop = OptionLoop == 1 ? 8 : OptionLoop - 2;
@@ -657,7 +657,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     }
                     else
                         sprintf(gString, "FEM_SL%d", tempOptionLoop + 1);
-                    CFont::SetOrientation(0);
+                    CFont::SetOrientation(FO_CENTRE);
                     aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = 320;
                     pMainString = TheText.Get(gString);
                     ArrowPosition = StretchX(40.0f);
@@ -931,9 +931,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
             if (pExtraString)
             {
-                CFont::SetFontStyle(2);
+                CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetEdge(1);
-                CFont::SetOrientation(2);
+                CFont::SetOrientation(FO_RIGHT);
                 if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
                     aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
                     CFont::SetScale(StretchY(0.95f));
@@ -1768,8 +1768,8 @@ void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedA
         CFont::SetColor(CRGBA(225 - FadedAmount, 225 - FadedAmount, 225 - FadedAmount, 255));
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));
         CFont::SetEdge(2);
-        CFont::SetOrientation(1);
-        CFont::SetFontStyle(0);
+        CFont::SetOrientation(FO_LEFT);
+        CFont::SetFontStyle(FO_FONT_STYLE_BANK);
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
         CFont::SetProportional(true);
         CFont::PrintString(Rectangle.left + RsGlobal.screenWidth / 640.0f * 10.0f,
@@ -1785,7 +1785,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float width, char *Header,
     CFont::SetWrapx(x + width - RsGlobal.screenWidth / 640.0f * 10.0f);
     CFont::SetRightJustifyWrap(x - width + RsGlobal.screenWidth / 640.0f * 10.0f);
     CFont::SetCentreSize(width + RsGlobal.screenWidth / 640.0f * 10.0f * -2.0f);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetOrientation(align);
     CFont::SetScale(StretchY(1.0f));
     CFont::GetTextRect(&TextBox, x, y, TheText.Get(Body));
@@ -1796,8 +1796,8 @@ void CMenuManager::DrawWindowedText(float x, float y, float width, char *Header,
     CFont::SetColor(CRGBA(225, 225, 225, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
     CFont::SetEdge(2);
-    CFont::SetOrientation(1);
-    CFont::SetFontStyle(0);
+    CFont::SetOrientation(FO_LEFT);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
     CFont::SetWrapx(TextBox.right);
     if (Header && Header[0])
@@ -1809,7 +1809,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float width, char *Header,
         CFont::SetWrapx(x + width - RsGlobal.screenWidth / 640.0f * 10.0f);
         CFont::SetRightJustifyWrap(x - width + RsGlobal.screenWidth / 640.0f * 10.0f);
         CFont::SetCentreSize(width + RsGlobal.screenWidth / 640.0f * 10.0f * -2.0f);
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetOrientation(align);
         CFont::SetScale(StretchY(1.0f));
         CFont::SetColor(HudColour.GetRGBA(3));
@@ -1844,9 +1844,9 @@ void CMenuManager::SmallMessageScreen(const char *pMsg)
 {
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 430.0f);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetColor(HudColour.GetRGBA(5));
     CFont::SetDropShadowPosition(0);
     CFont::SetScale(StretchY(1.0f));

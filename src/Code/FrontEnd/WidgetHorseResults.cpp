@@ -40,7 +40,7 @@ void CWidgetHorseResults::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetRightJustifyWrap(0.0f);
     CFont::SetEdge(0);
     CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
@@ -49,7 +49,7 @@ void CWidgetHorseResults::Draw()
     char szTempString[256];
     GxtChar GxtTempString[256];
 
-    CFont::SetFontStyle(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
 
     float fTextScale = fCellHeight * 0.021f;
     CFont::SetScale(fTextScale);
@@ -108,7 +108,7 @@ void CWidgetHorseResults::Draw()
             CSprite2d::DrawRect(RectColoredSquare, Color);
 
             CFont::SetScale(fTextScale);
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
             CFont::PrintString(RectColoredSquare.right + m_RectScreen.Width() * 0.03f,
                                RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
@@ -133,7 +133,7 @@ void CWidgetHorseResults::Draw()
                 break;
             }
 
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             CFont::PrintString(RectCell.right - RectCell.Width() * 0.03f,
                                RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, GxtTempString);
             CFont::RenderFontBuffer();
@@ -155,7 +155,7 @@ void CWidgetHorseResults::Draw()
 
             CFont::SetScale(fTextScale * 1.5f);
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::PrintString(RectCell.GetCenter().x, RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
                                GxtTempString);
             CFont::RenderFontBuffer();

@@ -158,11 +158,11 @@ void CHIDKeyboard::InternalFlushQueuedText()
     for (int ndx = 0; ndx < m_nNumTextQueued; ndx++)
     {
         CFont::SetBackground(false, false);
-        CFont::SetOrientation(0);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
         CFont::SetProportional(true);
         CFont::SetEdge(1);
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetColor(CRGBA(255, 255, 255, m_QueuedText[ndx].m_nAlpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, m_QueuedText[ndx].m_nAlpha));
 

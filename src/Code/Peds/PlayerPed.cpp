@@ -1664,10 +1664,10 @@ bool CPlayerPed::FindWeaponLockOnTarget()
 
 void CPlayerPed::DisplayTargettingDebug()
 {
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
     CFont::SetScale(RsGlobal.screenHeight / 448.0f);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(255, 255, 255, 255));

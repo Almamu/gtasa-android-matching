@@ -203,11 +203,11 @@ void CWidget::Visualize()
                             m_bEnabled ? CRGBA(0, 255, 0, 128) : CRGBA(255, 0, 0, 128));
     }
 
-    CFont::SetFontStyle(3);
+    CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
     CFont::SetBackground(false, false);
     CFont::SetWrapx(RsGlobal.screenWidth);
     CFont::SetScale(0.75f);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * RsGlobal.screenWidth);
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(0, 0, 0, 255));

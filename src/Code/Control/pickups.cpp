@@ -1288,10 +1288,10 @@ void CPickups::RenderPickUpText()
             CFont::SetProportional(true);
             CFont::SetBackground(false, false);
             CFont::SetScale(MIN(pPickUpMsg->ScaleY / 30.0f, (float)(RsGlobal.screenWidth / 640)));
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetCentreSize(RsGlobal.screenWidth);
             CFont::SetColor(CRGBA(pPickUpMsg->R, pPickUpMsg->G, pPickUpMsg->B, pPickUpMsg->A));
-            CFont::SetFontStyle(3);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::PrintString(pPickUpMsg->ScreenX, pPickUpMsg->ScreenY, StringToPrint);
         }
 

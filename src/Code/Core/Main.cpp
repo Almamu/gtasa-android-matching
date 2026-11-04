@@ -156,11 +156,11 @@ void DisplayFPS()
     CFont::SetBackground(false, false);
     CFont::SetBackgroundColor(CRGBA(0, 0, 0, 128));
     CFont::SetScale(1.12f);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
     CFont::SetWrapx(640.0f);
     CFont::SetProportional(false);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetEdge(0);
     CFont::SetColor(CRGBA(255, 255, 255, 255));
 
@@ -1156,11 +1156,11 @@ void TemporaryFPSVisualization()
             FramesPerSecondCounter = 0.0f;
         }
 
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetBackground(false, false);
         CFont::SetWrapx(RsGlobal.screenWidth / 640.0f * 640.0f);
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.66);
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 0, 200));
         CFont::SetDropColor(CRGBA(64, 64, 64, 255));
@@ -1171,7 +1171,7 @@ void TemporaryFPSVisualization()
             char16 TempString16[200];
 
             CFont::SetScale(0.77f);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
 
             sprintf(TempString, "FrameRate: %.1f", FramesPerSecond);
             AsciiToGxtChar(TempString, TempString16);

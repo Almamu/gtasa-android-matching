@@ -98,8 +98,8 @@ void CWidgetVitalStats::Draw()
 
     float fEdge = RectClient.Height() * 0.075f;
 
-    CFont::SetFontStyle(0);
-    CFont::SetOrientation(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetEdge(1);
     CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
     CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
@@ -111,8 +111,8 @@ void CWidgetVitalStats::Draw()
                        TheText.Get("FEH_STA"));
     CFont::RenderFontBuffer();
 
-    CFont::SetOrientation(2);
-    CFont::SetFontStyle(2);
+    CFont::SetOrientation(FO_RIGHT);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
     CFont::SetScale(RectTitle.Height() * 0.0275f);
 
     sprintf(gString, "DAY_%d", CClock::CurrentDay);
@@ -128,7 +128,7 @@ void CWidgetVitalStats::Draw()
 
     float fTextScale = fCellHeight * 0.04f;
     CFont::SetScale(fTextScale);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetWrapx(RectItems.left + RectItems.Width() * 0.5f);
 
     float fAvailableWidth = RectItems.Width() * 0.5f;
