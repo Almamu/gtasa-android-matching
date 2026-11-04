@@ -2358,25 +2358,33 @@ CTask *CTaskComplexBeInGroup::ControlSubTask(CPed *pPed)
 
 CTask *CTaskComplexBeInGroup::MonitorMainGroupTask(CPed *pPed)
 {
-    CTask *pSubTask = m_pSubTask;
-    const CTask *pTaskMain = CPedGroups::ms_groups[m_iGroupID].GetGroupIntelligence()->GetTaskMain(pPed);
-    if (pTaskMain)
+    CTask *pReturnTask = m_pSubTask;
+
+    CPedGroupIntelligence *pGroupIntelligence = CPedGroups::ms_groups[m_iGroupID].GetGroupIntelligence();
+
+    const CTask *pTask = pGroupIntelligence->GetTaskMain(pPed);
+    if (0 == pTask)
     {
-        if ((pTaskMain != m_pTaskMainGroup || pTaskMain->GetTaskType() != m_iTaskMainGroupType) &&
-            m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
         {
-            m_pTaskMainGroup = pTaskMain;
-            m_iTaskMainGroupType = pTaskMain->GetTaskType();
-            return pTaskMain->Clone();
+            m_pTaskMainGroup = NULL;
+            m_iTaskMainGroupType = CTaskTypes::TASK_NONE;
+            pReturnTask = NULL;
         }
     }
-    else if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+    else
     {
-        m_pTaskMainGroup = NULL;
-        m_iTaskMainGroupType = CTaskTypes::TASK_NONE;
-        pSubTask = NULL;
+        if (pTask != m_pTaskMainGroup || pTask->GetTaskType() != m_iTaskMainGroupType)
+        {
+            if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+            {
+                m_pTaskMainGroup = pTask;
+                m_iTaskMainGroupType = pTask->GetTaskType();
+                pReturnTask = pTask->Clone();
+            }
+        }
     }
-    return pSubTask;
+    return pReturnTask;
 }
 
 void CTaskComplexBeInGroup::MonitorSecondaryGroupTask(CPed *pPed)
@@ -3032,9 +3040,9 @@ CTaskSimpleIKChain::CTaskSimpleIKChain(char *idString, int32 effectorBoneTag, Rw
                                        CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 time,
                                        int32 blendTime)
 {
+    m_pIKChain = NULL;
     m_time = time;
     m_blendTime = blendTime;
-    m_pIKChain = NULL;
     m_effectorBoneTag = effectorBoneTag;
     m_effectorVec = effectorVec;
     m_pivotBoneTag = pivotBoneTag;
@@ -3168,9 +3176,9 @@ CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity, int32
                                          RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority)
 {
     RwV3d dir = {0.0f, 0.05f, 0.0f};
+    m_pIKChain = NULL;
     m_time = time;
     m_blendTime = blendTime;
-    m_pIKChain = NULL;
     m_effectorBoneTag = 5;  // BONETAG_HEAD
     m_effectorVec = dir;
     m_pEntity = pEntity;
@@ -3699,11 +3707,11 @@ CTask *CTaskComplexUseGoggles::CreateNextSubTask(CPed *pPed)
 CTask *CTaskComplexUseGoggles::CreateFirstSubTask(CPed *pPed)
 {
     pPed->GetPlayerData()->m_bDontAllowWeaponChange = true;
-    if (pPed->m_pGogglesClump)
-        return new CTaskSimpleRunAnim(ANIM_ATTACK_GOGGLES, ANIM_WEAPON_ATTACK, 4.0f,
-                                      CTaskTypes::TASK_SIMPLE_GOGGLES_OFF, "GogglesOff", false);
-    return new CTaskSimpleRunAnim(ANIM_ATTACK_GOGGLES, ANIM_WEAPON_ATTACK, 4.0f, CTaskTypes::TASK_SIMPLE_GOGGLES_ON,
-                                  "GogglesOn", false);
+    if (pPed->m_pGogglesClump == NULL)
+        return new CTaskSimpleRunAnim(ANIM_ATTACK_GOGGLES, ANIM_WEAPON_ATTACK, 4.0f, CTaskTypes::TASK_SIMPLE_GOGGLES_ON,
+                                      "GogglesOn", false);
+    return new CTaskSimpleRunAnim(ANIM_ATTACK_GOGGLES, ANIM_WEAPON_ATTACK, 4.0f, CTaskTypes::TASK_SIMPLE_GOGGLES_OFF,
+                                  "GogglesOff", false);
 }
 
 CTask *CTaskComplexUseGoggles::ControlSubTask(CPed *pPed)

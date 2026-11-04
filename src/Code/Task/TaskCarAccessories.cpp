@@ -472,8 +472,8 @@ void CTaskSimpleCarAlign::FixHeading(CPed *pPed)
             vForward.FromSubtract(B, APrime);
             float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vForward.x, vForward.y, 0.0f, 0.0f);
             fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
-            pPed->SetCurrentHeading(fDesiredHeading);
             pPed->SetDesiredHeading(fDesiredHeading);
+            pPed->SetCurrentHeading(fDesiredHeading);
         }
     }
 }
@@ -2092,8 +2092,8 @@ void CTaskSimpleCarSetPedOut::PositionPedOutOfCollision(CPed *pPed, CVehicle *pV
                 return;
             }
         }
-        pPed->SetMoveSpeed(CVector(pTestVehicle->m_vecMoveSpeed.x * 0.9f, pTestVehicle->m_vecMoveSpeed.y * 0.9f,
-                                   pTestVehicle->m_vecMoveSpeed.z * 0.9f + -0.1f));
+        pPed->SetMoveSpeed(0.9f * pTestVehicle->m_vecMoveSpeed);
+        pPed->m_vecMoveSpeed.z += -0.1f;
         pPed->SetIsStanding(true);
         if (!pPed->m_pGroundPhysical)
         {
