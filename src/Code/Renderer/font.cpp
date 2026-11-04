@@ -250,9 +250,8 @@ void ReadMetFile(char *filename, int textureSize)
             if (++index >= 1800)
                 break;
         }
-        else if (strncmp(jStr, "METRICS1", 8) != 0 && strncmp(jStr, "JapaneseFont", 12) != 0 &&
-                 strncmp(jStr, "RussianFont", 11) != 0 && jStr[0] == '5')
-            doIt = true;
+        else if (strncmp(jStr, "METRICS1", 8) != 0 && strncmp(jStr, "JapaneseFont", 12) != 0)
+            doIt = strncmp(jStr, "RussianFont", 11) != 0 && jStr[0] == '5';
     }
     jCount = index;
     CFileMgr::CloseFile(fd);
@@ -636,7 +635,7 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
             float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
             int JIndex = GetJIndex(Character + 32);
             CSprite2d::AddToBuffer(
-                CRect(x, y, x + GLOBAL_FONT_SCALE * (Width * (RenderState.ScaleX * HeightBase * styleScale)), y + h),
+                CRect(x, y, x + Width * (RenderState.ScaleX * HeightBase * styleScale) * GLOBAL_FONT_SCALE, y + h),
                 RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2, JMet[JIndex].tv2,
                 JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4, JMet[JIndex].tv4);
             return;
@@ -782,7 +781,7 @@ void CFont::RenderFontBuffer()
             if (ThisChar == 0)
                 x += RenderState.PixelsToAdd;
 
-            if (*pBufferPosn != '\0' && !PS2Symbol)
+            if (*pBufferPosn != '\0' && PS2Symbol == 0)
                 pBufferPosn++;
 
             if (PS2Symbol)
@@ -887,7 +886,7 @@ void CFont::RenderString(float x, float y, GxtChar *pCharacterStart, GxtChar *pC
     pFontRenderState->Shadow = Details.Shadow;
     pFontRenderState->EdgeAmount = Details.EdgeSpace;
 
-    pFontBufferPosn = (GxtChar *)(pFontRenderState + 1);
+    pFontBufferPosn = (GxtChar *)((CFontRenderState *)pFontBufferPosn + 1);
 
     while (pCharacterStart < pCharacterEnd)
     {

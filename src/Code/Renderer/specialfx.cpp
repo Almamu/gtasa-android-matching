@@ -216,8 +216,9 @@ void C3dMarkers::DirectionArrowSet(CVector pos, float fSize, Int32 r, Int32 g, I
     if (n == -1)
         return;
 
-    pos.z += 3.0f;
-    ms_directionArrows[n].pos = pos;
+    ms_directionArrows[n].pos.x = pos.x;
+    ms_directionArrows[n].pos.y = pos.y;
+    ms_directionArrows[n].pos.z = pos.z + 3.0f;
 
     ms_directionArrows[n].fSize = fSize;
 
@@ -516,7 +517,7 @@ void CSpecialFX::Render2DFXs()
                                      RsGlobal.screenWidth, ScanLine + 3, CRGBA(0, 0, 0, 150));
         }
 
-        BarPos = (RsGlobal.screenHeight + 70.0f) / 2048.0f * (CTimer::GetTimeInMilliseconds() & 2047);
+        BarPos = (CTimer::GetTimeInMilliseconds() & 2047) * ((RsGlobal.screenHeight + 70.0f) / 2048.0f);
         BarPos -= 70.0f;
 
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
@@ -549,7 +550,7 @@ void CSpecialFX::Render2DFXs()
                                      RsGlobal.screenWidth, ScanLine + 3, CRGBA(0, 0, 0, 150));
         }
 
-        BarPos = (RsGlobal.screenHeight + 70.0f) / 2048.0f * (CTimer::GetTimeInMilliseconds() & 2047);
+        BarPos = (CTimer::GetTimeInMilliseconds() & 2047) * ((RsGlobal.screenHeight + 70.0f) / 2048.0f);
         BarPos -= 70.0f;
 
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
@@ -757,7 +758,9 @@ void CBulletTraces::Render()
             RwIm3DVertexSetRGBA(&traceVertices[0], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[1], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[2], 255, 255, 128, 0);
-            RwIm3DVertexSetRGBA(&traceVertices[3], 255, 255, 128, traceAlpha);
+            // A direct float-to-byte conversion: arm64 converts it signed (fcvtzs), armv7 unsigned (vcvt.u32), as the
+            // original does; the macro's own conversion through RwUInt32 is unsigned on both (the cast's spelling is ours)
+            RwIm3DVertexSetRGBA(&traceVertices[3], 255, 255, 128, (RwUInt8)traceAlpha);
             RwIm3DVertexSetRGBA(&traceVertices[4], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[5], 255, 255, 128, 0);
 
@@ -931,8 +934,8 @@ void CRegisteredMotionBlurStreak::Render()
     {
         if (bThisOneUsed[i] && bThisOneUsed[i + 1])
         {
-            Intensity = A * ((3 - i) * 85 / 3) / 255.0f;
-            IntensityNext = A * ((2 - i) * 85 / 3) / 255.0f;
+            Intensity = ((3 - i) * 85 / 3) * A / 255.0f;
+            IntensityNext = ((2 - i) * 85 / 3) * A / 255.0f;
             RwIm3DVertexSetRGBA(&StreakVertices[0], R, G, B, Intensity);
             RwIm3DVertexSetRGBA(&StreakVertices[1], R, G, B, Intensity);
             RwIm3DVertexSetRGBA(&StreakVertices[2], R, G, B, IntensityNext);
@@ -1303,7 +1306,7 @@ bool8 C3dMarker::AddMarker(u_native nIdentifier, uint16 nType, float fSize, uint
     m_mat.Attach(RwFrameGetMatrix(RpAtomicGetFrame(pCurrentAtomic)), false);
     m_pMaterial = RpGeometryGetMaterial(pGeom, 0);
 
-    m_fSize = m_fStdSize = fSize;
+    m_fStdSize = m_fSize = fSize;
     rwColour.red = setr;
     rwColour.green = setg;
     rwColour.blue = setb;
@@ -2764,7 +2767,7 @@ void CMirrors::BuildCameraMatrixForScreens(CMatrix *pCamMatrix)
     case 1:
     case 2:
     case 3:
-        Slide = TimeValSmall / 1000.0f + TimeVal;
+        Slide = TimeVal + (TimeValSmall / 1000.0f);
         BuildCamMatrix(pCamMatrix, CVector(Slide * 6.0f + -1249.3f, -224.5f, 1064.2f),
                        CVector(-1265.4f, -207.5f, 1053.2f));
         break;
@@ -2778,7 +2781,7 @@ void CMirrors::BuildCameraMatrixForScreens(CMatrix *pCamMatrix)
     case 23:
     case 24:
     case 25:
-        Slide = TimeValSmall / 1000.0f + (TimeVal - 22);
+        Slide = TimeVal - 22 + (TimeValSmall / 1000.0f);
         BuildCamMatrix(pCamMatrix, CVector(-1479.0f, -290.5f, 1099.54f),
                        CVector(-1428.0f, -256.7f, Slide * 3.0f + 1057.3f));
         break;
