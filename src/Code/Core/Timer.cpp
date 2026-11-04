@@ -95,13 +95,16 @@ void CTimer::Update()
     m_snPreviousTimeInMilliseconds = m_snTimeInMilliseconds;
     m_snPreviousTimeInMillisecondsNonClipped = m_snTimeInMillisecondsNonClipped;
 
-    uint64 newTimerValue = timerDef.GetTime();
-    float timeElapsed = newTimerValue - oldTimerValue;
-    oldTimerValue = newTimerValue;
+    uint64 time = timerDef.GetTime();
+
+    float timeElapsed;
+
+    timeElapsed = (time - oldTimerValue);
 
     if (!m_UserPause && !m_CodePause)
         timeElapsed *= ms_fTimeScale;
 
+    oldTimerValue = time;
     m_snTimeInMillisecondsPauseMode += timeElapsed / timerDef.millisecondRatio;
 
     if (m_UserPause || m_CodePause)
