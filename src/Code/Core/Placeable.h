@@ -50,7 +50,7 @@ public:
     void UpdateRwMatrix(RwMatrix *pMatrix) const;
     CVector GetRight() const { return CVector(CMaths::Cos(m_heading), CMaths::Sin(m_heading), 0.0f); }
     CVector GetForward() const { return CVector(-CMaths::Sin(m_heading), CMaths::Cos(m_heading), 0.0f); }
-    CVector GetUp() const;
+    CVector GetUp() const { return CVector(0.0f, 0.0f, 1.0f); }
 };
 
 RwV3d TransformPoint(const CSimpleTransform &t, const RwV3d &v);
@@ -134,7 +134,7 @@ public:
     void SetPitch(float);
     CVector GetRight() const { return m_pMat ? *(CVector *)&m_pMat->xx : m_transform.GetRight(); }
     CVector GetForward() const { return m_pMat ? m_pMat->GetForward() : m_transform.GetForward(); }
-    CVector GetUp() const { return m_pMat ? m_pMat->GetUp() : CVector(0.0f, 0.0f, 1.0f); }
+    CVector GetUp() const { return m_pMat ? m_pMat->GetUp() : m_transform.GetUp(); }
     Bool8 IsWithinArea(float x1, float y1, float x2, float y2) const;
     Bool8 IsWithinArea(float x1, float y1, float z1, float x2, float y2, float z2) const;
     void TransformIntoWorldSpace(RwV3d &result, const RwV3d &vec) const
