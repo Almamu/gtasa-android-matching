@@ -115,16 +115,23 @@ bool CAESmoothFadeThread::RequestFade(OALSource *oalSource, float finishVolume, 
         m_fadeRequests[slot].oalSource = oalSource;
     }
 
-    m_fadeRequests[slot].startVol = currentVol;
-    m_fadeRequests[slot].finishVol = finishVolume;
-    m_fadeRequests[slot].volDiff = finishVolume - currentVol;
+    // finishVol is on line 234 (`=` at column 33), startVol on 236 (`=` at 32) with the subtraction; currentVol's line
+    // (233, before them) is unconfirmed. arm64 stores the second pair first only with currentVol before startVol
     m_fadeRequests[slot].currentVol = currentVol;
+    m_fadeRequests[slot].finishVol = finishVolume;
+    m_fadeRequests[slot].startVol = currentVol;
+    m_fadeRequests[slot].volDiff = finishVolume - currentVol;
     m_fadeRequests[slot].shouldStop = shouldStop;
 
-    if (duration == -2)
-        duration = 28;
-    else if (duration == -1)
+    switch (duration)
+    {
+    case -1:
         duration = 30;
+        break;
+    case -2:
+        duration = 28;
+        break;
+    }
 
     m_fadeRequests[slot].duration = duration;
     m_fadeRequests[slot].timeRequested = m_currentTime;
@@ -218,12 +225,12 @@ void CAESmoothFadeThread::Service()
                 {
                     float LinearVolDiff = CMaths::Pow(10.0f, m_fadeRequests[i].volDiff / 20.0f) - 1.0f;
 
+                    // The fade's progress comes first, on lines 484-485 of its own, and the DWARF has no local
+                    // for it: currentVol is reused (unconfirmed; armv7 can't tell, arm64 loads startVol after it)
+                    currentVol = (float)(m_currentTime - m_fadeRequests[i].timeRequested) /
+                                 (float)m_fadeRequests[i].duration;
                     m_fadeRequests[i].currentVol =
-                        m_fadeRequests[i].startVol +
-                        CMaths::Log10((float)(m_currentTime - m_fadeRequests[i].timeRequested) /
-                                          (float)m_fadeRequests[i].duration * LinearVolDiff +
-                                      1.0f) *
-                            20.0f;
+                        m_fadeRequests[i].startVol + CMaths::Log10(currentVol * LinearVolDiff + 1.0f) * 20.0f;
                     m_fadeRequests[i].oalSource->SetVolume(m_fadeRequests[i].currentVol);
                 }
             }

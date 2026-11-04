@@ -135,7 +135,7 @@ Bool8 CAEStaticChannel::SetAudioBuffer(OALBuffer *buffer, UInt16 SoundID, Int16 
 {
     UInt32 offset = 0, minSize;  // offset unused
 
-    if (SampleRate == 0)
+    if (!SampleRate)
         return false;
 
     if (oalSource)
