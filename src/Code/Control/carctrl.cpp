@@ -330,7 +330,13 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             // loop's first block (then the index*28 isn't folded differently in the two blocks and MachineCSE keeps one
             // pointer, as the original does). The DWARF contradicts this order: the original has an inlined
             // IsRegionLoaded record here (whose load survives) and no FindNodePointer record; the pointer arithmetic is
-            // on the NumNeighbours line. The real shape is unknown (CurrentNode = NewNode at the loop's end: 0.78).
+            // on the NumNeighbours line. The line table has no row for this assignment (the loop's first row, 427, is
+            // the region test) and a free line between the DistanceAlongRoad and aNodesFoundSoFar lines at the end, so
+            // the original most likely wrote `CurrentNode = NewNode;` there: with that and the region test first, arm64
+            // matches (2928 bytes, either order) but armv7 is 12 bytes long. SROA splits CurrentNode into i16
+            // region/index phis and the index stays a phi of lshrs; the original computes lshr(phi) after the test
+            // with no line (an InstCombine fold of a phi of lshrs leaves line 0, unconfirmed); this order gives that code
+            // with the lshr on this load's line (#819).
             pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
@@ -1578,10 +1584,12 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
     }
 }
 
-// FAKEMATCH: __builtin_expect on bAddOffset. Without it the stack arg bClearCarOrientation is loaded into the
-// bAddOffset-test block and kept in r10 (288 bytes); the original reloads it at the Teleport call. An IR sweep of !prof
-// weights shows it matches for any probability of skipping the add below 50% except exactly the default 37.5% (12:20 of
-// the zero heuristic), so the original most likely had a different block frequency there, from a source shape not found.
+// The trailer has a case of its own with its own CAutomobile call: the original's CAutomobile call has no line-table
+// row (a line-0 run from the switch's compares to its branch), which is what branch folding leaves when it merges two
+// identical call blocks, and the switch's four separate successors give register allocation the block frequencies
+// that reload bClearCarOrientation at the Teleport call (with CAR and TRAILER sharing one block it stays in r10 from
+// the bAddOffset test, 288 bytes). The rows put the bike call 7 lines below the switch and ClearSpaceForMissionEntity
+// 15: CAR, BIKE, TRAILER with a blank line between the cases and no default fits; CAR, TRAILER, BIKE compiles alike.
 void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, float NewZ, Bool8 bClearCarOrientation,
                                     Bool8 bAddOffset)
 {
@@ -1592,7 +1600,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
         NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     }
 
-    if (__builtin_expect(bAddOffset, TRUE))
+    if (bAddOffset)
     {
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
     }
@@ -1614,13 +1622,15 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
         switch (pVehicle->GetBaseVehicleType())
         {
         case VEHICLE_TYPE_CAR:
-        case VEHICLE_TYPE_TRAILER:
             ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
             break;
+
         case VEHICLE_TYPE_BIKE:
             ((CBike *)pVehicle)->PlaceOnRoadProperly();
             break;
-        default:
+
+        case VEHICLE_TYPE_TRAILER:
+            ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
             break;
         }
 
