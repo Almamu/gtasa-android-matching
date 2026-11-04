@@ -1905,19 +1905,16 @@ bool CTrain::IsNextStationAllowed(CTrain *pTrain)
 
 void CTrain::SkipToNextAllowedStation(CTrain *pTrain)
 {
-    float PosOnTrack;
-    CTrain *pEngine;
-    Int32 Station;
+    CTrain *pEngine = FindEngine(pTrain);
 
-    pEngine = FindEngine(pTrain);
-    PosOnTrack = pEngine->PositionOnTrack;
+    float PosOnTrack = pEngine->PositionOnTrack;
+    Int32 Station;
     while (true)
     {
-        eLevelName Level;
-
         FindNextStationPositionInDirection(pEngine->m_nTrainFlags.bDirection, PosOnTrack, &PosOnTrack, &Station);
-        Level = CTheZones::GetLevelFromPosition(&aStationCoors[Station]);
-        if (CStats::GetStatValue(181) + 1.0f >= Level)
+        eLevelName Level = CTheZones::GetLevelFromPosition(&aStationCoors[Station]);
+        // the level converted before the call (arm64's scvtf right after GetLevelFromPosition), as in IsNextStationAllowed
+        if (Level <= CStats::GetStatValue(181) + 1.0f)
             break;
     }
 
