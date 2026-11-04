@@ -733,20 +733,27 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
                             if (weaponType != WEAPONTYPE_UNARMED)
                             {
-                                if (MonetaryValue == 0)
+                                if (MonetaryValue != 0)
+                                {
+                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
+
+                                    if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
+                                        pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
+                                        pPlayerPed->GetPlayerData()->m_nChosenWeapon =
+                                            pPlayerPed->GetWeaponSlot(weaponType);
+                                }
+                                else
                                 {
                                     if (!bNoAmmo)
                                         pPlayerPed->GiveDelayedWeapon(weaponType, AmmoForWeapon_OnStreet[weaponType]);
                                     else
                                         pPlayerPed->GiveDelayedWeapon(weaponType, 0);
-                                }
-                                else
-                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
 
-                                if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
-                                    pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
-                                    pPlayerPed->GetPlayerData()->m_nChosenWeapon =
-                                        pPlayerPed->GetWeaponSlot(weaponType);
+                                    if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
+                                        pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
+                                        pPlayerPed->GetPlayerData()->m_nChosenWeapon =
+                                            pPlayerPed->GetWeaponSlot(weaponType);
+                                }
 
                                 AudioEngine.ReportFrontendAudioEvent(6, 0.0f, 1.0f);
                             }

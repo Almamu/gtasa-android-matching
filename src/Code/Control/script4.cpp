@@ -1646,22 +1646,23 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CTheScripts::bAddNextMessageToPreviousBriefs = TRUE;
         return 0;
     case 998:
-        if (CTheScripts::pActiveScripts)
+    {
+        if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
         {
-            if (!strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
-                return 0;
-            {
-                CWidgetHelpText *pHelpText =
-                    (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
+            return 0;
+        }
 
-                if (pHelpText && !strcmp(CTheScripts::pActiveScripts->ScriptName, "heist9"))
-                {
-                    if (pHelpText->IsStringQueued(TheText.Get("HM9_49")) ||
-                        pHelpText->IsStringQueued(TheText.Get("HM9_49X")))
-                        return 0;
-                }
+        if (CWidgetHelpText *pHelpText =
+                (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT))
+        {
+            if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "heist9"))
+            {
+                if (pHelpText->IsStringQueued(TheText.Get("HM9_49")) ||
+                    pHelpText->IsStringQueued(TheText.Get("HM9_49X")))
+                    return 0;
             }
         }
+    }
         CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
         return 0;
     case 999:

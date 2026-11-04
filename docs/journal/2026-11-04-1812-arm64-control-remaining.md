@@ -45,7 +45,7 @@ widens the counter), `carai` `UpdateCarAI` (a shared `TempAction = 0` tail place
 `pickups` `CPickup::Update` (52/33 instructions only on one side, around lines 842-860 and 1507-1516), `pathfind`
 (`RecordNodesInCircle` keeps the count in `w0`; `FindNodeCoorsForScript`, `FindNodeOrientationForCarPlacement`,
 `FindNodePairClosestToCoors` compute a node index with `lsr w`/`umaddl` where ours uses `lsr x`/`madd`, likely
-`pathfind.h`'s `CNodeAddress` accessors; `DoPathSearch`, `LoadPathFindData` (+132 bytes, probably a per-arch
+`pathfind.h`'s `CNodeAddress` accessors (corrected: the accessors are fine, those functions index `pNodes` directly where the DWARF lists no inlined accessor; `2026-11-04-1955-arm64-control-second-pass.md`); `DoPathSearch`, `LoadPathFindData` (+132 bytes, probably a per-arch
 block)), `carctrl` (14 functions).
 
 **Next:** the `CNodeAddress` index shape in `pathfind.h` (it touches carctrl and the car AI too: check every unit
