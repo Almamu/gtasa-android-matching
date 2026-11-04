@@ -19,9 +19,9 @@ void CGangs::SetWillAttackPlayerWithCops(ePedType pedType, bool b)
 
 bool CGangs::GetWillAttackPlayerWithCops(ePedType pedType)
 {
-    if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
-        return GangAttackWithCops[pedType - PEDTYPE_GANG1];
-    return false;
+    if (pedType < PEDTYPE_GANG1 || pedType > PEDTYPE_GANG10)
+        return false;
+    return GangAttackWithCops[pedType - PEDTYPE_GANG1];
 }
 
 CGangInfo::CGangInfo()
