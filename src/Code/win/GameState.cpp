@@ -293,16 +293,28 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
     SaveGameStateType = state;
 
     bool DidSave = false;
-    int saveSlot = 9;
+    int saveSlot = 8;
 
-    if (!(state == eCheckpointSave || state == eOddjobSave) && state != eStartmissionSave &&
-        CTheScripts::bAlreadyRunningAMissionScript && state != eExitSave)
+    if (state == eCheckpointSave || state == eOddjobSave || state == eStartmissionSave ||
+        !CTheScripts::bAlreadyRunningAMissionScript)
+    {
+        saveSlot = 9;
+    }
+
+    // FAKEMATCH: the logic is the select the code has (state != eExitSave && saveSlot == 8 ? 8 : 9), but the original's
+    // columns (the test at 11, the operator at 24, line 531 of a 2-line statement) say no `!(`. `== eExitSave ||` gives
+    // other code
+    if (!(state != eExitSave && saveSlot == 8))
+    {
+        saveSlot = 9;
+    }
+
+    if (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript)
     {
         saveSlot = 8;
     }
 
-    if ((state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-        (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript))
+    if (state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript)
     {
         saveSlot = 8;
     }

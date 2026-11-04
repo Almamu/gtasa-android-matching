@@ -115,26 +115,31 @@ GxtChar *CKeyArray::Search(const Char *pSearchKey, Bool8 *bFoundTheText)
 CKeyEntry *CKeyArray::BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer, Int16 StartIndex, Int16 EndIndex)
 {
     UInt16 MiddleIndex;
+    Int32 CompareResult;
 
-    while (StartIndex <= EndIndex)
+    if (StartIndex > EndIndex)
     {
-        MiddleIndex = (StartIndex + EndIndex) / 2;
-
-        if (pBuffer[MiddleIndex].TextHashKey == hash_key)
-        {
-            return &pBuffer[MiddleIndex];
-        }
-        else if (hash_key <= pBuffer[MiddleIndex].TextHashKey)
-        {
-            EndIndex = MiddleIndex - 1;
-        }
-        else
-        {
-            StartIndex = MiddleIndex + 1;
-        }
+        return NULL;
     }
 
-    return NULL;
+    MiddleIndex = (StartIndex + EndIndex) / 2;
+    CompareResult = pBuffer[MiddleIndex].TextHashKey - hash_key;
+
+    // Recursive (columns 55 and 67 of lines 378 and 386 are its arguments), and the found case leaves the chain: on
+    // arm64 its block then falls through into the shared return. The empty arm's spelling is a guess
+    if (CompareResult == 0)
+    {
+    }
+    else if (hash_key <= pBuffer[MiddleIndex].TextHashKey)
+    {
+        return BinarySearch(hash_key, pBuffer, StartIndex, MiddleIndex - 1);
+    }
+    else
+    {
+        return BinarySearch(hash_key, pBuffer, MiddleIndex + 1, EndIndex);
+    }
+
+    return &pBuffer[MiddleIndex];
 }
 
 bool8 CData::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)

@@ -110,14 +110,14 @@ RwMatrix *_rpSkinPrepareAtomicMatrixWorldSpace(RpAtomic *atomic, RpSkin *skin, R
 }
 
 #define BLENDPOINT(_out, _in, _m, _w, _op) \
-    (_out)->x _op((_m)->pos.x + ((_m)->right.x * (_in)->x + (_m)->up.x * (_in)->y + (_m)->at.x * (_in)->z)) * (_w); \
-    (_out)->y _op((_m)->pos.y + ((_m)->right.y * (_in)->x + (_m)->up.y * (_in)->y + (_m)->at.y * (_in)->z)) * (_w); \
-    (_out)->z _op((_m)->pos.z + ((_m)->right.z * (_in)->x + (_m)->up.z * (_in)->y + (_m)->at.z * (_in)->z)) * (_w)
+    (_out)->x _op((_m)->right.x *(_in)->x + (_m)->up.x * (_in)->y + (_m)->at.x * (_in)->z + (_m)->pos.x) * (_w); \
+    (_out)->y _op((_m)->right.y *(_in)->x + (_m)->up.y * (_in)->y + (_m)->at.y * (_in)->z + (_m)->pos.y) * (_w); \
+    (_out)->z _op((_m)->right.z *(_in)->x + (_m)->up.z * (_in)->y + (_m)->at.z * (_in)->z + (_m)->pos.z) * (_w)
 
 #define BLENDNORMAL(_out, _in, _m, _w, _op) \
-    (_out)->x _op(_w) * ((_m)->right.x * (_in)->x + (_m)->up.x * (_in)->y + (_m)->at.x * (_in)->z); \
-    (_out)->y _op(_w) * ((_m)->right.y * (_in)->x + (_m)->up.y * (_in)->y + (_m)->at.y * (_in)->z); \
-    (_out)->z _op(_w) * ((_m) -> right.z * (_in)->x + (_m)->up.z * (_in)->y + (_m)->at.z * (_in)->z)
+    (_out)->x _op((_m)->right.x *(_in)->x + (_m)->up.x * (_in)->y + (_m)->at.x * (_in)->z) * (_w); \
+    (_out)->y _op((_m)->right.y *(_in)->x + (_m)->up.y * (_in)->y + (_m)->at.y * (_in)->z) * (_w); \
+    (_out)->z _op((_m)->right.z *(_in)->x + (_m)->up.z * (_in)->y + (_m)->at.z * (_in)->z) * (_w)
 
 void _rpSkinGenericMatrixBlend(RwInt32 numVertices, const RwMatrixWeights *matrixWeightsMap,
                                const RwUInt32 *matrixIndexMap, const RwMatrix *matrixArray, RwUInt8 *vertices,
