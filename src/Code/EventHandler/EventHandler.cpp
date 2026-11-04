@@ -3,7 +3,7 @@
 //   ComputeAttractorResponse call, five lines after the previous case's call where the others are four apart);
 //   separate bodies give the machine block frequencies another rounding and swap the layout of the
 //   ComputeSpecialResponse and ComputeGotKnockedOverByCarResponse tail-call blocks.
-// - FAKEMATCH: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995).
+// - a stand-in: ComputeVehiclePotentialCollisionResponse's FakeRefGet, for a dead branch's body (issue #995).
 // - a guess, marked where it is: ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
 //   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md).
@@ -2623,14 +2623,15 @@ void CEventHandler::ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive, C
     }
 }
 
-// FAKEMATCH: the original's fDiveChance phi comes before the other three chances' (it reaches the loads of
+// A stand-in (#995). The original's fDiveChance phi comes before the other three chances' (it reaches the loads of
 // ComputeVehiclePotentialCollisionResponse's chance constants last, which decides the s0/s2 allocation of randNum and
 // |fForwardSpeed|; the fCentreWidth test after the chain makes them JumpThreading's phis, reversed): fDiveChance is
-// promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as
-// when its address is taken by a call in a branch that is only dead once bAchieveHeading is promoted (an out-of-line
-// call does it too). The dead `if (!bAchieveHeading)` accounts for the line table (the chance chain starts with an
-// `else if (` at 4151, after two lines that leave no code) and for bAchieveHeading itself (DWARF: const 1, used nowhere
-// else); what its body was is unknown, so this helper stands in for it (cleanup issue #995).
+// promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as when its address is taken by a call
+// in a branch that is only dead once bAchieveHeading is promoted. The dead `if (!bAchieveHeading)` accounts for the
+// line table (the chance chain starts with an `else if (` at 4151, after two lines that leave no code) and for
+// bAchieveHeading itself (DWARF: const 1, used nowhere else). What the body did can't be recovered: this inline
+// helper, an out-of-line call taking `float &` or `float *`, or `fDiveChance = Max(fDiveChance, ...)` through const
+// references all give the same code on armv7 and arm64 and the same DWARF; without a by-address use both builds differ.
 static inline float FakeRefGet(const float &f)
 {
     return f;
@@ -2658,7 +2659,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
         DotProduct(pVehicle->GetPosition() - m_pPed->GetPosition(), m_pPed->GetMatrix().GetForward()) > 0.0f;
 
     bool bAchieveHeading = true;  // the DWARF has it as a constant 1; only tested by the dead branch below
-    const float sEdgeClipDist = 0.25f;
+    static const float sEdgeClipDist = 0.25f;  // static: the DWARF has no location or constant for it
 
     CVector corners[4];
     CVector normals[4];
