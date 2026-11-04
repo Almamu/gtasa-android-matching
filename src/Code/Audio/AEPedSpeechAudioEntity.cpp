@@ -801,14 +801,16 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
             {
                 if (pMember->GetPedType() == PEDTYPE_GANG2)
                     bGangBanging = true;
-                // FAKEMATCH (#533): a single conditional expression preserves the loop and the original's
-                // one-line test shape, but the operator and voice ordering remain unconfirmed.
-                else if (pMember->m_PedSpeechAudioEntity.m_VoiceID == 26
-                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
-                         : pMember->m_PedSpeechAudioEntity.m_VoiceID == 37
-                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
-                             : pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
-                                   pMember->m_PedSpeechAudioEntity.m_PedType == 3)
+                // The voice pairs start on line 1292, column 7, in the original, and the first pair's `&&` is at
+                // column 66, which leaves 13 columns for its voice: a named voice the DWARF has no enumerator for.
+                // Only voice 26 first gives the original's code (armv7 and arm64); the other two pairs' order can't
+                // be told apart (their compares are on line 0 in both).
+                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
                     bGangBanging = true;
             }
         }
@@ -1995,6 +1997,11 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // the line of the second store it merged, the first bool after that memset: m_bPlayingSpeech = false on its own
     // line 3089 (1-tab indent, `=` at 19). Every order of the bools gives the same code; what's left is m_bFemale
     // (3098) stored before m_PedType (3096) (docs/symptoms/store-order-from-unchained-stores.md)
+    // Found (2026-11-04): the natural order (Int16 i declared at the top, the five bools from m_bPlayingSpeech, then
+    // m_PedType = 4, m_bFemale = false, b_Initialised = true) matches arm64 exactly, and this order doesn't. On armv7,
+    // that form's optimised IR gives the original once the 5-byte bool memset is replaced by `store i32 0` then
+    // `store i8 0` at its location (arm64 matches with the memset or byte-then-word stores, not word-then-byte). So the
+    // source order is the natural one, and the armv7 IR differs in how the bools reach the DAG: unknown how.
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;
