@@ -74,9 +74,9 @@ bool OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType)
 
 bool OS_GamepadButton(unsigned int padId, unsigned int buttonId)
 {
-    if (buttonId >= 32 || lastGamepadType[padId] == -1)
-        return false;
-    return (lastGamepadMask[padId] & (1 << buttonId)) != 0;
+    if (buttonId < 32 && lastGamepadType[padId] != -1)
+        return (lastGamepadMask[padId] & (1 << buttonId)) != 0;
+    return false;
 }
 
 float OS_GamepadAxis(unsigned int padId, unsigned int axisId)

@@ -345,9 +345,19 @@ void AND_OnSnapshotSelected(unsigned char *data, int numBytes)
     OS_MutexObtain(gameServiceMutex);
     if (s_isPendingSnapshotSelectedNotification)
         delete[] s_snapshotData.data;
-    s_snapshotData.success = data != NULL;
-    s_snapshotData.data = data;
-    s_snapshotData.dataLength = data ? numBytes : 0;
+
+    if (data)
+    {
+        s_snapshotData.success = true;
+        s_snapshotData.data = data;
+        s_snapshotData.dataLength = numBytes;
+    }
+    else
+    {
+        s_snapshotData.success = false;
+        s_snapshotData.data = NULL;
+        s_snapshotData.dataLength = 0;
+    }
     s_isPendingSnapshotSelectedNotification = true;
     OS_MutexRelease(gameServiceMutex);
 }
