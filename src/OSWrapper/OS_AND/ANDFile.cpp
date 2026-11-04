@@ -151,7 +151,12 @@ struct AndroidFile
             return NvFSeek(readFileHandle, subOffset + position, SEEK_SET) == 0 ? OSFE_NoError : OSFE_UnknownError;
         return NvFSeek(readFileHandle, position, SEEK_SET) == 0 ? OSFE_NoError : OSFE_UnknownError;
     }
-    OSFileError AsyncState() { return readBuffer ? OSFE_IOPending : OSFE_NoError; }
+    OSFileError AsyncState()
+    {
+        if (readBuffer)
+            return OSFE_IOPending;
+        return OSFE_NoError;
+    }
     OSFileError AsyncFlush()
     {
         AsyncFileLock();

@@ -57,30 +57,34 @@ const char *War_HttpPost(const char *url)
 {
     WarHttp_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring jurl = env->NewStringUTF(url);
-    jstring result = (jstring)env->CallObjectMethod(s_warHttp, s_warHttpPost, jurl);
-    env->DeleteLocalRef(jurl);
-    const char *chars = env->GetStringUTFChars(result, NULL);
-    char *ret = (char *)malloc(strlen(chars) + 1);
-    strcpy(ret, chars);
-    env->ReleaseStringUTFChars(result, chars);
+    jstring urlString = env->NewStringUTF(url);
+    jstring str = (jstring)env->CallObjectMethod(s_warHttp, s_warHttpPost, urlString);
+    env->DeleteLocalRef(urlString);
+    const char *stringData = env->GetStringUTFChars(str, NULL);
+    int len = strlen(stringData);
+    // an int length (the DWARF's local): malloc gets it sign-extended on arm64
+    char *buffer = (char *)malloc(len + 1);
+    strcpy(buffer, stringData);
+    env->ReleaseStringUTFChars(str, stringData);
     CHECK_JNI_EXCEPTION(env, 81)
-    return ret;
+    return buffer;
 }
 
 const char *War_HttpGet(const char *url)
 {
     WarHttp_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring jurl = env->NewStringUTF(url);
-    jstring result = (jstring)env->CallObjectMethod(s_warHttp, s_warHttpGet, jurl);
-    env->DeleteLocalRef(jurl);
-    const char *chars = env->GetStringUTFChars(result, NULL);
-    char *ret = (char *)malloc(strlen(chars) + 1);
-    strcpy(ret, chars);
-    env->ReleaseStringUTFChars(result, chars);
+    jstring urlString = env->NewStringUTF(url);
+    jstring str = (jstring)env->CallObjectMethod(s_warHttp, s_warHttpGet, urlString);
+    env->DeleteLocalRef(urlString);
+    const char *stringData = env->GetStringUTFChars(str, NULL);
+    int len = strlen(stringData);
+    // an int length (the DWARF's local): malloc gets it sign-extended on arm64
+    char *buffer = (char *)malloc(len + 1);
+    strcpy(buffer, stringData);
+    env->ReleaseStringUTFChars(str, stringData);
     CHECK_JNI_EXCEPTION(env, 103)
-    return ret;
+    return buffer;
 }
 
 unsigned int War_HttpGetData(const char *url, char **intoData)

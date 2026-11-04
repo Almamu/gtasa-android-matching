@@ -220,7 +220,7 @@ RwStream *RwStreamWrite(RwStream *stream, const void *buffer, RwUInt32 length)
     {
     case rwSTREAMFILE:
     case rwSTREAMFILENAME:
-        if (RwFwrite(buffer, 1, length, stream->Type.file.fpFile) != length)
+        if ((RwUInt32)RwFwrite(buffer, 1, length, stream->Type.file.fpFile) != length)  // a 32-bit compare on arm64
         {
             RWERROR((E_RW_WRITE));
             return NULL;
@@ -251,8 +251,8 @@ RwStream *RwStreamWrite(RwStream *stream, const void *buffer, RwUInt32 length)
                 return NULL;
             }
 
-            stream->Type.memory.nSize = newSize;
             stream->Type.memory.memBlock = newBlock;
+            stream->Type.memory.nSize = newSize;
         }
 
         memcpy(stream->Type.memory.memBlock + stream->Type.memory.position, buffer, length);

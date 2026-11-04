@@ -25,9 +25,13 @@ static rwResources *ResourcesInit(rwResources *res, RwUInt32 size)
 
 void *_rwResourcesOpen(void *instance, RwInt32 offset, RwInt32 size)
 {
+    RwUInt32 arenaSize;
+
     resourcesModule.globalsOffset = offset;
 
-    if (!ResourcesInit(&RWRESOURCESGLOBAL(res), RWSRCGLOBAL(resArenaInitSize)))
+    arenaSize = RWSRCGLOBAL(resArenaInitSize);
+
+    if (!ResourcesInit(&RWRESOURCESGLOBAL(res), arenaSize))
     {
         return NULL;
     }

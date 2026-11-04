@@ -25,8 +25,10 @@ static RsEventStatus HandlePadDown(RwInt32 *pPadID)
 
     for (ButtonNum = 0; ButtonNum < 16; ButtonNum++)
     {
-        JoyButtonPressed =
-            ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
+        if (ControlsManager.m_arrJoyButtonState[PadID][ButtonNum])
+            JoyButtonPressed = (eJOY_BUTTONS)(ButtonNum + 1);
+        else
+            JoyButtonPressed = NO_JOYBUTTONS;
 
         ControlsManager.UpdateJoyInConfigMenus_ButtonDown(JoyButtonPressed, PadID);
     }

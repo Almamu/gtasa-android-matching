@@ -121,8 +121,8 @@ static void *HAnimConstructor(void *object, RwInt32 offset, RwInt32 size)
 {
     RpHAnimFrameExtension *frameExt = FRAMEEXT(object);
 
-    frameExt->id = -1;
     frameExt->hierarchy = NULL;
+    frameExt->id = -1;
 
     return object;
 }
@@ -312,6 +312,13 @@ static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object,
             return NULL;
         }
 
+        // only in the arm64 build: its line table has this on line 723, between the read (716) and the allocation
+        // (729), which armv7's lacks (the stream holds armv7's size; arm64's frames are 8 bytes larger). Which macro
+        // the original tested is unconfirmed
+#if defined(__aarch64__)
+        maxInterpKeyFrameSize += 8;
+#endif
+
         pHierarchy = (RpHAnimHierarchy *)RwFreeListAlloc(RpHAnimAtomicGlobals.HAnimFreeList, 0);
         memset(pHierarchy, 0, sizeof(RpHAnimHierarchy));
 
@@ -487,9 +494,9 @@ RpHAnimHierarchy *RpHAnimHierarchyDestroy(RpHAnimHierarchy *hierarchy)
         RwFree(hierarchy->pNodeInfo);
     }
 
-    hierarchy->pNodeInfo = NULL;
     hierarchy->pMatrixArray = NULL;
     hierarchy->pMatrixArrayUnaligned = NULL;
+    hierarchy->pNodeInfo = NULL;
 
     RtAnimInterpolatorDestroy(hierarchy->currentAnim);
 
@@ -711,13 +718,12 @@ RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID)
 
     for (i = 0; i < hierarchy->numNodes; i++)
     {
-        if (pNodeInfo->nodeID == ID)
+        // indexed: arm64 widens i to 64 bits for the index
+        if (pNodeInfo[i].nodeID == ID)
         {
             result = i;
             break;
         }
-
-        pNodeInfo++;
     }
 
     return result;
