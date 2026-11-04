@@ -39,9 +39,10 @@ CLoadMonitor::~CLoadMonitor()
 
 void CLoadMonitor::BeginFrame()
 {
-    m_bInFrame = true;
     for (int32 t = 0; t < eNumLoadTypes; t++)
         m_iCyclesThisFrame[t] = 0;
+
+    m_bInFrame = true;
 }
 
 void CLoadMonitor::StartTimer(ELoadType type)
@@ -89,12 +90,11 @@ void CLoadMonitor::EndFrame()
 
     if (delta > 2000)
     {
-        m_LastTime = mstime;
         m_NumFramesThisSec = 0;
+        m_LastTime = mstime;
         return;
     }
-
-    if (delta < 1000)
+    else if (delta < 1000)
     {
         m_NumFramesThisSec++;
     }
@@ -122,19 +122,27 @@ void CLoadMonitor::EndFrame()
 
         m_eProcLevel = eProcLevelOk;
 
+        float average, val, normalized;
+
         for (t = 0; t < eNumLoadTypes; t++)
         {
-            float average = 0.0f, val, normalized;
-
             if (m_iMaxCycles[t])
             {
+                average = 0.0f;
                 for (int32 a = 0; a < 8; a++)
                     average += m_iCyclesHistory[t][a];
                 average /= 8.0f;
-                average = MIN(average, (float)m_iMaxCycles[t]);
-            }
 
-            m_fSmoothedValues[t] = average;
+                if (average > m_iMaxCycles[t])
+                    average = m_iMaxCycles[t];
+
+                m_fSmoothedValues[t] = average;
+            }
+            else
+            {
+                average = 0.0f;
+                m_fSmoothedValues[t] = 0.0f;
+            }
 
             val = average;
             if (t != eNumStreamingRequests && t != eMoveSpeed)

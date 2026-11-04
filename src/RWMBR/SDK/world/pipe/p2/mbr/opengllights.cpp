@@ -78,12 +78,11 @@ RwBool _rpOpenGLLightPluginAttach()
 
 RwBool _rwOpenGLLightsOpen()
 {
+    openglLightsMaxLights = 8;
     _rwOpenGLOpaqueBlack[0] = 0.0f;
     _rwOpenGLOpaqueBlack[1] = 0.0f;
     _rwOpenGLOpaqueBlack[2] = 0.0f;
     _rwOpenGLOpaqueBlack[3] = 1.0f;
-
-    openglLightsMaxLights = 8;
 
     openglOpaqueWhite[0] = 1.0f;
     openglOpaqueWhite[1] = 1.0f;
@@ -211,13 +210,14 @@ RwBool _rwOpenGLLightsGlobalLightsEnable(const RpLightFlag lightFlags)
     curDirLight = rwLinkListGetFirstLLLink(&world->directionalLightList);
     endDirLight = rwLinkListGetTerminator(&world->directionalLightList);
 
-    ClearLightApplied();
+    openglUseAmbientLight = FALSE;
 
     openglAmbientLight.red = 0.0f;
     openglAmbientLight.green = 0.0f;
     openglAmbientLight.blue = 0.0f;
     openglAmbientLight.alpha = 1.0f;
-    openglUseAmbientLight = FALSE;
+
+    ClearLightApplied();
 
     while (curDirLight != endDirLight)
     {
