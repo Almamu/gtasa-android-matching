@@ -104,7 +104,8 @@ CPlayerPed::CPlayerPed(int32 nPlayerInfoIndex, bool bForReplay)
         GetPlayerData()->m_GroupNeverFollow = false;
     }
 
-    m_nMaxHealth = m_nHealth = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_MAX_HEALTH);
+    m_nMaxHealth = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_MAX_HEALTH);
+    m_nHealth = m_nMaxHealth;
     m_nExtraMeleeCombo = 15;
     m_nExtraMeleeComboFlags = 15;
 
@@ -138,16 +139,15 @@ CPlayerPed::~CPlayerPed()
 
 void CPlayerPed::SetupPlayerPed(int32 nPlayerNum)
 {
-    CPlayerInfo *pPlayer = &CWorld::Players[nPlayerNum];
-    pPlayer->pPed = new CPlayerPed(nPlayerNum, false);
+    CWorld::Players[nPlayerNum].pPed = new CPlayerPed(nPlayerNum, false);
 
     if (nPlayerNum == 1)
-        pPlayer->pPed->SetPedType(PEDTYPE_PLAYER2);
+        CWorld::Players[nPlayerNum].pPed->SetPedType(PEDTYPE_PLAYER2);
 
-    pPlayer->pPed->SetOrientation(0.0f, 0.0f, 0.0f);
+    CWorld::Players[nPlayerNum].pPed->SetOrientation(0.0f, 0.0f, 0.0f);
 
-    CWorld::Add(pPlayer->pPed);
-    pPlayer->pPed->SetShootingAccuracy(100);
+    CWorld::Add(CWorld::Players[nPlayerNum].pPed);
+    CWorld::Players[nPlayerNum].pPed->SetShootingAccuracy(100);
     CWorld::Players[nPlayerNum].PlayerState = 0;
 }
 
@@ -2700,8 +2700,8 @@ CPed *CPlayerPed::FindPedToAttack()
     CVector CoorsPoint;
     CVector Point1 = FindPlayerCoors(-1);
     CVector Point2 = Point1 + TheCamera.m_cameraMatrix.GetForward() * 100.0f;
-    Point1.z = 0.0f;
     Point2.z = 0.0f;
+    Point1.z = 0.0f;
 
     while (i--)
     {
@@ -3231,8 +3231,8 @@ float CPlayerPed::ControlButtonSprint(eSprintType nSprintType)
 float CPlayerPed::GetButtonSprintResults(eSprintType nSprintType)
 {
     if (GetPlayerData()->m_fSprintControlCounter > PLAYER_SPRINT_THRESHOLD)
-        return 1.0f + CMaths::Max(GetPlayerData()->m_fSprintControlCounter / PLAYER_SPRINT_THRESHOLD - 1.0f, 0.0f) *
-                          PLAYER_SPRINT_SET[nSprintType].fResultMult;
+        return 1.0f + PLAYER_SPRINT_SET[nSprintType].fResultMult *
+                          CMaths::Max(GetPlayerData()->m_fSprintControlCounter / PLAYER_SPRINT_THRESHOLD - 1.0f, 0.0f);
     else if (GetPlayerData()->m_fSprintControlCounter > 0.0f)
         return 1.0f;
     return 0.0f;
