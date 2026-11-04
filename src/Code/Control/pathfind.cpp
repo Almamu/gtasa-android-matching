@@ -1887,15 +1887,18 @@ void CPathFind::MarkRoadsBetweenLevelsNodeAndNeighbours(Int32 Node)
 
 bool CPathFind::TestForPedTrafficLight(CNodeAddress Node1, CNodeAddress Node2)
 {
-    if (IsRegionLoaded(Node1) && IsRegionLoaded(Node2))
+    Int16 Neighbours;
+
+    if (!IsRegionLoaded(Node1) || !IsRegionLoaded(Node2))
+        return false;
+
+    for (Neighbours = 0; Neighbours < FindNodePointer(Node1)->NumberAdjNodes; Neighbours++)
     {
-        for (Int16 C = 0; C < FindNodePointer(Node1)->NumberAdjNodes; C++)
+        if (pAdjacentNodes[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] == Node2)
         {
-            if (pAdjacentNodes[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + C] == Node2)
-            {
-                return (pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + C] >> 1) &
-                       1;
-            }
+            return (pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] >>
+                    1) &
+                   1;
         }
     }
     return false;
@@ -1951,14 +1954,16 @@ bool CAutomobile::HasCarStoppedBecauseOfLight() const
 
 bool CPathFind::TestCrossesRoad(CNodeAddress Node1, CNodeAddress Node2)
 {
-    if (IsRegionLoaded(Node1) && IsRegionLoaded(Node2))
+    Int16 Neighbours;
+
+    if (!IsRegionLoaded(Node1) || !IsRegionLoaded(Node2))
+        return false;
+
+    for (Neighbours = 0; Neighbours < FindNodePointer(Node1)->NumberAdjNodes; Neighbours++)
     {
-        for (Int16 C = 0; C < FindNodePointer(Node1)->NumberAdjNodes; C++)
+        if (pAdjacentNodes[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] == Node2)
         {
-            if (pAdjacentNodes[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + C] == Node2)
-            {
-                return pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + C] & 1;
-            }
+            return pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] & 1;
         }
     }
     return false;
@@ -2771,24 +2776,23 @@ CNodeAddress CPathFind::ReturnInteriorNodeIndex(UInt32 ID, Int32 Index)
 
 CLinkAddress CPathFind::FindLinkBetweenNodes(CNodeAddress Node1, CNodeAddress Node2)
 {
-    if (IsRegionLoaded(Node1))
-    {
-        if (IsRegionLoaded(Node2))
-        {
-            Int32 C = 0;
-            while (
-                ThePaths.pAdjacentNodes[Node1.GetRegion()][ThePaths.FindNodePointer(Node1)->IndexAdjacentNodes + C] !=
-                Node2)
-            {
-                C++;
-            }
+    CLinkAddress ReturnVal;
 
-            return ThePaths.pAdjacentLinks[Node1.GetRegion()][ThePaths.FindNodePointer(Node1)->IndexAdjacentNodes + C];
-        }
+    if (!IsRegionLoaded(Node1))
+        return ReturnVal;
+    if (!IsRegionLoaded(Node2))
+        return ReturnVal;
+
+    Int32 Link = 0;
+    while (ThePaths.pAdjacentNodes[Node1.GetRegion()][ThePaths.FindNodePointer(Node1)->IndexAdjacentNodes + Link] !=
+           Node2)
+    {
+        Link++;
     }
 
-    CLinkAddress Empty;
-    return Empty;
+    ReturnVal = ThePaths.pAdjacentLinks[Node1.GetRegion()][ThePaths.FindNodePointer(Node1)->IndexAdjacentNodes + Link];
+
+    return ReturnVal;
 }
 
 CVector CPathFind::FindParkingNodeInArea(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ)

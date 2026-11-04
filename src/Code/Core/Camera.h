@@ -849,7 +849,7 @@ public:
     void VectorTrackLinear(CVector *pTo, CVector *pFrom, float time, bool bSetSmoothEnds);
     void ProcessVectorTrackLinear();
     void ProcessVectorTrackLinear(float t);
-    bool IsCamTrackScriptRunning() { return m_vectorTrackEndTime >= CTimer::GetTimeInMilliseconds(); }
+    bool IsCamTrackScriptRunning() { return (CTimer::GetTimeInMilliseconds() <= m_vectorTrackEndTime); }
     void AddShake(float durationMs, float scaleShake, float twitchFreq, float twitchScale, float dummy);
     void AddShakeSimple(float durationMs, int32 shakeCamId, float degreeOfShake);
     void ProcessShake();
@@ -862,7 +862,7 @@ public:
     void VectorMoveLinear(CVector *pTo, CVector *pFrom, float time, bool bSetSmoothEnds);
     void ProcessVectorMoveLinear();
     void ProcessVectorMoveLinear(float t);
-    bool IsCamMoveScriptRunning() { return m_vectorMoveEndTime >= CTimer::GetTimeInMilliseconds(); }
+    bool IsCamMoveScriptRunning() { return (CTimer::GetTimeInMilliseconds() <= m_vectorMoveEndTime); }
     void PersistLookAt(bool bSet) { m_bPersistCamLookAt = bSet; }
     void PersistPosition(bool bSet) { m_bPersistCamPos = bSet; }
     void PersistFOV(bool bSet) { m_bPersistFOV = bSet; }

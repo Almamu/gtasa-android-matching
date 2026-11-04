@@ -823,10 +823,10 @@ void CGameLogic::PassTime(UInt32 GameMinutes)
     while (Hours >= 24)
     {
         Hours -= 24;
-        CStats::IncrementStat(134, 1.0f);
         Days++;
         if (Days > 7)
             Days = 1;
+        CStats::IncrementStat(134, 1.0f);
     }
 
     CClock::SetGameClock(Hours, Minutes, Days);
@@ -841,8 +841,8 @@ void CGameLogic::SetUpSkip(CVector DestCoors, float DestOrientation, bool bAfter
     SkipState = bAfterMission ? 4 : 1;
     SkipDestination = DestCoors;
     SkipDestinationOrientation = DestOrientation;
-    SkipVehicle = pSpecificVehicle;
     SkipTimer = CTimer::GetTimeInMilliseconds();
+    SkipVehicle = pSpecificVehicle;
     if (pSpecificVehicle)
         pSpecificVehicle->RegisterReference((CEntity **)&SkipVehicle);
     SkipToBeFinishedByScript = bScriptToFinish;

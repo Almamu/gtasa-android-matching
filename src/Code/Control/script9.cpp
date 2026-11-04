@@ -250,7 +250,7 @@ void CTheScripts::RemoveScriptSearchLight(int32 ScriptSearchLightIndex)
 
 Bool8 CTheScripts::IsPointWithinSearchLight(CVector &Position, Int32 ActualSearchlightIndex)
 {
-    CVector ForwardEllipseUnitVector, SideEllipseUnitVector;
+    CVector ForwardEllipseUnitVector, SideEllipseUnitVector, vecCentreOfEllipseToPoint;
     float fLengthOfForwardVector, fLengthOfSideVector;
     float ComponentOfVectorAlongForward, ComponentOfVectorAlongSide;
 
@@ -262,13 +262,12 @@ Bool8 CTheScripts::IsPointWithinSearchLight(CVector &Position, Int32 ActualSearc
     fLengthOfForwardVector = ForwardEllipseUnitVector.NormaliseAndMag();
     fLengthOfSideVector = SideEllipseUnitVector.NormaliseAndMag();
 
-    ComponentOfVectorAlongForward =
-        DotProduct(Position - ScriptSearchLightArray[ActualSearchlightIndex].vecEllipseCentre,
-                   ForwardEllipseUnitVector) /
-        fLengthOfForwardVector;
-    ComponentOfVectorAlongSide =
-        DotProduct(Position - ScriptSearchLightArray[ActualSearchlightIndex].vecEllipseCentre, SideEllipseUnitVector) /
-        fLengthOfSideVector;
+    vecCentreOfEllipseToPoint = Position - ScriptSearchLightArray[ActualSearchlightIndex].vecEllipseCentre;
+    ComponentOfVectorAlongForward = DotProduct(vecCentreOfEllipseToPoint, ForwardEllipseUnitVector);
+    ComponentOfVectorAlongSide = DotProduct(vecCentreOfEllipseToPoint, SideEllipseUnitVector);
+
+    ComponentOfVectorAlongForward /= fLengthOfForwardVector;
+    ComponentOfVectorAlongSide /= fLengthOfSideVector;
 
     if (ComponentOfVectorAlongForward * ComponentOfVectorAlongForward +
             ComponentOfVectorAlongSide * ComponentOfVectorAlongSide <=
@@ -1874,9 +1873,10 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         {
             if (pVehicle->pPassengers[loop])
             {
-                // the DWARF has the random range as -250..250; the (loop + 1) * 500 it's added to is a guess
-                const int iDelay = CGeneral::GetRandomNumberInRange(-250, 250);
-                pTask = new CTaskComplexLeaveAnyCar((loop + 1) * 500 + iDelay, true, false);
+                // the DWARF has the random range as -250..250; arm64 adds it to (loop + 1) * 500 before the task is
+                // allocated, so the sum is iDelay's initialiser (the factor is a guess)
+                const int iDelay = (loop + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                pTask = new CTaskComplexLeaveAnyCar(iDelay, true, false);
                 const int iPedID = CPools::GetPedPool().GetIndex(pVehicle->pPassengers[loop]);
                 GivePedScriptedTask(iPedID, pTask, 1675);
             }
@@ -2186,7 +2186,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         float CharSpeed;
 
-        CharSpeed = (pVehicle ? (CPhysical *)pVehicle : (CPhysical *)pPed)->m_vecMoveSpeed.Magnitude();
+        CharSpeed = (pVehicle == NULL ? (CPhysical *)pPed : (CPhysical *)pVehicle)->m_vecMoveSpeed.Magnitude();
 
         CharSpeed *= 50.0f;
 
@@ -2385,7 +2385,9 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iVehicleID = ScriptParams[1];
 
-        pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
+        pVehicle = NULL;
+        if (iVehicleID >= 0)
+            pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
 
         const float fCruiseSpeed = *(float *)&ScriptParams[2];
 
@@ -2495,7 +2497,9 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         const float TargetRadius = *(float *)&ScriptParams[5];
         const float SlowDistance = *(float *)&ScriptParams[6];
         const int iOtherPedID = ScriptParams[7];
-        pSecondPed = CPools::GetPedPool().GetAt(iOtherPedID);
+        pSecondPed = NULL;
+        if (iOtherPedID >= 0)
+            pSecondPed = CPools::GetPedPool().GetAt(iOtherPedID);
 
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];

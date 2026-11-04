@@ -2,6 +2,7 @@
 #include "Building.h"
 #include "../Collision/ColAccel.h"
 #include "../Control/script.h"
+#include "../Core/Arch64Serialize.h"
 #include "../Core/Camera.h"
 #include "../Core/Dummy.h"
 #include "../Core/Entity.h"
@@ -92,6 +93,7 @@ int32 CIplStore::AddIplSlot(const char *pName)
     IplDef *pIplDef = ms_pPool->New();
 
     pIplDef->required = false;
+    pIplDef->bb.Init();
     pIplDef->firstBuilding = 32767;
     pIplDef->lastBuilding = -32768;
     pIplDef->firstDummy = 32767;
@@ -100,7 +102,6 @@ int32 CIplStore::AddIplSlot(const char *pName)
     pIplDef->interior = false;
     pIplDef->loaded = false;
     pIplDef->largeIpl = false;
-    pIplDef->bb = CRect();
     strcpy(pIplDef->name, pName);
     pIplDef->ignore = true;
     pIplDef->ignoreWhenDeleted = false;
@@ -175,11 +176,32 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 
     if (strncmp((char *)pData, "bnry", 4) == 0)
     {
+#if defined(__aarch64__)
+        // The file stores the offsets as 32-bit values: widen them into a header of pointers (arm64 DWARF and line
+        // table, lines 298-312 and 355)
+        CIPLFileBinaryHeaderSerialize *p_HeaderSerialize = (CIPLFileBinaryHeaderSerialize *)(pData + 4);
+        CIPLFileBinaryHeader *p_Header = (CIPLFileBinaryHeader *)malloc(sizeof(CIPLFileBinaryHeader));
+        memcpy(p_Header, p_HeaderSerialize, 12 * sizeof(int16));
+        p_Header->pObjectInstances = (CFileObjectInstance *)(u_native)p_HeaderSerialize->pObjectInstances;
+        p_Header->pMultiBuildings = (void *)(u_native)p_HeaderSerialize->pMultiBuildings;
+        p_Header->pZones = (void *)(u_native)p_HeaderSerialize->pZones;
+        p_Header->pCullZones = (void *)(u_native)p_HeaderSerialize->pCullZones;
+        p_Header->pOcclusionVolumes = (void *)(u_native)p_HeaderSerialize->pOcclusionVolumes;
+        p_Header->pEntryExits = (void *)(u_native)p_HeaderSerialize->pEntryExits;
+        p_Header->pGarages = (void *)(u_native)p_HeaderSerialize->pGarages;
+        p_Header->pPickups = (void *)(u_native)p_HeaderSerialize->pPickups;
+        p_Header->pCarGenerators = (CFileCarGenerator *)(u_native)p_HeaderSerialize->pCarGenerators;
+        p_Header->pStuntJumps = (void *)(u_native)p_HeaderSerialize->pStuntJumps;
+        p_Header->pTimeCyclesMods = (void *)(u_native)p_HeaderSerialize->pTimeCyclesMods;
+        p_Header->pPaths = (void *)(u_native)p_HeaderSerialize->pPaths;
+#else
         CIPLFileBinaryHeader *p_Header = (CIPLFileBinaryHeader *)(pData + 4);
+#endif
 
         if (p_Header->iNumObjectInstance > 0)
         {
-            p_Header->pObjectInstances = (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+            p_Header->pObjectInstances =
+                (CFileObjectInstance *)((u_native)pData + (u_native)p_Header->pObjectInstances);
 
             for (UInt32 i = 0; i < p_Header->iNumObjectInstance; i++)
             {
@@ -204,11 +226,15 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 
         if (p_Header->iNumCarGenerator > 0)
         {
-            p_Header->pCarGenerators = (CFileCarGenerator *)(pData + (u_native)p_Header->pCarGenerators);
+            p_Header->pCarGenerators = (CFileCarGenerator *)((u_native)pData + (u_native)p_Header->pCarGenerators);
 
             for (UInt32 i = 0; i < p_Header->iNumCarGenerator; i++)
                 CFileLoader::LoadCarGenerator(&p_Header->pCarGenerators[i], index);
         }
+
+#if defined(__aarch64__)
+        free(p_Header);
+#endif
     }
     else
     {
@@ -275,7 +301,8 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size)
 
         if (p_Header->iNumObjectInstance > 0)
         {
-            p_Header->pObjectInstances = (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+            p_Header->pObjectInstances =
+                (CFileObjectInstance *)((u_native)pData + (u_native)p_Header->pObjectInstances);
 
             for (UInt32 i = 0; i < p_Header->iNumObjectInstance; i++)
             {

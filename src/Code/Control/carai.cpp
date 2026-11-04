@@ -1226,8 +1226,8 @@ void CCarAI::TellCarToRamOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicl
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_RAMCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
 }
 
 void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle)
@@ -1238,8 +1238,8 @@ void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehi
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
 }
 
 void CCarAI::TellCarToFollowOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle, float FollowDistance)
@@ -1250,8 +1250,8 @@ void CCarAI::TellCarToFollowOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVeh
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_FOLLOWCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->AutoPilot.FollowCarDistance = FollowDistance;
 }
 
@@ -1287,6 +1287,10 @@ Int8 CCarAI::FindPoliceBoatMissionForWantedLevel()
 {
     switch (FindPlayerWanted(-1)->m_WantedLevel)
     {
+    default:
+        if (FindPlayerVehicle(-1, false))
+            return 4;
+        return 64;
     case WANTED_LEVEL2:
     case WANTED_LEVEL3:
     case WANTED_LEVEL4:
@@ -1294,10 +1298,6 @@ Int8 CCarAI::FindPoliceBoatMissionForWantedLevel()
     case WANTED_LEVEL6:
         if (FindPlayerVehicle(-1, false))
             return 21;
-        return 64;
-    default:
-        if (FindPlayerVehicle(-1, false))
-            return 4;
         return 64;
     }
 }
