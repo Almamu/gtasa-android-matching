@@ -56,8 +56,10 @@ OSArray<Type>::OSArray(const OSArray<Type> &other)
     numEntries = 0;
     dataPtr = NULL;
     Reserve(other.numEntries);
+    // other[i]: the DWARF has operator[] const inlined here (line 30); it gives arm64's loop (MobileMenu's
+    // OSArray<int> copy)
     for (unsigned int i = 0; i < other.numEntries; i++)
-        Add(other.dataPtr[i]);
+        Add(other[i]);
 }
 
 template <typename Type>
