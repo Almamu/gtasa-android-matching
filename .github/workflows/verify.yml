@@ -1,13 +1,13 @@
 # Check a pull request's decompiled units against the original and report the result on it as the "verify / match"
 # commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). pull_request_target uses the
-# base branch's workflow, so this trusted copy runs on the self-hosted runner. It takes only src/, wip/ and
-# config/nonmatching.csv from the pull request, as data (tools/ci-pr-files.sh). Nothing from the pull request's
+# base branch's workflow, so this trusted copy runs on the self-hosted runner. It takes only src/, wip/,
+# config/nonmatching.csv and config/nonmatching-arm64.csv from the pull request, as data (tools/ci-pr-files.sh). Nothing from the pull request's
 # workflow or scripts runs here, and the order keeps its files away from what's worth protecting:
 #
-#   1. main's Makefile compiles the pull request's src/ while the runner has no original and no secrets, and the
+#   1. main's Makefile compiles the pull request's src/, for both architectures, while the runner has no original and no secrets, and the
 #      checkout's token is gone (the compiler only reads the sources)
 #   2. only then are the original's libraries fetched, and main's Makefile links the compiled objects with its pieces
-#      and compares (nothing is compiled any more)
+#      and compares, armv7 and arm64 (nothing is compiled any more)
 #
 # pull_request_target only uses the copy of this file on the base branch: changes to it take effect once merged.
 name: verify
@@ -76,8 +76,10 @@ jobs:
       - name: Compile
         run: |
           nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" compile'
-          find build/cc -name '*.d' -delete
-          nix-shell nix/ci-shell.nix --run 'make -q compile' || { echo "::error::compiling isn't finished"; exit 1; }
+          nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" compile ARCH=arm64'
+          find build/cc build/arm64/cc -name '*.d' -delete
+          nix-shell nix/ci-shell.nix --run 'make -q compile && make -q compile ARCH=arm64' ||
+            { echo "::error::compiling isn't finished"; exit 1; }
 
       - name: Fetch the original's libraries
         env:
@@ -86,14 +88,19 @@ jobs:
           APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
         run: |
           if [ -z "$APK_URL" ]; then echo "::error::the APK_URL, APK_USER and APK_PASSWORD secrets aren't set"; exit 1; fi
-          mkdir -p build lib/armeabi-v7a
+          mkdir -p build lib/armeabi-v7a lib/arm64-v8a
           curl -fsSL --retry 3 -u "$APK_USER:$APK_PASSWORD" -o build/game.apk "$APK_URL"
           nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a"
+          nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/arm64-v8a/*.so' -d lib/arm64-v8a"
           rm build/game.apk
 
       # the objects are up to date (checked above), so this only splits the original, grafts, links and compares
       - name: Link and compare
         run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
+
+      # the units config/nonmatching-arm64.csv doesn't list, linked from source: a change that breaks one fails here
+      - name: Link and compare arm64
+        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" ARCH=arm64'
 
       # did the pull request cost wip/ drafts it didn't touch their matches (a header change)? Against main's last
       # successful build: build.yml's wip_matching artifact holds its build/wip-matching.csv and wip/

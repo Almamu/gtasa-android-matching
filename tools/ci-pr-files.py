@@ -13,6 +13,7 @@ from pathlib import Path
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9_. /-]+$")
 SAFE_MODES = {"100644", "100755"}
+ARM64_LIST = "config/nonmatching-arm64.csv"  # optional: a branch from before it keeps main's
 
 
 def fail(message):
@@ -58,7 +59,7 @@ def main():
             has_wip = True
         if path in {"src", "wip", "config"} and kind != "tree":
             fail(f"PR source has an unsupported top-level entry: {path!r} ({mode} {kind})")
-        if not (path.startswith("src/") or path.startswith("wip/") or path == "config/nonmatching.csv"):
+        if not (path.startswith("src/") or path.startswith("wip/") or path in ("config/nonmatching.csv", ARM64_LIST)):
             continue
         if kind == "tree":
             continue
@@ -94,6 +95,8 @@ def main():
             for name in files:
                 actual.add((Path(current) / name).relative_to(checkout).as_posix())
     actual.add("config/nonmatching.csv")
+    if (checkout / ARM64_LIST).exists() or (checkout / ARM64_LIST).is_symlink():
+        actual.add(ARM64_LIST)
     if actual != set(selected):
         fail("PR checkout contents do not match the validated GitHub commit tree")
 
@@ -117,6 +120,8 @@ def main():
         shutil.copytree(checkout / "wip", "wip", symlinks=False)
     Path("config").mkdir(exist_ok=True)
     shutil.copyfile(checkout / "config/nonmatching.csv", "config/nonmatching.csv")
+    if ARM64_LIST in selected:
+        shutil.copyfile(checkout / ARM64_LIST, ARM64_LIST)
     print(f"copied {len(selected)} validated PR entries from {sha}")
 
 
