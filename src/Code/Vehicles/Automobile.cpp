@@ -1264,9 +1264,9 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRat
     matrix.Translate(posn);
     matrix.UpdateRW();
 
-    // FAKEMATCH: the original lays HideAllComps and ShowAllComps out right after OpenDoor (functions are emitted in
-    // order of first reference), so OpenDoor calls them (they're empty, so the calls leave no code); where in the
-    // body is unknown
+    // The original lays HideAllComps and ShowAllComps out right after OpenDoor on armv7 and arm64 alike (functions are
+    // emitted in order of first reference), so OpenDoor calls them; they're empty, so the calls leave no code. Where
+    // in the body is undecidable: calls at the start or the end give the same code and line table on both builds
     HideAllComps();
     ShowAllComps();
 }
@@ -1866,7 +1866,10 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 // FAKEMATCH: the pEnt test must not be the same compare as line 3215's "&& pEnt", or jump threading
                 // copies 3215's FindPlayerVehicle call into the pEnt == NULL path; "pEnt && pDriver" does that, and
                 // "pDriver && pEnt" also matches but puts pDriver first, against the columns (pEnt 9, pDriver 15).
-                // The original's form is unknown
+                // "pEnt && pDriver" gives the whole function with -mllvm -jump-threading-threshold=5: 3215's block
+                // costs exactly the threshold (call 4, icmp 1, and 1), so the original's must have cost 7 at that
+                // point (as this form's separate icmp does) or its edge carried no known pEnt. The original's form is
+                // unknown
                 if (!(pEnt == NULL || pDriver == NULL))
                 {
                     if (pEnt->GetIsTypeVehicle())
@@ -5681,7 +5684,9 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         // branch compare. GetIsHandbrakeOn() keeps the test a call result until inlining, and GetSteerAngle() reads
         // m_fSteerAngle through CVehicle, as SetSteerAngle() stored it, so EarlyCSE forwards it and the arms can be
         // speculated by the SimplifyCFG that runs right after inlining, before instcombine. Either one alone, the
-        // bitfield read directly, a ternary, an inverted if, "== true" or "!= 0" keep the inverted (icmp eq) select
+        // bitfield read directly, a ternary, an inverted if, "== true" or "!= 0" keep the inverted (icmp eq) select.
+        // arm64 can't tell: all four getter/direct combinations give the same arm64 code (its own difference is
+        // elsewhere, around IsPlayerAllowedToGoInThisDirection)
         if (GetIsHandbrakeOn())
         {
             Set2ndSteerAngle(Get2ndSteerAngle() * HB_REARSTEER_RETURN_FRAC +
@@ -6511,7 +6516,9 @@ void CPed::DeadPedMakesTyresBloody()
 // variable. Separate locals reproduce that exactly; declared before pCar/pBike in this reverse order they match
 // byte for byte (other orders: same size, ratio 0.94-0.995). No natural shape found: moving the allocas out of
 // SROA's reach (GVN load PRE), the type test as if/else-if chains, continue forms, while loops and the switch as an
-// if chain all give one copy. pEntity is declared but never assigned: the original has no location for it, and
+// if chain all give one copy. arm64 has the copies too: a single pCar/pBike is 1336 bytes there against the
+// original's 1492 (this form is 1492, with the copies in another register order). pEntity is declared but never
+// assigned: the original has no location for it, and
 // pVehicle takes the node's pointer directly.
 void CPed::MakeTyresMuddySectorList(CPtrList &list)
 {

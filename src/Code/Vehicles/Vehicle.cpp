@@ -5775,7 +5775,8 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
                 // delta_ms > 1500) { ...; return pTarget; }`, but that puts the success block right after the compare
                 // at ISel, which inverts `ugt 1500` in the DAG and canonicalises it to `cmp 1501; blo`. The original
                 // branched `bhi` to the success block (reversed to `bls` by block placement), so its fail block came
-                // first; only this early-return form does that.
+                // first; only this early-return form does that. Confirmed in the IR: the positive form's optimised IR
+                // with its fail block moved before the success block gives the original's bytes.
                 if (!pTarget || pTarget != plane->m_pLastMissileTarget || delta_ms <= 1500)
                 {
                     iFireOrdnance = ORDNANCE_TYPE_PRIMARY;
