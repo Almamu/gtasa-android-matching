@@ -687,9 +687,7 @@ void CCam::Process()
         KeepTrackOfTheSpeed(Source, m_cvecTargetCoorsForFudgeInter, Up, m_fTrueAlpha, m_fTrueBeta, FOV);
     }
 
-    LookingBehind = false;
-    LookingLeft = false;
-    LookingRight = false;
+    LookingBehind = LookingLeft = LookingRight = false;
     SourceBeforeLookBehind = Source;
 
     if (this == &TheCamera.Cams[TheCamera.ActiveCam])
@@ -12362,22 +12360,23 @@ void CCamera::CameraVehicleModeSpecialCases(CVehicle *pVehicle)
 {
     static float SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES = 0.2f;
 
-    float speedSqr = pVehicle->GetMoveSpeed().MagnitudeSqr();
+    float speedSqr = pVehicle->m_vecMoveSpeed.MagnitudeSqr();
 
     // every store is merged from both arms (line 0 in LookBehind's inlined copy, the if's line here); this order of
     // the arms' statements is the one that puts the Peds and Objects stores in the original's order both here and in
-    // the inlined copies (the line count, 16620-16636, fits four statements per arm)
+    // the inlined copies (the line count, 16620-16636, fits four statements per arm). relVelCamCollisionVehiclesSqr
+    // comes first: arm64 loads its GOT entry before bCamCollideWithVehicles' (here, LookBehind and LookRight)
     if (speedSqr > SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES * SPEED_FOR_CAMERA_TO_IGNORE_VECHICLES)
     {
-        CCollision::bCamCollideWithVehicles = true;
         CCollision::relVelCamCollisionVehiclesSqr = 1.0f * 1.0f;
+        CCollision::bCamCollideWithVehicles = true;
         CCollision::bCamCollideWithPeds = false;
         CCollision::bCamCollideWithObjects = false;
     }
     else
     {
-        CCollision::bCamCollideWithVehicles = true;
         CCollision::relVelCamCollisionVehiclesSqr = 0.1f * 0.1f;
+        CCollision::bCamCollideWithVehicles = true;
         CCollision::bCamCollideWithPeds = true;
         CCollision::bCamCollideWithObjects = true;
     }
@@ -13562,7 +13561,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
     {
         static float startFOV = 70.0f;
         float tToZoom = CLAMP(t / timeToZoomInAtStart, 0.0f, 1.0f) * 180.0f;
-        newFOV = startFOV + (newFOV - startFOV) * ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f);
+        newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
     }
 
     if (IsTimeToExitThisDWCineyCamMode(camId + 20, &src, &dst, t, false))
@@ -13886,7 +13885,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
             float tToZoom = t / timeToZoomInAtStart < 0.0f
                                 ? 0.0f
                                 : (t / timeToZoomInAtStart > 1.0f ? 180.0f : t / timeToZoomInAtStart * 180.0f);
-            newFOV = startFOV + (newFOV - startFOV) * ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f);
+            newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
         }
     }
 
