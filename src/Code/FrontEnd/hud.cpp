@@ -167,6 +167,8 @@ void CHud::ReInitialise()
 
 void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
 {
+    Int32 Counter, Counter2;
+
     m_ZoneNameTimer = 0;
     m_pZoneName = NULL;
     m_ZoneState = 0;
@@ -179,19 +181,23 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
     m_VehicleFadeTimer = 0;
     m_VehicleState = 0;
 
-    memset(m_Message, 0, sizeof(m_Message));
+    for (Counter = 0; Counter < 400; Counter++)
+        m_Message[Counter] = 0;
 
-    for (int i = 0; i < 8; i++)
+    for (Counter = 0; Counter < 8; Counter++)
     {
-        if (BigMessageInUse[i] == 0.0f && (!bIgnoreMissionTitle || (i != 1 && i != 4)))
-            memset(m_BigMessage[i], 0, sizeof(m_BigMessage[i]));
+        if (BigMessageInUse[Counter] == 0.0f && (!bIgnoreMissionTitle || (Counter != 1 && Counter != 4)))
+        {
+            for (Counter2 = 0; Counter2 < 128; Counter2++)
+                m_BigMessage[Counter][Counter2] = 0;
+        }
     }
 }
 
 float CHud::GetYPosBasedOnHealth(uint8 player, float initial_pos, int8 adjuster)
 {
     if (CWorld::Players[player].MaxHealth <= 100)
-        initial_pos -= RsGlobal.screenHeight / 448.0f * adjuster;
+        initial_pos -= adjuster * (RsGlobal.screenHeight / 448.0f);
 
     return initial_pos;
 }
@@ -365,8 +371,8 @@ void CHud::DrawCrossHairs()
         if (bExtraCrossHairMode && (CameraMode == CCam::MODE_AIMWEAPON || CameraMode == CCam::MODE_AIMWEAPON_FROMCAR ||
                                     CameraMode == CCam::MODE_AIMWEAPON_ATTACHED))
         {
-            float f3rdPersonAimX = CCamera::m_f3rdPersonCHairMultX * RsGlobal.screenWidth;
-            float f3rdPersonAimY = CCamera::m_f3rdPersonCHairMultY * RsGlobal.screenHeight;
+            float f3rdPersonAimX = RsGlobal.screenWidth * CCamera::m_f3rdPersonCHairMultX;
+            float f3rdPersonAimY = RsGlobal.screenHeight * CCamera::m_f3rdPersonCHairMultY;
             float fScopeSizeMult = pPlayerPed->GetWeaponRadiusOnScreen();
 
             if (fScopeSizeMult == 0.2f)
