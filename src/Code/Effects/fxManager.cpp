@@ -116,13 +116,14 @@ void FxManager_c::CalcFrustumInfo(RwCamera *camPtr)
     float farPlane = camPtr->farPlane;
     float dw = farPlane * CMaths::Sqrt(dy * dy + 1.0f);
 
-    float alpha = CMaths::ATan2(dy, 1.0f) * (180.0f / 3.14159f);
-    float beta = 180.0f - 2.0f * alpha;
+    float beta = CMaths::ATan2(dy, 1.0f);
+    beta = beta * (180.0f / 3.14159f);
+    float alpha = 180.0f - 2.0f * beta;
 
-    float sb = beta * (3.14159f / 180.0f);
-    float sa = alpha * (3.14159f / 180.0f);
+    float sa = CMaths::Sin(alpha * (3.14159f / 180.0f));
+    float sb = CMaths::Sin(beta * (3.14159f / 180.0f));
 
-    float x = dw / CMaths::Sin(sb) * CMaths::Sin(sa);
+    float x = dw / sa * sb;
 
     RwV3d c;
     RwV3dScale(&c, &camMatPtr->at, x);

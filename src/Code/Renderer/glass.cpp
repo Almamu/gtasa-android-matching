@@ -202,7 +202,7 @@ void CFallingGlassPane::Render()
     UInt8 Alpha;
     float AlphaMult, Dist;
 
-    Dist = (TheCamera.GetPosition() - Matrix.GetTranslate()).Magnitude();
+    Dist = (TheCamera.GetPosition() - CVector(Matrix.tx, Matrix.ty, Matrix.tz)).Magnitude();
 
     Normal = Matrix.GetForward();
     Normal.Normalise();
@@ -742,8 +742,8 @@ bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float Coor
     Int32 nLeft, nTop, nRight, nBottom, LoopX, LoopY;
 
     MinX = CoorsX - 30.0f;
-    MinY = CoorsY - 30.0f;
     MaxX = CoorsX + 30.0f;
+    MinY = CoorsY - 30.0f;
     MaxY = CoorsY + 30.0f;
 
     nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);

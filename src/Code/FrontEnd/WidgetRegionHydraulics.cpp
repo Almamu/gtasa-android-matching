@@ -69,6 +69,9 @@ void CWidgetRegionHydraulics::Update()
             case 406:
             case 443:
             case 486:
+                bReverseHydraulics = true;
+                bUsesHydraulicRegion = true;
+                break;
             case 525:
             case 531:
                 bReverseHydraulics = true;
@@ -109,7 +112,25 @@ void CWidgetRegionHydraulics::Update()
             {
                 m_fFade = m_fFade + m_fElapsedTime * 2.0 < 0.25 ? m_fFade + m_fElapsedTime * 2.0 : 0.25;
 
-                if (m_bActive)
+                if (!m_bActive)
+                {
+                    ResetHydraulicRegion();
+
+                    if (FindPlayerPed(-1) && FindPlayerPed(-1)->m_nPedFlags.bInVehicle)
+                    {
+                        if (CoordsAreInsideWidget(m_vecTouchAnchor[0], false) == true)
+                        {
+                            m_bActive = true;
+                            OldTouchPosition = m_vecTouchAnchor[0];
+                        }
+                        else if (CoordsAreInsideWidget(m_vecTouchAnchor[1], false) == true)
+                        {
+                            m_bActive = true;
+                            OldTouchPosition = m_vecTouchAnchor[1];
+                        }
+                    }
+                }
+                else
                 {
                     CVector2D TouchPosition = CTouchInterface::GetTouchPosition(m_nTouchIndex);
 
@@ -146,24 +167,6 @@ void CWidgetRegionHydraulics::Update()
 
                     OldTouchPosition = TouchPosition;
                 }
-                else
-                {
-                    ResetHydraulicRegion();
-
-                    if (FindPlayerPed(-1) && FindPlayerPed(-1)->m_nPedFlags.bInVehicle)
-                    {
-                        if (CoordsAreInsideWidget(m_vecTouchAnchor[0], false) == true)
-                        {
-                            m_bActive = true;
-                            OldTouchPosition = m_vecTouchAnchor[0];
-                        }
-                        else if (CoordsAreInsideWidget(m_vecTouchAnchor[1], false) == true)
-                        {
-                            m_bActive = true;
-                            OldTouchPosition = m_vecTouchAnchor[1];
-                        }
-                    }
-                }
             }
         }
     }
@@ -195,7 +198,8 @@ void CWidgetRegionHydraulics::ResetHydraulicRegion()
 
     m_fFade = m_fFade - m_fElapsedTime * 0.5 > 0.075f ? m_fFade - m_fElapsedTime * 0.5 : 0.075f;
 
-    OldTouchPosition.Set(0.0f, 0.0f);
+    OldTouchPosition.x = 0.0f;
+    OldTouchPosition.y = 0.0f;
 
     if (!m_bLocked)
         m_eHydraulicState = INACTIVE;

@@ -1084,17 +1084,19 @@ void CClothesBuilder::BuildBoneIndexConversionTable(uint8 *pTable, RpHAnimHierar
 RwTexture *CClothesBuilder::CopyTexture(RwTexture *pSrc)
 {
     RwRaster *pSrcRaster = RwTextureGetRaster(pSrc);
-    uint32 format = RwRasterGetFormat(pSrcRaster);
+    uint32 format;
+
+    format = RwRasterGetFormat(pSrcRaster);
+    format &= rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8 | rwRASTERFORMATPIXELFORMATMASK;
 
     RwRasterSetKeepCPU(true);
-    RwRaster *pDestRaster = RwRasterCreate(
-        RwRasterGetWidth(pSrcRaster), RwRasterGetHeight(pSrcRaster), pSrcRaster->depth,
-        (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8 | rwRASTERFORMATPIXELFORMATMASK)) | rwRASTERTYPETEXTURE);
+    RwRaster *pDestRaster = RwRasterCreate(RwRasterGetWidth(pSrcRaster), RwRasterGetHeight(pSrcRaster),
+                                           pSrcRaster->depth, format | rwRASTERTYPETEXTURE);
     RwRasterSetKeepCPU(false);
 
     uint8 *pSrcPixels = RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREAD);
     uint8 *pDestPixels = RwRasterLock(pDestRaster, 0, rwRASTERLOCKWRITE);
-    memcpy(pDestPixels, pSrcPixels, RwRasterGetHeight(pSrcRaster) * RwRasterGetStride(pSrcRaster));
+    memcpy(pDestPixels, pSrcPixels, RwRasterGetStride(pSrcRaster) * RwRasterGetHeight(pSrcRaster));
     RwRasterUnlock(pSrcRaster);
     RwRasterUnlock(pDestRaster);
 
@@ -1113,15 +1115,15 @@ void CClothesBuilder::PlaceTextureOnTopOfTexture(RwTexture *pDest, RwTexture *pS
     uint32 *pSrcPixels = (uint32 *)RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREADWRITE);
     uint32 *pDestPixels2 = (uint32 *)RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE);
 
-    for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster); i++)
+    for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster); i++, pSrcPixels++, pDestPixels2++)
     {
-        float alpha = (pSrcPixels[i] >> 24) / 255.0f;
+        float alpha = (*pSrcPixels >> 24) / 255.0f;
         if (alpha > 0.98f || (isTattoo && alpha > 0.0f))
-            pDestPixels2[i] = pSrcPixels[i];
+            *pDestPixels2 = *pSrcPixels;
         else if (alpha != 0.0f)
         {
-            RwRGBA *dest = (RwRGBA *)&pDestPixels2[i];
-            RwRGBA *src = (RwRGBA *)&pSrcPixels[i];
+            RwRGBA *dest = (RwRGBA *)pDestPixels2;
+            RwRGBA *src = (RwRGBA *)pSrcPixels;
             dest->red = MIN((1.0f - alpha) * dest->red + alpha * src->red, 255.0f);
             dest->green = MIN((1.0f - alpha) * dest->green + alpha * src->green, 255.0f);
             dest->blue = MIN((1.0f - alpha) * dest->blue + alpha * src->blue, 255.0f);
@@ -1142,18 +1144,18 @@ void CClothesBuilder::ReducePaletteSize(RwTexture *pTex, int32 size)
     CMemoryMgr::LockScratchPad();
 
     uint8 *pPixels = RwRasterLock(pRaster, 0, rwRASTERLOCKREAD);
+    uint8 *pPixels2 = pPixels;
     RwRGBA *pPalette = (RwRGBA *)RwRasterLockPalette(pRaster, rwRASTERLOCKREAD);
 
     InitPaletteOctTree(256);
-    for (i = 0; i < RwRasterGetHeight(pRaster) * RwRasterGetStride(pRaster); i++)
-        AddColour(&pPalette[pPixels[i]]);
+    for (i = 0; i < RwRasterGetStride(pRaster) * RwRasterGetHeight(pRaster); i++, pPixels++)
+        AddColour(&pPalette[*pPixels]);
     ReducePaletteOctTree(256 - size);
 
     RwRGBA *pTempPalette = (RwRGBA *)PC_Scratch;
     FillPalette(pTempPalette);
-    uint8 *pPixels2 = pPixels;
-    for (i = 0; i < RwRasterGetHeight(pRaster) * RwRasterGetStride(pRaster); i++)
-        pPixels2[i] = FindNearestColour(&pPalette[pPixels[i]]);
+    for (i = 0; i < RwRasterGetStride(pRaster) * RwRasterGetHeight(pRaster); i++, pPixels2++)
+        *pPixels2 = FindNearestColour(&pPalette[*pPixels2]);
     for (i = 0; i < 256; i++)
         pPalette[i] = pTempPalette[i];
 

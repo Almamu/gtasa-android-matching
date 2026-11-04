@@ -73,14 +73,19 @@ void CLines::RenderLineWithClipping(float StartX, float StartY, float StartZ, fl
         SegmentEndY = StartY + (EndY - StartY) * Interp2;
         SegmentEndZ = StartZ + (EndZ - StartZ) * Interp2;
 
-        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2], StartRed + (EndRed - StartRed) * Interp1,
-                            StartGreen + (EndGreen - StartGreen) * Interp1, StartBlue + (EndBlue - StartBlue) * Interp1,
-                            StartAlpha + (EndAlpha - StartAlpha) * Interp1);
+        StartRedI = (UInt32)(StartRed + (EndRed - StartRed) * Interp1);
+        StartGreenI = (UInt32)(StartGreen + (EndGreen - StartGreen) * Interp1);
+        StartBlueI = (UInt32)(StartBlue + (EndBlue - StartBlue) * Interp1);
+        StartAlphaI = (UInt32)(StartAlpha + (EndAlpha - StartAlpha) * Interp1);
+        EndRedI = (UInt32)(StartRed + (EndRed - StartRed) * Interp2);
+        EndGreenI = (UInt32)(StartGreen + (EndGreen - StartGreen) * Interp2);
+        EndBlueI = (UInt32)(StartBlue + (EndBlue - StartBlue) * Interp2);
+        EndAlphaI = (UInt32)(StartAlpha + (EndAlpha - StartAlpha) * Interp2);
+
+        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2], StartRedI, StartGreenI, StartBlueI, StartAlphaI);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2], SegmentStartX, SegmentStartY, SegmentStartZ);
 
-        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 1], StartRed + (EndRed - StartRed) * Interp2,
-                            StartGreen + (EndGreen - StartGreen) * Interp2, StartBlue + (EndBlue - StartBlue) * Interp2,
-                            StartAlpha + (EndAlpha - StartAlpha) * Interp2);
+        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 1], EndRedI, EndGreenI, EndBlueI, EndAlphaI);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2 + 1], SegmentEndX, SegmentEndY, SegmentEndZ);
     }
 

@@ -57,19 +57,19 @@ void InitProfileData()
 
     for (int i = 0; i < 3; i++)
     {
-        ProfileData[baseIndex].type = TeleStat;
-        ProfileData[baseIndex].lastValue = 0;
-        ProfileData[baseIndex].id = baseID + baseIndex;
-        baseIndex++;
+        ProfileData[baseIndex + i].type = TeleStat;
+        ProfileData[baseIndex + i].lastValue = 0;
+        ProfileData[baseIndex + i].id = baseID + baseIndex + i;
     }
+    baseIndex += 3;
 
     for (int i = 0; i < eMenuStatMax; i++)
     {
-        ProfileData[baseIndex].type = TeleMenu;
-        ProfileData[baseIndex].lastValue = 0;
-        ProfileData[baseIndex].id = baseID + baseIndex;
-        baseIndex++;
+        ProfileData[baseIndex + i].type = TeleMenu;
+        ProfileData[baseIndex + i].lastValue = 0;
+        ProfileData[baseIndex + i].id = baseID + baseIndex + i;
     }
+    baseIndex += eMenuStatMax;
 
     for (int i = 0; i < 33; i++)
     {
@@ -81,11 +81,11 @@ void InitProfileData()
 
     for (int i = 0; i < 82; i++)
     {
-        ProfileData[baseIndex].type = TeleStatFloat;
-        ProfileData[baseIndex].lastValue = 0;
-        ProfileData[baseIndex].id = baseID + baseIndex;
-        baseIndex++;
+        ProfileData[baseIndex + i].type = TeleStatFloat;
+        ProfileData[baseIndex + i].lastValuef = 0.0f;
+        ProfileData[baseIndex + i].id = baseID + baseIndex + i;
     }
+    baseIndex += 82;
 
     for (int i = 0; i < 38; i++)
         ProfileData[baseIndex + i].id = -1;
@@ -95,10 +95,9 @@ void InitProfileData()
 
     for (int i = 0; i < 181; i++)
     {
-        ProfileData[baseIndex].type = TeleStat;
-        ProfileData[baseIndex].lastValue = 0;
-        ProfileData[baseIndex].id = baseID + baseIndex - skippedValues;
-        baseIndex++;
+        ProfileData[baseIndex + i].type = TeleStat;
+        ProfileData[baseIndex + i].lastValuef = 0.0f;
+        ProfileData[baseIndex + i].id = baseID + baseIndex + i - skippedValues;
     }
 }
 
@@ -152,14 +151,14 @@ void DoProfileStats()
         if (i == 0)
         {
             int progress = Stats_GetPercentageProgress() * 100.0f;
-            if (ProfileData[0].lastValue != progress)
-                AddStat(0, progress, 4, false);
+            if (ProfileData[i].lastValue != progress)
+                AddStat(i, progress, 4, false);
         }
         else if (i == 1)
         {
             int numSeconds = CTimer::GetTimeInMilliseconds() / 1000;
-            if (ProfileData[1].lastValue != numSeconds)
-                AddStat(1, numSeconds, 4, false);
+            if (numSeconds != ProfileData[i].lastValue)
+                AddStat(i, numSeconds, 4, false);
         }
         else if (i == 2)
         {
@@ -169,8 +168,8 @@ void DoProfileStats()
                 if (Stats_GetTimesMissionAttempted(m) == 0xff)
                     numMissionsCompleted++;
             }
-            if (numMissionsCompleted != ProfileData[2].lastValue)
-                AddStat(2, numMissionsCompleted, 4, false);
+            if (numMissionsCompleted != ProfileData[i].lastValue)
+                AddStat(i, numMissionsCompleted, 4, false);
         }
         else if (i < 30)
         {
