@@ -231,8 +231,9 @@ void BoneNode_c::QuatToEuler(RtQuat *quat, RwV3d *euler)
     matrix[1][2] = 2.0f * quat->imag.y * quat->imag.z + 2.0f * quat->real * quat->imag.x;
     matrix[2][2] = 1.0f - 2.0f * quat->imag.x * quat->imag.x - 2.0f * quat->imag.y * quat->imag.y;
 
+    sy = -matrix[0][2];
     cy = sqrt(1.0f - matrix[0][2] * matrix[0][2]);
-    yr = atan2(-matrix[0][2], cy);
+    yr = atan2(sy, cy);
     euler->y = RADTODEG(yr);
 
     if (matrix[0][2] != -1.0f && matrix[0][2] != 1.0f)
@@ -247,9 +248,12 @@ void BoneNode_c::QuatToEuler(RtQuat *quat, RwV3d *euler)
     }
     else
     {
-        euler->x = atan2(-(quat->imag.z * (2.0f * quat->imag.y) - quat->imag.x * (2.0f * quat->real)),
-                         -2.0f * quat->imag.x * quat->imag.x + 1.0f - 2.0f * quat->imag.z * quat->imag.z);
-        euler->z = 0.0f;
+        cx = 1.0f - 2.0f * quat->imag.x * quat->imag.x - 2.0f * quat->imag.z * quat->imag.z;
+        sx = quat->imag.z * (2.0f * quat->imag.y) - quat->imag.x * (2.0f * quat->real);
+        cz = 1.0f;
+        sz = 0.0f;
+        euler->x = atan2(-sx, cx);
+        euler->z = atan2(sz, cz);
     }
 
     euler->x = RADTODEG(euler->x);
