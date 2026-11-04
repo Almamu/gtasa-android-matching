@@ -293,30 +293,32 @@ RtCharset *RtCharsetPrintBuffered(RtCharset *charSet, const RwChar *string, RwIn
 
         _rtgBuffer.charSet = charSet;
 
-        while ((length = strlen(string)) != 0)
+        // The DWARF has length = 0 after the fitting call (no break), the line table strlen (576) before the loop test
+        // (577) and the overflow path first (579-604, then 609). The header phi's constant 0 also keeps the first
+        // InstCombine from swapping the compare (a trunc against a sub) as it does with the strlen in the condition.
+        length = strlen(string);
+        while (length)
         {
-            if (length < rtCHARSETBUFFERSIZE - _rtgBuffer.numChars)
-            {
-                _rtgBuffer.numChars +=
-                    CharsetProcessString(string, length, charSet, x, y, &_rtgBuffer.vertices[_rtgBuffer.numChars * 4],
-                                         &_rtgBuffer.indices[_rtgBuffer.numChars * 6],
-                                         (RwImVertexIndex)(_rtgBuffer.numChars * 4), hideSpaces);
-                break;
-            }
-            else
+            if (length >= rtCHARSETBUFFERSIZE - _rtgBuffer.numChars)
             {
                 length = rtCHARSETBUFFERSIZE - _rtgBuffer.numChars;
-
                 _rtgBuffer.numChars +=
                     CharsetProcessString(string, length, charSet, x, y, &_rtgBuffer.vertices[_rtgBuffer.numChars * 4],
                                          &_rtgBuffer.indices[_rtgBuffer.numChars * 6],
                                          (RwImVertexIndex)(_rtgBuffer.numChars * 4), hideSpaces);
-
                 RtCharsetBufferFlush();
-
                 _rtgBuffer.charSet = charSet;
                 x += desc.width * length;
                 string += length;
+                length = strlen(string);
+            }
+            else
+            {
+                _rtgBuffer.numChars +=
+                    CharsetProcessString(string, length, charSet, x, y, &_rtgBuffer.vertices[_rtgBuffer.numChars * 4],
+                                         &_rtgBuffer.indices[_rtgBuffer.numChars * 6],
+                                         (RwImVertexIndex)(_rtgBuffer.numChars * 4), hideSpaces);
+                length = 0;
             }
         }
 
