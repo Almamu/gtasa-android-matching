@@ -536,8 +536,8 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
 
     if (!rasterHandled)
     {
-        if ((nativeRaster.format == RwRasterGetFormat(raster)) && (raster->width == nativeRaster.width) &&
-            (raster->height == nativeRaster.height))
+        if ((nativeRaster.format == RwRasterGetFormat(raster)) && (nativeRaster.width == raster->width) &&
+            (nativeRaster.height == raster->height))
         {
             RwUInt32 numMipLevels = nativeRaster.numMipLevels;
             RwUInt32 face;
