@@ -419,3 +419,5 @@ ARM-Android-NVIDIA/OSWFinalRelease/WeaponInfo.o,,differs: .rela.dyn .text .rodat
 ARM-Android-NVIDIA/OSWFinalRelease/event.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
 ARM-Android-NVIDIA/OSWFinalRelease/GameState.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/osw.o,,differs: .dynsym .rela.dyn .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .dynamic .bss .symtab
+ARM-Android-NVIDIA/OSWFinalRelease/restart.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab
+ARM-Android-NVIDIA/OSWFinalRelease/JFDCTFLT.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab

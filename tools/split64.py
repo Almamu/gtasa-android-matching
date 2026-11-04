@@ -13,7 +13,8 @@ a fill has its first mapping symbol further in: _unmarked_starts). The pieces ho
   variables, which don't all have a mapping symbol), with the instruction ld moved into a Cortex-A53 erratum 843419
   veneer put back (the relink's ld makes the veneers again: --fix-cortex-a53-843419); C's common symbols as commons;
 - clang's mergeable constant pools (.rodata.cst4/8/16) and string literals (.rodata.str1.1) as mergeable sections
-  again, so a unit built from source drops what an earlier object had, as the original did (_constant_pools);
+  again, so a unit built from source drops what an earlier object had, as the original did (_constant_pools), and
+  no more sections than the unit compiles to, or its veneers' names would differ (fit_pools);
 - .eh_frame: clang's CIE and the object's FDEs, with R_AARCH64_PREL32 to their functions (ld merges the CIEs, so
   the original has one, and builds .eh_frame_hdr);
 - their slice of each debug section, and .debug_str's strings they use;
@@ -534,7 +535,8 @@ class Model:
         f = self.f
         rod = f.sec[".rodata"]
         refs = collections.defaultdict(set)
-        for lst in self.insecs.values():
+        self.rodata_users = collections.defaultdict(set)  # {address: objects whose code refers to it}
+        for o, lst in self.insecs.items():
             for sec in lst:
                 if sec.out != ".text":
                     continue
@@ -556,11 +558,13 @@ class Model:
                             continue
                         if w2 & 0xFF800000 == 0x91000000:  # add xd, xn, #lo12
                             refs[page + ((w2 >> 10) & 0xFFF)].add(("add", 0))
+                            self.rodata_users[page + ((w2 >> 10) & 0xFFF)].add(o)
                             break
                         if w2 & 0x3B000000 == 0x39000000:  # load/store, unsigned offset
                             size, v, opc = (w2 >> 30) & 3, (w2 >> 26) & 1, (w2 >> 22) & 3
                             size = 16 if v and opc & 2 and size == 0 else 1 << size
                             refs[page + ((w2 >> 10) & 0xFFF) * size].add(("ld" if v else "ldx", size))
+                            self.rodata_users[page + ((w2 >> 10) & 0xFFF) * size].add(o)
                             break
         return refs
 
@@ -575,7 +579,8 @@ class Model:
         # named data (a const array) isn't a pool, nor part of one
         inside = set()
         for s in f.symtab:
-            if self.secname.get(s.shndx) == ".rodata" and not s.name.startswith("$") and s.type != 4:
+            # (not the section symbol: it would make the first entry of .rodata named data)
+            if self.secname.get(s.shndx) == ".rodata" and not s.name.startswith("$") and s.type not in (3, 4):
                 inside.update(range(s.value, s.value + max(s.size, 1)))
         # a pool's class is its entry size and alignment (ld merges only within one): float and double constants
         # are aligned to their size, small constant arrays copied with one load (clang's .rodata.cst8/16 too) to 4.
@@ -686,6 +691,139 @@ class Model:
         self._all = sorted((s for lst in self.insecs.values() for s in lst if s.end > s.start),
                            key=lambda s: s.start)
         self._starts = [s.start for s in self._all]
+
+    def fit_pools(self, o, excess):
+        """Take `excess` sections off object o's piece: a real object has one section per class (and one plain
+        .rodata), but .rodata's mapping symbols and the pool heuristics cut more. Gives trailing pools to their
+        users, makes one of a pool cut in two, joins neighbouring plain sections (nothing merges into them, so that
+        costs nothing), then gives a pool back to its plain neighbour, the runs
+        that repeat a class first and those only this object uses before others, then two neighbouring pools,
+        until it fits. Returns the sections taken off."""
+        def order():
+            return sorted((x for x in self.insecs[o] if x.out == ".rodata" and not x.signature),
+                          key=lambda x: x.start)
+
+        def shared(x):
+            """Another object's code uses the pool: it's a real one, and units built from source merge into it."""
+            return any(self.rodata_users.get(a, {o}) - {o} for a in range(x.start, x.end))
+
+        def close(a, b):
+            return a.end <= b.start and b.start - a.end < 16 and not any(self.f.read(a.end, b.start - a.end))
+
+        def join():
+            nonlocal excess
+            taken = 0
+            secs = order()
+            k = 0
+            while k + 1 < len(secs) and taken < excess:
+                x, y = secs[k], secs[k + 1]
+                if not x.entsize and not y.entsize and close(x, y):
+                    x.end = y.end
+                    self.insecs[o].remove(y)
+                    del secs[k + 1]
+                    taken += 1
+                else:
+                    k += 1
+            excess -= taken
+            return taken
+
+        def hand_over():
+            """Pools at the end of the object that its code doesn't use are their first users', whose mapping symbols
+            were merged away; nothing of the objects between has .rodata. A run can be two objects'."""
+            nonlocal excess
+            taken = 0
+            while excess > taken:
+                secs = order()
+                if not secs or not secs[-1].entsize or secs[-1].name.startswith(".rodata.str"):
+                    break  # (ld tail-merges strings across their sections, so those stay put)
+                x = secs[-1]
+                # from the end: the last entries that one object uses first
+                t, a = None, x.end
+                while a > x.start:
+                    users = self.rodata_users.get(a - x.entsize, set())
+                    first = min(users) if users else t
+                    if first is None or first <= o or (t is not None and first != t):
+                        break
+                    t, a = first, a - x.entsize
+                if t is None or any(y.out == ".rodata" for b in self.orders if o < b < t
+                                    for y in self.insecs.get(b, ())):
+                    break
+                if a > x.start:  # the run's head stays
+                    tail = InSec(".rodata", x.name, a, x.end, t)
+                    tail.entsize, tail.align = x.entsize, x.align
+                    x.end = a
+                    self.insecs[t].append(tail)
+                    self.handed.add(t)
+                    break
+                self.insecs[o].remove(x)
+                x.owner = t
+                self.insecs[t].append(x)
+                self.handed.add(t)
+                taken += 1
+            excess -= taken
+            return taken
+
+        def absorb():
+            """A pool cut in two by entries no code loads whole (a plain run of its entry size between two runs of
+            its class) is one section; unless those entries are in the class already."""
+            nonlocal excess
+            taken = 0
+            secs = order()
+            for x, y, z in zip(secs, secs[1:], secs[2:]):
+                if excess <= taken or y not in self.insecs[o] or not x.entsize or y.entsize or \
+                        (x.name, x.entsize, x.align) != (z.name, z.entsize, z.align) or \
+                        x.name.startswith(".rodata.str") or x.end != y.start or y.end != z.start or \
+                        (y.end - y.start) % x.entsize:
+                    continue
+                have = {bytes(self.f.read(a, x.entsize)) for lst in self.insecs.values() for p in lst
+                        if (p.name, p.entsize, p.align) == (x.name, x.entsize, x.align)
+                        for a in range(p.start, p.end, p.entsize)}
+                new = [bytes(self.f.read(a, x.entsize)) for a in range(y.start, y.end, x.entsize)]
+                if len(set(new)) != len(new) or have & set(new):
+                    continue
+                z.start = x.start
+                self.insecs[o].remove(x)
+                self.insecs[o].remove(y)
+                taken += 2
+            excess -= taken
+            return taken
+
+        self.handed = getattr(self, "handed", set())
+        total = hand_over() + absorb() + join()
+        while excess > 0:
+            secs = order()
+            seen, repeated = set(), []
+            for x in secs:
+                if x.entsize:
+                    if (x.name, x.entsize, x.align) in seen:
+                        repeated.append(x)
+                    seen.add((x.name, x.entsize, x.align))
+            pools = [x for x in secs if x.entsize]
+            usable = []
+            for k, x in enumerate(secs):
+                if x.entsize and ((k and not secs[k - 1].entsize and close(secs[k - 1], x)) or
+                                  (k + 1 < len(secs) and not secs[k + 1].entsize and close(x, secs[k + 1]))):
+                    usable.append(x)
+            cands = [x for x in repeated if x in usable] or usable
+            if not pools:
+                break
+            if cands:
+                back = [min(cands, key=lambda c: (shared(c), c not in repeated, c.end - c.start, c.start))]
+            else:  # only pools left: two neighbours become one plain section
+                pairs = [(x, y) for x, y in zip(secs, secs[1:]) if x.entsize and y.entsize and close(x, y)]
+                if not pairs:
+                    break
+                back = min(pairs, key=lambda p: (shared(p[0]) + shared(p[1]),
+                                                 not (p[0] in repeated or p[1] in repeated),
+                                                 p[0].end - p[0].start + p[1].end - p[1].start, p[0].start))
+            for x in back:
+                x.name, x.entsize = ".rodata", 0
+                x.align = align_of(x.start, self.out_align[x.out])
+            total += join()
+        self._all = sorted((s for lst in self.insecs.values() for s in lst if s.end > s.start),
+                           key=lambda s: s.start)
+        self._starts = [s.start for s in self._all]
+        return total
 
     def _string_conflicts(self):
         """ld merges equal strings and drops a string that ends another (tail merging), across every mergeable
@@ -967,6 +1105,38 @@ class Builder:
             return bytearray(m.read_code(sec.start, sec.end - sec.start))
         return bytearray(m.f.read(sec.start, sec.end - sec.start))
 
+    def _merged_symbol(self, w, made, owner, value, o):
+        """A mapping symbol at a constant or string an earlier object's pool has (ld merged this object's copy into
+        it, and the symbol with it): (section, offset) of a copy of that entry at the end of this piece's pool of its
+        class, as the original object had it, or None. Its pool section counts as one of the original's, where an
+        empty .rodata for the symbol wouldn't, and the copy adds nothing to the output."""
+        strings = owner is not None and owner.name.startswith(".rodata.str")
+        if owner is None or not owner.entsize or owner.owner >= o or owner.owner in getattr(self.m, "plain", ()) or \
+                (value - owner.start) % owner.entsize:
+            return None
+        w.uses_position = True  # depends on which objects go without their pools
+        f = self.m.f
+        if strings:
+            entry = bytes(f.read(value, owner.end - value))
+            entry = entry[:entry.index(b"\0") + 1]
+        else:
+            entry = bytes(f.read(value, owner.entsize))
+        pool = next((x for s2, x in made if s2.entsize == owner.entsize and s2.align == owner.align and
+                     s2.name.startswith(".rodata.str") == strings), None)
+        if pool is None:
+            if any(s2.out == ".rodata" and not s2.entsize for s2, _ in made):
+                return None  # a plain section can hold the symbol: no section more than it needs
+            pool = w.section(owner.name, *INPUT[".rodata"], b"", align=owner.align, entsize=owner.entsize)
+            pool.flags |= elfwriter.SHF_MERGE | (elfwriter.SHF_STRINGS if strings else 0)
+            sec = InSec(".rodata", owner.name, 0, 0, o)
+            sec.entsize, sec.align = owner.entsize, owner.align
+            made.append((sec, pool))
+        data = bytes(pool.data)
+        at = len(data)
+        pool.data = data + entry
+        pool.size = len(pool.data)
+        return pool, at
+
     def build(self, o, plain=False):
         """The piece of object o; plain: without its constant pools split out (fewer sections)."""
         m = self.m
@@ -1070,6 +1240,8 @@ class Builder:
                         best = (x, s.value - s2.start)
                         if s2.start <= s.value < s2.end:
                             break
+                if best is None and not plain:
+                    best = self._merged_symbol(w, made, m.owner_section(s.value), s.value, o)
                 if best is None:
                     # a mapping symbol of a merged section that pointed at an earlier object's copy: keep it at
                     # that address, relative to the piece's first section there
@@ -1220,8 +1392,19 @@ def main(argv=None):
     # where the pieces with their constant pools split out have more sections than the originals between two veneers,
     # those objects go without (their pools aren't mergeable then)
     plain = set()
+    estimate = _model_counts(m)
     for _ in range(5):
         mins = {o: len(counted(w.sections)) for o, w in writers.items()}
+        # the estimate is what the units compile to: pieces can't have more sections (a unit built from source
+        # couldn't be padded to the veneers' numbers in the neighbouring objects' place)
+        for _ in range(5):  # a pool handed to another object can put that one over
+            fitted = {o for o in writers if mins[o] > estimate[o] and m.fit_pools(o, mins[o] - estimate[o])}
+            if not fitted:
+                break
+            for o, w in writers.items():
+                if o in fitted or o in getattr(m, "handed", ()) or getattr(w, "uses_position", False):
+                    writers[o] = b.build(o, plain=o in plain)
+            mins = {o: len(counted(w.sections)) for o, w in writers.items()}
         natural = {(o, s.start): w.sections.index(sec) - 1 for o, w in writers.items() for s, sec in w.made}
         problems = len(m.problems)
         counts, placed, overfull = plan_counts(m, mins, natural)
@@ -1242,12 +1425,12 @@ def main(argv=None):
                 plain.add(o)
                 writers[o] = w
                 deficit -= gain
-    if plain:
-        print(f"{len(plain)} objects without their constant pools split out (section counts)")
-        m.plain = plain  # where the empty sections of the objects after them go
+        m.plain = plain  # where the empty sections of the objects after them go, and whose pools can't be merged into
         for o, w in list(writers.items()):
             if getattr(w, "uses_position", False):
                 writers[o] = b.build(o, plain=o in plain)
+    if plain:
+        print(f"{len(plain)} objects without their constant pools split out (section counts)")
     for o, w in writers.items():
         targets = {sec: placed[o, s.start] for s, sec in w.made if (o, s.start) in placed and s.name != ".text"}
         pad(w, counts[o], targets)
