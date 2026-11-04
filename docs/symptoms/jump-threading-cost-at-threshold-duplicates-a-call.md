@@ -11,4 +11,5 @@ into it, so the edge's value is known. `CAutomobile::VehicleDamage` (#811) gives
 
 **Try:** a test the earlier `if` doesn't CSE (`pEnt == NULL` in the earlier condition leaves the later block a
 compare of its own, cost 7), or any extra instruction in that block. Check a candidate with the threshold first: if
-`-mllvm -jump-threading-threshold=5` makes the natural source match, the difference is only that cost.
+`-mllvm -jump-threading-threshold=5` makes the natural source match, the difference is only that cost. In `VehicleDamage` it wasn't the cost: the original's test was folded into an `and` before JumpThreading, so the edge
+carried no known value (`merged-and-branch-hides-a-null-test-from-jump-threading.md`).

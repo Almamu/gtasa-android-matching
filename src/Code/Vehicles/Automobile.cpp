@@ -1863,16 +1863,15 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             {
                 CEntity *pEnt = GetDamageEntity();
 
-                // FAKEMATCH: the pEnt test must not be the same compare as line 3215's "&& pEnt", or jump threading
-                // copies 3215's FindPlayerVehicle call into the pEnt == NULL path; "pEnt && pDriver" does that, and
-                // "pDriver && pEnt" also matches but puts pDriver first, against the columns (pEnt 9, pDriver 15).
-                // "pEnt && pDriver" gives the whole function with -mllvm -jump-threading-threshold=5: 3215's block
-                // costs exactly the threshold (call 4, icmp 1, and 1), so the original's must have cost 7 at that
-                // point (as this form's separate icmp does) or its edge carried no known pEnt. The original's form is
-                // unknown
-                if (!(pEnt == NULL || pDriver == NULL))
+                // The original tests this->pDriver alone first (3186: the merged branch at the condition's start,
+                // col 9, pDriver's load at col 15) and pEnt in the inner if (or on the same line: the code and line
+                // table are the same). SimplifyCFG folds the two tests into one `and` branch before the first
+                // JumpThreading, so the edge to line 3215's block carries no known pEnt and its FindPlayerVehicle
+                // call isn't copied; with "pEnt && pDriver" that edge is pEnt's own test, and the block's cost, 6,
+                // is the threshold
+                if (this->pDriver)
                 {
-                    if (pEnt->GetIsTypeVehicle())
+                    if (pEnt && pEnt->GetIsTypeVehicle())
                     {
                         if (!(FindPlayerVehicle(-1, false) == this && ((CVehicle *)pEnt)->GetVehicleCreatedBy() == 2))
                         {

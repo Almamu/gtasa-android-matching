@@ -530,8 +530,12 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
     // removes the test. Num's location list now agrees with the original's (=0, then r11), but the original's vsubs
     // in iterations 1-4 have line 0 (merged after unrolling) where ours keep their lines. arm64 agrees with this
     // form (it matches there whole; one loop with a break gives the merged subtraction on arm64 too). The original's
-    // line numbers leave room for two lines in braces in each arm's failure branch (673-674, 686-687; unconfirmed)
-    // (#662).
+    // line numbers leave room for two lines in braces in each arm's failure branch (673-674, 686-687; unconfirmed).
+    // The fold is InstCombiner::FoldPHIArgBinOpIntoPHI (InstCombinePHI.cpp): it refuses when an incoming value isn't
+    // an fsub, an fsub has a second use, or both operands differ, so one of these held in the original from the
+    // first InstCombine until the full unroll and not after it (the original's iteration 1 has one line-0 vsub in
+    // each arm, which fits a folded block tail-duplicated into both; unconfirmed). Not it: the second arm as a
+    // separate `if (!aCarsFacingPlayer[Num])` with breaks (3264 bytes, folds early) (#662).
     for (Num = 0; Num < 5; Num++)
     {
         if (bGangRoadBlock || ModelIndex == 433)
