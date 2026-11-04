@@ -243,9 +243,13 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
 
     if (!bReinit)
     {
-        // chained assignments over two lines each: bDoorsLocked's store (line 330) comes before bHasCheated's (329)
-        bHasCheated = bDoorsLocked = false;
-        bDisableForbiddenTerr = bRegainControl = false;
+        // separate statements (columns 15 and 16 at lines 329-330); arm64 merges each pair of adjacent flags into one
+        // store, placed where the pair's later flag is set: bRegainControl before bDisableForbiddenTerr (unconfirmed:
+        // both merged) puts bHasCheated's pair first on arm64 and bDoorsLocked's first on armv7, as in the originals
+        bHasCheated = false;
+        bDoorsLocked = false;
+        bRegainControl = false;
+        bDisableForbiddenTerr = false;
         bHasJetPack = false;
         bRocketLocked = false;
         bTrainPassenger = false;
@@ -510,8 +514,8 @@ void CPad::UpdatePads()
     else
     {
         OS_PointerLock(false);
-        bLastLock = false;
         vecMouseDelta = CVector2D(0.0f, 0.0f);
+        bLastLock = false;
     }
 
     GetPad(0)->UpdateMouse();
@@ -2675,8 +2679,9 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed, bool *pbTouchInputY)
         CHID::IsPressed(HID_MAPPING_PED_MOVE_Y, NULL) == true)
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1);
 
-    return (MobileSettings::Get(MS_InvertLook) ? vecTouch.y : -vecTouch.y) *
-           (MobileSettings::Get(MS_JoypadLookY) / 100.0f + 0.3f);
+    float fSensitivity = MobileSettings::Get(MS_JoypadLookY) / 100.0f + 0.3f;
+
+    return (MobileSettings::Get(MS_InvertLook) ? vecTouch.y : -vecTouch.y) * fSensitivity;
 }
 
 void CPad::DebugFreeAim()
