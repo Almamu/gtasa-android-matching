@@ -2915,22 +2915,24 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent *pEvent, CTask *pTas
     const int iTargetDoor = pEventPedEnteredVehicle->GetTargetDoor();
     const int iDelayTime = CGeneral::GetRandomNumberInRange(300, 600);
 
+    // Each case returns: arm64 keeps each case's store of m_pTaskEventResponse in the case (a `break` to one join lets
+    // SimplifyCFG sink them all into it); only an if/else inside a case shares one
     const int iTaskType = pEventPedEnteredVehicle->GetResponseTaskType();
     switch (iTaskType)
     {
     case CTaskTypes::TASK_NONE:
         m_pTaskEventResponse = NULL;
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
         m_pTaskEventResponse = new CTaskComplexLeaveCar(pVehicle, iTargetDoor, iDelayTime, false, true);
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE:
         m_pTaskEventResponse =
             new CTaskComplexLeaveCarAndFlee(pVehicle, pVehicle->GetPosition(), iTargetDoor, iDelayTime, false);
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_WANDER:
         m_pTaskEventResponse = new CTaskComplexLeaveCarAndWander(pVehicle, iTargetDoor, iDelayTime, false);
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_SCREAM_IN_CAR_THEN_LEAVE:
         if (pPedThatEnteredVehicle->IsPlayer() == true && CTheScripts::IsPlayerOnAMission())
         {
@@ -2941,10 +2943,10 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent *pEvent, CTask *pTas
         {
             m_pTaskEventResponse = new CTaskComplexScreamInCarThenLeave(pVehicle, iTargetDoor);
         }
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_DESTROY_CAR:
         m_pTaskEventResponse = new CTaskComplexDestroyCar(pVehicle, 0, 0, 0);
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT:
         if (IsKillTaskAppropriate(m_pPed, pPedThatEnteredVehicle, *pEvent))
         {
@@ -2955,7 +2957,7 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent *pEvent, CTask *pTas
             m_pTaskEventResponse =
                 new CTaskComplexLeaveCarAndFlee(pVehicle, pVehicle->GetPosition(), iTargetDoor, iDelayTime, false);
         }
-        break;
+        return;
     case CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL:
         if (pPedThatEnteredVehicle->IsPlayer())
         {
@@ -2965,7 +2967,7 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent *pEvent, CTask *pTas
         {
             m_pTaskEventResponse = new CTaskComplexKillCriminal(pPedThatEnteredVehicle, false);
         }
-        break;
+        return;
     }
 }
 
@@ -4237,13 +4239,14 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
 
     if (m_pPed->m_pMyVehicle && m_pPed->m_pMyVehicle == pEventVD->GetVehicle())
     {
+        // Each case returns, as in ComputePedEnteredVehicleResponse (arm64's stores stay in their cases)
         const int iTaskType = pEventVD->GetResponseTaskType();
         switch (iTaskType)
         {
         case CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE:
             m_pTaskEventResponse =
                 new CTaskComplexLeaveCarAndFlee(m_pPed->m_pMyVehicle, m_pPed->m_pMyVehicle->GetPosition(), 0, 0, false);
-            break;
+            return;
         case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE:
             if (m_pPed->m_pMyVehicle->IsDriver(m_pPed) == true)
             {
@@ -4256,7 +4259,7 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                     CTaskComplexSmartFleeEntity::ms_iFleeTime, CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
                     CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
             }
-            break;
+            return;
         case CTaskTypes::TASK_COMPLEX_SEQUENCE:
         {
             const int iSequenceID = m_pPed->GetPedIntelligence()->GetNextEventResponseSequence();
@@ -4264,7 +4267,7 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
             {
                 m_pTaskEventResponse = new CTaskComplexUseSequence(iSequenceID);
             }
-            break;
+            return;
         }
         case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_KILL_PED:
             if (pInflictor &&
@@ -4288,7 +4291,7 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                     m_pTaskEventResponse = new CTaskComplexCarDriveMissionKillPed(m_pPed->m_pMyVehicle, pInflictor);
                 }
             }
-            break;
+            return;
         case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT:
             if (pInflictor)
             {
@@ -4313,15 +4316,15 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                     {
                     case ENTITY_TYPE_PED:
                         m_pTaskEventResponse = new CTaskComplexKillPedOnFoot((CPed *)pInflictor, -1, 0, 0, 0, true);
-                        break;
+                        return;
                     case ENTITY_TYPE_VEHICLE:
                         m_pTaskEventResponse =
                             new CTaskComplexKillPedOnFoot(((CVehicle *)pInflictor)->pDriver, -1, 0, 0, 0, true);
-                        break;
+                        return;
                     }
                 }
             }
-            break;
+            return;
         case CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL:
             if (pInflictor)
             {
@@ -4336,7 +4339,7 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                     {
                         m_pTaskEventResponse = new CTaskComplexKillCriminal((CPed *)pInflictor, false);
                     }
-                    break;
+                    return;
                 case ENTITY_TYPE_VEHICLE:
                     if (((CVehicle *)pInflictor)->pDriver && ((CVehicle *)pInflictor)->pDriver->IsPlayer())
                     {
@@ -4346,10 +4349,10 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                     {
                         m_pTaskEventResponse = new CTaskComplexKillCriminal(((CVehicle *)pInflictor)->pDriver, false);
                     }
-                    break;
+                    return;
                 }
             }
-            break;
+            return;
         case CTaskTypes::TASK_COMPLEX_ROAD_RAGE:
             if (pInflictor)
             {
@@ -4357,13 +4360,13 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent *pEvent, CTask *pTaskAct
                 {
                 case ENTITY_TYPE_PED:
                     m_pTaskEventResponse = new CTaskComplexRoadRage((CPed *)pInflictor);
-                    break;
+                    return;
                 case ENTITY_TYPE_VEHICLE:
                     m_pTaskEventResponse = new CTaskComplexRoadRage(((CVehicle *)pInflictor)->pDriver);
-                    break;
+                    return;
                 }
             }
-            break;
+            return;
         }
     }
 }

@@ -29,10 +29,12 @@ class CAEPedAudioEntity : public CAEAudioEntity
     float m_fCurrentWindRushVolume;
     float m_fCurrentShirtFlapVolume;
 public:
+    // One line in the original (line 48), assignments in this order: the stores' columns 37, 60 and 91 are the `=`s of
+    // m_pParentPed, m_bInitialised and m_pJetPackThrustSound (arm64 keeps the order in CPed's constructor)
     CAEPedAudioEntity()
     {
-        m_bInitialised = false;
         m_pParentPed = NULL;
+        m_bInitialised = false;
         m_pJetPackThrustSound = NULL;
         m_pJetPackGasSound = NULL;
         m_pJetPackRoarSound = NULL;
