@@ -646,6 +646,9 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                 static int16 offset_pos = -airstrip_table[airstrip_location].length;
                 static int16 old_offset_pos = -airstrip_table[airstrip_location].length;
                 WorldPosition = ms_RadarTrace[BlipIndex].position;
+                // a discarded conversion: the arm64 DWARF has ConvertTo2D inlined at line 1163, and its load of x
+                // (CSE'd with line 1169's, cosf being readnone) is what loads WorldPosition.x before the cosf call
+                CVector2D::ConvertTo2D(WorldPosition);
 
                 static uint32 RunwayLightCounter = 0;
 
@@ -767,8 +770,9 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                         CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
                         if (pWidgetRadar)
                         {
+                            // the radius after the division: arm64's columns (1300:69 m_radarRange, :99 Radius)
                             float new_rad =
-                                pSearchLight->Radius * (pWidgetRadar->GetScreenRect().Width() / m_radarRange) * 0.6f;
+                                (pWidgetRadar->GetScreenRect().Width() / m_radarRange) * pSearchLight->Radius * 0.6f;
                             CSprite2d::DrawCircleAtNearClip(CVector2D(screenPt.x, screenPt.y), new_rad,
                                                             CRGBA(0, 0, 0, 150), 15);
                             // the inner ring is one 640th of the screen width smaller: the original adds the
@@ -808,9 +812,11 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                     }
                     else if (!dont_display)
                     {
+                        // the heading first: arm64's columns (1331:101 gTransformHeading, :119 the add, :121 the
+                        // angle); `-gTransformHeading - (...) * PI / 180.0f` gives the same code (unconfirmed which)
                         DrawRotatingRadarSprite(&RadarBlipSprites[57], screenPt.x, screenPt.y,
-                                                (airstrip_table[airstrip_location].dir - 90.0f) * -PI / 180.0f -
-                                                    gTransformHeading,
+                                                -gTransformHeading +
+                                                    (airstrip_table[airstrip_location].dir - 90.0f) * -PI / 180.0f,
                                                 2.0f, CRGBA(255, 255, 255, nWidgetAlpha));
                     }
                 }

@@ -96,7 +96,7 @@ void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes)
     m_pHeap = (uint8 *)pBuffer;
 
     // the end marker block
-    m_pHeapEnd = (HeapBlockDesc *)((uint8 *)pBuffer + size - sizeof(HeapBlockDesc));
+    m_pHeapEnd = (HeapBlockDesc *)(m_pHeap + (size - sizeof(HeapBlockDesc)));
     m_pHeapEnd->isAllocated = true;
     m_pHeapEnd->refId = -1;
     m_pHeapEnd->blockSize = 0;
@@ -340,7 +340,7 @@ void CMemoryHeap::IntegrityCheck() const
             allocatedSize += size;
             numBlocks++;
             if (pBlock->refId != -1)
-                blockMemUsed[pBlock->refId] += size;
+                blockMemUsed[pBlock->refId] += pBlock->blockSize + sizeof(HeapBlockDesc);
         }
         else
             count++;
@@ -483,13 +483,13 @@ char *CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc *pNewBlock, HeapBlockDesc *pO
 HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem)
 {
     HeapBlockDesc *pBlock = (HeapBlockDesc *)pMem - 1;
-    int32 totalSize = pBlock->blockSize;
+    int32 totalSize = (int32)pBlock->blockSize;
     HeapFreeBlockDesc *pNewBlock;
     HeapBlockDesc *pNextBlock = GetNextHeapBlock(pBlock);
 
-    if (pNextBlock->isAllocated == false)
+    if (!pNextBlock->isAllocated)
         totalSize += pNextBlock->blockSize + sizeof(HeapBlockDesc);
-    if (pBlock->m_pPrevBlock->isAllocated == false)
+    if (!pBlock->m_pPrevBlock->isAllocated)
         totalSize += pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc);
 
     if (totalSize == pBlock->blockSize)
