@@ -166,10 +166,14 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 }
             }
             else
-                // FAKEMATCH: the original's `else m_nStuck = 1;` (cleanup #1127). With it the m_nStuck = 2 block is the
-                // layout predecessor of the m_nStuck == 0 test, gets the merged strh tail and falls through, so it isn't
-                // tail-duplicated into SetOrientation's matrix path as in the original (4 bytes short). The goto puts
-                // this store's block after it, which is all IR surgery needed to match.
+                // FAKEMATCH: the original's `else m_nStuck = 1;` (cleanup #1127). BranchFolder::TryTailMergeBlocks (its
+                // first run, before block placement) gives the stores' common strh tail to the m_nStuck == 0 test's
+                // IR-order layout predecessor; with the natural else that is the m_nStuck = 2 block, which then isn't
+                // tail-duplicated into SetOrientation's matrix path (4 bytes short). IR edit: moving the = 1 block right
+                // before the test's block gives the original's bytes, and also dropping its store's !dbg gives the
+                // original's line-0 movs #1. So the original's store was merged from copies on different lines
+                // (getMergedLocation gives none) into a block inserted before the join, as SimplifyCFG's
+                // SinkThenElseCodeToEnd does (.sink.split). The test's ldrh has no location either: unexplained.
                 goto stuck1;
         }
         else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
@@ -2149,7 +2153,10 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                             // the arm64 build (lib/arm64-v8a) then SLP-vectorizes this arm, the original doesn't.
                             // With this assume, or a lifetime.end put here in the IR, both builds match, so the
                             // original's blocker didn't use the sum either. What it was (line 3353 is eight lines
-                            // after the second DotProduct, with no code between) is unknown.
+                            // after the second DotProduct, with no code between) is unknown. The decision is
+                            // SinkThenElseCodeToEnd/canSinkInstructions (SimplifyCFG.cpp): it sinks nothing when an
+                            // arm's last non-debug instruction differs from the others' (here the assume), when the
+                            // join has a second conditional predecessor, or when the sum has a second use.
                             __builtin_assume(theta2 <= 0.0f);
                         }
 
