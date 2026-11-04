@@ -4981,7 +4981,7 @@ void CPed::GetHeadAndFootPositions(CVector &vecPedHead, CVector &vecPedFeet, boo
 
     int32 nHeadBoneID = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[2]->boneTag);
     RwMatrix *pMatHead = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nHeadBoneID];
-    vecPedHead = *(CVector *)RwMatrixGetPos(pMatHead);
+    vecPedHead = pMatHead->pos;
 
     int32 nLeftFootBoneID = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[9]->boneTag);
     RwMatrix *pMatLeftFoot = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nLeftFootBoneID];
