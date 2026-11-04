@@ -30,7 +30,7 @@ void AND_GamepadUpdate()
             OS_GamepadConnectionEventInfo info;
             info.padId = 0;
             info.isConnected = type != -1;
-            info.padType = (OSGamepadType)(type != -1 ? type : lastGamepadType[i]);
+            info.padType = (OSGamepadType)(type == -1 ? lastGamepadType[i] : type);
             lastGamepadType[i] = WarGamepad_GetGamepadType(i);
             OS_ApplicationEvent(OSET_GamepadConnection, &info);
         }
