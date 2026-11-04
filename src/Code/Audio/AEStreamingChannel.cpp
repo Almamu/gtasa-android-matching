@@ -6,25 +6,30 @@
 #include "AEStreamingDecoder.h"
 #include "OALManagement.h"
 
+// Member initialisers, as the line table shows (the stores sit on lines 96-108, the body's `{` on 111): they're stored
+// in declaration order whatever the list's order, which is what both builds' store order needs. The list's order
+// follows the lines the code kept (m_pReadBuffer 96, m_pNextStream 97, m_pCurrentStream 98, m_trackStatus 100,
+// m_bInitialised 101, m_lStreamTime 105, m_fEQScaleFactor 107, m_lStoppingFrameCount 108); where the other flags
+// went (95, 99, 102-104, 106, 109, 110) is unconfirmed, as their stores were merged
 CAEStreamingChannel::CAEStreamingChannel(UInt16 channelID)
-    : CAEAudioChannel(channelID, 48000, 16)
+    : CAEAudioChannel(channelID, 48000, 16),
+      m_bLoopTrack(false),
+      m_pReadBuffer(NULL),
+      m_pNextStream(NULL),
+      m_pCurrentStream(NULL),
+      m_bNeedSwitch(false),
+      m_trackStatus(-6),
+      m_bInitialised(false),
+      m_bSilenced(false),
+      m_bNeedToFinish(false),
+      m_bEQEnabled(false),
+      m_lStreamTime(0),
+      m_lastSlot(0),
+      m_fEQScaleFactor(1.0f),
+      m_lStoppingFrameCount(0),
+      m_lastWrittenSlot(0),
+      numBuffered(0)
 {
-    m_pCurrentStream = NULL;
-    m_pNextStream = NULL;
-    m_trackStatus = -6;
-    m_bInitialised = false;
-    m_bLoopTrack = false;
-    m_bNeedSwitch = false;
-    m_bSilenced = false;
-    m_bNeedToFinish = false;
-    m_bEQEnabled = false;
-    m_lastSlot = 0;
-    m_lastWrittenSlot = 0;
-    numBuffered = 0;
-    m_pReadBuffer = NULL;
-    m_lStreamTime = 0;
-    m_lStoppingFrameCount = 0;
-    m_fEQScaleFactor = 1.0f;
 }
 
 CAEStreamingChannel::~CAEStreamingChannel()
@@ -64,8 +69,8 @@ long CAEStreamingChannel::UpdatePlayTime()
         return m_lPlayTime;
     }
 
-    UInt32 dwPos = oalSource->GetPlaybackPosition();
-    m_lPlayTime = dwPos * 500 / m_frequency;
+    UInt32 bufferPos = oalSource->GetPlaybackPosition();
+    m_lPlayTime = (long)bufferPos * 500 / m_frequency;
     m_timeLastUpdate = CAEAudioUtility::GetCurrentTimeInMilliseconds();
     return m_lPlayTime > 0 ? m_lPlayTime : 0;
 }
@@ -431,6 +436,8 @@ bool wasPlaylistPlaying;
 
 void CAEStreamingChannel::SetFrequencyScalingFactor(float fScalingFactor)
 {
+    UInt32 frequency;
+
     if (fScalingFactor == 0.0f)
     {
         if (oalSource && m_trackStatus != -7)
@@ -445,7 +452,9 @@ void CAEStreamingChannel::SetFrequencyScalingFactor(float fScalingFactor)
     }
     else
     {
-        UInt32 frequency = (UInt32)((float)m_originalFrequency * fScalingFactor);
+        // A 16-bit cast (the columns: `(UInt16)(` at 15, `*` at 39, `(float)` at 41): arm64 converts with fcvtzs, as
+        // its type legalisation promotes an i16 fptoui to a signed i32 conversion; armv7 keeps vcvt.u32
+        frequency = (UInt16)(fScalingFactor * (float)m_originalFrequency);
         SetFrequency(frequency);
 
         if (m_trackStatus == -7)

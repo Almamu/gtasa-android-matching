@@ -1940,9 +1940,9 @@ CTaskComplexStareAtPed::CTaskComplexStareAtPed(CPedGroup *pPedGroup, CPed *pPed,
     }
     else
         m_pPed = NULL;
-    m_timeout = timeout;
     m_lookInitialised = false;
     m_animsReferenced = false;
+    m_timeout = timeout;
 }
 
 CTaskComplexStareAtPed::~CTaskComplexStareAtPed()

@@ -34,7 +34,7 @@ Bool8 CAEBankLoader::Initialise()
 
 Bool8 CAEBankLoader::LoadBankSlotFile()
 {
-    DWORD dwBytesRead, dwFileSize;
+    DWORD dwBytesRead = 0, dwFileSize = 0;
 
     u_native hFile = CFileMgr::OpenFile("AUDIO\\CONFIG\\BANKSLOT.DAT", "rb");
 
@@ -53,9 +53,10 @@ Bool8 CAEBankLoader::LoadBankSlotFile()
 
     m_pBankSlotData = new tBankSlot[m_nBankSlotCount];
 
-    dwBytesRead = CFileMgr::ReadEndian(hFile, m_pBankSlotData, (dwFileSize - 2) / sizeof(tBankSlot));
+    // `sizeof(Int16)` (the count's size; the columns leave 13 characters for it) makes the size 64-bit on arm64
+    dwBytesRead = CFileMgr::ReadEndian(hFile, m_pBankSlotData, (dwFileSize - sizeof(Int16)) / sizeof(tBankSlot));
 
-    if (dwFileSize - 2 != dwBytesRead)
+    if ((dwFileSize - sizeof(Int16)) != dwBytesRead)
     {
         CFileMgr::CloseFile(hFile);
         delete[] m_pBankSlotData;

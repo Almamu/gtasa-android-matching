@@ -1061,11 +1061,11 @@ void CTaskSimpleInAir::ApplyRollAndPitch(CPed *pPed)
 CTaskSimpleLand::CTaskSimpleLand(const AnimationId animID)
     : CTaskSimple(),
       m_pAnim(NULL),
-      m_animID(animID)
+      m_animID(animID),
+      m_bIsFinished(false),
+      m_bFirstTime(true)
 {
-    m_bIsFinished = false;
-    m_bFirstTime = true;
-    m_bDontPlayAnim = (m_animID == -1);
+    m_bDontPlayAnim = (animID == -1);
 }
 
 CTaskSimpleLand::~CTaskSimpleLand()
