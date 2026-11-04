@@ -6675,14 +6675,15 @@ void CCam::Process_Cam_TwoPlayer_Separate_Cars()
         }
     }
 
-    float TimeS = CTimer::GetTimeStep() * 0.04f;
+    // the DWARF's TimeS (line 8454) has no location: the time step is read in each arm (inlined at 8457)
+    float TimeS;
     if (CarWeAreFocussingOn)
     {
-        CarWeAreFocussingOnI = MIN(CarWeAreFocussingOnI + TimeS, 1.0f);
+        CarWeAreFocussingOnI = MIN(CarWeAreFocussingOnI + CTimer::GetTimeStep() * 0.04f, 1.0f);
     }
     else
     {
-        CarWeAreFocussingOnI = MAX(CarWeAreFocussingOnI - TimeS, 0.0f);
+        CarWeAreFocussingOnI = MAX(CarWeAreFocussingOnI - CTimer::GetTimeStep() * 0.04f, 0.0f);
     }
 }
 
@@ -8929,8 +8930,11 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
     {
         if (stickXAbs > stickRange * 0.75f && !gRightStickCinematicCameraSwitchReturnedToZero)
         {
+            if (fStickX > 0.0f)
+                gCinematicModeSwitchDir = 1;
+            else
+                gCinematicModeSwitchDir = -1;
             gRightStickCinematicCameraSwitchReturnedToZero = true;
-            gCinematicModeSwitchDir = fStickX > 0.0f ? 1 : -1;
             return true;
         }
     }
