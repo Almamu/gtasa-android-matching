@@ -433,8 +433,8 @@ void RtAnimInterpolatorSetAnimLoopCallBack(RtAnimInterpolator *anim, RtAnimCallB
 void RtAnimInterpolatorSetAnimCallBack(RtAnimInterpolator *anim, RtAnimCallBack callBack, RwReal time, void *data)
 {
     anim->pAnimCallBack = callBack;
-    anim->pAnimCallBackData = data;
     anim->animCallBackTime = time;
+    anim->pAnimCallBackData = data;
 }
 
 RwBool RtAnimInterpolatorCopy(RtAnimInterpolator *outAnim, RtAnimInterpolator *inAnim)

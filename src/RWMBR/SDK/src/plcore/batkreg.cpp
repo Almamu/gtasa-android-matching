@@ -19,8 +19,9 @@ void RwPluginRegistrySetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlock
 
 RwBool _rwPluginRegistryOpen()
 {
+    // aligned to a pointer's size: 8 on arm64 (the other free lists keep 4 there)
     toolkitRegEntries =
-        RwFreeListCreateAndPreallocateSpace(sizeof(RwPluginRegEntry), _rwPluginRegFreeListBlockSize, sizeof(RwUInt32),
+        RwFreeListCreateAndPreallocateSpace(sizeof(RwPluginRegEntry), _rwPluginRegFreeListBlockSize, sizeof(void *),
                                             _rwPluginRegListPreallocBlocks, &toolkitRegEntriesSpace);
     if (!toolkitRegEntries)
     {
@@ -211,7 +212,8 @@ RwInt32 _rwPluginRegistryAddPlugin(RwPluginRegistry *reg, RwInt32 size, RwUInt32
         entry = entry->nextRegEntry;
     }
 
-    newSize = reg->sizeOfStruct + ((size + 3) & ~3);
+    // plugin data is aligned to a pointer's size: 8 bytes on arm64
+    newSize = reg->sizeOfStruct + ((size + sizeof(void *) - 1) & ~(sizeof(void *) - 1));
     if (reg->maxSizeOfStruct && newSize > reg->maxSizeOfStruct)
     {
         return -1;

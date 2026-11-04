@@ -8,11 +8,14 @@
 
 unsigned int HashMem(const unsigned char *mem, unsigned int size)
 {
-    unsigned int h = 0;
+    // end and p are the DWARF's locals (end on the line after the signature, h and p three and four lines later);
+    // the arm64 loop counts a 64-bit trip count down, from the pointer compare
+    const unsigned char *end = mem + size;
 
-    for (const unsigned char *p = mem; size; size--)
+    unsigned int h = 0;
+    for (const unsigned char *p = mem; p != end; p++)
     {
-        h = h * 33 + *p++;
+        h = h * 33 + *p;
     }
 
     return h + (h >> 5);

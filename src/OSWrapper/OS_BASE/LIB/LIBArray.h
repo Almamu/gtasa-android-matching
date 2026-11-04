@@ -128,7 +128,7 @@ void OSArray<Type>::Remove(unsigned int index, unsigned int count)
 template <typename Type>
 void OSArray<Type>::RemoveUnordered(unsigned int index)
 {
-    dataPtr[index] = dataPtr[numEntries - 1];
+    dataPtr[index] = *(dataPtr + numEntries - 1);
     numEntries--;
 }
 
