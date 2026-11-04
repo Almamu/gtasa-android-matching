@@ -156,8 +156,8 @@ bool CTaskSimpleGetUp::MakeAbortable(CPed *pPed, const int iPriority, const CEve
         {
             if (((const CEventDamage *)pEvent)->HasKilledPed() && ((const CEventDamage *)pEvent)->m_bWitnessedFirstHand)
                 bKillDamage = true;
-            else if (CTimer::GetTimeElapsedInMilliseconds() * 3.0f <
-                     CTimer::GetTimeInMilliseconds() - ((const CEventDamage *)pEvent)->GetDamageTime())
+            else if (CTimer::GetTimeInMilliseconds() - ((const CEventDamage *)pEvent)->GetDamageTime() >
+                     3.0f * CTimer::GetTimeElapsedInMilliseconds())
                 bInvalidDamage = true;
         }
         else if (pEvent && pEvent->GetEventPriority() < 61)
@@ -3043,11 +3043,13 @@ void CTaskSimpleJetPack::ProcessControlInput(CPlayerPed *pPlayerPed)
         else
             m_nThrustFwd = 0;
 
+        // Both hover blocks store m_nThrustStop before m_fThrustStrafe (arm64 keeps the order; both blocks are tail
+        // merged, so they must agree). Where m_nThrustFwd goes is unconfirmed: either place matches both builds
         if (pPad->GetJetpackHover())
         {
-            m_fThrustStrafe = 0.0f;
             m_nThrustStop = 1;
             m_nThrustFwd = 0;
+            m_fThrustStrafe = 0.0f;
         }
 
         // Not an else: the line table has this if at the hover if's depth (line 3866, column 6); after the hover
@@ -3059,9 +3061,9 @@ void CTaskSimpleJetPack::ProcessControlInput(CPlayerPed *pPlayerPed)
     }
     else if (pPad->GetJetpackHover())
     {
-        m_fThrustStrafe = 0.0f;
         m_nThrustStop = 1;
         m_nThrustFwd = 0;
+        m_fThrustStrafe = 0.0f;
     }
     else
     {
@@ -3300,10 +3302,8 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             }
             else
             {
-                fXRot = fHeadingRotate + RADTODEG(m_fThrustAngle);
-                fYRot = m_fThrustStrafe * 45.0f;
-                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, fXRot));
-                fYRot = CMaths::Max(fYRot, 0.0f);
+                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, RADTODEG(m_fThrustAngle) + fHeadingRotate));
+                fYRot = CMaths::Max(0.0f, 45.0f * m_fThrustStrafe);
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
             RwMatrixRotate(pNozzleMatrix, &CPedIK::YaxisIK, fYRot, rwCOMBINEPRECONCAT);
@@ -3324,10 +3324,8 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             }
             else
             {
-                fXRot = RADTODEG(m_fThrustAngle) - fHeadingRotate;
-                fYRot = m_fThrustStrafe * 45.0f;
-                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, fXRot));
-                fYRot = CMaths::Min(fYRot, 0.0f);
+                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, RADTODEG(m_fThrustAngle) - fHeadingRotate));
+                fYRot = CMaths::Min(0.0f, 45.0f * m_fThrustStrafe);
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
             RwMatrixRotate(pNozzleMatrix, &CPedIK::YaxisIK, fYRot, rwCOMBINEPRECONCAT);
