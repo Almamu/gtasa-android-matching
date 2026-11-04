@@ -421,8 +421,11 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
     case 1447:
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        TempCoors = CTimer::GetTimeStep() *
-                    CVector(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]) * 0.02f;
+        TempCoors.x = *(float *)&ScriptParams[1];
+        TempCoors.y = *(float *)&ScriptParams[2];
+        TempCoors.z = *(float *)&ScriptParams[3];
+        TempCoors *= CTimer::GetTimeStep();
+        TempCoors /= 50.0f;
         if (!pObj->m_nFlags.bIsStatic)
         {
             CurrentObjectSpeed = pObj->GetMoveSpeed();
@@ -507,7 +510,13 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         determinant3 = c1 * m2 - m1 * c2;
 
         LatestCmpFlagResult = TRUE;
-        if (determinant1 != 0.0f)
+        if (determinant1 == 0.0f)
+        {
+            NewX = -1000000.0f;
+            NewY = -1000000.0f;
+            LatestCmpFlagResult = FALSE;
+        }
+        else
         {
             if (temp_float1 - temp_float3 == 0.0f)
                 NewX = temp_float1;
@@ -553,28 +562,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             temp_float7 += 0.01;
             temp_float8 += 0.01;
 
-            // FAKEMATCH: the original's first test keeps the success block as its branch's first successor (an `fcmp
-            // uge`, not InstCombine's canonical `ult` towards the fail block), which MachineBlockPlacement needs to lay
-            // the test chain out inline. Only a negation evaluated as a value gives that; the line table's column 31
-            // for the first `&&` fits `if ((NewX >= temp_float1) && ...` (or `!(NewX < temp_float1)`) without the cast
-            // (cleanup issue #1015). arm64's original has the plain form's layout (fail block inline), which the
-            // cast breaks there, so the original's IR is the canonical `ult` branch; on armv7 the layout is an exact
-            // tie in MachineBlockPlacement (hasBetterLayoutPredecessor: 0.125 * 0.8 against 0.5 * 0.2) that block
-            // frequency rounding decides, and the source of the original's rounding is unknown. Block frequencies are
-            // scaled from the function's least frequent block, so a branch probability anywhere in it can decide the
-            // tie (arm64 shows other layout differences in case 1466). Columns: the 0.01 adjustments (17) and this
-            // test (31) fit one tab deeper than the swaps (8), so both sit in a block the draft lacks. Trace: block
-            // ints are floor(freq * 8 / min); the min is case 1415/1416's AddToMovingList block (3/32 of a case), so
-            // the test block is 53 and the chain's first block 26 here: 6 * 0.8 < 26 * 0.2 in BlockFrequency's
-            // truncating arithmetic. No single heuristic flip (20:12, 12:20, 1:1) on any of the function's other 78
-            // branches turns it; only case 1456's own do. The plain form keeps this test as its own 50/50 IR branch
-            // because the first InstCombine sinks `temp_float3 += 0.01` (fpext/fadd/fptrunc) into the second `&&`
-            // block, which then has 3 bonus instructions and SimplifyCFG's FoldBranchToCommonDest (threshold 1) won't
-            // merge it into this one; the other seven merge into one `or`. If all eight were one `or`, ISel's split
-            // would give this test 1:3 (fail:chain), which is a `!prof` that gives the original's bytes.
-            if ((bool)!(NewX < temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) &&
-                (NewX <= temp_float7) && (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) &&
-                (NewY <= temp_float8))
+            if ((NewX >= temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) && (NewX <= temp_float7) &&
+                (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) && (NewY <= temp_float8))
             {
                 LatestCmpFlagResult = TRUE;
             }
@@ -584,12 +573,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
                 NewY = -1000000.0f;
                 LatestCmpFlagResult = FALSE;
             }
-        }
-        else
-        {
-            NewX = -1000000.0f;
-            NewY = -1000000.0f;
-            LatestCmpFlagResult = FALSE;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         ScriptParams[0] = *(Int32 *)&NewX;
@@ -1231,10 +1214,15 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         CVector vTarget(x, y, z);
         const int iMoveState = ScriptParams[4];
         int iTime = ScriptParams[5];
-        if (iTime == -2)
-            iTime = -1;
-        else if (iTime == -1)
+        switch (iTime)
+        {
+        case -1:
             iTime = CTaskComplexFollowNodeRoute::ms_iDefaultTime;
+            break;
+        case -2:
+            iTime = -1;
+            break;
+        }
         pTask = new CTaskComplexFollowNodeRoute(iMoveState, vTarget, CTaskComplexFollowNodeRoute::ms_fTargetRadius,
                                                 CTaskComplexFollowNodeRoute::ms_fSlowDownDistance,
                                                 CTaskComplexFollowNodeRoute::ms_fFollowNodeThresholdHeightChange, true,
@@ -1879,7 +1867,9 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         const float SlowDistance = *(float *)&ScriptParams[6];
         const int iOtherPedID = ScriptParams[7];
         pSecondPed = CPools::GetPedPool().GetAt(iOtherPedID);
-        TempCoors = CVector(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]);
+        TempCoors.x = *(float *)&ScriptParams[1];
+        TempCoors.y = *(float *)&ScriptParams[2];
+        TempCoors.z = *(float *)&ScriptParams[3];
         pTask = new CTaskComplexGoToPointShooting(ScriptParams[4], TempCoors, pSecondPed, CVector(0.0f, 0.0f, 0.0f),
                                                   TargetRadius, SlowDistance);
         GivePedScriptedTask(iPedID, pTask, 1591);

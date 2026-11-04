@@ -15,6 +15,7 @@ comment now names the deciding pass and its inputs.
   (20:12, 12:20, 1:1; full module, codegen only, 0.5 s each) flips it only from case 1456's own branches. Why the
   first test isn't in the merged `or`: InstCombine sinks the second term's `+ 0.01` into its block, which then fails
   `FoldBranchToCommonDest`'s bonus limit. Symptom `sunk-and-term-operand-keeps-first-test-unmerged.md`.
+  **Corrected:** the fix was the enclosing `if`'s arms swapped, see `docs/journal/2026-11-04-1741-arm64-control-fx-fluff.md`.
 - **#1162 stuntjump bRestore.** `SliceUpIllegalIntegerPHI` follows users from the first-visited phi only; the final
   join's phi dominates the test's trunc, so no branch order saves a promoted bool. Still the `SetRestore` helper.
 - **#233 phones case order.** With the line-order switch every IR pass's output is the same as the FAKEMATCH's but

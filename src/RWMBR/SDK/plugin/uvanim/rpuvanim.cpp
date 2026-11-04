@@ -384,21 +384,32 @@ static RwStream *UVAnimRead(RwStream *stream, RwInt32 binaryLength, void *object
             {
                 RtAnimInterpolator **interp = &matExt->interp[i];
 
+                // arm64 only (lines 742, 750 and 756, which armv7's line table lacks), as in RpMaterialSetUVAnim
+#if defined(__aarch64__)
+                Set360UVAnimHack(true);
+#endif
                 *interp =
                     RtAnimInterpolatorCreate(RtAnimAnimationGetNumNodes(anim), anim->interpInfo->interpKeyFrameSize);
                 if (!*interp || !RtAnimInterpolatorSetCurrentAnim(*interp, anim))
                 {
+#if defined(__aarch64__)
+                    Set360UVAnimHack(false);
+#endif
                     RpUVAnimDestroy(anim);
                     return NULL;
                 }
+#if defined(__aarch64__)
+                Set360UVAnimHack(false);
+#endif
             }
         }
     }
 
-    if (!_rpUVAnimCreateConsistantMatrices(matExt))
-        return NULL;
+    // The original assigns the result (line 763's call at column 14) and returns through a test of it (line 765:
+    // arm64's `csel x19, xzr, ne`)
+    matExt = _rpUVAnimCreateConsistantMatrices(matExt);
 
-    return stream;
+    return matExt ? stream : NULL;
 }
 
 static RwInt32 UVAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
@@ -470,14 +481,25 @@ static RpUVAnim *_rpUVAnimInit(RpUVAnim *anim, const RwChar *name, RwUInt32 numN
     return anim;
 }
 
+// Drops a reference and frees the custom data with the last one (the DWARF's `data` is in a block; the free re-reads
+// anim->customData, after the free list: arm64's load order). RpUVAnimDestroy destroys the animation when it returns
+// TRUE (line 1055, outside this function's lines 936-955).
 static RwBool _rpUVAnimDestruct(RpUVAnim *anim)
 {
-    _rpUVAnimCustomData *data = (_rpUVAnimCustomData *)anim->customData;
+    {
+        _rpUVAnimCustomData *data = (_rpUVAnimCustomData *)anim->customData;
 
-    RwFreeListFree(_rpUVAnimCustomDataFreeList, data);
-    RtAnimAnimationDestroy(anim);
+        data->refCount--;
 
-    return TRUE;
+        if (data->refCount == 0)
+        {
+            RwFreeListFree(_rpUVAnimCustomDataFreeList, anim->customData);
+
+            return TRUE;
+        }
+    }
+
+    return FALSE;
 }
 
 RpUVAnim *RpUVAnimCreate(const RwChar *name, RwUInt32 numNodes, RwUInt32 numFrames, RwReal duration,
@@ -508,8 +530,10 @@ RpUVAnim *RpUVAnimCreate(const RwChar *name, RwUInt32 numNodes, RwUInt32 numFram
 
 RwBool RpUVAnimDestroy(RpUVAnim *anim)
 {
-    if (--((_rpUVAnimCustomData *)anim->customData)->refCount == 0)
-        _rpUVAnimDestruct(anim);
+    if (_rpUVAnimDestruct(anim))
+    {
+        RtAnimAnimationDestroy(anim);
+    }
 
     return TRUE;
 }
@@ -584,8 +608,10 @@ RpMaterial *RpMaterialUVAnimApplyUpdate(RpMaterial *material)
                                 else if (keyFrameApplyCB == RpUVAnimParamKeyFrameApply)
                                 {
                                     RwV3d zAxis = {0.0f, 0.0f, 1.0f};
+                                    // read through RpUVAnimKeyFrame, as RpUVAnimParamKeyFrameApply does (data at 12 on
+                                    // arm64, where the linear branch's RpUVAnimInterpFrame has it at 16)
                                     RpUVAnimParamKeyFrameData *param =
-                                        &((RpUVAnimInterpFrame *)nodeInterpFrame)->data.param;
+                                        &((RpUVAnimKeyFrame *)nodeInterpFrame)->data.param;
 
                                     interpMatrix.right.x = param->s0;
                                     interpMatrix.right.y = param->skew;
@@ -643,7 +669,16 @@ RpMaterial *RpMaterialSetUVAnim(RpMaterial *material, RpUVAnim *anim, RwUInt32 s
         if (!*interp)
             return NULL;
 
+        // arm64 only: the arm64 line table has these two calls' lines (1273 and 1276, at another indentation: column 3)
+        // around the call on 1275; armv7's has neither (docs/symptoms/arm64-per-arch-lines-in-the-line-table.md).
+        // The macro the original tested is unconfirmed.
+#if defined(__aarch64__)
+        Set360UVAnimHack(true);
+#endif
         RtAnimInterpolatorSetCurrentAnim(*interp, anim);
+#if defined(__aarch64__)
+        Set360UVAnimHack(false);
+#endif
 
         if (!_rpUVAnimCreateConsistantMatrices(materialExt))
         {

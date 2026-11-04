@@ -48,9 +48,10 @@ static rxReq *_ReqCreate(RxPipelineNode *node, RwUInt32 numClusters)
 
 static RwReqEntry *_ReqSearch4Cluster(rxReq *req, RxClusterDefinition *clusterDef)
 {
+    if (req->numused)
     {
-        RwUInt32 n;
         RwReqEntry *reqentry = req->reqentries;
+        RwUInt32 n;
 
         for (n = 0; n < req->numused; n++)
         {
@@ -175,8 +176,8 @@ static RwScopeTrace *_ScopeTraceCreate(RwScopeTrace **headref)
     {
         scopetrace->head = NULL;
         scopetrace->continuation = NULL;
-        scopetrace->next = *headref;
         scopetrace->parent = NULL;
+        scopetrace->next = *headref;
         *headref = scopetrace;
     }
 
@@ -656,17 +657,17 @@ static RwUInt32 _ForAllNodesWriteClusterAllocations(RxPipeline *pipeline, RwScop
         }
 
         node->slotsContinue =
-            (RwUInt32 *)StalacMiteAlloc(sizeof(RwUInt32) + pipeline->packetNumClusterSlots * sizeof(RwUInt32));
+            (RwUInt32 *)StalacMiteAlloc(rxSTALACUNIT + pipeline->packetNumClusterSlots * rxSTALACUNIT);
 
         if (node->nodeDef->io.numClustersOfInterest)
         {
             node->inputToClusterSlot =
-                (RwUInt32 *)StalacMiteAlloc(node->nodeDef->io.numClustersOfInterest * sizeof(RwUInt32));
+                (RwUInt32 *)StalacMiteAlloc(node->nodeDef->io.numClustersOfInterest * rxSTALACUNIT);
         }
 
         if (node->nodeDef->pipelineNodePrivateDataSize)
         {
-            j = (node->nodeDef->pipelineNodePrivateDataSize + 3) & ~3;
+            j = (node->nodeDef->pipelineNodePrivateDataSize + rxSTALACMASK) & ~rxSTALACMASK;
             node->privateData = (void *)StalacMiteAlloc(j);
         }
 

@@ -45,12 +45,12 @@ static void rxPacketCrossPipelineAlignClusters(RxPacket *packet, RxPipeline *toP
 
     for (i = 0; i < toPipeline->numInputRequirements; i++)
     {
-        RxPipelineRequiresCluster *reqs = toPipeline->inputRequirements;
+        RxPipelineRequiresCluster *reqdCluster = &toPipeline->inputRequirements[i];
 
         for (j = 0; j < oldPacket->numClusters; j++)
         {
             if (oldPacket->clusters[j].clusterRef != NULL &&
-                oldPacket->clusters[j].clusterRef->clusterRef == reqs[i].clusterDef)
+                oldPacket->clusters[j].clusterRef->clusterRef == reqdCluster->clusterDef)
             {
                 break;
             }
@@ -58,8 +58,9 @@ static void rxPacketCrossPipelineAlignClusters(RxPacket *packet, RxPipeline *toP
 
         if (j != oldPacket->numClusters && oldPacket->clusters[j].data != NULL)
         {
-            packet->clusters[reqs[i].slotIndex] = oldPacket->clusters[j];
-            packet->clusters[reqs[i].slotIndex].clusterRef = toPipeline->nodes[0].slotClusterRefs[reqs[i].slotIndex];
+            packet->clusters[reqdCluster->slotIndex] = oldPacket->clusters[j];
+            packet->clusters[reqdCluster->slotIndex].clusterRef =
+                toPipeline->nodes[0].slotClusterRefs[reqdCluster->slotIndex];
 
             oldPacket->clusters[j].data = NULL;
         }
