@@ -4865,8 +4865,8 @@ float CCarCtrl::FindSpeedMultiplier(float Angle, float MaxAngle, float MinAngle,
     while (Angle > PI)
         Angle -= TWOPI;
 
-    Angle = CMaths::Abs(Angle);
-    Angle = CMaths::Max(Angle - MaxAngle, 0.0f);
+    Angle = ABS(Angle);
+    Angle = MAX(Angle - MaxAngle, 0.0f);
     Result = 1.0f - (Angle / (MinAngle - MaxAngle)) * (1.0f - MinSpeed);
     if (Angle > MinAngle - MaxAngle)
         Result = MinSpeed;
@@ -6151,8 +6151,8 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
         AngleDiff -= TWOPI;
 
     MaxSteerAngle = FindMaxSteerAngle(pVehicle);
-    AngleDiff = CMaths::Max(AngleDiff, -MaxSteerAngle);
-    AngleDiff = CMaths::Min(AngleDiff, MaxSteerAngle);
+    AngleDiff = MAX(AngleDiff, -MaxSteerAngle);
+    AngleDiff = MIN(AngleDiff, MaxSteerAngle);
 
     Speed = DotProduct(pVehicle->GetMoveSpeed(), pVehicle->GetMatrix().GetForward()) * 60.0f;
 
@@ -6210,7 +6210,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     else
         SpeedMultiplierBend = 1.0f - (1.0f - DistanceToLink / 40.0f) * (1.0f - SpeedMultiplierBend);
 
-    SpeedMultiplier = CMaths::Min(CMaths::Min(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
+    SpeedMultiplier = MIN(MIN(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
 
     ReqSpeed = SpeedMultiplier * pVehicle->AutoPilot.CruiseSpeed;
 
@@ -6225,7 +6225,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     }
     else if (SpeedDiff > 0.0f)
     {
-        *pGasPedal = CMaths::Min(SpeedDiff * (Speed < 2.0f ? 0.25f : 0.125f), 1.0f);
+        *pGasPedal = MIN(SpeedDiff * (Speed < 2.0f ? 0.25f : 0.125f), 1.0f);
 
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX && SpeedDiff > 3.0f)
         {
@@ -6238,7 +6238,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     {
         *pGasPedal = 0.0f;
 
-        *pBrakePedal = CMaths::Min(SpeedDiff / -12.0f, 0.5f);
+        *pBrakePedal = MIN(SpeedDiff / -12.0f, 0.5f);
     }
 
     *pSteerAngle = AngleDiff;
@@ -9648,7 +9648,7 @@ void CCarCtrl::FindNodesThisCarIsNearestTo(CVehicle *pVeh, CNodeAddress &BestOld
 
                             if (ThePaths.IsRegionLoaded(Node2))
                             {
-                                CPathNode *pNode2 = &ThePaths.pNodes[Node2.GetRegion()][Node2.GetIndex()];
+                                CPathNode *pNode2 = ThePaths.FindNodePointer(Node2);
 
                                 CVector CoorsNode1 = pNode1->GetCoors();
                                 CVector CoorsNode2 = pNode2->GetCoors();

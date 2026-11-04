@@ -120,9 +120,12 @@ void CDarkel::DrawMessages()
     case 1:
     case 4:
     {
-        TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
+        // the line table has the timer read on its own line and the subtraction hoisted from both branches (no line
+        // of its own); TimeExpired's location list has no range for the timer value alone (unconfirmed)
+        TimeExpired = CTimer::GetTimeInMilliseconds();
         if (bStandardSoundAndMessages)
         {
+            TimeExpired -= TimeOfFrenzyStart;
             if (TimeExpired >= 3000)
             {
                 if (TimeExpired < 11000 && pStartMessage)
@@ -131,6 +134,7 @@ void CDarkel::DrawMessages()
         }
         else
         {
+            TimeExpired -= TimeOfFrenzyStart;
             if (TimeExpired < 8000)
             {
                 if (pStartMessage)
@@ -197,7 +201,8 @@ void CDarkel::DrawMessages()
     case 2:
         if (bStandardSoundAndMessages)
         {
-            if (CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart < 5000)
+            TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
+            if (TimeExpired < 5000)
             {
                 CMessages::AddBigMessage(TheText.Get("KILLPA"), 3000, 0);
             }
