@@ -946,8 +946,8 @@ RpWorld *RpWorldStreamRead(RwStream *stream)
     world->worldOrigin.y = -w.invWorldOrigin.y;
     world->worldOrigin.z = -w.invWorldOrigin.z;
 
-    world->rootSector = NULL;
     world->numTexCoordSets = numTexCoordSets;
+    world->rootSector = NULL;
     world->pipeline = NULL;
 
     if (!RwStreamFindChunk(stream, rwID_MATLIST, NULL, &version))

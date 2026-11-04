@@ -114,7 +114,7 @@ void SendLanguageToSC()
 
 void Menu_ApplyLanguage()
 {
-    if (MobileSettings::Get(MS_Language) != FrontEndMenuManager.m_PrefsLanguage)
+    if (FrontEndMenuManager.m_PrefsLanguage != MobileSettings::Get(MS_Language))
     {
         FrontEndMenuManager.m_PrefsLanguage = MobileSettings::Get(MS_Language);
         Char MissionTextToReload[8];

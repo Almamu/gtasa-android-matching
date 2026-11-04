@@ -2026,7 +2026,8 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         break;
     case STAT_MODIFIER_BREATH_UNDERWATER:
         static float BREATH_MAX_TIME = 3000.0f;
-        fModifier = (GetStatValue(22) + GetStatValue(225)) / 2000.0f * BREATH_MAX_TIME + 1000.0f;
+        // stat 225 first: arm64 loads it before stat 22 (InstCombine then puts the float operand first)
+        fModifier = (GetStatValue(225) + GetStatValue(22)) / 2000.0f * BREATH_MAX_TIME + 1000.0f;
         break;
     case STAT_MODIFIER_MAX_HEALTH:
         fModifier = GetStatValue(24) / 1000.0f * MAX_HEALTH_MULT;

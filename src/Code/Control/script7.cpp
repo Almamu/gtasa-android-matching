@@ -255,7 +255,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
         TempCoors = CVector(NewX, NewY, NewZ);
-        NewCoors = Multiply3x3(pPed->GetMatrix(), TempCoors) + pPed->GetPosition();
+        NewCoors = Multiply3x3(pPed->GetMatrix(), TempCoors);
+        NewCoors += pPed->GetPosition();
         *(float *)&ScriptParams[0] = NewCoors.x;
         *(float *)&ScriptParams[1] = NewCoors.y;
         *(float *)&ScriptParams[2] = NewCoors.z;
@@ -345,9 +346,9 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         CVector Temp = ThePaths.FindNodeCoorsForScript(ResultNode, &bSuccess);
         if (bSuccess)
         {
-            *(float *)&ScriptParams[0] = Temp.x;
-            *(float *)&ScriptParams[1] = Temp.y;
-            *(float *)&ScriptParams[2] = Temp.z;
+            ScriptParams[0] = *(Int32 *)&Temp.x;
+            ScriptParams[1] = *(Int32 *)&Temp.y;
+            ScriptParams[2] = *(Int32 *)&Temp.z;
             LatestCmpFlagResult = true;
         }
         else

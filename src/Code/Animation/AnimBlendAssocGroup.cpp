@@ -42,10 +42,10 @@ bool strcmpIgnoringDigits(const char *pStr1, const char *pStr2)
             return false;
         }
 
-        if (b != '\0')
-            pStr2++;
         if (a != '\0')
             pStr1++;
+        if (b != '\0')
+            pStr2++;
     }
 
     return true;

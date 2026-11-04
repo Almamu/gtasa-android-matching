@@ -104,7 +104,7 @@ RwBool RpAnimBlendPluginAttach()
 
     interpInfo.typeID = rwID_ANIMBLENDPLUGIN;
     interpInfo.interpKeyFrameSize = sizeof(RpHAnimBlendInterpFrame);
-    interpInfo.animKeyFrameSize = 0x24;
+    interpInfo.animKeyFrameSize = sizeof(RpHAnimKeyFrame);
     interpInfo.keyFrameApplyCB = RtAnimBlendKeyFrameApply;
     interpInfo.keyFrameBlendCB = RpHAnimKeyFrameBlend;
     interpInfo.keyFrameInterpolateCB = RpAnimBlendKeyFrameInterpolate;

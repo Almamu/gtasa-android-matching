@@ -910,18 +910,21 @@ CVector &CFireManager::GetScriptFireCoords(Int16 FireNum)
 
 int32 CFireManager::GetNumFiresInRange(CVector *pos, float range)
 {
-    int32 numFires = 0;
+    // the locals and inlined calls are the arm64 DWARF's (vecNewFire from two ConvertTo2D calls, lines 1539-1540)
+    int numFiresInRange = 0;
 
     for (int32 i = 0; i < 60; i++)
     {
         if (m_Fires[i].m_bActive && !m_Fires[i].m_bCreatedByScript)
         {
-            if ((CVector2D(m_Fires[i].m_vLocation) - CVector2D(*pos)).Magnitude() <= range)
-                numFires++;
+            CVector2D vecNewFire = CVector2D::ConvertTo2D(m_Fires[i].m_vLocation) - CVector2D::ConvertTo2D(*pos);
+
+            if (vecNewFire.Magnitude() <= range)
+                numFiresInRange++;
         }
     }
 
-    return numFires;
+    return numFiresInRange;
 }
 
 int32 CFireManager::GetNumFiresInArea(float MinX, float MinY, float MinZ, float MaxX, float MaxY, float MaxZ)

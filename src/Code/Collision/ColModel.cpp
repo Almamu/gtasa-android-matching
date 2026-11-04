@@ -288,11 +288,19 @@ void CCollisionData::RemoveTrianglePlanes()
     m_pTrianglePlaneArray = NULL;
 }
 
+// the link pointer is aligned to 4 on armv7 and to 8 on arm64, from per-architecture lines: arm64's DWARF has the
+// rounding at line 380 (GetLinkPtr's at 396), armv7's two lines later, so the original had a conditional with the
+// arm64 line first (its macro is unconfirmed, here __aarch64__ as in Pools.h); the arm64 line's columns (the + at 16,
+// not 13) say its spelling differs a little
 void CCollisionData::SetLinkPtr(CLink<CCollisionData *> *pLink)
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
+#if defined(__aarch64__)
+    ptr = (ptr + 7) & ~7;
+#else
     ptr = (ptr + 3) & ~3;
+#endif
 
     *(CLink<CCollisionData *> **)ptr = pLink;
 }
@@ -301,7 +309,11 @@ CLink<CCollisionData *> *CCollisionData::GetLinkPtr()
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
+#if defined(__aarch64__)
+    ptr = (ptr + 7) & ~7;
+#else
     ptr = (ptr + 3) & ~3;
+#endif
 
     return *(CLink<CCollisionData *> **)ptr;
 }

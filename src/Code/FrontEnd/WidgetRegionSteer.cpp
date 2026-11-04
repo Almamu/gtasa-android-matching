@@ -33,7 +33,7 @@ void CWidgetRegionSteer::Draw()
 {
     if (IsTouched(NULL) == true && m_Color.alpha)
     {
-        float fBackgroundScale = m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f));
+        float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit;
         m_Sprite.Draw(
             CRect(m_vecTouchAnchorInternal.x - fBackgroundScale, m_vecTouchAnchorInternal.y - fBackgroundScale,
                   m_vecTouchAnchorInternal.x + fBackgroundScale, m_vecTouchAnchorInternal.y + fBackgroundScale),
@@ -68,9 +68,9 @@ bool CWidgetRegionSteer::IsTouched(CVector2D *pVecOut)
 
     CVector2D vecMouseToAnchor = CTouchInterface::GetTouchPosition(m_nTouchIndex) - m_vecTouchAnchorInternal;
 
-    if (vecMouseToAnchor.Magnitude() > m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f)))
+    if (vecMouseToAnchor.Magnitude() > m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit)
         vecMouseToAnchor /=
-            vecMouseToAnchor.Magnitude() / (m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f)));
+            vecMouseToAnchor.Magnitude() / (m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit);
 
     if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true)
         m_vecIndicatorOrigin =
@@ -78,7 +78,7 @@ bool CWidgetRegionSteer::IsTouched(CVector2D *pVecOut)
 
     if (pVecOut)
         *pVecOut = (m_vecIndicatorOrigin - m_vecTouchAnchorInternal) /
-                   (m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f))) * 128.0f;
+                   (m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit) * 128.0f;
 
     return CWidget::IsTouched(pVecOut);
 }
@@ -93,7 +93,7 @@ void CWidgetRegionSteer::OnInitialTouch()
 
 void CWidgetRegionSteer::ClampInternalTouchAnchor()
 {
-    float fBackgroundScale = m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f));
+    float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit;
     m_vecTouchAnchorInternal =
         CVector2D(CMaths::Max(m_vecTouchAnchor[m_nTouchIndex].x, fBackgroundScale),
                   CMaths::Min(m_vecTouchAnchor[m_nTouchIndex].y, RsGlobal.screenHeight - fBackgroundScale));
