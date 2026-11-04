@@ -459,7 +459,10 @@ void CBoat::Render()
 
 void CBoat::ProcessControlInputs(uint8 CtrlNum)
 {
-    nPadNum = MIN(CtrlNum, 3);
+    if (CtrlNum < 3)
+        nPadNum = CtrlNum;
+    else
+        nPadNum = 3;
 
     m_fBrakePedal += (CPad::GetPad(CtrlNum)->GetBrake() / 255.0f - m_fBrakePedal) * 0.1f;
     m_fBrakePedal = MIN(MAX(m_fBrakePedal, 0.0f), 1.0f);
@@ -1039,9 +1042,8 @@ bool CBoat::IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize, CBoat
         for (int16 j = 0; j < pBoat->m_nNumWakeCoords; j++)
         {
             fRadius = fShapeLength * j + fShapeTime * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]);
-            fRadius += SemiSize;
-            if (CMaths::Abs(pBoat->m_vecWakeCoords[j].x - CentreCoords.x) < fRadius &&
-                CMaths::Abs(pBoat->m_vecWakeCoords[j].y - CentreCoords.y) < fRadius)
+            if (CMaths::Abs(pBoat->m_vecWakeCoords[j].x - CentreCoords.x) < fRadius + SemiSize &&
+                CMaths::Abs(pBoat->m_vecWakeCoords[j].y - CentreCoords.y) < fRadius + SemiSize)
             {
                 apBoatList[nFoundBoats] = pBoat;
                 nFoundBoats++;

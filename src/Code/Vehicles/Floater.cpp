@@ -286,7 +286,7 @@ void cBuoyancy::SimpleCalcBuoyancy(CPhysical *pPhysical)
     {
         for (j = 0, y = MinLimits.y; j < 3; j++, y += ystep)
         {
-            waterValues[i][j] = CVector(0.0f, 0.0f, 0.0f);
+            waterValues[i][j].x = waterValues[i][j].y = waterValues[i][j].z = 0.0f;
 
             WaterLoc.x = x;
             WaterLoc.y = y;

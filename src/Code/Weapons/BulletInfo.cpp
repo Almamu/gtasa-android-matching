@@ -35,8 +35,8 @@ void CBulletInfo::Initialise()
     {
         gaBulletInfo[i].m_bBulletActive = false;
         gaBulletInfo[i].m_eBulletType = WEAPONTYPE_PISTOL;
-        gaBulletInfo[i].m_pEntBulletOwner = NULL;
         gaBulletInfo[i].m_fTimeExpires = 0.0f;
+        gaBulletInfo[i].m_pEntBulletOwner = NULL;
     }
 }
 
@@ -87,7 +87,7 @@ void CBulletInfo::Update()
         if (!pBullet->m_bBulletActive)
             continue;
 
-        if (pBullet->m_fTimeExpires < CTimer::GetTimeInMilliseconds())
+        if (CTimer::GetTimeInMilliseconds() > pBullet->m_fTimeExpires)
             pBullet->m_bBulletActive = false;
 
         vecStartCoord = pBullet->m_vecPosition;
