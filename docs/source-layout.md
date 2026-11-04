@@ -239,6 +239,10 @@ headers included. `tools/split.py` hands an ELF64 binary to `tools/split64.py` (
 pieces, `make` and `make report` are byte-identical before and after). About 15 seconds (the model is cached in
 `build/.cache/elfmodel64-*`), the link itself under a second.
 
+A mapping symbol doesn't always mark the start of its input section: a variable that's all one byte value is emitted
+as a fill, which makes none (`VehicleModelInfo.o`'s `.data` starts with `ms_compsToUse`, `{-1, -1}`, and its `$d.16` is
+4 bytes in). `Model._unmarked_starts` moves such a `.data` start back to the variable, from the compile unit's DWARF.
+
 ```sh
 python tools/split.py lib/arm64-v8a/libGTASA.so --link --compare   # build/arm64/split/obj, libGTASA.so, link.sh
 ```
