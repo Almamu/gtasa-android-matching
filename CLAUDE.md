@@ -91,7 +91,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
-| `tools/verify-thirdparty.sh` | Rebuild the committed zlib, libjpeg, libpng, mpg123 and OpenAL Soft (`thirdparty/`) with the original flags and diff them. Expect 75/75, 189/189, 438/438, 272/272 and 424/424 (calls to another function only show in `make`). (NVIDIA's Tegra helpers, also in `thirdparty/`, are checked in the OS wrapper's unity build: 84/84 there) |
+  2. Small open flag questions: a virtual call site. (`-ffinite-math-only` on the OS wrapper and C++14 are
+     confirmed, `docs/toolchain.md`; mpg123 and OpenAL Soft, which call libm, were built with the game's
+     `-ffinite-math-only` and `-fno-math-errno`: 272/272 and 424/424, against 268/272 and 321/424 with
+     `-fmath-errno`, `docs/toolchain.md#compile-flags`.)
 
 ## Environment
 
@@ -128,10 +131,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cc.sh [--arch armv7\|arm64] [--lib] [--c\|--c++\|--ir] src out.o` | Compile with the original compiler (`clang.exe` under wine) and flags; `GTASA_CLANG=linux` for `ndk-clang`; `--arch arm64` (or `GTASA_ARCH=arm64`) for `lib/arm64-v8a`'s target and flags; `--ir` compiles a `.ll` (add `-Xclang -disable-llvm-passes` for code generation only; `docs/decompiling.md` §5) |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name] [--counts LIST]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly. Given `lib/arm64-v8a/libGTASA.so`, it compares arm64 objects (only each AArch64 relocation's field masked, a `b`/`bl` leaving the function masked, ld's erratum 843419 veneers undone). `--counts LIST` prints each object's function, matching and not-in-the-original counts as CSV and the total. A static initializer named after another file (a scratch copy compiled as `foo_v2.cpp`) is compared with the original unit's (`... as _GLOBAL__sub_I_foo.cpp`), on arm64 too |
-  2. Small open flag questions: a virtual call site. (`-ffinite-math-only` on the OS wrapper and C++14 are
-     confirmed, `docs/toolchain.md`; mpg123 and OpenAL Soft, which call libm, were built with the game's
-     `-ffinite-math-only` and `-fno-math-errno`: 272/272 and 424/424, against 268/272 and 321/424 with
-     `-fmath-errno`, `docs/toolchain.md#compile-flags`.)
+| `tools/verify-thirdparty.sh` | Rebuild the committed zlib, libjpeg, libpng, mpg123 and OpenAL Soft (`thirdparty/`) with the original flags and diff them. Expect 75/75, 189/189, 438/438, 272/272 and 424/424 (calls to another function only show in `make`). (NVIDIA's Tegra helpers, also in `thirdparty/`, are checked in the OS wrapper's unity build: 84/84 there) |
 | `tools/vendor-thirdparty.sh [--ndk] [--update]` | Maintenance only (the build downloads nothing): re-create `thirdparty/` from upstream into `build/vendor` (every sha256 checked, `thirdparty/patches/` applied) and diff it with the committed copies; `--ndk` also re-downloads the NDK binaries, `--update` writes over `thirdparty/` (`docs/third-party.md#vendored-copies`) |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache`. Loads `lib/arm64-v8a/libGTASA.so` too (`config/units-arm64.csv`, RELA relocations, the AArch64 PLT; cached as `elfmodel-arm64-*`) for the per-function tools; data ownership and GOT scans stay armv7's (`tools/split64.py` models the arm64 split) |
