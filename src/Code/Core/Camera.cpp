@@ -4475,9 +4475,8 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
     if (HackPlayerOnStoppingTrain)
         Beta = TargetOrientation;
 
-    Front.x = -CMaths::Cos(Beta) * CMaths::Cos(Alpha);
-    Front.y = -CMaths::Cos(Alpha) * CMaths::Sin(Beta);
-    Front.z = CMaths::Sin(Alpha);
+    Front =
+        CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Cos(Alpha) * CMaths::Sin(Beta), CMaths::Sin(Alpha));
 
     Source = vecTargetCoords - fDefaultDistFromPed * Front;
     m_cvecTargetCoorsForFudgeInter = vecTargetCoords;
