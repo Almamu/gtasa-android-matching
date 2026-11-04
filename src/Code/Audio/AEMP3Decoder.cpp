@@ -152,7 +152,7 @@ long CAEMP3Decoder::FillBuffer(void *dest, unsigned long destSize, int *done)
         }
     }
 
-    streamedTime += (readSoFar / 2 * 1000) / (channels * mi.rate);
+    streamedTime += (readSoFar / 2 * 1000) / (mi.rate * channels);
 
     return readSoFar;
 }
@@ -230,7 +230,7 @@ void CAEMP3Decoder::SetCursor(unsigned long ms)
 
 unsigned int CAEMP3Decoder::Feed(unsigned int numBytes)
 {
-    unsigned int readBytes = m_pStream->FillBuffer(dataBuffer, numBytes);
+    size_t readBytes = m_pStream->FillBuffer(dataBuffer, numBytes);
 
     if (readBytes)
         mpg123_feed(mh, dataBuffer, readBytes);
