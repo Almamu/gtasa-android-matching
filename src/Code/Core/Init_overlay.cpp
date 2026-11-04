@@ -185,17 +185,19 @@ void ValidateVersion()
     char buffer[128];
     const char *pGta3 = "grandtheftauto3";
     u_native id = CFileMgr::OpenFile("models\\coll\\peds.col", "rb");
-    int32 i;
+    int32 i = 0;
 
     if (id)
     {
         CFileMgr::Seek(id, 100, 0);
-        for (i = 0; i < 128; i++)
+        // the increment is before the Seek (arm64's line table: 484, then the Seek at 485)
+        while (i < 128)
         {
             CFileMgr::ReadBytes(id, &buffer[i], 1);
             buffer[i] -= 23;
             if (buffer[i] == 0)
                 break;
+            i++;
             CFileMgr::Seek(id, 99, 1);
         }
         if (strncmp(buffer, pGta3, 15) == 0)
@@ -1455,7 +1457,9 @@ void CPedStats::LoadPedStats()
     int32 nFear, nTemper, nLawfulness, nSexiness, nFlags, nDefaultDecisionMaker;
     float fFleeDist, fHeadingRate, fAttackMult, fDefendMult;
 
-    ePedStats CurrentPedStat = PEDSTAT_PLAYER;
+    // the DWARF: CurrentPedStat is const 43 (PEDSTAT_NUM, never used) and the index is an unsigned i (arm64's umull)
+    ePedStats CurrentPedStat = PEDSTAT_NUM;
+    uint32 i = 0;
 
     fid = CFileMgr::OpenFile("DATA\\PEDSTATS.DAT", "r");
 
@@ -1467,20 +1471,20 @@ void CPedStats::LoadPedStats()
         sscanf(pLine, "%s %f %f %d %d %d %d %f %f %d %d", aString, &fFleeDist, &fHeadingRate, &nFear, &nTemper,
                &nLawfulness, &nSexiness, &fAttackMult, &fDefendMult, &nFlags, &nDefaultDecisionMaker);
 
-        ms_apPedStats[CurrentPedStat].m_ePedStatType = CurrentPedStat;
-        strcpy(ms_apPedStats[CurrentPedStat].m_sPedStatName, aString);
-        ms_apPedStats[CurrentPedStat].m_fFleeDistance = fFleeDist;
-        ms_apPedStats[CurrentPedStat].m_fMaxHeadingChange = fHeadingRate;
-        ms_apPedStats[CurrentPedStat].m_nFear = nFear;
-        ms_apPedStats[CurrentPedStat].m_nTemper = nTemper;
-        ms_apPedStats[CurrentPedStat].m_nLawfulness = nLawfulness;
-        ms_apPedStats[CurrentPedStat].m_nSexiness = nSexiness;
-        ms_apPedStats[CurrentPedStat].m_fAttackMult = fAttackMult;
-        ms_apPedStats[CurrentPedStat].m_fDefendMult = fDefendMult;
-        ms_apPedStats[CurrentPedStat].m_nStatFlags = nFlags;
-        ms_apPedStats[CurrentPedStat].m_iDefaultDecisionMaker = nDefaultDecisionMaker;
+        ms_apPedStats[i].m_ePedStatType = (ePedStats)i;
+        strcpy(ms_apPedStats[i].m_sPedStatName, aString);
+        ms_apPedStats[i].m_fFleeDistance = fFleeDist;
+        ms_apPedStats[i].m_fMaxHeadingChange = fHeadingRate;
+        ms_apPedStats[i].m_nFear = nFear;
+        ms_apPedStats[i].m_nTemper = nTemper;
+        ms_apPedStats[i].m_nLawfulness = nLawfulness;
+        ms_apPedStats[i].m_nSexiness = nSexiness;
+        ms_apPedStats[i].m_fAttackMult = fAttackMult;
+        ms_apPedStats[i].m_fDefendMult = fDefendMult;
+        ms_apPedStats[i].m_nStatFlags = nFlags;
+        ms_apPedStats[i].m_iDefaultDecisionMaker = nDefaultDecisionMaker;
 
-        CurrentPedStat = (ePedStats)(CurrentPedStat + 1);
+        i++;
     }
 
     CFileMgr::CloseFile(fid);

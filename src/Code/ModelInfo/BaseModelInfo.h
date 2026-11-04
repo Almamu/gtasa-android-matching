@@ -79,10 +79,11 @@ public:
     uint8 GetAlpha() { return m_alpha; }
     void IncreaseAlpha()
     {
-        if (m_alpha >= 239)
-            m_alpha = 255;
-        else
+        // the increment is the then-branch (arm64's line table: BaseModelInfo.h:222 after the test at 220)
+        if (m_alpha < 239)
             m_alpha += 16;
+        else
+            m_alpha = 255;
     }
     uint16 GetFlags() { return m_flags; }
     uint32 GetHasBeenPreRendered() { return m_flags & MI_HAS_BEEN_PRERENDERED; }
