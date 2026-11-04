@@ -150,7 +150,7 @@ void CTrailer::SetupSuspensionLines()
 
     for (int32 i = 0; i < 4; i++)
     {
-        m_aWheelSuspensionHeights[i] = pModelInfo->m_wheelScale * 0.5f - m_fHeightAboveRoad;
+        m_aWheelSuspensionHeights[i] = -m_fHeightAboveRoad + pModelInfo->GetWheelScale(true) * 0.5f;
     }
 }
 

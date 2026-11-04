@@ -1900,7 +1900,7 @@ bool CTrain::IsNextStationAllowed(CTrain *pTrain)
     PosOnTrack = pEngine->PositionOnTrack;
     FindNextStationPositionInDirection(pEngine->m_nTrainFlags.bDirection, PosOnTrack, &PosOnTrack, &Station);
     Level = CTheZones::GetLevelFromPosition(&aStationCoors[Station]);
-    return CStats::GetStatValue(181) + 1.0f >= Level;
+    return Level <= CStats::GetStatValue(181) + 1.0f;
 }
 
 void CTrain::SkipToNextAllowedStation(CTrain *pTrain)

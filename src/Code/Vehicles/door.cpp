@@ -234,7 +234,7 @@ bool CDoor::IsClosed() const
 
 bool CDoor::IsFullyOpen() const
 {
-    if (CMaths::Abs(RetAngleWhenOpen()) - 0.5 <= CMaths::Abs(RetDoorAngle()))
+    if (CMaths::Abs(RetDoorAngle()) >= CMaths::Abs(RetAngleWhenOpen()) - 0.5)
         return true;
 
     return false;
@@ -247,7 +247,7 @@ bool CTrainDoor::IsClosed() const
 
 bool CTrainDoor::IsFullyOpen() const
 {
-    if (CMaths::Abs(RetTranslationWhenOpen()) - 0.5 <= CMaths::Abs(RetDoorTrans()))
+    if (CMaths::Abs(RetDoorTrans()) >= CMaths::Abs(RetTranslationWhenOpen()) - 0.5)
         return true;
 
     return false;
@@ -278,16 +278,21 @@ float CTrainDoor::RetTranslationWhenOpen() const
 
 void CTrainDoor::Open(float fRatio)
 {
+    float fTransWhenFullyOpen;
+
     m_fPrevTrans = m_fTrans;
 
-    float fOpen = RetTranslationWhenOpen();
+    if (CMaths::Abs(fMinTrans) > CMaths::Abs(fMaxTrans))
+        fTransWhenFullyOpen = fMinTrans;
+    else
+        fTransWhenFullyOpen = fMaxTrans;
 
     if (fRatio < 1.0f)
-        m_fTrans = fOpen * fRatio;
+        m_fTrans = fTransWhenFullyOpen * fRatio;
     else
     {
+        m_fTrans = fTransWhenFullyOpen;
         m_nDoorState = 1;
-        m_fTrans = fOpen;
     }
 }
 

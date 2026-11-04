@@ -305,8 +305,8 @@ void CCarGenerator::DoInternalProcessing()
 
     pNewVehicle->SetPosition(GetX(), GetY(), NewZ + ZOffset);
     pNewVehicle->SetOrientation(0.0f, 0.0f, GetRot());
-    pNewVehicle->m_eDoorLockState = CARLOCK_UNLOCKED;
     pNewVehicle->SetStatus(STATUS_ABANDONED);
+    pNewVehicle->m_eDoorLockState = CARLOCK_UNLOCKED;
     pNewVehicle->m_nVehicleFlags.bHasBeenOwnedByPlayer = bPlayerHasAlreadyOwnedCar;
 
     // The DWARF gives iSetDriver -1 and 4: the occupants' setting passed below, not a flag

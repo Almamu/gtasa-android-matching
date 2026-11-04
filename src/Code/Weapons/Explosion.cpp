@@ -42,6 +42,7 @@ void CExplosion::ClearAllExplosions()
         gaExplosion[i].m_eExplosionType = EXP_TYPE_GRENADE;
         gaExplosion[i].m_vecExplosionPosition = CVector(0.0f, 0.0f, 0.0f);
         gaExplosion[i].m_fExplosionRadius = 1.0f;
+        gaExplosion[i].m_fExplosionForce = 0.0f;
         gaExplosion[i].m_fExplosionPropagationRate = 0.0f;
         gaExplosion[i].m_fGroundZ = 0.0f;
         gaExplosion[i].m_pEntExplosionOwner = NULL;
@@ -50,7 +51,6 @@ void CExplosion::ClearAllExplosions()
         gaExplosion[i].m_cExplosionActive = false;
         gaExplosion[i].m_ParticleTimer = 0.0f;
         gaExplosion[i].m_bMakeSound = true;
-        gaExplosion[i].m_fExplosionForce = 0.0f;
         gaExplosion[i].m_fuelTime = 0;
 
         for (int32 i = 0; i < 3; i++)
