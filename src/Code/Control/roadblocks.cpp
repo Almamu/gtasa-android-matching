@@ -528,7 +528,10 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
     // subtractions into one at the loop's merge phi before the loop is unrolled, and the last iteration keeps the
     // merged vsub (4 bytes longer). With the test, the merge phi has four inputs and nothing folds; jump threading
     // removes the test. Num's location list now agrees with the original's (=0, then r11), but the original's vsubs
-    // in iterations 1-4 have line 0 (merged after unrolling) where ours keep their lines (#662).
+    // in iterations 1-4 have line 0 (merged after unrolling) where ours keep their lines. arm64 agrees with this
+    // form (it matches there whole; one loop with a break gives the merged subtraction on arm64 too). The original's
+    // line numbers leave room for two lines in braces in each arm's failure branch (673-674, 686-687; unconfirmed)
+    // (#662).
     for (Num = 0; Num < 5; Num++)
     {
         if (bGangRoadBlock || ModelIndex == 433)

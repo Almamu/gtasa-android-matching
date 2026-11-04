@@ -50,6 +50,9 @@ enum
     PICKUP_STATE_OFF
 };
 
+// arm64 lays CPickup out with 4-byte alignment (its DWARF: pObject at 0x04, MonetaryValue at 0x0c, 0x24 bytes), so the
+// header packs it, as phones.h does CPhone; armv7 is the same either way.
+#pragma pack(push, 4)
 class CPickup
 {
 public:
@@ -93,6 +96,7 @@ public:
     static Int32 FindTextIndexForString(char *pString);
     static char *FindStringForTextIndex(Int32 TextIndex);
 };
+#pragma pack(pop)
 
 struct CPickupMessage
 {
