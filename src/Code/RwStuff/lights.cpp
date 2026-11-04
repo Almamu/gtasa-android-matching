@@ -46,12 +46,11 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
 
         if (CWeather::LightningFlash)
         {
-            AmbientLightColourForFrame.red = 1.0f;
-            AmbientLightColourForFrame.green = 1.0f;
-            AmbientLightColourForFrame.blue = 1.0f;
-            AmbientLightColourForFrame_PedsCarsAndObjects.red = 1.0f;
-            AmbientLightColourForFrame_PedsCarsAndObjects.green = 1.0f;
-            AmbientLightColourForFrame_PedsCarsAndObjects.blue = 1.0f;
+            // chained: arm64 stores blue, green, red (green and blue merged into one store at offset 4); the original's
+            // lines 108-110 (and 111-113) are each `=` of one assignment over three lines (columns 36, 38, 37)
+            AmbientLightColourForFrame.red = AmbientLightColourForFrame.green = AmbientLightColourForFrame.blue = 1.0f;
+            AmbientLightColourForFrame_PedsCarsAndObjects.red = AmbientLightColourForFrame_PedsCarsAndObjects.green =
+                AmbientLightColourForFrame_PedsCarsAndObjects.blue = 1.0f;
         }
 
         RpLightSetColor(pAmbient, &AmbientLightColourForFrame);
@@ -59,12 +58,13 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
 
     if (pDirect)
     {
+        // MultNorm's operands: the timecycle value first (the LightsMult load at column 98, the `* 1.5f` at 120)
         DirectionalLightColourForFrame.red =
-            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalRed()) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalRed(), CCoronas::LightsMult) * 1.5f;
         DirectionalLightColourForFrame.green =
-            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalGreen()) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalGreen(), CCoronas::LightsMult) * 1.5f;
         DirectionalLightColourForFrame.blue =
-            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalBlue()) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalBlue(), CCoronas::LightsMult) * 1.5f;
 
         DirectionalLightColourFromDay.red =
             CTimeCycle::GetSkyTopRed() / 255.0f + (0.33f - CTimeCycle::GetSkyTopRed() / 255.0f) * 0.65f;

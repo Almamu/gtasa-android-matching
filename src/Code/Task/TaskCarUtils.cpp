@@ -1557,8 +1557,13 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (m_nZFlag == 1 || m_nZFlag == 2)
     {
-        float fGravityZStep = pPed->m_vecMoveSpeed.z + CTimer::GetTimeStep() * -0.008f;
-        if (pPed->GetPosition().z + fGravityZStep < m_fGroundZCoord)
+        // the line table's columns: vecOffset.z takes the ped's height first (line 2454, the load of z at column 37,
+        // as the else branch's at 38), and the test adds the step to it (line 2460, '+' at column 19)
+        float fGravityZStep;
+
+        vecOffset.z = pPed->GetPosition().z;
+        fGravityZStep = pPed->m_vecMoveSpeed.z + CTimer::GetTimeStep() * -0.008f;
+        if (vecOffset.z + fGravityZStep < m_fGroundZCoord)
         {
             vecOffset.z = m_fGroundZCoord;
             pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));

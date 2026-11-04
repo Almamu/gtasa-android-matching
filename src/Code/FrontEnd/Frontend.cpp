@@ -1450,7 +1450,8 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         break;
     case 65:
         CCamera::m_fMouseAccelHorzntl += LeftRight * 0.005f / 15.0f;
-        CCamera::m_fMouseAccelHorzntl = MIN(MAX(CCamera::m_fMouseAccelHorzntl, 0.0003125f), 0.005f);
+        CCamera::m_fMouseAccelHorzntl = MAX(CCamera::m_fMouseAccelHorzntl, 0.0003125f);
+        CCamera::m_fMouseAccelHorzntl = MIN(CCamera::m_fMouseAccelHorzntl, 0.005f);
         break;
     default:
         return;
