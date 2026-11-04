@@ -2627,10 +2627,11 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
         Int32 NumScreens = 2;
         CScreenDefinition *pScreenDefs = Screens8Track;
 
-        // FAKEMATCH: the Screen loop is unrolled only when its body costs less than LLVM's full-unroll threshold, and
-        // indexing pScreenDefs[Screen] costs a few instructions too many (it unrolls with -unroll-threshold=157).
-        // Stepping the pointer is one cheaper form that gives the original's bytes; the DWARF (pScreenDefs without a
-        // location) doesn't say which form the original used. Cleanup: #936
+        // The Screen loop is unrolled only when its body costs less than LLVM's full-unroll threshold, and indexing
+        // pScreenDefs[Screen] (or Screens8Track[Screen]) costs a few instructions too many (it unrolls with
+        // -unroll-threshold=157). Stepping the pointer gives the original's code on both builds (armv7 and arm64,
+        // whose cost models differ), the indexed forms on neither; and the local pointer only has a use if it's
+        // stepped (#936).
         for (Int32 Screen = 0; Screen < NumScreens; Screen++, pScreenDefs++)
         {
             RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], pScreenDefs->x1, pScreenDefs->y1, pScreenDefs->z1);
