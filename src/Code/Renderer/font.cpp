@@ -380,15 +380,15 @@ GxtChar *GxtCharMakeUpperCase(GxtChar *Dest, const GxtChar *Src)
     GxtChar *src = (GxtChar *)Src;
     while (*src)
     {
-        // FAKEMATCH: the range test as one unsigned short compare. The original's columns (tab-indented: the test's
-        // sub, uxth and cmp, and the loop's set-up, all at 554:21) point at `if ((*src >= 'a') && (*src <= 'z'))`,
-        // the `&&` at column 21, but `&&` makes EarlyCSE share the test's zext with the store's sum, so SimplifyCFG
-        // speculates the one-instruction then-block into a select (cmp #0x1a, addlo). `&` keeps the then-block and
-        // matches, but its cmp takes the condition's column (7); this cast puts all four at 7. The store's `-` at
-        // 556:27 fits `*dest = (GxtChar)(*src - 32);` (#465)
-        if ((GxtChar)(*src - 'a') <= 'z' - 'a')
+        // The store subtracts a float: `(GxtChar)(*src - 32.0f)` (`32.0` gives the same code). With an int `- 32`,
+        // EarlyCSE gives the then-block the condition's zext and SimplifyCFG speculates the one-`add` then-block into a
+        // select (`cmp #0x1a; addlo`); the float round trip keeps `uitofp`/`fadd`/`fptoui` there through the function
+        // passes, until the late Float2Int pass turns it into `zext` + `add` in the then-block, so the branch stays and
+        // becomes the original's `uxtahls`. The line table fits: the range test's sub/uxth/cmp at the `&&` (554:21),
+        // the add at the `-` (556:27). Every int spelling tried misses on armv7; arm64 matches either way (#465).
+        if ((*src >= 'a') && (*src <= 'z'))
         {
-            *dest = (GxtChar)(*src - 32);
+            *dest = (GxtChar)(*src - 32.0f);
         }
         else
             *dest = *src;
