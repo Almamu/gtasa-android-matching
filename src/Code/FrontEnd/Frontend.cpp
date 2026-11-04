@@ -1347,7 +1347,6 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         ScrollRadioStations(LeftRight);
         break;
     case 36:
-        bFrontEnd_ReloadObrTxtGxt = true;
         m_previousLanguage = -99;
         if (LeftRight > 0)
         {
@@ -1363,6 +1362,8 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
             else
                 m_PrefsLanguage--;
         }
+        // after the new language: arm64's line table stores it at 2094, just before the call (2095)
+        bFrontEnd_ReloadObrTxtGxt = true;
         InitialiseChangedLanguageSettings(false);
         SaveSettings();
         break;
@@ -1769,6 +1770,8 @@ uint8 CMenuManager::GetNumberOfMenuOptions()
 void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount, CRGBA colour, uint8 swirls,
                               bool8 background)
 {
+    float pos;
+
     if (background)
         CSprite2d::DrawRect(Rectangle, colour);
     if (Header && Header[0])
@@ -1781,9 +1784,13 @@ void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedA
         CFont::SetFontStyle(FO_FONT_STYLE_BANK);
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
         CFont::SetProportional(true);
+        // the DWARF's `pos` (2756); the test is on its own line (2777:17, the bottom's column)
+        if (Rectangle.bottom < Rectangle.top)
+            pos = Rectangle.bottom;
+        else
+            pos = Rectangle.top;
         CFont::PrintString(Rectangle.left + RsGlobal.screenWidth / 640.0f * 10.0f,
-                           MIN(Rectangle.bottom, Rectangle.top) + RsGlobal.screenHeight / 448.0f * -16.0f,
-                           TheText.Get(Header));
+                           pos + RsGlobal.screenHeight / 448.0f * -16.0f, TheText.Get(Header));
     }
 }
 
