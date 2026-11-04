@@ -2514,8 +2514,10 @@ CPhysical *CAutomobile::SpawnFlyingComponent(int32 index, uint32 type)
     if (index == CAR_WINDSCREEN || type == 3 || type == 4)
     {
         vecTemp += GetMatrix().GetUp();
-        // FAKEMATCH: zz rather than GetUp().z, inferred from the rank arithmetic: through another address, EarlyCSE doesn't merge this load with the Translate's
-        // up.z, so Reassociate ranks that one after fTemp and puts fTemp first in its product (vmul s0, s6, s0)
+        // zz rather than GetUp().z (both are CMatrix members in the DWARF): through another address, EarlyCSE doesn't
+        // merge this load with the Translate's up.z, so Reassociate ranks that one after fTemp and puts fTemp first in
+        // its product (vmul s0, s6, s0). arm64 agrees: GetUp().z swaps that product's operands there too (fmadd), zz
+        // gives the original's (#811)
         if (GetMatrix().zz > 0.0f)
         {
             float fTemp = CMaths::Sqrt(m_vecMoveSpeed.x * m_vecMoveSpeed.x + m_vecMoveSpeed.y * m_vecMoveSpeed.y);
@@ -5349,11 +5351,11 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
 
     // bHalfSpeedCollision first: the flags load is at column 43, the first "||" after its 36 characters (and the line's
     // last "||", the branch, at column 103, fits "\tif (" and these names exactly).
-    // FAKEMATCH: the model test before the type test on line 8178 is picked by the code: written the other way round
-    // the "&&" is folded into the flags test's branch and the compare becomes "(flags & 0x9000) == 0", whose
-    // zero-compare heuristic lays the pEntity type tests out of line. Some support from the line table: the original's
-    // type-and-model compare sequence is all at 8178:39, a single location as this order gives (the "&&"), while the
-    // other order puts it at the model "==", 46 columns after the "(", which can't be column 39
+    // The model test before the type test on line 8178 is picked by the code: written the other way round the "&&" is
+    // folded into the flags test's branch and the compare becomes "(flags & 0x9000) == 0", whose zero-compare
+    // heuristic lays the pEntity type tests out of line (8 bytes over on armv7, 4 on arm64: both builds pick this
+    // order). The line table agrees: the original's type-and-model compare sequence is all at 8178:39, a single
+    // location as this order gives (the "&&"), where the other order spreads it over the model "==" (#811)
     if (m_nPhysicalFlags.bHalfSpeedCollision || m_nPhysicalFlags.bSkipLineCol || pEntity->GetIsTypePed() ||
         (m_nModelIndex == -2 && pEntity->GetIsTypeVehicle()))
     {

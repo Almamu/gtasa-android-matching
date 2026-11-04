@@ -167,7 +167,10 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
                 fVal *= TRANSMISSION_NITROS_INERTIA_MULT;
 
             fVal = 1.0f - fVal * m_fEngineInertia;
-            // FAKEMATCH: the original selects 1.0f or 0.1f this way (four selects); no plain clamp gives it
+            // FAKEMATCH: the original selects 1.0f or 0.1f this way (four selects); no plain clamp gives it. arm64 shows
+            // more (#238): its original keeps `x < 0.1f`, `x > 1.0f` and `x <= 1.0f` as bools (`cset lt/gt/le`),
+            // selects on `lt & le` and guards with `lt | gt` (`tst`, `orr`), where this form gives nested `fcsel`s
+            // and an `fccmp`; armv7 gives its original's bytes from either IR
             if (fVal < 0.1f || fVal > 1.0f)
                 fVal = fVal < 0.1f ? (fVal > 1.0f ? 1.0f : 0.1f) : 1.0f;
 
