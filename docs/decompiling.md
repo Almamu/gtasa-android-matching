@@ -1588,9 +1588,10 @@ source-guessing passes, `FxEmitterBP_c::RenderHeatHaze` (#1206) after four and `
    in an inlined callee, whose out-of-line copy may match either way (`tools/locals.py` on the callee;
    `docs/symptoms/inlined-callee-local-declared-late-sets-caller-allocation.md`).
 5. **Use arm64 as a second oracle.** `GTASA_CLANG=linux tools/cc.sh --arch arm64` and a comparison with
-   `lib/arm64-v8a` (`llvm-objdump -d -l`): a difference in the IR usually shows on both builds, one in armv7's
-   register allocation only on armv7. A candidate IR (and then source) has to give both originals. arm64's
-   allocation can also show plainly what armv7's rotation hides (`ProcessPed`'s compare on the earlier load's `w8`).
+   `lib/arm64-v8a` (`tools/idiff.py lib/arm64-v8a/libGTASA.so our.o MANGLED -m -b`, `tools/anno.py -l`, as on
+   armv7): a difference in the IR usually shows on both builds, one in armv7's register allocation only on armv7.
+   A candidate IR (and then source) has to give both originals. arm64's allocation can also show plainly what
+   armv7's rotation hides (`ProcessPed`'s compare on the earlier load's `w8`).
    Where the arm64 original calls something else (its `CHaptics` calls are empty, only `FindPlayerPed(-1)` is left),
    stub that call out in a scratch copy of the header to compare the rest.
 

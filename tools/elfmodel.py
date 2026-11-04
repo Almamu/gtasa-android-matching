@@ -9,6 +9,12 @@ Built from readelf/llvm-dwarfdump output and config/units.csv, and cached in bui
 - owner(address): which original object an address belongs to. Code comes from units.csv; data from the variables
   each compile unit defines (DWARF) and each object's local symbols, filling the gaps between known addresses;
 - the code's ARM/Thumb/data layout from the mapping symbols, and the calls each object makes through the PLT.
+
+The arm64 binary (lib/arm64-v8a) loads too, with config/units-arm64.csv's code ranges: sections, symbols, its RELA
+relocations (`.rela.dyn`, `.rela.plt`), the A64/data layout (`$x`/`$d`), the PLT and calls, for the per-function
+tools (armdis.py's users, locals.py, the static initializer lookup). Data ownership past the DWARF's variables and
+local symbols (`_refine_data_ownership`) and the GOT and PC-relative reference scans are armv7's (Thumb) only;
+tools/split64.py models the arm64 split.
 """
 import bisect
 import collections
@@ -85,7 +91,8 @@ def parse_symbols(text, table):
 
 
 def parse_relocs(text):
-    """{section: [(offset, type, symbol name or None, symbol value)]} from readelf -r -W."""
+    """{section: [(offset, type, symbol name or None, symbol value)]} from readelf -r -W. For RELA (AArch64), the
+    value is the symbol's plus the addend: a RELATIVE relocation's is its target."""
     out, sec = {}, None
     for line in text.splitlines():
         m = re.match(r"Relocation section '(\S+)'", line)
@@ -98,11 +105,30 @@ def parse_relocs(text):
             name = f[4].split("@")[0] if len(f) > 4 else None
             value = int(f[3], 16) if len(f) > 3 else 0
             out[sec].append((int(f[0], 16), f[2], name, value))
+        elif sec and len(f) >= 4 and f[2].startswith("R_AARCH64"):
+            # offset info type addend | offset info type value name +|- addend
+            if len(f) == 4:
+                name, value = None, int(f[3], 16)
+            else:
+                name = f[4].split("@")[0]
+                value = int(f[3], 16) + (int(f[6], 16) * (-1 if f[5] == "-" else 1) if len(f) > 6 else 0)
+            out[sec].append((int(f[0], 16), f[2], name, value))
     return out
 
 
+def is_arm64(binary):
+    """Whether `binary` is an ELF64 file (the arm64 libGTASA.so)."""
+    with open(binary, "rb") as f:
+        return f.read(5)[4:] == b"\x02"
+
+
+def default_units(binary):
+    return "config/units-arm64.csv" if is_arm64(binary) else "config/units.csv"
+
+
 class Model:
-    def __init__(self, binary, units_csv="config/units.csv"):
+    def __init__(self, binary, units_csv=None):
+        units_csv = units_csv or default_units(binary)
         self.binary = binary
         with open(binary, "rb") as f:
             self.data = f.read()
@@ -123,7 +149,23 @@ class Model:
         self.obj_index = {u["object"]: int(u["order"]) for u in self.units}
         self._ownership()
         self._code_layout()
-        self._refine_data_ownership()
+        if self.arm64:
+            self.refined = collections.Counter()  # see the module's docstring
+        else:
+            self._refine_data_ownership()
+
+    @property
+    def arm64(self):
+        return self.data[4] == 2  # ELFCLASS64
+
+    @property
+    def dynrel(self):
+        """The dynamic relocations' section: `.rel.dyn` (armv7) or `.rela.dyn` (arm64)."""
+        return ".rela.dyn" if self.arm64 else ".rel.dyn"
+
+    @property
+    def ptr_size(self):
+        return 8 if self.arm64 else 4
 
     # -- bytes -------------------------------------------------------------------------------------------------------
 
@@ -145,6 +187,13 @@ class Model:
 
     def u16(self, addr):
         return int.from_bytes(self.read(addr, 2), "little")
+
+    def u64(self, addr):
+        return int.from_bytes(self.read(addr, 8), "little")
+
+    def ptr(self, addr):
+        """The pointer-sized word at addr (4 bytes on armv7, 8 on arm64)."""
+        return self.u64(addr) if self.arm64 else self.u32(addr)
 
     def static_initializer(self, names):
         """The static initializer (`_GLOBAL__sub_I_<file>`) of the original object that holds most of the functions
@@ -335,10 +384,10 @@ class Model:
     # -- code --------------------------------------------------------------------------------------------------------
 
     def _code_layout(self):
-        """Mapping symbols in .text: sorted [(address, 't'|'a'|'d')]."""
+        """Mapping symbols in .text: sorted [(address, 't'|'a'|'d')] ('x' for A64 code on arm64)."""
         text = self.sec[".text"]
         marks = sorted((s.value, s.name[1]) for s in self.symtab
-                       if s.shndx == text.index and s.name[:2] in ("$t", "$a", "$d"))
+                       if s.shndx == text.index and s.name[:2] in ("$t", "$a", "$d", "$x"))
         self.code_marks = marks
         self.mark_addrs = [a for a, _ in marks]
 
@@ -358,7 +407,11 @@ class Model:
     def plt_symbols(self):
         """{PLT entry address: symbol}. bfd's ARM PLT is a 20-byte header, then per symbol (in .rel.plt order) an
         optional 4-byte Thumb stub ("bx pc; nop", for Thumb callers that can't BLX: tail calls) and a 12-byte ARM
-        entry that loads the symbol's GOT slot. Both the stub and the ARM entry are mapped."""
+        entry that loads the symbol's GOT slot. Both the stub and the ARM entry are mapped. bfd's AArch64 PLT is a
+        32-byte header, then a 16-byte entry per symbol in .rela.plt order (adrp x16; ldr x17, [x16, #lo12]; add
+        x16; br x17)."""
+        if self.arm64:
+            return self._plt_symbols64()
         plt = self.sec[".plt"]
         slot_sym = {off: name for off, _, name, _ in self.relocs[".rel.plt"]}
         out, a = {}, plt.addr + 20
@@ -379,10 +432,28 @@ class Model:
             a += 12
         return out
 
+    def _plt_symbols64(self):
+        plt = self.sec[".plt"]
+        out = {}
+        for i, (slot, _, name, _) in enumerate(self.relocs[".rela.plt"]):
+            a = plt.addr + 32 + 16 * i
+            w0, w1 = self.u32(a), self.u32(a + 4)
+            if w0 & 0x9F000000 != 0x90000000 or adrp_page(w0, a) + ((w1 >> 10) & 0xFFF) * 8 != slot:
+                raise ValueError(f"PLT entry {a:#x} doesn't load {name}'s slot {slot:#x}")
+            out[a] = name
+        return out
+
     def calls(self):
-        """[(address of the call, target)] for every BL/BLX in Thumb code and BL in ARM code."""
+        """[(address of the call, target, kind)] for every BL/BLX in Thumb code and BL in ARM code (BL and B in A64
+        code, kinds "bl" and "b": a B that leaves its function is a tail call)."""
         out = []
         for start, end, mode in self.code_runs():
+            if mode == "x":
+                for a in range(start, end - 3, 4):
+                    w = self.u32(a)
+                    if w & 0x7C000000 == 0x14000000:  # b, bl imm26
+                        out.append((a, branch26(w, a), "bl" if w >> 31 else "b"))
+                continue
             if mode == "t":
                 a = start
                 while a + 2 <= end:
@@ -420,10 +491,24 @@ class Model:
         return out
 
 
+def adrp_page(w, a):
+    """The page an A64 ADRP word `w` at address `a` addresses."""
+    imm = ((w >> 29) & 3) | (((w >> 5) & 0x7FFFF) << 2)
+    if imm & (1 << 20):
+        imm -= 1 << 21
+    return ((a & ~0xFFF) + (imm << 12)) & 0xFFFFFFFFFFFFFFFF
+
+
+def branch26(w, a):
+    """The target of an A64 B/BL word `w` at address `a`."""
+    off = w & 0x3FFFFFF
+    return a + 4 * (off - (1 << 26) if off & (1 << 25) else off)
+
+
 def _got_slots(m):
     """{GOT slot address: (relocation type, symbol or None)}."""
     got = m.sec[".got"]
-    return {off: (typ, name) for off, typ, name, _ in m.relocs[".rel.dyn"] if got.addr <= off < got.end}
+    return {off: (typ, name) for off, typ, name, _ in m.relocs[m.dynrel] if got.addr <= off < got.end}
 
 
 def pc_refs(m):
@@ -486,11 +571,13 @@ def got_refs(m):
     return out
 
 
-def load(binary, units_csv="config/units.csv"):
+def load(binary, units_csv=None):
+    units_csv = units_csv or default_units(binary)
     st = os.stat(binary)
     us = os.stat(units_csv)
-    cache = os.path.join("build", ".cache",
-                         f"elfmodel-{os.path.basename(binary)}-{st.st_size}-{int(st.st_mtime)}-{int(us.st_mtime)}.pickle")
+    arch = "arm64-" if is_arm64(binary) else ""  # armv7's name is unchanged, so its existing caches still load
+    cache = os.path.join("build", ".cache", f"elfmodel-{arch}{os.path.basename(binary)}-{st.st_size}-"
+                                            f"{int(st.st_mtime)}-{int(us.st_mtime)}.pickle")
     try:
         with open(cache, "rb") as f:
             return pickle.load(f)

@@ -4,12 +4,16 @@
     python tools/anno.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-l]
     python tools/anno.py lib/armeabi-v7a/libGTASA.so --words ADDR N     # N words at ADDR: hex, int, float
     python tools/anno.py lib/armeabi-v7a/libGTASA.so --ptrs ADDR N      # N pointers at ADDR, each described
+    python tools/anno.py lib/arm64-v8a/libGTASA.so MANGLED...           # the same for the arm64 library
 
 For the original, PC-relative literals are followed to what they address (`-> GOT->CWorld::Players`, a string, a
 data symbol), calls and tail calls through the PLT get their symbol, and `vldr`/`adr` constants are shown. With
 `--obj`, the same function in one of our objects is shown with its relocations instead. `-l` adds the source line
 each run of instructions came from (the DWARF line table, as tools/lines.py reads it). Literal pool words are
 printed as `.word`, from the mapping symbols, rather than decoded as code.
+
+On the arm64 library, `adrp` + `add`/`ldr` pairs are followed instead (tools/armdis.py), and `--ptrs` reads 8-byte
+pointers, taking each from its dynamic relocation (the file holds 0 where a RELA relocation fills it in).
 """
 import argparse
 import os
@@ -42,6 +46,12 @@ def main():
     orig = armdis.Original(args.binary)
     if args.words or args.ptrs:
         a0, n = int((args.words or args.ptrs)[0], 0), int((args.words or args.ptrs)[1])
+        if args.ptrs and orig.m.arm64:
+            relocs = {off: v for off, _, _, v in orig.m.relocs[".rela.dyn"]}
+            for i in range(n):
+                v = relocs.get(a0 + 8 * i, orig.m.u64(a0 + 8 * i))
+                print(f"[{i}] {v:#018x} {orig.describe(v) or ''}")
+            return 0
         for i in range(n):
             b = orig.m.read(a0 + 4 * i, 4)
             v = int.from_bytes(b, "little")
