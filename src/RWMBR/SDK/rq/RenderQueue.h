@@ -127,7 +127,7 @@ struct RenderQueue
     void QueueData(const void *data, unsigned int bytes)
     {
         memcpy(mainWorkPointer, data, bytes);
-        mainWorkPointer += (bytes + 3) & ~3;
+        mainWorkPointer += (bytes + sizeof(unsigned int) - 1) & ~(sizeof(unsigned int) - 1);
     }
     void PrepareFor(unsigned int size)
     {

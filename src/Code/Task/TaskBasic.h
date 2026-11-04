@@ -2345,17 +2345,17 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_id, sizeof(m_id));
-        int m_iProgress1;
+        // the DWARF's locals are m_id, p1, p2 and task, and line 3268 inlines SetProgress (arm64 stores both at once)
+        int p1;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iProgress1, sizeof(m_iProgress1));
-        int m_iProgress2;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&p1, sizeof(p1));
+        int p2;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iProgress2, sizeof(m_iProgress2));
+        CGenericGameStorage::LoadDataFromWorkBuffer(&p2, sizeof(p2));
         CTask *task = new CTaskComplexUseSequence(m_id);
-        ((CTaskComplexUseSequence *)task)->m_iProgress1 = m_iProgress1;
-        ((CTaskComplexUseSequence *)task)->m_iProgress2 = m_iProgress2;
+        ((CTaskComplexUseSequence *)task)->SetProgress(p1, p2);
         return task;
     }
 };
