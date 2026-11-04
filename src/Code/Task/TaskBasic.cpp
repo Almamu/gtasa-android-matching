@@ -1,5 +1,4 @@
 // Code/Task/TaskBasic.cpp, functions in the original's source order.
-// - CTaskComplexSunbathe::CreateFirstSubTask matches with a FAKEMATCH second `return NULL` (cleanup #1008).
 // - CTaskSimpleIKChain::Clone passes a string literal for the module's name counter; which literal the original had
 //   (and where) can't be told from the armv7 or the arm64 binary (#1021).
 // - The CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies the original keeps are savegame_overlay.o's (they inline
@@ -1652,9 +1651,10 @@ CTask *CTaskComplexSunbathe::CreateFirstSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_PAUSE, pPed);
     }
 
-    // FAKEMATCH: line 2849 is four tabs deep in the original (columns 9/39/58), and the second `return NULL` below
-    // is a guess: with only one, SimplifyCFG sinks the three CreateSubTask calls into one before inlining and the
-    // 428 call isn't inlined. See cleanup #1008.
+    // Line 2849's columns are this condition's at four tabs (the test at 9, m_pBeachAnimBlock at 39 = 9 +
+    // len("!bShouldLoadSunbatheAnims && "), m_loaded at 58), so this return is the original's even though the block
+    // below repeats it; without either return NULL (or with the PAUSE test merged into one condition) the three
+    // CreateSubTask calls are sunk before inlining, on armv7 and arm64 alike (#1008).
     if (!bShouldLoadSunbatheAnims && !m_pBeachAnimBlock->m_loaded)
         return NULL;
 
