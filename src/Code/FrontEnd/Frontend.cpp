@@ -228,29 +228,7 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         return;
     TexturesSwapped = loadMap;
 
-    if (loadMap || !CTxdStore::FindTxdSlot("frontend3"))
-    {
-        int32 txdSlot = CTxdStore::FindTxdSlot("frontend2");
-        for (int Counter = 13; Counter < 21; Counter++)
-            FrontEndSprites[Counter].Delete();
-        CTxdStore::RemoveTxd(txdSlot);
-
-        CStreaming::MakeSpaceFor(0x6800);
-        CStreaming::ImGonnaUseStreamingMemory();
-        CTxdStore::PushCurrentTxd();
-        txdSlot = CTxdStore::FindTxdSlot("frontend3");
-        if (txdSlot == -1)
-            txdSlot = CTxdStore::AddTxdSlot("frontend3", "txd", false);
-        CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN3.TXD");
-        CTxdStore::AddRef(txdSlot);
-        CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int Counter = 21; Counter < 23; Counter++)
-        {
-            FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
-            FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
-        }
-    }
-    else
+    if (!loadMap && CTxdStore::FindTxdSlot("frontend3"))
     {
         int32 txdSlot = CTxdStore::FindTxdSlot("frontend3");
         for (int Counter = 21; Counter < 23; Counter++)
@@ -267,6 +245,28 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         CTxdStore::AddRef(txdSlot);
         CTxdStore::SetCurrentTxd(txdSlot, NULL);
         for (int Counter = 13; Counter < 21; Counter++)
+        {
+            FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+            FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
+        }
+    }
+    else
+    {
+        int32 txdSlot = CTxdStore::FindTxdSlot("frontend2");
+        for (int Counter = 13; Counter < 21; Counter++)
+            FrontEndSprites[Counter].Delete();
+        CTxdStore::RemoveTxd(txdSlot);
+
+        CStreaming::MakeSpaceFor(0x6800);
+        CStreaming::ImGonnaUseStreamingMemory();
+        CTxdStore::PushCurrentTxd();
+        txdSlot = CTxdStore::FindTxdSlot("frontend3");
+        if (txdSlot == -1)
+            txdSlot = CTxdStore::AddTxdSlot("frontend3", "txd", false);
+        CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN3.TXD");
+        CTxdStore::AddRef(txdSlot);
+        CTxdStore::SetCurrentTxd(txdSlot, NULL);
+        for (int Counter = 21; Counter < 23; Counter++)
         {
             FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
             FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -294,16 +294,20 @@ void CMenuManager::InitialiseChangedLanguageSettings(bool ReInitControls)
 
         if (m_SystemLanguage != LANGUAGE_FRENCH && m_SystemLanguage != LANGUAGE_GERMAN)
         {
+            // The French case between two groups that call SetNormalGame: their tail merge then leaves French,
+            // Russian and Japanese before the join on arm64 (`docs/symptoms/arm64-case-order-splits-a-tail-merged-group.md`).
+            // Several groupings give these bytes: this one fits the original's lines (cases from 608, French's call at
+            // 614), unconfirmed
             switch (m_PrefsLanguage)
             {
             case LANGUAGE_ENGLISH:
+            case LANGUAGE_GERMAN:
+            case LANGUAGE_ITALIAN:
                 CLocalisation::SetNormalGame();
                 break;
             case LANGUAGE_FRENCH:
                 CLocalisation::SetFrenchGame();
                 break;
-            case LANGUAGE_GERMAN:
-            case LANGUAGE_ITALIAN:
             case LANGUAGE_SPANISH:
                 CLocalisation::SetNormalGame();
                 break;
@@ -1037,8 +1041,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                                         StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 10;
-                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
-                            StretchY(y_pos + 25) < MousePosY)
+                        if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
+                            MousePosY > StretchY(y_pos + 25))
                             MouseInBounds = 16;
                     }
                     else
@@ -1057,8 +1061,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                                         StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 12;
-                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
-                            StretchY(y_pos + 25) < MousePosY)
+                        if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
+                            MousePosY > StretchY(y_pos + 25))
                             MouseInBounds = 16;
                     }
                     else
@@ -1077,8 +1081,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                                         StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 8;
-                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
-                            StretchY(y_pos + 25) < MousePosY)
+                        if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
+                            MousePosY > StretchY(y_pos + 25))
                             MouseInBounds = 16;
                     }
                     else
@@ -1097,7 +1101,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                                         StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 14;
-                        if (StretchX(500.0f) > MousePosX)
+                        if (MousePosX < StretchX(500.0f))
                             MouseInBounds = 16;
                     }
                     else
@@ -1347,13 +1351,15 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         ScrollRadioStations(LeftRight);
         break;
     case 36:
-        m_previousLanguage = -99;
+        // the store in both arms: no row of its own in the original (the merged store has no location) and the
+        // constants load in the original's order, where one before or after the `if` changes one or the other
         if (LeftRight > 0)
         {
             if (m_PrefsLanguage == 4)
                 m_PrefsLanguage = 0;
             else
                 m_PrefsLanguage++;
+            m_previousLanguage = -99;
         }
         else
         {
@@ -1361,6 +1367,7 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
                 m_PrefsLanguage = 4;
             else
                 m_PrefsLanguage--;
+            m_previousLanguage = -99;
         }
         // after the new language: arm64's line table stores it at 2094, just before the call (2095)
         bFrontEnd_ReloadObrTxtGxt = true;
@@ -1422,6 +1429,8 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
 
 void CMenuManager::CheckSliderMovement(int8 LeftRight)
 {
+    // SaveSettings in every case: the tail merge joins the copies (line 0 in the original), and each case's register
+    // copy for the call counts in its scheduling region (`docs/symptoms/arm64-merged-tail-call-counts-in-the-scheduler.md`)
     switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
     {
     case 28:
@@ -1431,6 +1440,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         if (m_PrefsMusicVolume > 64)
             m_PrefsMusicVolume = 64;
         AudioEngine.SetMusicMasterVolume(m_PrefsMusicVolume);
+        SaveSettings();
         break;
     case 29:
         m_PrefsSfxVolume += LeftRight * 4;
@@ -1439,6 +1449,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         if (m_PrefsSfxVolume > 64)
             m_PrefsSfxVolume = 64;
         AudioEngine.SetEffectsMasterVolume(m_PrefsSfxVolume);
+        SaveSettings();
         break;
     case 64:
         m_PrefsLOD += LeftRight > 0 ? 0.0546875f : -0.0546875f;
@@ -1447,16 +1458,15 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         if (m_PrefsLOD < 0.875f)
             m_PrefsLOD = 0.875f;
         CRenderer::SetLodDistanceScale(m_PrefsLOD);
+        SaveSettings();
         break;
     case 65:
         CCamera::m_fMouseAccelHorzntl += LeftRight * 0.005f / 15.0f;
         CCamera::m_fMouseAccelHorzntl = MAX(CCamera::m_fMouseAccelHorzntl, 0.0003125f);
         CCamera::m_fMouseAccelHorzntl = MIN(CCamera::m_fMouseAccelHorzntl, 0.005f);
+        SaveSettings();
         break;
-    default:
-        return;
     }
-    SaveSettings();
 }
 
 void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
@@ -1611,8 +1621,8 @@ void CMenuManager::ProcessFileActions()
             CurrentlyDeleting = true;
         else
         {
-            bool DeleteSuccessFull = PcSaveHelper.DeleteSlot(gMobileMenu.SelectedSlot);
-            if (DeleteSuccessFull == true)
+            bool DeleteSuccessFull = false;
+            if (PcSaveHelper.DeleteSlot(gMobileMenu.SelectedSlot) == true)
             {
                 PcSaveHelper.PopulateSlotInfo();
                 SwitchToNewScreen(15);
@@ -1641,17 +1651,17 @@ void CMenuManager::ProcessFileActions()
                 else
                     found_pack = false;
             }
-            if (found_pack == true || CGame::bMissionPackGame == 0)
+            if (found_pack || CGame::bMissionPackGame == 0)
             {
                 SaveSucessFull = PcSaveHelper.SaveSlot(gMobileMenu.SelectedSlot, SaveGameFromMenu);
                 PcSaveHelper.PopulateSlotInfo();
             }
-            if (SaveSucessFull == 0 && (found_pack || !CGame::bMissionPackGame))
+            if (SaveSucessFull == 0 && (found_pack || CGame::bMissionPackGame == 0))
                 SwitchToNewScreen(19);
-            // The pack test first and `!found_pack` (as on the line above) put FES_NIM's aScreens entry first in the
-            // literal pool; `found_pack == false && ...` swaps them unless bMissionPackGame is spelt `!= 0`. The
-            // original's `&&` is at column 39 (the found_pack test's row; the pack test has line 0), which fits a
-            // 23-character left operand better than `found_pack == false` (#702)
+            // The pack test first and `!found_pack` put FES_NIM's aScreens entry first in the literal pool;
+            // `found_pack == false && ...` swaps them unless bMissionPackGame is spelt `!= 0`. The original's `&&` is
+            // at column 39 (the found_pack test's row; the pack test has line 0), which fits a 23-character left
+            // operand better than `found_pack == false` (#702)
             else if (CGame::bMissionPackGame && !found_pack)
                 JumpToGenericMessageScreen(21, "FET_SG", "FES_NIM");
             else
