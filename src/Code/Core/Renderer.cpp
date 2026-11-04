@@ -58,7 +58,7 @@ public:
     static void ScanWorld(RwV2d *pPoints, int32 numPoints, void (*pFunc)(int32, int32));
 };
 // emu_Arrays.cpp
-u_native emu_ArraysGetID(unsigned int buffer);
+u_native emu_ArraysGetID(u_native vertexRef);
 // the first person camera (camera code)
 extern bool gbFirstPersonRunThisFrame;
 
@@ -1471,12 +1471,13 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
 
 EntityInfo *CRenderer::GetLodRenderListBase()
 {
-    return (EntityInfo *)PC_Scratch + 12;
+    // in ints: 96 and 32768 bytes on both builds (arm64's EntityInfo is twice armv7's)
+    return (EntityInfo *)&PC_Scratch[24];
 }
 
 EntityInfo *CRenderer::GetLodDontRenderListBase()
 {
-    return (EntityInfo *)PC_Scratch + 4096;
+    return (EntityInfo *)&PC_Scratch[8192];
 }
 
 void CRenderer::ResetLodRenderLists()

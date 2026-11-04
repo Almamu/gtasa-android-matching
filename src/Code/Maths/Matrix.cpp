@@ -21,7 +21,9 @@ CMatrix::CMatrix(const CMatrixSerialize &m)
 
 CMatrixSerialize &CMatrixSerialize::operator=(const CMatrix &m)
 {
-    memcpy(this, &m, 64);
+    // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
+    // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
+    memmove(this, &m, 64);
     m_pRwMat = 0;
     return *this;
 }
@@ -112,6 +114,8 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
     // memmove, not CopyOnlyMatrix or memcpy (#204): the copy is one statement here (line 176, column 2) with no
     // inlined CopyOnlyMatrix record, and only memmove's lowering chains every store after every load (all four
     // vld1s come first, here and in the copy constructor; memcpy's stores interleave with them)
+    // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
+    // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -120,6 +124,8 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
 CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
 {
     // memmove, as in operator=(const CMatrix &)
+    // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
+    // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -215,43 +221,43 @@ void CMatrix::SetTranslateOnly(float x, float y, float z)
 
 void CMatrix::SetRotateXOnly(float a)
 {
-    float s = CMaths::Sin(a);
-    float c = CMaths::Cos(a);
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
     xx = 1.0f;
     yx = 0.0f;
     zx = 0.0f;
     xy = 0.0f;
-    yy = c;
-    zy = s;
+    yy = ca;
+    zy = sa;
     xz = 0.0f;
-    yz = -s;
-    zz = c;
+    yz = -sa;
+    zz = ca;
 }
 
 void CMatrix::SetRotateYOnly(float a)
 {
-    float s = CMaths::Sin(a);
-    float c = CMaths::Cos(a);
-    xx = c;
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
+    xx = ca;
     yx = 0.0f;
-    zx = -s;
+    zx = -sa;
     xy = 0.0f;
     yy = 1.0f;
     zy = 0.0f;
-    xz = s;
+    xz = sa;
     yz = 0.0f;
-    zz = c;
+    zz = ca;
 }
 
 void CMatrix::SetRotateZOnly(float a)
 {
-    float s = CMaths::Sin(a);
-    float c = CMaths::Cos(a);
-    xx = c;
-    yx = s;
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
+    xx = ca;
+    yx = sa;
     zx = 0.0f;
-    xy = -s;
-    yy = c;
+    xy = -sa;
+    yy = ca;
     zy = 0.0f;
     xz = 0.0f;
     yz = 0.0f;
@@ -284,20 +290,27 @@ void CMatrix::SetRotateZ(float a)
 
 void CMatrix::SetRotate(float ax, float ay, float az)
 {
-    float sX = CMaths::Sin(ax), cX = CMaths::Cos(ax);
-    float cY = CMaths::Cos(ay), sY = CMaths::Sin(ay);
-    float sZ = CMaths::Sin(az), cZ = CMaths::Cos(az);
-    float sXsZ = sX * sZ;
-    float sXcZ = sX * cZ;
-    xx = cY * cZ - sY * sXsZ;
-    yx = cY * sZ + sY * sXcZ;
-    zx = -cX * sY;
-    xy = -cX * sZ;
-    yy = cX * cZ;
-    zy = sX;
-    xz = sY * cZ + cY * sXsZ;
-    yz = sY * sZ - cY * sXcZ;
-    zz = cX * cY;
+    float cax = CMaths::Cos(ax);
+    float sax = CMaths::Sin(ax);
+    float cay = CMaths::Cos(ay);
+    float say = CMaths::Sin(ay);
+    float caz = CMaths::Cos(az);
+    float saz = CMaths::Sin(az);
+
+    float saz_x_sax = saz * sax;
+    float caz_x_sax = caz * sax;
+
+    xx = cay * caz - saz_x_sax * say;
+    yx = cay * saz + caz_x_sax * say;
+    zx = -cax * say;
+    // not -cax * saz: its fneg would be shared with zx's (fneg + fmul on arm64, where the original has two fnmul);
+    // which spelling is unconfirmed (-(cax * saz) gives the same code)
+    xy = -saz * cax;
+    yy = cax * caz;
+    zy = sax;
+    xz = say * caz + saz_x_sax * cay;
+    yz = say * saz - caz_x_sax * cay;
+    zz = cax * cay;
     tx = 0.0f;
     ty = 0.0f;
     tz = 0.0f;
@@ -451,39 +464,66 @@ void CMatrix::Rotate(float ax, float ay, float az)
 
 void CMatrix::Reorthogonalise()
 {
-    CVector up, right, forward;
-    up.x = yx * zy - zx * yy;
-    up.y = zx * xy - xx * zy;
-    up.z = xx * yy - yx * xy;
-    up *= CMaths::RecipSqrt(up.MagnitudeSqr());
-    xz = up.x;
-    yz = up.y;
-    zz = up.z;
-    right.x = yy * up.z - zy * up.y;
-    right.y = zy * up.x - xy * up.z;
-    right.z = xy * up.y - yy * up.x;
-    right *= CMaths::RecipSqrt(right.MagnitudeSqr());
-    xx = right.x;
-    yx = right.y;
-    zx = right.z;
-    xy = up.y * right.z - up.z * right.y;
-    yy = up.z * right.x - up.x * right.z;
-    zy = up.x * right.y - up.y * right.x;
+    CVector TempUp, TempRight, TempForward;
+    float Length, RLength;
+
+    TempUp.x = yx * zy - zx * yy;
+    TempUp.y = zx * xy - xx * zy;
+    TempUp.z = xx * yy - yx * xy;
+
+    Length = CMaths::Sqrt(TempUp.x * TempUp.x + TempUp.y * TempUp.y + TempUp.z * TempUp.z);
+    RLength = 1.0f / Length;
+    TempUp.x *= RLength;
+    TempUp.y *= RLength;
+    TempUp.z *= RLength;
+
+    TempRight.x = yy * TempUp.z - zy * TempUp.y;
+    TempRight.y = zy * TempUp.x - xy * TempUp.z;
+    TempRight.z = xy * TempUp.y - yy * TempUp.x;
+
+    Length = CMaths::Sqrt(TempRight.x * TempRight.x + TempRight.y * TempRight.y + TempRight.z * TempRight.z);
+    RLength = 1.0f / Length;
+    TempRight.x *= RLength;
+    TempRight.y *= RLength;
+    TempRight.z *= RLength;
+
+    TempForward.x = TempUp.y * TempRight.z - TempUp.z * TempRight.y;
+    TempForward.y = TempUp.z * TempRight.x - TempUp.x * TempRight.z;
+    TempForward.z = TempUp.x * TempRight.y - TempUp.y * TempRight.x;
+
+    xx = TempRight.x;
+    yx = TempRight.y;
+    zx = TempRight.z;
+    xy = TempForward.x;
+    yy = TempForward.y;
+    zy = TempForward.z;
+    xz = TempUp.x;
+    yz = TempUp.y;
+    zz = TempUp.z;
 }
 
 void CMatrix::ForceUpVector(CVector NewUp)
 {
-    GetUp() = NewUp;
-    CVector right;
-    right.x = yy * NewUp.z - zy * NewUp.y;
-    right.y = zy * NewUp.x - xy * NewUp.z;
-    right.z = xy * NewUp.y - yy * NewUp.x;
-    xx = right.x;
-    yx = right.y;
-    zx = right.z;
-    xy = NewUp.y * right.z - NewUp.z * right.y;
-    yy = NewUp.z * right.x - NewUp.x * right.z;
-    zy = NewUp.x * right.y - NewUp.y * right.x;
+    // the arm64 line table's columns: the original aligns the y rows under the other rows' leading minus signs
+    CVector TempRight, TempForward;
+
+    TempRight.x = -NewUp.y * zy + NewUp.z * yy;
+    TempRight.y = NewUp.x * zy - NewUp.z * xy;
+    TempRight.z = -NewUp.x * yy + NewUp.y * xy;
+
+    TempForward.x = NewUp.y * TempRight.z - NewUp.z * TempRight.y;
+    TempForward.y = -NewUp.x * TempRight.z + NewUp.z * TempRight.x;
+    TempForward.z = NewUp.x * TempRight.y - NewUp.y * TempRight.x;
+
+    xx = TempRight.x;
+    yx = TempRight.y;
+    zx = TempRight.z;
+    xy = TempForward.x;
+    yy = TempForward.y;
+    zy = TempForward.z;
+    xz = NewUp.x;
+    yz = NewUp.y;
+    zz = NewUp.z;
 }
 
 void CMatrix::CheckIntegrity()
@@ -508,7 +548,9 @@ RwMatrix *CMatrix::CopyToRwMatrix(RwMatrix *pMatrix) const
 
 CMatrix &Invert(const CMatrix &m, CMatrix &output)
 {
-    output.tx = output.ty = output.tz = 0.0f;
+    output.tx = 0.0f;
+    output.ty = 0.0f;
+    output.tz = 0.0f;
     output.xx = m.xx;
     output.yx = m.xy;
     output.zx = m.xz;
@@ -554,10 +596,18 @@ CMatrix operator*(const CMatrix &m1, const CMatrix &m2)
 CMatrix operator+(const CMatrix &m1, const CMatrix &m2)
 {
     CMatrix out;
-    *(CVector *)&out.xx = *(const CVector *)&m1.xx + *(const CVector *)&m2.xx;
-    *(CVector *)&out.xy = *(const CVector *)&m1.xy + *(const CVector *)&m2.xy;
-    *(CVector *)&out.xz = *(const CVector *)&m1.xz + *(const CVector *)&m2.xz;
-    *(CVector *)&out.tx = *(const CVector *)&m1.tx + *(const CVector *)&m2.tx;
+    out.xx = m1.xx + m2.xx;
+    out.yx = m1.yx + m2.yx;
+    out.zx = m1.zx + m2.zx;
+    out.xy = m1.xy + m2.xy;
+    out.yy = m1.yy + m2.yy;
+    out.zy = m1.zy + m2.zy;
+    out.xz = m1.xz + m2.xz;
+    out.yz = m1.yz + m2.yz;
+    out.zz = m1.zz + m2.zz;
+    out.tx = m1.tx + m2.tx;
+    out.ty = m1.ty + m2.ty;
+    out.tz = m1.tz + m2.tz;
     return out;
 }
 

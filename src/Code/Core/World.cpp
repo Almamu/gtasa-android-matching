@@ -2925,7 +2925,7 @@ int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal, float fRadiu
             if (bFadeUp == true)
                 nAlpha = MIN(nOldAlpha + 8, 255);
 
-            if (nAlpha == 255 && nOldAlpha != 255)
+            if (nOldAlpha != 255 && nAlpha == 255)
                 bFinishedTaggingThisFrame = true;
 
             CTagManager::SetAlpha(ppResults[i], nAlpha);
@@ -3237,7 +3237,7 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors, floa
     OurColModel.m_boxBound.m_vecMax.y = Radius;
     OurColModel.m_boxBound.m_vecMax.z = Radius;
 
-    OurColSphere.m_vecCentre.x = OurColSphere.m_vecCentre.y = OurColSphere.m_vecCentre.z = 0.0f;
+    OurColSphere.m_vecCentre = CVector(0.0f, 0.0f, 0.0f);
     OurColSphere.m_fRadius = Radius;
 
     OurColData.m_nNoOfSpheres = 1;

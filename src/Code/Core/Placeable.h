@@ -16,6 +16,11 @@ class CSimpleTransform
 {
     CVector m_translate;
     float m_heading;
+    // Placeable.cpp's TransformPoint(s) read m_translate directly (the arm64 line table's columns:
+    // `+ t.m_translate.x`); clang's DWARF doesn't record friends
+    friend RwV3d TransformPoint(const CSimpleTransform &t, const RwV3d &v);
+    friend void TransformPoint(RwV3d &result, const CSimpleTransform &t, const RwV3d &v);
+    friend void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource);
 public:
     // zeroes: the original's copy in CEntity::GetIsBoundingBoxOnScreen inlines CVector(x, y, z) and clears all 16 bytes
     CSimpleTransform()

@@ -127,9 +127,9 @@ RwV3d TransformPoint(const CSimpleTransform &t, const RwV3d &v)
     RwV3d result;
     float c = CMaths::Cos(t.GetHeading());
     float s = CMaths::Sin(t.GetHeading());
-    result.x = t.GetTranslate().x + (c * v.x - s * v.y);
-    result.y = t.GetTranslate().y + (s * v.x + c * v.y);
-    result.z = v.z + t.GetTranslate().z;
+    result.x = c * v.x - s * v.y + t.m_translate.x;
+    result.y = s * v.x + c * v.y + t.m_translate.y;
+    result.z = v.z + t.m_translate.z;
     return result;
 }
 
@@ -137,9 +137,9 @@ void TransformPoint(RwV3d &result, const CSimpleTransform &t, const RwV3d &v)
 {
     float c = CMaths::Cos(t.GetHeading());
     float s = CMaths::Sin(t.GetHeading());
-    result.x = t.GetTranslate().x + (c * v.x - s * v.y);
-    result.y = t.GetTranslate().y + (s * v.x + c * v.y);
-    result.z = v.z + t.GetTranslate().z;
+    result.x = c * v.x - s * v.y + t.m_translate.x;
+    result.y = s * v.x + c * v.y + t.m_translate.y;
+    result.z = v.z + t.m_translate.z;
 }
 
 void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource)
@@ -148,9 +148,9 @@ void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const
     float s = CMaths::Sin(t.GetHeading());
     while (num--)
     {
-        pResult->x = t.GetTranslate().x + (c * pSource->x - s * pSource->y);
-        pResult->y = t.GetTranslate().y + (s * pSource->x + c * pSource->y);
-        pResult->z = pSource->z + t.GetTranslate().z;
+        pResult->x = c * pSource->x - s * pSource->y + t.m_translate.x;
+        pResult->y = s * pSource->x + c * pSource->y + t.m_translate.y;
+        pResult->z = pSource->z + t.m_translate.z;
         pResult++;
         pSource++;
     }
@@ -285,6 +285,7 @@ void CPlaceable::SetMatrix(const CMatrix &mat)
 Bool8 CPlaceable::IsWithinArea(float x1, float y1, float x2, float y2) const
 {
     float temp_float;
+    CVector posn = GetPosition();
     if (x1 > x2)
     {
         temp_float = x1;
@@ -297,13 +298,17 @@ Bool8 CPlaceable::IsWithinArea(float x1, float y1, float x2, float y2) const
         y1 = y2;
         y2 = temp_float;
     }
-    CVector posn = GetPosition();
-    return posn.x >= x1 && posn.x <= x2 && posn.y >= y1 && posn.y <= y2;
+    if ((posn.x >= x1) && (posn.x <= x2) && (posn.y >= y1) && (posn.y <= y2))
+    {
+        return true;
+    }
+    return false;
 }
 
 Bool8 CPlaceable::IsWithinArea(float x1, float y1, float z1, float x2, float y2, float z2) const
 {
     float temp_float;
+    CVector posn = GetPosition();
     if (x1 > x2)
     {
         temp_float = x1;
@@ -322,8 +327,11 @@ Bool8 CPlaceable::IsWithinArea(float x1, float y1, float z1, float x2, float y2,
         z1 = z2;
         z2 = temp_float;
     }
-    CVector posn = GetPosition();
-    return posn.x >= x1 && posn.x <= x2 && posn.y >= y1 && posn.y <= y2 && posn.z >= z1 && posn.z <= z2;
+    if ((posn.x >= x1) && (posn.x <= x2) && (posn.y >= y1) && (posn.y <= y2) && (posn.z >= z1) && (posn.z <= z2))
+    {
+        return true;
+    }
+    return false;
 }
 
 void CPlaceable::InitMatrixArray()
@@ -357,18 +365,21 @@ void CPlaceable::AllocateStaticMatrix()
 
 void CPlaceable::AllocateMatrix()
 {
-    if (!m_pMat)
+    // the arm64 line table: the allocation is at depth 1, after an early return for an existing matrix
+    if (m_pMat)
     {
-        CMatrixLink *pLink = gMatrixList.AddToList1();
-        if (!pLink)
-        {
-            pLink = gMatrixList.m_lastLink1.GetPrevious();
-            pLink->pPlaceable->RemoveMatrix();
-            pLink = gMatrixList.AddToList1();
-        }
-        pLink->pPlaceable = this;
-        m_pMat = &pLink->matrix;
+        m_pMat->SetUnity();
+        return;
     }
+    CMatrixLink *pLink = gMatrixList.AddToList1();
+    if (!pLink)
+    {
+        pLink = gMatrixList.m_lastLink1.GetPrevious();
+        pLink->pPlaceable->RemoveMatrix();
+        pLink = gMatrixList.AddToList1();
+    }
+    pLink->pPlaceable = this;
+    m_pMat = &pLink->matrix;
     m_pMat->SetUnity();
 }
 
