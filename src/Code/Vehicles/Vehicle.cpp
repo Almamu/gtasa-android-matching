@@ -924,7 +924,7 @@ void CVehicle::ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vec
     {
         bAlreadySkidding = true;
         fAdhesiveLimit *= pHandling->fTractionLoss;
-        if (*pWheelState == WS_SPINNING && (GetStatus() == STATUS_PLAYER || GetStatus() == 8))
+        if (*pWheelState == WS_SPINNING && (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE))
         {
             fAdhesiveLimit *= 1.0f - CMaths::Abs(m_fGasPedal) * WS_ALREADY_SPINNING_LOSS;
         }
@@ -1019,7 +1019,7 @@ void CVehicle::ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vec
         float fPercentageUsed = pHandling->fTractionLoss;
         if (bAlreadySkidding)
             fPercentageUsed = 1.0f;
-        else if (*pWheelState == WS_SPINNING && (GetStatus() == STATUS_PLAYER || GetStatus() == 8))
+        else if (*pWheelState == WS_SPINNING && (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE))
             fPercentageUsed *= 1.0f - CMaths::Abs(m_fGasPedal) * WS_ALREADY_SPINNING_LOSS;
 
         float fMagnitude = fAdhesiveLimit / CMaths::Sqrt(fMagnitudeSqr) * fPercentageUsed;
@@ -1733,7 +1733,7 @@ CPed *CVehicle::SetUpDriver(Int32 CarRating, bool bMustBeMale, bool bCriminal)
 {
     if (pDriver)
         return pDriver;
-    if (VehicleCreatedBy != 1)  // RANDOM_VEHICLE
+    if (VehicleCreatedBy != RANDOM_VEHICLE)
         return NULL;
     CPopulation::AddPedInCar(this, true, CarRating, 0, bMustBeMale, bCriminal);
     return pDriver;
@@ -2313,7 +2313,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         ApplyTurnForce(vecRudderForce, vecRudderArm);
 
         fTailPlane = (fAngleOfAttack * 3.5 + 0.5) * 0.05 * fRudderForceMag * m_fMass * CTimer::GetTimeStep();
-        if ((GetStatus() == STATUS_PLAYER || GetStatus() == 8 /* STATUS_PLAYER_REMOTE */) &&
+        if ((GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE) &&
             fTailPlane > CTimer::GetTimeStep() * 0.008f * m_fMass && HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
             // Capped at 90% of gravity: the original multiplies the double-converted time step by 0.9 * 0.008f folded
             // in double (0.0072000003) and the mass.
@@ -3070,7 +3070,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
                                 AudioEngine.ReportCollision(this, pEntity8, 64, 63, vecRotorColPos, NULL, 0.15f, 1.0f,
                                                             false, false);
                             }
-                            else if (GetStatus() == 8)
+                            else if (GetStatus() == STATUS_PLAYER_REMOTE)
                                 AudioEngine.ReportCollision(this, pEntity8, 64, 63, vecRotorColPos, NULL, 0.15f, 1.0f,
                                                             false, false);
 
@@ -3556,7 +3556,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
     float fMoveSpeed = m_vecMoveSpeed.MagnitudeSqr();
 
     if (fMoveSpeed > 0.05f * 0.05f && GetMatrix().GetUp().z > 0.0f && !TheCamera.GetLookingForwardFirstPerson() &&
-        IsVisible() && (AutoPilot.Mission != 1 || !(CTimer::m_FrameCounter & 2)))
+        IsVisible() && (AutoPilot.Mission != MISSION_CRUISE || !(CTimer::m_FrameCounter & 2)))
     {
         CVector camToBoat = GetPosition() - TheCamera.GetPosition();
         camToBoat.z = 0.0f;
@@ -3582,7 +3582,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
             {
                 float mult = fForceMag * 0.75f;
 
-                if (AutoPilot.Mission == 1)
+                if (AutoPilot.Mission == MISSION_CRUISE)
                     mult = CMaths::Min(mult * 2.0f, 1.0f);
 
                 uint8 alpha = mult * 128.0f + 0.0f;

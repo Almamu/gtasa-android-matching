@@ -3490,7 +3490,7 @@ void CPed::PreRenderAfterTest()
     if (!CTimer::bSkipProcessThisFrame)
     {
         // 38: the minigun (no weapon type names in the DWARF)
-        if (m_pWeaponClump && GetPlayerData() && GetWeapon()->GetWeaponType() == 38)
+        if (m_pWeaponClump && GetPlayerData() && GetWeapon()->GetWeaponType() == WEAPONTYPE_MINIGUN)
         {
             RwFrame *pBarrelFrame = CClumpModelInfo::GetFrameFromName(m_pWeaponClump, "minigun2");
             if (pBarrelFrame)

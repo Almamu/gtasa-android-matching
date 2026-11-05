@@ -47,6 +47,7 @@
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/handy.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Haptics.h"
 #include "../Core/SurfaceTable.h"
 #include "../Effects/fxSystem.h"
@@ -1606,8 +1607,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
         const float VEH_DAMAGE_TEMPACT_IMPLIM = 0.1f;
         float fDamageFwd = DotProduct(m_vecDamageNormal, GetMatrix().GetForward());
 
-        if (GetStatus() == STATUS_PHYSICS && fDamageFwd < -VEH_DAMAGE_TEMPACT_DOTLIM && GetVehicleCreatedBy() != 2 &&
-            fImpulse / m_fMass > VEH_DAMAGE_TEMPACT_IMPLIM)
+        if (GetStatus() == STATUS_PHYSICS && fDamageFwd < -VEH_DAMAGE_TEMPACT_DOTLIM &&
+            GetVehicleCreatedBy() != MISSION_VEHICLE && fImpulse / m_fMass > VEH_DAMAGE_TEMPACT_IMPLIM)
         {
             AutoPilot.TempAction = 19;
             AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
@@ -1875,20 +1876,21 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 {
                     if (pEnt && pEnt->GetIsTypeVehicle())
                     {
-                        if (!(FindPlayerVehicle(-1, false) == this && ((CVehicle *)pEnt)->GetVehicleCreatedBy() == 2))
+                        if (!(FindPlayerVehicle(-1, false) == this &&
+                              ((CVehicle *)pEnt)->GetVehicleCreatedBy() == MISSION_VEHICLE))
                         {
                             if (((CVehicle *)pEnt)->pDriver)
                             {
                                 switch (m_VehicleAudioEntity.GetVehicleTypeForAudio())
                                 {
                                 case 0:
-                                    pDriver->Say(67, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_CAR, 0, 0.66f, false, false, false);
                                     break;
                                 case 1:
-                                    pDriver->Say(66, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_BIKE, 0, 0.66f, false, false, false);
                                     break;
                                 default:
-                                    pDriver->Say(68, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_GENERIC, 0, 0.66f, false, false, false);
                                     break;
                                 }
                             }
@@ -1902,9 +1904,9 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                     if (pPassenger)
                     {
                         if (pEnt->GetIsTypePed())
-                            pPassenger->Say(36, 0, 1.0f, false, false, false);
+                            pPassenger->Say(CONTEXT_GLOBAL_CAR_HIT_PED, 0, 1.0f, false, false, false);
                         else
-                            pPassenger->Say(29, 0, 1.0f, false, false, false);
+                            pPassenger->Say(CONTEXT_GLOBAL_CAR_CRASH, 0, 1.0f, false, false, false);
                     }
                 }
 
@@ -1973,7 +1975,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
             CPed *pPassenger = PickRandomPassenger();
             if (pPassenger)
-                pPassenger->Say(33, 1500, 1.0f, false, false, false);
+                pPassenger->Say(CONTEXT_GLOBAL_CAR_FIRE, 1500, 1.0f, false, false, false);
         }
     }
     else if (GetModelIndex() == 424)  // bfinject
@@ -1988,7 +1990,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 void CAutomobile::TellHeliToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                       float LowestFlightHeight)
 {
-    AutoPilot.Mission = 20;  // MISSION_HELI_FLYTOCOORS
+    AutoPilot.Mission = MISSION_HELI_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -2018,7 +2020,7 @@ void CAutomobile::ClearHeliOrientation()
 void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                        float LowestFlightHeight)
 {
-    AutoPilot.Mission = 22;  // MISSION_PLANE_FLYTOCOORS
+    AutoPilot.Mission = MISSION_PLANE_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -2704,9 +2706,9 @@ void CAutomobile::ProcessBuoyancy()
                     else
                     {
                         CPedDamageResponseCalculator damageResponseCalculator(
-                            this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, (ePedPieceTypes)3, false);
-                        CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING,
-                                           (ePedPieceTypes)3, 0, false, true);
+                            this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST, false);
+                        CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST,
+                                           0, false, true);
                         if (event.AffectsPed(pDriver) == true)
                             damageResponseCalculator.ComputeDamageResponse(pDriver, event.GetDamageResponseData(),
                                                                            true);
@@ -2743,9 +2745,9 @@ void CAutomobile::ProcessBuoyancy()
                         else
                         {
                             CPedDamageResponseCalculator damageResponseCalculator(
-                                this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, (ePedPieceTypes)3, false);
+                                this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST, false);
                             CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING,
-                                               (ePedPieceTypes)3, 0, false, true);
+                                               PED_SPHERE_CHEST, 0, false, true);
                             if (event.AffectsPed(pPassengers[i]) == true)
                                 damageResponseCalculator.ComputeDamageResponse(pPassengers[i],
                                                                                event.GetDamageResponseData(), true);
@@ -2829,8 +2831,7 @@ void CAutomobile::ProcessControl()
 
     if (GetVehicleType() == VEHICLE_TYPE_HELI || GetVehicleType() == VEHICLE_TYPE_PLANE)
     {
-        // missions 57 and 58: crash the plane/heli and burn (names unconfirmed)
-        if (AutoPilot.Mission == 57 || AutoPilot.Mission == 58 ||
+        if (AutoPilot.Mission == MISSION_PLANE_CRASH_AND_BURN || AutoPilot.Mission == MISSION_HELI_CRASH_AND_BURN ||
             (GetStatus() == STATUS_PLAYER && m_nHealth < 250.0f && m_statusWhenEngineBlown == STATUS_SIMPLE))
         {
             if (GetStatus() != STATUS_WRECKED)
@@ -3623,8 +3624,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
         return false;
 
     if (FindPlayerVehicle(-1, false) && this != FindPlayerVehicle(-1, false) &&
-        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= 2 && AutoPilot.Mission <= 5 &&
-        FindPlayerSpeed(-1).Magnitude() > 0.3f)
+        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= MISSION_RAMPLAYER_FARAWAY &&
+        AutoPilot.Mission <= MISSION_BLOCKPLAYER_CLOSE && FindPlayerSpeed(-1).Magnitude() > 0.3f)
     {
         nProcContFlags |= 1;
 
@@ -5532,8 +5533,8 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
 
             if ((oldRatio - m_aWheelRatios[i]) * m_fLineLength[i] > TEST_CAR_LINE_COL_MIN_CHANGE &&
                 Damage.GetWheelStatus(i) == DT_WHEEL_INTACT &&
-                g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].GetSurfaceTypeB()) != 4 /* ADHESION_GROUP_SAND */
-                && m_aWheelColPoints[i].GetSurfaceTypeB() != SURFACE_TYPE_RAILTRACK)
+                g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].GetSurfaceTypeB()) != ADHESION_GROUP_SAND &&
+                m_aWheelColPoints[i].GetSurfaceTypeB() != SURFACE_TYPE_RAILTRACK)
             {
                 aColPoints[nNoOfCollisions] = m_aWheelColPoints[i];
 
@@ -5589,10 +5590,12 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
     float fSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
     bool bForceBrake = false;
 
-    if (pDriver && !pDriver->GetPedIntelligence()->FindTaskActiveByType(814) &&
-        (pDriver->GetPedState() == 63 || pDriver->GetPedIntelligence()->FindTaskActiveByType(823) ||
-         pDriver->GetPedIntelligence()->FindTaskActiveByType(825) ||
-         pDriver->GetPedIntelligence()->FindTaskActiveByType(809) || CPad::GetPad(CtrlNum)->GetExitVehicle()))
+    if (pDriver && !pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_CAR_JUMP_OUT) &&
+        (pDriver->GetPedState() == PED_ARRESTED ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_CAR_SLOW_BE_DRAGGED_OUT) ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_CAR_QUICK_BE_DRAGGED_OUT) ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_CAR_WAIT_TO_SLOW_DOWN) ||
+         CPad::GetPad(CtrlNum)->GetExitVehicle()))
     {
         SetIsHandbrakeOn(true);
         bForceBrake = true;
@@ -5612,7 +5615,8 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
     Forwardness = (CPad::GetPad(CtrlNum)->GetAccelerate() - CPad::GetPad(CtrlNum)->GetBrake()) / 255.0f;
 
     if (Forwardness == 0.0f && pDriver && pDriver->GetPedIntelligence()->GetTaskActiveSimplest() &&
-        pDriver->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == 1022 && TheCamera.Cams[0].Mode == 55)
+        pDriver->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY &&
+        TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_FROMCAR)
     {
         Forwardness =
             (CPad::GetPad(CtrlNum)->NewState.RightShoulder2 - CPad::GetPad(CtrlNum)->NewState.LeftShoulder2) / 255.0f;
@@ -5945,14 +5949,14 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnS
     {
         switch (AutoPilot.Mission)
         {
-        case 22:  // MISSION_PLANE_FLYTOCOORS
-        case 35:  // MISSION_PLANE_ATTACK_PLAYER
-        case 36:  // MISSION_PLANE_FLYINDIRECTION
-        case 37:  // MISSION_PLANE_FOLLOW_ENTITY
-        case 59:  // MISSION_PLANE_ATTACK_PLAYER_POLICE
-        case 62:  // MISSION_PLANE_DOG_FIGHT_ENTITY
-        case 63:  // MISSION_PLANE_DOG_FIGHT_PLAYER
-            AutoPilot.Mission = 57;  // MISSION_PLANE_CRASH_AND_BURN
+        case MISSION_PLANE_FLYTOCOORS:
+        case MISSION_PLANE_ATTACK_PLAYER:
+        case MISSION_PLANE_FLYINDIRECTION:
+        case MISSION_PLANE_FOLLOW_ENTITY:
+        case MISSION_PLANE_ATTACK_PLAYER_POLICE:
+        case MISSION_PLANE_DOG_FIGHT_ENTITY:
+        case MISSION_PLANE_DOG_FIGHT_PLAYER:
+            AutoPilot.Mission = MISSION_PLANE_CRASH_AND_BURN;
             return;
         }
     }
@@ -6380,7 +6384,7 @@ void CAutomobile::PlayCarHorn()
     {
         if (pDriver && AutoPilot.SlowingDownForCar)
         {
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
         }
         m_cHorn = 45;
     }
@@ -6388,7 +6392,7 @@ void CAutomobile::PlayCarHorn()
     {
         if (pDriver)
         {
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
         }
     }
 }

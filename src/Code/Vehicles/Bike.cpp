@@ -10,6 +10,7 @@
 // default edge, and the pFrame assignments in the later blocks give its r0/r10 locations there.
 #include "Bike.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/cheat.h"
 #include "../Core/Entity.h"
 #include "../Core/Physical.h"
@@ -417,7 +418,8 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
     // return before SimplifyCFG sinks the two skill scalings into one
     if (pVehicle->pDriver && pVehicle->pDriver->GetPedState() == PED_DRIVING && fFallImpulse > 10.0f &&
         (!pVehicle->pDriver->GetPedIntelligence()->GetTaskActive() ||
-         pVehicle->pDriver->GetPedIntelligence()->GetTaskActive()->GetTaskType() != 1022 ||
+         pVehicle->pDriver->GetPedIntelligence()->GetTaskActive()->GetTaskType() !=
+             CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY ||
          pVehicle->pDriver->GetPedType() == PEDTYPE_COP))
     {
         float fScaledFront = 0.6f;
@@ -564,10 +566,10 @@ void CBike::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEnt
                         if (pEnt->GetIsTypeVehicle())
                         {
                             if (!(FindPlayerVehicle(-1, false) == this &&
-                                  ((CVehicle *)pEnt)->GetVehicleCreatedBy() == 2))
+                                  ((CVehicle *)pEnt)->GetVehicleCreatedBy() == MISSION_VEHICLE))
                             {
                                 if (((CVehicle *)pEnt)->pDriver)
-                                    pDriver->Say(66, 0, 1.0f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_BIKE, 0, 1.0f, false, false, false);
                             }
                         }
                     }
@@ -2861,13 +2863,13 @@ void CBike::PlayCarHorn()
     else if (r < 4)
     {
         if (pDriver && AutoPilot.SlowingDownForCar)
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
         m_cHorn = 45;
     }
     else
     {
         if (pDriver)
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
     }
 }
 
