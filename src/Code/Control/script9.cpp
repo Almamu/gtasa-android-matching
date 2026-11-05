@@ -2959,7 +2959,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
             ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
 
-        CStreaming::RequestVehicleUpgrade(ModelIndex, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestVehicleUpgrade(ModelIndex, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
         return 0;
     case COMMAND_HAS_VEHICLE_MOD_LOADED:
         CollectParameters(1);

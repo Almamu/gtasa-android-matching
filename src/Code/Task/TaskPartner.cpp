@@ -372,7 +372,7 @@ void CTaskComplexPartner::StreamRequiredAnims()
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
     if (pAnimBlock->m_loaded != true)
     {
-        CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
     }
     else
     {
@@ -423,7 +423,7 @@ void CTaskComplexPartnerDeal::StreamRequiredAnims()
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -491,7 +491,7 @@ void CTaskComplexPartnerGreet::StreamRequiredAnims()
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {

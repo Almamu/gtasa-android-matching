@@ -3213,7 +3213,7 @@ bool CTaskSimpleCreateCarAndGetIn::ProcessPed(CPed *pPed)
     standStill.ProcessPed(pPed);
     if (!CStreaming::HasModelLoaded(m_iDesiredCarModel))
     {
-        CStreaming::RequestModel(m_iDesiredCarModel, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(m_iDesiredCarModel, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
         return false;
     }
     if (!m_pVehicle)

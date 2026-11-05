@@ -755,7 +755,7 @@ void CGarage::Update(Int32 MyIndex)
                 TimeOfNextEvent = CTimer::GetTimeInMilliseconds() + 2000;
             }
             if (Type == GARAGE_BOMBSHOP3)
-                CStreaming::RequestModel(364, STREAMING_GAME_REQUIRED);
+                CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
             break;
 
         case GSTATE_CLOSED:
@@ -817,7 +817,7 @@ void CGarage::Update(Int32 MyIndex)
                 }
                 else
                 {
-                    CStreaming::RequestModel(364, STREAMING_GAME_REQUIRED);
+                    CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
                 }
             }
             break;
@@ -2014,7 +2014,7 @@ CVehicle *CStoredCar::RestoreCar()
 {
     CVehicle *pNewVehicle;
 
-    CStreaming::RequestModel(ModelIndex, STREAMING_KEEP_IN_MEMORY);
+    CStreaming::RequestModel(ModelIndex, STRFLAG_FORCE_LOAD);
 
     for (int32 i = 0; i < 15; i++)
     {

@@ -9,9 +9,9 @@
 // tests into the a > end block (a cast on b would be one bitcast used by both, which stops the fold), and Reassociate's
 // operand ranking turns or(or(a > end, b < sorted), b > end) into the original's test order (a < sorted, then b > end,
 // b < sorted, a > end; #1381).
-// The model flags are the DWARF's STRFLAG_* (this compile unit has the enum; the status values are still our
-// STREAMING_* names, the DWARF's STRINFO_*). Names the DWARF doesn't have are commented literals: model 7, car group
-// 29 (boats), ped groups 28-32, special characters at 290, the emergency and taxi models.
+// The model flags and load states are the DWARF's STRFLAG_* and STRINFO_* (this compile unit has both enums). Names the
+// DWARF doesn't have are commented literals: model 7, car group 29 (boats), ped groups 28-32, special characters at 290,
+// the emergency and taxi models.
 #include "Streaming.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
@@ -168,7 +168,7 @@ void CStreamingInfo::Init()
 {
     m_nextIndex = -1;
     m_prevIndex = -1;
-    SetStatus(STREAMING_NOTLOADED);
+    SetStatus(STRINFO_NOTLOADED);
     m_nextModelOnCd = -1;
     m_image = 0;
     m_cdPosn = 0;
@@ -758,7 +758,7 @@ bool CStreaming::IsObjectInCdImage(int32 index)
 
 void CStreaming::RequestModel(int32 index, int32 flags)
 {
-    if (ms_aInfoForModel[index].GetStatus() == STREAMING_INCHANNEL)
+    if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
     {
         if ((flags & STRFLAG_PRIORITY_LOAD) && !ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
         {
@@ -766,14 +766,14 @@ void CStreaming::RequestModel(int32 index, int32 flags)
             ms_aInfoForModel[index].SetFlag(STRFLAG_PRIORITY_LOAD);
         }
     }
-    else if (ms_aInfoForModel[index].GetStatus() != STREAMING_NOTLOADED)
+    else if (ms_aInfoForModel[index].GetStatus() != STRINFO_NOTLOADED)
         flags &= ~STRFLAG_PRIORITY_LOAD;
 
     ms_aInfoForModel[index].SetFlag(flags);
 
     switch (ms_aInfoForModel[index].GetStatus())
     {
-    case STREAMING_LOADED:
+    case STRINFO_LOADED:
         if (ms_aInfoForModel[index].InList())
         {
             ms_aInfoForModel[index].RemoveFromList();
@@ -785,14 +785,14 @@ void CStreaming::RequestModel(int32 index, int32 flags)
             }
         }
         break;
-    case STREAMING_INCHANNEL:
-    case STREAMING_READING:
-    case STREAMING_BIGFILE:
+    case STRINFO_LOADREQUESTED:
+    case STRINFO_LOADING:
+    case STRINFO_LOADING_LARGEFILE:
         break;
-    case STREAMING_NOTLOADED:
+    case STRINFO_NOTLOADED:
         if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
         {
-            ms_aInfoForModel[index].SetStatus(STREAMING_LOADED);
+            ms_aInfoForModel[index].SetStatus(STRINFO_LOADED);
             break;
         }
         if (index < RESOURCE_ID_TXD)
@@ -809,17 +809,17 @@ void CStreaming::RequestModel(int32 index, int32 flags)
     default:
         ms_aInfoForModel[index].ClearFlags();
         ms_aInfoForModel[index].SetFlag(flags);
-        ms_aInfoForModel[index].SetStatus(STREAMING_INCHANNEL);
+        ms_aInfoForModel[index].SetStatus(STRINFO_LOADREQUESTED);
         break;
     }
 }
 
 void CStreaming::RemoveModel(int32 index)
 {
-    if (ms_aInfoForModel[index].GetStatus() == STREAMING_NOTLOADED)
+    if (ms_aInfoForModel[index].GetStatus() == STRINFO_NOTLOADED)
         return;
 
-    if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+    if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED)
     {
         if (index < RESOURCE_ID_TXD)
         {
@@ -860,7 +860,7 @@ void CStreaming::RemoveModel(int32 index)
 
     if (ms_aInfoForModel[index].InList())
     {
-        if (ms_aInfoForModel[index].GetStatus() == STREAMING_INCHANNEL)
+        if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
         {
             ms_numModelsRequested--;
             if (ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
@@ -871,7 +871,7 @@ void CStreaming::RemoveModel(int32 index)
         }
         ms_aInfoForModel[index].RemoveFromList();
     }
-    else if (ms_aInfoForModel[index].GetStatus() == STREAMING_READING)
+    else if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING)
     {
         for (int32 i = 0; i < 16; i++)
         {
@@ -882,7 +882,7 @@ void CStreaming::RemoveModel(int32 index)
         }
     }
 
-    if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
+    if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING_LARGEFILE)
     {
         if (index < RESOURCE_ID_TXD)
             RpClumpGtaCancelStream();
@@ -898,7 +898,7 @@ void CStreaming::RemoveModel(int32 index)
             CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(index - RESOURCE_ID_SCM);
     }
 
-    ms_aInfoForModel[index].SetStatus(STREAMING_NOTLOADED);
+    ms_aInfoForModel[index].SetStatus(STRINFO_NOTLOADED);
 }
 
 void CStreaming::RequestVehicleUpgrade(int32 modelId, int32 flags)
@@ -912,7 +912,7 @@ void CStreaming::RequestVehicleUpgrade(int32 modelId, int32 flags)
 
 bool CStreaming::HasVehicleUpgradeLoaded(int32 modelId)
 {
-    if (ms_aInfoForModel[modelId].GetStatus() != STREAMING_LOADED)
+    if (ms_aInfoForModel[modelId].GetStatus() != STRINFO_LOADED)
         return false;
 
     int32 otherModelId = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
@@ -976,7 +976,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
                 rt = CFileLoader::LoadClumpFile(pStream, index);
             }
 
-            if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
+            if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE)
             {
                 if (animBlockIndex != -1)
                     CAnimManager::RemoveAnimBlockRefWithoutDelete(animBlockIndex);
@@ -1066,9 +1066,9 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
             pHasLoaded->AddToList(ms_pStartLoadedList);
     }
 
-    if (pHasLoaded->GetStatus() != STREAMING_BIGFILE)
+    if (pHasLoaded->GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
-        pHasLoaded->SetStatus(STREAMING_LOADED);
+        pHasLoaded->SetStatus(STRINFO_LOADED);
         ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
     }
 
@@ -1083,7 +1083,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
     bool fail, rt;
     CBaseModelInfo *pModelInfo;
 
-    if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
+    if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
         if (index < RESOURCE_ID_TXD)
             CModelInfo::GetModelInfo(index)->RemoveRef();
@@ -1117,7 +1117,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
 
     RwStreamClose(pStream, &memInfo);
 
-    pHasLoaded->SetStatus(STREAMING_LOADED);
+    pHasLoaded->SetStatus(STRINFO_LOADED);
     ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
 
     if (!rt)
@@ -1180,7 +1180,7 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
                     ConvertBufferToObject(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * 2048], index, ch);
                     emu_ArraysShareResource(0);
 
-                    if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
+                    if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING_LARGEFILE)
                     {
                         ms_channel[ch].status = STATUS_LOADING_LARGEFILE;
                         ms_channel[ch].bufferOffset[0] = ms_channel[ch].bufferOffset[i];
@@ -1245,7 +1245,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
             if (animIndex != -1)
             {
                 status = ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus();
-                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                if (status != STRINFO_LOADED && status != STRINFO_LOADING)
                 {
                     RequestModel(animIndex + RESOURCE_ID_IFP, STRFLAG_FORCE_LOAD);
                     pRequest = pNextRequest;
@@ -1259,7 +1259,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
             if (parentTxd != -1)
             {
                 int32 status = ms_aInfoForModel[parentTxd + RESOURCE_ID_TXD].GetStatus();
-                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                if (status != STRINFO_LOADED && status != STRINFO_LOADING)
                 {
                     RequestModel(parentTxd + RESOURCE_ID_TXD, STRFLAG_FORCE_LOAD);
                     pRequest = pNextRequest;
@@ -1270,7 +1270,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
         else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
         {
             // model 7: its anims wait for it (unnamed)
-            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STREAMING_LOADED)
+            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STRINFO_LOADED)
             {
                 pRequest = pNextRequest;
                 continue;
@@ -1408,7 +1408,7 @@ void CStreaming::RequestModelStream(int32 ch)
 
         for (i = 0; i < 16 && index != -1; i++)
         {
-            if (ms_aInfoForModel[index].GetStatus() != STREAMING_INCHANNEL)
+            if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADREQUESTED)
                 break;
 
             ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
@@ -1427,14 +1427,14 @@ void CStreaming::RequestModelStream(int32 ch)
                 int32 animIndex = pModelInfo->GetAnimFileIndex();
                 if (animIndex != -1)
                 {
-                    if (ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STREAMING_LOADED &&
-                        ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STREAMING_READING)
+                    if (ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STRINFO_LOADED &&
+                        ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STRINFO_LOADING)
                         break;
                 }
             }
             else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
             {
-                if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STREAMING_LOADED)
+                if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STRINFO_LOADED)
                     break;
             }
             else if (bIsLoadingLargeFile && size > 200)
@@ -1478,7 +1478,7 @@ void CStreaming::RequestModelStream(int32 ch)
                     bIsLoadingLargeFile = true;
             }
 
-            ms_aInfoForModel[index].SetStatus(STREAMING_READING);
+            ms_aInfoForModel[index].SetStatus(STRINFO_LOADING);
             ms_aInfoForModel[index].RemoveFromList();
             ms_numModelsRequested--;
             if (ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
@@ -1972,7 +1972,7 @@ void CStreaming::RemoveAllUnusedModels()
 
     for (i = 1000; i < RESOURCE_ID_TXD; i++)
     {
-        if (ms_aInfoForModel[i].GetStatus() == STREAMING_LOADED && CModelInfo::GetModelInfo(i)->GetNumRefs() == 0)
+        if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED && CModelInfo::GetModelInfo(i)->GetNumRefs() == 0)
         {
             RemoveModel(i);
             ms_aInfoForModel[i].ClearFlags();
@@ -2484,7 +2484,7 @@ void CStreaming::SetModelIsDeletable(int32 index)
     ms_aInfoForModel[index].ClearFlag(STRFLAG_DONTDELETE);
     if (!(GetModelFlags(index) & STRFLAG_DONTDELETE) && !(GetModelFlags(index) & STRFLAG_MISSION_REQUIRED))
     {
-        if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+        if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED)
         {
             if (!ms_aInfoForModel[index].InList())
                 ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
@@ -2503,7 +2503,7 @@ void CStreaming::SetMissionDoesntRequireModel(int32 index)
     ms_aInfoForModel[index].ClearFlag(STRFLAG_MISSION_REQUIRED);
     if (!(GetModelFlags(index) & STRFLAG_DONTDELETE) && !(GetModelFlags(index) & STRFLAG_MISSION_REQUIRED))
     {
-        if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+        if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED)
         {
             if (!ms_aInfoForModel[index].InList())
                 ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
@@ -2776,7 +2776,7 @@ int32 CStreaming::GetDefaultCabDriverModel()
 {
     static int32 lastCabbie;
 
-    if (ms_aInfoForModel[gCabDriverList[lastCabbie]].GetStatus() != STREAMING_NOTLOADED)
+    if (ms_aInfoForModel[gCabDriverList[lastCabbie]].GetStatus() != STRINFO_NOTLOADED)
         return gCabDriverList[lastCabbie];
 
     int32 level = CTheZones::GetLevelPlayerIsIn();

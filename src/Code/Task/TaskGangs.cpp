@@ -126,7 +126,7 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -823,7 +823,7 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -1527,7 +1527,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -1895,7 +1895,7 @@ CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -2002,7 +2002,7 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -2184,7 +2184,7 @@ CTask *CTaskComplexSignalAtPed::ControlSubTask(CPed *pPed)
             int32 index = CAnimManager::GetAnimationBlockIndex("gangs");
             if (CAnimManager::GetAnimationBlock(index)->m_loaded != true)
             {
-                CStreaming::RequestModel(index + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestModel(index + RESOURCE_ID_IFP, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -2370,7 +2370,7 @@ CTask *CTaskGoToVehicleAndLean::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -2726,7 +2726,7 @@ CTask *CTaskComplexGangJoinRespond::ControlSubTask(CPed *pPed)
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
