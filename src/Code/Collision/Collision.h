@@ -25,6 +25,21 @@ class CVehicle;
 class CColCacheEntry
 {
 public:
+    // type: which of the ids the entry holds (pEnt is set on every entry: NULL for one more volume of the previous
+    // entry's entity). Names ours, not the original's (unconfirmed)
+    enum
+    {
+        CACHE_ENTRY_ENT,
+        CACHE_ENTRY_TRI,  // triId; a triangle hit from behind is stored as 0xffff - its index
+        CACHE_ENTRY_SPH,
+        CACHE_ENTRY_BOX,
+    };
+    // the camera's caches (CCollision::CameraConeCastVsWorldCollision's two arrays); name ours (unconfirmed)
+    enum
+    {
+        NUM_COL_CACHE_ENTRIES = 100,
+    };
+
     uint8 type;  // 0x0
     CEntity *pEnt;  // 0x4
     uint16 triId;  // 0x8
@@ -35,25 +50,25 @@ public:
     bool AddNewEnt(CEntity *pNewEnt)
     {
         pEnt = pNewEnt;
-        type = 0;
+        type = CACHE_ENTRY_ENT;
         return true;
     }
     bool AddNewTri(int32 id)
     {
         triId = id;
-        type = 1;
+        type = CACHE_ENTRY_TRI;
         return true;
     }
     bool AddNewSph(int32 id)
     {
         sphId = id;
-        type = 2;
+        type = CACHE_ENTRY_SPH;
         return true;
     }
     bool AddNewBox(int32 id)
     {
         boxId = id;
-        type = 3;
+        type = CACHE_ENTRY_BOX;
         return true;
     }
 };

@@ -5,8 +5,13 @@ class CColModel;
 class CTempColModels
 {
 public:
+    enum
+    {
+        NUM_CUTOBJ_COLMODELS = 20,  // name ours, not the original's (unconfirmed)
+    };
+
     static CColModel ms_colModelBBox;
-    static CColModel ms_colModelCutObj[20];
+    static CColModel ms_colModelCutObj[NUM_CUTOBJ_COLMODELS];
     static CColModel ms_colModelPed1;
     static CColModel ms_colModelPed2;
     static CColModel ms_colModelDoor1;

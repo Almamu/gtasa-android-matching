@@ -21,9 +21,10 @@ CMatrix::CMatrix(const CMatrixSerialize &m)
 
 CMatrixSerialize &CMatrixSerialize::operator=(const CMatrix &m)
 {
+    // the 16 floats (laid out as an RwMatrix), not the RwMatrix pointer and owner flag after them.
     // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
     // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
-    memmove(this, &m, 64);
+    memmove(this, &m, sizeof(RwMatrix));
     m_pRwMat = 0;
     return *this;
 }
@@ -111,12 +112,11 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const
 
 CMatrix &CMatrix::operator=(const CMatrix &m)
 {
+    // the 16 floats, keeping this matrix's own RwMatrix pointer and owner flag (UpdateRW copies them into it).
     // memmove, not CopyOnlyMatrix or memcpy (#204): the copy is one statement here (line 176, column 2) with no
     // inlined CopyOnlyMatrix record, and only memmove's lowering chains every store after every load (all four
-    // vld1s come first, here and in the copy constructor; memcpy's stores interleave with them)
-    // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
-    // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
-    memmove(this, &m, 64);
+    // vld1s come first, here and in the copy constructor; memcpy's stores interleave with them; on arm64 too)
+    memmove(this, &m, sizeof(RwMatrix));
     UpdateRW();
     return *this;
 }
@@ -124,16 +124,14 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
 CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
 {
     // memmove, as in operator=(const CMatrix &)
-    // memmove: arm64 loads all four chunks before the first store (a memcpy interleaves them); the call is at the
-    // line table's 42:5 (this function is indented with spaces: the store below is at 44:14)
-    memmove(this, &m, 64);
+    memmove(this, &m, sizeof(RwMatrix));
     UpdateRW();
     return *this;
 }
 
 void CMatrix::CopyOnlyMatrix(const CMatrix &m)
 {
-    memcpy(this, &m, 64);
+    memcpy(this, &m, sizeof(RwMatrix));
 }
 
 CMatrix &CMatrix::operator+=(const CMatrix &m)
@@ -611,6 +609,8 @@ CMatrix operator+(const CMatrix &m1, const CMatrix &m2)
     return out;
 }
 
+// The right and forward axes are kept as signed bytes scaled by 127 (they're unit vectors); the up axis is their
+// cross product, and Reorthogonalise squares the three up again
 void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 {
     CVector ThirdVec;

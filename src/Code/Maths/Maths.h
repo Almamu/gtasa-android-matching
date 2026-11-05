@@ -15,7 +15,12 @@
 
 class CMaths
 {
-    static float ms_SinTable[256];
+    enum
+    {
+        SIN_TABLE_SIZE = 256,  // one entry per 256th of a turn; name ours, not the original's (unconfirmed)
+    };
+
+    static float ms_SinTable[SIN_TABLE_SIZE];
 
 public:
     static void InitMathsTables();
@@ -49,7 +54,11 @@ public:
     static float MultNorm(float a, float b) { return a * b; }
     static float NormalizeMultErr(float);
 
-    // a table lookup, with the angle (radians) turned into 256ths of a turn
-    static float SinTabel(float Arg) { return ms_SinTable[(UInt8)(UInt32)(Arg * 256.0f / TWOPI)]; }
-    static float CosTabel(float Arg) { return ms_SinTable[(UInt8)(UInt32)(Arg * 256.0f / TWOPI + 64.0f)]; }
+    // a table lookup, with the angle (radians) turned into 256ths of a turn (wrapping round through the UInt8); the
+    // cosine is the sine a quarter turn on
+    static float SinTabel(float Arg) { return ms_SinTable[(UInt8)(UInt32)(Arg * SIN_TABLE_SIZE / TWOPI)]; }
+    static float CosTabel(float Arg)
+    {
+        return ms_SinTable[(UInt8)(UInt32)(Arg * SIN_TABLE_SIZE / TWOPI + SIN_TABLE_SIZE / 4)];
+    }
 };

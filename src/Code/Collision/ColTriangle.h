@@ -36,12 +36,25 @@ inline float CColTriangle::CalculateLighting(uint8 light, float Scale)
     return fDay * (1.0f - dnBalance) + fNight * dnBalance;
 }
 
+// CColTrianglePlane::m_nPrincipalAxis: the axis the normal points along most, and which way. The collision tests
+// project the triangle onto the plane across it (the other two axes) to test a point against its edges, the
+// negative directions with the vertex order flipped. Names ours, not the original's (unconfirmed)
+enum ePrincipalAxis
+{
+    PRINCIPAL_AXIS_POS_X,
+    PRINCIPAL_AXIS_NEG_X,
+    PRINCIPAL_AXIS_POS_Y,
+    PRINCIPAL_AXIS_NEG_Y,
+    PRINCIPAL_AXIS_POS_Z,
+    PRINCIPAL_AXIS_NEG_Z,
+};
+
 class CColTrianglePlane
 {
 public:
     CollisionVector m_compressedNormal;
     CollisionFloat m_compressedNormalOffset;
-    uint8 m_nPrincipalAxis;
+    uint8 m_nPrincipalAxis;  // ePrincipalAxis
     void Set(const CollisionVector *aVectors, CColTriangle &tri);
     // inline (ColTriangle.h line 111 in the DWARF): a copy of the normal
     void GetNormal(CVector &normal) const { normal = m_compressedNormal; }

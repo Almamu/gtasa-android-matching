@@ -24,9 +24,9 @@ void CColAccel::startCache()
 {
     m_iCachingColSize = CPools::GetColModelPool().GetSize();
 
-    m_iSectionSize = new int32[64];
-    m_iplDefs = new IplDef[256];
-    m_colBounds = new CColDefAccelItem[256];
+    m_iSectionSize = new int32[MAX_IPL_SECTIONS];
+    m_iplDefs = new IplDef[NUM_IPL_DEFS];
+    m_colBounds = new CColDefAccelItem[MAX_COL_DEFS];
 
     u_native fd = CFileMgr::OpenFile(mp_cCacheName, "r");
 
@@ -43,7 +43,7 @@ void CColAccel::startCache()
         return;
     }
 
-    int32 readSize = 13312;  // DWARF: const 13312, unused
+    int32 readSize = NUM_IPL_DEFS * sizeof(IplDef);  // DWARF: const 13312, unused
     int32 inputSize;
 
     CFileMgr::ReadEndian(fd, &m_iNumColItems, 1);
@@ -53,7 +53,7 @@ void CColAccel::startCache()
     CFileMgr::ReadEndian(fd, &m_iNumSections, 1);
     CFileMgr::ReadEndian(fd, m_iSectionSize, m_iNumSections);
 
-    CFileMgr::ReadEndian(fd, m_iplDefs, 256);
+    CFileMgr::ReadEndian(fd, m_iplDefs, NUM_IPL_DEFS);
 
     CFileMgr::ReadEndian(fd, &m_iNumColBounds, 1);
     CFileMgr::ReadEndian(fd, m_colBounds, m_iNumColBounds);
@@ -92,7 +92,7 @@ void CColAccel::endCache()
         writeSize = m_iNumSections * sizeof(int32);
         outputSize = CFileMgr::Write(fd, (char *)m_iSectionSize, writeSize);
 
-        writeSize = 256 * sizeof(IplDef);
+        writeSize = NUM_IPL_DEFS * sizeof(IplDef);
         outputSize = CFileMgr::Write(fd, (char *)m_iplDefs, writeSize);
 
         CFileMgr::Write(fd, (char *)&m_iNumColBounds, sizeof(int32));
@@ -212,22 +212,22 @@ void CColAccel::cacheIPLSection(CEntity **ppListIn, int32 iListSize)
         {
             CIplAccelItem &item = mp_caccIPLItems[m_iNumIPLItems];
 
-            if (item.m_iActions & 1)
+            if (item.m_iActions & IPLACTION_UNDERWATER)
                 ppListIn[item.m_iLodIndex]->m_nFlags.bUnderwater = true;
 
-            if (item.m_iActions & 8)
+            if (item.m_iActions & IPLACTION_IS_LOD)
             {
                 pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
                 pModelInfo->SetIsLod(true);
             }
 
-            if (item.m_iActions & 4)
+            if (item.m_iActions & IPLACTION_LOD_DISTANCE)
             {
                 pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
                 pModelInfo->SetLodDistance(400.0f);
             }
 
-            if (item.m_iActions & 2)
+            if (item.m_iActions & IPLACTION_SHARE_LOD_COL)
             {
                 // pModelInfo first: the arm64 DWARF's inlined GetModelInfo calls (lines 359, then 361 with
                 // pLodModelInfo's declaration) and its registers
@@ -265,7 +265,7 @@ void CColAccel::addIPLEntity(CEntity **ppListIn, int32 iListSize, int32 iEntityI
     add.m_iActions = 0;
 
     if (pEntity->GetNumLodChildren() || CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetLodDistance() > 300.0f)
-        add.m_iActions |= 8;
+        add.m_iActions |= IPLACTION_IS_LOD;
 
     if (pLod)
     {
@@ -284,15 +284,15 @@ void CColAccel::addIPLEntity(CEntity **ppListIn, int32 iListSize, int32 iEntityI
 
         if (pLod->GetNumLodChildren() == 1)
         {
-            add.m_iActions |= pEntity->m_nFlags.bUnderwater;
+            add.m_iActions |= pEntity->m_nFlags.bUnderwater;  // IPLACTION_UNDERWATER when set
 
             if (pModelInfo->HasColModel() &&
                 (!pLodModelInfo->HasColModel() || &pLodModelInfo->GetColModel() != &pModelInfo->GetColModel()))
-                add.m_iActions |= 2;
+                add.m_iActions |= IPLACTION_SHARE_LOD_COL;
         }
         else if (pModelInfo->GetIsLod())
         {
-            add.m_iActions |= 4;
+            add.m_iActions |= IPLACTION_LOD_DISTANCE;
         }
     }
 
