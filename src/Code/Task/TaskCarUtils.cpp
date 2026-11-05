@@ -810,6 +810,11 @@ bool CCarEnterExit::IsCarQuickJackPossible(const CVehicle &vehicle, const int iD
     return false;
 }
 
+// Each case is `if (...) { b = true; }`: the DWARF's b is const 0 then const 1 and the ifs are six lines apart. As
+// `b = ... != NULL` arm64's tails differ (cset w8 and a copy on every path, where one case has cset w0; ret).
+// FAKEMATCH: the line table has the 15/16 test as an `else if` on one line (the AnimGroup load at 1144:31, the
+// compare at 1144:75, likely `||`, with `switch (iDoor)` at 1146:6), but `==`/`||` narrow to an i8 compare, which
+// costs armv7 a uxtb the original lacks. The outer switch keeps the compare in i32.
 bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDoor, const CPed &ped)
 {
     bool b = false;
@@ -820,11 +825,17 @@ bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDo
         case CAR_DOOR_RF:
         case CAR_DOOR_LF:
         case CAR_WINDSCREEN:
-            b = vehicle.pDriver != NULL;
+            if (vehicle.pDriver)
+            {
+                b = true;
+            }
             break;
         case CAR_DOOR_RR:
         case CAR_DOOR_LR:
-            b = vehicle.pPassengers[0] != NULL;
+            if (vehicle.pPassengers[0])
+            {
+                b = true;
+            }
             break;
         }
     }
@@ -834,23 +845,42 @@ bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDo
         {
         case 15:
         case 16:
-            if (iDoor == CAR_DOOR_LF)
-                b = vehicle.pDriver != NULL;
+            switch (iDoor)
+            {
+            case CAR_DOOR_LF:
+                if (vehicle.pDriver)
+                {
+                    b = true;
+                }
+                break;
+            }
             break;
         default:
             switch (iDoor)
             {
             case CAR_DOOR_LF:
-                b = vehicle.pDriver != NULL;
+                if (vehicle.pDriver)
+                {
+                    b = true;
+                }
                 break;
             case CAR_DOOR_RF:
-                b = vehicle.pPassengers[0] != NULL;
+                if (vehicle.pPassengers[0])
+                {
+                    b = true;
+                }
                 break;
             case CAR_DOOR_LR:
-                b = vehicle.pPassengers[1] != NULL;
+                if (vehicle.pPassengers[1])
+                {
+                    b = true;
+                }
                 break;
             case CAR_DOOR_RR:
-                b = vehicle.pPassengers[2] != NULL;
+                if (vehicle.pPassengers[2])
+                {
+                    b = true;
+                }
                 break;
             }
             break;
@@ -1577,7 +1607,10 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (m_fGroundZCoord > vecOffset.z)
     {
-        if (pAnim && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE && pAnim->GetAnimId() != ANIM_VEH_GETIN_WINDOW)
+        // the bike test first (the `&&` at column 56): pAnim's test has no code of its own here, so SimplifyCFG folds
+        // the two into one `and`, which the DAG builder emits as two branches, pAnim's first, with the probabilities
+        // that place this block's arms on arm64
+        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE && pAnim && pAnim->GetAnimId() != ANIM_VEH_GETIN_WINDOW)
         {
             float fBlendDelta = 0.0f;
             if (pAnim->GetAnimId() == ANIM_VEH_GETOUT_FRONT_LHS || pAnim->GetAnimId() == ANIM_VEH_GETOUT_FRONT_RHS ||
