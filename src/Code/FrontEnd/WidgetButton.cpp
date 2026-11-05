@@ -61,21 +61,19 @@ void CWidgetButton::Draw()
 
     if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & WIDGET_FLAG_DRAW_HELP_ICON) || CCheat::m_bShowMappings))
     {
-        float fSize = m_RectScreen.Height() * 0.375f;
-        CHID::DrawHelpIcon(NULL, m_HIDMapping, m_RectScreen.right - fSize, m_RectScreen.top - fSize, fSize,
+        float fScale = m_RectScreen.Height() * 0.375f;
+        CHID::DrawHelpIcon(NULL, m_HIDMapping, m_RectScreen.right - fScale, m_RectScreen.top - fScale, fScale,
                            m_Color.alpha, false);
     }
 }
 
 void CWidgetButton::Pulsate()
 {
-    m_fPulssateTime = fmodf(m_fElapsedTime + m_fPulssateTime, 1.5f);
+    m_fPulssateTime = fmodf(m_fPulssateTime + m_fElapsedTime, 1.5f);
 
-    float fPhaseScale = 1.0f;
-    if (m_fPulssateTime > 1.1f && m_fPulssateTime < 1.2f)
-        fPhaseScale = (m_fPulssateTime - 1.1f) * 1.45f + 1.0f;
-    else if (m_fPulssateTime > 1.3f && m_fPulssateTime < 1.4f)
-        fPhaseScale = (m_fPulssateTime - 1.3f) * 1.45f + 1.0f;
+    float fPhaseScale = m_fPulssateTime > 1.1f && m_fPulssateTime < 1.2f   ? (m_fPulssateTime - 1.1f) * 1.45f + 1.0f
+                        : m_fPulssateTime > 1.3f && m_fPulssateTime < 1.4f ? (m_fPulssateTime - 1.3f) * 1.45f + 1.0f
+                                                                           : 1.0f;
 
     float fScale = fPhaseScale * m_fScaleX * (RsGlobal.screenWidth / 640.0f);
 
