@@ -52,10 +52,10 @@
 CBulletTrace CBulletTraces::aTraces[16];
 CRegisteredMotionBlurStreak CMotionBlurStreaks::aStreaks[4];
 Int32 CBrightLights::NumBrightLights;
-CBrightLight CBrightLights::aBrightLights[32];
+CBrightLight CBrightLights::aBrightLights[MAX_NUM_BRIGHTLIGHTS];
 Int32 CShinyTexts::NumShinyTexts;
-CShinyText CShinyTexts::aShinyTexts[32];
-RpClump *C3dMarkers::m_pRpClumpArray[7];
+CShinyText CShinyTexts::aShinyTexts[MAX_NUM_SHINYTEXTS];
+RpClump *C3dMarkers::m_pRpClumpArray[MARKER3D_NUM];
 C3dMarker C3dMarkers::m_aMarkerArray[32];
 int32 C3dMarkers::NumActiveMarkers;
 CRGBA C3dMarkers::m_colDiamond(255, 255, 255, 255);
@@ -151,7 +151,7 @@ void C3dMarkers::User3dMarkersDraw()
                 bRenderStatesWereChanged = true;
             }
 
-            RpClump *pClump = m_pRpClumpArray[5];
+            RpClump *pClump = m_pRpClumpArray[MARKER3D_CONE];
 
             RwV3d pos = ms_user3dMarkers[i].pos;
             RwFrame *pFrame = RpClumpGetFrame(pClump);
@@ -257,7 +257,7 @@ void C3dMarkers::DirectionArrowsDraw()
                 bRenderStatesWereChanged = true;
             }
 
-            RpClump *pClump = m_pRpClumpArray[5];
+            RpClump *pClump = m_pRpClumpArray[MARKER3D_CONE];
 
             RwV3d pos = ms_directionArrows[i].pos;
             RwFrame *pFrame = RpClumpGetFrame(pClump);
@@ -612,12 +612,17 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, Int32 WeaponType, C
     if (pFiredByEntity == FindPlayerPed(-1) ||
         (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false) == pFiredByEntity))
     {
-        // the camera modes (#defines, not in the DWARF): the first-person aiming ones
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 7 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 8 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 34 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 39 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 40 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 42 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 45 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 46 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 51 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 52)
+        // the first-person aiming camera modes
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_M16_1STPERSON ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER_RUNABOUT ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_M16_1STPERSON_RUNABOUT ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_HELICANNON_1STPERSON ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_HS ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS)
         {
             CVector Speed;
             if (FindPlayerVehicle(-1, false))
@@ -995,20 +1000,20 @@ void CBrightLights::Render()
 
         switch (CurrentType)
         {
-        case 3:
-        case 15:
+        case CBrightLight::TRAFFICLIGHT_RED:
+        case CBrightLight::TRAFFICLIGHT_RED_SMALL:
             Red = 255;
             Green = FlickerMin;
             Blue = FlickerMin;
             break;
-        case 1:
-        case 13:
+        case CBrightLight::TRAFFICLIGHT_GREEN:
+        case CBrightLight::TRAFFICLIGHT_GREEN_SMALL:
             Red = FlickerMin;
             Green = 255;
             Blue = FlickerMin;
             break;
-        case 2:
-        case 14:
+        case CBrightLight::TRAFFICLIGHT_ORANGE:
+        case CBrightLight::TRAFFICLIGHT_ORANGE_SMALL:
             Red = 255;
             Green = 128;
             Blue = FlickerMin;
@@ -1022,9 +1027,9 @@ void CBrightLights::Render()
 
         switch (CurrentType)
         {
-        case 1:
-        case 2:
-        case 3:
+        case CBrightLight::TRAFFICLIGHT_GREEN:
+        case CBrightLight::TRAFFICLIGHT_ORANGE:
+        case CBrightLight::TRAFFICLIGHT_RED:
             Alpha *= 0.5f;
 
             for (Vertex = 0; Vertex < 6; Vertex++)
@@ -1049,9 +1054,9 @@ void CBrightLights::Render()
             TempBufferIndicesStored += 12;
             TempBufferVerticesStored += 6;
             break;
-        case 13:
-        case 14:
-        case 15:
+        case CBrightLight::TRAFFICLIGHT_GREEN_SMALL:
+        case CBrightLight::TRAFFICLIGHT_ORANGE_SMALL:
+        case CBrightLight::TRAFFICLIGHT_RED_SMALL:
         {
             float Size = 0.1f;
 
@@ -1109,10 +1114,10 @@ void CBrightLights::RenderOutGeometryBuffer()
 void CBrightLights::RegisterOne(CVector Coors, CVector Up, CVector Side, CVector Front, UInt8 Type, UInt8 Red,
                                 UInt8 Green, UInt8 Blue)
 {
-    if (Type == 0)
+    if (Type == CBrightLight::NONE)
         return;
 
-    if (NumBrightLights >= 32)
+    if (NumBrightLights >= MAX_NUM_BRIGHTLIGHTS)
         return;
 
     aBrightLights[NumBrightLights].DistToCam = (Coors - TheCamera.GetPosition()).Magnitude();
@@ -1164,7 +1169,7 @@ void CShinyTexts::Render()
 
         switch (aShinyTexts[i].Type)
         {
-        case 1:
+        case 1:  // CShinyText::HANDMAN (a number here: this unit's DWARF lacks the enum)
             if (pLastTexture != gpHandManTex)
             {
                 RenderOutGeometryBuffer();
@@ -1237,7 +1242,7 @@ void CShinyTexts::RegisterOne(CVector Coors1, CVector Coors2, CVector Coors3, CV
 {
     float Multiplier;
 
-    if (NumShinyTexts >= 32)
+    if (NumShinyTexts >= MAX_NUM_SHINYTEXTS)
         return;
 
     aShinyTexts[NumShinyTexts].DistToCam = (Coors1 - TheCamera.GetPosition()).Magnitude();
@@ -1286,10 +1291,10 @@ bool8 C3dMarker::AddMarker(u_native nIdentifier, uint16 nType, float fSize, uint
     m_mat.SetUnity();
 
     RpAtomic *pLoadedAtomic = NULL;
-    if (nType == 2)
-        RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[1], MarkerAtomicCB, &pLoadedAtomic);
-    else if (nType == 3)
-        RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[0], MarkerAtomicCB, &pLoadedAtomic);
+    if (nType == MARKER3D_TUBE)
+        RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[MARKER3D_CYLINDER2], MarkerAtomicCB, &pLoadedAtomic);
+    else if (nType == MARKER3D_ARROW2)
+        RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[MARKER3D_ARROW], MarkerAtomicCB, &pLoadedAtomic);
     else
         RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[nType], MarkerAtomicCB, &pLoadedAtomic);
 
@@ -1343,7 +1348,7 @@ void C3dMarker::Render()
     if (m_pRwObject == NULL)
         return;
 
-    if (m_nType == 1)
+    if (m_nType == MARKER3D_CYLINDER2)
     {
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
     }
@@ -1357,7 +1362,7 @@ void C3dMarker::Render()
     CMatrix matrix;
     matrix.Attach(m_mat.m_pRwMat, false);
 
-    if (m_nType == 3 || m_nType == 4)
+    if (m_nType == MARKER3D_ARROW2 || m_nType == MARKER3D_TORUS)
     {
         CMatrix aMat;
         aMat.SetUnity();
@@ -1390,13 +1395,13 @@ void C3dMarker::Render()
     }
 
     matrix.Scale(m_fSize);
-    if (m_nType == 2)
+    if (m_nType == MARKER3D_TUBE)
         matrix.Scale(1.0f, 1.0f, 20.0f);
 
     matrix.UpdateRW();
     RwFrameUpdateObjects(RpAtomicGetFrame((RpAtomic *)m_pRwObject));
 
-    if (m_nType == 0 || m_nType == 5 || m_nType == 6)
+    if (m_nType == MARKER3D_ARROW || m_nType == MARKER3D_CONE || m_nType == MARKER3D_CONE_NO_COLLISION)
     {
         rwColour.alpha = 255;
     }
@@ -1409,7 +1414,7 @@ void C3dMarker::Render()
 
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-    if (m_nType == 3)
+    if (m_nType == MARKER3D_ARROW2)
     {
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
     }
@@ -1488,7 +1493,7 @@ void C3dMarkers::Init()
         m_aMarkerArray[i].m_lastPosition = CVector(0.0f, 0.0f, 0.0f);
     }
 
-    for (int32 i = 0; i < 7; i++)
+    for (int32 i = 0; i < MARKER3D_NUM; i++)
         m_pRpClumpArray[i] = NULL;
 
     NumActiveMarkers = 0;
@@ -1502,12 +1507,13 @@ void C3dMarkers::Init()
 
     CFileMgr::ChangeDir("\\");
 
-    m_pRpClumpArray[1] = LoadMarker("cylinder");
+    m_pRpClumpArray[MARKER3D_CYLINDER2] = LoadMarker("cylinder");
 
-    m_pRpClumpArray[4] = LoadMarker("hoop");
+    m_pRpClumpArray[MARKER3D_TORUS] = LoadMarker("hoop");
 
     // one chained assignment: [0]'s store (its line, 2969) comes first, then [5] and [6] (2967)
-    m_pRpClumpArray[5] = m_pRpClumpArray[6] = m_pRpClumpArray[0] = LoadMarker("diamond_3");
+    m_pRpClumpArray[MARKER3D_CONE] = m_pRpClumpArray[MARKER3D_CONE_NO_COLLISION] = m_pRpClumpArray[MARKER3D_ARROW] =
+        LoadMarker("diamond_3");
 
     CTxdStore::PopCurrentTxd();
 }
@@ -1531,7 +1537,7 @@ void C3dMarkers::Shutdown()
             m_aMarkerArray[i].DeleteMarkerObject();
     }
 
-    for (int32 i = 0; i < 7; i++)
+    for (int32 i = 0; i < MARKER3D_NUM; i++)
     {
         if (m_pRpClumpArray[i])
         {
@@ -1539,7 +1545,7 @@ void C3dMarkers::Shutdown()
 
             RpClumpDestroy(m_pRpClumpArray[i]);
 
-            for (int32 j = 0; j < 7; j++)
+            for (int32 j = 0; j < MARKER3D_NUM; j++)
             {
                 if (j != i && m_pRpClumpArray[j] == m_pRpClumpArray[i])
                     m_pRpClumpArray[j] = NULL;
@@ -1585,7 +1591,7 @@ void C3dMarkers::Render()
 
         if (pMarker->m_bIsActive)
         {
-            if ((pMarker->m_fCameraRange < 150.0f || IgnoreRenderLimit || pMarker->m_nType == 4) &&
+            if ((pMarker->m_fCameraRange < 150.0f || IgnoreRenderLimit || pMarker->m_nType == MARKER3D_TORUS) &&
                 TheCamera.IsSphereVisible2d(pMarker->m_mat.GetTranslate(), 2.0f))
             {
                 pMarker->Render();
@@ -1645,11 +1651,13 @@ void C3dMarkers::PlaceMarkerCone(u_native nIdentifier, CVector &vecPosition, flo
 
     if (useCollision)
     {
-        PlaceMarker(nIdentifier, 5, vecPosition, fSize, r, g, b, a, nPeriod, fPulseFrac, 0, 0.0f, 0.0f, 0.0f, false);
+        PlaceMarker(nIdentifier, MARKER3D_CONE, vecPosition, fSize, r, g, b, a, nPeriod, fPulseFrac, 0, 0.0f, 0.0f,
+                    0.0f, false);
     }
     else
     {
-        PlaceMarker(nIdentifier, 6, vecPosition, fSize, r, g, b, a, nPeriod, fPulseFrac, 0, 0.0f, 0.0f, 0.0f, false);
+        PlaceMarker(nIdentifier, MARKER3D_CONE_NO_COLLISION, vecPosition, fSize, r, g, b, a, nPeriod, fPulseFrac, 0,
+                    0.0f, 0.0f, 0.0f, false);
     }
 }
 
@@ -1667,10 +1675,11 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
     float fCamRange = CMaths::Sqrt((vecPosition.x - vecTempPlayerPos.x) * (vecPosition.x - vecTempPlayerPos.x) +
                                    (vecPosition.y - vecTempPlayerPos.y) * (vecPosition.y - vecTempPlayerPos.y));
 
-    if (nType == 2)
+    if (nType == MARKER3D_TUBE)
         fCamRange *= 0.25f;
 
-    if (nType == 0 || nType == 1 || nType == 2 || nType == 3 || nType == 4 || nType == 5 || nType == 6)
+    if (nType == MARKER3D_ARROW || nType == MARKER3D_CYLINDER2 || nType == MARKER3D_TUBE || nType == MARKER3D_ARROW2 ||
+        nType == MARKER3D_TORUS || nType == MARKER3D_CONE || nType == MARKER3D_CONE_NO_COLLISION)
     {
         for (int32 i = 0; i < 32; i++)
         {
@@ -1693,7 +1702,8 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
             }
         }
 
-        if (pMarker == NULL && (nType == 0 || nType == 3 || nType == 5 || nType == 6))
+        if (pMarker == NULL && (nType == MARKER3D_ARROW || nType == MARKER3D_ARROW2 || nType == MARKER3D_CONE ||
+                                nType == MARKER3D_CONE_NO_COLLISION))
         {
             for (int32 i = 0; i < 32; i++)
             {
@@ -1716,7 +1726,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
         pMarker->m_fCameraRange = fCamRange;
         if (pMarker->m_nIdentifier == nIdentifier && pMarker->m_nType == nType)
         {
-            if (nType == 5 || nType == 0)
+            if (nType == MARKER3D_CONE || nType == MARKER3D_ARROW)
             {
                 float radius = ((RpAtomic *)pMarker->m_pRwObject)->boundingSphere.radius;
 
@@ -1749,7 +1759,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
                 }
             }
 
-            if (nType == 5 || nType == 6)
+            if (nType == MARKER3D_CONE || nType == MARKER3D_CONE_NO_COLLISION)
             {
                 if (pMarker->m_roofHeight < 65535.0f)
                     vecPosition.z += 0.15f * CMaths::Sin(m_angleDiamond * PI / 180.0f);
@@ -1757,7 +1767,8 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
                     vecPosition.z += 0.3f * CMaths::Sin(m_angleDiamond * PI / 180.0f);
             }
 
-            if (nType == 0 || nType == 3 || nType == 5 || nType == 6)
+            if (nType == MARKER3D_ARROW || nType == MARKER3D_ARROW2 || nType == MARKER3D_CONE ||
+                nType == MARKER3D_CONE_NO_COLLISION)
             {
                 if (fCamRange < 25.0f)
                 {
@@ -1793,18 +1804,19 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
                 pMarker->SetZCoordinateIfNotUpToDate(vecBackUp.z);
             }
 
-            if (nType == 0 || nType == 1 || nType == 5 || nType == 6)
+            if (nType == MARKER3D_ARROW || nType == MARKER3D_CYLINDER2 || nType == MARKER3D_CONE ||
+                nType == MARKER3D_CONE_NO_COLLISION)
             {
                 pMarker->m_mat.tx = vecPosition.x;
                 pMarker->m_mat.ty = vecPosition.y;
                 pMarker->SetZCoordinateIfNotUpToDate(vecPosition.z);
             }
 
-            if (nType == 4 || nType == 2)
+            if (nType == MARKER3D_TORUS || nType == MARKER3D_TUBE)
             {
                 pMarker->m_mat.tx = vecPosition.x;
                 pMarker->m_mat.ty = vecPosition.y;
-                if (nType == 2 && zCheck)
+                if (nType == MARKER3D_TUBE && zCheck)
                 {
                     if (!pMarker->IsZCoordinateUpToDate())
                         pMarker->m_mat.tz = vecPosition.z;
@@ -1816,7 +1828,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
                     pMarker->m_mat.tz = vecPosition.z;
                 }
             }
-            else if (nType == 1)
+            else if (nType == MARKER3D_CYLINDER2)
             {
                 bFoundWaterHeight = false;
                 if (CWaterLevel::GetWaterLevelNoWaves(pMarker->m_mat.tx, pMarker->m_mat.ty, pMarker->m_mat.tz,
@@ -1840,13 +1852,13 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
 
             pMarker->m_LastMapReadX = 30000;
 
-            if (nType == 5 || nType == 6)
+            if (nType == MARKER3D_CONE || nType == MARKER3D_CONE_NO_COLLISION)
                 vecPosition.z += 0.3f * CMaths::Sin(m_angleDiamond * PI / 180.0f);
 
             pMarker->m_mat.SetTranslate(vecPosition);
             pMarker->AddMarker(nIdentifier, nType, fSize, r, g, b, a, nPeriod, fPulseFrac, nRotRate);
 
-            if (nType == 1)
+            if (nType == MARKER3D_CYLINDER2)
             {
                 bFoundWaterHeight = false;
                 if (CWaterLevel::GetWaterLevelNoWaves(pMarker->m_mat.tx, pMarker->m_mat.ty, pMarker->m_mat.tz,
@@ -1865,7 +1877,8 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
 
             pMarker->m_mat.UpdateRW();
 
-            if (nType == 0 || nType == 3 || nType == 5 || nType == 6)
+            if (nType == MARKER3D_ARROW || nType == MARKER3D_ARROW2 || nType == MARKER3D_CONE ||
+                nType == MARKER3D_CONE_NO_COLLISION)
             {
                 if (fCamRange < 25.0f)
                 {
@@ -1915,9 +1928,9 @@ void CCheckpoint::Render()
 {
     switch (m_nType)
     {
-    case 0:
-    case 1:
-    case 2:
+    case CHECKPOINT_TUBE:
+    case CHECKPOINT_ENDTUBE:
+    case CHECKPOINT_EMPTYTUBE:
     {
         float fWaterLevel;
         bool zCheck = true;
@@ -1945,7 +1958,7 @@ void CCheckpoint::Render()
 
         CVector aPos = m_pos;
         aPos.z += 3.0f;
-        if (m_nType == 1)
+        if (m_nType == CHECKPOINT_ENDTUBE)
         {
             bRenderArrow = false;
             RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpFinishFlagTex));
@@ -1970,12 +1983,13 @@ void CCheckpoint::Render()
             RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
         }
 
-        C3dMarkers::PlaceMarker(m_nIdentifier, 2, m_pos, m_fSize * 1.5f, cylinderRed, cylinderGreen, cylinderBlue,
-                                cylinderAlpha, m_nPulsePeriod, m_fPulseFraction, 1, 0.0f, 0.0f, 0.0f, zCheck);
+        C3dMarkers::PlaceMarker(m_nIdentifier, MARKER3D_TUBE, m_pos, m_fSize * 1.5f, cylinderRed, cylinderGreen,
+                                cylinderBlue, cylinderAlpha, m_nPulsePeriod, m_fPulseFraction, 1, 0.0f, 0.0f, 0.0f,
+                                zCheck);
 
         if (bRenderArrow)
         {
-            if (m_nType == 0)
+            if (m_nType == CHECKPOINT_TUBE)
             {
                 C3dMarkers::DirectionArrowSet(m_pos, m_fSize / 1.6f, arrowRed, arrowGreen, arrowBlue, arrowAlpha,
                                               -m_pointDir.x, -m_pointDir.y, -m_pointDir.z);
@@ -1983,32 +1997,32 @@ void CCheckpoint::Render()
         }
         break;
     }
-    case 3:
+    case CHECKPOINT_TORUS:
         if ((FindPlayerCoors(-1) - m_pos).Magnitude() >= 2.0f * m_fSize)
         {
-            C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                    rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
-                                    m_pointDir.y, m_pointDir.z, false);
+            C3dMarkers::PlaceMarker(m_nIdentifier, MARKER3D_TORUS, m_pos, m_fSize, rwColour.red, rwColour.green,
+                                    rwColour.blue, rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate,
+                                    m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
         }
         break;
-    case 6:
+    case CHECKPOINT_TORUSTHROUGH:
     {
         CVector pos;
         for (int32 i = 1; i < 4; i++)
         {
             pos = m_pos + (float)i * m_pointDir * m_multiSize;
-            C3dMarkers::PlaceMarker(m_nIdentifier, 4, pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                    rwColour.alpha - 16 * i, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate,
-                                    m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
+            C3dMarkers::PlaceMarker(m_nIdentifier, MARKER3D_TORUS, pos, m_fSize, rwColour.red, rwColour.green,
+                                    rwColour.blue, rwColour.alpha - 16 * i, m_nPulsePeriod, m_fPulseFraction,
+                                    m_nRotateRate, m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
         }
     }
-    case 4:
-    case 5:
-    case 7:
-    case 8:
-        C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
-                                m_pointDir.y, m_pointDir.z, false);
+    case CHECKPOINT_TORUS_NOFADE:
+    case CHECKPOINT_TORUSROT:
+    case CHECKPOINT_TORUS_UPDOWN:
+    case CHECKPOINT_TORUS_DOWN:
+        C3dMarkers::PlaceMarker(m_nIdentifier, MARKER3D_TORUS, m_pos, m_fSize, rwColour.red, rwColour.green,
+                                rwColour.blue, rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate,
+                                m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
         break;
     }
 }
@@ -2187,17 +2201,17 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
         {
             pCP = &m_aCheckPtArray[i];
 
-            if (nType == 3 || nType == 5 || nType == 7)
+            if (nType == CHECKPOINT_TORUS || nType == CHECKPOINT_TORUSROT || nType == CHECKPOINT_TORUS_UPDOWN)
             {
                 dist = CMaths::Sqrt((vecPosition.x - FindPlayerCoors(-1).x) * (vecPosition.x - FindPlayerCoors(-1).x) +
                                     (vecPosition.y - FindPlayerCoors(-1).y) * (vecPosition.y - FindPlayerCoors(-1).y));
 
                 if (dist < 2.0f)
                 {
-                    if (nType == 7)
-                        nType = 8;
+                    if (nType == CHECKPOINT_TORUS_UPDOWN)
+                        nType = CHECKPOINT_TORUS_DOWN;
                     else
-                        nType = 6;
+                        nType = CHECKPOINT_TORUSTHROUGH;
                 }
             }
             break;
@@ -2287,8 +2301,8 @@ bool bFudgeNow;
 
 void CMirrors::Init()
 {
-    TypeOfMirror = 0;
-    MirrorFlags = 0;
+    TypeOfMirror = MIRTYPE_NONE;
+    MirrorFlags = MIRROR_FLAGS_NONE;
 }
 
 void CMirrors::ShutDown()
@@ -2364,9 +2378,9 @@ void CMirrors::BeforeConstructRenderList()
         MirrorFlags = pMirrorZone->Flags;
 
         if (CMaths::Abs(MirrorNormal.z) > 0.7f)
-            TypeOfMirror = 2;
+            TypeOfMirror = MIRTYPE_FLOOR;
         else
-            TypeOfMirror = 1;
+            TypeOfMirror = MIRTYPE_WALL;
 
         CreateBuffer();
     }
@@ -2375,7 +2389,7 @@ void CMirrors::BeforeConstructRenderList()
         Init();
     }
 
-    if (MirrorFlags & 2 || bFudgeNow)
+    if (MirrorFlags & MIRROR_FLAGS_SCREENS_1 || bFudgeNow)
     {
         CMatrix CamMatrix;
         BuildCameraMatrixForScreens(&CamMatrix);
@@ -2439,7 +2453,7 @@ void CMirrors::RenderReflections()
 
         Int32 lastType = TypeOfMirror;
 
-        TypeOfMirror = 3;
+        TypeOfMirror = MIRTYPE_SPHEREMAP;
         RwRaster *OldRaster = RwCameraGetRaster(Scene.camera);
         RwRaster *OldZRaster = RwCameraGetZRaster(Scene.camera);
 
@@ -2604,7 +2618,7 @@ static RwIm2DVertex MirrorVertex[4];
 
 void CMirrors::RenderMirrorBuffer(bool withZ)
 {
-    if (TypeOfMirror == 0)
+    if (TypeOfMirror == MIRTYPE_NONE)
         return;
 
     float ScreenWidth = RwRasterGetWidth(RwCameraGetRaster(Scene.camera));
@@ -2622,7 +2636,7 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
 
-    if (MirrorFlags & 2 || bFudgeNow)
+    if (MirrorFlags & MIRROR_FLAGS_SCREENS_1 || bFudgeNow)
     {
         if (!withZ)
             return;
