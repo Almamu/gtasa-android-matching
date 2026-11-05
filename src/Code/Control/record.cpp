@@ -366,12 +366,12 @@ void CVehicleRecording::RestoreInfoForMatrix(CMatrix &mat, CVehicleStateEachFram
 {
     CVector ThirdVec;
 
-    mat.xx = pCarState->Matrix_xx / 127.0f;
-    mat.yx = pCarState->Matrix_yx / 127.0f;
-    mat.zx = pCarState->Matrix_zx / 127.0f;
-    mat.xy = pCarState->Matrix_xy / 127.0f;
-    mat.yy = pCarState->Matrix_yy / 127.0f;
-    mat.zy = pCarState->Matrix_zy / 127.0f;
+    mat.xx = pCarState->Matrix_xx / VEHICLE_RECORDING_MATRIX_SCALE;
+    mat.yx = pCarState->Matrix_yx / VEHICLE_RECORDING_MATRIX_SCALE;
+    mat.zx = pCarState->Matrix_zx / VEHICLE_RECORDING_MATRIX_SCALE;
+    mat.xy = pCarState->Matrix_xy / VEHICLE_RECORDING_MATRIX_SCALE;
+    mat.yy = pCarState->Matrix_yy / VEHICLE_RECORDING_MATRIX_SCALE;
+    mat.zy = pCarState->Matrix_zy / VEHICLE_RECORDING_MATRIX_SCALE;
 
     ThirdVec = CrossProduct(mat.GetRight(), mat.GetForward());
     mat.xz = ThirdVec.x;
@@ -395,9 +395,9 @@ void CVehicleRecording::RestoreInfoForCar(CVehicle *pCar, CVehicleStateEachFrame
     pCar->m_vecTurnSpeed.y = 0.0f;
     pCar->m_vecTurnSpeed.z = 0.0f;
 
-    pCar->m_fSteerAngle = pCarState->SteerAngle / 20.0f;
-    pCar->m_fGasPedal = pCarState->Gas / 100.0f;
-    pCar->m_fBrakePedal = pCarState->Brake / 100.0f;
+    pCar->m_fSteerAngle = pCarState->SteerAngle / VEHICLE_RECORDING_STEER_SCALE;
+    pCar->m_fGasPedal = pCarState->Gas / VEHICLE_RECORDING_PEDAL_SCALE;
+    pCar->m_fBrakePedal = pCarState->Brake / VEHICLE_RECORDING_PEDAL_SCALE;
     if (pCarState->HandBrake)
         pCar->m_nVehicleFlags.bIsHandbrakeOn = true;
     else

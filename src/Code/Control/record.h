@@ -3,6 +3,11 @@
 #include "../Core/dma.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 
+// Names ours, not the original's (unconfirmed): divisors for the packed recording's signed-byte fields.
+#define VEHICLE_RECORDING_MATRIX_SCALE 127.0f
+#define VEHICLE_RECORDING_STEER_SCALE 20.0f
+#define VEHICLE_RECORDING_PEDAL_SCALE 100.0f
+
 class CMatrix;
 class CVector;
 class CVehicle;
