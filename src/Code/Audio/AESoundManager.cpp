@@ -514,7 +514,7 @@ float CAESound::GetSlowMoFrequencyScalingFactor()
         return 1.0f;
     if (CTimer::GetIsSlowMotionActive() == true)
     {
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 46)
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_CAMERA)
             return AE_SLOW_MO_FREQ_SCALING_FACTOR;
     }
     return 1.0f;
