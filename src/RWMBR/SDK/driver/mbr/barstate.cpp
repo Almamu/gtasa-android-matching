@@ -18,7 +18,6 @@
 
 #define GL_SPECULAR 0x1202
 #define GL_DEPTH_TEST 0x0B71
-#define EMU_MATRIXMODE_1703 0x1703
 
 // defined in gl2toes2/EmuRenderState.cpp
 void emu_glClearStencil(GLint s);
@@ -108,7 +107,7 @@ extern "C"
 
 inline void HandleEnhancedDetail(const RwUInt16 flags)
 {
-    if (flags & 0x80)
+    if (flags & rwRASTERENHANCEDDETAIL)
     {
         if (!textureEnhanced)
         {
@@ -125,7 +124,7 @@ inline void HandleEnhancedDetail(const RwUInt16 flags)
 
 inline void HandleCameraNormals(const RwUInt16 flags)
 {
-    if (flags & 0x20)
+    if (flags & rwRASTERCAMERANORMALS)
     {
         if (!textureCameraNormals)
         {
@@ -142,7 +141,7 @@ inline void HandleCameraNormals(const RwUInt16 flags)
 
 inline void HandleForceZOff(const RwUInt16 flags)
 {
-    if (flags & 0x10)
+    if (flags & rwRASTERFORCEZOFF)
     {
         if (!textureForceZOff)
         {
@@ -167,7 +166,7 @@ inline void HandleForceZOff(const RwUInt16 flags)
 
 inline void HandleDetailTexture(RwRaster *raster)
 {
-    if ((raster->privateFlags & 0x40) && !gNoDetailTextures && GetMobileEffectSetting() >= 2)
+    if ((raster->privateFlags & rwRASTERDETAILTEXTURE) && !gNoDetailTextures && GetMobileEffectSetting() >= 2)
     {
         if (raster->dbEntry->HasDetailTexture())
         {
@@ -188,7 +187,7 @@ inline void HandleDetailTexture(RwRaster *raster)
 
 inline void HandleDecalZ(const RwUInt16 flags)
 {
-    if (flags & 0x200)
+    if (flags & rwRASTERDECALZ)
     {
         if (!textureDecalZ)
         {
@@ -207,7 +206,7 @@ inline void HandleDecalZ(const RwUInt16 flags)
 
 inline void HandleNoAlphaTest(const RwUInt16 flags)
 {
-    if (flags & 0x400)
+    if (flags & rwRASTERNOALPHATEST)
         emu_glDisable(GL_ALPHA_TEST);
 }
 
@@ -804,7 +803,7 @@ void _rwOpenGLSetInitialRenderState()
     emu_glMatrixMode(GL_PROJECTION);
     emu_glLoadIdentity();
 
-    emu_glMatrixMode(EMU_MATRIXMODE_1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glLoadIdentity();
 
     emu_glMatrixMode(GL_MODELVIEW);

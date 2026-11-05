@@ -36,10 +36,10 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
 
     CCarCtrl::JoinCarWithRoadSystem(pNewCar);
 
-    pNewCar->AutoPilot.TempAction = 0;
-    pNewCar->AutoPilot.DrivingMode = 0;
+    pNewCar->AutoPilot.TempAction = TEMPACT_NONE;
+    pNewCar->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
     pNewCar->AutoPilot.CruiseSpeed = pNewCar->AutoPilot.ActualSpeed = 9;
-    pNewCar->AutoPilot.Mission = 0;
+    pNewCar->AutoPilot.Mission = MISSION_NONE;
 
     pNewCar->AutoPilot.OldLane = pNewCar->AutoPilot.NewLane = 0;
 
@@ -55,7 +55,7 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
     CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = pNewCar;
     pNewCar->RegisterReference((CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
-    TheCamera.TakeControl(pNewCar, CCam::MODE_CAM_ON_A_STRING, 1, 1);
+    TheCamera.TakeControl(pNewCar, CCam::MODE_CAM_ON_A_STRING, CCamera::TRANS_INTERPOLATION, 1);
     TheCamera.SetZoomValueCamStringScript(1);
 }
 
@@ -93,10 +93,10 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
     pVehicle->SetStatus(STATUS_PLAYER_REMOTE);
     pVehicle->m_nVehicleFlags.bIsLocked = true;
 
-    pVehicle->AutoPilot.TempAction = 0;
-    pVehicle->AutoPilot.DrivingMode = 0;
+    pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+    pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
     pVehicle->AutoPilot.CruiseSpeed = pVehicle->AutoPilot.ActualSpeed = 9;
-    pVehicle->AutoPilot.Mission = 0;
+    pVehicle->AutoPilot.Mission = MISSION_NONE;
 
     pVehicle->AutoPilot.OldLane = pVehicle->AutoPilot.NewLane = 0;
 
@@ -115,9 +115,9 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
     pVehicle->RegisterReference((CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
     if (bJumpFromCarToCar == true)
-        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, 2, 1);
+        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, CCamera::TRANS_JUMP_CUT, 1);
     else
-        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, 1, 1);
+        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, CCamera::TRANS_INTERPOLATION, 1);
 
     TheCamera.SetZoomValueCamStringScript(1);
 }
