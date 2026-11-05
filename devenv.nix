@@ -19,6 +19,10 @@ in
     wine64Packages.minimal
     util-linux
 
+    # tools/build-debug-clang.sh builds the original compiler with these
+    cmake
+    ninja
+
     # archive / file inspection
     unzip
     file

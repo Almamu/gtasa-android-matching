@@ -12,5 +12,6 @@ SimplifyCFG sinks common instructions into a block only when at most one of its 
 branch: with `break`s the cases reach the switch's join together and their stores sink there; with `return`s each case
 reaches the function's return block on its own, and only an `if`/`else`'s two-predecessor join merges its stores
 (InstCombine). `CEventHandler::ComputePedEnteredVehicleResponse` and `ComputeVehicleDamageResponse` matched this way
-(also the inner switches' `break`s). Not `ComputeDraggedOutCarResponse`, where code follows the `switch` and the
-original sinks four cases' stores where ours sinks none.
+(also the inner switches' `break`s). `ComputeDraggedOutCarResponse`, where code follows the `switch` and the original
+shares one store among four cases, is something else: the branch folder, not SimplifyCFG
+(`docs/symptoms/arm64-merged-case-stores-show-which-case-is-last.md`).
