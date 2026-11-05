@@ -2796,17 +2796,6 @@ static TweakFloat SAND_WHEEL_MOVERES_MULT = 0.005f;
 static TweakFloat SAND_WHEEL_BOGDOWN_LIMIT = 0.3f;
 bool bHeliControl;
 
-// FAKEMATCH (#2066): a stand-in for a use of fSurfaceShakePad's address that the original had and that left no
-// code. On arm64 the original's wheel loop gives fBumpShakePad's phi the register before fSurfaceShakePad's (s15/s10,
-// the ratio difference in s9) and selects fSurfaceShakePad's reset before fBumpShakePad's after the loop: both are
-// the phi orders of fSurfaceShakePad promoted in a later SROA batch than fBumpShakePad (after inlining, its phis go
-// in front), which no change to the first batch's alloca population gives (tools/m2rorder.py --search). Any inline
-// taking it by reference does it; what the original called is unknown (an inlined call that leaves no instructions
-// leaves no DWARF). Same mechanism as FakeRefGet in EventHandler.cpp (#995).
-static inline void FakeRefUse(const float &)
-{
-}
-
 void CAutomobile::ProcessControl()
 {
     bool8 forceExplode = false;
@@ -3262,10 +3251,14 @@ void CAutomobile::ProcessControl()
 
         if (m_nVehicleFlags.bEngineOn && !(pHandling->mFlags & (MF_IS_HELI | MF_IS_PLANE)))
         {
-            fThrust = pHandling->Transmission.CalculateDriveAcceleration(
+            // Columns: the call at 5573:42 and the vdiv at 5574:16 (`/=`) with the mass at 19 fit these two
+            // statements at three tabs. The static fThrust is only declared (the DWARF lists it, with no location):
+            // storing the call's result in it keeps a store to its global in the early passes (until the first
+            // GlobalOpt), which changes arm64's wheel loop registers (#2066).
+            fDriveForce = pHandling->Transmission.CalculateDriveAcceleration(
                 m_fGasPedal, m_nCurrentGear, m_fGearChangeCount, fSpeed, &m_fEngineRevs, &m_fEngineForce,
                 m_nDriveWheelsOnGround, nDriveForceCheat);
-            fDriveForce = fThrust / m_fMassMultiplier;
+            fDriveForce /= m_fMassMultiplier;
         }
 
         float fAdhesiveScalar;
@@ -3391,7 +3384,6 @@ void CAutomobile::ProcessControl()
             if (Damage.GetWheelStatus(i) == DT_WHEEL_BURST)
             {
                 // the original keeps only the call: whatever was here compiled to nothing
-                FakeRefUse(fSurfaceShakePad);  // FAKEMATCH (#2066): see FakeRefUse
             }
 
             if (fWheelRatioDiff > fBumpShakePad)
