@@ -61,22 +61,15 @@ void CPedDebugVisualiser::VisualisePedsNearPlayer()
 
 void CPedDebugVisualiser::VisualiseNearbyAttractors(const CPed &ped) const
 {
+    // the sectors within the attractor search distance (50 m sectors, 120 across, centred on the origin)
     const int32 nLeft =
-        ((int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f) > 0
-             ? (int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f)
-             : 0);
+        MAX((int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
     const int32 nBottom =
-        ((int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f) > 0
-             ? (int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f)
-             : 0);
-    const int32 nRight =
-        ((int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f) < 119
-             ? (int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f)
-             : 119);
-    const int32 nTop =
-        ((int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f) < 119
-             ? (int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f)
-             : 119);
+        MAX((int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
+    const int32 nRight = MIN(
+        (int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 119);
+    const int32 nTop = MIN(
+        (int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 119);
     for (int32 y = nBottom; y <= nTop; y++)
     {
         for (int32 x = nLeft; x <= nRight; x++)
@@ -193,7 +186,7 @@ void CPedDebugVisualiser::VisualiseText(const CPed &ped) const
     if (CSprite::CalcScreenCoors(In, &ScreenCoors, &ScaleX, &ScaleY, true, true))
     {
         float fVertDist = ScaleY;
-        CFont::SetScale(CMaths::Min(fVertDist / 60.0f, 0.7f));
+        CFont::SetScale(MIN(fVertDist / 60.0f, 0.7f));
         CTask *pActiveTask = ped.GetPedIntelligence()->GetTaskActive();
     }
 }
