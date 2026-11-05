@@ -111,7 +111,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 801:
+    case 801:  // COMMAND_EXPLODE_CHAR_HEAD
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         {
@@ -126,7 +126,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             pPed->GetPedIntelligence()->AddEvent(event, false);
         }
         return 0;
-    case 803:
+    case 803:  // COMMAND_ANCHOR_BOAT
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -134,21 +134,21 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             ((CBoat *)pVehicle)->m_nBoatFlags.bLockedToXY = false;
         return 0;
-    case 805:
+    case 805:  // COMMAND_START_CAR_FIRE
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         TempCoors = pVehicle->GetPosition();
         ScriptParams[0] = gFireManager.StartScriptFire(TempCoors, pVehicle, 0.8f, true, 0, 1);
         StoreParameters(1);
         return 0;
-    case 806:
+    case 806:  // COMMAND_START_CHAR_FIRE
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         TempCoors = pPed->GetPosition();
         ScriptParams[0] = gFireManager.StartScriptFire(TempCoors, pPed, 0.8f, true, 0, 1);
         StoreParameters(1);
         return 0;
-    case 807:
+    case 807:  // COMMAND_GET_RANDOM_CAR_OF_TYPE_IN_AREA
         CollectParameters(5);
         CarPoolIndex = CPools::GetVehiclePool().GetSize();
         RandomCarIndex = -1;
@@ -180,16 +180,16 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         ScriptParams[0] = RandomCarIndex;
         StoreParameters(1);
         return 0;
-    case 809:
+    case 809:  // COMMAND_HAS_RESPRAY_HAPPENED
         return 0;
-    case 810:
+    case 810:  // COMMAND_SET_CAMERA_ZOOM
         CollectParameters(1);
         if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED)
             TheCamera.SetZoomValueFollowPedScript(ScriptParams[0]);
         else if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAM_ON_A_STRING)
             TheCamera.SetZoomValueCamStringScript(ScriptParams[0]);
         return 0;
-    case 811:
+    case 811:  // COMMAND_CREATE_PICKUP_WITH_AMMO
         CollectParameters(6);
         ModelIndex = ScriptParams[0];
         if (ModelIndex < 0)
@@ -208,23 +208,23 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         ScriptParams[0] = PickupIndex;
         StoreParameters(1);
         return 0;
-    case 812:
+    case 812:  // COMMAND_SET_CAR_RAM_CAR
         return 0;
-    case 816:
+    case 816:  // COMMAND_SET_PLAYER_NEVER_GETS_TIRED
         CollectParameters(2);
         if (ScriptParams[1])
             CWorld::Players[ScriptParams[0]].DoesNotGetTired = true;
         else
             CWorld::Players[ScriptParams[0]].DoesNotGetTired = false;
         return 0;
-    case 817:
+    case 817:  // COMMAND_SET_PLAYER_FAST_RELOAD
         CollectParameters(2);
         if (ScriptParams[1])
             CWorld::Players[ScriptParams[0]].FastReload = true;
         else
             CWorld::Players[ScriptParams[0]].FastReload = false;
         return 0;
-    case 818:
+    case 818:  // COMMAND_SET_CHAR_BLEEDING
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -232,14 +232,14 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             pPed->m_nPedFlags.bPedIsBleeding = false;
         return 0;
-    case 821:
+    case 821:  // COMMAND_SET_FREE_RESPRAYS
         CollectParameters(1);
         if (ScriptParams[0])
             CGarages::RespraysAreFree = true;
         else
             CGarages::RespraysAreFree = false;
         return 0;
-    case 823:
+    case 823:  // COMMAND_SET_CHAR_VISIBLE
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (pPed == FindPlayerPed(-1))
@@ -249,7 +249,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             pPed->m_nFlags.bIsVisible = false;
         return 0;
-    case 824:
+    case 824:  // COMMAND_SET_CAR_VISIBLE
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -257,7 +257,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             pVehicle->m_nFlags.bIsVisible = false;
         return 0;
-    case 825:
+    case 825:  // COMMAND_IS_AREA_OCCUPIED
         CollectParameters(11);
         MinX = *(float *)&ScriptParams[0];
         MinY = *(float *)&ScriptParams[1];
@@ -292,7 +292,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 830:
+    case 830:  // COMMAND_DISPLAY_TEXT
         if (CTheScripts::NumberOfIntroTextLinesThisFrame < 96)
         {
             CollectParameters(2);
@@ -323,61 +323,61 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             }
         }
         return 0;
-    case 831:
+    case 831:  // COMMAND_SET_TEXT_SCALE
         CollectParameters(2);
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextXScale =
             *(float *)&ScriptParams[0];
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale =
             *(float *)&ScriptParams[1];
         return 0;
-    case 832:
+    case 832:  // COMMAND_SET_TEXT_COLOUR
         CollectParameters(4);
         tempRGBA = CRGBA(ScriptParams[0], ScriptParams[1], ScriptParams[2], ScriptParams[3]);
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextColor = tempRGBA;
         return 0;
-    case 833:
+    case 833:  // COMMAND_SET_TEXT_JUSTIFY
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextJustify = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextJustify = false;
         return 0;
-    case 834:
+    case 834:  // COMMAND_SET_TEXT_CENTRE
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextCentre = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextCentre = false;
         return 0;
-    case 835:
+    case 835:  // COMMAND_SET_TEXT_WRAPX
         CollectParameters(1);
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextWrapX =
             *(float *)&ScriptParams[0];
         return 0;
-    case 836:
+    case 836:  // COMMAND_SET_TEXT_CENTRE_SIZE
         CollectParameters(1);
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextCentreSize =
             *(float *)&ScriptParams[0];
         return 0;
-    case 837:
+    case 837:  // COMMAND_SET_TEXT_BACKGROUND
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextBackgrnd = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextBackgrnd = false;
         return 0;
-    case 840:
+    case 840:  // COMMAND_SET_TEXT_PROPORTIONAL
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextProportional = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextProportional = false;
         return 0;
-    case 841:
+    case 841:  // COMMAND_SET_TEXT_FONT
         CollectParameters(1);
         CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle = ScriptParams[0];
         return 0;
-    case 845:
+    case 845:  // COMMAND_ROTATE_OBJECT
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         fHeading = pObj->GetHeading() * 180.0f / PI;
@@ -453,7 +453,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 846:
+    case 846:  // COMMAND_SLIDE_OBJECT
         CollectParameters(8);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         TempCoors = pObj->GetPosition();
@@ -561,7 +561,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 847:
+    case 847:  // COMMAND_REMOVE_CHAR_ELEGANTLY
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (pPed && pPed->GetCharCreatedBy() == MISSION_CHAR)
@@ -587,7 +587,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         if (IsThisAMissionScript)
             CTheScripts::MissionCleanUp.RemoveEntityFromList(ScriptParams[0], CLEANUP_CHAR);
         return 0;
-    case 848:
+    case 848:  // COMMAND_SET_CHAR_STAY_IN_SAME_PLACE
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -595,7 +595,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             pPed->SetStayInSamePlaceFlag(false);
         return 0;
-    case 854:
+    case 854:  // COMMAND_IS_EXPLOSION_IN_AREA
         CollectParameters(7);
         MinX = *(float *)&ScriptParams[1];
         MinY = *(float *)&ScriptParams[2];
@@ -624,7 +624,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         LatestCmpFlagResult = CExplosion::TestForExplosionInArea(ScriptParams[0], MinX, MaxX, MinY, MaxY, MinZ, MaxZ);
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 860:
+    case 860:  // COMMAND_PLACE_OBJECT_RELATIVE_TO_CAR
         CollectParameters(5);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
@@ -632,7 +632,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             pVehicle, pObj,
             CVector(*(float *)&ScriptParams[2], *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]));
         return 0;
-    case 861:
+    case 861:  // COMMAND_MAKE_OBJECT_TARGETTABLE
         CollectParameters(2);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         {
@@ -649,7 +649,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             }
         }
         return 0;
-    case 863:
+    case 863:  // COMMAND_ADD_ARMOUR_TO_CHAR
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         pPed->m_nArmour += ScriptParams[1];
@@ -664,19 +664,19 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         }
         pPed->m_nArmour = MAX(pPed->m_nArmour, 0.0f);
         return 0;
-    case 864:
+    case 864:  // COMMAND_OPEN_GARAGE
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
             CGarages::aGarages[GarageIndex].OpenThisGarage();
         return 0;
-    case 865:
+    case 865:  // COMMAND_CLOSE_GARAGE
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
             CGarages::aGarages[GarageIndex].CloseThisGarage();
         return 0;
-    case 866:
+    case 866:  // COMMAND_WARP_CHAR_FROM_CAR_TO_COORD
         CollectParameters(4);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         NewX = *(float *)&ScriptParams[1];
@@ -689,7 +689,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         pPed->Teleport(CVector(NewX, NewY, NewZ), false);
         CTheScripts::ClearSpaceForMissionEntity(CVector(NewX, NewY, NewZ), pPed);
         return 0;
-    case 867:
+    case 867:  // COMMAND_SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE
         CollectParameters(6);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -748,18 +748,18 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             }
         }
         return 0;
-    case 868:
+    case 868:  // COMMAND_HAS_CHAR_SPOTTED_CHAR
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         pSecondPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
         UpdateCompareFlag(pPed->OurPedCanSeeThisEntity(pSecondPed, true));
         return 0;
-    case 870:
+    case 870:  // COMMAND_HAS_OBJECT_BEEN_DAMAGED
         CollectParameters(1);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         UpdateCompareFlag(pObj->IsObjectDamaged());
         return 0;
-    case 874:
+    case 874:  // COMMAND_WARP_CHAR_INTO_CAR
         CollectParameters(2);
         {
             const int iPedID = ScriptParams[0];
@@ -772,17 +772,17 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             task.ProcessPed(pPed);
         }
         return 0;
-    case 877:
+    case 877:  // COMMAND_PRINT_WITH_2_NUMBERS_BIG
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         CollectParameters(4);
         CMessages::AddBigMessageWithNumber(pString, ScriptParams[2], ScriptParams[3] - 1, ScriptParams[0],
                                            ScriptParams[1], -1, -1, -1, -1);
         return 0;
-    case 883:
+    case 883:  // COMMAND_SET_CAMERA_BEHIND_PLAYER
         TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
         return 0;
-    case 886:
+    case 886:  // COMMAND_CREATE_RANDOM_CHAR
         CollectParameters(3);
         Tries = 0;
         NewPedType = PEDTYPE_COP;
@@ -822,9 +822,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         if (IsThisAMissionScript)
             CTheScripts::MissionCleanUp.AddEntityToList(ScriptParams[0], CLEANUP_CHAR);
         return 0;
-    case 894:
+    case 894:  // COMMAND_IS_SNIPER_BULLET_IN_AREA
         return 0;
-    case 897:
+    case 897:  // COMMAND_SET_OBJECT_VELOCITY
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         NewX = *(float *)&ScriptParams[1];
@@ -832,7 +832,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[3];
         pObj->SetMoveSpeed(NewX / 50.0f, NewY / 50.0f, NewZ / 50.0f);
         return 0;
-    case 898:
+    case 898:  // COMMAND_SET_OBJECT_COLLISION
         CollectParameters(2);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -840,7 +840,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         else
             pObj->m_nFlags.bUsesCollision = false;
         return 0;
-    case 899:
+    case 899:  // COMMAND_IS_ICECREAM_JINGLE_ON
         return 0;
     }
     return -1;
@@ -882,7 +882,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 900:
+    case 900:  // COMMAND_PRINT_STRING_IN_STRING_NOW
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         ReadTextLabelFromScript(TextLabel, 8);
@@ -892,7 +892,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                                              CTheScripts::bAddNextMessageToPreviousBriefs);
         CTheScripts::bAddNextMessageToPreviousBriefs = TRUE;
         return 0;
-    case 906:
+    case 906:  // COMMAND_IS_POINT_OBSCURED_BY_A_MISSION_ENTITY
         CollectParameters(6);
         CentreX = *(float *)&ScriptParams[0];
         CentreY = *(float *)&ScriptParams[1];
@@ -932,12 +932,12 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 907:
+    case 907:  // COMMAND_LOAD_ALL_MODELS_NOW
         CTimer::Suspend();
         CStreaming::LoadAllRequestedModels(false);
         CTimer::Resume();
         return 0;
-    case 908:
+    case 908:  // COMMAND_ADD_TO_OBJECT_VELOCITY
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         CurrentObjectSpeed = pObj->GetMoveSpeed();
@@ -949,7 +949,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CurrentObjectSpeed.z += NewZ / 50.0f;
         pObj->SetMoveSpeed(CurrentObjectSpeed);
         return 0;
-    case 909:
+    case 909:  // COMMAND_DRAW_SPRITE
         CollectParameters(9);
         if (CPad::GetPad(0)->bStopRhythmSprites == FALSE)
         {
@@ -977,7 +977,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             CTheScripts::NumberOfIntroRectanglesThisFrame++;
         }
         return 0;
-    case 910:
+    case 910:  // COMMAND_DRAW_RECT
         CollectParameters(8);
         CentreX = *(float *)&ScriptParams[0];
         CentreY = *(float *)&ScriptParams[1];
@@ -1000,7 +1000,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].pTitle[0] = '\0';
         CTheScripts::NumberOfIntroRectanglesThisFrame++;
         return 0;
-    case 911:
+    case 911:  // COMMAND_LOAD_SPRITE
         CollectParameters(1);
         ReadTextLabelFromScript(FileName, 15);
         for (CharLoop = 0; CharLoop < 15; CharLoop++)
@@ -1018,7 +1018,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             CTxdStore::PopCurrentTxd();
         }
         return 0;
-    case 912:
+    case 912:  // COMMAND_LOAD_TEXTURE_DICTIONARY
         ReadTextLabelFromScript(TextLabel, 8);
         strcpy(FileName, "models\\txd\\");
         strncpy(&FileName[11], TextLabel, 8);
@@ -1031,12 +1031,12 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         if (IsThisAMissionScript)
             CTheScripts::MissionCleanUp.AddEntityToList(1, CLEANUP_TEXTURE_DICTIONARY);
         return 0;
-    case 913:
+    case 913:  // COMMAND_REMOVE_TEXTURE_DICTIONARY
         CTheScripts::RemoveScriptTextureDictionary();
         if (IsThisAMissionScript)
             CTheScripts::MissionCleanUp.RemoveEntityFromList(1, CLEANUP_TEXTURE_DICTIONARY);
         return 0;
-    case 914:
+    case 914:  // COMMAND_SET_OBJECT_DYNAMIC
         CollectParameters(2);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -1056,7 +1056,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             }
         }
         return 0;
-    case 915:
+    case 915:  // COMMAND_SET_CHAR_ANIM_SPEED
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         ReadTextLabelFromScript(AnimName, 24);
@@ -1065,7 +1065,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         if (pAnim)
             pAnim->SetSpeed(*(float *)&ScriptParams[0]);
         return 0;
-    case 916:
+    case 916:  // COMMAND_PLAY_MISSION_PASSED_TUNE
         CollectParameters(1);
         if (ScriptParams[0] == 1 || ScriptParams[0] == 2)
         {
@@ -1073,7 +1073,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             AudioEngine.PlayPreloadedBeatTrack(true);
         }
         return 0;
-    case 917:
+    case 917:  // COMMAND_CLEAR_AREA
         CollectParameters(5);
         CentreX = *(float *)&ScriptParams[0];
         CentreY = *(float *)&ScriptParams[1];
@@ -1083,14 +1083,14 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CWorld::ClearExcitingStuffFromArea(CVector(CentreX, CentreY, CentreZ), *(float *)&ScriptParams[3],
                                            ScriptParams[4]);
         return 0;
-    case 918:
+    case 918:  // COMMAND_FREEZE_ONSCREEN_TIMER
         CollectParameters(1);
         if (ScriptParams[0])
             CUserDisplay::OnscnTimer.FreezeTimers = true;
         else
             CUserDisplay::OnscnTimer.FreezeTimers = false;
         return 0;
-    case 919:
+    case 919:  // COMMAND_SWITCH_CAR_SIREN
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -1098,7 +1098,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         else
             pVehicle->m_nVehicleFlags.bSirenOrAlarm = false;
         return 0;
-    case 924:
+    case 924:  // COMMAND_SET_CAR_WATERTIGHT
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -1116,7 +1116,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = false;
         }
         return 0;
-    case 926:
+    case 926:  // COMMAND_SET_CHAR_CANT_BE_DRAGGED_OUT
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -1124,7 +1124,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         else
             pPed->m_nPedFlags.bDontDragMeOutCar = false;
         return 0;
-    case 927:
+    case 927:  // COMMAND_TURN_CAR_TO_FACE_COORD
         CollectParameters(3);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         TempCoors = pVehicle->GetPosition();
@@ -1135,7 +1135,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             NewHeading -= TWOPI;
         pVehicle->SetHeading(NewHeading);
         return 0;
-    case 929:
+    case 929:  // COMMAND_DRAW_SPHERE
         CollectParameters(4);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -1147,19 +1147,19 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                                    *(float *)&ScriptParams[3], COLMISSIONMARKER.red, COLMISSIONMARKER.green,
                                    COLMISSIONMARKER.blue, 228, 2048, 0.1f, 0);
         return 0;
-    case 930:
+    case 930:  // COMMAND_SET_CAR_STATUS
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (pVehicle->GetStatus() == STATUS_SIMPLE && ScriptParams[1] != STATUS_SIMPLE)
             CCarCtrl::SwitchVehicleToRealPhysics(pVehicle);
         pVehicle->SetStatus(ScriptParams[1]);
         return 0;
-    case 931:
+    case 931:  // COMMAND_IS_CHAR_MALE
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         UpdateCompareFlag(!CPedType::IsFemaleType(pPed->GetPedType()));
         return 0;
-    case 932:
+    case 932:  // COMMAND_SCRIPT_NAME
         ReadTextLabelFromScript(FileName, 8);
         for (CharLoop = 0; CharLoop < 8; CharLoop++)
         {
@@ -1177,16 +1177,16 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             SaveGameForPause(eStartmissionSave, ScriptName);
         }
         return 0;
-    case 935:
-    case 936:
+    case 935:  // COMMAND_SAVE_INT_TO_DEBUG_FILE
+    case 936:  // COMMAND_SAVE_FLOAT_TO_DEBUG_FILE
         CollectParameters(1);
         return 0;
-    case 937:
+    case 937:  // COMMAND_SAVE_NEWLINE_TO_DEBUG_FILE
         return 0;
-    case 938:
+    case 938:  // COMMAND_POLICE_RADIO_MESSAGE
         CollectParameters(3);
         return 0;
-    case 939:
+    case 939:  // COMMAND_SET_CAR_STRONG
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
@@ -1194,21 +1194,21 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         else
             pVehicle->m_nVehicleFlags.bTakeLessDamage = false;
         return 0;
-    case 941:
+    case 941:  // COMMAND_SWITCH_RUBBISH
         CollectParameters(1);
         if (ScriptParams[0])
             CRubbish::SetVisibility(true);
         else
             CRubbish::SetVisibility(false);
         return 0;
-    case 943:
+    case 943:  // COMMAND_SWITCH_STREAMING
         CollectParameters(1);
         if (ScriptParams[0])
             CStreaming::EnableStreaming();
         else
             CStreaming::DisableStreaming();
         return 0;
-    case 944:
+    case 944:  // COMMAND_IS_GARAGE_OPEN
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
@@ -1222,7 +1222,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 945:
+    case 945:  // COMMAND_IS_GARAGE_CLOSED
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
@@ -1236,7 +1236,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 950:
+    case 950:  // COMMAND_SWAP_NEAREST_BUILDING_MODEL
         CollectParameters(6);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -1288,16 +1288,16 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             }
         }
         return 0;
-    case 951:
+    case 951:  // COMMAND_SWITCH_WORLD_PROCESSING
         CollectParameters(1);
         if (ScriptParams[0])
             CWorld::bProcessCutsceneOnly = FALSE;
         else
             CWorld::bProcessCutsceneOnly = TRUE;
         return 0;
-    case 952:
+    case 952:  // COMMAND_REMOVE_ALL_PLAYER_WEAPONS
         break;
-    case 954:
+    case 954:  // COMMAND_CLEAR_AREA_OF_CARS
         CollectParameters(6);
         MinX = *(float *)&ScriptParams[0];
         MinY = *(float *)&ScriptParams[1];
@@ -1325,7 +1325,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         }
         CWorld::ClearCarsFromArea(MinX, MinY, MinZ, MaxX, MaxY, MaxZ);
         return 0;
-    case 956:
+    case 956:  // COMMAND_ADD_SPHERE
         CollectParameters(4);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -1334,15 +1334,16 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
         Radius = *(float *)&ScriptParams[3];
-        SphereIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 0);
+        SphereIndex =
+            CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_SPHERE);
         ScriptParams[0] = CTheScripts::AddScriptSphere((u_native)this + (u_native)PCPointer, TempCoors, Radius);
         StoreParameters(1);
         return 0;
-    case 957:
+    case 957:  // COMMAND_REMOVE_SPHERE
         CollectParameters(1);
         CTheScripts::RemoveScriptSphere(ScriptParams[0]);
         return 0;
-    case 959:
+    case 959:  // COMMAND_SET_EVERYONE_IGNORE_PLAYER
         CollectParameters(2);
         pPlayer = &CWorld::Players[ScriptParams[0]];
         if (ScriptParams[1])
@@ -1355,7 +1356,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             pPlayer->pPed->GetPlayerWanted()->m_EverybodyBackOff = false;
         }
         return 0;
-    case 960:
+    case 960:  // COMMAND_STORE_CAR_CHAR_IS_IN_NO_SAVE
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (pPed->m_nPedFlags.bInVehicle)
@@ -1365,7 +1366,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         ScriptParams[0] = CPools::GetVehiclePool().GetIndex(pVehicle);
         StoreParameters(1);
         return 0;
-    case 963:
+    case 963:  // COMMAND_DISPLAY_ONSCREEN_TIMER_WITH_STRING
     {
         UInt16 VarIndex = GetIndexOfGlobalVariable();
         Bool Countdown;
@@ -1377,7 +1378,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CUserDisplay::OnscnTimer.AddClock(VarIndex, TextLabel, Countdown);
         return 0;
     }
-    case 964:
+    case 964:  // COMMAND_DISPLAY_ONSCREEN_COUNTER_WITH_STRING
     {
         UInt16 VarIndex = GetIndexOfGlobalVariable();
 
@@ -1387,7 +1388,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CUserDisplay::OnscnTimer.AddCounter(VarIndex, ScriptParams[0], TextLabel, 0);
         return 0;
     }
-    case 965:
+    case 965:  // COMMAND_CREATE_RANDOM_CAR_FOR_CAR_PARK
         CollectParameters(4);
         if (CCarCtrl::NumRandomCars < 45)
         {
@@ -1450,19 +1451,19 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             }
         }
         return 0;
-    case 967:
+    case 967:  // COMMAND_SET_WANTED_MULTIPLIER
         CollectParameters(1);
         FindPlayerWanted(-1)->m_fMultiplier = *(float *)&ScriptParams[0];
         return 0;
-    case 968:
+    case 968:  // COMMAND_SET_CAMERA_IN_FRONT_OF_PLAYER
         TheCamera.SetCameraDirectlyInFrontForFollowPed_CamOnAString();
         return 0;
-    case 969:
+    case 969:  // COMMAND_IS_CAR_VISIBLY_DAMAGED
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         UpdateCompareFlag(pVehicle->m_nVehicleFlags.bIsDamaged);
         return 0;
-    case 970:
+    case 970:  // COMMAND_DOES_OBJECT_EXIST
         CollectParameters(1);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         if (pObj)
@@ -1471,7 +1472,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 971:
+    case 971:  // COMMAND_LOAD_SCENE
         CollectParameters(3);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -1480,16 +1481,16 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CStreaming::LoadScene(CVector(NewX, NewY, NewZ));
         CTimer::Update();
         return 0;
-    case 972:
+    case 972:  // COMMAND_ADD_STUCK_CAR_CHECK
         CollectParameters(3);
         CTheScripts::StuckCars.AddCarToCheck(ScriptParams[0], *(float *)&ScriptParams[1], ScriptParams[2], 0, 0, 0, 0,
                                              0);
         return 0;
-    case 973:
+    case 973:  // COMMAND_REMOVE_STUCK_CAR_CHECK
         CollectParameters(1);
         CTheScripts::StuckCars.RemoveCarFromCheck(ScriptParams[0]);
         return 0;
-    case 974:
+    case 974:  // COMMAND_IS_CAR_STUCK
         CollectParameters(1);
         if (CTheScripts::StuckCars.HasCarBeenStuckForAWhile(ScriptParams[0]))
             LatestCmpFlagResult = TRUE;
@@ -1497,11 +1498,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 975:
+    case 975:  // COMMAND_LOAD_MISSION_AUDIO
         CollectParameters(2);
         AudioEngine.PreloadMissionAudio(ScriptParams[0] - 1, ScriptParams[1]);
         return 0;
-    case 976:
+    case 976:  // COMMAND_HAS_MISSION_AUDIO_LOADED
         CollectParameters(1);
         if (AudioEngine.GetMissionAudioLoadingStatus(ScriptParams[0] - 1) == 1)
             LatestCmpFlagResult = TRUE;
@@ -1509,11 +1510,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 977:
+    case 977:  // COMMAND_PLAY_MISSION_AUDIO
         CollectParameters(1);
         AudioEngine.PlayLoadedMissionAudio(ScriptParams[0] - 1);
         return 0;
-    case 978:
+    case 978:  // COMMAND_HAS_MISSION_AUDIO_FINISHED
         CollectParameters(1);
         if (AudioEngine.IsMissionAudioSampleFinished(ScriptParams[0] - 1))
             LatestCmpFlagResult = TRUE;
@@ -1521,7 +1522,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             LatestCmpFlagResult = FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
-    case 979:
+    case 979:  // COMMAND_GET_CLOSEST_CAR_NODE_WITH_HEADING
         CollectParameters(3);
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -1555,19 +1556,19 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             UpdateCompareFlag(LatestCmpFlagResult);
         }
         return 0;
-    case 980:
+    case 980:  // COMMAND_HAS_IMPORT_GARAGE_SLOT_BEEN_FILLED
         return 0;
-    case 981:
+    case 981:  // COMMAND_CLEAR_THIS_PRINT
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         CMessages::ClearThisPrint(pString);
         return 0;
-    case 982:
+    case 982:  // COMMAND_CLEAR_THIS_BIG_PRINT
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         CMessages::ClearThisBigPrint(pString);
         return 0;
-    case 983:
+    case 983:  // COMMAND_SET_MISSION_AUDIO_POSITION
         CollectParameters(4);
         {
             CVector vPosition;
@@ -1578,7 +1579,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             AudioEngine.SetMissionAudioPosition(ScriptParams[0] - 1, vPosition);
         }
         return 0;
-    case 984:
+    case 984:  // COMMAND_ACTIVATE_SAVE_MENU
         if (FindPlayerPed(-1) && !FindPlayerPed(-1)->m_nPedFlags.bInVehicle)
         {
             gMobileMenu.InitForSave();
@@ -1586,12 +1587,12 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             FindPlayerPed(-1)->SetTurnSpeed(0.0f, 0.0f, 0.0f);
         }
         return 0;
-    case 985:
+    case 985:  // COMMAND_HAS_SAVE_GAME_FINISHED
         UpdateCompareFlag(!gMobileMenu.IsActive());
         return 0;
-    case 986:
+    case 986:  // COMMAND_NO_SPECIAL_CAMERA_FOR_THIS_GARAGE
         return 0;
-    case 988:
+    case 988:  // COMMAND_ADD_BLIP_FOR_PICKUP
         CollectParameters(1);
         ActualIndex = CPickups::GetActualPickupIndex(ScriptParams[0]);
         BlipIndex = CRadar::GetActualBlipArrayIndex(CollectNextParameterWithoutIncreasingPC());
@@ -1600,36 +1601,36 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         ScriptParams[0] = BlipIndex;
         StoreParameters(1);
         return 0;
-    case 990:
+    case 990:  // COMMAND_SET_PED_DENSITY_MULTIPLIER
         CollectParameters(1);
         CPopulation::PedDensityMultiplier = *(float *)&ScriptParams[0];
         return 0;
-    case 991:
+    case 991:  // COMMAND_FORCE_RANDOM_PED_TYPE
         return 0;
-    case 992:
+    case 992:  // COMMAND_SET_TEXT_DRAW_BEFORE_FADE
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextBeforeFade = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextBeforeFade = false;
         return 0;
-    case 993:
+    case 993:  // COMMAND_GET_COLLECTABLE1S_COLLECTED
         return 0;
-    case 995:
+    case 995:  // COMMAND_SET_SPRITES_DRAW_BEFORE_FADE
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].ScriptRectBeforeFade = true;
         else
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].ScriptRectBeforeFade = false;
         return 0;
-    case 996:
+    case 996:  // COMMAND_SET_TEXT_RIGHT_JUSTIFY
         CollectParameters(1);
         if (ScriptParams[0])
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextRightJustify = true;
         else
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextRightJustify = false;
         return 0;
-    case 997:
+    case 997:  // COMMAND_PRINT_HELP
         ReadTextLabelFromScript(TextLabel, 8);
         if (strcmp("HELP_42", TextLabel) == 0)
         {
@@ -1645,7 +1646,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         }
         CTheScripts::bAddNextMessageToPreviousBriefs = TRUE;
         return 0;
-    case 998:
+    case 998:  // COMMAND_CLEAR_HELP
     {
         if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
         {
@@ -1665,7 +1666,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     }
         CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
         return 0;
-    case 999:
+    case 999:  // COMMAND_FLASH_HUD_OBJECT
         CollectParameters(1);
         CHud::m_ItemToFlash = ScriptParams[0];
         return 0;
@@ -1675,83 +1676,98 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
 
 int32 CTheScripts::GetUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse)
 {
+    int32 UniqueId = -1;
+
     switch (ArrayToUse)
     {
-    case 8:
-        return (CPedGroups::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
-    case 7:
-        return (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+    case SCRIPT_THING_PED_GROUP:
+        UniqueId = (CPedGroups::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_DECISION_MAKER:
+        UniqueId = (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        break;
     }
-    return -1;
+    return UniqueId;
 }
 
 int32 CTheScripts::GetNewUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse)
 {
+    int32 UniqueId = -1;
+
     switch (ArrayToUse)
     {
-    case 0:
+    case SCRIPT_THING_SPHERE:
         if (ScriptSphereArray[ArrayIndex].ReferenceIndex < 0xFFFE)
             ScriptSphereArray[ArrayIndex].ReferenceIndex++;
         else
             ScriptSphereArray[ArrayIndex].ReferenceIndex = 1;
-        return (ScriptSphereArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
-    case 1:
+        UniqueId = (ScriptSphereArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_EFFECT_SYSTEM:
         if (ScriptEffectSystemArray[ArrayIndex].ReferenceIndex < 0xFFFE)
             ScriptEffectSystemArray[ArrayIndex].ReferenceIndex++;
         else
             ScriptEffectSystemArray[ArrayIndex].ReferenceIndex = 1;
-        return (ScriptEffectSystemArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
-    case 2:
+        UniqueId = (ScriptEffectSystemArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_SEARCHLIGHT:
         if (ScriptSearchLightArray[ArrayIndex].ReferenceIndex < 0xFFFE)
             ScriptSearchLightArray[ArrayIndex].ReferenceIndex++;
         else
             ScriptSearchLightArray[ArrayIndex].ReferenceIndex = 1;
-        return (ScriptSearchLightArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
-    case 3:
+        UniqueId = (ScriptSearchLightArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_CHECKPOINT:
         if (ScriptCheckpointArray[ArrayIndex].ReferenceIndex < 0xFFFE)
             ScriptCheckpointArray[ArrayIndex].ReferenceIndex++;
         else
             ScriptCheckpointArray[ArrayIndex].ReferenceIndex = 1;
-        return (ScriptCheckpointArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
-    case 4:
+        UniqueId = (ScriptCheckpointArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_SEQUENCE_TASK:
         if (ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex < 0xFFFE)
             ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex++;
         else
             ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex = 1;
         ScriptSequenceTaskArray[ArrayIndex].bUsed = TRUE;
-        return (ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
-    case 5:
+        UniqueId = (ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_FIRE:
         if (gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex < 0xFFFE)
             gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex++;
         else
             gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex = 1;
-        return (gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex << 16) | ArrayIndex;
-    case 6:
+        UniqueId = (gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_2D_EFFECT:
         if (CScripted2dEffects::ScriptReferenceIndex[ArrayIndex] < 0xFFFE)
             CScripted2dEffects::ScriptReferenceIndex[ArrayIndex]++;
         else
             CScripted2dEffects::ScriptReferenceIndex[ArrayIndex] = 1;
-        return (CScripted2dEffects::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
-    case 7:
+        UniqueId = (CScripted2dEffects::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_DECISION_MAKER:
         if (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] < 0xFFFE)
             CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex]++;
         else
             CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] = 1;
-        return (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
-    case 8:
+        UniqueId = (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        break;
+    case SCRIPT_THING_PED_GROUP:
         if (CPedGroups::ScriptReferenceIndex[ArrayIndex] < 0xFFFE)
             CPedGroups::ScriptReferenceIndex[ArrayIndex]++;
         else
             CPedGroups::ScriptReferenceIndex[ArrayIndex] = 1;
-        return (CPedGroups::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        UniqueId = (CPedGroups::ScriptReferenceIndex[ArrayIndex] << 16) | ArrayIndex;
+        break;
     }
-    return -1;
+    return UniqueId;
 }
 
 int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse)
 {
     UInt32 ReferenceIndexOfThisThing;
-    Int32 ArrayIndex;
+    int32 ArrayIndex;
 
     if (Index == -1)
         return -1;
@@ -1761,55 +1777,55 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse)
 
     switch (ArrayToUse)
     {
-    case 0:
+    case SCRIPT_THING_SPHERE:
         if (ScriptSphereArray[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (ScriptSphereArray[ArrayIndex].bUsed == FALSE)
             return -1;
         return ArrayIndex;
-    case 1:
+    case SCRIPT_THING_EFFECT_SYSTEM:
         if (ScriptEffectSystemArray[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (ScriptEffectSystemArray[ArrayIndex].bUsed == FALSE)
             return -1;
         return ArrayIndex;
-    case 2:
+    case SCRIPT_THING_SEARCHLIGHT:
         if (ScriptSearchLightArray[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (ScriptSearchLightArray[ArrayIndex].bUsed == FALSE)
             return -1;
         return ArrayIndex;
-    case 3:
+    case SCRIPT_THING_CHECKPOINT:
         if (ScriptCheckpointArray[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (ScriptCheckpointArray[ArrayIndex].bUsed == FALSE)
             return -1;
         return ArrayIndex;
-    case 4:
+    case SCRIPT_THING_SEQUENCE_TASK:
         if (ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (ScriptSequenceTaskArray[ArrayIndex].bUsed == FALSE)
             return -1;
         return ArrayIndex;
-    case 5:
+    case SCRIPT_THING_FIRE:
         if (gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex != ReferenceIndexOfThisThing)
             return -1;
         if (gFireManager.m_Fires[ArrayIndex].m_bCreatedByScript == FALSE)
             return -1;
         return ArrayIndex;
-    case 6:
+    case SCRIPT_THING_2D_EFFECT:
         if (CScripted2dEffects::ScriptReferenceIndex[ArrayIndex] != ReferenceIndexOfThisThing)
             return -1;
         if (CScripted2dEffects::ms_activated[ArrayIndex] == FALSE)
             return -1;
         return ArrayIndex;
-    case 7:
+    case SCRIPT_THING_DECISION_MAKER:
         if (CDecisionMakerTypes::GetDecisionMakerTypes()->ScriptReferenceIndex[ArrayIndex] != ReferenceIndexOfThisThing)
             return -1;
         if (CDecisionMakerTypes::GetDecisionMakerTypes()->m_bIsActive[ArrayIndex] == FALSE)
             return -1;
         return ArrayIndex;
-    case 8:
+    case SCRIPT_THING_PED_GROUP:
         if (CPedGroups::ScriptReferenceIndex[ArrayIndex] != ReferenceIndexOfThisThing)
             return -1;
         if (CPedGroups::ms_activeGroups[ArrayIndex] == FALSE)
@@ -1837,24 +1853,25 @@ void CTheScripts::DrawScriptSpheres()
 
 int32 CTheScripts::AddScriptSphere(UInt32 SphereId, CVector CentreCoords, float Radius)
 {
-    UInt32 loop = 0;
+    UInt32 Index = 0;
 
-    while (ScriptSphereArray[loop].bUsed && loop < 16)
-        loop++;
-    ScriptSphereArray[loop].bUsed = TRUE;
-    ScriptSphereArray[loop].UniqueId = SphereId + loop;
-    ScriptSphereArray[loop].Centre = CentreCoords;
-    ScriptSphereArray[loop].Radius = Radius;
-    return GetNewUniqueScriptThingIndex(loop, 0);
+    // original bug: no check that a free slot was found (Index 16 writes past the array)
+    while (ScriptSphereArray[Index].bUsed && Index < 16)
+        Index++;
+    ScriptSphereArray[Index].bUsed = TRUE;
+    ScriptSphereArray[Index].UniqueId = SphereId + Index;
+    ScriptSphereArray[Index].Centre = CentreCoords;
+    ScriptSphereArray[Index].Radius = Radius;
+    return GetNewUniqueScriptThingIndex(Index, SCRIPT_THING_SPHERE);
 }
 
 void CTheScripts::RemoveScriptSphere(int32 ScriptSphereIndex)
 {
-    ScriptSphereIndex = GetActualScriptThingIndex(ScriptSphereIndex, 0);
-    if (ScriptSphereIndex != -1)
+    int32 ActualIndex = GetActualScriptThingIndex(ScriptSphereIndex, SCRIPT_THING_SPHERE);
+    if (ActualIndex != -1)
     {
-        ScriptSphereArray[ScriptSphereIndex].bUsed = FALSE;
-        ScriptSphereArray[ScriptSphereIndex].UniqueId = 0;
+        ScriptSphereArray[ActualIndex].bUsed = FALSE;
+        ScriptSphereArray[ActualIndex].UniqueId = 0;
     }
 }
 
@@ -1954,6 +1971,7 @@ void CTheScripts::AddToInvisibilitySwapArray(CEntity *pEnt, bool bVisible)
 void CTheScripts::UndoBuildingSwaps()
 {
     UInt16 loop;
+    uint32 CurrentModelIndex;
 
     for (loop = 0; loop < 25; loop++)
     {
