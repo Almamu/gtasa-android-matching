@@ -31,9 +31,17 @@ class CPedGroupMembership
 public:
     static const float ms_fMaxSeparation;
     static const float ms_fPlayerGroupMaxSeparation;
+    enum
+    {
+        MAX_NUM_MEMBERS = 8,
+    };
+    enum
+    {
+        LEADER = 7,  // the leader's slot in m_pMembers; the followers take the slots before it
+    };
 private:
     CPedGroup *m_pPedGroup;
-    CPed *m_pMembers[8];
+    CPed *m_pMembers[MAX_NUM_MEMBERS];
     float m_fMaxSeparation;
 public:
     CPedGroupMembership();

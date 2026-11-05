@@ -2014,20 +2014,20 @@ void CMentalState::Process(const CPed &ped)
 
     if (!ped.m_nPedFlags.bInVehicle)
     {
-        if (m_iLastHealth >= 50)
+        if (m_iLastHealth >= HEALTH_LOW)
         {
-            if (m_iHealth < 10)
+            if (m_iHealth < HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iHealth < 50)
+            else if (m_iHealth < HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastHealth >= 10 && m_iHealth < 10)
+        else if (m_iLastHealth >= HEALTH_REALLY_LOW && m_iHealth < HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2035,42 +2035,42 @@ void CMentalState::Process(const CPed &ped)
     }
     else
     {
-        if (m_iLastCarHealth >= 600)
+        if (m_iLastCarHealth >= CAR_HEALTH_LOW)
         {
-            if (m_iCarHealth < 300)
+            if (m_iCarHealth < CAR_HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iCarHealth < 600)
+            else if (m_iCarHealth < CAR_HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastCarHealth >= 300 && m_iCarHealth < 300)
+        else if (m_iLastCarHealth >= CAR_HEALTH_REALLY_LOW && m_iCarHealth < CAR_HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
 
-    if (m_iLastAngerAtPlayer <= 3)
+    if (m_iLastAngerAtPlayer <= ANGER_LOW)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
-        else if (m_iAngerAtPlayer >= 4)
+        else if (m_iAngerAtPlayer > ANGER_LOW)
         {
             CEventLowAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
-    else if (m_iLastAngerAtPlayer <= 6)
+    else if (m_iLastAngerAtPlayer <= ANGER_HIGH)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
