@@ -118,7 +118,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
     int i, i2;
 
     m_nHardwareClientHandle = HardwareClientHandle;
-    m_nRadioStatus = 7;
+    m_nRadioStatus = RADIO_STOPPED;
     m_bStationChangePending = false;
     m_bDisplayNewStationName = false;
 
@@ -144,25 +144,25 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
         {
             m_StationTrackingList[i].TrackingPeriodsMs[i2] = 0;
             m_StationTrackingList[i].OldTrackIDs[i2] = -1;
-            m_StationTrackingList[i].OldTrackTypes[i2] = 6;
+            m_StationTrackingList[i].OldTrackTypes[i2] = RADIO_TRACK_TYPE_NONE;
         }
 
         m_nTracksSinceLastAdvertOrDJList[i] = 0;
     }
 
     m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(1, 13);
-    m_RequestedSettings.BassSetting = 0;
+    m_RequestedSettings.BassSetting = BASS_NORMAL;
     m_RequestedSettings.TrackFlags = 2;
     for (i2 = 0; i2 < 5; i2++)
     {
         m_RequestedSettings.MusicTrackIndices[i2] = -1;
         m_RequestedSettings.TrackIDs[i2] = -1;
-        m_RequestedSettings.TrackTypes[i2] = 6;
+        m_RequestedSettings.TrackTypes[i2] = RADIO_TRACK_TYPE_NONE;
     }
     m_RequestedSettings.PlayingTrackID = -1;
     m_RequestedSettings.PreviousTrackID = -1;
-    m_RequestedSettings.PlayingTrackType = 6;
-    m_RequestedSettings.PreviousTrackType = 6;
+    m_RequestedSettings.PlayingTrackType = RADIO_TRACK_TYPE_NONE;
+    m_RequestedSettings.PreviousTrackType = RADIO_TRACK_TYPE_NONE;
     m_RequestedSettings.PlayingTrackMusicTrackIndex = -1;
     m_RequestedSettings.PreviousMusicTrackIndex = -1;
     m_RequestedSettings.PlayTime = 0;
@@ -186,7 +186,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
     m_nScriptRetuneStationID = -1;
     m_bUseRadioAutoRetune = true;
     m_bUseBassEnhance = true;
-    m_nSpecialDJBanterPending = 3;
+    m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NONE;
     m_nSpecialDJBanterIndex = -1;
     m_bPausedLastFrame = false;
     m_bRetuneStartedThisFrame = false;
@@ -228,7 +228,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
 Bool8 CAECutsceneTrackManager::Initialise(int HardwareClientHandle)
 {
     m_nHardwareClientHandle = HardwareClientHandle;
-    m_nCutsceneStatus = 8;
+    m_nCutsceneStatus = CUTSCENE_STOPPED;
     m_bStartCutscenePlayback = false;
     m_bManuallyPauseTrack = false;
     m_RequestedSettings.TrackID = -1;
@@ -242,7 +242,7 @@ Bool8 CAECutsceneTrackManager::Initialise(int HardwareClientHandle)
 Bool8 CAEAmbienceTrackManager::Initialise(int HardwareClientHandle)
 {
     m_nHardwareClientHandle = HardwareClientHandle;
-    m_nAmbienceStatus = 8;
+    m_nAmbienceStatus = AMBIENCE_STOPPED;
     m_fAmbienceVolume = -100.0f;
     m_fAmbienceFrequencyScalingFactor = 1.0f;
     m_RequestedSettings.TrackFlags = 3;
