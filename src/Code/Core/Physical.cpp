@@ -591,8 +591,10 @@ void CPhysical::ApplySpeed()
 
                 if (GetIsTypeObject())
                 {
+                    // 1016 is the script audio event SOUND_POOL_HIT_CUSHION (the DWARF's ScriptAudioEvents, not in our headers yet)
                     AudioEngine.ReportMissionAudioEvent(1016, (CObject *)this);
-                    ((CObject *)this)->LastDamagedWeaponType = ((CObject *)this)->LastDamagedWeaponType == -1 ? 54 : 50;
+                    ((CObject *)this)->LastDamagedWeaponType =
+                        ((CObject *)this)->LastDamagedWeaponType == -1 ? WEAPONTYPE_FALL : WEAPONTYPE_RUNOVERBYCAR;
                 }
             }
         }
@@ -1526,7 +1528,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                         {
                             pPhysical->SetIsStatic(false);
                             CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                            CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                            CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
                         }
                     }
                     else
@@ -1552,7 +1554,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     {
                         pPhysical->SetIsStatic(false);
                         CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                        CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                        CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
                     }
                     else
                         return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
@@ -2191,7 +2193,8 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float 
         1.0f / (1.0f / m_fMass + CrossProduct(vecOffset - vecCOM, vecCollisionNormal).MagnitudeSqr() / m_fTurnMass);
 
     if (GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_CAR &&
-        colPoint.GetPieceTypeA() >= 13 && colPoint.GetPieceTypeA() <= 16)
+        colPoint.GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+        colPoint.GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
     {
         fImpulseMagnitude = colPoint.GetDepth() * SOFTCOL_DEPTH_MULT * fMass * 0.008f * CTimer::GetTimeStep();
         if (fSpeedAlongNormal < 0.0f)
@@ -2313,7 +2316,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 {
                     pPhysical->SetIsStatic(false);
                     CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                    CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                    CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
                 }
             }
             else
@@ -3227,7 +3230,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     ApplySoftCollision(pEntity, aColPoints[i], fImpulseMagnitudeA);
                                 }
@@ -3250,7 +3254,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     if (ApplySoftCollision(pEntity, aColPoints[i], fImpulseMagnitudeA))
                                     {
@@ -3377,13 +3382,16 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
-                                    (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL) ||
+                                    (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     nNoOfSoftCollisions++;
                                     ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                        fImpulseMagnitudeB);
-                                    if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                    if (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                        aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
                                                                          -1.0f);
                                 }
@@ -3413,13 +3421,16 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
-                                    (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL) ||
+                                    (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     nNoOfSoftCollisions++;
                                     ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                        fImpulseMagnitudeB);
-                                    if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                    if (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                        aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
                                                                          -1.0f);
                                 }
@@ -3475,13 +3486,16 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
-                                    (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL) ||
+                                    (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     nNoOfSoftCollisions++;
                                     ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                        fImpulseMagnitudeB);
-                                    if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                    if (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                        aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
                                                                          -1.0f);
                                 }
@@ -3530,12 +3544,14 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                             for (i = 0; i < nNoOfCollisions; i++)
                             {
                                 if (bForceSoftCollision ||
-                                    (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    (aColPoints[i].GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                     aColPoints[i].GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                                 {
                                     nNoOfSoftCollisions++;
                                     ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                        fImpulseMagnitudeB);
-                                    if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                    if (aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                        aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
                                                                          -1.0f);
                                 }
@@ -3590,7 +3606,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 ((CObject *)pPhysical)
                                     ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
                                                    &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RUNOVERBYCAR);
-                            else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= 20)
+                            else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= D_EFFECT_SMASH_COMPLETELY)
                             {
                                 CMatrix matInv;
                                 CVector vecCentre =
@@ -3619,7 +3635,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 ((CObject *)this)
                                     ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
                                                    &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RUNOVERBYCAR);
-                            else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= 20)
+                            else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= D_EFFECT_SMASH_COMPLETELY)
                             {
                                 CMatrix matInv;
                                 CVector vecCentre =
@@ -3773,7 +3789,8 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
                         for (int32 i = 0; i < nNoOfCollisions; i++)
                         {
                             if (aColPoints[i].GetDepth() > 0.0f &&
-                                !(aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                !(aColPoints[i].GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                                  aColPoints[i].GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL))
                             {
                                 nNumNormals++;
 

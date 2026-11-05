@@ -392,9 +392,9 @@ void CCutsceneMgr::LoadCutsceneData_preload()
 
                 sscanf(cTempLine, "%d,%d,%d", &parent, &child, &boneid);
 
-                ms_iAttachObjectToBone[ms_numAttachObjectToBones][0] = parent;
-                ms_iAttachObjectToBone[ms_numAttachObjectToBones][1] = child;
-                ms_iAttachObjectToBone[ms_numAttachObjectToBones][2] = boneid;
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][CUTS_ATTACH_PARENTID] = parent;
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][CUTS_ATTACH_CHILDID] = child;
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][CUTS_ATTACH_BONEID] = boneid;
                 ms_numAttachObjectToBones++;
                 break;
             }
@@ -535,7 +535,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
 
     CStreaming::LoadAllRequestedModels(true);
 
-    ms_cutsceneLoadStatus = 1;
+    ms_cutsceneLoadStatus = CUTS_LOADING;
 }
 
 void CCutsceneMgr::HideRequestedObjects()
@@ -636,7 +636,7 @@ void CCutsceneMgr::LoadCutsceneData_postload()
         bCameraAvailable = false;
     }
 
-    ms_cutsceneLoadStatus = 2;
+    ms_cutsceneLoadStatus = CUTS_LOADED;
     ms_cutsceneTimer = 0.0f;
 
     CPlayerPed *pPlayerPed = FindPlayerPed(-1);
@@ -712,8 +712,9 @@ void CCutsceneMgr::LoadCutsceneData_loading()
 
     for (i = 0; i < ms_numAttachObjectToBones; i++)
     {
-        AttachObjectToBone(ms_pCutsceneObjects[ms_iAttachObjectToBone[i][1]],
-                           ms_pCutsceneObjects[ms_iAttachObjectToBone[i][0]], ms_iAttachObjectToBone[i][2]);
+        AttachObjectToBone(ms_pCutsceneObjects[ms_iAttachObjectToBone[i][CUTS_ATTACH_CHILDID]],
+                           ms_pCutsceneObjects[ms_iAttachObjectToBone[i][CUTS_ATTACH_PARENTID]],
+                           ms_iAttachObjectToBone[i][CUTS_ATTACH_BONEID]);
     }
 }
 
@@ -743,7 +744,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay()
 {
     int32 i;
 
-    if (ms_cutsceneLoadStatus == 0)
+    if (ms_cutsceneLoadStatus == CUTS_NOTLOADED)
         return;
 
     CTimer::Suspend();
@@ -812,7 +813,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay()
 
     CIplStore::ClearIplsNeededAtPosn();
 
-    ms_cutsceneLoadStatus = 0;
+    ms_cutsceneLoadStatus = CUTS_NOTLOADED;
     ms_running = false;
 
     CPlayerPed *pPlayerPed = FindPlayerPed(-1);
@@ -987,7 +988,7 @@ void CCutsceneMgr::AttachObjectToParent(CObject *pObject, CEntity *pParent)
 
 void CCutsceneMgr::StartCutscene()
 {
-    ms_cutscenePlayStatus = 1;
+    ms_cutscenePlayStatus = CUTS_WANT_TO_START;
 
     if (bCameraAvailable)
     {
@@ -1056,7 +1057,7 @@ void CCutsceneMgr::Update_overlay()
 
     CIplStore::AddIplsNeededAtPosn(ms_cutsceneOffset);
 
-    if (ms_cutsceneLoadStatus == 1)
+    if (ms_cutsceneLoadStatus == CUTS_LOADING)
     {
         CTimer::Suspend();
         int startTime = OS_TimeMS();
@@ -1066,12 +1067,12 @@ void CCutsceneMgr::Update_overlay()
         return;
     }
 
-    if (ms_cutsceneLoadStatus != 2)
+    if (ms_cutsceneLoadStatus != CUTS_LOADED)
         return;
 
     switch (ms_cutscenePlayStatus)
     {
-    case 1:
+    case CUTS_WANT_TO_START:
         SetupCutsceneToStart();
         HideRequestedObjects();
 
@@ -1085,12 +1086,12 @@ void CCutsceneMgr::Update_overlay()
 
         ms_cutscenePlayStatus++;
         break;
-    case 2:
-    case 3:
+    case CUTS_STARTED:
+    case CUTS_STARTED2:
         ms_cutscenePlayStatus++;
         break;
-    case 4:
-        ms_cutscenePlayStatus = 0;
+    case CUTS_START_AUDIO:
+        ms_cutscenePlayStatus = CUTS_DOING_NOTHING;
         break;
     }
 
@@ -1148,7 +1149,7 @@ void CCutsceneMgr::Update_overlay()
         if (bCameraAvailable)
         {
             if (CGeneral::faststricmp(ms_cutsceneName, "finale") != 0 &&
-                TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FLYBY && ms_cutsceneLoadStatus == 2)
+                TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FLYBY && ms_cutsceneLoadStatus == CUTS_LOADED)
             {
                 uint32 uiFinishTime = TheCamera.GetCutSceneFinishTime();
 

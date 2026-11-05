@@ -212,7 +212,7 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
     PCTempMouseControllerState.Clear();
 
     if (bReinit)
-        Phase = 0;
+        Phase = PAD_PHASE_START;
 
     ShakeFreq = 0;
     ShakeDur = 0;
@@ -695,8 +695,9 @@ void CPad::Update(Int16 PadNum)
         if (CTheScripts::pActiveScripts && strcmp(CTheScripts::pActiveScripts->ScriptName, "zero1") == 0 &&
             !DisablePlayerControls)
         {
-            if (TheCamera.PlayerWeaponMode.Mode != 0 && TheCamera.PlayerWeaponMode.Mode != 45)
-                TheCamera.SetNewPlayerWeaponMode(45, 0, 0);
+            if (TheCamera.PlayerWeaponMode.Mode != CCam::MODE_NONE &&
+                TheCamera.PlayerWeaponMode.Mode != CCam::MODE_HELICANNON_1STPERSON)
+                TheCamera.SetNewPlayerWeaponMode(CCam::MODE_HELICANNON_1STPERSON, 0, 0);
         }
 
         static bool DisplayReleaseLog;
@@ -800,7 +801,7 @@ void CPad::Update(Int16 PadNum)
         else if (bIsMTBikerActive && AllowMissionReplay == 0)
         {
             CVector vecPosition(-2309.23f, -1651.22f, 483.09f);
-            CStreaming::RequestModel(510, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(510, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
             CVehicle *pVehicle = CCarCtrl::CreateCarForScript(510, vecPosition, false);
             pVehicle->SetHeading(-2.6528976f);
@@ -808,8 +809,8 @@ void CPad::Update(Int16 PadNum)
         }
 
         if (CTheScripts::pActiveScripts && strcmp(CTheScripts::pActiveScripts->ScriptName, "barb") == 0 &&
-            TheCamera.m_nPedZoom != 2)
-            TheCamera.m_nPedZoom = 2;
+            TheCamera.m_nPedZoom != ZOOM_TWO)
+            TheCamera.m_nPedZoom = ZOOM_TWO;
 
         CHaptics::SetLevel(MobileSettings::Get(MS_VibrationFeedback) ? 2 : 0);
     }
@@ -1110,13 +1111,13 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
                 int eSuspensionState = pWidgetButtonHydraulics->GetHydraulicState();
                 switch (eSuspensionState)
                 {
-                case 1:
-                case 5:
-                case 6:
+                case CWidgetButtonHydraulics::FRONT_2_ACTIVE:
+                case CWidgetButtonHydraulics::FRONT_LEFT_ACTIVE:
+                case CWidgetButtonHydraulics::FRONT_RIGHT_ACTIVE:
                     return -128;
-                case 2:
-                case 7:
-                case 8:
+                case CWidgetButtonHydraulics::BACK_2_ACTIVE:
+                case CWidgetButtonHydraulics::BACK_LEFT_ACTIVE:
+                case CWidgetButtonHydraulics::BACK_RIGHT_ACTIVE:
                     return 128;
                 }
             }
@@ -1164,13 +1165,13 @@ int16 CPad::GetCarGunLeftRight(bool bCheckHydraulics, bool bPoop)
         {
             switch (pHydraulics->GetHydraulicState())
             {
-            case 3:
-            case 5:
-            case 7:
+            case CWidgetButtonHydraulics::LEFT_2_ACTIVE:
+            case CWidgetButtonHydraulics::FRONT_LEFT_ACTIVE:
+            case CWidgetButtonHydraulics::BACK_LEFT_ACTIVE:
                 return -128;
-            case 4:
-            case 6:
-            case 8:
+            case CWidgetButtonHydraulics::RIGHT_2_ACTIVE:
+            case CWidgetButtonHydraulics::FRONT_RIGHT_ACTIVE:
+            case CWidgetButtonHydraulics::BACK_RIGHT_ACTIVE:
                 return 128;
             }
         }
@@ -1199,9 +1200,11 @@ void CPad::GetRightAnalogue(CVector2D *pVecOut)
     CVector2D vecTouch;
     bool bHasHydraulics = false;
 
-    // The original tests the type (GetType() is inlined here, DWARF), not the status, against 0
-    if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetType() == STATUS_PLAYER)
-        bHasHydraulics = (FindPlayerVehicle(-1, false)->hFlagsLocal & 0x20000) != 0;
+    // original bug: it tests the type (GetType() is inlined here, DWARF), not the status, against 0, which a vehicle
+    // never is, so the right stick never works the hydraulics here. 0 is a number: the unit's DWARF has no STATUS_*
+    // enum, so the source didn't write STATUS_PLAYER
+    if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetType() == 0)
+        bHasHydraulics = (FindPlayerVehicle(-1, false)->hFlagsLocal & HF_HYDRAULICS_INSTALLED) != 0;
 
     pVecOut->x = GetCarGunLeftRight(bHasHydraulics, false);
     pVecOut->y = GetCarGunUpDown(bHasHydraulics, NULL, 2500.0f, false);
@@ -1260,7 +1263,8 @@ bool CPad::GetLookLeft(bool bCheckWidget)
 
     if (!bHasJetPack && bCheckWidget)
     {
-        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot == 4 &&
+        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot ==
+                 WEAPONSLOT_TYPE_SMG &&
              FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->m_nAmmoTotal > 0) ||
             CHID::Implements(HID_MAPPING_VEHICLE_LOOK_LEFT) == true)
         {
@@ -1285,7 +1289,8 @@ bool CPad::GetLookRight(bool bCheckWidget)
 
     if (!bHasJetPack && bCheckWidget)
     {
-        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot == 4 &&
+        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot ==
+                 WEAPONSLOT_TYPE_SMG &&
              FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->m_nAmmoTotal > 0) ||
             CHID::Implements(HID_MAPPING_VEHICLE_LOOK_RIGHT) == true)
         {
@@ -1906,7 +1911,7 @@ bool CPad::LastStationJustUp()
 bool CPad::WillBulletHitSomething(CPed *pPed)
 {
     CVector vecBarrelPos(0.0f, 0.0f, 0.0f);
-    pPed->GetTransformedBonePosition(vecBarrelPos, 24, false);
+    pPed->GetTransformedBonePosition(vecBarrelPos, BONETAG_R_HAND, false);
 
     CVector vecSource(0.0f, 0.0f, 0.0f);
     CVector vecTarget(0.0f, 0.0f, 0.0f);
@@ -2322,7 +2327,7 @@ bool CPad::GetSprint(int nSprintType)
     if (DisablePlayerControls)
         return false;
 
-    if (CRopes::PlayerControlsCrane)
+    if (CRopes::PlayerControlsCrane != CONTROL_NONE)
         return false;
 
     if (FindPlayerPed(-1) && FindPlayerPed(-1)->m_nPedFlags.bIsDucking &&
@@ -2334,16 +2339,16 @@ bool CPad::GetSprint(int nSprintType)
 
     if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_BUTTON_SPRINT))
     {
-        if (nSprintType == 0)
+        if (nSprintType == SPRINT_ON_FOOT)
         {
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_BUTTON_SPRINT, NULL, 1))
                 return true;
         }
-        else if ((nSprintType == 2 || nSprintType == 3) &&
+        else if ((nSprintType == SPRINT_ON_WATER || nSprintType == SPRINT_UNDER_WATER) &&
                  CTouchInterface::IsTouched(CTouchInterface::WIDGET_BUTTON_SWIM, NULL, 1))
             return true;
     }
-    else if (nSprintType != 1 && CTouchInterface::IsTouched(CTouchInterface::WIDGET_SPRINT, NULL, 1))
+    else if (nSprintType != SPRINT_ON_BMX && CTouchInterface::IsTouched(CTouchInterface::WIDGET_SPRINT, NULL, 1))
         return true;
 
     return false;
