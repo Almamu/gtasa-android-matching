@@ -175,6 +175,7 @@ void CEntity::CreateEffects()
 
             char *textTabPtr = pEffect->attr.rs.textTabPtr;
 
+            // the sign's four lines, 16 characters each
             char *pText1 = textTabPtr;
             char *pText2 = textTabPtr + 16;
             char *pText3 = textTabPtr + 32;
@@ -680,8 +681,9 @@ void CEntity::PreRender()
         {
             CVector TempCoors = GetPosition();
             float I = (CGeneral::GetRandomNumber() & 15) * 0.0625f;
-            CShadows::StoreShadowToBeRendered(2, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f, -8.0f, 255,
-                                              I * 200.0f, I * 160.0f, I * 120.0f, 20.0f, false, 1.0f, NULL, false);
+            CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f,
+                                              -8.0f, 255, I * 200.0f, I * 160.0f, I * 120.0f, 20.0f, false, 1.0f, NULL,
+                                              false);
             CPointLights::AddLight(0, TempCoors, CVector(0.0f, 0.0f, 0.0f), 8.0f, I, I * 0.8f, I * 0.6f, 0, true, NULL);
             CCoronas::RegisterCorona((u_native)this, NULL, I * 255.0f, I * 220.0f, I * 190.0f, 255, TempCoors, I * 6.0f,
                                      300.0f, gpCoronaTexture[0], 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false,
@@ -691,8 +693,9 @@ void CEntity::PreRender()
         {
             CVector TempCoors = GetPosition();
             float I = CMaths::Max((CGeneral::GetRandomNumber() & 15) * 0.0625f, 0.5f);
-            CShadows::StoreShadowToBeRendered(2, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f, -8.0f, 255,
-                                              I * 200.0f, I * 200.0f, I * 200.0f, 20.0f, false, 1.0f, NULL, false);
+            CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f,
+                                              -8.0f, 255, I * 200.0f, I * 200.0f, I * 200.0f, 20.0f, false, 1.0f, NULL,
+                                              false);
             CPointLights::AddLight(0, TempCoors, CVector(0.0f, 0.0f, 0.0f), 32.0f, I, I, I, 0, true, NULL);
             CCoronas::RegisterCorona((u_native)this, NULL, I * 255.0f, I * 255.0f, I * 255.0f, 255, TempCoors, I * 6.0f,
                                      300.0f, gpCoronaTexture[0], 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false,
@@ -742,7 +745,7 @@ void CEntity::PreRender()
                 if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
                 {
                     CVector Temp = GetPosition();
-                    CShadows::StoreShadowToBeRendered(1, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
+                    CShadows::StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
                                                       CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
                                                       CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
                                                       20.0f, false, 1.0f, NULL, false);
@@ -755,8 +758,8 @@ void CEntity::PreRender()
                 if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f)
                 {
                     CVector Temp = GetPosition();
-                    CShadows::StoreShadowToBeRendered(1, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f, 128, 128, 128,
-                                                      128, 50.0f, false, 1.0f, NULL, false);
+                    CShadows::StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f,
+                                                      128, 128, 128, 128, 50.0f, false, 1.0f, NULL, false);
                 }
             }
             else if (m_nModelIndex == MI_WINDSOCK)

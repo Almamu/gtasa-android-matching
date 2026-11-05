@@ -238,6 +238,10 @@ enum
     MAX_INT_FLOAT_STATS,
 };
 
+// float stat indices: names ours, not the original's (unconfirmed), as clothes.cpp and ClothesBuilder.cpp use them
+#define STAT_FAT 21
+#define STAT_MUSCLE 23
+
 typedef struct
 {
     uint16 stat_num;  // 0x0
