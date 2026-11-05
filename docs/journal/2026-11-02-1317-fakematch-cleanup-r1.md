@@ -45,3 +45,5 @@ Not solved: **#238** (`cTransmission::CalculateDriveAcceleration`'s clamp). Rele
   `NewVal` in `r0` at 297 and 416, the `/ 1880` lines); the 4-6 and 9 bodies probably compute `NewVal` and test
   `NewVal & 1`.
 - #238: an expression macro on line 308 that yields the four selects.
+
+**Corrected (2026-11-05):** `CPhoneInfo::Update`'s case list needs no case emptied after SROA, and "starts with 8" is too loose: see `2026-11-05-1543-phones-update-exhaustive-switch.md`.
