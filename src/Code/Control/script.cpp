@@ -2806,7 +2806,8 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand)
         if (ThisMustBeTheOnlyMissionRunning && strcmp(ScriptName, "catalin"))
         {
             CPlayerInfo &pi = CWorld::Players[CWorld::PlayerInFocus];
-            if (pi.pPed->GetPedState() != PED_DEAD && pi.PlayerState == 0 && !DoneDeatharrest)
+            if (pi.pPed->GetPedState() != PED_DEAD && pi.PlayerState == CPlayerInfo::PLAYERSTATE_PLAYING &&
+                !DoneDeatharrest)
             {
                 if (!AllowMissionReplay && missionReplaySetting)
                     SaveGameForPause(eTeminateSave, NULL);
@@ -3794,7 +3795,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
         return 0;
     case 279:  // COMMAND_IS_PLAYER_DEAD
         CollectParameters(1);
-        UpdateCompareFlag(CWorld::Players[ScriptParams[0]].PlayerState == 1);
+        UpdateCompareFlag(CWorld::Players[ScriptParams[0]].PlayerState == CPlayerInfo::PLAYERSTATE_HASDIED);
         return 0;
     case 280:  // COMMAND_IS_CHAR_DEAD
         CollectParameters(1);
@@ -3953,7 +3954,8 @@ void CMissionCleanup::DoFadeScrewUpCheck()
         CTheScripts::bScriptHasFadedOut = false;
 
         pPlayer = &CWorld::Players[0];
-        if (pPlayer->PlayerState != 1 && pPlayer->PlayerState != 2)
+        if (pPlayer->PlayerState != CPlayerInfo::PLAYERSTATE_HASDIED &&
+            pPlayer->PlayerState != CPlayerInfo::PLAYERSTATE_HASBEENARRESTED)
         {
             TheCamera.Fade(0.5f, CCamera::FADE_IN);
             CPad::GetPad(0)->EnableControlsScript();

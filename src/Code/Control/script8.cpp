@@ -1638,42 +1638,42 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
     case 1571:  // COMMAND_INCREMENT_INT_STAT
         CollectParameters(2);
         CStats::IncrementStat(ScriptParams[0], ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], ScriptParams[1]);
         return 0;
     case 1572:  // COMMAND_INCREMENT_FLOAT_STAT
         CollectParameters(2);
         CStats::IncrementStat(ScriptParams[0], *(float *)&ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], *(float *)&ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], *(float *)&ScriptParams[1]);
         return 0;
     case 1573:  // COMMAND_DECREMENT_INT_STAT
         CollectParameters(2);
         CStats::DecrementStat(ScriptParams[0], ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(0, ScriptParams[0], ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(false, ScriptParams[0], ScriptParams[1]);
         return 0;
     case 1574:  // COMMAND_DECREMENT_FLOAT_STAT
         CollectParameters(2);
         CStats::DecrementStat(ScriptParams[0], *(float *)&ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(0, ScriptParams[0], *(float *)&ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(false, ScriptParams[0], *(float *)&ScriptParams[1]);
         return 0;
     case 1575:  // COMMAND_REGISTER_INT_STAT
         CollectParameters(2);
         CStats::SetNewRecordStat(ScriptParams[0], ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], ScriptParams[1]);
         return 0;
     case 1576:  // COMMAND_REGISTER_FLOAT_STAT
         CollectParameters(2);
         CStats::SetNewRecordStat(ScriptParams[0], *(float *)&ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], *(float *)&ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], *(float *)&ScriptParams[1]);
         return 0;
     case 1577:  // COMMAND_SET_INT_STAT
         CollectParameters(2);
         CStats::SetStatValue(ScriptParams[0], ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], ScriptParams[1]);
         return 0;
     case 1578:  // COMMAND_SET_FLOAT_STAT
         CollectParameters(2);
         CStats::SetStatValue(ScriptParams[0], *(float *)&ScriptParams[1]);
-        CStats::DisplayScriptStatUpdateMessage(1, ScriptParams[0], *(float *)&ScriptParams[1]);
+        CStats::DisplayScriptStatUpdateMessage(true, ScriptParams[0], *(float *)&ScriptParams[1]);
         return 0;
     case 1582:  // COMMAND_GET_SCRIPT_TASK_STATUS
     {

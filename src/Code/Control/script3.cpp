@@ -476,7 +476,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         return 0;
     case 598:  // COMMAND_IS_PLAYER_PLAYING
         CollectParameters(1);
-        UpdateCompareFlag(CWorld::Players[ScriptParams[0]].PlayerState == 0);
+        UpdateCompareFlag(CWorld::Players[ScriptParams[0]].PlayerState == CPlayerInfo::PLAYERSTATE_PLAYING);
         return 0;
     }
     return -1;
@@ -1174,11 +1174,11 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         return 0;
     case 780:  // COMMAND_PLAYER_MADE_PROGRESS
         CollectParameters(1);
-        CStats::IncrementStat(0, ScriptParams[0]);
+        CStats::IncrementStat(PROGRESS_MADE, ScriptParams[0]);
         return 0;
     case 781:  // COMMAND_SET_PROGRESS_TOTAL
         CollectParameters(1);
-        CStats::SetStatValue(1, ScriptParams[0]);
+        CStats::SetStatValue(TOTAL_PROGRESS, ScriptParams[0]);
         return 0;
     case 791:  // COMMAND_REGISTER_MISSION_GIVEN
         CStats::IncrementStat(MISSIONS_ATTEMPTED, 1.0f);
