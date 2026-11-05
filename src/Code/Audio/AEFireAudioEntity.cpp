@@ -1,4 +1,6 @@
 #include "AEFireAudioEntity.h"
+#include "PC/SoundBankSlots.h"
+#include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
 #include "AESoundManager.h"
 #include "../Effects/fxSystem.h"
@@ -108,13 +110,13 @@ void CAEFireAudioEntity::PlayFireSounds(tAudioEvent AudioEvent, CVector &vPositi
 
     fEventVolume = m_pAudioEventVolumes[AudioEvent];
 
-    LocalSound.Initialise(4, 0, this, vPosition, fEventVolume, 2.0f, gfFireFrequencyVariations[FireFrequencyIndex],
-                          1.0f, 0, 4, 0.0f, 0);
+    LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, 0, this, vPosition, fEventVolume, 2.0f,
+                          gfFireFrequencyVariations[FireFrequencyIndex], 1.0f, 0, 4, 0.0f, 0);
     m_pFireSound = AESoundManager.RequestNewSound(&LocalSound);
 
-    if (AEAudioHardware.IsSoundBankLoaded(138, 19))
+    if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_VEHICLE_GEN, SND_BANK_SLOT_VEHICLE_GEN))
     {
-        LocalSound.Initialise(19, 26, this, vPosition, fEventVolume + 3.0f - 20.0f, 2.0f,
+        LocalSound.Initialise(SND_BANK_SLOT_VEHICLE_GEN, 26, this, vPosition, fEventVolume + 3.0f - 20.0f, 2.0f,
                               gfFireFrequencyVariations[FireFrequencyIndex] * 0.6f, 1.0f, 0, 4, 0.0f, 0);
         LocalSound.SetAudioEvent(1);
         // the original adds a 0.0 here (a literal pool 0.0f in the code)
@@ -122,7 +124,7 @@ void CAEFireAudioEntity::PlayFireSounds(tAudioEvent AudioEvent, CVector &vPositi
         AESoundManager.RequestNewSound(&LocalSound);
     }
     else
-        AEAudioHardware.LoadSoundBank(138, 19);
+        AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_VEHICLE_GEN, SND_BANK_SLOT_VEHICLE_GEN);
 }
 
 void CAEFireAudioEntity::PlayWaterSounds(tAudioEvent AudioEvent, CVector &vPosition)
@@ -132,13 +134,14 @@ void CAEFireAudioEntity::PlayWaterSounds(tAudioEvent AudioEvent, CVector &vPosit
 
     fEventVolume = m_pAudioEventVolumes[AudioEvent];
 
-    LocalSound.Initialise(2, 3, this, vPosition, fEventVolume, 2.0f, 0.75f, 0.6f, 0, 4, 0.0f, 0);
+    LocalSound.Initialise(SND_BANK_SLOT_COLLISIONS, 3, this, vPosition, fEventVolume, 2.0f, 0.75f, 0.6f, 0, 4, 0.0f, 0);
     LocalSound.SetAudioEvent(3);
     // 0x3d75c290, one ulp above 0.06f
     LocalSound.SetFrequencyVariance(0.060000002f);
     m_pFireSound = AESoundManager.RequestNewSound(&LocalSound);
 
-    LocalSound.Initialise(0, 0, this, vPosition, fEventVolume + 20.0f, 2.0f, 1.78f, 0.6f, 0, 4, 0.0f, 0);
+    LocalSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, 0, this, vPosition, fEventVolume + 20.0f, 2.0f, 1.78f, 0.6f, 0,
+                          4, 0.0f, 0);
     LocalSound.SetFrequencyVariance(0.060000002f);
     LocalSound.SetAudioEvent(4);
     m_pFireSound2 = AESoundManager.RequestNewSound(&LocalSound);
