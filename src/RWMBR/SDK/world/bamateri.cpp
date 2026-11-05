@@ -9,11 +9,9 @@
 #include "../src/plcore/bamemory.h"
 #include "../src/plcore/bastream.h"
 #include "../src/plcore/batkreg.h"
+#include "../src/plcore/batype.h"
 
 // RenderWare's (not in the DWARF)
-#define rwID_STRUCT 1
-#define rwID_TEXTURE 6
-#define rwID_MATERIAL 7
 #define RWMATERIALGLOBAL(var) \
     (((rpMaterialGlobals *)(((RwUInt8 *)RwEngineInstance) + materialModule.globalsOffset))->var)
 

@@ -246,7 +246,7 @@ RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStr
                 while (numIndices)
                 {
                     RpIndexBuffer IndexBuffer;
-                    RwUInt32 writeIndices = numIndices > 256 ? 256 : numIndices;
+                    RwUInt32 writeIndices = numIndices > rpINDEXBUFFERLENGTH ? rpINDEXBUFFERLENGTH : numIndices;
                     RwUInt32 i;
 
                     for (i = 0; i < writeIndices; i++)
@@ -266,6 +266,9 @@ RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStr
     return stream;
 }
 
+// The game's order for a native geometry's meshes (_rpMeshRead sorts them by it, lowest first): textures whose raster
+// has no alpha (888) with opaque materials first, then untextured opaque, the 888 textures translucent, untextured
+// translucent, and other textures (which may have alpha) last
 int GetMeshPriority(const RpMesh *mesh)
 {
     int priority = 0;
@@ -274,7 +277,8 @@ int GetMeshPriority(const RpMesh *mesh)
     {
         if (mesh->material->texture)
         {
-            if ((mesh->material->texture->raster->cFormat & 0xf) == 6)
+            if ((mesh->material->texture->raster->cFormat & (rwRASTERFORMATPIXELFORMATMASK >> 8)) ==
+                (rwRASTERFORMAT888 >> 8))
                 priority = mesh->material->color.alpha == 255 ? 1 : 3;
             else
                 priority = mesh->material->color.alpha == 255 ? 5 : 6;
@@ -370,7 +374,8 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
                     {
                         RpIndexBuffer IndexBuffer;
                         RwInt32 *source;
-                        RwUInt32 readIndices = remainingIndices > 256 ? 256 : remainingIndices;
+                        RwUInt32 readIndices =
+                            remainingIndices > rpINDEXBUFFERLENGTH ? rpINDEXBUFFERLENGTH : remainingIndices;
 
                         if (!RwStreamReadInt32(stream, (RwInt32 *)IndexBuffer, readIndices * sizeof(RwInt32)))
                             return NULL;
@@ -391,7 +396,7 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
         {
             qsort(meshHeader + 1, meshHeader->numMeshes, sizeof(RpMesh), MeshSorter);
             emu_ArraysReset();
-            emu_ArraysIndices(meshBufferStart, 0x1403, bmh.totalIndicesInMesh);
+            emu_ArraysIndices(meshBufferStart, GL_UNSIGNED_SHORT, bmh.totalIndicesInMesh);
             meshHeader->indexBuffer = emu_ArraysStore(0, 0);
             free(meshBufferStart);
         }
