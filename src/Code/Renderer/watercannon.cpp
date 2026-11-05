@@ -23,7 +23,7 @@
 // name ours, not the original's (unconfirmed): the original's macros aren't in the DWARF
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
-CWaterCannon CWaterCannons::aCannons[3];
+CWaterCannon CWaterCannons::aCannons[NUM_WATERCANNONS];
 
 static RwIm3DVertex WaterCannonVertices[12];
 static RwImVertexIndex WaterCannonIndexList[18];
@@ -34,7 +34,7 @@ void CWaterCannon::Init()
     PointClosestToOrigin = 0;
     LastTimeElementStored = CTimer::GetTimeInMilliseconds();
 
-    for (Int16 i = 0; i < 32; i++)
+    for (Int16 i = 0; i < NUM_WATERCANNON_POINTS; i++)
     {
         aPointsUsed[i] = false;
     }
@@ -59,13 +59,15 @@ void CWaterCannon::Update_OncePerFrame(Int16 StreamNumber)
 {
     Int16 i, Point;
 
+    // from 150 ms after Init on (nothing else sets LastTimeElementStored), the ring moves on a slot every frame,
+    // freeing the oldest drop for the next input
     if (CTimer::GetTimeInMilliseconds() > LastTimeElementStored + 150)
     {
-        PointClosestToOrigin = (PointClosestToOrigin + 1) % 32;
+        PointClosestToOrigin = (PointClosestToOrigin + 1) % NUM_WATERCANNON_POINTS;
         aPointsUsed[PointClosestToOrigin] = false;
     }
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < NUM_WATERCANNON_POINTS; i++)
     {
         if (aPointsUsed[i])
         {
@@ -74,7 +76,7 @@ void CWaterCannon::Update_OncePerFrame(Int16 StreamNumber)
         }
     }
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < NUM_WATERCANNON_POINTS; i++)
     {
         if (aPointsUsed[i])
         {
@@ -87,7 +89,7 @@ void CWaterCannon::Update_OncePerFrame(Int16 StreamNumber)
         PushPeds();
     }
 
-    for (Point = 0; Point < 32; Point++)
+    for (Point = 0; Point < NUM_WATERCANNON_POINTS; Point++)
     {
         if (aPointsUsed[Point])
             return;
@@ -123,10 +125,10 @@ void CWaterCannon::Render()
 
     TextCo = (CGeneral::GetRandomNumber() & 255) / 256.0f;
 
-    Index = PointClosestToOrigin % 32;
+    Index = PointClosestToOrigin % NUM_WATERCANNON_POINTS;
     NextIndex = Index - 1;
     if (NextIndex < 0)
-        NextIndex += 32;
+        NextIndex += NUM_WATERCANNON_POINTS;
 
     bool8 bFinished = false;
 
@@ -134,8 +136,8 @@ void CWaterCannon::Render()
 
     i = 0;
     // the original's bound is an 18-character expression (the line table puts !bFinished at column 35), likely a
-    // named constant for 32 - 1 (unconfirmed)
-    while (i < 31 && !bFinished)
+    // named constant minus one, shorter than ours (unconfirmed)
+    while (i < NUM_WATERCANNON_POINTS - 1 && !bFinished)
     {
         if (aPointsUsed[Index] && aPointsUsed[NextIndex])
         {
@@ -232,7 +234,7 @@ void CWaterCannon::Render()
         Index = NextIndex;
         NextIndex = Index - 1;
         if (NextIndex < 0)
-            NextIndex += 32;
+            NextIndex += NUM_WATERCANNON_POINTS;
     }
 
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
@@ -249,7 +251,7 @@ void CWaterCannon::PushPeds()
     MinX = MinY = MinZ = 10000.0f;
     MaxX = MaxY = MaxZ = -10000.0f;
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < NUM_WATERCANNON_POINTS; i++)
     {
         if (aPointsUsed[i])
         {
@@ -274,7 +276,7 @@ void CWaterCannon::PushPeds()
             if (pPed->GetPosition().x > MinX && pPed->GetPosition().x < MaxX && pPed->GetPosition().y > MinY &&
                 pPed->GetPosition().y < MaxY && pPed->GetPosition().z > MinZ && pPed->GetPosition().z < MaxZ)
             {
-                for (Point = 0; Point < 32; Point++)
+                for (Point = 0; Point < NUM_WATERCANNON_POINTS; Point++)
                 {
                     if (aPointsUsed[Point])
                     {
@@ -312,7 +314,7 @@ void CWaterCannon::PushPeds()
                             g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel1, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
                             g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel2, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
 
-                            Point = 32;
+                            Point = NUM_WATERCANNON_POINTS;  // pushed once: stop
                         }
                     }
                 }
@@ -323,7 +325,7 @@ void CWaterCannon::PushPeds()
 
 void CWaterCannons::Init()
 {
-    for (Int16 i = 0; i < 3; i++)
+    for (Int16 i = 0; i < NUM_WATERCANNONS; i++)
     {
         aCannons[i].Init();
     }
@@ -333,20 +335,20 @@ void CWaterCannons::UpdateOne(UInt32 ID, CVector *pCoors, CVector *pSpeed)
 {
     Int16 i = 0;
 
-    while (i < 3 && aCannons[i].ID != ID)
+    while (i < NUM_WATERCANNONS && aCannons[i].ID != ID)
         i++;
 
-    if (i < 3)
+    if (i < NUM_WATERCANNONS)
     {
         aCannons[i].Update_NewInput(pCoors, pSpeed);
         return;
     }
 
     i = 0;
-    while (i < 3 && aCannons[i].ID != 0)
+    while (i < NUM_WATERCANNONS && aCannons[i].ID != 0)
         i++;
 
-    if (i < 3)
+    if (i < NUM_WATERCANNONS)
     {
         aCannons[i].Init();
         aCannons[i].ID = ID;
@@ -356,7 +358,7 @@ void CWaterCannons::UpdateOne(UInt32 ID, CVector *pCoors, CVector *pSpeed)
 
 void CWaterCannons::Update()
 {
-    for (Int16 i = 0; i < 3; i++)
+    for (Int16 i = 0; i < NUM_WATERCANNONS; i++)
     {
         aCannons[i].m_AEWaterCannonAudioEntity.Service();
 
@@ -369,7 +371,7 @@ void CWaterCannons::Update()
 
 void CWaterCannons::Render()
 {
-    for (Int16 i = 0; i < 3; i++)
+    for (Int16 i = 0; i < NUM_WATERCANNONS; i++)
     {
         if (aCannons[i].ID)
         {
