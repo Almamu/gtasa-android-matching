@@ -110,16 +110,19 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
         float scale, invScale;
 
         // texture i fades the grunge from white (i = 0, clean) towards the full texture: each colour is i/16 of
-        // the grunge's and (16 - i)/16 of white (the alpha is left as it is)
+        // the grunge's and (NUM_DIRT_TEXTURES - i)/16 of white (the alpha is left as it is)
         for (int j = 0; j < drHeight; j++)
         {
             for (int k = 0; k < drWidth; k++)
             {
                 pixelIndex = (j * drWidth + k) * drDepth;
 
-                pPixelData[pixelIndex] = pPixelData[pixelIndex] * i / 16 + (16 - i) * 255 / 16;
-                pPixelData[pixelIndex + 1] = pPixelData[pixelIndex + 1] * i / 16 + (16 - i) * 255 / 16;
-                pPixelData[pixelIndex + 2] = pPixelData[pixelIndex + 2] * i / 16 + (16 - i) * 255 / 16;
+                pPixelData[pixelIndex] =
+                    pPixelData[pixelIndex] * i / NUM_DIRT_TEXTURES + (NUM_DIRT_TEXTURES - i) * 255 / NUM_DIRT_TEXTURES;
+                pPixelData[pixelIndex + 1] = pPixelData[pixelIndex + 1] * i / NUM_DIRT_TEXTURES +
+                                             (NUM_DIRT_TEXTURES - i) * 255 / NUM_DIRT_TEXTURES;
+                pPixelData[pixelIndex + 2] = pPixelData[pixelIndex + 2] * i / NUM_DIRT_TEXTURES +
+                                             (NUM_DIRT_TEXTURES - i) * 255 / NUM_DIRT_TEXTURES;
             }
         }
 
