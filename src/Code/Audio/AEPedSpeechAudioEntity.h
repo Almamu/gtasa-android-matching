@@ -11,6 +11,17 @@ class CAESound;
 class CEntity;
 class CPed;
 
+// a speech slot's state (CAEPedSpeechSlot::m_InUse): from the DWARF, an anonymous enum (AEPedSpeechAudioEntity.h:39)
+enum
+{
+    SPEECH_SLOT_FREE,
+    SPEECH_SLOT_LOADING,
+    SPEECH_SLOT_WAITING,
+    SPEECH_SLOT_REQUESTED,
+    SPEECH_SLOT_RESERVED,
+    SPEECH_SLOT_PLAYING,
+};
+
 class CAEPedSpeechSlot
 {
     Int16 m_InUse;
@@ -29,7 +40,7 @@ public:
     ~CAEPedSpeechSlot() {}
     void Initialise()
     {
-        m_InUse = 0;
+        m_InUse = SPEECH_SLOT_FREE;
         m_pAudioEntity = NULL;
         m_pSound = NULL;
         m_SoundID = -1;

@@ -3,6 +3,7 @@
 
 #include "AEAudioEntity.h"
 #include "AEBasicDefinitions.h"
+#include "AudioCollisionTypes.h"
 #include "../Core/dma.h"
 
 class CAESound;
@@ -30,7 +31,7 @@ typedef struct
 
 class CAECollisionAudioEntity : public CAEAudioEntity
 {
-    short m_CollisionSoundIDHistory[195];
+    short m_CollisionSoundIDHistory[AE_SURFACE_TYPE_LAST];
     short m_nLastBulletHitSoundID;
     int m_nActiveCollisionSounds;
     tCollisionSound m_CollisionSoundList[300];

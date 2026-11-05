@@ -302,7 +302,7 @@ void CAEAudioEnvironment::GetReverbEnvironmentAndDepth(Int8 *pEnvironment, Int32
             return;
         }
 
-        AudioZoneSound = 14;
+        AudioZoneSound = AZ_ROOM;
     }
 
     *pEnvironment = gAudioZoneToReverbEnvironmentMap[AudioZoneSound].Environment;
