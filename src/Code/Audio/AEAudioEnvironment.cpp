@@ -74,9 +74,9 @@ void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition
     {
         switch (TheCamera.Cams[TheCamera.ActiveCam].Mode)
         {
-        case 7:
-        case 8:
-        case 16:
+        case CCam::MODE_SNIPER:
+        case CCam::MODE_ROCKETLAUNCHER:
+        case CCam::MODE_1STPERSON:
             CameraMatrix = TheCamera.GetMatrix();
             MikePosition = TheCamera.GetPosition() - AE_1ST_PERSON_PULLBACK_DIST * CameraMatrix.GetForward();
             break;
@@ -295,7 +295,7 @@ void CAEAudioEnvironment::GetReverbEnvironmentAndDepth(Int8 *pEnvironment, Int32
 
     if (AudioZoneSound == -1)
     {
-        if (CGame::currArea == 0)
+        if (CGame::currArea == AREA_MAIN_MAP)
         {
             *pEnvironment = AE_ENVIRONMENT_NOREVERB;
             *pDepth = -100;
