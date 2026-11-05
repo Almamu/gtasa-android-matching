@@ -12,6 +12,10 @@
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
+// FxPrimBP_c::m_type, the kind of primitive (and of particle FxManager_c::GetParticle hands out): only emitters exist
+// (name ours, not the original's (unconfirmed))
+#define FX_PRIM_EMITTER 0
+
 class FxPrimBP_c;
 class FxPrim_c;
 class FxPrtMult_c;
@@ -31,7 +35,7 @@ class FxPrimBP_c
     friend class FxEmitter_c;
 
 protected:
-    int8 m_type;
+    int8 m_type;  // FX_PRIM_*
     int8 m_srcBlendId;
     int8 m_dstBlendId;
     bool8 m_alphaOn;

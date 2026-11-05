@@ -18,6 +18,7 @@ class FxInfo_c;
 // (unconfirmed))
 #define FX_INFO_EMISSION_GROUP 0x1000
 #define FX_INFO_MOVEMENT_GROUP 0x2000
+#define FX_INFO_RENDER_GROUP 0x4000  // the first render group (0x8000 is the other)
 #define FX_INFO_RENDER_GROUPS 0xC000
 #define FX_INFO_EMRATE_DATA 0x1001
 #define FX_INFO_EMSIZE_DATA 0x1004
