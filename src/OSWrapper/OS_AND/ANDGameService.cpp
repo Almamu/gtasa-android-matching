@@ -8,6 +8,13 @@
 #include "OSWrapper/OS_BASE/OS/OSMutex.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_game_service/war_game_service.h"
 
+// The original's (ANDGameService.cpp:8 in the DWARF, Min<int>'s parameters a and b)
+template <class T>
+T Min(T a, T b)
+{
+    return a < b ? a : b;
+}
+
 static bool s_isSignedIn;
 static bool s_isPendingSignInChange;
 static bool s_isPendingSignInFailed;
@@ -175,8 +182,8 @@ void LIB_GameServiceUnlockAchievement(const char *const id)
     OS_MutexObtain(gameServiceMutex);
     if (achievements)
     {
-        ANDAchievementItem *item = AND_GameServiceGetAchievement(id);
-        if (item)
+        ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
+        if (achievement)
             WarGameService_UnlockAchievement(id);
     }
     OS_MutexRelease(gameServiceMutex);
@@ -185,10 +192,10 @@ void LIB_GameServiceUnlockAchievement(const char *const id)
 bool LIB_GameServiceIsAchievementUnlocked(const char *const id)
 {
     OS_MutexObtain(gameServiceMutex);
-    ANDAchievementItem *item = AND_GameServiceGetAchievement(id);
-    bool unlocked = item ? item->unlockState : false;
+    ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
+    bool result = achievement ? achievement->unlockState : false;
     OS_MutexRelease(gameServiceMutex);
-    return unlocked;
+    return result;
 }
 
 void LIB_GameServiceIncrementAchievement(const char *const id, int numSteps)
@@ -196,12 +203,11 @@ void LIB_GameServiceIncrementAchievement(const char *const id, int numSteps)
     OS_MutexObtain(gameServiceMutex);
     if (achievements)
     {
-        ANDAchievementItem *item = AND_GameServiceGetAchievement(id);
-        if (item)
+        ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
+        if (achievement)
         {
             WarGameService_IncrementAchievement(id, numSteps);
-            int steps = item->currentSteps + numSteps;
-            item->currentSteps = steps < item->totalSteps ? steps : item->totalSteps;
+            achievement->currentSteps = Min(achievement->currentSteps + numSteps, achievement->totalSteps);
             LIB_GameServiceRefreshData(false);
         }
     }
@@ -211,19 +217,19 @@ void LIB_GameServiceIncrementAchievement(const char *const id, int numSteps)
 int LIB_GameServiceGetAchievementCurrentSteps(const char *const id)
 {
     OS_MutexObtain(gameServiceMutex);
-    ANDAchievementItem *item = AND_GameServiceGetAchievement(id);
-    int steps = item ? item->currentSteps : -1;
+    ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
+    int result = achievement ? achievement->currentSteps : -1;
     OS_MutexRelease(gameServiceMutex);
-    return steps;
+    return result;
 }
 
 int LIB_GameServiceGetAchievementTotalSteps(const char *const id)
 {
     OS_MutexObtain(gameServiceMutex);
-    ANDAchievementItem *item = AND_GameServiceGetAchievement(id);
-    int steps = item ? item->totalSteps : -1;
+    ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
+    int result = achievement ? achievement->totalSteps : -1;
     OS_MutexRelease(gameServiceMutex);
-    return steps;
+    return result;
 }
 
 void AND_OnAchievementsLoaded(int count, const char **ids, bool *unlockState, int *currentSteps, int *totalSteps)

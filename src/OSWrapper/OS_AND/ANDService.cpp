@@ -77,9 +77,9 @@ extern "C" void Java_com_wardrumstudios_utils_WarAdMob_jniWarAdMob(JNIEnv *env, 
 void OS_ServiceLocalNotification(int secondsToFire, const char *title, const char *message)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring jtitle = env->NewStringUTF(title);
-    jstring jmessage = env->NewStringUTF(message);
-    env->CallVoidMethod(WarService_thiz, s_LocalPushNotification, secondsToFire, jtitle, jmessage);
+    jstring jTitle = env->NewStringUTF(title);
+    jstring jMessage = env->NewStringUTF(message);
+    env->CallVoidMethod(WarService_thiz, s_LocalPushNotification, secondsToFire, jTitle, jMessage);
 }
 
 void OS_ServiceLocalNotificationAskPermission()

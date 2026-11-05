@@ -70,13 +70,13 @@ static void *NVThreadSpawnProc(void *arg)
     if (init->name[0])
     {
         JNIEnv *env = (JNIEnv *)pthread_getspecific(s_jniEnvKey);
-        jclass threadClass = env->FindClass("java/lang/Thread");
-        jmethodID currentThread = env->GetStaticMethodID(threadClass, "currentThread", "()Ljava/lang/Thread;");
-        jmethodID setName = env->GetMethodID(threadClass, "setName", "(Ljava/lang/String;)V");
-        jobject thread = env->CallStaticObjectMethod(threadClass, currentThread);
-        jstring name = env->NewStringUTF(init->name);
-        env->CallVoidMethod(thread, setName, name);
-        env->DeleteLocalRef(name);
+        jclass cls = env->FindClass("java/lang/Thread");
+        jmethodID method1 = env->GetStaticMethodID(cls, "currentThread", "()Ljava/lang/Thread;");
+        jmethodID method2 = env->GetMethodID(cls, "setName", "(Ljava/lang/String;)V");
+        jobject thread = env->CallStaticObjectMethod(cls, method1);
+        jstring nameString = env->NewStringUTF(init->name);
+        env->CallVoidMethod(thread, method2, nameString);
+        env->DeleteLocalRef(nameString);
     }
 
     free(arg);

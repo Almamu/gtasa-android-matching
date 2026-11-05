@@ -7,6 +7,13 @@
 
 typedef jobject NVEventPlatformAppHandle;
 
+// NVEventGetNextEvent's and NVEventWaitForEvents' waitMSecs: block until an event comes (the DWARF's anonymous enum,
+// nv_event.h:55)
+enum
+{
+    NV_EVENT_WAIT_FOREVER = -1,
+};
+
 enum NVEventType
 {
     NV_EVENT_KEY = 1,

@@ -132,7 +132,8 @@ bool AndroidResume;
 bool ProcessEvents(bool hasInput)
 {
     NVEvent ev;
-    while (NVEventGetNextEvent(&ev, (IsAndroidPaused && !IsAndroidInMultiplayer) ? -1 : 0))
+    // Paused (and not in a multiplayer game), wait for the next event instead of polling
+    while (NVEventGetNextEvent(&ev, (IsAndroidPaused && !IsAndroidInMultiplayer) ? NV_EVENT_WAIT_FOREVER : 0))
     {
         switch (ev.m_type)
         {

@@ -34,17 +34,17 @@ static void NvUtilGetStringValue(jmethodID method, char *buffer, int bufferLengt
     JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
     jstring nameJava = jniEnv->NewStringUTF(name);
     jstring valueJava = (jstring)jniEnv->CallObjectMethod(g_globalThiz, method, nameJava);
-    int length = 0;
+    int len = 0;
     if (valueJava)
     {
-        const char *value = jniEnv->GetStringUTFChars(valueJava, NULL);
-        length = strlen(value);
-        if (length >= bufferLength)
-            length = bufferLength - 1;
-        strncpy(buffer, value, length);
-        jniEnv->ReleaseStringUTFChars(valueJava, value);
+        const char *string = jniEnv->GetStringUTFChars(valueJava, NULL);
+        len = strlen(string);
+        if (len >= bufferLength)
+            len = bufferLength - 1;
+        strncpy(buffer, string, len);
+        jniEnv->ReleaseStringUTFChars(valueJava, string);
     }
-    buffer[length] = '\0';
+    buffer[len] = '\0';
 }
 
 void NvUtilGetLocalAppValue(char *buffer, int bufferLength, const char *name)

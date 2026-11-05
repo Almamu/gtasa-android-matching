@@ -186,28 +186,30 @@ static int KeyboardWasVisible;
 
 void OS_KeyboardRequest(int show)
 {
-    bool visible = OS_KeyboardIsSoftVisible();
-    if (visible != show)
+    int isShown = OS_KeyboardIsSoftVisible();
+    if (isShown != show)
     {
-        NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
+        JNIEnv *env = NVThreadGetCurrentJNIEnv();
+        env->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
         OS_KeyboardSoftEventInfo info;
-        KeyboardWasVisible = visible;
-        info.visible = visible;
+        KeyboardWasVisible = isShown;
+        info.visible = isShown;  // the state before the request
         OS_ApplicationEvent(OSET_KeyboardSoft, &info);
     }
 }
 
 bool OS_KeyboardIsSoftVisible()
 {
-    int shown = NVThreadGetCurrentJNIEnv()->CallBooleanMethod(GetThiz(), s_IsKeyboardShown);
-    if (!shown && KeyboardWasVisible)
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    int ret = env->CallBooleanMethod(GetThiz(), s_IsKeyboardShown);
+    if (!ret && KeyboardWasVisible)
     {
         OS_KeyboardSoftEventInfo info;
-        info.visible = shown;
+        info.visible = ret;
         OS_ApplicationEvent(OSET_KeyboardSoft, &info);
     }
-    KeyboardWasVisible = shown;
-    return shown;
+    KeyboardWasVisible = ret;
+    return ret;
 }
 
 void AND_KeyboardSoftClosed()

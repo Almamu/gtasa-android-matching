@@ -43,11 +43,11 @@ void AND_ThreadInitialize()
     if (ANDThread_Initted)
         return;
     pthread_key_create(&ANDThreadStorageKey, ANDThreadData::Destroy);
-    ANDThreadData *mainData = (ANDThreadData *)malloc(sizeof(ANDThreadData));
-    mainData->func = NULL;
-    mainData->functionData = NULL;
-    mainData->tlsData = NULL;
-    pthread_setspecific(ANDThreadStorageKey, mainData);
+    ANDThreadData *mainThreadTLS = (ANDThreadData *)malloc(sizeof(ANDThreadData));
+    mainThreadTLS->func = NULL;
+    mainThreadTLS->functionData = NULL;
+    mainThreadTLS->tlsData = NULL;
+    pthread_setspecific(ANDThreadStorageKey, mainThreadTLS);
     ANDThread_Initted = true;
 }
 
@@ -147,16 +147,16 @@ OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, un
 
 void OS_ThreadSetValue(void *withValue)
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    if (data)
-        data->tlsData = withValue;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (threadData)
+        threadData->tlsData = withValue;
 }
 
 void *OS_ThreadGetValue()
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    if (data)
-        return data->tlsData;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (threadData)
+        return threadData->tlsData;
     return NULL;
 }
 
@@ -227,31 +227,32 @@ void OS_MutexRelease(OSMutex fromMutex)
 
 bool AND_ThreadOnMain()
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    return data->func == NULL;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    return threadData->func == NULL;
 }
 
 OSSemaphore OS_SemaphoreCreate()
 {
-    sem_t *sem = (sem_t *)malloc(sizeof(sem_t));
-    *sem = sem_t();
-    sem_init(sem, 0, 0);
-    return sem;
+    sem_t *newSem = (sem_t *)malloc(sizeof(sem_t));
+    *newSem = sem_t();
+    int ret = sem_init(newSem, 0, 0);
+    return newSem;
 }
 
 void OS_SemaphoreDelete(OSSemaphore toDelete)
 {
-    sem_destroy((sem_t *)toDelete);
+    sem_t *sem = (sem_t *)toDelete;
+    sem_destroy(sem);
 }
 
 void OS_SemaphorePost(OSSemaphore onSem)
 {
-    sem_post((sem_t *)onSem);
+    int ret = sem_post((sem_t *)onSem);
 }
 
 void OS_SemaphoreWait(OSSemaphore forSem)
 {
-    sem_wait((sem_t *)forSem);
+    int ret = sem_wait((sem_t *)forSem);
 }
 
 bool OS_SemaphoreTryWait(OSSemaphore forSem)
@@ -264,7 +265,7 @@ bool OS_SemaphoreTryWait(OSSemaphore forSem)
 
 int OS_SemaphoreGet(OSSemaphore fromSem)
 {
-    int value = 0;
-    sem_getvalue((sem_t *)fromSem, &value);
-    return value;
+    int val = 0;
+    int ret = sem_getvalue((sem_t *)fromSem, &val);
+    return val;
 }

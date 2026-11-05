@@ -169,22 +169,23 @@ bool TouchSense::playEffect(int level, const char *effectName, int delay, int pr
         return true;
     if (getHapticsLevel() < level)
         return false;
-    int effectIndex = getEffectIndexFromName(effectName);
-    if (effectIndex < 0)
+    int index = getEffectIndexFromName(effectName);
+    if (index < 0)
         return false;
-    // the original passes the effect index as the level and shifts the other arguments
-    return playEffect(effectIndex, delay, priority, level);
+    // original bug: passes the effect index as the level and shifts the other arguments
+    bool rv = playEffect(index, delay, priority, level);
+    return rv;
 }
 
 int TouchSense::getEffectIndexFromName(const char *effectName)
 {
     if (!UseTouchSense)
-        return true;
+        return true;  // effect 1 (the original's)
     if (!m_ivtLoaded)
         setIVTFile("gta3.ivt");
-    VibeInt32 effectIndex = -1;
-    ImmVibeGetIVTEffectIndexFromName((VibeUInt8 *)m_ivtBytes, effectName, &effectIndex);
-    return effectIndex;
+    int index = -1;
+    ImmVibeGetIVTEffectIndexFromName((VibeUInt8 *)m_ivtBytes, effectName, &index);
+    return index;
 }
 
 bool TouchSense::startContinuousBuiltinEffect(int level, int effectIndex, int delay, int priority)

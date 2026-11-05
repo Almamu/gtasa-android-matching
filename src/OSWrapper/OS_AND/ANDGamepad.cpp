@@ -11,54 +11,55 @@ float accelerometerValues[3];
 
 void AND_GamepadInitialize()
 {
-    for (int i = 0; i < 4; i++)
+    for (int padId = 0; padId < 4; padId++)
     {
-        for (int j = 0; j < 6; j++)
+        for (int i = 0; i < 6; i++)
         {
-            lastGamepadAxis[i][j] = 0.0f;
+            lastGamepadAxis[padId][i] = 0.0f;
         }
     }
 }
 
 void AND_GamepadUpdate()
 {
-    for (int i = 0; i < 4; i++)
+    for (int padId = 0; padId < 4; padId++)
     {
-        int type = WarGamepad_GetGamepadType(i);
-        if (type != lastGamepadType[i])
+        int curGamepadType = WarGamepad_GetGamepadType(padId);
+        if (curGamepadType != lastGamepadType[padId])
         {
             OS_GamepadConnectionEventInfo info;
-            info.padId = 0;
-            info.isConnected = type != -1;
-            info.padType = (OSGamepadType)(type == -1 ? lastGamepadType[i] : type);
-            lastGamepadType[i] = WarGamepad_GetGamepadType(i);
+            info.padId = 0;  // always pad 0 (the button events below give padId)
+            info.isConnected = curGamepadType != -1;
+            info.padType = (OSGamepadType)(curGamepadType == -1 ? lastGamepadType[padId] : curGamepadType);
+            lastGamepadType[padId] = WarGamepad_GetGamepadType(padId);
             OS_ApplicationEvent(OSET_GamepadConnection, &info);
         }
-        if (type == -1)
+        // A pad not connected ends the update: the pads after it aren't polled
+        if (curGamepadType == -1)
             return;
-        int buttons = WarGamepad_GetGamepadButtons(i);
-        if (buttons != lastGamepadMask[i])
+        int curGamepadMask = WarGamepad_GetGamepadButtons(padId);
+        if (curGamepadMask != lastGamepadMask[padId])
         {
-            int changed = lastGamepadMask[i] ^ buttons;
+            int maskXor = lastGamepadMask[padId] ^ curGamepadMask;
             OS_GamepadButtonEventInfo info;
-            info.padId = i;
-            info.padType = (OSGamepadType)lastGamepadType[i];
-            for (int b = 0; b < 16; b++)
+            info.padId = padId;
+            info.padType = (OSGamepadType)lastGamepadType[padId];
+            for (int i = 0; i < 16; i++)
             {
-                if (changed & (1 << b))
+                if (maskXor & (1 << i))
                 {
-                    info.buttonId = b;
-                    if (buttons & (1 << b))
+                    info.buttonId = i;
+                    if (curGamepadMask & (1 << i))
                         LIB_InputEvent(OSET_GamepadButtonDown, &info);
                     else
                         LIB_InputEvent(OSET_GamepadButtonUp, &info);
                 }
             }
-            lastGamepadMask[i] = buttons;
+            lastGamepadMask[padId] = curGamepadMask;
         }
-        for (int a = 0; a < 6; a++)
+        for (int i = 0; i < 6; i++)
         {
-            lastGamepadAxis[i][a] = WarGamepad_GetGamepadAxis(i, a);
+            lastGamepadAxis[padId][i] = WarGamepad_GetGamepadAxis(padId, i);
         }
     }
 }

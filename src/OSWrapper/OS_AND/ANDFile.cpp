@@ -369,24 +369,24 @@ OSFileError OS_FileDelete(OSFileDataArea area, const char *filename)
 
 int OS_FileSize(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (aFile->writeFileHandle)
+    AndroidFile *tFile = (AndroidFile *)file;
+    if (tFile->writeFileHandle)
     {
-        if (aFile->justCreated)
+        if (tFile->justCreated)
             return 0;
-        int curPos = ftell(aFile->writeFileHandle);
-        fseek(aFile->writeFileHandle, 0, SEEK_END);
-        int size = ftell(aFile->writeFileHandle);
-        fseek(aFile->writeFileHandle, curPos, SEEK_SET);
+        int curPos = ftell(tFile->writeFileHandle);
+        fseek(tFile->writeFileHandle, 0, SEEK_END);
+        int size = ftell(tFile->writeFileHandle);
+        fseek(tFile->writeFileHandle, curPos, SEEK_SET);
         return size;
     }
-    if (!aFile->readFileHandle)
+    if (!tFile->readFileHandle)
         return -1;
-    if (aFile->fileAsync)
-        return aFile->SizeAsync();
-    if (aFile->subLength >= 0)
-        return aFile->subLength;
-    return NvFSize(aFile->readFileHandle);
+    if (tFile->fileAsync)
+        return tFile->SizeAsync();
+    if (tFile->subLength >= 0)
+        return tFile->subLength;
+    return NvFSize(tFile->readFileHandle);
 }
 
 OSFileError OS_FileSetPosition(OSFile file, int position)
@@ -412,12 +412,12 @@ OSFileError OS_FileSetPosition(OSFile file, int position)
 
 int OS_FileGetPosition(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (aFile->writeFileHandle)
-        return ftell(aFile->writeFileHandle);
-    int pos = NvFTell(aFile->readFileHandle);
-    if (aFile->subLength >= 0)
-        pos -= aFile->subOffset;
+    AndroidFile *tFile = (AndroidFile *)file;
+    if (tFile->writeFileHandle)
+        return ftell(tFile->writeFileHandle);
+    int pos = NvFTell(tFile->readFileHandle);
+    if (tFile->subLength >= 0)
+        pos -= tFile->subOffset;
     return pos;
 }
 

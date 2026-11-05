@@ -115,11 +115,11 @@ long int NvAPKTell(NvAPKFile *stream)
 
 size_t NvAPKRead(void *ptr, size_t size, size_t nmemb, NvAPKFile *stream)
 {
-    int len = size * nmemb;
+    jint readLength = size * nmemb;
     int avail = NvAPKSize(stream) - NvAPKTell(stream);
-    if (len > avail)
-        len = avail;
-    return AAsset_read((AAsset *)stream, ptr, len) / (size ? size : 1);
+    if (readLength > avail)
+        readLength = avail;
+    return AAsset_read((AAsset *)stream, ptr, readLength) / (size ? size : 1);
 }
 
 int NvAPKEOF(NvAPKFile *stream)
