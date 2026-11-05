@@ -2618,9 +2618,9 @@ void CPedGroup::PlayerGaveCommand_Attack(CPed *pOriginatorPed, CPed *pAttackedPe
             if (pAttackedPed->GetPedType() != PEDTYPE_GANG2)
             {
                 if (pAttackedPed->GetPedType() >= PEDTYPE_GANG1 && pAttackedPed->GetPedType() <= PEDTYPE_GANG10)
-                    pOriginatorPed->Say(147, 0, 1.0f, false, false, false);
+                    pOriginatorPed->Say(CONTEXT_GLOBAL_ORDER_ATTACK_MANY, 0, 1.0f, false, false, false);
                 else
-                    pOriginatorPed->Say(148, 0, 1.0f, false, false, false);
+                    pOriginatorPed->Say(CONTEXT_GLOBAL_ORDER_ATTACK_SINGLE, 0, 1.0f, false, false, false);
             }
         }
     }

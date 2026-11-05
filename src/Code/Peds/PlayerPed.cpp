@@ -5,6 +5,7 @@
 #include "PedIntelligence.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Camera.h"
 #include "../Core/Pad.h"
@@ -337,12 +338,12 @@ void CPlayerPed::ProcessControl()
                 pAnim->GetCurrentTime() >= pWeaponInfo->m_animLoopStart)
             {
                 // the minigun firing loop
-                m_PedWeaponAudioEntity.AddAudioEvent(150);
+                m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE_MINIGUN_AMMO);
             }
             else
             {
                 // the minigun spinning without firing
-                m_PedWeaponAudioEntity.AddAudioEvent(151);
+                m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE_MINIGUN_NO_AMMO);
             }
         }
         else if (GetPlayerData()->m_fGunSpinSpeed > 0.0f)
@@ -1934,7 +1935,7 @@ float CPlayerPed::FindTargetPriority(CEntity *pTarget)
     case ENTITY_TYPE_OBJECT:
     {
         CObject *pObject = (CObject *)pTarget;
-        if (pObject->ObjectCreatedBy != MISSION_OBJECT && pObject->ObjectCreatedBy != 6)
+        if (pObject->ObjectCreatedBy != MISSION_OBJECT && pObject->ObjectCreatedBy != MISSION_BRAIN_OBJECT)
             fPriority = 0.03f;
         break;
     }
@@ -2129,7 +2130,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
         {
             GetPlayerData()->m_bDontAllowWeaponChange = true;
             SetWeaponLockOnTarget(pTargetEntity);
-            AudioEngine.ReportFrontendAudioEvent((tAudioEvent)33, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT, 0.0f, 1.0f);
             bSwipeTargetHeads = bTargetHead;
         }
         else
@@ -2598,8 +2599,8 @@ void CPlayerPed::KeepAreaAroundPlayerClear()
     for (i = 0; i < Num; i++)
     {
         pVehicle = (CVehicle *)ppResults[i];
-        if (pVehicle->GetVehicleCreatedBy() != 2 && pVehicle->GetStatus() != STATUS_PLAYER &&
-            pVehicle->GetStatus() != 9)  // STATUS_PLAYER_DISABLED in the DWARF
+        if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE && pVehicle->GetStatus() != STATUS_PLAYER &&
+            pVehicle->GetStatus() != STATUS_PLAYER_DISABLED)
         {
             vecDistance = pVehicle->GetPosition() - vecPosition;
             if (vecDistance.MagnitudeSqr() > 25.0f)
