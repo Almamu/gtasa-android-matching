@@ -672,15 +672,15 @@ void FxInfoManager_c::Load(u_native fileId, int32 version)
 
         m_fxInfoPtrs[i]->m_timeModeParticle = timeMode;
 
-        if (m_fxInfoPtrs[i]->m_type & 0x1000)
+        if (m_fxInfoPtrs[i]->m_type & FX_INFO_EMISSION_GROUP)
         {
         }
-        else if (m_fxInfoPtrs[i]->m_type & 0x2000)
+        else if (m_fxInfoPtrs[i]->m_type & FX_INFO_MOVEMENT_GROUP)
         {
             if (m_movementOffset == -1)
                 m_movementOffset = i;
         }
-        else if (m_fxInfoPtrs[i]->m_type & 0xc000)
+        else if (m_fxInfoPtrs[i]->m_type & FX_INFO_RENDER_GROUPS)
         {
             if (m_renderOffset == -1)
                 m_renderOffset = i;
