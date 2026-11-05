@@ -38,7 +38,7 @@ GxtChar CGenericGameStorage::ms_SlotSaveDate[9][70];
 uint8 *CGenericGameStorage::_ms_WorkBuffer;
 EndianBuffer CGenericGameStorage::ms_WorkBuffer;
 uint32 CGenericGameStorage::ms_WorkBufferPos;
-uint32 CGenericGameStorage::ms_WorkBufferSize = 65000;
+uint32 CGenericGameStorage::ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 u_native CGenericGameStorage::ms_FileHandle;
 UInt32 CGenericGameStorage::ms_FilePos;
 UInt32 CGenericGameStorage::ms_FileSize;
