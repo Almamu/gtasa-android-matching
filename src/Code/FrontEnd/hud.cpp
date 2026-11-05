@@ -555,14 +555,16 @@ void CHud::DrawRadar()
                 if (pPlayerVehicle && pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE &&
                     pPlayerVehicle->GetModelIndex() != 539)
                 {
+                    // a square round the radar, turned with the plane's roll: its corners an eighth of a turn off the
+                    // roll and a quarter turn apart
                     float angle =
-                        -0.7853982f - CMaths::ATan2(-pPlayerVehicle->GetMatrix().zx, pPlayerVehicle->GetMatrix().zz);
+                        -PI / 4.0f - CMaths::ATan2(-pPlayerVehicle->GetMatrix().zx, pPlayerVehicle->GetMatrix().zz);
                     CVector2D verts[4];
 
                     for (int32 i = 0; i < 4; i++)
                     {
-                        verts[i].x = fX + fSizeX * 1.6f * CMaths::Sin(angle + i * 1.5707964f);
-                        verts[i].y = fY + fSizeY * 1.6f * CMaths::Cos(angle + i * 1.5707964f);
+                        verts[i].x = fX + fSizeX * 1.6f * CMaths::Sin(angle + i * HALFPI);
+                        verts[i].y = fY + fSizeY * 1.6f * CMaths::Cos(angle + i * HALFPI);
                     }
 
                     Sprites[4].Draw(verts[1].x, verts[1].y, verts[0].x, verts[0].y, verts[2].x, verts[2].y, verts[3].x,
@@ -664,7 +666,7 @@ void CHud::DrawAreaName()
             switch (m_ZoneState)
             {
             case 2:
-                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != 2)
+                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != DARK_SCREEN)
                     m_ZoneFadeTimer += CTimer::GetTimeElapsedInMilliseconds();
 
                 if (m_ZoneFadeTimer > 1000)
@@ -673,7 +675,7 @@ void CHud::DrawAreaName()
                     m_ZoneState = 1;
                 }
 
-                if (TheCamera.GetScreenFadeStatus() == 2)
+                if (TheCamera.GetScreenFadeStatus() == DARK_SCREEN)
                 {
                     m_ZoneState = 3;
                     m_ZoneFadeTimer = 1000;
@@ -682,7 +684,7 @@ void CHud::DrawAreaName()
                     ZoneTextAlpha = m_ZoneFadeTimer / 1000.0f * 255.0f;
                 break;
             case 3:
-                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != 2)
+                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != DARK_SCREEN)
                     m_ZoneFadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
 
                 if (m_ZoneFadeTimer < 0)
@@ -691,7 +693,7 @@ void CHud::DrawAreaName()
                     m_ZoneState = 0;
                 }
 
-                if (TheCamera.GetScreenFadeStatus() == 2)
+                if (TheCamera.GetScreenFadeStatus() == DARK_SCREEN)
                     m_ZoneFadeTimer = 1000;
                 else
                     ZoneTextAlpha = m_ZoneFadeTimer / 1000.0f * 255.0f;
@@ -727,10 +729,10 @@ void CHud::DrawAreaName()
                 CFont::SetBackground(false, false);
                 CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.2f);
                 CFont::SetEdge(2);
-                CFont::SetOrientation(2);
+                CFont::SetOrientation(FO_RIGHT);
                 CFont::SetRightJustifyWrap(RsGlobal.screenWidth / 640.0f * 180.0f);
                 CFont::SetDropColor(CRGBA(0, 0, 0, ZoneTextAlpha));
-                CFont::SetFontStyle(0);
+                CFont::SetFontStyle(FO_FONT_STYLE_BANK);
 
                 if (CGangWars::bGangWarsActive && CPopCycle::m_pCurrZoneInfo && CPopCycle::m_pCurrZoneInfo->RadarRed &&
                     CPopCycle::m_pCurrZoneInfo->RadarGreen && CPopCycle::m_pCurrZoneInfo->RadarBlue)
@@ -848,9 +850,9 @@ void CHud::DrawVehicleName()
                 CFont::SetProportional(true);
                 CFont::SetBackground(false, false);
                 CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.9f);
-                CFont::SetOrientation(2);
+                CFont::SetOrientation(FO_RIGHT);
                 CFont::SetRightJustifyWrap(0.0f);
-                CFont::SetFontStyle(2);
+                CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetEdge(1);
                 CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_GREEN, VehicleNameTextAlpha));
                 CFont::SetDropColor(CRGBA(0, 0, 0, VehicleNameTextAlpha));
@@ -909,11 +911,11 @@ void CHud::DrawScriptText(Bool8 bBeforeFade)
                 CFont::SetJustify(CTheScripts::IntroTextLines[loop].ScriptTextJustify);
 
                 if (CTheScripts::IntroTextLines[loop].ScriptTextRightJustify)
-                    CFont::SetOrientation(2);
+                    CFont::SetOrientation(FO_RIGHT);
                 else if (CTheScripts::IntroTextLines[loop].ScriptTextCentre)
-                    CFont::SetOrientation(0);
+                    CFont::SetOrientation(FO_CENTRE);
                 else
-                    CFont::SetOrientation(1);
+                    CFont::SetOrientation(FO_LEFT);
 
                 CFont::SetWrapx(CTheScripts::IntroTextLines[loop].ScriptTextWrapX * (RsGlobal.screenWidth / 640.0f));
                 CFont::SetCentreSize(CTheScripts::IntroTextLines[loop].ScriptTextCentreSize *
@@ -959,10 +961,10 @@ void CHud::DrawSubtitles()
 
         CFont::SetBackground(false, false);
         CFont::SetBackgroundColor(CRGBA(0, 0, 0, 128));
-        CFont::SetOrientation(0);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::SetProportional(true);
         CFont::SetDropShadowPosition(0);
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetColor(CRGBA(225, 225, 225, 255));
         CFont::SetDropShadowPosition(2);
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -1060,9 +1062,9 @@ void CHud::DrawSuccessFailedMessage()
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8);
             CFont::SetProportional(true);
             CFont::SetJustify(false);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 590.0f);
-            CFont::SetFontStyle(3);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[0]));
             CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, BigMessageAlpha[0]));
@@ -1144,8 +1146,8 @@ void CHud::DrawBustedWastedMessage()
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 2.1f);
             CFont::SetProportional(true);
             CFont::SetJustify(false);
-            CFont::SetOrientation(0);
-            CFont::SetFontStyle(0);
+            CFont::SetOrientation(FO_CENTRE);
+            CFont::SetFontStyle(FO_FONT_STYLE_BANK);
             CFont::SetEdge(3);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[2]));
             CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_WHITE, BigMessageAlpha[2]));
@@ -1166,10 +1168,10 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 350.0f);
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
@@ -1185,10 +1187,10 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8f);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
-            CFont::SetFontStyle(3);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
@@ -1200,10 +1202,10 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetBackground(false, false);
             CFont::SetJustify(true);
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8f);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
-            CFont::SetFontStyle(3);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(0);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
@@ -1217,10 +1219,10 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
@@ -1276,11 +1278,11 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             {
                 CFont::SetBackground(false, false);
                 CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
-                CFont::SetOrientation(0);
+                CFont::SetOrientation(FO_CENTRE);
                 CFont::SetProportional(true);
                 CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
 
-                CFont::SetFontStyle(2);
+                CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetEdge(2);
                 CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 
@@ -1312,8 +1314,8 @@ void CHud::DrawMissionTitle()
             CFont::SetProportional(true);
 
             CFont::SetRightJustifyWrap(0.0f);
-            CFont::SetOrientation(2);
-            CFont::SetFontStyle(3);
+            CFont::SetOrientation(FO_RIGHT);
+            CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
 
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.3f);
 

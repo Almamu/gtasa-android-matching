@@ -835,7 +835,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay()
 
     if (bCameraAvailable)
     {
-        if (TheCamera.GetScreenFadeStatus() == 2)
+        if (TheCamera.GetScreenFadeStatus() == DARK_SCREEN)
             CGame::DrasticTidyUpMemory(true);
         else
             CGame::DrasticTidyUpMemory(false);

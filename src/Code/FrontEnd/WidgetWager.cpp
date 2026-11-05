@@ -8,7 +8,7 @@
 #include <strings.h>
 
 CWidgetWager::CWidgetWager(const char *pszSprite, const WidgetPosition &WidgetPos)
-    : CWidget(pszSprite, WidgetPos, 4, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, WidgetPos, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
     strcpy(m_szTitle, "WAGER1");
 
