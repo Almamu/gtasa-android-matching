@@ -32,7 +32,11 @@ struct RwBmpHeader
 #define BMPCATEGORYWINDOWS 1
 
 #define BMPFILEHEADERSIZE 14
-#define BMPINFOHEADERSIZE 40
+#define BMPINFOHEADERSIZE 40  // a Windows BITMAPINFOHEADER: 4-byte palette entries
+
+// names ours, not the original's (unconfirmed)
+#define BMPCOREHEADERSIZE 12  // an OS/2 BITMAPCOREHEADER: 16-bit fields, 3-byte palette entries
+#define BMPMAGIC 0x4d42  // "BM", read as a little-endian word
 
 static RwUInt32 BMPLenLine(int category, RwUInt32 bitcount, RwUInt32 x)
 {
@@ -425,7 +429,7 @@ RwImage *RtBMPImageRead(const RwChar *imageName)
 
         RwMemNative32(&marker, sizeof(marker));
 
-        if ((marker & 0xffff) != 0x4d42)
+        if ((marker & 0xffff) != BMPMAGIC)
         {
             RwStreamClose(stream, NULL);
             return NULL;
@@ -449,7 +453,7 @@ RwImage *RtBMPImageRead(const RwChar *imageName)
 
         position += size;
 
-        if (bhHeader.nHeadSize == 12)
+        if (bhHeader.nHeadSize == BMPCOREHEADERSIZE)
         {
             bhHeader.width = *(RwInt16 *)&caClutBuffer[0];
             bhHeader.height = *(RwInt16 *)&caClutBuffer[2];
@@ -508,7 +512,7 @@ RwImage *RtBMPImageRead(const RwChar *imageName)
         {
             RwRGBA *rpPal = image->palette;
 
-            if (bhHeader.nHeadSize == 12)
+            if (bhHeader.nHeadSize == BMPCOREHEADERSIZE)
             {
                 size = 3 * bhHeader.nColsUsed;
                 if (RwStreamRead(stream, caClutBuffer, size) != size)
@@ -525,7 +529,7 @@ RwImage *RtBMPImageRead(const RwChar *imageName)
                     rpPal[nX].alpha = 0xff;
                 }
             }
-            else if (bhHeader.nHeadSize == 40)
+            else if (bhHeader.nHeadSize == BMPINFOHEADERSIZE)
             {
                 size = 4 * bhHeader.nColsUsed;
                 if (RwStreamRead(stream, caClutBuffer, size) != size)
