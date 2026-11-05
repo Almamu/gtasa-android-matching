@@ -60,28 +60,30 @@ void AND_BillingUpdate(bool calledFromApp)
     if (!appUsesBilling)
         return;
     OS_MutexObtain(billingMutex);
+    // Hands the app the item changes Java reported (AND_SkuChange), on the app's thread
     for (int i = 0; i < numItems; i++)
     {
-        if (items[i].hasEvent)
+        ANDBillingItem &item = items[i];
+        if (item.hasEvent)
         {
-            items[i].hasEvent = false;
-            switch (items[i].eventType)
+            item.hasEvent = false;
+            switch (item.eventType)
             {
             case OSIC_Purchased:
             case OSIC_Restored:
             case OSIC_Cached:
-                items[i].purchased = true;
+                item.purchased = true;
                 break;
             case OSIC_Cancelled:
             case OSIC_Refunded:
-                items[i].purchased = false;
+                item.purchased = false;
                 break;
             default:
                 break;
             }
             OS_BillingChangeInfo info;
-            info.changeType = items[i].eventType;
-            info.id = items[i].id;
+            info.changeType = item.eventType;
+            info.id = item.id;
             OS_ApplicationEvent(OSET_BillingChange, &info);
         }
     }
@@ -97,12 +99,13 @@ void AND_ConnectionChange(bool isConnected)
 
 void AND_SkuChange(const char *sku, int eventId)
 {
+    OSBillingItemChangeType type = (OSBillingItemChangeType)eventId;
     ANDBillingItem *item = AND_BillingGetItem(sku);
     if (item)
     {
         OS_MutexObtain(billingMutex);
         item->hasEvent = true;
-        item->eventType = (OSBillingItemChangeType)eventId;
+        item->eventType = type;
         OS_MutexRelease(billingMutex);
     }
 }

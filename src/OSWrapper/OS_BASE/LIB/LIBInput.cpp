@@ -36,6 +36,10 @@ struct ButtonStateChange
 
 int testIndex = -1;
 
+// One input device's buttons: the pointers (3 buttons each), the keyboard (100 keys) and the gamepads (16 buttons
+// each). Events queue their changes (pendingChanges, with the position at the time); Update applies them once a frame.
+// A press shows as OSPS_ButtonPressed for one frame, then OSPS_ButtonDown; a release as OSPS_ButtonReleased, then
+// OSPS_ButtonUp
 template <int numButtons>
 struct ButtonContainer
 {
@@ -128,6 +132,8 @@ bool ButtonContainer<numButtons>::Update(bool clearInput)
             curState[i] = OSPS_ButtonUp;
         }
     }
+    // A change that would cut a button's one-frame Pressed or Released short stops here: it and the ones after it wait
+    // for the next frame, and the position is the last applied change's
     int stoppedIndex = -1;
     for (unsigned int i = 0; i < pendingChanges.n(); i++)
     {
@@ -148,6 +154,8 @@ bool ButtonContainer<numButtons>::Update(bool clearInput)
             break;
         }
         curState[button] = pendingChanges[i].state;
+        // A double click: released within doubleClickDelay of the last release, less than a tenth of the screen's
+        // width (on both axes) from where it was
         if (curState[button] == OSPS_ButtonReleased)
         {
             if ((float)(pendingChanges[i].timeStamp - lastUp[button]) < doubleClickDelay)
@@ -188,6 +196,7 @@ bool clearInputNextUpdate;
 // defined in ANDPointing.cpp (no header of it declares it)
 extern bool resetPointer;
 
+// Once a frame: from the app (fromApp), or from the OS wrapper until the app has called it
 void LIB_InputUpdate(int fromApp)
 {
     if (!fromApp && inputUpdateFromApp)
@@ -265,6 +274,7 @@ void LIB_InputEvent(OSEventType type, void *data)
     OS_ApplicationEvent(type, data);
 }
 
+// Only the first two of the four pointers can be read (here and below)
 int LIB_PointerGetCoordinates(int deviceIndex, int *x, int *y, float *force)
 {
     if (deviceIndex < 2)

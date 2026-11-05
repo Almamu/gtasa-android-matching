@@ -104,6 +104,8 @@ static int32_t wait(NVEventSem *sem, pthread_mutex_t *mutex, int waitMS)
         }
         else
         {
+            // original bug: pthread_cond_timedwait takes an absolute time, and 5 s after the epoch has long passed, so
+            // this returns at once (and waitMS * 1000 is microseconds in the nanoseconds)
             struct timespec ts;
             ts.tv_sec = 5;
             ts.tv_nsec = waitMS * 1000;
@@ -274,8 +276,8 @@ void *NVEventGetTextureData(const char *filename, unsigned char *&pixels, unsign
                             unsigned int &format, unsigned int &type)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring s = env->NewStringUTF(filename);
-    jobject rawTexture = env->CallObjectMethod(s_event_globalThiz, s_loadTexture, s);
+    jstring test = env->NewStringUTF(filename);
+    jobject rawTexture = env->CallObjectMethod(s_event_globalThiz, s_loadTexture, test);
     jbyteArray data = (jbyteArray)env->GetObjectField(rawTexture, s_texDataId);
     width = env->GetIntField(rawTexture, s_widthId);
     height = env->GetIntField(rawTexture, s_heightId);
@@ -434,6 +436,9 @@ static void NVEventFlushQueue(NVEventQueue *q)
     pthread_mutex_unlock(&q->m_mutex);
 }
 
+// Queues an event from Java's thread and wakes the native side. A pause (unless NVEventWaitForEvents is waiting for
+// other types) also blocks Java until the native side has handled it: NVEventRemoveOldest signals m_javaSync when it's
+// next called after taking the pause
 static void NVEventInsertNewest(NVEventQueue *q, NVEvent *ev)
 {
     if (s_alreadyFinishing)
@@ -501,21 +506,21 @@ int32_t NVEventWaitForEvents(const int *eventTypes, int numEvents, int waitMSecs
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "entered NVEventWaitForEvents, wait time %d", waitMSecs);
     q->m_waitEventTypes = eventTypes;
     q->m_waitEventTypeCount = numEvents;
-    int32_t result;
+    int32_t ret;
     if (scanForEvents(q))
     {
-        result = true;
+        ret = true;
     }
     else
     {
         wait(&q->m_nativeSync, &q->m_mutex, waitMSecs);
-        result = scanForEvents(q);
+        ret = scanForEvents(q);
     }
     q->m_waitEventTypes = NULL;
     q->m_waitEventTypeCount = 0;
     pthread_mutex_unlock(&q->m_mutex);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "exited NVEventWaitForEvents");
-    return result;
+    return ret;
 }
 
 void NVEventUnhandledEvent(NVEvent *ev)
@@ -541,37 +546,37 @@ bool NVEventEGLInit()
 
 void NVEventEGLMakeCurrent()
 {
-    JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    if (!env || !s_event_globalThiz)
+    JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+    if (!jniEnv || !s_event_globalThiz)
     {
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: No valid JNI env in MakeCurrent");
         return;
     }
-    if (!env->CallBooleanMethod(s_event_globalThiz, s_makeCurrent))
+    if (!jniEnv->CallBooleanMethod(s_event_globalThiz, s_makeCurrent))
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: MakeCurrent failed");
 }
 
 void NVEventEGLUnmakeCurrent()
 {
-    JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    if (!env || !s_event_globalThiz)
+    JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+    if (!jniEnv || !s_event_globalThiz)
     {
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: No valid JNI env in UnMakeCurrent");
         return;
     }
-    if (!env->CallBooleanMethod(s_event_globalThiz, s_unMakeCurrent))
+    if (!jniEnv->CallBooleanMethod(s_event_globalThiz, s_unMakeCurrent))
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: UnMakeCurrent failed");
 }
 
 void NVEventEGLSwapBuffers()
 {
-    JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    if (!env || !s_event_globalThiz)
+    JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+    if (!jniEnv || !s_event_globalThiz)
     {
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: No valid JNI env in SwapBuffers");
         return;
     }
-    if (!env->CallBooleanMethod(s_event_globalThiz, s_swap))
+    if (!jniEnv->CallBooleanMethod(s_event_globalThiz, s_swap))
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: SwapBuffers failed");
 }
 

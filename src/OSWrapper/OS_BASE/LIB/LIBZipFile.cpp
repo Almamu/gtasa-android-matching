@@ -20,24 +20,27 @@ inline ZIPFile::ZIPFile()
 class APKFile : public ZIPFile
 {
 public:
+    // An APK keeps the game's files under assets/; a file not found is looked for again with .mp3 added
     virtual int Find(const char *filename)
     {
-        char apkName[260];
-        strcpy(apkName, "assets/");
-        strcat(apkName, filename);
-        int index = ZIPFile::Find(apkName);
-        if (index == -1)
+        char newFile[260];
+        strcpy(newFile, "assets/");
+        strcat(newFile, filename);
+        int result = ZIPFile::Find(newFile);
+        if (result == -1)
         {
-            strcat(apkName, ".mp3");
-            index = ZIPFile::Find(apkName);
+            strcat(newFile, ".mp3");
+            result = ZIPFile::Find(newFile);
         }
-        return index;
+        return result;
     }
 };
 
 int ZIPFile::EntryCompare(const void *e1, const void *e2)
 {
-    return strcasecmp(((const ZipEntry *)e1)->filename, ((const ZipEntry *)e2)->filename);
+    ZipEntry *z1 = (ZipEntry *)e1;
+    ZipEntry *z2 = (ZipEntry *)e2;
+    return strcasecmp(z1->filename, z2->filename);
 }
 
 void ZIPFile::SortEntries()
@@ -73,6 +76,10 @@ ZIPFile::~ZIPFile()
 // headerSig in the loop's block), and buffPos advanced in steps ("buffPos += 6" at line 180, column 11 is its
 // "+="). With the read repeated at the bottom, a DBG_VALUE of buffPos landed between "if (filenamelen)"'s compare
 // and branch, which kept ARMConstantIslands from folding them into a cbz.
+// Lists the archive's entries: from <archive>.idx when there is one (an entry count, then for each entry its offset,
+// length, a 16-bit name length and the name; read whole when under 2 MB), else by walking the zip's local file
+// headers. An entry is the stored data's offset and length: nothing is decompressed. original bug: zipFile is never
+// closed
 bool ZIPFile::Initialize(const char *withFilename)
 {
     OSFile zipFile;
@@ -149,7 +156,7 @@ bool ZIPFile::Initialize(const char *withFilename)
         OS_FileSetPosition(zipFile, buffPos);
         unsigned int headerSig;
         OS_FileRead(zipFile, &headerSig, 4);
-        if (headerSig != 0x04034b50)
+        if (headerSig != 0x04034b50)  // "PK\3\4", a local file header
             break;
         buffPos += 6;
         OS_FileSetPosition(zipFile, buffPos);
@@ -179,6 +186,7 @@ bool ZIPFile::Initialize(const char *withFilename)
             entries.Add(newEntry);
         }
         buffPos += compSize;
+        // A data descriptor follows the data (bit 3), with or without its "PK\7\8" signature
         if (bitFlag & 8)
         {
             OS_FileSetPosition(zipFile, buffPos);
@@ -195,33 +203,35 @@ bool ZIPFile::Initialize(const char *withFilename)
 
 int ZIPFile::Find(const char *filename)
 {
-    char fixedName[128];
+    char normalizedFile[128];
     if (filename[0] == '.' && (filename[1] == '\\' || filename[1] == '/'))
         filename += 2;
-    unsigned int len = strlen(filename);
-    for (unsigned int i = 0; i <= len; i++)
-        fixedName[i] = filename[i] == '\\' ? '/' : filename[i];
-    while (len && fixedName[len - 1] == ' ')
+    unsigned int length = strlen(filename);
+    for (unsigned int i = 0; i <= length; i++)
+        normalizedFile[i] = filename[i] == '\\' ? '/' : filename[i];
+    while (length && normalizedFile[length - 1] == ' ')
     {
-        fixedName[len - 1] = 0;
-        len--;
+        normalizedFile[length - 1] = 0;
+        length--;
     }
-    int low = 0;
-    int high = entries.n() - 1;
-    while (low <= high)
+    int lower = 0;
+    int upper = entries.n() - 1;
+    while (lower <= upper)
     {
-        int mid = low + (high - low) / 2;
-        int cmp = strcasecmp(fixedName, entries[mid].filename);
-        if (cmp > 0)
-            low = mid + 1;
-        else if (cmp < 0)
-            high = mid - 1;
+        int mid = lower + (upper - lower) / 2;
+        int result = strcasecmp(normalizedFile, entries[mid].filename);
+        if (result > 0)
+            lower = mid + 1;
+        else if (result < 0)
+            upper = mid - 1;
         else
             return mid;
     }
     return -1;
 }
 
+// Opens the archive again as a window onto the entry (OS_FileSubHandle), trying 20 times, 30 ms apart. original bug:
+// when every try fails, subFile is NULL and OS_FileSubHandle dereferences it
 OSFile ZIPFile::Open(int index, OSFileAccessType access, unsigned int *size)
 {
     int attempts = 20;
@@ -250,17 +260,17 @@ void ZIPFile::ReadExisting(OSFile withHandle, int index, void *intoData, unsigne
 
 ZIPFile *ZIP_FileCreate(const char *path)
 {
-    ZIPFile *zip;
+    ZIPFile *newFile;
     if (strstr(path, ".apk"))
-        zip = new APKFile();
+        newFile = new APKFile();
     else
-        zip = new ZIPFile();
-    if (!zip->Initialize(path))
+        newFile = new ZIPFile();
+    if (!newFile->Initialize(path))
     {
-        delete zip;
+        delete newFile;
         return NULL;
     }
-    return zip;
+    return newFile;
 }
 
 // Defined here, not at the top: arm64's function order (its .eh_frame) puts ~OSArray<ZIPFile *>, which this

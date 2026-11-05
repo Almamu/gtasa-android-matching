@@ -19,6 +19,7 @@ void NVThreadInit(JavaVM *vm)
     s_vm = vm;
 }
 
+// The calling thread's JNIEnv: attached to the JVM on first use, then kept in the thread's s_jniEnvKey slot
 JNIEnv *NVThreadGetCurrentJNIEnv()
 {
     JNIEnv *env = NULL;
@@ -58,6 +59,8 @@ typedef struct NVThreadInitStruct
     char name[32];
 } NVThreadInitStruct;
 
+// A spawned thread's start: attaches it to the JVM, names its Java thread (Thread.currentThread().setName), runs it
+// and detaches it
 static void *NVThreadSpawnProc(void *arg)
 {
     NVThreadInitStruct *init = (NVThreadInitStruct *)arg;
@@ -70,13 +73,13 @@ static void *NVThreadSpawnProc(void *arg)
     if (init->name[0])
     {
         JNIEnv *env = (JNIEnv *)pthread_getspecific(s_jniEnvKey);
-        jclass threadClass = env->FindClass("java/lang/Thread");
-        jmethodID currentThread = env->GetStaticMethodID(threadClass, "currentThread", "()Ljava/lang/Thread;");
-        jmethodID setName = env->GetMethodID(threadClass, "setName", "(Ljava/lang/String;)V");
-        jobject thread = env->CallStaticObjectMethod(threadClass, currentThread);
-        jstring name = env->NewStringUTF(init->name);
-        env->CallVoidMethod(thread, setName, name);
-        env->DeleteLocalRef(name);
+        jclass cls = env->FindClass("java/lang/Thread");
+        jmethodID method1 = env->GetStaticMethodID(cls, "currentThread", "()Ljava/lang/Thread;");
+        jmethodID method2 = env->GetMethodID(cls, "setName", "(Ljava/lang/String;)V");
+        jobject thread = env->CallStaticObjectMethod(cls, method1);
+        jstring nameString = env->NewStringUTF(init->name);
+        env->CallVoidMethod(thread, method2, nameString);
+        env->DeleteLocalRef(nameString);
     }
 
     free(arg);
@@ -98,7 +101,7 @@ int NVThreadSpawnJNIThread(pthread_t *thread, const pthread_attr_t *attr, const 
     NVThreadInitStruct *initData = (NVThreadInitStruct *)malloc(sizeof(NVThreadInitStruct));
     initData->m_startRoutine = start_routine;
     initData->m_arg = arg;
-    strncpy(initData->name, name, 31);
+    strncpy(initData->name, name, 31);  // original bug: name[31] is never set, so a long name isn't terminated
 
     int err = pthread_create(thread, attr, NVThreadSpawnProc, initData);
     if (err)
@@ -118,7 +121,7 @@ inline int __sleep(const struct timespec *req, struct timespec *rem)
     for (i = 0; i < sleepTries; ++i)
     {
         req_tmp = rem_tmp;
-        int ret = nanosleep(&req_tmp, &rem_tmp);
+        int ret = nanosleep(&req_tmp, &rem_tmp);  // original bug (the pack's): hides the outer ret, so 1 is returned
         if (ret == 0)
         {
             ret = 0;

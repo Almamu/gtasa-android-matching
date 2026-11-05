@@ -261,12 +261,12 @@ void AND_SendData(const char *peer, const unsigned char *message, unsigned int l
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(peer);
-    jbyteArray array = env->NewByteArray(len);
-    env->SetByteArrayRegion(array, 0, len, (const jbyte *)message);
-    env->CallVoidMethod(s_warGameService, s_sendData, str, array, reliable);
-    env->DeleteLocalRef(str);
-    env->DeleteLocalRef(array);
+    jstring peerId = env->NewStringUTF(peer);
+    jbyteArray buffer = env->NewByteArray(len);
+    env->SetByteArrayRegion(buffer, 0, len, (const jbyte *)message);
+    env->CallVoidMethod(s_warGameService, s_sendData, peerId, buffer, reliable);
+    env->DeleteLocalRef(peerId);
+    env->DeleteLocalRef(buffer);
     //
     //
     //
@@ -298,22 +298,22 @@ bool WarGameService_GetConnectionStatus()
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jboolean result = env->CallBooleanMethod(s_warGameService, s_getConnectionStatus);
+    jboolean isConnected = env->CallBooleanMethod(s_warGameService, s_getConnectionStatus);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
-    return result == JNI_TRUE;
+    return isConnected == JNI_TRUE;
 }
 
 bool WarGameService_GameServiceExists()
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jboolean result = env->CallBooleanMethod(s_warGameService, s_GameServiceExists);
+    jboolean isConnected = env->CallBooleanMethod(s_warGameService, s_GameServiceExists);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
-    return result == JNI_TRUE;
+    return isConnected == JNI_TRUE;
 }
 
 void WarGameService_RefreshData(bool forceReload)
@@ -341,9 +341,9 @@ void WarGameService_UnlockAchievement(const char *const id)
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(id);
-    env->CallVoidMethod(s_warGameService, s_unlockAchievement, str);
-    env->DeleteLocalRef(str);
+    jstring idString = env->NewStringUTF(id);
+    env->CallVoidMethod(s_warGameService, s_unlockAchievement, idString);
+    env->DeleteLocalRef(idString);
     //
     WAR_CHECK_JNI_EXCEPTION(env)
 }
@@ -352,9 +352,9 @@ void WarGameService_IncrementAchievement(const char *const id, int numSteps)
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(id);
-    env->CallVoidMethod(s_warGameService, s_incrementAchievement, str, numSteps);
-    env->DeleteLocalRef(str);
+    jstring idString = env->NewStringUTF(id);
+    env->CallVoidMethod(s_warGameService, s_incrementAchievement, idString, numSteps);
+    env->DeleteLocalRef(idString);
     //
     WAR_CHECK_JNI_EXCEPTION(env)
 }
@@ -376,9 +376,9 @@ void WarGameService_ShowLeaderboard(const char *const id)
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(id);
-    env->CallVoidMethod(s_warGameService, s_showLeaderboard, str);
-    env->DeleteLocalRef(str);
+    jstring idString = env->NewStringUTF(id);
+    env->CallVoidMethod(s_warGameService, s_showLeaderboard, idString);
+    env->DeleteLocalRef(idString);
     //
     WAR_CHECK_JNI_EXCEPTION(env)
 }
@@ -387,9 +387,9 @@ void WarGameService_SubmitScore(const char *const leaderboardId, long long score
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(leaderboardId);
-    env->CallVoidMethod(s_warGameService, s_submitScore, str, score);
-    env->DeleteLocalRef(str);
+    jstring idString = env->NewStringUTF(leaderboardId);
+    env->CallVoidMethod(s_warGameService, s_submitScore, idString, score);
+    env->DeleteLocalRef(idString);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
@@ -402,9 +402,9 @@ void WarGameService_SubmitLeaderboardQuery(const char *lbName, int numResults, i
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(lbName);
-    env->CallVoidMethod(s_warGameService, s_SubmitLeaderboardQueryMethod, str, numResults, startIndex, queryID, showFriends, sortAscending);
-    env->DeleteLocalRef(str);
+    jstring leaderboardName = env->NewStringUTF(lbName);
+    env->CallVoidMethod(s_warGameService, s_SubmitLeaderboardQueryMethod, leaderboardName, numResults, startIndex, queryID, showFriends, sortAscending);
+    env->DeleteLocalRef(leaderboardName);
 //
     WAR_CHECK_JNI_EXCEPTION(env)
 }
@@ -425,10 +425,10 @@ void WarGameService_SaveToCloud(const unsigned char *data, int sizeInBytes)
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jbyteArray array = env->NewByteArray(sizeInBytes);
-    env->SetByteArrayRegion(array, 0, sizeInBytes, (const jbyte *)data);
-    env->CallVoidMethod(s_warGameService, s_saveToCloud, array);
-    env->DeleteLocalRef(array);
+    jbyteArray buffer = env->NewByteArray(sizeInBytes);
+    env->SetByteArrayRegion(buffer, 0, sizeInBytes, (const jbyte *)data);
+    env->CallVoidMethod(s_warGameService, s_saveToCloud, buffer);
+    env->DeleteLocalRef(buffer);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
@@ -468,10 +468,10 @@ void WarGameService_notifyAchievementsLoaded(JNIEnv *env, jobject clazz, jobject
     jstring *strings = new jstring[count];
     for (int i = 0; i < count; i++)
     {
-        jstring str = (jstring)env->GetObjectArrayElement(idsArray, i);
-        ids[i] = env->GetStringUTFChars(str, NULL);
-        strings[i] = (jstring)env->NewGlobalRef(str);
-        env->DeleteLocalRef(str);
+        jstring s = (jstring)env->GetObjectArrayElement(idsArray, i);
+        ids[i] = env->GetStringUTFChars(s, NULL);
+        strings[i] = (jstring)env->NewGlobalRef(s);
+        env->DeleteLocalRef(s);
     }
     jboolean *unlockState = env->GetBooleanArrayElements(unlockStateArray, NULL);
     jint *currentSteps = env->GetIntArrayElements(currentStepsArray, NULL);
@@ -589,17 +589,17 @@ void WarGameService_SaveSnapshot(const char *const name, const char *const descr
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring nameStr = env->NewStringUTF(name);
-    jstring descriptionStr = env->NewStringUTF(description);
-    jbyteArray array = env->NewByteArray(dataLength);
-    env->SetByteArrayRegion(array, 0, dataLength, (const jbyte *)data);
-    env->CallVoidMethod(s_warGameService, s_saveSnapshot, nameStr, descriptionStr, array, (jlong)playedMS);
+    jstring nameString = env->NewStringUTF(name);
+    jstring descriptionString = env->NewStringUTF(description);
+    jbyteArray buffer = env->NewByteArray(dataLength);
+    env->SetByteArrayRegion(buffer, 0, dataLength, (const jbyte *)data);
+    env->CallVoidMethod(s_warGameService, s_saveSnapshot, nameString, descriptionString, buffer, (jlong)playedMS);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
-    env->DeleteLocalRef(array);
-    env->DeleteLocalRef(nameStr);
-    env->DeleteLocalRef(descriptionStr);
+    env->DeleteLocalRef(buffer);
+    env->DeleteLocalRef(nameString);
+    env->DeleteLocalRef(descriptionString);
 }
 
 //
@@ -617,11 +617,11 @@ void WarGameService_DeleteSnapshot(const char *const name)
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = env->NewStringUTF(name);
-    env->CallVoidMethod(s_warGameService, s_deleteSnapshot, str);
+    jstring nameString = env->NewStringUTF(name);
+    env->CallVoidMethod(s_warGameService, s_deleteSnapshot, nameString);
     //
     WAR_CHECK_JNI_EXCEPTION(env)
-    env->DeleteLocalRef(str);
+    env->DeleteLocalRef(nameString);
 }
 
 //
@@ -668,19 +668,19 @@ void WarGameService_notifySnapshotCountLoaded(JNIEnv *env, jobject clazz, jint c
 void WarGameService_notifyLeaderboardQuery(JNIEnv *env, jobject clazz, jint queryId, jfloatArray scores,
                                            jobjectArray stringArray)
 {
-    jfloat *scoreValues = env->GetFloatArrayElements(scores, NULL);
-    int count = env->GetArrayLength(stringArray);
-    const char **names = new const char *[count];
-    jstring *strings = new jstring[count];
-    for (int i = 0; i < count; i++)
+    float *myScores = env->GetFloatArrayElements(scores, NULL);
+    int stringCount = env->GetArrayLength(stringArray);
+    const char **names = new const char *[stringCount];
+    jstring *strings = new jstring[stringCount];
+    for (int i = 0; i < stringCount; i++)
     {
-        jstring str = (jstring)env->GetObjectArrayElement(stringArray, i);
-        names[i] = env->GetStringUTFChars(str, NULL);
-        strings[i] = (jstring)env->NewGlobalRef(str);
-        env->DeleteLocalRef(str);
+        jstring s = (jstring)env->GetObjectArrayElement(stringArray, i);
+        names[i] = env->GetStringUTFChars(s, NULL);
+        strings[i] = (jstring)env->NewGlobalRef(s);
+        env->DeleteLocalRef(s);
     }
-    AND_OnLeaderboardQuery(queryId, count, scoreValues, names);
-    for (int i = 0; i < count; i++)
+    AND_OnLeaderboardQuery(queryId, stringCount, myScores, names);
+    for (int i = 0; i < stringCount; i++)
     {
         env->ReleaseStringUTFChars(strings[i], names[i]);
         env->DeleteGlobalRef(strings[i]);
@@ -705,13 +705,13 @@ void WarGameService_SaveScreenshot(const unsigned char *const screenshot, int sc
 {
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jbyteArray array = env->NewByteArray(screenshotLength);
-    env->SetByteArrayRegion(array, 0, screenshotLength, (const jbyte *)screenshot);
-    env->CallVoidMethod(s_warGameService, s_saveScreenshot, array);
+    jbyteArray ssBuffer = env->NewByteArray(screenshotLength);
+    env->SetByteArrayRegion(ssBuffer, 0, screenshotLength, (const jbyte *)screenshot);
+    env->CallVoidMethod(s_warGameService, s_saveScreenshot, ssBuffer);
     //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
-    env->DeleteLocalRef(array);
+    env->DeleteLocalRef(ssBuffer);
 }
 
 //

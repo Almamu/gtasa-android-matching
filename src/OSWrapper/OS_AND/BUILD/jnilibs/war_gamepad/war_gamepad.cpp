@@ -20,15 +20,15 @@ jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject
 void WarGamepadInit(JNIEnv *env)
 {
     __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "JNI Init");
-    jclass cls = env->FindClass("com/wardrumstudios/utils/WarGamepad");
+    jclass WarGamepad_class = env->FindClass("com/wardrumstudios/utils/WarGamepad");
     JNINativeMethod methods[] = {
         {"processTouchpadAsPointer", "(Landroid/view/ViewParent;Z)Z", (void *)WarGamepad_ProcessTouchpadAsPointer},
     };
-    env->RegisterNatives(cls, methods, 1);
-    s_getGamepadType = env->GetMethodID(cls, "GetGamepadType", "(I)I");
-    s_getGamepadButtons = env->GetMethodID(cls, "GetGamepadButtons", "(I)I");
-    s_getGamepadAxis = env->GetMethodID(cls, "GetGamepadAxis", "(II)F");
-    s_getGamepadTrack = env->GetMethodID(cls, "GetGamepadTrack", "(III)I");
+    env->RegisterNatives(WarGamepad_class, methods, 1);
+    s_getGamepadType = env->GetMethodID(WarGamepad_class, "GetGamepadType", "(I)I");
+    s_getGamepadButtons = env->GetMethodID(WarGamepad_class, "GetGamepadButtons", "(I)I");
+    s_getGamepadAxis = env->GetMethodID(WarGamepad_class, "GetGamepadAxis", "(II)F");
+    s_getGamepadTrack = env->GetMethodID(WarGamepad_class, "GetGamepadTrack", "(III)I");
     __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "JNI Done Init");
 }
 
@@ -63,8 +63,8 @@ jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject
     jclass viewRootClass = env->FindClass("android/view/ViewRoot");
     if (viewRootClass)
     {
-        jmethodID setProcessPositionEvents = env->GetMethodID(viewRootClass, "setProcessPositionEvents", "(Z)V");
-        if (!setProcessPositionEvents)
+        jmethodID viewRootClassProcessTouchpad = env->GetMethodID(viewRootClass, "setProcessPositionEvents", "(Z)V");
+        if (!viewRootClassProcessTouchpad)
         {
             if (env->ExceptionCheck())
             {
@@ -75,7 +75,7 @@ jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject
             }
             return false;
         }
-        env->CallVoidMethod(viewRoot, setProcessPositionEvents, processTouchpad);
+        env->CallVoidMethod(viewRoot, viewRootClassProcessTouchpad, processTouchpad);
         if (env->ExceptionCheck())
         {
             __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "%s - setProcessPositionEvents() threw exception!",

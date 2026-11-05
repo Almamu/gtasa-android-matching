@@ -43,6 +43,10 @@ void AsyncFileUnlock()
     OS_MutexRelease(fileMutex);
 }
 
+// A file OS_FileOpen opened: read through NVIDIA's NvFile (from the APK or the file system), written through stdio.
+// An async read (fileAsync, OSFAT_ReadAsync) only records its destination (readBuffer, numReadBytes); AND_FileUpdate
+// reads it in chunks each frame, and AsyncFlush reads what's left at once. subOffset and subLength make the file a
+// window into itself (OS_FileSubHandle; subLength -1: the whole file)
 struct AndroidFile
 {
     NvFile *readFileHandle;
@@ -105,6 +109,7 @@ struct AndroidFile
         nextAsyncFile = NULL;
         AsyncFileUnlock();
     }
+    // Reads up to numBytes of the pending async read; true once it's done (or there was none)
     bool UpdateRead(int numBytes)
     {
         AsyncFileLock();
@@ -176,6 +181,8 @@ AndroidFile *AndroidFile::firstAsyncFile;
 // the original's call has line 0) make the inline cost 225, so NVEventAppMain calls this rather than inlining it.
 // Columns: `curFile && deltaTime > 0` (203:14), the loop at 213:3; its next-file load is at 213:19 in the original, ours
 // at the member name (the original's loop text isn't known, but the code matches).
+// Each frame: every async file reads up to 768 KB per second of deltaTime (at least 0.1 s' worth), times
+// MaxAsyncReadMultiply
 void AND_FileUpdate(double deltaTime)
 {
     AsyncFileLock();
@@ -217,6 +224,8 @@ bool OS_FileFromApk(OSFile *intoFile)
 // DWARF, as here.
 OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access)
 {
+    // User files and anything written live under the storage root (StorageRootBuffer); the rest is read from BasePath,
+    // through NvFOpen (the APK's assets, or an absolute path)
     const bool useStorage = area == OSFDA_User || access == OSFAT_Write || access == OSFAT_ReadWrite;
     AndroidFile *file = new AndroidFile;
     if (!strncmp(filename, ".\\", 2))
@@ -274,13 +283,14 @@ OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filen
         break;
     }
     free(newPath);
+    // Not found: look in the zip archives (ZIP_AddStorage)
     if (!useStorage && !file->readFileHandle)
     {
         OSFile zipFile = ZIPFile::OpenFromStorage(filename, access);
         if (zipFile)
         {
             *intoFile = zipFile;
-            return OSFE_NoError;
+            return OSFE_NoError;  // original bug: file leaks
         }
     }
     if (access == OSFAT_ReadAsync && file->readFileHandle && !NvFIsApkFile(file->readFileHandle))
@@ -364,29 +374,29 @@ OSFileError OS_FileWrite(OSFile file, const void *buffer, int numBytes)
 OSFileError OS_FileDelete(OSFileDataArea area, const char *filename)
 {
     bool ret = AND_FileDelete(filename);
-    return OSFE_NoError;
+    return OSFE_NoError;  // whatever ret says
 }
 
 int OS_FileSize(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (aFile->writeFileHandle)
+    AndroidFile *tFile = (AndroidFile *)file;
+    if (tFile->writeFileHandle)
     {
-        if (aFile->justCreated)
+        if (tFile->justCreated)
             return 0;
-        int curPos = ftell(aFile->writeFileHandle);
-        fseek(aFile->writeFileHandle, 0, SEEK_END);
-        int size = ftell(aFile->writeFileHandle);
-        fseek(aFile->writeFileHandle, curPos, SEEK_SET);
+        int curPos = ftell(tFile->writeFileHandle);
+        fseek(tFile->writeFileHandle, 0, SEEK_END);
+        int size = ftell(tFile->writeFileHandle);
+        fseek(tFile->writeFileHandle, curPos, SEEK_SET);
         return size;
     }
-    if (!aFile->readFileHandle)
+    if (!tFile->readFileHandle)
         return -1;
-    if (aFile->fileAsync)
-        return aFile->SizeAsync();
-    if (aFile->subLength >= 0)
-        return aFile->subLength;
-    return NvFSize(aFile->readFileHandle);
+    if (tFile->fileAsync)
+        return tFile->SizeAsync();
+    if (tFile->subLength >= 0)
+        return tFile->subLength;
+    return NvFSize(tFile->readFileHandle);
 }
 
 OSFileError OS_FileSetPosition(OSFile file, int position)
@@ -412,12 +422,12 @@ OSFileError OS_FileSetPosition(OSFile file, int position)
 
 int OS_FileGetPosition(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (aFile->writeFileHandle)
-        return ftell(aFile->writeFileHandle);
-    int pos = NvFTell(aFile->readFileHandle);
-    if (aFile->subLength >= 0)
-        pos -= aFile->subOffset;
+    AndroidFile *tFile = (AndroidFile *)file;
+    if (tFile->writeFileHandle)
+        return ftell(tFile->writeFileHandle);
+    int pos = NvFTell(tFile->readFileHandle);
+    if (tFile->subLength >= 0)
+        pos -= tFile->subOffset;
     return pos;
 }
 
@@ -449,24 +459,24 @@ void OS_FileSetNoBackup(const char *filename)
 
 OSDate OS_FileGetDate(OSFileDataArea area, const char *filename)
 {
-    struct stat st;
-    int ret;
-    char *path = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
+    struct stat attrib;
+    int err;
+    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
     if (area == OSFDA_User)
     {
-        sprintf(path, "%s/%s", StorageRootBuffer, BasePath);
-        strcat(path, filename);
-        ret = stat(path, &st);
-        free(path);
+        sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
+        strcat(newPath, filename);
+        err = stat(newPath, &attrib);
+        free(newPath);
     }
     else
     {
-        strcpy(path, BasePath);
-        strcat(path, filename);
-        ret = stat(path, &st);
+        strcpy(newPath, BasePath);
+        strcat(newPath, filename);
+        err = stat(newPath, &attrib);  // original bug: newPath leaks
     }
-    if (ret == 0)
-        return st.st_mtime;
+    if (err == 0)
+        return attrib.st_mtime;
     return 0;
 }
 
@@ -475,6 +485,8 @@ bool OS_FileCreateDirectory(OSFileDataArea area, const char *filepath)
     return false;
 }
 
+// The names of the files in the user storage directory, but for hidden ones and fs_*: a NULL-terminated array of up to
+// 256 (unchecked) and the names after it, in one malloc'd block of 64 KB plus the array
 const char **OS_FileListUserFiles()
 {
     char newPath[512];

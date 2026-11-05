@@ -15,6 +15,8 @@
 pthread_key_t ANDThreadStorageKey;
 bool ANDThread_Initted;
 
+// Each thread's slot in ANDThreadStorageKey: the function it runs (NULL on the main thread: AND_ThreadOnMain) with its
+// argument, and the value OS_ThreadSetValue keeps
 struct ANDThreadData
 {
     unsigned int (*func)(void *);
@@ -43,11 +45,11 @@ void AND_ThreadInitialize()
     if (ANDThread_Initted)
         return;
     pthread_key_create(&ANDThreadStorageKey, ANDThreadData::Destroy);
-    ANDThreadData *mainData = (ANDThreadData *)malloc(sizeof(ANDThreadData));
-    mainData->func = NULL;
-    mainData->functionData = NULL;
-    mainData->tlsData = NULL;
-    pthread_setspecific(ANDThreadStorageKey, mainData);
+    ANDThreadData *mainThreadTLS = (ANDThreadData *)malloc(sizeof(ANDThreadData));
+    mainThreadTLS->func = NULL;
+    mainThreadTLS->functionData = NULL;
+    mainThreadTLS->tlsData = NULL;
+    pthread_setspecific(ANDThreadStorageKey, mainThreadTLS);
     ANDThread_Initted = true;
 }
 
@@ -56,6 +58,8 @@ void AND_ThreadCleanup()
     pthread_key_delete(ANDThreadStorageKey);
 }
 
+// Pins the calling thread to the cpuNo-th CPU of its affinity mask, starting again from CPU 0 at the first CPU not in
+// the mask; a single-CPU mask is left alone
 void AND_CurrentThreadAffinityMask(const char *name, int cpuNo)
 {
     pid_t pid = gettid();
@@ -141,22 +145,22 @@ OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, un
     pthread_attr_setschedparam(&thread->threadAttr, &schedParam);
     int ret = NVThreadSpawnJNIThread(&thread->threadHandle, &thread->threadAttr, thread->name, ANDRunThread, thread);
     pthread_setschedparam(thread->threadHandle, SCHED_OTHER, &schedParam);
-    pthread_setname_np(thread->threadHandle, threadName);
+    pthread_setname_np(thread->threadHandle, threadName);  // threadName, not thread->name: NULL if the caller gave none
     return thread;
 }
 
 void OS_ThreadSetValue(void *withValue)
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    if (data)
-        data->tlsData = withValue;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (threadData)
+        threadData->tlsData = withValue;
 }
 
 void *OS_ThreadGetValue()
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    if (data)
-        return data->tlsData;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (threadData)
+        return threadData->tlsData;
     return NULL;
 }
 
@@ -192,7 +196,10 @@ struct ANDMutex
     {
         pthread_mutexattr_init(&attr);
         pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-        pthread_mutex_init(&mutex, &attr);
+        {
+            // The DWARF has ret in a block of its own (a checking macro's, perhaps)
+            int ret = pthread_mutex_init(&mutex, &attr);
+        }
     }
     ~ANDMutex()
     {
@@ -227,31 +234,32 @@ void OS_MutexRelease(OSMutex fromMutex)
 
 bool AND_ThreadOnMain()
 {
-    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
-    return data->func == NULL;
+    ANDThreadData *threadData = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    return threadData->func == NULL;
 }
 
 OSSemaphore OS_SemaphoreCreate()
 {
-    sem_t *sem = (sem_t *)malloc(sizeof(sem_t));
-    *sem = sem_t();
-    sem_init(sem, 0, 0);
-    return sem;
+    sem_t *newSem = (sem_t *)malloc(sizeof(sem_t));
+    *newSem = sem_t();
+    int ret = sem_init(newSem, 0, 0);
+    return newSem;
 }
 
 void OS_SemaphoreDelete(OSSemaphore toDelete)
 {
-    sem_destroy((sem_t *)toDelete);
+    sem_t *sem = (sem_t *)toDelete;
+    sem_destroy(sem);
 }
 
 void OS_SemaphorePost(OSSemaphore onSem)
 {
-    sem_post((sem_t *)onSem);
+    int ret = sem_post((sem_t *)onSem);
 }
 
 void OS_SemaphoreWait(OSSemaphore forSem)
 {
-    sem_wait((sem_t *)forSem);
+    int ret = sem_wait((sem_t *)forSem);
 }
 
 bool OS_SemaphoreTryWait(OSSemaphore forSem)
@@ -264,7 +272,7 @@ bool OS_SemaphoreTryWait(OSSemaphore forSem)
 
 int OS_SemaphoreGet(OSSemaphore fromSem)
 {
-    int value = 0;
-    sem_getvalue((sem_t *)fromSem, &value);
-    return value;
+    int val = 0;
+    int ret = sem_getvalue((sem_t *)fromSem, &val);
+    return val;
 }
