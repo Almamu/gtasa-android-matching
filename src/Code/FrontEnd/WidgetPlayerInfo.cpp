@@ -168,7 +168,7 @@ void CWidgetPlayerInfo::Draw()
 
         CFont::SetBackground(false, false);
         CFont::SetProportional(false);
-        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 3 : 5);
+        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? FO_FONT_STYLE_HEADING : FO_FONT_STYLE_HEADING_JAPAN);
         CFont::SetOrientation(FO_RIGHT);
         CFont::SetRightJustifyWrap(0.0f);
         CFont::SetEdge(1);
@@ -186,7 +186,7 @@ void CWidgetPlayerInfo::Draw()
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_RIGHT);
         CFont::SetRightJustifyWrap(0.0f);
-        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 3 : 5);
+        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? FO_FONT_STYLE_HEADING : FO_FONT_STYLE_HEADING_JAPAN);
         CFont::SetDropShadowPosition(0);
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
         CFont::SetEdge(1);
@@ -314,7 +314,8 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
          pPlayerPed->GetWeapon()->m_eWeaponType < WEAPONTYPE_GRENADE) ||
         pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_PARACHUTE ||
         CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->GetWeaponFireType() == FIRETYPE_USE ||
-        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->m_nWeaponSlot < 2)
+        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->m_nWeaponSlot <
+            WEAPONSLOT_TYPE_HANDGUN)
         return;
 
     int32 nClipSize =
@@ -340,7 +341,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
     CFont::SetOrientation(FO_CENTRE);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 1 : 6);
+    CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? FO_FONT_STYLE_STANDARD : FO_FONT_STYLE_STANDARD_JAPAN);
     CFont::SetEdge(1);
     CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_LIGHTBLUE, fWeaponAlpha));
     CFont::SetDropColor(CRGBA(0, 0, 0, fWeaponAlpha));
@@ -431,7 +432,7 @@ void CWidgetPlayerInfo::DrawWanted()
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_RIGHT);
         CFont::SetProportional(true);
-        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 0 : 4);
+        CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? FO_FONT_STYLE_BANK : FO_FONT_STYLE_JAPAN_BANK);
 
         char TempString[20];
         GxtChar GxtTempString[20];
