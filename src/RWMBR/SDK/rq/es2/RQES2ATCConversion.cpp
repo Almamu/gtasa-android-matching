@@ -114,6 +114,7 @@ void *ATCConvertFromDXT1A(int width, int height, void *imgData)
     {
         destData[i].color = srcData[i];
 
+        // DXT1 blocks with color0 > color1 have four colours and are opaque; the others three and transparent black
         if (destData[i].color.color0 > destData[i].color.color1)
         {
             destData[i].alpha.b_a = 0xff;

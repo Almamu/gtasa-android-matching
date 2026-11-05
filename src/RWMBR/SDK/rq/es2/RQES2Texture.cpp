@@ -52,6 +52,7 @@ protected:
     virtual void DeleteResource(GLuint id) { glDeleteTextures(1, &id); }
 };
 
+// A pool of freed GL objects for reuse: an exact size match first, else one at most half as big again
 GLuint ES2ResourceContainer::GetResource(unsigned int size)
 {
     for (unsigned int i = 0; i < availableResources.n(); i++)
@@ -77,6 +78,7 @@ GLuint ES2ResourceContainer::GetResource(unsigned int size)
     return 0;
 }
 
+// Resources of a quarter of the pool or more aren't kept; to make room, random ones are evicted
 void ES2ResourceContainer::PutResource(GLuint id, unsigned int size)
 {
     if (size >= maxUnusedSize / 4)
@@ -168,10 +170,14 @@ public:
     virtual void UploadMip(unsigned int mipLevel, const void *data)
     {
         unsigned int mipsize = GetMipSize(mipLevel);
+        // The pixels go into the queue when they fit; else the queue gets the caller's pointer and is flushed, so
+        // the render thread has read them before this returns. The data size word (0 for a pointer) tells
+        // rqTextureMip which
         if (renderQueue->HasFree(mipsize + 64))
         {
             renderQueue->QueueCommand(rqTextureMip);
             {
+                // the original's type (the DWARF's), though this is a texture
                 const ES2Shader *send = (const ES2Shader *)this;
                 renderQueue->QueueData(&send, sizeof(send));
             }
@@ -299,6 +305,7 @@ void RQ_Command_rqInitTexture(char *&qData)
     tex->texID = es2TexPool.GetResource(RQTexture::GetTextureSize(tex->GetWidth(), tex->GetHeight(), tex->GetFormat()));
     if (!tex->texID)
         glGenTextures(1, &tex->texID);
+    // Unit 5 is a scratch unit for uploads and parameter changes, away from the 3 units draws use
     ES2Texture::BindTexture(tex->texID, 5, true);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -401,18 +408,18 @@ ES2TexFormatInfo formatTable[19] = {
     {TF_RGBA_4444, false, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4},
     {TF_L_8, false, GL_LUMINANCE, GL_UNSIGNED_BYTE},
     {TF_LA_88, false, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE},
-    {TF_DXT1, true, GL_RGB, 0x83f0},
-    {TF_DXT1A, true, GL_RGBA, 0x83f1},
-    {TF_DXT3, true, GL_RGBA, 0x83f2},
-    {TF_DXT5, true, GL_RGBA, 0x83f3},
-    {TF_ATC_NoAlpha, true, GL_RGB, 0x8c92},
-    {TF_ATC_InterpAlpha, true, GL_RGBA, 0x87ee},
-    {TF_ATC_ExplicitAlpha, true, GL_RGBA, 0x8c93},
-    {TF_PVR_2BPP_RGB, true, GL_RGB, 0x8c01},
-    {TF_PVR_2BPP_RGBA, true, GL_RGBA, 0x8c03},
-    {TF_PVR_4BPP_RGB, true, GL_RGB, 0x8c00},
-    {TF_PVR_4BPP_RGBA, true, GL_RGBA, 0x8c02},
-    {TF_ETC1, true, GL_RGB, 0x8d64},
+    {TF_DXT1, true, GL_RGB, GL_COMPRESSED_RGB_S3TC_DXT1_EXT},
+    {TF_DXT1A, true, GL_RGBA, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT},
+    {TF_DXT3, true, GL_RGBA, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT},
+    {TF_DXT5, true, GL_RGBA, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT},
+    {TF_ATC_NoAlpha, true, GL_RGB, GL_ATC_RGB_AMD},
+    {TF_ATC_InterpAlpha, true, GL_RGBA, GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD},
+    {TF_ATC_ExplicitAlpha, true, GL_RGBA, GL_ATC_RGBA_EXPLICIT_ALPHA_AMD},
+    {TF_PVR_2BPP_RGB, true, GL_RGB, GL_COMPRESSED_RGB_PVRTC_2BPPV1_IMG},
+    {TF_PVR_2BPP_RGBA, true, GL_RGBA, GL_COMPRESSED_RGBA_PVRTC_2BPPV1_IMG},
+    {TF_PVR_4BPP_RGB, true, GL_RGB, GL_COMPRESSED_RGB_PVRTC_4BPPV1_IMG},
+    {TF_PVR_4BPP_RGBA, true, GL_RGBA, GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG},
+    {TF_ETC1, true, GL_RGB, GL_ETC1_RGB8_OES},
 };
 
 void RQ_Command_rqTextureMip(char *&qData)
@@ -433,26 +440,28 @@ void RQ_Command_rqTextureMip(char *&qData)
     ES2TexFormatInfo info = formatTable[tex->GetFormat()];
     if (info.isCompressed)
     {
+        // DXT data is converted in place to ATC on GPUs with ATC (DXT1A to a new block with explicit alpha, twice
+        // the size); with neither, wrapped_glCompressedTexImage2D converts it to a format the GPU has
         if (RQHasCap(RQC_ATC))
         {
             switch (tex->GetFormat())
             {
             case TF_DXT1:
                 ATCConvertFromDXT1(physX, physY, (void *)imgData);
-                info.type = 0x8c92;
+                info.type = GL_ATC_RGB_AMD;
                 break;
             case TF_DXT1A:
                 imgData = ATCConvertFromDXT1A(physX, physY, (void *)imgData);
                 size *= 2;
-                info.type = 0x8c93;
+                info.type = GL_ATC_RGBA_EXPLICIT_ALPHA_AMD;
                 break;
             case TF_DXT3:
                 ATCConvertFromDXT3(physX, physY, (void *)imgData);
-                info.type = 0x8c93;
+                info.type = GL_ATC_RGBA_EXPLICIT_ALPHA_AMD;
                 break;
             case TF_DXT5:
                 ATCConvertFromDXT5(physX, physY, (void *)imgData);
-                info.type = 0x87ee;
+                info.type = GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD;
                 break;
             default:
                 break;
@@ -462,7 +471,8 @@ void RQ_Command_rqTextureMip(char *&qData)
             wrapped_glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, size, imgData);
         else
         {
-            if (info.type == 0x8c02)
+            // the size of PVRTC 4bpp RGBA's mips is recomputed (8x8 at least) rather than taken from the queue
+            if (info.type == GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG)
             {
                 int newSize = (RQMax((int)physX, 8) * RQMax((int)physY, 8) * 4 + 7) / 8;
                 size = newSize;
@@ -554,6 +564,7 @@ void RQRenderTarget::Select(RQRenderTarget *toSelect, bool force)
             renderQueue->QueueData(&send, sizeof(send));
         }
         renderQueue->ApplyQueued();
+        // culling is turned off while a square target is selected, back on otherwise
         if (toSelect && toSelect->GetWidth() == toSelect->GetHeight())
         {
             renderQueue->QueueCommand(rqDisableCull);
@@ -617,9 +628,9 @@ void RQ_Command_rqTargetCreate(char *&qData)
                 break;
             case TDT_HighAcc:
                 if (RQHasCap(RQC_NonLinearZ))
-                    glRenderbufferStorage(GL_RENDERBUFFER, 0x8e2c, width, height);
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16_NONLINEAR_NV, width, height);
                 else if (RQHasCap(RQC_Depth24))
-                    glRenderbufferStorage(GL_RENDERBUFFER, 0x81a6, width, height);
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24_OES, width, height);
                 else
                     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
                 break;
@@ -633,7 +644,7 @@ void RQ_Command_rqTargetCreate(char *&qData)
     if (target->GetColorType() == TCT_RGB_565 || !RQHasCap(RQC_RenderRGBA8))
         glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB565, width, height);
     else
-        glRenderbufferStorage(GL_RENDERBUFFER, 0x8058, width, height);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8_OES, width, height);
     glGenFramebuffers(1, &target->frameBuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, target->colorBuffer);
@@ -701,6 +712,7 @@ void RQ_Command_rqTargetScissor(char *&qData)
     int y = RQ_PopFromQueue<int>(qData);
     unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
     unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
+    // An empty rectangle turns the scissor test off; y counts from the top, GL's from the bottom
     if (x + y + width + height == 0)
     {
         glDisable(GL_SCISSOR_TEST);

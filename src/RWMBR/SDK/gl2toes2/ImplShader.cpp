@@ -291,6 +291,7 @@ void EmuShader::Select(bool isNewSelection)
         mat->dirty = false;
     }
 
+    // the texture matrix goes in the NormalMatrix uniform, which the vertex shader applies to the texture coordinates
     if (programFlags & SHADERFLAG_TEXMATRIX)
     {
         mat = GetCurrentTextureMatrix();
@@ -351,6 +352,7 @@ void EmuShader::Select(bool isNewSelection)
 
     if (programFlags & SHADERFLAG_LIGHTING)
     {
+        // a missing light's colour (black) and direction (+z)
         static const RQVector zero(0.0f, 0.0f, 0.0f, 1.0f);
         static const RQVector one(0.0f, 0.0f, 1.0f, 1.0f);
 
