@@ -75,16 +75,16 @@ CWidget::CWidget(const char *pszSprite, const WidgetPosition &WidgetPos, unsigne
 
 CWidget::~CWidget()
 {
-    for (int ndx = 0; ndx < 4; ndx++)
+    for (int ndxTouch = 0; ndxTouch < 4; ndxTouch++)
     {
-        if (m_pInitialTouchWidget[ndx] == this)
-            m_pInitialTouchWidget[ndx] = NULL;
+        if (m_pInitialTouchWidget[ndxTouch] == this)
+            m_pInitialTouchWidget[ndxTouch] = NULL;
 
-        if (m_pReleasedWidget[ndx] == this)
-            m_pReleasedWidget[ndx] = NULL;
+        if (m_pReleasedWidget[ndxTouch] == this)
+            m_pReleasedWidget[ndxTouch] = NULL;
 
-        if (m_pSwipedWidget[ndx] == this)
-            m_pSwipedWidget[ndx] = NULL;
+        if (m_pSwipedWidget[ndxTouch] == this)
+            m_pSwipedWidget[ndxTouch] = NULL;
     }
 
     if (m_pPinchZoomWidget == this)
@@ -100,8 +100,8 @@ CWidget::~CWidget()
 void CWidget::Update()
 {
     if (m_bTaphold && GetInitialTouchWidget(m_nTouchIndex) == this &&
-        CMaths::Abs(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) < 10.0f &&
-        CMaths::Abs(CTouchInterface::GetTouchPosition(m_nTouchIndex).y - m_vecTouchAnchor[m_nTouchIndex].y) < 10.0f)
+        fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) < 10.0f &&
+        fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).y - m_vecTouchAnchor[m_nTouchIndex].y) < 10.0f)
     {
         m_fTapHoldTime += m_fElapsedTime;
     }
@@ -502,9 +502,9 @@ void CWidget::ClearTapHistory()
 void CWidget::ManageAlpha()
 {
     if (m_bEnabled)
-        m_Color.alpha = CMaths::Min(m_Color.alpha + m_fFadeRate * m_fElapsedTime, 255.0f);
+        m_Color.alpha = CMaths::Min(m_Color.alpha + m_fElapsedTime * m_fFadeRate, 255.0f);
     else
-        m_Color.alpha = CMaths::Max(m_Color.alpha - m_fFadeRate * m_fElapsedTime, 0.0f);
+        m_Color.alpha = CMaths::Max(m_Color.alpha - m_fElapsedTime * m_fFadeRate, 0.0f);
 }
 
 void CWidget::UpdateTiming()
