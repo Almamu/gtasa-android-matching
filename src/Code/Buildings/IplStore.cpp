@@ -773,7 +773,7 @@ void CIplStore::EnsureIplsAreInMemory(const CVector &posn)
             if (pIplDef->bb.DoesIntersect(CVector2D(posn), -190.0f) && !CStreaming::HasModelLoaded(i + RESOURCE_ID_IPL))
             {
                 CStreaming::RequestIpl(i, STREAMING_KEEP_IN_MEMORY | STREAMING_PRIORITY_REQUEST);
-                if (TheCamera.GetScreenFadeStatus() == 0)
+                if (TheCamera.GetScreenFadeStatus() == CLEAR_SCREEN)
                     FrontEndMenuManager.MessageScreen((char *)"LOADCOL", false, false);
                 CTimer::Suspend();
                 CStreaming::LoadAllRequestedModels(true);

@@ -32,6 +32,14 @@ enum CarZoomLevel
     ZOOM_FIVE,
 };
 
+// CCamera::GetScreenFadeStatus's results: the DWARF's anonymous enum (camera.h:53)
+enum
+{
+    CLEAR_SCREEN,
+    IN_MIDDLE_OF_FADING,
+    DARK_SCREEN,
+};
+
 class CCamPathSplines
 {
 public:
