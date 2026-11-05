@@ -27,7 +27,7 @@ void CWidgetTapMeter::Update()
 
     // the success band (levels 0 up to m_fSuccessLevelMax) widens from 0.1 to 0.3 with the player's muscle (float
     // stat 23, 50-1000)
-    float fMuscle = CMaths::Min(CMaths::Max((CStats::GetStatValue(23) - 50.0f) / 950.0f, 0.0f), 1.0f);
+    float fMuscle = CMaths::Min(CMaths::Max((CStats::GetStatValue(BODY_MUSCLE) - 50.0f) / 950.0f, 0.0f), 1.0f);
     m_fSuccessLevelMax = fMuscle * (0.3f - 0.1f) + 0.1f;
 
     switch (m_nState)

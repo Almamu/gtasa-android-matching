@@ -4217,7 +4217,7 @@ void MobileMenu::InitForPause()
     if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
         bool bCanUseRadarTap = true;
-        if (CEntryExitManager::GetEnterState() == 1 || CEntryExitManager::GetEnterState() == 2)
+        if (CEntryExitManager::GetEnterState() == EE_ENTERING || CEntryExitManager::GetEnterState() == EE_CAMERA_FADE)
             bCanUseRadarTap = false;
         bool bEnteredThroughMapClick = pWidgetRadar->GetTapHoldTime() > 0.66f;
         if (bCanUseRadarTap && bEnteredThroughMapClick)

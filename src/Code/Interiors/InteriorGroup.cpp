@@ -969,7 +969,7 @@ void InteriorGroup_c::ReferenceAnims()
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
     if (pAnimBlock->m_loaded != true)
     {
-        CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
     }
     else
     {

@@ -32,11 +32,7 @@ enum
     STRINFO_LOADING_LARGEFILE,
 };
 // old names, kept while users move to the DWARF's (remove once none is left)
-#define STREAMING_NOTLOADED STRINFO_NOTLOADED
 #define STREAMING_LOADED STRINFO_LOADED
-#define STREAMING_INCHANNEL STRINFO_LOADREQUESTED
-#define STREAMING_READING STRINFO_LOADING
-#define STREAMING_BIGFILE STRINFO_LOADING_LARGEFILE
 
 // CStreamingInfo::m_flags (an anonymous enum, streaming.h:107)
 enum

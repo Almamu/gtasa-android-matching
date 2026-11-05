@@ -624,7 +624,7 @@ void CTaskSimpleHoldEntity::StartAnim(CPed *pPed)
             int32 index = pAnimBlock - CAnimManager::ms_aAnimBlocks;
             if (!pAnimBlock->m_loaded)
             {
-                CStreaming::RequestAnimations(index, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestAnimations(index, STRFLAG_FORCE_LOAD);
                 return;
             }
             CAnimManager::AddAnimBlockRef(index);
@@ -998,7 +998,7 @@ CTask *CTaskComplexGoPickUpEntity::ControlSubTask(CPed *pPed)
             m_bAnimsReferenced = true;
         }
         else
-            CStreaming::RequestAnimations(index, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestAnimations(index, STRFLAG_FORCE_LOAD);
     }
 
     if (m_pSubTask)

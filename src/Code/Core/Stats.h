@@ -330,9 +330,96 @@ enum
     MAX_INT_FLOAT_STATS,
 };
 
-// float stat indices: names ours, not the original's (unconfirmed), as clothes.cpp and ClothesBuilder.cpp use them
-#define STAT_FAT 21
-#define STAT_MUSCLE 23
+// The stats screen's computed lines, from the DWARF: an anonymous enum in the original's Stats.h (line 476). They
+// reuse the integer stats' indices from 320 (ConstructStatLine builds each of them from other values).
+enum
+{
+    PLAYING_TIME = 320,
+    NOT_USED_BLANK_1,
+    NUMBER_TAGS,
+    LEAST_FAVORITE_GANG,
+    GANG_MEMBERS_WASTED,
+    CRIMINALS_WASTED,
+    MOST_FAVORITE_RADIO_STATION,
+    LEAST_FAVORITE_RADIO_STATION,
+    CURRENT_WEAPON_SKILL,
+    WEAPON_SKILLS,
+    PILOT_RANKING,
+    STRONGEST_GANG_1,
+    STRONGEST_GANG_2,
+    STRONGEST_GANG_3,
+    MONEY_LOST_GAMBLING,
+    HEALTH,
+    GANG_MEMBER_COUNT,
+    TERRITORY_UNDER_CONTROL,
+    MAX_BLANK_STATS,
+};
+
+// StatReactionValue's indices (AR_STATS.DAT's rows), from the DWARF: an anonymous enum in the original's Stats.h
+// (line 513). Note STAT_TIMELIMIT_M4_SKILL and STAT_TIMELIMIT_AK47_SKILL: the other way round from the skills.
+enum
+{
+    STAT_INC_CYCLE_STAMINA,
+    STAT_INC_SWIM_STAMINA,
+    STAT_INC_SPRINT_STAMINA,
+    STAT_INC_RUNNING,
+    STAT_INC_DRIVING_SKILL,
+    STAT_INC_FLYING_SKILL,
+    STAT_INC_CYCLE_SKILL,
+    STAT_INC_MOTORBIKE_SKILL,
+    STAT_INC_BOAT_SKILL,
+    STAT_INC_BODY_MUSCLE,
+    STAT_INC_BREATH_UNDERWATER,
+    STAT_INC_MAX_HEALTH,
+    STAT_INC_PISTOL_SKILL,
+    STAT_INC_PISTOL_SILENCED_SKILL,
+    STAT_INC_DESERT_EAGLE_SKILL,
+    STAT_INC_SHOTGUN_SKILL,
+    STAT_INC_SAWNOFF_SHOTGUN_SKILL,
+    STAT_INC_SPAS12_SHOTGUN_SKILL,
+    STAT_INC_MICRO_UZI_SKILL,
+    STAT_INC_MP5_SKILL,
+    STAT_INC_AK47_SKILL,
+    STAT_INC_M4_SKILL,
+    STAT_INC_SNIPERRIFLE_SKILL,
+    STAT_DEC_FAT,
+    STAT_DEC_BODY_MUSCLE,
+    STAT_DEC_MAX_HEALTH,
+    STAT_EXERCISE_RATE_CYCLE,
+    STAT_EXERCISE_RATE_CYCLE_SPRINT,
+    STAT_EXERCISE_RATE_SWIM,
+    STAT_EXERCISE_RATE_SWIM_SPRINT,
+    STAT_EXERCISE_RATE_SPRINT,
+    STAT_EXERCISE_RATE_RUN,
+    STAT_EXERCISE_RATE_FIGHT,
+    STAT_TIMELIMIT_CYCLE_STAMINA,
+    STAT_TIMELIMIT_SWIM_STAMINA,
+    STAT_TIMELIMIT_SPRINT_STAMINA,
+    STAT_TIMELIMIT_RUNNING,
+    STAT_TIMELIMIT_DRIVING_SKILL,
+    STAT_TIMELIMIT_FLYING_SKILL,
+    STAT_TIMELIMIT_CYCLE_SKILL,
+    STAT_TIMELIMIT_MOTORBIKE_SKILL,
+    STAT_TIMELIMIT_BOAT_SKILL,
+    STAT_TIMELIMIT_FAT_ADJUST,
+    STAT_TIMELIMIT_FAT_ADJUST_STRENUOUS,
+    STAT_TIMELIMIT_BREATH_UNDERWATER,
+    STAT_TIMELIMIT_MAX_HEALTH,
+    STAT_TIMELIMIT_PISTOL_SKILL,
+    STAT_TIMELIMIT_PISTOL_SILENCED_SKILL,
+    STAT_TIMELIMIT_DESERT_EAGLE_SKILL,
+    STAT_TIMELIMIT_SHOTGUN_SKILL,
+    STAT_TIMELIMIT_SAWNOFF_SHOTGUN_SKILL,
+    STAT_TIMELIMIT_SPAS12_SHOTGUN_SKILL,
+    STAT_TIMELIMIT_MICRO_UZI_SKILL,
+    STAT_TIMELIMIT_MP5_SKILL,
+    STAT_TIMELIMIT_M4_SKILL,
+    STAT_TIMELIMIT_AK47_SKILL,
+    STAT_TIMELIMIT_SNIPERRIFLE_SKILL,
+    STAT_TIMELIMIT_DEATH_HEALTH,
+    STAT_TIMELIMIT_ADD_TO_HEALTH,
+    MAX_REACTION_STATS,
+};
 
 typedef struct
 {
@@ -350,6 +437,23 @@ typedef struct
     bool8 show;  // 0x3
     bool8 details;  // 0x4
 } sStatStruct;
+
+// sStatStruct's type: how ConstructStatLine and BuildStatLine show the value, from the DWARF: an anonymous enum in
+// the original's Stats.h (line 663)
+enum
+{
+    NUMBER_IS_INT,
+    NUMBER_IS_FLOAT,
+    NUMBER_IS_PERCENT,
+    NUMBER_IS_CASH,
+    NUMBER_IS_DEGREES,
+    NUMBER_IS_WEIGHT,
+    NUMBER_IS_MILES,
+    NUMBER_IS_METERS,
+    NUMBER_IS_FEET,
+    NUMBER_IS_SECONDS,
+    NUMBER_IS_CHART,
+};
 
 enum eStatModAbilities
 {
@@ -379,9 +483,9 @@ public:
     static bool usingSexCheat;
     static bool usingRespectCheat;
     static UInt32 DebugStatValue;
-    static float StatTypesFloat[82];
+    static float StatTypesFloat[MAX_FLOAT_STATS];
     static Int32 StatTypesInt[223];
-    static float StatReactionValue[59];
+    static float StatReactionValue[MAX_REACTION_STATS];
     static UInt32 PedsKilledOfThisType[32];
     static Int32 FavoriteRadioStationList[14];
     static Int32 TimesMissionAttempted[100];
@@ -436,7 +540,7 @@ public:
     static void Init();
     static Int32 ConstructStatLine(Int32 LineID, uint8 CurrentCategory);
     static Int32 ProcessStatDetails(uint16, Int32, Int32);
-    static void BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, int32 Type);
+    static void BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, Int32 Type);
     static GxtChar *FindCriminalRatingString();
     static Int32 FindCriminalRatingNumber();
     static bool Save();

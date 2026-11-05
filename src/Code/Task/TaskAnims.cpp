@@ -715,7 +715,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
             }
         }
         else
-            CStreaming::RequestModel(396, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(396, STRFLAG_FORCE_LOAD);
 
         if (CStreaming::HasModelLoaded(397))
         {
@@ -726,7 +726,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
             }
         }
         else
-            CStreaming::RequestModel(397, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(397, STRFLAG_FORCE_LOAD);
     }
     else
     {
@@ -739,7 +739,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
             }
         }
         else
-            CStreaming::RequestModel(394, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(394, STRFLAG_FORCE_LOAD);
 
         if (CStreaming::HasModelLoaded(395))
         {
@@ -750,7 +750,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
             }
         }
         else
-            CStreaming::RequestModel(395, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(395, STRFLAG_FORCE_LOAD);
     }
 
     if (m_referencedLeft && m_referencedRight)
@@ -767,7 +767,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
             }
         }
         else
-            CStreaming::RequestAnimations(ms_animBlock, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestAnimations(ms_animBlock, STRFLAG_FORCE_LOAD);
     }
 
     if (m_referencedAnims && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL)

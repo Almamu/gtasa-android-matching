@@ -154,14 +154,17 @@ void CWidgetVitalStats::Draw()
             int nWeaponStatIndex = CWeaponInfo::GetSkillStatIndex(CurrentWeaponType);
 
             float fWeaponStatIncrement =
-                CStats::StatReactionValue[nWeaponStatIndex - 23] * CStats::StatReactionValue[nWeaponStatIndex - 57];
+                CStats::StatReactionValue[nWeaponStatIndex - WEAPONTYPE_PISTOL_SKILL + STAT_TIMELIMIT_PISTOL_SKILL] *
+                CStats::StatReactionValue[nWeaponStatIndex - WEAPONTYPE_PISTOL_SKILL + STAT_INC_PISTOL_SKILL];
             float fSkillRatio = CStats::GetStatValue(nWeaponStatIndex);
 
             if (fSkillRatio > 999.0f)
                 fSkillRatio = 1.0f;
             else
             {
-                fSkillRatio += CStats::StatReactionValue[nWeaponStatIndex - 57] * 0.1f;
+                fSkillRatio +=
+                    CStats::StatReactionValue[nWeaponStatIndex - WEAPONTYPE_PISTOL_SKILL + STAT_INC_PISTOL_SKILL] *
+                    0.1f;
                 fSkillRatio = CMaths::Floor(fSkillRatio / fWeaponStatIncrement);
                 fSkillRatio = fWeaponStatIncrement / 1000.0f * fSkillRatio;
             }
