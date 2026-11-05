@@ -47,6 +47,7 @@
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/handy.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Haptics.h"
 #include "../Core/SurfaceTable.h"
 #include "../Effects/fxSystem.h"
@@ -1606,8 +1607,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
         const float VEH_DAMAGE_TEMPACT_IMPLIM = 0.1f;
         float fDamageFwd = DotProduct(m_vecDamageNormal, GetMatrix().GetForward());
 
-        if (GetStatus() == STATUS_PHYSICS && fDamageFwd < -VEH_DAMAGE_TEMPACT_DOTLIM && GetVehicleCreatedBy() != 2 &&
-            fImpulse / m_fMass > VEH_DAMAGE_TEMPACT_IMPLIM)
+        if (GetStatus() == STATUS_PHYSICS && fDamageFwd < -VEH_DAMAGE_TEMPACT_DOTLIM &&
+            GetVehicleCreatedBy() != MISSION_VEHICLE && fImpulse / m_fMass > VEH_DAMAGE_TEMPACT_IMPLIM)
         {
             AutoPilot.TempAction = 19;
             AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
@@ -1875,20 +1876,21 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 {
                     if (pEnt && pEnt->GetIsTypeVehicle())
                     {
-                        if (!(FindPlayerVehicle(-1, false) == this && ((CVehicle *)pEnt)->GetVehicleCreatedBy() == 2))
+                        if (!(FindPlayerVehicle(-1, false) == this &&
+                              ((CVehicle *)pEnt)->GetVehicleCreatedBy() == MISSION_VEHICLE))
                         {
                             if (((CVehicle *)pEnt)->pDriver)
                             {
                                 switch (m_VehicleAudioEntity.GetVehicleTypeForAudio())
                                 {
                                 case 0:
-                                    pDriver->Say(67, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_CAR, 0, 0.66f, false, false, false);
                                     break;
                                 case 1:
-                                    pDriver->Say(66, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_BIKE, 0, 0.66f, false, false, false);
                                     break;
                                 default:
-                                    pDriver->Say(68, 0, 0.66f, false, false, false);
+                                    pDriver->Say(CONTEXT_GLOBAL_CRASH_GENERIC, 0, 0.66f, false, false, false);
                                     break;
                                 }
                             }
@@ -1902,9 +1904,9 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                     if (pPassenger)
                     {
                         if (pEnt->GetIsTypePed())
-                            pPassenger->Say(36, 0, 1.0f, false, false, false);
+                            pPassenger->Say(CONTEXT_GLOBAL_CAR_HIT_PED, 0, 1.0f, false, false, false);
                         else
-                            pPassenger->Say(29, 0, 1.0f, false, false, false);
+                            pPassenger->Say(CONTEXT_GLOBAL_CAR_CRASH, 0, 1.0f, false, false, false);
                     }
                 }
 
@@ -1973,7 +1975,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
             CPed *pPassenger = PickRandomPassenger();
             if (pPassenger)
-                pPassenger->Say(33, 1500, 1.0f, false, false, false);
+                pPassenger->Say(CONTEXT_GLOBAL_CAR_FIRE, 1500, 1.0f, false, false, false);
         }
     }
     else if (GetModelIndex() == 424)  // bfinject
@@ -6380,7 +6382,7 @@ void CAutomobile::PlayCarHorn()
     {
         if (pDriver && AutoPilot.SlowingDownForCar)
         {
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
         }
         m_cHorn = 45;
     }
@@ -6388,7 +6390,7 @@ void CAutomobile::PlayCarHorn()
     {
         if (pDriver)
         {
-            pDriver->Say(22, 0, 1.0f, false, false, false);
+            pDriver->Say(CONTEXT_GLOBAL_BLOCKED, 0, 1.0f, false, false, false);
         }
     }
 }

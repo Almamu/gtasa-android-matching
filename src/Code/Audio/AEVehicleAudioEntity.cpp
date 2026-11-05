@@ -1939,7 +1939,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             break;
         }
 
-        AddAudioEvent(103, 0.0f);  // AUDIO_EVENT_START_ENGINE
+        AddAudioEvent(AUDIO_EVENT_START_ENGINE, 0.0f);
 
         if (bBackwards)
         {
@@ -2660,7 +2660,7 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
         if (NewState == 1)
         {
             if (m_State == AE_SOUND_ENGINE_OFF)
-                AddAudioEvent(103, 0.0f);  // AUDIO_EVENT_START_ENGINE
+                AddAudioEvent(AUDIO_EVENT_START_ENGINE, 0.0f);
             m_State = 1;
             m_fFadeIn = 1.0f;
             m_fFadeOut = 1.0f;
@@ -2671,7 +2671,7 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
         else if (NewState == 2)
         {
             if (m_State == AE_SOUND_ENGINE_OFF)
-                AddAudioEvent(103, 0.0f);  // AUDIO_EVENT_START_ENGINE
+                AddAudioEvent(AUDIO_EVENT_START_ENGINE, 0.0f);
             m_State = 2;
             m_fFadeIn = 1.0f;
             m_fFadeOut = 1.0f;
@@ -7295,7 +7295,7 @@ void CAEVehicleAudioEntity::ProcessNitro(cVehicleParams &vp)
         if (!m_bNitroOnLastFrame)
         {
             // audio event 102: the nitro kicking in
-            AddAudioEvent(102, 0.0f);
+            AddAudioEvent(AUDIO_EVENT_NITRO_IGNITION, 0.0f);
         }
 
         fRatio = vp.ThisAccel / 255.0f;

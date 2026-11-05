@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "PC/GameAudioEvents.h"
 #include "PC/SoundBankSlots.h"
 #include "PC/SoundBanks.h"
 #include "AEGlobalWeaponAudioEntity.h"
@@ -110,7 +111,7 @@ void SetPostLoadingTimer(int Time)
 
 void CAudioEngine::InitialisePostLoading()
 {
-    m_FrontendAudioEntity.AddAudioEvent(51, 0.0f, 1.0f);
+    m_FrontendAudioEntity.AddAudioEvent(AUDIO_EVENT_FRONTEND_LOADING_TUNE_STOP, 0.0f, 1.0f);
     AudioEngine.Service();
 
     m_CollisionAudioEntity.InitialisePostLoading();
@@ -346,7 +347,7 @@ void CAudioEngine::ReportWeaponEvent(tAudioEvent AudioEvent, eWeaponType WeaponT
 
 void CAudioEngine::ReportDoorMovement(CPhysical *pDoor)
 {
-    m_GlobalDoorAudioEntity.AddAudioEvent(163, pDoor);
+    m_GlobalDoorAudioEntity.AddAudioEvent(AUDIO_EVENT_ENTRY_EXIT_DOOR_MOVING, pDoor);
 }
 
 void CAudioEngine::StartRadio(Int8 Station, Int8 BassSetting)
@@ -727,7 +728,7 @@ void CAudioEngine::StopPoliceScanner(Bool8 bInstantStop)
 
 void CAudioEngine::StartLoadingTune()
 {
-    m_FrontendAudioEntity.AddAudioEvent(50, 0.0f, 1.0f);
+    m_FrontendAudioEntity.AddAudioEvent(AUDIO_EVENT_FRONTEND_LOADING_TUNE_START, 0.0f, 1.0f);
     AESoundManager.Service();
 }
 

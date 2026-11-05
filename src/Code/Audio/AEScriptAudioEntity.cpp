@@ -1,4 +1,5 @@
 #include "AEScriptAudioEntity.h"
+#include "PC/GameAudioEvents.h"
 #include "PC/SoundBankSlots.h"
 #include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
@@ -584,17 +585,17 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1035:
     case 1153:
         if (pPhysical)
-            m_DoorAudioEntity.AddAudioEvent(159, pPhysical->GetPosition(), 0.0f, 1.0f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pPhysical->GetPosition(), 0.0f, 1.0f);
         else
-            m_DoorAudioEntity.AddAudioEvent(159, vPosition, 0.0f, 1.0f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, 0.0f, 1.0f);
         break;
     case 1036:
     case 1154:
     case 1166:
         if (pPhysical)
-            m_DoorAudioEntity.AddAudioEvent(160, pPhysical->GetPosition(), 0.0f, 1.0f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED, pPhysical->GetPosition(), 0.0f, 1.0f);
         else
-            m_DoorAudioEntity.AddAudioEvent(160, vPosition, 0.0f, 1.0f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED, vPosition, 0.0f, 1.0f);
         break;
     case 1157:
         if (pPhysical)
@@ -616,9 +617,9 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1159:
         if (pPhysical)
-            m_ExplosionAudioEntity.AddAudioEvent(129, pPhysical->GetPosition(), 0.0f);
+            m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pPhysical->GetPosition(), 0.0f);
         else
-            m_ExplosionAudioEntity.AddAudioEvent(129, vPosition, 0.0f);
+            m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, vPosition, 0.0f);
         break;
     case 1145:
         PlayResidentSoundEvent(2, 39, 19, 1145, vPosition, pPhysical, 0.0f, 1.0f, 65, 1.0f);
@@ -655,7 +656,7 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1189:
         if (CLocalisation::Blood() && pPhysical && pPhysical->GetIsTypePed())
-            ((CPed *)pPhysical)->m_PedAudioEntity.AddAudioEvent(119, 0.0f, 1.0f, pPhysical, 0, 0, 0);
+            ((CPed *)pPhysical)->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPhysical, 0, 0, 0);
         break;
     case 1129:
         if (pPhysical)
@@ -771,9 +772,9 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1165:
         if (pPhysical)
-            m_DoorAudioEntity.AddAudioEvent(159, pPhysical->GetPosition(), 0.0f, 0.79f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pPhysical->GetPosition(), 0.0f, 0.79f);
         else
-            m_DoorAudioEntity.AddAudioEvent(159, vPosition, 0.0f, 0.79f);
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, 0.0f, 0.79f);
         break;
     case 1163:
         PlayResidentSoundEvent(41, 0, 0, 1163, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
