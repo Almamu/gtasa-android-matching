@@ -265,7 +265,7 @@ Bool8 CAESoundManager::Initialise()
     if (AvailableChannels <= 10)
         return false;
 
-    m_AllocatedPhysicalChannels = AvailableChannels < 300 ? AvailableChannels : 300;
+    m_AllocatedPhysicalChannels = AvailableChannels < MAX_VIRTUAL_SOUNDS ? AvailableChannels : MAX_VIRTUAL_SOUNDS;
     m_AudioHardwareHandle = AEAudioHardware.AllocateChannels(m_AllocatedPhysicalChannels);
     if (m_AudioHardwareHandle == -1)
         return false;
@@ -274,7 +274,7 @@ Bool8 CAESoundManager::Initialise()
     m_ChannelPosition = new Int16[m_AllocatedPhysicalChannels];
     m_PrioritisedSoundList = new tSoundReference[m_AllocatedPhysicalChannels];
 
-    for (i = 0; i < 300; i++)
+    for (i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
     {
         m_VirtuallyPlayingSoundList[i].SetCurrentlyInUse(false);
         m_VirtuallyPlayingSoundList[i].SetPhysicallyPlaying(false);

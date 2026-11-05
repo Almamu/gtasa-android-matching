@@ -136,14 +136,19 @@ public:
 
 class CAESoundManager
 {
+    // Name ours, not the original's (unconfirmed): capacity of the virtual-sound arrays and allocation ceiling.
+    enum
+    {
+        MAX_VIRTUAL_SOUNDS = 300
+    };
     UInt16 m_AllocatedPhysicalChannels;
     Int16 m_AudioHardwareHandle;
-    CAESound m_VirtuallyPlayingSoundList[300];
+    CAESound m_VirtuallyPlayingSoundList[MAX_VIRTUAL_SOUNDS];
     CAEPhysicallyPlayingSound *m_PhysicallyPlayingSoundList;
     Int16 *m_ChannelPosition;
     tSoundReference *m_PrioritisedSoundList;
-    Int16 m_VirtualChannelSoundLengths[300];
-    Int16 m_VirtualChannelSoundLoopStartTimes[300];
+    Int16 m_VirtualChannelSoundLengths[MAX_VIRTUAL_SOUNDS];
+    Int16 m_VirtualChannelSoundLoopStartTimes[MAX_VIRTUAL_SOUNDS];
     UInt32 m_TimeLastCalled;
     Bool8 m_GamePausedLastFrame;
     Bool8 m_bManualPause;
