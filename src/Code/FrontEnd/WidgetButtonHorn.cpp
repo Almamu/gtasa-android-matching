@@ -16,6 +16,7 @@ void CWidgetButtonHorn::Update()
 {
     CWidgetButton::Update();
 
+    // The lowrider bounce minigame moves the horn button out of its way
     bRhythm = strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame") == 0;
 
     if (bRhythm != bOldRhythm)

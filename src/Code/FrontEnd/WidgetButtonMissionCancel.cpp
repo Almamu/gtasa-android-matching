@@ -20,6 +20,9 @@ void CWidgetButtonMissionCancel::Update()
 
     SetTexture(m_Sprite, (char *)"hud_x", false);
 
+    // In the basketball and shooting range minigames the button quits them (drawn as the drop icon); the shooting
+    // range has it where the enter-car button goes
+
     if (CTheScripts::pActiveScripts && (strcmp(CTheScripts::pActiveScripts->ScriptName, "bball") == 0 ||
                                         strcmp(CTheScripts::pActiveScripts->ScriptName, "bbchal") == 0 ||
                                         strcmp(CTheScripts::pActiveScripts->ScriptName, "shrange") == 0))

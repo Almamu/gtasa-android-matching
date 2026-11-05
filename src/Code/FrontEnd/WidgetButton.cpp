@@ -20,6 +20,7 @@ void CWidgetButton::Update()
 {
     CWidget::Update();
 
+    // A pressed button is tinted (pale green, whatever the flag's name says)
     if (IsTouched(NULL) == true && (m_nButtonFlags & BUTTON_FLAGS_TURNS_RED))
     {
         m_Color.red = 153;
@@ -44,6 +45,8 @@ void CWidgetButton::Draw()
     if (m_Sprite.mpTexture)
         m_Sprite.Draw(m_RectScreen, m_Color);
 
+    // A fill gauge: the fill sprite drawn plain above the level and tinted below it, m_fFillLevel mapped onto the
+    // sprite's rows from m_fTVTop to m_fTVBottom (SetFillSprite)
     if (m_SpriteFill.mpTexture)
     {
         float fVisibleLevel = 1.0f - (m_fTVTop + (m_fTVBottom - m_fTVTop) * m_fFillLevel);
@@ -67,6 +70,7 @@ void CWidgetButton::Draw()
     }
 }
 
+// Two quick bumps in size every 1.5 seconds
 void CWidgetButton::Pulsate()
 {
     m_fPulssateTime = fmodf(m_fPulssateTime + m_fElapsedTime, 1.5f);

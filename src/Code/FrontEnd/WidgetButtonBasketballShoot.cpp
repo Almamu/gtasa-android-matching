@@ -16,11 +16,13 @@ void CWidgetButtonBasketballShoot::Update()
     float fGreen;
     static float fTimeDown;
 
+    // The shot's power meter: held for fPeak seconds (longer with more muscle) gives the best shot, and within 15%
+    // either side the button shows green; before that window it goes from red to green, after it back to red
     if (IsTouched(NULL) == true)
     {
         fTimeDown += CTimer::GetTimeStepInSeconds();
 
-        float fMod = CStats::GetStatValue(23);
+        float fMod = CStats::GetStatValue(23);  // BODY_MUSCLE (the float-stat enum, not in Stats.h yet)
         fMod /= 1000.0f;
         fMod += 1.0f;
         fMod *= 0.15f;

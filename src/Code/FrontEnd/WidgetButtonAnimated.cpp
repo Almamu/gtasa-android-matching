@@ -112,6 +112,7 @@ void CWidgetButtonAnimated::Draw()
             CFont::SetScale(fScale);
         }
 
+        // Pressed, the text moves with the button's face: 1% of its width right and down
         if (IsTouched(NULL) == true)
             CFont::PrintString(m_RectScreen.GetCenter().x + m_RectScreen.Width() * 0.01f,
                                m_RectScreen.Width() * 0.01f +
