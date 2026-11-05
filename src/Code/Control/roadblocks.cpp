@@ -34,9 +34,9 @@
 #include "../Weapons/WeaponInfo.h"
 
 Int32 CRoadBlocks::NumRoadBlocks;
-CNodeAddress CRoadBlocks::RoadBlockNodes[325];
-UInt8 CRoadBlocks::InOrOut[325];
-CScriptRoadBlock CRoadBlocks::aScriptRoadBlocks[16];
+CNodeAddress CRoadBlocks::RoadBlockNodes[NUMROADBLOCKS];
+UInt8 CRoadBlocks::InOrOut[NUMROADBLOCKS];
+CScriptRoadBlock CRoadBlocks::aScriptRoadBlocks[NUMSCRIPTROADBLOCKS];
 bool CRoadBlocks::bGenerateDynamicRoadBlocks;
 
 void CRoadBlocks::Init()
@@ -45,7 +45,7 @@ void CRoadBlocks::Init()
 
     bGenerateDynamicRoadBlocks = false;
 
-    for (R = 0; R < 325; R++)
+    for (R = 0; R < NUMROADBLOCKS; R++)
     {
         InOrOut[R] = true;
     }
@@ -53,7 +53,7 @@ void CRoadBlocks::Init()
     u_native FileID = CFileMgr::OpenFile("data\\paths\\roadblox.dat", "rb");
 
     CFileMgr::ReadEndian(FileID, &NumRoadBlocks, 1);
-    CFileMgr::ReadEndian(FileID, RoadBlockNodes, 325);
+    CFileMgr::ReadEndian(FileID, RoadBlockNodes, NUMROADBLOCKS);
 
     CFileMgr::CloseFile(FileID);
 
@@ -77,17 +77,19 @@ void CRoadBlocks::GenerateRoadBlocks()
     {
         if (!bGenerateDynamicRoadBlocks)
         {
-            for (ListNode = 0; ListNode < 325; ListNode++)
+            for (ListNode = 0; ListNode < NUMROADBLOCKS; ListNode++)
             {
                 InOrOut[ListNode] = true;
             }
         }
 
+        // a sixteenth of the list each frame
         Batch = CTimer::m_FrameCounter & 15;
 
         bGenerateDynamicRoadBlocks = true;
 
-        for (ListNode = Batch * 325 / 16; ListNode < MIN(NumRoadBlocks, (Batch + 1) * 325 / 16); ListNode++)
+        for (ListNode = Batch * NUMROADBLOCKS / 16; ListNode < MIN(NumRoadBlocks, (Batch + 1) * NUMROADBLOCKS / 16);
+             ListNode++)
         {
             Node = RoadBlockNodes[ListNode];
 
@@ -215,7 +217,8 @@ void CRoadBlocks::GenerateRoadBlocks()
         bGenerateDynamicRoadBlocks = false;
     }
 
-    Int32 ScriptRoadBlock = CTimer::m_FrameCounter & 15;
+    // one script road block each frame
+    Int32 ScriptRoadBlock = CTimer::m_FrameCounter & (NUMSCRIPTROADBLOCKS - 1);
 
     if (aScriptRoadBlocks[ScriptRoadBlock].bActive)
     {
@@ -424,7 +427,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
             if (weaponType)
             {
                 pNewPed->GiveDelayedWeapon(weaponType, 25001);
-                pNewPed->SetCurrentWeapon(CWeaponInfo::GetWeaponInfo(weaponType, 1)->m_nWeaponSlot);
+                pNewPed->SetCurrentWeapon(CWeaponInfo::GetWeaponInfo(weaponType, WEAPONSKILL_STD)->m_nWeaponSlot);
             }
         }
 
@@ -765,6 +768,8 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                     pNewCar->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 7000;
                     pNewCar->NumPedsForRoadBlock = (NumCars > 3) ? 1 : 2;
 
+                    // where GenerateRoadBlockPedsForCar puts the peds (its nOrientationToCar): 0 on the car's left,
+                    // 1 on its right, 2 at its sides when it faces the player
                     if (aCarsFacingPlayer[Num])
                     {
                         pNewCar->PedsPositionForRoadBlock = 2;
@@ -788,6 +793,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                     }
                     else
                     {
+                        // the side away from the player, behind the car
                         pNewCar->PedsPositionForRoadBlock =
                             DotProduct(pNewCar->GetMatrix().GetRight(), pNewCar->GetPosition() - FindPlayerCoors(-1)) >=
                             0.0f;
@@ -879,12 +885,12 @@ void CRoadBlocks::RegisterScriptRoadBlock(CVector ArgCoors1, CVector ArgCoors2, 
 {
     Int32 C = 0;
 
-    while (C < 16 && aScriptRoadBlocks[C].bActive)
+    while (C < NUMSCRIPTROADBLOCKS && aScriptRoadBlocks[C].bActive)
     {
         C++;
     }
 
-    if (C < 16)
+    if (C < NUMSCRIPTROADBLOCKS)
     {
         aScriptRoadBlocks[C].bActive = true;
         aScriptRoadBlocks[C].bSafeToCreate = true;
@@ -896,7 +902,7 @@ void CRoadBlocks::RegisterScriptRoadBlock(CVector ArgCoors1, CVector ArgCoors2, 
 
 void CRoadBlocks::ClearScriptRoadBlocks()
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < NUMSCRIPTROADBLOCKS; C++)
     {
         aScriptRoadBlocks[C].bActive = false;
     }
