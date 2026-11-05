@@ -13,6 +13,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/localisation.h"
@@ -224,7 +225,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
     else
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(154);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_ACTIVE);
         if (pPed == FindPlayerPed(-1) && pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
             CHaptics::StartContinuousEffect(2, 116);
 
@@ -281,10 +282,10 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
             if (m_pAnim->GetCurrentTime() > currentCombo.aFireTime[m_nCurrentMove] &&
                 m_pAnim->GetCurrentTime() - m_pAnim->GetTimeStep() < currentCombo.aFireTime[m_nCurrentMove])
             {
-                pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0, currentCombo.aHitSound[m_nCurrentMove],
-                                                     0);
+                pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
+                                                     currentCombo.aHitSound[m_nCurrentMove], 0);
                 if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
-                    pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0,
+                    pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
                                                          currentCombo.aHitSound[m_nCurrentMove],
                                                          AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
 
@@ -800,7 +801,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     }
 
     if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-        pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+        pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
 
     if (nDirn == 0)
     {
@@ -918,7 +919,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
     if (pPed)
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
         tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
         pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitCar,
                                              nColSurfaceType, 0, 0);
@@ -965,7 +966,7 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
     }
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
         tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
         pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitObj,
                                              nColSurfaceType, 0, 0);

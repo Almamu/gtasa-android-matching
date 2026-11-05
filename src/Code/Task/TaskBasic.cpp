@@ -14,6 +14,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/carctrl.h"
 #include "../Core/General.h"
@@ -534,7 +535,7 @@ bool CTaskSimpleDrownInCar::ProcessPed(CPed *pPed)
     if (pPed == FindPlayerPed(-1))
         CStats::IncrementStat(170, 1.0f);
     if (pPed == FindPlayerPed(-1))
-        pPed->m_pMyVehicle->SetStatus(9);  // STATUS_PLAYER_DISABLED (name unconfirmed)
+        pPed->m_pMyVehicle->SetStatus(STATUS_PLAYER_DISABLED);
     CEventDeath event(true);
     pPed->GetPedIntelligence()->AddEvent(event, false);
     return true;
@@ -3696,7 +3697,7 @@ CTask *CTaskComplexUseGoggles::CreateNextSubTask(CPed *pPed)
     {
     case CTaskTypes::TASK_SIMPLE_GOGGLES_ON:
         pPed->PutOnGoggles();
-        pPed->m_PedWeaponAudioEntity.AddAudioEvent(145);
+        pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE);
         return NULL;
     case CTaskTypes::TASK_SIMPLE_GOGGLES_OFF:
         pPed->TakeOffGoggles();
