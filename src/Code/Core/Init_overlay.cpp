@@ -703,8 +703,8 @@ void CFont::Initialise()
     CTxdStore::PopCurrentTxd();
 }
 
-// the HUD's sprites and their masks; the name of the table is unconfirmed
-static const char *WeaponFilenames[][2] = {
+// the HUD's sprites and their masks (the name and type are the DWARF's)
+static sFilename WeaponFilenames[] = {
     {"fist", "fistm"},
     {"siteM16", "siteM16m"},
     {"siterocket", "siterocketm"},
@@ -721,9 +721,10 @@ void CHud::Initialise()
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(hudTxdId, NULL);
 
+    // 6: HUD_END, the end of hud.h's anonymous enum of the sprites (HUD_FIST...; not in our hud.h yet)
     for (uint8 Counter = 0; Counter < 6; Counter++)
     {
-        Sprites[Counter].SetTexture((char *)WeaponFilenames[Counter][0], (char *)WeaponFilenames[Counter][1]);
+        Sprites[Counter].SetTexture(WeaponFilenames[Counter].pBitmapFileName, WeaponFilenames[Counter].pMaskFileName);
     }
 
     CTxdStore::PopCurrentTxd();
@@ -760,9 +761,10 @@ void CTempColModels::Initialise()
 
     ms_colModelPed1.AllocateData(3, 0, 2, 0, 0, false);
     pColData = ms_colModelPed1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
-    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_HEAD,
+                                    255);
     pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
     pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
     pColData->m_nNoOfLines = 0;
@@ -772,15 +774,17 @@ void CTempColModels::Initialise()
 
     ms_colModelPed2.AllocateData(9, 0, 2, 0, 0, false);
     pColData = ms_colModelPed2.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
-    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
-    pColData->m_pSphereArray[3].Set(0.13f, CVector(0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
-    pColData->m_pSphereArray[4].Set(0.13f, CVector(0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
-    pColData->m_pSphereArray[5].Set(0.13f, CVector(-0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
-    pColData->m_pSphereArray[6].Set(0.13f, CVector(-0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
-    pColData->m_pSphereArray[7].Set(0.2f, CVector(0.0f, 0.5f, 1.45f - 1.0f), 62, PED_SPHERE_LEG_R, 255);
-    pColData->m_pSphereArray[8].Set(0.35f, CVector(0.0f, 0.55f, 1.2f - 1.0f), 62, PED_SPHERE_MIDSECTION, 255);
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), SURFACE_TYPE_PED, PED_COL_SPHERE_HEAD,
+                                    255);
+    pColData->m_pSphereArray[3].Set(0.13f, CVector(0.18f, 0.35f, 0.75f), SURFACE_TYPE_PED, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[4].Set(0.13f, CVector(0.18f, 0.5f, 0.75f), SURFACE_TYPE_PED, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[5].Set(0.13f, CVector(-0.18f, 0.35f, 0.75f), SURFACE_TYPE_PED, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[6].Set(0.13f, CVector(-0.18f, 0.5f, 0.75f), SURFACE_TYPE_PED, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[7].Set(0.2f, CVector(0.0f, 0.5f, 1.45f - 1.0f), SURFACE_TYPE_PED, PED_SPHERE_LEG_R, 255);
+    pColData->m_pSphereArray[8].Set(0.35f, CVector(0.0f, 0.55f, 1.2f - 1.0f), SURFACE_TYPE_PED, PED_SPHERE_MIDSECTION,
+                                    255);
     pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
     pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
     pColData->m_nNoOfLines = 0;
@@ -790,73 +794,73 @@ void CTempColModels::Initialise()
 
     ms_colModelDoor1.AllocateData(3, 0, 0, 0, 0, false);
     pColData = ms_colModelDoor1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, -0.25f, -0.35f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.0f, -0.95f, -0.35f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.25f, CVector(0.0f, -0.6f, 0.25f), 64, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, -0.25f, -0.35f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.0f, -0.95f, -0.35f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.25f, CVector(0.0f, -0.6f, 0.25f), SURFACE_TYPE_CAR_PANEL, 0, 255);
     ms_colModelDoor1.GetBoundSphere().Set(1.5f, CVector(0.0f, -0.6f, 0.0f));
     ms_colModelDoor1.GetBoundBox().Set(CVector(-0.3f, 0.0f, -0.6f), CVector(0.3f, -1.2f, 0.6f));
     ms_colModelDoor1.m_level = LEVEL_GENERIC;
 
     ms_colModelBumper1.AllocateData(4, 0, 0, 0, 0, false);
     pColData = ms_colModelBumper1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.85f, -0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.4f, 0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.4f, 0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.85f, -0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.85f, -0.05f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.4f, 0.05f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.4f, 0.05f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.85f, -0.05f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
     ms_colModelBumper1.GetBoundSphere().Set(2.2f, CVector(0.0f, 0.0f, 0.0f));
     ms_colModelBumper1.GetBoundBox().Set(CVector(-1.2f, -0.3f, -0.2f), CVector(1.2f, 0.3f, 0.2f));
     ms_colModelBumper1.m_level = LEVEL_GENERIC;
 
     ms_colModelPanel1.AllocateData(4, 0, 0, 0, 0, false);
     pColData = ms_colModelPanel1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.15f, 0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.15f, -0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.15f, -0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.15f, 0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.15f, 0.45f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.15f, -0.45f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.15f, -0.45f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.15f, 0.45f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
     ms_colModelPanel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
     ms_colModelPanel1.GetBoundBox().Set(CVector(-0.3f, -0.6f, -0.15f), CVector(0.3f, 0.6f, 0.15f));
     ms_colModelPanel1.m_level = LEVEL_GENERIC;
 
     ms_colModelBonnet1.AllocateData(4, 0, 0, 0, 0, false);
     pColData = ms_colModelBonnet1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, 0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, 0.9f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, 0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, 0.9f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, 0.1f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, 0.9f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, 0.1f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, 0.9f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
     ms_colModelBonnet1.GetBoundSphere().Set(1.7f, CVector(0.0f, 0.5f, 0.0f));
     ms_colModelBonnet1.GetBoundBox().Set(CVector(-0.7f, -0.2f, -0.3f), CVector(0.7f, 1.2f, 0.3f));
     ms_colModelBonnet1.m_level = LEVEL_GENERIC;
 
     ms_colModelBoot1.AllocateData(4, 0, 0, 0, 0, false);
     pColData = ms_colModelBoot1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, -0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, -0.6f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, -0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, -0.6f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, -0.1f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, -0.6f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, -0.1f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, -0.6f, 0.0f), SURFACE_TYPE_CAR_PANEL, 0, 255);
     ms_colModelBoot1.GetBoundSphere().Set(1.4f, CVector(0.0f, -0.4f, 0.0f));
     ms_colModelBoot1.GetBoundBox().Set(CVector(-0.7f, -0.9f, -0.3f), CVector(0.7f, 0.2f, 0.3f));
     ms_colModelBoot1.m_level = LEVEL_GENERIC;
 
     ms_colModelWheel1.AllocateData(2, 0, 0, 0, 0, false);
     pColData = ms_colModelWheel1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(-0.3f, 0.0f, 0.0f), 60, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.3f, 0.0f, 0.0f), 60, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(-0.3f, 0.0f, 0.0f), SURFACE_TYPE_WHEELBASE, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.3f, 0.0f, 0.0f), SURFACE_TYPE_WHEELBASE, 0, 255);
     ms_colModelWheel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
     ms_colModelWheel1.GetBoundBox().Set(CVector(-0.7f, -0.4f, -0.4f), CVector(0.7f, 0.4f, 0.4f));
     ms_colModelWheel1.m_level = LEVEL_GENERIC;
 
     ms_colModelBodyPart1.AllocateData(2, 0, 0, 0, 0, false);
     pColData = ms_colModelBodyPart1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(0.8f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(0.0f, 0.0f, 0.0f), SURFACE_TYPE_PED, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(0.8f, 0.0f, 0.0f), SURFACE_TYPE_PED, 0, 255);
     ms_colModelBodyPart1.GetBoundSphere().Set(0.7f, CVector(0.4f, 0.0f, 0.0f));
     ms_colModelBodyPart1.GetBoundBox().Set(CVector(-0.3f, -0.3f, -0.3f), CVector(1.1f, 0.3f, 0.3f));
     ms_colModelBodyPart1.m_level = LEVEL_GENERIC;
 
     ms_colModelBodyPart2.AllocateData(2, 0, 0, 0, 0, false);
     pColData = ms_colModelBodyPart2.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.5f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, 0.0f, 0.0f), SURFACE_TYPE_PED, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.5f, 0.0f, 0.0f), SURFACE_TYPE_PED, 0, 255);
     ms_colModelBodyPart2.GetBoundSphere().Set(0.5f, CVector(0.25f, 0.0f, 0.0f));
     ms_colModelBodyPart2.GetBoundBox().Set(CVector(-0.2f, -0.2f, -0.2f), CVector(0.7f, 0.2f, 0.2f));
     ms_colModelBodyPart2.m_level = LEVEL_GENERIC;
@@ -871,9 +875,9 @@ void cHandlingDataMgr::Initialise()
     LoadHandlingData();
     m_fCoefficientOfRestitution = 0.1f;
     m_fWheelFriction = 0.9f;
-    m_aResistanceTable[0] = 1.0f;
-    m_aResistanceTable[1] = 0.8f;
-    m_aResistanceTable[2] = 0.98f;
+    m_aResistanceTable[RT_AIR] = 1.0f;
+    m_aResistanceTable[RT_WATER] = 0.8f;
+    m_aResistanceTable[RT_ROLLING] = 0.98f;
 }
 
 void cHandlingDataMgr::LoadHandlingData()
@@ -1129,9 +1133,9 @@ void cHandlingDataMgr::LoadHandlingData()
             int secondGroup;
             int flags = 0;
             int specialFlags = 0;
-            float criticalAnimTimes[5];
-            float processDoorStartTimes[4];
-            float processDoorStopTimes[4];
+            float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT];
+            float processDoorStartTimes[MAX_DOOR_TIMES];
+            float processDoorStopTimes[MAX_DOOR_TIMES];
 
             token = strtok(pLine, seps);
             do
@@ -1238,43 +1242,43 @@ void cHandlingDataMgr::LoadHandlingData()
                         flags |= 0x20000;
                     break;
                 case 22:
-                    criticalAnimTimes[0] = atof(token);
+                    criticalAnimTimes[CVehicleAnimGroup::GET_IN] = atof(token);
                     break;
                 case 23:
-                    criticalAnimTimes[1] = atof(token);
+                    criticalAnimTimes[CVehicleAnimGroup::JUMP_OUT] = atof(token);
                     break;
                 case 24:
-                    criticalAnimTimes[2] = atof(token);
+                    criticalAnimTimes[CVehicleAnimGroup::GET_OUT] = atof(token);
                     break;
                 case 25:
-                    criticalAnimTimes[3] = atof(token);
+                    criticalAnimTimes[CVehicleAnimGroup::JACKED_OUT] = atof(token);
                     break;
                 case 26:
-                    criticalAnimTimes[4] = atof(token);
+                    criticalAnimTimes[CVehicleAnimGroup::FALL_OUT] = atof(token);
                     break;
                 case 27:
-                    processDoorStartTimes[0] = atof(token);
+                    processDoorStartTimes[DOOR_TIME_OPEN_OUTSIDE] = atof(token);
                     break;
                 case 28:
-                    processDoorStopTimes[0] = atof(token);
+                    processDoorStopTimes[DOOR_TIME_OPEN_OUTSIDE] = atof(token);
                     break;
                 case 29:
-                    processDoorStartTimes[1] = atof(token);
+                    processDoorStartTimes[DOOR_TIME_CLOSE_INSIDE] = atof(token);
                     break;
                 case 30:
-                    processDoorStopTimes[1] = atof(token);
+                    processDoorStopTimes[DOOR_TIME_CLOSE_INSIDE] = atof(token);
                     break;
                 case 31:
-                    processDoorStartTimes[2] = atof(token);
+                    processDoorStartTimes[DOOR_TIME_OPEN_INSIDE] = atof(token);
                     break;
                 case 32:
-                    processDoorStopTimes[2] = atof(token);
+                    processDoorStopTimes[DOOR_TIME_OPEN_INSIDE] = atof(token);
                     break;
                 case 33:
-                    processDoorStartTimes[3] = atof(token);
+                    processDoorStartTimes[DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
                     break;
                 case 34:
-                    processDoorStopTimes[3] = atof(token);
+                    processDoorStopTimes[DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
                     break;
                 case 35:
                     specialFlags = atoi(token);
@@ -1494,7 +1498,7 @@ void CDecisionMakerTypes::LoadEventIndices(int *pMap, const char *pName)
 {
     int i;
 
-    for (i = 0; i < 96; i++)
+    for (i = 0; i < CEventTypes::MAX_NUM_EVENT_TYPES; i++)
     {
         pMap[i] = 0;
     }
@@ -1526,7 +1530,7 @@ void CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker()
 {
     CDecisionMakerTypes::GetDecisionMakerTypes()->LoadEventIndices();
 
-    for (int8 i = 0; i < 20; i++)
+    for (int8 i = 0; i < CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES; i++)
     {
         UnloadDecisionMaker(i);
     }
@@ -1713,9 +1717,11 @@ void CPopCycle::Initialise()
     u_native fid = CFileMgr::OpenFile("POPCYCLE.DAT", "rb");
     CFileMgr::SetDir("");
 
-    for (Time = 0; Time < 20; Time++)
+    // the counters' names (the original's) are the other way round: Time counts the zone types and Zone the 12 times
+    // of day, the tables' first index
+    for (Time = 0; Time < POPCYCLE_ZONETYPES; Time++)
     {
-        for (TimeOfWeek = 0; TimeOfWeek < 2; TimeOfWeek++)
+        for (TimeOfWeek = 0; TimeOfWeek < POPCYCLE_TIMESOFWEEK; TimeOfWeek++)
         {
             for (Zone = 0; Zone < 12; Zone++)
             {
@@ -1760,11 +1766,11 @@ void CPopCycle::Initialise()
                 m_nPercTypeGroup[Zone][TimeOfWeek][Time][16] = nPercTypeGroup16;
                 m_nPercTypeGroup[Zone][TimeOfWeek][Time][17] = nPercTypeGroup17;
                 Int32 TotalVal = 0;
-                for (Int32 C = 0; C < 18; C++)
+                for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
                     TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
                 }
-                for (Int32 C = 0; C < 18; C++)
+                for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
                     m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] =
                         m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] * (100.0f / TotalVal);
@@ -1772,7 +1778,7 @@ void CPopCycle::Initialise()
 
                 Int32 HighestVal = 0, HighestC = 0;
                 TotalVal = 0;
-                for (Int32 C = 0; C < 18; C++)
+                for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
                     TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
                     if (m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] >= HighestVal)
@@ -1810,8 +1816,8 @@ void CCamera::Init()
     Cams[0].Init();
     Cams[1].Init();
     Cams[2].Init();
-    Cams[0].Mode = 4;
-    Cams[1].Mode = 4;
+    Cams[0].Mode = CCam::MODE_FOLLOWPED;
+    Cams[1].Mode = CCam::MODE_FOLLOWPED;
     // Lines 3981-3999 (#576): the four bools at 0x3e-0x41 are one merged store at m_bVehicleSuspenHigh's line (3988,
     // two below m_bAllowShootingWith2PlayersInCar's, two above m_fMinRealGroundDist's), so at most one of the other
     // three follows it; the four Z extras are one vst1 at m_fTargetZoomOneZExtra's line (3995), the other three on
@@ -1862,7 +1868,7 @@ void CCamera::Init()
 
     m_uiCamShakeStart = 0;
     m_fCamShakeForce = 0.0f;
-    m_iModeObbeCamIsInForCar = 30;
+    m_iModeObbeCamIsInForCar = 30;  // NOT_IN_OBBE_MODE_YET (the DWARF's anonymous enum at Camera.h:66, MOVIECAM0...)
     m_bIgnoreFadingStuffForMusic = false;
     m_bWaitForInterpolToFinish = false;
     pToGarageWeAreIn = NULL;
@@ -1876,17 +1882,17 @@ void CCamera::Init()
     m_bAboveGroundTrainNodesLoaded = false;
     m_bBelowGroundTrainNodesLoaded = false;
 
-    m_ModeForTwoPlayersSeparateCars = 50;
-    m_ModeForTwoPlayersSameCarShootingAllowed = 49;
-    m_ModeForTwoPlayersSameCarShootingNotAllowed = 3;
-    m_ModeForTwoPlayersNotBothInCar = 48;
+    m_ModeForTwoPlayersSeparateCars = CCam::MODE_TWOPLAYER_SEPARATE_CARS;
+    m_ModeForTwoPlayersSameCarShootingAllowed = CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING;
+    m_ModeForTwoPlayersSameCarShootingNotAllowed = CCam::MODE_BEHINDCAR;
+    m_ModeForTwoPlayersNotBothInCar = CCam::MODE_TWOPLAYER;
 
     m_WideScreenOn = false;
     m_fFOV_Wide_Screen = 0.0f;
     m_bRestoreByJumpCut = false;
-    m_nCarZoom = 2;
+    m_nCarZoom = ZOOM_TWO;
     m_fCarZoomBase = 0.0f;
-    m_nPedZoom = 2;
+    m_nPedZoom = ZOOM_TWO;
     m_fCarZoomTotal = 0.0f;
     m_fCarZoomSmoothed = 0.0f;
     m_fPedZoomBase = 0.0f;
@@ -1936,7 +1942,7 @@ void CCamera::Init()
     }
 
     m_bStartingSpline = false;
-    m_iTypeOfSwitch = 1;
+    m_iTypeOfSwitch = TRANS_INTERPOLATION;
     m_bUseScriptZoomValuePed = false;
     m_bUseScriptZoomValueCar = false;
     m_fPedZoomValueScript = 0.0f;
@@ -1945,7 +1951,7 @@ void CCamera::Init()
     m_bUseSpecialFovTrain = false;
     m_fFovForTrain = 70.0f;
 
-    m_iModeToGoTo = 4;
+    m_iModeToGoTo = CCam::MODE_FOLLOWPED;
     m_bJust_Switched = false;
     m_bUseTransitionBeta = false;
 
@@ -2644,7 +2650,7 @@ void CPopulation::LoadCarGroups()
 
 void CTaskSimpleFight::LoadMeleeData()
 {
-    for (int32 i = 0; i < 13; i++)
+    for (int32 i = 0; i < MCOMBO_NUM - MCOMBO_UNARMED_1; i++)
     {
         m_aComboData[i].nAnimGroup = ANIM_MELEE_UNARMED_1;
         m_aComboData[i].fGroupRange = 1.5f;

@@ -31,11 +31,24 @@ enum
 
 class CVehicleAnimGroup
 {
+public:
+    // m_criticalBlendTimes' indices (the DWARF's anonymous enum, VehicleAnimGroupData.h:22)
+    enum
+    {
+        GET_IN,
+        JUMP_OUT,
+        GET_OUT,
+        JACKED_OUT,
+        FALL_OUT,
+        MAX_INOUT,
+    };
+
+private:
     int8 m_firstGroup;
     int8 m_secondGroup;
     int m_flags;
     int m_specialFlags;
-    float m_criticalBlendTimes[5];
+    float m_criticalBlendTimes[MAX_INOUT];
     float m_processDoorStartTimes[MAX_DOOR_TIMES];
     float m_processDoorStopTimes[MAX_DOOR_TIMES];
     CVector m_offsets[MAX_ANIM_OFFSETS];
