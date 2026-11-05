@@ -12,6 +12,14 @@ typedef struct
     FILE *handle;
 } NvFileHandle;
 
+// NvFileHandle::type: a file in the APK (handle is an NvAPKFile) or on storage (a FILE); the DWARF's anonymous enum
+// (nv_file.cpp:38)
+enum
+{
+    APK_FILE,
+    STD_FILE,
+};
+
 void NvFInit()
 {
 }
@@ -65,14 +73,14 @@ NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool che
     }
     else
         sprintf(buf, "%s/%s%s", StorageRootBuffer, appPrefix, path);
-    handle->type = 0;
+    handle->type = APK_FILE;
     handle->handle = (appPrefix && checkAPK && !userOnly) ? (FILE *)NvAPKOpen(path) : NULL;
     if (!handle->handle)
     {
         FILE *fp = fopen(buf, "rb");
         if (fp)
         {
-            handle->type = 1;
+            handle->type = STD_FILE;
             handle->handle = fp;
         }
         else
@@ -87,13 +95,13 @@ NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool che
 int NvFIsApkFile(NvFile *file)
 {
     NvFileHandle *handle = (NvFileHandle *)file;
-    return handle->type != 1;
+    return handle->type != STD_FILE;
 }
 
 void NvFClose(NvFile *file)
 {
     NvFileHandle *handle = (NvFileHandle *)file;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         fclose(handle->handle);
     else
         NvAPKClose(handle->handle);
@@ -103,7 +111,7 @@ void NvFClose(NvFile *file)
 int NvFGetc(NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return fgetc(handle->handle);
     else
         return NvAPKGetc(handle->handle);
@@ -112,7 +120,7 @@ int NvFGetc(NvFile *stream)
 char *NvFGets(char *s, int size, NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return fgets(s, size, handle->handle);
     else
         return NvAPKGets(s, size, handle->handle);
@@ -121,7 +129,7 @@ char *NvFGets(char *s, int size, NvFile *stream)
 size_t NvFSize(NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
     {
         int pos = ftell(handle->handle);
         fseek(handle->handle, 0, SEEK_END);
@@ -136,7 +144,7 @@ size_t NvFSize(NvFile *stream)
 long int NvFSeek(NvFile *stream, long int offset, int type)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return fseek(handle->handle, offset, type);
     else
         return NvAPKSeek(handle->handle, offset, type);
@@ -145,7 +153,7 @@ long int NvFSeek(NvFile *stream, long int offset, int type)
 long int NvFTell(NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return ftell(handle->handle);
     else
         return NvAPKTell(handle->handle);
@@ -154,7 +162,7 @@ long int NvFTell(NvFile *stream)
 size_t NvFRead(void *ptr, size_t size, size_t nmemb, NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return fread(ptr, size, nmemb, handle->handle);
     else
         return NvAPKRead(ptr, size, nmemb, handle->handle);
@@ -163,7 +171,7 @@ size_t NvFRead(void *ptr, size_t size, size_t nmemb, NvFile *stream)
 int NvFEOF(NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type == 1)
+    if (handle->type == STD_FILE)
         return feof(handle->handle);
     else
         return NvAPKEOF(handle->handle);

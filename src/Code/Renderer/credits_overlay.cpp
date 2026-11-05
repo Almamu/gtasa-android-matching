@@ -28,6 +28,7 @@ void CCredits::Render()
 void CCredits::RenderCredits()
 {
     DefinedState2d();
+    // the credits scroll up a pixel every 23 ms: each line sits PixelsDown below the bottom of the screen
     UInt32 PixelsDown = 0;
     float PixelsScrolled = (CTimer::GetTimeInMilliseconds() - CreditsStartTime) / 23.0f;
     CFont::SetBackground(false, false);
@@ -778,6 +779,7 @@ void CCredits::RenderCredits()
         (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE);
     if (pWidgetButtonSkipCutscene)
         pWidgetButtonSkipCutscene->RenderExplicitly();
+    // done once the last line has scrolled off the top
     if (RsGlobal.screenHeight + PixelsDown - PixelsScrolled < -10.0f)
         bCreditsGoing = false;
 }
@@ -790,6 +792,7 @@ void CCredits::PrintCreditText(float ScaleX, float ScaleY, GxtChar *pString, UIn
     if (OnScreenY > -CFont::GetHeight(false) && OnScreenY < RsGlobal.screenHeight)
     {
         CFont::SetScale(ScaleY);
+        // a black copy as the shadow, then the text a pixel up and left: white for a header, grey for a name
         CFont::SetColor(CRGBA(0, 0, 0, 255));
         CFont::PrintString(RsGlobal.screenWidth / 2, OnScreenY, pString);
         if (bHeader == true)
