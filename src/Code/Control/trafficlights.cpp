@@ -229,11 +229,11 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
     if (pEntity->m_nFlags.bRenderDamaged)
         return;
 
-    BrightLightBase = 1;
+    BrightLightBase = CBrightLight::TRAFFICLIGHT_GREEN;
     if (pEntity->GetModelIndex() == MI_TRAFFICLIGHTS_3 || pEntity->GetModelIndex() == MI_TRAFFICLIGHTS_4 ||
         pEntity->GetModelIndex() == MI_TRAFFICLIGHTS_5 || pEntity->GetModelIndex() == MI_TRAFFICLIGHTS_GAY ||
         pEntity->GetModelIndex() == MI_TRAFFICLIGHTS_MIAMI)
-        BrightLightBase = 13;
+        BrightLightBase = CBrightLight::TRAFFICLIGHT_GREEN_SMALL;
 
     if (FindTrafficLightType(pEntity) == DIR_NORTH_SOUTH)
         LightState = LightForCars1_Visual();
@@ -281,8 +281,8 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                         aTrafficLightColoursG[ThisLight] * (CTimeCycle::GetSpriteBrightness() * 0.7f),
                         aTrafficLightColoursB[ThisLight] * (CTimeCycle::GetSpriteBrightness() * 0.7f), 255, LightCoors,
                         CTimeCycle::GetSpriteSize() * 1.75f, 50.0f, CCoronas::CORONATYPE_SHINYSTAR,
-                        CCoronas::FLARETYPE_NONE, 1, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f,
-                        false, 15.0f, false, false);
+                        CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF, false, 0.0f, false,
+                        1.5f, false, 15.0f, false, false);
                     CBrightLights::RegisterOne(LightCoors, pEntity->GetMatrix().GetUp(),
                                                pEntity->GetMatrix().GetRight(), CVector(0.0f, 0.0f, 0.0f),
                                                LightState + BrightLightBase, 0, 0, 0);
