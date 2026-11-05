@@ -27,6 +27,14 @@ enum eBeachToy
     BEACHTOY_BEACHTOWEL_ANY,
 };
 
+// The water's texture layers (the _OneLayer renderers' WaterLayer)
+enum
+{
+    WATERLAYER_MAIN,
+    WATERLAYER_SECOND,
+    WATERLAYER_HIGHLIGHT,
+};
+
 struct CWaterTriangle
 {
     Int16 Index1;
@@ -107,6 +115,17 @@ struct CWaterVertex
     Int16 m_X;
     Int16 m_Y;
     CRenPar m_P;
+};
+
+// What an entry of m_QuadsAndTrianglesInEachBlock or m_QuadsAndTrianglesList holds (its top two bits; the other 14
+// are the index): nothing, a quad, a triangle, or (only in m_QuadsAndTrianglesInEachBlock) the index of the block's
+// zero-terminated run in m_QuadsAndTrianglesList
+enum
+{
+    QUADSTRIS_EMPTY,
+    QUADSTRIS_QUAD,
+    QUADSTRIS_TRI,
+    QUADSTRIS_INDEX,
 };
 
 class CWaterLevel
