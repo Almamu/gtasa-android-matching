@@ -55,12 +55,6 @@ void CStuntJumpManager::ShutdownForRestart()
     m_iNumCompleted = 0;
 }
 
-// See the FAKEMATCH in Update.
-static inline void SetRestore(bool &bRestore)
-{
-    bRestore = true;
-}
-
 void CStuntJumpManager::Update()
 {
     if (mp_poolStuntJumps == NULL)
@@ -137,38 +131,33 @@ void CStuntJumpManager::Update()
             return;
         }
 
-        // FAKEMATCH (#1162): the restore flag is set through SetRestore (a `bool &` helper inlined away), which isn't
-        // known to be the original's construct. Plainly assigned, a bool's i8 phis are sliced into i1 ones by the first
-        // InstCombine (all their users are truncs) and the bInVehicle test becomes lsls/moveq instead of the original's
-        // `orn`/`and #1` with a final `cbz`. Taking the address keeps the local in memory until the inliner, past the
-        // first InstCombine, which canonicalises the final test's trunc to `icmp ne` so the phis stay i8. Any one of the
-        // four assignments through the helper is enough. The DWARF can't tell: the helper leaves no inlined-subroutine
-        // DIE and no `bool &` type (the original's CU has none either, so it wasn't a member function of a class the
-        // CU describes). A `uint8 bRestore` matched too, but the DWARF says bool. No branch order avoids the slicing:
-        // SliceUpIllegalIntegerPHI only follows the first-visited phi's users (InstCombinePHI.cpp:710), and the final
-        // join's phi dominates the test's trunc, so InstCombine's DFS worklist reaches a phi of the web first.
         bool bRestore = false;
 
-        if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)
-        {
-            SetRestore(bRestore);
-        }
-        else
+        // Not `!= 0 && >= 100` with the arms swapped: this order makes the `true` arm InstCombine's first way into the
+        // `if (bRestore)` join, so the join's phi is the only one sliced to i1 and the bool stays i8 in this arm (the
+        // `orn`). JumpThreading then copies the branch on that phi into the block after the inlined IsPointWithin, so
+        // the hit block keeps a test of its own, which is what arm64 lays out after the function. The lines the line
+        // table leaves between this arm and the test are the `else`.
+        if (pVehicle->m_nNoOfCollisionRecords == 0 || m_iTimer < 100)
         {
             if (pPlayerInfo->PlayerState != 0)
-                SetRestore(bRestore);
+                bRestore = true;
 
             // The null test leaves no code (pVehicle was dereferenced on every path here), but the columns have it:
             // the load at the flag's column, the `orn` at the `||`'s, as in the JUMP_INACTIVE case.
             if (!(pPlayerPed->m_nPedFlags.bInVehicle) || pVehicle == NULL)
-                SetRestore(bRestore);
+                bRestore = true;
 
             if (pVehicle->GetStatus() == STATUS_WRECKED || pVehicle->m_nVehicleFlags.bIsDrowning ||
                 pVehicle->m_nPhysicalFlags.bIsInWater)
-                SetRestore(bRestore);
+                bRestore = true;
 
             if (mp_Active->m_bbEnd.IsPointWithin(pVehicle->GetPosition()))
                 m_bHitReward = true;
+        }
+        else
+        {
+            bRestore = true;
         }
 
         if (bRestore)
