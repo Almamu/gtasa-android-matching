@@ -15,6 +15,7 @@
 //   as the inlined calls' parameters in the DWARF say (`dwcmp.py --inlined`; same code either way).
 // - the loops are written `while(i--)` (826/872: rows at 7, the `while`, and 13, the `i`).
 // - line 829's columns put the bike clause second, `CAR || (BIKE && !pDriver) || ...`.
+// (The case numbers above are RopeType values, ropes.h's ROPETYPE_*.)
 // Shapes the DWARF fixed: the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) || ...`
 // one flag per model (lines 917-920); `pVehicle->WinchType == 0` (834:24); the hook-follows-the-carried-object block
 // (725-729) sits inside `if (pWeightPhys)`; line 981 negates (`GetUp() = -Temp`, Temp a copy of GetRight()); case 3
@@ -41,6 +42,7 @@
 #include "../Vehicles/Planes.h"
 #include "player.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Control/script.h"
 #include "../FrontEnd/TouchInterface.h"
 #include "../Renderer/Sprite.h"
@@ -61,8 +63,8 @@ RwImVertexIndex RopeIndices[64] = {
 void CRopes::Init()
 {
     for (Int32 C = 0; C < 8; C++)
-        aRopes[C].RopeType = 0;
-    PlayerControlsCrane = 0;
+        aRopes[C].RopeType = ROPETYPE_NONE;
+    PlayerControlsCrane = CONTROL_NONE;
 }
 
 void CRopes::Update()
@@ -149,17 +151,17 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
 
     switch (aRopes[C].RopeType)
     {
-    case 5:
-    case 6:
-    case 7:
+    case ROPETYPE_CRANEBUILDINGSITE:
+    case ROPETYPE_CRANEQUARRY:
+    case ROPETYPE_CRANELASVEGAS:
         aRopes[C].m_RopeLength = 68.0f;
         aRopes[C].m_SegmentLength = 68.0f / 31.0f;
         break;
-    case 4:
+    case ROPETYPE_CRANEDOCKS:
         aRopes[C].m_RopeLength = 50.0f;
         aRopes[C].m_SegmentLength = 50.0f / 31.0f;
         break;
-    case 3:
+    case ROPETYPE_RCHELI:
         aRopes[C].m_RopeLength = 10.0f;
         aRopes[C].m_SegmentLength = 10.0f / 31.0f;
         break;
@@ -169,7 +171,8 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
         break;
     }
 
-    if (aRopes[C].RopeType == 4 || aRopes[C].RopeType == 5 || aRopes[C].RopeType == 6 || aRopes[C].RopeType == 7)
+    if (aRopes[C].RopeType == ROPETYPE_CRANEDOCKS || aRopes[C].RopeType == ROPETYPE_CRANEBUILDINGSITE ||
+        aRopes[C].RopeType == ROPETYPE_CRANEQUARRY || aRopes[C].RopeType == ROPETYPE_CRANELASVEGAS)
     {
         for (Point = 1; Point < 32; Point++)
             aRopes[C].aCoors[Point] = aRopes[C].aCoors[Point - 1] - CVector(0.0f, 0.0f, aRopes[C].m_SegmentLength);
@@ -199,25 +202,25 @@ void CRope::CreateHookObjectForRope()
 
     switch (RopeType)
     {
-    case 1:
+    case ROPETYPE_WINCHMAGNET:
         MI = MI_CRANE_MAGNET;
         break;
-    case 2:
+    case ROPETYPE_WINCHPEOPLEPICKUP:
         MI = MI_CRANE_HARNESS;
         break;
-    case 3:
+    case ROPETYPE_RCHELI:
         MI = MI_MINI_MAGNET;
         break;
-    case 4:
+    case ROPETYPE_CRANEDOCKS:
         MI = MI_CRANE_MAGNET;
         break;
-    case 5:
+    case ROPETYPE_CRANEBUILDINGSITE:
         MI = MI_WRECKING_BALL;
         break;
-    case 6:
+    case ROPETYPE_CRANEQUARRY:
         MI = MI_CRANE_MAGNET;
         break;
-    case 7:
+    case ROPETYPE_CRANELASVEGAS:
         MI = MI_CRANE_MAGNET;
         break;
     default:
@@ -227,7 +230,7 @@ void CRope::CreateHookObjectForRope()
     m_pWinchHookObject = new CObject(MI, true);
     m_pWinchHookObject->RegisterReference((CEntity **)&m_pWinchHookObject);
     m_pWinchHookObject->SetPosition(aCoors[31]);
-    m_pWinchHookObject->ObjectCreatedBy = 5;
+    m_pWinchHookObject->ObjectCreatedBy = GAME_OBJECT;
     m_pWinchHookObject->SetIsStatic(false);
     m_pWinchHookObject->SetNeverGoStatic(true);
     CWorld::Add(m_pWinchHookObject);
@@ -354,9 +357,11 @@ float CRopes::FindPickUpHeight(CEntity *pCarried)
 
 bool CRope::DoControlsApply()
 {
-    return (RopeType == 4 && CRopes::PlayerControlsCrane == 1) || (RopeType == 5 && CRopes::PlayerControlsCrane == 2) ||
-           (RopeType == 7 && CRopes::PlayerControlsCrane == 3) || (RopeType == 6 && CRopes::PlayerControlsCrane == 4) ||
-           RopeType == 1 || RopeType == 2 || RopeType == 3;
+    return (RopeType == ROPETYPE_CRANEDOCKS && CRopes::PlayerControlsCrane == CONTROL_DOCKCRANE) ||
+           (RopeType == ROPETYPE_CRANEBUILDINGSITE && CRopes::PlayerControlsCrane == CONTROL_BUILDINGSITECRANE) ||
+           (RopeType == ROPETYPE_CRANELASVEGAS && CRopes::PlayerControlsCrane == CONTROL_LASVEGASCRANE) ||
+           (RopeType == ROPETYPE_CRANEQUARRY && CRopes::PlayerControlsCrane == CONTROL_QUARRYCRANE) ||
+           RopeType == ROPETYPE_WINCHMAGNET || RopeType == ROPETYPE_WINCHPEOPLEPICKUP || RopeType == ROPETYPE_RCHELI;
 }
 
 void CRope::Update()
@@ -402,12 +407,14 @@ void CRope::Update()
             aSpeeds[Point] = (aCoors[Point] - OldCoors) / CTimer::GetTimeStep();
         }
 
-        if (RopeType == 1 || RopeType == 2 || RopeType == 3 || RopeType == 4 || RopeType == 5 || RopeType == 6 ||
-            RopeType == 7)
+        if (RopeType == ROPETYPE_WINCHMAGNET || RopeType == ROPETYPE_WINCHPEOPLEPICKUP || RopeType == ROPETYPE_RCHELI ||
+            RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
+            RopeType == ROPETYPE_CRANEQUARRY || RopeType == ROPETYPE_CRANELASVEGAS)
         {
             if (DoControlsApply())
             {
-                if (RopeType == 1 || RopeType == 2 || RopeType == 3)
+                if (RopeType == ROPETYPE_WINCHMAGNET || RopeType == ROPETYPE_WINCHPEOPLEPICKUP ||
+                    RopeType == ROPETYPE_RCHELI)
                 {
                     int16 PadPosition = CPad::GetPad(0)->GetCarGunUpDown(false, NULL, 2500.0f, false);
                     if (FindPlayerVehicle(-1, false) &&
@@ -435,10 +442,13 @@ void CRope::Update()
                         }
                         if (bCheckController)
                             fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonSquare() * 0.00001f;
-                        if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
+                        if ((RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
+                             RopeType == ROPETYPE_CRANELASVEGAS || RopeType == ROPETYPE_CRANEQUARRY) &&
+                            fMoveDistance > 0.0f)
                         {
                             if (m_fWinchHeight + fMoveDistance < 0.9f)
-                                AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
+                                AudioEngine.ReportMissionAudioEvent(AUDIO_EVENT_CRANE_WINCH_MOVE, pConnectedTo, 0.0f,
+                                                                    1.0f);
                         }
                         m_fWinchHeight += fMoveDistance;
                     }
@@ -452,10 +462,13 @@ void CRope::Update()
                         }
                         if (bCheckController)
                             fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonCross() * 0.00001f;
-                        if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
+                        if ((RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
+                             RopeType == ROPETYPE_CRANELASVEGAS || RopeType == ROPETYPE_CRANEQUARRY) &&
+                            fMoveDistance > 0.0f)
                         {
                             if (m_fWinchHeight - fMoveDistance > 0.01f)
-                                AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
+                                AudioEngine.ReportMissionAudioEvent(AUDIO_EVENT_CRANE_WINCH_MOVE, pConnectedTo, 0.0f,
+                                                                    1.0f);
                         }
                         m_fWinchHeight -= fMoveDistance;
                     }
@@ -490,7 +503,8 @@ void CRope::Update()
                     CVector WeightSpeed = pWeightPhys->GetMoveSpeed();
                     CVector OffsetOfRope = aCoors[0] - pConnectedTo->GetPosition();
                     CVector RopeBaseSpeed = pConnectedTo->GetSpeed(OffsetOfRope);
-                    if (RopeType == 4 || RopeType == 5 || RopeType == 6 || RopeType == 7)
+                    if (RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
+                        RopeType == ROPETYPE_CRANEQUARRY || RopeType == ROPETYPE_CRANELASVEGAS)
                         RopeBaseSpeed = CVector(0.0f, 0.0f, 0.0f);
                     WeightSpeed -= RopeBaseSpeed;
                     CVector Diff = pWeightPhys->GetPosition() - aCoors[0];
@@ -573,30 +587,30 @@ void CRope::Update()
 
                     switch (RopeType)
                     {
-                    case 1:
+                    case ROPETYPE_WINCHMAGNET:
                         bPickUpCars = true;
                         break;
-                    case 2:
+                    case ROPETYPE_WINCHPEOPLEPICKUP:
                         bPickUpPeds = true;
                         break;
-                    case 4:
+                    case ROPETYPE_CRANEDOCKS:
                         bPickUpCars = true;
                         bPickUpObjects1 = true;
                         break;
-                    case 5:
+                    case ROPETYPE_CRANEBUILDINGSITE:
                         break;
-                    case 6:
+                    case ROPETYPE_CRANEQUARRY:
                         bPickUpCars = true;
                         bPickUpObjects3 = true;
                         break;
-                    case 3:
+                    case ROPETYPE_RCHELI:
                         bPickUpRCTiger = true;
                         bPickUpObjects4 = true;
                         bPickUpObjects5 = true;
                         bPickUpObjects6 = true;
                         bPickUpObjects7 = true;
                         break;
-                    case 7:
+                    case ROPETYPE_CRANELASVEGAS:
                         bPickUpObjects2 = true;
                         break;
                     }
@@ -619,7 +633,7 @@ void CRope::Update()
                             {
                                 if (!bPickUpRCTiger || pVehicle->GetModelIndex() == 564)
                                 {
-                                    if (pVehicle->WinchType == 0)
+                                    if (pVehicle->WinchType == WINCHTYPE_NONE)
                                     {
                                         RoofCoors = pVehicle->GetMatrix() *
                                                     CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle));
@@ -794,7 +808,7 @@ void CRope::Update()
 
 void CRope::Remove()
 {
-    RopeType = 0;
+    RopeType = ROPETYPE_NONE;
     if (m_pWinchCarriedObject)
         ReleasePickedUpObject();
     if (m_pWinchHookObject)
@@ -832,7 +846,7 @@ void CRope::Render()
                 RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, RopeIndices, 62);
                 RwIm3DEnd();
             }
-            if (RopeType == 6)
+            if (RopeType == ROPETYPE_CRANEQUARRY)
             {
                 RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], 0, 0, 0, Alpha);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], aCoors[0].x, aCoors[0].y, aCoors[0].z);
@@ -910,7 +924,7 @@ int CRopes::CreateRopeForSwatPed(const CVector &Coors)
     static UInt32 RopeNum = 0;
     int iRopeID = RopeNum + 100;
 
-    if (RegisterRope(iRopeID, 8, Coors, true, 0, false, NULL, 4000) < 0)
+    if (RegisterRope(iRopeID, ROPETYPE_OTHER, Coors, true, 0, false, NULL, 4000) < 0)
         return -1;
     RopeNum = (UInt8)(RopeNum + 1);
     return iRopeID;
