@@ -160,10 +160,10 @@ UInt8 CTrafficLights::LightForCars1()
     if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(CCheat::TRAFFICLIGHTS_CHEAT))
         return LIGHT_GREEN;
 
-    Time = (CTimer::GetTimeInMilliseconds() / 2) & 16383;
-    if (Time < 5000)
+    Time = (CTimer::GetTimeInMilliseconds() / CYCLE_TIMER_DIVISOR) & (CYCLE_LENGTH - 1);
+    if (Time < CARS1_GREEN_END)
         return LIGHT_GREEN;
-    if (Time < 6000)
+    if (Time < CARS1_YELLOW_END)
         return LIGHT_YELLOW;
     return LIGHT_RED;
 }
@@ -175,12 +175,12 @@ UInt8 CTrafficLights::LightForCars2()
     if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(CCheat::TRAFFICLIGHTS_CHEAT))
         return LIGHT_GREEN;
 
-    Time = (CTimer::GetTimeInMilliseconds() / 2) & 16383;
-    if (Time < 6000)
+    Time = (CTimer::GetTimeInMilliseconds() / CYCLE_TIMER_DIVISOR) & (CYCLE_LENGTH - 1);
+    if (Time < CARS1_YELLOW_END)
         return LIGHT_RED;
-    if (Time < 11000)
+    if (Time < CARS2_GREEN_END)
         return LIGHT_GREEN;
-    if (Time < 12000)
+    if (Time < CARS2_YELLOW_END)
         return LIGHT_YELLOW;
     return LIGHT_RED;
 }
@@ -190,7 +190,7 @@ UInt8 CTrafficLights::LightForCars1_Visual()
 {
     if (CGameLogic::LaRiotsActiveHere())
     {
-        if ((CTimer::GetTimeInMilliseconds() / 1024) & 1)
+        if ((CTimer::GetTimeInMilliseconds() / RIOT_BLINK_INTERVAL_MS) & 1)
             return LIGHT_OFF;
         return LIGHT_YELLOW;
     }
@@ -201,7 +201,7 @@ UInt8 CTrafficLights::LightForCars2_Visual()
 {
     if (CGameLogic::LaRiotsActiveHere())
     {
-        if ((CTimer::GetTimeInMilliseconds() / 1024) & 1)
+        if ((CTimer::GetTimeInMilliseconds() / RIOT_BLINK_INTERVAL_MS) & 1)
             return LIGHT_OFF;
         return LIGHT_YELLOW;
     }
@@ -210,11 +210,11 @@ UInt8 CTrafficLights::LightForCars2_Visual()
 
 UInt8 CTrafficLights::LightForPeds()
 {
-    UInt32 Time = (CTimer::GetTimeInMilliseconds() / 2) & 16383;
+    UInt32 Time = (CTimer::GetTimeInMilliseconds() / CYCLE_TIMER_DIVISOR) & (CYCLE_LENGTH - 1);
 
-    if (Time < 12000)
+    if (Time < CARS2_YELLOW_END)
         return LIGHT_RED;
-    if (Time < 16384 - 1000)
+    if (Time < CYCLE_LENGTH - PED_YELLOW_DURATION)
         return LIGHT_GREEN;
     return LIGHT_YELLOW;
 }
