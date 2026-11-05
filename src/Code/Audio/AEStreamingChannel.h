@@ -6,6 +6,20 @@
 
 class CAEStreamingDecoder;
 
+// m_trackStatus, the streaming channel's state: GetPlayTime returns it in place of a play time (0 or more) unless the
+// track is starting or playing. Names ours, not the original's (unconfirmed), from how CAEStreamingChannel sets and
+// tests them
+enum
+{
+    STREAM_STATUS_STARTING = -1,  // Play was called; Service makes it STREAM_STATUS_PLAYING once the source plays
+    STREAM_STATUS_READY = -2,  // a stream is prepared (PrepareStream, SetReady)
+    STREAM_STATUS_PLAYING = -3,
+    STREAM_STATUS_STARVED = -4,  // the source stopped before the stream's end (FillBuffer), or played its end out
+    STREAM_STATUS_STOPPING = -5,  // Stop's fade-out, STREAM_STATUS_STOPPED when the source stops
+    STREAM_STATUS_STOPPED = -6,
+    STREAM_STATUS_PAUSED = -7,  // Pause, a zero frequency scale, a stream switch
+};
+
 enum BassEQMode
 {
     BASS_EQ_NORMAL,

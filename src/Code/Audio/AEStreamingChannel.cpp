@@ -18,7 +18,7 @@ CAEStreamingChannel::CAEStreamingChannel(UInt16 channelID)
       m_pNextStream(NULL),
       m_pCurrentStream(NULL),
       m_bNeedSwitch(false),
-      m_trackStatus(-6),
+      m_trackStatus(STREAM_STATUS_STOPPED),
       m_bInitialised(false),
       m_bSilenced(false),
       m_bNeedToFinish(false),
@@ -63,7 +63,7 @@ long CAEStreamingChannel::GetLength()
 
 long CAEStreamingChannel::UpdatePlayTime()
 {
-    if (m_trackStatus != -1 && m_trackStatus != -3)
+    if (m_trackStatus != STREAM_STATUS_STARTING && m_trackStatus != STREAM_STATUS_PLAYING)
     {
         m_lPlayTime = m_trackStatus;
         return m_lPlayTime;
@@ -77,7 +77,7 @@ long CAEStreamingChannel::UpdatePlayTime()
 
 long CAEStreamingChannel::GetPlayTime()
 {
-    if (m_trackStatus == -1 || m_trackStatus == -3)
+    if (m_trackStatus == STREAM_STATUS_STARTING || m_trackStatus == STREAM_STATUS_PLAYING)
         return UpdatePlayTime();
     return m_trackStatus;
 }
@@ -91,7 +91,8 @@ int CAEStreamingChannel::GetActiveTrackID()
 
 int CAEStreamingChannel::GetPlayingTrackID()
 {
-    if (m_pCurrentStream && (m_trackStatus == -1 || m_trackStatus == -3 || m_trackStatus == -4 || m_trackStatus == -5))
+    if (m_pCurrentStream && (m_trackStatus == STREAM_STATUS_STARTING || m_trackStatus == STREAM_STATUS_PLAYING ||
+                             m_trackStatus == STREAM_STATUS_STARVED || m_trackStatus == STREAM_STATUS_STOPPING))
         return m_pCurrentStream->GetStreamID();
     return -1;
 }
@@ -103,7 +104,7 @@ void CAEStreamingChannel::Stop(bool bUpdateState)
 
     if (bUpdateState == true)
     {
-        m_trackStatus = -5;
+        m_trackStatus = STREAM_STATUS_STOPPING;
         m_lStoppingFrameCount = 0;
     }
 }
@@ -133,12 +134,13 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream, Int8 SoundFl
 
     if (bNeedStop == true)
     {
-        if (m_trackStatus == -1 || m_trackStatus == -3 || m_trackStatus == -4)
+        if (m_trackStatus == STREAM_STATUS_STARTING || m_trackStatus == STREAM_STATUS_PLAYING ||
+            m_trackStatus == STREAM_STATUS_STARVED)
         {
             if (!AESmoothFadeThread.RequestFade(oalSource, -100.0f, 35, true))
                 oalSource->Stop();
         }
-        m_trackStatus = -6;
+        m_trackStatus = STREAM_STATUS_STOPPED;
     }
 
     if (m_pCurrentStream)
@@ -163,8 +165,9 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream, Int8 SoundFl
     oalSource->QueueBuffer(pBuffer);
     pBuffer->Release();
 
-    if (m_trackStatus != -7 && m_trackStatus != -3 && m_trackStatus != -1)
-        m_trackStatus = -2;
+    if (m_trackStatus != STREAM_STATUS_PAUSED && m_trackStatus != STREAM_STATUS_PLAYING &&
+        m_trackStatus != STREAM_STATUS_STARTING)
+        m_trackStatus = STREAM_STATUS_READY;
 
     m_lastSlot = 0;
     numBuffered = 1;
@@ -186,19 +189,19 @@ void CAEStreamingChannel::Play(Int16 StartOffsetMs, Int8 SoundFlags, float freqF
     {
         SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
-        if (m_trackStatus != -7)
+        if (m_trackStatus != STREAM_STATUS_PAUSED)
         {
             m_bLoopTrack = SoundFlags & 1;
 
-            if (m_trackStatus == -5)
+            if (m_trackStatus == STREAM_STATUS_STOPPING)
             {
                 AESmoothFadeThread.CancelFade(oalSource);
                 oalSource->Stop();
-                m_trackStatus = -6;
+                m_trackStatus = STREAM_STATUS_STOPPED;
             }
         }
 
-        m_trackStatus = -1;
+        m_trackStatus = STREAM_STATUS_STARTING;
 
         oalSource->SetVolume(m_fVol);
         oalSource->Play();
@@ -291,7 +294,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
         else
         {
             if (oalSource->GetState(true) != AL_PLAYING)
-                m_trackStatus = -4;
+                m_trackStatus = STREAM_STATUS_STARVED;
         }
     }
 
@@ -307,11 +310,11 @@ void CAEStreamingChannel::Service()
 
     if (oalSource && oalSource->GetState(true) == AL_PLAYING)
     {
-        if (m_trackStatus != -4 && m_trackStatus != -3)
+        if (m_trackStatus != STREAM_STATUS_STARVED && m_trackStatus != STREAM_STATUS_PLAYING)
         {
-            if (m_trackStatus == -1)
-                m_trackStatus = -3;
-            else if (m_trackStatus == -5)
+            if (m_trackStatus == STREAM_STATUS_STARTING)
+                m_trackStatus = STREAM_STATUS_PLAYING;
+            else if (m_trackStatus == STREAM_STATUS_STOPPING)
             {
                 if (m_lStoppingFrameCount++ >= 6)
                     oalSource->Stop();
@@ -319,24 +322,26 @@ void CAEStreamingChannel::Service()
             else
             {
                 m_lStoppingFrameCount = 0;
-                if (m_trackStatus == -6)
+                if (m_trackStatus == STREAM_STATUS_STOPPED)
                     oalSource->Stop();
             }
         }
     }
-    else if (m_trackStatus == -5)
+    else if (m_trackStatus == STREAM_STATUS_STOPPING)
     {
-        m_trackStatus = -6;
+        m_trackStatus = STREAM_STATUS_STOPPED;
         return;
     }
 
-    if (m_trackStatus == -3)
+    if (m_trackStatus == STREAM_STATUS_PLAYING)
     {
         if (oalSource->GetState(false) != AL_PLAYING)
-            m_trackStatus = oalSource->WasStopped() ? -7 : -6;
+            m_trackStatus = oalSource->WasStopped() ? STREAM_STATUS_PAUSED : STREAM_STATUS_STOPPED;
     }
 
-    if ((m_trackStatus == -3 || m_trackStatus == -4 || m_trackStatus == -7) && m_pCurrentStream)
+    if ((m_trackStatus == STREAM_STATUS_PLAYING || m_trackStatus == STREAM_STATUS_STARVED ||
+         m_trackStatus == STREAM_STATUS_PAUSED) &&
+        m_pCurrentStream)
     {
         if (m_pCurrentStream->GetSampleRate() != m_originalFrequency)
             SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
@@ -360,12 +365,12 @@ void CAEStreamingChannel::Service()
 
         if (m_lastSlot != (char)slot)
         {
-            if (m_trackStatus == -4)
+            if (m_trackStatus == STREAM_STATUS_STARVED)
             {
                 if (m_bShouldStop)
                 {
                     oalSource->Stop();
-                    m_trackStatus = -6;
+                    m_trackStatus = STREAM_STATUS_STOPPED;
                     m_bShouldStop = false;
                     return;
                 }
@@ -380,7 +385,7 @@ void CAEStreamingChannel::Service()
             {
                 CAEStreamingDecoder *pNextStream = m_pNextStream;
                 m_pNextStream = NULL;
-                m_trackStatus = -7;
+                m_trackStatus = STREAM_STATUS_PAUSED;
                 Stop(false);
                 PrepareStream(pNextStream, 0, false);
                 Play(0, 0, 1.0f);
@@ -391,7 +396,7 @@ void CAEStreamingChannel::Service()
             else
             {
                 if (oalSource->GetState(true) != AL_PLAYING)
-                    m_trackStatus = -4;
+                    m_trackStatus = STREAM_STATUS_STARVED;
                 return;
             }
 
@@ -408,13 +413,13 @@ void CAEStreamingChannel::SetReady()
 {
     switch (m_trackStatus)
     {
-    case -5:
+    case STREAM_STATUS_STOPPING:
         AESmoothFadeThread.CancelFade(oalSource);
         oalSource->Stop();
-        m_trackStatus = -6;
-    case -6:
+        m_trackStatus = STREAM_STATUS_STOPPED;
+    case STREAM_STATUS_STOPPED:
         if (m_pCurrentStream)
-            m_trackStatus = -2;
+            m_trackStatus = STREAM_STATUS_READY;
         break;
     }
 }
@@ -423,13 +428,13 @@ Bool8 CAEStreamingChannel::IsSoundPlaying()
 {
     switch (m_trackStatus)
     {
-    case -1:
-    case -3:
-    case -4:
-    case -5:
+    case STREAM_STATUS_STARTING:
+    case STREAM_STATUS_PLAYING:
+    case STREAM_STATUS_STARVED:
+    case STREAM_STATUS_STOPPING:
         return true;
     }
-    return m_trackStatus == -7;
+    return m_trackStatus == STREAM_STATUS_PAUSED;
 }
 
 bool wasPlaylistPlaying;
@@ -440,13 +445,13 @@ void CAEStreamingChannel::SetFrequencyScalingFactor(float fScalingFactor)
 
     if (fScalingFactor == 0.0f)
     {
-        if (oalSource && m_trackStatus != -7)
+        if (oalSource && m_trackStatus != STREAM_STATUS_PAUSED)
         {
             if (IsBufferPlaying())
             {
                 if (!AESmoothFadeThread.RequestFade(oalSource, -100.0f, 35, true))
                     oalSource->Pause();
-                m_trackStatus = -7;
+                m_trackStatus = STREAM_STATUS_PAUSED;
             }
         }
     }
@@ -457,7 +462,7 @@ void CAEStreamingChannel::SetFrequencyScalingFactor(float fScalingFactor)
         frequency = (UInt16)(fScalingFactor * (float)m_originalFrequency);
         SetFrequency(frequency);
 
-        if (m_trackStatus == -7)
+        if (m_trackStatus == STREAM_STATUS_PAUSED)
         {
             if (oalSource)
             {
@@ -466,7 +471,7 @@ void CAEStreamingChannel::SetFrequencyScalingFactor(float fScalingFactor)
                 oalSource->Play();
             }
             wasPlaylistPlaying = false;
-            m_trackStatus = -1;
+            m_trackStatus = STREAM_STATUS_STARTING;
         }
     }
 }
@@ -477,6 +482,6 @@ void CAEStreamingChannel::Pause()
     {
         if (!AESmoothFadeThread.RequestFade(oalSource, -100.0f, 35, true))
             oalSource->Stop();
-        m_trackStatus = -7;
+        m_trackStatus = STREAM_STATUS_PAUSED;
     }
 }

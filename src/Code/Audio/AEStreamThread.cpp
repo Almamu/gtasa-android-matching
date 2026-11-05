@@ -42,7 +42,7 @@ bool CAEStreamThread::Initialise(CAEStreamingChannel *pStreamingChannel)
         m_mutex = OS_MutexCreate("StreamMutex");
         m_pauseMutex = OS_MutexCreate("StreamPauseMutex");
 
-        m_thread = OS_ThreadLaunch(MainLoop, this, 3, "StreamThread", 0, (OSThreadPriority)1);
+        m_thread = OS_ThreadLaunch(MainLoop, this, 3, "StreamThread", 0, OSTP_NORMAL);
 
         m_pStreamingChannel = pStreamingChannel;
 
@@ -129,7 +129,7 @@ void CAEStreamThread::PlayTrack(unsigned int TrackID, int NextTrackID, unsigned 
 
     OS_MutexObtain(m_mutex);
 
-    if (m_pStreamingChannel->GetPlayTime() == -2)
+    if (m_pStreamingChannel->GetPlayTime() == STREAM_STATUS_READY)
         m_pStreamingChannel->Stop();
 
     m_trackID = TrackID;

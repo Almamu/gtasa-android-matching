@@ -1,5 +1,6 @@
 #include "Trailer.h"
 #include "../Audio/AEVehicleAudioEntity.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Maths/Maths.h"
@@ -500,7 +501,7 @@ bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
         pTractor->UpdateTractorLink(true, false);
     }
 
-    pTractor->m_VehicleAudioEntity.AddAudioEvent(113, 0.0f);
+    pTractor->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TRAILER_ATTACH, 0.0f);
 
     return true;
 }
@@ -509,7 +510,7 @@ bool CTrailer::BreakTowLink()
 {
     if (m_pTowingVehicle)
     {
-        m_pTowingVehicle->m_VehicleAudioEntity.AddAudioEvent(114, 0.0f);
+        m_pTowingVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TRAILER_DETACH, 0.0f);
 
         if (m_pTowingVehicle)
         {
