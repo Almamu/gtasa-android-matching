@@ -103,6 +103,9 @@ void CWanted::Update()
         m_WantedLevelBeforeParole = WANTED_CLEAN;
     }
 
+    // once a second: the wanted points drop (twice as fast in the countryside) while no police are within 18 units and
+    // the player isn't in a police vehicle, a plane or a helicopter (outside the countryside only at one star or less),
+    // and the pursuing cops are counted and packed to the front of the list
     if (CTimer::GetTimeInMilliseconds() - m_LastTimeWantedDecreased > 1000)
     {
         bool bInCountrySide =
@@ -193,6 +196,9 @@ void CWanted::Update()
     }
 }
 
+// The stars from the wanted points (m_nWantedLevel): 50, 180, 550, 1200, 2400 and 4600 points for one to six, each with
+// how many cops and cop cars may chase and the chance of road blocks. SetWantedLevel sets the points 20 above a level's
+// threshold, SetMaximumWantedLevel caps them about halfway to the next one.
 void CWanted::UpdateWantedLevel()
 {
     eWantedLevel OldWantedLevel = m_WantedLevel;
@@ -345,6 +351,7 @@ void CWanted::ClearWantedLevelAndGoOnParole()
 {
     CStats::IncrementStat(WANTED_STARS_EVADED, m_WantedLevel);
 
+    // parole: for the next 20 seconds (Update) new crimes bring the wanted level straight back to what it was
     m_nWantedLevelBeforeParole = FindPlayerWanted(-1)->m_nWantedLevel;
     m_WantedLevelBeforeParole = FindPlayerWanted(-1)->m_WantedLevel;
     m_TimeOfParole = CTimer::GetTimeInMilliseconds();
@@ -565,6 +572,7 @@ void CWanted::ReportCrimeNow(eCrimeType CrimeType, const CVector &Coors, bool bP
     if (bPoliceDontReallyCare)
         Multiplier *= 0.333f;
 
+    // the gang war test again (a no-op the second time)
     if (CGangWars::GangWarFightingGoingOn())
         Multiplier = 0.0f;
 
@@ -652,6 +660,7 @@ bool CWanted::CanCopJoinPursuit(CCopPed *pCopPed) const
     if (PoliceBackOff())
         return false;
 
+    // a dry run on copies of the list and count: the static CanCopJoinPursuit displaces cops from what it's given
     CCopPed *pCopsInPursuit[10];
     int i;
     for (i = 0; i < 10; i++)
@@ -695,6 +704,7 @@ bool CWanted::IsClosestCop(CPed *pPed, const int iClosest) const
         }
     }
 
+    // the iClosest cops nearest the player, nearest first (a partial selection sort)
     CCopPed *pOrderedCops[10];
     float fDist2[10];
     for (i = 0; i < 10; i++)

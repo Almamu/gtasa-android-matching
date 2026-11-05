@@ -591,7 +591,8 @@ float SurfaceInfos_c::GetTyreGrip(uint32 surfaceId)
 
 float SurfaceInfos_c::GetWetMultiplier(uint32 surfaceId)
 {
-    return 1.0f + CWeather::WetRoads * (m_surfaceInfos[surfaceId].wetMult / 100.0f);
+    float wetMult = m_surfaceInfos[surfaceId].wetMult / 100.0f;
+    return 1.0f + CWeather::WetRoads * wetMult;
 }
 
 eSkidmarkType SurfaceInfos_c::GetSkidmarkType(uint32 surfaceId)

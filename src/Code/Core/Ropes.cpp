@@ -71,7 +71,7 @@ void CRopes::Update()
 {
     for (Int32 C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType)
+        if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Update();
     }
 }
@@ -80,7 +80,7 @@ void CRopes::Render()
 {
     for (Int32 C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType)
+        if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Render();
     }
 }
@@ -89,7 +89,7 @@ void CRopes::Shutdown()
 {
     for (Int32 C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType)
+        if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Remove();
     }
 }
@@ -101,7 +101,7 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
 
     for (C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType && aRopes[C].ID == ID)
+        if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].ID == ID)
         {
             aRopes[C].aCoors[0] = Coors;
             aRopes[C].aSpeeds[0] = CVector(0.0f, 0.0f, 0.0f);
@@ -118,7 +118,7 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
     }
 
     C = 0;
-    while (aRopes[C].RopeType)
+    while (aRopes[C].RopeType != ROPETYPE_NONE)
     {
         C++;
         if (C >= 8)
@@ -303,7 +303,7 @@ void CRopes::SetSpeedOfTopNode(UInt32 ID, CVector Speed)
 
     for (C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType && aRopes[C].ID == ID)
+        if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].ID == ID)
         {
             aRopes[C].aSpeeds[0] = Speed;
             return;
@@ -318,10 +318,10 @@ bool CRopes::FindCoorsAlongRope(UInt32 ID, float DistAlongRope, CVector *pResult
 
     for (C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType && aRopes[C].ID == ID)
+        if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].ID == ID)
         {
-            DistAlongRope = CMaths::Max(DistAlongRope, 0.0f);
-            DistAlongRope = CMaths::Min(DistAlongRope, 0.999f);
+            DistAlongRope = MAX(DistAlongRope, 0.0f);
+            DistAlongRope = MIN(DistAlongRope, 0.999f);
 
             Node1Float = DistAlongRope * 31.0f;
             Node1 = Node1Float;
@@ -344,7 +344,7 @@ bool CRopes::IsCarriedByRope(CPhysical *pPhysical)
 
     for (int C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType && aRopes[C].m_pWinchCarriedObject == pPhysical)
+        if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].m_pWinchCarriedObject == pPhysical)
             return true;
     }
     return false;
@@ -393,6 +393,9 @@ void CRope::Update()
              m_pWinchCarriedObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE5))
             GroundHeight = m_pWinchHookObject->GetPosition().z - 0.5f;
 
+        // the rope is 32 points hanging from aCoors[0] (the points up to FixedAtNode don't move): each free point gets
+        // a little random sway, its parent's speed blended in and gravity, is pulled back to m_SegmentLength from its
+        // parent, and keeps what it actually moved as its speed
         for (Point = FixedAtNode + 1; Point < 32; Point++)
         {
             OldCoors = aCoors[Point];
@@ -411,6 +414,9 @@ void CRope::Update()
             RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
             RopeType == ROPETYPE_CRANEQUARRY || RopeType == ROPETYPE_CRANELASVEGAS)
         {
+            // m_fWinchHeight is how far the hook is wound up, as a fraction of the rope's length (0.01 to 0.9): the
+            // helicopter winches take the pad's up/down (or the magnet widgets), the cranes square to raise and cross
+            // to lower (or their widgets), each only while the scripts allow it
             if (DoControlsApply())
             {
                 if (RopeType == ROPETYPE_WINCHMAGNET || RopeType == ROPETYPE_WINCHPEOPLEPICKUP ||
@@ -585,6 +591,7 @@ void CRope::Update()
                     bool bPickUpObjects6 = false;
                     bool bPickUpObjects7 = false;
 
+                    // what each rope can pick up: bPickUpObjects1-7 are the object models tested below
                     switch (RopeType)
                     {
                     case ROPETYPE_WINCHMAGNET:
@@ -687,7 +694,8 @@ void CRope::Update()
                                         m_pWinchCarriedObject->GetMatrix() *
                                         CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pPed)));
                                     m_pWinchHookObject->SetUsesCollision(false);
-                                    // the original's GapZ reads CarriedObjectCoors, which nothing sets on this path
+                                    // original bug: GapZ reads CarriedObjectCoors, which nothing sets on this path (the
+                                    // vehicles' above uses RoofCoors)
                                     GapZ = EndOfRopeCoors.z - CarriedObjectCoors.z;
                                     if (GapZ > 0.0f)
                                     {
@@ -732,6 +740,9 @@ void CRope::Update()
                                 {
                                     RoofCoors =
                                         pObject->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject));
+                                    // the magnet crane's crates can be grabbed by whichever side is uppermost:
+                                    // Orientation counts the quarter turns about their forward axis (applied once
+                                    // picked up) that bring that side to the top
                                     Int32 Orientation = 0;
                                     if (pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
                                         pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE2 ||
@@ -866,7 +877,7 @@ Int32 CRopes::FindRope(u_native ID)
 {
     for (Int32 C = 0; C < 8; C++)
     {
-        if (aRopes[C].RopeType && aRopes[C].ID == ID)
+        if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].ID == ID)
             return C;
     }
     return -1;

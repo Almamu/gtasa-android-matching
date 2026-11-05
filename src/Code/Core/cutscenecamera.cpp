@@ -207,8 +207,8 @@ void FindSplinePathPositionFloat(float *pResult, float *pPath, float Timer, UInt
     TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - 4]) * 1000.0f;
     PsuedoTime = pPath[ArrayMarker - 4] * 1000.0f;
     TimerFraction = (Timer - PsuedoTime) / TimeBetClosestPoints;
-    TimerFraction = CMaths::Min(TimerFraction, 1.0f);
-    TimerFraction = CMaths::Max(TimerFraction, 0.0f);
+    TimerFraction = MIN(TimerFraction, 1.0f);
+    TimerFraction = MAX(TimerFraction, 0.0f);
 
     if (Timer > TotalFinishTime)
         TimerFraction = 1.0f;

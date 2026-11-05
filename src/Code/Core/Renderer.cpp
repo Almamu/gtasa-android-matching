@@ -155,7 +155,7 @@ void CRenderer::ConstructRenderList()
         if (height > 80.0f && !inRemotePlane)
         {
             float ratio = (height - 80.0f) / 170.0f;
-            ratio = CMaths::Min(ratio, 1.0f);
+            ratio = MIN(ratio, 1.0f);
 
             ms_lowLodDistScale = ratio * 1.2f + 1.0f;
         }
@@ -298,7 +298,7 @@ void CRenderer::RenderFadingInUnderwaterEntities()
 
 u_native GetBufferID(CEntity *ent)
 {
-    RpAtomic *atomic = (RpAtomic *)ent->GetRwObject();
+    RpAtomic *atomic = (RpAtomic *)ent->m_pRwObject;
     if (atomic)
     {
         if (RwObjectGetType(atomic) != rpATOMIC)
@@ -422,18 +422,23 @@ void CRenderer::RenderEverythingBarRoads()
         }
     }
 
-    float zOffset = RQHasCap(RQC_Depth24) ? 0.05f : 0.2f;
+    float superLodZMultiplier;  // unused (the DWARF's, line 688)
+
+    // the LODs are drawn with the camera pulled back a little along its view, so they lose the depth test to the
+    // detailed models in front of them (less with a 24-bit depth buffer)
+    const float zShiftAmt = RQHasCap(RQC_Depth24) ? 0.05f : 0.2f;
 
     RwCameraEndUpdate(Scene.camera);
 
+    RwMatrix *pMatrix2;
     RwFrame *pFrame = RwCameraGetFrame(Scene.camera);
-    RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
+    pMatrix2 = RwFrameGetMatrix(pFrame);
 
-    pMatrix->pos.x -= zOffset * pMatrix->at.x;
-    pMatrix->pos.y -= zOffset * pMatrix->at.y;
-    pMatrix->pos.z -= zOffset * pMatrix->at.z;
+    pMatrix2->pos.x -= zShiftAmt * pMatrix2->at.x;
+    pMatrix2->pos.y -= zShiftAmt * pMatrix2->at.y;
+    pMatrix2->pos.z -= zShiftAmt * pMatrix2->at.z;
 
-    RwMatrixUpdate(pMatrix);
+    RwMatrixUpdate(pMatrix2);
     RwFrameUpdateObjects(pFrame);
     RwFrameOrthoNormalize(pFrame);
 
@@ -448,11 +453,11 @@ void CRenderer::RenderEverythingBarRoads()
 
     RwCameraEndUpdate(Scene.camera);
 
-    pMatrix->pos.x += zOffset * pMatrix->at.x;
-    pMatrix->pos.y += zOffset * pMatrix->at.y;
-    pMatrix->pos.z += zOffset * pMatrix->at.z;
+    pMatrix2->pos.x += zShiftAmt * pMatrix2->at.x;
+    pMatrix2->pos.y += zShiftAmt * pMatrix2->at.y;
+    pMatrix2->pos.z += zShiftAmt * pMatrix2->at.z;
 
-    RwMatrixUpdate(pMatrix);
+    RwMatrixUpdate(pMatrix2);
     RwFrameUpdateObjects(pFrame);
     RwFrameOrthoNormalize(pFrame);
 
@@ -683,7 +688,7 @@ void CRenderer::ScanWorld()
 {
     static CVector oldCameraPosn;
     static CVector oldCameraView;
-    const RwV2d *pVw = &((RwCamera *)TheCamera)->viewWindow;
+    const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
     float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
     RwV3d frustumPoints[13] = {
         {0.0f, 0.0f, 0.0f},
@@ -785,6 +790,14 @@ void CRenderer::AddEntityToRenderList(CEntity *pEntity, float dist)
 // 1639's `<` at column 41 says it is 15 characters long).
 #define LOD_FADE_LENGTH (22.0f * GetFadeDistMult())
 
+// What the scan does with a map entity at distance dist (from its LOD's position), its draw distance lodDist and the
+// fade band fadeDist beyond it:
+// - inside the draw distance with a model loaded: VISIBLE if on screen (into the LOD render list instead when its LOD
+//   has several children, and counted as a rendered child of its LOD), OFFSCREEN if not;
+// - in the fade band with a model: added to the render list here, faded (bDistanceFade), and INVISIBLE to the caller;
+// - a little further out (and visible): STREAM_MODEL, to have the model requested before it comes into range;
+// - a model not loaded for an entity whose LOD has several children: put on the LOD render list so the LOD stands in
+//   (ProcessLodRenderLists), and its model requested.
 inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity, CBaseModelInfo *pModelInfo,
                                                                       float dist, bool doStream)
 {
@@ -1115,6 +1128,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     float distance;
     bool bPrioritySector = false;
 
+    // a sector near the camera or ahead of it (within about 20 degrees of its heading) gets its models streamed first
     float sectorCentreX = (BlockX - 60) * 50.0f + 25.0f;
     float sectorCentreY = (BlockY - 60) * 50.0f + 25.0f;
     float diffX = sectorCentreX - ms_vecCameraPosition.x;
@@ -1175,6 +1189,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
                 case ENTITY_INVISIBLE:
                     if (!CGlass::IsObjectGlass(pEntity))
                         break;
+                    // invisible glass still gets its pre-render effects, like an entity off screen
                 case ENTITY_OFFSCREEN:
                     pEntity->m_nFlags.bOffscreen = true;
                     if (pEntity->m_nFlags.bHasPreRenderEffects)
@@ -1222,6 +1237,8 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
         float diffY = sectorCentreY - ms_vecCameraPosition.y;
         float distSqr = diffX * diffX + diffY * diffY;
 
+        // bPrioritySector (the DWARF's name) means the opposite of ScanSectorList's here: it marks a far sector off to
+        // the side of or behind the camera (more than 0.7 radians off its heading), whose LODs aren't requested
         if (distSqr >= 80000.0f)
         {
             float angle = CMaths::ATan2(-diffX, diffY) - ms_fCameraHeading;
@@ -1229,29 +1246,31 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
                 bPrioritySector = true;
         }
 
-        for (; pNode; pNode = pNode->GetNextPtr())
+        while (pNode)
         {
             CEntity *pEntity = (CEntity *)pNode->GetPtr();
-            if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
-                continue;
-            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
-
-            visState = SetupBigBuildingVisibility(pEntity, distance);
-
-            switch (visState)
+            if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
             {
-            case ENTITY_STREAM_MODEL:
-                if (!CStreaming::IsStreamingDisabled() && !bPrioritySector)
+                pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+                visState = SetupBigBuildingVisibility(pEntity, distance);
+
+                switch (visState)
                 {
-                    bool bPriorityEntity = false;
-                    CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                case ENTITY_STREAM_MODEL:
+                    if (!CStreaming::IsStreamingDisabled() && !bPrioritySector)
+                    {
+                        bool bPriorityEntity = false;
+                        CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                    }
+                    break;
+                case ENTITY_VISIBLE:
+                    AddEntityToRenderList(pEntity, distance + 0.01f);
+                    pEntity->m_nFlags.bOffscreen = false;
+                    break;
                 }
-                break;
-            case ENTITY_VISIBLE:
-                AddEntityToRenderList(pEntity, distance + 0.01f);
-                pEntity->m_nFlags.bOffscreen = false;
-                break;
             }
+            pNode = pNode->GetNextPtr();
         }
     }
 }
@@ -1300,8 +1319,8 @@ void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading, in
 
 void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
 {
+    const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
     float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
-    const RwV2d *pVw = &((RwCamera *)TheCamera)->viewWindow;
     RwV3d frustumPoints[13] = {
         {0.0f, 0.0f, 0.0f},
         {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -1315,7 +1334,7 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
 
     if (pMatrix == NULL)
     {
-        RwFrame *pFrame = RwCameraGetFrame((RwCamera *)TheCamera);
+        RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
         pMatrix = RwFrameGetMatrix(pFrame);
     }
 
@@ -1323,6 +1342,9 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
     ms_fFarClipPlane = 300.0f;
     gStreamingFlags = flags;
 
+    uint32 camMode;  // unused (the DWARF's, line 2513)
+
+    // a camera looking up takes the far plane's other two corners for the triangle
     if (pMatrix->at.z > 0.0f)
     {
         *(CVector *)&frustumPoints[5] = CVector(frustumPoints[4]) * 300.0f / farPlane;
@@ -1415,7 +1437,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY)
 
 int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMatrix *pMatrix)
 {
-    const RwV2d *pVw = &((RwCamera *)TheCamera)->viewWindow;
+    const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
     RwV3d frustumPoints[13] = {
         {0.0f, 0.0f, 0.0f},
         {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -1427,23 +1449,23 @@ int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMa
 
     CWorld::AdvanceCurrentScanCode();
 
-    RwMatrix *pCamMatrix = pMatrix;
+    RwMatrix *pMatrix2 = pMatrix;
     if (pMatrix == NULL)
     {
-        RwFrame *pFrame = RwCameraGetFrame((RwCamera *)TheCamera);
-        pCamMatrix = RwFrameGetMatrix(pFrame);
+        RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
+        pMatrix2 = RwFrameGetMatrix(pFrame);
     }
 
     ms_vecCameraPosition = TheCamera.GetPosition();
     ms_fFarClipPlane = 300.0f;
 
-    if (pCamMatrix->at.z > 0.0f)
+    if (pMatrix2->at.z > 0.0f)
     {
         frustumPoints[1] = frustumPoints[4];
         frustumPoints[2] = frustumPoints[3];
     }
 
-    RwV3dTransformPoints(frustumPoints, frustumPoints, 13, pCamMatrix);
+    RwV3dTransformPoints(frustumPoints, frustumPoints, 13, pMatrix2);
 
     frustumTri[0].x = frustumPoints[0].x / 50.0f + 60.0f;
     frustumTri[0].y = frustumPoints[0].y / 50.0f + 60.0f;
@@ -1472,7 +1494,12 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
     if (pTimeInfo && CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()) != true)
         return false;
 
-    float dist = (pEntity->GetPosition() - posn).Magnitude();
+    CVector distV;
+    float dist;
+
+    distV = pEntity->GetPosition();
+    distV -= posn;
+    dist = distV.Magnitude();
     if (dist > pEntity->GetBoundRadius() + farPlane)
         return false;
     return pModelInfo->GetLodDistance() > dist;
@@ -1509,6 +1536,15 @@ void CRenderer::AddToLodDontRenderList(CEntity *pEntity, float dist)
     ms_pLodDontRenderList++;
 }
 
+// The LOD render list holds the entities seen this frame whose LOD has several children (they're drawn all together
+// or the LOD instead) and the big buildings with several children:
+// 1. Invisible entries are dropped.
+// 2. Repeated until nothing changes: an entry all of whose children rendered is dropped (they replace it); an entry
+//    still fading in makes its LOD count its children again if that LOD was drawn as the super low LOD; an entry
+//    whose model isn't loaded is dropped, keeps its LOD's children from rendering (so the LOD is drawn) and has its
+//    model requested.
+// 3. Entries some of whose children rendered are dropped.
+// 4. The rest are drawn (faded when their model's alpha isn't full) and marked as drawn as the super low LOD.
 void CRenderer::ProcessLodRenderLists()
 {
     EntityInfo *pDoRenderList;

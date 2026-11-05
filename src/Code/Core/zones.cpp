@@ -344,26 +344,27 @@ Bool8 CTheZones::PointLiesWithinZone(const CVector *pPoint, CZone *pZone)
 
 Bool8 CTheZones::DoesPointLieWithinZoneWithGivenName(const CVector *pPoint, UInt64 FindZoneInt, eZoneType ZType)
 {
-    UInt16 loop;
+    CZone *CurrZone;  // unused (the DWARF's)
+    UInt16 FindIndex;
 
     switch (ZType)
     {
     case ZONE_NAVIGATION:
-        for (loop = 0; loop < TotalNumberOfNavigationZones; loop++)
+        for (FindIndex = 0; FindIndex < TotalNumberOfNavigationZones; FindIndex++)
         {
-            if (NavigationZoneArray[loop].TextLabel == FindZoneInt)
+            if (NavigationZoneArray[FindIndex].TextLabel == FindZoneInt)
             {
-                if (PointLiesWithinZone(pPoint, GetNavigationZone(loop)))
+                if (PointLiesWithinZone(pPoint, GetNavigationZone(FindIndex)))
                     return true;
             }
         }
         break;
     case ZONE_INFORMATION:
-        for (loop = 0; loop < TotalNumberOfNavigationZones; loop++)
+        for (FindIndex = 0; FindIndex < TotalNumberOfNavigationZones; FindIndex++)
         {
-            if (NavigationZoneArray[loop].InfoLabel == FindZoneInt)
+            if (NavigationZoneArray[FindIndex].InfoLabel == FindZoneInt)
             {
-                if (PointLiesWithinZone(pPoint, &NavigationZoneArray[loop]))
+                if (PointLiesWithinZone(pPoint, &NavigationZoneArray[FindIndex]))
                     return true;
             }
         }
@@ -398,10 +399,11 @@ Int16 CTheZones::FindZoneByLabelAndReturnIndex(Char *FindLabel, eZoneType ZType)
 
 eLevelName CTheZones::GetLevelFromPosition(const CVector *pPoint)
 {
-    UInt16 loop;
-    CZone *pCurrentSmallestZone = &MapZoneArray[0];
+    CZone *pCurrentSmallestZone;
+    UInt16 loop = 1;
 
-    loop = 1;
+    pCurrentSmallestZone = &MapZoneArray[0];
+    // MapZoneArray[0] is the fallback: the first other map zone holding the point gives the level
     while (loop < TotalNumberOfMapZones)
     {
         if (PointLiesWithinZone(pPoint, &MapZoneArray[loop]))
@@ -466,11 +468,13 @@ CZoneInfo *CTheZones::GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn)
 void CTheZones::SetZoneRadarColours(const int32 ZoneIndex, const UInt8 ArgRadarMode, const UInt8 ArgRadarRed,
                                     const UInt8 ArgRadarGreen, const UInt8 ArgRadarBlue)
 {
-    UInt16 InfoIndex = GetNavigationZone(ZoneIndex)->ZoneInfoIndex;
-    ZoneInfoArray[InfoIndex].RadarMode = ArgRadarMode;
-    ZoneInfoArray[InfoIndex].RadarRed = ArgRadarRed;
-    ZoneInfoArray[InfoIndex].RadarGreen = ArgRadarGreen;
-    ZoneInfoArray[InfoIndex].RadarBlue = ArgRadarBlue;
+    CZoneInfo *pZoneInfo;
+    CZone *pZone = GetNavigationZone(ZoneIndex);
+    pZoneInfo = &ZoneInfoArray[pZone->ZoneInfoIndex];
+    pZoneInfo->RadarMode = ArgRadarMode;
+    pZoneInfo->RadarRed = ArgRadarRed;
+    pZoneInfo->RadarGreen = ArgRadarGreen;
+    pZoneInfo->RadarBlue = ArgRadarBlue;
 }
 
 void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
