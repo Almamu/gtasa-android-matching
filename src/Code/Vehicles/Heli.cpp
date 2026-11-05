@@ -1,4 +1,5 @@
 #include "Heli.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
 #include "../Audio/AEVehicleAudioEntity.h"
@@ -608,7 +609,7 @@ void CHeli::ProcessFlyingCarStuff()
 
             if (CMaths::Abs(DotProduct(vecCameraOffset, vecRotorRight)) > 0.95f)
             {
-                m_VehicleAudioEntity.AddAudioEvent(94, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_HELI_BLADE, 0.0f);
                 PropRotate = m_aWheelPitchAngles[1];
             }
         }

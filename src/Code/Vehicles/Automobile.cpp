@@ -618,7 +618,7 @@ void CAutomobile::HydraulicControl()
         if (m_nSuspensionHydraulics == 0)
         {
             m_nSuspensionHydraulics = CRAWL_COUNTER;
-            m_VehicleAudioEntity.AddAudioEvent(110, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_ON, 0.0f);
             bResetHistory = true;
         }
         else
@@ -628,7 +628,7 @@ void CAutomobile::HydraulicControl()
     {
         m_nSuspensionHydraulics--;
         if (m_nSuspensionHydraulics == 0)
-            m_VehicleAudioEntity.AddAudioEvent(111, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_OFF, 0.0f);
     }
 
     if (pPlayerPed && pPlayerPed->GetPadFromPlayer()->HornJustDown())
@@ -662,7 +662,7 @@ void CAutomobile::HydraulicControl()
             }
 
             bResetHistory = true;
-            m_VehicleAudioEntity.AddAudioEvent(109, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_TRIGGER, 0.0f);
         }
         else
         {
@@ -687,7 +687,7 @@ void CAutomobile::HydraulicControl()
                 }
             }
 
-            m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
         }
     }
     else
@@ -828,11 +828,11 @@ void CAutomobile::HydraulicControl()
             static const float TRIGGER_MOVEMENT_UP = 0.05f;
             static const float TRIGGER_MOVEMENT_UP_SLOW = 0.025f;
             if (fOldLowerPos < 0.5f - CTimer::GetTimeStep() * TRIGGER_MOVEMENT_DOWN)
-                m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
             else if (fOldLowerPos > CTimer::GetTimeStep() * TRIGGER_MOVEMENT_UP + 0.5f)
-                m_VehicleAudioEntity.AddAudioEvent(109, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_TRIGGER, 0.0f);
             else if (fOldLowerPos > CTimer::GetTimeStep() * TRIGGER_MOVEMENT_UP_SLOW + 0.5f)
-                m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
         }
     }
 
@@ -1954,7 +1954,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
         {
             if (LightDamage[iLight] != 1 && Damage.GetLightStatus((eLights)iLight) == 1)
             {
-                m_VehicleAudioEntity.AddAudioEvent(92, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_LIGHT_SMASH, 0.0f);
                 break;
             }
         }
@@ -4059,7 +4059,7 @@ void CAutomobile::ProcessHarvester()
                                 {
                                     pPed->FlagToDestroyWhenNextProcessed();
                                     m_HarvesterTimer = 20;
-                                    m_VehicleAudioEntity.AddAudioEvent(115, 0.0f);
+                                    m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BODY_HARVEST, 0.0f);
                                 }
                             }
                         }
@@ -4234,7 +4234,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
             {
                 CPhysical *pBonnet = SpawnFlyingComponent(CAR_BONNET, 2);
 
-                m_VehicleAudioEntity.AddAudioEvent(93, pBonnet);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, pBonnet);
 
                 SetComponentVisibility(m_aCarNodes[CAR_BONNET], 0);
                 Damage.SetDoorStatus(BONNET, DT_DOOR_MISSING);
@@ -4263,7 +4263,7 @@ CPhysical *CAutomobile::RemoveBonnetInPedCollision()
         {
             CPhysical *pBonnet = SpawnFlyingComponent(CAR_BONNET, 2);
 
-            m_VehicleAudioEntity.AddAudioEvent(93, pBonnet);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, pBonnet);
 
             SetComponentVisibility(m_aCarNodes[CAR_BONNET], 0);
             Damage.SetDoorStatus(BONNET, DT_DOOR_MISSING);
@@ -6146,7 +6146,7 @@ bool CAutomobile::BurstTyre(uint8 nWheelPieceType, bool bApplyForce)
 
         CStats::IncrementStat(129 /* TYRES_POPPED */, 1.0f);
 
-        m_VehicleAudioEntity.AddAudioEvent(90, 0.0f);
+        m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TYRE_BURST, 0.0f);
 
         if (GetStatus() == STATUS_SIMPLE)
         {
@@ -6248,8 +6248,7 @@ void CAutomobile::PopDoor(int32 index, eDoors iDoor, bool bSpawnStuff)
             SpawnFlyingComponent(index, 4);
             break;
         case BONNET:
-            m_VehicleAudioEntity.AddAudioEvent(93 /* AUDIO_EVENT_BONNET_FLUBBER_FLUBBER */,
-                                               SpawnFlyingComponent(index, 3));
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, SpawnFlyingComponent(index, 3));
             break;
         default:
             SpawnFlyingComponent(index, 2);
@@ -6630,7 +6629,8 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                             if (CLocalisation::Blood())
                                             {
                                                 pCar->bWheelBloody[i] = true;
-                                                pCar->m_VehicleAudioEntity.AddAudioEvent(120, 0.0f);
+                                                pCar->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_DRIVE_OVER,
+                                                                                         0.0f);
                                             }
 
                                             if (pCar->m_fMass > 500.0f)
@@ -6689,7 +6689,8 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                             if (CLocalisation::Blood())
                                             {
                                                 pBike->bWheelBloody[i] = true;
-                                                pBike->m_VehicleAudioEntity.AddAudioEvent(120, 0.0f);
+                                                pBike->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_DRIVE_OVER,
+                                                                                          0.0f);
                                             }
 
                                             if (pBike->m_fMass > 100.0f)

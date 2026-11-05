@@ -1,6 +1,7 @@
 // This unit's author mostly writes `if(` without a space, so an `if`'s condition starts at tabs+4 in the line table
 // (DoSunGlare, DoTailLightEffect and DoVehicleLights have `if (`, at tabs+5).
 #include "Vehicle.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "Automobile.h"
 #include "Bike.h"
 #include "Boat.h"
@@ -3478,7 +3479,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
         if (!bBoatGrounded && bBoatInWater && GetMatrix().GetUp().z > 0.0f)
         {
             if (pBoatHandling->fWaveAudioMult * nWaveHit > 200.0f)
-                m_VehicleAudioEntity.AddAudioEvent(99, pBoatHandling->fWaveAudioMult * nWaveHit);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BOAT_HIT_WAVE, pBoatHandling->fWaveAudioMult * nWaveHit);
 
             if (nWaveHit > 200)
             {
