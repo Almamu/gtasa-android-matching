@@ -444,7 +444,7 @@ void CAEMP3BankLoader::LoadSound(UInt16 BankID, UInt16 SoundID, Int16 BankSlotID
     if (!m_bInitialised)
         return;
 
-    if (SoundID >= 400 || BankID > m_nBankCount || BankSlotID < 0 || BankSlotID > m_nBankSlotCount)
+    if (SoundID >= SFX_BANK_MAX_SOUNDS || BankID > m_nBankCount || BankSlotID < 0 || BankSlotID > m_nBankSlotCount)
         return;
 
     if (IsSoundLoaded(BankID, SoundID, BankSlotID))
