@@ -1293,22 +1293,22 @@ void CMenuManager::SaveLoadFileError_SetUpErrorScreen()
 {
     switch (PcSaveHelper.GetErrorCode())
     {
-    case 8:
-    case 9:
-    case 10:
+    case DELETE_NOT_SUCCESS_OPEN_ERR:
+    case DELETE_NOT_SUCCESS_WRITE_ERR:
+    case DELETE_NOT_SUCCESS_CLOSE_ERR:
         SwitchToNewScreen(SCR_ERRORDELETING);
         break;
-    case 1:
-    case 2:
-    case 3:
+    case SAVE_NOT_SUCCESS_OPEN_ERR:
+    case SAVE_NOT_SUCCESS_WRITE_ERR:
+    case SAVE_NOT_SUCCESS_CLOSE_ERR:
         SwitchToNewScreen(SCR_ERRORSAVE_PC);
         break;
-    case 4:
-    case 5:
-    case 6:
+    case LOAD_NOT_SUCCESS_OPEN_ERR:
+    case LOAD_NOT_SUCCESS_READ_ERR:
+    case LOAD_NOT_SUCCESS_CLOSE_ERR:
         SwitchToNewScreen(SCR_ERRORLOAD_PC);
         break;
-    case 7:
+    case LOAD_NOT_SUCCESS_FILE_CORRUPT:
         SwitchToNewScreen(SCR_ERROR_LOAD_CORRUPT);
         break;
     }
