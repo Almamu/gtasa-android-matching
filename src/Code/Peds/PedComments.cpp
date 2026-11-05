@@ -1,12 +1,6 @@
 #include "Ped.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
-
-// unconfirmed: the audio event names aren't in the DWARF; the values are the original's
-enum
-{
-    AE_PED_SPEECH = 52,
-    AE_SCRIPT_SPEECH = 53,
-};
+#include "../Audio/PC/GameAudioEvents.h"
 
 Bool8 CPed::GetPedTalking()
 {
@@ -40,7 +34,8 @@ Bool8 CPed::CanPedHoldConversation()
 
 void CPed::SayScript(tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd)
 {
-    m_PedSpeechAudioEntity.AddScriptSayEvent(AE_SCRIPT_SPEECH, ScriptID, OverideSilence, bForceAudible, bFrontEnd);
+    m_PedSpeechAudioEntity.AddScriptSayEvent(AUDIO_EVENT_SCRIPT_SPEECH_PED, ScriptID, OverideSilence, bForceAudible,
+                                             bFrontEnd);
 }
 
 Int16 CPed::Say(UInt16 Phrase, UInt32 StartTimeDelay, float Probability, Bool8 bOverideSilence, Bool8 bForceAudible,
@@ -49,6 +44,6 @@ Int16 CPed::Say(UInt16 Phrase, UInt32 StartTimeDelay, float Probability, Bool8 b
     if (Phrase == 0)
         return -1;
 
-    return m_PedSpeechAudioEntity.AddSayEvent(AE_PED_SPEECH, Phrase, StartTimeDelay, Probability, bOverideSilence,
-                                              bForceAudible, bFrontEnd);
+    return m_PedSpeechAudioEntity.AddSayEvent(AUDIO_EVENT_SPEECH_PED, Phrase, StartTimeDelay, Probability,
+                                              bOverideSilence, bForceAudible, bFrontEnd);
 }

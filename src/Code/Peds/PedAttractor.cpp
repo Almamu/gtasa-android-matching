@@ -1219,43 +1219,43 @@ CPedAttractor *CPedAttractorManager::RegisterPed(CPed *pPed, C2dEffect *pEffect,
     {
         switch (pEffect->attr.q.m_type)
         {
-        case 0:
+        case QT_ATM:
             pAttractor = new CPedAtmAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 1:
+        case QT_SEAT:
             pAttractor = new CPedSeatAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 2:
+        case QT_BUS_STOP:
             pAttractor = new CPedStopAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 3:
+        case QT_PIZZA:
             pAttractor = new CPedPizzaAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 4:
+        case QT_SHELTER:
             pAttractor = new CPedShelterAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 5:
+        case QT_TRIGGER_SCRIPT:
             pAttractor = new CPedTriggerScriptAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 6:
+        case QT_LOOK_AT:
             pAttractor = new CPedLookAtAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 7:
+        case QT_SCRIPTED:
             pAttractor = new CPedScriptedAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 8:
+        case QT_PARK:
             pAttractor = new CPedParkAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
-        case 9:
+        case QT_STEP:
             pAttractor = new CPedStepAttractor(pEffect, pEntity, iMoveState);
             attractors.Add(pAttractor);
             break;
@@ -1418,7 +1418,8 @@ bool CPedAttractorManager::IsApproachable(C2dEffect *pEffect, const CMatrix &mat
         const float fDot = DotProduct(n, w);
         if (fDot > 0.25f)
         {
-            if (CPedGeometryAnalyser::IsWanderPathClear(vPedPos, vv, 2.0f, 0) == 4)
+            if (CPedGeometryAnalyser::IsWanderPathClear(vPedPos, vv, 2.0f, 0) ==
+                CPedGeometryAnalyser::WANDER_PATH_CLEAR)
                 return true;
         }
     }
