@@ -1,5 +1,6 @@
 #include "TaskThreatResponse.h"
 #include "../Animation/AnimManagerData.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Fire.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
@@ -112,7 +113,7 @@ CTask *CTaskComplexInvestigateDeadPed::ControlSubTask(CPed *pPed)
     }
     else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_ANIM)
     {
-        pPed->Say(181, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_SHOCKED, 0, 1.0f, false, false, false);
     }
 
     return m_pSubTask;
@@ -183,12 +184,12 @@ CTask *CTaskComplexReactToGunAimedAt::CreateNextSubTask(CPed *pPed)
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_COWER, pPed);
         else
         {
-            pPed->Say(114, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_GUN_COOL, 0, 1.0f, false, false, false);
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDS_UP, pPed);
         }
         break;
     case CTaskTypes::TASK_SIMPLE_COWER:
-        pPed->Say(115, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_GUN_RUN, 0, 1.0f, false, false, false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_HANDS_UP:

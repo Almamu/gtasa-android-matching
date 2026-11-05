@@ -48,6 +48,8 @@ void CPlayerRelationshipRecorder::ClearRelationshipWithPlayer(const CPed *pPed)
 
 void CPlayerRelationshipRecorder::AddRelationship(const CPed *pPed, const int iType)
 {
+    // original bug: meant to fill the first free record, it only looks at the first one, and overwrites it only
+    // when it's taken (so the recorder never records anything: every record starts free)
     for (int i = 0; i < 16; i++)
     {
         if (m_records[i].m_pPed)
@@ -103,7 +105,7 @@ void CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(const CPed *pPed)
             {
                 bool bIsFleePedTask = false;
                 bool bIsFleePlayerTask = false;
-                // the original asks IsKillPedTask again here, not IsFleePedTask
+                // original bug: asks IsKillPedTask again here, not IsFleePedTask
                 CTaskCategories::IsKillPedTask(pTaskActive, bIsFleePedTask, bIsFleePlayerTask);
                 if (bIsFleePlayerTask)
                 {

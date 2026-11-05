@@ -13,6 +13,8 @@ uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask)
     if (bIsKillPedTask)
         iTaskCategory = 4;
 
+    // original bug: this and the flee test below call IsKillPedTask, not IsFollowPedTask and IsFleePedTask, so a
+    // kill task ends up in category 4 after passing through 2, and follow and flee tasks stay in 1
     bool bIsFollowPedTask;
     bool bIsFollowPlayerTask;
     IsKillPedTask(pTask, bIsFollowPedTask, bIsFollowPlayerTask);
@@ -28,6 +30,7 @@ uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask)
     return iTaskCategory;
 }
 
+// sets only bIsKillPedTask: CPlayerRelationshipRecorder::RecordRelationshipWithPlayer's kill test never passes
 void CTaskCategories::IsKillPedTask(const CTask *pTask, bool &bIsKillPedTask, bool &bIsKillPlayerTask)
 {
     bIsKillPedTask = false;
