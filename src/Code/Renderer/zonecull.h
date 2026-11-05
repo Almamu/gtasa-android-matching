@@ -3,6 +3,27 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// The attribute zones' flags (cull.ipl's flags column), named after the accessors and code that test them (0x20 has
+// no user we know of). Names ours, not the original's (unconfirmed)
+enum
+{
+    ATTRZONE_CAMCLOSEIN = 0x1,
+    ATTRZONE_STAIRS = 0x2,
+    ATTRZONE_1STPERSON = 0x4,
+    ATTRZONE_NORAIN = 0x8,
+    ATTRZONE_NOPOLICE = 0x10,
+    ATTRZONE_LOADCOLLISION = 0x40,
+    ATTRZONE_TUNNELTRANSITION = 0x80,  // the outside is drawn too
+    ATTRZONE_POLICEABANDONCARS = 0x100,
+    ATTRZONE_INROOMFORAUDIO = 0x200,
+    ATTRZONE_FEWERPEDS = 0x400,
+    ATTRZONE_TUNNEL = 0x800,
+    ATTRZONE_MILITARYZONE = 0x1000,  // the player gets five stars
+    ATTRZONE_INTUNNELNESS = 0x2000,  // CWeather::UpdateInTunnelness darkens the camera's view
+    ATTRZONE_EXTRAAIRRESISTANCE = 0x4000,
+    ATTRZONE_FEWERCARS = 0x8000,
+};
+
 class CZoneDef
 {
 public:

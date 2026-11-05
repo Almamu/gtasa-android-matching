@@ -27,6 +27,7 @@ void CCullZones::Update()
 {
     CVector TestCoors;
 
+    // each test every eighth frame, on frames of their own
     switch (CTimer::m_FrameCounter & 7)
     {
     case 2:
@@ -40,11 +41,11 @@ void CCullZones::Update()
 
         CurrentFlags_Player = FindAttributesForCoors(TestCoors);
 
-        if ((CurrentFlags_Player & 0x1000) && !bMilitaryZonesDisabled)
+        if ((CurrentFlags_Player & ATTRZONE_MILITARYZONE) && !bMilitaryZonesDisabled)
         {
             if (FindPlayerPed(-1)->IsAlive() == true)
             {
-                FindPlayerPed(-1)->SetWantedLevelNoDrop(5);
+                FindPlayerPed(-1)->SetWantedLevelNoDrop(WANTED_LEVEL5);
             }
         }
         break;
@@ -140,7 +141,7 @@ CAttributeZone *CCullZones::FindZoneWithStairsAttributeForPlayer()
 
     for (Zone = 0; Zone < NumAttributeZones; Zone++)
     {
-        if ((aAttributeZones[Zone].Flags & 2) && aAttributeZones[Zone].ZoneDef.IsPointWithin(TestCoors))
+        if ((aAttributeZones[Zone].Flags & ATTRZONE_STAIRS) && aAttributeZones[Zone].ZoneDef.IsPointWithin(TestCoors))
         {
             return &aAttributeZones[Zone];
         }
@@ -152,11 +153,12 @@ CAttributeZone *CCullZones::FindZoneWithStairsAttributeForPlayer()
 void CCullZones::AddCullZone(const CVector &posn, float ArgVec1X, float ArgVec1Y, float ArgMinZ, float ArgVec2X,
                              float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags, Int16 ArgWantedLevelDrop)
 {
-    if (ArgFlags & 0x880)
+    // tunnel zones go in their own list (the renderer tests it) with all their flags, the rest in the main one
+    if (ArgFlags & (ATTRZONE_TUNNEL | ATTRZONE_TUNNELTRANSITION))
     {
         AddTunnelAttributeZone(posn, ArgVec1X, ArgVec1Y, ArgMinZ, ArgVec2X, ArgVec2Y, ArgMaxZ, ArgFlags);
 
-        ArgFlags &= ~0x880;
+        ArgFlags &= ~(ATTRZONE_TUNNEL | ATTRZONE_TUNNELTRANSITION);
     }
 
     if (ArgFlags)
@@ -215,62 +217,62 @@ void CCullZones::AddMirrorAttributeZone(const CVector &posn, float ArgVec1X, flo
 
 bool CCullZones::CamCloseInForPlayer()
 {
-    return (CurrentFlags_Player & 0x1) != 0;
+    return (CurrentFlags_Player & ATTRZONE_CAMCLOSEIN) != 0;
 }
 
 bool CCullZones::CamStairsForPlayer()
 {
-    return (CurrentFlags_Player & 0x2) != 0;
+    return (CurrentFlags_Player & ATTRZONE_STAIRS) != 0;
 }
 
 bool CCullZones::Cam1stPersonForPlayer()
 {
-    return (CurrentFlags_Player & 0x4) != 0;
+    return (CurrentFlags_Player & ATTRZONE_1STPERSON) != 0;
 }
 
 bool CCullZones::NoPolice()
 {
-    return (CurrentFlags_Player & 0x10) != 0;
+    return (CurrentFlags_Player & ATTRZONE_NOPOLICE) != 0;
 }
 
 bool CCullZones::PoliceAbandonCars()
 {
-    return (CurrentFlags_Player & 0x100) != 0;
+    return (CurrentFlags_Player & ATTRZONE_POLICEABANDONCARS) != 0;
 }
 
 bool CCullZones::InRoomForAudio()
 {
-    return (CurrentFlags_Camera & 0x200) != 0;
+    return (CurrentFlags_Camera & ATTRZONE_INROOMFORAUDIO) != 0;
 }
 
 bool CCullZones::FewerCars()
 {
-    return (CurrentFlags_Player & 0x8000) != 0;
+    return (CurrentFlags_Player & ATTRZONE_FEWERCARS) != 0;
 }
 
 bool CCullZones::FewerPeds()
 {
-    return (CurrentFlags_Player & 0x400) != 0;
+    return (CurrentFlags_Player & ATTRZONE_FEWERPEDS) != 0;
 }
 
 bool CCullZones::DoINeedToLoadCollision()
 {
-    return (CurrentFlags_Player & 0x40) != 0;
+    return (CurrentFlags_Player & ATTRZONE_LOADCOLLISION) != 0;
 }
 
 bool CCullZones::CamNoRain()
 {
-    return (CurrentFlags_Camera & 0x8) != 0;
+    return (CurrentFlags_Camera & ATTRZONE_NORAIN) != 0;
 }
 
 bool CCullZones::PlayerNoRain()
 {
-    return (CurrentFlags_Player & 0x8) != 0;
+    return (CurrentFlags_Player & ATTRZONE_NORAIN) != 0;
 }
 
 bool CCullZones::DoExtraAirResistanceForPlayer()
 {
-    return (CurrentFlags_Player & 0x4000) != 0;
+    return (CurrentFlags_Player & ATTRZONE_EXTRAAIRRESISTANCE) != 0;
 }
 
 bool IsPointWithinArbitraryArea(float TestPointX, float TestPointY, float Point1X, float Point1Y, float Point2X,

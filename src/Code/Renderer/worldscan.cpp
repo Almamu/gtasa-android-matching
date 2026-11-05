@@ -3,9 +3,12 @@
 #include "../Maths/Maths.h"
 #include <math.h>
 
+#define MAX_EXTRA_BLOCKS 4  // name ours, not the original's (unconfirmed)
+
+// SetExtraRectangleToScan's blocks, scanned once each by the next ScanWorld
 Int32 NumExtraBlocks;
-Int32 ExtraBlocksX[4];
-Int32 ExtraBlocksY[4];
+Int32 ExtraBlocksX[MAX_EXTRA_BLOCKS];
+Int32 ExtraBlocksY[MAX_EXTRA_BLOCKS];
 
 float CalcNewDeltaVal(RwV2d *pStartPoint, RwV2d *pEndPoint)
 {
@@ -101,7 +104,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
     if (NumHullPoints < 3)
         return;
 
-    // scan the hull
+    // scan the hull's blocks row by row, between its left and right edges
     int32 lowest = 0, highest = 0;
     int32 left, right, nextLeft, nextRight;
     float lowestY = HullPoints[0].y;
@@ -193,7 +196,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
                         ExtraBlocksY[R] = ExtraBlocksY[R + 1];
                     }
                     NumExtraBlocks--;
-                    Ex = 4;
+                    Ex = MAX_EXTRA_BLOCKS;  // scanned already: drop it from the list and stop looking
                 }
             }
         }

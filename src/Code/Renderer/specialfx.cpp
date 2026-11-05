@@ -987,7 +987,7 @@ void CBrightLights::Render()
 
     for (CurrentLight = 0; CurrentLight < NumBrightLights; CurrentLight++)
     {
-        if (TempBufferIndicesStored > 4096 - 40 || TempBufferVerticesStored > 2048 - 40)
+        if (TempBufferIndicesStored > TEMPBUFFERINDEXSIZE - 40 || TempBufferVerticesStored > TEMPBUFFERVERTSIZE - 40)
             RenderOutGeometryBuffer();
 
         FlickerMin = (CGeneral::GetRandomNumber() & 255) * 0.2f;
@@ -1155,7 +1155,7 @@ void CShinyTexts::Render()
 
     for (Int32 i = 0; i < NumShinyTexts; i++)
     {
-        if (TempBufferIndicesStored > 4096 - 64 || TempBufferVerticesStored > 2048 - 64)
+        if (TempBufferIndicesStored > TEMPBUFFERINDEXSIZE - 64 || TempBufferVerticesStored > TEMPBUFFERVERTSIZE - 64)
             RenderOutGeometryBuffer();
 
         UInt8 Red = aShinyTexts[i].Red;
