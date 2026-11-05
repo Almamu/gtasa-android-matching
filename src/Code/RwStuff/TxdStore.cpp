@@ -39,7 +39,7 @@ RwTexture *TxdStoreLoadCB(const char *pTexname, const char *pMaskName);
 void CTxdStore::Initialise()
 {
     if (ms_pTxdPool == NULL)
-        ms_pTxdPool = new CPool<TxdDef, TxdDef>(5000, "TexDictionary");
+        ms_pTxdPool = new CPool<TxdDef, TxdDef>(TXDSTORE_SIZE, "TexDictionary");
 
     for (int32 i = 0; i < 4; i++)
         gSpecialSlots[i] = AddTxdSlot("*", "player", false);
@@ -65,7 +65,7 @@ void CTxdStore::Shutdown()
 
 void CTxdStore::GameShutdown()
 {
-    for (int32 i = 0; i < 5000; i++)
+    for (int32 i = 0; i < TXDSTORE_SIZE; i++)
     {
         if (IsValidSlot(i) && GetNumRefs(i) == 0)
             RemoveTxdSlot(i);
