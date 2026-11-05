@@ -14,8 +14,8 @@ bool8 RpGeometryReplaceOldMaterialWithNewMaterial(RpGeometry *pGeometry, RpMater
                                                   RpMaterial *pNewMaterial);
 
 RwTexture *CCustomCarPlateMgr::pCharsetTex;
-RwTexture *CCustomCarPlateMgr::pPlatebackTexTab[3];
-uint16 *CCustomCarPlateMgr::pPalette1555Tab[3];
+RwTexture *CCustomCarPlateMgr::pPlatebackTexTab[NUM_CARPLATE_DESIGNS];
+uint16 *CCustomCarPlateMgr::pPalette1555Tab[NUM_CARPLATE_DESIGNS];
 
 static uint8 *pLockedCharsetRaster;
 static uint8 currentCarPlateDesign;
@@ -39,17 +39,17 @@ bool8 CCustomCarPlateMgr::Initialise()
         texture = RwTextureRead("plateback1", NULL);
         RwTextureSetFilterMode(texture, rwFILTERLINEAR);
         RwTextureSetAddressing(texture, rwTEXTUREADDRESSCLAMP);
-        pPlatebackTexTab[0] = texture;
+        pPlatebackTexTab[CARPLATE_DESIGN_SF] = texture;
 
         texture = RwTextureRead("plateback2", NULL);
         RwTextureSetFilterMode(texture, rwFILTERLINEAR);
         RwTextureSetAddressing(texture, rwTEXTUREADDRESSCLAMP);
-        pPlatebackTexTab[1] = texture;
+        pPlatebackTexTab[CARPLATE_DESIGN_VEGAS] = texture;
 
         texture = RwTextureRead("plateback3", NULL);
         RwTextureSetFilterMode(texture, rwFILTERLINEAR);
         RwTextureSetAddressing(texture, rwTEXTUREADDRESSCLAMP);
-        pPlatebackTexTab[2] = texture;
+        pPlatebackTexTab[CARPLATE_DESIGN_LA] = texture;
     }
 
     CTxdStore::PopCurrentTxd();
@@ -191,7 +191,7 @@ bool8 CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade(RpClump *pClump, RpMater
 
 RpMaterial *CCustomCarPlateMgr::SetupMaterialPlatebackTexture(RpMaterial *pMaterial, uint8 plateDesign)
 {
-    if (plateDesign == 0xff)
+    if (plateDesign == CARPLATE_DESIGN_MAPREGION)
         plateDesign = GetMapRegionPlateDesign();
 
     RpMaterialSetTexture(pMaterial, pPlatebackTexTab[plateDesign]);
@@ -219,16 +219,16 @@ uint8 CCustomCarPlateMgr::GetMapRegionPlateDesign()
     switch (CWeather::WeatherRegion)
     {
     case WEATHERREGION_LA:
-        return 2;
+        return CARPLATE_DESIGN_LA;
     case WEATHERREGION_SF:
-        return 0;
+        return CARPLATE_DESIGN_SF;
     case WEATHERREGION_VEGAS:
-        return 1;
+        return CARPLATE_DESIGN_VEGAS;
     case WEATHERREGION_DESERT:
-        return 1;
+        return CARPLATE_DESIGN_VEGAS;
     }
 
-    return 0;
+    return CARPLATE_DESIGN_SF;
 }
 
 RwTexture *CCustomCarPlateMgr::CreatePlateTexture(char *PlateText, uint8 plateDesign)
@@ -556,7 +556,7 @@ static bool8 drawPlateTextEE(char *TheText, RwRaster *pCharsetRaster, uint16 *pP
     }
 
     RwRasterUnlock(pPlateRaster);
-    pPlateRaster->privateFlags |= 0x200;
+    pPlateRaster->privateFlags |= rwRASTERDECALZ;
 
     return TRUE;
 }

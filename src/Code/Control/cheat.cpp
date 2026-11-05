@@ -49,7 +49,7 @@
 #include <stddef.h>
 #include <string.h>
 
-bool8 CCheat::m_aCheatsActive[111];
+bool8 CCheat::m_aCheatsActive[NUM_CHEATS];
 bool8 CCheat::m_bHasPlayerCheated;
 int CCheat::m_nLastScriptBypasstime;
 char CCheat::m_CheatString[30];
@@ -63,7 +63,7 @@ bool IsCheatMenuOpen()
     return false;
 }
 
-const char *CCheat::CheatLabel[111] = {
+const char *CCheat::CheatLabel[NUM_CHEATS] = {
     "WEAPON1",
     "WEAPON2",
     "WEAPON3",
@@ -177,7 +177,7 @@ const char *CCheat::CheatLabel[111] = {
     " XBOX_HELPER",
 };
 
-CheatFunction CCheat::m_aCheatFunctions[111] = {
+CheatFunction CCheat::m_aCheatFunctions[NUM_CHEATS] = {
     CCheat::WeaponCheat1,
     CCheat::WeaponCheat2,
     CCheat::WeaponCheat3,
@@ -291,7 +291,7 @@ CheatFunction CCheat::m_aCheatFunctions[111] = {
     CCheat::xboxHelperCheat,
 };
 
-uint32 CCheat::m_aCheatHashKeys[111] = {
+uint32 CCheat::m_aCheatHashKeys[NUM_CHEATS] = {
     0xde4b237d, 0xb22a28d1, 0x5a783fae, 0xeeccea2b, 0x42af1e28, 0x555fc201, 0x2a845345, 0xe1ef01ea, 0x771b83fc,
     0x5bf12848, 0x44453a17, 0xfcff1d08, 0xb69e8532, 0x8b828076, 0xdd6ed9e9, 0xa290fd8c, 0x3484b5a7, 0x43db914e,
     0xdbc0dd65, 0,          0xd08a30fe, 0x37bf1b4e, 0xb5d40866, 0xe63b0d99, 0x675b8945, 0x4987d5ee, 0x2e8f84e8,
@@ -307,7 +307,7 @@ uint32 CCheat::m_aCheatHashKeys[111] = {
     0,          0,          0,
 };
 
-const char *CCheat::m_aCheatStrings[111] = {
+const char *CCheat::m_aCheatStrings[NUM_CHEATS] = {
     "THUGSARMOURY",
     "PROFESSIONALSKIT",
     "NUTTERSTOYS",
@@ -1372,7 +1372,7 @@ void CCheat::JetpackCheat()
     if (!FindPlayerPed(-1)->GetPedIntelligence()->GetTaskJetPack())
     {
         CTask *pTask = new CTaskSimpleJetPack(NULL, 10.0f, 0, NULL);
-        CEventScriptCommand cEvent(TASK_PRIMARY_PRIMARY, pTask, false);
+        CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
         FindPlayerPed(-1)->GetPedIntelligence()->AddEvent(cEvent, false);
     }
 }
@@ -1687,7 +1687,7 @@ void CCheat::HandleGameCheats()
     {
         int nEntries = 0;
         const char *pszEntries[256];
-        for (uint16 loop = 0; loop < 111; loop++)
+        for (uint16 loop = 0; loop < NUM_CHEATS; loop++)
         {
             if (CheatLabel[loop])
             {

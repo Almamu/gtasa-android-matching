@@ -20,6 +20,10 @@ typedef struct
     bool keepCPU;  // 0x34
 } TxdDef;
 
+// the texture dictionary slots (the streaming's RESOURCE_ID_COL - RESOURCE_ID_TXD) (name ours, not the original's
+// (unconfirmed))
+#define TXDSTORE_SIZE 5000
+
 class CTxdStore
 {
     static CPool<TxdDef, TxdDef> *ms_pTxdPool;

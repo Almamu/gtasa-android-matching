@@ -15,6 +15,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
+#include "GameState.h"
 
 // defined in osw.cpp (no header of theirs is known)
 extern uint32 gGameState;
@@ -40,7 +41,7 @@ bool SkipIntroCutscene;
 
 bool IsPlayingGame()
 {
-    return gGameState == 9;
+    return gGameState == GS_PLAYING_GAME;
 }
 
 void DoGameState()
@@ -53,45 +54,23 @@ void DoGameState()
 
     switch (gGameState)
     {
-    case 0:
+    case GS_START_UP:
     {
         gMobileMenu.Initialize();
 
-        gGameState = 5;
+        gGameState = GS_INIT_ONCE;
 
         break;
     }
 
-    case 1:
+    case GS_INIT_LOGO_MPEG:
     {
-        gGameState = 2;
+        gGameState = GS_LOGO_MPEG;
 
         break;
     }
 
-    case 2:
-    {
-        CPad::UpdatePads();
-
-        if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() || CPad::GetPad(0)->NewState.CheckForInput() ||
-            CPad::GetPad(0)->GetLeftMouseButtonJustDown() || CPad::GetPad(0)->GetReturnJustDown() ||
-            CPad::GetPad(0)->GetKeyJustDown(' ') || CPad::GetPad(0)->GetAltJustDown() ||
-            CPad::GetPad(0)->GetTabJustDown())
-        {
-            gGameState++;
-        }
-
-        break;
-    }
-
-    case 3:
-    {
-        gGameState = 4;
-
-        break;
-    }
-
-    case 4:
+    case GS_LOGO_MPEG:
     {
         CPad::UpdatePads();
 
@@ -106,7 +85,29 @@ void DoGameState()
         break;
     }
 
-    case 5:
+    case GS_INIT_INTRO_MPEG:
+    {
+        gGameState = GS_INTRO_MPEG;
+
+        break;
+    }
+
+    case GS_INTRO_MPEG:
+    {
+        CPad::UpdatePads();
+
+        if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() || CPad::GetPad(0)->NewState.CheckForInput() ||
+            CPad::GetPad(0)->GetLeftMouseButtonJustDown() || CPad::GetPad(0)->GetReturnJustDown() ||
+            CPad::GetPad(0)->GetKeyJustDown(' ') || CPad::GetPad(0)->GetAltJustDown() ||
+            CPad::GetPad(0)->GetTabJustDown())
+        {
+            gGameState++;
+        }
+
+        break;
+    }
+
+    case GS_INIT_ONCE:
     {
         if (!CGame::InitialiseEssentialsAfterRW())
         {
@@ -115,14 +116,14 @@ void DoGameState()
 
         CGame::InitialiseCoreDataAfterRW();
 
-        gGameState = 6;
+        gGameState = GS_INIT_FRONTEND;
 
         CheckAniso();
 
         break;
     }
 
-    case 6:
+    case GS_INIT_FRONTEND:
     {
         needsDownload = NeedsAmazonDownload();
 
@@ -136,14 +137,14 @@ void DoGameState()
         }
 
         SkipBankLoader = 0;
-        gGameState = 7;
+        gGameState = GS_FRONTEND;
 
         SendLanguageToSC();
 
         break;
     }
 
-    case 7:
+    case GS_FRONTEND:
     {
         RsGlobal.maxFPS = 30;
 
@@ -160,7 +161,7 @@ void DoGameState()
         }
     }
 
-    case 8:
+    case GS_INIT_PLAYING_GAME:
     {
         AudioEngine.StartLoadingTune();
 
@@ -173,7 +174,7 @@ void DoGameState()
 
         InitialiseGame();
 
-        gGameState = 9;
+        gGameState = GS_PLAYING_GAME;
         FrontEndMenuManager.m_MainMenu = false;
 
         AudioEngine.InitialisePostLoading();
@@ -186,7 +187,7 @@ void DoGameState()
         break;
     }
 
-    case 9:
+    case GS_PLAYING_GAME:
     {
         RsGlobal.maxFPS = (!gMobileMenu.IsActive() && MobileSettings::Get(MS_FrameLimiter)) ? 20 : 30;
 
@@ -237,7 +238,7 @@ bool DoGameRestart()
         {
             CTimer::Stop();
 
-            gGameState = 8;
+            gGameState = GS_INIT_PLAYING_GAME;
         }
         else
         {
@@ -258,7 +259,7 @@ bool DoGameRestart()
         return true;
     }
 
-    if (gGameState == 9)
+    if (gGameState == GS_PLAYING_GAME)
     {
         CGame::Shutdown();
     }
@@ -301,10 +302,14 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
         saveSlot = 9;
     }
 
-    // FAKEMATCH: the logic is the select the code has (state != eExitSave && saveSlot == 8 ? 8 : 9), but the original's
-    // columns (the test at 11, the operator at 24, line 531 of a 2-line statement) say no `!(`. `== eExitSave ||` gives
-    // other code
-    if (!(state != eExitSave && saveSlot == 8))
+    // The original's columns (the `!=` at 11, the `&&` at 24 of `\tif(state != ...`, line 531) and its two lines (533
+    // starts the next test) fit an if/else with both branches on line 532, which leaves no row of its own: the same
+    // rows as the original on both builds
+    if (state != eExitSave && saveSlot == 8)
+    {
+        saveSlot = 8;
+    }
+    else
     {
         saveSlot = 9;
     }
@@ -319,11 +324,11 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
         saveSlot = 8;
     }
 
-    if (gGameState == 9 && (state == eCheckpointSave || state == eStartmissionSave ||
-                            (state == eOddjobSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-                            (state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-                            (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-                            (state == eExitSave && !CTheScripts::bAlreadyRunningAMissionScript)))
+    if (gGameState == GS_PLAYING_GAME && (state == eCheckpointSave || state == eStartmissionSave ||
+                                          (state == eOddjobSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                                          (state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                                          (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                                          (state == eExitSave && !CTheScripts::bAlreadyRunningAMissionScript)))
     {
         if (state == eCheckpointSave || state == eOddjobSave)
         {

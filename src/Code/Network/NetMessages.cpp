@@ -14,7 +14,10 @@
 #include "../Vehicles/Automobile.h"
 #include "../Renderer/specialfx.h"
 
-CAnimBlendAssocationCallback CBArray[45] = {
+// The animation callbacks a network message can name, by index (0 is none)
+#define NUM_CB_FUNCTIONS 45  // name ours, not the original's (unconfirmed)
+
+CAnimBlendAssocationCallback CBArray[NUM_CB_FUNCTIONS] = {
     NULL,
     PhonePutDownCB,
     PhonePickUpCB,
@@ -66,7 +69,7 @@ UInt8 FindCBFunctionID(CAnimBlendAssocationCallback F)
 {
     Int32 C;
 
-    for (C = 0; C < 45; C++)
+    for (C = 0; C < NUM_CB_FUNCTIONS; C++)
     {
         if (CBArray[C] == F)
             return C;
@@ -80,6 +83,8 @@ CAnimBlendAssocationCallback FindCBFunction(UInt8 ID)
     return CBArray[ID];
 }
 
+// PanelDamage is a CDamageManager::m_Panels: a 4-bit status per panel (ePanels) at bit 4 * panel. Copy each panel's
+// status that differs and let the car show it; the rear panels have no SetPanelDamage
 void ApplyPanelDamageToCar(uint32 PanelDamage, CAutomobile *pVeh, bool bDontSpawnStuff)
 {
     uint32 Mask;
@@ -98,13 +103,13 @@ void ApplyPanelDamageToCar(uint32 PanelDamage, CAutomobile *pVeh, bool bDontSpaw
         pVeh->SetPanelDamage(FRONT_RIGHT_PANEL, bDontSpawnStuff);
     }
 
-    Mask = 0xf << 8;
+    Mask = 0xf << 8;  // REAR_LEFT_PANEL
     if ((pVeh->Damage.m_Panels & Mask) != (PanelDamage & Mask))
     {
         pVeh->Damage.m_Panels = (pVeh->Damage.m_Panels & ~Mask) | (((PanelDamage >> 8) & 0xf) << 8);
     }
 
-    Mask = 0xf << 12;
+    Mask = 0xf << 12;  // REAR_RIGHT_PANEL
     if ((pVeh->Damage.m_Panels & Mask) != (PanelDamage & Mask))
     {
         pVeh->Damage.m_Panels = (pVeh->Damage.m_Panels & ~Mask) | (((PanelDamage >> 12) & 0xf) << 12);

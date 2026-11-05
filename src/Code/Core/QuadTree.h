@@ -11,9 +11,19 @@ class CVector2D;
 class CQuadTreeNode
 {
 public:
+    // the children's indices and count: the DWARF's anonymous enum in the class (QuadTree.h:17)
+    enum
+    {
+        TOP_LEFT,
+        TOP_RIGHT,
+        BOTTOM_LEFT,
+        BOTTOM_RIGHT,
+        NUM_CHILDREN,
+    };
+
     CRect m_rect;
     CPtrListSingleLink m_DataItems;
-    CQuadTreeNode *mp_Children[4];
+    CQuadTreeNode *mp_Children[NUM_CHILDREN];
     Int32 m_Depth;
 protected:
     static CPool<CQuadTreeNode, CQuadTreeNode> *ms_pQuadTreeNodePool;

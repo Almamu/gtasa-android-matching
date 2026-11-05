@@ -1,6 +1,7 @@
 #include "ProjectileInfo.h"
 #include "explosion.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColSphere.h"
 #include "../Core/Camera.h"
@@ -247,7 +248,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     case WEAPONTYPE_TEARGAS:
     case WEAPONTYPE_MOLOTOV:
     case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
-        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, 1)->GetModelId());
+        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
         if (ms_apProjectile[i])
         {
             CColModel &colModel = CModelInfo::GetColModel(ms_apProjectile[i]->GetModelIndex());
@@ -269,10 +270,11 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         break;
     case WEAPONTYPE_ROCKET:
     case WEAPONTYPE_ROCKET_HS:
-        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, 1)->GetModelId());
+        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
         break;
     case WEAPONTYPE_FREEFALL_BOMB:
-        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_FREEFALL_BOMB, 1)->GetModelId());
+        ms_apProjectile[i] =
+            new CProjectile(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_FREEFALL_BOMB, WEAPONSKILL_STD)->GetModelId());
         break;
     case WEAPONTYPE_FLARE:
         ms_apProjectile[i] = new CProjectile(MI_FLARE);
@@ -617,7 +619,7 @@ void CProjectileInfo::Update()
                     if (pProjInfo->m_pTargetEntity)
                     {
                         if (pProjInfo->m_pTargetEntity == FindPlayerVehicle(-1, false))
-                            AudioEngine.ReportFrontendAudioEvent(101, 0.0f, 1.0f);
+                            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_MISSILE_LOCK, 0.0f, 1.0f);
 
                         CVector vAimingVector = pProj->GetMatrix().GetForward();
                         CVector vOrigin = pProj->GetPosition();

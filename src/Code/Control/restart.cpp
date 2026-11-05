@@ -2,12 +2,12 @@
 #include "../Core/Stats.h"
 #include "../Core/zones.h"
 
-CVector CRestart::HospitalRestartPoints[10];
-float CRestart::HospitalRestartHeadings[10];
-Int32 CRestart::HospitalRestartWhenToUse[10];
-CVector CRestart::PoliceRestartPoints[10];
-float CRestart::PoliceRestartHeadings[10];
-Int32 CRestart::PoliceRestartWhenToUse[10];
+CVector CRestart::HospitalRestartPoints[MAX_RESTART_POINTS];
+float CRestart::HospitalRestartHeadings[MAX_RESTART_POINTS];
+Int32 CRestart::HospitalRestartWhenToUse[MAX_RESTART_POINTS];
+CVector CRestart::PoliceRestartPoints[MAX_RESTART_POINTS];
+float CRestart::PoliceRestartHeadings[MAX_RESTART_POINTS];
+Int32 CRestart::PoliceRestartWhenToUse[MAX_RESTART_POINTS];
 UInt16 CRestart::NumberOfHospitalRestarts;
 UInt16 CRestart::NumberOfPoliceRestarts;
 Bool8 CRestart::bOverrideRestart;
@@ -28,13 +28,13 @@ void CRestart::Initialise()
 {
     UInt16 loop;
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_RESTART_POINTS; loop++)
     {
         HospitalRestartPoints[loop] = CVector(0.0f, 0.0f, 0.0f);
         HospitalRestartHeadings[loop] = 0.0f;
     }
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_RESTART_POINTS; loop++)
     {
         PoliceRestartPoints[loop] = CVector(0.0f, 0.0f, 0.0f);
         PoliceRestartHeadings[loop] = 0.0f;
@@ -113,7 +113,7 @@ void CRestart::FindClosestHospitalRestartPoint(CVector TestPoint, CVector *Close
 
             if (LevelForTestPoint != LEVEL_GENERIC &&
                 LevelForTestPoint != CTheZones::GetLevelFromPosition(&HospitalRestartPoints[loop]))
-                DiffDist *= 6.0f;
+                DiffDist *= 6.0f;  // a point in another level counts as six times as far
 
             if (DiffDist < ClosestMag)
             {
@@ -171,7 +171,7 @@ void CRestart::FindClosestPoliceRestartPoint(CVector TestPoint, CVector *Closest
 
             if (LevelForTestPoint != LEVEL_GENERIC &&
                 LevelForTestPoint != CTheZones::GetLevelFromPosition(&PoliceRestartPoints[loop]))
-                DiffDist *= 6.0f;
+                DiffDist *= 6.0f;  // a point in another level counts as six times as far
 
             if (DiffDist < ClosestMag)
             {

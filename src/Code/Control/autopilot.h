@@ -111,6 +111,21 @@ enum
     TEMPACT_BRAKE,
 };
 
+// CAutoPilot::DrivingMode's values (the iDrivingStyle parameters of CCarAI::GetCarToGoToCoors and friends). Names ours,
+// not the original's (unconfirmed): the DWARF has no enum for them (DrivingMode is a plain Int8), so they say what
+// CCarCtrl does with each: FindMaximumSpeedForThisCarInTraffic (stop for, slow down for or ignore cars, peds and
+// objects), SteerAICarWithPhysicsFollowPath and friends (weave round traffic, stop at traffic lights).
+enum
+{
+    DRIVINGMODE_STOPFORCARS,  // stops for cars, peds and objects; stops at lights
+    DRIVINGMODE_SLOWDOWNFORCARS,  // slows down for cars, peds and objects; stops at lights
+    DRIVINGMODE_AVOIDCARS,  // weaves round cars and peds at cruise speed; ignores lights
+    DRIVINGMODE_PLOUGHTHROUGH,  // drives at cruise speed, round nothing; ignores lights
+    DRIVINGMODE_STOPFORCARS_IGNORELIGHTS,  // as DRIVINGMODE_STOPFORCARS, but ignores lights
+    DRIVINGMODE_AVOIDCARS_OBEYLIGHTS,  // as DRIVINGMODE_AVOIDCARS, but stops at lights
+    DRIVINGMODE_AVOIDCARS_STOPFORPEDS,  // weaves round cars, slows down for peds and objects; stops at lights
+};
+
 class CAutoPilot
 {
 public:
@@ -177,9 +192,9 @@ public:
         InvertDirOldLink = InvertDirNewLink = 1;
         OldLane = 0;
         NewLane = 0;
-        DrivingMode = 0;
-        Mission = 0;
-        TempAction = 0;
+        DrivingMode = DRIVINGMODE_STOPFORCARS;
+        Mission = MISSION_NONE;
+        TempAction = TEMPACT_NONE;
         CruiseSpeed = 10;
         ActualSpeed = CruiseSpeed;
         SlowingDownForCar = false;

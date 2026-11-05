@@ -18,7 +18,7 @@ CWidgetListShop::CWidgetListShop(const char *pszTitle, const char *pszSprite, co
                                  const char **ppszEntries, int nEntries, bool bShowThumbs)
     : CWidgetList(pszSprite, Position, ppszEntries, nEntries, false, true, false)
 {
-    m_nFlags |= 4;
+    m_nFlags |= WIDGET_FLAG_ENABLED_IN_CUTSCENE;
 
     m_bAlwaysHasSelection = true;
     m_nSelectedItem = 0;

@@ -1,5 +1,6 @@
 #include "TaskThreatResponse.h"
 #include "../Animation/AnimManagerData.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Fire.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
@@ -59,7 +60,8 @@ CTask *CTaskComplexInvestigateDeadPed::CreateNextSubTask(CPed *pPed)
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
-        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, m_iLookTime, 5, NULL, false, 0.25f, 500, 3, false);
+        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, m_iLookTime, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                            false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED:
@@ -112,7 +114,7 @@ CTask *CTaskComplexInvestigateDeadPed::ControlSubTask(CPed *pPed)
     }
     else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_ANIM)
     {
-        pPed->Say(181, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_SHOCKED, 0, 1.0f, false, false, false);
     }
 
     return m_pSubTask;
@@ -125,7 +127,7 @@ CTask *CTaskComplexInvestigateDeadPed::CreateSubTask(const int iSubTaskType, CPe
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         pSubTask = new CTaskSimpleStandStill(1000, false, false, 8.0f);
-        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, 1000, 5, NULL, false, 0.25f, 500, 3, false);
+        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, 1000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3, false);
         break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
         ComputeTargetPos(pPed, m_vTargetPos);
@@ -183,12 +185,12 @@ CTask *CTaskComplexReactToGunAimedAt::CreateNextSubTask(CPed *pPed)
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_COWER, pPed);
         else
         {
-            pPed->Say(114, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_GUN_COOL, 0, 1.0f, false, false, false);
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDS_UP, pPed);
         }
         break;
     case CTaskTypes::TASK_SIMPLE_COWER:
-        pPed->Say(115, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_GUN_RUN, 0, 1.0f, false, false, false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_HANDS_UP:

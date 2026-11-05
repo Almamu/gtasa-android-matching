@@ -19,8 +19,12 @@ struct RpOpenGLLightAttentuation
 // The plugin ID RpLightRegisterPlugin gets (name ours, value from the call)
 #define rwID_OPENGLLIGHTPLUGIN 0x505
 
+// The emulator's lights, GL_LIGHT0 to GL_LIGHT7; light 0 is kept for the main light (RpLight::isMainLight) (name
+// ours, not the original's (unconfirmed))
+#define rpOPENGLMAXLIGHTS 8
+
 // functions (defined in opengllights.cpp)
-extern "C" RwUInt32 openglLightApplied[8];
+extern "C" RwUInt32 openglLightApplied[rpOPENGLMAXLIGHTS];
 extern "C" RwRGBAReal openglAmbientLight;
 int GetNextLightApplied();
 void ClearLightApplied();

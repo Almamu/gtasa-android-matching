@@ -14,28 +14,28 @@ void emu_TexturingSetTrilinear(GLboolean enabled)
 void emu_TexturingSetEnhancedDetail(GLboolean with)
 {
     if (with)
-        curShaderStateFlags |= 0x800;
+        curShaderStateFlags |= SHADERFLAG_ENHANCEDDETAIL;
     else
-        curShaderStateFlags &= ~0x800;
+        curShaderStateFlags &= ~SHADERFLAG_ENHANCEDDETAIL;
 }
 
 GLboolean emu_TexturingGetEnhancedDetail()
 {
-    return (curShaderStateFlags & 0x800) != 0;
+    return (curShaderStateFlags & SHADERFLAG_ENHANCEDDETAIL) != 0;
 }
 
 void emu_TextureSetDetailTexture(void *texture, unsigned int tiling)
 {
     if (texture)
     {
-        curShaderStateFlags |= 0x10000;
+        curShaderStateFlags |= SHADERFLAG_DETAILTEXTURE;
         RQTexture *tex = (RQTexture *)texture;
         tex->Select(1);
         tex->SetWrap(WM_Repeat, WM_Repeat);
         detailTilingFactor = tiling / 10.0f;
     }
     else
-        curShaderStateFlags &= ~0x10000;
+        curShaderStateFlags &= ~SHADERFLAG_DETAILTEXTURE;
 }
 
 void emu_TexturingSet4444Conversion(GLboolean enabled)

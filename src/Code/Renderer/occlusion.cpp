@@ -12,11 +12,11 @@
 
 typedef CVector COccVector;
 
-COccluder COcclusion::aOccluders[1000];
+COccluder COcclusion::aOccluders[NUM_OCCLUDERS];
 Int32 COcclusion::NumOccludersOnMap;
-COccluder COcclusion::aInteriorOccluders[40];
+COccluder COcclusion::aInteriorOccluders[NUM_INTERIOR_OCCLUDERS];
 Int32 COcclusion::NumInteriorOccludersOnMap;
-CActiveOccluder COcclusion::aActiveOccluders[28];
+CActiveOccluder COcclusion::aActiveOccluders[NUM_ACTIVE_OCCLUDERS];
 Int32 COcclusion::NumActiveOccluders;
 Int16 COcclusion::FarAwayList = -1;
 Int16 COcclusion::NearbyList = -1;
@@ -149,7 +149,7 @@ void COcclusion::AddOne(float X, float Y, float Z, float ArgWidth, float ArgLeng
 
     if (!bInterior)
     {
-        if (NumOccludersOnMap < 1000)
+        if (NumOccludersOnMap < NUM_OCCLUDERS)
         {
             aOccluders[NumOccludersOnMap].SetCenterX(X);
             aOccluders[NumOccludersOnMap].SetCenterY(Y);
@@ -172,7 +172,7 @@ void COcclusion::AddOne(float X, float Y, float Z, float ArgWidth, float ArgLeng
     }
     else
     {
-        if (NumInteriorOccludersOnMap < 40)
+        if (NumInteriorOccludersOnMap < NUM_INTERIOR_OCCLUDERS)
         {
             aInteriorOccluders[NumInteriorOccludersOnMap].SetCenterX(X);
             aInteriorOccluders[NumInteriorOccludersOnMap].SetCenterY(Y);
@@ -204,7 +204,7 @@ void COcclusion::ProcessBeforeRendering()
 
     NumActiveOccluders = 0;
 
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
     {
         if (ListWalkThroughFA == -1)
         {
@@ -214,6 +214,7 @@ void COcclusion::ProcessBeforeRendering()
 
         if (ListWalkThroughFA != -1)
         {
+            // 16 far-away occluders a frame, moved to the nearby list when they're near the camera
             for (Int32 Tries = 0; Tries < 16; Tries++)
             {
                 if (ListWalkThroughFA == -1)
@@ -241,11 +242,12 @@ void COcclusion::ProcessBeforeRendering()
             }
         }
 
+        // the nearby ones: processed, and moved back to the far-away list when they're no longer near
         ListWalkThrough = NearbyList;
         PreviousListWalkThrough = -1;
         while (ListWalkThrough != -1)
         {
-            if (NumActiveOccluders < 28 &&
+            if (NumActiveOccluders < NUM_ACTIVE_OCCLUDERS &&
                 aOccluders[ListWalkThrough].ProcessOneOccluder(&aActiveOccluders[NumActiveOccluders]))
                 NumActiveOccluders++;
 
@@ -274,7 +276,7 @@ void COcclusion::ProcessBeforeRendering()
     {
         for (Int32 IntOcc = 0; IntOcc < NumInteriorOccludersOnMap; IntOcc++)
         {
-            if (NumActiveOccluders < 28 &&
+            if (NumActiveOccluders < NUM_ACTIVE_OCCLUDERS &&
                 aInteriorOccluders[IntOcc].ProcessOneOccluder(&aActiveOccluders[NumActiveOccluders]))
                 NumActiveOccluders++;
         }

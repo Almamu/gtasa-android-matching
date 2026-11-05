@@ -120,6 +120,16 @@ public:
     void Render(Int32 PlayerIndex);
 };
 
+// CPlayerInfo::PlayerState: playing, or why the player is being restarted. Names ours, not the original's
+// (unconfirmed)
+enum ePlayerState
+{
+    PLAYERSTATE_PLAYING,
+    PLAYERSTATE_HASDIED,
+    PLAYERSTATE_HASBEENARRESTED,
+    PLAYERSTATE_FAILEDMISSION,
+};
+
 class CPlayerInfo
 {
 public:
@@ -137,7 +147,7 @@ public:
     Bool8 bTaxiTimerScore;
     Bool8 m_bTryingToExitCar;
     CVehicle *pLastTargetVehicle;
-    UInt8 PlayerState;
+    UInt8 PlayerState;  // ePlayerState
     bool bAfterRemoteVehicleExplosion;
     bool bCreateRemoteVehicleExplosion;
     bool bFadeAfterRemoteVehicleExplosion;

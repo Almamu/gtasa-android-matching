@@ -43,7 +43,8 @@ void CWidgetVitalStats::Draw()
 
     const char *pszStrings[6] = {"STAT068", "STAT022", "STAT023", "STAT021", "STAT025", "STAT225"};
 
-    int nStats[6] = {64, 22, 23, 21, 25, 225};
+    // the first five are float stats (no names in the DWARF); the second becomes the vehicle's skill in a vehicle
+    int nStats[6] = {64, 22, 23, 21, 25, UNDERWATER_BREATH_STAMINA};
 
     if (FindPlayerVehicle(-1, false))
     {
@@ -51,22 +52,22 @@ void CWidgetVitalStats::Draw()
             FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI)
         {
             pszStrings[1] = "STAT223";
-            nStats[1] = 223;
+            nStats[1] = FLYING_SKILL;
         }
         else if (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BIKE)
         {
             pszStrings[1] = "STAT229";
-            nStats[1] = 229;
+            nStats[1] = BIKE_SKILL;
         }
         else if (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BMX)
         {
             pszStrings[1] = "STAT230";
-            nStats[1] = 230;
+            nStats[1] = CYCLE_SKILL;
         }
         else
         {
             pszStrings[1] = "STAT160";
-            nStats[1] = 160;
+            nStats[1] = DRIVING_SKILL;
         }
     }
 

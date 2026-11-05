@@ -32,6 +32,14 @@ enum CarZoomLevel
     ZOOM_FIVE,
 };
 
+// CCamera::GetScreenFadeStatus's results: the DWARF's anonymous enum (camera.h:53)
+enum
+{
+    CLEAR_SCREEN,
+    IN_MIDDLE_OF_FADING,
+    DARK_SCREEN,
+};
+
 class CCamPathSplines
 {
 public:
@@ -335,6 +343,15 @@ public:
     Int16 MaxZoom;
 };
 
+// CCamera::GetLookDirection()'s directions
+enum
+{
+    LOOKING_BEHIND,
+    LOOKING_LEFT,
+    LOOKING_RIGHT,
+    LOOKING_FORWARD,
+};
+
 class CCamera : public CPlaceable
 {
     // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
@@ -378,6 +395,20 @@ class CCamera : public CPlaceable
     friend class CTimeCycle;
 
 public:
+    // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 455), TakeControl's CamSwitchStyle
+    enum
+    {
+        TRANS_NONE,
+        TRANS_INTERPOLATION,
+        TRANS_JUMP_CUT,
+    };
+    // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 457), Fade's OutOrIn
+    enum
+    {
+        FADE_OUT,
+        FADE_IN,
+    };
+
     bool m_bAboveGroundTrainNodesLoaded;
     bool m_bBelowGroundTrainNodesLoaded;
     bool m_bCamDirectlyBehind;

@@ -511,12 +511,15 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 if (CModelInfo::GetModelInfo(ms_cLoadObjectName[i], &index))
                 {
                     ms_iModelIndex[i] = index;
-                    CStreaming::RequestModel(index, 0x1c);
+                    CStreaming::RequestModel(index, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
+                                                        STREAMING_PRIORITY_REQUEST);
                 }
                 else
                 {
                     ms_iModelIndex[i] = iSpecialModelIndex + 300;
-                    CStreaming::RequestSpecialModel(ms_iModelIndex[i], ms_cLoadObjectName[i], 0x1c);
+                    CStreaming::RequestSpecialModel(ms_iModelIndex[i], ms_cLoadObjectName[i],
+                                                    STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
+                                                        STREAMING_PRIORITY_REQUEST);
                     iSpecialModelIndex++;
 
                     while (CStreaming::HasModelLoaded(iSpecialModelIndex + 300))
@@ -832,7 +835,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay()
 
     if (bCameraAvailable)
     {
-        if (TheCamera.GetScreenFadeStatus() == 2)
+        if (TheCamera.GetScreenFadeStatus() == DARK_SCREEN)
             CGame::DrasticTidyUpMemory(true);
         else
             CGame::DrasticTidyUpMemory(false);
@@ -942,20 +945,20 @@ void CCutsceneMgr::SetCutsceneAnim(const char *pName, CObject *pObject)
     CStreaming::IHaveUsedStreamingMemory();
 
     pAnim->SetCurrentTime(0.0f);
-    pAnim->SetFlag(0x40);
-    pAnim->ClearFlag(0x1);
+    pAnim->SetFlag(ASSOC_HAS_TRANSLATION);
+    pAnim->ClearFlag(ASSOC_RUNNING);
 
     pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
     AddListLink(pAnimBlendClump->GetList(), pAnim->GetList());
 
     if (pAnim->GetAnimHierarchy()->IsRunningCompressed())
-        pAnimBlendClump->GetFrameDataArray()->Flags |= 0x40;
+        pAnimBlendClump->GetFrameDataArray()->Flags |= ANIMFRAME_COMPRESSED;
 }
 
 void CCutsceneMgr::SetCutsceneAnimToLoop(const char *pName)
 {
     CAnimBlendStaticAssociation *pAnim = ms_cutsceneAssociations.GetAnimation(pName);
-    pAnim->SetFlag(0x2);
+    pAnim->SetFlag(ASSOC_REPEAT);
 }
 
 void CCutsceneMgr::SetHeadAnim(const char *pName, CObject *pObject)
@@ -1009,7 +1012,7 @@ void CCutsceneMgr::SetupCutsceneToStart()
         if (pAssoc)
         {
             if (((CCutsceneObject *)ms_pCutsceneObjects[numObjs])->IsAttachedToMatrix())
-                pAssoc->ClearFlag(0x40);
+                pAssoc->ClearFlag(ASSOC_HAS_TRANSLATION);
             else
             {
                 CAnimBlendHierarchy *pAnim = pAssoc->GetAnimHierarchy();
@@ -1026,7 +1029,7 @@ void CCutsceneMgr::SetupCutsceneToStart()
                 CVector vecInitial = posn + ms_cutsceneOffset;
                 ((CCutsceneObject *)ms_pCutsceneObjects[numObjs])->SetInitialPos(vecInitial);
             }
-            pAssoc->SetFlag(0x1);
+            pAssoc->SetFlag(ASSOC_RUNNING);
         }
         else
         {

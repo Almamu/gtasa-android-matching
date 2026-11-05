@@ -3,6 +3,36 @@
 
 #include <stddef.h>
 
+// The DWARF's anonymous enums (bugstarinterface.h:6 and :13): CBugstarInterface::SendMsg's message ids, and the
+// field ids CBug::SetField writes before each field's data
+enum
+{
+    MSG_BUG = 0,
+    MSG_USER = 1000,
+};
+
+enum
+{
+    BUG_ASSIGNED_TO,
+    BUG_ID,
+    BUG_NUMBER,
+    BUG_REPORTER,
+    BUG_ATTEMPTS,
+    BUG_VERIFICATIONS,
+    BUG_SEVERITY,
+    BUG_STATUS,
+    BUG_CREATION_TS,
+    BUG_SHORT_DESC,
+    BUG_PRODUCT,
+    BUG_REP_PLATFORM,
+    BUG_VERSION,
+    BUG_FIXED_IN_VERSION,
+    BUG_COMPONENT,
+    BUG_RESOLUTION,
+    BUG_DESCRIPTION,
+    BUG_CUSTOMFIELDS,
+};
+
 class CBugstarNetwork;
 
 class CBug

@@ -587,11 +587,13 @@ void CFont::InitPerFrame()
     CSprite::InitSpriteBuffer();
 }
 
-// Without the invented `h` below: same size; in the inlined GetJIndex the original ors the language flags as
-// (Korean | Japanese) | Russian, ours as (Japanese | Russian) | Korean. JumpThreading replaces GetJIndex's Russian load
-// with a phi of the condition's (load PRE, triggered by its `else if (UsingRussianLanguage)`), and Reassociate then
-// ranks the phi lowest. The PRE only happens because the load is at most 6 instructions from the top of its block:
-// the original had at least one more instruction there at that point (one that's gone later), unknown which
+// The style-2 block tests RenderState.Style again for its styleScale (the DWARF: styleScale at line 926, HeightBase
+// at 933, nothing with a row between; any other style's arm is dead here, so the binary can't show it). The second
+// test's load and compare are still in that block at the first JumpThreading after inlining (EarlyCSE folds them
+// later), so its six-instruction load scan (`available-load-scan-limit`) stops before the block's top and doesn't PRE
+// the inlined GetJIndex's UsingRussianLanguage load; with a plain `styleScale = 1.0f` it does, and the language flags
+// get or'd as (Japanese | Russian) | Korean instead of the original's (Korean | Japanese) | Russian (#865). An
+// if/else, a `?:` or a switch on the style match too
 void CFont::PrintChar(float x, float y, GxtChar Character)
 {
     if (y < -GetHeight(true) || y > RsGlobal.screenHeight || x < -GetCharacterSize(Character, true) ||
@@ -620,22 +622,13 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
         {
             wchar_t output;
             float styleScale;
+            if (RenderState.Style == 2)
+                styleScale = 1.0f;
             float HeightBase = 32.0f;
-            styleScale = 1.0f;
-            // FAKEMATCH: the DWARF has no `h` (its HeightBase and styleScale are the constants 32 and 1). Computing the
-            // height here puts an instruction before the inlined GetJIndex's language loads, so JumpThreading's
-            // six-instruction scan doesn't PRE UsingRussianLanguage's load; the original had something else there (#865).
-            // Traced: without `h`, the block at the first JumpThreading after inlining is zext, add, trunc, load J,
-            // load K, or, load R: exactly 6 non-debug instructions above R, so FindAvailableLoadedValue (Loads.cpp,
-            // `available-load-scan-limit`, default 6; only debug intrinsics are skipped) reaches the block's top and
-            // SimplifyPartiallyRedundantLoad makes R a phi. Without `h` the function matches byte for byte with
-            // -mllvm -available-load-scan-limit=5 (or 4, 3, 2): the original had at least one more non-debug
-            // instruction in that block at that point, gone by the end (`h`'s ScaleY load is GVN'd with the inlined
-            // GetHeight's at the entry, s22 = ScaleY * 32 * 0.5).
-            float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
             int JIndex = GetJIndex(Character + 32);
             CSprite2d::AddToBuffer(
-                CRect(x, y, x + Width * (RenderState.ScaleX * HeightBase * styleScale) * GLOBAL_FONT_SCALE, y + h),
+                CRect(x, y, x + Width * (RenderState.ScaleX * HeightBase * styleScale) * GLOBAL_FONT_SCALE,
+                      y + RenderState.ScaleY * HeightBase * styleScale * 0.5f),
                 RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2, JMet[JIndex].tv2,
                 JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4, JMet[JIndex].tv4);
             return;

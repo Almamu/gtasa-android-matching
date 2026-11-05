@@ -15,6 +15,40 @@ class FurnitureEntity_c;
 class Furniture_c;
 class InteriorGroup_c;
 
+// The statuses of Interior_c::m_tiles (SetTilesStatus, GetTileStatus). Not in the DWARF: names ours, from their uses
+// (unconfirmed). Nothing sets 1.
+enum
+{
+    TILE_EMPTY = 0,
+    TILE_RESERVED = 2,  // kept free of furniture: corners, beside beds, rugs and the items left on the floor
+    TILE_ROUTE,  // the walkway the furnishing leaves, where the goto points go
+    TILE_GOTO_PT,  // a goto point's tile (AddGotoPt)
+    TILE_FURNITURE,  // under a piece of furniture
+    TILE_TALL_FURNITURE,  // under a tall one (Furniture_c::m_isTall)
+    TILE_DOORWAY,  // in front of the door
+    TILE_DOOR,  // a door in a side wall (CInteriorAttr's door ranges)
+    TILE_WINDOW,  // a window (CInteriorAttr's window ranges): furniture that fits may stand there
+    TILE_FURNITURE_ON_WINDOW,  // furniture placed on a window tile
+    TILE_NOGO,  // CInteriorAttr's no-go areas
+};
+
+// InteriorInfo_t::type: what a ped does at the spot (CTaskInteriorUseInfo::CreateNextSubTask). Not in the DWARF:
+// names ours, from their uses (unconfirmed).
+enum
+{
+    INTINFO_TV,  // the corner a lounge's TV stands in (Lounge_AddTV); no task looks for it
+    INTINFO_CHAIR,  // a chair or sofa: sit
+    INTINFO_WALL,  // a free tile along a lounge's walls: stand
+    INTINFO_BED_LEFT,  // lie in bed
+    INTINFO_BED_RIGHT,  // lie in bed, on its right-hand side
+    INTINFO_SINK,  // a kitchen's sink
+    INTINFO_DESK,  // an office desk's chair: sit at the desk
+    INTINFO_OFFICE_UNIT,  // a water cooler or filing cabinet: stand
+    INTINFO_SHOP_SHELF,  // look at or take from a shelf
+    INTINFO_SHOP_COUNTER,  // the customers' side of the counter: pay
+    INTINFO_SHOPKEEPER,  // behind the counter
+};
+
 typedef struct
 {
     int8 tileX;

@@ -1,5 +1,6 @@
 #include "WidgetRegionTouchLayoutSelection.h"
 #include "HID.h"
+#include "MobileSettings.h"
 #include "TouchInterface.h"
 #include "../Renderer/font.h"
 #include "../Text/text.h"
@@ -57,7 +58,7 @@ void CWidgetRegionTouchLayoutSelection::Draw()
         CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
         CFont::SetEdge(1);
-        CFont::SetFontStyle(3);
+        CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
 
         float fTextScale = mTitle.Height() * 0.02125f;
         CFont::SetScale(fTextScale);
@@ -103,7 +104,7 @@ void CWidgetRegionTouchLayoutSelection::Draw()
                            mAdvancedSelection.bottom + mAdvancedSelection.Height() * 0.1f, TheText.Get("TOU_A"));
         CFont::RenderFontBuffer();
 
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         fTextScale = mTitle.Height() * 0.019f;
         CFont::SetScale(fTextScale);
@@ -141,10 +142,10 @@ void CWidgetRegionTouchLayoutSelection::Draw()
 
         switch (m_nCurrentSelection)
         {
-        case 0:
+        case MobileSettings::TL_CLASSIC:
             mSpriteOverlay.Draw(mClassicSelection, CRGBA(255, 255, 255, fAlpha * 75.0f));
             break;
-        case 1:
+        case MobileSettings::TL_ADAPTED:
             mSpriteOverlay.Draw(mAdvancedSelection, CRGBA(255, 255, 255, fAlpha * 75.0f));
             break;
         }
@@ -218,12 +219,14 @@ void CWidgetRegionTouchLayoutSelection::DrawAdaptedButtons()
     mSpriteRunningManBack.Draw(RectRunningManBack, CRGBA(255, 255, 255, fAlpha * 100.0f));
 }
 
+// The selections are MobileSettings' touch layouts (classic or adapted, drawn as "advanced"), -1 for none: the one
+// touched first, kept while the touch stays on it
 void CWidgetRegionTouchLayoutSelection::OnInitialTouch()
 {
     if (mClassicSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-        m_nInitialSelection = 0;
+        m_nInitialSelection = MobileSettings::TL_CLASSIC;
     else if (mAdvancedSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-        m_nInitialSelection = 1;
+        m_nInitialSelection = MobileSettings::TL_ADAPTED;
     else
         m_nInitialSelection = -1;
 }
@@ -243,12 +246,12 @@ void CWidgetRegionTouchLayoutSelection::Update()
     {
         if (IsTouched(NULL) == true)
         {
-            if (m_nInitialSelection == 0 &&
+            if (m_nInitialSelection == MobileSettings::TL_CLASSIC &&
                 mClassicSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-                m_nCurrentSelection = 0;
-            else if (m_nInitialSelection == 1 &&
+                m_nCurrentSelection = MobileSettings::TL_CLASSIC;
+            else if (m_nInitialSelection == MobileSettings::TL_ADAPTED &&
                      mAdvancedSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-                m_nCurrentSelection = 1;
+                m_nCurrentSelection = MobileSettings::TL_ADAPTED;
             else
                 m_nCurrentSelection = -1;
         }
@@ -275,7 +278,7 @@ void CWidgetRegionTouchLayoutSelection::Update()
             fLastAnalogtime = OS_TimeAccurate();
 
             if (m_nCurrentSelection < 0)
-                m_nCurrentSelection = 1;
+                m_nCurrentSelection = MobileSettings::TL_ADAPTED;
         }
 
         if (CHID::IsReleased(HID_MAPPING_MENU_DOWN) ||
@@ -285,8 +288,8 @@ void CWidgetRegionTouchLayoutSelection::Update()
 
             fLastAnalogtime = OS_TimeAccurate();
 
-            if (m_nCurrentSelection >= 2)
-                m_nCurrentSelection = 0;
+            if (m_nCurrentSelection >= MobileSettings::TL_MAX)
+                m_nCurrentSelection = MobileSettings::TL_CLASSIC;
         }
     }
 }

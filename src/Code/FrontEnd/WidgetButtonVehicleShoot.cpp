@@ -18,7 +18,7 @@ void CWidgetButtonVehicleShoot::Update()
 void CWidgetButtonVehicleShoot::UpdatePosition()
 {
     float fOriginX = 0.0f, fOriginY = 0.0f, fScaleX = 0.0f, fScaleY = 0.0f;
-    bool bAlt = MobileSettings::Get(MS_SteerType) != 1;
+    bool bAlt = MobileSettings::Get(MS_SteerType) != MobileSettings::SM_DIGITAL;
 
     switch (m_HIDMapping)
     {

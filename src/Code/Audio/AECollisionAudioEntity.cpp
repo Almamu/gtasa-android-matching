@@ -1,4 +1,6 @@
 #include "AECollisionAudioEntity.h"
+#include "PC/SoundBankSlots.h"
+#include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESoundManager.h"
@@ -221,8 +223,8 @@ int gCollisionLookup[195][4] = {
 
 void CAECollisionAudioEntity::InitialisePostLoading()
 {
-    AEAudioHardware.LoadSoundBank(39, 2);
-    AEAudioHardware.LoadSoundBank(27, 3);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_BULLET_HITS, SND_BANK_SLOT_BULLET_HITS);
 }
 
 void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA, UInt8 SurfaceB,
@@ -234,7 +236,7 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
     CVector vEntityPositions[2];
     CEntity *pEntity, *pOtherEntity;
 
-    if (!AEAudioHardware.IsSoundBankLoaded(39, 2))
+    if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
         return;
 
     if (m_nActiveCollisionSounds != 300 && fRelVelSqr > 0.0f)
@@ -394,7 +396,7 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
 void CAECollisionAudioEntity::ReportBulletHit(CEntity *pHitEntity, UInt8 HitSurface, CVector &vPosition,
                                               float fAngleOfIncidence)
 {
-    if (!AEAudioHardware.IsSoundBankLoaded(27, 3))
+    if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_BULLET_HITS, SND_BANK_SLOT_BULLET_HITS))
         return;
 
     if (pHitEntity && pHitEntity->GetIsTypeVehicle())
@@ -463,8 +465,8 @@ void CAECollisionAudioEntity::ReportObjectDestruction(CEntity *pEntity)
     {
         fEventVolume = m_pAudioEventVolumes[116];
         fFrequencyScaling = 1.0f;
-        ScratchSound.Initialise(2, SoundID, this, pEntity->GetPosition(), fEventVolume, 2.0f, fFrequencyScaling, 1.0f,
-                                0, 0, 0.0588f, 0);
+        ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SoundID, this, pEntity->GetPosition(), fEventVolume, 2.0f,
+                                fFrequencyScaling, 1.0f, 0, 0, 0.0588f, 0);
         AESoundManager.RequestNewSound(&ScratchSound);
     }
 }
@@ -501,7 +503,8 @@ void CAECollisionAudioEntity::ReportGlassCollisionEvent(tAudioEvent AudioEvent, 
     }
 
     fEventVolume = m_pAudioEventVolumes[AudioEvent];
-    ScratchSound.Initialise(2, SoundID, this, vPosition, fEventVolume, 1.5f, fFrequencyScaling, 1.0f, 0, 0, 0.0f, 0);
+    ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SoundID, this, vPosition, fEventVolume, 1.5f, fFrequencyScaling,
+                            1.0f, 0, 0, 0.0f, 0);
 
     if (PlayDelayMs)
     {
@@ -530,10 +533,10 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
                           AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(3, this, pPhysical)))
         return;
 
-    if (!AEAudioHardware.IsSoundBankLoaded(39, 2))
+    if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
     {
         if (!AudioEngine.IsLoadingTuneActive())
-            AEAudioHardware.LoadSoundBank(39, 2);
+            AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS);
         return;
     }
 
@@ -570,13 +573,14 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
     else
         fEventVolume += MAX(CMaths::Log10(MIN(pPhysical->m_vecMoveSpeed.Magnitude(), 0.6f) / 0.6f) * 20.0f, -18.0f);
 
-    ScratchSound.Initialise(2, 67, this, pPhysical->GetPosition(), fEventVolume, 2.5f, fFrequencyScaling, 1.0f, 0, 132,
-                            0.0f, 0);
+    ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, 67, this, pPhysical->GetPosition(), fEventVolume, 2.5f,
+                            fFrequencyScaling, 1.0f, 0, 132, 0.0f, 0);
     ScratchSound.RegisterWithPhysicalEntity(pPhysical);
     ScratchSound.SetAudioEvent(1);
     AESoundManager.RequestNewSound(&ScratchSound);
 
-    ScratchSound.Initialise(2, 66, this, pPhysical->GetPosition(), fEventVolume, 2.5f, 0.0f, 1.0f, 0, 132, 0.0f, 0);
+    ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, 66, this, pPhysical->GetPosition(), fEventVolume, 2.5f, 0.0f,
+                            1.0f, 0, 132, 0.0f, 0);
     ScratchSound.RegisterWithPhysicalEntity(pPhysical);
     ScratchSound.SetAudioEvent(OsshCategory);
     ScratchSound.SetClientVariable(OoshTimeMs);
@@ -587,20 +591,22 @@ void CAECollisionAudioEntity::ReportWaterSplash(CVector vPosition, float fForced
 {
     float fEventVolume;
 
-    if (!AEAudioHardware.IsSoundBankLoaded(39, 2))
+    if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
     {
         if (!AudioEngine.IsLoadingTuneActive())
-            AEAudioHardware.LoadSoundBank(39, 2);
+            AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS);
         return;
     }
 
     fEventVolume = m_pAudioEventVolumes[118] + fForcedVolumeOffsetdB;
 
-    ScratchSound.Initialise(2, 67, this, vPosition, fEventVolume, 2.5f, 1.26f, 1.0f, 0, 4, 0.0f, 0);
+    ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, 67, this, vPosition, fEventVolume, 2.5f, 1.26f, 1.0f, 0, 4, 0.0f,
+                            0);
     ScratchSound.SetAudioEvent(1);
     AESoundManager.RequestNewSound(&ScratchSound);
 
-    ScratchSound.Initialise(2, 66, this, vPosition, fEventVolume, 2.5f, 0.0f, 1.0f, 0, 4, 0.0f, 0);
+    ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, 66, this, vPosition, fEventVolume, 2.5f, 0.0f, 1.0f, 0, 4, 0.0f,
+                            0);
     ScratchSound.SetAudioEvent(2);
     ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds() + 166);
     AESoundManager.RequestNewSound(&ScratchSound);
@@ -742,7 +748,7 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
 
         if (Surface == 192 && OtherSurface == 192)
         {
-            if (!AEAudioHardware.IsSoundBankLoaded(296, 29))
+            if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_POOL_MINIGAME, SND_BANK_SLOT_MISSION4))
                 return;
             fImpulseMagnitude *= 5.0f;
             BankSlotID = 29;
@@ -754,12 +760,12 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
             switch (Surface)
             {
             case 193:
-                if (!AEAudioHardware.IsSoundBankLoaded(160, 29))
+                if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_BASKETBALL, SND_BANK_SLOT_MISSION4))
                     return;
                 BankSlotID = 29;
                 break;
             case 194:
-                if (!AEAudioHardware.IsSoundBankLoaded(226, 29))
+                if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_GYM, SND_BANK_SLOT_MISSION4))
                     return;
                 BankSlotID = 29;
                 break;
@@ -856,7 +862,8 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(CEntity *pEntityA, CEnti
     else
         SoundID = 1;
 
-    newSound.Initialise(2, SoundID, this, vPosition, fVolume, 2.0f, fRelativeFrequency, 1.0f, 0, 4, 0.0f, 0);
+    newSound.Initialise(SND_BANK_SLOT_COLLISIONS, SoundID, this, vPosition, fVolume, 2.0f, fRelativeFrequency, 1.0f, 0,
+                        4, 0.0f, 0);
     pSound = AESoundManager.RequestNewSound(&newSound);
 
     if (pSound)
@@ -930,7 +937,8 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
 
     if (SoundID >= 0)
     {
-        newSound.Initialise(3, SoundID, this, vPosition, fVolume, fRolloff, 1.0f, 1.0f, 0, 0, 0.02f, 0);
+        newSound.Initialise(SND_BANK_SLOT_BULLET_HITS, SoundID, this, vPosition, fVolume, fRolloff, 1.0f, 1.0f, 0, 0,
+                            0.02f, 0);
         AESoundManager.RequestNewSound(&newSound);
         m_nLastBulletHitSoundID = SoundID;
     }

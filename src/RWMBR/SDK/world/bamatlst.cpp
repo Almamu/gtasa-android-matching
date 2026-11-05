@@ -5,11 +5,10 @@
 #include "../src/plcore/baerr.h"
 #include "../src/plcore/balibtyp.h"
 #include "../src/plcore/bastream.h"
+#include "../src/plcore/batype.h"
 
-// RenderWare's (not in the DWARF)
-#define rwID_STRUCT 1
-#define rwID_MATERIAL 7
-#define rwID_MATLIST 8
+// how many entries a full material list grows by: name ours, not the original's (unconfirmed)
+#define rpMATERIALLISTGRANULARITY 20
 
 RpMaterialList *_rpMaterialListDeinitialize(RpMaterialList *matList)
 {
@@ -130,7 +129,7 @@ RwInt32 _rpMaterialListAppendMaterial(RpMaterialList *matList, RpMaterial *mater
         return matList->numMaterials - 1;
     }
 
-    count = matList->space + 20;
+    count = matList->space + rpMATERIALLISTGRANULARITY;
     memSize = sizeof(RpMaterial *) * count;
 
     if (matList->materials)
@@ -145,7 +144,7 @@ RwInt32 _rpMaterialListAppendMaterial(RpMaterialList *matList, RpMaterial *mater
     }
 
     matList->materials = materials;
-    matList->space += 20;
+    matList->space += rpMATERIALLISTGRANULARITY;
 
     materials[matList->numMaterials] = material;
     material->refCount++;

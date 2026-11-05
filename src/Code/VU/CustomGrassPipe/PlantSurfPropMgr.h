@@ -4,6 +4,12 @@
 #include "../../Core/dma.h"
 #include "../../../RWMBR/SDK/src/plcore/bacolor.h"
 
+// the surface types that can have plant properties: 178, one short of NUM_SURFACE_TYPES, so the last surface
+// (SURFACE_TYPE_RAILTRACK) never has any; and the properties there's room for (names ours, not the original's
+// (unconfirmed))
+#define PLANTSURFPROP_NUM_SURFACE_TYPES 178
+#define PLANTSURFPROP_MAX_PROPS 57
+
 struct CPlantSurfPropPlantData
 {
     uint16 m_nModelID;
@@ -28,7 +34,7 @@ struct CPlantSurfProp
 
 class CPlantSurfPropMgr
 {
-    static CPlantSurfProp *m_SurfPropPtrTab[178];
+    static CPlantSurfProp *m_SurfPropPtrTab[PLANTSURFPROP_NUM_SURFACE_TYPES];
     static CPlantSurfProp m_SurfPropTab[];
     static uint32 m_countSurfPropsAllocated;
 public:

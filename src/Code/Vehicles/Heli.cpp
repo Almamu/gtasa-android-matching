@@ -1,4 +1,5 @@
 #include "Heli.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
 #include "../Audio/AEVehicleAudioEntity.h"
@@ -76,7 +77,7 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
     if (MI == 425)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, 0);
-        Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, 3, 1, 16);
+        Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
     }
 
     m_nSwatOnBoard = 4;
@@ -608,7 +609,7 @@ void CHeli::ProcessFlyingCarStuff()
 
             if (CMaths::Abs(DotProduct(vecCameraOffset, vecRotorRight)) > 0.95f)
             {
-                m_VehicleAudioEntity.AddAudioEvent(94, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_HELI_BLADE, 0.0f);
                 PropRotate = m_aWheelPitchAngles[1];
             }
         }

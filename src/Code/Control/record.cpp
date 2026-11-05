@@ -10,24 +10,24 @@
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include <stdio.h>
 
-CVehicle *CVehicleRecording::pVehicleForPlayback[16];
-UInt8 *CVehicleRecording::pPlaybackBuffer[16];
-Int32 CVehicleRecording::PlaybackIndex[16];
-Int32 CVehicleRecording::PlaybackBufferSize[16];
-float CVehicleRecording::PlaybackRunningTime[16];
-float CVehicleRecording::PlaybackSpeed[16];
-bool CVehicleRecording::bPlaybackGoingOn[16];
-bool CVehicleRecording::bPlaybackLooped[16];
-bool CVehicleRecording::bPlaybackPaused[16];
-bool CVehicleRecording::bUseCarAI[16];
-UInt8 CVehicleRecording::DisplayMode[16];
-Int32 CVehicleRecording::PlayBackStreamingIndex[16];
-CVehicleRecordingStreaming CVehicleRecording::StreamingArray[475];
+CVehicle *CVehicleRecording::pVehicleForPlayback[MAX_PLAYBACKS];
+UInt8 *CVehicleRecording::pPlaybackBuffer[MAX_PLAYBACKS];
+Int32 CVehicleRecording::PlaybackIndex[MAX_PLAYBACKS];
+Int32 CVehicleRecording::PlaybackBufferSize[MAX_PLAYBACKS];
+float CVehicleRecording::PlaybackRunningTime[MAX_PLAYBACKS];
+float CVehicleRecording::PlaybackSpeed[MAX_PLAYBACKS];
+bool CVehicleRecording::bPlaybackGoingOn[MAX_PLAYBACKS];
+bool CVehicleRecording::bPlaybackLooped[MAX_PLAYBACKS];
+bool CVehicleRecording::bPlaybackPaused[MAX_PLAYBACKS];
+bool CVehicleRecording::bUseCarAI[MAX_PLAYBACKS];
+UInt8 CVehicleRecording::DisplayMode[MAX_PLAYBACKS];
+Int32 CVehicleRecording::PlayBackStreamingIndex[MAX_PLAYBACKS];
+CVehicleRecordingStreaming CVehicleRecording::StreamingArray[MAX_RECORDINGS];
 Int32 CVehicleRecording::NumPlayBackFiles;
 
 void CVehicleRecording::InitAtStartOfGame()
 {
-    for (Int32 C = 0; C < 475; C++)
+    for (Int32 C = 0; C < MAX_RECORDINGS; C++)
     {
         StreamingArray[C].pRecordingData = NULL;
     }
@@ -39,7 +39,7 @@ void CVehicleRecording::Init()
 {
     Int32 C;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         pVehicleForPlayback[C] = NULL;
         pPlaybackBuffer[C] = NULL;
@@ -47,7 +47,7 @@ void CVehicleRecording::Init()
         bPlaybackPaused[C] = false;
     }
 
-    for (C = 0; C < 475; C++)
+    for (C = 0; C < MAX_RECORDINGS; C++)
     {
         StreamingArray[C].pRecordingData = NULL;
         StreamingArray[C].NumTimesUsed = 0;
@@ -56,7 +56,7 @@ void CVehicleRecording::Init()
 
 void CVehicleRecording::ShutDown()
 {
-    for (Int32 C = 0; C < 475; C++)
+    for (Int32 C = 0; C < MAX_RECORDINGS; C++)
     {
         if (StreamingArray[C].pRecordingData)
         {
@@ -73,7 +73,7 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
     Int32 StreamingIndex = FindIndexWithFileNameNumber(FileNum);
 
     C = 0;
-    while (C < 16 && bPlaybackGoingOn[C])
+    while (C < MAX_PLAYBACKS && bPlaybackGoingOn[C])
         C++;
 
     if (StreamingArray[StreamingIndex].pRecordingData == NULL)
@@ -134,7 +134,7 @@ void CVehicleRecording::SetRecordingToPointClosestToCoors(Int32 C, CVector Coors
 
 void CVehicleRecording::StopPlaybackRecordedCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -172,7 +172,7 @@ void CVehicleRecording::StopPlaybackWithIndex(Int32 C)
 
 bool CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -182,9 +182,12 @@ bool CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle *pCar)
     return false;
 }
 
+// original bug: finds the car's playback but never reads bPlaybackPaused, so it always returns false
 bool CVehicleRecording::IsPlaybackPausedForCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < 16; C++)
+    Int32 C;
+
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -196,7 +199,7 @@ bool CVehicleRecording::IsPlaybackPausedForCar(CVehicle *pCar)
 
 void CVehicleRecording::SetPlaybackSpeed(CVehicle *pCar, float Speed)
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -210,20 +213,20 @@ void CVehicleRecording::PausePlaybackRecordedCar(CVehicle *pCar)
 {
     Int32 C;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
             break;
     }
 
-    bPlaybackPaused[C] = true;
+    bPlaybackPaused[C] = true;  // original bug: writes past the arrays (C is 16) when the car has no playback
 }
 
 void CVehicleRecording::UnpausePlaybackRecordedCar(CVehicle *pCar)
 {
     Int32 C;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
             break;
@@ -236,7 +239,7 @@ void CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle *pVeh)
 {
     Int32 C;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pVeh)
             break;
@@ -254,13 +257,13 @@ void CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle *pCar)
 {
     Int32 C;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
             break;
     }
 
-    if (C < 16)
+    if (C < MAX_PLAYBACKS)
     {
         pVehicleForPlayback[C]->m_nPhysicalFlags.bInfiniteMass = false;
         CVehicleStateEachFrame *pLastVehState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackBufferSize[C]];
@@ -288,7 +291,7 @@ void CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle *pCar)
 
 void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C])
         {
@@ -358,6 +361,7 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
     }
 }
 
+// the recording keeps the right and forward vectors as bytes scaled by 127, the up vector is their cross product
 void CVehicleRecording::RestoreInfoForMatrix(CMatrix &mat, CVehicleStateEachFrame *pCarState)
 {
     CVector ThirdVec;
@@ -445,7 +449,7 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist)
     CVehicleStateEachFrame *pOldState, *pNewState;
     bool bDone;
 
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
             break;
@@ -564,12 +568,13 @@ void CVehicleRecording::RequestRecordingFile(Int32 FileNameNo)
 
 bool CVehicleRecording::HasRecordingFileBeenLoaded(Int32 FileNameNo)
 {
-    return StreamingArray[FindIndexWithFileNameNumber(FileNameNo)].pRecordingData != NULL;
+    Int32 Index = FindIndexWithFileNameNumber(FileNameNo);
+    return StreamingArray[Index].pRecordingData != NULL;
 }
 
 void CVehicleRecording::RemoveRecordingFile(Int32 FileNameNo)
 {
-    for (Int32 C = 0; C < 475; C++)
+    for (Int32 C = 0; C < MAX_RECORDINGS; C++)
     {
         if (StreamingArray[C].FileNameNumber == FileNameNo && StreamingArray[C].pRecordingData &&
             StreamingArray[C].NumTimesUsed == 0)
@@ -624,7 +629,7 @@ void CVehicleRecording::SmoothRecording(Int32 Index)
 
 void CVehicleRecording::RemoveAllRecordingsThatArentUsed()
 {
-    for (Int32 C = 0; C < 475; C++)
+    for (Int32 C = 0; C < MAX_RECORDINGS; C++)
     {
         if (StreamingArray[C].pRecordingData && StreamingArray[C].NumTimesUsed == 0)
         {

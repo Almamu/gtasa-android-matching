@@ -323,6 +323,15 @@ public:
     static void AddWeaponStreak(int32 nWeaponType);
 };
 
+// CMirrors::TypeOfMirror's values: the DWARF's anonymous enum (specialfx.h:522)
+enum
+{
+    MIRTYPE_NONE,
+    MIRTYPE_WALL,  // a mirror zone whose normal is mostly horizontal
+    MIRTYPE_FLOOR,  // a mirror zone whose normal is mostly vertical
+    MIRTYPE_SPHEREMAP,  // RenderReflections drawing the cars' reflection map
+};
+
 class CMirrors
 {
 public:

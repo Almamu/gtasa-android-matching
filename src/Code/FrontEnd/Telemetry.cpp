@@ -45,7 +45,8 @@ struct stProfileData
 extern int MenuCounts[eMenuStatMax];
 
 long long int firstStartTime;
-stProfileData ProfileData[406];
+const int ProfileDataCount = 406;
+stProfileData ProfileData[ProfileDataCount];
 int baseID = 1;
 
 void InitProfileData()
@@ -146,7 +147,7 @@ void DoProfileStats()
 
     const bool WriteAllStats = false;
 
-    for (int i = 0; i < 406; i++)
+    for (int i = 0; i < ProfileDataCount; i++)
     {
         if (i == 0)
         {
@@ -190,7 +191,7 @@ void DoProfileStats()
             if (i >= 63)
             {
                 int id = i - 63;
-                if ((id >= 0 && id < 82) || (id >= 120 && id <= 300))
+                if ((id >= 0 && id < 82) || (id >= PEOPLE_KILLED_BY_OTHERS && id <= 300))
                 {
                     float val = CStats::GetStatValue(id);
                     if (WriteAllStats || val != ProfileData[i].lastValuef)

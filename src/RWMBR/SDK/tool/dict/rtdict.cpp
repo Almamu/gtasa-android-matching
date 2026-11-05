@@ -33,11 +33,12 @@ struct Iterator
     void **end;
 };
 
-#define rtDICTSLISTHINT 0x30000
+// the memory hint for a dictionary's lists; the schema's list of dictionaries is rwMEMHINTDUR_GLOBAL
+#define rtDICTSLISTHINT rwMEMHINTDUR_EVENT
 
 RtDictSchema *RtDictSchemaInit(RtDictSchema *schema)
 {
-    schema->dictionaries = _rwSListCreate(sizeof(RtDict *), schema->dictChunkType | 0x40000);
+    schema->dictionaries = _rwSListCreate(sizeof(RtDict *), schema->dictChunkType | rwMEMHINTDUR_GLOBAL);
     if (schema->dictionaries == NULL)
         return NULL;
     schema->current = NULL;

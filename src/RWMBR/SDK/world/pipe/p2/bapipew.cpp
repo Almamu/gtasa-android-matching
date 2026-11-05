@@ -20,7 +20,7 @@ typedef struct SortVert SortVert;
 
 struct SortVert
 {
-    RwInt32 faceIndex;
+    RwInt32 faceIndex;  // the triangle's index, with the vertex's number in it (0 to 2) in the top two bits
     RwInt16 matIndex;
     RwUInt16 origIndex;
 };
@@ -184,7 +184,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     numNewVerts = currentIndex + 1;
 
     vertexMap = (RwUInt16 *)RwMalloc((RwUInt32)(numNewVerts * sizeof(RwUInt16)), 0);
-    format = flags | ((source->numTexCoordSets & 0xFF) << 16);
+    format = flags | rpGEOMETRYTEXCOORDSETS(source->numTexCoordSets);
     newGeom = RpGeometryCreate(numNewVerts, source->numTriangles, format);
     newGeom = RpGeometryLock(newGeom, rpGEOMETRYLOCKALL);
 

@@ -29,6 +29,24 @@ enum ButtonsWeCanAdjust
     NUM_ADJUSTABLE_BUTTONS,
 };
 
+// the modes the screen edits, also each button's m_nAdjustmentModeFlags: from the DWARF, const ints at the original's
+// AdjustableHUD.h:43-44 (not an enum)
+const int ADJUSTMENT_MODE_ON_FOOT = 1;
+const int ADJUSTMENT_MODE_IN_CAR = 2;
+// name ours, not the original's (unconfirmed): the DWARF has no third constant, so a macro (no debug info)
+#define ADJUSTMENT_MODE_BOTH (ADJUSTMENT_MODE_ON_FOOT | ADJUSTMENT_MODE_IN_CAR)
+
+// what a touch started on (m_nInitialTouchID; name ours, not the original's (unconfirmed))
+enum
+{
+    ADJUSTABLE_TOUCH_NONE = -1,
+    ADJUSTABLE_TOUCH_ON_FOOT,
+    ADJUSTABLE_TOUCH_IN_CAR,
+    ADJUSTABLE_TOUCH_SAVE,
+    ADJUSTABLE_TOUCH_CANCEL,
+    ADJUSTABLE_TOUCH_RESTORE_DEFAULTS,
+};
+
 struct AdjustableButton
 {
     CTouchInterface::WidgetIDs m_WidgetID;  // 0x0

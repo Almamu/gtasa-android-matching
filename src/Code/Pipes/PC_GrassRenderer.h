@@ -37,10 +37,13 @@ public:
     static void SetCurrentScanCode(uint16 currScanCode);
 };
 
+// the plants CPPTriPlantBuffer holds before it draws them (name ours, not the original's (unconfirmed))
+#define PPTRIPLANT_BUFFER_SIZE 32
+
 class CPPTriPlantBuffer
 {
     int32 m_currentIndex;
-    PPTriPlant m_Buffer[32];
+    PPTriPlant m_Buffer[PPTRIPLANT_BUFFER_SIZE];
     int32 m_plantModelsSet;
     RpAtomic **m_pPlantModelsTab[4];
 

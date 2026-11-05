@@ -14,7 +14,12 @@
 class FxInfo_c;
 
 // FxInfo_c::m_type values: not in the DWARF (defines?); the values are from the constructors. The high bits are the
-// group: 0x1000 emission, 0x2000 movement, 0x4000 and up render
+// group: 0x1000 emission, 0x2000 movement, 0x4000 and up render (the groups' names ours, not the original's
+// (unconfirmed))
+#define FX_INFO_EMISSION_GROUP 0x1000
+#define FX_INFO_MOVEMENT_GROUP 0x2000
+#define FX_INFO_RENDER_GROUP 0x4000  // the first render group (0x8000 is the other)
+#define FX_INFO_RENDER_GROUPS 0xC000
 #define FX_INFO_EMRATE_DATA 0x1001
 #define FX_INFO_EMSIZE_DATA 0x1004
 #define FX_INFO_EMSPEED_DATA 0x1008
@@ -71,6 +76,16 @@ typedef struct
     bool8 hasFloatInfo;
     bool8 hasUnderwaterInfo;
 } MovementInfo_t;
+
+// RenderInfo_t::colId, how colour2 varies a particle's colour (names ours, not the original's (unconfirmed))
+#define FX_COLOUR_PLAIN 0
+#define FX_COLOUR_RANGE 1  // FxInfoColourRange_c: a random blend towards colour2
+#define FX_COLOUR_BRIGHT 2  // FxInfoColourBright_c: a random brightness change of up to colour2.alpha
+
+// RenderInfo_t::trailId (names ours, not the original's (unconfirmed))
+#define FX_TRAIL_NONE 0
+#define FX_TRAIL 1
+#define FX_TRAIL_CAMERA_RELATIVE 2  // the trail's previous point follows the camera's movement
 
 typedef struct
 {

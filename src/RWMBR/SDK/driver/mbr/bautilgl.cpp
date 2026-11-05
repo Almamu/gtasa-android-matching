@@ -2,6 +2,8 @@
 #include "../../gl2toes2/emuinternal.h"
 #include "../../src/plcore/bamatrix.h"
 
+// These two keep the shape of a query cached on the first call, but return fixed values: 2048 texels, and the
+// emulator's eight lights (GL_LIGHT0 to GL_LIGHT7)
 RwInt32 _rwOpenGLGetMaxSupportedTextureSize()
 {
     static GLint maxTextureSize = 0;

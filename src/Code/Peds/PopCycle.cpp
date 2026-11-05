@@ -21,13 +21,13 @@
 #include "../Renderer/weather.h"
 #include "../Vehicles/Vehicle.h"
 
-uint8 CPopCycle::m_nMaxNumPeds[12][2][20];
-uint8 CPopCycle::m_nMaxNumCars[12][2][20];
-uint8 CPopCycle::m_nPercDealers[12][2][20];
-uint8 CPopCycle::m_nPercGang[12][2][20];
-uint8 CPopCycle::m_nPercCops[12][2][20];
-uint8 CPopCycle::m_nPercOther[12][2][20];
-uint8 CPopCycle::m_nPercTypeGroup[12][2][20][18];
+uint8 CPopCycle::m_nMaxNumPeds[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nMaxNumCars[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nPercDealers[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nPercGang[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nPercCops[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nPercOther[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
+uint8 CPopCycle::m_nPercTypeGroup[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES][POPCYCLE_TYPEGROUPS];
 Int32 CPopCycle::m_nCurrentTimeIndex;
 Int32 CPopCycle::m_nCurrentTimeOfWeek;
 Int32 CPopCycle::m_nCurrentZoneType;
@@ -48,10 +48,11 @@ float CPopCycle::m_NumGangs_Cars;
 float CPopCycle::m_NumCops_Cars;
 float CPopCycle::m_NumOther_Cars;
 
-// unconfirmed: none of these names is in the DWARF; the values are the ones the original uses
+// unconfirmed: none of these names is in the DWARF; the values are the ones the original uses. CPopulation's ped
+// groups: the type groups, then one per gang (10), then the dealers'
 enum
 {
-    POPCYCLE_GROUP_DEALERS = 28,
+    POPCYCLE_GROUP_DEALERS = POPCYCLE_TYPEGROUPS + 10,
 };
 
 enum
@@ -67,39 +68,42 @@ static const float aDealerIncreaseOdds[15] = {0.05f, 0.2f, 0.3f, 0.35f, 0.4f, 0.
 
 void CPopCycle::Update()
 {
+    // the weekend runs from day 6 at 20:00 to day 1 at 20:00 (days 0 and 7 are the same day)
     switch (CClock::CurrentDay)
     {
     case 0:
     case 7:
-        m_nCurrentTimeOfWeek = 1;
+        m_nCurrentTimeOfWeek = POPCYCLE_WEEKEND;
         break;
     case 1:
         if (CClock::GetGameClockHours() < 20)
-            m_nCurrentTimeOfWeek = 1;
+            m_nCurrentTimeOfWeek = POPCYCLE_WEEKEND;
         else
-            m_nCurrentTimeOfWeek = 0;
+            m_nCurrentTimeOfWeek = POPCYCLE_WEEKDAY;
         break;
     case 2:
     case 3:
     case 4:
     case 5:
-        m_nCurrentTimeOfWeek = 0;
+        m_nCurrentTimeOfWeek = POPCYCLE_WEEKDAY;
         break;
     case 6:
         if (CClock::GetGameClockHours() > 19)
-            m_nCurrentTimeOfWeek = 1;
+            m_nCurrentTimeOfWeek = POPCYCLE_WEEKEND;
         else
-            m_nCurrentTimeOfWeek = 0;
+            m_nCurrentTimeOfWeek = POPCYCLE_WEEKDAY;
         break;
     default:
         CClock::CurrentDay = 0;
         break;
     }
 
+    // the tables have one row per two hours
     m_nCurrentTimeIndex = CClock::GetGameClockHours() / 2;
 
     CVector PlayerPos = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
 
+    // high up (an interior) the zone stays the one the player came from
     if (PlayerPos.z < 950.0f || m_pCurrZoneInfo == NULL)
     {
         m_pCurrZoneInfo = CTheZones::GetZoneInfo(&PlayerPos, &m_pCurrZone);
@@ -188,9 +192,10 @@ bool CPopCycle::FindNewPedType(ePedType *pNewPedType, Int32 *pNewPedMI, bool bNo
     if (CGame::currArea != AREA_MAIN_MAP)
         DealerShortage = -10.0f;
 
+    // create the kind of ped the zone is shortest of; a kind none of whose models is loaded is dropped and the next
+    // shortest tried
 TryAgain:
-    float HighestShortage =
-        CMaths::Max(CMaths::Max(CMaths::Max(DealerShortage, GangShortage), CopShortage), OtherShortage);
+    float HighestShortage = MAX(MAX(MAX(DealerShortage, GangShortage), CopShortage), OtherShortage);
 
     if (HighestShortage <= 0.0f)
         return false;
@@ -250,31 +255,31 @@ void CPopCycle::UpdatePercentages()
 {
     Int32 TotalGangStrength;
 
-    m_fPercDealers = CMaths::Min(m_pCurrZoneInfo->DealerStrength / 100.0f, 0.1f);
+    m_fPercDealers = MIN(m_pCurrZoneInfo->DealerStrength / 100.0f, 0.1f);
 
     TotalGangStrength = 0;
     for (Int32 C = 0; C < 10; C++)
         TotalGangStrength += m_pCurrZoneInfo->aGangStrengths[C];
 
-    m_fPercGangs = CMaths::Min(TotalGangStrength / 100.0f, 0.5f);
+    m_fPercGangs = MIN(TotalGangStrength / 100.0f, 0.5f);
 
     if (m_fPercGangs < 0.15f)
-        m_fPercCops = CMaths::Max(m_fPercGangs, 0.02f);
+        m_fPercCops = MAX(m_fPercGangs, 0.02f);
     else
-        m_fPercCops = CMaths::Max(0.3f - m_fPercGangs, 0.03f);
+        m_fPercCops = MAX(0.3f - m_fPercGangs, 0.03f);
 
     switch (m_pCurrZoneInfo->ZonePopulationType)
     {
-    case 4:
-    case 14:
-    case 16:
+    case POPCYCLE_ZONE_RESIDENTIAL_RICH:
+    case POPCYCLE_ZONE_SHOPPING_POSH:
+    case POPCYCLE_ZONE_AIRPORT:
         m_fPercCops = CMaths::Max(m_fPercCops, 0.1f);
         break;
-    case 5:
+    case POPCYCLE_ZONE_RESIDENTIAL_AVERAGE:
         m_fPercCops = CMaths::Max(m_fPercCops, 0.05f);
         break;
-    case 8:
-    case 17:
+    case POPCYCLE_ZONE_BEACH:
+    case POPCYCLE_ZONE_GOLF_CLUB:
         m_fPercCops = 0.0f;
         break;
     }
@@ -392,12 +397,13 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone()
 
 bool CPopCycle::IsPedAppropriateForCurrentZone(Int32 PedMI)
 {
+    // a ped's race N (0: any) must be in the zone's race mask, bit N - 1
     Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(PedMI))->GetRace();
 
     if (PedRace != 0 && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
         return false;
 
-    for (Int32 TypeGroup = 0; TypeGroup < 18; TypeGroup++)
+    for (Int32 TypeGroup = 0; TypeGroup < POPCYCLE_TYPEGROUPS; TypeGroup++)
     {
         if (m_nPercTypeGroup[m_nCurrentTimeIndex][m_nCurrentTimeOfWeek][m_pCurrZoneInfo->ZonePopulationType]
                             [TypeGroup] != 0)
@@ -467,7 +473,7 @@ Int32 CPopCycle::GetCurrentPercOther_Peds()
         {
             if (pPlayer->m_nPedFlags.bInVehicle && pPlayer->m_pMyVehicle)
             {
-                Int32 iModelID = pPlayer->m_pMyVehicle->GetModelIndex();
+                const int iModelID = pPlayer->m_pMyVehicle->GetModelIndex();
                 if (iModelID == MI_CABBIE || iModelID == MI_TAXI)
                     fWeatherMultiplier = 1.0f;
             }
@@ -551,7 +557,7 @@ void CPopCycle::UpdateAreaDodgyness()
     for (Int32 Gang = 0; Gang < 10; Gang++)
         m_fCurrentZoneDodgyness += m_pCurrZoneInfo->aGangStrengths[Gang] * 0.01f;
 
-    m_fCurrentZoneDodgyness = CMaths::Min(m_fCurrentZoneDodgyness, 1.0f);
+    m_fCurrentZoneDodgyness = MIN(m_fCurrentZoneDodgyness, 1.0f);
 }
 
 void CPopCycle::UpdateIsGangArea()

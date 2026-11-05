@@ -23,22 +23,22 @@ void CColTrianglePlane::Set(const CollisionVector *aVectors, CColTriangle &tri)
     if (ABS(normal.x) > ABS(normal.y) && ABS(normal.x) > ABS(normal.z))
     {
         if (normal.x > 0.0f)
-            m_nPrincipalAxis = 0;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_POS_X;
         else
-            m_nPrincipalAxis = 1;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_NEG_X;
     }
     else if (ABS(normal.y) > ABS(normal.z))
     {
         if (normal.y > 0.0f)
-            m_nPrincipalAxis = 2;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_POS_Y;
         else
-            m_nPrincipalAxis = 3;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_NEG_Y;
     }
     else
     {
         if (normal.z > 0.0f)
-            m_nPrincipalAxis = 4;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_POS_Z;
         else
-            m_nPrincipalAxis = 5;
+            m_nPrincipalAxis = PRINCIPAL_AXIS_NEG_Z;
     }
 }

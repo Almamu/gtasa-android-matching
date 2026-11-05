@@ -312,6 +312,7 @@ RwBool RsRwInitialize(void *displayID)
 {
     RwEngineOpenParams openParams;
 
+    // a 4 MB resource arena
     if (!RwEngineInit(psGetMemoryFunctions(), 0, 0x400000))
         return FALSE;
 

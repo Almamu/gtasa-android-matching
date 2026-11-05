@@ -232,7 +232,8 @@ void WaterCreature_c::Update(float deltaTime)
                 m_speedBurstLength = CGeneral::GetRandomNumberInRange(2000, 4500);
                 float heading = CGeneral::GetRadianAngleBetweenPoints(vec.x, vec.y, 0.0f, 0.0f);
                 m_targetHeading = CGeneral::LimitRadianAngle(heading);
-                if (m_id < 3)
+                // the fish (the ids before the jellyfish) turn away at once
+                if (m_id < WC_JELLYFISH1)
                     m_pObject->SetHeading(m_targetHeading);
             }
         }

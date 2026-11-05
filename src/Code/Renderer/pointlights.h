@@ -39,13 +39,17 @@ enum
     FOGEFF_ALWAYS,
 };
 
+// Names ours, not the original's (unconfirmed)
+#define NUM_POINTLIGHTS 32
+#define NUM_CACHED_MAP_READS 32  // ProcessVerticalLineUsingCache's ring of ground heights
+
 class CPointLights
 {
 public:
-    static CRegisteredPointLight aLights[32];
+    static CRegisteredPointLight aLights[NUM_POINTLIGHTS];
     static Int32 NumLights;
-    static CVector aCachedMapReads[32];
-    static float aCachedMapReadResults[32];
+    static CVector aCachedMapReads[NUM_CACHED_MAP_READS];
+    static float aCachedMapReadResults[NUM_CACHED_MAP_READS];
     static Int32 NextCachedValue;
     static void Init();
     static void InitForFrame() { NumLights = 0; }

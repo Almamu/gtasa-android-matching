@@ -358,6 +358,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
 
     WInt = CWeather::InterpolationValue;
 
+    // a box's extra colour: timecyc.dat's two extra-colour weathers hold eight each, one per time sample
     if (currentTCB)
     {
         if (currentTCB->m_index < 8)

@@ -9,7 +9,7 @@ float G_aComponentDamage[7] = {2.5f, 1.25f, 3.2f, 1.4f, 2.5f, 2.8f, 0.5f};
 
 bool CDamageManager::GetComponentGroup(tComponent Component, tComponentGroup *pComponentGroup, uint8 *pComponentNumber)
 {
-    *pComponentNumber = 254;
+    *pComponentNumber = DAMAGE_COMPONENT_NONE;
 
     if (Component >= CT_PANEL_FRONT_LEFT)
     {
@@ -54,10 +54,10 @@ void CDamageManager::ResetDamageStatus()
     int32 i;
 
     m_Engine = 0;
-    for (i = 0; i < 4; i++)
-        m_Wheel[i] = 0;
-    for (i = 0; i < 6; i++)
-        m_Door[i] = 0;
+    for (i = 0; i < MAX_WHEELS; i++)
+        m_Wheel[i] = DT_WHEEL_INTACT;
+    for (i = 0; i < MAX_DOORS; i++)
+        m_Door[i] = DT_DOOR_INTACT;
 
     m_Lights = 0;
     m_Panels = 0;
@@ -153,7 +153,7 @@ uint32 CDamageManager::GetDoorStatus(eDoors DoorID) const
     case REAR_RIGHT_DOOR:
         return m_Door[DoorID];
     default:
-        return 4;
+        return DT_DOOR_MISSING;
     }
 }
 
@@ -170,7 +170,7 @@ uint32 CDamageManager::GetDoorStatus(int32 iDoorIndex) const
     case CAR_DOOR_LR:
         return GetDoorStatus(REAR_LEFT_DOOR);
     }
-    return 4;
+    return DT_DOOR_MISSING;
 }
 
 void CDamageManager::SetEngineStatus(uint32 Status)
@@ -209,20 +209,20 @@ bool CDamageManager::ProgressDoorDamage(uint8 ComponentNumber, CAutomobile *pCar
 
     switch (Status)
     {
-    case 0:
-    case 1:
+    case DT_DOOR_INTACT:
+    case DT_DOOR_SWINGING_FREE:
         pCar->Door[DoorID].Open(0.0f);
-        Status = 2;
+        Status = DT_DOOR_BASHED;
         break;
-    case 2:
-        Status = 3;
+    case DT_DOOR_BASHED:
+        Status = DT_DOOR_BASHED_AND_SWINGING_FREE;
         break;
-    case 3:
+    case DT_DOOR_BASHED_AND_SWINGING_FREE:
         if (CGeneral::GetRandomNumber() & 7)
             return false;
-        Status = 4;
+        Status = DT_DOOR_MISSING;
         break;
-    case 4:
+    case DT_DOOR_MISSING:
         return false;
     }
 
@@ -240,10 +240,10 @@ bool CDamageManager::ProgressPanelDamage(uint8 ComponentNumber)
     ePanels PanelID = (ePanels)ComponentNumber;
     uint8 Status = GetPanelStatus(PanelID);
 
-    if (Status == 3)
+    if (Status == DT_PANEL_MISSING)
         return false;
 
-    if (Status == 2)
+    if (Status == DT_PANEL_BASHED2)
     {
         if (PanelID == WINDSCREEN_PANEL)
         {
@@ -260,7 +260,7 @@ bool CDamageManager::ProgressPanelDamage(uint8 ComponentNumber)
 
 bool CDamageManager::ProgressWheelDamage(uint8 ComponentNumber)
 {
-    if (GetWheelStatus(ComponentNumber) == 2)
+    if (GetWheelStatus(ComponentNumber) == DT_WHEEL_MISSING)
         return false;
 
     SetWheelStatus(ComponentNumber, GetWheelStatus(ComponentNumber) + 1);
@@ -305,7 +305,9 @@ bool CDamageManager::ApplyDamage(CAutomobile *pAutomobile, tComponent Component,
                 pAutomobile->SetDoorDamage((eDoors)ComponentNumber, false);
             break;
         case CG_PANEL:
-            SetLightStatus((eLights)ComponentNumber, 1);
+            // a side panel's light (the panels and lights share their order) is smashed, then the panel takes damage
+            // as a bumper does
+            SetLightStatus((eLights)ComponentNumber, DT_LIGHT_SMASHED);
         case CG_BUMPER:
             if (ProgressPanelDamage(ComponentNumber))
             {
@@ -330,10 +332,10 @@ void CDamageManager::FuckCarCompletely(bool bKeepWheels)
     int32 i;
 
     if (!bKeepWheels)
-        m_Wheel[CGeneral::GetRandomNumberInRange(0, 3)] = 2;
+        m_Wheel[CGeneral::GetRandomNumberInRange(0, 3)] = DT_WHEEL_MISSING;
 
-    for (i = 0; i < 6; i++)
-        m_Door[i] = 4;
+    for (i = 0; i < MAX_DOORS; i++)
+        m_Door[i] = DT_DOOR_MISSING;
 
     for (i = 0; i < 3; i++)
     {

@@ -33,6 +33,14 @@ src=$1 out=$2; shift 2
 [[ -z $lang ]] && { [[ $src == *.c ]] && lang=c || lang=c++; }
 [[ -n ${ANDROID_NDK_HOME:-} ]] || { echo "cc-debug.sh: ANDROID_NDK_HOME isn't set: run it in the dev shell" >&2; exit 2; }
 
+# arm64 IR runs on this build's opt and llc, as tools/cc.sh runs it (clang -x ir loses -ffp-contract=fast; see there):
+# the same object, and -mllvm -debug-only=... traces go to both
+if [[ $arch == arm64 && $lang == ir ]]; then
+  [[ ${CC_DEBUG_MSQSORT:-1} == 1 ]] && host=windows || host=linux
+  GTASA_CLANG=$host GTASA_LLVM_BUILD=${GTASA_LLVM_BUILD:-$here} \
+    exec "$(dirname "${BASH_SOURCE[0]}")/cc.sh" --arch arm64 --ir "$src" "$out" "$@"
+fi
+
 case $arch in
   armv7)
     flags=(

@@ -8,6 +8,11 @@ class CEntity;
 class CRect;
 class CVector;
 
+// ms_tagDesc's size, and the alpha over which a tag counts as sprayed. Names ours, not the original's (unconfirmed):
+// the DWARF only has the array's bound and the literals
+#define MAX_NUM_TAGS 150
+#define TAG_SPRAYED_ALPHA 228
+
 class CTagManager
 {
 public:
@@ -17,7 +22,7 @@ public:
         uint8 m_alpha;
     } TagDesc;
 private:
-    static CTagManager::TagDesc ms_tagDesc[150];
+    static CTagManager::TagDesc ms_tagDesc[MAX_NUM_TAGS];
     static uint32 ms_numTags;
     static uint32 ms_numTagged;
 public:

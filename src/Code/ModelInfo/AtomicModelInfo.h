@@ -21,20 +21,18 @@ class CDamageAtomicModelInfo;
 #define MI_REPLACEMENT_UPGRADE 0x100
 #define MI_UPGRADE_ID_SHIFT 10
 
-// the special type in bits 11-14
-enum
-{
-    MI_ATOMIC_NONE,
-    MI_ATOMIC_TREE,
-    MI_ATOMIC_PALMTREE,
-    MI_ATOMIC_CODEGLASS = 4,
-    MI_ATOMIC_ARTISTGLASS,
-    MI_ATOMIC_TAG,
-    MI_ATOMIC_GARAGEDOOR,
-    MI_ATOMIC_CRANE = 9,
-    MI_ATOMIC_DISPLAY_WET_ONLY,
-    MI_ATOMIC_NO_COVER,
-};
+// the special type in bits 11-14: macros (no compile unit's DWARF has an enum with these values, though the getters
+// below are inlined into many; an enum here would add one); names ours, not the original's (unconfirmed)
+#define MI_ATOMIC_NONE 0
+#define MI_ATOMIC_TREE 1
+#define MI_ATOMIC_PALMTREE 2
+#define MI_ATOMIC_CODEGLASS 4
+#define MI_ATOMIC_ARTISTGLASS 5
+#define MI_ATOMIC_TAG 6
+#define MI_ATOMIC_GARAGEDOOR 7
+#define MI_ATOMIC_CRANE 9
+#define MI_ATOMIC_DISPLAY_WET_ONLY 10
+#define MI_ATOMIC_NO_COVER 11
 
 class CAtomicModelInfo : public CBaseModelInfo
 {

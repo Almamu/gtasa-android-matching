@@ -7,6 +7,7 @@
 #include "TaskJumpFall.h"
 #include "TaskPlayer.h"
 #include "TaskTypes.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
@@ -1135,8 +1136,8 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask_AfterSimpleCarAlign(CPed *pPed)
                     time = CGeneral::GetRandomNumberInRange(2000, 3000);
                 else
                     time = CGeneral::GetRandomNumberInRange(6000, 8000);
-                g_ikChainMan.LookAt("TaskEnterCar", m_pTargetVehicle->pPassengers[i], pPed, time, 5, NULL, false, 0.5f,
-                                    350, 3, false);
+                g_ikChainMan.LookAt("TaskEnterCar", m_pTargetVehicle->pPassengers[i], pPed, time, BONETAG_HEAD, NULL,
+                                    false, 0.5f, 350, 3, false);
             }
         }
         if (m_pTargetVehicle->pDriver)
@@ -1146,8 +1147,8 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask_AfterSimpleCarAlign(CPed *pPed)
                 time = CGeneral::GetRandomNumberInRange(2000, 3000);
             else
                 time = CGeneral::GetRandomNumberInRange(6000, 8000);
-            g_ikChainMan.LookAt("TaskEnterCar", m_pTargetVehicle->pDriver, pPed, time, 5, NULL, false, 0.5f, 350, 3,
-                                false);
+            g_ikChainMan.LookAt("TaskEnterCar", m_pTargetVehicle->pDriver, pPed, time, BONETAG_HEAD, NULL, false, 0.5f,
+                                350, 3, false);
         }
     }
     return pNextSubTask;
@@ -1547,7 +1548,7 @@ CTask *CTaskComplexEnterCarAsPassengerWait::ControlSubTask(CPed *pPed)
         if (pGetIn)
         {
             m_bPlayedSample = true;
-            pPed->Say(35, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_CAR_GET_IN, 0, 1.0f, false, false, false);
         }
     }
     else if (!m_bPlayedSample && !m_pWaitForPed)
@@ -1562,7 +1563,7 @@ CTask *CTaskComplexEnterCarAsPassengerWait::ControlSubTask(CPed *pPed)
                 if (pGetIn)
                 {
                     m_bPlayedSample = true;
-                    pPed->Say(40, 0, 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_CAR_WAIT_FOR_ME, 0, 1.0f, false, false, false);
                 }
             }
         }
@@ -1855,9 +1856,9 @@ CTask *CTaskComplexStealCar::CreateNextSubTask(CPed *pPed)
         {
             pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_SET_PED_AS_AUTO_DRIVER, pPed);
             if (pPed->m_nPedType == PEDTYPE_CRIMINAL)
-                pPed->Say(146, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_MUGGING, 0, 1.0f, false, false, false);
             if (m_pOriginalDriver && !m_pOriginalDriver->IsPlayer())
-                m_pOriginalDriver->Say(145, 0, 1.0f, false, false, false);
+                m_pOriginalDriver->Say(CONTEXT_GLOBAL_MUGGED, 0, 1.0f, false, false, false);
         }
         break;
     case CTaskTypes::TASK_SIMPLE_SET_PED_AS_AUTO_DRIVER:
@@ -2628,13 +2629,13 @@ CTask *CTaskComplexScreamInCarThenLeave::ControlSubTask(CPed *pPed)
         else
         {
             pReturnTask = m_pSubTask;
-            pPed->Say(347, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_PANIC, 0, 1.0f, false, false, false);
         }
     }
     else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
     {
         pReturnTask = m_pSubTask;
-        pPed->Say(227, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_TRAPPED, 0, 1.0f, false, false, false);
     }
     else
         pReturnTask = m_pSubTask;
@@ -2736,7 +2737,8 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
             m_pTargetVehicle->AutoPilot.Mission == 6)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
-                g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, 5, NULL, false, 0.25f, 500, 3, false);
+                g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                                    false);
         }
         else if (m_pTargetVehicle->AutoPilot.Mission == 15 || m_pTargetVehicle->AutoPilot.Mission == 16)
         {
@@ -2747,7 +2749,8 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
                 {
                     CPed *pDriver = ((CVehicle *)pTarget)->pDriver;
                     if (pDriver)
-                        g_ikChainMan.LookAt("DriveCar", pPed, pDriver, 3000, 5, NULL, false, 0.25f, 500, 3, false);
+                        g_ikChainMan.LookAt("DriveCar", pPed, pDriver, 3000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                                            false);
                     else
                         g_ikChainMan.LookAt("DriveCar", pPed, pTarget, 3000, -1, NULL, false, 0.25f, 500, 3, false);
                 }
@@ -2806,7 +2809,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
     {
         if (FindPlayerPed(-1) != pPed && FindPlayerPed(-1)->m_nPedFlags.bInVehicle &&
             FindPlayerPed(-1)->m_pMyVehicle == m_pTargetVehicle)
-            pPed->Say(34, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_CAR_FLIPPED, 0, 1.0f, false, false, false);
 
         if (!pPedGroup || pPedGroup->GetGroupMembership()->IsLeader(pPed) == true)
         {
@@ -2846,8 +2849,8 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             pPed->m_WeaponSlots[4].m_eWeaponType != WEAPONTYPE_UNARMED && pPed->m_WeaponSlots[4].m_nAmmoTotal > 0 &&
             m_pTargetVehicle->CanPedLeanOut(pPed) == true)
         {
-            CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, 8, false);
-            CEventScriptCommand eventScriptCommand(TASK_PRIMARY_PRIMARY, pTask, false);
+            CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, false);
+            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
 
@@ -2919,8 +2922,8 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)
         {
             bool bRhsSeat = m_pTargetVehicle->pPassengers[1] != pPed;
-            CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, 8, bRhsSeat);
-            CEventScriptCommand eventScriptCommand(TASK_PRIMARY_PRIMARY, pTask, false);
+            CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, bRhsSeat);
+            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
     }
@@ -2962,7 +2965,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
                 CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                 pSeq->AddTask(new CTaskComplexLeaveCar(m_pTargetVehicle, 0, 0, true, false));
                 pSeq->AddTask(new CTaskComplexCarDriveWander(m_pTargetVehicle, 0, 10.0f));
-                CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pSeq, false);
+                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
             }
         }
@@ -2976,10 +2979,10 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             m_pTargetVehicle->pDriver->IsPlayer() == true)
         {
             if (m_pTargetVehicle->m_vecMoveSpeed.Magnitude2D() > 0.7f)
-                pPed->Say(32, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_CAR_FAST, 0, 1.0f, false, false, false);
             if (m_pTargetVehicle->m_vecMoveSpeed.Magnitude2D() < 0.1f)
-                pPed->Say(39, 0, 1.0f, false, false, false);
-            pPed->Say(41, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_CAR_SLOW, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_CAR_SINGALONG, 0, 1.0f, false, false, false);
         }
     }
     return false;

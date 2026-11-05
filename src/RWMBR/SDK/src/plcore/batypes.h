@@ -124,6 +124,9 @@ struct RwTexCoords
     RwReal v;
 };
 
+// RenderWare's (a macro, not in the DWARF): the texture coordinate sets a geometry or world sector can have
+#define rwMAXTEXTURECOORDS 8
+
 typedef struct RwLLLink RwLLLink;
 
 struct RwLLLink

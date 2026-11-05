@@ -18,18 +18,18 @@ void emu_glEnable(GLenum cap)
     {
     case GL_DEPTH_TEST:
         EMU_QUEUE1(rqEnableDepthRead, unsigned int, 1)
-        curEmulatorStateFlags |= 0x1000000;
+        curEmulatorStateFlags |= EMUFLAG_DEPTHTEST;
         break;
     case GL_BLEND:
         emu_InternalEnableBlend();
-        curEmulatorStateFlags |= 0x4000000;
+        curEmulatorStateFlags |= EMUFLAG_BLEND;
         break;
     case GL_LIGHTING:
-        curShaderStateFlags |= 0x2;
-        curEmulatorStateFlags |= 0x10000000;
+        curShaderStateFlags |= SHADERFLAG_LIGHTING;
+        curEmulatorStateFlags |= EMUFLAG_LIGHTSCHANGED;
         break;
     case GL_COLOR_MATERIAL:
-        curEmulatorStateFlags |= 0x8000000;
+        curEmulatorStateFlags |= EMUFLAG_COLORMATERIAL;
         break;
     case GL_LIGHT0:
     case GL_LIGHT0 + 1:
@@ -40,13 +40,13 @@ void emu_glEnable(GLenum cap)
     case GL_LIGHT0 + 6:
     case GL_LIGHT0 + 7:
         GetLight(cap - GL_LIGHT0)->SetActive(true);
-        curEmulatorStateFlags |= 0x10000000;
+        curEmulatorStateFlags |= EMUFLAG_LIGHTSCHANGED;
         break;
     case GL_ALPHA_TEST:
-        curShaderStateFlags |= 0x1;
+        curShaderStateFlags |= SHADERFLAG_ALPHATEST;
         break;
     case GL_TEXTURE_2D:
-        curShaderStateFlags |= 0x20;
+        curShaderStateFlags |= SHADERFLAG_TEXTURE;
         break;
     }
 }
@@ -57,18 +57,18 @@ void emu_glDisable(GLenum cap)
     {
     case GL_DEPTH_TEST:
         EMU_QUEUE1(rqEnableDepthRead, unsigned int, 0)
-        curEmulatorStateFlags &= ~0x1000000;
+        curEmulatorStateFlags &= ~EMUFLAG_DEPTHTEST;
         break;
     case GL_BLEND:
         emu_InternalDisableBlend();
-        curEmulatorStateFlags &= ~0x4000000;
+        curEmulatorStateFlags &= ~EMUFLAG_BLEND;
         break;
     case GL_LIGHTING:
-        curShaderStateFlags &= ~0x2;
-        curEmulatorStateFlags |= 0x10000000;
+        curShaderStateFlags &= ~SHADERFLAG_LIGHTING;
+        curEmulatorStateFlags |= EMUFLAG_LIGHTSCHANGED;
         break;
     case GL_COLOR_MATERIAL:
-        curEmulatorStateFlags &= ~0x8000000;
+        curEmulatorStateFlags &= ~EMUFLAG_COLORMATERIAL;
         break;
     case GL_LIGHT0:
     case GL_LIGHT0 + 1:
@@ -79,13 +79,13 @@ void emu_glDisable(GLenum cap)
     case GL_LIGHT0 + 6:
     case GL_LIGHT0 + 7:
         GetLight(cap - GL_LIGHT0)->SetActive(false);
-        curEmulatorStateFlags |= 0x10000000;
+        curEmulatorStateFlags |= EMUFLAG_LIGHTSCHANGED;
         break;
     case GL_TEXTURE_2D:
-        curShaderStateFlags &= ~0x20;
+        curShaderStateFlags &= ~SHADERFLAG_TEXTURE;
         break;
     case GL_ALPHA_TEST:
-        curShaderStateFlags &= ~0x1;
+        curShaderStateFlags &= ~SHADERFLAG_ALPHATEST;
         break;
     }
 }
@@ -104,15 +104,15 @@ GLboolean emu_glIsEnabled(GLenum cap)
     case GL_LIGHT0 + 7:
         return GetLight(cap - GL_LIGHT0)->IsActive();
     case GL_DEPTH_TEST:
-        return (curEmulatorStateFlags & 0x1000000) != 0;
+        return (curEmulatorStateFlags & EMUFLAG_DEPTHTEST) != 0;
     case GL_BLEND:
         return emu_InternalGetBlend();
     case GL_LIGHTING:
-        return (curShaderStateFlags & 0x2) != 0;
+        return (curShaderStateFlags & SHADERFLAG_LIGHTING) != 0;
     case GL_COLOR_MATERIAL:
-        return (curEmulatorStateFlags & 0x8000000) != 0;
+        return (curEmulatorStateFlags & EMUFLAG_COLORMATERIAL) != 0;
     case GL_ALPHA_TEST:
-        return (curShaderStateFlags & 0x1) != 0;
+        return (curShaderStateFlags & SHADERFLAG_ALPHATEST) != 0;
     }
     return GL_FALSE;
 }

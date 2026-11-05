@@ -130,3 +130,22 @@ struct CPathNodeSerialize
     UInt8 Density : 4;
     UInt8 SpecialFunction : 4;
 };
+
+// BreakInfo_t as stored in a breakable geometry's plugin data (arm64 DWARF, Arch64Serialize.h:1287): the array
+// pointers stored as plain 32-bit values
+typedef struct
+{
+    uint32 version;
+    uint16 numVerts;
+    fakePtr verts;
+    fakePtr texCoords;
+    fakePtr preLitCols;
+    uint16 numTris;
+    fakePtr vtxIndices;
+    fakePtr groupId;
+    uint16 numGroups;
+    fakePtr pTexture;
+    fakePtr texNames;
+    fakePtr texMaskNames;
+    fakePtr matCols;
+} BreakInfo_tSerialize;

@@ -1,5 +1,6 @@
 #include "stuntjump.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Camera.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
@@ -111,12 +112,12 @@ void CStuntJumpManager::Update()
                         if (!p_stuntJump->m_bFound)
                         {
                             p_stuntJump->m_bFound = true;
-                            CStats::IncrementStat(144, 1.0f);
+                            CStats::IncrementStat(UNIQUE_JUMPS_FOUND, 1.0f);
                         }
 
                         CTimer::SetTimeScale(0.3f);
                         TheCamera.SetCamPositionForFixedMode(mp_Active->m_vecCamera, CVector(0.0f, 0.0f, 0.0f));
-                        TheCamera.TakeControl(pVehicle, 15, 2, 1);
+                        TheCamera.TakeControl(pVehicle, CCam::MODE_FIXED, 2, 1);
                     }
                 }
             }
@@ -173,7 +174,7 @@ void CStuntJumpManager::Update()
         {
             CPed *pPassenger = FindPlayerVehicle(-1, false)->PickRandomPassenger();
             if (pPassenger)
-                pPassenger->Say(37, 0, 1.0f, false, false, false);
+                pPassenger->Say(37, 0, 1.0f, false, false, false);  // CONTEXT_GLOBAL_CAR_JUMP (GlobalSpeechContexts)
         }
         break;
     }
@@ -193,7 +194,7 @@ void CStuntJumpManager::Update()
             m_iNumCompleted++;
 
             int32 iScore;
-            CStats::IncrementStat(145, 1.0f);
+            CStats::IncrementStat(UNIQUE_JUMPS_DONE, 1.0f);
 
             if (m_iNumCompleted == m_iNumJumps)
                 iScore = 10000;
@@ -202,7 +203,7 @@ void CStuntJumpManager::Update()
 
             pPlayerInfo->Score += iScore;
 
-            AudioEngine.ReportFrontendAudioEvent((tAudioEvent)43, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
 
             GxtChar *pString = TheText.Get("USJ");
             if (pString)

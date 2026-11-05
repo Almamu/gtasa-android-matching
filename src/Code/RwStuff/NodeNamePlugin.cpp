@@ -8,6 +8,9 @@
 
 #define rwID_NODENAMEPLUGIN 0x0253F2FE
 
+// a frame's name in the plugin, terminator included (name ours, not the original's (unconfirmed))
+#define NODE_NAME_SIZE 24
+
 static RwInt32 gPluginOffset;
 
 static void *NodeNameConstructor(void *frame, RwInt32 offset, RwInt32 size)
@@ -29,7 +32,7 @@ static void *NodeNameDestructor(void *frame, RwInt32 offset, RwInt32 size)
 
 static void *NodeNameCopy(void *pDst, const void *pSrc, RwInt32 offset, RwInt32 size)
 {
-    strncpy((char *)pDst + gPluginOffset, (const char *)pSrc + gPluginOffset, 23);
+    strncpy((char *)pDst + gPluginOffset, (const char *)pSrc + gPluginOffset, NODE_NAME_SIZE - 1);
     return pDst;
 }
 
@@ -67,8 +70,8 @@ static RwInt32 NodeNameStreamGetSize(const void *pData, RwInt32 offset, RwInt32 
 
 RwBool NodeNamePluginAttach()
 {
-    gPluginOffset =
-        RwFrameRegisterPlugin(24, rwID_NODENAMEPLUGIN, NodeNameConstructor, NodeNameDestructor, NodeNameCopy);
+    gPluginOffset = RwFrameRegisterPlugin(NODE_NAME_SIZE, rwID_NODENAMEPLUGIN, NodeNameConstructor, NodeNameDestructor,
+                                          NodeNameCopy);
 
     RwFrameRegisterPluginStream(rwID_NODENAMEPLUGIN, NodeNameStreamRead, NodeNameStreamWrite, NodeNameStreamGetSize);
 
@@ -81,8 +84,8 @@ void SetFrameNodeName(RwFrame *pFrame, const char *pName)
 
     if (gPluginOffset > 0)
     {
-        strncpy(pExtData, pName, 23);
-        pExtData[23] = '\0';
+        strncpy(pExtData, pName, NODE_NAME_SIZE - 1);
+        pExtData[NODE_NAME_SIZE - 1] = '\0';
     }
 }
 

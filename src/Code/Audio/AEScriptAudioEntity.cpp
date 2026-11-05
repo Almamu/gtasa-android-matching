@@ -1,4 +1,6 @@
 #include "AEScriptAudioEntity.h"
+#include "PC/SoundBankSlots.h"
+#include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESoundManager.h"
@@ -27,7 +29,7 @@ void CAEScriptAudioEntity::ClearMissionAudio(UInt8 Slot)
 {
     if (Slot < 4)
     {
-        AESoundManager.CancelSoundsInBankSlot(Slot + 26, true);
+        AESoundManager.CancelSoundsInBankSlot(Slot + SND_BANK_SLOT_MISSION1, true);
         m_MissionSlotSettings[Slot].pAttachedPhysical = NULL;
         m_MissionSlotSettings[Slot].pSound = NULL;
         m_MissionSlotSettings[Slot].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
@@ -222,7 +224,7 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
     if (bInhibitOverlap && AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(Event, this))
         return;
 
-    if (!AEAudioHardware.IsSoundBankLoaded(m_MissionSlotSettings[Slot].BankID, Slot + 26))
+    if (!AEAudioHardware.IsSoundBankLoaded(m_MissionSlotSettings[Slot].BankID, Slot + SND_BANK_SLOT_MISSION1))
         return;
 
     fEventVolume = m_pAudioEventVolumes[Event] + fVolumeOffsetdB;
@@ -248,8 +250,8 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
         bFrontend = false;
     }
 
-    ScratchSound.Initialise(Slot + 26, SoundID, this, vSoundPosition, fEventVolume, fRolloff, fFrequencyScaling, 1.0f,
-                            0, 0, 0.0f, 0);
+    ScratchSound.Initialise(Slot + SND_BANK_SLOT_MISSION1, SoundID, this, vSoundPosition, fEventVolume, fRolloff,
+                            fFrequencyScaling, 1.0f, 0, 0, 0.0f, 0);
     ScratchSound.SetEnvironment(6);
     ScratchSound.SetIndividualEnvironment(1, bFrontend);
 
@@ -275,9 +277,9 @@ void CAEScriptAudioEntity::PreloadMissionAudio(UInt8 Slot, tAudioEvent ScriptSlo
         {
             if (m_MissionSlotSettings[Slot].SoundID >= 0)
                 AEAudioHardware.LoadSound(m_MissionSlotSettings[Slot].BankID, m_MissionSlotSettings[Slot].SoundID,
-                                          Slot + 26);
+                                          Slot + SND_BANK_SLOT_MISSION1);
             else
-                AEAudioHardware.LoadSoundBank(m_MissionSlotSettings[Slot].BankID, Slot + 26);
+                AEAudioHardware.LoadSoundBank(m_MissionSlotSettings[Slot].BankID, Slot + SND_BANK_SLOT_MISSION1);
 
             m_MissionSlotSettings[Slot].AudioEvent = ScriptSlotAudioEvent;
             m_MissionSlotSettings[Slot].pAttachedPhysical = NULL;
@@ -292,7 +294,7 @@ Bool8 CAEScriptAudioEntity::IsMissionAudioSampleFinished(UInt8 Slot)
         return true;
 
     if (Slot >= 2)
-        return !AESoundManager.AreSoundsPlayingInBankSlot(Slot + 26);
+        return !AESoundManager.AreSoundsPlayingInBankSlot(Slot + SND_BANK_SLOT_MISSION1);
 
     return m_MissionSlotSettings[Slot].pSound == NULL;
 }
@@ -302,9 +304,10 @@ UInt8 CAEScriptAudioEntity::GetMissionAudioLoadingStatus(UInt8 Slot)
     if (Slot < 4 && m_MissionSlotSettings[Slot].BankID >= 0)
     {
         if (m_MissionSlotSettings[Slot].SoundID >= 0)
-            return AEAudioHardware.GetSoundLoadingStatus(m_MissionSlotSettings[Slot].BankID,
-                                                         m_MissionSlotSettings[Slot].SoundID, Slot + 26);
-        return AEAudioHardware.GetSoundBankLoadingStatus(m_MissionSlotSettings[Slot].BankID, Slot + 26);
+            return AEAudioHardware.GetSoundLoadingStatus(
+                m_MissionSlotSettings[Slot].BankID, m_MissionSlotSettings[Slot].SoundID, Slot + SND_BANK_SLOT_MISSION1);
+        return AEAudioHardware.GetSoundBankLoadingStatus(m_MissionSlotSettings[Slot].BankID,
+                                                         Slot + SND_BANK_SLOT_MISSION1);
     }
 
     return 1;
@@ -356,8 +359,8 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
             bFrontend = false;
         }
 
-        newSound.Initialise(Slot + 26, m_MissionSlotSettings[Slot].SoundID, this, vPosition, fEventVolume, 2.0f, 1.0f,
-                            1.0f, 0, 0, 0.0f, 0);
+        newSound.Initialise(Slot + SND_BANK_SLOT_MISSION1, m_MissionSlotSettings[Slot].SoundID, this, vPosition,
+                            fEventVolume, 2.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
         newSound.SetEnvironment(14);
         newSound.SetIndividualEnvironment(1, bFrontend);
         newSound.SetIndividualEnvironment(256, bDialogue);
@@ -748,9 +751,9 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         PlayMissionBankSound(1105, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
         break;
     case 1107:
-        if (AEAudioHardware.IsSoundBankLoaded(167, 28))
+        if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_BLACK_PROJECT, SND_BANK_SLOT_MISSION3))
             PlayMissionBankSound(1107, vPosition, pPhysical, 3, 2, false, 0.0f, 2.0f, 1.0f);
-        else if (AEAudioHardware.IsSoundBankLoaded(345, 28))
+        else if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_UNCLE_SAM, SND_BANK_SLOT_MISSION3))
             PlayMissionBankSound(1107, vPosition, pPhysical, 4, 2, false, 0.0f, 2.0f, 1.0f);
         break;
     case 1108:
@@ -779,11 +782,11 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         PlayResidentSoundEvent(2, 39, 65, 1095, vPosition, pPhysical, 0.0f, 1.0f, 16, 1.0f);
         break;
     case 1019:
-        if (!AEAudioHardware.IsSoundBankLoaded(44, 40))
+        if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_CRANE_P, SND_BANK_SLOT_PLAYER_ENGINE_P))
         {
             if (AESoundManager.AreSoundsPlayingInBankSlot(40))
                 AESoundManager.CancelSoundsInBankSlot(40, false);
-            AEAudioHardware.LoadSoundBank(44, 40);
+            AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_CRANE_P, SND_BANK_SLOT_PLAYER_ENGINE_P);
         }
         m_pCrane = pPhysical;
         m_bInACrane = true;
@@ -843,9 +846,9 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         m_fMissionSoundEnvelopePhase = 1.0f;
         break;
     case 1028:
-        if (AEAudioHardware.IsSoundBankLoaded(242, 28))
+        if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_KEYPAD, SND_BANK_SLOT_MISSION3))
             PlayMissionBankSound(1028, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        else if (AEAudioHardware.IsSoundBankLoaded(345, 28))
+        else if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_UNCLE_SAM, SND_BANK_SLOT_MISSION3))
             PlayMissionBankSound(1028, vPosition, pPhysical, 3, 2, false, 0.0f, 2.0f, 1.0f);
         break;
     case 1030:

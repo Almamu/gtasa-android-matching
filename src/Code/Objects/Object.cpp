@@ -58,7 +58,7 @@ CObject::CObject()
     m_pRelatedDummy = NULL;
     Init();
 
-    ObjectCreatedBy = 0;
+    ObjectCreatedBy = UNUSED_OBJECT;
 }
 
 CObject::CObject(int32 nModelIndex, bool bCreateRW)
@@ -201,7 +201,7 @@ void CObject::Init()
     m_nCollisionDamageEffect = 0;
     m_nStoredCollisionDamageEffect = 0;
 
-    ObjectCreatedBy = GAME_OBJECT;
+    ObjectCreatedBy = RANDOM_OBJECT;
 
     SetIsStatic(true);
 
@@ -331,7 +331,7 @@ Bool8 CObject::CanBeDeleted()
 {
     switch (ObjectCreatedBy)
     {
-    case GAME_OBJECT:
+    case RANDOM_OBJECT:
         return true;
     case MISSION_OBJECT:
         return false;
@@ -339,9 +339,9 @@ Bool8 CObject::CanBeDeleted()
         return true;
     case CUTSCENE_OBJECT:
         return false;
-    case HAND_OBJECT:
+    case GAME_OBJECT:
         return false;
-    case 6:
+    case MISSION_BRAIN_OBJECT:
         return false;
     }
 
@@ -1105,9 +1105,9 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
         {
             RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
             if (fImpulse * m_pObjectInfo->m_fCollisionDamageMultiplier > m_pObjectInfo->m_smashMult * 150.0f)
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_SMASH);
             else
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 0);
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_GROUPS);
 
             m_nFlags.bIsVisible = false;
             m_nFlags.bUsesCollision = false;
@@ -1302,7 +1302,7 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
                         AudioEngine.ReportObjectDestruction(this);
 
                     RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
-                    g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
+                    g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_SMASH);
 
                     m_nFlags.bUsesCollision = false;
                     m_nFlags.bIsVisible = false;
@@ -1399,7 +1399,7 @@ void CObject::DeleteAllMissionObjects()
     for (int32 i = 0; i < size; i++)
     {
         CObject *pObject = pool.GetSlot(i);
-        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == 6))
+        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == MISSION_BRAIN_OBJECT))
         {
             CWorld::Remove(pObject);
             delete pObject;

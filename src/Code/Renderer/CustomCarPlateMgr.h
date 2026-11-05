@@ -5,11 +5,22 @@
 #include "../../RWMBR/SDK/world/baclump.h"
 #include "../../RWMBR/SDK/world/bamateri.h"
 
+// The plate designs (plateback1-3), by the region whose plates they are. Names ours, not the original's (unconfirmed)
+enum
+{
+    CARPLATE_DESIGN_SF,
+    CARPLATE_DESIGN_VEGAS,
+    CARPLATE_DESIGN_LA,
+    NUM_CARPLATE_DESIGNS,
+
+    CARPLATE_DESIGN_MAPREGION = 0xff,  // the current map region's (GetMapRegionPlateDesign)
+};
+
 class CCustomCarPlateMgr
 {
     static RwTexture *pCharsetTex;
-    static RwTexture *pPlatebackTexTab[3];
-    static uint16 *pPalette1555Tab[3];
+    static RwTexture *pPlatebackTexTab[NUM_CARPLATE_DESIGNS];
+    static uint16 *pPalette1555Tab[NUM_CARPLATE_DESIGNS];
 public:
     CCustomCarPlateMgr();
     ~CCustomCarPlateMgr();

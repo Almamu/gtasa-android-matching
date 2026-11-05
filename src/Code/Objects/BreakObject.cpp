@@ -3,6 +3,7 @@
 #include "ObjectData.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
+#include "../Core/Arch64Serialize.h"
 #include "../Core/General.h"
 #include "../Core/World.h"
 #include "../Effects/fx.h"
@@ -21,6 +22,9 @@
 #include "../../RWMBR/SDK/world/baclump.h"
 #include "../../RWMBR/SDK/world/bageomet.h"
 #include <math.h>
+
+// the breakable plugin's ID (name ours, not the original's (unconfirmed))
+#define rwID_BREAKABLEPLUGIN 0x253F2FD
 
 BreakManager_c g_breakMan;
 RwInt32 g_BreakablePlugin;
@@ -87,12 +91,19 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
 {
     BreakInfo_t **ppInfo = RWPLUGINOFFSET(BreakInfo_t *, pData, g_BreakablePlugin);
 
-    RwStreamRead(pStream, ppInfo, sizeof(BreakInfo_t *));
+    // the stream holds the plugin's pointer as a 32-bit presence value
+    RwStreamRead(pStream, ppInfo, sizeof(fakePtr));
 
     if (*ppInfo)
     {
+#if defined(__aarch64__)
+        // the header as stored (32-bit array pointers), widened into the runtime BreakInfo_t below
+        BreakInfo_tSerialize info;
+        RwStreamRead(pStream, &info, sizeof(BreakInfo_tSerialize));
+#else
         BreakInfo_t info;
         RwStreamRead(pStream, &info, sizeof(BreakInfo_t));
+#endif
 
         int32 sizePInfo = sizeof(BreakInfo_t);
         int32 sizeVerts = info.numVerts * 3 * sizeof(float);
@@ -120,7 +131,14 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
         *ppInfo = (BreakInfo_t *)new char[allocSize];
         BreakInfo_t *pInfo = *ppInfo;
 
+#if defined(__aarch64__)
+        pInfo->version = info.version;
+        pInfo->numVerts = info.numVerts;
+        pInfo->numTris = info.numTris;
+        pInfo->numGroups = info.numGroups;
+#else
         *pInfo = info;
+#endif
 
         char *memPtr = (char *)pInfo;
 
@@ -169,7 +187,7 @@ RwInt32 BreakableStreamGetSize(const void *pData, RwInt32 offset, RwInt32 size)
     BreakInfo_t *pInfo = *RWPLUGINOFFSET(BreakInfo_t *, pData, g_BreakablePlugin);
 
     if (pInfo == NULL)
-        return sizeof(BreakInfo_t *);
+        return sizeof(fakePtr);
 
     return sizeof(BreakInfo_t);
 }
@@ -186,12 +204,12 @@ RwBool BreakablePluginAttach()
 {
     int iSize = 52;  // DWARF: const 52, unused
 
-    g_BreakablePlugin =
-        RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), 0x253F2FD, BreakableConstructor, BreakableDestructor, NULL);
+    g_BreakablePlugin = RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), rwID_BREAKABLEPLUGIN, BreakableConstructor,
+                                                 BreakableDestructor, NULL);
 
     if (g_BreakablePlugin != -1)
     {
-        if (RpGeometryRegisterPluginStream(0x253F2FD, BreakableStreamRead, BreakableStreamWrite,
+        if (RpGeometryRegisterPluginStream(rwID_BREAKABLEPLUGIN, BreakableStreamRead, BreakableStreamWrite,
                                            BreakableStreamGetSize) < 0)
         {
             g_BreakablePlugin = -1;
@@ -281,17 +299,17 @@ void BreakObject_c::CalcGroupCenter(BreakGroup_t *group)
 
     if (lenX <= lenY && lenX <= lenZ)
     {
-        group->m_restAxisId = 0;
+        group->m_restAxisId = BREAK_REST_AXIS_RIGHT;
         group->m_restHeight = lenX * 0.5f;
     }
     else if (lenY <= lenX && lenY <= lenZ)
     {
-        group->m_restAxisId = 1;
+        group->m_restAxisId = BREAK_REST_AXIS_UP;
         group->m_restHeight = lenY * 0.5f;
     }
     else if (lenZ <= lenY && lenZ <= lenX)
     {
-        group->m_restAxisId = 2;
+        group->m_restAxisId = BREAK_REST_AXIS_AT;
         group->m_restHeight = lenZ * 0.5f;
     }
 }
@@ -334,7 +352,7 @@ void BreakObject_c::SetGroupData(RwMatrix *objMat, RwV3d *vel, float error)
 
 void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle)
 {
-    m_numGroups = breakStyle == 1 ? pInfo->numTris : pInfo->numGroups;
+    m_numGroups = breakStyle == BREAKSTYLE_SMASH ? pInfo->numTris : pInfo->numGroups;
 
     m_groups = new BreakGroup_t[m_numGroups];
 
@@ -345,7 +363,7 @@ void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle)
 
         int32 numSpaceReqd = 0;
 
-        if (breakStyle == 1)
+        if (breakStyle == BREAKSTYLE_SMASH)
         {
             numSpaceReqd = 1;
         }
@@ -367,7 +385,7 @@ void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle)
     {
         int32 groupId;
 
-        if (breakStyle == 1)
+        if (breakStyle == BREAKSTYLE_SMASH)
         {
             groupId = i;
         }
@@ -394,7 +412,7 @@ void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle)
 
         int32 groupId2 = groupId;
 
-        if (breakStyle == 1)
+        if (breakStyle == BREAKSTYLE_SMASH)
         {
             groupId2 = pInfo->groupId[i];
         }
@@ -669,13 +687,13 @@ void BreakObject_c::Update(float timeStep)
 
                 switch (m_groups[j].m_restAxisId)
                 {
-                case 0:
+                case BREAK_REST_AXIS_RIGHT:
                     objVec = &m_groups[j].m_mat.right;
                     break;
-                case 1:
+                case BREAK_REST_AXIS_UP:
                     objVec = &m_groups[j].m_mat.up;
                     break;
-                case 2:
+                case BREAK_REST_AXIS_AT:
                     objVec = &m_groups[j].m_mat.at;
                     break;
                 default:

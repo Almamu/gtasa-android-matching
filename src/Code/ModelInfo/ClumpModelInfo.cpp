@@ -210,6 +210,7 @@ void CClumpModelInfo::SetAnimFile(const char *pName)
     if (!strcasecmp(pName, "null"))
         return;
 
+    // m_animFileIndex holds a copy of the name until ConvertAnimFileIndex swaps it for the animation block's index
     m_animFileIndex = (u_native) new char[strlen(pName) + 1];
     strcpy((char *)m_animFileIndex, pName);
 }

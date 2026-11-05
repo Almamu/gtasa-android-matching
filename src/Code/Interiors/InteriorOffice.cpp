@@ -10,13 +10,13 @@
 
 void Interior_c::FurnishOffice()
 {
-    SetTilesStatus(0, 0, 2, 2, 2, false);
-    SetTilesStatus(0, m_box->m_depth - 2, 2, 2, 2, false);
-    SetTilesStatus(m_box->m_width - 2, 0, 2, 2, 2, false);
-    SetTilesStatus(m_box->m_width - 2, m_box->m_depth - 2, 2, 2, 2, false);
+    SetTilesStatus(0, 0, 2, 2, TILE_RESERVED, false);
+    SetTilesStatus(0, m_box->m_depth - 2, 2, 2, TILE_RESERVED, false);
+    SetTilesStatus(m_box->m_width - 2, 0, 2, 2, TILE_RESERVED, false);
+    SetTilesStatus(m_box->m_width - 2, m_box->m_depth - 2, 2, 2, TILE_RESERVED, false);
 
-    m_style = g_furnitureMan.GetRandomId(1, 0, m_box->m_status);
-    m_style2 = g_furnitureMan.GetRandomId(1, 1, m_box->m_status);
+    m_style = g_furnitureMan.GetRandomId(IT_OFFICE, OFFICE_DESKS, m_box->m_status);
+    m_style2 = g_furnitureMan.GetRandomId(IT_OFFICE, OFFICE_CHAIRS, m_box->m_status);
 
     Office_FurnishEdges();
     Office_FurnishCenter();
@@ -122,24 +122,24 @@ int32 Interior_c::Office_PlaceEdgeFillers(int32 type, int32 x, int32 y, int32 di
     {
         if (rand > 90 && !placedWater)
         {
-            pFurn = g_furnitureMan.GetFurniture(1, 2, -1, m_box->m_status);
+            pFurn = g_furnitureMan.GetFurniture(IT_OFFICE, OFFICE_WATERCOOLERS, -1, m_box->m_status);
             if (pFurn)
             {
-                AddInteriorInfo(7, attX, attY, (dir + 2) & 3, NULL);
+                AddInteriorInfo(INTINFO_OFFICE_UNIT, attX, attY, (dir + 2) & 3, NULL);
             }
             placedWater = true;
         }
         else if (rand > 75)
         {
             dir = CGeneral::GetRandomNumberInRange(0, 5);
-            pFurn = g_furnitureMan.GetFurniture(8, 0, -1, m_box->m_status);
+            pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_PLANTS, -1, m_box->m_status);
         }
         else if (rand > 25)
         {
-            pFurn = g_furnitureMan.GetFurniture(1, 3, -1, m_box->m_status);
+            pFurn = g_furnitureMan.GetFurniture(IT_OFFICE, OFFICE_FILINGCABS, -1, m_box->m_status);
             if (pFurn)
             {
-                AddInteriorInfo(7, attX, attY, (dir + 2) & 3, NULL);
+                AddInteriorInfo(INTINFO_OFFICE_UNIT, attX, attY, (dir + 2) & 3, NULL);
             }
         }
         else
@@ -149,7 +149,7 @@ int32 Interior_c::Office_PlaceEdgeFillers(int32 type, int32 x, int32 y, int32 di
     }
     else
     {
-        pFurn = g_furnitureMan.GetFurniture(1, type, -1, m_box->m_status);
+        pFurn = g_furnitureMan.GetFurniture(IT_OFFICE, type, -1, m_box->m_status);
     }
 
     PlaceFurniture(pFurn, x, y, 0.0f, 1, dir, &w, &d, false);
@@ -167,14 +167,14 @@ void Interior_c::Office_FurnishEdges()
 
     for (int32 j = left; j <= right; j++)
     {
-        SetTilesStatus(j, top, 1, 1, 3, false);
-        SetTilesStatus(j, bottom, 1, 1, 3, false);
+        SetTilesStatus(j, top, 1, 1, TILE_ROUTE, false);
+        SetTilesStatus(j, bottom, 1, 1, TILE_ROUTE, false);
     }
 
     for (int32 j = bottom; j <= top; j++)
     {
-        SetTilesStatus(left, j, 1, 1, 3, false);
-        SetTilesStatus(right, j, 1, 1, 3, false);
+        SetTilesStatus(left, j, 1, 1, TILE_ROUTE, false);
+        SetTilesStatus(right, j, 1, 1, TILE_ROUTE, false);
     }
 
     AddGotoPt(left, bottom, 0.5f, 0.5f);
@@ -187,7 +187,7 @@ void Interior_c::Office_FurnishEdges()
 
     int32 currX, currY;
 
-    SetTilesStatus(m_box->m_door - 2, 0, 4, 2, 7, false);
+    SetTilesStatus(m_box->m_door - 2, 0, 4, 2, TILE_DOORWAY, false);
 
     for (currX = 1; currX < right;)
     {
@@ -274,11 +274,11 @@ int32 Interior_c::Office_PlaceDeskQuad(int32 formation, int32 tileX, int32 tileY
     Office_PlaceDesk(tileX - 2, tileY, 0, pedChance, false, type);
     Office_PlaceDesk(tileX - 2, tileY - 2, 2, pedChance, false, type);
 
-    SetTilesStatus(tileX - 3, tileY - 3, 6, 1, 3, false);
-    SetTilesStatus(tileX - 3, tileY + 2, 6, 1, 3, false);
+    SetTilesStatus(tileX - 3, tileY - 3, 6, 1, TILE_ROUTE, false);
+    SetTilesStatus(tileX - 3, tileY + 2, 6, 1, TILE_ROUTE, false);
 
-    SetTilesStatus(tileX - 3, tileY - 2, 1, 4, 3, false);
-    SetTilesStatus(tileX + 2, tileY - 2, 1, 4, 3, false);
+    SetTilesStatus(tileX - 3, tileY - 2, 1, 4, TILE_ROUTE, false);
+    SetTilesStatus(tileX + 2, tileY - 2, 1, 4, TILE_ROUTE, false);
 
     return 6;
 }
@@ -303,7 +303,7 @@ int32 Interior_c::Office_PlaceDesk(int32 tileX, int32 tileY, int32 dir, int32 pe
         deskX = tileX + 1;
     }
 
-    pFurn = g_furnitureMan.GetFurniture(1, 0, type, m_box->m_status);
+    pFurn = g_furnitureMan.GetFurniture(IT_OFFICE, OFFICE_DESKS, type, m_box->m_status);
 
     CEntity *pDeskEntity = PlaceFurniture(pFurn, deskX, deskY, 0.0f, 1, furnDir, &w, &d, false);
 
@@ -337,7 +337,7 @@ int32 Interior_c::Office_PlaceDesk(int32 tileX, int32 tileY, int32 dir, int32 pe
         bSideChairY = tileY + 1;
     }
 
-    pFurn = g_furnitureMan.GetFurniture(1, 1, m_style2, m_box->m_status);
+    pFurn = g_furnitureMan.GetFurniture(IT_OFFICE, OFFICE_CHAIRS, m_style2, m_box->m_status);
     CEntity *pChairEntity = PlaceFurniture(pFurn, chairX, chairY, 0.0f, 1, furnDir, &w, &d, true);
 
     float posX = chairX;
@@ -362,9 +362,9 @@ int32 Interior_c::Office_PlaceDesk(int32 tileX, int32 tileY, int32 dir, int32 pe
         break;
     }
 
-    AddInteriorInfo(6, posX, posY, (furnDir + 2) & 3, pChairEntity);
+    AddInteriorInfo(INTINFO_DESK, posX, posY, (furnDir + 2) & 3, pChairEntity);
 
-    SetTilesStatus(bSideChairX, bSideChairY, 1, 1, 2, true);
+    SetTilesStatus(bSideChairX, bSideChairY, 1, 1, TILE_RESERVED, true);
 
     return 2;
 }

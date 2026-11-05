@@ -42,7 +42,9 @@ RpAtomic *CCustomBuildingRenderer::AtomicSetup(RpAtomic *pAtomic)
 {
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
 
-    if ((RpGeometryGetFlags(pGeom) & 0x208) == 0x208 ||
+    // geometry with night colours as well as day ones goes through the day and night pipeline
+    if ((RpGeometryGetFlags(pGeom) & (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT)) ==
+            (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT) ||
         (CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) && pGeom->preLitLum))
         return CCustomBuildingDNPipeline::CustomPipeAtomicSetup(pAtomic);
 
@@ -54,10 +56,11 @@ RwBool CCustomBuildingRenderer::IsCBPCPipelineAttached(RpAtomic *pAtomic)
     const uint32 pipelineID = GetPipelineID(pAtomic);
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
 
-    if (pipelineID == 0x53F20098 || pipelineID == 0x53F2009C)
+    if (pipelineID == CUSTOM_BUILDING_DN_PIPE_ID || pipelineID == CUSTOM_BUILDING_PIPE_ID)
         return TRUE;
 
-    if ((RpGeometryGetFlags(pGeom) & 0x208) == 0x208 ||
+    if ((RpGeometryGetFlags(pGeom) & (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT)) ==
+            (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT) ||
         (CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) && pGeom->preLitLum))
         return TRUE;
 
@@ -69,6 +72,7 @@ void CCustomBuildingRenderer::UpdateDayNightBalanceParam()
     float minutes = CClock::GetMinutesSinceMidnight();
     float balance;
 
+    // 1 is night and 0 day: night until 6:00, fading to day by 7:00, day until 20:00, fading to night by 21:00
     if (minutes < 360.0f)
         balance = 1.0f;
     else if (minutes < 420.0f)

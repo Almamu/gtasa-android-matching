@@ -4,7 +4,7 @@
 #include "../skeleton/skeleton.h"
 
 CWidgetSaveNotification::CWidgetSaveNotification(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
     m_fTimeRemaining = m_fTimeEnabled = 0.0f;
 }

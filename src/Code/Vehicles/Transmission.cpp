@@ -1,4 +1,5 @@
 #include "Transmission.h"
+#include "handlingMgr.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
 
@@ -107,9 +108,10 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     {
         fScale = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
         float fBoost;
-        if (m_nFlags & 1)
+        // m_nFlags holds the handling flags (LoadHandlingData copies them)
+        if (m_nFlags & HF_1GEAR_BOOST)
             fBoost = 5.0f;
-        else if (m_nFlags & 2)
+        else if (m_nFlags & HF_2GEAR_BOOST)
             fBoost = 4.0f;
         else
             fBoost = 3.0f;

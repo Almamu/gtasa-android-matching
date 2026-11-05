@@ -1,5 +1,6 @@
 #include "../Core/dma.h"
 #include "win.h"
+#include "GameState.h"
 #include "../Core/General.h"
 #include "../Core/Pad.h"
 #include "../Core/Timer.h"
@@ -238,7 +239,7 @@ RwBool psInitialize()
 
     InitialiseLanguage();
 
-    gGameState = 0;
+    gGameState = GS_START_UP;
 
     Menu_LoadSettings();
     LoadTelemetry();
@@ -418,7 +419,7 @@ unsigned int MainGameFunc(void *unused)
                 }
             }
 
-            if (gGameState != 9)
+            if (gGameState != GS_PLAYING_GAME)
             {
                 UpdateInput();
             }
@@ -639,6 +640,8 @@ int CapturePad(unsigned int padID)
     {
         if (!MarketingControllerEnabled)
         {
+            // The OS wrapper's numbering: axes 64-67 the two sticks, 68 and 69 the analogue triggers; buttons 0-13.
+            // m_NewJoyState gets bit N - 1 for the controller config's joystick button N (eJOY_BUTTONS)
             leftStickPos[padID].x = OS_GamepadAxis(padID, 64);
             leftStickPos[padID].y = OS_GamepadAxis(padID, 65);
             rightStickPos[padID].x = OS_GamepadAxis(padID, 66);

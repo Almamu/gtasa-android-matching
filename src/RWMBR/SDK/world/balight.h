@@ -20,7 +20,7 @@ struct RpLightChunkInfo
     RwReal green;
     RwReal blue;
     RwReal minusCosAngle;
-    RwUInt32 typeAndFlags;
+    RwUInt32 typeAndFlags;  // the RpLightType in the upper 16 bits, the RpLightFlags in the lower ones
 };
 
 enum RpLightType

@@ -55,20 +55,24 @@ enum eSaveTypes
     eNormalSave,
 };
 
-// cleanup_entity_struct::Type values: not in the DWARF (defines?); values from the code (CIplStore::LoadIpls)
-#define CLEANUP_UNUSED 0
-#define CLEANUP_CAR 1
-#define CLEANUP_CHAR 2
-#define CLEANUP_OBJECT 3
-// 4-12: values from CMissionCleanup::Process (the GetActualScriptThingIndex array each one uses); names made up
-#define CLEANUP_EFFECT_SYSTEM 4
-#define CLEANUP_PED_GROUP 5
-#define CLEANUP_SCRIPTED_2D_EFFECT 7
-#define CLEANUP_SEQUENCE_TASK 8
-#define CLEANUP_DECISION_MAKER 9
-#define CLEANUP_SEARCHLIGHT 11
-#define CLEANUP_CHECKPOINT 12
-#define CLEANUP_TEXTURE_DICTIONARY 13
+// cleanup_entity_struct::Type values: the DWARF's anonymous enum of script.h (line 125)
+enum
+{
+    CLEANUP_UNUSED,
+    CLEANUP_CAR,
+    CLEANUP_CHAR,
+    CLEANUP_OBJECT,
+    CLEANUP_EFFECT_SYSTEM,
+    CLEANUP_PEDGROUP,
+    CLEANUP_THREAT_LIST,
+    CLEANUP_ATTRACTOR,
+    CLEANUP_SEQUENCE_TASK,
+    CLEANUP_DECISION_MAKER,
+    CLEANUP_FRIEND_LIST,
+    CLEANUP_SEARCHLIGHT,
+    CLEANUP_CHECKPOINT,
+    CLEANUP_TEXTURE_DICTIONARY,
+};
 
 struct cleanup_entity_struct
 {
@@ -190,6 +194,14 @@ public:
     Bool8 HasCarBeenStuckForAWhile(Int32 CheckCarID);
     void ClearStuckFlagForCar(Int32 CheckCarID);
     Bool8 IsCarInStuckCarArray(Int32 CheckCarID);
+};
+
+// what GetPointerToScriptVariable reads: the DWARF's anonymous enum of script.h (line 401)
+enum
+{
+    SCOPE_DONTMATTER,
+    SCOPE_LOCAL,
+    SCOPE_GLOBAL,
 };
 
 class CRunningScript

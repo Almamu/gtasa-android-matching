@@ -1,4 +1,6 @@
 #include "Ped.h"
+#include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Crime.h"
 #include "../Core/Pad.h"
 #include "../Core/player.h"
@@ -177,6 +179,8 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
 
     if (fImpulse > 12.0f && !IsPlayer())
     {
+        // how the car hits the ped: 1 knocked up over it, 2 run over (under it), 3 and 4 off its left and right
+        // sides. dirOffset is the side of the ped hit (GetLocalDirection: 0 front, 1 left, 2 back, 3 right)
         uint8 nUDLR = 0;
         uint8 nForceUD = CGeneral::GetRandomNumber() & 3;
         eWeaponType nHitType = WEAPONTYPE_RAMMEDBYCAR;
@@ -206,13 +210,13 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
             if (dirOffset == 1 || dirOffset == 3)
                 dirOffset = 2;
             if (CLocalisation::KnockDownPeds())
-                pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
+                pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
             nHitType = WEAPONTYPE_RUNOVERBYCAR;
         }
         else if (DotProduct(pVehicle->m_vecMoveSpeed, pVehicle->GetMatrix().GetForward()) < 0.0f)
         {
             if (CLocalisation::KnockDownPeds())
-                pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
+                pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
         }
         else
         {
@@ -236,7 +240,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                     nHitType = WEAPONTYPE_RAMMEDBYCAR;
 
                 if (CLocalisation::KnockDownPeds())
-                    pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
+                    pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
             }
             else if ((nForceUD == 0 || (nForceUD != 1 && fPedRelativeHeight > 0.1f)) &&
                      !(pVehicle->pHandling->mFlags & 8))
@@ -316,7 +320,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                 if (dirOffset == 1 || dirOffset == 3)
                     dirOffset = 2;
                 if (CLocalisation::KnockDownPeds())
-                    pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
+                    pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
                 nHitType = WEAPONTYPE_RUNOVERBYCAR;
             }
         }
@@ -394,7 +398,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         else
             m_nPedFlags.bKnockedUpIntoAir = false;
 
-        Say(342, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         bApplyForceToVehicle = true;
     }
     // The member test first: the original loads m_vecDamageNormal.z before testing fImpulse > 3.0f, which lays the
@@ -458,7 +462,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         if (CLocalisation::KnockDownPeds())
             pVehicle->m_VehicleAudioEntity.AddAudioEvent(121, 0.0f);
 
-        Say(345, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, false, false, false);
         bApplyForceToVehicle = true;
     }
 

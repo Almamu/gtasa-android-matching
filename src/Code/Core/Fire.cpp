@@ -224,9 +224,9 @@ void CFireManager::Update()
             float Random = CGeneral::GetRandomNumberInRange(0.6f, 1.0f);
             CVector TempCoors = m_Fires[BiggestFire].m_vLocation;
             TempCoors.z += 5.0f;
-            CShadows::StoreStaticShadow((u_native)&m_Fires[BiggestFire], 2, gpShadowExplosionTex, &TempCoors,
-                                        Size * 1.2f, 0.0f, 0.0f, Size * -1.2f, 0, 64 * Random, 50 * Random, 32 * Random,
-                                        10.0f, 1.0f, 40.0f, false, 0.0f);
+            CShadows::StoreStaticShadow((u_native)&m_Fires[BiggestFire], SHAD_TYPE_ADDITIVE, gpShadowExplosionTex,
+                                        &TempCoors, Size * 1.2f, 0.0f, 0.0f, Size * -1.2f, 0, 64 * Random, 50 * Random,
+                                        32 * Random, 10.0f, 1.0f, 40.0f, false, 0.0f);
         }
     }
 }
@@ -541,7 +541,9 @@ void CFire::ProcessFire()
                     {
                         FindPlayerPed(-1)->DoStuffToGoOnFire();
                         gFireManager.StartFire(FindPlayerPed(-1), m_pEntityStartedFire, 0.8f, false, 7000, 100);
-                        pVehicle->BurstTyre(pVehicle->FindTyreNearestPoint(m_vLocation.x, m_vLocation.y) + 13, false);
+                        pVehicle->BurstTyre(pVehicle->FindTyreNearestPoint(m_vLocation.x, m_vLocation.y) +
+                                                COLPOINT_PIECETYPE_FRONTLEFTWHEEL,
+                                            false);
                     }
                     else
                         gFireManager.StartFire(pVehicle, m_pEntityStartedFire, 0.8f, false, 7000, 0);
@@ -956,13 +958,13 @@ int32 CFireManager::GetNumFiresInArea(float MinX, float MinY, float MinZ, float 
     return numFires;
 }
 
-UInt8 CCreepingFire::m_aFireStatus[32][32];
+UInt8 CCreepingFire::m_aFireStatus[CRFIRE_GRIDSIZE][CRFIRE_GRIDSIZE];
 
 void CCreepingFire::SetReadyToBurn()
 {
-    for (Int32 X = 0; X < 32; X++)
+    for (Int32 X = 0; X < CRFIRE_GRIDSIZE; X++)
     {
-        for (Int32 Y = 0; Y < 32; Y++)
+        for (Int32 Y = 0; Y < CRFIRE_GRIDSIZE; Y++)
             m_aFireStatus[X][Y] = 0;
     }
 }
@@ -971,8 +973,9 @@ void CCreepingFire::Update()
 {
     Int32 X, Y;
 
-    X = CTimer::m_FrameCounter & 31;
-    Y = (CTimer::m_FrameCounter >> 5) & 31;
+    // one cell a frame
+    X = CTimer::m_FrameCounter & (CRFIRE_GRIDSIZE - 1);
+    Y = (CTimer::m_FrameCounter >> 5) & (CRFIRE_GRIDSIZE - 1);
 
     switch (m_aFireStatus[X][Y])
     {
@@ -993,8 +996,8 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGener
 {
     bool bSuccess = false;
 
-    Int32 X = (Int32)NewFireCoors.x & 31;
-    Int32 Y = (Int32)NewFireCoors.y & 31;
+    Int32 X = (Int32)NewFireCoors.x & (CRFIRE_GRIDSIZE - 1);
+    Int32 Y = (Int32)NewFireCoors.y & (CRFIRE_GRIDSIZE - 1);
 
     if (m_aFireStatus[X][Y] == 0 && gFireManager.PlentyFiresAvailable())
     {

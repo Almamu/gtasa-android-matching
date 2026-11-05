@@ -470,28 +470,34 @@ void CTouchInterface::CreateAll()
 
     DeleteAll();
 
-    m_pWidgets[WIDGET_BRAKE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_BRAKE],
-                                                 m_WidgetPosition[WIDGET_POSITION_BRAKE], 1, 0x40, HID_MAPPING_BRAKE);
-    m_pWidgets[WIDGET_HANDBRAKE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_HANDBRAKE],
-                          m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 0x40, HID_MAPPING_HANDBRAKE);
+    m_pWidgets[WIDGET_BRAKE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BRAKE], m_WidgetPosition[WIDGET_POSITION_BRAKE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_BRAKE);
+    m_pWidgets[WIDGET_HANDBRAKE] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_HANDBRAKE], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_HANDBRAKE);
     m_pWidgets[WIDGET_ENTER_CAR] =
         new CWidgetButtonEnterCar(m_pszWidgetTextures[WIDGET_ENTER_CAR], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR]);
     m_pWidgets[WIDGET_ATTACK] = new CWidgetButtonAttack(m_pszWidgetTextures[WIDGET_ATTACK],
                                                         m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
-    m_pWidgets[WIDGET_HORN] = new CWidgetButton(m_pszWidgetTextures[WIDGET_HORN],
-                                                m_WidgetPosition[WIDGET_POSITION_HORN], 1, 0, HID_MAPPING_HORN);
-    m_pWidgets[WIDGET_PHONE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_PHONE],
-                                                 m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0, HID_MAPPING_PHONE);
-    m_pWidgets[WIDGET_GIFT] = new CWidgetButton(
-        m_pszWidgetTextures[WIDGET_GIFT], m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0x800, HID_MAPPING_VITAL_STATS);
-    m_pWidgets[WIDGET_KISS] = new CWidgetButton(m_pszWidgetTextures[WIDGET_KISS],
-                                                m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0, HID_MAPPING_KISS);
-    m_pWidgets[WIDGET_CAR_SHOOT] = new CWidgetButton(
-        m_pszWidgetTextures[WIDGET_CAR_SHOOT], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 0, HID_MAPPING_ATTACK);
+    m_pWidgets[WIDGET_HORN] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_HORN], m_WidgetPosition[WIDGET_POSITION_HORN],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_HORN);
+    m_pWidgets[WIDGET_PHONE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_PHONE], m_WidgetPosition[WIDGET_POSITION_PHONE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_PHONE);
+    m_pWidgets[WIDGET_GIFT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GIFT], m_WidgetPosition[WIDGET_POSITION_PHONE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_DRAW_HELP_ICON, HID_MAPPING_VITAL_STATS);
+    m_pWidgets[WIDGET_KISS] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_KISS], m_WidgetPosition[WIDGET_POSITION_PHONE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_KISS);
+    m_pWidgets[WIDGET_CAR_SHOOT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_CAR_SHOOT], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_ATTACK);
     m_pWidgets[WIDGET_CAM_TOGGLE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_CAM_TOGGLE], m_WidgetPosition[WIDGET_POSITION_CAM_TOGGLE], 1, 0,
-                          HID_MAPPING_CAMERA_CLOSER);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_CAM_TOGGLE], m_WidgetPosition[WIDGET_POSITION_CAM_TOGGLE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_CAMERA_CLOSER);
     m_pWidgets[WIDGET_VEHICLE_SHOOT_LEFT] = new CWidgetButtonVehicleShoot(
         m_pszWidgetTextures[WIDGET_VEHICLE_SHOOT_LEFT], m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_LEFT],
         HID_MAPPING_VEHICLE_LOOK_LEFT);
@@ -515,32 +521,40 @@ void CTouchInterface::CreateAll()
         m_pszWidgetTextures[WIDGET_ENTER_TARGETING], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
     m_pWidgets[WIDGET_EXIT_TARGETING] = new CWidgetButtonTargeting(
         m_pszWidgetTextures[WIDGET_EXIT_TARGETING], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
-    m_pWidgets[WIDGET_AIR_GUN] = new CWidgetButton(m_pszWidgetTextures[WIDGET_AIR_GUN],
-                                                   m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 0,
-                                                   HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
+    m_pWidgets[WIDGET_AIR_GUN] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_AIR_GUN], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
     m_pWidgets[WIDGET_VEHICLE_BOMB] = new CWidgetButton(
-        m_pszWidgetTextures[WIDGET_VEHICLE_BOMB], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1,
-        0xc00, HID_MAPPING_VEHICLE_BOMB);
+        m_pszWidgetTextures[WIDGET_VEHICLE_BOMB], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_VEHICLE_BOMB);
     m_pWidgets[WIDGET_ROCKET] =
         new CWidgetButtonRocket(m_pszWidgetTextures[WIDGET_ROCKET], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT]);
-    m_pWidgets[WIDGET_VEHICLE_TURRET_LEFT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_LEFT],
-                          m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_LEFT], 1, 0, HID_MAPPING_TURRET_LEFT);
-    m_pWidgets[WIDGET_VEHICLE_TURRET_RIGHT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_RIGHT],
-                          m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_RIGHT], 1, 0, HID_MAPPING_TURRET_RIGHT);
-    m_pWidgets[WIDGET_PURCHASE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_PURCHASE],
-                                                    m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
-                                                    1, 0xc00, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
-    m_pWidgets[WIDGET_NITRO] = new CWidgetButton(m_pszWidgetTextures[WIDGET_NITRO],
-                                                 m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 0, HID_MAPPING_NITRO);
+    m_pWidgets[WIDGET_VEHICLE_TURRET_LEFT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_LEFT], m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_LEFT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_TURRET_LEFT);
+    m_pWidgets[WIDGET_VEHICLE_TURRET_RIGHT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_RIGHT], m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_RIGHT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_TURRET_RIGHT);
+    m_pWidgets[WIDGET_PURCHASE] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_PURCHASE], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
+    m_pWidgets[WIDGET_NITRO] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_NITRO], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_NITRO);
     m_pWidgets[WIDGET_SWAP_WEAPONS] = new CWidgetButtonSwapWeapons(m_pszWidgetTextures[WIDGET_SWAP_WEAPONS],
                                                                    m_WidgetPosition[WIDGET_POSITION_SWAP_WEAPONS]);
-    m_pWidgets[WIDGET_NEGATIVE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_NEGATIVE], m_WidgetPosition[WIDGET_POSITION_NEGATIVE], 1, 0xc04,
-                          HID_MAPPING_GANG_IGNORE);
+    m_pWidgets[WIDGET_NEGATIVE] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_NEGATIVE], m_WidgetPosition[WIDGET_POSITION_NEGATIVE],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GANG_IGNORE);
     m_pWidgets[WIDGET_POSITIVE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_POSITIVE], m_WidgetPosition[WIDGET_POSITION_POSITIVE], 1, 0x2c04,
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_POSITIVE], m_WidgetPosition[WIDGET_POSITION_POSITIVE],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+                              WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
                           HID_MAPPING_GANG_RECRUIT);
     m_pWidgets[WIDGET_POOL_ENGLISH] = new CWidgetRegionPoolEnglish(m_pszWidgetTextures[WIDGET_POOL_ENGLISH],
                                                                    m_WidgetPosition[WIDGET_POSITION_POOL_ENGLISH]);
@@ -549,92 +563,145 @@ void CTouchInterface::CreateAll()
         new CWidgetRegionPoolBallInHand(m_pszWidgetTextures[WIDGET_POOL_BALL_IN_HAND], pos);
     m_pWidgets[WIDGET_ARCADE_BUTTON] = new CWidgetButtonAnimatedArcade(
         m_pszWidgetTextures[WIDGET_ARCADE_BUTTON], "ArcadeGreenPressed",
-        m_WidgetPosition[WIDGET_POSITION_ARCADE_BUTTON], 0, 0x1c14, 0, HID_MAPPING_ARCADE_BUTTON);
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_BUTTON], 0,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT,
+        0, HID_MAPPING_ARCADE_BUTTON);
     m_pWidgets[WIDGET_ARCADE_POWER_OFF] = new CWidgetButtonAnimated(
         m_pszWidgetTextures[WIDGET_ARCADE_POWER_OFF], "ArcadeButton_ExitDown",
-        m_WidgetPosition[WIDGET_POSITION_ARCADE_POWER_OFF], 0, 0x3c14, 0, HID_MAPPING_ARCADE_POWER_OFF);
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_POWER_OFF], 0,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT | WIDGET_FLAG_ALT_INPUT_BACK,
+        0, HID_MAPPING_ARCADE_POWER_OFF);
     m_pWidgets[WIDGET_ARCADE_RESET] = new CWidgetButtonAnimated(
         m_pszWidgetTextures[WIDGET_ARCADE_RESET], "ArcadeButton_ResetDown",
-        m_WidgetPosition[WIDGET_POSITION_ARCADE_RESET], 0, 0x1c14, 0, HID_MAPPING_ARCADE_RESET);
-    m_pWidgets[WIDGET_ARCADE_JOYSTICK] = new CWidgetRegionArcadeStick(m_pszWidgetTextures[WIDGET_ARCADE_JOYSTICK],
-                                                                      m_WidgetPosition[WIDGET_POSITION_ARCADE_JOYSTICK],
-                                                                      0x1c14, HID_MAPPING_ARCADE_JOYSTICK);
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_RESET], 0,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT,
+        0, HID_MAPPING_ARCADE_RESET);
+    m_pWidgets[WIDGET_ARCADE_JOYSTICK] = new CWidgetRegionArcadeStick(
+        m_pszWidgetTextures[WIDGET_ARCADE_JOYSTICK], m_WidgetPosition[WIDGET_POSITION_ARCADE_JOYSTICK],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_ARCADE_JOYSTICK);
     m_pWidgets[WIDGET_SKIP_CUTSCENE] = new CWidgetButtonSkipCutscene(m_pszWidgetTextures[WIDGET_SKIP_CUTSCENE],
                                                                      m_WidgetPosition[WIDGET_POSITION_SKIP_CUTSCENE]);
     m_pWidgets[WIDGET_TRAIN_NEXT_STATION] = new CWidgetButton(
         m_pszWidgetTextures[WIDGET_TRAIN_NEXT_STATION],
-        m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1, 0xc04, HID_MAPPING_ACCEPT);
-    m_pWidgets[WIDGET_TAP_METER_BUTTON] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_TAP_METER_BUTTON],
-                          m_WidgetPosition[WIDGET_POSITION_TAP_METER_BUTTON], 1, 0xc04, HID_MAPPING_GYM_ACTION);
-    m_pWidgets[WIDGET_CRANE_UP] = new CWidgetButton(
-        m_pszWidgetTextures[WIDGET_CRANE_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 4, HID_MAPPING_CRANE_UP);
-    m_pWidgets[WIDGET_CRANE_DOWN] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_CRANE_DOWN],
-                          m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 4, HID_MAPPING_CRANE_DOWN);
-    m_pWidgets[WIDGET_HELICOPTER_MAGNET_UP] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_HELICOPTER_MAGNET_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
-                          1, 0xc04, HID_MAPPING_HELICOPTER_MAGNET_UP);
+        m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_TAP_METER_BUTTON] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_TAP_METER_BUTTON], m_WidgetPosition[WIDGET_POSITION_TAP_METER_BUTTON],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GYM_ACTION);
+    m_pWidgets[WIDGET_CRANE_UP] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_CRANE_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_CRANE_UP);
+    m_pWidgets[WIDGET_CRANE_DOWN] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_CRANE_DOWN], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_CRANE_DOWN);
+    m_pWidgets[WIDGET_HELICOPTER_MAGNET_UP] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_HELICOPTER_MAGNET_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_HELICOPTER_MAGNET_UP);
     m_pWidgets[WIDGET_HELICOPTER_MAGNET_DOWN] = new CWidgetButton(
         m_pszWidgetTextures[WIDGET_HELICOPTER_MAGNET_DOWN], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
-        1, 0xc04, HID_MAPPING_HELICOPTER_MAGNET_DOWN);
-    m_pWidgets[WIDGET_GYM_EASIER] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_GYM_EASIER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE],
-                          1, 0xc04, HID_MAPPING_GYM_EASIER_LEVEL);
-    m_pWidgets[WIDGET_GYM_HARDER] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_GYM_HARDER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT], 1,
-                          0xc04, HID_MAPPING_GYM_HARDER_LEVEL);
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_HELICOPTER_MAGNET_DOWN);
+    m_pWidgets[WIDGET_GYM_EASIER] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GYM_EASIER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GYM_EASIER_LEVEL);
+    m_pWidgets[WIDGET_GYM_HARDER] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GYM_HARDER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GYM_HARDER_LEVEL);
     m_pWidgets[WIDGET_ZOOM_IN] =
         new CWidgetButtonZoom(m_pszWidgetTextures[WIDGET_ZOOM_IN], m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_LEFT],
                               HID_MAPPING_WEAPON_ZOOM_IN);
     m_pWidgets[WIDGET_ZOOM_OUT] =
         new CWidgetButtonZoom(m_pszWidgetTextures[WIDGET_ZOOM_OUT],
                               m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_RIGHT], HID_MAPPING_WEAPON_ZOOM_OUT);
-    m_pWidgets[WIDGET_RACE_LEFT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RACE_LEFT], m_WidgetPosition[WIDGET_POSITION_RACE_LEFT], 1, 0xc04,
-                          HID_MAPPING_MENU_LEFT);
-    m_pWidgets[WIDGET_RACE_RIGHT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RACE_RIGHT], m_WidgetPosition[WIDGET_POSITION_RACE_RIGHT], 1,
-                          0xc04, HID_MAPPING_MENU_RIGHT);
-    m_pWidgets[WIDGET_STORE_ACCEPT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_ACCEPT], m_WidgetPosition[WIDGET_POSITION_STORE_ACCEPT], 1,
-                          0xc04, HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_RACE_LEFT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RACE_LEFT], m_WidgetPosition[WIDGET_POSITION_RACE_LEFT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_RACE_RIGHT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RACE_RIGHT], m_WidgetPosition[WIDGET_POSITION_RACE_RIGHT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_STORE_ACCEPT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_STORE_ACCEPT], m_WidgetPosition[WIDGET_POSITION_STORE_ACCEPT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_STORE_CANCEL] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_CANCEL], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL], 1,
-                          0x2c04, HID_MAPPING_CANCEL);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_CANCEL], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+                              WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
+                          HID_MAPPING_CANCEL);
     m_pWidgets[WIDGET_STORE_BACK] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_BACK], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL], 1,
-                          0x2c04, HID_MAPPING_CANCEL);
-    m_pWidgets[WIDGET_STORE_BUY] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_BUY], m_WidgetPosition[WIDGET_POSITION_STORE_BUY], 1, 0xc04,
-                          HID_MAPPING_ACCEPT);
-    m_pWidgets[WIDGET_ROULETTE_UP] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_UP], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_UP);
-    m_pWidgets[WIDGET_ROULETTE_DOWN] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_DOWN], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_DOWN);
-    m_pWidgets[WIDGET_ROULETTE_LEFT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_LEFT], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_LEFT);
-    m_pWidgets[WIDGET_ROULETTE_RIGHT] = new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_RIGHT], WidgetPosition(),
-                                                          1, 0x414, HID_MAPPING_MENU_RIGHT);
-    m_pWidgets[WIDGET_PLACE_BET] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_PLACE_BET], m_WidgetPosition[WIDGET_POSITION_PLACE_BET], 1, 0xc04,
-                          HID_MAPPING_PLACE_BET);
-    m_pWidgets[WIDGET_REMOVE_BET] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_REMOVE_BET], m_WidgetPosition[WIDGET_POSITION_REMOVE_BET], 1,
-                          0xc04, HID_MAPPING_REMOVE_BET);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_BACK], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+                              WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
+                          HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_STORE_BUY] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_STORE_BUY], m_WidgetPosition[WIDGET_POSITION_STORE_BUY],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_ROULETTE_UP] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_ROULETTE_UP], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+        HID_MAPPING_MENU_UP);
+    m_pWidgets[WIDGET_ROULETTE_DOWN] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_ROULETTE_DOWN], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+        HID_MAPPING_MENU_DOWN);
+    m_pWidgets[WIDGET_ROULETTE_LEFT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_ROULETTE_LEFT], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+        HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_ROULETTE_RIGHT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_ROULETTE_RIGHT], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+        HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_PLACE_BET] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_PLACE_BET], m_WidgetPosition[WIDGET_POSITION_PLACE_BET],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_PLACE_BET);
+    m_pWidgets[WIDGET_REMOVE_BET] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_REMOVE_BET], m_WidgetPosition[WIDGET_POSITION_REMOVE_BET],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_REMOVE_BET);
     m_pWidgets[WIDGET_STEERING_SELECTION] = new CWidgetRegionSteeringSelection(
         m_pszWidgetTextures[WIDGET_STEERING_SELECTION], m_WidgetPosition[WIDGET_POSITION_STEERING_SELECTION]);
     m_pWidgets[WIDGET_TOUCH_LAYOUT_SELECTION] = new CWidgetRegionTouchLayoutSelection(
         m_pszWidgetTextures[WIDGET_TOUCH_LAYOUT_SELECTION], m_WidgetPosition[WIDGET_POSITION_TOUCH_LAYOUT_SELECTION]);
-    m_pWidgets[WIDGET_GRAB] = new CWidgetButton(m_pszWidgetTextures[WIDGET_GRAB],
-                                                m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1,
-                                                0xc00, HID_MAPPING_GRAB);
+    m_pWidgets[WIDGET_GRAB] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GRAB], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GRAB);
     m_pWidgets[WIDGET_MAGNET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_MAGNET], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
-                          1, 0xc00, HID_MAPPING_MAGNET);
-    m_pWidgets[WIDGET_STINGER] = new CWidgetButton(m_pszWidgetTextures[WIDGET_STINGER],
-                                                   m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
-                                                   1, 0xc00, HID_MAPPING_STINGER);
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON, HID_MAPPING_MAGNET);
+    m_pWidgets[WIDGET_STINGER] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_STINGER], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_STINGER);
     m_pWidgets[WIDGET_MISSION_START] = new CWidgetButtonMissionStart(
         m_pszWidgetTextures[WIDGET_MISSION_START], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
         HID_MAPPING_MISSION_START_AND_CANCEL);
@@ -650,49 +717,71 @@ void CTouchInterface::CreateAll()
                                        m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
                                        HID_MAPPING_MISSION_START_AND_CANCEL_VIGILANTE);
     m_pWidgets[WIDGET_MINIGAME_START] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_MINIGAME_START], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR], 1,
-                          0xc80, HID_MAPPING_MISSION_START_AND_CANCEL);
-    m_pWidgets[WIDGET_MINIGAME_CANCEL] = new CWidgetButton(m_pszWidgetTextures[WIDGET_MINIGAME_CANCEL],
-                                                           m_WidgetPosition[WIDGET_POSITION_MINIGAME_CANCEL], 1, 0x2c14,
-                                                           HID_MAPPING_MISSION_START_AND_CANCEL);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_MINIGAME_START], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_PULSATE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+                          HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_MINIGAME_CANCEL] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_MINIGAME_CANCEL], m_WidgetPosition[WIDGET_POSITION_MINIGAME_CANCEL],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
+        HID_MAPPING_MISSION_START_AND_CANCEL);
     m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND] = new CWidgetInfoFrame(
         m_pszWidgetTextures[WIDGET_SCHOOL_TITLE_BACKGROUND], m_WidgetPosition[WIDGET_POSITION_SCHOOL_TITLE_BACKGROUND]);
     m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->SetFadeRate(9999.0f);
     m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->SetFlags(m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->GetFlags() &
-                                                         ~0x10);
+                                                         ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_AWARD] =
         new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_AWARD], m_WidgetPosition[WIDGET_POSITION_SCHOOL_AWARD]);
-    m_pWidgets[WIDGET_SCHOOL_AWARD]->SetFlags(m_pWidgets[WIDGET_SCHOOL_AWARD]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_AWARD]->SetFlags(m_pWidgets[WIDGET_SCHOOL_AWARD]->GetFlags() &
+                                              ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_RESULTS] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_RESULTS],
                                                              m_WidgetPosition[WIDGET_POSITION_SCHOOL_RESULTS]);
-    m_pWidgets[WIDGET_SCHOOL_RESULTS]->SetFlags(m_pWidgets[WIDGET_SCHOOL_RESULTS]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_RESULTS]->SetFlags(m_pWidgets[WIDGET_SCHOOL_RESULTS]->GetFlags() &
+                                                ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_FRAME_ONE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
                                                                m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_ONE]);
-    m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->GetFlags() &
+                                                  ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_FRAME_TWO] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_TWO],
                                                                m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_TWO]);
-    m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->GetFlags() &
+                                                  ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_FRAME_THREE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_THREE],
                                                                  m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_THREE]);
-    m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->GetFlags() &
+                                                    ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_FOUR],
                                                                 m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_FOUR]);
-    m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->GetFlags() &
+                                                   ~WIDGET_FLAG_DRAW_AFTER_FADE);
     m_pWidgets[WIDGET_SCHOOL_CONTINUE] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_SCHOOL_CONTINUE],
-                          m_WidgetPosition[WIDGET_POSITION_SCHOOL_CONTINUE], 1, 0xc14, HID_MAPPING_ACCEPT);
-    m_pWidgets[WIDGET_SCHOOL_LEFT] =
-        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_LEFT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_LEFT],
-                                NULL, 0x1414, HID_MAPPING_MENU_LEFT);
-    m_pWidgets[WIDGET_SCHOOL_RIGHT] =
-        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_RIGHT],
-                                m_WidgetPosition[WIDGET_POSITION_SCHOOL_RIGHT], NULL, 0x1414, HID_MAPPING_MENU_RIGHT);
-    m_pWidgets[WIDGET_SCHOOL_EXIT] =
-        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_EXIT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_EXIT],
-                                "EXIT", 0x3c14, HID_MAPPING_MENU_BACK);
-    m_pWidgets[WIDGET_SCHOOL_START] = new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_START],
-                                                              m_WidgetPosition[WIDGET_POSITION_SCHOOL_START], "START",
-                                                              0x1c14, HID_MAPPING_MENU_ACCEPT);
+                          m_WidgetPosition[WIDGET_POSITION_SCHOOL_CONTINUE], CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE |
+                              WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+                          HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_SCHOOL_LEFT] = new CWidgetButtonSchool(
+        m_pszWidgetTextures[WIDGET_SCHOOL_LEFT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_LEFT], NULL,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_SCHOOL_RIGHT] = new CWidgetButtonSchool(
+        m_pszWidgetTextures[WIDGET_SCHOOL_RIGHT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_RIGHT], NULL,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_SCHOOL_EXIT] = new CWidgetButtonSchool(
+        m_pszWidgetTextures[WIDGET_SCHOOL_EXIT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_EXIT], "EXIT",
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT | WIDGET_FLAG_ALT_INPUT_BACK,
+        HID_MAPPING_MENU_BACK);
+    m_pWidgets[WIDGET_SCHOOL_START] = new CWidgetButtonSchool(
+        m_pszWidgetTextures[WIDGET_SCHOOL_START], m_WidgetPosition[WIDGET_POSITION_SCHOOL_START], "START",
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_MENU_ACCEPT);
     m_pWidgets[WIDGET_SCHOOL_LEFT]->SetFadeRate(9999.0f);
     m_pWidgets[WIDGET_SCHOOL_RIGHT]->SetFadeRate(9999.0f);
     m_pWidgets[WIDGET_SCHOOL_EXIT]->SetFadeRate(9999.0f);
@@ -703,58 +792,83 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_SCHOOL_RIGHT]->SetExtraPaddingScale(3.0f);
     m_pWidgets[WIDGET_BASKETBALL_SHOOT] = new CWidgetButtonBasketballShoot(
         m_pszWidgetTextures[WIDGET_BASKETBALL_SHOOT], m_WidgetPosition[WIDGET_POSITION_BASKETBALL_SHOOT]);
-    m_pWidgets[WIDGET_BASKETBALL_TRICK] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BASKETBALL_TRICK],
-                          m_WidgetPosition[WIDGET_POSITION_BASKETBALL_TRICK], 1, 4, HID_MAPPING_JUMP);
-    m_pWidgets[WIDGET_GAMBLING_QUIT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_GAMBLING_QUIT], m_WidgetPosition[WIDGET_POSITION_GAMBLING_QUIT], 1,
-                          0x2c14, HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_BASKETBALL_TRICK] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_BASKETBALL_TRICK], m_WidgetPosition[WIDGET_POSITION_BASKETBALL_TRICK],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_JUMP);
+    m_pWidgets[WIDGET_GAMBLING_QUIT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GAMBLING_QUIT], m_WidgetPosition[WIDGET_POSITION_GAMBLING_QUIT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
+        HID_MAPPING_CANCEL);
     m_pWidgets[WIDGET_GAMBLING_CONTINUE] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_GAMBLING_CONTINUE],
-                          m_WidgetPosition[WIDGET_POSITION_GAMBLING_CONTINUE], 1, 0xc14, HID_MAPPING_ACCEPT);
-    m_pWidgets[WIDGET_BLACK_JACK_SPLIT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_SPLIT],
-                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_SPLIT], 1, 0xc04, HID_MAPPING_BLACK_JACK_SPLIT);
-    m_pWidgets[WIDGET_BLACK_JACK_DOUBLE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_DOUBLE],
-                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE], 1, 0xc04, HID_MAPPING_BLACK_JACK_DOUBLE);
-    m_pWidgets[WIDGET_BLACK_JACK_HIT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_HIT], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT],
-                          1, 0xc04, HID_MAPPING_BLACK_JACK_HIT);
-    m_pWidgets[WIDGET_BLACK_JACK_STAND] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_STAND],
-                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_STAND], 1, 0xc04, HID_MAPPING_BLACK_JACK_STAND);
-    m_pWidgets[WIDGET_BLACK_JACK_REGION] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_BLACK_JACK_REGION],
-                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_REGION], 4, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_RHYTHM_UP] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_UP], m_WidgetPosition[WIDGET_POSITION_RHYTHM_UP], 1, 4,
-                          HID_MAPPING_RHYTHM_UP);
-    m_pWidgets[WIDGET_RHYTHM_DOWN] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_DOWN], m_WidgetPosition[WIDGET_POSITION_RHYTHM_DOWN], 1, 4,
-                          HID_MAPPING_RHYTHM_DOWN);
-    m_pWidgets[WIDGET_RHYTHM_LEFT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_LEFT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_LEFT], 1, 4,
-                          HID_MAPPING_RHYTHM_LEFT);
-    m_pWidgets[WIDGET_RHYTHM_RIGHT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_RIGHT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_RIGHT], 1,
-                          4, HID_MAPPING_RHYTHM_RIGHT);
+                          m_WidgetPosition[WIDGET_POSITION_GAMBLING_CONTINUE], CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE |
+                              WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+                          HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_BLACK_JACK_SPLIT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_BLACK_JACK_SPLIT], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_SPLIT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_BLACK_JACK_SPLIT);
+    m_pWidgets[WIDGET_BLACK_JACK_DOUBLE] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_BLACK_JACK_DOUBLE], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_BLACK_JACK_DOUBLE);
+    m_pWidgets[WIDGET_BLACK_JACK_HIT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_BLACK_JACK_HIT], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_BLACK_JACK_HIT);
+    m_pWidgets[WIDGET_BLACK_JACK_STAND] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_BLACK_JACK_STAND], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_STAND],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_BLACK_JACK_STAND);
+    m_pWidgets[WIDGET_BLACK_JACK_REGION] = new CWidgetRegion(m_pszWidgetTextures[WIDGET_BLACK_JACK_REGION],
+                                                             m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_REGION],
+                                                             WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_RHYTHM_UP] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RHYTHM_UP], m_WidgetPosition[WIDGET_POSITION_RHYTHM_UP],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_RHYTHM_UP);
+    m_pWidgets[WIDGET_RHYTHM_DOWN] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RHYTHM_DOWN], m_WidgetPosition[WIDGET_POSITION_RHYTHM_DOWN],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_RHYTHM_DOWN);
+    m_pWidgets[WIDGET_RHYTHM_LEFT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RHYTHM_LEFT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_LEFT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_RHYTHM_LEFT);
+    m_pWidgets[WIDGET_RHYTHM_RIGHT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_RHYTHM_RIGHT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_RIGHT],
+        CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_RHYTHM_RIGHT);
     HIDMapping rhythmExitEnum = HID_MAPPING_MISSION_START_AND_CANCEL;  // the DWARF's const 22 (line 822)
     m_pWidgets[WIDGET_RHYTHM_EXIT] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_EXIT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_EXIT], 1,
-                          0x2c04, rhythmExitEnum);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_EXIT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_EXIT],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+                              WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_ALT_INPUT_BACK,
+                          rhythmExitEnum);
     m_pWidgets[WIDGET_PLAYER_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
                                                            m_WidgetPosition[WIDGET_POSITION_PLAYER_SCORE]);
     m_pWidgets[WIDGET_OPPOSITION_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
                                                                m_WidgetPosition[WIDGET_POSITION_OPPOSITION_SCORE]);
-    m_pWidgets[WIDGET_GANG_RECRUIT] = new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_RECRUIT], WidgetPosition(), 1,
-                                                        0xc04, HID_MAPPING_GANG_RECRUIT);
-    m_pWidgets[WIDGET_GANG_IGNORE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_IGNORE], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_IGNORE);
-    m_pWidgets[WIDGET_GANG_FOLLOW] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_FOLLOW], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_FOLLOW);
+    m_pWidgets[WIDGET_GANG_RECRUIT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GANG_RECRUIT], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GANG_RECRUIT);
+    m_pWidgets[WIDGET_GANG_IGNORE] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GANG_IGNORE], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GANG_IGNORE);
+    m_pWidgets[WIDGET_GANG_FOLLOW] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GANG_FOLLOW], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GANG_FOLLOW);
     m_pWidgets[WIDGET_GANG_HOLD_POSITION] = new CWidgetButton(
-        m_pszWidgetTextures[WIDGET_GANG_HOLD_POSITION], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_HOLD_POSITION);
+        m_pszWidgetTextures[WIDGET_GANG_HOLD_POSITION], WidgetPosition(), CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+        HID_MAPPING_GANG_HOLD_POSITION);
     m_pWidgets[WIDGET_GANG_HOLD_POSITION]->CreateHoldEffect("hud_ticks", false, CRGBA(255, 255, 255, 255), false);
     m_pWidgets[WIDGET_GANG_REGION] =
         new CWidgetRegionGang(m_pszWidgetTextures[WIDGET_GANG_REGION], m_WidgetPosition[WIDGET_POSITION_GANG_REGION]);
@@ -764,24 +878,26 @@ void CTouchInterface::CreateAll()
                                                      : m_WidgetPosition[WIDGET_POSITION_COLOR_PICKER]);
     m_pWidgets[WIDGET_WOF_FIRST_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FIRST_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FIRST_BET], 0,
-                          4, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_WOF_SECOND_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_SECOND_BET], m_WidgetPosition[WIDGET_POSITION_WOF_SECOND_BET],
-                          0, 4, HID_MAPPING_UNKNOWN);
+                          0, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_WOF_THIRD_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_THIRD_BET], m_WidgetPosition[WIDGET_POSITION_WOF_THIRD_BET], 0,
-                          4, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_WOF_FOURTH_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FOURTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FOURTH_BET],
-                          0, 4, HID_MAPPING_UNKNOWN);
+                          0, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_WOF_FIFTH_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FIFTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FIFTH_BET], 0,
-                          4, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_WOF_SIXTH_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_SIXTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_SIXTH_BET], 0,
-                          4, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN);
     // the DWARF's const 7188 (line 854); which poker widgets use it is a guess (those with these flags)
-    unsigned int nVideoPokerFlags = 0x1c14;
+    unsigned int nVideoPokerFlags = WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE |
+                                    WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON |
+                                    WIDGET_FLAG_640_448_ASPECT;
     m_pWidgets[WIDGET_VIDEO_POKER_ADD_COIN] = new CWidgetButtonAnimated(
         "ArrowRight", "ArrowRightPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_ADD_COIN], 0, nVideoPokerFlags,
         "", HID_MAPPING_ACCEPT);
@@ -803,19 +919,31 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD] = new CWidgetButtonAnimated(
         "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD], 0,
         nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
-    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD_REGION] = new CWidgetRegion(
-        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD_REGION] = new CWidgetRegion(
-        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD_REGION] = new CWidgetRegion(
-        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD_REGION] = new CWidgetRegion(
-        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD_REGION] = new CWidgetRegion(
-        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_VIDEO_POKER_EXIT] = new CWidgetButtonAnimated("PokerButton", "PokerButtonPressed",
-                                                                    m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_EXIT],
-                                                                    0, 0x3c14, "EXIT", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD_REGION] =
+        new CWidgetRegion("", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD_REGION],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD_REGION] =
+        new CWidgetRegion("", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD_REGION],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD_REGION] =
+        new CWidgetRegion("", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD_REGION],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD_REGION] =
+        new CWidgetRegion("", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD_REGION],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD_REGION] =
+        new CWidgetRegion("", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD_REGION],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_EXIT] = new CWidgetButtonAnimated(
+        "PokerButton", "PokerButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_EXIT], 0,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT | WIDGET_FLAG_ALT_INPUT_BACK,
+        "EXIT", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_DEAL] = new CWidgetButtonAnimated("PokerButton", "PokerButtonPressed",
                                                                     m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_DEAL],
                                                                     0, nVideoPokerFlags, "VP21", HID_MAPPING_ACCEPT);
@@ -828,50 +956,67 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD]->SetFadeRate(9999.9f);
     m_pWidgets[WIDGET_VIDEO_POKER_DEAL]->SetFadeRate(9999.9f);
     m_pWidgets[WIDGET_VIDEO_POKER_EXIT]->SetFadeRate(9999.9f);
-    m_pWidgets[WIDGET_ITB_FIRST_HORSE] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIRST_HORSE],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_FIRST_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_SECOND_HORSE] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SECOND_HORSE],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_SECOND_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_THIRD_HORSE] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_THIRD_HORSE],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_THIRD_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_FOURTH_HORSE] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FOURTH_HORSE],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_FOURTH_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_FIFTH_HORSE] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIFTH_HORSE],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_FIFTH_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FIRST_HORSE] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_FIRST_HORSE], m_WidgetPosition[WIDGET_POSITION_ITB_FIRST_HORSE],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SECOND_HORSE] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_SECOND_HORSE], m_WidgetPosition[WIDGET_POSITION_ITB_SECOND_HORSE],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_THIRD_HORSE] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_THIRD_HORSE], m_WidgetPosition[WIDGET_POSITION_ITB_THIRD_HORSE],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FOURTH_HORSE] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_FOURTH_HORSE], m_WidgetPosition[WIDGET_POSITION_ITB_FOURTH_HORSE],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FIFTH_HORSE] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_FIFTH_HORSE], m_WidgetPosition[WIDGET_POSITION_ITB_FIFTH_HORSE],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_FIRST_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIRST_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FIRST_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_SECOND_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SECOND_BET], m_WidgetPosition[WIDGET_POSITION_ITB_SECOND_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_THIRD_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_THIRD_BET], m_WidgetPosition[WIDGET_POSITION_ITB_THIRD_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_FOURTH_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FOURTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FOURTH_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_FIFTH_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIFTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FIFTH_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_SIXTH_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SIXTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_SIXTH_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_SEVENTH_BET] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SEVENTH_BET],
-                          m_WidgetPosition[WIDGET_POSITION_ITB_SEVENTH_BET], 0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SEVENTH_BET] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_ITB_SEVENTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_SEVENTH_BET],
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+        HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_EIGHTH_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_EIGHTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_EIGHTH_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_ITB_PLACE_BET] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_PLACE_BET], m_WidgetPosition[WIDGET_POSITION_ITB_PLACE_BET],
-                          0x1014, HID_MAPPING_UNKNOWN);
-    m_pWidgets[WIDGET_ITB_EXIT] = new CWidgetButtonAnimated("", "", m_WidgetPosition[WIDGET_POSITION_ITB_EXIT], 0,
-                                                            0x3c14, "EXIT", HID_MAPPING_CANCEL);
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_640_448_ASPECT,
+                          HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_EXIT] = new CWidgetButtonAnimated(
+        "", "", m_WidgetPosition[WIDGET_POSITION_ITB_EXIT], 0,
+        WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID |
+            WIDGET_FLAG_DRAW_HELP_ICON | WIDGET_FLAG_640_448_ASPECT | WIDGET_FLAG_ALT_INPUT_BACK,
+        "EXIT", HID_MAPPING_CANCEL);
     m_pWidgets[WIDGET_MAP] = new CWidgetMap(m_pszWidgetTextures[WIDGET_MAP], m_WidgetPosition[WIDGET_POSITION_MAP]);
     m_pWidgets[WIDGET_RESPONSE] =
         new CWidgetRegionResponse(m_pszWidgetTextures[WIDGET_RESPONSE], m_WidgetPosition[WIDGET_POSITION_RESPONSE]);
@@ -910,17 +1055,18 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_POKER_PAYOUT] =
         new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_POKER_PAYOUT], m_WidgetPosition[WIDGET_POSITION_POKER_PAYOUT]);
     m_pWidgets[WIDGET_BUTTON_DIVE] =
-        new CWidgetButton(m_pszWidgetTextures[WIDGET_BUTTON_DIVE], m_WidgetPosition[WIDGET_POSITION_VC_SHOOT], 1, 0x40,
-                          HID_MAPPING_ATTACK);
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BUTTON_DIVE], m_WidgetPosition[WIDGET_POSITION_VC_SHOOT],
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_ATTACK);
     m_pWidgets[WIDGET_AIRPORT_LEFT] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_LEFT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_LEFT], 4,
-                          HID_MAPPING_MENU_LEFT);
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_LEFT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_LEFT],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_MENU_LEFT);
     m_pWidgets[WIDGET_AIRPORT_RIGHT] =
-        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_RIGHT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_RIGHT], 4,
-                          HID_MAPPING_MENU_RIGHT);
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_RIGHT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_RIGHT],
+                          WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_MENU_RIGHT);
     m_pWidgets[WIDGET_PARACHUTE] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_PARACHUTE], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK],
-                          1, 0xc00, HID_MAPPING_ATTACK);
+                          CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                          WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON, HID_MAPPING_ATTACK);
     m_pWidgets[WIDGET_TATTOO_PREVIEW] =
         new CWidgetRegion(m_pszWidgetTextures[WIDGET_TATTOO_PREVIEW], m_WidgetPosition[WIDGET_POSITION_TATTOO_PREVIEW],
                           0, HID_MAPPING_UNKNOWN);
@@ -1060,10 +1206,10 @@ void CTouchInterface::Clear()
                 if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
                     m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch) &&
                     (m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), true) == true ||
-                     m_pWidgets[ndx]->m_nFlags & 0x100))
+                     m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_NOTIFY_ON_RELEASE))
                 {
                     CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
-                    if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                    if (!(m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_INPUT_FALLS_THROUGH))
                         break;
                 }
             }
@@ -1079,7 +1225,7 @@ void CTouchInterface::Clear()
                             CWidget::SWIPE_DISTANCE)
                     {
                         CWidget::SetSwipedWidget(ndxTouch, m_pWidgets[ndx]);
-                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                        if (!(m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_INPUT_FALLS_THROUGH))
                             break;
                     }
                 }
@@ -1104,7 +1250,7 @@ void CTouchInterface::Clear()
                 {
                     pTouchedWidget = m_pWidgets[ndx];
                     CWidget::SetInitialTouchWidget(ndxTouch, pTouchedWidget);
-                    if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                    if (!(m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_INPUT_FALLS_THROUGH))
                         break;
                 }
             }
@@ -1147,7 +1293,7 @@ void CTouchInterface::Clear()
                 m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(1), false) == true)
             {
                 CWidget::SetPinchZoomWidget(m_pWidgets[ndx]);
-                if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                if (!(m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_INPUT_FALLS_THROUGH))
                     break;
             }
         }
@@ -1169,7 +1315,7 @@ void CTouchInterface::Update()
     {
         for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
         {
-            if (m_pWidgets[ndx] && !(m_pWidgets[ndx]->m_nFlags & 4))
+            if (m_pWidgets[ndx] && !(m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
                 m_pWidgets[ndx]->SetEnabled(false);
         }
     }
@@ -1201,9 +1347,9 @@ void CTouchInterface::DrawAll(bool bAfterFade)
                 bReplaces = CHID::Replaces(m_pWidgets[ndx]->GetHIDMapping());
                 CHID::SetInstanceIndex(0);
             }
-            if (!bReplaces || (m_pWidgets[ndx]->m_nFlags & 0x400))
+            if (!bReplaces || (m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID))
             {
-                bool bDrawLate = (m_pWidgets[ndx]->m_nFlags & 0x10) != 0;
+                bool bDrawLate = (m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_DRAW_AFTER_FADE) != 0;
                 if (bDrawLate == bAfterFade)
                     m_pWidgets[ndx]->Draw();
                 m_pWidgets[ndx]->m_bCachedEnabled = m_pWidgets[ndx]->m_bEnabled;
@@ -1233,7 +1379,8 @@ bool CTouchInterface::IsTouched(CTouchInterface::WidgetIDs WidgetID, CVector2D *
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1252,7 +1399,8 @@ bool CTouchInterface::IsReleased(CTouchInterface::WidgetIDs WidgetID, CVector2D 
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1271,7 +1419,8 @@ bool CTouchInterface::IsPinchZooming(CTouchInterface::WidgetIDs WidgetID, CVecto
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1290,7 +1439,8 @@ bool CTouchInterface::IsSwipedLeft(CTouchInterface::WidgetIDs WidgetID, int nFra
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1309,7 +1459,8 @@ bool CTouchInterface::IsSwipedRight(CTouchInterface::WidgetIDs WidgetID, int nFr
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1328,7 +1479,8 @@ bool CTouchInterface::IsSwipedUp(CTouchInterface::WidgetIDs WidgetID, int nFrame
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1347,7 +1499,8 @@ bool CTouchInterface::IsHeldDown(CTouchInterface::WidgetIDs WidgetID, int nFrame
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1366,7 +1519,8 @@ bool CTouchInterface::IsSwipedDown(CTouchInterface::WidgetIDs WidgetID, int nFra
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1655,11 +1809,14 @@ void CTouchInterface::DrawHelpIcon(const char *pszCharacters, float fX, float fY
         else if (strcasecmp(szWidget, "widget_thumb_circle") == 0)
             WidgetID = WIDGET_THUMB_CIRCLE;
         else if (strcasecmp(szWidget, "widget_accelerate") == 0)
-            WidgetID = MobileSettings::Get(MS_TouchLayout) == 1 ? WIDGET_DRIVE_HYBRID : WIDGET_ACCELERATE;
+            WidgetID = MobileSettings::Get(MS_TouchLayout) == MobileSettings::TL_ADAPTED ? WIDGET_DRIVE_HYBRID
+                                                                                         : WIDGET_ACCELERATE;
         else if (strcasecmp(szWidget, "widget_button_swim") == 0)
-            WidgetID = MobileSettings::Get(MS_TouchLayout) == 1 ? WIDGET_SPRINT : WIDGET_BUTTON_SWIM;
+            WidgetID =
+                MobileSettings::Get(MS_TouchLayout) == MobileSettings::TL_ADAPTED ? WIDGET_SPRINT : WIDGET_BUTTON_SWIM;
         else if (strcasecmp(szWidget, "widget_sprint") == 0)
-            WidgetID = MobileSettings::Get(MS_TouchLayout) == 1 ? WIDGET_SPRINT : WIDGET_BUTTON_SPRINT;
+            WidgetID = MobileSettings::Get(MS_TouchLayout) == MobileSettings::TL_ADAPTED ? WIDGET_SPRINT
+                                                                                         : WIDGET_BUTTON_SPRINT;
         else if (strcasecmp(szWidget, "widget_vehicle_steer_left") == 0)
             WidgetID = m_pWidgets[WIDGET_VEHICLE_STEER_LEFT] == NULL ? WIDGET_PED_MOVE : WIDGET_VEHICLE_STEER_LEFT;
         else if (strcasecmp(szWidget, "widget_vehicle_steer_right") == 0)
@@ -1676,7 +1833,8 @@ bool CTouchInterface::IsDoubleTapped(CTouchInterface::WidgetIDs WidgetID, bool b
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             if (nFrameCount > 0)
             {
@@ -1700,7 +1858,8 @@ float CTouchInterface::GetWidgetValue(CTouchInterface::WidgetIDs WidgetID)
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             m_pWidgets[WidgetID]->SetEnabled(true);
             return m_pWidgets[WidgetID]->GetWidgetValue();
@@ -1715,7 +1874,8 @@ void CTouchInterface::GetWidgetValue2(CTouchInterface::WidgetIDs WidgetID, float
     // the widget test first: the line table's columns (28, then 7) fit `if ( m_pWidgets[WidgetID] && pfValue0 && ...`
     if (m_pWidgets[WidgetID] && pfValue0 && pfValue1)
     {
-        if (CPad::GetPad(0)->DisablePlayerControls && !(m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls &&
+            !(m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             *pfValue0 = 0.0f;
             *pfValue1 = 0.0f;
@@ -1730,7 +1890,8 @@ void CTouchInterface::SetWidgetValue(CTouchInterface::WidgetIDs WidgetID, float 
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             m_pWidgets[WidgetID]->SetEnabled(true);
             m_pWidgets[WidgetID]->SetWidgetValue(fValue);
@@ -1742,7 +1903,8 @@ void CTouchInterface::SetWidgetValue2(CTouchInterface::WidgetIDs WidgetID, float
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             m_pWidgets[WidgetID]->SetEnabled(true);
             m_pWidgets[WidgetID]->SetWidgetValue2(fValue0, fValue1);
@@ -1754,7 +1916,8 @@ void CTouchInterface::SetWidgetValue3(CTouchInterface::WidgetIDs WidgetID, float
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             m_pWidgets[WidgetID]->SetEnabled(true);
             m_pWidgets[WidgetID]->SetWidgetValue3(fValue0, fValue1, fValue2);
@@ -1785,7 +1948,7 @@ void CTouchInterface::SetWidgetInfo2(CTouchInterface::WidgetIDs WidgetID, int nV
 void CTouchInterface::SetWidgetTexture(CTouchInterface::WidgetIDs WidgetID, char *pszTexture)
 {
     if (m_pWidgets[WidgetID])
-        m_pWidgets[WidgetID]->SetTexture(m_pWidgets[WidgetID]->m_Sprite, pszTexture, true);
+        m_pWidgets[WidgetID]->SetTexture(m_pWidgets[WidgetID]->GetSprite(), pszTexture, true);
 }
 
 void CTouchInterface::SetEquippedItem(CTouchInterface::WidgetIDs WidgetID, int nValue)
@@ -1798,7 +1961,8 @@ void CTouchInterface::SetSliderRange(CTouchInterface::WidgetIDs WidgetID, float 
 {
     if (m_pWidgets[WidgetID])
     {
-        if (CPad::GetPad(0)->DisablePlayerControls == 0 || (m_pWidgets[WidgetID]->m_nFlags & 4))
+        if (CPad::GetPad(0)->DisablePlayerControls == 0 ||
+            (m_pWidgets[WidgetID]->m_nFlags & WIDGET_FLAG_ENABLED_IN_CUTSCENE))
         {
             m_pWidgets[WidgetID]->SetEnabled(true);
             m_pWidgets[WidgetID]->SetSliderRange(fValue0, fValue1);
@@ -1809,31 +1973,27 @@ void CTouchInterface::SetSliderRange(CTouchInterface::WidgetIDs WidgetID, float 
 void CTouchInterface::AddWidgetFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag)
 {
     if (m_pWidgets[WidgetID])
-        m_pWidgets[WidgetID]->SetFlags(m_pWidgets[WidgetID]->GetFlags() | nFlag);
+        m_pWidgets[WidgetID]->m_nFlags |= nFlag;
 }
 
 void CTouchInterface::RemoveWidgetFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag)
 {
     if (m_pWidgets[WidgetID])
-        m_pWidgets[WidgetID]->SetFlags(m_pWidgets[WidgetID]->GetFlags() & ~nFlag);
+        m_pWidgets[WidgetID]->m_nFlags &= ~nFlag;
 }
 
 void CTouchInterface::AddButtonFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag)
 {
     if (m_pWidgets[WidgetID] && m_pWidgets[WidgetID]->IsButton() == true)
-    {
-        CWidgetButton *pButton = (CWidgetButton *)m_pWidgets[WidgetID];
-        pButton->SetButtonFlags(pButton->GetButtonFlags() | nFlag);
-    }
+        ((CWidgetButton *)m_pWidgets[WidgetID])
+            ->SetButtonFlags(((CWidgetButton *)m_pWidgets[WidgetID])->GetButtonFlags() | nFlag);
 }
 
 void CTouchInterface::RemoveButtonFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag)
 {
     if (m_pWidgets[WidgetID] && m_pWidgets[WidgetID]->IsButton() == true)
-    {
-        CWidgetButton *pButton = (CWidgetButton *)m_pWidgets[WidgetID];
-        pButton->SetButtonFlags(pButton->GetButtonFlags() & ~nFlag);
-    }
+        ((CWidgetButton *)m_pWidgets[WidgetID])
+            ->SetButtonFlags(((CWidgetButton *)m_pWidgets[WidgetID])->GetButtonFlags() & ~nFlag);
 }
 
 bool CTouchInterface::GetWidgetPosition(CTouchInterface::WidgetIDs WidgetID, float &fOriginX, float &fOriginY,
@@ -1996,16 +2156,16 @@ void CTouchInterface::SetupLayoutObjects()
 
     switch (MobileSettings::Get(MS_TouchLayout))
     {
-    case 0:
-        m_pWidgets[WIDGET_ACCELERATE] =
-            new CWidgetButton(m_pszWidgetTextures[WIDGET_ACCELERATE], m_WidgetPosition[WIDGET_POSITION_ACCELERATE], 1,
-                              0x40, HID_MAPPING_ACCELERATE);
+    case MobileSettings::TL_CLASSIC:
+        m_pWidgets[WIDGET_ACCELERATE] = new CWidgetButton(
+            m_pszWidgetTextures[WIDGET_ACCELERATE], m_WidgetPosition[WIDGET_POSITION_ACCELERATE],
+            CWidgetButton::BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_ACCELERATE);
         m_pWidgets[WIDGET_BUTTON_SWIM] = new CWidgetButtonSwim(
             m_pszWidgetTextures[WIDGET_BUTTON_SWIM], m_WidgetPosition[WIDGET_POSITION_BUTTON_SPRINT_AND_SWIM]);
         m_pWidgets[WIDGET_BUTTON_SPRINT] = new CWidgetButtonSprint(
             m_pszWidgetTextures[WIDGET_BUTTON_SPRINT], m_WidgetPosition[WIDGET_POSITION_BUTTON_SPRINT_AND_SWIM]);
         break;
-    case 1:
+    case MobileSettings::TL_ADAPTED:
         m_pWidgets[WIDGET_DRIVE_HYBRID] = new CWidgetRegionDriveHybrid(m_pszWidgetTextures[WIDGET_DRIVE_HYBRID],
                                                                        m_WidgetPosition[WIDGET_POSITION_DRIVE]);
         m_pWidgets[WIDGET_SPRINT] = new CWidgetRegionSprint(
@@ -2022,9 +2182,9 @@ void CTouchInterface::SetupSteeringMode()
     if (pPlayer)
     {
         int32 nSteeringMode = pPlayer->GetPadFromPlayer()->GetSteeringMode();
-        if ((nSteeringMode == 1 && m_pWidgets[WIDGET_VEHICLE_STEER_LEFT] == NULL) ||
-            (nSteeringMode == 0 && m_pWidgets[WIDGET_VEHICLE_STEER_ANALOG] == NULL) ||
-            (nSteeringMode == 2 && m_pWidgets[WIDGET_VEHICLE_FLICK] == NULL))
+        if ((nSteeringMode == MobileSettings::SM_DIGITAL && m_pWidgets[WIDGET_VEHICLE_STEER_LEFT] == NULL) ||
+            (nSteeringMode == MobileSettings::SM_ANALOG && m_pWidgets[WIDGET_VEHICLE_STEER_ANALOG] == NULL) ||
+            (nSteeringMode == MobileSettings::SM_FLICK && m_pWidgets[WIDGET_VEHICLE_FLICK] == NULL))
         {
             TextureDatabaseRuntime *pMobileDB = LoadTextureDB();
 
@@ -2035,20 +2195,22 @@ void CTouchInterface::SetupSteeringMode()
 
             switch (nSteeringMode)
             {
-            case 1:
+            case MobileSettings::SM_DIGITAL:
                 m_pWidgets[WIDGET_VEHICLE_STEER_LEFT] = new CWidgetButton(
                     m_pszWidgetTextures[WIDGET_VEHICLE_STEER_LEFT],
-                    m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_LEFT], 1, 0x40, HID_MAPPING_VEHICLE_STEER_LEFT);
+                    m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_LEFT], CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                    WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_VEHICLE_STEER_LEFT);
                 m_pWidgets[WIDGET_VEHICLE_STEER_RIGHT] = new CWidgetButton(
                     m_pszWidgetTextures[WIDGET_VEHICLE_STEER_RIGHT],
-                    m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_RIGHT], 1, 0x40, HID_MAPPING_VEHICLE_STEER_RIGHT);
+                    m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_RIGHT], CWidgetButton::BUTTON_FLAGS_TURNS_RED,
+                    WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_VEHICLE_STEER_RIGHT);
                 break;
-            case 0:
+            case MobileSettings::SM_ANALOG:
                 m_pWidgets[WIDGET_VEHICLE_STEER_ANALOG] =
                     new CWidgetRegionSteer(m_pszWidgetTextures[WIDGET_VEHICLE_STEER_ANALOG],
                                            m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_ANALOG]);
                 break;
-            case 2:
+            case MobileSettings::SM_FLICK:
                 m_pWidgets[WIDGET_VEHICLE_FLICK] = new CWidgetRegionFlick(
                     m_pszWidgetTextures[WIDGET_VEHICLE_FLICK], m_WidgetPosition[WIDGET_POSITION_VEHICLE_FLICK]);
                 break;
@@ -2079,7 +2241,8 @@ bool CTouchInterface::AnyWidgetsUsingAltBack()
 {
     for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
     {
-        if (m_pWidgets[ndx] && m_pWidgets[ndx]->GetEnabled() == true && (m_pWidgets[ndx]->m_nFlags & 0x2000))
+        if (m_pWidgets[ndx] && m_pWidgets[ndx]->GetEnabled() == true &&
+            (m_pWidgets[ndx]->m_nFlags & WIDGET_FLAG_ALT_INPUT_BACK))
             return true;
     }
 

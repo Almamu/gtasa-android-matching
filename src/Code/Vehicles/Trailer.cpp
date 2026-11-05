@@ -1,5 +1,6 @@
 #include "Trailer.h"
 #include "../Audio/AEVehicleAudioEntity.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Maths/Maths.h"
@@ -23,6 +24,8 @@ CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy)
     m_fSupportExtension = 1.0f;
     m_fSupportMinRatio = 1.0f;
 
+    // these two models have no support legs: an extension of -1000 marks that, and the support
+    // code then leaves the trailer to CAutomobile
     if (GetModelIndex() == 606 || GetModelIndex() == 607)
     {
         m_fSupportExtension = -1000.0f;
@@ -49,6 +52,7 @@ void CTrailer::SetupSuspensionLines()
         return;
     }
 
+    // a line per wheel (0 to 3) and per support leg (4 and 5)
     if (pColData->m_pLineArray == NULL)
     {
         pColData->m_nNoOfLines = 6;
@@ -297,6 +301,8 @@ void CTrailer::ProcessSuspension()
 
     if (GetStatus() != STATUS_TRAILER && GetStatus() != STATUS_SIMPLE_TRAILER)
     {
+        // the support legs go through ProcessCarWheelPair as the wheels in slots 0 and 1, intact while they touch the
+        // ground and missing while they don't; those wheels' own status is put back after
         uint8 tempWheelState[2];
 
         for (int i = 0; i < 2; i++)
@@ -306,11 +312,11 @@ void CTrailer::ProcessSuspension()
             if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
             {
                 aSpeeds[i] = GetSpeed(aOffsets[i]);
-                Damage.SetWheelStatus(i, 0);
+                Damage.SetWheelStatus(i, DT_WHEEL_INTACT);
             }
             else
             {
-                Damage.SetWheelStatus(i, 2);
+                Damage.SetWheelStatus(i, DT_WHEEL_MISSING);
             }
         }
 
@@ -495,7 +501,7 @@ bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
         pTractor->UpdateTractorLink(true, false);
     }
 
-    pTractor->m_VehicleAudioEntity.AddAudioEvent(113, 0.0f);
+    pTractor->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TRAILER_ATTACH, 0.0f);
 
     return true;
 }
@@ -504,7 +510,7 @@ bool CTrailer::BreakTowLink()
 {
     if (m_pTowingVehicle)
     {
-        m_pTowingVehicle->m_VehicleAudioEntity.AddAudioEvent(114, 0.0f);
+        m_pTowingVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TRAILER_DETACH, 0.0f);
 
         if (m_pTowingVehicle)
         {

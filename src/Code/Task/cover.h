@@ -11,6 +11,15 @@ class CEntity;
 class CPed;
 class CVector;
 
+// CCoverPoint::m_Type: what provides the cover. Name ours, not the original's (unconfirmed)
+enum eCoverPointType
+{
+    COVER_POINT_NONE,  // a free slot
+    COVER_POINT_OBJECT,  // an upright object (CObject::CanBeUsedToTakeCoverBehind)
+    COVER_POINT_VEHICLE,  // a parked car that provides cover
+    COVER_POINT_BUILDING,  // a building's 2d effect: m_Coors, covering towards m_CoverDirection
+};
+
 class CCoverPoint
 {
 public:

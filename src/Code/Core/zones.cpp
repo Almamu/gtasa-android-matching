@@ -5,6 +5,7 @@
 #include "../Control/script.h"
 #include "../Maths/Maths.h"
 #include "../Maths/Vector.h"
+#include "../Peds/PopCycle.h"
 #include "../Text/text.h"
 #include <string.h>
 
@@ -108,13 +109,13 @@ void CTheZones::InitZonesPopulationSettings()
 {
     for (Int32 loop = 0; loop < 380; loop++)
     {
-        ZoneInfoArray[loop].ZonePopulationType = 5;
-        ZoneInfoArray[loop].RadarMode = 0;
+        ZoneInfoArray[loop].ZonePopulationType = POPCYCLE_ZONE_RESIDENTIAL_AVERAGE;
+        ZoneInfoArray[loop].RadarMode = RADARMODE_OFF;
         ZoneInfoArray[loop].bNoCops = false;
         for (Int32 C = 0; C < 10; C++)
             ZoneInfoArray[loop].aGangStrengths[C] = 0;
         ZoneInfoArray[loop].DealerStrength = 0;
-        ZoneInfoArray[loop].ZonePopulationRace = 15;
+        ZoneInfoArray[loop].ZonePopulationRace = POPRACE_HOWB;
     }
 }
 
@@ -484,6 +485,7 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
 
         for (Int32 Gang = 0; Gang < 10; Gang++)
         {
+            // only the first three gangs (PEDTYPE_GANG1-3: the Ballas, the Families and the Vagos) colour the map
             if (Gang == 0 || Gang == 1 || Gang == 2)
             {
                 Int32 StrengthOfThisGang = ZoneInfoArray[I].aGangStrengths[Gang];
@@ -496,9 +498,9 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
         }
 
         if (TotalGangStrength != 0 && !bSwitchOff && CGangWars::CanPlayerStartAGangWarHere(&ZoneInfoArray[I]) == true)
-            ZoneInfoArray[I].RadarMode = 1;
+            ZoneInfoArray[I].RadarMode = RADARMODE_ON;
         else
-            ZoneInfoArray[I].RadarMode = 0;
+            ZoneInfoArray[I].RadarMode = RADARMODE_OFF;
 
         ZoneInfoArray[I].RadarAlpha = MIN(TotalGangStrength * 3, 120);
         if (TotalGangStrength)

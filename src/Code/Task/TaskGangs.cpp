@@ -3,6 +3,7 @@
 #include "TaskGoTo.h"
 #include "TaskCar.h"
 #include "TaskCarUtils.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Ragdoll/IKChain.h"
 #include "TaskAnims.h"
 #include "TaskManager.h"
@@ -34,6 +35,7 @@
 #include "../Animation/RpAnimBlend.h"
 #include "TaskSecondary.h"
 #include "../Peds/PedType.h"
+#include "../Renderer/HierarchyIds.h"
 #include "../Renderer/Streaming.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Control/cheat.h"
@@ -191,7 +193,8 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
             int32 memberId = CGeneral::GetRandomNumberInRange(0, 8);
             CPed *pPedToLookAt = m_pPedGroup->GetGroupMembership()->GetMember(memberId);
             if (pPedToLookAt && pPedToLookAt != pPed)
-                g_ikChainMan.LookAt("TaskGangLeader", pPed, pPedToLookAt, time, 5, NULL, true, 0.15f, 500, 3, false);
+                g_ikChainMan.LookAt("TaskGangLeader", pPed, pPedToLookAt, time, BONETAG_HEAD, NULL, true, 0.15f, 500, 3,
+                                    false);
         }
 
         if (m_animsReferenced && pPed->GetMoveState() <= PEDMOVE_JOG)
@@ -224,9 +227,9 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
                 }
 
                 if (pEntity->GetModelIndex() == MI_GANG_DRINK)
-                    pPed->Say(23, 0, 0.2f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_BOOZE_RECEIVE, 0, 0.2f, false, false, false);
                 else if (pEntity->GetModelIndex() == MI_GANG_SMOKE)
-                    pPed->Say(200, 0, 0.2f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_SPLIFF_RECEIVE, 0, 0.2f, false, false, false);
 
                 CTaskComplexPassObject *pPassTask =
                     (CTaskComplexPassObject *)pPed->GetPedIntelligence()->FindTaskActiveByType(
@@ -243,9 +246,9 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
                             pPedToPassTo->GetWeapon()->GetWeaponType() == WEAPONTYPE_UNARMED)
                         {
                             if (pEntity->GetModelIndex() == MI_GANG_DRINK)
-                                pPedToPassTo->Say(24, 0, 1.0f, false, false, false);
+                                pPedToPassTo->Say(CONTEXT_GLOBAL_BOOZE_REQUEST, 0, 1.0f, false, false, false);
                             else if (pEntity->GetModelIndex() == MI_GANG_SMOKE)
-                                pPedToPassTo->Say(201, 0, 1.0f, false, false, false);
+                                pPedToPassTo->Say(CONTEXT_GLOBAL_SPLIFF_REQUEST, 0, 1.0f, false, false, false);
                             CEventPassObject event(pPed, false);
                             pPedToPassTo->GetPedIntelligence()->AddEvent(event, false);
                             return new CTaskComplexPassObject(pPedToPassTo, true);
@@ -341,7 +344,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                         int32 groupId = CPedGroups::GetGroupId(m_pPedGroup);
                         if (m_pPedGroup->GetGroupMembership()->CountMembersExcludingLeader() < 7)
                         {
-                            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
+                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
                                                       false);
                             pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                             m_pPedGroup->GetGroupMembership()->AddFollower(pOtherPed);
@@ -454,27 +457,27 @@ void CTaskComplexGangLeader::DoGangAbuseSpeech(CPed *pPed1, CPed *pPed2)
         return;
 
     if (pPed2->m_nPedType == PEDTYPE_GANG1)
-        pPed1->Say(1, 0, 1.0f, false, false, false);
+        pPed1->Say(CONTEXT_GLOBAL_ABUSE_GANG_BALLAS, 0, 1.0f, false, false, false);
     else if (pPed2->m_nPedType == PEDTYPE_GANG2 || pPed2->IsPlayer())
-        pPed1->Say(4, 0, 1.0f, false, false, false);
+        pPed1->Say(CONTEXT_GLOBAL_ABUSE_GANG_FAMILIES, 0, 1.0f, false, false, false);
     else
     {
         switch (pPed2->m_nPedType)
         {
         case PEDTYPE_GANG4:
-            pPed1->Say(7, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ABUSE_RIFA, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG5:
-            pPed1->Say(8, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ABUSE_DA_NANG, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG6:
-            pPed1->Say(6, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ABUSE_MAFIA, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG7:
-            pPed1->Say(5, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ABUSE_TRIAD, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG8:
-            pPed1->Say(3, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ABUSE_GANG_VLA, 0, 1.0f, false, false, false);
             break;
         }
     }
@@ -491,13 +494,13 @@ void CTaskComplexGangLeader::DoGangAttackSpeech(CPed *pPed1, CPed *pPed2)
         switch (pPed2->m_nPedType)
         {
         case PEDTYPE_GANG1:
-            pPed1->Say(17, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ATTACK_GANG_BALLAS, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG3:
-            pPed1->Say(18, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ATTACK_GANG_LSV, 0, 1.0f, false, false, false);
             break;
         case PEDTYPE_GANG8:
-            pPed1->Say(19, 0, 1.0f, false, false, false);
+            pPed1->Say(CONTEXT_GLOBAL_ATTACK_GANG_VLA, 0, 1.0f, false, false, false);
             break;
         }
     }
@@ -607,7 +610,7 @@ CTask *CTaskComplexGangFollower::CreateNextSubTask(CPed *pPed)
         (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEEK_ENTITY && m_pLeader->GetMoveState() < PEDMOVE_WALK))
     {
         if (m_pLeader && m_pLeader->IsPlayer() == true)
-            pPed->Say(90, 0, 0.3f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_FOLLOW_ARRIVE, 0, 0.3f, false, false, false);
         return new CTaskSimpleStandStill(500, false, false, 8.0f);
     }
 
@@ -871,7 +874,8 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
             if (pPedToLookAt == pPed)
                 pPedToLookAt = m_pLeader;
             if (pPedToLookAt)
-                g_ikChainMan.LookAt("TaskGangFollower", pPed, pPedToLookAt, time, 5, NULL, true, 0.15f, 500, 3, false);
+                g_ikChainMan.LookAt("TaskGangFollower", pPed, pPedToLookAt, time, BONETAG_HEAD, NULL, true, 0.15f, 500,
+                                    3, false);
         }
 
         if (m_animsReferenced && pPed->GetMoveState() <= PEDMOVE_JOG)
@@ -920,16 +924,16 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
                             if (pEntity->m_nModelIndex == MI_GANG_DRINK)
                             {
                                 if (CGeneral::GetRandomNumberInRange(0, 500) < 250)
-                                    pPedToPassTo->Say(24, 0, 1.0f, false, false, false);
+                                    pPedToPassTo->Say(CONTEXT_GLOBAL_BOOZE_REQUEST, 0, 1.0f, false, false, false);
                                 else
-                                    pPed->Say(23, 1500, 1.0f, false, false, false);
+                                    pPed->Say(CONTEXT_GLOBAL_BOOZE_RECEIVE, 1500, 1.0f, false, false, false);
                             }
                             else if (pEntity->GetModelIndex() == MI_GANG_SMOKE)
                             {
                                 if (CGeneral::GetRandomNumberInRange(0, 500) < 250)
-                                    pPedToPassTo->Say(201, 0, 1.0f, false, false, false);
+                                    pPedToPassTo->Say(CONTEXT_GLOBAL_SPLIFF_REQUEST, 0, 1.0f, false, false, false);
                                 else
-                                    pPed->Say(200, 1500, 1.0f, false, false, false);
+                                    pPed->Say(CONTEXT_GLOBAL_SPLIFF_RECEIVE, 1500, 1.0f, false, false, false);
                             }
                             CEventPassObject event(pPed, false);
                             pPedToPassTo->GetPedIntelligence()->AddEvent(event, false);
@@ -961,20 +965,20 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
                         case 0:
                         case 1:
                         case 2:
-                            pPed->Say(45, 0, 1.0f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_CHAT, 0, 1.0f, false, false, false);
                             break;
                         case 3:
                         case 4:
                         case 5:
                         case 6:
                         case 7:
-                            pPed->Say(166, 0, 1.0f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_PCONV_GREET_MALE, 0, 1.0f, false, false, false);
                             break;
                         case 8:
-                            pPed->Say(24, 0, 1.0f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_BOOZE_REQUEST, 0, 1.0f, false, false, false);
                             break;
                         case 9:
-                            pPed->Say(201, 0, 1.0f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_SPLIFF_REQUEST, 0, 1.0f, false, false, false);
                             break;
                         }
                     }
@@ -989,20 +993,20 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
                     case 0:
                     case 1:
                     case 2:
-                        pPed->Say(45, 0, 1.0f, false, false, false);
+                        pPed->Say(CONTEXT_GLOBAL_CHAT, 0, 1.0f, false, false, false);
                         break;
                     case 3:
                     case 4:
                     case 5:
                     case 6:
                     case 7:
-                        pPed->Say(166, 0, 1.0f, false, false, false);
+                        pPed->Say(CONTEXT_GLOBAL_PCONV_GREET_MALE, 0, 1.0f, false, false, false);
                         break;
                     case 8:
-                        pPed->Say(24, 0, 1.0f, false, false, false);
+                        pPed->Say(CONTEXT_GLOBAL_BOOZE_REQUEST, 0, 1.0f, false, false, false);
                         break;
                     case 9:
-                        pPed->Say(201, 0, 1.0f, false, false, false);
+                        pPed->Say(CONTEXT_GLOBAL_SPLIFF_REQUEST, 0, 1.0f, false, false, false);
                         break;
                     }
                 }
@@ -1575,8 +1579,8 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
         float time = CGeneral::GetRandomNumberInRange(1000, 3000);
         CPed *pPedToLookAt = m_pVehicle->pDriver;
         if (pPedToLookAt)
-            g_ikChainMan.LookAt("TaskHassleVehicle", pPed, pPedToLookAt, (int32)time, 5, NULL, true, 0.15f, 500, 3,
-                                false);
+            g_ikChainMan.LookAt("TaskHassleVehicle", pPed, pPedToLookAt, (int32)time, BONETAG_HEAD, NULL, true, 0.15f,
+                                500, 3, false);
     }
 
     if (m_pSubTask && (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY ||
@@ -1600,7 +1604,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
             if (distToTargetSq <= m_targetRadius * m_targetRadius)
                 m_state = HVS_ALIGNING_TO_VEHICLE;
 
-            pPed->Say(257, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_CHASE_CAR, 0, 1.0f, false, false, false);
         }
         else if (m_state == HVS_ALIGNING_TO_VEHICLE)
         {
@@ -1634,13 +1638,13 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
             switch (randSpeed)
             {
             case 0:
-                pPed->Say(254, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_DRIVE_THROUGH_TAUNT, 0, 1.0f, false, false, false);
                 break;
             case 1:
-                pPed->Say(255, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_ATTACK_CAR, 0, 1.0f, false, false, false);
                 break;
             case 2:
-                pPed->Say(256, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_TIP_CAR, 0, 1.0f, false, false, false);
                 break;
             }
 
@@ -1920,7 +1924,7 @@ CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed)
     switch (m_hassleType)
     {
     case 0:
-        pPed->Say(86, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_EYEING_PED, 0, 1.0f, false, false, false);
         break;
     case 1:
     case 2:
@@ -2018,7 +2022,8 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
         CTaskComplexGangLeader::DoGangAbuseSpeech(pPed, m_pPed);
         if (!m_lookInitialised)
         {
-            g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, 5, NULL, true, 0.15f, 500, 3, false);
+            g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, BONETAG_HEAD, NULL, true, 0.15f, 500, 3,
+                                false);
             m_lookInitialised = true;
         }
         else
@@ -2027,7 +2032,8 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
             if (g_ikChainMan.GetLookAtEntity(pPed) != m_pPed)
                 triggerLook = true;
             if (triggerLook)
-                g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, 5, NULL, true, 0.15f, 500, 3, false);
+                g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, BONETAG_HEAD, NULL, true, 0.15f, 500, 3,
+                                    false);
         }
 
         if (m_animsReferenced && m_pPed && m_pPedGroup && m_pPedGroup->GetGroupMembership()->GetLeader())
@@ -2163,7 +2169,7 @@ CTask *CTaskComplexSignalAtPed::CreateFirstSubTask(CPed *pPed)
 
     pPed->StopPlayingHandSignal();
     // 5: the head's bone tag
-    g_ikChainMan.LookAt("TaskSignalAtPed", pPed, m_pPed, 5000, 5, NULL, true, 0.15f, 500, 3, false);
+    g_ikChainMan.LookAt("TaskSignalAtPed", pPed, m_pPed, 5000, BONETAG_HEAD, NULL, true, 0.15f, 500, 3, false);
     return new CTaskComplexTurnToFaceEntityOrCoord(m_pPed, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
                                                    CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
 }
@@ -2931,7 +2937,7 @@ CTask *CTaskComplexProstituteSolicit::CreateSubTask(const int iSubTaskType, CPed
         pNewSubTask = new CTaskSimpleStandStill(5000, false, false, 8.0f);
         break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER:
-        pNewSubTask = new CTaskComplexEnterCarAsPassenger(m_pPunterPed->m_pMyVehicle, 8, false);
+        pNewSubTask = new CTaskComplexEnterCarAsPassenger(m_pPunterPed->m_pMyVehicle, CAR_DOOR_RF, false);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE:
         m_bWaitingToStopInSecludedSpot = true;
@@ -2960,7 +2966,7 @@ CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed)
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
-        pPed->Say(192, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_SOLICIT, 0, 1.0f, false, false, false);
         pString = TheText.Get("PROS_04");
         CMessages::AddMessage("PROS_04", pString, 5000, 1, true);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
@@ -2987,7 +2993,7 @@ CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed)
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER:
-        pPed->Say(197, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_SOLICIT_THANKS, 0, 1.0f, false, false, false);
         m_InitialVehiclePos = m_pPunterPed->m_pMyVehicle->GetPosition();
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE, pPed);
         break;
@@ -3029,7 +3035,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
 
             CAEPedSpeechAudioEntity::SetCJMood(9, 120000, -1, -1, -1);
 
-            m_pPunterPed->Say(11, 0, 1.0f, false, false, false);
+            m_pPunterPed->Say(CONTEXT_GLOBAL_AFTER_SEX, 0, 1.0f, false, false, false);
 
             m_iShagTimeLeft = 0;
         }
@@ -3042,13 +3048,13 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
         {
             m_bAgreedToSex = true;
             if (m_pPunterPed)
-                m_pPunterPed->Say(196, 0, 1.0f, false, false, false);
+                m_pPunterPed->Say(CONTEXT_GLOBAL_SOLICIT_PRO_YES, 0, 1.0f, false, false, false);
             return CreateNextSubTask(pPed);
         }
         else if (Pads[0].ConversationNoJustDown() == true)
         {
             if (m_pPunterPed)
-                m_pPunterPed->Say(195, 0, 1.0f, false, false, false);
+                m_pPunterPed->Say(CONTEXT_GLOBAL_SOLICIT_PRO_NO, 0, 1.0f, false, false, false);
             m_bHadEnough = true;
         }
     }
@@ -3234,9 +3240,9 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                     if (m_bDoSexAudio && iRand > RAND_MAX / 8)
                     {
                         if ((uint16)iRand < 255)
-                            pPed->Say(112, 0, 0.5f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_GIVING_HEAD, 0, 0.5f, false, false, false);
                         else
-                            pPed->Say(116, 0, 0.5f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_HAVING_SEX, 0, 0.5f, false, false, false);
                     }
                 }
 

@@ -41,12 +41,14 @@ RtAnimAnimation *RpUVAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *p
     pFrames = (RpUVAnimKeyFrame *)pAnimation->pFrames;
     for (i = 0; i < pAnimation->numFrames; i++)
     {
-        if (!RwStreamReadReal(stream, &pFrames[i].time, sizeof(RwReal) * 7))
+        // the key frame's time and data, read as one block of reals
+        if (!RwStreamReadReal(stream, &pFrames[i].time, sizeof(RwReal) + sizeof(RpUVAnimKeyFrameData)))
             return NULL;
 
         if (!RwStreamReadInt32(stream, &temp, sizeof(RwInt32)))
             return NULL;
 
+        // the stream holds each frame's previous frame as an index
         pFrames[i].prevFrame = &pFrames[temp];
     }
 
@@ -69,7 +71,7 @@ RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *
     pFrames = (RpUVAnimKeyFrame *)pAnimation->pFrames;
     for (i = 0; i < pAnimation->numFrames; i++)
     {
-        if (!RwStreamWriteReal(stream, &pFrames[i].time, sizeof(RwReal) * 7))
+        if (!RwStreamWriteReal(stream, &pFrames[i].time, sizeof(RwReal) + sizeof(RpUVAnimKeyFrameData)))
             return FALSE;
 
         temp = pFrames[i].prevFrame - pFrames;
@@ -83,5 +85,5 @@ RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *
 RwInt32 RpUVAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation)
 {
     return _rpUVAnimCustomDataStreamGetSize((const _rpUVAnimCustomData *)animation->customData) + sizeof(RwInt32) +
-           animation->numFrames * (sizeof(RwReal) * 7 + sizeof(RwInt32));
+           animation->numFrames * (sizeof(RwReal) + sizeof(RpUVAnimKeyFrameData) + sizeof(RwInt32));
 }

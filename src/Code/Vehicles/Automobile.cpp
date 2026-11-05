@@ -158,13 +158,13 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
 
     if (m_nVehicleFlags.bIsBus)
     {
-        Door[FRONT_LEFT_DOOR].Init(-HALFPI, 0.0f, 4, 2, 16);
-        Door[FRONT_RIGHT_DOOR].Init(HALFPI, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-HALFPI, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(HALFPI, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
     else
     {
-        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
-        Door[FRONT_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
 
     if (GetModelIndex() == 432)
@@ -181,26 +181,26 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
     }
     else if (m_nVehicleFlags.bIsVan)
     {
-        Door[REAR_LEFT_DOOR].Init(-HALFPI, 0.0f, 0, 2, 16);
-        Door[REAR_RIGHT_DOOR].Init(HALFPI, 0.0f, 3, 2, 16);
+        Door[REAR_LEFT_DOOR].Init(-HALFPI, 0.0f, DOOR_DIRN_POS_X, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[REAR_RIGHT_DOOR].Init(HALFPI, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
     else
     {
-        Door[REAR_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
-        Door[REAR_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[REAR_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[REAR_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
 
     if (pHandling->mFlags & MF_REVERSE_BONNET)
-        Door[BONNET].Init(-PI * 0.3f, 0.0f, 4, 0, 32);
+        Door[BONNET].Init(-PI * 0.3f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_X, DOOR_FLAG_BONNET);
     else
-        Door[BONNET].Init(PI * 0.3f, 0.0f, 1, 0, 32);
+        Door[BONNET].Init(PI * 0.3f, 0.0f, DOOR_DIRN_POS_Y, DOOR_AXIS_X, DOOR_FLAG_BONNET);
 
     if (pHandling->mFlags & MF_HANGING_BOOT)
-        Door[BOOT].Init(-PI * 0.4f, 0.0f, 5, 0, 16);
+        Door[BOOT].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Z, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
     else if (pHandling->mFlags & MF_TAILGATE_BOOT)
-        Door[BOOT].Init(HALFPI, 0.0f, 2, 0, 16);
+        Door[BOOT].Init(HALFPI, 0.0f, DOOR_DIRN_POS_Z, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
     else
-        Door[BOOT].Init(-PI * 0.3f, 0.0f, 4, 0, 16);
+        Door[BOOT].Init(-PI * 0.3f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
 
     if (pHandling->mFlags & MF_NO_DOORS)
     {
@@ -236,11 +236,12 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
         else
             fMaxAngle = 0.02f;
 
-        ChassisDoor.Init(fMaxAngle * PI, fMaxAngle * -PI, 4, 2, 0xc0);
+        ChassisDoor.Init(fMaxAngle * PI, fMaxAngle * -PI, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z,
+                         DOOR_FLAG_SPRING | DOOR_FLAG_KEEP_STATE);
     }
     else if (GetModelIndex() == 544)
     {
-        ChassisDoor.Init(PI * 0.1f, -PI * 0.1f, 4, 2, 0x180);
+        ChassisDoor.Init(PI * 0.1f, -PI * 0.1f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_KEEP_STATE | DOOR_FLAG_SLOW);
         ChassisDoor.m_nDoorState = 1;
     }
 
@@ -617,7 +618,7 @@ void CAutomobile::HydraulicControl()
         if (m_nSuspensionHydraulics == 0)
         {
             m_nSuspensionHydraulics = CRAWL_COUNTER;
-            m_VehicleAudioEntity.AddAudioEvent(110, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_ON, 0.0f);
             bResetHistory = true;
         }
         else
@@ -627,7 +628,7 @@ void CAutomobile::HydraulicControl()
     {
         m_nSuspensionHydraulics--;
         if (m_nSuspensionHydraulics == 0)
-            m_VehicleAudioEntity.AddAudioEvent(111, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_OFF, 0.0f);
     }
 
     if (pPlayerPed && pPlayerPed->GetPadFromPlayer()->HornJustDown())
@@ -661,7 +662,7 @@ void CAutomobile::HydraulicControl()
             }
 
             bResetHistory = true;
-            m_VehicleAudioEntity.AddAudioEvent(109, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_TRIGGER, 0.0f);
         }
         else
         {
@@ -686,7 +687,7 @@ void CAutomobile::HydraulicControl()
                 }
             }
 
-            m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
         }
     }
     else
@@ -827,11 +828,11 @@ void CAutomobile::HydraulicControl()
             static const float TRIGGER_MOVEMENT_UP = 0.05f;
             static const float TRIGGER_MOVEMENT_UP_SLOW = 0.025f;
             if (fOldLowerPos < 0.5f - CTimer::GetTimeStep() * TRIGGER_MOVEMENT_DOWN)
-                m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
             else if (fOldLowerPos > CTimer::GetTimeStep() * TRIGGER_MOVEMENT_UP + 0.5f)
-                m_VehicleAudioEntity.AddAudioEvent(109, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_TRIGGER, 0.0f);
             else if (fOldLowerPos > CTimer::GetTimeStep() * TRIGGER_MOVEMENT_UP_SLOW + 0.5f)
-                m_VehicleAudioEntity.AddAudioEvent(107, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_HYDRAULIC, 0.0f);
         }
     }
 
@@ -1953,7 +1954,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
         {
             if (LightDamage[iLight] != 1 && Damage.GetLightStatus((eLights)iLight) == 1)
             {
-                m_VehicleAudioEntity.AddAudioEvent(92, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_LIGHT_SMASH, 0.0f);
                 break;
             }
         }
@@ -2796,17 +2797,6 @@ static TweakFloat SAND_WHEEL_MOVERES_MULT = 0.005f;
 static TweakFloat SAND_WHEEL_BOGDOWN_LIMIT = 0.3f;
 bool bHeliControl;
 
-// FAKEMATCH (#2066): a stand-in for a use of fSurfaceShakePad's address that the original had and that left no
-// code. On arm64 the original's wheel loop gives fBumpShakePad's phi the register before fSurfaceShakePad's (s15/s10,
-// the ratio difference in s9) and selects fSurfaceShakePad's reset before fBumpShakePad's after the loop: both are
-// the phi orders of fSurfaceShakePad promoted in a later SROA batch than fBumpShakePad (after inlining, its phis go
-// in front), which no change to the first batch's alloca population gives (tools/m2rorder.py --search). Any inline
-// taking it by reference does it; what the original called is unknown (an inlined call that leaves no instructions
-// leaves no DWARF). Same mechanism as FakeRefGet in EventHandler.cpp (#995).
-static inline void FakeRefUse(const float &)
-{
-}
-
 void CAutomobile::ProcessControl()
 {
     bool8 forceExplode = false;
@@ -3262,10 +3252,14 @@ void CAutomobile::ProcessControl()
 
         if (m_nVehicleFlags.bEngineOn && !(pHandling->mFlags & (MF_IS_HELI | MF_IS_PLANE)))
         {
-            fThrust = pHandling->Transmission.CalculateDriveAcceleration(
+            // Columns: the call at 5573:42 and the vdiv at 5574:16 (`/=`) with the mass at 19 fit these two
+            // statements at three tabs. The static fThrust is only declared (the DWARF lists it, with no location):
+            // storing the call's result in it keeps a store to its global in the early passes (until the first
+            // GlobalOpt), which changes arm64's wheel loop registers (#2066).
+            fDriveForce = pHandling->Transmission.CalculateDriveAcceleration(
                 m_fGasPedal, m_nCurrentGear, m_fGearChangeCount, fSpeed, &m_fEngineRevs, &m_fEngineForce,
                 m_nDriveWheelsOnGround, nDriveForceCheat);
-            fDriveForce = fThrust / m_fMassMultiplier;
+            fDriveForce /= m_fMassMultiplier;
         }
 
         float fAdhesiveScalar;
@@ -3391,7 +3385,6 @@ void CAutomobile::ProcessControl()
             if (Damage.GetWheelStatus(i) == DT_WHEEL_BURST)
             {
                 // the original keeps only the call: whatever was here compiled to nothing
-                FakeRefUse(fSurfaceShakePad);  // FAKEMATCH (#2066): see FakeRefUse
             }
 
             if (fWheelRatioDiff > fBumpShakePad)
@@ -4066,7 +4059,7 @@ void CAutomobile::ProcessHarvester()
                                 {
                                     pPed->FlagToDestroyWhenNextProcessed();
                                     m_HarvesterTimer = 20;
-                                    m_VehicleAudioEntity.AddAudioEvent(115, 0.0f);
+                                    m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BODY_HARVEST, 0.0f);
                                 }
                             }
                         }
@@ -4214,7 +4207,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
             CVector posn = matrix.GetTranslate();
             float orien[3] = {0.0f, 0.0f, 0.0f};
 
-            if (DoorID == BONNET && (Door[BONNET].m_nDirn & 0xf) == 1)
+            if (DoorID == BONNET && (Door[BONNET].m_nDirn & DOOR_DIRN_MASK) == DOOR_DIRN_POS_Y)
             {
                 static TweakFloat BONNET_DRAG_MULT = 0.05f;
                 Door[BONNET].m_fAngVel += DotProduct((CMaths::Sin(Door[BONNET].m_fAngle) + 0.1f) * BONNET_DRAG_MULT *
@@ -4228,7 +4221,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
                 Status--;
                 Damage.SetDoorStatus(DoorID, Status);
 
-                m_VehicleAudioEntity.AddAudioEvent(DoorID + 84, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_CAR_BONNET_CLOSE + DoorID, 0.0f);
             }
 
             orien[Door[DoorID].m_nAxis] = Door[DoorID].RetDoorAngle();
@@ -4241,7 +4234,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
             {
                 CPhysical *pBonnet = SpawnFlyingComponent(CAR_BONNET, 2);
 
-                m_VehicleAudioEntity.AddAudioEvent(93, pBonnet);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, pBonnet);
 
                 SetComponentVisibility(m_aCarNodes[CAR_BONNET], 0);
                 Damage.SetDoorStatus(BONNET, DT_DOOR_MISSING);
@@ -4270,7 +4263,7 @@ CPhysical *CAutomobile::RemoveBonnetInPedCollision()
         {
             CPhysical *pBonnet = SpawnFlyingComponent(CAR_BONNET, 2);
 
-            m_VehicleAudioEntity.AddAudioEvent(93, pBonnet);
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, pBonnet);
 
             SetComponentVisibility(m_aCarNodes[CAR_BONNET], 0);
             Damage.SetDoorStatus(BONNET, DT_DOOR_MISSING);
@@ -4729,6 +4722,12 @@ void CAutomobile::PreRender()
             // SirenCoorsL is the one at +x: the order of the products below fixes which is which
             switch (GetModelIndex())
             {
+            // An empty label the switch drops (SimplifyCFG's removeCase moves its last case, 427, into this slot): on
+            // arm64 the original's float constants have 407's 3.2 before 427's -0.55, in instruction selection's
+            // order. The value and its place among the cases are unknowable: the line table has no rows in the cases
+            // on either build, and any slot before 407 gives the same code.
+            case 400:
+                break;
             case 596:
             case 597:
             case 598:
@@ -6153,7 +6152,7 @@ bool CAutomobile::BurstTyre(uint8 nWheelPieceType, bool bApplyForce)
 
         CStats::IncrementStat(129 /* TYRES_POPPED */, 1.0f);
 
-        m_VehicleAudioEntity.AddAudioEvent(90, 0.0f);
+        m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TYRE_BURST, 0.0f);
 
         if (GetStatus() == STATUS_SIMPLE)
         {
@@ -6255,8 +6254,7 @@ void CAutomobile::PopDoor(int32 index, eDoors iDoor, bool bSpawnStuff)
             SpawnFlyingComponent(index, 4);
             break;
         case BONNET:
-            m_VehicleAudioEntity.AddAudioEvent(93 /* AUDIO_EVENT_BONNET_FLUBBER_FLUBBER */,
-                                               SpawnFlyingComponent(index, 3));
+            m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_BONNET_FLUBBER_FLUBBER, SpawnFlyingComponent(index, 3));
             break;
         default:
             SpawnFlyingComponent(index, 2);
@@ -6540,25 +6538,15 @@ void CPed::DeadPedMakesTyresBloody()
     }
 }
 
-// FAKEMATCH: pCar0-pCar3 and pBike0/pBike1 aren't in the DWARF (its locals are pNode, pEntity, pVehicle, pCar,
-// pBike, WheelOffset, WheelOffsetXFormed, i and DistSqr, no lexical blocks). The original keeps a separate
-// loop-carried copy of pCar for each of the 4 wheel cases and of pBike for each of the 2 bike cases (own stack slot,
-// own zero store in the prologue, own ldr/moveq/str at the type checks, and unlike the main copies never reset to 0
-// on the paths that tested them null), i.e. its IR had one select/phi web per case use, as if each case read its own
-// variable. Separate locals reproduce that exactly; declared before pCar/pBike in this reverse order they match
-// byte for byte (other orders: same size, ratio 0.94-0.995). No natural shape found: moving the allocas out of
-// SROA's reach (GVN load PRE), the type test as if/else-if chains, continue forms, while loops and the switch as an
-// if chain all give one copy. arm64 has the copies too: a single pCar/pBike is 1336 bytes there against the
-// original's 1492 (this form is 1492, with the copies in another register order). pEntity is declared but never
-// assigned: the original has no location for it, and
-// pVehicle takes the node's pointer directly.
+// pCar and pBike are assigned from pEntity, not pVehicle. Each case's GetModelIndex() casts them back to CEntity *, so
+// the first InstCombine, while their phis' incoming values are still casts from CEntity *, gives each of those casts
+// its own copy of the phis (optimizeBitCastFromPhi): the original's separate loop-carried copy per case, which GVN's
+// null propagation after if (pCar) doesn't reach.
 void CPed::MakeTyresMuddySectorList(CPtrList &list)
 {
     CPtrNode *pNode;
     CEntity *pEntity;
     CVehicle *pVehicle;
-    CAutomobile *pCar3 = NULL, *pCar2 = NULL, *pCar1 = NULL, *pCar0 = NULL;
-    CBike *pBike1 = NULL, *pBike0 = NULL;
     CAutomobile *pCar = NULL;
     CBike *pBike = NULL;
     CVector WheelOffset, WheelOffsetXFormed;
@@ -6567,25 +6555,26 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
 
     for (pNode = list.GetHeadPtr(); pNode;)
     {
-        pVehicle = (CVehicle *)pNode->GetPtr();
+        pEntity = (CEntity *)pNode->GetPtr();
+        pVehicle = (CVehicle *)pEntity;
         pNode = pNode->GetNextPtr();
 
-        if (pVehicle->GetScanCode() != CWorld::GetCurrentScanCode())
+        if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
         {
-            pVehicle->SetScanCode(CWorld::GetCurrentScanCode());
+            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
             if (CMaths::Abs(GetPosition().x - pVehicle->GetPosition().x) < 10.0f &&
                 CMaths::Abs(GetPosition().y - pVehicle->GetPosition().y) < 10.0f)
             {
                 if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                 {
-                    pCar = pCar0 = pCar1 = pCar2 = pCar3 = (CAutomobile *)pVehicle;
-                    pBike = pBike0 = pBike1 = NULL;
+                    pCar = (CAutomobile *)pEntity;
+                    pBike = NULL;
                 }
                 else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                 {
-                    pBike = pBike0 = pBike1 = (CBike *)pVehicle;
-                    pCar = pCar0 = pCar1 = pCar2 = pCar3 = NULL;
+                    pBike = (CBike *)pEntity;
+                    pCar = NULL;
                 }
 
                 if (pVehicle->m_vecMoveSpeed.x * pVehicle->m_vecMoveSpeed.x +
@@ -6604,23 +6593,23 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                     {
                                     case 0:
                                         WheelOffset = CVector(
-                                            -CModelInfo::GetColModel(pCar0->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar0->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
+                                            -CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
                                         break;
                                     case 1:
                                         WheelOffset = CVector(
-                                            -CModelInfo::GetColModel(pCar1->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar1->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
+                                            -CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
                                         break;
                                     case 2:
                                         WheelOffset = CVector(
-                                            CModelInfo::GetColModel(pCar2->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar2->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
                                         break;
                                     case 3:
                                         WheelOffset = CVector(
-                                            CModelInfo::GetColModel(pCar3->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar3->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
                                         break;
                                     }
 
@@ -6637,7 +6626,8 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                             if (CLocalisation::Blood())
                                             {
                                                 pCar->bWheelBloody[i] = true;
-                                                pCar->m_VehicleAudioEntity.AddAudioEvent(120, 0.0f);
+                                                pCar->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_DRIVE_OVER,
+                                                                                         0.0f);
                                             }
 
                                             if (pCar->m_fMass > 500.0f)
@@ -6672,13 +6662,13 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                     case 0:
                                         WheelOffset = CVector(
                                             0.0f,
-                                            CModelInfo::GetColModel(pBike0->GetModelIndex()).GetBoundBoxMax().y * 0.8f,
+                                            CModelInfo::GetColModel(pBike->GetModelIndex()).GetBoundBoxMax().y * 0.8f,
                                             0.0f);
                                         break;
                                     case 1:
                                         WheelOffset = CVector(
                                             0.0f,
-                                            CModelInfo::GetColModel(pBike1->GetModelIndex()).GetBoundBoxMin().y * 0.8f,
+                                            CModelInfo::GetColModel(pBike->GetModelIndex()).GetBoundBoxMin().y * 0.8f,
                                             0.0f);
                                         break;
                                     }
@@ -6696,7 +6686,8 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                             if (CLocalisation::Blood())
                                             {
                                                 pBike->bWheelBloody[i] = true;
-                                                pBike->m_VehicleAudioEntity.AddAudioEvent(120, 0.0f);
+                                                pBike->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_DRIVE_OVER,
+                                                                                          0.0f);
                                             }
 
                                             if (pBike->m_fMass > 100.0f)

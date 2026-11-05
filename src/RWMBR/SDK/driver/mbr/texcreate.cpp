@@ -2,7 +2,8 @@
 // choice (the original text is unconfirmed: the columns only show the `+` before each offset), and its loops are `while (true)` with the halving in an if/else-break, as the line table's columns put the tests at
 // two tabs; d3dToRQ only keeps its A8R8G8B8/X8R8G8B8 case (a separate range test) with the DXT cases first in the
 // switch; ReadTextureDataRaster compares `info.allPixelSize != RwStreamRead(...)` (size loaded before the call) and
-// picks destFormat with an if/else-if chain; the mip halving is `x > 2 ? x >> 1 : 1`; in the D3D9 reader rasterHandled
+// picks destFormat with an if/else-if chain; the mip halving is an if/else, not a ternary (543:16 and 543:42 fit
+// `if (curHeight>2) curHeight = curHeight >> 1;` on one line); in the D3D9 reader rasterHandled
 // is set at the start of the handled block, the face count is computed once (`face = cube == 0 ? 1 : 6; face != 0;
 // face--`), the RGB swap walks a pointer, and the cpPixels copy tests privateFlags first.
 #include <stdlib.h>
@@ -327,16 +328,28 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
 
         curMip++;
 
-        // FAKEMATCH: `curHeight == 1` is what the code tests, but the second term must take two instructions before
-        // SROA, or the first SimplifyCFG folds the && and the first InstCombine sinks curMip++ alone: curData's add then
-        // lands before it (arm64 needs it after; the text that does this in the original is unknown)
-        if (curWidth == 1 && curHeight - 1 == 0)
+        if (curWidth == 1 && curHeight == 1)
         {
             break;
         }
 
-        curHeight = (curHeight > 2) ? (curHeight >> 1) : 1;
-        curWidth = (curWidth > 2) ? (curWidth >> 1) : 1;
+        if (curHeight > 2)
+        {
+            curHeight = curHeight >> 1;
+        }
+        else
+        {
+            curHeight = 1;
+        }
+
+        if (curWidth > 2)
+        {
+            curWidth = curWidth >> 1;
+        }
+        else
+        {
+            curWidth = 1;
+        }
     } while (info.numLevels != 1);
 
     if (!makeCubeMap)
@@ -500,6 +513,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
                     if (d3dShouldSwap(dxtFormat))
                     {
                         RwUInt32 *colorData = (RwUInt32 *)curData;
+                        // Swap each pixel's red and blue bytes
                         for (unsigned int i = 0; i < size / 4; i++)
                         {
                             *colorData = (*colorData & 0xFF00FF00) | ((*colorData >> 16) & 0xFF) |
@@ -508,7 +522,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
                         }
                     }
 
-                    if ((raster->privateFlags & 0x100) && curMip == 0 && size == curWidth * curHeight * 4)
+                    if ((raster->privateFlags & rwRASTERMAINTAINCPU) && curMip == 0 && size == curWidth * curHeight * 4)
                     {
                         raster->cpPixels = (RwUInt8 *)malloc(size);
                         memcpy(raster->cpPixels, curData, size);

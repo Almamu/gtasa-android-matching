@@ -8,6 +8,50 @@
 class CVector;
 class CVehicle;
 
+// CDoor's swing: names ours, not the original's (unconfirmed); none is in the DWARF.
+// m_nAxis, the axis the door turns about (the vehicles' Process code builds the frame's rotation from it)
+enum
+{
+    DOOR_AXIS_X,
+    DOOR_AXIS_Y,
+    DOOR_AXIS_Z,
+};
+// m_nDirn's low four bits: the direction the door's edge points from its hinge, along which the vehicle's acceleration
+// turns it
+enum
+{
+    DOOR_DIRN_POS_X,
+    DOOR_DIRN_POS_Y,
+    DOOR_DIRN_POS_Z,
+    DOOR_DIRN_NEG_X,
+    DOOR_DIRN_NEG_Y,
+    DOOR_DIRN_NEG_Z,
+    DOOR_DIRN_MASK = 0xf,
+};
+// m_nDirn's flags above them (CDoor::Init's nExtraFlags)
+enum
+{
+    // a door: shut fast, it latches (Process returns true, state DOOR_STATE_SLAMMED_SHUT)
+    DOOR_FLAG_LATCHES = 0x10,
+    // a bonnet: a fifth of the gravity, and it bounces back harder off its closed angle
+    DOOR_FLAG_BONNET = 0x20,
+    // springs back to angle 0, slowly (CAutomobile's ChassisDoor on HF_SWINGING_CHASSIS cars)
+    DOOR_FLAG_SPRING = 0x40,
+    // m_nDoorState isn't updated: the owner sets it (ChassisDoor's state 1 makes the chassis swing; a script command
+    // sets it too)
+    DOOR_FLAG_KEEP_STATE = 0x80,
+    // capped at a slower turn speed than DOOR_SPEED_MAX_CAPPED (ChassisDoor on model 544)
+    DOOR_FLAG_SLOW = 0x100,
+};
+// m_nDoorState: what the door's last Process (or Open) did
+enum
+{
+    DOOR_STATE_SWINGING,
+    DOOR_STATE_HIT_OPEN,
+    DOOR_STATE_HIT_CLOSED,
+    DOOR_STATE_SLAMMED_SHUT = 4,
+};
+
 class CTrainDoor
 {
 public:

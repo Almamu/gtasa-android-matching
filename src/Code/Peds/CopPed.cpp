@@ -1,5 +1,6 @@
 #include "copped.h"
 #include "PedIntelligence.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Renderer/Streaming.h"
 #include "../Collision/ColPoint.h"
 #include "../Core/Camera.h"
@@ -116,7 +117,7 @@ void CCopPed::ProcessControl()
     if (GetPedState() == PED_DIE)
         return;
     if (GetWeaponLockOnTarget())
-        Say(220, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_TARGET, 0, 1.0f, false, false, false);
     // A cop flagged to go when unseen is removed once off screen, or (checked every 32 frames) once something blocks
     // the camera's line of sight to it
     if (m_bRemoveIfNonVisible)

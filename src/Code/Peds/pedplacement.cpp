@@ -15,6 +15,7 @@ bool CPedPlacement::IsPositionClearForPed(const CVector &vPos, float fRange, int
 {
     Int16 NumObjectsInRange;
 
+    // -1 picks the default
     if (fRange == -1.0f)
         fRange = 0.75f;
     if (MaxNum == -1)
@@ -41,6 +42,8 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed)
     {
         CVehicle *pVehicle = (CVehicle *)p;
 
+        // the sphere test is enough for an ordinary car; anything else, or a big car, must also really collide with
+        // the ped's col model
         if (pVehicle->GetVehicleType() != VEHICLE_TYPE_CAR)
         {
             if (CCollision::ProcessColModels(pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()),
@@ -76,6 +79,7 @@ bool CPedPlacement::FindZCoorForPed(CVector *pCoors)
                                     false, true, false, NULL))
         Z1 = TestColPoint.GetPosition().z;
 
+    // a second probe just beside the first; the ped stands on the higher hit
     vecLineStart.x += 0.1f;
     vecLineStart.y += 0.1f;
 

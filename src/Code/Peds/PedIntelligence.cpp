@@ -12,6 +12,7 @@
 #include "../Animation/AnimBlendHierarchy.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/LoadMonitor.h"
 #include "../Core/Camera.h"
@@ -2013,20 +2014,20 @@ void CMentalState::Process(const CPed &ped)
 
     if (!ped.m_nPedFlags.bInVehicle)
     {
-        if (m_iLastHealth >= 50)
+        if (m_iLastHealth >= HEALTH_LOW)
         {
-            if (m_iHealth < 10)
+            if (m_iHealth < HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iHealth < 50)
+            else if (m_iHealth < HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastHealth >= 10 && m_iHealth < 10)
+        else if (m_iLastHealth >= HEALTH_REALLY_LOW && m_iHealth < HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2034,42 +2035,42 @@ void CMentalState::Process(const CPed &ped)
     }
     else
     {
-        if (m_iLastCarHealth >= 600)
+        if (m_iLastCarHealth >= CAR_HEALTH_LOW)
         {
-            if (m_iCarHealth < 300)
+            if (m_iCarHealth < CAR_HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iCarHealth < 600)
+            else if (m_iCarHealth < CAR_HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastCarHealth >= 300 && m_iCarHealth < 300)
+        else if (m_iLastCarHealth >= CAR_HEALTH_REALLY_LOW && m_iCarHealth < CAR_HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
 
-    if (m_iLastAngerAtPlayer <= 3)
+    if (m_iLastAngerAtPlayer <= ANGER_LOW)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
-        else if (m_iAngerAtPlayer >= 4)
+        else if (m_iAngerAtPlayer > ANGER_LOW)
         {
             CEventLowAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
-    else if (m_iLastAngerAtPlayer <= 6)
+    else if (m_iLastAngerAtPlayer <= ANGER_HIGH)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2212,7 +2213,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                                                    (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
-                pOtherPed->Say(28, 0, 1.0f, false, false, false);
+                pOtherPed->Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
             }
             else if (pOtherPed->IsPlayer())
             {
@@ -2221,7 +2222,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
                 ped.GetPedIntelligence()->IncrementAngerAtPlayer(1);
-                ped.Say(28, 0, 1.0f, false, false, false);
+                ped.Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
                 const int32 nAcquaintanceBitField = ped.m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_HATE);
                 if (CPedType::GetPedFlag(pOtherPed->GetPedType()) & nAcquaintanceBitField)
                 {
@@ -2664,17 +2665,17 @@ bool CPedIntelligence::IsRespondingToEvent(const int iEventType) const
 
 void CPedIntelligence::AddTaskPhysResponse(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIMARY_PHYSICAL_RESPONSE, bForce);
+    m_taskManager.SetTask(pTask, TASK_PRIORITY_PHYSICAL_RESPONSE, bForce);
 }
 
 void CPedIntelligence::AddTaskEventResponseTemp(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIMARY_EVENT_RESPONSE_TEMP, bForce);
+    m_taskManager.SetTask(pTask, TASK_PRIORITY_EVENT_RESPONSE_TEMP, bForce);
 }
 
 void CPedIntelligence::AddTaskEventResponseNonTemp(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIMARY_EVENT_RESPONSE_NONTEMP, bForce);
+    m_taskManager.SetTask(pTask, TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, bForce);
 }
 
 void CPedIntelligence::AddTaskPrimaryMaybeInGroup(CTask *pTask, const bool bAcceptWhenDead)
@@ -2687,7 +2688,7 @@ void CPedIntelligence::AddTaskPrimaryMaybeInGroup(CTask *pTask, const bool bAcce
     }
     else
     {
-        CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTask, bAcceptWhenDead);
+        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, bAcceptWhenDead);
         AddEvent(event, false);
     }
 }
@@ -2848,13 +2849,13 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
             {
                 if (GetTaskDefault()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
                 {
-                    CEventScriptCommand event(TASK_PRIMARY_PRIMARY,
+                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY,
                                               new CTaskSimpleCarDriveTimed(m_pPed->m_pMyVehicle, 0), false);
                     AddEvent(event, false);
                 }
                 else
                 {
-                    CEventScriptCommand event(TASK_PRIMARY_PRIMARY,
+                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY,
                                               new CTaskSimpleCarDrive(m_pPed->m_pMyVehicle, NULL, false), false);
                     AddEvent(event, false);
                 }
@@ -2862,7 +2863,7 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
         }
         else if (!m_eventGroup.HasScriptCommandOfTaskType(CTaskTypes::TASK_SIMPLE_STAND_STILL))
         {
-            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskSimpleStandStill(0, false, false, 8.0f), false);
+            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskSimpleStandStill(0, false, false, 8.0f), false);
             AddEvent(event, false);
         }
 
@@ -3042,7 +3043,7 @@ void CPedIntelligence::ProcessAfterProcCol()
         bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
         if (!bDidPositioning)
         {
-            pSimplestTask = m_taskManager.GetSimplestTask(TASK_PRIMARY_DEFAULT);
+            pSimplestTask = m_taskManager.GetSimplestTask(TASK_PRIORITY_DEFAULT);
             if (pSimplestTask && pSimplestTask->IsSimpleTask() == true)
                 bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
         }
@@ -3261,7 +3262,7 @@ bool CPedIntelligence::TestForStealthKill(CPed *pTargetPed, bool bAboutToDoKill)
         return false;
 
     CVector vecHeadPos(0.0f, 0.0f, 0.0f);
-    pTargetPed->GetBonePosition(vecHeadPos, 5, false);
+    pTargetPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);
     if (pTargetPed->m_nPedFlags.bIsDucking || pTargetPed->m_nHealth < 1.0f ||
         vecHeadPos.z < pTargetPed->GetPosition().z)
         return false;

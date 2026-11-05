@@ -6,6 +6,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/pathfind.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
@@ -416,7 +417,7 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
         {
             if (g_interiorMan.AreAnimsLoaded(1))
             {
-                pPed->Say(188, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_SHOP_BROWSE, 0, 1.0f, false, false, false);
                 return new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_SHELF, 4.0f, false);
             }
         }
@@ -429,7 +430,7 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                 if (pShopKeeperTask->GetTaskType() == CTaskTypes::TASK_INTERIOR_SHOPKEEPER)
                 {
                     ((CTaskInteriorShopKeeper *)pShopKeeperTask)->m_startServeAnim = true;
-                    pPed->Say(189, 0, 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_SHOP_BUY, 0, 1.0f, false, false, false);
                     CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
                     pTaskSeq->AddTask(new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_PAY, 4.0f, false));
                     return pTaskSeq;

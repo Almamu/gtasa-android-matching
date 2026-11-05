@@ -49,7 +49,7 @@ uint8 CMenuSystem::CreateNewMenu(uint8 type, char *Header, float x, float y, flo
 
     switch (type)
     {
-    case 0:
+    case MENU_TYPE_STANDARD:
         MenuNumber[this_menu_id]->TotalItemsInThisMenu = 0;
         MenuNumber[this_menu_id]->TotalColumnsInThisMenu = num_columns > 4 ? 4 : num_columns;
         MenuNumber[this_menu_id]->CurrentSelectedItem = 0;
@@ -82,7 +82,7 @@ uint8 CMenuSystem::CreateNewMenu(uint8 type, char *Header, float x, float y, flo
             }
         }
         break;
-    case 1:
+    case MENU_TYPE_GRID:
         MenuNumber[this_menu_id]->ColumnSize[0] = column_size;
         MenuNumber[this_menu_id]->border = border;
         MenuNumber[this_menu_id]->InputEnabled = input;
@@ -174,10 +174,10 @@ void CMenuSystem::Input(uint8 id)
 {
     switch (MenuNumber[id]->type)
     {
-    case 0:
+    case MENU_TYPE_STANDARD:
         InputStandardMenu(id);
         break;
-    case 1:
+    case MENU_TYPE_GRID:
         InputGridMenu(id);
         break;
     }
@@ -324,10 +324,10 @@ void CMenuSystem::Display(uint8 id, bool8 selected)
 {
     switch (MenuNumber[id]->type)
     {
-    case 0:
+    case MENU_TYPE_STANDARD:
         DisplayStandardMenu(id, selected);
         break;
-    case 1:
+    case MENU_TYPE_GRID:
         DisplayGridMenu(id, selected);
         break;
     }
@@ -394,13 +394,13 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
 
             switch (CurrentOrientation)
             {
-            case 2:
+            case FO_RIGHT:
                 CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f + total_column_width +
                                        MenuNumber[id]->ColumnSize[Column],
                                    MenuNumber[id]->y_pos + RsGlobal.screenHeight / 448.0f * 20.0f,
                                    TheText.Get(MenuNumber[id]->ColumnHeader[Column]));
                 break;
-            case 0:
+            case FO_CENTRE:
                 CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f + total_column_width +
                                        MenuNumber[id]->ColumnSize[Column] * 0.5f,
                                    MenuNumber[id]->y_pos + RsGlobal.screenHeight / 448.0f * 20.0f,
@@ -484,12 +484,12 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
 
                     switch (MenuNumber[id]->ItemOrientation[Column])
                     {
-                    case 2:
+                    case FO_RIGHT:
                         CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
                                                total_column_width + MenuNumber[id]->ColumnSize[Column],
                                            MenuNumber[id]->y_pos + y, TempString);
                         break;
-                    case 0:
+                    case FO_CENTRE:
                         CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
                                                total_column_width + MenuNumber[id]->ColumnSize[Column] * 0.5f,
                                            MenuNumber[id]->y_pos + y, TempString);

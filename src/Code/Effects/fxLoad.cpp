@@ -23,6 +23,7 @@ bool8 FxManager_c::LoadFxProject(char *filename)
     strcpy(txdFilename, filename);
     int32 len = strlen(txdFilename);
 
+    // "effects.fxp" becomes "effects.txd", then (the PC version's name, written over it) "effectsPC.txd"
     txdFilename[len - 3] = 't';
     txdFilename[len - 2] = 'x';
     txdFilename[len - 1] = 'd';
@@ -672,15 +673,15 @@ void FxInfoManager_c::Load(u_native fileId, int32 version)
 
         m_fxInfoPtrs[i]->m_timeModeParticle = timeMode;
 
-        if (m_fxInfoPtrs[i]->m_type & 0x1000)
+        if (m_fxInfoPtrs[i]->m_type & FX_INFO_EMISSION_GROUP)
         {
         }
-        else if (m_fxInfoPtrs[i]->m_type & 0x2000)
+        else if (m_fxInfoPtrs[i]->m_type & FX_INFO_MOVEMENT_GROUP)
         {
             if (m_movementOffset == -1)
                 m_movementOffset = i;
         }
-        else if (m_fxInfoPtrs[i]->m_type & 0xc000)
+        else if (m_fxInfoPtrs[i]->m_type & FX_INFO_RENDER_GROUPS)
         {
             if (m_renderOffset == -1)
                 m_renderOffset = i;

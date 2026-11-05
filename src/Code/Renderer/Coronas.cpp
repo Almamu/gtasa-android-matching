@@ -44,7 +44,7 @@ bool CCoronas::SunBlockedByClouds;
 Int32 CCoronas::bChangeBrightnessImmediately;
 UInt32 CCoronas::MoonSize = 3;
 Int32 CCoronas::NumCoronas;
-CRegisteredCorona CCoronas::aCoronas[64];
+CRegisteredCorona CCoronas::aCoronas[NUM_CORONAS];
 
 CFlareDefinition SunFlareDef[27] = {
     {4.0f, 8.0f, 36, 30, 24, 200, 4},    {3.0f, 11.2f, 24, 18, 15, 200, 4},        {2.0f, 8.0f, 24, 12, 12, 200, 4},
@@ -87,7 +87,7 @@ void CRegisteredCorona::Update()
         return;
     }
 
-    if (LOSCheck && ((CCoronas::SunBlockedByClouds && Identifier == 2) ||
+    if (LOSCheck && ((CCoronas::SunBlockedByClouds && Identifier == CORONA_ID_SUN) ||
                      CWorld::GetIsLineOfSightClear(Coordinates, CVector(TheCamera.GetPosition()), true, false, false,
                                                    false, false, false, false) != true))
     {
@@ -112,7 +112,7 @@ void CRegisteredCorona::Update()
                 FadedIntensity = Intensity;
         }
 
-        if (Identifier == 2)
+        if (Identifier == CORONA_ID_SUN)
             CCoronas::ScreenMult = MAX(CCoronas::ScreenMult - CTimer::GetTimeStep() * 0.06f, 0.6f);
     }
 
@@ -151,7 +151,7 @@ void CCoronas::Update()
 
     LastCamLook = CamLook;
 
-    for (Index = 0; Index < 64; Index++)
+    for (Index = 0; Index < NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier)
             aCoronas[Index].Update();
@@ -183,7 +183,7 @@ void CCoronas::Render()
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     bCurrentZTest = true;
 
-    for (Index = 0; Index < 64; Index++)
+    for (Index = 0; Index < NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
         {
@@ -255,7 +255,7 @@ void CCoronas::Render()
                         {
                             float FogEffect = CWeather::Foggyness * MIN(ShinyDudeScreen.z, 40.0f) / 40.0f + 1.0f;
 
-                            if (aCoronas[Index].Identifier == 1)
+                            if (aCoronas[Index].Identifier == CORONA_ID_SUNCORE)
                                 ShinyDudeScreen.z = RwCameraGetFarClipPlane(Scene.camera) * 0.95f;
 
                             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
@@ -391,7 +391,7 @@ void CCoronas::RenderReflections()
 
     if (CWeather::WetRoads <= 0.0f)
     {
-        for (int32 Index = 0; Index < 64; Index++)
+        for (int32 Index = 0; Index < NUM_CORONAS; Index++)
         {
             aCoronas[Index].bHasValidHeightAboveGround = false;
         }
@@ -408,7 +408,7 @@ void CCoronas::RenderReflections()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[CORONATYPE_REFLECTION]));
 
-    for (int32 Index = 0; Index < 64; Index++)
+    for (int32 Index = 0; Index < NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
         {
@@ -695,7 +695,7 @@ void CCoronas::Init()
 
     CTxdStore::PopCurrentTxd();
 
-    for (C = 0; C < 64; C++)
+    for (C = 0; C < NUM_CORONAS; C++)
         aCoronas[C].Identifier = 0;
 
     NumCoronas = 0;
@@ -755,19 +755,19 @@ void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, 
     }
 
     Index = 0;
-    while (Index < 64 && aCoronas[Index].Identifier != ID)
+    while (Index < NUM_CORONAS && aCoronas[Index].Identifier != ID)
         Index++;
 
-    if (Index == 64)
+    if (Index == NUM_CORONAS)
     {
         if (Intensity == 0)
             return;
 
         Index = 0;
-        while (Index < 64 && aCoronas[Index].Identifier)
+        while (Index < NUM_CORONAS && aCoronas[Index].Identifier)
             Index++;
 
-        if (Index == 64)
+        if (Index == NUM_CORONAS)
             return;
 
         if (bFullBrightAtStart)
@@ -829,10 +829,10 @@ void CCoronas::UpdateCoronaCoors(UInt32 ID, const CVector &Coors, float Range, f
         return;
 
     Index = 0;
-    while (Index < 64 && aCoronas[Index].Identifier != ID)
+    while (Index < NUM_CORONAS && aCoronas[Index].Identifier != ID)
         Index++;
 
-    if (Index != 64)
+    if (Index != NUM_CORONAS)
     {
         aCoronas[Index].Coordinates = Coors;
         aCoronas[Index].NormalAngle = fNormalAngle;
@@ -852,14 +852,14 @@ void CCoronas::DoSunAndMoon()
     {
         if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.1f)
         {
-            RegisterCorona(1, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
+            RegisterCorona(CORONA_ID_SUNCORE, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
                            CTimeCycle::GetSunCoreBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 27.335f,
                            999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, 0, LOSCHECK_OFF, TRAIL_OFF, 0.0f, false,
                            1.5f, false, 15.0f, false, false);
 
             if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > 0.0f && !CGame::currArea)
             {
-                RegisterCorona(2, NULL, CTimeCycle::GetSunCoronaRed(), CTimeCycle::GetSunCoronaGreen(),
+                RegisterCorona(CORONA_ID_SUN, NULL, CTimeCycle::GetSunCoronaRed(), CTimeCycle::GetSunCoronaGreen(),
                                CTimeCycle::GetSunCoronaBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 60.0f,
                                999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_SUN, 0, LOSCHECK_ON, TRAIL_OFF, 0.0f, false,
                                1.5f, false, 15.0f, false, false);

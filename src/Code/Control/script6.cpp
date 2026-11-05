@@ -5,6 +5,7 @@
 #include "remote.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/RadioStations.h"
 #include "../Core/Camera.h"
 #include "../Core/Debug.h"
 #include "../Core/Game.h"
@@ -385,8 +386,10 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand)
         CollectParameters(1);
         if (ScriptParams[0] != -1)
         {
-            if (ScriptParams[0] == 11)
-                ScriptParams[0] = 12;
+            // the script's channels are eRadioStations less one (no police band): the user track player becomes
+            // radio off (spelling ours: the DWARF only says the unit names an eRadioStations value)
+            if (ScriptParams[0] == RS_MP3 - 1)
+                ScriptParams[0] = RS_OFF - 1;
             AudioEngine.RetuneRadio(ScriptParams[0] + 1);
         }
         return 0;
@@ -454,7 +457,7 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand)
         return 0;
     case 1068:
         CollectParameters(1);
-        CStats::SetStatValue(148, ScriptParams[0]);
+        CStats::SetStatValue(TOTAL_MISSIONS, ScriptParams[0]);
         return 0;
     case 1069:
         CollectParameters(1);
@@ -893,7 +896,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         PedType = (ePedType)ScriptParams[1];
-        const int N = 16;
+        const int N = CEntityScanner::MAX_NUM_ENTITIES;
         CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
         LatestCmpFlagResult = FALSE;
         for (loop = 0; loop < N; loop++)
@@ -976,9 +979,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         vecFirst = CVector(NewX, NewY, NewZ);
 
         bPickupFound = FALSE;
-        for (PickupIndex = 0; PickupIndex < 620; PickupIndex++)
+        for (PickupIndex = 0; PickupIndex < NUMPICKUPS; PickupIndex++)
         {
-            if (CPickups::aPickUps[PickupIndex].Type != 0)
+            if (CPickups::aPickUps[PickupIndex].Type != PICKUP_NONE)
             {
                 vecDiff = CPickups::aPickUps[PickupIndex].GetCoors() - vecFirst;
                 if (vecDiff.Magnitude() < 0.5f)
@@ -1045,7 +1048,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
                 LatestCmpFlagResult = FALSE;
                 for (loop = 0; loop < 2; loop++)
                 {
-                    if (((CBike *)pVehicle)->m_nWheelStatus[loop] == 1)
+                    if (((CBike *)pVehicle)->m_nWheelStatus[loop] == DT_WHEEL_BURST)
                         LatestCmpFlagResult = TRUE;
                 }
             }
@@ -1055,7 +1058,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
                     ScriptParams[1] = 0;
                 else if (ScriptParams[1] == 3)
                     ScriptParams[1] = 1;
-                LatestCmpFlagResult = ((CBike *)pVehicle)->m_nWheelStatus[ScriptParams[1]] == 1;
+                LatestCmpFlagResult = ((CBike *)pVehicle)->m_nWheelStatus[ScriptParams[1]] == DT_WHEEL_BURST;
             }
         }
         else
@@ -1065,12 +1068,13 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
                 LatestCmpFlagResult = FALSE;
                 for (loop = 0; loop < 4; loop++)
                 {
-                    if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(loop) == 1)
+                    if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(loop) == DT_WHEEL_BURST)
                         LatestCmpFlagResult = TRUE;
                 }
             }
             else
-                LatestCmpFlagResult = ((CAutomobile *)pVehicle)->Damage.GetWheelStatus(ScriptParams[1]) == 1;
+                LatestCmpFlagResult =
+                    ((CAutomobile *)pVehicle)->Damage.GetWheelStatus(ScriptParams[1]) == DT_WHEEL_BURST;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
@@ -1093,7 +1097,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         ((CAutomobile *)pVehicle)->TellHeliToGoToCoors(NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
         return 0;
     case 1187:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         CollectParameters(1);
         if (*pGlobalVar == ScriptParams[0])
             LatestCmpFlagResult = TRUE;
@@ -1102,7 +1106,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1188:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         CollectParameters(1);
         if (*pLocalVar == ScriptParams[0])
             LatestCmpFlagResult = TRUE;
@@ -1131,8 +1135,8 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         }
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_REVENUE, 16, ScriptParams[3],
-                                                   ScriptParams[4], false, NULL);
+        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_REVENUE, PICKUP_ASSET_REVENUE,
+                                                   ScriptParams[3], ScriptParams[4], false, NULL);
         StoreParameters(1);
         return 0;
     case 1191:
@@ -1177,12 +1181,12 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1198:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         CollectParameters(1);
         *pGlobalVar = ScriptParams[0];
         return 0;
     case 1199:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         CollectParameters(1);
         *pLocalVar = ScriptParams[0];
         return 0;

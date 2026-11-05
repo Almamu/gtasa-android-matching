@@ -4,12 +4,13 @@
 #include "../Maths/Maths.h"
 
 Int32 CWindModifiers::Number;
-CWindModifier CWindModifiers::Array[16];
+CWindModifier CWindModifiers::Array[NUM_WINDMODIFIERS];
 
 void CWindModifiers::RegisterOne(CVector Coors, Int32 Type, float Multiplier)
 {
-    if (Number < 16)
+    if (Number < NUM_WINDMODIFIERS)
     {
+        // only those near the camera matter
         if ((Coors - TheCamera.GetPosition()).Magnitude() < 200.0f)
         {
             Array[Number].Coors = Coors;
@@ -31,7 +32,7 @@ bool CWindModifiers::FindWindModifier(CVector Coors, float *pX, float *pY)
 
     for (C = 0; C < Number; C++)
     {
-        if (Array[C].Type == 1)
+        if (Array[C].Type == WINDMODIFIER_HELI)
         {
             HeightDist = ABS(Coors.z + 15.0f - Array[C].Coors.z);
 
@@ -57,6 +58,7 @@ bool CWindModifiers::FindWindModifier(CVector Coors, float *pX, float *pY)
 
                     Mult = HeightFactor * 0.2f * Factor;
 
+                    // pushed away from the source (the last one in range wins)
                     dX = Diff.x * Mult / Dist;
                     dY = Diff.y * Mult / Dist;
 

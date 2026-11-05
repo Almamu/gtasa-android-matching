@@ -4,6 +4,7 @@
 #include "TaskBasic.h"
 #include "TaskCar.h"
 #include "TaskManager.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
 #include "../Event/EventGroup.h"
@@ -136,7 +137,7 @@ CTask *CTaskComplexFleePoint::ControlSubTask(CPed *pPed)
         m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL)
     {
         if (m_bScream)
-            pPed->Say(347, 0, 0.1f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_PANIC, 0, 0.1f, false, false, false);
         if (m_bNewFleePoint)
         {
             m_bNewFleePoint = false;
@@ -243,7 +244,8 @@ CTask *CTaskComplexFleeEntity::CreateFirstSubTask(CPed *pPed)
     if (!g_ikChainMan.IsLooking(pPed))
     {
         if (m_pFleeEntity->GetIsTypePed())
-            g_ikChainMan.LookAt("TaskFleeEntity", pPed, m_pFleeEntity, 3000, 5, NULL, true, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("TaskFleeEntity", pPed, m_pFleeEntity, 3000, BONETAG_HEAD, NULL, true, 0.25f, 500, 3,
+                                false);
         else
             g_ikChainMan.LookAt("TaskFleeEntity", pPed, m_pFleeEntity, 3000, -1, NULL, true, 0.25f, 500, 3, false);
     }
@@ -381,7 +383,7 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed)
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER)
     {
         if (m_bScream)
-            pPed->Say(347, 0, 0.1f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_PANIC, 0, 0.1f, false, false, false);
         CTaskComplexWander *pTaskWander = (CTaskComplexWander *)m_pSubTask;
         pTaskWander->SetMoveState(m_iMoveState);
         if (m_bNewFleePoint)
@@ -520,8 +522,8 @@ CTask *CTaskComplexSmartFleeEntity::CreateFirstSubTask(CPed *pPed)
         if (!pPed->m_nPedFlags.bInVehicle && !g_ikChainMan.IsLooking(pPed))
         {
             if (m_pFleeEntity->GetIsTypePed())
-                g_ikChainMan.LookAt("TaskSmartFleeEntity", pPed, m_pFleeEntity, 3000, 5, NULL, true, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("TaskSmartFleeEntity", pPed, m_pFleeEntity, 3000, BONETAG_HEAD, NULL, true, 0.25f,
+                                    500, 3, false);
             else
                 g_ikChainMan.LookAt("TaskSmartFleeEntity", pPed, m_pFleeEntity, 3000, -1, NULL, true, 0.25f, 500, 3,
                                     false);

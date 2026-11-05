@@ -226,7 +226,7 @@ void emu_glLightfv(GLenum lightId, GLenum pname, const GLfloat *params)
     {
         light.SetDirty(true);
         if (light.GetType() != oldType)
-            curEmulatorStateFlags |= 0x10000000;
+            curEmulatorStateFlags |= EMUFLAG_LIGHTSCHANGED;
     }
 }
 
@@ -274,9 +274,9 @@ void emu_glMaterialfv(GLenum face, GLenum pname, const GLfloat *params)
 void emu_LightingSetBackLight(GLboolean with)
 {
     if (with && GetMobileEffectSetting() == 3)
-        curShaderStateFlags |= 0x1000;
+        curShaderStateFlags |= SHADERFLAG_BACKLIGHT;
     else
-        curShaderStateFlags &= ~0x1000;
+        curShaderStateFlags &= ~SHADERFLAG_BACKLIGHT;
 }
 
 int alphaStack = 0;
@@ -291,12 +291,12 @@ void emu_DisableAlphaModulate()
 {
     alphaStack--;
     if (alphaStack <= 0)
-        curShaderStateFlags &= ~0x4;
+        curShaderStateFlags &= ~SHADERFLAG_ALPHAMODULATE;
 }
 
 void emu_EnableAlphaModulate(float modValue)
 {
     curAlphaModulate = modValue;
-    curShaderStateFlags |= 0x4;
+    curShaderStateFlags |= SHADERFLAG_ALPHAMODULATE;
     alphaStack++;
 }

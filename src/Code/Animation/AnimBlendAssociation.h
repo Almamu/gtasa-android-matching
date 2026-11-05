@@ -20,7 +20,7 @@ enum AnimBlendCallbackType
 
 typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 
-// m_bitsFlag bits: not in the DWARF (macros); the names are descriptive
+// m_bitsFlag bits: names of our own from before the DWARF's ABA_FLAG_* enum (below) was found
 #define ASSOC_RUNNING 0x1
 #define ASSOC_REPEAT 0x2
 #define ASSOC_DELETEFADEDOUT 0x4
@@ -29,10 +29,39 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 // isn't scaled by the caller's partial scale (CAnimBlendNode)
 #define ASSOC_PARTIAL 0x10
 #define ASSOC_MOVEMENT 0x20
+// names ours, not the original's (unconfirmed), from the velocity extraction in AnimBlendUpdate.cpp: the animation's
+// translation moves the clump (goes to the extracted velocity) instead of its root frame; the sideways (x) part too;
+// a partial animation whose blend amount takes no weight from the others; translation ignored altogether
+#define ASSOC_HAS_TRANSLATION 0x40
+#define ASSOC_HAS_X_TRANSLATION 0x80
 // a player idle animation (CTaskSimplePlayerOnFoot::PlayIdleAnimations); the name is ours
 #define ASSOC_IDLE 0x200
+#define ASSOC_PARTIAL_NO_BLEND_WEIGHT 0x400
+#define ASSOC_IGNORE_TRANSLATION 0x2000
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
 #define ASSOC_FACIAL 0x8000
+
+// the same bits as the DWARF names them: an anonymous enum (AnimBlendAssociation.h:49). The ASSOC_* macros above
+// came first; the units that use them haven't been moved to these names yet
+enum
+{
+    ABA_FLAG_ISPLAYING = 0x1,
+    ABA_FLAG_ISLOOPED = 0x2,
+    ABA_FLAG_ISBLENDAUTOREMOVE = 0x4,
+    ABA_FLAG_ISFINISHAUTOREMOVE = 0x8,
+    ABA_FLAG_ISPARTIAL = 0x10,
+    ABA_FLAG_ISSYNCRONISED = 0x20,
+    ABA_FLAG_CANEXTRACTVELOCITY = 0x40,
+    ABA_FLAG_CANEXTRACTXVELOCITY = 0x80,
+    ABA_FLAG_USER1 = 0x100,
+    ABA_FLAG_USER2 = 0x200,
+    ABA_FLAG_USER3 = 0x400,
+    ABA_FLAG_USER4 = 0x800,
+    ABA_FLAG_USER5 = 0x1000,
+    ABA_FLAG_IGNORE_ROOT_TRANSLATION = 0x2000,
+    ABA_FLAG_REFERENCE_BLOCK = 0x4000,
+    ABA_FLAG_FACIAL = 0x8000,
+};
 
 class CAnimBlendStaticAssociation
 {

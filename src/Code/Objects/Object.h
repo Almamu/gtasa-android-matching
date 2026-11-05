@@ -19,15 +19,30 @@ class CPhysical;
 class CPtrNodeDoubleLink;
 class CVector;
 
-// ObjectCreatedBy values: not in the DWARF (defines?); TEMP_OBJECT from the code (CPools::MakeSureSlotInObjectPoolIsEmpty),
-// the names are the PC game's
-#define GAME_OBJECT 1
-#define MISSION_OBJECT 2
-#define TEMP_OBJECT 3
-// from CEntity::UpdateAnim (cutscene objects animate on the unclipped time step); the name is unconfirmed
-#define CUTSCENE_OBJECT 4
-// from CHandObject's constructor; the name is unconfirmed
-#define HAND_OBJECT 5
+// ObjectCreatedBy values: the DWARF's anonymous enum of Object.h (line 36). RANDOM_OBJECT is CObject's default,
+// GAME_OBJECT what game code makes (hand objects, projectiles, procedural objects), MISSION_BRAIN_OBJECT what the
+// script commands make for streamed scripts and brains (script.cpp, script3.cpp)
+enum
+{
+    UNUSED_OBJECT,
+    RANDOM_OBJECT,
+    MISSION_OBJECT,
+    TEMP_OBJECT,
+    CUTSCENE_OBJECT,
+    GAME_OBJECT,
+    MISSION_BRAIN_OBJECT
+};
+
+// m_nCollisionDamageEffect values: an anonymous enum in the DWARF (Object.h:42)
+enum
+{
+    D_EFFECT_NONE = 0,
+    D_EFFECT_CHANGE_MODEL = 1,
+    D_EFFECT_SMASH_COMPLETELY = 20,
+    D_EFFECT_CHANGE_THEN_SMASH = 21,
+    D_EFFECT_BREAKABLE = 200,
+    D_EFFECT_BREAKABLE_REMOVE = 202,
+};
 
 // arm64 lays CObject's own members out with 4-byte alignment (its DWARF: m_pObjectInfo at 0x1c4, m_pFire at 0x1cc,
 // 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving

@@ -54,6 +54,10 @@ it using `tools/cc.sh`'s flags, plus any `-mllvm` options:
 `--arch arm64` (or `GTASA_ARCH=arm64`) compiles for arm64, with `tools/cc.sh`'s arm64 flags. Measured (2026-11-05, every
 unit of both builds): 711/711 objects equal `clang.exe`'s without their debug info, on each architecture.
 
+The same build has LLVM's `opt` and `llc` (`build/clang-r15c-build/bin`): `tools/cc.sh --arch arm64 --ir` compiles IR
+with them, as `clang -x ir` drops `-ffp-contract=fast` ([decompiling.md §5](decompiling.md#5-working-from-the-ir)).
+A build made before they were added gets them (and the AArch64 target) by running `tools/build-debug-clang.sh` again.
+
 **Measured** (2026-10-31, 668 objects: every unit in `build/units.mk`, 48 newer `src/`/`wip/` sources, zlib with
 `--lib`): with `msqsort.so` preloaded (an MSVC-CRT-style `qsort`, `experiments/host-qsort/`, the wrapper's
 default) its code (allocated sections and relocations) and `.debug_loc` equal `clang.exe`'s on **668/668**. Without

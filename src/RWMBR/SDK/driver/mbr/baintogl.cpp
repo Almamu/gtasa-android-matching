@@ -196,7 +196,7 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in)
         emu_glFrustum(-x + xoffset, x + xoffset, -y + yoffset, y + yoffset, nearClip, farClip);
     }
 
-    emu_glMatrixMode(0x1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glLoadIdentity();
 
     right = &matrix->right;
@@ -360,6 +360,7 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
         rasterParent = rasterParent->parent;
     }
 
+    // RwRasterLock passes the mip level in the lock mode's second byte
     mipLevel = (RwUInt8)((accessMode & 0xFF00) >> 8);
 
     switch (raster->cType & rwRASTERTYPEMASK)
@@ -516,7 +517,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
             emu_glLoadIdentity();
             emu_glOrtho(0.0, (GLdouble)rasterParent->width, 0.0, (GLdouble)rasterParent->height, -1.0, 1.0);
 
-            emu_glMatrixMode(0x1703);
+            emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
             emu_glLoadIdentity();
 
             emu_glMatrixMode(GL_MODELVIEW);
@@ -614,7 +615,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                             {
                                 for (int x = 0; x < nextWidth; x++)
                                 {
-                                    const int srcPixel = (y * lastWidth * 3 + x * 3) * 2;
+                                    const int srcPixel = ((y * 2) * lastWidth + x * 2) * 3;
                                     RwUInt32 newColor;
 
                                     newColor = ((data[srcPixel + 0] + data[srcPixel + 3] + data[srcPixel + stride + 0] +
@@ -629,12 +630,9 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                                                  2)
                                                 << 16);
 
-                                    // FAKEMATCH: the columns (913:38, 914:42, 915:42) say all three indices are
-                                    // spelled alike, but only this mix gives both builds: all (y * nextWidth + x) * 3
-                                    // fails armv7 (a 64-bit store stride), all of this first form fails arm64
-                                    data[y * nextWidth * 3 + x * 3] = (RwUInt8)(newColor);
-                                    data[(y * nextWidth + x) * 3 + 1] = (RwUInt8)(newColor >> 8);
-                                    data[(y * nextWidth + x) * 3 + 2] = (RwUInt8)(newColor >> 16);
+                                    data[(y * nextWidth + x) * 3] = newColor & 0xFF;
+                                    data[(y * nextWidth + x) * 3 + 1] = (newColor & 0xFF00) >> 8;
+                                    data[(y * nextWidth + x) * 3 + 2] = (newColor & 0xFF0000) >> 16;
                                 }
                             }
                         }
@@ -643,7 +641,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                     }
                 }
 
-                if ((raster->cpPixels != NULL) && !(raster->privateFlags & 0x100))
+                if ((raster->cpPixels != NULL) && !(raster->privateFlags & rwRASTERMAINTAINCPU))
                 {
                     RwDriverFree(raster->cpPixels);
                     raster->cpPixels = NULL;
@@ -689,7 +687,7 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
     RwInt32 format = flags & rwRASTERFORMATMASK;
 
     raster->cType = (RwUInt8)(flags & rwRASTERTYPEMASK);
-    raster->cFlags = (RwUInt8)(flags & 0xF8);
+    raster->cFlags = (RwUInt8)(flags & ~rwRASTERTYPEMASK);
 
     switch (raster->cType)
     {
@@ -900,7 +898,7 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags)
 
     if (keepingCPU)
     {
-        raster->privateFlags |= 0x100;
+        raster->privateFlags |= rwRASTERMAINTAINCPU;
     }
 
     return TRUE;

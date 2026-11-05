@@ -849,7 +849,7 @@ void CPedIntelligence::Save()
 {
     int saveTasks = 0;
     CTaskManager *taskMan = &m_taskManager;
-    for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+    for (int i = 0; i < TASK_PRIORITY_MAX; i++)
     {
         CTask *task = taskMan->GetTask(i);
         if (task)
@@ -861,7 +861,7 @@ void CPedIntelligence::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&saveTasks, sizeof(saveTasks));
     if (saveTasks)
     {
-        for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+        for (int i = 0; i < TASK_PRIORITY_MAX; i++)
         {
             CTask *task = taskMan->GetTask(i);
             if (task == NULL)
@@ -916,7 +916,7 @@ void CPedIntelligence::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&saveTasks, sizeof(saveTasks));
     if (saveTasks)
     {
-        for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+        for (int i = 0; i < TASK_PRIORITY_MAX; i++)
         {
             if (UseDataFence)
                 ReadDataFence();
@@ -928,9 +928,9 @@ void CPedIntelligence::Load()
                 int IndexNo = CPools::GetPedRef(loadingPed);
                 if (task)
                 {
-                    if (i == TASK_PRIMARY_PRIMARY)
+                    if (i == TASK_PRIORITY_PRIMARY)
                         AddTaskPrimary(task, false);
-                    else if (i == TASK_PRIMARY_DEFAULT)
+                    else if (i == TASK_PRIORITY_DEFAULT)
                         AddTaskDefault(task, false);
                 }
             }
@@ -3089,9 +3089,9 @@ void CAudioEngine::Load()
         tMissionSlotSettings mission_settings;
         CGenericGameStorage::LoadDataFromWorkBuffer(&mission_settings, sizeof(tMissionSlotSettings));
         tMissionSlotSettings *mset = AudioEngine.m_ScriptAudioEntity.GetMissionSettings(i);
-        // FAKEMATCH (#1955): arm64 copies all 48 bytes, tail padding included; an assignment copies only the 44 bytes of data,
-        // as the struct (CVector has a user-provided constructor) isn't POD. Either the original copied it this way or
-        // its tMissionSlotSettings/CVector was POD (armv7 can't tell: no tail padding there)
+        // A memcpy, not an assignment: arm64 copies all 48 bytes, tail padding included, and the original's own struct
+        // assignments with a CVector member copy only the data (CGrassRenderer::AddTriPlant's `*pDstPlant = *pSrcPlant`
+        // copies 100 of PPTriPlant's 104 bytes on arm64), so its CVector wasn't POD either (armv7 has no tail padding here)
         memcpy(mset, &mission_settings, sizeof(tMissionSlotSettings));
     }
 }

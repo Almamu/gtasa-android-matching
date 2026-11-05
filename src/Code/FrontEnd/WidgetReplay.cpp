@@ -7,7 +7,8 @@
 bool isRecording;
 
 CWidgetReplay::CWidgetReplay(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 0x402, HID_MAPPING_REPLAY)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_PRESERVE_ASPECT | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+              HID_MAPPING_REPLAY)
 {
     m_Color = CRGBA(255, 0, 0, 0);
     m_fExtraPaddingScale = 4.0f;

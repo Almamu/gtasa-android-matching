@@ -7,6 +7,9 @@
 // defined elsewhere in the game (no header of theirs is known)
 extern uint8 PC_Scratch[];
 
+// the largest block the small heap takes (name ours, not the original's (unconfirmed))
+#define SMALL_HEAP_MAX_ALLOC 2048
+
 static CMemoryHeap gMainHeap;
 static CMemoryHeap gSmallHeap;
 static CMemoryHeap gScratchPadHeap;
@@ -39,7 +42,7 @@ void *CMemoryMgr::InternalMalloc(size_t size)
 {
     void *pMem;
 
-    if (size <= 2048)
+    if (size <= SMALL_HEAP_MAX_ALLOC)
     {
         pMem = gSmallHeap.Malloc(size);
         if (pMem)
@@ -60,7 +63,7 @@ void *CMemoryMgr::InternalRealloc(void *pMem, size_t size)
 
     if (InHeap(pMem, gSmallHeap))
     {
-        if (size <= 2048)
+        if (size <= SMALL_HEAP_MAX_ALLOC)
         {
             return gSmallHeap.Realloc(pMem, size);
         }
@@ -77,7 +80,7 @@ void *CMemoryMgr::InternalRealloc(void *pMem, size_t size)
     }
     else
     {
-        if (size > 2048)
+        if (size > SMALL_HEAP_MAX_ALLOC)
         {
             return gMainHeap.Realloc(pMem, size);
         }

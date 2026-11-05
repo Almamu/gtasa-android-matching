@@ -186,13 +186,13 @@ bool8 InteriorManager_c::AreAnimsLoaded(int32 groupType)
 
     switch (groupType)
     {
-    case 0:
+    case INTGROUP_HOUSE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
         break;
-    case 1:
+    case INTGROUP_SHOP:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
         break;
-    case 2:
+    case INTGROUP_OFFICE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
         break;
     }

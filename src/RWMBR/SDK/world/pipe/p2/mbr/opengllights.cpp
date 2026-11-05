@@ -24,7 +24,7 @@ static RwUInt32 openglLightsMaxLights;
 
 static RwBool openglUseAmbientLight;
 
-RwUInt32 openglLightApplied[8];
+RwUInt32 openglLightApplied[rpOPENGLMAXLIGHTS];
 
 RwRGBAReal openglAmbientLight;
 
@@ -45,9 +45,10 @@ static void *openglLightCopy(void *dstObject, const void *srcObject, RwInt32 off
 static void *openglLightDestructor(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
 static void openglApplyDirectionalLight(const RpLight *light, const RwUInt32 lightIdx);
 
+// The first free light after the main light's, or -1 if all are in use
 int GetNextLightApplied()
 {
-    for (int i = 1; i < 8; i++)
+    for (int i = 1; i < rpOPENGLMAXLIGHTS; i++)
     {
         if (!openglLightApplied[i])
         {
@@ -78,7 +79,7 @@ RwBool _rpOpenGLLightPluginAttach()
 
 RwBool _rwOpenGLLightsOpen()
 {
-    openglLightsMaxLights = 8;
+    openglLightsMaxLights = rpOPENGLMAXLIGHTS;
     _rwOpenGLOpaqueBlack[0] = 0.0f;
     _rwOpenGLOpaqueBlack[1] = 0.0f;
     _rwOpenGLOpaqueBlack[2] = 0.0f;
@@ -259,7 +260,7 @@ RwBool _rwOpenGLLightsGlobalLightsEnable(const RpLightFlag lightFlags)
         curDirLight = rwLLLinkGetNext(curDirLight);
     }
 
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < rpOPENGLMAXLIGHTS; i++)
     {
         if (!openglLightApplied[i] && openglLightStatus[i])
         {

@@ -39,7 +39,7 @@ void CColStore::Initialise()
 
     gCheckCollisionPosn = false;
     if (ms_pColPool == NULL)
-        ms_pColPool = new CPool<ColDef, ColDef>(255, "CollisionFiles");
+        ms_pColPool = new CPool<ColDef, ColDef>(NUM_COL_SLOTS, "CollisionFiles");
 
     AddColSlot("generic");
 
@@ -48,7 +48,7 @@ void CColStore::Initialise()
 
 void CColStore::Shutdown()
 {
-    for (int32 i = 0; i < 255; i++)
+    for (int32 i = 0; i < NUM_COL_SLOTS; i++)
     {
         if (IsValidSlot(i))
             RemoveColSlot(i);
@@ -301,7 +301,7 @@ void CColStore::LoadCollision(CVector posn, bool bLoadScene)
         }
     }
 
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         if (IsValidSlot(i))
         {
@@ -339,7 +339,7 @@ void CColStore::EnsureCollisionIsInMemory(const CVector &posn)
 
     SetCollisionRequired(posn, -1);
 
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         ColDef *pColDef = ms_pColPool->GetSlot(i);
 
@@ -363,7 +363,7 @@ void CColStore::RequestCollision(const CVector &posn, int32 areaCode)
 {
     SetCollisionRequired(posn, areaCode);
 
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         ColDef *pColDef = ms_pColPool->GetSlot(i);
 
@@ -380,7 +380,7 @@ bool CColStore::HasCollisionLoaded(const CVector &posn, int32 areaCode)
 {
     SetCollisionRequired(posn, areaCode);
 
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         ColDef *pColDef = ms_pColPool->GetSlot(i);
 
@@ -389,7 +389,7 @@ bool CColStore::HasCollisionLoaded(const CVector &posn, int32 areaCode)
             pColDef->required = false;
             if (pColDef->bb.DoesIntersect(CVector2D(posn), -110.0f) && !pColDef->loaded)
             {
-                for (; i < 255; i++)
+                for (; i < NUM_COL_SLOTS; i++)
                 {
                     pColDef = ms_pColPool->GetSlot(i);
                     if (pColDef)
@@ -405,7 +405,7 @@ bool CColStore::HasCollisionLoaded(const CVector &posn, int32 areaCode)
 
 void CColStore::RemoveAllCollision()
 {
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         if (IsValidSlot(i))
         {
@@ -425,7 +425,7 @@ void CColStore::LoadAllBoundingBoxes()
 
 void CColStore::LoadAllCollision()
 {
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         if (IsValidSlot(i))
         {
@@ -438,7 +438,7 @@ void CColStore::LoadAllCollision()
 
 void CColStore::BoundingBoxesPostProcess()
 {
-    for (int32 i = 1; i < 255; i++)
+    for (int32 i = 1; i < NUM_COL_SLOTS; i++)
     {
         if (IsValidSlot(i))
         {

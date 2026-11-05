@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char *aPedTypeNames[32] = {
+char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE] = {
     "PLAYER1",  "PLAYER2",  "PLAYER_NETWORK", "PLAYER_UNUSED", "CIVMALE",  "CIVFEMALE", "COP",        "GANG1",
     "GANG2",    "GANG3",    "GANG4",          "GANG5",         "GANG6",    "GANG7",     "GANG8",      "GANG9",
     "GANG10",   "DEALER",   "MEDIC",          "FIREMAN",       "CRIMINAL", "BUM",       "PROSTITUTE", "SPECIAL",
@@ -17,9 +17,9 @@ CPedStats *CPedStats::ms_apPedStats;
 
 void CPedType::Initialise()
 {
-    ms_apPedTypes = new CPedType[32];
+    ms_apPedTypes = new CPedType[PEDTYPE_LAST_PEDTYPE];
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < PEDTYPE_LAST_PEDTYPE; i++)
         ms_apPedTypes[i].m_acquaintances.Initialise();
 
     LoadPedData();
@@ -95,7 +95,7 @@ void CPedType::LoadPedData()
 
 ePedType CPedType::FindPedType(char *pString)
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < PEDTYPE_LAST_PEDTYPE; i++)
     {
         if (!strcmp(pString, aPedTypeNames[i]))
             return (ePedType)i;
@@ -112,7 +112,7 @@ ePedType CPedType::FindPedType(char *pString)
 uint32 CPedType::GetPedFlag(int32 nPedType)
 {
     uint32 flag = 0;
-    if (nPedType < 32)
+    if (nPedType < PEDTYPE_LAST_PEDTYPE)
         flag = 1 << nPedType;
     return flag;
 }
@@ -171,7 +171,7 @@ void CAcquaintance::SetAsAcquaintance(int32 AcquaintanceType, uint32 Acquaintanc
     {
         m_nAcquaintances[AcquaintanceType] |= AcquaintancePedTypeFlag;
 
-        for (int32 i = 0; i < 5; i++)
+        for (int32 i = 0; i < MAX_NUM_ACQUAINTANCE_TYPES; i++)
         {
             if (i != AcquaintanceType)
                 ClearAsAcquaintance(i, AcquaintancePedTypeFlag);

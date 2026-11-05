@@ -115,13 +115,13 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
 
     if (GetModelIndex() == 570)
     {
-        Door[2].Init(1.25f, 0.25f, 4, 2, 16);
-        Door[3].Init(1.25f, 0.25f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(1.25f, 0.25f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(1.25f, 0.25f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
     else
     {
-        Door[2].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
-        Door[3].Init(PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
 
     m_nTrainFlags.bDoorsReady = true;

@@ -6,15 +6,19 @@
 #include "../../RWMBR/SDK/driver/mbr/drvmodel.h"
 #include "../../RWMBR/SDK/src/pipe/p2/mbr/pip2model.h"
 
+// The shared immediate-mode buffers' sizes. Names ours, not the original's (unconfirmed)
+#define TEMPBUFFERVERTSIZE 2048
+#define TEMPBUFFERINDEXSIZE 4096
+
 typedef struct
 {
-    RwIm3DVertex m_3d[2048];
-    RwIm2DVertex m_2d[2048];
+    RwIm3DVertex m_3d[TEMPBUFFERVERTSIZE];
+    RwIm2DVertex m_2d[TEMPBUFFERVERTSIZE];
 } VertexBuffer;
 
 // defined in Sprite.cpp
 extern VertexBuffer TempVertexBuffer;
-extern RwImVertexIndex TempBufferRenderIndexList[4096];
+extern RwImVertexIndex TempBufferRenderIndexList[TEMPBUFFERINDEXSIZE];
 extern Int32 TempBufferIndicesStored;
 extern Int32 TempBufferVerticesStored;
 

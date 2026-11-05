@@ -17,7 +17,7 @@
 CWidgetHelpText *CWidgetHelpText::m_pInstance;
 
 CWidgetHelpText::CWidgetHelpText(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
     m_pInstance = this;
 
@@ -39,6 +39,8 @@ CWidgetHelpText::~CWidgetHelpText()
     m_pInstance = NULL;
 }
 
+// Queue a message (up to 10; a full queue drops it, and so does a plain message already queued). An "infinite" one
+// shows for 9 seconds instead of 5, or until ConditionSatisfied cuts it to 5 by its condition flag
 void CWidgetHelpText::AddMessageToQueue(GxtChar *pMessage, bool bInfinite, UInt16 nStatID, float fStatRate,
                                         float fStatMaxValue, unsigned int nConditionFlag)
 {
@@ -92,6 +94,10 @@ bool CWidgetHelpText::UseTopStyle()
     return false;
 }
 
+// Both styles run the same state machine: IDLE until a message is queued, ANIMATING_IN (text and backdrop fade in),
+// WAITING for its display period (a tap ends it early), then ANIMATING_OUT back to IDLE, or, when another message
+// waits, TRANSITION_OUT and TRANSITION_IN to fade the text alone across to it. The top style also slides the backdrop
+// to the text's height
 void CWidgetHelpText::ProcessMidScreenStyle()
 {
     float fPadding = m_RectScreen.Width() * 0.025f;
@@ -387,6 +393,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     else
         CFont::PrintString(fX, fY, TheText.Get(gString));
 
+    // stat 336 is shown from the player's group (its members but the leader) rather than from the stats
     float fStatValue;
     if (m_messages[0].m_nStatID == 336)
         fStatValue = CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup]
@@ -409,6 +416,8 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     float fBarChartWidth = CMaths::Min(RsGlobal.screenWidth / 640.0f * 75.0f,
                                        m_RectScreen.right - fBarChartX + RsGlobal.screenWidth / 640.0f * -14.0f);
 
+    // a message that is just "+" (a stat going up) draws the bar's change in HUD_COLOUR_GREEN, anything else in
+    // HUD_COLOUR_RED: the bool is the colour's index
     AsciiToGxtChar("+", gGxtString);
     bool bPlusSign = CMessages::GxtStringCompare(gGxtString, m_messages[0].m_GxtString, 400);
 
@@ -467,6 +476,8 @@ void CWidgetHelpText::ConditionSatisfiedInstance(unsigned int nConditionFlag)
     }
 }
 
+// Drop the queued messages; the one on screen goes too on a hard reset (or if there is none), else it's cut short to
+// fade out within an eighth of a second
 void CWidgetHelpText::ClearQueue(bool bHardReset)
 {
     for (int ndx = 1; ndx < 10; ndx++)
