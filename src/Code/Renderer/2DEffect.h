@@ -239,8 +239,19 @@ public:
 class CEffectUserList
 {
 public:
-    int m_userTypes[4];
-    int m_userTypesByPedType[4];
+    // the DWARF's anonymous enums (2DEffect.h:540 and 545)
+    enum
+    {
+        MAX_NUM_USER_TYPES = 4,
+    };
+    // m_userTypes' special values (else a model index)
+    enum
+    {
+        EMPTY_SLOT = -1,
+        SLOT_IS_PEDTYPE = -2,  // m_userTypesByPedType has the ped type
+    };
+    int m_userTypes[MAX_NUM_USER_TYPES];
+    int m_userTypesByPedType[MAX_NUM_USER_TYPES];
     bool m_bUseList;
     CEffectUserList() { Flush(); }
     ~CEffectUserList() {}
@@ -249,7 +260,7 @@ public:
     {
         if (!m_bUseList)
             return true;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
         {
             if (m_userTypes[i] == iModelIndex)
                 return true;
@@ -259,11 +270,11 @@ public:
     void AddUserByType(int iPedTypeID)
     {
         m_bUseList = true;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
         {
-            if (m_userTypes[i] == -1)
+            if (m_userTypes[i] == EMPTY_SLOT)
             {
-                m_userTypes[i] = -2;
+                m_userTypes[i] = SLOT_IS_PEDTYPE;
                 m_userTypesByPedType[i] = iPedTypeID;
                 return;
             }
@@ -271,9 +282,9 @@ public:
     }
     bool IsUserType(int iPedType)
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
         {
-            if (m_userTypes[i] == -2 && m_userTypesByPedType[i] == iPedType)
+            if (m_userTypes[i] == SLOT_IS_PEDTYPE && m_userTypesByPedType[i] == iPedType)
                 return true;
         }
         return false;
@@ -300,8 +311,13 @@ public:
 class CScriptedEffectPairs
 {
 public:
+    // the DWARF's anonymous enum (2DEffect.h:730)
+    enum
+    {
+        MAX_NUM_EFFECT_PAIRS = 4,
+    };
     int m_iNoOfPairs;
-    CScriptedEffectPair m_pairs[4];
+    CScriptedEffectPair m_pairs[MAX_NUM_EFFECT_PAIRS];
     CScriptedEffectPairs();
     ~CScriptedEffectPairs();
     void AddPair(const CScriptedEffectPair &a);
@@ -311,6 +327,11 @@ public:
 class CScripted2dEffects
 {
 public:
+    // the DWARF's anonymous enum (2dEffect.h:764)
+    enum
+    {
+        MAX_NUM_SCRIPTED_EFFECTS = 64,
+    };
     static bool ms_activated[64];
     static UInt16 ScriptReferenceIndex[64];
     static int ms_effectSequenceTaskIDs[64];

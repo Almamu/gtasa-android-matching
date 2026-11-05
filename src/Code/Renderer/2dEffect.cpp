@@ -10,20 +10,20 @@
 
 RwInt32 g2dEffectPluginOffset;
 
-bool CScripted2dEffects::ms_activated[64];
-UInt16 CScripted2dEffects::ScriptReferenceIndex[64];
-int CScripted2dEffects::ms_effectSequenceTaskIDs[64];
-CEffectUserList CScripted2dEffects::ms_userLists[64];
-C2dEffect CScripted2dEffects::ms_effects[64];
-CScriptedEffectPairs CScripted2dEffects::ms_effectPairs[64];
-bool CScripted2dEffects::ms_useAgainFlags[64];
-float CScripted2dEffects::ms_radii[64];
+bool CScripted2dEffects::ms_activated[MAX_NUM_SCRIPTED_EFFECTS];
+UInt16 CScripted2dEffects::ScriptReferenceIndex[MAX_NUM_SCRIPTED_EFFECTS];
+int CScripted2dEffects::ms_effectSequenceTaskIDs[MAX_NUM_SCRIPTED_EFFECTS];
+CEffectUserList CScripted2dEffects::ms_userLists[MAX_NUM_SCRIPTED_EFFECTS];
+C2dEffect CScripted2dEffects::ms_effects[MAX_NUM_SCRIPTED_EFFECTS];
+CScriptedEffectPairs CScripted2dEffects::ms_effectPairs[MAX_NUM_SCRIPTED_EFFECTS];
+bool CScripted2dEffects::ms_useAgainFlags[MAX_NUM_SCRIPTED_EFFECTS];
+float CScripted2dEffects::ms_radii[MAX_NUM_SCRIPTED_EFFECTS];
 
 void CScripted2dEffects::Init()
 {
     int i;
 
-    for (i = 0; i < 64; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_EFFECTS; i++)
     {
         ms_activated[i] = false;
         ScriptReferenceIndex[i] = 1;
@@ -53,6 +53,7 @@ void CScriptedEffectPair::Flush()
     m_iEffect2 = -1;
     m_iWaitingTask2 = -1;
     m_iPartnerUseMode2 = -1;
+    // original bug: m_iPartnerTask2 is never reset (the first half resets all four)
     m_bUsePartnerImmediately = false;
 }
 
@@ -70,7 +71,7 @@ int32 CScripted2dEffects::AddScripted2DEffect(const float fRadius)
     int32 i2dEffectID;
     int32 i;
 
-    for (i = 0; i < 64; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_EFFECTS; i++)
     {
         if (!ms_activated[i])
         {
@@ -96,7 +97,7 @@ void CScripted2dEffects::ReturnScripted2DEffect(int32 id)
 
 void CScriptedEffectPairs::Flush()
 {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < MAX_NUM_EFFECT_PAIRS; i++)
         m_pairs[i].Flush();
 
     m_iNoOfPairs = 0;
@@ -104,7 +105,7 @@ void CScriptedEffectPairs::Flush()
 
 void CScriptedEffectPairs::AddPair(const CScriptedEffectPair &a)
 {
-    if (m_iNoOfPairs < 4)
+    if (m_iNoOfPairs < MAX_NUM_EFFECT_PAIRS)
     {
         m_pairs[m_iNoOfPairs] = a;
         m_iNoOfPairs++;
@@ -121,7 +122,7 @@ int CScripted2dEffects::GetIndex(const C2dEffect *pEffect)
 {
     int index = -1;
     int i;
-    for (i = 0; i < 64; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_EFFECTS; i++)
     {
         const C2dEffect *p = &ms_effects[i];
         if (p == pEffect)
