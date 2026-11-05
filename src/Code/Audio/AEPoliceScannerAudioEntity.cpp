@@ -1,4 +1,5 @@
 #include "AEPoliceScannerAudioEntity.h"
+#include "PC/GameAudioEvents.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESoundManager.h"
@@ -332,8 +333,9 @@ void CAEPoliceScannerAudioEntity::Service()
         else if (CTimer::GetTimeInMilliseconds() >= s_nPlaybackStartTime)
         {
             s_fVolumeOffset = CAEVehicleAudioEntity::s_pPlayerAttachedForRadio ? 0.0f : -8.0f;
-            AudioEngine.ReportFrontendAudioEvent(49, s_fVolumeOffset + 0.0f, 1.0f);
-            AudioEngine.ReportFrontendAudioEvent(47, s_fVolumeOffset - 6.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_CLICK, s_fVolumeOffset + 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_START, s_fVolumeOffset - 6.0f,
+                                                 1.0f);
             s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + 300;
             s_nScannerPlaybackState = AE_PS_WAITING_TO_PLAY_SPEECH;
         }
@@ -449,8 +451,8 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
         }
     }
 
-    AudioEngine.ReportFrontendAudioEvent(49, s_fVolumeOffset + 0.0f, 1.0f);
-    AudioEngine.ReportFrontendAudioEvent(48, 0.0f, 1.0f);
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_CLICK, s_fVolumeOffset + 0.0f, 1.0f);
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_STOP, 0.0f, 1.0f);
 
     if (s_nSectionPlaying == 0)
     {
@@ -469,7 +471,7 @@ void CAEPoliceScannerAudioEntity::FinishedPlayingScannerDialogue()
 {
     Int16 i;
 
-    AudioEngine.ReportFrontendAudioEvent(48, 0.0f, 1.0f);
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_STOP, 0.0f, 1.0f);
 
     s_NextNewScannerDialogueTime = CTimer::GetTimeInMilliseconds() + 10000;
     s_nScannerPlaybackState = AE_PS_IDLE;

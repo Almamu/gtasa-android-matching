@@ -15,6 +15,9 @@ source) for every literal `m_State` (`AE_STATE_*`) and for the sound types of `P
 Automobile.cpp's helicopter/plane missions (`MISSION_HELI_FLYTOCOORS`, `MISSION_PLANE_*`) and `ADHESION_GROUP_SAND`,
 whose comments already gave the DWARF names.
 
+AEPoliceScannerAudioEntity.cpp's scanner frontend events (`AUDIO_EVENT_FRONTEND_SCANNER_CLICK`, `_NOISE_START`,
+`_NOISE_STOP`).
+
 **Learned**: earlier passes named only the audio entities' own `AddAudioEvent` calls in vehicle units, so `Say()`
 contexts and the script/engine entities' events were still literals.
 
