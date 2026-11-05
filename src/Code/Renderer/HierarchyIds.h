@@ -164,25 +164,6 @@ enum
     BMX_PEDAL_R,
     MAX_BMX_NODES,
 
-    // the peds' frames
-    PED_NULL = 0,
-    PED_TORSO,
-    PED_HEAD,
-    PED_UPPERARML,
-    PED_UPPERARMR,
-    PED_HANDL,
-    PED_HANDR,
-    PED_UPPERLEGL,
-    PED_UPPERLEGR,
-    PED_FOOTL,
-    PED_FOOTR,
-    PED_KNEER,
-    PED_KNEEL,
-    PED_LOWERARML,
-    PED_LOWERARMR,
-    PED_UPPERCLAVICLEL,
-    PED_UPPERCLAVICLER,
-    PED_NECK,
-    PED_JAW,
-    MAX_PED_NODES,
+    // (the DWARF's enum goes on with the peds' frames, PED_NULL..MAX_PED_NODES, which Ped.h defines for now as
+    // m_aPedFrames' indices: the DWARF puts them here, at HierarchyIds.h:22, not in Ped.h)
 };

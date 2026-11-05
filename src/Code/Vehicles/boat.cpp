@@ -523,11 +523,11 @@ void CBoat::ProcessControl()
             {
                 switch (AutoPilot.Mission)
                 {
-                case 2:
-                case 3:
-                case 4:
-                case 5:
-                case 21:
+                case MISSION_RAMPLAYER_FARAWAY:
+                case MISSION_RAMPLAYER_CLOSE:
+                case MISSION_BLOCKPLAYER_FARAWAY:
+                case MISSION_BLOCKPLAYER_CLOSE:
+                case MISSION_BOAT_ATTACKPLAYER:
                 {
                     UInt32 timer = CTimer::GetTimeInMilliseconds();
                     if (timer > m_nNextTalkTimer)
