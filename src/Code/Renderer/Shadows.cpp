@@ -91,7 +91,7 @@ void CShadows::Init()
     aPolyBunches[359].pNext = NULL;
 
     for (Int32 C = 0; C < 48; C++)
-        aPermanentShadows[C].Type = 0;
+        aPermanentShadows[C].Type = SHAD_TYPE_NONE;
 }
 
 void CShadows::Shutdown()
@@ -117,7 +117,7 @@ void CShadows::AddPermanentShadow(UInt8 Type, RwTexture *pTexture, CVector *pCoo
     Int32 C;
     for (C = 0; C < 48; C++)
     {
-        if (aPermanentShadows[C].Type == 0)
+        if (aPermanentShadows[C].Type == SHAD_TYPE_NONE)
             break;
     }
 
@@ -323,11 +323,11 @@ bool UseAdvancedShadows(Int32 Type)
     {
         switch (Type)
         {
-        case 0:
-        case 1:
-        case 9:
-        case 10:
-        case 11:
+        case VEHICLE_TYPE_CAR:
+        case VEHICLE_TYPE_MONSTERTRUCK:
+        case VEHICLE_TYPE_BIKE:
+        case VEHICLE_TYPE_BMX:
+        case VEHICLE_TYPE_TRAILER:
             return true;
         }
     }
@@ -573,13 +573,13 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
     }
 }
 
-// the camera modes' names aren't confirmed (1 and 37)
 void CShadows::StoreCarLightShadow(CVehicle *pCar, Int32 ID, RwTexture *pTexture, CVector *pShadowPos, float ForwardX,
                                    float ForwardY, float SideX, float SideY, UInt8 Red, UInt8 Green, UInt8 Blue,
                                    float Radius)
 {
-    if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 1 && TheCamera.Cams[TheCamera.ActiveCam].Mode != 37 &&
-        !CCutsceneMgr::IsCutsceneRunning() && pCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+    if (TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_TOPDOWN &&
+        TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_TOP_DOWN_PED && !CCutsceneMgr::IsCutsceneRunning() &&
+        pCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
     {
         if (FindPlayerVehicle(-1, false) != pCar)
             return;
@@ -605,7 +605,7 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
                                        float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY)
 {
     CVector ShadowPos;
-    ((CPed *)pPed)->GetBonePosition(ShadowPos, 0, false);
+    ((CPed *)pPed)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
     float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) * (ShadowPos.x - TheCamera.GetPosition().x) +
                     (ShadowPos.y - TheCamera.GetPosition().y) * (ShadowPos.y - TheCamera.GetPosition().y);
     if (DistSqr < MAX_DISTANCE_PED_SHADOWS_SQR)
@@ -652,7 +652,7 @@ bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
     if (pPhysical->GetIsTypePed())
     {
         float oldZ = ShadowPos.z;
-        ((CPed *)pPhysical)->GetBonePosition(ShadowPos, 0, false);
+        ((CPed *)pPhysical)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
         if (oldZ > ShadowPos.z)
             ShadowPos.z = oldZ;
         ShadowPos.z += -0.85f;
@@ -1134,6 +1134,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
     Int32 i, PointsOnToList, PointsOnFromList;
     float DeltaX, DeltaY, Distance, OldDistance, Interp;
     Int16 InOrOut, ToList, FromList;
+    // InOrOut's values: the DWARF's anonymous enum, declared in this function (Shadows.cpp:2579)
+    enum
+    {
+        INOROUT_FIRST,  // the polygon's first point
+        INOROUT_IN,
+        INOROUT_OUT,
+    };
 
     CColModel *pColModel = &CModelInfo::GetColModel(pEntity->GetModelIndex());
     CCollisionData *pColData = pColModel->GetCollisionData();
@@ -1231,7 +1238,7 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             Texture[0][3].x = 0.0f;
                                             Texture[0][3].y = 1.0f;
 
-                                            InOrOut = 0;
+                                            InOrOut = INOROUT_FIRST;
                                             PointsOnToList = 0;
                                             PointsOnFromList = 4;
                                             ToList = 1;
@@ -1252,19 +1259,19 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 0:
+                                                    case INOROUT_FIRST:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 2:
+                                                    case INOROUT_OUT:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx1.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx1.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1287,13 +1294,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
                                                     }
-                                                    InOrOut = 1;
+                                                    InOrOut = INOROUT_IN;
                                                 }
                                                 else
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx1.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx1.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1312,12 +1319,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                             pFromList[Point - 1].y * (1.0f - Interp);
                                                         break;
                                                     }
-                                                    InOrOut = 2;
+                                                    InOrOut = INOROUT_OUT;
                                                 }
                                             }
                                             Distance =
                                                 (pFromList[0].x - Vtx1.x) * DeltaY - (pFromList[0].y - Vtx1.y) * DeltaX;
-                                            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+                                            if ((InOrOut == INOROUT_OUT && Distance > 0.0f) ||
+                                                (InOrOut == INOROUT_IN && Distance <= 0.0f))
                                             {
                                                 OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx1.x) * DeltaY -
                                                               (pFromList[PointsOnFromList - 1].y - Vtx1.y) * DeltaX;
@@ -1345,7 +1353,7 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             pFromTexture = Texture[FromList];
                                             pToTexture = Texture[ToList];
 
-                                            InOrOut = 0;
+                                            InOrOut = INOROUT_FIRST;
                                             PointsOnToList = 0;
                                             for (Int32 Point = 0; Point < PointsOnFromList; Point++)
                                             {
@@ -1357,19 +1365,19 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 0:
+                                                    case INOROUT_FIRST:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 2:
+                                                    case INOROUT_OUT:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx2.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx2.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1392,13 +1400,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
                                                     }
-                                                    InOrOut = 1;
+                                                    InOrOut = INOROUT_IN;
                                                 }
                                                 else
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx2.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx2.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1417,12 +1425,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                             pFromList[Point - 1].y * (1.0f - Interp);
                                                         break;
                                                     }
-                                                    InOrOut = 2;
+                                                    InOrOut = INOROUT_OUT;
                                                 }
                                             }
                                             Distance =
                                                 (pFromList[0].x - Vtx2.x) * DeltaY - (pFromList[0].y - Vtx2.y) * DeltaX;
-                                            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+                                            if ((InOrOut == INOROUT_OUT && Distance > 0.0f) ||
+                                                (InOrOut == INOROUT_IN && Distance <= 0.0f))
                                             {
                                                 OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx2.x) * DeltaY -
                                                               (pFromList[PointsOnFromList - 1].y - Vtx2.y) * DeltaX;
@@ -1450,7 +1459,7 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             pFromTexture = Texture[FromList];
                                             pToTexture = Texture[ToList];
 
-                                            InOrOut = 0;
+                                            InOrOut = INOROUT_FIRST;
                                             PointsOnToList = 0;
                                             for (Int32 Point = 0; Point < PointsOnFromList; Point++)
                                             {
@@ -1462,19 +1471,19 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 0:
+                                                    case INOROUT_FIRST:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
-                                                    case 2:
+                                                    case INOROUT_OUT:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx3.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx3.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1497,13 +1506,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         pToList[PointsOnToList++].y = pFromList[Point].y;
                                                         break;
                                                     }
-                                                    InOrOut = 1;
+                                                    InOrOut = INOROUT_IN;
                                                 }
                                                 else
                                                 {
                                                     switch (InOrOut)
                                                     {
-                                                    case 1:
+                                                    case INOROUT_IN:
                                                         OldDistance = (pFromList[Point - 1].x - Vtx3.x) * DeltaY -
                                                                       (pFromList[Point - 1].y - Vtx3.y) * DeltaX;
                                                         Interp = CMaths::Abs(OldDistance) /
@@ -1522,12 +1531,13 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                             pFromList[Point - 1].y * (1.0f - Interp);
                                                         break;
                                                     }
-                                                    InOrOut = 2;
+                                                    InOrOut = INOROUT_OUT;
                                                 }
                                             }
                                             Distance =
                                                 (pFromList[0].x - Vtx3.x) * DeltaY - (pFromList[0].y - Vtx3.y) * DeltaX;
-                                            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+                                            if ((InOrOut == INOROUT_OUT && Distance > 0.0f) ||
+                                                (InOrOut == INOROUT_IN && Distance <= 0.0f))
                                             {
                                                 OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx3.x) * DeltaY -
                                                               (pFromList[PointsOnFromList - 1].y - Vtx3.y) * DeltaX;
@@ -2183,12 +2193,12 @@ void CShadows::RenderIndicatorShadow(u_native ID, UInt8 Type, RwTexture *pTextur
     float Size = MAX(ForwardX, -SideY);
     CVector Pos = *pCoors;
     Int32 alpha = 255;  // the DWARF's const 255 (line 4446); passing it to the three markers is a guess
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.8f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+    C3dMarkers::PlaceMarkerSet(ID, MARKER3D_CYLINDER2, Pos, Size * 0.8f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
                                COLMISSIONMARKER.blue, alpha, 2048, 0.2f, 0);
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.9f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+    C3dMarkers::PlaceMarkerSet(ID, MARKER3D_CYLINDER2, Pos, Size * 0.9f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
                                COLMISSIONMARKER.blue, alpha, 2048, 0.2f, 0);
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size, COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue,
-                               alpha, 2048, 0.2f, 0);
+    C3dMarkers::PlaceMarkerSet(ID, MARKER3D_CYLINDER2, Pos, Size, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+                               COLMISSIONMARKER.blue, alpha, 2048, 0.2f, 0);
 }
 
 void CShadows::AffectColourWithLighting(uint8 shadowType, uint8 lightingMult, uint8 origR, uint8 origG, uint8 origB,

@@ -48,6 +48,19 @@ public:
     Int16 Flags;  // 0x10
 };
 
+// CMirrorAttributeZone::Flags (and CMirrors::MirrorFlags): the DWARF's anonymous enum (zonecull.h:77)
+enum
+{
+    MIRROR_FLAGS_NONE,
+    MIRROR_FLAGS_MIRROR,
+    MIRROR_FLAGS_SCREENS_1,
+    MIRROR_FLAGS_SCREENS_2 = 4,
+    MIRROR_FLAGS_SCREENS_3 = 8,
+    MIRROR_FLAGS_SCREENS_4 = 16,
+    MIRROR_FLAGS_SCREENS_5 = 32,
+    MIRROR_FLAGS_SCREENS_6 = 64,
+};
+
 class CMirrorAttributeZone
 {
 public:
