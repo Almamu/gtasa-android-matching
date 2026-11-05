@@ -2580,7 +2580,9 @@ void CPopulation::LoadCarGroups()
     char line[1024];
     char modelname[256];
     int32 start, end;
-    int32 cargrp, carsingroup, i;
+    // i before carsingroup: mem2reg then promotes carsingroup first, and arm64 gets the original's loop phi order
+    // (carsingroup zeroed before i ahead of the loop). The DWARF doesn't record the order within the line.
+    int32 cargrp, i, carsingroup;
     CBaseModelInfo *pModelInfo;
 
     CFileMgr::ChangeDir("\\DATA\\");
