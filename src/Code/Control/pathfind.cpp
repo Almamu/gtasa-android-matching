@@ -179,7 +179,7 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region)
                                          NodeSwitches[NodeSwitch].bOff, NodeSwitches[NodeSwitch].bCars, Region, false);
     }
 
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_NUM_DYNAMIC_LINKS; C++)
         OldAdjNodeIndex[Region][C] = NewAdjNodeIndex[Region][C] = -1;
 }
 
@@ -206,7 +206,7 @@ void CPathFind::UnLoadPathFindData(Int32 Region)
     pAdjacentNodesFlags[Region] = NULL;
 }
 
-static CNodeAddress aNodesToBeCleared[5000];
+static CNodeAddress aNodesToBeCleared[CPathFind::PF_MAXNUMNODES_INSEARCH];
 
 void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors, const CVector &TargetCoors,
                              const CNodeAddress &StartNode, CNodeRoute &route)
@@ -378,7 +378,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                                 RemoveNodeFromList(pCandidateNode);
                             }
 
-                            if (pCandidateNode->DistanceToTarget == 0x7ffe && NumNodesToBeCleared < 5000)
+                            if (pCandidateNode->DistanceToTarget == 0x7ffe &&
+                                NumNodesToBeCleared < PF_MAXNUMNODES_INSEARCH)
                             {
                                 aNodesToBeCleared[NumNodesToBeCleared++] = pCandidateNode->Address;
                             }
@@ -396,7 +397,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
         CurrentRoughDist++;
         CurrentHashValue = CurrentRoughDist & 511;
 
-        if (NodesOnListDuringPathfinding == 0 || CurrentRoughDist > MaxSearchDistance || NumNodesToBeCleared >= 4950)
+        if (NodesOnListDuringPathfinding == 0 || CurrentRoughDist > MaxSearchDistance ||
+            NumNodesToBeCleared >= PF_MAXNUMNODES_INSEARCH - 50)
         {
             *pNumNodesGiven = 0;
 
@@ -675,6 +677,7 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
                         HighestDotProd = DotProd;
                         *pResultNode = AdjNode;
 
+                        // the link's compass octant: 0 north (+y), clockwise to 7 north-west
                         if (DiffX >= 0.0f)
                         {
                             if (DiffX > CMaths::Abs(DiffY) * 2.0f)
@@ -771,7 +774,7 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
 
                 for (RandomLink = 0; RandomLink < adj; RandomLink++)
                 {
-                    if (pAdjacentNodesFlags[Region][pNode1->IndexAdjacentNodes + RandomLink] & 1)
+                    if (pAdjacentNodesFlags[Region][pNode1->IndexAdjacentNodes + RandomLink] & ANFLAG_CROSSESROAD)
                         continue;
 
                     TargetNode = pAdjacentNodes[Region][pNode1->IndexAdjacentNodes + RandomLink];
@@ -1991,7 +1994,8 @@ bool CPathFind::TestCrossesRoad(CNodeAddress Node1, CNodeAddress Node2)
     {
         if (pAdjacentNodes[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] == Node2)
         {
-            return pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] & 1;
+            return pAdjacentNodesFlags[Node1.GetRegion()][FindNodePointer(Node1)->IndexAdjacentNodes + Neighbours] &
+                   ANFLAG_CROSSESROAD;
         }
     }
     return false;
@@ -2262,7 +2266,7 @@ void CPathFind::UpdateStreaming(bool bForceLoad)
                 pVehicle->GetVehicleType() != VEHICLE_TYPE_BOAT && pVehicle->GetVehicleType() != VEHICLE_TYPE_TRAIN &&
                 pVehicle->GetVehicleType() != VEHICLE_TYPE_FAKE_PLANE)
             {
-                if (pVehicle->GetVehicleCreatedBy() == 2)
+                if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
                 {
                     MarkRegionsForCoors(pVehicle->GetPosition(), 300.0f);
                 }
@@ -2674,7 +2678,7 @@ void CPathFind::AddDynamicLinkBetween2Nodes_For1Node(CNodeAddress Node, CNodeAdd
 
         if (Region < 64)
         {
-            for (Int32 k = 0; k < 16; k++)
+            for (Int32 k = 0; k < MAX_NUM_DYNAMIC_LINKS; k++)
             {
                 if (OldAdjNodeIndex[Region][k] < 0)
                 {
@@ -2750,7 +2754,7 @@ void CPathFind::RemoveInterior(UInt32 ID)
                                     pAdjacentNodes[Region][pNode->IndexAdjacentNodes + k].SetEmpty();
                                 }
 
-                                for (Int32 k = 0; k < 16; k++)
+                                for (Int32 k = 0; k < MAX_NUM_DYNAMIC_LINKS; k++)
                                 {
                                     if (NewAdjNodeIndex[Region][k] == pNode->IndexAdjacentNodes)
                                     {

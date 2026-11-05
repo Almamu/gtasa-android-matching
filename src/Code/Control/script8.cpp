@@ -208,7 +208,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             CVector shotDir = target - origin;
             shotDir.Normalise();
 
-            CPointLights::AddLight(0, origin, CVector(0.0f, 0.0f, 0.0f), 5.0f, 1.0f, 0.8f, 0.0f, 0, false, NULL);
+            CPointLights::AddLight(PLTYPE_POINTLIGHT, origin, CVector(0.0f, 0.0f, 0.0f), 5.0f, 1.0f, 0.8f, 0.0f,
+                                   FOGEFF_OFF, false, NULL);
             g_fx.TriggerGunshot(NULL, origin, shotDir, true);
         }
         return 0;
@@ -231,9 +232,9 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         CVisibilityPlugins::SetClumpAlpha((RpClump *)pVehicle->GetRwObject(), ScriptParams[1]);
         return 0;
     case 1429:
-        CStats::IncrementStat(147, 1.0f);
-        CStats::IncrementStat(177, CStats::GetStatValue(176));
-        CStats::SetStatValue(176, 0.0f);
+        CStats::IncrementStat(MISSIONS_PASSED, 1.0f);
+        CStats::IncrementStat(TOTAL_LEGITIMATE_KILLS, CStats::GetStatValue(KILLS_SINCE_LAST_CHECKPOINT));
+        CStats::SetStatValue(KILLS_SINCE_LAST_CHECKPOINT, 0.0f);
         CTheScripts::LastMissionPassedTime = CTimer::GetTimeInMilliseconds();
         return 0;
     case 1430:
@@ -461,22 +462,22 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         StoreParameters(1);
         return 0;
     case 1449:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         ReadTextLabelFromScript(TextLabel, 8);
         strncpy((Char *)pGlobalVar, TextLabel, 8);
         return 0;
     case 1450:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         ReadTextLabelFromScript(TextLabel, 8);
         strncpy((Char *)pLocalVar, TextLabel, 8);
         return 0;
     case 1453:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         ReadTextLabelFromScript(TextLabel, 8);
         UpdateCompareFlag(strncmp((Char *)pGlobalVar, TextLabel, 8) == 0);
         return 0;
     case 1454:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         ReadTextLabelFromScript(TextLabel, 8);
         UpdateCompareFlag(strncmp((Char *)pLocalVar, TextLabel, 8) == 0);
         return 0;
@@ -1178,7 +1179,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(29);
+        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_LEFT);
         return 0;
     case 1522:
         CollectParameters(2);
@@ -1186,7 +1187,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(30);
+        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_RIGHT);
         return 0;
     case 1523:
         CollectParameters(2);
@@ -1194,7 +1195,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(31);
+        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_REAR);
         return 0;
     case 1524:
         CollectParameters(2);
@@ -1202,7 +1203,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(32);
+        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_FRONT);
         return 0;
     case 1525:
     {
@@ -1401,9 +1402,9 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         if (pAnim)
         {
             if (ScriptParams[0])
-                pAnim->SetFlag(1);
+                pAnim->SetFlag(ABA_FLAG_ISPLAYING);
             else
-                pAnim->ClearFlag(1);
+                pAnim->ClearFlag(ABA_FLAG_ISPLAYING);
         }
         return 0;
     case 1555:
@@ -1506,7 +1507,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
             CTheScripts::ScriptSequenceTaskArray[SequenceTaskID].bUsed = false;
         }
         if (IsThisAMissionScript)
-            CTheScripts::MissionCleanUp.RemoveEntityFromList(UniqueID, 8);
+            CTheScripts::MissionCleanUp.RemoveEntityFromList(UniqueID, CLEANUP_SEQUENCE_TASK);
         return 0;
     case 1565:
     {

@@ -255,7 +255,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         {
             CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false,
                                                false, 0, false);
-            CEventScriptCommand Event(3, pTask, false);
+            CEventScriptCommand Event(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(Event, false);
         }
         else if (pPed->IsPlayer() == true)
@@ -541,7 +541,7 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
         pModel->SetAlpha(255);
         CObject *pObject = CObject::Create(ModelIndex, false);
         if (bIsThisAStreamedScript || ScriptBrainType != -1)
-            pObject->ObjectCreatedBy = 6;
+            pObject->ObjectCreatedBy = MISSION_BRAIN_OBJECT;
         else
             pObject->ObjectCreatedBy = MISSION_OBJECT;
         NewX = *(float *)&ScriptParams[1];
@@ -1178,15 +1178,15 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         CStats::SetStatValue(1, ScriptParams[0]);
         return 0;
     case 791:
-        CStats::IncrementStat(146, 1.0f);
+        CStats::IncrementStat(MISSIONS_ATTEMPTED, 1.0f);
         return 0;
     case 792:
         ReadTextLabelFromScript(MissionName, 8);
         TheText.Get(MissionName);
         strncpy(CStats::LastMissionPassedName, MissionName, 8);
-        CStats::IncrementStat(147, 1.0f);
-        CStats::IncrementStat(177, CStats::GetStatValue(176));
-        CStats::SetStatValue(176, 0.0f);
+        CStats::IncrementStat(MISSIONS_PASSED, 1.0f);
+        CStats::IncrementStat(TOTAL_LEGITIMATE_KILLS, CStats::GetStatValue(KILLS_SINCE_LAST_CHECKPOINT));
+        CStats::SetStatValue(KILLS_SINCE_LAST_CHECKPOINT, 0.0f);
         CTheScripts::LastMissionPassedTime = CTimer::GetTimeInMilliseconds();
         if (!strcmp(MissionName, "SWEET_1"))
             Menu_ShowNag();
