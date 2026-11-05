@@ -15,7 +15,8 @@ CWidgetButtonEnterCar::CWidgetButtonEnterCar(const char *pszSprite, const Widget
     m_RectDot = CRect(0.0f, 0.0f, 0.0f, 0.0f);
     SetTexture(m_SpriteIndicator, (char *)"hud_arrow", true);
 
-    SetEnterCarVehicleType(VEHICLE_TYPE_CAR, 0, false, CVector(0.0f, 0.0f, 0.0f), -1);
+    CVector vecVehicle(0.0f, 0.0f, 0.0f);
+    SetEnterCarVehicleType(VEHICLE_TYPE_CAR, 0, false, vecVehicle, -1);
 }
 
 void CWidgetButtonEnterCar::Draw()
@@ -99,19 +100,17 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
                 CVector vecTransformed(DotProduct(vecPlayerToVehicle, TheCamera.GetRight()),
                                        DotProduct(vecPlayerToVehicle, TheCamera.GetForward()), 0.0f);
 
-                m_fRadians = CMaths::ATan2(vecTransformed.y, vecTransformed.x);
+                m_fRadians = atan2f(vecTransformed.y, vecTransformed.x);
 
                 CVector2D vecBullshitOrigin(m_RectScreen.GetCenter().x + m_RectScreen.Width() * -0.0075f,
                                             m_RectScreen.GetCenter().y + m_RectScreen.Height() * -0.005f);
 
-                CVector2D vecCenter(vecBullshitOrigin.x + m_RectScreen.Width() * CMaths::Cos(m_fRadians) * 0.51f,
-                                    vecBullshitOrigin.y + CMaths::Sin(m_fRadians) * m_RectScreen.Height() * 0.51f);
+                CVector2D vecCenter(vecBullshitOrigin.x + m_RectScreen.Width() * cosf(m_fRadians) * 0.51f,
+                                    vecBullshitOrigin.y + sinf(m_fRadians) * m_RectScreen.Height() * 0.51f);
 
                 float fScale = m_RectScreen.Width() * 0.11f;
-                m_RectDot.left = vecCenter.x - fScale;
-                m_RectDot.top = vecCenter.y + fScale;
-                m_RectDot.right = vecCenter.x + fScale;
-                m_RectDot.bottom = vecCenter.y - fScale;
+                m_RectDot =
+                    CRect(vecCenter.x - fScale, vecCenter.y - fScale, vecCenter.x + fScale, vecCenter.y + fScale);
             }
         }
     }
