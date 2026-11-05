@@ -8,6 +8,13 @@ evidence)
   `(void)(SoundLengthMs > 0);` that stands for the original's statement on the empty lines 1100-1101. Both builds
   match, and the early `sxth w25` now carries the `(`'s column, one before `m_pPhysicalAudioChannels`, as in both
   originals (1099:27 against 1099:28). The FAKEMATCH tag stays on the dead read (its spelling is a guess).
+- Same function, the location list the issue also noted: `fCompressedHardwareScalingFactor` has no initialiser and
+  its value is one statement, `(3.0f - (fTotalUncompressableVolume * 0.8f)) * 16383.0f / fTotalCompressableVolume`.
+  The original's list is only the clamp's `=16383f`; the initialiser added `=0`, and the two-statement form a
+  register range for the intermediate value. `3.0f - (... * 0.8f)` also gives the original's rows (the constant 3 on
+  the `-`'s column, the `vldr` of -0.8 on the `*`'s, 30 columns apart as in 1135:68/98); `3.0f + ... * -0.8f` puts
+  both on the `*`'s. `dwcmp --loclists --scopes --inlined --types --frame` is now clean for the function on both
+  builds.
 - Not solved, nothing new worth a comment beyond what's below: #2034 (`TestMatrix`), #2009, #2023, #2025 (the
   undecidable notes stand). #811 and #735 weren't worked: `Automobile.cpp` and `Vehicle.cpp` are in open pull
   requests (#2139, #2145).
@@ -36,5 +43,3 @@ evidence)
 
 - If the maintainer agrees on an assertion macro, #731 and #1962 (and `carctrl.cpp`'s
   `(void)(LanesToChooseFrom - 1)`) could share it; the conditions themselves stay guesses.
-- `fCompressedHardwareScalingFactor`'s location list in `RescaleChannelVolumes` still differs (the original has only
-  `=16383f`; ours adds `=0` and a register range).

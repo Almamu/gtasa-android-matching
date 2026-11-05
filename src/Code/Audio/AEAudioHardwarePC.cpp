@@ -294,7 +294,7 @@ void CAEAudioHardware::RescaleChannelVolumes()
     Int16 SoundLengthMs;
     int Channel;
     float fLoudest = 0.0f, fLoudestFrontend = 0.0f, fTotalCompressableVolume = 0.0f;
-    float fTotalUncompressableVolume = 0.0f, fCompressedHardwareScalingFactor = 0.0f;
+    float fTotalUncompressableVolume = 0.0f, fCompressedHardwareScalingFactor;
     float fCompressionContribution;
 
     for (Channel = 0; Channel < m_nNumAudioChannels; Channel++)
@@ -399,8 +399,12 @@ void CAEAudioHardware::RescaleChannelVolumes()
         fCompressedHardwareScalingFactor = 0.0f;
     else
     {
-        fCompressedHardwareScalingFactor = fTotalUncompressableVolume * -0.8f + 3.0f;
-        fCompressedHardwareScalingFactor = fCompressedHardwareScalingFactor * 16383.0f / fTotalCompressableVolume;
+        // one statement (the original's spans lines 1135-1136), and no initialiser above: the original's location list
+        // for fCompressedHardwareScalingFactor is only the clamp's 16383, with no range for the computed value. The rows
+        // fit `3.0f - (... * 0.8f)` (the `-` 30 columns before the `*`); the columns put 28 characters before the `-`
+        // and 31 between the `*` and the `/`, so the original probably named these two constants
+        fCompressedHardwareScalingFactor =
+            (3.0f - (fTotalUncompressableVolume * 0.8f)) * 16383.0f / fTotalCompressableVolume;
     }
 
     if (fCompressedHardwareScalingFactor > 16383.0f)
