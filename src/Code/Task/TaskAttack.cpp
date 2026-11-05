@@ -881,7 +881,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
         CVector vecMoveSpeed(0.0f, 0.0f, 0.0f);
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
         // bone 24: the right hand
-        RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, 24)];
+        RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND)];
         CVector sparkDir(boneMat->at);
         float sparkSpeed = 5.0f;
         g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, 32, vecMoveSpeed, true, 0.3f, 1.0f);
@@ -2598,7 +2598,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         {
             pPed->GetBonePosition(vecShotPos, BONETAG_L_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
-            pPed->GetTransformedBonePosition(vecBarrelPos, 34, false);
+            pPed->GetTransformedBonePosition(vecBarrelPos, BONETAG_L_HAND, false);
 
             if (pPed->m_ik.IsFlagSet(4))
             {
@@ -2612,7 +2612,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         {
             pPed->GetBonePosition(vecShotPos, BONETAG_R_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
-            pPed->GetTransformedBonePosition(vecBarrelPos, 24, false);
+            pPed->GetTransformedBonePosition(vecBarrelPos, BONETAG_R_HAND, false);
 
             if (pPed->m_ik.IsFlagSet(4))
             {
