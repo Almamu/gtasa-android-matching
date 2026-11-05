@@ -13,13 +13,10 @@
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #define MAX(a, b) (((a) > (b)) ? (a) : (b))
 
+#define SIN_TABLE_SIZE 256  // one entry per 256th of a turn; name ours, not the original's (unconfirmed)
+
 class CMaths
 {
-    enum
-    {
-        SIN_TABLE_SIZE = 256,  // one entry per 256th of a turn; name ours, not the original's (unconfirmed)
-    };
-
     static float ms_SinTable[SIN_TABLE_SIZE];
 
 public:

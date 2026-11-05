@@ -28,10 +28,7 @@
 #include "../RwStuff/handy.h"
 
 // unconfirmed: not in the DWARF; the index the original reads
-enum
-{
-    PED_FRAME_HEAD = 2,
-};
+#define PED_FRAME_HEAD 2
 
 RpClump *pNastyClump;
 float gArse1 = 0.35f;

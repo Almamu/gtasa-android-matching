@@ -14,12 +14,9 @@ class Interior_c;
 
 // InteriorGroup_c::m_groupType (-1: none of these), which picks the peds and the animation block
 // (InteriorManager_c::AreAnimsLoaded takes one too). Not in the DWARF: names ours (unconfirmed).
-enum
-{
-    INTGROUP_HOUSE,  // has a lounge: "int_house"
-    INTGROUP_SHOP,  // a shop or off-licence: "int_shop"
-    INTGROUP_OFFICE,  // "int_office"
-};
+#define INTGROUP_HOUSE 0  // has a lounge: "int_house"
+#define INTGROUP_SHOP 1  // a shop or off-licence: "int_shop"
+#define INTGROUP_OFFICE 2  // "int_office"
 
 class InteriorGroup_c : public ListItem_c
 {

@@ -2834,8 +2834,8 @@ bool gTopSphereCastTest;
 
 bool CCollision::CameraConeCastVsWorldCollision(CColSphere *pA, CColSphere *pB, float *pDist, float minDist)
 {
-    CColCacheEntry colCache[CColCacheEntry::NUM_COL_CACHE_ENTRIES];
-    CColCacheEntry colCache2[CColCacheEntry::NUM_COL_CACHE_ENTRIES];
+    CColCacheEntry colCache[NUM_COL_CACHE_ENTRIES];
+    CColCacheEntry colCache2[NUM_COL_CACHE_ENTRIES];
 
     gpColCache = colCache;
     gpColCache2 = colCache2;
@@ -3184,7 +3184,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
         CColSphere &colSphere = pColData->GetSphere(i);
         if (SphereCastVsSphere(&sphA, &sphB, &colSphere))
         {
-            if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+            if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                 return true;
             if (bCollided)
                 pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3221,7 +3221,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                             bool bCollides = SphereCastVersusVsPoly(&sphA, &sphB, pTriangle, pPlane, pVertices);
                             if (bCollides)
                             {
-                                if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+                                if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                                     return true;
                                 if (bCollided)
                                     pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3233,7 +3233,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                             if (bTryDoubleSided && CMaths::Abs(pPlane->GetNormalZ()) < zTolDoubleSided &&
                                 SphereCastVersusVsPoly(&sphB, &sphA, pTriangle, pPlane, pVertices))
                             {
-                                if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+                                if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                                     return true;
                                 if (bCollided)
                                     pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3254,7 +3254,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                     CColTrianglePlane *pPlane = &pPlanes[i];
                     if (SphereCastVersusVsPoly(&sphA, &sphB, pTriangle, pPlane, pVertices))
                     {
-                        if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+                        if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                             return true;
                         if (bCollided)
                             pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3266,7 +3266,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
                     if (bTryDoubleSided && CMaths::Abs(pPlane->GetNormalZ()) < zTolDoubleSided &&
                         SphereCastVersusVsPoly(&sphB, &sphA, pTriangle, pPlane, pVertices))
                     {
-                        if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+                        if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                             return true;
                         if (bCollided)
                             pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3285,7 +3285,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB, CEntity *pEn
         CColBox *pBox = &pColData->m_pBoxArray[i];
         if (SphereCastVsBBox(&sphA, &sphB, pBox))
         {
-            if (*pNumCacheEntries > CColCacheEntry::NUM_COL_CACHE_ENTRIES - 2)
+            if (*pNumCacheEntries > NUM_COL_CACHE_ENTRIES - 2)
                 return true;
             if (bCollided)
                 pCache[*pNumCacheEntries].AddNewEnt(NULL);
@@ -3424,7 +3424,7 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel, int32 numTest
 
         switch (pT->type)
         {
-        case CColCacheEntry::CACHE_ENTRY_TRI:
+        case CACHE_ENTRY_TRI:
         {
             uint16 triId = pT->triId;
 
@@ -3452,7 +3452,7 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel, int32 numTest
             }
             break;
         }
-        case CColCacheEntry::CACHE_ENTRY_SPH:
+        case CACHE_ENTRY_SPH:
         {
             uint16 sphId = pT->sphId;
             CColSphere &colSphere = pColData->GetSphere(sphId);
@@ -3463,7 +3463,7 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel, int32 numTest
             }
             break;
         }
-        case CColCacheEntry::CACHE_ENTRY_BOX:
+        case CACHE_ENTRY_BOX:
         {
             uint16 boxId = pT->boxId;
             CColBox *pBox = &pColData->m_pBoxArray[boxId];

@@ -12,80 +12,62 @@ class Furniture_c;
 // The furniture subgroups of each furniture group (an eInteriorType: IT_SHOP's, IT_OFFICE's...), as
 // FurnitureManager_c::GetSubGroupId reads them from furnitur.dat. Not in the DWARF: names ours, the data file's
 // strings (unconfirmed). A shop unit's three pieces follow each other: left, right, middle.
-enum
-{
-    SHOP_UNIT1_L,
-    SHOP_UNIT1_R,
-    SHOP_UNIT1_M,
-    SHOP_UNIT2_L,
-    SHOP_UNIT2_R,
-    SHOP_UNIT2_M,
-    SHOP_UNIT3_L,
-    SHOP_UNIT3_R,
-    SHOP_UNIT3_M,
-    SHOP_UNIT4_L,
-    SHOP_UNIT4_R,
-    SHOP_UNIT4_M,
-    SHOP_CHECKOUTS,
-    SHOP_BASKETS,
-    SHOP_LIGHTS,
-};
+#define SHOP_UNIT1_L 0
+#define SHOP_UNIT1_R 1
+#define SHOP_UNIT1_M 2
+#define SHOP_UNIT2_L 3
+#define SHOP_UNIT2_R 4
+#define SHOP_UNIT2_M 5
+#define SHOP_UNIT3_L 6
+#define SHOP_UNIT3_R 7
+#define SHOP_UNIT3_M 8
+#define SHOP_UNIT4_L 9
+#define SHOP_UNIT4_R 10
+#define SHOP_UNIT4_M 11
+#define SHOP_CHECKOUTS 12
+#define SHOP_BASKETS 13
+#define SHOP_LIGHTS 14
 
-enum
-{
-    OFFICE_DESKS,
-    OFFICE_CHAIRS,
-    OFFICE_WATERCOOLERS,
-    OFFICE_FILINGCABS,
-};
+#define OFFICE_DESKS 0
+#define OFFICE_CHAIRS 1
+#define OFFICE_WATERCOOLERS 2
+#define OFFICE_FILINGCABS 3
 
-enum
-{
-    LOUNGE_SOFAS,
-    LOUNGE_CHAIRS,
-    LOUNGE_TVSTANDS,
-    LOUNGE_TVS,
-    LOUNGE_TABLES,
-    LOUNGE_LAMPS,
-    LOUNGE_HIFI_TABLES,
-    LOUNGE_VIDEOS,
-    LOUNGE_HIFIS,
-    LOUNGE_CONSOLES,
-};
+#define LOUNGE_SOFAS 0
+#define LOUNGE_CHAIRS 1
+#define LOUNGE_TVSTANDS 2
+#define LOUNGE_TVS 3
+#define LOUNGE_TABLES 4
+#define LOUNGE_LAMPS 5
+#define LOUNGE_HIFI_TABLES 6
+#define LOUNGE_VIDEOS 7
+#define LOUNGE_HIFIS 8
+#define LOUNGE_CONSOLES 9
 
-enum
-{
-    BEDROOM_BEDS,
-    BEDROOM_TABLES,
-    BEDROOM_DRAWERS,
-    BEDROOM_WARDROBES,
-};
+#define BEDROOM_BEDS 0
+#define BEDROOM_TABLES 1
+#define BEDROOM_DRAWERS 2
+#define BEDROOM_WARDROBES 3
 
-enum
-{
-    KITCHEN_UNIT_L,
-    KITCHEN_UNIT_M,
-    KITCHEN_UNIT_R,
-    KITCHEN_UNIT_SINKS,
-    KITCHEN_UNIT_FRIDGES,
-    KITCHEN_UNIT_OVENS,
-    KITCHEN_UNIT_WASHERS,
-    KITCHEN_UNIT_CORNERS,
-    KITCHEN_MICROWAVES,
-    KITCHEN_TOASTERS,
-    KITCHEN_TVS,
-};
+#define KITCHEN_UNIT_L 0
+#define KITCHEN_UNIT_M 1
+#define KITCHEN_UNIT_R 2
+#define KITCHEN_UNIT_SINKS 3
+#define KITCHEN_UNIT_FRIDGES 4
+#define KITCHEN_UNIT_OVENS 5
+#define KITCHEN_UNIT_WASHERS 6
+#define KITCHEN_UNIT_CORNERS 7
+#define KITCHEN_MICROWAVES 8
+#define KITCHEN_TOASTERS 9
+#define KITCHEN_TVS 10
 
-enum
-{
-    MISC_PLANTS,
-    MISC_LIGHTS,
-    MISC_RUGS,
-    MISC_PLATES,
-    MISC_FOOD,
-    MISC_MAGAZINES,
-    MISC_CLOTHES,
-};
+#define MISC_PLANTS 0
+#define MISC_LIGHTS 1
+#define MISC_RUGS 2
+#define MISC_PLATES 3
+#define MISC_FOOD 4
+#define MISC_MAGAZINES 5
+#define MISC_CLOTHES 6
 
 class FurnitureEntity_c : public ListItem_c
 {

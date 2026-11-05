@@ -22,24 +22,19 @@ class CSphere;
 struct CStoredCollPoly;
 class CVehicle;
 
+// CColCacheEntry::type: which of the ids the entry holds (pEnt is set on every entry: NULL for one more volume of the previous
+// entry's entity). Names ours, not the original's (unconfirmed)
+#define CACHE_ENTRY_ENT 0
+#define CACHE_ENTRY_TRI 1  // triId; a triangle hit from behind is stored as 0xffff - its index
+#define CACHE_ENTRY_SPH 2
+#define CACHE_ENTRY_BOX 3
+
+// the camera's caches (CCollision::CameraConeCastVsWorldCollision's two arrays); name ours (unconfirmed)
+#define NUM_COL_CACHE_ENTRIES 100
+
 class CColCacheEntry
 {
 public:
-    // type: which of the ids the entry holds (pEnt is set on every entry: NULL for one more volume of the previous
-    // entry's entity). Names ours, not the original's (unconfirmed)
-    enum
-    {
-        CACHE_ENTRY_ENT,
-        CACHE_ENTRY_TRI,  // triId; a triangle hit from behind is stored as 0xffff - its index
-        CACHE_ENTRY_SPH,
-        CACHE_ENTRY_BOX,
-    };
-    // the camera's caches (CCollision::CameraConeCastVsWorldCollision's two arrays); name ours (unconfirmed)
-    enum
-    {
-        NUM_COL_CACHE_ENTRIES = 100,
-    };
-
     uint8 type;  // 0x0
     CEntity *pEnt;  // 0x4
     uint16 triId;  // 0x8

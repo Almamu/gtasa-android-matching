@@ -51,15 +51,13 @@ public:
     UInt8 NumTimesUsed;
 };
 
+// CVehicleRecording's capacities. Names ours, not the original's (unconfirmed).
+#define MAX_PLAYBACKS 16
+#define MAX_RECORDINGS 475
+
 class CVehicleRecording
 {
 public:
-    // Names ours, not the original's (unconfirmed).
-    enum
-    {
-        MAX_PLAYBACKS = 16,
-        MAX_RECORDINGS = 475,
-    };
     static CVehicle *pVehicleForPlayback[MAX_PLAYBACKS];
     static UInt8 *pPlaybackBuffer[MAX_PLAYBACKS];
     static Int32 PlaybackIndex[MAX_PLAYBACKS];

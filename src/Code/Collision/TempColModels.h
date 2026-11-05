@@ -2,14 +2,11 @@
 
 class CColModel;
 
+#define NUM_CUTOBJ_COLMODELS 20  // name ours, not the original's (unconfirmed)
+
 class CTempColModels
 {
 public:
-    enum
-    {
-        NUM_CUTOBJ_COLMODELS = 20,  // name ours, not the original's (unconfirmed)
-    };
-
     static CColModel ms_colModelBBox;
     static CColModel ms_colModelCutObj[NUM_CUTOBJ_COLMODELS];
     static CColModel ms_colModelPed1;

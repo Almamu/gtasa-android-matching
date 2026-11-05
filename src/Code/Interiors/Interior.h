@@ -17,37 +17,31 @@ class InteriorGroup_c;
 
 // The statuses of Interior_c::m_tiles (SetTilesStatus, GetTileStatus). Not in the DWARF: names ours, from their uses
 // (unconfirmed). Nothing sets 1.
-enum
-{
-    TILE_EMPTY = 0,
-    TILE_RESERVED = 2,  // kept free of furniture: corners, beside beds, rugs and the items left on the floor
-    TILE_ROUTE,  // the walkway the furnishing leaves, where the goto points go
-    TILE_GOTO_PT,  // a goto point's tile (AddGotoPt)
-    TILE_FURNITURE,  // under a piece of furniture
-    TILE_TALL_FURNITURE,  // under a tall one (Furniture_c::m_isTall)
-    TILE_DOORWAY,  // in front of the door
-    TILE_DOOR,  // a door in a side wall (CInteriorAttr's door ranges)
-    TILE_WINDOW,  // a window (CInteriorAttr's window ranges): furniture that fits may stand there
-    TILE_FURNITURE_ON_WINDOW,  // furniture placed on a window tile
-    TILE_NOGO,  // CInteriorAttr's no-go areas
-};
+#define TILE_EMPTY 0
+#define TILE_RESERVED 2  // kept free of furniture: corners, beside beds, rugs and the items left on the floor
+#define TILE_ROUTE 3  // the walkway the furnishing leaves, where the goto points go
+#define TILE_GOTO_PT 4  // a goto point's tile (AddGotoPt)
+#define TILE_FURNITURE 5  // under a piece of furniture
+#define TILE_TALL_FURNITURE 6  // under a tall one (Furniture_c::m_isTall)
+#define TILE_DOORWAY 7  // in front of the door
+#define TILE_DOOR 8  // a door in a side wall (CInteriorAttr's door ranges)
+#define TILE_WINDOW 9  // a window (CInteriorAttr's window ranges): furniture that fits may stand there
+#define TILE_FURNITURE_ON_WINDOW 10  // furniture placed on a window tile
+#define TILE_NOGO 11  // CInteriorAttr's no-go areas
 
 // InteriorInfo_t::type: what a ped does at the spot (CTaskInteriorUseInfo::CreateNextSubTask). Not in the DWARF:
 // names ours, from their uses (unconfirmed).
-enum
-{
-    INTINFO_TV,  // the corner a lounge's TV stands in (Lounge_AddTV); no task looks for it
-    INTINFO_CHAIR,  // a chair or sofa: sit
-    INTINFO_WALL,  // a free tile along a lounge's walls: stand
-    INTINFO_BED_LEFT,  // lie in bed
-    INTINFO_BED_RIGHT,  // lie in bed, on its right-hand side
-    INTINFO_SINK,  // a kitchen's sink
-    INTINFO_DESK,  // an office desk's chair: sit at the desk
-    INTINFO_OFFICE_UNIT,  // a water cooler or filing cabinet: stand
-    INTINFO_SHOP_SHELF,  // look at or take from a shelf
-    INTINFO_SHOP_COUNTER,  // the customers' side of the counter: pay
-    INTINFO_SHOPKEEPER,  // behind the counter
-};
+#define INTINFO_TV 0  // the corner a lounge's TV stands in (Lounge_AddTV); no task looks for it
+#define INTINFO_CHAIR 1  // a chair or sofa: sit
+#define INTINFO_WALL 2  // a free tile along a lounge's walls: stand
+#define INTINFO_BED_LEFT 3  // lie in bed
+#define INTINFO_BED_RIGHT 4  // lie in bed, on its right-hand side
+#define INTINFO_SINK 5  // a kitchen's sink
+#define INTINFO_DESK 6  // an office desk's chair: sit at the desk
+#define INTINFO_OFFICE_UNIT 7  // a water cooler or filing cabinet: stand
+#define INTINFO_SHOP_SHELF 8  // look at or take from a shelf
+#define INTINFO_SHOP_COUNTER 9  // the customers' side of the counter: pay
+#define INTINFO_SHOPKEEPER 10  // behind the counter
 
 typedef struct
 {
@@ -68,13 +62,10 @@ struct InteriorInfo_t
 };
 
 // Names ours, not the original's (unconfirmed): local tile axes, from AddInteriorInfo/GetNumEmptyTiles.
-enum
-{
-    INTERIOR_DIR_NEG_Y = 0,
-    INTERIOR_DIR_POS_X = 1,
-    INTERIOR_DIR_POS_Y = 2,
-    INTERIOR_DIR_NEG_X = 3,
-};
+#define INTERIOR_DIR_NEG_Y 0
+#define INTERIOR_DIR_POS_X 1
+#define INTERIOR_DIR_POS_Y 2
+#define INTERIOR_DIR_NEG_X 3
 
 class Interior_c : public ListItem_c
 {

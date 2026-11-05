@@ -50,16 +50,10 @@ float CPopCycle::m_NumOther_Cars;
 
 // unconfirmed: none of these names is in the DWARF; the values are the ones the original uses. CPopulation's ped
 // groups: the type groups, then one per gang (10), then the dealers'
-enum
-{
-    POPCYCLE_GROUP_DEALERS = POPCYCLE_TYPEGROUPS + 10,
-};
+#define POPCYCLE_GROUP_DEALERS (POPCYCLE_TYPEGROUPS + 10)
 
-enum
-{
-    MI_TAXI = 420,
-    MI_CABBIE = 438,
-};
+#define MI_TAXI 420
+#define MI_CABBIE 438
 
 extern float gfLaRiotsLightMult;
 
