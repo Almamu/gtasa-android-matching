@@ -5,6 +5,7 @@
 #include "Sprite.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../Animation/CutsceneMgr.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/Collision.h"
 #include "../Core/Camera.h"
 #include "../Core/Clock.h"
@@ -30,6 +31,10 @@
 
 #define WEATHER_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define WEATHER_MIN(a, b) ((a) < (b) ? (a) : (b))
+
+// Names ours, not the original's (unconfirmed)
+#define WEATHER_LIST_LENGTH 64  // a region's weather list: one entry per game hour, so a cycle of 64 hours
+#define NUM_RAIN_STREAKS 128
 
 float Windyness[23] = {0.0f, 0.25f, 0.0f, 0.2f, 0.7f, 0.25f, 0.0f, 0.7f, 1.0f, 0.0f, 0.2f, 0.0f,
                        0.4f, 0.0f,  0.3f, 0.7f, 1.0f, 0.0f,  0.3f, 1.5f, 0.0f, 0.0f, 0.0f};
@@ -78,29 +83,30 @@ Int32 CWeather::StreamAfterRainTimer = 800;
 bool CWeather::bScriptsForceRain;
 float CWeather::TrafficLightsBrightness;
 
-Int8 WeatherTypesListDefault[64] = {
+// Each region's weather (WEATHER_* types) for each hour of the cycle
+Int8 WeatherTypesListDefault[WEATHER_LIST_LENGTH] = {
     13, 13, 13, 13, 13, 13, 13, 13, 14, 15, 9,  9,  15, 14, 13, 14, 14, 13, 13, 13, 13, 14,
     14, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 15, 9,  9,  15,
     16, 16, 16, 16, 15, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
 };
 
-Int8 WeatherTypesListLA[64] = {
+Int8 WeatherTypesListLA[WEATHER_LIST_LENGTH] = {
     2, 2, 0, 0, 0, 2, 2, 2, 3, 0, 3, 2, 0, 0, 3,  3, 3, 4, 4, 0, 0, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2, 2,
     2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 3, 3, 0, 0, 16, 0, 4, 1, 1, 1, 1, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2,
 };
 
-Int8 WeatherTypesListSF[64] = {
+Int8 WeatherTypesListSF[WEATHER_LIST_LENGTH] = {
     5, 5, 5, 5, 5, 7, 7, 9, 9, 7, 5, 5, 5, 5, 5, 7, 7, 7, 8, 8, 7, 7, 5, 5, 5, 5, 6, 6, 5, 7, 9, 9,
     7, 5, 5, 7, 5, 5, 6, 6, 5, 5, 5, 7, 7, 8, 8, 7, 7, 9, 9, 5, 5, 6, 6, 6, 5, 5, 6, 7, 7, 6, 6, 5,
 };
 
-Int8 WeatherTypesListVegas[64] = {
+Int8 WeatherTypesListVegas[WEATHER_LIST_LENGTH] = {
     11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 10, 10,
     10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 11, 11, 11, 11, 10, 11, 11, 11, 11, 11,
     11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 10, 12, 12, 10, 12, 10, 10,
 };
 
-Int8 WeatherTypesListDesert[64] = {
+Int8 WeatherTypesListDesert[WEATHER_LIST_LENGTH] = {
     17, 17, 17, 19, 19, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18,
     18, 18, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 19, 19, 19, 17, 17, 17, 17,
     17, 17, 17, 17, 17, 17, 18, 18, 18, 17, 17, 17, 17, 17, 17, 17, 19, 19, 19, 17,
@@ -113,7 +119,7 @@ void CWeather::Init()
     WeatherRegion = WEATHERREGION_DEFAULT;
     InterpolationValue = 0.0f;
     WeatherTypeInList = 0;
-    ForcedWeatherType = -1;
+    ForcedWeatherType = -1;  // none: the region's list decides
     WhenToPlayLightningSound = 0;
 
     bScriptsForceRain = false;
@@ -147,7 +153,7 @@ void CWeather::Update()
         {
             if (TheCamera.GetPosition().z < 950.0f)
             {
-                WeatherTypeInList = (WeatherTypeInList + 1) % 64;
+                WeatherTypeInList = (WeatherTypeInList + 1) % WEATHER_LIST_LENGTH;
 
                 Int8 *pWeatherList = FindWeatherTypesList();
                 NewWeatherType = pWeatherList[WeatherTypeInList];
@@ -206,7 +212,7 @@ void CWeather::Update()
 
     if (WhenToPlayLightningSound != 0 && CTimer::GetTimeInMilliseconds() > WhenToPlayLightningSound)
     {
-        m_WeatherAudioEntity.AddAudioEvent(141);
+        m_WeatherAudioEntity.AddAudioEvent(AUDIO_EVENT_THUNDER);
 
         CPad::GetPad(0)->StartShake(40 * LightningDuration + 100, 2 * LightningDuration + 80, 0);
 
@@ -760,12 +766,12 @@ void CWeather::RenderRainStreaks()
 
     if (xCoor == NULL)
     {
-        xCoor = new RwInt32[128];
-        yCoor = new RwInt32[128];
-        zCoor = new RwInt32[128];
-        rainAlpha = new RwUInt8[128];
+        xCoor = new RwInt32[NUM_RAIN_STREAKS];
+        yCoor = new RwInt32[NUM_RAIN_STREAKS];
+        zCoor = new RwInt32[NUM_RAIN_STREAKS];
+        rainAlpha = new RwUInt8[NUM_RAIN_STREAKS];
 
-        for (i = 0; i < 128; i++)
+        for (i = 0; i < NUM_RAIN_STREAKS; i++)
         {
             yCoor[i] = 0;
             xCoor[i] = 0;
@@ -779,7 +785,7 @@ void CWeather::RenderRainStreaks()
 
     CVector vec;
 
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < NUM_RAIN_STREAKS; i++)
     {
         vec.x = xCoor[i] - TheCamera.GetPosition().x;
         vec.y = yCoor[i] - TheCamera.GetPosition().y;
@@ -837,6 +843,7 @@ void CWeather::RenderRainStreaks()
         else
             rainAlpha[i] = 0;
 
+        // the lowest visuals setting draws every other streak
         if (MobileSettings::Get(MS_Visuals) == 0)
             i++;
     }
@@ -878,7 +885,7 @@ bool CWeather::ForecastWeather(Int32 WeatherType, Int32 HoursAhead)
 {
     for (Int32 C = 0; C <= HoursAhead; C++)
     {
-        Int32 Index = (WeatherTypeInList + C) % 64;
+        Int32 Index = (WeatherTypeInList + C) % WEATHER_LIST_LENGTH;
         Int8 *pWeatherList = FindWeatherTypesList();
         Int32 PredictedWeatherType = pWeatherList[Index];
         if (PredictedWeatherType == WeatherType)
@@ -892,7 +899,7 @@ void CWeather::UpdateInTunnelness()
 {
     float RequestedInTunnelness = 0.0f;
 
-    if (CCullZones::CurrentFlags_Camera & 0x2000)
+    if (CCullZones::CurrentFlags_Camera & ATTRZONE_INTUNNELNESS)
     {
         float DistFromTheLight;
         CVector LineStart = TheCamera.GetPosition();

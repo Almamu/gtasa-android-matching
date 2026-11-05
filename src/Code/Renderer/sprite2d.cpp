@@ -153,7 +153,8 @@ bool CSprite2d::IsVertexBufferEmpty()
 
 bool CSprite2d::IsVertexBufferFull()
 {
-    return nextBufferVertex > 2044 || nextBufferIndex > 4090;
+    // full when another quad (4 vertices, 6 indices) would not fit
+    return nextBufferVertex > TEMPBUFFERVERTSIZE - 4 || nextBufferIndex > TEMPBUFFERINDEXSIZE - 6;
 }
 
 void CSprite2d::RenderVertexBuffer()

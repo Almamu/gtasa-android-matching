@@ -3,6 +3,13 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// Names ours, not the original's (unconfirmed)
+#define NUM_WINDMODIFIERS 16
+enum
+{
+    WINDMODIFIER_HELI = 1,  // a helicopter's rotor wash (CHeli)
+};
+
 class CWindModifier
 {
 public:
@@ -15,7 +22,7 @@ class CWindModifiers
 {
 public:
     static Int32 Number;
-    static CWindModifier Array[16];
+    static CWindModifier Array[NUM_WINDMODIFIERS];
 
     static void Update() { Number = 0; }
     static void RegisterOne(CVector Coors, Int32 Type, float Multiplier);

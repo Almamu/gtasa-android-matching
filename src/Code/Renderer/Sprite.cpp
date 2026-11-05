@@ -17,7 +17,7 @@ RwBool RwIm2DRenderIndexedPrimitive_BUGFIX(RwPrimitiveType primType, RwIm2DVerte
                                            RwImVertexIndex *indices, RwInt32 numIndices);
 
 VertexBuffer TempVertexBuffer;
-RwImVertexIndex TempBufferRenderIndexList[4096];
+RwImVertexIndex TempBufferRenderIndexList[TEMPBUFFERINDEXSIZE];
 Int32 TempBufferIndicesStored;
 Int32 TempBufferVerticesStored;
 
@@ -110,7 +110,8 @@ float CSprite::CalcHorizonCoors()
 
 inline void CSprite::CheckSpriteBufferLoad()
 {
-    if (nSpriteBufferIndex > 511)
+    // a sprite is a quad (4 vertices, 6 indices): flush when the vertex buffer is full
+    if (nSpriteBufferIndex > TEMPBUFFERVERTSIZE / 4 - 1)
         FlushSpriteBuffer();
 }
 

@@ -5,16 +5,18 @@
 
 void Interior_c::FurnishBedroom()
 {
-    m_style = g_furnitureMan.GetRandomId(3, 1, m_box->m_status);
+    m_style = g_furnitureMan.GetRandomId(IT_BEDROOM, BEDROOM_TABLES, m_box->m_status);
 
-    SetTilesStatus(m_box->m_door - 1, 0, 2, 2, 7, false);
+    SetTilesStatus(m_box->m_door - 1, 0, 2, 2, TILE_DOORWAY, false);
 
     int32 wallId, pos, w, d;
-    CEntity *pBedEntity = PlaceFurnitureOnWall(3, 0, -1, 0.0f, 1, -1, -1, 0, &wallId, &pos, NULL, NULL, NULL, NULL);
+    CEntity *pBedEntity =
+        PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_BEDS, -1, 0.0f, 1, -1, -1, 0, &wallId, &pos, NULL, NULL, NULL, NULL);
 
     if (pos >= 1)
     {
-        if (PlaceFurnitureOnWall(3, 1, m_style, 0.0f, 1, wallId, pos - 1, 0, NULL, NULL, NULL, NULL, NULL, NULL))
+        if (PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_TABLES, m_style, 0.0f, 1, wallId, pos - 1, 0, NULL, NULL, NULL,
+                                 NULL, NULL, NULL))
         {
             int32 infoType, infoPosX, infoPosY, infoDir;
             int32 tileX, tileY;
@@ -23,7 +25,7 @@ void Interior_c::FurnishBedroom()
             case 1:
                 infoPosX = 1;
                 infoPosY = pos - 1;
-                infoType = 3;
+                infoType = INTINFO_BED_LEFT;
                 infoDir = 2;
                 tileX = 2;
                 tileY = pos - 1;
@@ -31,7 +33,7 @@ void Interior_c::FurnishBedroom()
             case 3:
                 infoPosX = m_box->m_width - 2;
                 infoPosY = pos - 1;
-                infoType = 4;
+                infoType = INTINFO_BED_RIGHT;
                 infoDir = 2;
                 tileX = m_box->m_width - 3;
                 tileY = pos - 1;
@@ -39,7 +41,7 @@ void Interior_c::FurnishBedroom()
             case 0:
                 infoPosX = pos - 1;
                 infoPosY = m_box->m_depth - 2;
-                infoType = 3;
+                infoType = INTINFO_BED_LEFT;
                 infoDir = 1;
                 tileX = pos - 1;
                 tileY = m_box->m_depth - 3;
@@ -47,7 +49,7 @@ void Interior_c::FurnishBedroom()
             case 2:
                 infoPosX = pos - 1;
                 infoPosY = 1;
-                infoType = 4;
+                infoType = INTINFO_BED_RIGHT;
                 infoDir = 1;
                 tileX = pos - 1;
                 tileY = 2;
@@ -55,11 +57,12 @@ void Interior_c::FurnishBedroom()
             }
 
             AddInteriorInfo(infoType, infoPosX, infoPosY, infoDir, pBedEntity);
-            SetTilesStatus(tileX, tileY, 1, 1, 2, false);
+            SetTilesStatus(tileX, tileY, 1, 1, TILE_RESERVED, false);
         }
     }
 
-    if (PlaceFurnitureOnWall(3, 1, m_style, 0.0f, 1, wallId, pos + 2, 0, NULL, NULL, NULL, NULL, NULL, NULL))
+    if (PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_TABLES, m_style, 0.0f, 1, wallId, pos + 2, 0, NULL, NULL, NULL, NULL,
+                             NULL, NULL))
     {
         int32 infoType, infoPosX, infoPosY, infoDir;
         int32 tileX, tileY;
@@ -68,7 +71,7 @@ void Interior_c::FurnishBedroom()
         case 1:
             infoPosX = 1;
             infoPosY = pos + 2;
-            infoType = 4;
+            infoType = INTINFO_BED_RIGHT;
             infoDir = 0;
             tileX = 2;
             tileY = pos + 2;
@@ -76,7 +79,7 @@ void Interior_c::FurnishBedroom()
         case 3:
             infoPosX = m_box->m_width - 2;
             infoPosY = pos + 2;
-            infoType = 3;
+            infoType = INTINFO_BED_LEFT;
             infoDir = 0;
             tileX = m_box->m_width - 3;
             tileY = pos + 2;
@@ -84,7 +87,7 @@ void Interior_c::FurnishBedroom()
         case 0:
             infoPosX = pos + 2;
             infoPosY = m_box->m_depth - 2;
-            infoType = 4;
+            infoType = INTINFO_BED_RIGHT;
             infoDir = 3;
             tileX = pos + 2;
             tileY = m_box->m_depth - 3;
@@ -92,7 +95,7 @@ void Interior_c::FurnishBedroom()
         case 2:
             infoPosX = pos + 2;
             infoPosY = 1;
-            infoType = 3;
+            infoType = INTINFO_BED_LEFT;
             infoDir = 3;
             tileX = pos + 2;
             tileY = 2;
@@ -100,31 +103,36 @@ void Interior_c::FurnishBedroom()
         }
 
         AddInteriorInfo(infoType, infoPosX, infoPosY, infoDir, pBedEntity);
-        SetTilesStatus(tileX, tileY, 1, 1, 2, false);
+        SetTilesStatus(tileX, tileY, 1, 1, TILE_RESERVED, false);
     }
 
-    PlaceFurnitureOnWall(3, 3, m_style, 0.0f, 1, -1, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+    PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_WARDROBES, m_style, 0.0f, 1, -1, -1, 0, NULL, NULL, NULL, NULL, NULL,
+                         NULL);
 
-    PlaceFurnitureOnWall(3, 2, m_style, 0.0f, 1, -1, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+    PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_DRAWERS, m_style, 0.0f, 1, -1, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 
     int32 randNum, xPos, yPos;
     randNum = CGeneral::GetRandomNumberInRange(0, 100);
     if (randNum < 25)
     {
-        if (PlaceFurnitureOnWall(2, 6, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
-            Bedroom_AddTableItem(2, 8, wallId, xPos, yPos, wallId);
+        if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos,
+                                 NULL, NULL))
+            Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_HIFIS, wallId, xPos, yPos, wallId);
     }
     else if (randNum < 50)
     {
-        if (PlaceFurnitureOnWall(2, 6, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
-            Bedroom_AddTableItem(2, 3, wallId, xPos, yPos, wallId);
+        if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos,
+                                 NULL, NULL))
+            Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_TVS, wallId, xPos, yPos, wallId);
     }
     else if (randNum < 75)
     {
-        if (PlaceFurnitureOnWall(2, 6, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
-            Bedroom_AddTableItem(2, 8, wallId, xPos, yPos, wallId);
-        if (PlaceFurnitureOnWall(2, 6, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
-            Bedroom_AddTableItem(2, 3, wallId, xPos, yPos, wallId);
+        if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos,
+                                 NULL, NULL))
+            Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_HIFIS, wallId, xPos, yPos, wallId);
+        if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1, 0, &wallId, NULL, &xPos, &yPos,
+                                 NULL, NULL))
+            Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_TVS, wallId, xPos, yPos, wallId);
     }
 
     int32 randChance;
@@ -140,9 +148,9 @@ void Interior_c::FurnishBedroom()
         int32 rugX, rugY;
         if (FindEmptyTiles(2, 2, &rugX, &rugY))
         {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 2, -1, m_box->m_status);
+            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_RUGS, -1, m_box->m_status);
             PlaceObject(false, pFurn, rugX + 0.5f, rugY + 0.5f, 0.05f, 0.0f);
-            SetTilesStatus(rugX, rugY, 2, 2, 2, false);
+            SetTilesStatus(rugX, rugY, 2, 2, TILE_RESERVED, false);
         }
     }
 
@@ -151,9 +159,9 @@ void Interior_c::FurnishBedroom()
         int32 magsX, magsY;
         if (FindEmptyTiles(1, 1, &magsX, &magsY))
         {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 5, -1, m_box->m_status);
+            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_MAGAZINES, -1, m_box->m_status);
             PlaceObject(false, pFurn, magsX + 0.5f, magsY + 0.5f, 0.05f, 0.0f);
-            SetTilesStatus(magsX, magsY, 1, 1, 2, false);
+            SetTilesStatus(magsX, magsY, 1, 1, TILE_RESERVED, false);
         }
     }
 
@@ -162,9 +170,9 @@ void Interior_c::FurnishBedroom()
         int32 foodX, foodY;
         if (FindEmptyTiles(1, 1, &foodX, &foodY))
         {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 4, -1, m_box->m_status);
+            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_FOOD, -1, m_box->m_status);
             PlaceObject(false, pFurn, foodX + 0.5f, foodY + 0.5f, 0.05f, 0.0f);
-            SetTilesStatus(foodX, foodY, 1, 1, 2, false);
+            SetTilesStatus(foodX, foodY, 1, 1, TILE_RESERVED, false);
         }
     }
 
@@ -173,9 +181,9 @@ void Interior_c::FurnishBedroom()
         int32 platesX, platesY;
         if (FindEmptyTiles(1, 1, &platesX, &platesY))
         {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 3, -1, m_box->m_status);
+            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_PLATES, -1, m_box->m_status);
             PlaceObject(false, pFurn, platesX + 0.5f, platesY + 0.5f, 0.05f, 0.0f);
-            SetTilesStatus(platesX, platesY, 1, 1, 2, false);
+            SetTilesStatus(platesX, platesY, 1, 1, TILE_RESERVED, false);
         }
     }
 
@@ -184,13 +192,13 @@ void Interior_c::FurnishBedroom()
         int32 clothesX, clothesY;
         if (FindEmptyTiles(2, 2, &clothesX, &clothesY))
         {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 6, -1, m_box->m_status);
+            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_CLOTHES, -1, m_box->m_status);
             PlaceObject(false, pFurn, clothesX + 0.5f, clothesY + 0.5f, 0.05f, 0.0f);
-            SetTilesStatus(clothesX, clothesY, 1, 1, 2, false);
+            SetTilesStatus(clothesX, clothesY, 1, 1, TILE_RESERVED, false);
         }
     }
 
-    Furniture_c *pFurn = g_furnitureMan.GetFurniture(8, 1, -1, m_box->m_status);
+    Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_MISC, MISC_LIGHTS, -1, m_box->m_status);
 
     float lightX = m_box->m_width * 0.5f - pFurn->m_width * 0.5f;
     float lightY = m_box->m_depth * 0.5f - pFurn->m_depth * 0.5f;

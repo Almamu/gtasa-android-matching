@@ -58,9 +58,9 @@ enum ePedType
 
 class CAcquaintance
 {
-    uint32 m_nAcquaintances[5];
+    uint32 m_nAcquaintances[MAX_NUM_ACQUAINTANCE_TYPES];
 public:
-    // inline and empty: new CPedType[32] stores an array cookie but calls no constructor, and there are no
+    // inline and empty: new CPedType[PEDTYPE_LAST_PEDTYPE] stores an array cookie but calls no constructor, and there are no
     // out-of-line copies. Defaulted, not user-provided: CPed::CPed value-initialises m_acquaintances (zeroes it next
     // to m_extractedVelocity) before copying its ped type's acquaintances
     CAcquaintance() = default;
@@ -73,7 +73,7 @@ public:
     }
     void Initialise()
     {
-        for (int32 i = 0; i < 5; i++)
+        for (int32 i = 0; i < MAX_NUM_ACQUAINTANCE_TYPES; i++)
             m_nAcquaintances[i] = 0;
     }
     void SetAcquaintances(int32 AcquaintanceType, uint32 acquaintances);
@@ -84,12 +84,12 @@ public:
 private:
     void From(const CAcquaintance &src)
     {
-        for (int32 i = 0; i < 5; i++)
+        for (int32 i = 0; i < MAX_NUM_ACQUAINTANCE_TYPES; i++)
             m_nAcquaintances[i] = src.m_nAcquaintances[i];
     }
 };
 
-extern char *aPedTypeNames[32];
+extern char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE];
 
 class CPedType
 {

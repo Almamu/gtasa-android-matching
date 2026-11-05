@@ -24,7 +24,8 @@ typedef enum
 class CHud
 {
 public:
-    // the zone and vehicle names' states, also the fading HUD items' (DrawFadeState)
+    // m_ZoneState's values (the DWARF's anonymous enum in the class, hud.h:136), also m_VehicleState's and the
+    // fading HUD items' (DrawFadeState)
     enum
     {
         ZONE_OFF,
@@ -34,6 +35,7 @@ public:
         ZONE_FADEOUT_NEW_WAITING,  // fading the name out to show the next one
         ZONE_FORCE_ON,  // shown without fading
     };
+
     static GxtChar *m_pZoneName;
     static GxtChar *m_pLastZoneName;
     static GxtChar *m_ZoneToPrint;

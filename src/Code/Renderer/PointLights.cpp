@@ -215,12 +215,17 @@ void CPointLights::RenderFogEffect()
 {
     Int32 Light, X, Y;
     Int16 Index;
-    // FAKEMATCH: the DWARF declares Size after Strength (lines 378 and 372); this order gives arm64 the original's select order
-    float Size, Strength, Intensity, LengthRel;
-    float MinX, MaxX, MinY, MaxY;
+    // The DWARF declares the original's temporaries at function scope (lines 367-371), before Strength (372) and Size
+    // (378), so they're early in mem2reg's list: the first SROA then processes Size before Strength, and Strength's phi
+    // comes first (arm64's select order). Declared in the inner scopes, they pull Strength ahead of Size (#1961).
     RwV3d ScreenPos;
+    float MinX, MaxX, MinY, MaxY;
+    float DiffX, DiffY, DotP, DistSq, DiffX2, DiffY2, DiffZ2, DotP2, LenSq, PerpSq, Dist, CamDist;
+    float Intensity, LengthRel;
+    float Strength;
     CColPoint TestColPoint;
     CEntity *TestEntity;
+    float Size;
 
     if (CCutsceneMgr::IsCutsceneRunning())
         return;
@@ -292,12 +297,12 @@ void CPointLights::RenderFogEffect()
                             {
                                 Index = ((X ^ Y) >> 3) & 7;
 
-                                float DiffX = X - aLights[Light].Coors.x;
-                                float DiffY = Y - aLights[Light].Coors.y;
-                                float DotP = DiffX * aLights[Light].Dir.x + DiffY * aLights[Light].Dir.y;
+                                DiffX = X - aLights[Light].Coors.x;
+                                DiffY = Y - aLights[Light].Coors.y;
+                                DotP = DiffX * aLights[Light].Dir.x + DiffY * aLights[Light].Dir.y;
                                 if (DotP > 0.0f && DotP < 12.0f)
                                 {
-                                    float DistSq = DiffX * DiffX + DiffY * DiffY;
+                                    DistSq = DiffX * DiffX + DiffY * DiffY;
                                     DistSq -= DotP * DotP;
 
                                     if (DistSq < 25.0f)
@@ -309,15 +314,15 @@ void CPointLights::RenderFogEffect()
                                         {
                                             FogPos.z = TestColPoint.GetPosition().z + 1.3f;
 
-                                            float DiffX2 = X - aLights[Light].Coors.x;
-                                            float DiffY2 = Y - aLights[Light].Coors.y;
-                                            float DiffZ2 = FogPos.z - aLights[Light].Coors.z;
-                                            float DotP2 = DiffX2 * aLights[Light].Dir.x +
-                                                          DiffY2 * aLights[Light].Dir.y + DiffZ2 * aLights[Light].Dir.z;
+                                            DiffX2 = X - aLights[Light].Coors.x;
+                                            DiffY2 = Y - aLights[Light].Coors.y;
+                                            DiffZ2 = FogPos.z - aLights[Light].Coors.z;
+                                            DotP2 = DiffX2 * aLights[Light].Dir.x + DiffY2 * aLights[Light].Dir.y +
+                                                    DiffZ2 * aLights[Light].Dir.z;
                                             if (DotP2 > 0.0f && DotP2 < 12.0f)
                                             {
-                                                float LenSq = DiffX2 * DiffX2 + DiffY2 * DiffY2 + DiffZ2 * DiffZ2;
-                                                float PerpSq = LenSq - DotP2 * DotP2;
+                                                LenSq = DiffX2 * DiffX2 + DiffY2 * DiffY2 + DiffZ2 * DiffZ2;
+                                                PerpSq = LenSq - DotP2 * DotP2;
 
                                                 if (PerpSq < 25.0f)
                                                 {
@@ -373,12 +378,11 @@ void CPointLights::RenderFogEffect()
                                 {
                                     Index = (((X / 2) ^ (Y / 2)) >> 1) & 7;
 
-                                    float Dist =
-                                        CMaths::Sqrt((X - aLights[Light].Coors.x) * (X - aLights[Light].Coors.x) +
-                                                     (Y - aLights[Light].Coors.y) * (Y - aLights[Light].Coors.y));
+                                    Dist = CMaths::Sqrt((X - aLights[Light].Coors.x) * (X - aLights[Light].Coors.x) +
+                                                        (Y - aLights[Light].Coors.y) * (Y - aLights[Light].Coors.y));
                                     if (Dist < Size)
                                     {
-                                        float CamDist = CMaths::Sqrt(
+                                        CamDist = CMaths::Sqrt(
                                             (X - TheCamera.GetPosition().x) * (X - TheCamera.GetPosition().x) +
                                             (Y - TheCamera.GetPosition().y) * (Y - TheCamera.GetPosition().y));
                                         if (CamDist < 15.0f)

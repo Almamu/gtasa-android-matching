@@ -26,6 +26,7 @@ Furniture_c *FurnitureSubGroup_c::GetFurniture(int16 refId, uint8 rating)
         int32 itemReqd;
         int32 currItem;
 
+        // rating 255: any item, whatever its rating range
         if (rating == 255)
         {
             int32 numItems = m_furnitureList.GetNumItems();
@@ -64,6 +65,7 @@ Furniture_c *FurnitureSubGroup_c::GetFurniture(int16 refId, uint8 rating)
 
 int32 FurnitureSubGroup_c::GetRandomId(uint8 rating)
 {
+    // rating 255: any item, whatever its rating range
     if (rating == 255)
     {
         int32 numItems = m_furnitureList.GetNumItems();
@@ -167,7 +169,7 @@ void FurnitureManager_c::Exit()
 {
     m_furnitureEntityPool.RemoveAll();
 
-    for (int32 i = 0; i < 9; i++)
+    for (int32 i = 0; i < MAX_NUM_INTERIOR_TYPES; i++)
         m_groups[i].Exit();
 }
 
