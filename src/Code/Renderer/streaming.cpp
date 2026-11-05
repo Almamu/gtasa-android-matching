@@ -5,9 +5,10 @@
 // Its MakeSpaceFor test is `!(index >= IPL && index < DAT)` (row column 10, the parenthesis), which gives the
 // original's register order in the loop; the 255 and 250 tests are two ifs (their row is the first condition's start,
 // not the `||`), and the -1 stores are two copies InstCombine merges (the store has no row of its own).
-// CompareRequest matches with bitwise `|` for its last three range tests (FAKEMATCH, #1381): with `||` throughout,
-// SimplifyCFG's top-down merge leaves a > end as the direct leaf of the `or`'s root, and Reassociate breaks its rank
-// tie with b > end that way (the original tests a < sorted, b > end, b < sorted, a > end).
+// CompareRequest's range test checks a, then b, on the `const void *` parameters themselves: SimplifyCFG folds b's two
+// tests into the a > end block (a cast on b would be one bitcast used by both, which stops the fold), and Reassociate's
+// operand ranking turns or(or(a > end, b < sorted), b > end) into the original's test order (a < sorted, then b > end,
+// b < sorted, a > end; #1381).
 // Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
 // (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
 #include "Streaming.h"
@@ -1534,17 +1535,7 @@ int CompareRequest(const void *a, const void *b)
     CStreamingInfo *A = (CStreamingInfo *)a;
     CStreamingInfo *B = (CStreamingInfo *)b;
 
-    // FAKEMATCH: `|` builds or(b > end, or(b < sorted, a > end)) before Reassociate, so its rank tie between
-    // b > end and a > end goes the original's way; the `||` chain merges the other way round (#1381). Reassociate
-    // (BuildRankMap/getRank) ranks b > end and a > end alike (the end GEP's rank + 1; ranks are structural except for
-    // loads, numbered by position) and b < sorted lower; LinearizeExprTree lists the root's direct leaf first and
-    // stable_sort keeps that order, so B must be the root's direct leaf (or C, with B before D below it). SimplifyCFG's
-    // FoldBranchToCommonDest only builds or(or(B, C), D) from a `||` chain (top-down, one bonus instruction), which
-    // lists D first. `A || B | (C || D)` also matches both builds; but the original's merged branch sits on the `||`
-    // after B (2903:85), which only a `||` chain gives, so the source shape is still unknown
-    if ((CStreamingInfo **)a < sorted ||
-        (((CStreamingInfo **)b > sorted + numberOfEntries) |
-         (((CStreamingInfo **)b < sorted) | ((CStreamingInfo **)a > sorted + numberOfEntries))))
+    if (a < sorted || a > sorted + numberOfEntries || b < sorted || b > sorted + numberOfEntries)
     {
         hasSortError = true;
         return 0;
