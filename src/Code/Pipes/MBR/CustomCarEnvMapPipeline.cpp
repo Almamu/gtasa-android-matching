@@ -1,6 +1,7 @@
 #include "CustomCarEnvMapPipeline.h"
 #include "CustomPipelinesCommon.h"
 #include "../../FrontEnd/MobileSettings.h"
+#include "../../ModelInfo/VehicleModelInfo.h"
 #include "../../Renderer/RealTimeShadow.h"
 #include "../../Renderer/specialfx.h"
 #include "../../RwStuff/VisibilityPlugins.h"
@@ -80,16 +81,17 @@ RpMaterial *CCustomCarEnvMapPipeline::CustomPipeMaterialSetup(RpMaterial *pMater
             // arm64 also skips a texture pointer of 0xCCCCCCCCCCCCCCCC (MSVC's fill for uninitialised memory); armv7
             // has no such test, so the original's comparison is a 64-bit one a 32-bit pointer can't equal. The
             // spelling (the cast, the literal) is ours (unconfirmed); the one-line ?: is armv7's line table (no
-            // lines between the condition and the inlined IsTextureUsingEnvMap2FX)
+            // lines between the condition and the inlined IsTextureUsingEnvMap2FX), so the bits are spelled as numbers:
+            // 2 is CARFX_ENVMAP2_PASS_BIT, 1 CARFX_ENVMAP1_PASS_BIT
             passMask = ((u_native)pEnvMapTex != 0xCCCCCCCCCCCCCCCCULL && IsTextureUsingEnvMap2FX(pEnvMapTex)) ? 2 : 1;
         }
     }
 
     if (GetFxSpecSpecularity(pMaterial) != 0.0f && GetFxSpecTexture(pMaterial))
-        passMask |= 4;
+        passMask |= CARFX_SPECMAP_PASS_BIT;
 
     uint32 matPassMask = CARFX_GET_PASS_CFG(pMaterial);
-    matPassMask &= ~0x7;
+    matPassMask &= ~CARFX_PASS_BITS;
     matPassMask |= passMask;
     CARFX_SET_PASS_CFG(pMaterial, matPassMask);
 
@@ -105,7 +107,7 @@ RpAtomic *CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic)
     if (!RpAtomicSetPipeline(pAtomic, ObjPipeline))
         return NULL;
 
-    SetPipelineID(pAtomic, 0x53F2009A);
+    SetPipelineID(pAtomic, CUSTOM_CAR_ENVMAP_PIPE_ID);
 
     return pAtomic;
 }
@@ -261,21 +263,24 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
     const uint32 geomFlags = RpGeometryGetFlags(pGeometry);
 
-    if (geomFlags & 0x400)
+    if (geomFlags & rpGEOMETRYISLOD)
         return;
 
-    const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x6000) != 0;
-    const bool bNoExtraPassesDmg = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x4000) != 0;
+    const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(pAtomic) &
+                                 (VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD | VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES)) != 0;
+    const bool bNoExtraPassesDmg =
+        (CVisibilityPlugins::GetAtomicId(pAtomic) & VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES) != 0;
 
     bool bRenderBlownUpAtomic = false;
 
     const uint32 flagsLightDirect = RpLightGetFlags(pDirect);
 
+    // a damaged part (VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES) with the directional light off is drawn darkened, as burnt
     bRenderBlownUpAtomic = !(flagsLightDirect & rpLIGHTLIGHTATOMICS) && bNoExtraPassesDmg;
 
-    const bool allowReflections = (!bNoExtraPasses || bNoExtraPassesDmg) &&
-                                  MobileSettings::Get(MS_CarReflections) > 0 &&
-                                  !g_realTimeShadowMan.m_updatingShadows && CMirrors::TypeOfMirror != 3;
+    const bool allowReflections =
+        (!bNoExtraPasses || bNoExtraPassesDmg) && MobileSettings::Get(MS_CarReflections) > 0 &&
+        !g_realTimeShadowMan.m_updatingShadows && CMirrors::TypeOfMirror != MIRROR_TYPE_SPHERE_MAP;
 
     const bool renderingShadows = g_realTimeShadowMan.m_updatingShadows;
 
@@ -345,11 +350,14 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
         const uint32 matPassMask = CARFX_GET_PASS_CFG(instanceData->material);
 
-        bool useEnvMap = allowReflections && (matPassMask & 3);
+        bool useEnvMap = allowReflections && (matPassMask & (CARFX_ENVMAP1_PASS_BIT | CARFX_ENVMAP2_PASS_BIT));
 
         float shininess = pEnvMatData == NULL ? 0.0f : pEnvMatData->GetfShininess();
 
-        if ((shininess < 0.9) & (matPassMask == 4) & allowReflections && MobileSettings::Get(MS_CarReflections) > 1)
+        // a specular-only material that isn't white nor black nor an interior gets a faint reflection on the higher
+        // settings
+        if ((shininess < 0.9) & (matPassMask == CARFX_SPECMAP_PASS_BIT) & allowReflections &&
+            MobileSettings::Get(MS_CarReflections) > 1)
         {
             if ((matColor->red < 240 || matColor->green < 240 || matColor->blue < 240) && matColor->red != 0)
             {
@@ -377,7 +385,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
                 if (bRenderBlownUpAtomic)
                     shininess = 0.05f;
-                else if (matPassMask == 2)
+                else if (matPassMask == CARFX_ENVMAP2_PASS_BIT)
                     shininess *= 0.125f;
                 else if (!vertexAlphaEnabled)
                 {
@@ -437,7 +445,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
                 matRaster = RwTextureGetRaster(matTexture);
 
-                if (!matRaster || (matRaster->privateFlags & 1))
+                if (!matRaster || (matRaster->privateFlags & rwRASTERSKIPRENDER))
                 {
                     if (vertexAlphaEnabled)
                         emu_DisableAlphaModulate();
@@ -496,8 +504,8 @@ RxPipeline *CCustomCarEnvMapPipeline::CreateCustomOpenGLObjPipe()
                 RxOpenGLAllInOneSetInstanceCallBack(allinone, CustomPipeInstanceCB);
                 RxOpenGLAllInOneSetRenderCallBack(allinone, CustomPipeRenderCB);
 
-                pipe->pluginId = 0x53F2009A;
-                pipe->pluginData = 0x53F2009A;
+                pipe->pluginId = CUSTOM_CAR_ENVMAP_PIPE_ID;
+                pipe->pluginData = CUSTOM_CAR_ENVMAP_PIPE_ID;
 
                 return pipe;
             }
@@ -716,12 +724,12 @@ float CCustomCarEnvMapPipeline::GetFxSpecSpecularity(RpMaterial *pMaterial)
 RwBool CCustomCarEnvMapPipeline::RegisterPlugin()
 {
     ms_envMapPluginOffset =
-        RpMaterialRegisterPlugin(sizeof(CustomEnvMapPipeMaterialData *), 0x253F2FC, pluginEnvMatConstructorCB,
-                                 pluginEnvMatDestructorCB, pluginEnvMatCopyConstructorCB);
+        RpMaterialRegisterPlugin(sizeof(CustomEnvMapPipeMaterialData *), rwID_CUSTOMENVMAPMATPLUGIN,
+                                 pluginEnvMatConstructorCB, pluginEnvMatDestructorCB, pluginEnvMatCopyConstructorCB);
     if (ms_envMapPluginOffset < 0)
         return FALSE;
 
-    if (RpMaterialRegisterPluginStream(0x253F2FC, pluginEnvMatStreamReadCB, pluginEnvMatStreamWriteCB,
+    if (RpMaterialRegisterPluginStream(rwID_CUSTOMENVMAPMATPLUGIN, pluginEnvMatStreamReadCB, pluginEnvMatStreamWriteCB,
                                        pluginEnvMatStreamGetSizeCB) < 0)
     {
         ms_envMapPluginOffset = -1;
@@ -731,19 +739,19 @@ RwBool CCustomCarEnvMapPipeline::RegisterPlugin()
     SetCustomEnvMapPipeMaterialDataDefaults(&fakeEnvMapPipeMatData);
 
     ms_envMapAtmPluginOffset =
-        RpAtomicRegisterPlugin(sizeof(CustomEnvMapPipeAtomicData *), 0x253F2F4, pluginEnvAtmConstructorCB,
-                               pluginEnvAtmDestructorCB, pluginEnvAtmCopyConstructorCB);
+        RpAtomicRegisterPlugin(sizeof(CustomEnvMapPipeAtomicData *), rwID_CUSTOMENVMAPATMPLUGIN,
+                               pluginEnvAtmConstructorCB, pluginEnvAtmDestructorCB, pluginEnvAtmCopyConstructorCB);
     if (ms_envMapAtmPluginOffset < 0)
         return FALSE;
 
     ms_specularMapPluginOffset =
-        RpMaterialRegisterPlugin(sizeof(CustomSpecMapPipeMaterialData *), 0x253F2F6, pluginSpecMatConstructorCB,
-                                 pluginSpecMatDestructorCB, pluginSpecMatCopyConstructorCB);
+        RpMaterialRegisterPlugin(sizeof(CustomSpecMapPipeMaterialData *), rwID_CUSTOMSPECMAPMATPLUGIN,
+                                 pluginSpecMatConstructorCB, pluginSpecMatDestructorCB, pluginSpecMatCopyConstructorCB);
     if (ms_specularMapPluginOffset < 0)
         return FALSE;
 
-    if (RpMaterialRegisterPluginStream(0x253F2F6, pluginSpecMatStreamReadCB, pluginSpecMatStreamWriteCB,
-                                       pluginSpecMatStreamGetSizeCB) < 0)
+    if (RpMaterialRegisterPluginStream(rwID_CUSTOMSPECMAPMATPLUGIN, pluginSpecMatStreamReadCB,
+                                       pluginSpecMatStreamWriteCB, pluginSpecMatStreamGetSizeCB) < 0)
     {
         ms_specularMapPluginOffset = -1;
         return FALSE;

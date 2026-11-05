@@ -84,10 +84,10 @@ RpMaterial *CCustomBuildingDNPipeline::CustomPipeMaterialSetup(RpMaterial *pMate
     uint32 passMask = 0;
 
     if (GetFxEnvShininess(pMaterial) != 0.0f && GetFxEnvTexture(pMaterial))
-        passMask |= 1;
+        passMask |= CBMATFX_ENVMAP_PASS_BIT;
 
     uint32 matPassMask = CBMATFX_GET_PASS_CFG(pMaterial);
-    matPassMask &= ~0x7;
+    matPassMask &= ~CBMATFX_PASS_BITS;
     matPassMask |= passMask;
     CBMATFX_SET_PASS_CFG(pMaterial, matPassMask);
 
@@ -100,7 +100,7 @@ RpAtomic *CCustomBuildingDNPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic)
 
     RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
     pAtomic->pipeline = ObjPipeline;
-    SetPipelineID(pAtomic, 0x53F20098);
+    SetPipelineID(pAtomic, CUSTOM_BUILDING_DN_PIPE_ID);
 
     return pAtomic;
 }
@@ -294,7 +294,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *o
         }
 
         const uint32 matPassMask = CBMATFX_GET_PASS_CFG(instanceData->material);
-        const bool bUseEnvMap1 = matPassMask & 1;
+        const bool bUseEnvMap1 = matPassMask & CBMATFX_ENVMAP_PASS_BIT;
 
         if (bUseEnvMap1)
         {
@@ -321,7 +321,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *o
 
                 matRaster = RwTextureGetRaster(matTexture);
 
-                if (matRaster->privateFlags & 1)
+                if (matRaster->privateFlags & rwRASTERSKIPRENDER)
                 {
                     if (vertexAlphaEnabled)
                         emu_DisableAlphaModulate();
@@ -374,8 +374,8 @@ RxPipeline *CCustomBuildingDNPipeline::CreateCustomObjPipe()
             RxOpenGLAllInOneSetInstanceCallBack(allinone, CustomPipeInstanceCB);
             RxOpenGLAllInOneSetRenderCallBack(allinone, CustomPipeRenderCB);
 
-            pipe->pluginId = 0x53F20098;
-            pipe->pluginData = 0x53F20098;
+            pipe->pluginId = CUSTOM_BUILDING_DN_PIPE_ID;
+            pipe->pluginData = CUSTOM_BUILDING_DN_PIPE_ID;
 
             return pipe;
         }
@@ -391,13 +391,13 @@ RwBool CCustomBuildingDNPipeline::ExtraVertColourPluginAttach()
     ms_extraVertColourPluginOffset = -1;
 
     ms_extraVertColourPluginOffset =
-        RpGeometryRegisterPlugin(sizeof(CDNGeomExtension), 0x253F2F9, pluginExtraVertColourConstructorCB,
-                                 pluginExtraVertColourDestructorCB, NULL);
+        RpGeometryRegisterPlugin(sizeof(CDNGeomExtension), rwID_EXTRAVERTCOLOURPLUGIN,
+                                 pluginExtraVertColourConstructorCB, pluginExtraVertColourDestructorCB, NULL);
     if (ms_extraVertColourPluginOffset == -1)
         return FALSE;
 
-    if (RpGeometryRegisterPluginStream(0x253F2F9, pluginExtraVertColourStreamReadCB, pluginExtraVertColourStreamWriteCB,
-                                       pluginExtraVertColourStreamGetSizeCB) < 0)
+    if (RpGeometryRegisterPluginStream(rwID_EXTRAVERTCOLOURPLUGIN, pluginExtraVertColourStreamReadCB,
+                                       pluginExtraVertColourStreamWriteCB, pluginExtraVertColourStreamGetSizeCB) < 0)
         ms_extraVertColourPluginOffset = -1;
 
     return ms_extraVertColourPluginOffset != -1;
@@ -444,8 +444,10 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamWriteCB(RwStream
                                                                         const void *pData, RwInt32 offset, RwInt32 size)
 {
     RpGeometry *pGeom = (RpGeometry *)pData;
-    uint8 *pInfo = *(uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
+    uint8 *pInfo = (uint8 *)DNGEOMEXTENSION(pGeom)->m_pNightColTable;
 
+    // original bug: the reader expects a 4-byte flag, but this writes the table's first sizeof(pInfo) bytes (8 on
+    // 64-bit, where pluginExtraVertColourStreamGetSizeCB counts 4), from NULL when there's no table
     RwStreamWrite(pStream, pInfo, sizeof(pInfo));
 
     if (pInfo)
@@ -457,7 +459,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamWriteCB(RwStream
 RwInt32 CCustomBuildingDNPipeline::pluginExtraVertColourStreamGetSizeCB(const void *pData, RwInt32 offset, RwInt32 size)
 {
     RpGeometry *pGeom = (RpGeometry *)pData;
-    uint8 *pInfo = *(uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
+    uint8 *pInfo = (uint8 *)DNGEOMEXTENSION(pGeom)->m_pNightColTable;
 
     if (pGeom == NULL || pInfo == NULL)
         return 0;
@@ -493,7 +495,8 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream 
 
     if (trash)
     {
-        pGeom->flags |= 0x200;
+        // the geometry has night colours
+        pGeom->flags |= rpGEOMETRYPRELIT2;
 
         pGeomExtension->m_pNightColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
         pGeomExtension->m_pDayColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
@@ -535,7 +538,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream 
 
 uint8 *CCustomBuildingDNPipeline::GetExtraVertColourPtr(RpGeometry *pGeom)
 {
-    return *(uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
+    return (uint8 *)DNGEOMEXTENSION(pGeom)->m_pNightColTable;
 }
 
 RwRGBA *GetExtraColorPtr(RpGeometry *pGeom)

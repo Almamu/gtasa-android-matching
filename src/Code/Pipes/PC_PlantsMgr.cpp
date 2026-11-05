@@ -124,7 +124,7 @@ bool8 CPlantMgr::PreUpdateOnceForNewCameraPos(const CVector &newCameraPos)
 
     _ColEntityCache_Update(newCameraPos, false);
 
-    _UpdateLocTris(newCameraPos, 0xFAFAFAFA);
+    _UpdateLocTris(newCameraPos, PLANTMGR_PROCESS_ALL_TRIS);
 
     return true;
 }
@@ -145,6 +145,7 @@ bool8 CPlantMgr::Update(const CVector &cameraPos)
     bending = CalculateWindBending();
     CGrassRenderer::SetGlobalWindBending(bending);
 
+    // the entity cache is rebuilt every 32nd update, and an eighth of the triangles is processed each time
     if (!(++nUpdateEntCache & 31))
         _ColEntityCache_Update(cameraPos, false);
     else
@@ -432,7 +433,7 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
             }
         }
 
-        if (iTriProcessSkipMask != 0xFAFAFAFA)
+        if (iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS)
         {
             if ((i & 7) != iTriProcessSkipMask)
                 continue;
@@ -483,7 +484,7 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
 
     for (int32 i = colStartIndex; i <= colEndIndex; i++)
     {
-        if (iTriProcessSkipMask != 0xFAFAFAFA)
+        if (iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS)
         {
             if ((i & 7) != iTriProcessSkipMask)
                 continue;
@@ -707,6 +708,7 @@ CPlantLocTri *CPlantLocTri::Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v
     CVector vecSphRadius = m_Center - m_V1;
     m_SphereRadius = vecSphRadius.Magnitude() * 1.75f;
 
+    // triangles that only create objects are kept in the last slot's list
     if (m_createsObjects && !m_createsPlants)
     {
         CPlantMgr::MoveLocTriToList(&CPlantMgr::m_UnusedLocTriListHead, &CPlantMgr::m_CloseLocTriListHead[3], this);
@@ -760,6 +762,7 @@ void CPlantLocTri::Release()
     if (m_createsObjects && !m_createsPlants)
     {
         CPlantMgr::MoveLocTriToList(&CPlantMgr::m_CloseLocTriListHead[3], &CPlantMgr::m_UnusedLocTriListHead, this);
+        // not a surface type: marks the triangle released (0xFE an object-only one, 0xFF one with plants)
         m_nSurfaceType = 0xFE;
     }
     else

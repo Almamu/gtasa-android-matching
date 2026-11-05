@@ -253,7 +253,7 @@ void CPPTriPlantBuffer::Flush()
 
 PPTriPlant *CPPTriPlantBuffer::GetPPTriPlantPtr(int32 amountToAdd)
 {
-    if (m_currentIndex > 0 && m_currentIndex + amountToAdd > 32)
+    if (m_currentIndex > 0 && m_currentIndex + amountToAdd > PPTRIPLANT_BUFFER_SIZE)
         Flush();
 
     return &m_Buffer[m_currentIndex];
@@ -274,7 +274,7 @@ void CPPTriPlantBuffer::IncreaseBufferIndex(int32 pipeMode, int32 amount)
         return;
 
     m_currentIndex += amount;
-    if (m_currentIndex >= 32)
+    if (m_currentIndex >= PPTRIPLANT_BUFFER_SIZE)
         Flush();
 }
 

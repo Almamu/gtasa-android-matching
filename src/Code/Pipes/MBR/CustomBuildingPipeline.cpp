@@ -56,10 +56,10 @@ RpMaterial *CCustomBuildingPipeline::CustomPipeMaterialSetup(RpMaterial *pMateri
     uint32 passMask = 0;
 
     if (GetFxEnvShininess(pMaterial) != 0.0f && GetFxEnvTexture(pMaterial))
-        passMask |= 1;
+        passMask |= CBMATFX_ENVMAP_PASS_BIT;
 
     uint32 matPassMask = CBMATFX_GET_PASS_CFG(pMaterial);
-    matPassMask &= ~0x7;
+    matPassMask &= ~CBMATFX_PASS_BITS;
     matPassMask |= passMask;
     CBMATFX_SET_PASS_CFG(pMaterial, matPassMask);
 
@@ -72,7 +72,7 @@ RpAtomic *CCustomBuildingPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic)
 
     RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
     pAtomic->pipeline = ObjPipeline;
-    SetPipelineID(pAtomic, 0x53F2009C);
+    SetPipelineID(pAtomic, CUSTOM_BUILDING_PIPE_ID);
 
     return pAtomic;
 }
@@ -148,7 +148,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *obj
 
                 matRaster = RwTextureGetRaster(matTexture);
 
-                if (matRaster->privateFlags & 1)
+                if (matRaster->privateFlags & rwRASTERSKIPRENDER)
                 {
                     if (vertexAlphaEnabled)
                         emu_DisableAlphaModulate();
@@ -195,8 +195,8 @@ RxPipeline *CCustomBuildingPipeline::CreateCustomObjPipe()
 
             RxOpenGLAllInOneSetRenderCallBack(allinone, CustomPipeRenderCB);
 
-            pipe->pluginId = 0x53F2009C;
-            pipe->pluginData = 0x53F2009C;
+            pipe->pluginId = CUSTOM_BUILDING_PIPE_ID;
+            pipe->pluginData = CUSTOM_BUILDING_PIPE_ID;
 
             return pipe;
         }

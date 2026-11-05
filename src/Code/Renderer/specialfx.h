@@ -323,6 +323,12 @@ public:
     static void AddWeaponStreak(int32 nWeaponType);
 };
 
+// CMirrors::TypeOfMirror's values (names ours, not the original's (unconfirmed))
+#define MIRROR_TYPE_NONE 0
+#define MIRROR_TYPE_WALL 1  // a mirror zone whose normal is mostly horizontal
+#define MIRROR_TYPE_FLOOR 2  // a mirror zone whose normal is mostly vertical
+#define MIRROR_TYPE_SPHERE_MAP 3  // RenderReflections drawing the cars' reflection map
+
 class CMirrors
 {
 public:

@@ -8,9 +8,12 @@
 
 class CVehicleModelInfo;
 
+// the dirt levels, from clean to the full grunge texture (name ours, not the original's (unconfirmed))
+#define NUM_DIRT_TEXTURES 16
+
 class CCarFXRenderer
 {
-    static RwTexture *ms_aDirtTextures[16];
+    static RwTexture *ms_aDirtTextures[NUM_DIRT_TEXTURES];
 public:
     static RwBool Initialise();
     static RwBool RegisterPlugins();
