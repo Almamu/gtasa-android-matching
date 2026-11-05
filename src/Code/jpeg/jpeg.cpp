@@ -1,3 +1,4 @@
+#include "jpeg.h"
 #include <stdio.h>
 #include <string.h>
 #include "../Core/dma.h"
@@ -13,10 +14,10 @@
 #include "../Renderer/color.h"
 #include "../skeleton/skeleton.h"
 
-static unsigned char jpegBuffer[204800];
+static unsigned char jpegBuffer[JPEG_BUFFER_SIZE];
 static u_native gFileId;
 static int32 gBufferId;
-static uint8 gJPegScanline[2560] __attribute__((aligned(16)));
+static uint8 gJPegScanline[JPEG_SCANLINE_BUFFER_SIZE] __attribute__((aligned(16)));
 
 char **g_tmp_buffer;
 unsigned int g_tmp_buffer_size;
@@ -282,7 +283,7 @@ bool8 JPegDecompressToRaster(RwRaster *pRaster, jpeg_source_mgr &src_mgr)
             break;
         }
         // only columns 64-576 of each scanline go into the raster (pDst advances 512 pixels a line)
-        CopyCameraRasterScanlineToTexture(pRaster, scanline, 64, 576);
+        CopyCameraRasterScanlineToTexture(pRaster, scanline, JPEG_CAPTURE_START_X, JPEG_CAPTURE_END_X);
         scanline++;
         success = true;
     }
