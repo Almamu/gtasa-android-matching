@@ -844,6 +844,7 @@ bool MoveColModelMemory(CColModel &colModel, bool bQuit)
         CCollisionData *pNewColData = (CCollisionData *)CMemoryMgr::MoveMemory(pColData);
         if (pColData != pNewColData)
         {
+            // the arrays live in the same block (m_useSingleAlloc): move their pointers with it
             int32 offset = (uint8 *)pNewColData - (uint8 *)pColData;
             colModel.m_pColData = pNewColData;
 

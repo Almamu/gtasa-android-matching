@@ -3,6 +3,7 @@
 #include "ObjectData.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
+#include "../Core/Arch64Serialize.h"
 #include "../Core/General.h"
 #include "../Core/World.h"
 #include "../Effects/fx.h"
@@ -90,12 +91,19 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
 {
     BreakInfo_t **ppInfo = RWPLUGINOFFSET(BreakInfo_t *, pData, g_BreakablePlugin);
 
-    RwStreamRead(pStream, ppInfo, sizeof(BreakInfo_t *));
+    // the stream holds the plugin's pointer as a 32-bit presence value
+    RwStreamRead(pStream, ppInfo, sizeof(fakePtr));
 
     if (*ppInfo)
     {
+#if defined(__aarch64__)
+        // the header as stored (32-bit array pointers), widened into the runtime BreakInfo_t below
+        BreakInfo_tSerialize info;
+        RwStreamRead(pStream, &info, sizeof(BreakInfo_tSerialize));
+#else
         BreakInfo_t info;
         RwStreamRead(pStream, &info, sizeof(BreakInfo_t));
+#endif
 
         int32 sizePInfo = sizeof(BreakInfo_t);
         int32 sizeVerts = info.numVerts * 3 * sizeof(float);
@@ -123,7 +131,14 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
         *ppInfo = (BreakInfo_t *)new char[allocSize];
         BreakInfo_t *pInfo = *ppInfo;
 
+#if defined(__aarch64__)
+        pInfo->version = info.version;
+        pInfo->numVerts = info.numVerts;
+        pInfo->numTris = info.numTris;
+        pInfo->numGroups = info.numGroups;
+#else
         *pInfo = info;
+#endif
 
         char *memPtr = (char *)pInfo;
 
@@ -172,7 +187,7 @@ RwInt32 BreakableStreamGetSize(const void *pData, RwInt32 offset, RwInt32 size)
     BreakInfo_t *pInfo = *RWPLUGINOFFSET(BreakInfo_t *, pData, g_BreakablePlugin);
 
     if (pInfo == NULL)
-        return sizeof(BreakInfo_t *);
+        return sizeof(fakePtr);
 
     return sizeof(BreakInfo_t);
 }

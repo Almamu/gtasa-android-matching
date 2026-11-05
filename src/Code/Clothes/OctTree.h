@@ -6,9 +6,15 @@
 
 class COctTree
 {
+    // name ours, not the original's (unconfirmed): one child per combination of the three RGB bits
+    enum
+    {
+        NUM_CHILDREN = 8
+    };
+
     Int32 cc;
     bool leaf;
-    int16 nextIndex[8];
+    int16 nextIndex[NUM_CHILDREN];
     UInt32 red;
     UInt32 green;
     UInt32 blue;

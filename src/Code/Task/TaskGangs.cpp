@@ -344,7 +344,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                         int32 groupId = CPedGroups::GetGroupId(m_pPedGroup);
                         if (m_pPedGroup->GetGroupMembership()->CountMembersExcludingLeader() < 7)
                         {
-                            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
+                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
                                                       false);
                             pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                             m_pPedGroup->GetGroupMembership()->AddFollower(pOtherPed);

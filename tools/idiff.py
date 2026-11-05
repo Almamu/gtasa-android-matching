@@ -28,8 +28,8 @@ only that table. Register-dependent forms still differ: `cbz rN` (low registers,
 
 `-b` (`--branches`) then checks where the aligned branches go: for every pair of aligned conditional or
 unconditional branches inside the function (`b`, `bxx`, `cbz`/`cbnz`, `tbz`/`tbnz` and `b.xx` on arm64, and each
-case of an aligned `tbb`/`tbh` jump table; arm64's jump tables, `br` through a table in `.rodata`, aren't
-followed), it maps the original's target to our instruction aligned with it and lists the branches whose targets
+case of an aligned jump table: `tbb`/`tbh`, or arm64's `br` through a table in `.rodata`, as
+tools/switchcases.py reads them), it maps the original's target to our instruction aligned with it and lists the branches whose targets
 don't correspond, each with its source line and both targets' (and where the original's target is in ours). A
 target that falls on an instruction only one side has counts as the first aligned instruction after it. Identical
 instructions that jump elsewhere are a logic slip (statements inside or outside the wrong `if`, an `else` that
@@ -142,16 +142,16 @@ def line_order(loc):
     return (f, int(n)) if n.isdigit() else (loc, 0)
 
 
-def jumps(items, read, start, size):
+def jumps(items, switches, start, size):
     """{index in `items`: {label: target address, or None when it leaves the function}} for its branches (label
-    "") and the cases of its `tbb`/`tbh` jump tables (label: the case value, the table read with `read`, as
-    tools/switchcases.py does). Calls are left out."""
+    "") and the cases of its jump tables (label: the case value; `switches(items)` finds them, tools/switchcases.py's
+    `find`: `tbb`/`tbh` on armv7, `br` through a table on arm64). Calls are left out."""
     out = {}
     for n, it in enumerate(items):
         if it.is_branch() and it.mnemonic not in ("bl", "blx"):
             inside = it.target is not None and start <= it.target < start + size
             out[n] = {"": it.target if inside else None}
-    for n, _, _, targets, _ in switchcases.switches(items, read):
+    for n, _, _, targets, _ in switches(items):
         out[n] = {v: t for t, vs in targets.items() for v in vs}
     return out
 
@@ -225,8 +225,8 @@ def branch_targets(sm, a, b, jumps_a, jumps_b, line_a, line_b):
 def compare(name, ours, orig, context, everything, quiet, mnem=None, branches=None):
     """`mnem`: (our line function, the original's) to align by mnemonic and print source lines; None for the
     default alignment. `quiet`: 1 for only the summary, 2 (with `mnem`) for the summary and the per-line table.
-    `branches`: (our line function, the original's, our code's read(address, size), the original's, our function's
-    (start, size), the original's) to check the aligned branches' targets after the rest."""
+    `branches`: (our line function, the original's, our switches(items), the original's, our function's (start, size),
+    the original's) to check the aligned branches' targets after the rest."""
     skip = (".word", ".short", "nop") if mnem else (".word", ".short")  # by mnemonic: alignment padding too
     a = [i for i in ours if i.mnemonic not in skip]
     b = [i for i in orig if i.mnemonic not in skip]
@@ -239,8 +239,8 @@ def compare(name, ours, orig, context, everything, quiet, mnem=None, branches=No
         head += f"; by mnemonic: {len(b) - same} only in the original, {len(a) - same} only in ours"
     print(head)
     if branches:
-        line_a, line_b, read_a, read_b, range_a, range_b = branches
-        check = (sm, a, b, jumps(a, read_a, *range_a), jumps(b, read_b, *range_b), line_a, line_b)
+        line_a, line_b, switches_a, switches_b, range_a, range_b = branches
+        check = (sm, a, b, jumps(a, switches_a, *range_a), jumps(b, switches_b, *range_b), line_a, line_b)
     if quiet == 1:
         if branches:
             branch_targets(*check)
@@ -300,6 +300,7 @@ def main():
     orig, obj = armdis.Original(args.binary), armdis.Object(args.obj)
     status = 0
     for name in args.names:
+        oname = name  # the original's name for it
         try:
             ostart, osize, ours = obj.function(name)
             try:
@@ -312,7 +313,7 @@ def main():
                 if sinit is None:
                     raise
                 start, size, theirs = orig.function(sinit)
-                name = f"{name} (as {sinit})"
+                name, oname = f"{name} (as {sinit})", sinit
         except KeyError as e:
             print(e.args[0])
             status = 1
@@ -322,7 +323,10 @@ def main():
             lines = (liner(args.obj, ostart, osize, symbol=name.split()[0]), liner(args.binary, start, size))
             mnem = lines if args.mnemonics else None
             if args.branches:
-                branches = lines + (obj.reader(name.split()[0]), orig.m.read, (ostart, osize), (start, size))
+                ours_name = name.split()[0]
+                branches = lines + (lambda items, n=ours_name: switchcases.find(obj, n, items),
+                                    lambda items, n=oname: switchcases.find(orig, n, items), (ostart, osize),
+                                    (start, size))
         compare(name, ours, theirs, args.context, args.all, 2 if args.lines else 1 if args.n else 0, mnem,
                 branches)
     return status

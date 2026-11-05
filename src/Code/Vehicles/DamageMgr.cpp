@@ -9,7 +9,7 @@ float G_aComponentDamage[7] = {2.5f, 1.25f, 3.2f, 1.4f, 2.5f, 2.8f, 0.5f};
 
 bool CDamageManager::GetComponentGroup(tComponent Component, tComponentGroup *pComponentGroup, uint8 *pComponentNumber)
 {
-    *pComponentNumber = 254;
+    *pComponentNumber = DAMAGE_COMPONENT_NONE;
 
     if (Component >= CT_PANEL_FRONT_LEFT)
     {

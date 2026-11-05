@@ -196,7 +196,7 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in)
         emu_glFrustum(-x + xoffset, x + xoffset, -y + yoffset, y + yoffset, nearClip, farClip);
     }
 
-    emu_glMatrixMode(0x1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glLoadIdentity();
 
     right = &matrix->right;
@@ -360,6 +360,7 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
         rasterParent = rasterParent->parent;
     }
 
+    // RwRasterLock passes the mip level in the lock mode's second byte
     mipLevel = (RwUInt8)((accessMode & 0xFF00) >> 8);
 
     switch (raster->cType & rwRASTERTYPEMASK)
@@ -516,7 +517,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
             emu_glLoadIdentity();
             emu_glOrtho(0.0, (GLdouble)rasterParent->width, 0.0, (GLdouble)rasterParent->height, -1.0, 1.0);
 
-            emu_glMatrixMode(0x1703);
+            emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
             emu_glLoadIdentity();
 
             emu_glMatrixMode(GL_MODELVIEW);
@@ -640,7 +641,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                     }
                 }
 
-                if ((raster->cpPixels != NULL) && !(raster->privateFlags & 0x100))
+                if ((raster->cpPixels != NULL) && !(raster->privateFlags & rwRASTERMAINTAINCPU))
                 {
                     RwDriverFree(raster->cpPixels);
                     raster->cpPixels = NULL;
@@ -686,7 +687,7 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
     RwInt32 format = flags & rwRASTERFORMATMASK;
 
     raster->cType = (RwUInt8)(flags & rwRASTERTYPEMASK);
-    raster->cFlags = (RwUInt8)(flags & 0xF8);
+    raster->cFlags = (RwUInt8)(flags & ~rwRASTERTYPEMASK);
 
     switch (raster->cType)
     {
@@ -897,7 +898,7 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags)
 
     if (keepingCPU)
     {
-        raster->privateFlags |= 0x100;
+        raster->privateFlags |= rwRASTERMAINTAINCPU;
     }
 
     return TRUE;

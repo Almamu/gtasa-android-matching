@@ -556,7 +556,7 @@ static bool8 drawPlateTextEE(char *TheText, RwRaster *pCharsetRaster, uint16 *pP
     }
 
     RwRasterUnlock(pPlateRaster);
-    pPlateRaster->privateFlags |= 0x200;
+    pPlateRaster->privateFlags |= rwRASTERDECALZ;
 
     return TRUE;
 }

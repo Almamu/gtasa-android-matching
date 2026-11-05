@@ -435,7 +435,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
 
         {
             CTaskComplexKillPedOnFoot *pTaskKill = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
-            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTaskKill, false);
+            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskKill, false);
             pNewPed->GetPedIntelligence()->AddEvent(event, false);
         }
     }
@@ -968,7 +968,7 @@ bool CRoadBlocks::ClearSpaceForRoadBlockObject(CVector BoxMinTrans, CVector BoxM
         {
             bCanDelete = true;
         }
-        else if (pObject->GetIsTypeObject() && ((CObject *)pObject)->ObjectCreatedBy != GAME_OBJECT &&
+        else if (pObject->GetIsTypeObject() && ((CObject *)pObject)->ObjectCreatedBy != RANDOM_OBJECT &&
                  ((CObject *)pObject)->CanBeDeleted())
         {
             bCanDelete = true;

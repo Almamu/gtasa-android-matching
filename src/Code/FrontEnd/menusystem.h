@@ -29,6 +29,14 @@ public:
     int8 CurrentOptionInUse;
 };
 
+// CSelectableMenu::type's values (CMenuSystem::CreateNewMenu's type): the DWARF's anonymous enum (menusystem.h:28)
+enum
+{
+    MENU_TYPE_STANDARD,
+    MENU_TYPE_GRID,
+    MAX_MENU_TYPES,
+};
+
 class CMenuSystem
 {
 public:

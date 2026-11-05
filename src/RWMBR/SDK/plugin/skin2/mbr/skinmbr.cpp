@@ -98,6 +98,7 @@ extern "C" RpGeometry *_rpSkinInitialize(RpGeometry *geometry)
 
         for (idx = 0; idx < geometry->numVertices; idx++)
         {
+            // A first weight below 1.0f (0x3F800000), compared as bits: positive floats order as their bits do
             if (WEIGHTBITS(matrixWeights->w0) < 0x3F800000)
             {
                 RwBool bCheck;
@@ -337,7 +338,7 @@ RwUInt32 _rpSkinOpenGLSkinPlatformGetMaxWeights(const RpSkin *skin)
 
 static void SetBones(const RpHAnimHierarchy *hierarchy, const RwMatrix *matrixArray)
 {
-    static float staticMatrices[128][12];
+    static float staticMatrices[128][12];  // up to 128 bones, each a 3x4 matrix
 
     {
         RwInt32 i;
@@ -417,6 +418,9 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
         {
             emu_ArraysReset();
 
+            // The attribute indices are RQVertexAttributeType's (0 position, 1 texture coordinates, 2 normal, 3
+            // colour, 4 bone weights, 5 bone indices), spelled as numbers: this compile unit's DWARF has no
+            // RQVertexAttributeType
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             instanceData->vertexStride = sizeof(RwV3d);
 
@@ -468,6 +472,9 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
 
                 {
                     const int numWeights = skin4Weights ? 4 : 3;
+
+                    // Four 16-bit weights (GL_UNSIGNED_SHORT, 8 bytes) when the fourth weight matters, else three
+                    // bytes padded to 4 (GL_UNSIGNED_BYTE); then four byte bone indices
 
                     emu_ArraysVertexAttrib(4, numWeights, GL_UNSIGNED_BYTE + skin4Weights * 2, GL_TRUE,
                                            instanceData->vertexStride);

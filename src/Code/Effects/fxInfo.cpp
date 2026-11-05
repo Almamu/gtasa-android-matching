@@ -243,7 +243,7 @@ void FxInfoManager_c::ProcessEmissionInfo(float st, float dt, float len, bool8 u
 
     for (int32 i = 0; i < m_movementOffset; i++)
     {
-        if (m_fxInfoPtrs[i]->m_type & 0x1000)
+        if (m_fxInfoPtrs[i]->m_type & FX_INFO_EMISSION_GROUP)
             m_fxInfoPtrs[i]->GetValue(st, 0.0f, dt, len, useConst, emissionInfo);
     }
 }
@@ -257,7 +257,7 @@ void FxInfoManager_c::ProcessMovementInfo(float st, float pt, float dt, float le
 
     for (int32 i = m_movementOffset; i < m_renderOffset; i++)
     {
-        if (m_fxInfoPtrs[i]->m_type & 0x2000)
+        if (m_fxInfoPtrs[i]->m_type & FX_INFO_MOVEMENT_GROUP)
             m_fxInfoPtrs[i]->GetValue(st, pt, dt, len, useConst, movementInfo);
     }
 }
@@ -295,7 +295,7 @@ void FxInfoManager_c::ProcessRenderInfo(float st, float pt, float dt, float len,
 
     for (int32 i = m_renderOffset; i < m_numFxInfos; i++)
     {
-        if (m_fxInfoPtrs[i]->m_type >= 0x4000)
+        if (m_fxInfoPtrs[i]->m_type >= FX_INFO_RENDER_GROUP)
             m_fxInfoPtrs[i]->GetValue(st, pt, dt, len, useConst, renderInfo);
     }
 }

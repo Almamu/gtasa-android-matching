@@ -78,12 +78,12 @@ bool8 FxManager_c::Init()
 
     m_currTempMatrix = 0;
 
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < FX_NUM_TEMP_MATRICES; i++)
         m_pFxMatrices[i] = RwMatrixCreate();
 
-    m_emitterParticles = new FxEmitterPrt_c[1000];
+    m_emitterParticles = new FxEmitterPrt_c[FX_NUM_EMITTER_PARTICLES];
 
-    for (int32 i = 0; i < 1000; i++)
+    for (int32 i = 0; i < FX_NUM_EMITTER_PARTICLES; i++)
         m_emitterParticleList.AddItem(&m_emitterParticles[i]);
 
     return true;
@@ -100,7 +100,7 @@ void FxManager_c::Exit()
 
     CTxdStore::RemoveTxdSlot(m_txdIndex);
 
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < FX_NUM_TEMP_MATRICES; i++)
         RwMatrixDestroy(m_pFxMatrices[i]);
 
     m_fxMemPool.Exit();
@@ -196,9 +196,9 @@ void FxManager_c::UnloadFxProject()
 
     m_emitterParticleList.RemoveAll();
 
-    m_emitterParticles = new FxEmitterPrt_c[1000];
+    m_emitterParticles = new FxEmitterPrt_c[FX_NUM_EMITTER_PARTICLES];
 
-    for (int32 i = 0; i < 1000; i++)
+    for (int32 i = 0; i < FX_NUM_EMITTER_PARTICLES; i++)
         m_emitterParticleList.AddItem(&m_emitterParticles[i]);
 }
 
@@ -368,7 +368,7 @@ void FxManager_c::ReturnParticle(FxEmitterPrt_c *prtPtr)
 
 Particle_c *FxManager_c::GetParticle(int8 primType)
 {
-    if (primType == 0)
+    if (primType == FX_PRIM_EMITTER)
         return (Particle_c *)m_emitterParticleList.RemoveHead();
 
     return NULL;

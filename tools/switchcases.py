@@ -92,6 +92,13 @@ def switches64(items, table):
         back = items[max(0, k - 32):k][::-1]
         load = next((b for b in back if b.mnemonic == "ldrsw" and b.op_str.startswith(it.op_str + ", [x")), None)
         if load is None:
+            # the entry loaded into another register: `ldrsw xE, [xB, ...]; add xT, xE, xB; br xT`
+            m = next((m for b in back if b.mnemonic == "add"
+                      for m in [re.fullmatch(rf"{it.op_str}, (x\d+), (x\d+)", b.op_str)] if m), None)
+            if m is not None:
+                load = next((b for b in back if b.mnemonic == "ldrsw"
+                             and re.match(rf"({m.group(1)}|{m.group(2)}), \[x", b.op_str)), None)
+        if load is None:
             continue
         reg = re.match(r"x\d+, \[(x\d+),", load.op_str).group(1)
         add = next((b for b in back if b.mnemonic == "add" and re.match(rf"{reg}, x\d+, #", b.op_str)), None)

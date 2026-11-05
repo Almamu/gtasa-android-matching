@@ -4,6 +4,7 @@
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/Collision.h"
 #include "../Core/General.h"
@@ -162,7 +163,7 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
                 IsWithinRange = TRUE;
 
                 if (strcmp(ScriptName, "desert5") == 0)
-                    AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+                    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
             }
         }
         else
@@ -1965,7 +1966,9 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
 
             if (pCurrentEnt != pEnt)
             {
-                if (pCurrentEnt->GetType() == ENTITY_TYPE_PED)
+                // 3 is ENTITY_TYPE_PED: the original spelled the entity types as numbers here (the unit's DWARF has
+                // no entity type enum)
+                if (pCurrentEnt->GetType() == 3)
                 {
                     pPed = (CPed *)pCurrentEnt;
 
@@ -2001,7 +2004,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
                     {
                         switch (pCurrentEnt->GetType())
                         {
-                        case ENTITY_TYPE_VEHICLE:
+                        case 2:  // ENTITY_TYPE_VEHICLE
                             pVehicle = (CVehicle *)pCurrentEnt;
 
                             if (!pVehicle->m_nVehicleFlags.bIsLocked && pVehicle->CanBeDeleted())
@@ -2032,7 +2035,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
                             }
                             break;
 
-                        case ENTITY_TYPE_PED:
+                        case 3:  // ENTITY_TYPE_PED
                             pPed = (CPed *)pCurrentEnt;
 
                             if (!pPed->IsPlayer() && pPed->CanBeDeleted())
@@ -2074,7 +2077,8 @@ void CTheScripts::HighlightImportantArea(u_native AreaID, float X1, float Y1, fl
         CentreZ = CWorld::FindGroundZForCoord(Temp.x, Temp.y) + 2.0f;
     Temp.z = CentreZ;
 
-    CShadows::RenderIndicatorShadow(AreaID, 2, NULL, &Temp, MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY, 0);
+    CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, NULL, &Temp, MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY,
+                                    0);
 }
 
 void CTheScripts::HighlightImportantAngledArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float X3,
@@ -2172,7 +2176,8 @@ void CTheScripts::HighlightImportantAngledArea(u_native AreaID, float X1, float 
         CentreZ = CWorld::FindGroundZForCoord(Temp.x, Temp.y);
     Temp.z = CentreZ;
 
-    CShadows::RenderIndicatorShadow(AreaID, 2, NULL, &Temp, MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY, 0);
+    CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, NULL, &Temp, MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY,
+                                    0);
 }
 
 Bool8 CTheScripts::IsPedStopped(CPed *pPedToCheck)
@@ -2288,7 +2293,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     case VEHICLE_TYPE_HELI:
                     {
                         CHeli *pHeli = (CHeli *)pPed->m_pMyVehicle;
-                        pHeli->AutoPilot.SetMission(20);
+                        pHeli->AutoPilot.SetMission(MISSION_HELI_FLYTOCOORS);
                         pHeli->AutoPilot.TargetCoors = CVector(10000.0f, -10000.0f, 1000.0f);
                         pHeli->m_LowestFlightHeight = pHeli->m_MinHeightAboveTerrain = 1000.0f;
                         break;
@@ -2296,7 +2301,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     case VEHICLE_TYPE_PLANE:
                     {
                         CPlane *pPlane = (CPlane *)pPed->m_pMyVehicle;
-                        pPlane->AutoPilot.SetMission(22);
+                        pPlane->AutoPilot.SetMission(MISSION_PLANE_FLYTOCOORS);
                         pPlane->AutoPilot.TargetCoors = CVector(10000.0f, 10000.0f, 1000.0f);
                         pPlane->m_LowestFlightHeight = pPlane->m_MinHeightAboveTerrain = 1000.0f;
                         break;
@@ -2306,7 +2311,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                             pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                         {
                             CCarCtrl::JoinCarWithRoadSystem(pPed->m_pMyVehicle);
-                            pPed->m_pMyVehicle->AutoPilot.SetMission(1);
+                            pPed->m_pMyVehicle->AutoPilot.SetMission(MISSION_CRUISE);
                         }
                         break;
                     }
@@ -2396,7 +2401,7 @@ void CTheScripts::CleanUpThisVehicle(CVehicle *pVehicle)
 {
     if (pVehicle)
     {
-        if (pVehicle->GetVehicleCreatedBy() == 2)
+        if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
         {
             pVehicle->m_nVehicleFlags.bIsLocked = FALSE;
             pVehicle->m_nPhysicalFlags.bInfiniteMass = FALSE;
@@ -2405,7 +2410,7 @@ void CTheScripts::CleanUpThisVehicle(CVehicle *pVehicle)
 
             CVehicleRecording::StopPlaybackRecordedCar(pVehicle);
 
-            pVehicle->SetVehicleCreatedBy(1, false);
+            pVehicle->SetVehicleCreatedBy(RANDOM_VEHICLE, false);
         }
     }
 }
@@ -2414,7 +2419,7 @@ void CTheScripts::CleanUpThisObject(CObject *pObj)
 {
     if (pObj)
     {
-        if (pObj->ObjectCreatedBy == MISSION_OBJECT || pObj->ObjectCreatedBy == 6)
+        if (pObj->ObjectCreatedBy == MISSION_OBJECT || pObj->ObjectCreatedBy == MISSION_BRAIN_OBJECT)
         {
             pObj->ObjectCreatedBy = TEMP_OBJECT;
             pObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000000;

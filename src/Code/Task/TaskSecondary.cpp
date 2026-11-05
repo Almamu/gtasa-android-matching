@@ -107,6 +107,7 @@ bool CTaskSimpleFacial::MakeAbortable(CPed *pPed, const int iPriority, const CEv
     return true;
 }
 
+// facial types 4 and 5 share 2's and 3's animations; 6 has none
 AnimationId CTaskSimpleFacial::GetAnimId(int32 type)
 {
     switch (type)
@@ -531,7 +532,7 @@ bool CTaskSimpleHoldEntity::ProcessPed(CPed *pPed)
             {
                 CTask *pTask = new CTaskSimplePutDownEntity();
                 CTaskSimpleHoldEntity::m_nPutDownTimer = 2000;
-                CEventScriptCommand cEvent(TASK_PRIMARY_PRIMARY, pTask, false);
+                CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
                 pPed->GetPedIntelligence()->AddEvent(cEvent, false);
             }
             break;
@@ -577,6 +578,8 @@ bool CTaskSimpleHoldEntity::SetPedPosition(CPed *pPed)
         m_pHoldEntity->SetPosition(pPed->GetPosition());
     else if (m_nOrientateFlags & 0x10)
     {
+        // 0x10: the entity takes the bone's whole matrix (it turns with the hand); otherwise it keeps the ped's
+        // orientation, turned by m_fHeadingOffset
         CVector vec = m_vecAttachOffset;
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
         int32 bone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[m_nBoneId]->boneTag);
@@ -608,7 +611,7 @@ void CTaskSimpleHoldEntity::StartAnim(CPed *pPed)
 {
     if (m_pAnimHierarchy)
     {
-        m_nAnimFlags |= 0x400 | ASSOC_PARTIAL | ASSOC_DELETEFADEDOUT;
+        m_nAnimFlags |= ASSOC_PARTIAL_NO_BLEND_WEIGHT | ASSOC_PARTIAL | ASSOC_DELETEFADEDOUT;
         m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, m_pAnimHierarchy, m_nAnimFlags, 4.0f);
     }
     else
@@ -630,7 +633,7 @@ void CTaskSimpleHoldEntity::StartAnim(CPed *pPed)
         m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, m_nAnimGroup, m_nAnimId, 4.0f);
         m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
         if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
-            m_pAnim->SetFlag(0x400);
+            m_pAnim->SetFlag(ASSOC_PARTIAL_NO_BLEND_WEIGHT);
     }
 
     if (GetTaskType() == CTaskTypes::TASK_SIMPLE_PICKUP_ENTITY)
@@ -650,7 +653,7 @@ void CTaskSimpleHoldEntity::ReleaseEntity()
 
 bool CTaskSimpleHoldEntity::CanThrowEntity()
 {
-    if (m_pHoldEntity && m_nOrientateFlags == 0x10 && m_nBoneId == 6)
+    if (m_pHoldEntity && m_nOrientateFlags == 0x10 && m_nBoneId == PED_HANDR)
         return true;
     return false;
 }
@@ -674,7 +677,7 @@ void CTaskSimpleHoldEntity::DropEntity(CPed *pPed, bool bAtSpeed)
                 else
                 {
                     bPlaceOnGroundAtPlayersFeet = true;
-                    if (pObj->ObjectCreatedBy != MISSION_OBJECT && pObj->ObjectCreatedBy != 6)
+                    if (pObj->ObjectCreatedBy != MISSION_OBJECT && pObj->ObjectCreatedBy != MISSION_BRAIN_OBJECT)
                     {
                         if (pObj->ObjectCreatedBy != TEMP_OBJECT)
                             CObject::nNoTempObjects++;
@@ -848,7 +851,7 @@ CTaskSimplePutDownEntity::CTaskSimplePutDownEntity(CEntity *pEntity, const CVect
 }
 
 CTaskSimplePutDownEntity::CTaskSimplePutDownEntity()
-    : CTaskSimpleHoldEntity(NULL, NULL, 6, 1, ANIM_STD_NUM, ANIM_STD_PED, false),
+    : CTaskSimpleHoldEntity(NULL, NULL, PED_HANDR, 1, ANIM_STD_NUM, ANIM_STD_PED, false),
       m_fTimeToDrop(0.6f)
 {
 }
@@ -1444,10 +1447,11 @@ bool CTaskSimpleDuck::CanPedDuck(CPed *pPed)
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH)
     {
-        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CAMERA && TheCamera.Cams[TheCamera.ActiveCam].Mode == 46)
+        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CAMERA &&
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA)
             return false;
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_SNIPERRIFLE &&
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 7)
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER)
             return false;
     }
 

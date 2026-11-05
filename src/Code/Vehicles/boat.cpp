@@ -118,9 +118,9 @@ CBoat::CBoat(int nModelIndex, UInt8 CreatedBy)
     AmmoInClip = 20;
 
     if (GetModelIndex() == 484)
-        BoatDoor.Init(PI * 0.1f, -PI * 0.1f, 4, 2, 0);
+        BoatDoor.Init(PI * 0.1f, -PI * 0.1f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, 0);
     else
-        BoatDoor.Init(PI * 0.2f, -PI * 0.2f, 3, 2, 0);
+        BoatDoor.Init(PI * 0.2f, -PI * 0.2f, DOOR_DIRN_NEG_X, DOOR_AXIS_Z, 0);
 
     m_VehicleAudioEntity.Initialise(this);
 
