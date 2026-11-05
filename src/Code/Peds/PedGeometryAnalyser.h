@@ -60,6 +60,15 @@ public:
     static int ComputeBuildingHitPoints(const CVector &vStart, const CVector &vTarget);
     static bool LiesInsideBoundingBox(const CPed &ped, const CVector &vPos, CEntity &entity);
     static bool IsEntityBlockingTarget(CEntity *pEntity, const CVector &pos, float radius);
+    // IsWanderPathClear's results (the DWARF's anonymous enum, PedGeometryAnalyser.h line 319)
+    enum
+    {
+        WANDER_PATH_BLOCKED_HEIGHT,
+        WANDER_PATH_BLOCKED_LOS,
+        WANDER_PATH_BLOCKED_WATER,
+        WANDER_PATH_BLOCKED_SHARP_DROP,
+        WANDER_PATH_CLEAR
+    };
 private:
     static void ComputeEntityBoundingBoxCentreUncachedAll(float fHeight, CEntity &entity, CVector &vCentre);
     static void ComputeEntityBoundingBoxCentreUncached(const float fHeight, const CVector *corners, CVector &vCentre);

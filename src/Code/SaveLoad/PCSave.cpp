@@ -27,7 +27,7 @@ Int8 C_PcSave::SaveSlot(int8 SlotNum, bool QuickSave)
 {
     g_bSaving = true;
     CGenericGameStorage::MakeValidSaveName(SlotNum);
-    PcSaveHelper.ErrorCode = 0;
+    PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
     CFileMgr::SetDirMyDocuments();
 
     if (!QuickSave)
@@ -52,12 +52,13 @@ Int8 C_PcSave::SaveSlot(int8 SlotNum, bool QuickSave)
         }
 
         g_bSaving = false;
-        return 0;
+        return NO_ERR_SUCCESS;
     }
 
+    // the error code that fits (unconfirmed: the callers only test for 0)
     CFileMgr::SetDir("");
     g_bSaving = false;
-    return 2;
+    return SAVE_NOT_SUCCESS_WRITE_ERR;
 }
 
 void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString)
@@ -86,11 +87,11 @@ void C_PcSave::PopulateSlotInfo()
     char *MissionKeyAscii;
     GxtChar *MissionText;
 
-    PcSaveHelper.ErrorCode = 0;
+    PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
     for (SlotIndex = 0; SlotIndex < 9; SlotIndex++)
     {
-        CGenericGameStorage::ms_Slots[SlotIndex] = 1;
+        CGenericGameStorage::ms_Slots[SlotIndex] = SLOT_FREE;
         CGenericGameStorage::ms_SlotFileName[SlotIndex][0] = 0;
         CGenericGameStorage::ms_SlotSaveDate[SlotIndex][0] = 0;
     }
@@ -107,12 +108,13 @@ void C_PcSave::PopulateSlotInfo()
         {
             CSimpleVariablesSaveStructure slotData;
 
+            // past the first block's tag ("BLOCK")
             CFileMgr::Seek(FileHandle, 5, 0);
             CFileMgr::ReadEndian(FileHandle, &slotData, 1);
             int m_currentSlotVersionNumber = CGenericGameStorage::GetSavedVersionNumber(slotData.m_VersionNumber);
             if (m_currentSlotVersionNumber >= 2 && strncmp((char *)slotData.m_MissionName, TopLineEmptyFile, 26) != 0)
             {
-                CGenericGameStorage::ms_Slots[SlotIndex] = 0;
+                CGenericGameStorage::ms_Slots[SlotIndex] = SLOT_FILLED;
 
                 memcpy(MissionKeyUnicode, slotData.m_MissionName, sizeof(MissionKeyUnicode));
                 MissionKeyAscii = GxtCharToAscii(MissionKeyUnicode, 0);
@@ -124,7 +126,7 @@ void C_PcSave::PopulateSlotInfo()
             CFileMgr::CloseFile(FileHandle);
         }
 
-        if (CGenericGameStorage::ms_Slots[SlotIndex] == 0)
+        if (CGenericGameStorage::ms_Slots[SlotIndex] == SLOT_FILLED)
         {
             if (!CGenericGameStorage::CheckDataNotCorrupt(SlotIndex, FileToOpen))
             {
@@ -139,7 +141,7 @@ void C_PcSave::PopulateSlotInfo()
 
 bool C_PcSave::DeleteSlot(int8 SlotNumber)
 {
-    PcSaveHelper.ErrorCode = 0;
+    PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
     char FileToUse[260];
     u_native FileHandle;

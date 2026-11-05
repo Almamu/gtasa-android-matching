@@ -169,10 +169,10 @@ bool CGenericGameStorage::GenericSave(int SlotNum)
     SaveBriefs();
 
     uint32 amountToSave = ms_WorkBufferPos;
-    int diff = 65000 - 4 - amountToSave;
+    int diff = SAVE_WORK_BUFFER_SIZE - 4 - amountToSave;
     if (diff < 0)
     {
-        ms_WorkBufferPos = 65000;
+        ms_WorkBufferPos = SAVE_WORK_BUFFER_SIZE;
         if (!SaveWorkBuffer(false))
         {
             CloseFile();
@@ -513,9 +513,9 @@ bool CGenericGameStorage::_SaveDataToWorkBuffer(void *pData, int32 SizeOfData)
     if (SizeOfData < 1)
         return true;
 
-    if (ms_WorkBufferPos + SizeOfData > 65000)
+    if (ms_WorkBufferPos + SizeOfData > SAVE_WORK_BUFFER_SIZE)
     {
-        int32 bufferSpaceLeft = 65000 - ms_WorkBufferPos;
+        int32 bufferSpaceLeft = SAVE_WORK_BUFFER_SIZE - ms_WorkBufferPos;
 
         bool lastUseDataFence = UseDataFence;
         UseDataFence = false;
@@ -549,7 +549,7 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum)
 
     if (bWithChecksum)
     {
-        if (ms_WorkBufferPos > 65000 - 4)
+        if (ms_WorkBufferPos > SAVE_WORK_BUFFER_SIZE - 4)
             SaveWorkBuffer(false);
 
         ms_WorkBuffer.GetPointer<UInt32>(ms_WorkBufferPos).Set(ms_CheckSum);
@@ -561,9 +561,10 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum)
 
         if (CFileMgr::GetErrorReadWrite(ms_FileHandle) || amountWritten != ms_WorkBufferPos)
         {
-            PcSaveHelper.SetErrorCode(11);
+            // the load codes, on the save path too
+            PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_WRITE_ERR);
             if (!CloseFile())
-                PcSaveHelper.SetErrorCode(6);
+                PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
 
             strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, 259);
             ms_bFailed = true;
@@ -593,7 +594,7 @@ bool CGenericGameStorage::_LoadDataFromWorkBuffer(void *pData, int32 SizeOfData)
 
     if (ms_WorkBufferPos + SizeOfData > ms_WorkBufferSize)
     {
-        int32 bufferSpaceLeft = 65000 - ms_WorkBufferPos;
+        int32 bufferSpaceLeft = SAVE_WORK_BUFFER_SIZE - ms_WorkBufferPos;
 
         bool lastUseDataFence = UseDataFence;
         UseDataFence = false;
@@ -616,7 +617,7 @@ bool CGenericGameStorage::_LoadDataFromWorkBuffer(void *pData, int32 SizeOfData)
 
 bool CGenericGameStorage::LoadWorkBuffer()
 {
-    UInt32 SizeOfData = 65000;
+    UInt32 SizeOfData = SAVE_WORK_BUFFER_SIZE;
 
     if (ms_bFailed)
         return false;
@@ -636,9 +637,9 @@ bool CGenericGameStorage::LoadWorkBuffer()
 
         if (CFileMgr::GetErrorReadWrite(ms_FileHandle) || AmountRead != SizeOfData)
         {
-            PcSaveHelper.SetErrorCode(5);
+            PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_READ_ERR);
             if (!CloseFile())
-                PcSaveHelper.SetErrorCode(6);
+                PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
 
             ms_bFailed = true;
             return false;
@@ -681,19 +682,19 @@ bool CGenericGameStorage::OpenFileForReading(char *FileName, UInt32 SlotNumber)
 
     if (ms_FileHandle == 0)
     {
-        PcSaveHelper.SetErrorCode(4);
+        PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_OPEN_ERR);
         return false;
     }
 
     ms_FileSize = CFileMgr::GetTotalSize(ms_FileHandle);
 
     ms_FilePos = 0;
-    ms_WorkBufferPos = ms_WorkBufferSize = 65000;
+    ms_WorkBufferPos = ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 
     if (_ms_WorkBuffer == NULL)
     {
-        _ms_WorkBuffer = new uint8[65000 + 1];
-        ms_WorkBuffer.Initialize(_ms_WorkBuffer, 65000 + 1);
+        _ms_WorkBuffer = new uint8[SAVE_WORK_BUFFER_SIZE + 1];
+        ms_WorkBuffer.Initialize(_ms_WorkBuffer, SAVE_WORK_BUFFER_SIZE + 1);
     }
 
     return true;
@@ -704,7 +705,7 @@ bool CGenericGameStorage::OpenFileForWriting()
     ms_FileHandle = CFileMgr::OpenFile(ms_ValidSaveName, "wb");
     if (ms_FileHandle == 0)
     {
-        PcSaveHelper.SetErrorCode(4);
+        PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_OPEN_ERR);
         return false;
     }
 
@@ -713,8 +714,8 @@ bool CGenericGameStorage::OpenFileForWriting()
 
     if (_ms_WorkBuffer == NULL)
     {
-        _ms_WorkBuffer = new uint8[65000 + 1];
-        ms_WorkBuffer.Initialize(_ms_WorkBuffer, 65000 + 1);
+        _ms_WorkBuffer = new uint8[SAVE_WORK_BUFFER_SIZE + 1];
+        ms_WorkBuffer.Initialize(_ms_WorkBuffer, SAVE_WORK_BUFFER_SIZE + 1);
     }
 
     return true;
@@ -745,7 +746,7 @@ bool CGenericGameStorage::CheckSlotDataValid(int SlotNumber, bool DeleteRwObject
         return true;
     }
 
-    PcSaveHelper.SetErrorCode(7);
+    PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_FILE_CORRUPT);
     return false;
 }
 
@@ -825,7 +826,7 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName)
     if (OpenFileForReading(FileName, SlotNumber) != true)
         return false;
 
-    PcSaveHelper.SetErrorCode(0);
+    PcSaveHelper.SetErrorCode(NO_ERR_SUCCESS);
 
     while (LoadWorkBuffer() == true)
     {
@@ -833,7 +834,7 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName)
             OurCheckSum += _ms_WorkBuffer[i];
     }
 
-    if (PcSaveHelper.GetErrorCode() != 0 || ms_WorkBufferSize < 4)
+    if (PcSaveHelper.GetErrorCode() != NO_ERR_SUCCESS || ms_WorkBufferSize < 4)
     {
         CloseFile();
         return false;

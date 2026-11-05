@@ -16,6 +16,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Animation/AnimBlendAssociation.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Collision/ColSphere.h"
 #include "../Control/Route.h"
 #include "../Core/General.h"
@@ -126,7 +127,7 @@ bool CTaskSimpleEvasiveStep::ProcessPed(CPed *pPed)
     if (m_pAnim)
         return false;
     if (m_pTargetEntity->GetType() == ENTITY_TYPE_VEHICLE)
-        pPed->Say(74, 0, 1.0f, 0, 0, 0);
+        pPed->Say(CONTEXT_GLOBAL_DODGE, 0, 1.0f, 0, 0, 0);
     StartAnim(pPed);
     return false;
 }
@@ -256,7 +257,7 @@ bool CTaskSimpleEvasiveDive::ProcessPed(CPed *pPed)
 
 void CTaskSimpleEvasiveDive::StartAnim(CPed *pPed)
 {
-    pPed->Say(74, 0, 1.0f, 0, 0, 0);
+    pPed->Say(CONTEXT_GLOBAL_DODGE, 0, 1.0f, 0, 0, 0);
     m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->GetRwObject(), ANIM_STD_PED, ANIM_STD_EVADE_DIVE, 8.0f);
     m_pAnim->SetFinishCallback(FinishAnimEvasiveDiveCB, this);
     if (m_pTargetVehicle && pPed->GetPedType() == PEDTYPE_COP && m_pTargetVehicle->pDriver &&

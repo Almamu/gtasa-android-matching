@@ -12,6 +12,10 @@
 
 GxtChar *GetSavedGameDateAndTime(int SlotNumber);
 
+// the work buffer's size: a save is written and read in pieces this big, its checksum in the last piece's last 4
+// bytes; name ours, not the original's (unconfirmed)
+#define SAVE_WORK_BUFFER_SIZE 65000
+
 // defined in savegame_overlay.cpp; that this header declares them is unconfirmed
 extern bool IsMissionSave;
 extern bool UseDataFence;
@@ -144,6 +148,15 @@ private:
 public:
     static void SetStorageFailed(bool failed) { ms_bFailed = failed; }
     static bool GetStorageFailed() { return ms_bFailed; }
+};
+
+// ms_Slots' states (anonymous in the DWARF, GenericGameStorage.h:263)
+enum
+{
+    SLOT_FILLED,
+    SLOT_FREE,
+    SLOT_CORRUPTED,
+    SLOT_DATA_OLD,
 };
 
 class CDate

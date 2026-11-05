@@ -1,4 +1,5 @@
 #include "Ped.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Crime.h"
 #include "../Core/Pad.h"
 #include "../Core/player.h"
@@ -394,7 +395,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         else
             m_nPedFlags.bKnockedUpIntoAir = false;
 
-        Say(342, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         bApplyForceToVehicle = true;
     }
     // The member test first: the original loads m_vecDamageNormal.z before testing fImpulse > 3.0f, which lays the
@@ -458,7 +459,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         if (CLocalisation::KnockDownPeds())
             pVehicle->m_VehicleAudioEntity.AddAudioEvent(121, 0.0f);
 
-        Say(345, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, false, false, false);
         bApplyForceToVehicle = true;
     }
 

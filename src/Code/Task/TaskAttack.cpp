@@ -13,6 +13,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/localisation.h"
 #include "../Core/player.h"
@@ -828,7 +829,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     }
 
     if (pPed->IsPlayer())
-        pPed->Say(89, 0, 1.0f, 0, 0, 0);
+        pPed->Say(CONTEXT_GLOBAL_FIGHT, 0, 1.0f, 0, 0, 0);
 
     CEventSoundQuiet eventNoise(pPed, 55.0f, -1, CVector(0.0f, 0.0f, 0.0f));
     GetEventGlobalGroup()->Add(eventNoise, false);
@@ -2209,7 +2210,7 @@ bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt)
         if (pTestPed)
         {
             CVector vecHeadPos;
-            pTestPed->GetBonePosition(vecHeadPos, 5, false);
+            pTestPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);
             if (pTestPed->IsAlive() == true && vecHeadPos.z > pPed->GetPosition().z &&
                 vecHeadPos.z < pPed->GetPosition().z + 1.5f &&
                 (!pTestPed->m_nPedFlags.bFallenDown ||
@@ -2594,7 +2595,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         // bone tags 34 and 24: the left and right hands (no names in the DWARF)
         if (bLHand)
         {
-            pPed->GetBonePosition(vecShotPos, 34, false);
+            pPed->GetBonePosition(vecShotPos, BONETAG_L_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
             pPed->GetTransformedBonePosition(vecBarrelPos, 34, false);
 
@@ -2608,7 +2609,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         }
         else
         {
-            pPed->GetBonePosition(vecShotPos, 24, false);
+            pPed->GetBonePosition(vecShotPos, BONETAG_R_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
             pPed->GetTransformedBonePosition(vecBarrelPos, 24, false);
 
@@ -2671,7 +2672,7 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                     ->GetTransformedBonePosition(posn, pPed->GetPlayerData()->m_nTargetBone, false);
             }
             else
-                ((CPed *)m_pTargetEntity)->GetBonePosition(posn, 3, false);
+                ((CPed *)m_pTargetEntity)->GetBonePosition(posn, BONETAG_SPINE1, false);
         }
         else if (m_pTargetEntity->GetIsTypeVehicle())
         {
@@ -2679,7 +2680,7 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                 posn = ((CVehicle *)m_pTargetEntity)->GetGasTankPosition();
         }
         if (!pPed->IsPlayer())
-            pPed->Say(220, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_TARGET, 0, 1.0f, false, false, false);
         if (pPed->m_ik.IsFlagSet(4))
         {
             if (!m_armIkInUse || !m_lookIkInUse)
@@ -2754,7 +2755,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                 RwV3d offset = {0.0f, 2.0f, 0.0f};
                 if (m_pAnim->GetBlendAmount() > 0.98f && !m_lookIkInUse)
                 {
-                    g_ikChainMan.LookAt("TaskUseGun", pPed, pPed, 9999999, 22, &offset, true, 0.25f, 250, 3, false);
+                    g_ikChainMan.LookAt("TaskUseGun", pPed, pPed, 9999999, BONETAG_R_UPPERARM, &offset, true, 0.25f,
+                                        250, 3, false);
                     m_lookIkInUse = true;
                 }
                 g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, pPed, 22, &offset, armIKAimRate, armIKBlendTime,
@@ -3617,7 +3619,7 @@ bool CTaskSimpleChoking::ProcessPed(CPed *pPed)
             m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
         }
     }
-    pPed->Say(340, 0, 1.0f, false, false, false);
+    pPed->Say(CONTEXT_GLOBAL_PAIN_COUGH, 0, 1.0f, false, false, false);
     return false;
 }
 
@@ -3761,11 +3763,11 @@ bool CTaskSimpleBeHit::ProcessPed(CPed *pPed)
         {
             pPed->DisablePedSpeech(1);
             pPed->EnablePedSpeech();
-            if (pPed->Say(16, 1000, 1.0f, false, false, false) < 0)
-                pPed->Say(345, 0, 1.0f, false, false, false);
+            if (pPed->Say(CONTEXT_GLOBAL_ATTACK_BY_PLAYER_LIKE, 1000, 1.0f, false, false, false) < 0)
+                pPed->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, false, false, false);
         }
         else
-            pPed->Say(345, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, false, false, false);
         StartAnim(pPed);
     }
     return false;
@@ -4110,10 +4112,10 @@ CTask *CTaskComplexKillPedOnFoot::CreateSubTask(const int iSubTaskType, CPed *pP
     case CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED:
     {
         if (m_pTargetPed == FindPlayerPed(0))
-            pPed->Say(259, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PLAYER_WASTED, 0, 1.0f, false, false, false);
         else if (CPedGroups::GetPedsGroup(m_pTargetPed) == NULL ||
                  CPedGroups::GetPedsGroup(m_pTargetPed)->GetGroupMembership()->GetLeader() != FindPlayerPed(0))
-            pPed->Say(258, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_ENEMY_GANG_WASTED, 0, 1.0f, false, false, false);
         const int time = CGeneral::GetRandomNumberInRange(0, 1500);
         pSubTask = new CTaskComplexSignalAtPed(m_pTargetPed, time, true);
         break;
@@ -4179,7 +4181,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                         if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED)
                             return m_pSubTask;
                         if (pPed->GetPedType() == PEDTYPE_COP && !m_pTargetPed->IsPlayer())
-                            pPed->Say(14, 0, 1.0f, false, false, false);
+                            pPed->Say(CONTEXT_GLOBAL_ARREST_CRIM, 0, 1.0f, false, false, false);
                         if (pPed->m_nPedFlags.bSignalAfterKill)
                             return CreateSubTask(CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED, pPed);
                         return CreateSubTask(CTaskTypes::TASK_NONE, pPed);
@@ -4386,7 +4388,7 @@ CTask *CTaskComplexKillPedOnFootStealth::CreateNextSubTask(CPed *pPed)
 
 CTask *CTaskComplexKillPedOnFootStealth::CreateFirstSubTask(CPed *pPed)
 {
-    pPed->Say(205, 0, 1.0f, false, false, false);
+    pPed->Say(CONTEXT_GLOBAL_STEALTH_DEF_SIGHTING, 0, 1.0f, false, false, false);
     return CTaskComplexKillPedOnFoot::CreateFirstSubTask(pPed);
 }
 
@@ -4424,7 +4426,7 @@ CTask *CTaskComplexKillPedOnFootStealth::ControlSubTask(CPed *pPed)
         int iTimeLapsed = CTimer::GetTimeInMilliseconds() - m_iCantSeePedStartTime;
         if (iTimeLapsed > 5000)
         {
-            pPed->Say(206, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_STEALTH_NOTHING_THERE, 0, 1.0f, false, false, false);
             if (m_vecLastPositionSeen.z > -9999.9f && m_pSubTask &&
                 m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE &&
                 m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
@@ -4610,7 +4612,7 @@ CTask *CTaskComplexKillPedOnFootMelee::CreateSubTask(const int iSubTaskType, CPe
 CTask *CTaskComplexKillPedOnFootMelee::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
-    pPed->Say(89, 0, 1.0f, false, false, false);
+    pPed->Say(CONTEXT_GLOBAL_FIGHT, 0, 1.0f, false, false, false);
     if (m_bNewTarget)
         return CreateFirstSubTask(pPed);
     if (m_pTargetPed == NULL || m_pTargetPed->m_nHealth <= 0.0f)
@@ -4789,7 +4791,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                     ((CTaskSimpleGunControl *)m_pSubTask)->IsLineOfSightBlocked() &&
                     !pPed->m_nPedFlags.bStayInSamePlace && !pPed->m_nPedFlags.bKindaStayInSamePlace)
                 {
-                    pPed->Say(144, 0, 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_MOVE_IN, 0, 1.0f, false, false, false);
                     p = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(m_pTargetPed, 50000, 1000, 2.0f,
                                                                                      2.0f, 2.0f, true, true);
                 }
@@ -4811,7 +4813,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                                         if ((CGeneral::GetRandomNumber() & 3) == 0 &&
                                             pPed->GetPedIntelligence()->GetTaskSecondaryDuck() == NULL)
                                         {
-                                            pPed->Say(85, 0, 1.0f, false, false, false);
+                                            pPed->Say(CONTEXT_GLOBAL_DUCK, 0, 1.0f, false, false, false);
                                             p = new CTaskSimpleDuck(0, 2500, -1);
                                         }
                                     }
@@ -4859,7 +4861,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                                                               false, false, false) == true)
                             {
                                 if (CPedGroups::GetPedsGroup(pPed))
-                                    pPed->Say(65, 0, 1.0f, false, false, false);
+                                    pPed->Say(CONTEXT_GLOBAL_COVER_ME, 0, 1.0f, false, false, false);
                                 pPed->GetPedIntelligence()->SetTaskDuckSecondary(6000);
                                 p = new CTaskSimpleGoToPoint(PEDMOVE_RUN, CoverCoors, 0.5f, true, false);
                             }
@@ -4878,7 +4880,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                             if (!pPed->m_nPedFlags.bKindaStayInSamePlace)
                             {
                                 SeekDist = CurrentDist - 4.0f;
-                                pPed->Say(144, 0, 1.0f, false, false, false);
+                                pPed->Say(CONTEXT_GLOBAL_MOVE_IN, 0, 1.0f, false, false, false);
                                 p = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(
                                     m_pTargetPed, 50000, 1000, SeekDist, 2.0f, 2.0f, true, true);
                             }
@@ -4944,7 +4946,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         if (!pPed->m_nPedFlags.bStayInSamePlace && !pPed->m_nPedFlags.bKindaStayInSamePlace)
         {
-            pPed->Say(144, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_MOVE_IN, 0, 1.0f, false, false, false);
             p = CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
             bNeedToMoveInCloser = true;
         }
@@ -5096,7 +5098,7 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
             if (m_pTargetPed->m_nPhysicalFlags.bIsInWater && LineOfSightClearForAttack(pPed) == true)
                 return CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
             if (CPedGroups::GetPedsGroup(pPed))
-                pPed->Say(65, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_COVER_ME, 0, 1.0f, false, false, false);
             break;
         }
         case CTaskTypes::TASK_SIMPLE_GUN_CTRL:
@@ -5113,7 +5115,7 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
             if (pGunTask)
             {
                 if (CPedGroups::GetPedsGroup(pPed))
-                    pPed->Say(207, 0, 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_SURROUNDED, 0, 1.0f, false, false, false);
                 CVector2D MoveDir(0.0f, 0.0f);
                 if (!m_pTargetPed->m_nPhysicalFlags.bIsInWater)
                 {
@@ -5200,7 +5202,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
             m_bAimImmediate = false;
             m_nShootTimer = CTimer::GetTimeInMilliseconds() + 4000 + CGeneral::GetRandomNumberInRange(0, 4000);
             if (CPedGroups::GetPedsGroup(pPed))
-                pPed->Say(207, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_SURROUNDED, 0, 1.0f, false, false, false);
         }
         m_nLastAttackTime = CTimer::GetTimeInMilliseconds();
         m_nLosBlockedTime = 0;
@@ -5272,17 +5274,17 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
             {
                 if (FindPlayerWanted(-1)->m_nCopsInPursuit >= 2)
                 {
-                    if (pPed->Say(43, 0, 1.0f, false, false, false) > -1)
-                        m_pTargetPed->Say(44, 3500, 1.0f, false, false, false);
+                    if (pPed->Say(CONTEXT_GLOBAL_CHASE_FOOT, 0, 1.0f, false, false, false) > -1)
+                        m_pTargetPed->Say(CONTEXT_GLOBAL_CHASED, 3500, 1.0f, false, false, false);
                 }
                 else
                 {
-                    if (pPed->Say(199, 0, 1.0f, false, false, false) > -1)
-                        m_pTargetPed->Say(44, 3500, 1.0f, false, false, false);
+                    if (pPed->Say(CONTEXT_GLOBAL_SOLO, 0, 1.0f, false, false, false) > -1)
+                        m_pTargetPed->Say(CONTEXT_GLOBAL_CHASED, 3500, 1.0f, false, false, false);
                 }
             }
             else if (CPedGroups::GetPedsGroup(pPed))
-                pPed->Say(43, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_CHASE_FOOT, 0, 1.0f, false, false, false);
         }
         break;
     }
@@ -5641,9 +5643,9 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
     const float fSpeedSqr = pPed->m_pMyVehicle->m_vecMoveSpeed.x * pPed->m_pMyVehicle->m_vecMoveSpeed.x +
                             pPed->m_pMyVehicle->m_vecMoveSpeed.y * pPed->m_pMyVehicle->m_vecMoveSpeed.y;
     if (fSpeedSqr > 0.5f)
-        pPed->Say(31, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_CAR_DRIVEBY_TOO_FAST, 0, 1.0f, false, false, false);
     else if (fSpeedSqr < 0.01f)
-        pPed->Say(30, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_CAR_DRIVEBY_BURN_RUBBER, 0, 1.0f, false, false, false);
     return false;
 }
 
@@ -6040,14 +6042,14 @@ void CTaskSimpleGangDriveBy::AimGun(CPed *pPed)
         if (m_vecCoords.x != 0.0f || m_vecCoords.y != 0.0f || m_vecCoords.z != 0.0f)
             vecAimAt = m_pTargetEntity->GetMatrix() * m_vecCoords;
         else if (m_pTargetEntity->GetIsTypePed())
-            ((CPed *)m_pTargetEntity)->GetBonePosition(vecAimAt, 3, false);
+            ((CPed *)m_pTargetEntity)->GetBonePosition(vecAimAt, BONETAG_SPINE1, false);
         else
             vecAimAt = m_pTargetEntity->GetPosition();
     }
     else if (m_vecCoords.x != 0.0f || m_vecCoords.y != 0.0f || m_vecCoords.z != 0.0f)
         vecAimAt = m_vecCoords;
     CVector vecAimFrom(0.0f, 0.0f, 0.0f);
-    pPed->GetBonePosition(vecAimFrom, 22, false);
+    pPed->GetBonePosition(vecAimFrom, BONETAG_R_UPPERARM, false);
     vecAimFrom.x = pPed->GetPosition().x;
     vecAimFrom.y = pPed->GetPosition().y;
     float desiredYaw = CGeneral::GetRadianAngleBetweenPoints(vecAimAt.x, vecAimAt.y, vecAimFrom.x, vecAimFrom.y);
