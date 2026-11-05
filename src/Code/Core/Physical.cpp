@@ -1580,7 +1580,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     if (pObject->m_nCollisionDamageEffect && fSmashMult * fImpulseMagnitudeA > 20.0f)
                     {
                         pObject->ObjectDamage(fSmashMult * fImpulseMagnitudeA, &colPoint.m_vecPosition,
-                                              &colPoint.GetNormal(), this, (eWeaponType)55);
+                                              &colPoint.GetNormal(), this, WEAPONTYPE_UNIDENTIFIED);
                         if (!pObject->m_nFlags.bUsesCollision)
                         {
                             if (!m_nPhysicalFlags.bInfiniteMass)
@@ -2336,7 +2336,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 if (pObject->m_nCollisionDamageEffect && fImpulseMagnitudeA > 20.0f)
                 {
                     pObject->ObjectDamage(fImpulseMagnitudeA, &colPoint.m_vecPosition, &colPoint.GetNormal(), this,
-                                          (eWeaponType)55);
+                                          WEAPONTYPE_UNIDENTIFIED);
                     if (!pObject->m_nFlags.bUsesCollision)
                     {
                         if (!m_nPhysicalFlags.bInfiniteMass)
@@ -3352,7 +3352,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 fMaxImpulse > 20.0f)
                                 ((CObject *)pEntity)
                                     ->ObjectDamage(fMaxImpulse, &aColPoints[0].m_vecPosition,
-                                                   &aColPoints[0].m_vecNormal, this, (eWeaponType)55);
+                                                   &aColPoints[0].m_vecNormal, this, WEAPONTYPE_UNIDENTIFIED);
 
                             if (CWorld::bSecondShift)
                                 bReturnTrueAtEnd = true;
