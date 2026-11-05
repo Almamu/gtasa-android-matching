@@ -602,6 +602,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
                                          bShootThroughStuff);
             }
         }
+        return fRatio < 1.0f;
     }
     else if (nStartY == nEndY)
     {
@@ -625,6 +626,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
                                          bShootThroughStuff);
             }
         }
+        return fRatio < 1.0f;
     }
     else
     {

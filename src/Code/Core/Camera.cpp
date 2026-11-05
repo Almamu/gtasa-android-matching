@@ -19,6 +19,10 @@
 //   (the original's sxth at 10706 and ldrsh at 10738); SafeToInterpolate stays const_value 1 in the DWARF.
 //   At 9983, `PretendPlayerInAGarage == false` and the redundant inner garage guard keep the tests separate until
 //   after inlining and EarlyCSE. See docs/journal/2026-11-02-camcontrol-early-fold-investigation.md.
+//   DOOR_Z_FAKEMATCH: `CenterOfDoorTwo.z = 0.0f` moves between the garage paths per architecture. arm64's line table
+//   has it on the last path (9288:29, and the store merged with CenterOfDoorOne.z's through a phi of addresses at
+//   9732). Written so, the early SimplifyCFG's sink makes the same phi on armv7, whose SROA then leaves both vectors on
+//   the stack; the original armv7 has them in registers. The cause of that difference isn't known.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -2271,9 +2275,9 @@ float CIdleCam::ProcessSlerp(float *pAngX, float *pAngZ)
         t = 1.0f;
 
     *pAngX = SlerpFromRotAngX +
-             (SlerpToRotAngX - SlerpFromRotAngX) * (0.5f * (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f));
+             (0.5f * (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f)) * (SlerpToRotAngX - SlerpFromRotAngX);
     *pAngZ = SlerpFromRotAngZ +
-             (SlerpToRotAngZ - SlerpFromRotAngZ) * (0.5f * (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f));
+             (0.5f * (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f)) * (SlerpToRotAngZ - SlerpFromRotAngZ);
 
     return t;
 }
@@ -2914,8 +2918,8 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         float fSensitivityX = 0.00025f + MobileSettings::Get(MS_JoypadLookX) / 100.0f * 0.0008f;
         float fSensitivityY = 0.00025f + MobileSettings::Get(MS_JoypadLookY) / 100.0f * 0.0006f;
 
-        StickBetaOffset = -CTimer::GetTimeStep() * (FOV / 80.0f * (fStickX * fSensitivityX));
-        StickAlphaOffset = CTimer::GetTimeStep() * (fSensitivityY * fStickY * (FOV / 80.0f));
+        StickBetaOffset = fSensitivityX * fStickX * (FOV / 80.0f) * -CTimer::GetTimeStep();
+        StickAlphaOffset = fSensitivityY * fStickY * (FOV / 80.0f) * CTimer::GetTimeStep();
 
         if (StickBetaOffset != 0.0f)
         {
@@ -3457,8 +3461,11 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     float StickBetaOffset = -1.6f * pPad->AimWeaponLeftRight(NULL, NULL);
     float StickAlphaOffset = 1.2f * pPad->AimWeaponUpDown(NULL, NULL);
 
+    if (CHID::GetInputType() == 2)
+        StickAlphaOffset = 0.0f;
+
     StickBetaOffset *= 0.0006f;
-    StickAlphaOffset = CHID::GetInputType() == 2 ? 0.0f : StickAlphaOffset * 0.0006f;
+    StickAlphaOffset *= 0.0006f;
 
     if (CHID::GetInputType() == 1)
     {
@@ -3974,7 +3981,8 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
     float StickAlphaOffset = 0.0f;
     float DistBack = 0.13f;
     const float CloseDistCamToWall = 0.75f;  // unused: the value is the DWARF's location
-    float AlphaStep, AlphaMultiplier, BetaStep, BetaMultiplier, ReqSpeed, DeltaAlpha, DeltaBeta;
+    float AlphaStep = 0.0f, AlphaMultiplier = 0.0f, BetaStep = 0.0f, BetaMultiplier = 0.0f, ReqSpeed = 0.0f,
+          DeltaAlpha = 0.0f, DeltaBeta = 0.0f;
     static float DontLookThroughWorldFixer = 0.0f;
     float HeadToWallDist = 0.0f;
     CColPoint colPoint;
@@ -3986,9 +3994,15 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
     TargetCoors = ThisCamsTarget;
     if (Mode != MODE_SNIPER_RUNABOUT)
         FOV = 70.0f;
+    AlphaStep = 0.015f;
+    AlphaMultiplier = 0.1f;
+    BetaStep = 0.015f;
+    BetaMultiplier = 0.1f;
     TheCamera.m_1rstPersonRunCloseToAWall = false;
     if (CamTargetEntity->GetRwObject() == NULL)
         return;
+
+    static bool FailedTestTwelveFramesAgo = false;
 
     if (CamTargetEntity->GetIsTypePed())
     {
@@ -4041,7 +4055,7 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
             HeadDiff.z = PlayHead.z = 0.0f;
             PlayHead.Normalise();
-            posn = PlayHead * HeadDiff.Magnitude() * 1.23f + CamTargetEntity->GetPosition();
+            posn = CamTargetEntity->GetPosition() + PlayHead * HeadDiff.Magnitude() * 1.23f;
             posn.z += 0.59f;
         }
 
@@ -4054,11 +4068,27 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
         RwV2d vecMouseMovement = CPad::GetPad(0)->GetAmountMouseMoved();
 
-        if (vecMouseMovement.x == 0.0f && vecMouseMovement.y == 0.0f)
+        // the same test twice, threaded into one (the line table's 5111-5112 and 5116-5117 then 5123-5135). `&`: the
+        // two compares have to be in one block on armv7 for the second test to thread before Reassociate sorts the
+        // scale factors (the spelling is unconfirmed: no bool local in the DWARF)
+        if ((vecMouseMovement.x == 0.0f) & (vecMouseMovement.y == 0.0f))
         {
             fStickX = -CPad::GetPad(0)->LookAroundLeftRight();
             fStickY = CPad::GetPad(0)->LookAroundUpDown();
+        }
+        else
+        {
+            fStickX = -vecMouseMovement.x * 3.0f;
+            fStickY = vecMouseMovement.y * 4.0f;
+        }
 
+        if (!((vecMouseMovement.x == 0.0f) & (vecMouseMovement.y == 0.0f)))
+        {
+            StickBetaOffset = fStickX * 0.0025f * (FOV / 80.0f);
+            StickAlphaOffset = fStickY * 0.0015f * (FOV / 80.0f);
+        }
+        else
+        {
             float X_Sign = 1.0f;
             float Y_Sign = 1.0f;
 
@@ -4067,23 +4097,14 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
             if (fStickY < 0.0f)
                 Y_Sign = -1.0f;
 
-            DeltaBeta =
-                CTimer::GetTimeStep() * (FOV / 80.0f * 0.057142857f * (X_Sign * (fStickX / 100.0f * fStickX / 100.0f)));
-            DeltaAlpha =
-                (FOV / 80.0f * 0.071428575f * (Y_Sign * (fStickY / 150.0f * fStickY / 150.0f))) * CTimer::GetTimeStep();
-        }
-        else
-        {
-            vecMouseMovement.x *= -3.0f;
-            vecMouseMovement.y *= 4.0f;
-            bUsingMouse = true;
-
-            DeltaBeta = vecMouseMovement.x * 0.0025f * (FOV / 80.0f);
-            DeltaAlpha = vecMouseMovement.y * 0.0015f * (FOV / 80.0f);
+            StickBetaOffset =
+                X_Sign * (fStickX / 100.0f * fStickX / 100.0f) * (0.8f / 14.0f * (FOV / 80.0f)) * CTimer::GetTimeStep();
+            StickAlphaOffset =
+                Y_Sign * (fStickY / 150.0f * fStickY / 150.0f) * (1.0f / 14.0f * (FOV / 80.0f)) * CTimer::GetTimeStep();
         }
 
-        Beta += DeltaBeta;
-        Alpha += DeltaAlpha;
+        Beta += StickBetaOffset;
+        Alpha += StickAlphaOffset;
         ClipBeta();
 
         if (Alpha > 1.0471976f)
@@ -4131,6 +4152,8 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
         Front = TargetCoors - Source;
         Front.Normalise();
+        // FAKEMATCH: both DWARFs have an inlined operator+= here (and no operator+), but `Source += 0.4f * Front;` orders
+        // armv7's loads differently (arm64 matches either way)
         Source = Source + 0.4f * Front;
 
         TheCamera.m_AlphaForPlayerAnim1rstPerson = Alpha;
@@ -4418,7 +4441,6 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
         {
             fStickX = vecMouseMovement.x * -2.5f;
             fStickY = vecMouseMovement.y * 4.0f;
-            bUsingMouse = true;
 
             StickBetaOffset = fStickX * 0.0025f * (FOV / 80.0f);
             StickAlphaOffset = fStickY * 0.0015f * (FOV / 80.0f);
@@ -4526,7 +4548,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
 
     CEntity *pFindEntity = CWorld::TestSphereAgainstWorld(Source + fNearClip * Front, fNearClipWidth, NULL, true, true,
                                                           false, true, false, false);
-    while (pFindEntity && nCountLoop < 6)
+    while (pFindEntity)
     {
         float fTemp1 = DotProduct(gaTempSphereColPoints[0].GetPosition() - Source, Front);
         vecTest = gaTempSphereColPoints[0].GetPosition() - Source - fTemp1 * Front;
@@ -4545,7 +4567,8 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
         pFindEntity = CWorld::TestSphereAgainstWorld(Source + fNearClip * Front, fNearClipWidth, NULL, true, true,
                                                      false, true, false, false);
 
-        nCountLoop++;
+        if (++nCountLoop > 5)
+            pFindEntity = NULL;
     }
 
     float fNewDistance = (vecTargetCoords - Source).Magnitude();
@@ -4602,14 +4625,15 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
     float StickBetaOffset = 0.0f;
     float StickAlphaOffset = 0.0f;
     float HeightToNose = 0.1f;
-    float DistBack;
+    float DistBack = 0.3f;
 
     static bool FailedTestTwelveFramesAgo;
     static float TargetFOV;
 
-    bool bAttachedToEntity;
+    bool bAttachedToEntity = false;
 
-    bAttachedToEntity = ((CPed *)CamTargetEntity)->IsPlayer() && ((CPed *)CamTargetEntity)->m_pAttachToEntity;
+    if (((CPed *)CamTargetEntity)->IsPlayer() && ((CPed *)CamTargetEntity)->m_pAttachToEntity)
+        bAttachedToEntity = true;
 
     CVector TargetCoors = ThisCamsTarget;
 
@@ -4660,13 +4684,13 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
 
         if (!SniperJustMovedByMouseWheel && bZoomOut)
         {
-            FOV = FOV * ((CTimer::GetTimeStep() * 255.0f + 10000.0f) / 10000.0f);
+            FOV *= (10000.0f + 255.0f * CTimer::GetTimeStep()) / 10000.0f;
             FOVSpeed = 0.0f;
             TargetFOV = FOV;
         }
         else if (!SniperJustMovedByMouseWheel && bZoomIn)
         {
-            FOV = FOV / ((CTimer::GetTimeStep() * 255.0f + 10000.0f) / 10000.0f);
+            FOV /= (10000.0f + 255.0f * CTimer::GetTimeStep()) / 10000.0f;
             FOVSpeed = 0.0f;
             TargetFOV = FOV;
         }
@@ -4778,8 +4802,8 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
 
         if (CHID::GetInputType() == 2)
         {
-            fSensitivityX = MobileSettings::Get((MobileSetting)31) / 100.0f * 0.008f + 0.0005f;
-            fSensitivityY = MobileSettings::Get((MobileSetting)32) / 100.0f * 0.006f + 0.0005f;
+            fSensitivityX = 0.0005f + MobileSettings::Get((MobileSetting)31) / 100.0f * 0.008f;
+            fSensitivityY = 0.0005f + MobileSettings::Get((MobileSetting)32) / 100.0f * 0.006f;
         }
 
         StickBetaOffset = fStickX * fSensitivityX * (FOV / 80.0f);
@@ -4794,27 +4818,28 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         {
             StickBetaOffset = fStickX / 128.0f;
             StickBetaOffset =
-                CTimer::GetTimeStep() * (StickBetaOffset * CMaths::Abs(StickBetaOffset) * (FOV / 80.0f * 0.04f));
+                StickBetaOffset * CMaths::Abs(StickBetaOffset) * (0.04f * (FOV / 80.0f)) * CTimer::GetTimeStep();
             StickAlphaOffset = fStickY / 128.0f;
-            StickAlphaOffset =
-                StickAlphaOffset * CMaths::Abs(StickAlphaOffset) * (FOV / 80.0f * 0.034285713f) * CTimer::GetTimeStep();
+            StickAlphaOffset = StickAlphaOffset * CMaths::Abs(StickAlphaOffset) * (0.034285713f * (FOV / 80.0f)) *
+                               CTimer::GetTimeStep();
         }
         else
         {
-            float fSensitivityX = MobileSettings::Get((MobileSetting)25) / 100.0f * 0.001f + 0.00015f;
-            float fSensitivityY = MobileSettings::Get((MobileSetting)26) / 100.0f * 0.00075 + 0.00015f;
+            float fSensitivityX = 0.00015f + MobileSettings::Get((MobileSetting)25) / 100.0f * 0.001f;
+            float fSensitivityY = 0.00015f + MobileSettings::Get((MobileSetting)26) / 100.0f * 0.00075;
 
-            StickBetaOffset = CTimer::GetTimeStep() * (FOV / 80.0f * (fStickX * fSensitivityX));
-            StickAlphaOffset = fStickY * fSensitivityY * (FOV / 80.0f) * CTimer::GetTimeStep();
+            StickBetaOffset = fSensitivityX * fStickX * (FOV / 80.0f) * CTimer::GetTimeStep();
+            StickAlphaOffset = fSensitivityY * fStickY * (FOV / 80.0f) * CTimer::GetTimeStep();
         }
 
         static TweakFloat M16_1STPERSON_STICK_RATE_UP = 0.8f;
         static TweakFloat M16_1STPERSON_STICK_RATE_DOWN = 0.5f;
 
-        float fRate;
+        float fRate = M16_1STPERSON_STICK_RATE_UP;
 
-        fRate = (CMaths::Abs(fStickX) < 2.0f && CMaths::Abs(fStickY) < 2.0f) ? M16_1STPERSON_STICK_RATE_DOWN
-                                                                             : M16_1STPERSON_STICK_RATE_UP;
+        if (CMaths::Abs(fStickX) < 2.0f && CMaths::Abs(fStickY) < 2.0f)
+            fRate = M16_1STPERSON_STICK_RATE_DOWN;
+
         fRate = CMaths::Pow(fRate, CTimer::GetTimeStep());
 
         StickBetaOffset = BetaSpeed = fRate * BetaSpeed + StickBetaOffset * (1.0f - fRate);
@@ -4839,7 +4864,8 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             m_nCamBumpedTime = 0;
     }
 
-    DistBack = !((CPed *)CamTargetEntity)->m_nPedFlags.bIsDucking ? 0.3f : 0.8f;
+    if (((CPed *)CamTargetEntity)->m_nPedFlags.bIsDucking)
+        DistBack = 0.8f;
 
     if (bAttachedToEntity)
     {
@@ -4916,9 +4942,6 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             if (pHeli && pHeli->HeliRequestedOrientation > 0.0f)
                 pHeli->SetHeliOrientation(pHeli->HeliRequestedOrientation -
                                           fTargetDiff * M16_1STPERSON_ROTATETHEHELI_SPEED * CTimer::GetTimeStep());
-
-            if (fTargetDiff != 0.0f)
-                Beta += fTargetDiff < 0.0f ? -fSoftLimitAngle : fSoftLimitAngle;
         }
         else if (fTargetDiff < -fSoftLimitAngle)
         {
@@ -4930,10 +4953,12 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             if (pHeli && pHeli->HeliRequestedOrientation > 0.0f)
                 pHeli->SetHeliOrientation(pHeli->HeliRequestedOrientation -
                                           fTargetDiff * M16_1STPERSON_ROTATETHEHELI_SPEED * CTimer::GetTimeStep());
-
-            if (fTargetDiff != 0.0f)
-                Beta += fTargetDiff < 0.0f ? -fSoftLimitAngle : fSoftLimitAngle;
         }
+        else
+            fTargetDiff = 0.0f;
+
+        if (fTargetDiff != 0.0f)
+            Beta += fTargetDiff < 0.0f ? -fSoftLimitAngle : fSoftLimitAngle;
 
         fSoftMoveRate = CTimer::GetTimeStep() * M16_1STPERSON_SOFTLIMIT_MULT;
         fSoftLimitAngle = MaxRotationUp * M16_1STPERSON_SOFTLIMIT_ANG;
@@ -5319,8 +5344,8 @@ bool CCam::Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientati
         if (((CVehicle *)CamTargetEntity)->pDriver)
         {
             ((CVehicle *)CamTargetEntity)->pDriver->GetBonePosition(vecBoatFwdTemp, 5, true);
-            vecBoatFwdTemp += CTimer::GetTimeStep() * ((CVehicle *)CamTargetEntity)->m_vecMoveSpeed;
-            vecBoatFwdTemp += TempRight * vecWheelCamBoatOffset.x;
+            vecBoatFwdTemp += ((CVehicle *)CamTargetEntity)->m_vecMoveSpeed * CTimer::GetTimeStep();
+            vecBoatFwdTemp += vecWheelCamBoatOffset.x * TempRight;
             vecBoatFwdTemp += vecWheelCamBoatOffset.y * CamTargetEntity->GetMatrix().GetForward();
             vecBoatFwdTemp.z += vecWheelCamBoatOffset.z;
 
@@ -5404,11 +5429,12 @@ bool CCam::Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientati
 
     CColPoint colPoint;
     CEntity *pHitEntity = NULL;
-    bool bReturnOk;
+    bool bReturnOk = true;
 
     CWorld::pIgnoreEntity = CamTargetEntity;
-    bReturnOk = !CWorld::ProcessLineOfSight(Source, CamTargetEntity->GetPosition(), colPoint, pHitEntity, true, false,
-                                            false, true, false, false, true, false);
+    if (CWorld::ProcessLineOfSight(Source, CamTargetEntity->GetPosition(), colPoint, pHitEntity, true, false, false,
+                                   true, false, false, true, false))
+        bReturnOk = false;
 
     CWorld::pIgnoreEntity = NULL;
 
@@ -6355,9 +6381,9 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     }
 
     p2ndPad = CPad::GetPad(is2ndPlayer);
+    p2ndPed = is2ndPlayer ? CWorld::Players[1].pPed : CWorld::Players[0].pPed;
     CHID::SetInstanceIndex(is2ndPlayer);
     currentPad = p2ndPad;
-    p2ndPed = is2ndPlayer ? CWorld::Players[1].pPed : CWorld::Players[0].pPed;
 
     if ((pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR || pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE) &&
         DotProduct(pVehicle->m_vecMoveSpeed, pVehicle->GetMatrix().GetForward()) > CAR_FOV_START_SPEED)
@@ -6489,7 +6515,7 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     if (DistMagnitude < 0.002)
         DistMagnitude = 0.002f;
 
-    Beta = CMaths::ATan2(-(TargetCoors - Source).x, (TargetCoors - Source).y) - HALFPI;
+    Beta = CMaths::ATan2(-(TargetCoors.x - Source.x), TargetCoors.y - Source.y) - HALFPI;
 
     if (DistMagnitude > CA_MAX_DISTANCE)
     {
@@ -6568,7 +6594,8 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
                 TargetCoors = Front + TempRight * X_Targetting * CMaths::Tan(FOV * 0.017453292f * 0.5f) -
                               Up * (Y_Targetting * CMaths::Tan(FOV * 0.017453292f * 0.5f) / CDraw::GetAspectRatio());
 
-                TargetCoors = Source + TargetCoors * (pWeaponInfo->GetWeaponRange() * 3.0f);
+                TargetCoors *= (pWeaponInfo->GetWeaponRange() * 3.0f);
+                TargetCoors += Source;
             }
 
             bool bRhsSeat = p2ndPed != pVehicle->pPassengers[1];
@@ -6783,12 +6810,12 @@ CEntity *CCam::Get_TwoPlayer_AimVector(CVector &vecFront)
 
 bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors, float TargetOrientation)
 {
-    Bool GoingForward;
+    Bool GoingForward = false;
     float AcceptableRange = DEGTORAD(160.0f);
     float DistMagnitude = 0.0f, DeltaBeta = 0.0f, ReqSpeed = 0.0f;
     float ForwardResult = 0.0f;
-    float BetaTopSpeed;
-    float BetaSpeedStep;
+    float BetaTopSpeed = 0.15f;
+    float BetaSpeedStep = 0.007f;
     CVector VecDistance, FrontVect;
 
     if (!CamTargetEntity->GetIsTypeVehicle())
@@ -6796,10 +6823,12 @@ bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors, float TargetOrientatio
 
     CVehicle *pVehicle = (CVehicle *)CamTargetEntity;
 
+    ForwardResult = DotProduct(CamTargetEntity->GetMatrix().GetForward(), pVehicle->m_vecMoveSpeed);
+    if (ForwardResult > 0.1f)
+        GoingForward = true;
+
     BetaTopSpeed = 0.1f;
     BetaSpeedStep = 0.003f;
-
-    ForwardResult = DotProduct(CamTargetEntity->GetMatrix().GetForward(), pVehicle->m_vecMoveSpeed);
 
     {
         CVector HeliDir = pVehicle->m_vecMoveSpeed;
@@ -6818,7 +6847,7 @@ bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors, float TargetOrientatio
     while (DeltaBeta < -PI)
         DeltaBeta += TWOPI;
 
-    if (CMaths::Abs(DeltaBeta) > 0.34906578f && ForwardResult > 0.1f && TheCamera.m_uiTransitionState == 0)
+    if (CMaths::Abs(DeltaBeta) > 0.34906578f && GoingForward && TheCamera.m_uiTransitionState == 0)
         m_bFixingBeta = true;
 
     bool bLookLeft = GetCurrentCameraPad()->GetLookLeft(true);
@@ -6837,7 +6866,8 @@ bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors, float TargetOrientatio
         bool GotToRotateAndIsSafe = false;
         if (TheCamera.GetCamDirectlyBehind() || TheCamera.m_bCamDirectlyInFront || TheCamera.m_bUseTransitionBeta)
         {
-            GotToRotateAndIsSafe = &TheCamera.Cams[TheCamera.ActiveCam] == this;
+            if (&TheCamera.Cams[TheCamera.ActiveCam] == this)
+                GotToRotateAndIsSafe = true;
         }
 
         if (m_bFixingBeta || GotToRotateAndIsSafe)
@@ -7282,13 +7312,18 @@ void CCamera::CamControl()
                                             // the original never reads pDoor2's position: CenterOfDoorTwo's
                                             // x and y stay unset (DoorFront takes undefined values on this path;
                                             // only z, 0, is selected) in both garage cameras
-                                            CenterOfDoorTwo.z = 0.0f;
+#ifndef __aarch64__
+                                            CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
+#endif
                                             DoorWeAreUnder = 2;
                                         }
                                         else
                                         {
                                             CenterOfDoorOne.x = pTargetEntity->GetPosition().x;
                                             CenterOfDoorOne.y = pTargetEntity->GetPosition().y;
+#ifdef __aarch64__
+                                            CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
+#endif
                                             DoorWeAreUnder = 1;
                                         }
                                     }
@@ -7664,20 +7699,27 @@ void CCamera::CamControl()
                                 pToGarageWeAreIn->FindDoorsWithGarage(&pDoor1, &pDoor2);
                                 if (pDoor1)
                                 {
-                                    CenterOfDoorOne = pDoor1->GetPosition();
+                                    CenterOfDoorOne.x = pDoor1->GetPosition().x;
+                                    CenterOfDoorOne.y = pDoor1->GetPosition().y;
+                                    CenterOfDoorOne.z = 0.0f;
                                     DoorWeAreUnder = 1;
                                 }
                                 else if (pDoor2)
                                 {
-                                    CenterOfDoorTwo.z = 0.0f;
+#ifndef __aarch64__
+                                    CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
+#endif
                                     DoorWeAreUnder = 2;
                                 }
                                 else
                                 {
-                                    CenterOfDoorOne = pTargetEntity->GetPosition();
+                                    CenterOfDoorOne.x = pTargetEntity->GetPosition().x;
+                                    CenterOfDoorOne.y = pTargetEntity->GetPosition().y;
+#ifdef __aarch64__
+                                    CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
+#endif
                                     DoorWeAreUnder = 1;
                                 }
-                                CenterOfDoorOne.z = 0.0f;
                             }
                             else
                             {
@@ -11081,7 +11123,7 @@ void CCamera::UpdateTargetEntity()
                 if (Cams[ActiveCam].CamTargetEntity)
                     Cams[ActiveCam].CamTargetEntity->CleanUpOldReference(&Cams[ActiveCam].CamTargetEntity);
                 Cams[ActiveCam].CamTargetEntity = pTargetEntity;
-                pTargetEntity->RegisterReference(&Cams[ActiveCam].CamTargetEntity);
+                Cams[ActiveCam].CamTargetEntity->RegisterReference(&Cams[ActiveCam].CamTargetEntity);
             }
         }
         else
@@ -12124,8 +12166,8 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
             }
 
             float fCamPosZ = DotProduct(*pVecTargetCoords - pEntity->GetPosition(), pEntity->GetMatrix().GetUp());
-            fCamPosZ -= DIST_LOWEST_Z;
-            fCamPosZ = MIN(gpCamColVars->maxCamRad, CMaths::Max(fCamPosZ, 0.2f));
+            fCamPosZ = CMaths::Max(fCamPosZ - DIST_LOWEST_Z, 0.2f);
+            fCamPosZ = MIN(gpCamColVars->maxCamRad, fCamPosZ);
             radius = MIN(fCamPosZ, radius);
         }
         else if (pEntity)
@@ -13309,7 +13351,9 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
 
     float t = (float)(curTime - gDWCineyCamStartTime) / (float)(gDWCineyCamEndTime - gDWCineyCamStartTime);
 
-    src = pS->heliMoveFrom + (pS->heliMoveTo - pS->heliMoveFrom) * t;
+    src = CVector(pS->heliMoveFrom.x + (pS->heliMoveTo.x - pS->heliMoveFrom.x) * t,
+                  pS->heliMoveFrom.y + (pS->heliMoveTo.y - pS->heliMoveFrom.y) * t,
+                  pS->heliMoveFrom.z + (pS->heliMoveTo.z - pS->heliMoveFrom.z) * t);
 
     dst += targetForward + targetForward * targetVel * pS->heliSpeedLookInFrontMul;
 
