@@ -54,6 +54,8 @@ void CExplosion::ClearAllExplosions()
         gaExplosion[i].m_bMakeSound = true;
         gaExplosion[i].m_fuelTime = 0;
 
+        // original bug: the inner `i` shadows the outer one, so each pass clears fuel jet i of explosion i (the
+        // first three explosions' diagonal) instead of the three jets of this explosion
         for (int32 i = 0; i < 3; i++)
         {
             gaExplosion[i].m_fuelDir[i] = CVector(0.0f, 0.0f, 0.0f);
@@ -109,6 +111,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         CWorld::Players[CWorld::PlayerInFocus].CurrentChaseValue += 7.0f;
     }
 
+    // original bug: tests the slot before the bound, so a full table reads gaExplosion[16]
     int32 I = 0;
     while (gaExplosion[I].m_cExplosionActive && I < 16)
     {
@@ -572,14 +575,14 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
 
             if (pEntExplosionOwner && pEntExplosionOwner->GetIsTypePed() &&
                 ((CPed *)pEntExplosionOwner)->GetPedType() == PEDTYPE_PLAYER1)
-                CStats::IncrementStat(216, 1.0f);
+                CStats::IncrementStat(FIRES_STARTED, 1.0f);
         }
 
         {
             CVector TempCoors = vecExplosionPosition;
             TempCoors.z += 5.0f;
-            CShadows::AddPermanentShadow(1, gpShadowHeliTex, &TempCoors, 8.0f, 0.0f, 0.0f, -8.0f, 200, 0, 0, 0, 10.0f,
-                                         30000, 1.0f);
+            CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpShadowHeliTex, &TempCoors, 8.0f, 0.0f, 0.0f, -8.0f, 200, 0,
+                                         0, 0, 10.0f, 30000, 1.0f);
 
             if (pExplosion->m_fExplosionForce != 0.0f && !pExplosion->m_ActivationTime)
                 CWorld::TriggerExplosion(vecExplosionPosition, pExplosion->m_fExplosionRadius,
@@ -668,7 +671,8 @@ void CExplosion::Update()
                 CCreepingFire::TryToStartFireAtCoors(RandomOffset, 0, true, false, 10.0f);
             }
             if (CTimer::m_FrameCounter & 1)
-                CPointLights::AddLight(0, Temp, CVector(0.0f, 0.0f, 0.0f), 15.0f, 1.0f, 0.7f, 0.5f, 0, true, NULL);
+                CPointLights::AddLight(PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 15.0f, 1.0f, 0.7f, 0.5f,
+                                       FOGEFF_OFF, true, NULL);
             break;
         case EXP_TYPE_GRENADE:
         case EXP_TYPE_ROCKET:
@@ -677,7 +681,8 @@ void CExplosion::Update()
         case EXP_TYPE_MINE:
         case EXP_TYPE_OBJECT:
             if (CTimer::m_FrameCounter & 1)
-                CPointLights::AddLight(0, Temp, CVector(0.0f, 0.0f, 0.0f), 20.0f, 1.0f, 1.0f, 0.5f, 0, true, NULL);
+                CPointLights::AddLight(PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 20.0f, 1.0f, 1.0f, 0.5f,
+                                       FOGEFF_OFF, true, NULL);
             if (pExplosion->m_eExplosionType == EXP_TYPE_HELI && CGeneral::GetRandomNumberInRange(0, 100) < 5 &&
                 pExplosion->m_pExplodingEntity)
                 AddExplosion(pExplosion->m_pExplodingEntity, pExplosion->m_pEntExplosionOwner, EXP_TYPE_ROCKET,
@@ -716,6 +721,7 @@ void CExplosion::Update()
 
         pExplosion->m_fuelTime += CTimer::GetTimeElapsedInMilliseconds();
 
+        // vehicle explosions throw up to three jets of burning fuel for their first 200 ms (AddExplosion picks them)
         if ((pExplosion->m_eExplosionType == EXP_TYPE_CAR || pExplosion->m_eExplosionType == EXP_TYPE_CAR_QUICK ||
              pExplosion->m_eExplosionType == EXP_TYPE_BOAT || pExplosion->m_eExplosionType == EXP_TYPE_HELI) &&
             pExplosion->m_fuelTime <= 200)

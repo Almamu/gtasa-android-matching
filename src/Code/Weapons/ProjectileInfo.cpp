@@ -9,6 +9,7 @@
 #include "../Core/ModelIndices.h"
 #include "../Core/Placeable.h"
 #include "../Core/Pools.h"
+#include "../Core/SurfaceTable.h"
 #include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
@@ -108,7 +109,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
                                (0.4f + 0.4f * ThrowForce) * fSpeed);
         Elasticity = 0.5f;
-        CollisionSpecial = 5;
+        CollisionSpecial = OB_COL_GRENADE;
         break;
     case WEAPONTYPE_GRENADE:
     case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
@@ -143,7 +144,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
 
         if (ProjType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
             Elasticity = 0.03f;
-        CollisionSpecial = 5;
+        CollisionSpecial = OB_COL_GRENADE;
         break;
     case WEAPONTYPE_MOLOTOV:
         TimeExpires = CTimer::GetTimeInMilliseconds() + 2000;
@@ -233,6 +234,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         break;
     }
 
+    // original bug: tests the slot before the bound, so a full table reads gaProjectileInfo[32]
     int32 i = 0;
     while (gaProjectileInfo[i].m_bProjectileActive && i < 32)
     {
@@ -253,18 +255,20 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         {
             CColModel &colModel = CModelInfo::GetColModel(ms_apProjectile[i]->GetModelIndex());
             CCollisionData *pColData = colModel.GetCollisionData();
+            // a thrown weapon collides as one sphere, three quarters of its model's bounding sphere
             if (!pColData)
             {
                 colModel.AllocateData(1, 0, 0, 0, 0, false);
                 colModel.GetCollisionData()->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
-                                                                   colModel.GetBoundSphere().m_vecCentre, 56, 0, 255);
+                                                                   colModel.GetBoundSphere().m_vecCentre,
+                                                                   SURFACE_TYPE_GIRDER, 0, 255);
             }
             else if (pColData->m_nNoOfSpheres == 0 && pColData->m_pSphereArray == NULL)
             {
                 pColData->m_nNoOfSpheres = 1;
                 pColData->m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(sizeof(CColSphere));
                 pColData->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
-                                                colModel.GetBoundSphere().m_vecCentre, 56, 0, 255);
+                                                colModel.GetBoundSphere().m_vecCentre, SURFACE_TYPE_GIRDER, 0, 255);
             }
         }
         break;
@@ -297,7 +301,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     gaProjectileInfo[i].m_fTimeExpires = TimeExpires;
     ms_apProjectile[i]->m_fElasticity = Elasticity;
 
-    if (CollisionSpecial == 5)
+    // object info 4 is the built-in grenade entry (collision special OB_COL_GRENADE, set up by CObjectData::Initialise)
+    if (CollisionSpecial == OB_COL_GRENADE)
         ms_apProjectile[i]->m_pObjectInfo = &CObjectData::ms_aObjectInfo[4];
 
     gaProjectileInfo[i].m_pTargetEntity = pTargetEntity;
@@ -325,6 +330,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     physical->m_pNOCollisionVehicle = pEntProjOwner;
     physical->SetUsesCollisionRecords(true);
 
+    // original bug (probably): the owner is made to ignore collisions with itself rather than with the projectile
+    // (every case alike).
     // A switch: one GetType, every compare on the `switch` line and the three bodies tail-merged into line 0. The
     // first case's block is the one switch lowering lets fall through, so it's tested last: OBJECT (type 4) is
     // tested last in the original (VEHICLE first would test it last instead).
@@ -358,7 +365,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
             CRadar::ChangeBlipColour(Blip, 0xff0000ff);
     }
 
-    AudioEngine.ReportWeaponEvent(148, ProjType, ms_apProjectile[i]);
+    AudioEngine.ReportWeaponEvent(AUDIO_EVENT_PROJECTILE_FIRE, ProjType, ms_apProjectile[i]);
 
     return true;
 }
@@ -478,6 +485,7 @@ void CProjectileInfo::Update()
                 float fy = 0.0f;
                 float fz = 0.0f;
 
+                // the gas chokes peds once the canister has been out 2.5 s (it lasts 20 s, AddProjectile)
                 if (CTimer::GetTimeInMilliseconds() > pProjInfo->m_fTimeExpires - 17500)
                 {
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 10)
@@ -521,6 +529,8 @@ void CProjectileInfo::Update()
 
             if (CTimer::GetTimeInMilliseconds() > pProjInfo->m_fTimeExpires && pProjInfo->m_fTimeExpires)
             {
+                // a satchel charge never goes off by itself: past its time it waits for the detonator, and when the
+                // player has no detonator left its time is cleared, so it's updated as a plain projectile again
                 if (pProjInfo->m_eProjectileType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
                 {
                     if (pProjInfo->m_pEntProjectileOwner->GetIsTypePed() &&
@@ -653,6 +663,7 @@ void CProjectileInfo::Update()
                         else
                             pMissileTarget = pProjInfo->m_pTargetEntity;
 
+                        // the player's heat seekers fired at a plane steer hard and aim straight at it
                         bool bSuperMissiles = false;
                         if (pMissileTarget->GetIsTypeVehicle())
                         {

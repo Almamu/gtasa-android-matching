@@ -168,6 +168,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum)
 
     SaveBriefs();
 
+    // a save is padded to whole work buffers, with the checksum (4 bytes) at the end of the last one
     uint32 amountToSave = ms_WorkBufferPos;
     int diff = SAVE_WORK_BUFFER_SIZE - 4 - amountToSave;
     if (diff < 0)
@@ -204,10 +205,10 @@ bool CGenericGameStorage::GenericSave(int SlotNum)
 
 bool IsGameResuming(bool reset)
 {
-    bool resuming = DoingCheckpointLoad;
+    bool ret = DoingCheckpointLoad;
     if (reset == true)
         DoingCheckpointLoad = false;
-    return resuming;
+    return ret;
 }
 
 bool CGenericGameStorage::GenericLoad(bool &bWrongVersion)
@@ -237,6 +238,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion)
 
     for (int32 block = 0; block < BLOCK_NUMBLOCKS; block++)
     {
+        // saves before version 3 end before the post effects block
         if (block == BLOCK_POSTEFFECTS && m_currentSlotVersionNumber < 3)
             break;
 
@@ -256,6 +258,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion)
             if (block > 0)
             {
                 ReportError((eBlocks)(block - 1), SLERROR_SYNC);
+                // the simple variables are already applied: put the running game's back
                 if (block - 1 == BLOCK_SIMPLE_VARIABLES)
                     simpleVarsCurrent.Extract(versionNum);
             }
@@ -276,6 +279,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion)
             {
                 simpleVarsToLoad.Extract(versionNum);
                 m_currentSlotVersionNumber = GetSavedVersionNumber(versionNum);
+                // versions 0 and 1 (or a key that matches none) can't be loaded; version 2 saves have data fences
                 if (m_currentSlotVersionNumber <= 1)
                 {
                     simpleVarsCurrent.Extract(versionNum);
@@ -487,6 +491,8 @@ void CGenericGameStorage::ReportError(eBlocks block, eSaveLoadError error)
         break;
     }
 
+    // the message is built but never shown; BLOCK_ENTRYEXIT and BLOCK_RADIO have no case, so blockName stays
+    // uninitialised for them
     // the original's: saving errors say "Loading sync error" and sync errors "Saving error"
     switch (error)
     {
@@ -549,6 +555,7 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum)
 
     if (bWithChecksum)
     {
+        // no room left for the checksum: write this buffer out first
         if (ms_WorkBufferPos > SAVE_WORK_BUFFER_SIZE - 4)
             SaveWorkBuffer(false);
 
@@ -735,11 +742,11 @@ bool CGenericGameStorage::CloseFile()
 
 bool CGenericGameStorage::CheckSlotDataValid(int SlotNumber, bool DeleteRwObjects)
 {
-    char FileName[260];
+    char fileName[260];
 
-    PcSaveHelper.GenerateGameFilename(SlotNumber, FileName);
+    PcSaveHelper.GenerateGameFilename(SlotNumber, fileName);
 
-    if (CheckDataNotCorrupt(SlotNumber, FileName) == true)
+    if (CheckDataNotCorrupt(SlotNumber, fileName) == true)
     {
         if (DeleteRwObjects == true)
             CStreaming::DeleteAllRwObjects();
@@ -795,6 +802,7 @@ uint32 CGenericGameStorage::GetCurrentVersionNumber()
 {
     char versionStr[40];
 
+    // a version is the key of "GTASA<n>"; this build saves version 4
     sprintf(versionStr, "GTASA%d", 4);
 
     return CKeyGen::GetKey(versionStr);
@@ -807,7 +815,7 @@ uint32 CGenericGameStorage::GetSavedVersionNumber(uint32 savedKey)
     for (int i = 0; i < 5; i++)
     {
         sprintf(versionStr, "GTASA%d", i);
-        uint32 val = CKeyGen::GetKey(versionStr);
+        uint32 val = CKeyGen::GetKey(versionStr);  // unused: the test hashes the string again
         if (CKeyGen::GetKey(versionStr) == savedKey)
             return i;
     }
@@ -820,6 +828,7 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName)
     int32 OurCheckSum = 0;
     int32 RealCheckSum;
     int32 i;
+    bool bFailed = false;  // unused
 
     ms_bFailed = false;
 
@@ -834,6 +843,7 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName)
             OurCheckSum += _ms_WorkBuffer[i];
     }
 
+    // the file's last four bytes are the checksum of all the bytes before them: take them out of the sum
     if (PcSaveHelper.GetErrorCode() != NO_ERR_SUCCESS || ms_WorkBufferSize < 4)
     {
         CloseFile();
