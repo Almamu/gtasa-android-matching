@@ -917,8 +917,9 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
             {
                 if (MinCoors.z < 0.0f && MaxCoors.z > 0.0f)
                 {
+                    // the factor before the difference: arm64's preheader computes the hoisted factor first
                     *pPenetrationPoint =
-                        StartCoors + (EndCoors - StartCoors) * (CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z));
+                        StartCoors + CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z) * (EndCoors - StartCoors);
                     if ((Int32)(pPenetrationPoint->x / 500.0f + 6.0f) == BlockX &&
                         (Int32)(pPenetrationPoint->y / 500.0f + 6.0f) == BlockY)
                     {
@@ -947,8 +948,8 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                     float Diff2 = EndCoors.z;
                     if (Diff1 * Diff2 < 0.0f)
                     {
-                        *pPenetrationPoint = StartCoors + (EndCoors - StartCoors) *
-                                                              (CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z));
+                        *pPenetrationPoint = StartCoors + CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z) *
+                                                              (EndCoors - StartCoors);
                         if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
                             pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
                             pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
@@ -977,8 +978,9 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                             float Diff2 = EndCoors.z;
                             if (Diff1 * Diff2 < 0.0f)
                             {
-                                *pPenetrationPoint = StartCoors + (EndCoors - StartCoors) * (CMaths::Abs(StartCoors.z) /
-                                                                                             (MaxCoors.z - MinCoors.z));
+                                *pPenetrationPoint = StartCoors + CMaths::Abs(StartCoors.z) /
+                                                                      (MaxCoors.z - MinCoors.z) *
+                                                                      (EndCoors - StartCoors);
                                 if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
                                     pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
                                     pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
