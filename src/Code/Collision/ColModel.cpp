@@ -13,28 +13,29 @@ CBoundingBox::CBoundingBox()
     m_boxBound.m_vecMax = CVector(-1.0f, -1.0f, -1.0f);
 }
 
+// An initialiser list (the body's `{` and `}` are lines 48-49, the initialisers lines 25-36): members are set in
+// declaration order whatever the list's, so the bitfields (34-36) run before the pointers (25, 29). Each memset takes
+// its run's second store's line: m_nNoOfBoxes 28, m_pBoxArray 29. The other members' lines left no rows; each count
+// goes next to its array here, as in RemoveCollisionVolumes
 CCollisionData::CCollisionData()
+    : m_nNoOfSpheres(0),
+      m_pSphereArray(NULL),
+      m_nNoOfLines(0),
+      m_pLineArray(NULL),
+      m_nNoOfBoxes(0),
+      m_pBoxArray(NULL),
+      m_nNoOfTriangles(0),
+      m_pTriCompressedVectorArray(NULL),
+      m_pTriangleArray(NULL),
+      m_pTrianglePlaneArray(NULL),
+      m_useDisksNotLines(false),
+      m_useColModelSections(false),
+      m_hasShadowTris(false),
+      m_nNoOfShadTriangles(0),
+      m_nNoOfShadTriangleVerts(0),
+      m_pTriCompressedShadVectorArray(NULL),
+      m_pShadTriangleArray(NULL)
 {
-    m_nNoOfSpheres = 0;
-    m_nNoOfBoxes = 0;
-    m_nNoOfTriangles = 0;
-    m_nNoOfLines = 0;
-    // FAKEMATCH: the line table has these three at lines 34-36, after the first pointers' memset (line 29), but with
-    // the load of their byte before the run of NULL stores MemCpyOpt stops short of one 72-byte memset; only this order
-    // gives the original's code on both builds
-    m_useDisksNotLines = false;
-    m_useColModelSections = false;
-    m_hasShadowTris = false;
-    m_pSphereArray = NULL;
-    m_pBoxArray = NULL;
-    m_pLineArray = NULL;
-    m_pTriCompressedVectorArray = NULL;
-    m_pTriangleArray = NULL;
-    m_pTrianglePlaneArray = NULL;
-    m_nNoOfShadTriangles = 0;
-    m_nNoOfShadTriangleVerts = 0;
-    m_pTriCompressedShadVectorArray = NULL;
-    m_pShadTriangleArray = NULL;
 }
 
 void CCollisionData::RemoveCollisionVolumes()
