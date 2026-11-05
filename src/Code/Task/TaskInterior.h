@@ -58,7 +58,7 @@ public:
     CTaskInteriorBeInShop(InteriorGroup_c *pInteriorGroup);
     virtual ~CTaskInteriorBeInShop();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const { return 5; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_SHOP; }  // vtable 13
     virtual int GetTaskType() const { return CTaskTypes::TASK_INTERIOR_BE_IN_SHOP; }  // vtable 5
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
 };

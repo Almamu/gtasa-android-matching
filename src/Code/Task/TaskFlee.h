@@ -32,7 +32,7 @@ public:
     CTaskComplexWanderFlee(const int iMoveState, const UINT8 iDir);
     virtual ~CTaskComplexWanderFlee();  // vtable 0
     virtual CTask *Clone() const { return new CTaskComplexWanderFlee(m_iMoveState, m_iDir); }  // vtable 2
-    virtual int GetWanderType() const { return 6; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_FLEE; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed) {}  // vtable 14
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
 };

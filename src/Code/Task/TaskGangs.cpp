@@ -161,7 +161,8 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
         CTaskComplexWanderGang *pTaskGangWander = (CTaskComplexWanderGang *)m_pSubTask;
         if (pTaskGangWander->GetDistanceSqToNode(pPed) < 2.0f)
         {
-            m_pPedGroup->GetGroupIntelligence()->SetDefaultTaskAllocatorType(5);
+            m_pPedGroup->GetGroupIntelligence()->SetDefaultTaskAllocatorType(
+                CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_RANDOM);
             return new CTaskSimpleStandStill(500, false, false, 8.0f);
         }
     }
@@ -296,7 +297,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                 CVehicle *pVehicle = (CVehicle *)pEntity;
                 // 2: a mission vehicle (VehicleCreatedBy has no names in the DWARF)
                 if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
-                    !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != 2)
+                    !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
                 {
                     if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
                         CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
@@ -335,7 +336,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                     CTaskComplexWander *pWanderTask =
                         (CTaskComplexWander *)pPed->GetPedIntelligence()->FindTaskActiveByType(
                             CTaskTypes::TASK_COMPLEX_WANDER);
-                    if (pWanderTask && pWanderTask->GetWanderType() == 4 &&
+                    if (pWanderTask && pWanderTask->GetWanderType() == CTaskComplexWander::WANDER_TYPE_GANG &&
                         !((CTaskComplexWanderGang *)pWanderTask)->CanJoinGang())
                         continue;
 
@@ -838,7 +839,7 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
         m_animsReferenced = false;
     }
 
-    if (m_pPedGroup->GetGroupCreatedBy() == 0 && !m_inPlayersGroup)
+    if (m_pPedGroup->GetGroupCreatedBy() == CPedGroup::RANDOM_GROUP && !m_inPlayersGroup)
     {
         if (m_pPedGroup->GetGroupMembership()->CountMembers() >= 4)
         {
@@ -3161,7 +3162,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             {
                 m_bFirstTime = false;
                 m_iShagTimeLeft = 15000;
-                CStats::IncrementStat(190, 1.0f);
+                CStats::IncrementStat(TIMES_VISITED_PROSTITUTE, 1.0f);
             }
 
             bool bPadQuitPressed = Pads[0].GetAccelerate() || Pads[0].GetBrake();
@@ -3266,6 +3267,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                     {
                         pPlayerInfo->Score -= ms_iChargePerSec;
 
+                        // stat 33 is PROSTITUTE_BUDGET (the float stats' enum is in the DWARF, not in Stats.h yet)
                         CStats::IncrementStat(33, ms_iChargePerSec);
 
                         pPed->m_MoneyCarried++;
