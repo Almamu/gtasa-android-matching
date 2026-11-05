@@ -394,13 +394,13 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
 
             switch (CurrentOrientation)
             {
-            case 2:
+            case FO_RIGHT:
                 CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f + total_column_width +
                                        MenuNumber[id]->ColumnSize[Column],
                                    MenuNumber[id]->y_pos + RsGlobal.screenHeight / 448.0f * 20.0f,
                                    TheText.Get(MenuNumber[id]->ColumnHeader[Column]));
                 break;
-            case 0:
+            case FO_CENTRE:
                 CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f + total_column_width +
                                        MenuNumber[id]->ColumnSize[Column] * 0.5f,
                                    MenuNumber[id]->y_pos + RsGlobal.screenHeight / 448.0f * 20.0f,
@@ -484,12 +484,12 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
 
                     switch (MenuNumber[id]->ItemOrientation[Column])
                     {
-                    case 2:
+                    case FO_RIGHT:
                         CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
                                                total_column_width + MenuNumber[id]->ColumnSize[Column],
                                            MenuNumber[id]->y_pos + y, TempString);
                         break;
-                    case 0:
+                    case FO_CENTRE:
                         CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
                                                total_column_width + MenuNumber[id]->ColumnSize[Column] * 0.5f,
                                            MenuNumber[id]->y_pos + y, TempString);
