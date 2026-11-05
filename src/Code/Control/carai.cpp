@@ -783,7 +783,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                     case DRIVINGMODE_STOPFORCARS:
                     case DRIVINGMODE_SLOWDOWNFORCARS:
                     case DRIVINGMODE_STOPFORCARS_IGNORELIGHTS:
-                    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS:
+                    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
                         pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
                         break;
                     }
