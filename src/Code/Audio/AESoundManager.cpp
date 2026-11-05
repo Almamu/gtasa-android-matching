@@ -9,23 +9,21 @@
 
 static float AE_SLOW_MO_FREQ_SCALING_FACTOR = 0.5f;
 
-// unconfirmed: the names aren't in the DWARF; the bits are the ones the original tests in m_Environment
-enum
-{
-    SOUND_FRONT_END = 0x1,
-    SOUND_UNCANCELLABLE = 0x2,
-    SOUND_REQUEST_UPDATES = 0x4,
-    SOUND_PLAY_PHYSICALLY = 0x8,
-    SOUND_UNPAUSABLE = 0x10,
-    SOUND_START_PERCENTAGE = 0x20,
-    SOUND_MUSIC_MASTERED = 0x40,
-    SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY = 0x80,
-    SOUND_UNDUCKABLE = 0x100,
-    SOUND_UNCOMPRESSABLE = 0x200,
-    SOUND_ROLLED_OFF = 0x400,
-    SOUND_SMOOTH_DUCKING = 0x800,
-    SOUND_FORCED_FRONT = 0x1000,
-};
+// m_Environment's bits. Names ours, not the original's (unconfirmed); macros, as the original unit's DWARF has no
+// enum for them (an enum would add one)
+#define SOUND_FRONT_END 0x1
+#define SOUND_UNCANCELLABLE 0x2
+#define SOUND_REQUEST_UPDATES 0x4
+#define SOUND_PLAY_PHYSICALLY 0x8
+#define SOUND_UNPAUSABLE 0x10
+#define SOUND_START_PERCENTAGE 0x20
+#define SOUND_MUSIC_MASTERED 0x40
+#define SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY 0x80
+#define SOUND_UNDUCKABLE 0x100
+#define SOUND_UNCOMPRESSABLE 0x200
+#define SOUND_ROLLED_OFF 0x400
+#define SOUND_SMOOTH_DUCKING 0x800
+#define SOUND_FORCED_FRONT 0x1000
 
 CAESoundManager AESoundManager;
 
