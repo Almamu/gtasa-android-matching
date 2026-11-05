@@ -30,10 +30,17 @@ typedef struct
 
 class CAECollisionAudioEntity : public CAEAudioEntity
 {
-    short m_CollisionSoundIDHistory[195];
+    // Names ours, not the original's (unconfirmed): collision audio uses 195 entries, not NUM_SURFACE_TYPES (179).
+    enum
+    {
+        SURFACE_HISTORY_SIZE = 195,
+        INVALID_COLLISION_SURFACE = 195,
+        MAX_COLLISION_SOUNDS = 300,
+    };
+    short m_CollisionSoundIDHistory[SURFACE_HISTORY_SIZE];
     short m_nLastBulletHitSoundID;
     int m_nActiveCollisionSounds;
-    tCollisionSound m_CollisionSoundList[300];
+    tCollisionSound m_CollisionSoundList[MAX_COLLISION_SOUNDS];
 public:
     CAECollisionAudioEntity() {}
     ~CAECollisionAudioEntity() {}

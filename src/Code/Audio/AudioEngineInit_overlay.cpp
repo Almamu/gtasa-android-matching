@@ -437,18 +437,18 @@ void CAECollisionAudioEntity::Initialise()
     int i;
 
     m_nActiveCollisionSounds = 0;
-    for (i = 0; i < 300; i++)
+    for (i = 0; i < MAX_COLLISION_SOUNDS; i++)
     {
         m_CollisionSoundList[i].pEntityA = NULL;
         m_CollisionSoundList[i].pEntityB = NULL;
-        m_CollisionSoundList[i].SurfaceA = 195;
-        m_CollisionSoundList[i].SurfaceB = 195;
+        m_CollisionSoundList[i].SurfaceA = INVALID_COLLISION_SURFACE;
+        m_CollisionSoundList[i].SurfaceB = INVALID_COLLISION_SURFACE;
         m_CollisionSoundList[i].pSound = NULL;
-        m_CollisionSoundList[i].SoundStatus = 0;
+        m_CollisionSoundList[i].SoundStatus = COLLISION_SOUND_INACTIVE;
         m_CollisionSoundList[i].LoopStopTimeMs = 0;
     }
 
-    for (i = 0; i < 195; i++)
+    for (i = 0; i < SURFACE_HISTORY_SIZE; i++)
         m_CollisionSoundIDHistory[i] = -1;
     m_nLastBulletHitSoundID = -1;
 }
