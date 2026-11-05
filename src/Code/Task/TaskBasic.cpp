@@ -378,8 +378,8 @@ void CTaskComplexDieInCar::PreparePedVehicleForPedDeath(CVehicle *pVehicle) cons
     if (pVehicle->GetStatus() == STATUS_SIMPLE)
         CCarCtrl::SwitchVehicleToRealPhysics(pVehicle);
     pVehicle->AutoPilot.CruiseSpeed = 0;
-    pVehicle->AutoPilot.Mission = 0;  // MISSION_NONE
-    pVehicle->AutoPilot.TempAction = 6;  // TEMPACT_HANDBRAKESTRAIGHT (re3 name, unconfirmed)
+    pVehicle->AutoPilot.Mission = MISSION_NONE;
+    pVehicle->AutoPilot.TempAction = TEMPACT_HANDBRAKESTRAIGHT;
     pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
 }
 
@@ -3181,7 +3181,7 @@ CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity, int32
     m_pIKChain = NULL;
     m_time = time;
     m_blendTime = blendTime;
-    m_effectorBoneTag = 5;  // BONETAG_HEAD
+    m_effectorBoneTag = BONETAG_HEAD;
     m_effectorVec = dir;
     m_pEntity = pEntity;
     m_offsetBoneTag = offsetBoneTag;
@@ -3222,7 +3222,7 @@ CTask *CTaskSimpleIKLookAt::Clone() const
 
 bool8 CTaskSimpleIKLookAt::CreateIKChain(CPed *pPed)
 {
-    m_pivotBoneTag = 4;  // BONETAG_NECK
+    m_pivotBoneTag = BONETAG_NECK;
     m_pIKChain = g_ikChainMan.AddIKChain("", 0, pPed, m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity,
                                          m_offsetBoneTag, m_offsetPos, m_speed, m_priority);
     if (m_pIKChain)
@@ -3288,9 +3288,9 @@ CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char *idString, int32 armId, CEntit
     m_pIKChain = NULL;
     m_blendTime = blendTime;
     if (m_armId == 0)
-        m_effectorBoneTag = 24;  // BONETAG_R_HAND
+        m_effectorBoneTag = BONETAG_R_HAND;
     else
-        m_effectorBoneTag = 34;  // BONETAG_L_HAND
+        m_effectorBoneTag = BONETAG_L_HAND;
     m_effectorVec = dir;
     m_pEntity = pEntity;
     m_offsetBoneTag = offsetBoneTag;
