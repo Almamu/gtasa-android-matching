@@ -69,10 +69,18 @@ public:
     bool PlentyFiresAvailable();
 };
 
+// the DWARF's anonymous enum (Fire.h:149)
+enum
+{
+    CRFIRE_GRIDSIZE = 32,
+};
+
 class CCreepingFire
 {
 public:
-    static UInt8 m_aFireStatus[32][32];
+    // per cell (world x and y wrapped to the grid): 0 free, 6 when a fire starts there, then 5 and 4 as Update
+    // passes, back to 0
+    static UInt8 m_aFireStatus[CRFIRE_GRIDSIZE][CRFIRE_GRIDSIZE];
     static void SetReadyToBurn();
     static void Update();
     static bool TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGenerationsAllowed, bool bIgnoreMaterial,

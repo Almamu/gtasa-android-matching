@@ -375,6 +375,7 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 
         switch (*(uint32 *)tag.tag)
         {
+        // iCollType: the file's version less one
         case 0x4c4c4f43:  // "COLL"
             iCollType = 0;
             break;
@@ -391,13 +392,14 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
             return true;
         }
 
+        // after the tag: the model's name (22 bytes) and its index (a uint16), 24 bytes the tag's size counts
         memcpy(colModelName, pBuffer, 22);
         {
             uint16 index16 = *(uint16 *)(pBuffer + 22);
             pBuffer += 24;
             size -= sizeof(ColTag) + 24;
 
-            if (index16 < 20000)
+            if (index16 < CModelInfo::NUM_MODEL_INFOS)
                 pModel = CModelInfo::GetModelInfo(index16);
 
             if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
@@ -1034,6 +1036,7 @@ CEntity *CFileLoader::LoadObjectInstance(CFileObjectInstance *pObject, const cha
     if (pModel == NULL)
         return NULL;
 
+    // fixes for three instances in the map data, picked by model and position
     if (pObject->instanceIndex == 791 && fabs(pObject->posx - -607.875f) < 0.01f)
         pObject->posz -= 2.0f;
     else if (pObject->instanceIndex == 10442 && fabs(pObject->posx - -2573.1797f) < 0.01f)

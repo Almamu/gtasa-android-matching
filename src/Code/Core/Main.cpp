@@ -661,22 +661,22 @@ void RenderScene(bool setCamPos)
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
         RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
 
-        if (CMirrors::TypeOfMirror != 3)
+        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
             CCarFXRenderer::PreRenderUpdate();
 
         CRenderer::RenderRoads();
 
-        if (CMirrors::TypeOfMirror != 3)
+        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
             CCoronas::RenderReflections();
 
         CRenderer::RenderEverythingBarRoads();
 
-        if (CMirrors::TypeOfMirror != 3)
+        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
         {
             CRenderer::RenderFadingInUnderwaterEntities();
         }
 
-        if (bUnderWater || CMirrors::TypeOfMirror == 3)
+        if (bUnderWater || CMirrors::TypeOfMirror == MIRTYPE_SPHEREMAP)
         {
         }
         else
@@ -686,7 +686,7 @@ void RenderScene(bool setCamPos)
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
         }
 
-        if (CMirrors::TypeOfMirror != 3 || MobileSettings::Get(MS_CarReflections) == 3)
+        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP || MobileSettings::Get(MS_CarReflections) == 3)
             CRenderer::RenderFadingInEntities();
 
         g_breakMan.Render(false);
@@ -713,7 +713,7 @@ void RenderScene(bool setCamPos)
 
         g_breakMan.Render(true);
 
-        if (CMirrors::TypeOfMirror != 3)
+        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
             CPlantMgr::Render();
 
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
@@ -727,7 +727,7 @@ void RenderScene(bool setCamPos)
                 CCoronas::RenderSunReflection();
         }
 
-        if (bUnderWater && CMirrors::TypeOfMirror != 3)
+        if (bUnderWater && CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
         {
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
             CWaterLevel::RenderWater();
@@ -884,7 +884,7 @@ void Idle(void *param, bool firstFrame)
     desiredWidth = (desiredWidth + 3) & ~3;
     desiredHeight = (desiredHeight + 3) & ~3;
 
-    if (gMobileMenu.IsActive() || TheCamera.GetScreenFadeStatus() == 2)
+    if (gMobileMenu.IsActive() || TheCamera.GetScreenFadeStatus() == DARK_SCREEN)
     {
         desiredWidth = 0;
         desiredHeight = 0;
