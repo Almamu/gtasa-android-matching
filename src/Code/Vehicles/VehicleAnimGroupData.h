@@ -6,6 +6,29 @@
 
 #include <string.h>
 
+// the door times' indices (anonymous in the DWARF, VehicleAnimGroupData.h:32)
+enum
+{
+    DOOR_TIME_OPEN_OUTSIDE,
+    DOOR_TIME_CLOSE_INSIDE,
+    DOOR_TIME_OPEN_INSIDE,
+    DOOR_TIME_CLOSE_OUTSIDE,
+    MAX_DOOR_TIMES,
+};
+
+// the door offsets' indices (anonymous in the DWARF, VehicleAnimGroupData.h:41)
+enum
+{
+    ANIM_OFFSET_GET_IN_FRONT_DOOR,
+    ANIM_OFFSET_GET_IN_REAR_DOOR,
+    ANIM_OFFSET_GET_IN_WINDOW,
+    ANIM_OFFSET_GET_OUT_FRONT_DOOR,
+    ANIM_OFFSET_GET_OUT_REAR_DOOR,
+    ANIM_OFFSET_JACKED_LHS,
+    ANIM_OFFSET_JACKED_RHS,
+    MAX_ANIM_OFFSETS,
+};
+
 class CVehicleAnimGroup
 {
     int8 m_firstGroup;
@@ -13,9 +36,9 @@ class CVehicleAnimGroup
     int m_flags;
     int m_specialFlags;
     float m_criticalBlendTimes[5];
-    float m_processDoorStartTimes[4];
-    float m_processDoorStopTimes[4];
-    CVector m_offsets[7];
+    float m_processDoorStartTimes[MAX_DOOR_TIMES];
+    float m_processDoorStopTimes[MAX_DOOR_TIMES];
+    CVector m_offsets[MAX_ANIM_OFFSETS];
 
 public:
     CVehicleAnimGroup()

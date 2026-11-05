@@ -84,6 +84,7 @@ int CVehicleAnimGroup::GetGroup(const int index)
         break;
     }
 
+    // k is the animation's bit in m_flags (0 for those without one): a set bit takes it from the second group
     int compressedIndex = (int)CMaths::Pow(2.0f, k);
     return (m_flags & compressedIndex) ? m_secondGroup : m_firstGroup;
 }
@@ -137,25 +138,25 @@ CVector CVehicleAnimGroup::ComputeAnimDoorOffsets(const int offsetType)
         int animID;
         switch (offsetType)
         {
-        case 1:
+        case ANIM_OFFSET_GET_IN_REAR_DOOR:
             animID = ANIM_VEH_GETIN_REAR_LHS;
             break;
-        case 2:
+        case ANIM_OFFSET_GET_IN_WINDOW:
             animID = ANIM_VEH_GETIN_WINDOW;
             break;
-        case 3:
+        case ANIM_OFFSET_GET_OUT_FRONT_DOOR:
             animID = ANIM_VEH_GETOUT_FRONT_LHS;
             break;
-        case 4:
+        case ANIM_OFFSET_GET_OUT_REAR_DOOR:
             animID = ANIM_VEH_GETOUT_REAR_LHS;
             break;
-        case 5:
+        case ANIM_OFFSET_JACKED_LHS:
             animID = ANIM_VEH_JACKED_LHS;
             break;
-        case 6:
+        case ANIM_OFFSET_JACKED_RHS:
             animID = ANIM_VEH_JACKED_RHS;
             break;
-        case 0:
+        case ANIM_OFFSET_GET_IN_FRONT_DOOR:
         default:
             animID = ANIM_VEH_GETIN_FRONT_LHS;
             break;
