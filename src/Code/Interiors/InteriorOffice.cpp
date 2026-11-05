@@ -29,11 +29,11 @@ int32 Interior_c::Office_PlaceEdgeDesks(int32 type, int32 x, int32 y, int32 dir,
     int32 busyness = CGeneral::GetRandomNumberInRange(30, 70);
 
     int32 dir2;
-    dir2 = 2;
+    dir2 = INTERIOR_DIR_POS_Y;
 
-    if (dir == 0 || dir == 2)
+    if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
-        dir2 = 1;
+        dir2 = INTERIOR_DIR_POS_X;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);
@@ -84,11 +84,11 @@ int32 Interior_c::Office_PlaceEdgeFillers(int32 type, int32 x, int32 y, int32 di
     int32 w, d;
 
     int32 dir2;
-    dir2 = 2;
+    dir2 = INTERIOR_DIR_POS_Y;
 
-    if (dir == 0 || dir == 2)
+    if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
-        dir2 = 1;
+        dir2 = INTERIOR_DIR_POS_X;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);
@@ -101,19 +101,19 @@ int32 Interior_c::Office_PlaceEdgeFillers(int32 type, int32 x, int32 y, int32 di
 
     switch (dir)
     {
-    case 2:
+    case INTERIOR_DIR_POS_Y:
         attY = y + 1;
         break;
 
-    case 0:
+    case INTERIOR_DIR_NEG_Y:
         attY = y - 1;
         break;
 
-    case 3:
+    case INTERIOR_DIR_NEG_X:
         attX = x - 1;
         break;
 
-    case 1:
+    case INTERIOR_DIR_POS_X:
         attX = x + 1;
         break;
     }
@@ -293,12 +293,12 @@ int32 Interior_c::Office_PlaceDesk(int32 tileX, int32 tileY, int32 dir, int32 pe
     int32 deskX = tileX;
     int32 deskY = tileY;
 
-    if (dir == 2)
+    if (dir == INTERIOR_DIR_POS_Y)
     {
         deskY = tileY + 1;
     }
 
-    if (dir == 1)
+    if (dir == INTERIOR_DIR_POS_X)
     {
         deskX = tileX + 1;
     }
@@ -316,23 +316,23 @@ int32 Interior_c::Office_PlaceDesk(int32 tileX, int32 tileY, int32 dir, int32 pe
     int32 bSideChairX = tileX;
     int32 bSideChairY = tileY;
 
-    if (dir == 2)
+    if (dir == INTERIOR_DIR_POS_Y)
     {
         chairX = tileX + 1;
     }
-    else if (dir == 0)
+    else if (dir == INTERIOR_DIR_NEG_Y)
     {
         chairY = tileY + 1;
         bSideChairX = tileX + 1;
         bSideChairY = tileY + 1;
     }
-    else if (dir == 3)
+    else if (dir == INTERIOR_DIR_NEG_X)
     {
         chairX = tileX + 1;
         chairY = tileY + 1;
         bSideChairX = tileX + 1;
     }
-    else if (dir == 1)
+    else if (dir == INTERIOR_DIR_POS_X)
     {
         bSideChairY = tileY + 1;
     }
