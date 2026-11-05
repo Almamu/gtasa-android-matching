@@ -103,6 +103,8 @@ void CRenderer::ConstructReflectionList()
 {
     Int32 TunnelAttrFlags = CCullZones::FindTunnelAttributesForCoors(TheCamera.GetPosition());
 
+    // 0x800 is zonecull.h's ATTRZONE_TUNNEL and 0x80 ATTRZONE_TUNNELTRANSITION, numbers here: those names are ours
+    // and the unit's DWARF has no enum for them
     ms_bRenderTunnels = (TunnelAttrFlags & 0x880) != 0;
     ms_bRenderOutsideTunnels = (TunnelAttrFlags & 0x80) || !(TunnelAttrFlags & 0x800);
 
@@ -130,6 +132,8 @@ void CRenderer::ConstructRenderList()
 {
     Int32 TunnelAttrFlags = CCullZones::FindTunnelAttributesForCoors(TheCamera.GetPosition());
 
+    // 0x800 is zonecull.h's ATTRZONE_TUNNEL and 0x80 ATTRZONE_TUNNELTRANSITION, numbers here: those names are ours
+    // and the unit's DWARF has no enum for them
     ms_bRenderTunnels = (TunnelAttrFlags & 0x880) != 0;
     ms_bRenderOutsideTunnels = (TunnelAttrFlags & 0x80) || !(TunnelAttrFlags & 0x800);
 
@@ -338,7 +342,8 @@ void CRenderer::RenderEverythingBarRoads()
         RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
 
     bool InCutScene = false;
-    if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 17 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 15)
+    if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FLYBY ||
+        TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FIXED)
         InCutScene = true;
 
     for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++)
@@ -394,8 +399,9 @@ void CRenderer::RenderEverythingBarRoads()
             if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
                 Int16 camMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-                if (camMode == 14 ||
-                    (camMode == 16 && TheCamera.GetLookDirection() != 3 && TheCamera.GetLookDirection() != 0) ||
+                if (camMode == CCam::MODE_WHEELCAM ||
+                    (camMode == CCam::MODE_1STPERSON && TheCamera.GetLookDirection() != LOOKING_FORWARD &&
+                     TheCamera.GetLookDirection() != LOOKING_BEHIND) ||
                     CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) != 255)
                     bUnderwater = false;
                 else
@@ -460,7 +466,7 @@ void CRenderer::RenderFirstPersonVehicle()
 
     bool bDontDrawWindows;
     CPlayerPed *pPlayer = CWorld::Players[0].pPed;
-    bDontDrawWindows = pPlayer->GetWeapon()->GetWeaponType() == 28;
+    bDontDrawWindows = pPlayer->GetWeapon()->GetWeaponType() == WEAPONTYPE_MICRO_UZI;
 
     if (bDontDrawWindows)
         RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)80);
@@ -915,7 +921,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                     if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() != VEHICLE_TYPE_BIKE ||
                         !((CBike *)FindPlayerVehicle(-1, false))->m_nBikeFlags.bWheelieForCamera)
                     {
-                        if (lastCam == 3)
+                        if (lastCam == LOOKING_FORWARD)
                             return ENTITY_OFFSCREEN;
                         if (pEntity->GetModelIndex() == 432 || pEntity->GetModelIndex() == 437 ||
                             TheCamera.m_bInATunnelAndABigVehicle)
@@ -923,9 +929,11 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                         // Line 1728 has the lastCam test at an `&&` column with pHandling 25 columns later, and
                         // line 1738 is the only m_pFirstPersonVehicle store; the flags test's own column (1724:14)
                         // is unexplained.
-                        if (lastCam == 0 && (((CVehicle *)pEntity)->pHandling->mFlags & MF_NO_1STPERSON_LOOKBEHIND))
+                        if (lastCam == LOOKING_BEHIND &&
+                            (((CVehicle *)pEntity)->pHandling->mFlags & MF_NO_1STPERSON_LOOKBEHIND))
                             return ENTITY_OFFSCREEN;
-                        if (lastCam != 0 || ((CVehicle *)pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
+                        if (lastCam != LOOKING_BEHIND ||
+                            ((CVehicle *)pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
                             pEntity->GetModelIndex() == 430 || pEntity->GetModelIndex() == 453 ||
                             pEntity->GetModelIndex() == 454 || pEntity->GetModelIndex() == 460)
                         {
@@ -938,7 +946,8 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
 
             if (pEntity->GetRwObject() == NULL)
                 return ENTITY_INVISIBLE;
-            if (!pEntity->m_nFlags.bIsVisible && !(CMirrors::TypeOfMirror && pEntity->GetModelIndex() == 0))
+            if (!pEntity->m_nFlags.bIsVisible &&
+                !(CMirrors::TypeOfMirror != MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
                 return ENTITY_INVISIBLE;
             if (!pEntity->IsInCurrentArea() && pEntity->GetIsTypeVehicle())
                 return ENTITY_INVISIBLE;
@@ -974,7 +983,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
     {
         if (pEntity->GetRwObject() == NULL)
             return ENTITY_INVISIBLE;
-        if (!pEntity->m_nFlags.bIsVisible && !(CMirrors::TypeOfMirror && pEntity->GetModelIndex() == 0))
+        if (!pEntity->m_nFlags.bIsVisible && !(CMirrors::TypeOfMirror != MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
             return ENTITY_INVISIBLE;
         if (!pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
             return ENTITY_OFFSCREEN;
@@ -1286,7 +1295,7 @@ void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading, in
     RwMatrixRotate(&matrix, &zAxis, heading * 180.0f / PI + 180.0f, rwCOMBINEPOSTCONCAT);
     RwMatrixTranslate(&matrix, &posn, rwCOMBINEPOSTCONCAT);
 
-    RequestObjectsInFrustum(&matrix, 0x20);
+    RequestObjectsInFrustum(&matrix, STRFLAG_LOADSCENE);
 }
 
 void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
