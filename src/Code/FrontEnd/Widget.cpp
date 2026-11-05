@@ -282,11 +282,11 @@ bool CWidget::IsReleased(CVector2D *pVecOut)
     if (bReturn)
     {
         if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_PHONE) == this)
-            CWidgetHelpText::ConditionSatisfied(0x80);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ANSWER_PHONE);
         else if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_ATTACK) == this)
-            CWidgetHelpText::ConditionSatisfied(0x100);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ATTACK);
         else if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_GRAB) == this)
-            CWidgetHelpText::ConditionSatisfied(0x2000);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_GRAB);
     }
 
     return bReturn;
