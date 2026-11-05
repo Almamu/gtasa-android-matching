@@ -6,9 +6,6 @@
 #include <math.h>
 #include <string.h>
 
-// the emulator's own matrix mode for the view matrix (not an OpenGL value)
-#define EMU_MATRIXMODE_VIEW 0x1703
-
 struct EmulatedMatrixStack
 {
     RQMatrix mat[8];

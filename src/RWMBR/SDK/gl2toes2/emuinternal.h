@@ -43,6 +43,9 @@ void emu_glEnable(GLenum cap);  // EmuRenderState.cpp
 void emu_glPushAndLoadMatrix(float *m);  // EmuMatrices.cpp
 void emu_glPopMatrix();  // EmuMatrices.cpp
 void emu_glMatrixMode(GLenum mode);  // EmuMatrices.cpp
+// emu_glMatrixMode's own mode for the view matrix, kept apart from the model matrix (not an OpenGL value; the name is
+// ours, not the original's (unconfirmed))
+#define EMU_MATRIXMODE_VIEW 0x1703
 void emu_glPushMatrix();  // EmuMatrices.cpp
 void emu_glLoadIdentity();  // EmuMatrices.cpp
 void emu_glScalef(GLfloat x, GLfloat y, GLfloat z);  // EmuMatrices.cpp
