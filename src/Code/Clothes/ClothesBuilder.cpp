@@ -102,7 +102,7 @@ void CClothesBuilder::RequestGeometry(int32 index, uint32 key)
 static void WorkOutRatios(CPedClothesDesc &clothesDesc, float &normal, float &fatness, float &strength)
 {
     float fatStat = clothesDesc.GetFatStat();
-    float muscleStat = CStats::GetStatValue(STAT_MUSCLE);
+    float muscleStat = CStats::GetStatValue(BODY_MUSCLE);
 
     fatStat -= 200.0f;
 

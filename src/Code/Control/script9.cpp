@@ -113,14 +113,14 @@ int32 CTheScripts::AddScriptEffectSystem(FxSystem_c *pNewFXSystem)
     ScriptEffectSystemArray[Index].bUsed = TRUE;
     ScriptEffectSystemArray[Index].pFXSystem = pNewFXSystem;
 
-    return GetNewUniqueScriptThingIndex(Index, 1);
+    return GetNewUniqueScriptThingIndex(Index, SCRIPT_THING_EFFECT_SYSTEM);
 }
 
 void CTheScripts::RemoveScriptEffectSystem(int32 ScriptEffectSystemIndex)
 {
     int32 ActualIndex;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptEffectSystemIndex, 1);
+    ActualIndex = GetActualScriptThingIndex(ScriptEffectSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
 
     if (ActualIndex != -1)
     {
@@ -191,14 +191,14 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY, floa
 
     NumberOfScriptSearchLights++;
 
-    return GetNewUniqueScriptThingIndex(Index, 2);
+    return GetNewUniqueScriptThingIndex(Index, SCRIPT_THING_SEARCHLIGHT);
 }
 
 void CTheScripts::RemoveScriptSearchLight(int32 ScriptSearchLightIndex)
 {
     int32 ActualIndex;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex != -1)
     {
@@ -285,7 +285,7 @@ Bool8 CTheScripts::IsEntityWithinSearchLight(int32 ScriptSearchLightIndex, CEnti
     int32 ActualIndex;
     CVector EntityPos;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex >= 0)
     {
@@ -331,7 +331,7 @@ void CTheScripts::MoveSearchLightBetweenTwoPoints(int32 ScriptSearchLightIndex, 
     script_searchlight_struct *pSearchLight;
     float XDiff, YDiff, DistanceToPoint1Sqr, DistanceToPoint2Sqr;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex >= 0)
     {
@@ -373,7 +373,7 @@ void CTheScripts::MoveSearchLightToEntity(int32 ScriptSearchLightIndex, CEntity 
     int32 ActualIndex;
     script_searchlight_struct *pSearchLight;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex >= 0)
     {
@@ -398,7 +398,7 @@ void CTheScripts::MoveSearchLightToPointAndStop(int32 ScriptSearchLightIndex, fl
     int32 ActualIndex;
     script_searchlight_struct *pSearchLight;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex >= 0)
     {
@@ -424,7 +424,7 @@ void CTheScripts::AttachSearchlightToSearchlightObject(int32 ScriptSearchLightIn
     int32 ActualIndex;
     script_searchlight_struct *pSearchLight;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, 2);
+    ActualIndex = GetActualScriptThingIndex(ScriptSearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
     if (ActualIndex >= 0)
     {
@@ -636,7 +636,7 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ, float
 
     ScriptCheckpointArray[Index].bUsed = TRUE;
 
-    UniqueIndex = GetNewUniqueScriptThingIndex(Index, 3);
+    UniqueIndex = GetNewUniqueScriptThingIndex(Index, SCRIPT_THING_CHECKPOINT);
 
     vecSource = CVector(NewX, NewY, NewZ);
     vecPointAt = CVector(PointAtX, PointAtY, PointAtZ);
@@ -678,7 +678,7 @@ void CTheScripts::RemoveScriptCheckpoint(int32 ScriptCheckpointIndex)
 {
     int32 ActualIndex;
 
-    ActualIndex = GetActualScriptThingIndex(ScriptCheckpointIndex, 3);
+    ActualIndex = GetActualScriptThingIndex(ScriptCheckpointIndex, SCRIPT_THING_CHECKPOINT);
 
     if (ActualIndex != -1)
     {
@@ -742,7 +742,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
 
-        const int iEffectID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 6);
+        const int iEffectID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_2D_EFFECT);
 
         LatestCmpFlagResult = FALSE;
         if ((iEffectID >= 0) && (iEffectID < 64))
@@ -766,7 +766,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
     case COMMAND_SET_SEQUENCE_TO_REPEAT:
     {
         CollectParameters(2);
-        const int iSequenceTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 4);
+        const int iSequenceTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEQUENCE_TASK);
         const int iRepeatMode = ScriptParams[1];
 
         if ((iSequenceTaskID >= 0) && (iSequenceTaskID < 64))
@@ -843,7 +843,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(4);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
@@ -880,7 +881,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(1);
         FXSystemIndex = ScriptParams[0];
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
 
         if (ActualIndex >= 0)
         {
@@ -896,7 +897,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(1);
         FXSystemIndex = ScriptParams[0];
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
 
         if (ActualIndex >= 0)
         {
@@ -910,7 +911,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(1);
         FXSystemIndex = ScriptParams[0];
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
 
         if (ActualIndex >= 0)
         {
@@ -930,7 +931,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(1);
         FXSystemIndex = ScriptParams[0];
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
 
         if (ActualIndex >= 0)
         {
@@ -1076,7 +1077,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(1);
         const int UniqueID = ScriptParams[0];
 
-        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, 7);
+        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_DECISION_MAKER);
 
         if ((iDecisionMakerIndex >= 0) && (iDecisionMakerIndex < 20))
         {
@@ -1165,7 +1166,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(5);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
 
@@ -1219,7 +1221,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(8);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
 
@@ -1276,7 +1279,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(5);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
@@ -1330,7 +1334,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(8);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
@@ -1387,7 +1392,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(5);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
 
@@ -1441,7 +1447,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(8);
 
-        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 1);
+        FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
+                                                               SCRIPT_THING_EFFECT_SYSTEM);
 
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
 
@@ -1700,7 +1707,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
     case COMMAND_ADD_PEDTYPE_AS_ATTRACTOR_USER:
         CollectParameters(2);
         {
-            const int iAttractorID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 6);
+            const int iAttractorID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_2D_EFFECT);
 
             if ((iAttractorID >= 0) && (iAttractorID < 64))
             {
@@ -2199,14 +2206,15 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     {
         CollectParameters(2);
 
-        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
 
         if ((iGroupID >= 0) && (iGroupID < 8))
         {
             int iDecisionMakerIndex;
             if (ScriptParams[1] != -1)
             {
-                iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 7);
+                iDecisionMakerIndex =
+                    CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_DECISION_MAKER);
             }
             else
             {
@@ -2224,11 +2232,11 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         CDecisionMakerTypesFileLoader::GetGrpDMName(index, dmName);
 
         TempID = CollectNextParameterWithoutIncreasingPC();
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(TempID, 7);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(TempID, SCRIPT_THING_DECISION_MAKER);
 
         const int dm = CDecisionMakerTypesFileLoader::LoadDecisionMaker(dmName, 1, IsThisAMissionScript, -1);
 
-        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(dm, 7);
+        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(dm, SCRIPT_THING_DECISION_MAKER);
 
         StoreParameters(1);
 
@@ -2276,7 +2284,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         SearchLightIndex = CollectNextParameterWithoutIncreasingPC();
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(SearchLightIndex, 2);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(SearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
         SourceX = *(float *)&ScriptParams[0];
         SourceY = *(float *)&ScriptParams[1];
@@ -2300,7 +2308,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     case COMMAND_DELETE_SEARCHLIGHT:
         CollectParameters(1);
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 2);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEARCHLIGHT);
 
         if (ActualIndex >= 0)
         {
@@ -2315,7 +2323,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     case COMMAND_DOES_SEARCHLIGHT_EXIST:
         CollectParameters(1);
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 2);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEARCHLIGHT);
 
         if (ActualIndex >= 0)
         {
@@ -2467,7 +2475,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         SearchLightIndex = CollectNextParameterWithoutIncreasingPC();
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(SearchLightIndex, 2);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(SearchLightIndex, SCRIPT_THING_SEARCHLIGHT);
 
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
@@ -2531,7 +2539,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         CollectParameters(1);
         int32 ActualSearchlightIndex;
 
-        ActualSearchlightIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 2);
+        ActualSearchlightIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEARCHLIGHT);
 
         TempID = CollectNextParameterWithoutIncreasingPC();
 
@@ -2643,7 +2651,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         CheckpointIndex = CollectNextParameterWithoutIncreasingPC();
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(CheckpointIndex, 3);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(CheckpointIndex, SCRIPT_THING_CHECKPOINT);
 
         SourceX = *(float *)&ScriptParams[1];
         SourceY = *(float *)&ScriptParams[2];
@@ -2666,7 +2674,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     case COMMAND_DELETE_CHECKPOINT:
         CollectParameters(1);
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 3);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_CHECKPOINT);
 
         if (ActualIndex >= 0)
         {
@@ -2959,7 +2967,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
             ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
 
-        CStreaming::RequestVehicleUpgrade(ModelIndex, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestVehicleUpgrade(ModelIndex, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
         return 0;
     case COMMAND_HAS_VEHICLE_MOD_LOADED:
         CollectParameters(1);
@@ -3020,7 +3028,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         {
-            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 8);
+            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_PED_GROUP);
 
             LatestCmpFlagResult = FALSE;
             if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
@@ -3037,7 +3045,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         {
-            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 8);
+            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_PED_GROUP);
 
             LatestCmpFlagResult = FALSE;
             if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
@@ -3050,7 +3058,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     case COMMAND_SET_GROUP_SEPARATION_RANGE:
         CollectParameters(2);
         {
-            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
 
             if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
             {
@@ -3080,7 +3088,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
     case COMMAND_GET_SCRIPT_FIRE_COORDS:
         CollectParameters(1);
 
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 5);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
 
         if (ActualIndex >= 0 && ActualIndex < 60)
         {

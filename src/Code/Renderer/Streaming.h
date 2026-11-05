@@ -14,15 +14,27 @@ class CVector;
 
 // where each kind of resource starts in the model ids (macros, not in the DWARF; values from the code, names from
 // gta-reversed): textures, collision, IPLs, path regions, animations, car recordings, scripts
-// model flags (CStreamingInfo::m_flags): not in the DWARF (defines?); values from the code, names from gta-reversed
-#define STREAMING_GAME_REQUIRED 0x2
-#define STREAMING_MISSION_REQUIRED 0x4
-#define STREAMING_KEEP_IN_MEMORY 0x8
-#define STREAMING_PRIORITY_REQUEST 0x10
+#define RESOURCE_ID_TXD 20000
+#define RESOURCE_ID_COL 25000
+#define RESOURCE_ID_IPL 25255
+#define RESOURCE_ID_DAT 25511
+#define RESOURCE_ID_IFP 25575
+#define RESOURCE_ID_RRR 25755
+#define RESOURCE_ID_SCM 26230
 
-// CStreamingInfo::m_flags as the DWARF names them (an anonymous enum, streaming.h:107): the same bits as the
-// STREAMING_* defines above (DONTDELETE is GAME_REQUIRED, FORCE_LOAD KEEP_IN_MEMORY, PRIORITY_LOAD PRIORITY_REQUEST);
-// a unit moves to these where its compile unit has the enum
+// CStreamingInfo::m_status (an anonymous enum, streaming.h:89)
+enum
+{
+    STRINFO_NOTLOADED,
+    STRINFO_LOADED,
+    STRINFO_LOADREQUESTED,
+    STRINFO_LOADING,
+    STRINFO_LOADING_LARGEFILE,
+};
+// old names, kept while users move to the DWARF's (remove once none is left)
+#define STREAMING_LOADED STRINFO_LOADED
+
+// CStreamingInfo::m_flags (an anonymous enum, streaming.h:107)
 enum
 {
     STRFLAG_ONHARDDRIVE = 0x1,
@@ -34,24 +46,11 @@ enum
     STRFLAG_READFROMHD = 0x40,
     STRFLAG_CPU_TEXTURE = 0x80,
 };
-
-#define RESOURCE_ID_TXD 20000
-#define RESOURCE_ID_COL 25000
-#define RESOURCE_ID_IPL 25255
-#define RESOURCE_ID_DAT 25511
-#define RESOURCE_ID_IFP 25575
-#define RESOURCE_ID_RRR 25755
-#define RESOURCE_ID_SCM 26230
-
-// CStreamingInfo::m_status (only LOADED = 1 confirmed: HasModelLoaded's users)
-enum
-{
-    STREAMING_NOTLOADED,
-    STREAMING_LOADED,
-    STREAMING_INCHANNEL,
-    STREAMING_READING,
-    STREAMING_BIGFILE,
-};
+// old names, kept while users move to the DWARF's (remove once none is left)
+#define STREAMING_GAME_REQUIRED STRFLAG_DONTDELETE
+#define STREAMING_MISSION_REQUIRED STRFLAG_MISSION_REQUIRED
+#define STREAMING_KEEP_IN_MEMORY STRFLAG_FORCE_LOAD
+#define STREAMING_PRIORITY_REQUEST STRFLAG_PRIORITY_LOAD
 
 class CStreamingInfo
 {
@@ -135,7 +134,7 @@ public:
     static void EnableStreaming() { ms_disableStreaming = false; }
     static bool IsStreamingDisabled() { return ms_disableStreaming; }
     static bool IsModelRequested(int32);
-    static bool HasModelLoaded(int32 index) { return ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED; }
+    static bool HasModelLoaded(int32 index) { return ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED; }
     static uint32 GetModelFlags(int32 index) { return ms_aInfoForModel[index].GetFlags(); }
     static int32 GetModelSize(int32);
     static const char *GetModelCDName(int32 index);

@@ -306,8 +306,7 @@ void CShopping::LoadPrices(const char *pSectionName)
     int32 animBlockId = CAnimManager::GetAnimationBlockIndex(GetPriceSectionName(ms_priceSectionLoaded));
     if (animBlockId != -1)
     {
-        CStreaming::RequestAnimations(animBlockId,
-                                      STREAMING_KEEP_IN_MEMORY | STREAMING_PRIORITY_REQUEST | STREAMING_GAME_REQUIRED);
+        CStreaming::RequestAnimations(animBlockId, STRFLAG_FORCE_LOAD | STRFLAG_PRIORITY_LOAD | STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(true);
     }
 
@@ -862,8 +861,7 @@ void CShopping::RestoreVehicleMods()
 
         pVehicle->m_upgrades[i] = gStoredVehicleMods[i];
         if (pVehicle->m_upgrades[i] != -1)
-            CStreaming::RequestVehicleUpgrade(pVehicle->m_upgrades[i],
-                                              STREAMING_KEEP_IN_MEMORY | STREAMING_GAME_REQUIRED);
+            CStreaming::RequestVehicleUpgrade(pVehicle->m_upgrades[i], STRFLAG_FORCE_LOAD | STRFLAG_DONTDELETE);
     }
 
     CStreaming::LoadAllRequestedModels(false);

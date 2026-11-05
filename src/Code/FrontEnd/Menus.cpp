@@ -3,7 +3,7 @@
 // Menus.h).
 #include "Menus.h"
 
-sMenuScreen aScreens[51] = {
+sMenuScreen aScreens[NUM_MENU_PAGES] = {
     // 0
     {"FEP_STA",
      43,

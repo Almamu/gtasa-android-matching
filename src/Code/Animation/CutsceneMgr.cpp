@@ -142,7 +142,7 @@ void CCutsceneMgr::LoadEverythingBecauseCutsceneDeletedAllOfIt()
         int32 modelId = CWeaponInfo::GetWeaponInfo(gPlayerWeapons[i], 1)->GetModelId();
         int32 flags = CStreaming::GetModelFlags(modelId);
 
-        CStreaming::RequestModel(modelId, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(modelId, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
 
         if (CWeaponInfo::GetWeaponInfo(gPlayerWeapons[i], 1)->GetModelId2() != -1)
@@ -151,7 +151,7 @@ void CCutsceneMgr::LoadEverythingBecauseCutsceneDeletedAllOfIt()
             CStreaming::LoadAllRequestedModels(false);
         }
 
-        if (!(flags & STREAMING_GAME_REQUIRED))
+        if (!(flags & STRFLAG_DONTDELETE))
             CStreaming::SetModelIsDeletable(modelId);
 
         pPlayer->GiveWeapon(gPlayerWeapons[i], gPlayerAmmo[i], true);
@@ -202,7 +202,7 @@ void CCutsceneMgr::BuildCutscenePlayer()
 
     CClothes::RebuildPlayerIfNeeded(pPed);
 
-    CStreaming::RequestModel(1, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY | STREAMING_PRIORITY_REQUEST);
+    CStreaming::RequestModel(1, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD | STRFLAG_PRIORITY_LOAD);
     CStreaming::LoadAllRequestedModels(true);
     CClothes::RebuildCutscenePlayer(pPed, 1);
 }

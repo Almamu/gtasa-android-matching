@@ -601,16 +601,16 @@ void CCheat::AddToCheatString(char NewChar)
 
 void CCheat::WeaponCheat1()
 {
-    CStreaming::RequestModel(331, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(336, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(344, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(346, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(349, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(352, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(355, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(357, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(359, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(365, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(331, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(336, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(344, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(346, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(349, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(352, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(355, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(357, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(359, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(365, STRFLAG_DONTDELETE);
 
     CStreaming::LoadAllRequestedModels(false);
 
@@ -652,15 +652,15 @@ void CCheat::WeaponCheat1()
 
 void CCheat::WeaponCheat2()
 {
-    CStreaming::RequestModel(335, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(342, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(348, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(350, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(372, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(356, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(358, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(361, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(366, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(335, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(342, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(348, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(350, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(372, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(356, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(358, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(361, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(366, STRFLAG_DONTDELETE);
 
     CStreaming::LoadAllRequestedModels(false);
 
@@ -700,14 +700,14 @@ void CCheat::WeaponCheat2()
 
 void CCheat::WeaponCheat3()
 {
-    CStreaming::RequestModel(341, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(347, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(351, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(353, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(356, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(360, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(363, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(364, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(341, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(347, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(351, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(353, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(356, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(360, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(363, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
 
     CStreaming::LoadAllRequestedModels(false);
 
@@ -744,9 +744,9 @@ void CCheat::WeaponCheat4()
 {
     static bool bNVGoggles = false;
 
-    CStreaming::RequestModel(bNVGoggles ? 368 : 369, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(362, STREAMING_GAME_REQUIRED);
-    CStreaming::RequestModel(322, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(bNVGoggles ? 368 : 369, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(362, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(322, STRFLAG_DONTDELETE);
 
     CStreaming::LoadAllRequestedModels(false);
 
@@ -806,12 +806,12 @@ void CCheat::MoneyArmourHealthCheat()
 
 void CCheat::WantedLevelUpCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(MIN(FindPlayerPed(-1)->GetWantedLevel() + 2, 6));
+    FindPlayerPed(-1)->CheatWantedLevel(MIN(FindPlayerPed(-1)->GetWantedLevel() + 2, WANTED_LEVEL6));
 }
 
 void CCheat::WantedLevelDownCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(0);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_CLEAN);
 }
 
 void CCheat::SunnyWeatherCheat()
@@ -933,12 +933,12 @@ CVehicle *CCheat::VehicleCheat(int32 modelId)
     }
 
     uint32 flags = CStreaming::GetModelFlags(modelId);
-    CStreaming::RequestModel(modelId, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(modelId, STRFLAG_DONTDELETE);
     CStreaming::LoadAllRequestedModels(false);
 
     if (CStreaming::HasModelLoaded(modelId))
     {
-        if (!(flags & STREAMING_GAME_REQUIRED))
+        if (!(flags & STRFLAG_DONTDELETE))
         {
             CStreaming::SetModelIsDeletable(modelId);
             CStreaming::SetModelTxdIsDeletable(modelId);
@@ -1200,10 +1200,12 @@ void CCheat::BeachPartyCheat()
         Int32 Array[8] = {18, 45, 138, 139, 140, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", NULL, 0);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("shortskhaki", "shorts", 2);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("flipflop", "flipflop", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("glasses04dark", "glasses04", 15);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", NULL, CLOTHES_TEX_SHIRT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("shortskhaki", "shorts",
+                                                                           CLOTHES_TEX_TROUSERS);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("flipflop", "flipflop", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("glasses04dark", "glasses04",
+                                                                           CLOTHES_TEX_GLASSES);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1253,7 +1255,7 @@ void CCheat::NinjaCheat()
             BlackCarsCheat();
         }
 
-        CStreaming::RequestModel(339, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(339, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
 
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_KATANA, 0, true);
@@ -1277,7 +1279,7 @@ void CCheat::LoveConquersAllCheat()
         Int32 Array[8] = {249, 63, 64, 75, 238, 85, 207, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("gimpleg", "gimpleg", 17);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("gimpleg", "gimpleg", CLOTHES_TEX_EXTRA1);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1360,7 +1362,7 @@ void CCheat::PredatorCheat()
 
 void CCheat::ParachuteCheat()
 {
-    CStreaming::RequestModel(371, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(371, STRFLAG_DONTDELETE);
     CStreaming::LoadAllRequestedModels(false);
 
     FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_PARACHUTE, 0, true);
@@ -1379,13 +1381,13 @@ void CCheat::JetpackCheat()
 
 void CCheat::NotWantedCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(0);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_CLEAN);
     m_aCheatsActive[NOTWANTED_CHEAT] = !m_aCheatsActive[NOTWANTED_CHEAT];
 }
 
 void CCheat::WantedCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(6);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_LEVEL6);
 }
 
 void CCheat::RiotCheat()
@@ -1402,11 +1404,11 @@ void CCheat::FunhouseCheat()
         Int32 Array[8] = {167, 205, 264, -2, -2, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", "torso", 0);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("legsheart", "legs", 2);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberhike", "bask1", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("groucho", "grouchos", 15);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("hairpink", "head", 1);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", "torso", CLOTHES_TEX_SHIRT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("legsheart", "legs", CLOTHES_TEX_TROUSERS);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberhike", "bask1", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("groucho", "grouchos", CLOTHES_TEX_GLASSES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("hairpink", "head", CLOTHES_TEX_HEAD);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1463,9 +1465,10 @@ void CCheat::CountrysideInvasionCheat()
         Int32 Array[8] = {196, 197, 198, 157, 158, 159, 160, 161};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberfawn", "bask1", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("captruck", "captruck", 16);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("countrytr", "countrytr", 17);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberfawn", "bask1", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("captruck", "captruck", CLOTHES_TEX_HAT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("countrytr", "countrytr",
+                                                                           CLOTHES_TEX_EXTRA1);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1959,47 +1962,47 @@ void HandleSlotMelee()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(331, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(331, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_BRASSKNUCKLE, 1, true);
         break;
     case 1:
-        CStreaming::RequestModel(336, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(336, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_BASEBALLBAT, 1, true);
         break;
     case 2:
-        CStreaming::RequestModel(334, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(334, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_NIGHTSTICK, 1, true);
         break;
     case 3:
-        CStreaming::RequestModel(338, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(338, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_POOL_CUE, 1, true);
         break;
     case 4:
-        CStreaming::RequestModel(333, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(333, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_GOLFCLUB, 1, true);
         break;
     case 5:
-        CStreaming::RequestModel(337, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(337, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SHOVEL, 1, true);
         break;
     case 6:
-        CStreaming::RequestModel(335, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(335, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_KNIFE, 1, true);
         break;
     case 7:
-        CStreaming::RequestModel(339, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(339, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_KATANA, 1, true);
         break;
     case 8:
-        CStreaming::RequestModel(341, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(341, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_CHAINSAW, 1, true);
         break;
@@ -2015,17 +2018,17 @@ void HandleSlotHandguns()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(346, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(346, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_PISTOL, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(347, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(347, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_PISTOL_SILENCED, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(348, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(348, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_DESERT_EAGLE, 500, true);
         break;
@@ -2041,17 +2044,17 @@ void HandleSlotSubmachineGuns()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(372, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(372, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_TEC9, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(352, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(352, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_MICRO_UZI, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(353, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(353, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_MP5, 500, true);
         break;
@@ -2067,17 +2070,17 @@ void HandleSlotShotguns()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(349, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(349, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SHOTGUN, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(350, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(350, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SAWNOFF_SHOTGUN, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(351, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(351, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SPAS12_SHOTGUN, 500, true);
         break;
@@ -2093,12 +2096,12 @@ void HandleSlotAssaultRifles()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(356, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(356, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_M4, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(355, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(355, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_AK47, 500, true);
         break;
@@ -2114,12 +2117,12 @@ void HandleSlotLongRifles()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(357, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(357, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_COUNTRYRIFLE, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(358, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(358, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SNIPERRIFLE, 500, true);
         break;
@@ -2135,23 +2138,23 @@ void HandleSlotThrow()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(344, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(344, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_MOLOTOV, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(342, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(342, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_GRENADE, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(343, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(343, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_TEARGAS, 500, true);
         break;
     case 3:
-        CStreaming::RequestModel(363, STREAMING_GAME_REQUIRED);
-        CStreaming::RequestModel(364, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(363, STRFLAG_DONTDELETE);
+        CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_REMOTE_SATCHEL_CHARGE, 500, true);
         break;
@@ -2167,22 +2170,22 @@ void HandleSlotArtillery()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(361, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(361, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_FLAMETHROWER, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(362, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(362, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_MINIGUN, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(359, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(359, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_ROCKETLAUNCHER, 500, true);
         break;
     case 3:
-        CStreaming::RequestModel(360, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(360, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_ROCKETLAUNCHER_HS, 500, true);
         break;
@@ -2198,32 +2201,32 @@ void HandleSlotEquipment()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(365, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(365, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_SPRAYCAN, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(367, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(367, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_CAMERA, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(366, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(366, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_EXTINGUISHER, 500, true);
         break;
     case 3:
-        CStreaming::RequestModel(371, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(371, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_PARACHUTE, 500, true);
         break;
     case 4:
-        CStreaming::RequestModel(369, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(369, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_INFRARED, 500, true);
         break;
     case 5:
-        CStreaming::RequestModel(368, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(368, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_NIGHTVISION, 500, true);
         break;
@@ -2239,32 +2242,32 @@ void HandleSlotOther()
     switch (nSelectedEntry)
     {
     case 0:
-        CStreaming::RequestModel(326, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(326, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_CANE, 500, true);
         break;
     case 1:
-        CStreaming::RequestModel(325, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(325, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_FLOWERS, 500, true);
         break;
     case 2:
-        CStreaming::RequestModel(321, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(321, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_DILDO1, 500, true);
         break;
     case 3:
-        CStreaming::RequestModel(322, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(322, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_DILDO2, 500, true);
         break;
     case 4:
-        CStreaming::RequestModel(323, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(323, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_VIBE1, 500, true);
         break;
     case 5:
-        CStreaming::RequestModel(324, STREAMING_GAME_REQUIRED);
+        CStreaming::RequestModel(324, STRFLAG_DONTDELETE);
         CStreaming::LoadAllRequestedModels(false);
         FindPlayerPed(-1)->GiveWeapon(WEAPONTYPE_VIBE2, 500, true);
         break;

@@ -22,7 +22,7 @@ void CWidgetButtonBasketballShoot::Update()
     {
         fTimeDown += CTimer::GetTimeStepInSeconds();
 
-        float fMod = CStats::GetStatValue(23);  // BODY_MUSCLE (the float-stat enum, not in Stats.h yet)
+        float fMod = CStats::GetStatValue(BODY_MUSCLE);
         fMod /= 1000.0f;
         fMod += 1.0f;
         fMod *= 0.15f;

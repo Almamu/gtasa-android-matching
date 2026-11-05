@@ -12,6 +12,12 @@ class COctTree
         NUM_CHILDREN = 8
     };
 
+    // Name ours, not the original's (unconfirmed): each UInt8 RGB channel supplies one bit per level.
+    enum
+    {
+        COLOUR_BITS = 8
+    };
+
     Int32 cc;
     bool leaf;
     int16 nextIndex[NUM_CHILDREN];

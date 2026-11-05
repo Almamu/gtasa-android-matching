@@ -664,12 +664,10 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
         return false;
 
     if (!PedStreamedInForThisGang(Gang1))
-        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang1 + POPCYCLE_TYPEGROUPS, 0, 0),
-                                 STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang1 + POPCYCLE_TYPEGROUPS, 0, 0), STRFLAG_FORCE_LOAD);
 
     if (Gang1 != Gang2 && !PedStreamedInForThisGang(Gang2))
-        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang2 + POPCYCLE_TYPEGROUPS, 0, 0),
-                                 STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang2 + POPCYCLE_TYPEGROUPS, 0, 0), STRFLAG_FORCE_LOAD);
 
     switch (Ferocity)
     {
@@ -936,8 +934,7 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity)
 
     if (!PedStreamedInForThisGang(Gang1))
     {
-        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang1 + POPCYCLE_TYPEGROUPS, 0, 0),
-                                 STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(CPopulation::GetPedGroupPed(Gang1 + POPCYCLE_TYPEGROUPS, 0, 0), STRFLAG_FORCE_LOAD);
         return false;
     }
 

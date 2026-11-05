@@ -683,7 +683,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case COMMAND_CLEAR_CHAR_DECISION_MAKER_EVENT_RESPONSE:
     {
         CollectParameters(2);
-        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+        const int iDecisionMakerIndex =
+            CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         if (iDecisionMakerIndex >= 0 && iDecisionMakerIndex < CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
             CDecisionMakerTypes::GetDecisionMakerTypes()->FlushDecisionMakerEventResponse(iDecisionMakerIndex,
@@ -693,7 +694,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case COMMAND_ADD_CHAR_DECISION_MAKER_EVENT_RESPONSE:
     {
         CollectParameters(9);
-        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+        const int iDecisionMakerIndex =
+            CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         const int iTaskType = ScriptParams[2];
         float probs[4];
@@ -1276,7 +1278,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case COMMAND_CLEAR_GROUP_DECISION_MAKER_EVENT_RESPONSE:
     {
         CollectParameters(2);
-        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+        const int iDecisionMakerIndex =
+            CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         if (iDecisionMakerIndex >= 0 && iDecisionMakerIndex < CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
             CDecisionMakerTypes::GetDecisionMakerTypes()->FlushDecisionMakerEventResponse(iDecisionMakerIndex,
@@ -1286,7 +1289,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case COMMAND_ADD_GROUP_DECISION_MAKER_EVENT_RESPONSE:
     {
         CollectParameters(9);
-        const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+        const int iDecisionMakerIndex =
+            CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         const int iTaskType = ScriptParams[2];
         float probs[4];
@@ -1333,7 +1337,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     {
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 6);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_2D_EFFECT);
         if (ActualIndex >= 0 && ActualIndex < 64)
         {
             pTask = new CTaskComplexUseEffect(&CScripted2dEffects::ms_effects[ActualIndex], NULL);
@@ -1910,7 +1914,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(4);
         const int iPedID = ScriptParams[0];
-        const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 4);
+        const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_SEQUENCE_TASK);
         const int iProgress1 = ScriptParams[2];
         const int iProgress2 = ScriptParams[3];
         if (iTaskID >= 0 && iTaskID < 64)
@@ -2079,7 +2083,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case COMMAND_GET_PLAYER_GROUP:
         CollectParameters(1);
         ScriptParams[0] = CTheScripts::GetUniqueScriptThingIndex(
-            CWorld::Players[ScriptParams[0]].pPed->GetPlayerData()->m_PlayerGroup, 8);
+            CWorld::Players[ScriptParams[0]].pPed->GetPlayerData()->m_PlayerGroup, SCRIPT_THING_PED_GROUP);
         StoreParameters(1);
         return 0;
     case COMMAND_GET_LOADED_SHOP:
@@ -2166,7 +2170,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case COMMAND_SET_GROUP_DEFAULT_TASK_ALLOCATOR:
     {
         CollectParameters(2);
-        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
         if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
             CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetDefaultTaskAllocatorType(ScriptParams[1]);
         return 0;
@@ -2189,7 +2193,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         int iDecisionMakerIndex = ScriptParams[1];
         if (iDecisionMakerIndex != -1)
-            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(iDecisionMakerIndex, 7);
+            iDecisionMakerIndex =
+                CTheScripts::GetActualScriptThingIndex(iDecisionMakerIndex, SCRIPT_THING_DECISION_MAKER);
 
         if (iPedID != -1)
         {

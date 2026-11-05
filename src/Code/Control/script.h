@@ -125,17 +125,6 @@ public:
     void DoFadeScrewUpCheck();
 };
 
-// script_brain_struct::TypeOfBrain (the BrainType arguments): the DWARF's anonymous enum of script.h (line 264)
-enum
-{
-    PED_STREAMED,
-    OBJECT_STREAMED,
-    PED_GENERATOR_STREAMED,
-    CODE_PED,
-    CODE_OBJECT,
-    CODE_ATTRACTOR_PED,
-};
-
 struct script_brain_struct
 {
     Int16 StreamedScriptIndex;
@@ -158,6 +147,17 @@ struct script_brain_struct
 class CScriptsForBrains
 {
 public:
+    // script_brain_struct::TypeOfBrain (the BrainType arguments): the DWARF's anonymous enum of script.h (line 264)
+    enum
+    {
+        PED_STREAMED,
+        OBJECT_STREAMED,
+        PED_GENERATOR_STREAMED,
+        CODE_PED,
+        CODE_OBJECT,
+        CODE_ATTRACTOR_PED,
+    };
+
     script_brain_struct ScriptBrainArray[70];
     CScriptsForBrains();
     void Init();
@@ -561,6 +561,18 @@ struct connect_lods_objects
     Int32 Object2ID;
 };
 
+// The arrays a script handle (GetNewUniqueScriptThingIndex's reference index << 16 | array index) points into, the
+// ArrayToUse arguments. Names ours, not the original's (unconfirmed): the original's compile units have no enum for them
+#define SCRIPT_THING_SPHERE 0  // ScriptSphereArray
+#define SCRIPT_THING_EFFECT_SYSTEM 1  // ScriptEffectSystemArray
+#define SCRIPT_THING_SEARCHLIGHT 2  // ScriptSearchLightArray
+#define SCRIPT_THING_CHECKPOINT 3  // ScriptCheckpointArray
+#define SCRIPT_THING_SEQUENCE_TASK 4  // ScriptSequenceTaskArray
+#define SCRIPT_THING_FIRE 5  // gFireManager.m_Fires
+#define SCRIPT_THING_2D_EFFECT 6  // CScripted2dEffects (attractors)
+#define SCRIPT_THING_DECISION_MAKER 7  // CDecisionMakerTypes
+#define SCRIPT_THING_PED_GROUP 8  // CPedGroups
+
 class CTheScripts
 {
 public:
@@ -788,9 +800,9 @@ inline Int16 CTheScripts::ReadInt16FromScript(UInt8 *&PC)
 
 inline Int8 CTheScripts::ReadInt8FromScript(UInt8 *&PC)
 {
-    Int8 Value = *(Int8 *)PC;
+    Int8 OneByte = *(Int8 *)PC;
     PC += 1;
-    return Value;
+    return OneByte;
 }
 
 extern Int32 ScriptParams[32];

@@ -1615,7 +1615,7 @@ RpClump *C3dMarkers::LoadMarker(const char *name)
     int32 index;
 
     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(name, &index);
-    CStreaming::RequestModel(index, STREAMING_GAME_REQUIRED);
+    CStreaming::RequestModel(index, STRFLAG_DONTDELETE);
     CStreaming::LoadAllRequestedModels(false);
 
     RpAtomic *pAtomic = (RpAtomic *)pModelInfo->CreateInstance();

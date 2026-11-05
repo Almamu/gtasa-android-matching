@@ -62,7 +62,7 @@ public:
 class CCoronas
 {
 public:
-    // The DWARF's (anonymous, in the original's Coronas.h at lines 92, 94, 95 and 104)
+    // The DWARF's (anonymous, in the original's Coronas.h at lines 92, 94, 95, 102 and 104)
     enum
     {
         CORONATYPE_SHINYSTAR,
