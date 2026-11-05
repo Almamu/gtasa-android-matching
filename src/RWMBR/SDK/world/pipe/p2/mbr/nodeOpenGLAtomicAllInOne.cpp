@@ -316,6 +316,9 @@ void _rxOpenGLAllInOneAtomicInstanceVertexArray(RxOpenGLMeshInstanceData *instan
                 }
             }
 
+            // original bug: compressed sets are 4 bytes each in the vertex (openglDefaultAtomicInstanceCB's stride),
+            // so with two or more of them the next set is written past this vertex. RwHackNoCompressedTexCoords is
+            // set by default, which never compresses them
             offset += sizeof(RwTexCoords);
         }
     }
@@ -640,6 +643,8 @@ static RwBool openglDefaultAtomicInstanceCB(void *object, RxOpenGLMeshInstanceDa
                     curOffset += sizeof(RwRGBA);
                 }
 
+                // Each texture coordinate set takes 8 bytes (an RwTexCoords), or 4 (two 16-bit fixed-point
+                // values, see _rxOpenGLAllInOneAtomicInstanceVertexArray) when they are compressed
                 curOffset += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
 
                 instanceData->vertexStride = curOffset;
@@ -662,6 +667,9 @@ static RwBool openglDefaultAtomicInstanceCB(void *object, RxOpenGLMeshInstanceDa
             emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
                              instanceData->vertexStride);
 
+            // The attribute indices are RQVertexAttributeType's (0 position, 1 texture coordinates, 2 normal, 3
+            // colour), spelled as numbers: this compile unit's DWARF has no RQVertexAttributeType, which naming an
+            // enumerator would have put there
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             curOffset = sizeof(RwV3d);
 

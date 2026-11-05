@@ -400,7 +400,7 @@ RpWorldSector *_rpWorldSectorForAllLocalLights(RpWorldSector *sector, RpLightCal
 RwBool _rpWorldFindBBox(RpWorld *world, RwBBox *boundingBox)
 {
     RpSector *sector;
-    RpSector *sectorStack[64];
+    RpSector *sectorStack[rpWORLDMAXBSPDEPTH];
     RwInt32 stack;
     RwBool doneFirst;
 
@@ -442,8 +442,8 @@ RwBool _rpWorldFindBBox(RpWorld *world, RwBBox *boundingBox)
 RpWorld *_rpWorldSetupSectorBoundingBoxes(RpWorld *world)
 {
     RwInt32 nStack;
-    RpSector *sector, *sectorStack[64];
-    RwBBox bbox, bboxStack[64];
+    RpSector *sector, *sectorStack[rpWORLDMAXBSPDEPTH];
+    RwBBox bbox, bboxStack[rpWORLDMAXBSPDEPTH];
 
     sector = world->rootSector;
     nStack = 0;
@@ -512,7 +512,7 @@ void _rpWorldUnregisterWorld(RpWorld *world)
 
 RpWorld *RpWorldLock(RpWorld *world)
 {
-    RpSector *sectorStack[64];
+    RpSector *sectorStack[rpWORLDMAXBSPDEPTH];
     RwInt32 stack;
     RpSector *sector;
 
@@ -548,7 +548,7 @@ RpWorld *RpWorldLock(RpWorld *world)
 RpWorld *RpWorldUnlock(RpWorld *world)
 {
     RpSector *sector;
-    RpSector *sectorStack[64];
+    RpSector *sectorStack[rpWORLDMAXBSPDEPTH];
     RwInt32 stack;
 
     sector = world->rootSector;
@@ -865,7 +865,7 @@ RpWorld *RpWorldForAllLights(RpWorld *world, RpLightCallBack fpCallBack, void *p
 
 RpWorld *RpWorldForAllWorldSectors(RpWorld *world, RpWorldSectorCallBack fpCallBack, void *pData)
 {
-    RpSector *spaStack[64];
+    RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RwInt32 nStack;
     RpSector *spSect;
 

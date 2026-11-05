@@ -781,7 +781,7 @@ const RpWorld *RpWorldStreamWrite(const RpWorld *world, RwStream *stream)
 
     WorldFindSize(world, &numPolygons, &numVertices, &numPlaneSectors, &numWorldSectors);
 
-    w.format = flags | rpWORLDSECTORSOVERLAP | ((world->numTexCoordSets & 0xff) << 16);
+    w.format = flags | rpWORLDSECTORSOVERLAP | rpWORLDTEXCOORDSETS(world->numTexCoordSets);
     w.rootIsWorldSector = (world->rootSector->type < 0);
     w.invWorldOrigin.x = -world->worldOrigin.x;
     w.invWorldOrigin.y = -world->worldOrigin.y;
@@ -898,6 +898,7 @@ RpWorld *RpWorldStreamRead(RwStream *stream)
 
     flags = w.format;
 
+    // The number of sets from the format's bits 16 to 23 (rpWORLDTEXCOORDSETS), or from the flags of older streams
     numTexCoordSets = (flags & 0xff0000) ? ((flags & 0xff0000) >> 16)
                                          : ((flags & rpWORLDTEXTURED2) ? 2 : ((flags & rpWORLDTEXTURED) ? 1 : 0));
 

@@ -35,7 +35,7 @@ struct RpWorldSector
     RpPolygon *polygons;
     RwV3d *vertices;
     RpVertexNormal *normals;
-    RwTexCoords *texCoords[8];
+    RwTexCoords *texCoords[rwMAXTEXTURECOORDS];
     RwRGBA *preLitLum;
     RwResEntry *repEntry;
     RwLinkList collAtomicsInWorldSector;
