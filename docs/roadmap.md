@@ -25,8 +25,10 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
 | ✅ | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; pieces carry their COMDAT groups, so a unit's inline copies are discarded as in the original. See [source-layout.md](source-layout.md#the-build) |
 | ✅ | Progress reporting | `tools/report.py` and CI; live on [decompilati.onl](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), badges in the [README](../README.md) ([progress-tracking.md](progress-tracking.md)) |
-| 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6, all merged), 194 unit chunks (#7–#200) of up to ~20 KB of code, plus a naming issue per chunk with decompiled units. Progress: `make report` and the decompilati.onl badges in the [README](../README.md). See [workflow.md](workflow.md) |
-| ⬜ | Fully matching `libGTASA.so` | |
+| ✅ | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6) and 194 unit chunks (#7–#200) of up to ~20 KB of code, all closed; `wip/` and `config/nonmatching.csv` are empty (2026-11-05). Progress: `make report` and the decompilati.onl badges in the [README](../README.md). See [workflow.md](workflow.md) |
+| ✅ | Fully matching `libGTASA.so` | Byte-identical, the whole file, with every unit that has code built from `src/` (third-party code from `thirdparty/`). Shapes that match without evidence are marked `// FAKEMATCH` and tracked as `cleanup` issues |
+| 🚧 | FAKEMATCH cleanup | One `cleanup` issue per workaround: find the source the line table and DWARF back, using both binaries (arm64 as a second oracle) and the compiler traces ([decompiling.md](decompiling.md) §5) |
+| 🚧 | Intent and naming | A `Name constants` and a `Clean up for intent` issue per chunk: names from the DWARF (each unit's enums and named constants against the original's compile unit), then the source made to say what it means, bytes and DWARF unchanged. See [workflow.md](workflow.md) |
 
 Why armv7 first: it's 32-bit like the PC executable, so struct layouts, pointer sizes and padding carry over to phase 2.
 arm64 is matched alongside from the same source:
@@ -36,6 +38,7 @@ arm64 is matched alongside from the same source:
 | ✅ | arm64 compile and report | Every unit compiles for arm64 (`make compile ARCH=arm64`); its own report version. See [toolchain.md](toolchain.md#arm64-flags), [progress-tracking.md](progress-tracking.md#arm64) |
 | ✅ | Split and relink the arm64 binary | `tools/split64.py`: 715 pieces relink into a **byte-identical** arm64 `libGTASA.so`. See [source-layout.md](source-layout.md#the-arm64-relink) |
 | ✅ | arm64 build from source | `make ARCH=arm64`: the units that link from source and the pieces, byte-identical (`config/nonmatching-arm64.csv` lists the others). See [source-layout.md](source-layout.md#the-arm64-build) |
+| ✅ | Every unit from source on arm64 | `config/nonmatching-arm64.csv` is empty (2026-11-05): `make ARCH=arm64` links every unit with code from `src/`, byte-identical. The per-architecture code is the original's conditionals (`Pools.h`, `arch64define.h`, `Arch64Serialize.h`) and `#pragma pack(push, 4)` where the arm64 DWARF proves it |
 | ✅ | arm64 pull request checks | `verify / match arm64` compiles the pull request for arm64 and checks `make ARCH=arm64` stays identical. Functions lost in units that don't link yet aren't caught (#1681) |
 
 ## Phase 2: PC build

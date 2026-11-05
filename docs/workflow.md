@@ -120,6 +120,18 @@ after decompiling the first unit of a chunk).
 
 - Names come from the DWARF first (the generated headers, `llvm-dwarfdump --name=...`): `HIDMapping`,
   `CTouchInterface::WidgetIDs`, `VehicleType`, `eWeaponType` and other enums the code already has types for.
+- **Compare the unit's enum list with the original's** first: `tools/cuenums.py lib/armeabi-v7a/libGTASA.so
+  build/cc/<obj>` lists the enum types and named constants (`DW_AT_const_value`: file- and class-scope constants,
+  function-scope `const` locals such as tweak floats) in the original's compile unit for the unit and in our object's
+  DWARF. **Only in the original**: the original's source used that name in an expression or declared entity where
+  ours writes a number (the tool prints every enumerator's value, so find the number in the unit), or ours spells
+  it differently (`differ` pairs enums by shared enumerators). **Only in ours**: a name the original didn't write in
+  this unit; make it a `#define` of the same name (macros leave no DWARF) or go back to the number with a comment.
+  `case` labels don't put an enum into the DWARF (the switch folds them), only expressions (`x == B`, arguments,
+  assignments) and entities declared with its type do, so an enum the unit lacks rules out expression uses, not
+  case labels: name those only with other evidence. Tweak floats and other constants appear only in the units (and
+  functions) that use them. After turning a header's defines into the original's enum, rerun it (`--brief`) over every
+  object that uses them: none may gain an `only in ours`.
 - The DWARF has no names for some (stat indices, menu screen IDs, font styles) and leaves some types empty
   (`sMenuScreen`): those get names we choose from how they're used, marked
   `// name ours, not the original's (unconfirmed)` where they're defined (user decision).
