@@ -309,19 +309,23 @@ void Interior_c::CalcExitPts()
                     break;
             }
 
-            // FAKEMATCH (#1959): the test is inverted so the else branch comes first. The arm64 line table has the
-            // `m_numGotoPts - 1` branch first (line 503, `i - 2` at 510), as `i == m_numGotoPts` would give; written
-            // that way arm64 computes `i - 2` before `m_numGotoPts - 1` (FoldTwoEntryPHINode hoists the phi's first
-            // incoming block first). armv7 matches either way. Swapping the stores in either branch doesn't help.
-            if (i != m_numGotoPts)
+            // Exit point 0's three-way test, copied: `i` starts at 1 and steps by 2, so `i == 0` is never true and its
+            // branch leaves no code. The original's lines fit it (the `else if` at 500, its stores at 503, `i - 2` at 510:
+            // exit point 0's 394, 397 and 404 plus 106), and without it arm64 computes `i - 2` before `m_numGotoPts - 1`
+            if (i == 0)
             {
-                m_exitPts[4].link1 = i;
-                m_exitPts[4].link2 = i - 2;
+                m_exitPts[4].link1 = 0;
+                m_exitPts[4].link2 = -1;
             }
-            else
+            else if (i == m_numGotoPts)
             {
                 m_exitPts[4].link1 = m_numGotoPts - 1;
                 m_exitPts[4].link2 = -1;
+            }
+            else
+            {
+                m_exitPts[4].link1 = i;
+                m_exitPts[4].link2 = i - 2;
             }
 
             GetTileCentre(doorTileX, m_gotoPts[1].tileY + 0.25f, &internalPos);
