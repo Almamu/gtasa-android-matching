@@ -4,6 +4,14 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 
+// COnscreenCounterEntry's CounterDisplayMethod
+enum
+{
+    COUNTER_DISPLAY_NUMBER,
+    COUNTER_DISPLAY_BAR,
+    COUNTER_DISPLAY_NUMBER_NUMBER,
+};
+
 class COnscreenCounterEntry
 {
 public:

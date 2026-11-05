@@ -36,6 +36,7 @@ public:
     CEntity *m_pExplodingEntity;
     float m_TimeExpires;
     float m_DamagePercentage;
+    // 0 when the slot is free, else the number of updates the explosion has had, from 1
     UInt8 m_cExplosionActive;
     UInt8 m_nTriggerExplosionSfx;
     bool8 m_bMakeSound;

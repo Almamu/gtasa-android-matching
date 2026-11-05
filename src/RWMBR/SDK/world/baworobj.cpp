@@ -12,7 +12,6 @@
 #include "../src/plcore/bamatrix.h"
 
 // RenderWare's (not in the DWARF)
-#define rpLIGHTPOINT 0x80
 #define GETCOORD(vect, y) (*(RwReal *)(((RwUInt8 *)(&(vect))) + (y)))
 #define RWWORLDOBJGLOBAL(var) (RWPLUGINOFFSET(rpWorldObjGlobals, RwEngineInstance, worldObjModule.globalsOffset)->var)
 #define WORLDCAMERAEXTFROMCAMERA(camera) ((RpWorldCameraExt *)(((RwUInt8 *)(camera)) + cameraExtOffset))
@@ -313,7 +312,7 @@ static void AtomicDestroyTies(RpAtomic *atomic)
 
 static void WorldAttachAtomicSphere(RpWorld *world, RpAtomic *atomic)
 {
-    RpSector *spaStack[64];
+    RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RwInt32 nStack;
     const RwSphere *worldSphere;
     RpSector *spSect;
@@ -490,7 +489,7 @@ static RwObjectHasFrame *WorldLightSync(RwObjectHasFrame *object)
             if (world && lightFrame)
             {
                 RpSector *sect;
-                RpSector *spaStack[64];
+                RpSector *spaStack[rpWORLDMAXBSPDEPTH];
                 RwInt32 nStack;
                 RwV3d inf, sup;
                 RwReal radius;
@@ -590,7 +589,7 @@ static void *WorldDeInitLightExt(void *object, RwInt32 offset, RwInt32 size)
 
 static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera)
 {
-    RpSector *spaStack[64];
+    RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RpSector *spSect;
     RwV3d vViewPoint;
     RwV3d inf, sup;

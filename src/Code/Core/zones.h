@@ -16,6 +16,14 @@ enum eZoneType
     ZONE_MAP,
 };
 
+// CZoneInfo's RadarMode
+enum
+{
+    RADARMODE_OFF,
+    RADARMODE_ON,
+    RADARMODE_FLASHING,
+};
+
 class CZoneInfo
 {
 public:

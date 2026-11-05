@@ -40,6 +40,14 @@ enum RpWorldFlag
 
 typedef RpWorldFlag RpWorldFlag;
 
+// RenderWare's (a macro, not in the DWARF): a world's streamed format keeps its number of texture coordinate sets in
+// bits 16 to 23 (0: count them from rpWORLDTEXTURED and rpWORLDTEXTURED2)
+#define rpWORLDTEXCOORDSETS(_num) (((_num) & 0xff) << 16)
+
+// RenderWare's (a macro, not in the DWARF; the name is unconfirmed): the deepest BSP tree a world can have, the size
+// of the stacks its walks keep
+#define rpWORLDMAXBSPDEPTH 64
+
 enum RwCriterionWorldID
 {
     rwID_NAWORLDID = 1280,

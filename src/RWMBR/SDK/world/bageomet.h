@@ -88,7 +88,7 @@ struct RpGeometry
     RpMaterialList matList;
     RpTriangle *triangles;
     RwRGBA *preLitLum;
-    RwTexCoords *texCoords[8];
+    RwTexCoords *texCoords[rwMAXTEXTURECOORDS];
     u_native vertexBuffer;
     RpMeshHeader *mesh;
     RwResEntry *repEntry;
@@ -103,6 +103,9 @@ struct RpGeometry
 #define RpGeometryGetVertexTexCoords(_geometry, _uvIndex) ((_geometry)->texCoords[(_uvIndex) - 1])
 #define RpMorphTargetGetVertices(_mt) ((_mt)->verts)
 #define RpMorphTargetSetBoundingSphere(_mt, _sphere) (((_mt)->boundingSphere = *(_sphere)), (_mt))
+// A geometry's streamed format keeps its number of texture coordinate sets in bits 16 to 23 (0: count them from
+// rpGEOMETRYTEXTURED and rpGEOMETRYTEXTURED2)
+#define rpGEOMETRYTEXCOORDSETS(_num) (((_num) & 0xff) << 16)
 
 typedef struct RpGeometryChunkInfo RpGeometryChunkInfo;
 

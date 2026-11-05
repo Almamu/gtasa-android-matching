@@ -179,6 +179,8 @@ static RwBool openglDefaultWorldSectorInstanceCB(void *object, RxOpenGLMeshInsta
 
     emu_ArraysReset();
 
+    // The attribute indices are RQVertexAttributeType's (0 position, 1 texture coordinates, 2 normal, 3 colour),
+    // spelled as numbers: this compile unit's DWARF has no RQVertexAttributeType
     emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
     instanceData->vertexStride = sizeof(RwV3d);
 
@@ -190,6 +192,9 @@ static RwBool openglDefaultWorldSectorInstanceCB(void *object, RxOpenGLMeshInsta
 
     if (worldFlags & rpWORLDPRELIT)
     {
+        // original bug: the prelit colours are written as four bytes each (RwRGBA, see
+        // openglAllInOneWorldSectorInstanceVertexArray) but described as four floats; the atomic pipeline says
+        // GL_UNSIGNED_BYTE
         emu_ArraysVertexAttrib(3, 4, GL_FLOAT, GL_TRUE, instanceData->vertexStride);
         instanceData->vertexStride += sizeof(RwRGBA);
     }
