@@ -24,6 +24,7 @@
 #include "../Maths/matrix.h"
 #include "../Collision/ColPoint.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/ScriptAudioEvents.h"
 #include "../Objects/Object.h"
 #include "../Objects/ObjectData.h"
 #include "../Collision/Collision.h"
@@ -51,6 +52,12 @@
 #include "../Renderer/glass.h"
 #include "../Control/pickups.h"
 #include "../Control/cheat.h"
+
+static TweakFloat POOL_BALL_TABLE_ADHESIVE_LIMIT = 0.001f;
+static TweakFloat POOL_BALL_CUSHION_ADHESIVE_LIMIT = 10.0f;
+static TweakFloat POOL_BALL_POCKET_WIDTH = 0.06f;
+static TweakFloat POOL_BALL_VERTICAL_SPIN_RES = 0.98f;
+static TweakFloat POOL_BALL_MAX_POT_SPEED = 0.03f;
 
 CPhysical::CPhysical()
 {
@@ -535,17 +542,19 @@ void CPhysical::ApplySpeed()
                 ApplyMoveSpeed();
                 ApplyTurnSpeed();
 
-                if (GetMatrix().ty > CWorld::SnookerTableMax.y - 0.06f ||
-                    GetMatrix().ty < CWorld::SnookerTableMin.y + 0.06f ||
+                if (GetMatrix().ty > CWorld::SnookerTableMax.y - POOL_BALL_POCKET_WIDTH ||
+                    GetMatrix().ty < CWorld::SnookerTableMin.y + POOL_BALL_POCKET_WIDTH ||
                     (!bXLongEdge &&
-                     GetMatrix().ty > 0.5f * (CWorld::SnookerTableMax.y + CWorld::SnookerTableMin.y) - 0.06f &&
-                     GetMatrix().ty < 0.5f * (CWorld::SnookerTableMax.y + CWorld::SnookerTableMin.y) + 0.06f))
+                     GetMatrix().ty >
+                         0.5f * (CWorld::SnookerTableMax.y + CWorld::SnookerTableMin.y) - POOL_BALL_POCKET_WIDTH &&
+                     GetMatrix().ty <
+                         0.5f * (CWorld::SnookerTableMax.y + CWorld::SnookerTableMin.y) + POOL_BALL_POCKET_WIDTH))
                 {
                     m_nPhysicalFlags.bDoGravity = true;
-                    if (m_vecMoveSpeed.x * fTimeStep > 0.03f)
-                        m_vecMoveSpeed.x = 0.03f / fTimeStep;
-                    else if (m_vecMoveSpeed.x * fTimeStep < -0.03f)
-                        m_vecMoveSpeed.x = -0.03f / fTimeStep;
+                    if (m_vecMoveSpeed.x * fTimeStep > POOL_BALL_MAX_POT_SPEED)
+                        m_vecMoveSpeed.x = POOL_BALL_MAX_POT_SPEED / fTimeStep;
+                    else if (m_vecMoveSpeed.x * fTimeStep < -POOL_BALL_MAX_POT_SPEED)
+                        m_vecMoveSpeed.x = -POOL_BALL_MAX_POT_SPEED / fTimeStep;
                 }
                 else
                     m_vecMoveSpeed.x = -m_vecMoveSpeed.x;
@@ -564,17 +573,19 @@ void CPhysical::ApplySpeed()
                 ApplyMoveSpeed();
                 ApplyTurnSpeed();
 
-                if (GetMatrix().tx > CWorld::SnookerTableMax.x - 0.06f ||
-                    GetMatrix().tx < CWorld::SnookerTableMin.x + 0.06f ||
+                if (GetMatrix().tx > CWorld::SnookerTableMax.x - POOL_BALL_POCKET_WIDTH ||
+                    GetMatrix().tx < CWorld::SnookerTableMin.x + POOL_BALL_POCKET_WIDTH ||
                     (bXLongEdge &&
-                     GetMatrix().tx > 0.5f * (CWorld::SnookerTableMax.x + CWorld::SnookerTableMin.x) - 0.06f &&
-                     GetMatrix().tx < 0.5f * (CWorld::SnookerTableMax.x + CWorld::SnookerTableMin.x) + 0.06f))
+                     GetMatrix().tx >
+                         0.5f * (CWorld::SnookerTableMax.x + CWorld::SnookerTableMin.x) - POOL_BALL_POCKET_WIDTH &&
+                     GetMatrix().tx <
+                         0.5f * (CWorld::SnookerTableMax.x + CWorld::SnookerTableMin.x) + POOL_BALL_POCKET_WIDTH))
                 {
                     m_nPhysicalFlags.bDoGravity = true;
-                    if (m_vecMoveSpeed.y * fTimeStep > 0.03f)
-                        m_vecMoveSpeed.y = 0.03f / fTimeStep;
-                    else if (m_vecMoveSpeed.y * fTimeStep < -0.03f)
-                        m_vecMoveSpeed.y = -0.03f / fTimeStep;
+                    if (m_vecMoveSpeed.y * fTimeStep > POOL_BALL_MAX_POT_SPEED)
+                        m_vecMoveSpeed.y = POOL_BALL_MAX_POT_SPEED / fTimeStep;
+                    else if (m_vecMoveSpeed.y * fTimeStep < -POOL_BALL_MAX_POT_SPEED)
+                        m_vecMoveSpeed.y = -POOL_BALL_MAX_POT_SPEED / fTimeStep;
                 }
                 else
                     m_vecMoveSpeed.y = -m_vecMoveSpeed.y;
@@ -587,12 +598,11 @@ void CPhysical::ApplySpeed()
                 CColPoint colPoint;
                 colPoint.SetPosition(GetPosition() - GetBoundRadius() * vecHitNormal);
                 colPoint.SetNormal(vecHitNormal);
-                ApplyFriction(10.0f * fHitSpeed, colPoint);
+                ApplyFriction(POOL_BALL_CUSHION_ADHESIVE_LIMIT * fHitSpeed, colPoint);
 
                 if (GetIsTypeObject())
                 {
-                    // 1016 is the script audio event SOUND_POOL_HIT_CUSHION (the DWARF's ScriptAudioEvents, not in our headers yet)
-                    AudioEngine.ReportMissionAudioEvent(1016, (CObject *)this);
+                    AudioEngine.ReportMissionAudioEvent(SOUND_POOL_HIT_CUSHION, (CObject *)this);
                     ((CObject *)this)->LastDamagedWeaponType =
                         ((CObject *)this)->LastDamagedWeaponType == -1 ? WEAPONTYPE_FALL : WEAPONTYPE_RUNOVERBYCAR;
                 }
@@ -698,8 +708,8 @@ void CPhysical::ApplyFriction()
         CColPoint colPoint;
         colPoint.SetPosition(GetPosition() - GetBoundRadius() * CVector(0.0f, 0.0f, 1.0f));
         colPoint.SetNormal(0.0f, 0.0f, 1.0f);
-        ApplyFriction(CTimer::GetTimeStep() * 0.001f, colPoint);
-        m_vecTurnSpeed.z *= CMaths::Pow(0.98f, CTimer::GetTimeStep());
+        ApplyFriction(CTimer::GetTimeStep() * POOL_BALL_TABLE_ADHESIVE_LIMIT, colPoint);
+        m_vecTurnSpeed.z *= CMaths::Pow(POOL_BALL_VERTICAL_SPIN_RES, CTimer::GetTimeStep());
     }
 
     m_vecMoveSpeed += m_vecMoveFriction;
@@ -707,9 +717,9 @@ void CPhysical::ApplyFriction()
     m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
     m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
 
-    const float TEST_BIKE_FRICTION_SPEED_LIMIT = 0.05f;
-    const float TEST_BIKE_FRICTION_TURN_LIMIT = 0.01f;
-    const float TEST_BIKE_FRICTION_SPEED_MULT = 0.5f;
+    float TEST_BIKE_FRICTION_SPEED_LIMIT = 0.05f;
+    float TEST_BIKE_FRICTION_TURN_LIMIT = 0.01f;
+    float TEST_BIKE_FRICTION_SPEED_MULT = 0.5f;
     if (GetIsTypeVehicle() && ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
         m_info.nStatus == STATUS_ABANDONED && !m_nPhysicalFlags.bCarriedByRope &&
         CMaths::Abs(GetMatrix().zz) < 0.707f &&
@@ -963,7 +973,7 @@ void CPhysical::ProcessCollision()
             }
             else
             {
-                pWheelRatios[SuspensionLine] = 1.0f;
+                pWheelRatios[SuspensionLine] = BILLS_EXTENSION_LIMIT;
                 pWheelColPoints[SuspensionLine].SetPosition(LineEnd);
             }
 
@@ -1069,15 +1079,15 @@ void CPhysical::ProcessCollision()
             {
             case VEHICLE_TYPE_CAR:
                 for (uint16 j = 0; j < 4; j++)
-                    ((CAutomobile *)this)->m_aWheelRatios[j] = 1.0f;
+                    ((CAutomobile *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             case VEHICLE_TYPE_BIKE:
                 for (uint16 j = 0; j < 4; j++)
-                    ((CBike *)this)->m_aWheelRatios[j] = 1.0f;
+                    ((CBike *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             case VEHICLE_TYPE_TRAILER:
                 for (uint16 j = 0; j < 3; j++)
-                    ((CAutomobile *)this)->m_aWheelRatios[j] = 1.0f;
+                    ((CAutomobile *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             }
         }
@@ -1992,6 +2002,15 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
     return false;
 }
 
+static TweakFloat OBJECT_SPEED_LIMIT = 1.3f;
+static TweakFloat OBJECT_IMPULSE_MULT = -0.98f;
+static TweakFloat UPSIDEDOWN_SPEED_LIMIT = 1.4f;
+static TweakFloat UPSIDEDOWN_IMPULSE_MULT = -0.95f;
+static TweakFloat BIKE_SPEED_LIMIT_MULT = 1.7f;
+static TweakFloat BIKE_IMPULSE_MULT = -0.95f;
+static TweakFloat BOAT_SPEED_LIMIT_MULT = 1.5f;
+static TweakFloat BOAT_IMPULSE_MULT = -0.95f;
+
 // The (2 or 3) less-bouncy test is two arms (the original's lines 2785-2796): with one `== 2 || == 3` arm, jump
 // threading sends the `*= 1.7f`/`*= 1.4f` blocks to one join and SimplifyCFG sinks their fmul, losing the =2/=3
 // debug values and swapping the 1.0 constant's and fMass's registers. Each branch returns false on its own, as in
@@ -2060,7 +2079,7 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
             if (GetIsTypeObject())
             {
                 nMaybeDoLessBouncyCollision = 1;
-                fSpeedLimit *= 1.3f;
+                fSpeedLimit *= OBJECT_SPEED_LIMIT;
             }
             else if (GetIsTypeVehicle() && !m_nPhysicalFlags.bIsInWater)
             {
@@ -2068,17 +2087,17 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
                     (m_info.nStatus == STATUS_ABANDONED || m_info.nStatus == STATUS_WRECKED))
                 {
                     nMaybeDoLessBouncyCollision = 3;
-                    fSpeedLimit *= 1.7f;
+                    fSpeedLimit *= BIKE_SPEED_LIMIT_MULT;
                 }
                 else if (((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
                 {
                     nMaybeDoLessBouncyCollision = 4;
-                    fSpeedLimit *= 1.5f;
+                    fSpeedLimit *= BOAT_SPEED_LIMIT_MULT;
                 }
                 else if (GetMatrix().GetUp().z < -0.3f)
                 {
                     nMaybeDoLessBouncyCollision = 2;
-                    fSpeedLimit *= 1.4f;
+                    fSpeedLimit *= UPSIDEDOWN_SPEED_LIMIT;
                 }
             }
 
@@ -2086,26 +2105,26 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
             if (nMaybeDoLessBouncyCollision == 1 && !GetHasContacted() && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
                 CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
             {
-                fImpulseMagnitude = -0.98f * fSpeedAlongNormal * fMass;
+                fImpulseMagnitude = OBJECT_IMPULSE_MULT * fSpeedAlongNormal * fMass;
                 fSpeedForAudio = 0.0f;
             }
 
             if (nMaybeDoLessBouncyCollision == 2 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
                 CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
             {
-                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fImpulseMagnitude = UPSIDEDOWN_IMPULSE_MULT * fSpeedAlongNormal * fMass;
                 fSpeedForAudio = 0.0f;
             }
             else if (nMaybeDoLessBouncyCollision == 3 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
                      CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
             {
-                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fImpulseMagnitude = BIKE_IMPULSE_MULT * fSpeedAlongNormal * fMass;
                 fSpeedForAudio = 0.0f;
             }
             else if (nMaybeDoLessBouncyCollision == 4 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
                      CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
             {
-                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fImpulseMagnitude = BOAT_IMPULSE_MULT * fSpeedAlongNormal * fMass;
                 fSpeedForAudio = 0.0f;
             }
             else if (GetIsTypeVehicle() && ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
@@ -2882,14 +2901,18 @@ bool CPhysical::ApplyFriction(float fAdhesiveLimit, CColPoint &colPoint)
                             CVector vecMoveSpeed =
                                 fSpeedAlongSurface * TWEAK_FRICTION_SPARK_CREATION_MOVESPEED * vecNormalAlongSurface;
 
-                            const float TWEAK_FRICTION_SPARK_MOVESPEED = 12.5f;
-                            float sparkSpeed = fSpeedAlongSurface * TWEAK_FRICTION_SPARK_MOVESPEED;
+                            // The DWARF gives the tweak 0.25f and the code multiplies by 12.5f: folded with a factor of
+                            // 50 (per frame to per second at 50 fps); the factor's spelling is ours (unconfirmed).
+                            const float TWEAK_FRICTION_SPARK_MOVESPEED = 0.25f;
+                            float sparkSpeed = TWEAK_FRICTION_SPARK_MOVESPEED * 50.0f * fSpeedAlongSurface;
                             CVector sparkDir = vecNormalAlongSurface;
 
                             const float TWEAK_FRICTION_ADD_OUTWARD_NORMAL = 0.1f;
                             sparkDir += TWEAK_FRICTION_ADD_OUTWARD_NORMAL * colPoint.GetNormal();
 
-                            const float TWEAK_FRICTION_SPARK_DIRECTION = 0.2f;
+                            // The DWARF gives the tweak 0.1f and the sparks spread over -0.2f..0.2f: twice it either way
+                            // (the factor's spelling is ours, unconfirmed).
+                            const float TWEAK_FRICTION_SPARK_DIRECTION = 0.1f;
                             const int TWEAK_FRICTION_NUM_SPARKS = 8;
 
                             CVector vec = CrossProduct(colPoint.GetNormal(), m_vecMoveSpeed);
@@ -2897,10 +2920,10 @@ bool CPhysical::ApplyFriction(float fAdhesiveLimit, CColPoint &colPoint)
 
                             for (int32 i = 0; i < TWEAK_FRICTION_NUM_SPARKS; i++)
                             {
-                                CVector sparkPos = colPoint.GetPosition() +
-                                                   CGeneral::GetRandomNumberInRange(-TWEAK_FRICTION_SPARK_DIRECTION,
-                                                                                    TWEAK_FRICTION_SPARK_DIRECTION) *
-                                                       vec;
+                                CVector sparkPos = colPoint.GetPosition() + CGeneral::GetRandomNumberInRange(
+                                                                                -2.0f * TWEAK_FRICTION_SPARK_DIRECTION,
+                                                                                2.0f * TWEAK_FRICTION_SPARK_DIRECTION) *
+                                                                                vec;
 
                                 g_fx.AddSparks(sparkPos, sparkDir, sparkSpeed, 1, vecMoveSpeed, false, 0.1f, 1.0f);
                             }
@@ -4283,6 +4306,10 @@ void CPhysical::DettachAutoAttachedEntity()
         SetElasticity(((CObject *)this)->m_pObjectInfo->m_fElasticity);
 }
 
+static TweakFloat DUMPTRUCK_DETATCH_IMPULSE = 500.0f;
+static TweakFloat DUMPTRUCK_DETATCH_MAXSPEED = 0.3f;
+static TweakFloat FORKLIFT_DETACH_OBJECT_IMPULSE = 0.1f;
+
 void CPhysical::PositionAttachedEntity()
 {
     if (m_pAttachToEntity == NULL)
@@ -4363,7 +4390,7 @@ void CPhysical::PositionAttachedEntity()
             {
                 if (pParentCar->m_nSuspensionHydraulics == 0 && pParentCar->m_nOldSuspensionHydraulics != 0)
                     bForceDetach = true;
-                else if (GetDamageImpulseMagnitude() > 0.1f * m_fMass && GetDamageEntity() &&
+                else if (GetDamageImpulseMagnitude() > FORKLIFT_DETACH_OBJECT_IMPULSE * m_fMass && GetDamageEntity() &&
                          GetDamageEntity()->GetIsTypeBuilding())
                     bForceDetach = true;
             }
@@ -4371,9 +4398,9 @@ void CPhysical::PositionAttachedEntity()
             if (bForceDetach ||
                 (pParentCar->GetDamageImpulseMagnitude() > 0.0f && pParentCar->GetMatrix().GetUp().z < 0.1f) ||
                 (pParentCar->GetDamageImpulseMagnitude() > 1.0f && pParentCar->GetMatrix().GetForward().z > 0.87f) ||
-                (pParentCar->GetDamageImpulseMagnitude() > 500.0f &&
+                (pParentCar->GetDamageImpulseMagnitude() > DUMPTRUCK_DETATCH_IMPULSE &&
                  DotProduct(pParentCar->m_vecDamageNormal, pParentCar->GetMatrix().GetUp()) < 0.7f &&
-                 pParentCar->m_vecMoveSpeed.MagnitudeSqr() < 0.09f))
+                 pParentCar->m_vecMoveSpeed.MagnitudeSqr() < DUMPTRUCK_DETATCH_MAXSPEED * DUMPTRUCK_DETATCH_MAXSPEED))
             {
                 CEntity *pTempEnt = m_pAttachToEntity;
                 DettachAutoAttachedEntity();
