@@ -111,10 +111,10 @@ enum
     TEMPACT_BRAKE,
 };
 
-// CAutoPilot::DrivingMode's values (the iDrivingStyle parameters of CCarAI::GetCarToGoToCoors and friends). Names ours,
-// not the original's (unconfirmed): the DWARF has no enum for them (DrivingMode is a plain Int8), so they say what
-// CCarCtrl does with each: FindMaximumSpeedForThisCarInTraffic (stop for, slow down for or ignore cars, peds and
-// objects), SteerAICarWithPhysicsFollowPath and friends (weave round traffic, stop at traffic lights).
+// CAutoPilot::DrivingMode's values (the iDrivingStyle parameters of CCarAI::GetCarToGoToCoors and friends), the
+// DWARF's anonymous enum (AutoPilot.h:30; DrivingMode is a plain Int8). The comments say what CCarCtrl does with each:
+// FindMaximumSpeedForThisCarInTraffic (stop for, slow down for or ignore cars, peds and objects),
+// SteerAICarWithPhysicsFollowPath and friends (weave round traffic, stop at traffic lights).
 enum
 {
     DRIVINGMODE_STOPFORCARS,  // stops for cars, peds and objects; stops at lights
@@ -123,12 +123,18 @@ enum
     DRIVINGMODE_PLOUGHTHROUGH,  // drives at cruise speed, round nothing; ignores lights
     DRIVINGMODE_STOPFORCARS_IGNORELIGHTS,  // as DRIVINGMODE_STOPFORCARS, but ignores lights
     DRIVINGMODE_AVOIDCARS_OBEYLIGHTS,  // as DRIVINGMODE_AVOIDCARS, but stops at lights
-    DRIVINGMODE_AVOIDCARS_STOPFORPEDS,  // weaves round cars, slows down for peds and objects; stops at lights
+    DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS,  // weaves round cars, slows down for peds and objects; stops at lights
 };
 
 class CAutoPilot
 {
 public:
+    // the DWARF's anonymous enum (AutoPilot.h:149): aPathNodeList's size
+    enum
+    {
+        CAR_NUM_PATHNODES_LOOKAHEAD = 8,
+    };
+
     CNodeAddress OldNode;
     CNodeAddress NewNode;
     CNodeAddress VeryOldNode;
@@ -179,7 +185,7 @@ public:
     Int16 ConstrainAreaMinY;
     Int16 ConstrainAreaMaxY;
     CVector TargetCoors;
-    CNodeAddress aPathNodeList[8];
+    CNodeAddress aPathNodeList[CAR_NUM_PATHNODES_LOOKAHEAD];
     Int16 NumPathNodes;
     CEntity *pTargetEntity;
     CEntity *pObstructingEntity;

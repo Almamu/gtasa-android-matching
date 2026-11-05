@@ -1512,9 +1512,14 @@ public:
 class CTaskSequences
 {
 public:
+    // the DWARF's anonymous enum (TaskBasic.h:2231): how many sequences there are
+    enum
+    {
+        MAX_NUM_SEQUENCE_TASKS = 64,
+    };
     static int ms_iActiveSequence;
-    static bool ms_bIsOpened[64];
-    static CTaskComplexSequence ms_taskSequence[64];
+    static bool ms_bIsOpened[MAX_NUM_SEQUENCE_TASKS];
+    static CTaskComplexSequence ms_taskSequence[MAX_NUM_SEQUENCE_TASKS];
     static void CleanUpForShutdown();
     static void Init();
     static int32 GetAvailableSlot(Bool8 bSequenceForMission);

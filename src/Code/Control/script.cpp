@@ -4,6 +4,7 @@ int DoPrintCmd;
 
 #include "carctrl.h"
 #include "cheat.h"
+#include "commands.h"
 #include "conversations.h"
 #include "entryexits.h"
 #include "gamelogic.h"
@@ -482,7 +483,7 @@ void CMissionCleanup::Process()
 
     CEntryExitManager::DisableAllEntryExits(false);
 
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
     {
         CTimeCycle::StopExtraColour(false);
     }
@@ -538,7 +539,8 @@ void CMissionCleanup::Process()
     pPlayer = &CWorld::Players[0];
     PlayersGroup = pPlayer->pPed->GetPlayerData()->m_PlayerGroup;
     CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetDefaultTaskAllocatorType(1);
-    CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetGroupDecisionMakerType(-1);
+    CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetGroupDecisionMakerType(
+        CDecisionMakerTypes::DEFAULT_DECISION_MAKER);
     CPedGroups::ms_groups[PlayersGroup].GetGroupMembership()->SetMaxSeparation(
         CPedGroupMembership::ms_fPlayerGroupMaxSeparation);
     pPlayer->pPed->GetPlayerData()->m_GroupStuffDisabled = false;
@@ -1180,24 +1182,24 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
     switch (ArgType)
     {
-    case 9:
+    case ARGLIST_TEXT_LABEL:
         for (CharLoop = 0; CharLoop < 8; CharLoop++)
         {
             pStringToFill[CharLoop] = CTheScripts::ReadInt8FromScript(PCPointer);
         }
         break;
-    case 10:
+    case ARGLIST_GLOBAL_TEXT_LABEL_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         strncpy(pStringToFill, (Char *)&CTheScripts::ScriptSpace[VarIndex], 8);
         break;
-    case 11:
+    case ARGLIST_LOCAL_TEXT_LABEL_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         strncpy(pStringToFill, (Char *)GetPointerToLocalVariable(VarIndex), 8);
         break;
-    case 12:
-    case 18:
+    case ARGLIST_GLOBAL_TEXT_LABEL_ARRAY:
+    case ARGLIST_GLOBAL_TEXT_LABEL16_ARRAY:
         ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
-        if (ArgType == 12)
+        if (ArgType == ARGLIST_GLOBAL_TEXT_LABEL_ARRAY)
         {
             strncpy(pStringToFill, (Char *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 8 * ArrayIndex], 8);
         }
@@ -1214,10 +1216,10 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             }
         }
         break;
-    case 13:
-    case 19:
+    case ARGLIST_LOCAL_TEXT_LABEL_ARRAY:
+    case ARGLIST_LOCAL_TEXT_LABEL16_ARRAY:
         ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
-        if (ArgType == 13)
+        if (ArgType == ARGLIST_LOCAL_TEXT_LABEL_ARRAY)
         {
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 2);
             strncpy(pStringToFill, (Char *)pLocalVariable, 8);
@@ -1235,7 +1237,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             }
         }
         break;
-    case 14:
+    case ARGLIST_LONG_TEXT_LABEL:
         LengthOfString = CTheScripts::ReadInt8FromScript(PCPointer);
         for (CharLoop = 0; CharLoop < LengthOfString; CharLoop++)
         {
@@ -1246,7 +1248,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             pStringToFill[CharLoop] = 0;
         }
         break;
-    case 15:
+    case ARGLIST_TEXT_LABEL16:
         if (MaxStringLength < 16)
         {
             for (CharLoop = 0; CharLoop < MaxStringLength; CharLoop++)
@@ -1266,7 +1268,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             }
         }
         break;
-    case 16:
+    case ARGLIST_GLOBAL_TEXT_LABEL16_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         if (MaxStringLength < 16)
         {
@@ -1277,7 +1279,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             strncpy(pStringToFill, (Char *)&CTheScripts::ScriptSpace[VarIndex], 16);
         }
         break;
-    case 17:
+    case ARGLIST_LOCAL_TEXT_LABEL16_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         pLocalVariable = GetPointerToLocalVariable(VarIndex);
         if (MaxStringLength < 16)
@@ -1318,32 +1320,32 @@ void CRunningScript::CollectParameters(Int16 Number)
         ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
         switch (ArgType)
         {
-        case 1:
+        case ARGLIST_VALUE:
             *pScriptParams = CTheScripts::ReadInt32FromScript(PCPointer);
             break;
-        case 2:
+        case ARGLIST_GLOBAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             *pScriptParams = *(Int32 *)&CTheScripts::ScriptSpace[VarIndex];
             break;
-        case 3:
+        case ARGLIST_LOCAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             pLocalVariable = GetPointerToLocalVariable(VarIndex);
             *pScriptParams = *pLocalVariable;
             break;
-        case 4:
+        case ARGLIST_VALUE8:
             *pScriptParams = CTheScripts::ReadInt8FromScript(PCPointer);
             break;
-        case 5:
+        case ARGLIST_VALUE16:
             *pScriptParams = CTheScripts::ReadInt16FromScript(PCPointer);
             break;
-        case 6:
+        case ARGLIST_FLOAT:
             *pScriptParams = CTheScripts::ReadInt32FromScript(PCPointer);
             break;
-        case 7:
+        case ARGLIST_GLOBAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             *pScriptParams = *(Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 4 * ArrayIndex];
             break;
-        case 8:
+        case ARGLIST_LOCAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 1);
             *pScriptParams = *pLocalVariable;
@@ -1366,30 +1368,30 @@ Int32 CRunningScript::CollectNextParameterWithoutIncreasingPC()
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
     switch (ArgType)
     {
-    case 1:
-    case 6:
+    case ARGLIST_VALUE:
+    case ARGLIST_FLOAT:
         ArgValue = CTheScripts::ReadInt32FromScript(PCPointer);
         break;
-    case 2:
+    case ARGLIST_GLOBAL:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         ArgValue = *(Int32 *)&CTheScripts::ScriptSpace[VarIndex];
         break;
-    case 3:
+    case ARGLIST_LOCAL:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         pLocalVariable = GetPointerToLocalVariable(VarIndex);
         ArgValue = *pLocalVariable;
         break;
-    case 4:
+    case ARGLIST_VALUE8:
         ArgValue = CTheScripts::ReadInt8FromScript(PCPointer);
         break;
-    case 5:
+    case ARGLIST_VALUE16:
         ArgValue = CTheScripts::ReadInt16FromScript(PCPointer);
         break;
-    case 7:
+    case ARGLIST_GLOBAL_ARRAY:
         ReadArrayInformation(false, &ArrayBaseAddress, &ArrayIndex);
         ArgValue = *(Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 4 * ArrayIndex];
         break;
-    case 8:
+    case ARGLIST_LOCAL_ARRAY:
         ReadArrayInformation(false, &ArrayBaseAddress, &ArrayIndex);
         pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 1);
         ArgValue = *pLocalVariable;
@@ -1417,25 +1419,25 @@ void CRunningScript::StoreParameters(Int16 Number)
         {
         // constants can't be stored to (the original's lines 2520-2528 hold no code, an assert here?); listing
         // these cases first gives the original's literal pool order
-        case 1:
-        case 4:
-        case 5:
-        case 6:
+        case ARGLIST_VALUE:
+        case ARGLIST_VALUE8:
+        case ARGLIST_VALUE16:
+        case ARGLIST_FLOAT:
             break;
-        case 2:
+        case ARGLIST_GLOBAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             *(Int32 *)&CTheScripts::ScriptSpace[VarIndex] = ScriptParams[C];
             break;
-        case 3:
+        case ARGLIST_LOCAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             pLocalVariable = GetPointerToLocalVariable(VarIndex);
             *pLocalVariable = ScriptParams[C];
             break;
-        case 7:
+        case ARGLIST_GLOBAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             *(Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 4 * ArrayIndex] = ScriptParams[C];
             break;
-        case 8:
+        case ARGLIST_LOCAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 1);
             *pLocalVariable = ScriptParams[C];
@@ -1454,36 +1456,36 @@ void CRunningScript::ReadParametersForNewlyStartedScript(CRunningScript *pNewScr
     Int32 *pLocalVariable;
 
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
-    while (ArgType != 0)
+    while (ArgType != ARGLIST_END)
     {
         switch (ArgType)
         {
-        case 1:
+        case ARGLIST_VALUE:
             *pLocals = CTheScripts::ReadInt32FromScript(PCPointer);
             break;
-        case 2:
+        case ARGLIST_GLOBAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             *pLocals = *(Int32 *)&CTheScripts::ScriptSpace[VarIndex];
             break;
-        case 3:
+        case ARGLIST_LOCAL:
             VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
             pLocalVariable = GetPointerToLocalVariable(VarIndex);
             *pLocals = *pLocalVariable;
             break;
-        case 4:
+        case ARGLIST_VALUE8:
             *pLocals = CTheScripts::ReadInt8FromScript(PCPointer);
             break;
-        case 5:
+        case ARGLIST_VALUE16:
             *pLocals = CTheScripts::ReadInt16FromScript(PCPointer);
             break;
-        case 6:
+        case ARGLIST_FLOAT:
             *pLocals = CTheScripts::ReadInt32FromScript(PCPointer);
             break;
-        case 7:
+        case ARGLIST_GLOBAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             *pLocals = *(Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 4 * ArrayIndex];
             break;
-        case 8:
+        case ARGLIST_LOCAL_ARRAY:
             ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 1);
             *pLocals = *pLocalVariable;
@@ -1525,10 +1527,10 @@ UInt16 CRunningScript::GetIndexOfGlobalVariable()
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
     switch (ArgType)
     {
-    case 2:
+    case ARGLIST_GLOBAL:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         break;
-    case 7:
+    case ARGLIST_GLOBAL_ARRAY:
         ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
         VarIndex = ArrayBaseAddress + 4 * ArrayIndex;
         break;
@@ -1548,26 +1550,26 @@ Int32 *CRunningScript::GetPointerToScriptVariable(UInt8 VariableScope)
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
     switch (ArgType)
     {
-    case 2:
-    case 10:
-    case 16:
+    case ARGLIST_GLOBAL:
+    case ARGLIST_GLOBAL_TEXT_LABEL_VARIABLE:
+    case ARGLIST_GLOBAL_TEXT_LABEL16_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         return (Int32 *)&CTheScripts::ScriptSpace[VarIndex];
-    case 3:
-    case 11:
-    case 17:
+    case ARGLIST_LOCAL:
+    case ARGLIST_LOCAL_TEXT_LABEL_VARIABLE:
+    case ARGLIST_LOCAL_TEXT_LABEL16_VARIABLE:
         VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
         pLocalVariable = GetPointerToLocalVariable(VarIndex);
         return pLocalVariable;
-    case 7:
-    case 12:
-    case 18:
+    case ARGLIST_GLOBAL_ARRAY:
+    case ARGLIST_GLOBAL_TEXT_LABEL_ARRAY:
+    case ARGLIST_GLOBAL_TEXT_LABEL16_ARRAY:
         ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
-        if (ArgType == 18)
+        if (ArgType == ARGLIST_GLOBAL_TEXT_LABEL16_ARRAY)
         {
             return (Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 16 * ArrayIndex];
         }
-        else if (ArgType == 12)
+        else if (ArgType == ARGLIST_GLOBAL_TEXT_LABEL_ARRAY)
         {
             return (Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 8 * ArrayIndex];
         }
@@ -1575,15 +1577,15 @@ Int32 *CRunningScript::GetPointerToScriptVariable(UInt8 VariableScope)
         {
             return (Int32 *)&CTheScripts::ScriptSpace[ArrayBaseAddress + 4 * ArrayIndex];
         }
-    case 8:
-    case 13:
-    case 19:
+    case ARGLIST_LOCAL_ARRAY:
+    case ARGLIST_LOCAL_TEXT_LABEL_ARRAY:
+    case ARGLIST_LOCAL_TEXT_LABEL16_ARRAY:
         ReadArrayInformation(true, &ArrayBaseAddress, &ArrayIndex);
-        if (ArgType == 19)
+        if (ArgType == ARGLIST_LOCAL_TEXT_LABEL16_ARRAY)
         {
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 4);
         }
-        else if (ArgType == 13)
+        else if (ArgType == ARGLIST_LOCAL_TEXT_LABEL_ARRAY)
         {
             pLocalVariable = GetPointerToLocalArrayElement(ArrayBaseAddress, ArrayIndex, 2);
         }
@@ -1912,7 +1914,7 @@ void CTheScripts::Init()
         IntroTextLines[Counter].ScriptTextDropShadow = 2;
         IntroTextLines[Counter].ScriptTextEdge = 0;
         IntroTextLines[Counter].ScriptTextBeforeFade = false;
-        IntroTextLines[Counter].ScriptTextFontStyle = 1;
+        IntroTextLines[Counter].ScriptTextFontStyle = FO_FONT_STYLE_STANDARD;
         IntroTextLines[Counter].ScriptTextAtX = 0.0f;
         IntroTextLines[Counter].ScriptTextAtY = 0.0f;
         for (Counter2 = 0; Counter2 < 8; Counter2++)
@@ -2007,7 +2009,7 @@ void CTheScripts::Init()
 
     NumberOfScriptCheckpoints = 0;
 
-    for (Counter = 0; Counter < 64; Counter++)
+    for (Counter = 0; Counter < CTaskSequences::MAX_NUM_SEQUENCE_TASKS; Counter++)
     {
         ScriptSequenceTaskArray[Counter].bUsed = false;
         ScriptSequenceTaskArray[Counter].ReferenceIndex = 1;
@@ -2188,7 +2190,7 @@ void CTheScripts::Process()
             IntroTextLines[loop].ScriptTextDropShadow = 2;
             IntroTextLines[loop].ScriptTextEdge = 0;
             IntroTextLines[loop].ScriptTextBeforeFade = FALSE;
-            IntroTextLines[loop].ScriptTextFontStyle = 1;
+            IntroTextLines[loop].ScriptTextFontStyle = FO_FONT_STYLE_STANDARD;
             IntroTextLines[loop].ScriptTextAtX = 0.0f;
             IntroTextLines[loop].ScriptTextAtY = 0.0f;
             for (loop2 = 0; loop2 < 8; loop2++)
@@ -2284,7 +2286,7 @@ void CTheScripts::Process()
     {
         pPed = pool.GetSlot(i);
         if (pPed && pPed->GetCharCreatedBy() == MISSION_CHAR)
-            pPed->GetPedIntelligence()->RecordEventForScript(0, 0);
+            pPed->GetPedIntelligence()->RecordEventForScript(CEventTypes::EVENT_NONE, 0);
     }
 }
 
@@ -2433,6 +2435,7 @@ Int8 CRunningScript::ProcessOneCommand()
 
     CTheScripts::CommandsExecuted++;
     CurrentCommand = CTheScripts::ReadInt16FromScript(PCPointer);
+    // the command word's top bit negates the condition it tests (UpdateCompareFlag inverts its result)
     NotForLatestExpression = (CurrentCommand & 0x8000) ? TRUE : FALSE;
     CurrentCommand &= 0x7FFF;
 
@@ -2835,11 +2838,12 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand)
         PlayerIndex = ScriptParams[0];
         if (!CStreaming::HasModelLoaded(0))
         {
-            CStreaming::RequestSpecialModel(0, "player", 0x1a);
+            CStreaming::RequestSpecialModel(0, "player",
+                                            STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD | STRFLAG_PRIORITY_LOAD);
             CStreaming::LoadAllRequestedModels(true);
         }
         CPlayerPed::SetupPlayerPed(PlayerIndex);
-        CWorld::Players[PlayerIndex].pPed->SetCharCreatedBy(2);
+        CWorld::Players[PlayerIndex].pPed->SetCharCreatedBy(MISSION_CHAR);
         CPlayerPed::DeactivatePlayerPed(PlayerIndex);
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
@@ -3310,7 +3314,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         CollectParameters(4);
         if (SaveGameStateType == eStartmissionSave && !CStreaming::HasModelLoaded(ScriptParams[0]))
         {
-            CStreaming::RequestModel(ScriptParams[0], STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(ScriptParams[0], STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
         }
         NewX = *(float *)&ScriptParams[1];
@@ -3343,9 +3347,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
         if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, CVector(NewX, NewY, NewZ), false, false))
-            pVehicle->AutoPilot.SetMission(9);
+            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES_STRAIGHTLINE);
         else
-            pVehicle->AutoPilot.SetMission(8);
+            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES);
         pVehicle->SetStatus(STATUS_PHYSICS);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);
@@ -3355,7 +3359,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         CCarCtrl::JoinCarWithRoadSystem(pVehicle);
-        pVehicle->AutoPilot.SetMission(1);
+        pVehicle->AutoPilot.SetMission(MISSION_CRUISE);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);
         pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
@@ -3363,7 +3367,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
     case 169:
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->AutoPilot.SetMission(0);
+        pVehicle->AutoPilot.SetMission(MISSION_NONE);
         return 0;
     case 170:
         CollectParameters(1);
@@ -3577,9 +3581,10 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
                 if (pOldStoreVehicle)
                 {
                     CCarCtrl::RemoveFromInterestingVehicleList(pOldStoreVehicle);
-                    if (pOldStoreVehicle->GetVehicleCreatedBy() == 2 && CTheScripts::StoreVehicleWasRandom)
+                    if (pOldStoreVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE &&
+                        CTheScripts::StoreVehicleWasRandom)
                     {
-                        pOldStoreVehicle->SetVehicleCreatedBy(1, false);
+                        pOldStoreVehicle->SetVehicleCreatedBy(RANDOM_VEHICLE, false);
                         pOldStoreVehicle->m_nVehicleFlags.bIsLocked = false;
                         CTheScripts::MissionCleanUp.RemoveEntityFromList(CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
                     }
@@ -3587,18 +3592,18 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
                 CTheScripts::StoreVehicleIndex = NewStoreVehicleIndex;
                 switch (pVehicle->GetVehicleCreatedBy())
                 {
-                case 1:
-                    pVehicle->SetVehicleCreatedBy(2, false);
+                case RANDOM_VEHICLE:
+                    pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE, false);
                     CTheScripts::StoreVehicleWasRandom = TRUE;
                     CTheScripts::MissionCleanUp.AddEntityToList(CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
                     break;
-                case 3:
-                    pVehicle->SetVehicleCreatedBy(2, false);
+                case PARKED_VEHICLE:
+                    pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE, false);
                     CTheScripts::StoreVehicleWasRandom = TRUE;
                     CTheScripts::MissionCleanUp.AddEntityToList(CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
                     break;
-                case 2:
-                case 4:
+                case MISSION_VEHICLE:
+                case PERMANENT_VEHICLE:
                     CTheScripts::StoreVehicleWasRandom = FALSE;
                     break;
                 }
@@ -3696,7 +3701,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
         pModel->SetAlpha(255);
         CObject *pObject = CObject::Create(ModelIndex, false);
         if (bIsThisAStreamedScript || ScriptBrainType != -1)
-            pObject->ObjectCreatedBy = 6;
+            pObject->ObjectCreatedBy = MISSION_BRAIN_OBJECT;
         else
             pObject->ObjectCreatedBy = MISSION_OBJECT;
         NewX = *(float *)&ScriptParams[1];
@@ -3941,7 +3946,7 @@ void CMissionCleanup::DoFadeScrewUpCheck()
         pPlayer = &CWorld::Players[0];
         if (pPlayer->PlayerState != 1 && pPlayer->PlayerState != 2)
         {
-            TheCamera.Fade(0.5f, 1);
+            TheCamera.Fade(0.5f, CCamera::FADE_IN);
             CPad::GetPad(0)->EnableControlsScript();
         }
     }

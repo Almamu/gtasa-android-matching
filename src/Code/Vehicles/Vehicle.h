@@ -79,6 +79,16 @@ enum eVehicleAppearance
     APR_PLANE,
 };
 
+// CVehicle::m_SelectedWeapon (the DWARF's anonymous enum, Vehicle.h:165)
+enum
+{
+    SELECTEDWEAPON_NONE,
+    SELECTEDWEAPON_GUNS,
+    SELECTEDWEAPON_BOMBS,
+    SELECTEDWEAPON_HSMISSILES,
+    SELECTEDWEAPON_MISSILES,
+};
+
 enum eOrdnanceType
 {
     ORDNANCE_TYPE_NONE,
