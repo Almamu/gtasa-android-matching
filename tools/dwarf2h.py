@@ -383,6 +383,7 @@ class Extractor:
         deps = []
         kind = KEYWORD[die.tag]
         bases, items = [], []
+        member_types = {c.get("DW_AT_type") for c in die.children if c.tag in ("DW_TAG_member", "DW_TAG_typedef")}
         for c in die.children:
             line = c.get("DW_AT_decl_line", 0) or 0
             start, nitems = len(deps), len(items)
@@ -421,8 +422,10 @@ class Extractor:
                 m["line"] = line
                 items.append(m)
             elif c.tag in RECORD_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_typedef"}:
-                if c.get("DW_AT_name") is None and c.tag != "DW_TAG_typedef":
-                    # anonymous nested types used by a member are emitted inline with that member
+                if c.get("DW_AT_name") is None and c.tag != "DW_TAG_typedef" and \
+                        (c.tag != "DW_TAG_enumeration_type" or c.off in member_types or not c.children):
+                    # anonymous nested types used by a member are emitted inline with that member (or as the
+                    # typedef's); an anonymous enum nothing uses (enum { DOOR_TIME_... };) is a nested type
                     continue
                 if c.get("DW_AT_declaration"):
                     items.append({"what": "fwd", "name": c.get("DW_AT_name"), "kw": KEYWORD.get(c.tag),
@@ -582,6 +585,8 @@ class Extractor:
         if kind_ != "project":
             return None
         qn = ctx.qualname(die)
+        if die.tag == "DW_TAG_enumeration_type" and die.get("DW_AT_name") is None:
+            qn += anonymous_enum_tag(self.enum_values(die))  # enum { A, B }; keyed by its enumerators
         d = {"qualname": qn, "name": die.get("DW_AT_name"), "file": file, "line": line, "deps": [],
              "scope": self.scope_of(die)}
         if die.tag == "DW_TAG_typedef":
@@ -612,6 +617,8 @@ class Extractor:
             d["kind"] = "enum"
             d["enum"] = self.enum_values(die)
             d["size"] = die.get("DW_AT_byte_size")
+            if d["name"] is None:
+                d["origin"] = f"{file}:{line}"
             ut = ctx.ref(die)
             d["underlying"] = ctx.decl(ut) if ut is not None and die.get("DW_AT_enum_class") else None
         else:
@@ -715,8 +722,11 @@ class Extractor:
                     continue  # typedefs the compiler predefines (__builtin_va_list)
                 if c.get("DW_AT_declaration") and c.get("DW_AT_name") and tag in RECORD_TAGS:
                     self.declared.setdefault(self.ctx.qualname(c), KEYWORD[tag])
-                if c.get("DW_AT_declaration") or c.get("DW_AT_name") is None:
+                if c.get("DW_AT_declaration"):
                     continue
+                if c.get("DW_AT_name") is None and (tag != "DW_TAG_enumeration_type" or not c.children
+                                                    or c.off in self.ctx.typedef_names):
+                    continue  # anonymous: emitted with its typedef or the member using it; anonymous enums stay
                 self.system_type(c)
                 self.add(self.type_decl(c))
                 if tag in RECORD_TAGS:
@@ -1208,6 +1218,42 @@ def hoist_nested(items):
     return items
 
 
+def drop_shadowed_enums(decls):
+    """The decls without the anonymous enums that are another enum's copy: a CU that only uses the enumerators of
+    typedef enum { ... } Name, or of a member's enum { ... } m_x, has the enum without the typedef or the member."""
+    named = set()
+
+    def collect(d):
+        if d["kind"] == "enum" and d["name"]:
+            named.add(tuple(n for n, _ in d["enum"]))
+        if d.get("inline", {}).get("kw") == "enum":
+            named.add(tuple(n for n, _ in d["inline"]["enum"]))
+        for i in d.get("items", ()):
+            if i.get("inline", {}).get("kw") == "enum":
+                named.add(tuple(n for n, _ in i["inline"]["enum"]))
+            if i["what"] == "nested":
+                collect(i["decl"])
+
+    def shadowed(d):
+        return d["kind"] == "enum" and not d["name"] and tuple(n for n, _ in d["enum"]) in named
+
+    def prune(d):
+        if d.get("items") and any(i["what"] == "nested" and shadowed(i["decl"]) for i in d["items"]):
+            d = dict(d, items=[i for i in d["items"] if not (i["what"] == "nested" and shadowed(i["decl"]))])
+        if d.get("items"):
+            d["items"] = [dict(i, decl=prune(i["decl"])) if i["what"] == "nested" else i for i in d["items"]]
+        return d
+
+    for d in decls.values():
+        collect(d)
+    return {k: prune(d) for k, d in decls.items() if not shadowed(d)}
+
+
+def anonymous_enum_tag(values):
+    """Qualified-name stand-in for an anonymous enum, unique by its first enumerator."""
+    return f"(anonymous enum {values[0][0] if values else ''})"
+
+
 def is_identifier(name):
     return isinstance(name, str) and (re.fullmatch(r"[A-Za-z_]\w*", name) is not None or name.startswith("operator"))
 
@@ -1263,7 +1309,7 @@ def split_template_args(q):
 
 class Emitter:
     def __init__(self, model):
-        self.decls = model["decls"]
+        self.decls = drop_shadowed_enums(model["decls"])
         self.system_types = model["system_types"]
         self.param_names = model["param_names"]
         self.declared = model["declared"]
@@ -1272,7 +1318,12 @@ class Emitter:
         # The original paths are Windows paths, so case variants are the same file: use the most common spelling
         spellings = collections.defaultdict(collections.Counter)
         for d in self.decls.values():
-            spellings[d["file"].lower()][d["file"]] += 1
+            if not d.get("origin"):
+                spellings[d["file"].lower()][d["file"]] += 1
+        voted = set(spellings)
+        for d in self.decls.values():  # anonymous enums only vote for files nothing else is in (keeps names stable)
+            if d.get("origin") and d["file"].lower() not in voted:
+                spellings[d["file"].lower()][d["file"]] += 1
         canonical = {low: c.most_common(1)[0][0] for low, c in spellings.items()}
         for d in self.decls.values():
             d["file"] = canonical[d["file"].lower()]
@@ -1459,6 +1510,8 @@ class Emitter:
             s = self.emit_record(d, indent)
         elif k == "enum":
             s = self.emit_enum(d["name"], d["enum"], d.get("underlying"), indent) + ";"
+            if d.get("origin"):  # enum { ... }; with no name: say where it comes from
+                s = f"{indent}// anonymous enum, {d['origin']}\n{s}"
         elif k == "typedef":
             if "inline" in d:
                 s = indent + "typedef " + self.emit_body(d["inline"], None, indent) + " " + d["name"] + ";"

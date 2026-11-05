@@ -38,6 +38,13 @@ methods interleaved by line), access, `virtual` with the vtable slot as a commen
 bitfields, and member offsets as comments. Parameter names come from the function definitions where any compile unit
 has one. Free functions in C++ units without a mangled name are `extern "C"`.
 
+Anonymous enums (`enum { NO_ERR_SUCCESS, ... };`, `CVehicleAnimGroup`'s `DOOR_TIME_*`) are emitted too, at namespace
+scope or nested in their class (public, like every nested type), under a `// anonymous enum, <file>:<line>` comment
+with their `DW_AT_decl_file` and line. The ones that are a copy of another enum are left out: a compile unit that uses
+only the enumerators of `typedef enum { ... } Name` or of a member's `enum { ... } m_x` has the enum without the
+typedef or the member, so an anonymous enum with the same enumerators as a named, typedef'd or member enum is dropped.
+Anonymous enums local to a function aren't emitted (nor are named ones).
+
 Includes are derived from use: a type used by value (member, base, typedef target) includes its header; one used only
 through a pointer or reference gets a forward declaration, except nested types, which can't be forward-declared.
 
