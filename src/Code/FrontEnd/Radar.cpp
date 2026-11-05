@@ -1,6 +1,5 @@
-// Unconfirmed: the colour values (8 for coord blips, 1 for entity blips, the HUD colours 14 and 0 for friend and
-// enemy coord blips), the sprite ids (4 north, 41 waypoint, 56 runway light, 57 runway, the contact sprites in
-// DrawBlips), the camera mode 1 and the model ids (539, 553) are literals, since the DWARF has no enum for them.
+// The blip colour indices (8 for coord blips, 1 for entity blips; GetRadarTraceColour) and the model ids (539, 553)
+// are literals, since the DWARF has no enum for them.
 // DrawCoordBlip passes false as GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0
 // there, so it can't read bFriendly). Three shapes rest on indirect evidence: the empty cases in Draw3dMarkers, the
 // toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their comments).
@@ -52,7 +51,7 @@ CSprite2d circleTex;
 Int16 CRadar::MapLegendList[250];
 UInt16 CRadar::MapLegendCounter;
 CRGBA CRadar::ArrowBlipColour[6];
-sRadarTrace CRadar::ms_RadarTrace[250];
+sRadarTrace CRadar::ms_RadarTrace[MAX_RADAR_TRACES];
 CVector2D CRadar::vec2DRadarOrigin;
 float CRadar::m_radarRange;
 CRect CRadar::m_radarRect;
@@ -146,7 +145,7 @@ void CRadar::Initialise()
 
     airstrip_blip = 0;
     airstrip_location = 0;
-    for (i = 0; i < 250; i++)
+    for (i = 0; i < MAX_RADAR_TRACES; i++)
     {
         ClearActualBlip(i);
         ms_RadarTrace[i].ReferenceIndex = 1;
@@ -340,7 +339,7 @@ void CRadar::DrawBlips(float circleSize)
     {
         for (uint8 c = 1; c < 4; c++)
         {
-            for (nTrace = 0; nTrace < 250; nTrace++)
+            for (nTrace = 0; nTrace < MAX_RADAR_TRACES; nTrace++)
             {
                 if (ms_RadarTrace[nTrace].bTrackingBlip)
                 {
@@ -405,7 +404,7 @@ void CRadar::DrawBlips(float circleSize)
             }
         }
 
-        for (nTrace = 0; nTrace < 250; nTrace++)
+        for (nTrace = 0; nTrace < MAX_RADAR_TRACES; nTrace++)
         {
             if (ms_RadarTrace[nTrace].bTrackingBlip)
             {
@@ -481,8 +480,9 @@ void CRadar::DrawCoordBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetAl
     if (p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_NORMAL)
         BlipColour = GetRadarTraceColour(p_RadarTrace->nColour, p_RadarTrace->bBright, false);
     else  // the original's line table puts this select at its line 931, column 2 (ours: the condition's column)
-        BlipColour =
-            HudColour.GetIntColour(p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_FRIEND ? 14 : 0);
+        BlipColour = HudColour.GetIntColour(p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_FRIEND
+                                                ? HUD_COLOUR_DARKBLUE_RADAR
+                                                : HUD_COLOUR_RED);
 
     if (p_RadarTrace->nBlipDisplayFlag == BLIPDISPLAY_BOTH || p_RadarTrace->nBlipDisplayFlag == BLIPDISPLAY_MARKERONLY)
     {
@@ -865,6 +865,8 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
     }
 }
 
+// The map legend's entries: a sprite id, or for an arrow blip (BlipIndex its trace) a negative code: -1 a coordinate,
+// -2 an object, -3 a friendly and -4 an enemy car or character, -5 any other, its colour kept in ArrowBlipColour
 void CRadar::AddBlipToLegendList(bool8 ArrowBlip, int32 BlipIndex)
 {
     if (gMobileMenu.DisplayingMap)
@@ -947,6 +949,8 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position, Int32 legend_list_nu
                 WhichToDisplay++;
         }
 
+        // An arrow blip's icon cycles through its three shapes every 0.6 seconds: above the player (a triangle up),
+        // below (down) and level (a square)
         x_position = x_position + (RsGlobal.screenWidth / 640.0f) * 8.0f;
         y_position = y_position + (RsGlobal.screenHeight / 448.0f) * 8.0f;
 
@@ -1034,7 +1038,7 @@ void CRadar::Draw3dMarkers()
     CEntity *pEntity;
     int32 ActualPickupIndex;
 
-    for (int32 nTrace = 0; nTrace < 250; nTrace++)
+    for (int32 nTrace = 0; nTrace < MAX_RADAR_TRACES; nTrace++)
     {
         if (ms_RadarTrace[nTrace].bTrackingBlip)
         {
@@ -1053,9 +1057,9 @@ void CRadar::Draw3dMarkers()
                              (!ms_RadarTrace[nTrace].pEntryExit && FindPlayerPed(-1)->GetAreaCode() == AREA_MAIN_MAP)))
                         {
                             C3dMarkers::PlaceMarkerSet(
-                                (u_native)nTrace | ((u_native)ms_RadarTrace[nTrace].ReferenceIndex << 16), 1,
-                                ms_RadarTrace[nTrace].position, 2.0f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                                COLMISSIONMARKER.blue, 228, 2048, 0.2f, 0);
+                                (u_native)nTrace | ((u_native)ms_RadarTrace[nTrace].ReferenceIndex << 16),
+                                MARKER3D_CYLINDER2, ms_RadarTrace[nTrace].position, 2.0f, COLMISSIONMARKER.red,
+                                COLMISSIONMARKER.green, COLMISSIONMARKER.blue, 228, 2048, 0.2f, 0);
                         }
                     }
                 }
@@ -1289,9 +1293,10 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColou
                            Char *pScriptName)
 {
     UInt32 Index = 0;
-    while (ms_RadarTrace[Index].bTrackingBlip && Index < 250)
+    // original bug (SetEntityBlip too): when every trace is in use, reads one past the last before testing the index
+    while (ms_RadarTrace[Index].bTrackingBlip && Index < MAX_RADAR_TRACES)
         Index++;
-    if (Index < 250)
+    if (Index < MAX_RADAR_TRACES)
     {
         ms_RadarTrace[Index].BlipType = BlpType;
         ms_RadarTrace[Index].nColour = 8;
@@ -1332,9 +1337,9 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
                             Char *pScriptName)
 {
     UInt32 Index = 0;
-    while (ms_RadarTrace[Index].bTrackingBlip && Index < 250)
+    while (ms_RadarTrace[Index].bTrackingBlip && Index < MAX_RADAR_TRACES)
         Index++;
-    if (Index < 250)
+    if (Index < MAX_RADAR_TRACES)
     {
         ms_RadarTrace[Index].BlipType = BlpType;
         // the colour argument is ignored: cars and peds get colour 7, everything else 1
@@ -1359,7 +1364,7 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
 
 void CRadar::ClearActualBlip(int32 ActualIndex)
 {
-    if (ActualIndex >= 0 && ActualIndex < 250)
+    if (ActualIndex >= 0 && ActualIndex < MAX_RADAR_TRACES)
     {
         // unconfirmed: the original object has SetRadarMarkerState (empty) right after SetEntityBlip, so a function
         // defined between SetEntityBlip and ClearBlipForEntity calls it first: this one or SetEntityBlip
@@ -1382,7 +1387,7 @@ void CRadar::ClearActualBlip(int32 ActualIndex)
 
 void CRadar::ClearBlipForEntity(eBlipType BlpType, Int32 IndexInPool)
 {
-    for (UInt32 ActualIndex = 0; ActualIndex < 250; ActualIndex++)
+    for (UInt32 ActualIndex = 0; ActualIndex < MAX_RADAR_TRACES; ActualIndex++)
     {
         if (ms_RadarTrace[ActualIndex].BlipType == BlpType && ms_RadarTrace[ActualIndex].PoolIndex == IndexInPool)
             ClearActualBlip(ActualIndex);
@@ -1665,31 +1670,33 @@ void CRadar::ShowRadarMarker(CVector vecTargetPos, UInt32 nColour, float fScale)
                                    nColour);
 }
 
+// A blip's colour: indices 0-8 pick a HUD colour (the dim one unless bBrightness, 7 red or blue by bFriend); any
+// other value already is an RGBA colour
 UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness, bool8 bFriend)
 {
     switch (nColourIndex)
     {
     case 0:
-        return HudColour.GetIntColour(!bBrightness ? 10 : 0);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKRED : HUD_COLOUR_RED);
     case 1:
-        return HudColour.GetIntColour(!bBrightness ? 11 : 1);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKGREEN : HUD_COLOUR_GREEN);
     case 2:
-        return HudColour.GetIntColour(!bBrightness ? 14 : 3);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKBLUE_RADAR : HUD_COLOUR_LIGHTBLUE);
     case 3:
-        return HudColour.GetIntColour(!bBrightness ? 9 : 5);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_GREY : HUD_COLOUR_WHITE);
     case 4:
-        return HudColour.GetIntColour(!bBrightness ? 7 : 12);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_YELLOW : HUD_COLOUR_LIGHTYELLOW);
     case 5:
-        return HudColour.GetIntColour(!bBrightness ? 10 : 0);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKRED : HUD_COLOUR_RED);
     case 6:
-        return HudColour.GetIntColour(!bBrightness ? 14 : 3);
+        return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKBLUE_RADAR : HUD_COLOUR_LIGHTBLUE);
     case 7:
         if (!bFriend)
-            return HudColour.GetIntColour(0);
+            return HudColour.GetIntColour(HUD_COLOUR_RED);
         else
-            return HudColour.GetIntColour(14);
+            return HudColour.GetIntColour(HUD_COLOUR_DARKBLUE_RADAR);
     case 8:
-        return HudColour.GetIntColour(12);
+        return HudColour.GetIntColour(HUD_COLOUR_LIGHTYELLOW);
     default:
         return nColourIndex;
     }
@@ -1807,7 +1814,7 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos)
                                 CRGBA(255, 255, 255, 255));
     }
 
-    MapLegendList[MapLegendCounter] = 3;
+    MapLegendList[MapLegendCounter] = RADAR_SPRITE_MAP_HERE;
     MapLegendCounter++;
 }
 
@@ -2219,7 +2226,7 @@ void CRadar::DrawRadarGangOverlay(bool bFullMap)
         UInt16 ZoneInfoI = CTheZones::NavigationZoneArray[C].ZoneInfoIndex;
         if (ZoneInfoI)
         {
-            if (CTheZones::ZoneInfoArray[ZoneInfoI].RadarMode &&
+            if (CTheZones::ZoneInfoArray[ZoneInfoI].RadarMode != RADARMODE_OFF &&
                 CGangWars::CanPlayerStartAGangWarHere(&CTheZones::ZoneInfoArray[ZoneInfoI]))
             {
                 rect.left = CTheZones::NavigationZoneArray[C].x1;

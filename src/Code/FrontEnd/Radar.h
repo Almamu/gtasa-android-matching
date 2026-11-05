@@ -80,6 +80,8 @@ enum
     MAX_RADAR_SPRITE_BLIPS,
 };
 
+#define MAX_RADAR_TRACES 250  // CRadar::ms_RadarTrace's size; name ours, not the original's (unconfirmed)
+
 // ShowRadarTraceWithHeight's blip shapes: where the blip is against the player
 enum
 {
@@ -162,7 +164,7 @@ public:
     static Int16 MapLegendList[250];
     static UInt16 MapLegendCounter;
     static CRGBA ArrowBlipColour[6];
-    static sRadarTrace ms_RadarTrace[250];
+    static sRadarTrace ms_RadarTrace[MAX_RADAR_TRACES];
     static float m_radarRange;
     static CRect m_radarRect;
 

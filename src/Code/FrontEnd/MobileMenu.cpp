@@ -231,6 +231,8 @@ void AddAmazonFiles(bool loadTexdb)
 unsigned int sizeDownloadedMB;
 int CurrentDownloadingError;
 
+// Follows the current file's download (the app's GetDownloadState: 1 in progress, 2 finished, anything else failed,
+// kept as error 4 or else 3), updating the menu's progress every 5 seconds
 unsigned int DownloadThread(void *data)
 {
     int sizeleft;
@@ -273,6 +275,7 @@ unsigned int DownloadThread(void *data)
     return 1;
 }
 
+// Asks the app to download the file and waits (spinning) for the download to start before following it in a thread
 void StartDownload(int index)
 {
     char arg[128];
@@ -291,6 +294,7 @@ void StartDownload(int index)
     }
 }
 
+// Downloads the missing data files one at a time; true while there is still something to download (or an error)
 bool ProcessDataDownload()
 {
     if (CurrentDownloadingError)
@@ -2255,7 +2259,7 @@ public:
     ControlsScreen()
         : CharSelectScreen("FEC_RED", true)
     {
-        if (CHID::GetInputType() == 2)
+        if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
             AddItem(new ActionSelection("FEC_KEY", OnKeyboardControls, 0));
         else
             AddItem(new ActionSelection("FEC_ADJ", DoAdjustableHUD, 0));
@@ -2263,17 +2267,17 @@ public:
         AddItem(new SettingSelection(MS_SteerType));
         AddItem(new SettingSelection(MS_Accelerometer));
         AddItem(new SettingSelection(MS_InvertLook));
-        if (CHID::GetInputType() == 1)
+        if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
             AddItem(new SettingSelection(MS_JoypadLookX));
             AddItem(new SettingSelection(MS_JoypadLookY));
         }
-        else if (CHID::GetInputType() == 2)
+        else if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
         {
             AddItem(new SettingSelection(MS_MouseSensitivityX));
             AddItem(new SettingSelection(MS_MouseSensitivityY));
         }
-        else if (CHID::GetInputType() == 0)
+        else if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH)
         {
             AddItem(new SettingSelection(MS_BikeControl));
             AddItem(new SettingSelection(MS_SteerAnalogScale));
@@ -2419,7 +2423,7 @@ public:
 
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
-            if (gMobileMenu.pointerState[lastDevice] != 0)
+            if (gMobileMenu.pointerState[lastDevice] != OSPS_ButtonReleased)
             {
                 SettingSelection::HandleInput(fromScreen, deltaTime);
                 return;
@@ -2629,7 +2633,7 @@ public:
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
             if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == 0)
+                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (!IsCloudSlot(slotNum) || IsSCCloudAvailable())
                 {
@@ -2697,7 +2701,7 @@ public:
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
             if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == 0)
+                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
@@ -2743,7 +2747,7 @@ public:
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
             if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == 0)
+                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
@@ -2830,7 +2834,7 @@ public:
             fBriefDisplay -= deltaTime * 1.5f * 70.0f;
         else if (UpHeld() || ScrollUpHeld())
             fBriefDisplay += deltaTime * 1.5f * 70.0f;
-        else if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == 3 &&
+        else if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == OSPS_ButtonDown &&
                  gMobileMenu.pointerCoords[lastDevice].x > 200.0f)
             fBriefDisplay += gMobileMenu.pointerCoords[lastDevice].y - lastCoords.y;
         else
@@ -2936,7 +2940,7 @@ public:
             scrollPos += deltaTime * 150.0f;
         else if (CHID::IsPressedNegative(HID_MAPPING_LOOK_Y))
             scrollPos += deltaTime * -150.0f;
-        else if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == 3 &&
+        else if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == OSPS_ButtonDown &&
                  gMobileMenu.pointerCoords[lastDevice].x > 200.0f)
         {
             scrollPos = CMaths::Max(scrollPos, -30.0f);
@@ -3431,7 +3435,7 @@ public:
         }
 
         if (!Menu_IsPlayingGame(true) && gMobileMenu.IsMainMenuScreen() && CHID::Implements(HID_MAPPING_MENU_ACCEPT) &&
-            CHID::GetInputType() == 1)
+            CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
             float virtualX =
                 ScreenToMenu(CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
@@ -3556,15 +3560,15 @@ public:
 
             if (Menu_IsPlayingGame(true) && !gMobileMenu.InitializedForSignOut)
             {
-                if (CHID::GetInputType() == 0)
+                if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH)
                     DrawText("MOB_VWM", TA_Center, 2, CRGBA(224, 224, 224, 255), true,
                              CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(640.0f, 21.0f),
                              false);
-                else if (CHID::GetInputType() == 2)
+                else if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
                     DrawText("MOB_VW2", TA_Center, 2, CRGBA(224, 224, 224, 255), true,
                              CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(640.0f, 21.0f),
                              false);
-                else if (CHID::GetInputType() == 1)
+                else if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
                 {
                     float virtualX = ScreenToMenu(CVector2D(MAX(RsGlobal.screenWidth * 0.0f, 20.0f), 0.0f)).x;
                     float atY = MIN(GetTitleSafeFontTop(), 438.0f);
@@ -3809,9 +3813,7 @@ void MobileMenu::Initialize()
         bgStartCoords = bgCurCoords = GetRandomBGCoords();
         bgTargetCoords = GetRandomBGCoords();
     } while ((bgStartCoords - bgTargetCoords).Magnitude() < 0.35f);
-    CVector2D dir = bgTargetCoords - bgCurCoords;
-    dir *= 1.0f / dir.Magnitude();
-    bgCurCoords += dir * 0.15f;
+    bgCurCoords += (bgTargetCoords - bgCurCoords).Normal() * 0.15f;
 }
 
 MobileMenu::MobileMenu()
@@ -3896,7 +3898,8 @@ void MobileMenu::Render()
         ul.y = CAdjustableHUD::GetTopAreaHeight();
         lr.y = RsGlobal.screenHeight - RsGlobal.screenHeight * 0.067f;
 
-        RwTexture *backTex = CAdjustableHUD::GetInstance()->GetMode() == 1 ? controlsBack : controlsBack2;
+        RwTexture *backTex =
+            CAdjustableHUD::GetInstance()->GetMode() == ADJUSTMENT_MODE_ON_FOOT ? controlsBack : controlsBack2;
 
         DrawSprite(backTex, CRGBA(128, 128, 128, 255), CVector2D(ul.x, 0.0f), CVector2D(lr.x, ul.y),
                    CVector2D(0.0f, 0.0f), CVector2D(1.0f, 0.235f));
@@ -3975,6 +3978,8 @@ void MobileMenu::Update()
     lastTime = curTime;
     float deltaTime = elapsed;
 
+    // The background pans slowly between two random spots of its texture at least 0.35 apart (Render dims it near
+    // either end), then picks a new pair
     bgUVSize = CalcBGUVSize();
     ClampBGCoords(bgCurCoords);
     ClampBGCoords(bgTargetCoords);
@@ -4203,7 +4208,7 @@ void MobileMenu::InitForSignedOut()
 void MobileMenu::InitForPause()
 {
     InitializedForSignOut = false;
-    AudioEngine.ReportFrontendAudioEvent(0, 0.0f, 1.0f);
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_START, 0.0f, 1.0f);
     AudioEngine.Service();
     Menu_SwitchOnFromGame();
     Menu_MapInitPause();
