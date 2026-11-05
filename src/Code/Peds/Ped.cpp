@@ -88,19 +88,6 @@
 
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
-// unconfirmed: none of these names is in the DWARF; the values are the ones the original uses (as in PedIK.cpp)
-enum
-{
-    BONE_R_HAND = 24,
-    BONE_L_FOOT = 43,
-    BONE_R_FOOT = 53,
-};
-
-enum
-{
-    PEDIK_SLOPE_PITCH = 8,
-};
-
 int32 CPed::nCloseBlockedLosWaitTime = 1500;
 int32 CPed::nFarBlockedLosWaitTime = 3000;
 uint16 CPed::m_sGunFlashBlendStart = 10000;
@@ -1682,7 +1669,7 @@ void CPed::ProcessControl()
                 if (pWeapon->m_pWeaponFxSys == NULL)
                 {
                     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
-                    int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONE_R_HAND);
+                    int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
                     RwMatrix *pPedHandMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
 
                     CVector offsetPos(0.0f, 0.0f, 0.0f);
@@ -2413,9 +2400,9 @@ void CPed::DoFootLanded(bool left, bool8 doWobble)
     CVector vec;
 
     if (left)
-        GetBonePosition((RwV3d &)vec, BONE_L_FOOT, false);
+        GetBonePosition((RwV3d &)vec, BONETAG_L_FOOT, false);
     else
-        GetBonePosition((RwV3d &)vec, BONE_R_FOOT, false);
+        GetBonePosition((RwV3d &)vec, BONETAG_R_FOOT, false);
 
     {
         const CVector vecFwd = GetMatrix().GetForward();
@@ -2864,7 +2851,7 @@ void CPed::AddWeaponModel(int32 weaponId)
             if (pWeapon->m_pWeaponFxSys == NULL)
             {
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
-                int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONE_R_HAND);
+                int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
                 RwMatrix *pPedHandMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
 
                 CVector offsetPos(0.0f, 0.0f, 0.0f);

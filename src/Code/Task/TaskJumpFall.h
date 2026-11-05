@@ -793,6 +793,15 @@ class CTaskComplexJump : public CTaskComplex
     int32 m_nForceClimb;
     bool m_bUsePlayerLaunchForce;
 public:
+    // m_nForceClimb's values (the DWARF's anonymous enum, TaskJumpFall.h:597): no climbing, climb if an edge is found,
+    // always try to climb
+    enum
+    {
+        CLIMB_DISABLE = -1,
+        CLIMB_OK,
+        CLIMB_FORCE,
+    };
+
     CTaskComplexJump(int32);
     virtual ~CTaskComplexJump();  // vtable 0
     virtual CTask *Clone() const

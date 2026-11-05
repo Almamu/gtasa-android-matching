@@ -55,6 +55,16 @@
 #include <float.h>
 #include "../Control/carai.h"
 
+// how the camera turns while the player gets in (m_nCamMovementChoice): slowly, to the front (braking), behind
+// (accelerating), or not at all (aiming); MOVEMENT_RATES and MOVEMENT_CAPS hold the first three's rates
+enum eMovementChoices
+{
+    GETIN_ROT_SLOW,
+    GETIN_ROT_INFRONT,
+    GETIN_ROT_BEHIND,
+    GETIN_ROT_STILL,
+};
+
 CTaskComplexEnterCar::CTaskComplexEnterCar(CVehicle *pTargetVehicle, const bool bAsDriver,
                                            const bool bQuitAfterOpeningDoor, const bool bQuitAfterDraggingPedOut,
                                            const bool bCarryOnAfterFallingOff)
@@ -69,7 +79,7 @@ CTaskComplexEnterCar::CTaskComplexEnterCar(CVehicle *pTargetVehicle, const bool 
       m_iDraggedPedDownTime(0),
       m_iMoveState(PEDMOVE_RUN),
       m_nNumGettingInSet(0),
-      m_nCamMovementChoice(0),
+      m_nCamMovementChoice(GETIN_ROT_SLOW),
       m_pTaskUtilityLineUpPedWithCar(NULL),
       m_bIsAborting(false),
       m_pDraggedPed(NULL),
@@ -130,13 +140,13 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
     {
         if (CMaths::Abs(pPad->AimWeaponLeftRight(pPed, NULL)) > 20.0f ||
             CMaths::Abs(pPad->AimWeaponUpDown(pPed, NULL)) > 20.0f)
-            m_nCamMovementChoice = 3;
+            m_nCamMovementChoice = GETIN_ROT_STILL;
         else if (pPad->GetAccelerate())
-            m_nCamMovementChoice = 2;
+            m_nCamMovementChoice = GETIN_ROT_BEHIND;
         else if (pPad->GetBrake())
-            m_nCamMovementChoice = 1;
+            m_nCamMovementChoice = GETIN_ROT_INFRONT;
 
-        if (m_nCamMovementChoice != 3)
+        if (m_nCamMovementChoice != GETIN_ROT_STILL)
         {
             float fTargetBeta = m_pTargetVehicle->GetHeading() - HALFPI;
             float fSideOffset = DotProduct(pPed->GetPosition() - m_pTargetVehicle->GetPosition(),
@@ -151,7 +161,7 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
                     fExtraBeta = MOVEMENT_EXTRA_BETA_BIGVEH;
             }
 
-            if (m_nCamMovementChoice == 1)
+            if (m_nCamMovementChoice == GETIN_ROT_INFRONT)
             {
                 fTargetBeta += PI;
                 fTargetBeta += fExtraBeta;
@@ -167,7 +177,7 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
             fTargetBeta -= fBeta;
             if (fSideOffset > 0.0f)
             {
-                if (m_nCamMovementChoice == 1)
+                if (m_nCamMovementChoice == GETIN_ROT_INFRONT)
                 {
                     if (fTargetBeta <= -HALFPI)
                         fTargetBeta = -fTargetBeta;
@@ -177,7 +187,7 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
             }
             else
             {
-                if (m_nCamMovementChoice == 1)
+                if (m_nCamMovementChoice == GETIN_ROT_INFRONT)
                 {
                     if (fTargetBeta >= HALFPI)
                         fTargetBeta = -fTargetBeta;
@@ -414,8 +424,8 @@ CTask *CTaskComplexEnterCar::CreateSubTask(const int iSubTaskType, CPed *pPed)
             if (!m_pTargetVehicle->IsDoorMissing(m_iTargetDoor))
             {
                 if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-                    (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                     ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2))
+                    (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
+                     ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_BASHED))
                 {
                     const uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
                     ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus);
@@ -679,8 +689,10 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed)
                     {
                         if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                         {
-                            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
+                            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) ==
+                                    DT_DOOR_INTACT ||
+                                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) ==
+                                    DT_DOOR_BASHED)
                             {
                                 const uint32 nStatus =
                                     ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
@@ -737,8 +749,8 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed)
                 if (Pads[0].GetAccelerate() >= 255 || Pads[0].GetBrake() >= 255)
                 {
                     bSwingDoor = true;
-                    if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                        ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
+                    if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
+                        ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_BASHED)
                     {
                         if (CCarEnterExit::CarHasDoorToClose(*m_pTargetVehicle, m_iTargetDoor) == true)
                         {
@@ -1872,7 +1884,7 @@ CTask *CTaskComplexStealCar::CreateNextSubTask(CPed *pPed)
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE:
         if (pPed->m_nPedFlags.bInVehicle)
         {
-            pPed->m_pMyVehicle->AutoPilot.Mission = 1;
+            pPed->m_pMyVehicle->AutoPilot.Mission = MISSION_CRUISE;
             pPed->m_pMyVehicle->AutoPilot.CruiseSpeed = 10;
         }
         break;
@@ -2083,16 +2095,18 @@ CTask *CTaskComplexLeaveCar::CreateSubTask(const int iSubTaskType, CPed *pPed)
         break;
     case CTaskTypes::TASK_SIMPLE_CAR_WAIT_TO_SLOW_DOWN:
         if (m_bDie)
-            pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, 2);
+            pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, CTaskSimpleCarWaitToSlowDown::DONT_WAIT);
         else if (m_bSensibleLeaveCar)
         {
             if (pPed->IsPlayer())
-                pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, 0);
+                pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle,
+                                                            CTaskSimpleCarWaitToSlowDown::SLOW_ENOUGH_TO_STEP_OR_JUMP);
             else
-                pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, 1);
+                pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle,
+                                                            CTaskSimpleCarWaitToSlowDown::SLOW_ENOUGH_TO_STEP);
         }
         else
-            pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, 2);
+            pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, CTaskSimpleCarWaitToSlowDown::DONT_WAIT);
         break;
     case CTaskTypes::TASK_FINISHED:
         pSubTask = NULL;
@@ -2246,8 +2260,8 @@ CTask *CTaskComplexLeaveCar::CreateNextSubTask(CPed *pPed)
         if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
             CCarEnterExit::CarHasDoorToClose(*m_pTargetVehicle, m_iTargetDoor) == true)
         {
-            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
+            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
+                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_BASHED)
             {
                 const uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
                 ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus);
@@ -2347,7 +2361,7 @@ void CTaskComplexLeaveCar::PrepareVehicleForPedExit(CPed *pPed)
         m_bSensibleLeaveCar)
     {
         m_pTargetVehicle->AutoPilot.CruiseSpeed = 0;
-        m_pTargetVehicle->AutoPilot.Mission = 0;
+        m_pTargetVehicle->AutoPilot.Mission = MISSION_NONE;
     }
     if (pPed->IsPlayer() == true && m_pTargetVehicle->pDriver == pPed)
         m_pTargetVehicle->SetStatus(9);  // no name for status 9 in Entity.h
@@ -2732,15 +2746,18 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
 {
     if (m_pTargetVehicle)
     {
-        if (m_pTargetVehicle->AutoPilot.Mission == 2 || m_pTargetVehicle->AutoPilot.Mission == 3 ||
-            m_pTargetVehicle->AutoPilot.Mission == 4 || m_pTargetVehicle->AutoPilot.Mission == 5 ||
-            m_pTargetVehicle->AutoPilot.Mission == 6)
+        if (m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_FARAWAY ||
+            m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE ||
+            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_FARAWAY ||
+            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_CLOSE ||
+            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_HANDBRAKESTOP)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
                 g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
                                     false);
         }
-        else if (m_pTargetVehicle->AutoPilot.Mission == 15 || m_pTargetVehicle->AutoPilot.Mission == 16)
+        else if (m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMCAR_FARAWAY ||
+                 m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMCAR_CLOSE)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
             {
@@ -2867,7 +2884,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             }
         }
         else if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-                 ((CAutomobile *)pPed->m_pMyVehicle)->Damage.GetDoorStatus(FRONT_LEFT_DOOR) == 1)
+                 ((CAutomobile *)pPed->m_pMyVehicle)->Damage.GetDoorStatus(FRONT_LEFT_DOOR) == DT_DOOR_SWINGING_FREE)
         {
             if (!pPed->m_pMyVehicle->IsDoorMissing(FRONT_LEFT_DOOR))
             {
@@ -3249,7 +3266,7 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed *pPed, bool8 active, float dist
                 if (m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
                 {
                     const int iTargetDoor = CCarEnterExit::ComputeTargetDoorToExit(*m_pTargetVehicle, *pPed);
-                    if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(iTargetDoor) != 0)
+                    if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(iTargetDoor) != DT_DOOR_INTACT)
                         canDoArmBop = false;
                     else if (CCarEnterExit::CarHasDoorToClose(*m_pTargetVehicle, iTargetDoor))
                         canDoArmBop = false;
@@ -3593,7 +3610,7 @@ void CTaskComplexCarDriveWander::SetUpCar() const
     {
         CCarCtrl::JoinCarWithRoadSystem(m_pVehicle);
         m_pVehicle->SetStatus(STATUS_PHYSICS);
-        m_pVehicle->AutoPilot.Mission = 1;
+        m_pVehicle->AutoPilot.Mission = MISSION_CRUISE;
         m_pVehicle->AutoPilot.CruiseSpeed = m_fCruiseSpeed;
         m_pVehicle->AutoPilot.ActualSpeed = m_pVehicle->AutoPilot.CruiseSpeed;
         m_pVehicle->AutoPilot.DrivingMode = m_iDrivingStyle;
@@ -3681,11 +3698,11 @@ CTask *CTaskComplexDriveToPoint::Drive(CPed *pPed)
     const float fDistance = vDiff.Magnitude();
     if (fDistance < m_fTargetRadius)
     {
-        m_pVehicle->AutoPilot.Mission = 0;
+        m_pVehicle->AutoPilot.Mission = MISSION_NONE;
         m_bAchievedTarget = true;
         return NULL;
     }
-    if (fDistance < ms_fSlowDownDistance && m_pVehicle->AutoPilot.Mission == 0)
+    if (fDistance < ms_fSlowDownDistance && m_pVehicle->AutoPilot.Mission == MISSION_NONE)
     {
         m_bAchievedTarget = true;
         return NULL;
@@ -4049,7 +4066,7 @@ bool CTaskSimpleCarSetTempAction::MakeAbortable(CPed *pPed, const int iPriority,
     const bool b = CTaskSimpleCarDrive::MakeAbortable(pPed, iPriority, pEvent);
     if (b == true && m_pTargetVehicle)
     {
-        m_pTargetVehicle->AutoPilot.TempAction = 0;
+        m_pTargetVehicle->AutoPilot.TempAction = TEMPACT_NONE;
         m_pTargetVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds();
     }
     return b;
@@ -4068,7 +4085,7 @@ bool CTaskSimpleCarSetTempAction::ProcessPed(CPed *pPed)
     {
         if (m_pTargetVehicle)
         {
-            m_pTargetVehicle->AutoPilot.TempAction = 0;
+            m_pTargetVehicle->AutoPilot.TempAction = TEMPACT_NONE;
             m_pTargetVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds();
             return true;
         }

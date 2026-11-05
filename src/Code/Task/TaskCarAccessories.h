@@ -369,6 +369,13 @@ class CTaskSimpleCarWaitToSlowDown : public CTaskSimple
     int m_iSlowType;
 public:
     CTaskSimpleCarWaitToSlowDown(CVehicle *pTargetVehicle, const int iSlowType);
+    // m_iSlowType's values (the DWARF's anonymous enum, TaskCarAccessories.h:513)
+    enum
+    {
+        SLOW_ENOUGH_TO_STEP_OR_JUMP,
+        SLOW_ENOUGH_TO_STEP,
+        DONT_WAIT,
+    };
     virtual ~CTaskSimpleCarWaitToSlowDown();  // vtable 0
     virtual CTask *Clone() const { return new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, m_iSlowType); }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_WAIT_TO_SLOW_DOWN; }  // vtable 5
