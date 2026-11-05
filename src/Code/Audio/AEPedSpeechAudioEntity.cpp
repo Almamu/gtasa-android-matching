@@ -58,13 +58,13 @@ Int16 CAEPedSpeechAudioEntity::s_nCJWellDressed;
 
 Int32 tempTimeOffset;
 
-const char *aAudioPedTypeNames[6] = {"PED_TYPE_GEN",  "PED_TYPE_EMG", "PED_TYPE_PLAYER",
-                                     "PED_TYPE_GANG", "PED_TYPE_GFD", "PED_TYPE_SPC"};
+const char *aAudioPedTypeNames[PED_TYPE_END] = {"PED_TYPE_GEN",  "PED_TYPE_EMG", "PED_TYPE_PLAYER",
+                                                "PED_TYPE_GANG", "PED_TYPE_GFD", "PED_TYPE_SPC"};
 
 CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity()
 {
     b_Initialised = false;
-    m_PedType = 0;
+    m_PedType = PED_TYPE_GEN;
     m_bPlayingSpeech = false;
     m_bSpeechDisabled = false;
     m_bSpeechDisabledForScriptSpeech = false;
@@ -149,7 +149,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
             return -1;
     }
 
-    if (m_PedType == 2)
+    if (m_PedType == PED_TYPE_PLAYER)
     {
         if (s_bAPlayerSpeaking && !m_bPlayingSpeech && m_pGameEntity == FindPlayerPed(0))
             return -1;
@@ -162,7 +162,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     if (RelativePosition.MagnitudeSqr() > 1600.0f)
         return -1;
 
-    if (m_PedType == 2)
+    if (m_PedType == PED_TYPE_PLAYER)
     {
         if (CTimer::GetTimeInMilliseconds() < GetNextPlayTime(GlobalSpeechContext))
             return -1;
@@ -195,13 +195,13 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
         }
     }
 
-    if (m_PedType == 2)
+    if (m_PedType == PED_TYPE_PLAYER)
         m_fEventVolume += 3.0f;
 
     m_PedSpeechSlotID = FreeSlot;
     m_bPlayingSpeech = true;
 
-    if (m_PedType == 2)
+    if (m_PedType == PED_TYPE_PLAYER)
         s_bAPlayerSpeaking = true;
 
     m_LastUsedGlobalSpeechContext = GlobalSpeechContext;
@@ -235,7 +235,7 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
         if (CStreaming::IsVeryBusy())
             return;
 
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
         {
             if (s_bAPlayerSpeaking && !m_bPlayingSpeech)
                 return;
@@ -263,13 +263,13 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
                 m_bFrontEnd = true;
         }
 
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             m_fEventVolume += 3.0f;
 
         m_PedSpeechSlotID = FreeSlot;
         m_bPlayingSpeech = true;
 
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             s_bAPlayerSpeaking = true;
 
         m_LastUsedGlobalSpeechContext = -1;
@@ -285,7 +285,7 @@ void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
     if (PlayTime == -1)
     {
         m_bPlayingSpeech = false;
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             s_bAPlayerSpeaking = false;
         s_PedSpeechSlots[m_PedSpeechSlotID].Initialise();
 
@@ -702,7 +702,7 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
 
 Int16 CAEPedSpeechAudioEntity::GetAudioPedType(char *pString)
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < PED_TYPE_END; i++)
     {
         if (!strcmp(pString, aAudioPedTypeNames[i]))
             return i;
@@ -715,35 +715,35 @@ Int16 CAEPedSpeechAudioEntity::GetVoice(char *pString, Int16 AudioPedType)
 {
     switch (AudioPedType)
     {
-    case 0:
+    case PED_TYPE_GEN:
         for (int i = 0; i < 209; i++)
         {
             if (!strcmp(pString, gGenSpeechVoiceLookup[i]))
                 return i;
         }
         break;
-    case 1:
+    case PED_TYPE_EMG:
         for (int i = 0; i < 46; i++)
         {
             if (!strcmp(pString, gEmgSpeechVoiceLookup[i]))
                 return i;
         }
         break;
-    case 2:
+    case PED_TYPE_PLAYER:
         for (int i = 0; i < 20; i++)
         {
             if (!strcmp(pString, gPlySpeechVoiceLookup[i]))
                 return i;
         }
         break;
-    case 3:
+    case PED_TYPE_GANG:
         for (int i = 0; i < 52; i++)
         {
             if (!strcmp(pString, gGngSpeechVoiceLookup[i]))
                 return i;
         }
         break;
-    case 4:
+    case PED_TYPE_GIRLFRIEND:
         for (int i = 0; i < 18; i++)
         {
             if (!strcmp(pString, gGfdSpeechVoiceLookup[i]))
@@ -810,11 +810,11 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
                 // Only voice 26 first gives the original's code (armv7 and arm64); the other two pairs' order can't
                 // be told apart (their compares are on line 0 in both).
                 else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                          pMember->m_PedSpeechAudioEntity.m_PedType == PED_TYPE_GANG) ||
                          (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                          pMember->m_PedSpeechAudioEntity.m_PedType == PED_TYPE_GANG) ||
                          (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
+                          pMember->m_PedSpeechAudioEntity.m_PedType == PED_TYPE_GANG))
                     bGangBanging = true;
             }
         }
@@ -1060,7 +1060,7 @@ void CAEPedSpeechAudioEntity::StopCurrentSpeech()
     }
 
     m_bPlayingSpeech = false;
-    if (m_PedType == 2)
+    if (m_PedType == PED_TYPE_PLAYER)
         s_bAPlayerSpeaking = false;
     m_PedSpeechSlotID = -1;
 }
@@ -1087,19 +1087,19 @@ Bool8 CAEPedSpeechAudioEntity::CanPedSayGlobalContext(Int16 GlobalContext)
 
     switch (m_PedType)
     {
-    case 0:
+    case PED_TYPE_GEN:
         if (gGenSpeechLookup[SpecificContext][m_VoiceID][0] == 255)
             return false;
         break;
-    case 1:
+    case PED_TYPE_EMG:
         if (gEmgSpeechLookup[SpecificContext][m_VoiceID][0] == -1)
             return false;
         break;
-    case 2:
+    case PED_TYPE_PLAYER:
         if (gPlySpeechLookup[SpecificContext][m_VoiceID][0] == -1)
             return false;
         break;
-    case 3:
+    case PED_TYPE_GANG:
         if (gGngSpeechLookup[SpecificContext][m_VoiceID][0] == -1)
             return false;
         break;
@@ -1171,10 +1171,10 @@ Bool8 CAEPedSpeechAudioEntity::GetVoiceAndTypeFromModel(Int32 iModel)
     CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
 
     m_PedType = pModelInfo->GetAudioPedType();
-    if (m_PedType < 0 || m_PedType > 5)
+    if (m_PedType < 0 || m_PedType > PED_TYPE_SPECIAL)
         return false;
 
-    if (m_PedType == 5)
+    if (m_PedType == PED_TYPE_SPECIAL)
         return GetVoiceAndTypeForSpecialPed(pModelInfo->GetHashKey());
 
     m_VoiceID = pModelInfo->GetNextVoice();
@@ -1215,7 +1215,7 @@ Bool8 CAEPedSpeechAudioEntity::GetSexFromModel(Int32 iModel)
 {
     CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
 
-    if (pModelInfo->GetAudioPedType() < 0 || pModelInfo->GetAudioPedType() > 5)
+    if (pModelInfo->GetAudioPedType() < 0 || pModelInfo->GetAudioPedType() > PED_TYPE_SPECIAL)
         return false;
 
     if (pModelInfo->GetAudioPedType() == 5)
@@ -1303,7 +1303,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
 
     if (IsGlobalContextPain(GlobalSpeechContext))
     {
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             PainVoice = 0;
         else
             PainVoice = !m_bFemale ? 2 : 1;
@@ -1318,7 +1318,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
     {
         switch (m_PedType)
         {
-        case 0:
+        case PED_TYPE_GEN:
             if (PedTypeSpecificSpeechContext > 103)
                 return -1;
             m_BankID = gGenSpeechVoiceToBankLookup[m_VoiceID];
@@ -1327,7 +1327,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
             if (FirstID == 255)
                 return -1;
             break;
-        case 1:
+        case PED_TYPE_EMG:
             if (PedTypeSpecificSpeechContext > 34)
                 return -1;
             m_BankID = gEmgSpeechVoiceToBankLookup[m_VoiceID];
@@ -1336,7 +1336,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
             if (FirstID == -1)
                 return -1;
             break;
-        case 2:
+        case PED_TYPE_PLAYER:
             if (PedTypeSpecificSpeechContext > 111)
                 return -1;
             MoodToUse = GetCurrentCJMood();
@@ -1353,7 +1353,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
             if (FirstID == -1)
                 return -1;
             break;
-        case 3:
+        case PED_TYPE_GANG:
             if (PedTypeSpecificSpeechContext > 112)
                 return -1;
             m_BankID = gGngSpeechVoiceToBankLookup[m_VoiceID];
@@ -1362,7 +1362,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
             if (FirstID == -1)
                 return -1;
             break;
-        case 4:
+        case PED_TYPE_GIRLFRIEND:
             if (PedTypeSpecificSpeechContext > 120)
                 return -1;
             m_BankID = gGfdSpeechVoiceToBankLookup[m_VoiceID];
@@ -1454,7 +1454,7 @@ Int16 CAEPedSpeechAudioEntity::GetSpecificSpeechContext(Int16 GlobalSpeechContex
     if (GlobalSpeechContext < 0 || GlobalSpeechContext >= 360)
         return -1;
 
-    if (m_PedType < 0 || m_PedType > 5)
+    if (m_PedType < 0 || m_PedType > PED_TYPE_SPECIAL)
         return -1;
 
     i = 0;
@@ -1481,7 +1481,7 @@ Bool8 CAEPedSpeechAudioEntity::IsGlobalContextPain(Int16 GlobalSpeechContext)
 
 Bool8 CAEPedSpeechAudioEntity::IsGlobalContextImportantForStreaming(Int16 GlobalContext)
 {
-    if (m_PedType == 2 || m_PedType == 4)
+    if (m_PedType == PED_TYPE_PLAYER || m_PedType == PED_TYPE_GIRLFRIEND)
         return true;
 
     switch (GlobalContext)
@@ -1542,7 +1542,7 @@ Bool8 CAEPedSpeechAudioEntity::IsGlobalContextImportantForInterupting(Int16 Glob
 
 Bool8 CAEPedSpeechAudioEntity::IsGlobalContextImportantForWidescreen(Int16 GlobalContext)
 {
-    if (m_PedType == 2 || m_PedType == 4)
+    if (m_PedType == PED_TYPE_PLAYER || m_PedType == PED_TYPE_GIRLFRIEND)
         return true;
 
     switch (GlobalContext)
@@ -1703,7 +1703,7 @@ void CAEPedSpeechAudioEntity::PlayLoadedSound()
     {
         s_PedSpeechSlots[m_PedSpeechSlotID].Initialise();
         m_bPlayingSpeech = false;
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             s_bAPlayerSpeaking = false;
         m_PedSpeechSlotID = -1;
     }
@@ -2095,7 +2095,7 @@ void CAEPedlessSpeechAudioEntity::PlayLoadedSound()
     {
         s_PedSpeechSlots[m_PedSpeechSlotID].Initialise();
         m_bPlayingSpeech = false;
-        if (m_PedType == 2)
+        if (m_PedType == PED_TYPE_PLAYER)
             s_bAPlayerSpeaking = false;
         m_PedSpeechSlotID = -1;
     }
