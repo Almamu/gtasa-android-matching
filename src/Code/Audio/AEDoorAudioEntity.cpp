@@ -1,4 +1,6 @@
 #include "AEDoorAudioEntity.h"
+#include "PC/SoundBankSlots.h"
+#include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
 #include "AESoundManager.h"
 #include "../Core/Physical.h"
@@ -121,9 +123,9 @@ void CAEDoorAudioEntity::PlayDoorSound(short SoundID, tAudioEvent AudioEvent, CV
     CVector vSoundPosition;
     CAESound LocalSound;
 
-    if (!AEAudioHardware.IsSoundBankLoaded(51, 31))
+    if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_DOORS, SND_BANK_SLOT_DOORS))
     {
-        AEAudioHardware.LoadSoundBank(51, 31);
+        AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_DOORS, SND_BANK_SLOT_DOORS);
         return;
     }
 
@@ -140,8 +142,8 @@ void CAEDoorAudioEntity::PlayDoorSound(short SoundID, tAudioEvent AudioEvent, CV
         vSoundPosition = vPosition;
     }
 
-    LocalSound.Initialise(31, SoundID, this, vSoundPosition, fEventVolume, 2.0f, fFrequencyScaling, 1.0f, 0, 4, 0.0f,
-                          0);
+    LocalSound.Initialise(SND_BANK_SLOT_DOORS, SoundID, this, vSoundPosition, fEventVolume, 2.0f, fFrequencyScaling,
+                          1.0f, 0, 4, 0.0f, 0);
     LocalSound.SetIndividualEnvironment(1, bFrontend);
     LocalSound.SetAudioEvent(AudioEvent);
     AESoundManager.RequestNewSound(&LocalSound);

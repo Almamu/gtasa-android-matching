@@ -41,7 +41,7 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft)
     SetUsesCollision(false);
     m_nFlags.bStreamingDontDelete = true;
     m_nFlags.bLightObject = true;
-    ObjectCreatedBy = HAND_OBJECT;
+    ObjectCreatedBy = GAME_OBJECT;
     SetIsStatic(false);
 
     CModelInfo::GetModelInfo(modelId)->SetAlpha(255);

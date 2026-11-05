@@ -1915,7 +1915,7 @@ void CStreaming::RemoveBuildingsNotInArea(int32 area)
         if (pObject && pObject->GetRwObject())
         {
             if (!pObject->IsInArea(area) && !pObject->m_nFlags.bImBeingRendered &&
-                pObject->ObjectCreatedBy == GAME_OBJECT)
+                pObject->ObjectCreatedBy == RANDOM_OBJECT)
             {
                 CBaseModelInfo *pModelInfo;
                 pObject->DeleteRwObject();

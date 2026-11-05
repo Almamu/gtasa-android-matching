@@ -513,6 +513,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
                     if (d3dShouldSwap(dxtFormat))
                     {
                         RwUInt32 *colorData = (RwUInt32 *)curData;
+                        // Swap each pixel's red and blue bytes
                         for (unsigned int i = 0; i < size / 4; i++)
                         {
                             *colorData = (*colorData & 0xFF00FF00) | ((*colorData >> 16) & 0xFF) |
@@ -521,7 +522,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
                         }
                     }
 
-                    if ((raster->privateFlags & 0x100) && curMip == 0 && size == curWidth * curHeight * 4)
+                    if ((raster->privateFlags & rwRASTERMAINTAINCPU) && curMip == 0 && size == curWidth * curHeight * 4)
                     {
                         raster->cpPixels = (RwUInt8 *)malloc(size);
                         memcpy(raster->cpPixels, curData, size);

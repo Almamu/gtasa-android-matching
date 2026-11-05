@@ -20,7 +20,7 @@ enum AnimBlendCallbackType
 
 typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 
-// m_bitsFlag bits: not in the DWARF (macros); the names are descriptive
+// m_bitsFlag bits: names of our own from before the DWARF's ABA_FLAG_* enum (below) was found
 #define ASSOC_RUNNING 0x1
 #define ASSOC_REPEAT 0x2
 #define ASSOC_DELETEFADEDOUT 0x4

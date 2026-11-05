@@ -20,10 +20,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// stat indices (their names aren't in the DWARF)
-#define STAT_FAT 21
-#define STAT_MUSCLE 23
-
 enum ClothesLoadingState
 {
     LOADING_NOTHING,
