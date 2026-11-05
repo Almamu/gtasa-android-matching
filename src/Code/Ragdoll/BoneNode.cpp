@@ -6,7 +6,6 @@
 #include "../../RWMBR/SDK/tool/slerp/rtslerp.h"
 #include <math.h>
 
-#define RADTODEG(x) ((x) * 180.0f / PI)
 #define DEGTORAD(x) ((x) * PI * (1.0f / 180.0f))
 
 BoneNode_c::BoneNode_c()
@@ -222,38 +221,42 @@ void BoneNode_c::QuatToEuler(RtQuat *quat, RwV3d *euler)
 {
     float matrix[3][3];
     float cx, sx;
-    float cy, yr, sy;
+    float sy, cy, yr;
     float cz, sz;
 
-    matrix[0][0] = 1.0f - 2.0f * quat->imag.y * quat->imag.y - 2.0f * quat->imag.z * quat->imag.z;
-    matrix[0][1] = 2.0f * quat->imag.x * quat->imag.y + 2.0f * quat->real * quat->imag.z;
-    matrix[0][2] = 2.0f * quat->imag.x * quat->imag.z - 2.0f * quat->real * quat->imag.y;
-    matrix[1][2] = 2.0f * quat->imag.y * quat->imag.z + 2.0f * quat->real * quat->imag.x;
-    matrix[2][2] = 1.0f - 2.0f * quat->imag.x * quat->imag.x - 2.0f * quat->imag.y * quat->imag.y;
+    matrix[0][0] = 1.0f - (2.0f * quat->imag.y * quat->imag.y) - (2.0f * quat->imag.z * quat->imag.z);
+    matrix[1][0] = (2.0f * quat->imag.x * quat->imag.y) + (2.0f * quat->real * quat->imag.z);
+    matrix[2][0] = (2.0f * quat->imag.x * quat->imag.z) - (2.0f * quat->real * quat->imag.y);
+    matrix[2][1] = (2.0f * quat->imag.y * quat->imag.z) + (2.0f * quat->real * quat->imag.x);
+    matrix[2][2] = 1.0f - (2.0f * quat->imag.x * quat->imag.x) - (2.0f * quat->imag.y * quat->imag.y);
 
-    cy = sqrt(1.0f - matrix[0][2] * matrix[0][2]);
-    yr = atan2(-matrix[0][2], cy);
-    euler->y = RADTODEG(yr);
+    sy = -matrix[2][0];
+    cy = sqrt(1 - (sy * sy));
+    yr = atan2(sy, cy);
+    euler->y = (yr * 180.0f) / PI;
 
-    if (matrix[0][2] != -1.0f && matrix[0][2] != 1.0f)
+    if (sy != 1.0f && sy != -1.0f)
     {
         cx = matrix[2][2] / cy;
-        sx = matrix[1][2] / cy;
-        euler->x = atan2(sx, cx);
+        sx = matrix[2][1] / cy;
+        euler->x = (atan2(sx, cx) * 180.0f) / PI;
 
         cz = matrix[0][0] / cy;
-        sz = matrix[0][1] / cy;
-        euler->z = atan2(sz, cz);
+        sz = matrix[1][0] / cy;
+        euler->z = (atan2(sz, cz) * 180.0f) / PI;
     }
     else
     {
-        euler->x = atan2(-(quat->imag.z * (2.0f * quat->imag.y) - quat->imag.x * (2.0f * quat->real)),
-                         -2.0f * quat->imag.x * quat->imag.x + 1.0f - 2.0f * quat->imag.z * quat->imag.z);
-        euler->z = 0.0f;
-    }
+        matrix[1][1] = 1.0f - (2.0f * quat->imag.x * quat->imag.x) - (2.0f * quat->imag.z * quat->imag.z);
+        matrix[1][2] = (2.0f * quat->imag.y * quat->imag.z) - (2.0f * quat->real * quat->imag.x);
+        cx = matrix[1][1];
+        sx = -matrix[1][2];
+        euler->x = (atan2(sx, cx) * 180.0f) / PI;
 
-    euler->x = RADTODEG(euler->x);
-    euler->z = RADTODEG(euler->z);
+        cz = 1.0f;
+        sz = 0.0f;
+        euler->z = (atan2(sz, cz) * 180.0f) / PI;
+    }
 }
 
 void BoneNode_c::EulerToQuat(RwV3d *euler, RtQuat *quat)
