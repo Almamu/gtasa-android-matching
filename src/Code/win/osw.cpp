@@ -1,5 +1,6 @@
 #include "../Core/dma.h"
 #include "win.h"
+#include "GameState.h"
 #include "../Core/General.h"
 #include "../Core/Pad.h"
 #include "../Core/Timer.h"
@@ -238,7 +239,7 @@ RwBool psInitialize()
 
     InitialiseLanguage();
 
-    gGameState = 0;
+    gGameState = GS_START_UP;
 
     Menu_LoadSettings();
     LoadTelemetry();
@@ -418,7 +419,7 @@ unsigned int MainGameFunc(void *unused)
                 }
             }
 
-            if (gGameState != 9)
+            if (gGameState != GS_PLAYING_GAME)
             {
                 UpdateInput();
             }
