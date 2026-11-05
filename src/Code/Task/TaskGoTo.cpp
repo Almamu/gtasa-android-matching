@@ -860,7 +860,7 @@ int CTaskComplexFollowPointRoute::GetSubTaskType()
         m_iRouteTraversals++;
         switch (m_iMode)
         {
-        case 0:
+        case TICKET_SINGLE:
             if (m_bUseBlending)
             {
                 m_bWillSlowDown = false;
@@ -869,7 +869,7 @@ int CTaskComplexFollowPointRoute::GetSubTaskType()
             }
             iSubTaskType = CTaskTypes::TASK_FINISHED;
             break;
-        case 1:
+        case TICKET_RETURN:
             if (m_iRouteTraversals == 1)
             {
                 m_pRoute->Reverse();
@@ -879,12 +879,12 @@ int CTaskComplexFollowPointRoute::GetSubTaskType()
             else
                 iSubTaskType = CTaskTypes::TASK_FINISHED;
             break;
-        case 2:
+        case TICKET_SEASON:
             m_pRoute->Reverse();
             m_iProgress = 0;
             iSubTaskType = GetSubTaskType();
             break;
-        case 3:
+        case TICKET_LOOP:
             m_iProgress = 0;
             iSubTaskType = GetSubTaskType();
             break;
@@ -916,14 +916,14 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType, CPed *pP
         float fSlowDownDistance = m_fSlowDownDistance;
         switch (m_iMode)
         {
-        case 1:
+        case TICKET_RETURN:
             if (m_iRouteTraversals == 0)
                 fSlowDownDistance = 0.0f;
             break;
-        case 2:
+        case TICKET_SEASON:
             fSlowDownDistance = 0.0f;
             break;
-        case 3:
+        case TICKET_LOOP:
             fSlowDownDistance = 0.0f;
             break;
         }
@@ -1034,7 +1034,7 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     else
     {
-        if (m_iMode != 0)
+        if (m_iMode != TICKET_SINGLE)
         {
             int iBestProgress = -1;
             float fMinDist = FLT_MAX;
@@ -1123,10 +1123,10 @@ CVector CTaskComplexFollowPointRoute::GetLastWaypoint(CPed *ped)
         return m_pRoute->Get(0);
     switch (m_iMode)
     {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
+    case TICKET_SINGLE:
+    case TICKET_RETURN:
+    case TICKET_SEASON:
+    case TICKET_LOOP:
         if (m_iProgress != 0)
             return m_pRoute->Get(m_iProgress - 1);
         if (m_iRouteTraversals > 0)
@@ -1142,13 +1142,13 @@ CVector CTaskComplexFollowPointRoute::GetNextWaypoint(CPed *ped)
         return m_pRoute->Get(0);
     switch (m_iMode)
     {
-    case 0:
-    case 1:
-    case 2:
+    case TICKET_SINGLE:
+    case TICKET_RETURN:
+    case TICKET_SEASON:
         if (m_iProgress + 1 < m_pRoute->GetSize())
             return m_pRoute->Get(m_iProgress + 1);
         return m_pRoute->Get(m_iProgress - 1);
-    case 3:
+    case TICKET_LOOP:
         if (m_iProgress + 1 == m_pRoute->GetSize())
             return m_pRoute->Get(0);
         return m_pRoute->Get(m_iProgress + 1);
@@ -1614,7 +1614,8 @@ bool CTaskComplexFollowNodeRoute::CanGoStraightThere(const CPed &ped, const CVec
         return false;
     if (ped.m_nPedFlags.bIgnoreHeightDifferenceFollowingNodes)
         return true;
-    return CPedGeometryAnalyser::IsWanderPathClear(vStart, vTarget, m_fFollowNodeThresholdHeightChange, 4) == 4;
+    return CPedGeometryAnalyser::IsWanderPathClear(vStart, vTarget, m_fFollowNodeThresholdHeightChange, 4) ==
+           CPedGeometryAnalyser::WANDER_PATH_CLEAR;
 }
 
 // Matches with CPathNode::GetCoors(CVector &) written as one assignment from a temporary CVector (pathfind.h).

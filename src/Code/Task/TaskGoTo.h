@@ -720,6 +720,15 @@ private:
 class CTaskComplexFollowPointRoute : public CTaskComplex
 {
 public:
+    // m_iMode's values (the DWARF's anonymous enum, TaskGoTo.h:629): follow the route once, there and back once,
+    // there and back for ever, or round in a loop
+    enum
+    {
+        TICKET_SINGLE,
+        TICKET_RETURN,
+        TICKET_SEASON,
+        TICKET_LOOP,
+    };
     static const float ms_fTargetRadius;
     static const float ms_fSlowDownDistance;
     static CPointRoute ms_pointRoute;
@@ -1008,6 +1017,18 @@ protected:
 class CTaskComplexWander : public CTaskComplex
 {
 public:
+    // GetWanderType's values (the DWARF's anonymous enum, TaskGoTo.h:898)
+    enum
+    {
+        WANDER_TYPE_STANDARD,
+        WANDER_TYPE_COP,
+        WANDER_TYPE_MEDIC,
+        WANDER_TYPE_CRIMINAL,
+        WANDER_TYPE_GANG,
+        WANDER_TYPE_SHOP,
+        WANDER_TYPE_FLEE,
+        WANDER_TYPE_PROSTITUTE,
+    };
     static const float ms_fTargetRadius;
     static const int ms_iTrafficLightWaitTime;
     static const int ms_iCrossRoadLookTime;
@@ -1202,7 +1223,7 @@ public:
     {
         return new CTaskComplexWanderStandard(m_iMoveState, m_iDir, m_bWanderSensibly);
     }  // vtable 2
-    virtual int GetWanderType() const { return 0; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_STANDARD; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
     void SetNextScanTime(int32 time);
 private:
@@ -1250,7 +1271,7 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual int GetWanderType() const { return 1; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_COP; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
 private:
     void LookForCarAlarms(CPed *pPed);
@@ -1278,7 +1299,7 @@ public:
     {
         return new CTaskComplexWanderCriminal(m_iMoveState, m_iDir, m_bWanderSensibly);
     }  // vtable 2
-    virtual int GetWanderType() const { return 3; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_CRIMINAL; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
 private:
     void LookForCarsToSteal(CPed *pPed);
@@ -1296,7 +1317,7 @@ public:
     {
         return new CTaskComplexWanderMedic(m_iMoveState, m_iDir, m_bWanderSensibly);
     }
-    virtual int GetWanderType() const { return 2; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_MEDIC; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed) {}  // vtable 14
 };
 
@@ -1313,7 +1334,7 @@ public:
     {
         return new CTaskComplexWanderProstitute(m_iMoveState, m_iDir, m_bWanderSensibly);
     }  // vtable 2
-    virtual int GetWanderType() const { return 7; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_PROSTITUTE; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
 };
@@ -1329,7 +1350,7 @@ public:
     {
         return new CTaskComplexWanderGang(m_iMoveState, m_iDir, m_minWanderTime, m_bWanderSensibly);
     }  // vtable 2
-    virtual int GetWanderType() const { return 4; }  // vtable 13
+    virtual int GetWanderType() const { return WANDER_TYPE_GANG; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed) {}  // vtable 14
     bool8 CanJoinGang();
     float GetDistanceSqToNode(CPed *pPed);

@@ -75,6 +75,16 @@ private:
 class CPedGroupDefaultTaskAllocatorTypes
 {
 public:
+    // the DWARF's anonymous enum, PedGroup.h:93
+    enum
+    {
+        DEFAULT_TASK_ALLOCATOR_FOLLOW_ANY_MEANS,
+        DEFAULT_TASK_ALLOCATOR_FOLLOW_LIMITED,
+        DEFAULT_TASK_ALLOCATOR_STAND_STILL,
+        DEFAULT_TASK_ALLOCATOR_CHAT,
+        DEFAULT_TASK_ALLOCATOR_SIT_IN_LEADER_CAR,
+        DEFAULT_TASK_ALLOCATOR_RANDOM,
+    };
 };
 
 class CPedGroupDefaultTaskAllocator
@@ -265,6 +275,12 @@ class CPedGroup
     friend class CRunningScript;  // script9.cpp's 1776 sets m_membership's separation directly
     friend class CPedGroups;
 public:
+    // GetGroupCreatedBy's values (the DWARF's anonymous enum, PedGroup.h:426)
+    enum
+    {
+        RANDOM_GROUP,
+        MISSION_GROUP,
+    };
     CPed *m_lastPedRespondedTo;
     bool8 m_followLeader;
 private:
