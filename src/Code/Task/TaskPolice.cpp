@@ -17,6 +17,7 @@
 #include "TaskSeekEntity.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/Wanted.h"
 #include "../Core/World.h"
@@ -118,7 +119,7 @@ void CTaskSimpleArrestPed::StartAnim(CPed *pPed)
     m_pAnim->SetDeleteCallback(FinishAnimArrestPedCB, this);
 
     if (m_pArrestedPed->IsPlayer() == true)
-        pPed->Say(13, 0, 1.0f, true, true, true);
+        pPed->Say(CONTEXT_GLOBAL_ARREST, 0, 1.0f, true, true, true);
 
     if (m_pArrestedPed->CanSetPedState() == true)
         m_pArrestedPed->SetPedState(PED_ARRESTED);
@@ -157,7 +158,7 @@ bool CTaskSimpleArrestPed::ProcessPed(CPed *pPed)
     {
         CVector vecArrestedPedTorsoPosn;
         if (m_pArrestedPed)
-            m_pArrestedPed->GetBonePosition(vecArrestedPedTorsoPosn, 3, false);
+            m_pArrestedPed->GetBonePosition(vecArrestedPedTorsoPosn, BONETAG_SPINE1, false);
 
         pPed->m_fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(
             vecArrestedPedTorsoPosn.x, vecArrestedPedTorsoPosn.y, pPed->GetPosition().x, pPed->GetPosition().y);
@@ -533,7 +534,7 @@ CTask *CTaskComplexArrestPed::ControlSubTask(CPed *pPed)
     if (m_pTargetPed && m_pTargetPed->IsPlayer() == true)
     {
         if (FindPlayerWanted(-1)->m_nCopsInPursuit == 1)
-            pPed->Say(199, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_SOLO, 0, 1.0f, false, false, false);
         else if (FindPlayerWanted(-1)->m_nCopsInPursuit > 1)
         {
         }
@@ -1460,7 +1461,7 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
                 {
                     if (!pPassenger->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY))
                     {
-                        CTask *pTask = new CTaskSimpleGangDriveBy(pPed, NULL, 70.0f, 70, 8, false);
+                        CTask *pTask = new CTaskSimpleGangDriveBy(pPed, NULL, 70.0f, 70, DRIVEBY_AI_ALL_DIRN, false);
                         pPassenger->GetPedIntelligence()->AddTaskPrimary(pTask, false);
                     }
                 }
@@ -1519,7 +1520,7 @@ CTask *CTaskComplexKillCriminal::CreateSubTask(const int iSubTaskType, CPed *pPe
         pSubTask = new CTaskSimpleCarDrive(pPed->m_pMyVehicle, NULL, false);
         break;
     case CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY:
-        pSubTask = new CTaskSimpleGangDriveBy(m_pCriminal, NULL, 70.0f, 70, 8, false);
+        pSubTask = new CTaskSimpleGangDriveBy(m_pCriminal, NULL, 70.0f, 70, DRIVEBY_AI_ALL_DIRN, false);
         pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
         break;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:

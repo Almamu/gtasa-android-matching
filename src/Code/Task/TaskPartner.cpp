@@ -9,6 +9,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Maths/matrix.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
 #include "../Core/General.h"
@@ -371,7 +372,7 @@ void CTaskComplexPartner::StreamRequiredAnims()
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
     if (pAnimBlock->m_loaded != true)
     {
-        CStreaming::RequestAnimations(blockIndex, 8);
+        CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
     }
     else
     {
@@ -422,7 +423,7 @@ void CTaskComplexPartnerDeal::StreamRequiredAnims()
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, 8);
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
             }
             else
             {
@@ -490,7 +491,7 @@ void CTaskComplexPartnerGreet::StreamRequiredAnims()
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
             if (pAnimBlock->m_loaded != true)
             {
-                CStreaming::RequestAnimations(blockIndex, 8);
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
             }
             else
             {
@@ -628,6 +629,7 @@ CTask *CTaskComplexPartnerChat::GetPartnerSequence()
     pTaskSeq->AddTask(new CTaskComplexTurnToFaceEntityOrCoord(
         m_pPartner, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac, 0.001f));
 
+    // a pseudo-random split of the chat time between the two lines, from the loop count and the target position
     int32 perc = (int32)(m_numLoops * 16 + m_targetPos.x + m_targetPos.y + m_targetPos.z);
     perc &= 127;
 
@@ -739,9 +741,9 @@ CTask *CTaskComplexChat::CreateFirstSubTask(CPed *pPed)
 
         switch (m_GlobalSpeechContext)
         {
-        case 164:
-        case 167:
-        case 168:
+        case CONTEXT_GLOBAL_PCONV_DISMISS:
+        case CONTEXT_GLOBAL_PCONV_PART_FEM:
+        case CONTEXT_GLOBAL_PCONV_PART_MALE:
             rand = CGeneral::GetRandomNumberInRange(0, 3);
             switch (rand)
             {
@@ -1388,7 +1390,8 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
             if (CGeneral::GetRandomNumberInRange(0, 100) > 80)
             {
                 int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
-                g_ikChainMan.LookAt("TaskBeInCouple", pPed, m_pPed, time, 5, NULL, false, 0.25f, 500, 3, false);
+                g_ikChainMan.LookAt("TaskBeInCouple", pPed, m_pPed, time, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                                    false);
             }
         }
 
@@ -1397,7 +1400,8 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
             if (CGeneral::GetRandomNumberInRange(0, 100) > 80)
             {
                 int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
-                g_ikChainMan.LookAt("TaskBeInCouple", m_pPed, pPed, time, 5, NULL, false, 0.25f, 500, 3, false);
+                g_ikChainMan.LookAt("TaskBeInCouple", m_pPed, pPed, time, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                                    false);
             }
         }
     }

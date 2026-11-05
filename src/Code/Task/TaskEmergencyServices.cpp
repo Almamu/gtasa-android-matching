@@ -5,6 +5,7 @@
 #include "TaskCarAccessories.h"
 #include "TaskSecondary.h"
 #include "TaskTypes.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Animation/AnimBlendAssociation.h"
@@ -152,8 +153,8 @@ CTask *CTaskComplexTreatAccident::CreateFirstSubTask(CPed *pPed)
     if (m_pAccident->m_pInjuredPed && !m_pAccident->m_pInjuredPed->m_nPedFlags.bFadeOut)
     {
         m_pAccident->m_pInjuredPed->m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
-        pPed->Say(232, 0, 1.0f, false, false, false);
-        g_ikChainMan.LookAt("TaskTreatAccident", pPed, m_pAccident->m_pInjuredPed, 5000, 5 /* head */, NULL, true,
+        pPed->Say(CONTEXT_GLOBAL_VICTIM, 0, 1.0f, false, false, false);
+        g_ikChainMan.LookAt("TaskTreatAccident", pPed, m_pAccident->m_pInjuredPed, 5000, BONETAG_HEAD, NULL, true,
                             0.25f, 500, 3, false);
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING, pPed);
     }
@@ -186,8 +187,8 @@ float CTaskComplexTreatAccident::ComputeHeading(const CPed &ped) const
 {
     CPed *pInjuredPed = m_pAccident->m_pInjuredPed;
     CVector pos1, pos2, pos;
-    m_pAccident->m_pInjuredPed->GetBonePosition(pos1, 5 /* head */, false);
-    m_pAccident->m_pInjuredPed->GetBonePosition(pos2, 1 /* root */, false);
+    m_pAccident->m_pInjuredPed->GetBonePosition(pos1, BONETAG_HEAD, false);
+    m_pAccident->m_pInjuredPed->GetBonePosition(pos2, BONETAG_PELVIS, false);
     pos = (pos1 + pos2) * 0.5f;
     float fDesiredHeading =
         CGeneral::GetRadianAngleBetweenPoints(pos.x, pos.y, ped.GetPosition().x, ped.GetPosition().y);
@@ -362,8 +363,8 @@ void CTaskComplexMedicTreatInjuredPed::CalcTargetPosWithOffset(CPed *pMedicPed, 
 {
     CVector vPos1;
     CVector vPos2;
-    pInjuredPed->GetBonePosition(vPos1, 41 /* left ankle */, false);
-    pInjuredPed->GetBonePosition(vPos2, 51 /* right ankle */, false);
+    pInjuredPed->GetBonePosition(vPos1, BONETAG_L_THIGH, false);
+    pInjuredPed->GetBonePosition(vPos2, BONETAG_R_THIGH, false);
     m_vTarget = (vPos1 + vPos2) * 0.5f;
 }
 
@@ -399,7 +400,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
                 const float fDiffSqr = vDiff.MagnitudeSqr();
                 if (fDiffSqr < ms_fDriveDist * ms_fDriveDist)
                 {
-                    pPed->Say(231, 0, 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_VAN, 0, 1.0f, false, false, false);
                     pReturnTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR);
                 }
             }
@@ -466,7 +467,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
                     const float fDiffSqr = vDiff.MagnitudeSqr();
                     if (fDiffSqr < ms_fDriveDist * ms_fDriveDist)
                     {
-                        pPed->Say(231, 0, 1.0f, false, false, false);
+                        pPed->Say(CONTEXT_GLOBAL_VAN, 0, 1.0f, false, false, false);
                         pReturnTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR);
                     }
                 }
@@ -495,7 +496,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateDealWithNextAccidentTask(CPed *pM
         }
         else
         {
-            // the original drops the new task (it leaks, and NULL is returned)
+            // original bug: the new task is dropped (it leaks, and NULL is returned)
             CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL);
         }
     }
@@ -532,7 +533,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateSubTask(const int iSubTaskType)
                                                           false, false);
         break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER:
-        pSubTask = new CTaskComplexEnterCarAsPassenger(m_pAmbulance, 11, false);
+        pSubTask = new CTaskComplexEnterCarAsPassenger(m_pAmbulance, CAR_DOOR_LR, false);
         break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
         pSubTask = new CTaskComplexEnterCarAsDriver(m_pAmbulance);
@@ -573,7 +574,7 @@ CTask *CTaskComplexPresentIDToCop::CreateNextSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
-        pPed->Say(69, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_CRIMINAL_PLEAD, 0, 1.0f, false, false, false);
         pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDS_UP, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_HANDS_UP:
@@ -878,7 +879,7 @@ CTask *CTaskComplexUseSwatRope::ControlSubTask(CPed *pPed)
                 const float fNewHeading = fCurrentHeading + CTimer::GetTimeStep() * ms_fAbseilTurnSpeed;
                 pPed->SetDesiredHeading(fNewHeading);
                 pPed->m_vecMoveSpeed.z = ms_fAbseilSpeed;
-                pPed->Say(177, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_ROPE, 0, 1.0f, false, false, false);
             }
             else if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {

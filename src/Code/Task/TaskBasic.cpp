@@ -14,6 +14,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/carctrl.h"
 #include "../Core/General.h"
 #include "../Core/localisation.h"
@@ -572,20 +573,20 @@ void CTaskComplexDie::SayDeathSample(CPed *pPed) const
     {
     case WEAPONTYPE_RAMMEDBYCAR:
     case WEAPONTYPE_RUNOVERBYCAR:
-        pPed->Say(342, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         break;
     case WEAPONTYPE_EXPLOSION:
         break;
     case WEAPONTYPE_DROWNING:
-        pPed->Say(341, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_DROWN, 0, 1.0f, false, false, false);
         break;
     case WEAPONTYPE_FALL:
-        pPed->Say(342, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         if (CLocalisation::Blood())
             pPed->m_PedAudioEntity.AddAudioEvent((tAudioEvent)119, 0.0f, 1.0f, pPed, 0, 0, 0);
         break;
     default:
-        pPed->Say(343, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_LOW, 0, 1.0f, false, false, false);
         break;
     }
 }
@@ -972,8 +973,8 @@ bool CTaskSimpleSitIdle::ProcessPed(CPed *pPed)
                 float dot = DotProduct(pedToPed, pPed->GetForward());
                 if (dot > 0.2f && CGeneral::GetRandomNumberInRange(0, 100) < 25)
                 {
-                    g_ikChainMan.LookAt("TaskSitIdle", pPed, pClosestPed, (int32)timeToLook, 5, NULL, false, 0.25f, 750,
-                                        3, false);
+                    g_ikChainMan.LookAt("TaskSitIdle", pPed, pClosestPed, (int32)timeToLook, BONETAG_HEAD, NULL, false,
+                                        0.25f, 750, 3, false);
                     triggeredLookAt = true;
                 }
             }
@@ -2806,7 +2807,7 @@ CTask *CTaskComplexOnFire::ControlSubTask(CPed *pPed)
         else
         {
             if (CLocalisation::PedsOnFire())
-                pPed->Say(346, 0, 0.1f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_PAIN_ON_FIRE, 0, 0.1f, false, false, false);
             CPedDamageResponse damageResponse;
             ComputeFireDamage(pPed, damageResponse);
             if (damageResponse.m_bKilled && m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
@@ -2885,7 +2886,7 @@ bool CTaskSimplePlayerOnFire::ProcessPed(CPed *pPed)
             if (!m_bAddedDamageEvent)
             {
                 if (CLocalisation::PedsOnFire())
-                    pPed->Say(346, 0, 0.1f, 0, 0, 0);
+                    pPed->Say(CONTEXT_GLOBAL_PAIN_ON_FIRE, 0, 0.1f, 0, 0, 0);
                 CEventDamage event(NULL, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FLAMETHROWER, PED_SPHERE_CHEST, 0,
                                    false, pPed->m_nPedFlags.bInVehicle);
                 event.m_pedDamageResponse = damageResponse;
@@ -2899,7 +2900,7 @@ bool CTaskSimplePlayerOnFire::ProcessPed(CPed *pPed)
         else
         {
             if (CLocalisation::PedsOnFire())
-                pPed->Say(346, 0, 0.1f, 0, 0, 0);
+                pPed->Say(CONTEXT_GLOBAL_PAIN_ON_FIRE, 0, 0.1f, 0, 0, 0);
         }
     }
     return false;

@@ -14,6 +14,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimBlendClumpData.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Collision/ColPoint.h"
 #include "../Collision/Collision.h"
 #include "../Collision/ColTriangle.h"
@@ -1891,7 +1892,7 @@ void CPed::ProcessControl()
     if (((CTimer::m_FrameCounter + RandomSeed) % 16384) == 0)
     {
         if (m_nPedFlags.bDruggedUp)
-            Say(81, 0, 1.0f, false, false, false);
+            Say(CONTEXT_GLOBAL_DRUGGED_CHAT, 0, 1.0f, false, false, false);
     }
 
     if (GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW && GetPedState() != PED_ATTACK && !m_nPedFlags.bInVehicle &&
@@ -3535,7 +3536,7 @@ void CPed::PreRenderAfterTest()
             if (shouldUseRealTimeShadow)
             {
                 CVector shadowPos;
-                GetBonePosition(shadowPos, 0, false);
+                GetBonePosition(shadowPos, BONETAG_ROOT, false);
 
                 float distSqr = (shadowPos.x - TheCamera.GetPosition().x) * (shadowPos.x - TheCamera.GetPosition().x) +
                                 (shadowPos.y - TheCamera.GetPosition().y) * (shadowPos.y - TheCamera.GetPosition().y);
@@ -3568,7 +3569,7 @@ void CPed::PreRenderAfterTest()
                         }
 
                         CVector vecTorsoPos;
-                        GetBonePosition(vecTorsoPos, 3, false);
+                        GetBonePosition(vecTorsoPos, BONETAG_SPINE1, false);
                         if (MobileSettings::Get(MS_Shadows) != 2 &&
                             (!IsAlive() || vecTorsoPos.z < GetPosition().z - 0.2f))
                         {

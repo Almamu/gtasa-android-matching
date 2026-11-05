@@ -3,6 +3,7 @@
 #include "TaskCar.h"
 #include "TaskManager.h"
 #include "TaskAnims.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/Route.h"
 #include "../Control/pathfind.h"
 #include "../Core/General.h"
@@ -1998,7 +1999,7 @@ CTask *CTaskComplexWander::ControlSubTask(CPed *pPed)
         CTaskSimpleGoToPoint *pTaskSimpleGoToPoint = (CTaskSimpleGoToPoint *)m_pSubTask;
         pTaskSimpleGoToPoint->SetMoveState(m_iMoveState);
         if (m_iMoveState <= PEDMOVE_WALK)
-            pPed->Say(45, 0, 0.1f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_CHAT, 0, 0.1f, false, false, false);
     }
     if (pPed->GetPedIntelligence()->GetStaticCounter() > CPedIntelligence::ms_iStaticCounterStuckCount &&
         m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
@@ -3910,7 +3911,7 @@ CTask *CTaskComplexInvestigateDisturbance::CreateNextSubTask(CPed *pPed)
         p = new CTaskSimpleRunAnim(pPed->m_motionAnimGroup, ANIM_STD_ROADCROSS, 4.0f, false);
         break;
     case CTaskTypes::TASK_SIMPLE_ANIM:
-        pPed->Say(206, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_STEALTH_NOTHING_THERE, 0, 1.0f, false, false, false);
         p = new CTaskSimpleScratchHead();
         break;
     case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
@@ -3939,16 +3940,16 @@ CTask *CTaskComplexInvestigateDisturbance::CreateFirstSubTask(CPed *pPed)
         if (pCurrentEvent->GetEventType() == CEventTypes::EVENT_SOUND_QUIET)
         {
             if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.2f)
-                pPed->Say(204, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_STEALTH_ALERT_GENERIC, 0, 1.0f, false, false, false);
             else
-                pPed->Say(202, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_STEALTH_ALERT_SOUND, 0, 1.0f, false, false, false);
         }
         else if (pCurrentEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE_BADLY_LIT)
         {
             if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.2f)
-                pPed->Say(204, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_STEALTH_ALERT_GENERIC, 0, 1.0f, false, false, false);
             else
-                pPed->Say(203, 0, 1.0f, false, false, false);
+                pPed->Say(CONTEXT_GLOBAL_STEALTH_ALERT_SIGHT, 0, 1.0f, false, false, false);
         }
     }
 

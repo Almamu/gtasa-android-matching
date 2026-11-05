@@ -7,6 +7,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/gamelogic.h"
 #include "../Control/script.h"
 #include "../Core/Crime.h"
@@ -133,7 +134,7 @@ void CheckForTargetToPutHandsUp(CPlayerPed *pPlayerPed, CPed *pTargetPed)
         if (!task || task->GetTaskType() != CTaskTypes::TASK_COMPLEX_REACT_TO_GUN_AIMED_AT)
         {
             if (pPlayerPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_PISTOL_SILENCED)
-                pPlayerPed->Say(176, 0, 1.0f, 0, 0, 0);
+                pPlayerPed->Say(CONTEXT_GLOBAL_PULL_GUN, 0, 1.0f, 0, 0, 0);
             CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pTargetPed);
             if (pPedGroup)
             {
@@ -783,7 +784,7 @@ void CTaskSimplePlayerOnFoot::PlayIdleAnimations(CPlayerPed *pPlayerPed)
                 timeLastIdlePlayed = howLongAgo;
                 lastIdlePlayed = anim;
                 if (CStats::GetStatValue(303) != 0.0f && CTimer::GetTimeInMilliseconds() > 1200000)
-                    pPlayerPed->Say(336, 0, 0.2f, 0, 0, 0);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_SINGING, 0, 0.2f, 0, 0, 0);
             }
         }
     }
@@ -1430,7 +1431,7 @@ bool CTaskSimpleSwim::ProcessPed(CPed *pPed)
 
         if (m_bAddedIdleAnim && m_nSwimState != SWIM_UNDERWATER &&
             pPed->GetPlayerData()->m_fBreath < CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER) * 0.5f)
-            pPed->Say(356, 0, 1.0f, 0, 0, 0);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_SWIM_GASP, 0, 1.0f, 0, 0, 0);
 
         pPed->SetMoveState(PEDMOVE_NONE);
     }

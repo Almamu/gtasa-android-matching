@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Core/Endianness.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
@@ -650,7 +651,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
          pPed->GetMoveState() == PEDMOVE_SPRINT) &&
         ((CTimer::m_FrameCounter + pPed->RandomSeed) & 0x3FFF) == 0)
     {
-        pPed->Say(91, 0, 1.0f, false, false, false);
+        pPed->Say(CONTEXT_GLOBAL_FOLLOW_CONSTANT, 0, 1.0f, false, false, false);
     }
     return pReturnTask;
 }
