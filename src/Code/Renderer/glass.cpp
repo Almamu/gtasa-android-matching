@@ -2,6 +2,7 @@
 #include "Sprite.h"
 #include "Shadows.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColSphere.h"
 #include "../Collision/ColTriangle.h"
@@ -124,7 +125,7 @@ void CFallingGlassPane::Update()
             Active = false;
 
             CVector vecTemp(Matrix.GetTranslate().x, Matrix.GetTranslate().y, GroundZ);
-            AudioEngine.ReportGlassCollisionEvent(127, vecTemp);
+            AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_HIT_GROUND, vecTemp);
 
             if (!bWindScreen)
             {
@@ -404,12 +405,12 @@ void CGlass::GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CV
 
                     switch (TypeOfAccident)
                     {
-                    case 0:
-                    case 2:
+                    case ALL_AT_ONCE:
+                    case SMASH_CAR_WINDSCREEN:
                         pNewPane->TimeOfActivation = CTimer::GetTimeInMilliseconds();
                         break;
 
-                    case 1:
+                    case SLOWLY_FROM_POINT:
                         pNewPane->TimeOfActivation =
                             CTimer::GetTimeInMilliseconds() +
                             (pNewPane->Matrix.GetTranslate() - CollisionPoint).Magnitude() * 100.0f;
@@ -560,17 +561,18 @@ void CGlass::WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude, 
 
         if (ImpulsMagnitude > 300.0f)
         {
-            AudioEngine.ReportGlassCollisionEvent(126, pEntity->GetPosition());
+            AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_BREAK_FAST, pEntity->GetPosition());
 
-            GeneratePanesForWindow(0, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed,
+            GeneratePanesForWindow(ALL_AT_ONCE, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed,
                                    CollisionCoors, 0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
         }
         else
         {
-            AudioEngine.ReportGlassCollisionEvent(126, pEntity->GetPosition());
+            AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_BREAK_FAST, pEntity->GetPosition());
 
-            GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed,
-                                   CollisionCoors, 0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
+            GeneratePanesForWindow(SLOWLY_FROM_POINT, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base,
+                                   OtherGuysSpeed, CollisionCoors, 0.1f, pObject->m_nObjectFlags.bGlassShattered,
+                                   bExplosion, 1, false);
         }
     }
 
@@ -583,7 +585,7 @@ void CGlass::WindowRespondsToSoftCollision(CEntity *pEntity, float ImpulsMagnitu
 {
     if (pEntity->GetUsesCollision() && ImpulsMagnitude > 50.0f && !((CObject *)pEntity)->m_nObjectFlags.bGlassShattered)
     {
-        AudioEngine.ReportGlassCollisionEvent(123, pEntity->GetPosition());
+        AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_HIT, pEntity->GetPosition());
 
         ((CObject *)pEntity)->m_nObjectFlags.bGlassShattered = true;
     }
@@ -726,12 +728,13 @@ void CGlass::CarWindscreenShatters(CVehicle *pVehicle, bool bExplosion)
     fMaxUpDotProd -= fUpDotProd[nMinDotProdIndex];
     fMaxSideDotProd -= fSideDotProd[nMinDotProdIndex];
 
-    AudioEngine.ReportGlassCollisionEvent(126, pVehicle->GetPosition());
+    AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_BREAK_FAST, pVehicle->GetPosition());
 
-    GeneratePanesForWindow(
-        2, Coors[nMinDotProdIndex], vecUp * fMaxUpDotProd, vecSide * fMaxSideDotProd, pVehicle->m_vecMoveSpeed,
-        Coors[nMinDotProdIndex] + vecUp * (fMaxUpDotProd * 0.5f) + vecSide * (fMaxSideDotProd * 0.5f), 0.1f, false,
-        false, 2, true);
+    GeneratePanesForWindow(SMASH_CAR_WINDSCREEN, Coors[nMinDotProdIndex], vecUp * fMaxUpDotProd,
+                           vecSide * fMaxSideDotProd, pVehicle->m_vecMoveSpeed,
+                           Coors[nMinDotProdIndex] + vecUp * (fMaxUpDotProd * 0.5f) +
+                               vecSide * (fMaxSideDotProd * 0.5f),
+                           0.1f, false, false, 2, true);
 }
 
 bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float CoorsZ)
@@ -817,7 +820,7 @@ void CGlass::BreakGlassPhysically(CVector Coors, float Radius)
 
     Sphere.m_fRadius = Radius;
     Sphere.m_data.m_nPieceType = 0;
-    Sphere.m_data.m_nSurfaceType = 0;
+    Sphere.m_data.m_nSurfaceType = SURFACE_TYPE_DEFAULT;
 
     while (i--)
     {
@@ -882,9 +885,9 @@ void CGlass::BreakGlassPhysically(CVector Coors, float Radius)
                         CVector Base = pObject->GetMatrix() * CVector(aVec[0].x, aVec[0].y, MinZ);
                         CVector Point1 = pObject->GetMatrix() * CVector(aVec[OtherPoint].x, aVec[OtherPoint].y, MinZ);
 
-                        AudioEngine.ReportGlassCollisionEvent(126, pObject->GetPosition());
+                        AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_BREAK_FAST, pObject->GetPosition());
 
-                        GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base,
+                        GeneratePanesForWindow(SLOWLY_FROM_POINT, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base,
                                                CVector(0.0f, 0.0f, 0.0f), Coors, 0.1f,
                                                pObject->m_nObjectFlags.bGlassShattered, false, 1, false);
 
@@ -894,7 +897,7 @@ void CGlass::BreakGlassPhysically(CVector Coors, float Radius)
                     }
                     else
                     {
-                        AudioEngine.ReportGlassCollisionEvent(123, pObject->GetPosition());
+                        AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_HIT, pObject->GetPosition());
 
                         pObject->m_nObjectFlags.bGlassShattered = true;
                     }
