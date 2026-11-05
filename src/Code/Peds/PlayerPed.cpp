@@ -2130,7 +2130,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
         {
             GetPlayerData()->m_bDontAllowWeaponChange = true;
             SetWeaponLockOnTarget(pTargetEntity);
-            AudioEngine.ReportFrontendAudioEvent((tAudioEvent)33, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT, 0.0f, 1.0f);
             bSwipeTargetHeads = bTargetHead;
         }
         else
