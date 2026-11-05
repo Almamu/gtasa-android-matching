@@ -26,6 +26,16 @@ inline float GetDriverViewMult()
     return fMult;
 }
 
+// The DWARF's anonymous enum (population.h:44): the world zones CPopulation's ped groups have models for
+// (CPopulation::CurrentWorldZone, the WorldZone arguments)
+enum
+{
+    POP_WORLD_ZONE_DEFAULT,
+    POP_WORLD_ZONE_SF,
+    POP_WORLD_ZONE_VEGAS,
+    POP_WORLD_ZONES,
+};
+
 class CLoadedCarGroup
 {
 public:
