@@ -166,12 +166,13 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
 
     m_nFlags.bTunnelTransition = true;
 
-    pLinkedToForward = NULL;
-    pLinkedToBackward = NULL;
+    // chained (the columns of lines 208 and 212), and SetStatus between them (its inlined call is on 210): arm64's
+    // store order
+    pLinkedToBackward = pLinkedToForward = NULL;
 
-    AutoPilot.ActualSpeed = 0.0f;
-    AutoPilot.CruiseSpeed = 0;
     SetStatus(STATUS_TRAIN_MOVING);
+
+    AutoPilot.CruiseSpeed = AutoPilot.ActualSpeed = 0;
 
     m_VehicleAudioEntity.Initialise(this);
 }
