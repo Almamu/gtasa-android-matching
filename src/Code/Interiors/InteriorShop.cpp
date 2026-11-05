@@ -36,7 +36,7 @@ bool8 Interior_c::Shop_Place3PieceUnit(int32 type, int32 x, int32 y, int32 dir, 
     Furniture_c *pFurnM;
     Furniture_c *pFurnR;
 
-    if (dir == 2 || dir == 3)
+    if (dir == INTERIOR_DIR_POS_Y || dir == INTERIOR_DIR_NEG_X)
     {
         pFurnL = g_furnitureMan.GetFurniture(m_shopSubType, type + 1, -1, m_box->m_status);
         pFurnR = g_furnitureMan.GetFurniture(m_shopSubType, type, pFurnL->m_refId, m_box->m_status);
@@ -49,7 +49,7 @@ bool8 Interior_c::Shop_Place3PieceUnit(int32 type, int32 x, int32 y, int32 dir, 
 
     pFurnM = g_furnitureMan.GetFurniture(m_shopSubType, type + 2, pFurnL->m_refId, m_box->m_status);
 
-    if (dir == 0 || dir == 2)
+    if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
         PlaceFurniture(pFurnL, x, y, 0.0f, 1, dir, &w, &d, false);
         x += w;
@@ -84,11 +84,11 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 type, int32 x, int32 y, int32 dir)
     int32 unitId;
 
     int32 dir2;
-    dir2 = 2;
+    dir2 = INTERIOR_DIR_POS_Y;
 
-    if (dir == 0 || dir == 2)
+    if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
-        dir2 = 1;
+        dir2 = INTERIOR_DIR_POS_X;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);

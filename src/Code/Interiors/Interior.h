@@ -67,6 +67,15 @@ struct InteriorInfo_t
     CEntity *pNoCollisionEntity;
 };
 
+// Names ours, not the original's (unconfirmed): local tile axes, from AddInteriorInfo/GetNumEmptyTiles.
+enum
+{
+    INTERIOR_DIR_NEG_Y = 0,
+    INTERIOR_DIR_POS_X = 1,
+    INTERIOR_DIR_POS_Y = 2,
+    INTERIOR_DIR_NEG_X = 3,
+};
+
 class Interior_c : public ListItem_c
 {
     // not in the DWARF (friends never are): the group reads the private tile helpers
