@@ -151,7 +151,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` / `URL --tree PREFIX OUTDIR` | Fetch one file (or a directory) from a remote zip with HTTP range reads |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
-| `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. `--check-src src` checks the hand-written headers instead. See `docs/headers.md` |
+| `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s; anonymous enums too, as `enum { ... };` under a comment naming their file and line); `--check` compiles each and checks layouts. `--check-src src` checks the hand-written headers instead. See `docs/headers.md` |
 | `tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]` | Where each function was defined: inline in a header (and the line) or out of line in a `.cpp` |
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/virtcheck.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Compare a header's in-class virtual bodies with the original's copies, and flag bodies for functions the original defines in a `.cpp` |
