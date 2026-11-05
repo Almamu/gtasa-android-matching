@@ -16,6 +16,7 @@
 #include "shopping.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Audio/audiozones.h"
 #include "../Clothes/clothes.h"
 #include "../Collision/Collision.h"
@@ -183,7 +184,7 @@ void CGameLogic::Update()
     for (Int32 P = 0; P < 2; P++)
     {
         pPlayerInfo = &CWorld::Players[P];
-        if (pPlayerInfo->pPed && pPlayerInfo->PlayerState == 0)
+        if (pPlayerInfo->pPed && pPlayerInfo->PlayerState == CPlayerInfo::PLAYERSTATE_PLAYING)
         {
             const CTask *pTaskSimplest = pPlayerInfo->pPed->GetPedIntelligence()->GetTaskActiveSimplest();
 
@@ -199,10 +200,11 @@ void CGameLogic::Update()
             {
                 pPlayerInfo->pPed->ClearAdrenaline();
                 pPlayerInfo->ArrestPlayer();
-                pPlayerInfo->pPed->Say(15, 2300, 1.0f, true, true, true);
+                pPlayerInfo->pPed->Say(CONTEXT_GLOBAL_ARRESTED, 2300, 1.0f, true, true, true);
                 GameState = 2;
                 TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
 
+                // big message row 2: BIG_MESSAGE_WASTED in the DWARF's enum (messages.h), the WASTED/BUSTED row
                 if (P == 1 && CHud::m_BigMessage[2][0] == 0)
                 {
                     GxtChar *pText = TheText.Get("BUSTED");
@@ -227,7 +229,7 @@ void CGameLogic::Update()
         if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
         {
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(2.0f, 0);
+            TheCamera.Fade(2.0f, CCamera::FADE_OUT);
         }
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
@@ -252,7 +254,7 @@ void CGameLogic::Update()
                 }
             }
 
-            pPlayerInfo->PlayerState = 0;
+            pPlayerInfo->PlayerState = CPlayerInfo::PLAYERSTATE_PLAYING;
             GameState = 0;
 
             if (pPlayerInfo->pPed->m_nPedFlags.bInVehicle && pPlayerInfo->pPed->m_pMyVehicle)
@@ -317,7 +319,7 @@ void CGameLogic::Update()
             if (CRestart::bFadeInAfterNextDeath)
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(3.0f, 1);
+                TheCamera.Fade(3.0f, CCamera::FADE_IN);
             }
             else
             {
@@ -336,7 +338,7 @@ void CGameLogic::Update()
         if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
         {
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(2.0f, 0);
+            TheCamera.Fade(2.0f, CCamera::FADE_OUT);
         }
 
         if (!CTheScripts::IsPlayerOnAMission() && !pPlayerInfo->m_nBustedAudioStatus)
@@ -357,7 +359,7 @@ void CGameLogic::Update()
         {
             CVector Temp;
 
-            pPlayerInfo->PlayerState = 0;
+            pPlayerInfo->PlayerState = CPlayerInfo::PLAYERSTATE_PLAYING;
             GameState = 0;
 
             if (!IsCoopGameGoingOn())
@@ -365,19 +367,19 @@ void CGameLogic::Update()
                 Int32 Bribe;
                 switch (pPlayerInfo->PlayerPedData.m_Wanted->m_WantedLevel)
                 {
-                case 2:
+                case WANTED_LEVEL2:
                     Bribe = 200;
                     break;
-                case 3:
+                case WANTED_LEVEL3:
                     Bribe = 400;
                     break;
-                case 4:
+                case WANTED_LEVEL4:
                     Bribe = 600;
                     break;
-                case 5:
+                case WANTED_LEVEL5:
                     Bribe = 900;
                     break;
-                case 6:
+                case WANTED_LEVEL6:
                     Bribe = 1500;
                     break;
                 default:
@@ -461,7 +463,7 @@ void CGameLogic::Update()
             if (CRestart::bFadeInAfterNextArrest)
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(3.0f, 1);
+                TheCamera.Fade(3.0f, CCamera::FADE_IN);
             }
             else
             {
@@ -479,14 +481,14 @@ void CGameLogic::Update()
         if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
         {
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(2.0f, 0);
+            TheCamera.Fade(2.0f, CCamera::FADE_OUT);
         }
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
         {
             CVector Temp;
 
-            pPlayerInfo->PlayerState = 0;
+            pPlayerInfo->PlayerState = CPlayerInfo::PLAYERSTATE_PLAYING;
             GameState = 0;
 
             if (pPlayerInfo->pPed->m_nPedFlags.bInVehicle && pPlayerInfo->pPed->m_pMyVehicle)
@@ -543,7 +545,7 @@ void CGameLogic::Update()
             CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
 
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(3.0f, 1);
+            TheCamera.Fade(3.0f, CCamera::FADE_IN);
         }
         break;
     }
@@ -576,11 +578,11 @@ void CGameLogic::ForceDeathRestart()
 {
     CPlayerInfo *pPlayerInfo = &CWorld::Players[CWorld::PlayerInFocus];
 
-    pPlayerInfo->PlayerState = 1;
+    pPlayerInfo->PlayerState = CPlayerInfo::PLAYERSTATE_HASDIED;
     GameState = 1;
     TimeOfLastEvent = CTimer::GetTimeInMilliseconds() - 3001;
     TheCamera.SetFadeColour(0, 0, 0);
-    TheCamera.Fade(4.0f, 0);
+    TheCamera.Fade(4.0f, CCamera::FADE_OUT);
 }
 
 void CGameLogic::StopPlayerMovingFromDirection(Int32 Player, CVector VecToOther)
@@ -619,7 +621,7 @@ bool CGameLogic::IsPlayerAllowedToGoInThisDirection(CPlayerPed *pPlayerPed, CVec
             return true;
 
         CVector vecThisPedsHead(0.0f, 0.0f, 0.2f);
-        pPlayerPed->GetTransformedBonePosition(vecThisPedsHead, 5, false);
+        pPlayerPed->GetTransformedBonePosition(vecThisPedsHead, BONETAG_HEAD, false);
 
         if (!pPlayerPed->GetIsOnScreen() ||
             !CWorld::GetIsLineOfSightClear(*TheCamera.GetGameCamPosition(), vecThisPedsHead, true, false, false, false,
@@ -776,7 +778,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
 
     CReferences::RemoveReferencesToPlayer();
     CGarages::PlayerArrestedOrDied();
-    CStats::SetStatValue(176, 0.0f);
+    CStats::SetStatValue(KILLS_SINCE_LAST_CHECKPOINT, 0.0f);
 
     CShopping::RemoveLoadedShop();
 
@@ -794,9 +796,9 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     bool bRebuildPlayer = false;
     CPedClothesDesc *pClothes = pPlayerPed->GetPlayerData()->m_pClothes;
 
-    if (pClothes->GetModel(9))
+    if (pClothes->GetModel(CLOTHES_EXTRA1))
     {
-        pClothes->SetTextureAndModel((UInt32)0, (UInt32)0, 17);
+        pClothes->SetTextureAndModel((UInt32)0, (UInt32)0, CLOTHES_TEX_EXTRA1);
         CClothes::RebuildPlayer(pPlayerPed, false);
     }
     else
@@ -826,7 +828,7 @@ void CGameLogic::PassTime(UInt32 GameMinutes)
         Days++;
         if (Days > 7)
             Days = 1;
-        CStats::IncrementStat(134, 1.0f);
+        CStats::IncrementStat(DAYS_PASSED, 1.0f);
     }
 
     CClock::SetGameClock(Hours, Minutes, Days);
@@ -856,7 +858,7 @@ void CGameLogic::ClearSkip(bool bLeaveAfterMission)
     if (SkipState == 2)
     {
         TheCamera.SetFadeColour(0, 0, 0);
-        TheCamera.Fade(0.5f, 1);
+        TheCamera.Fade(0.5f, CCamera::FADE_IN);
     }
 
     SkipState = 0;
@@ -876,11 +878,11 @@ bool CGameLogic::SkipCanBeActivated()
     {
         if (FindPlayerVehicle(-1, false) && (!SkipVehicle || SkipVehicle == FindPlayerVehicle(-1, false)))
         {
-            if (FindPlayerVehicle(-1, false)->GetVehicleType() == 9 ||
-                FindPlayerVehicle(-1, false)->GetVehicleType() == 0 ||
-                FindPlayerVehicle(-1, false)->GetVehicleType() == 1 ||
-                FindPlayerVehicle(-1, false)->GetVehicleType() == 2 ||
-                FindPlayerVehicle(-1, false)->GetVehicleType() == 10)
+            if (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BIKE ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_CAR ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_QUADBIKE ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BMX)
                 return true;
         }
     }
@@ -958,7 +960,7 @@ void CGameLogic::UpdateSkip()
             else
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(1.5f, 1);
+                TheCamera.Fade(1.5f, CCamera::FADE_IN);
                 SkipState = 3;
             }
         }
@@ -1021,23 +1023,23 @@ void CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool bAlways)
         if (FindPlayerPed(-1)->GetPedIntelligence()->GetTaskSwim())
             return;
 
-        if (FindPlayerPed(-1)->GetWantedLevel() > 3)
+        if (FindPlayerPed(-1)->GetWantedLevel() > WANTED_LEVEL3)
             return;
 
-        if (CStats::GetStatValue(181) <= 1.0f)
+        if (CStats::GetStatValue(CITIES_PASSED) <= 1.0f)
         {
             if (IsPointWithinLineArea(AreaLasVegas, 10, FindPlayerCoors(-1)))
             {
-                FindPlayerPed(-1)->SetWantedLevel(4);
+                FindPlayerPed(-1)->SetWantedLevel(WANTED_LEVEL4);
                 if (bAlways == true)
                     FindPlayerWanted(-1)->m_LastTimeWantedLevelChanged = 0;
             }
         }
-        if (CStats::GetStatValue(181) <= 0.0f)
+        if (CStats::GetStatValue(CITIES_PASSED) <= 0.0f)
         {
             if (IsPointWithinLineArea(AreaSanFran, 9, FindPlayerCoors(-1)))
             {
-                FindPlayerPed(-1)->SetWantedLevel(4);
+                FindPlayerPed(-1)->SetWantedLevel(WANTED_LEVEL4);
                 if (bAlways == true)
                     FindPlayerWanted(-1)->m_LastTimeWantedLevelChanged = 0;
             }
@@ -1050,7 +1052,7 @@ float CGameLogic::CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Fo
 {
     float MinDistance = 100000.0f;
 
-    if (CStats::GetStatValue(181) == 0.0f)
+    if (CStats::GetStatValue(CITIES_PASSED) == 0.0f)
     {
         CVector VecToBarrier = CVector(82.0f, -1021.0f, 0.0f) - Point;
         if (DotProduct(VecToBarrier, Forward) > 0.0f || bIgnoreSpeed == true)
@@ -1063,7 +1065,7 @@ float CGameLogic::CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Fo
         }
     }
 
-    if (CStats::GetStatValue(181) == 1.0f)
+    if (CStats::GetStatValue(CITIES_PASSED) == 1.0f)
     {
         CVector VecToBarrier = CVector(-1568.0f, 537.0f, 0.0f) - Point;
         if (DotProduct(VecToBarrier, Forward) > 0.0f || bIgnoreSpeed == true)
@@ -1076,7 +1078,7 @@ float CGameLogic::CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Fo
         }
     }
 
-    if (CStats::GetStatValue(181) <= 1.0f)
+    if (CStats::GetStatValue(CITIES_PASSED) <= 1.0f)
     {
         CVector VecToBarrier = CVector(2770.0f, 277.0f, 0.0f) - Point;
         if (DotProduct(VecToBarrier, Forward) > 0.0f || bIgnoreSpeed == true)
@@ -1095,20 +1097,20 @@ float CGameLogic::CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Fo
 Int32 CGameLogic::FindCityClosestToPoint(CVector Point)
 {
     float NearestDist = (Point - CVector(1670.0f, -1137.0f, 0.0f)).Magnitude2D();
-    Int32 NearestCity = 1;
+    Int32 NearestCity = LEVEL_LOSANGELES;
 
     float TestDist = (Point - CVector(2161.0f, 2140.0f, 0.0f)).Magnitude2D();
     if (TestDist < NearestDist)
     {
         NearestDist = TestDist;
-        NearestCity = 3;
+        NearestCity = LEVEL_LASVEGAS;
     }
 
     TestDist = (Point - CVector(-1810.0f, 884.0f, 0.0f)).Magnitude2D();
     if (TestDist < NearestDist)
     {
         NearestDist = TestDist;
-        NearestCity = 2;
+        NearestCity = LEVEL_SANFRANCISCO;
     }
 
     return NearestCity;

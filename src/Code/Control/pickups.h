@@ -15,8 +15,8 @@ class CVehicle;
 #define NUMPICKUPMESSAGES 16
 #define NUMCOLLECTEDPICKUPS 20
 
-// Pickup types (CPickup::Type) and states. Not in the DWARF: the names are descriptive, from how pickups.cpp uses
-// each value (unconfirmed)
+// Pickup types (CPickup::Type) and states (CPickup::State), from the DWARF: anonymous enums in the original's
+// pickups.h (lines 50 and 75)
 enum
 {
     PICKUP_NONE,
@@ -46,8 +46,8 @@ enum
 
 enum
 {
-    PICKUP_STATE_ON,
-    PICKUP_STATE_OFF
+    PUSTATE_ON,
+    PUSTATE_OFF
 };
 
 // arm64 lays CPickup out with 4-byte alignment (its DWARF: pObject at 0x04, MonetaryValue at 0x0c, 0x24 bytes), so the

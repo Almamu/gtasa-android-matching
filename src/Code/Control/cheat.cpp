@@ -806,12 +806,12 @@ void CCheat::MoneyArmourHealthCheat()
 
 void CCheat::WantedLevelUpCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(MIN(FindPlayerPed(-1)->GetWantedLevel() + 2, 6));
+    FindPlayerPed(-1)->CheatWantedLevel(MIN(FindPlayerPed(-1)->GetWantedLevel() + 2, WANTED_LEVEL6));
 }
 
 void CCheat::WantedLevelDownCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(0);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_CLEAN);
 }
 
 void CCheat::SunnyWeatherCheat()
@@ -1200,10 +1200,12 @@ void CCheat::BeachPartyCheat()
         Int32 Array[8] = {18, 45, 138, 139, 140, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", NULL, 0);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("shortskhaki", "shorts", 2);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("flipflop", "flipflop", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("glasses04dark", "glasses04", 15);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", NULL, CLOTHES_TEX_SHIRT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("shortskhaki", "shorts",
+                                                                           CLOTHES_TEX_TROUSERS);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("flipflop", "flipflop", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("glasses04dark", "glasses04",
+                                                                           CLOTHES_TEX_GLASSES);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1277,7 +1279,7 @@ void CCheat::LoveConquersAllCheat()
         Int32 Array[8] = {249, 63, 64, 75, 238, 85, 207, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("gimpleg", "gimpleg", 17);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("gimpleg", "gimpleg", CLOTHES_TEX_EXTRA1);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1379,13 +1381,13 @@ void CCheat::JetpackCheat()
 
 void CCheat::NotWantedCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(0);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_CLEAN);
     m_aCheatsActive[NOTWANTED_CHEAT] = !m_aCheatsActive[NOTWANTED_CHEAT];
 }
 
 void CCheat::WantedCheat()
 {
-    FindPlayerPed(-1)->CheatWantedLevel(6);
+    FindPlayerPed(-1)->CheatWantedLevel(WANTED_LEVEL6);
 }
 
 void CCheat::RiotCheat()
@@ -1402,11 +1404,11 @@ void CCheat::FunhouseCheat()
         Int32 Array[8] = {167, 205, 264, -2, -2, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", "torso", 0);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("legsheart", "legs", 2);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberhike", "bask1", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("groucho", "grouchos", 15);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("hairpink", "head", 1);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", "torso", CLOTHES_TEX_SHIRT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("legsheart", "legs", CLOTHES_TEX_TROUSERS);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberhike", "bask1", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("groucho", "grouchos", CLOTHES_TEX_GLASSES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("hairpink", "head", CLOTHES_TEX_HEAD);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1463,9 +1465,10 @@ void CCheat::CountrysideInvasionCheat()
         Int32 Array[8] = {196, 197, 198, 157, 158, 159, 160, 161};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberfawn", "bask1", 3);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("captruck", "captruck", 16);
-        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("countrytr", "countrytr", 17);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberfawn", "bask1", CLOTHES_TEX_SHOES);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("captruck", "captruck", CLOTHES_TEX_HAT);
+        FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("countrytr", "countrytr",
+                                                                           CLOTHES_TEX_EXTRA1);
 
         if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
         {
@@ -1687,7 +1690,7 @@ void CCheat::HandleGameCheats()
     {
         int nEntries = 0;
         const char *pszEntries[256];
-        for (uint16 loop = 0; loop < 111; loop++)
+        for (uint16 loop = 0; loop < NUM_CHEATS; loop++)
         {
             if (CheatLabel[loop])
             {

@@ -120,19 +120,20 @@ public:
     void Render(Int32 PlayerIndex);
 };
 
-// CPlayerInfo::PlayerState: playing, or why the player is being restarted. Names ours, not the original's
-// (unconfirmed)
-enum ePlayerState
-{
-    PLAYERSTATE_PLAYING,
-    PLAYERSTATE_HASDIED,
-    PLAYERSTATE_HASBEENARRESTED,
-    PLAYERSTATE_FAILEDMISSION,
-};
-
 class CPlayerInfo
 {
 public:
+    // PlayerState: playing, or why the player is being restarted. From the DWARF: an anonymous enum in the
+    // original's CPlayerInfo (player.h line 204)
+    enum
+    {
+        PLAYERSTATE_PLAYING,
+        PLAYERSTATE_HASDIED,
+        PLAYERSTATE_HASBEENARRESTED,
+        PLAYERSTATE_FAILEDMISSION,
+        PLAYERSTATE_LEFTGAME,
+    };
+
     CPlayerPed *pPed;
     CPlayerPedData PlayerPedData;
     CVehicle *pRemoteVehicle;
@@ -147,7 +148,7 @@ public:
     Bool8 bTaxiTimerScore;
     Bool8 m_bTryingToExitCar;
     CVehicle *pLastTargetVehicle;
-    UInt8 PlayerState;  // ePlayerState
+    UInt8 PlayerState;  // PLAYERSTATE_*
     bool bAfterRemoteVehicleExplosion;
     bool bCreateRemoteVehicleExplosion;
     bool bFadeAfterRemoteVehicleExplosion;
