@@ -163,6 +163,7 @@ int32 CPhoneInfo::FindNearestFreePhone(CVector *vecPos)
 
 void CPhoneInfo::Update()
 {
+    Int32 i;
     float PlayerX, PlayerY, NewHeading, DistSqr;
     CVector2D vecDiff;
     bool bPlayerOnFoot;
@@ -171,10 +172,10 @@ void CPhoneInfo::Update()
     CAnimBlendAssociation *pAnim;
     CPlayerPed *pPlayerPed = FindPlayerPed(-1);
     CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
-    Int32 i;
 
     if (bDisplayingPhoneMessage && CTimer::GetTimeInMilliseconds() > PhoneEnableControlsTimer)
     {
+        pAnim = NULL;
         pPlayer->MakePlayerSafe(false, 10000.0f);
 
         TheCamera.SetWideScreenOff();
@@ -200,99 +201,109 @@ void CPhoneInfo::Update()
 
     if (FindPlayerVehicle(-1, false))
     {
+        bPlayerOnFoot = false;
         PlayerX = FindPlayerVehicle(-1, false)->GetPosition().x;
         PlayerY = FindPlayerVehicle(-1, false)->GetPosition().y;
-        bPlayerOnFoot = false;
     }
     else
     {
+        bPlayerOnFoot = true;
         PlayerX = pPlayerPed->GetPosition().x;
         PlayerY = pPlayerPed->GetPosition().y;
-        bPlayerOnFoot = true;
     }
 
     for (i = 0; i < nNumScriptPhones; i++)
     {
         if (ms_aPhone[i].bNearBy)
         {
-            // FAKEMATCH: the cases' bodies follow the line table (4-6 on 295-368, 8 on 404, 9 on 416-457), but the
-            // original's case list starts with 8 (its literal pool and hoisted GOT loads need it). Two empty cases
-            // give that: `case VACANT: break;` (dropped by the first SimplifyCFG, moving the last case, 9, into its
-            // slot) and a first case whose body only empties after SROA (dropped by a later SimplifyCFG, moving 8 to
-            // the front). Their values and that body (here a store to the dead local bIsRinging, which the DWARF lists
-            // without a location) are guesses: any such pair matches. Trace (#233): with the line-order switch, the IR
-            // before instruction selection is identical to this one's but for the case list's order (every pass's
-            // output, normalised); the code differs from ISel on, which selects blocks in reverse post-order
-            // (SelectionDAGISel.cpp:1281), so the switch's successor order sets the order of the blocks' literal pool
-            // entries. Only the case list at ISel matters, not any IR pass
+            // every state is listed, and the order of the labels matters: their removal sets the case list (and so the
+            // literal pool). `case X: break;` goes in SimplifyCFG's first sweep, the stacked group a sweep later. The
+            // binary shows only one stacked group of two or three labels and one lone label before the ringing cases
             switch (ms_aPhone[i].nState)
             {
+            case VACANT:
+            case OCCUPIED:
+            case DESTROYED:
+                break;
             case SCRIPT_DISABLED:
-                bIsRinging = false;
                 break;
             // ringing: the phone wobbles in alternate 1.88 s spells, and a player on foot within 1 m of it, roughly
             // along the reverse of its forward axis, answers it
             case SCRIPT_RINGING_MESSAGEONCE:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY:
-                if (!bPickingUpPhone && (CTimer::GetTimeInMilliseconds() / 1880) & 1)
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
-                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                // bWasRinging and OldVal are in the DWARF with no location, so whatever used them left no code; how
+                // bIsRinging is cleared here doesn't show either (`NewVal = 0;` in the else builds the same)
+                if (!bPickingUpPhone)
+                {
+                    NewVal = CTimer::GetTimeInMilliseconds() / 1880;
+                    bIsRinging = NewVal & 1;
+                }
                 else
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
+                    bIsRinging = false;
+                if (bIsRinging)
+                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                else
+                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
                 ms_aPhone[i].pEntity->UpdateRwFrame();
 
                 if (!bPickingUpPhone && bPlayerOnFoot && pPlayerPed->IsPedInControl() == true)
                 {
-                    vecDiff.x = PlayerX - ms_aPhone[i].vecPosition.x;
-                    vecDiff.y = PlayerY - ms_aPhone[i].vecPosition.y;
-                    if (ABS(vecDiff.x) < 1.0f && ABS(vecDiff.y) < 1.0f &&
-                        (vecDiff.x * ms_aPhone[i].pEntity->GetMatrix().GetForward().x +
-                         vecDiff.y * ms_aPhone[i].pEntity->GetMatrix().GetForward().y) /
+                    if (ABS(PlayerX - ms_aPhone[i].vecPosition.x) < 1.0f &&
+                        ABS(PlayerY - ms_aPhone[i].vecPosition.y) < 1.0f)
+                    {
+                        vecDiff.x = PlayerX - ms_aPhone[i].vecPosition.x;
+                        vecDiff.y = PlayerY - ms_aPhone[i].vecPosition.y;
+                        if ((vecDiff.x * ms_aPhone[i].pEntity->GetMatrix().xy +
+                             vecDiff.y * ms_aPhone[i].pEntity->GetMatrix().yy) /
                                 vecDiff.Magnitude() <
                             -0.85f)
-                    {
-                        NewHeading = CGeneral::GetATanOfXY(PlayerX - ms_aPhone[i].pEntity->GetPosition().x,
-                                                           PlayerY - ms_aPhone[i].pEntity->GetPosition().y);
-                        NewHeading += PI / 2.0f;
-                        if (NewHeading > TWOPI)
-                            NewHeading -= TWOPI;
+                        {
+                            NewHeading = CGeneral::GetATanOfXY(PlayerX - ms_aPhone[i].pEntity->GetPosition().x,
+                                                               PlayerY - ms_aPhone[i].pEntity->GetPosition().y);
+                            NewHeading += PI / 2.0f;
+                            if (NewHeading > TWOPI)
+                                NewHeading -= TWOPI;
 
-                        pPlayerPed->m_fCurrentHeading = NewHeading;
-                        pPlayerPed->m_fDesiredHeading = NewHeading;
-                        pPlayerPed->SetHeading(NewHeading);
-                        pPlayerPed->SetPedState(PED_MAKE_PHONECALL);
-                        CPad::GetPad(0)->DisableControlsPhones();
-                        TheCamera.SetWideScreenOn();
-                        pPlayer->MakePlayerSafe(true, 10000.0f);
-                        pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
-                                                             ANIM_STD_PHONE_IN, 4.0f);
-                        pAnim->SetFinishCallback(PhonePickUpCB, &ms_aPhone[i]);
-                        pCallBackPed = pPlayerPed;
-                        bPickingUpPhone = true;
+                            pPlayerPed->m_fCurrentHeading = NewHeading;
+                            pPlayerPed->m_fDesiredHeading = NewHeading;
+                            pPlayerPed->SetHeading(NewHeading);
+                            pPlayerPed->SetPedState(PED_MAKE_PHONECALL);
+                            CPad::GetPad(0)->DisableControlsPhones();
+                            TheCamera.SetWideScreenOn();
+                            pPlayer->MakePlayerSafe(true, 10000.0f);
+                            pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
+                                                                 ANIM_STD_PHONE_IN, 4.0f);
+                            pAnim->SetFinishCallback(PhonePickUpCB, &ms_aPhone[i]);
+                            pCallBackPed = pPlayerPed;
+                            bPickingUpPhone = true;
+                        }
                     }
                 }
                 break;
-            case VACANT:
+            case SCRIPT_QUIET_MESSAGEONCE:
                 break;
             case SCRIPT_QUIET_MESSAGEREPEATEDLY:
                 if (CTimer::GetTimeInMilliseconds() - ms_aPhone[i].TimeStuffHappened > 60000)
                     ms_aPhone[i].nState = SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY;
                 break;
             case SCRIPT_RINGING_NOMESSAGE:
-                if ((CTimer::GetTimeInMilliseconds() / 1880) & 1)
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
-                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                NewVal = CTimer::GetTimeInMilliseconds() / 1880;
+                bIsRinging = NewVal & 1;
+                if (bIsRinging)
+                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
                 else
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
+                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
                 ms_aPhone[i].pEntity->UpdateRwFrame();
                 break;
             }
 
-            vecDiff = TheCamera.GetPosition() - ms_aPhone[i].vecPosition;
-            DistSqr = vecDiff.MagnitudeSqr();
+            DistSqr = (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) *
+                          (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) +
+                      (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y) *
+                          (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y);
             if (DistSqr > 10000.0f)
                 ms_aPhone[i].bNearBy = false;
         }
@@ -301,8 +312,10 @@ void CPhoneInfo::Update()
             // a phone counts as nearby within 80 m of the camera (checked every 16 frames) and stops past 100 m
             if (((ms_aPhone[i].pEntity->RandomSeed + CTimer::m_FrameCounter) & 15) == 0)
             {
-                vecDiff = TheCamera.GetPosition() - ms_aPhone[i].vecPosition;
-                DistSqr = vecDiff.MagnitudeSqr();
+                DistSqr = (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) *
+                              (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) +
+                          (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y) *
+                              (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y);
                 if (DistSqr < 6400.0f)
                     ms_aPhone[i].bNearBy = true;
             }
