@@ -2831,8 +2831,7 @@ void CAutomobile::ProcessControl()
 
     if (GetVehicleType() == VEHICLE_TYPE_HELI || GetVehicleType() == VEHICLE_TYPE_PLANE)
     {
-        // missions 57 and 58: crash the plane/heli and burn (names unconfirmed)
-        if (AutoPilot.Mission == 57 || AutoPilot.Mission == 58 ||
+        if (AutoPilot.Mission == MISSION_PLANE_CRASH_AND_BURN || AutoPilot.Mission == MISSION_HELI_CRASH_AND_BURN ||
             (GetStatus() == STATUS_PLAYER && m_nHealth < 250.0f && m_statusWhenEngineBlown == STATUS_SIMPLE))
         {
             if (GetStatus() != STATUS_WRECKED)
@@ -3625,8 +3624,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
         return false;
 
     if (FindPlayerVehicle(-1, false) && this != FindPlayerVehicle(-1, false) &&
-        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= 2 && AutoPilot.Mission <= 5 &&
-        FindPlayerSpeed(-1).Magnitude() > 0.3f)
+        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= MISSION_RAMPLAYER_FARAWAY &&
+        AutoPilot.Mission <= MISSION_BLOCKPLAYER_CLOSE && FindPlayerSpeed(-1).Magnitude() > 0.3f)
     {
         nProcContFlags |= 1;
 

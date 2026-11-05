@@ -3556,7 +3556,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
     float fMoveSpeed = m_vecMoveSpeed.MagnitudeSqr();
 
     if (fMoveSpeed > 0.05f * 0.05f && GetMatrix().GetUp().z > 0.0f && !TheCamera.GetLookingForwardFirstPerson() &&
-        IsVisible() && (AutoPilot.Mission != 1 || !(CTimer::m_FrameCounter & 2)))
+        IsVisible() && (AutoPilot.Mission != MISSION_CRUISE || !(CTimer::m_FrameCounter & 2)))
     {
         CVector camToBoat = GetPosition() - TheCamera.GetPosition();
         camToBoat.z = 0.0f;
@@ -3582,7 +3582,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
             {
                 float mult = fForceMag * 0.75f;
 
-                if (AutoPilot.Mission == 1)
+                if (AutoPilot.Mission == MISSION_CRUISE)
                     mult = CMaths::Min(mult * 2.0f, 1.0f);
 
                 uint8 alpha = mult * 128.0f + 0.0f;
