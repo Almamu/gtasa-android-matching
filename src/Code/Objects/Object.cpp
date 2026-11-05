@@ -447,11 +447,11 @@ void CObject::ProcessControl()
         {
             if ((CGeneral::GetRandomNumber() & 31) == 10)
             {
-                m_nPhysicalFlags.bDoGravity = false;
-                m_nFlags.bUsesCollision = false;
-                m_nFlags.bIsVisible = false;
-                SetMoveSpeed(0.0f, 0.0f, 0.0f);
                 m_nPhysicalFlags.bIgnoresExplosions = true;
+                m_nFlags.bIsVisible = false;
+                m_nFlags.bUsesCollision = false;
+                SetMoveSpeed(0.0f, 0.0f, 0.0f);
+                m_nPhysicalFlags.bDoGravity = false;
 
                 DeleteRwObject();
             }

@@ -4778,18 +4778,22 @@ void CAutomobile::PreRender()
                     Blue = Blue2 / 6;
                 }
 
-                TimeVal &= 511;
+                // compound assignments (arm64 converts TimeVal after loading the constant: the right-hand side is
+                // evaluated first), as the columns show (`*=` at 10, `TimeVal` at 13, `/` at 21 on line 7489); the
+                // second test is an `if` of its own (its compare is at column 9, two lines after the closing brace)
+                TimeVal = TimeVal & 511;
                 if (TimeVal < 100)
                 {
-                    Red = Red * (TimeVal / 100.0f);
-                    Green = Green * (TimeVal / 100.0f);
-                    Blue = Blue * (TimeVal / 100.0f);
+                    Red *= TimeVal / 100.0f;
+                    Green *= TimeVal / 100.0f;
+                    Blue *= TimeVal / 100.0f;
                 }
-                else if (TimeVal > 412)
+
+                if (TimeVal > 412)
                 {
-                    Red = Red * ((512 - TimeVal) / 100.0f);
-                    Green = Green * ((512 - TimeVal) / 100.0f);
-                    Blue = Blue * ((512 - TimeVal) / 100.0f);
+                    Red *= (512 - TimeVal) / 100.0f;
+                    Green *= (512 - TimeVal) / 100.0f;
+                    Blue *= (512 - TimeVal) / 100.0f;
                 }
 
                 // Temp is the position (GetPosition is inlined on its line); the offset is added in the call (line
@@ -5045,9 +5049,9 @@ void CAutomobile::PreRender()
         {
             SetComponentRotation(m_aCarNodes[CAR_MISC_A], 0, CEMENT_TILT_ANGLE, true);
 
-            PropRotate +=
-                CTimer::GetTimeStep() *
-                ((m_nSuspensionHydraulics / (float)DEFAULT_COLLISION_EXTENDLIMIT + 0.5f) * CEMENT_ROT_SPEED_MULT);
+            // the columns: `+` at 24 before the hydraulics at 32, the product with the multiplier at 94
+            PropRotate += (0.5f + m_nSuspensionHydraulics / (float)DEFAULT_COLLISION_EXTENDLIMIT) *
+                          CEMENT_ROT_SPEED_MULT * CTimer::GetTimeStep();
             SetComponentRotation(m_aCarNodes[CAR_MISC_B], 1, PropRotate, true);
             SetComponentRotation(m_aCarNodes[CAR_MISC_B], 0, CEMENT_TILT_ANGLE, false);
         }
@@ -5097,7 +5101,8 @@ void CAutomobile::PreRender()
     case 530:
         if (m_aCarNodes[CAR_MISC_A])
         {
-            CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(530);
+            // GetModelIndex() (its inlined copy indexes the table with the switch's register)
+            CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
             RwFrame *pTempFrame = CClumpModelInfo::GetFrameFromId((RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
             CVector vecMovedPos(RwFrameGetMatrix(pTempFrame)->pos);
             vecMovedPos.z += m_nSuspensionHydraulics * 0.0006f;
@@ -5616,8 +5621,10 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         }
         else
         {
-            SetBrakePedal(0.0f);
+            // gas first: arm64 tail-merges this block with the two other `SetGasPedal(Forwardness);
+            // SetBrakePedal(0.0f);` ones
             SetGasPedal(Forwardness);
+            SetBrakePedal(0.0f);
         }
     }
     else
