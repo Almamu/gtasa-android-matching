@@ -51,6 +51,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece; third-party units `config/thirdparty.csv` maps, all five libraries with source (zlib, libjpeg, libpng, mpg123 and OpenAL Soft), from their upstream copies under
   `thirdparty/`, not counted in progress) and compares it with the original (`docs/source-layout.md#the-build`).
+- **Every unit with game code is decompiled** (since 2026-11-05): all chunk issues (#7–#200) are closed, `wip/`,
+  `config/nonmatching.csv` and `config/nonmatching-arm64.csv` are empty, and both builds link every unit with code
+  from `src/` (the rest are third-party copies under `thirdparty/`, the NDK's runtime objects and units with no
+  code). What's left is making the source say what the original said: the `Clean up for intent` and
+  `Name constants` issues (one each per chunk) and the FAKEMATCH `cleanup` issues (`docs/workflow.md`).
 - **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
   library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so
   inline copies are discarded as in the original). Progress: `make report` (and decompilati.onl's badges in
@@ -90,8 +95,14 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   same `src/`, which it doesn't edit; see its README. The Windows PC port isn't started. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
-  1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
-  2. Small open flag questions: a virtual call site. (`-ffinite-math-only` on the OS wrapper and C++14 are
+  1. Work through the intent and naming issues (`docs/workflow.md`'s Naming and Intent sections): names from the
+     DWARF (each unit's enums and named constants against the original's compile unit; see the gotcha on enums
+     below), then a line-by-line read for accessors, types, control flow and comments, with bytes and DWARF unchanged.
+  2. The remaining FAKEMATCH `cleanup` issues: most have had several passes; new results now come from the compiler
+     traces on both targets (`tools/cc-debug.sh --arch arm64`, the exact arm64 IR round trip, `docs/decompiling.md`
+     §5), or from the maintainer accepting a shape as the original's.
+  3. Phase 2 (`docs/roadmap.md`): the Linux port in `port/linux`.
+  4. Small open flag questions: a virtual call site. (`-ffinite-math-only` on the OS wrapper and C++14 are
      confirmed, `docs/toolchain.md`; mpg123 and OpenAL Soft, which call libm, were built with the game's
      `-ffinite-math-only` and `-fno-math-errno`: 272/272 and 424/424, against 268/272 and 321/424 with
      `-fmath-errno`, `docs/toolchain.md#compile-flags`.)
@@ -108,7 +119,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   own prefix in `build/wine`. `GTASA_CLANG=linux` makes `tools/cc.sh` use the Linux build, `ndk-clang` /
   `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions, `TaskCarAccessories.cpp` 1). For LLVM's `-debug-only` traces, the
   optional assertions-enabled build of the same compiler (`tools/build-debug-clang.sh`, then `tools/cc-debug.sh`; no
-  wine, runs in the sandbox). Plain `clang`
+  wine, runs in the sandbox; ARM and AArch64, with LLVM's `opt` and `llc`, which `tools/cc.sh --arch arm64 --ir`
+  needs: rerun the script after it changes). Plain `clang`
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
   builds use).
 - **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
@@ -205,6 +217,17 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **The NDK's default `ld` is gold**; the original was linked with `ld.bfd`. Call it explicitly.
 - **The original's `.dynstr` order is an oracle** for which object first mentions each symbol (ld adds names as it
   reads objects in link order, and clang sorts each object's names). Use it to check object ownership.
+- **A unit's DWARF says which names its source used.** Clang 5 puts an enum (or a named constant, or a tweak
+  float) into a compile unit's DWARF only when an expression or declaration there uses it; `case` labels don't. So
+  an enum in the original's CU and not in ours is a value we still write as a number, and one in ours and not in the
+  original's is a name the original didn't use: make it a `#define` with the same name, or go back to the number,
+  since an enum adds DWARF the original lacks (`dwcmp --types` doesn't see this; compare the CU's enum lists, e.g.
+  with `tools/cuenums.py` once #2220 is on main). Invented names count too: several of ours turned out to be the
+  DWARF's under other names, or the same values in a class the original nests them in.
+- **Claude Code's sandbox and the shared `.git/config`:** a git command that writes `.git/config` (`branch -D`,
+  `config`, a push with `-u`) run inside the sandbox can leave an empty, read-only `.git/config.lock` behind, which
+  then blocks every worktree's config writes. Run those with the sandbox disabled; an empty lock older than a minute
+  with no git process running is stale and can be removed.
 - **What's inline in a header changes the code**: `CVector()` must be an empty inline constructor, or callers call
   it. Check a unit with `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object>` when the build differs.
   An explicit `inline` on an in-class definition also matters (it raises clang's inline threshold).
