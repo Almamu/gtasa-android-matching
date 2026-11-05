@@ -18,9 +18,30 @@ class CTimeModelInfo;
 class CVehicleModelInfo;
 class CWeaponModelInfo;
 
+// The models CModelInfo::Initialise adds itself, with the generic textures and the temporary collision models
+// (CTempColModels) of the vehicle parts and body parts they stand for. Names ours, not the original's (unconfirmed)
+enum
+{
+    MODELID_CAR_DOOR = 374,
+    MODELID_CAR_BUMPER,
+    MODELID_CAR_PANEL,
+    MODELID_CAR_BONNET,
+    MODELID_CAR_BOOT,
+    MODELID_CAR_WHEEL,
+    MODELID_BODYPART_1,
+    MODELID_BODYPART_2,
+};
+
 class CModelInfo
 {
-    static CBaseModelInfo *ms_modelInfoPtrs[20000];
+public:
+    enum
+    {
+        NUM_MODEL_INFOS = 20000,  // name ours, not the original's (unconfirmed)
+    };
+
+private:
+    static CBaseModelInfo *ms_modelInfoPtrs[NUM_MODEL_INFOS];
     static int32 ms_lastPositionSearched;
 public:
     static void Initialise();

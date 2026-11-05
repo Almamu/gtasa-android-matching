@@ -123,13 +123,13 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
     RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
     RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
 
-    pColModel->AllocateData(12, 0, 0, 0, 0, false);
+    pColModel->AllocateData(NUM_PED_COL_SPHERES, 0, 0, 0, 0, false);
 
     RwMatrixInvert(pInvertMatrix, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
 
     pColSpheres = pColModel->GetCollisionData()->m_pSphereArray;
 
-    for (int32 i = 0; i < 12; i++)
+    for (int32 i = 0; i < NUM_PED_COL_SPHERES; i++)
     {
         posn.x = m_pColNodeInfos[i].xOffset;
         posn.y = m_pColNodeInfos[i].yOffset;
@@ -176,7 +176,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinned(RpClump *pClump)
 
     RwMatrixInvert(pInvertMatrix, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
 
-    for (int32 i = 0; i < 12; i++)
+    for (int32 i = 0; i < NUM_PED_COL_SPHERES; i++)
     {
         posn.x = m_pColNodeInfos[i].xOffset;
         posn.y = m_pColNodeInfos[i].yOffset;
@@ -221,7 +221,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinnedWorld(RpClump *pClump)
     CVector posn;
     int32 nBone;
 
-    for (int32 i = 0; i < 12; i++)
+    for (int32 i = 0; i < NUM_PED_COL_SPHERES; i++)
     {
         posn.x = m_pColNodeInfos[i].xOffset;
         posn.y = m_pColNodeInfos[i].yOffset;

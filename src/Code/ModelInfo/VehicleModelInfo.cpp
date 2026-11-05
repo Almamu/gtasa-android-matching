@@ -1158,6 +1158,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
     }
 }
 
+// the frame ids (carIds) of wheel_lf, wheel_lb, wheel_rf and wheel_rb
 static int32 wheelIds[4] = {5, 7, 2, 4};
 
 void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransforms)
@@ -1201,7 +1202,7 @@ bool CVehicleModelInfo::GetOriginalCompPosition(CVector &posn, int32 nId)
 
 bool IsValidCompRule(int32 rule)
 {
-    if (rule == 2)
+    if (rule == COMPRULE_ONE_OF_IF_RAIN)
     {
         if (CWeather::OldWeatherType == WEATHER_RAINY_SF || CWeather::OldWeatherType == WEATHER_RAINY_COUNTRYSIDE ||
             CWeather::NewWeatherType == WEATHER_RAINY_SF || CWeather::NewWeatherType == WEATHER_RAINY_COUNTRYSIDE)
@@ -1223,7 +1224,7 @@ int32 GetListOfComponentsNotUsedByRules(uint32 mask, int32 numComps, int32 *pArr
     int32 rule = (mask >> 12) & 0xf;
     if (rule && IsValidCompRule(rule))
     {
-        if (rule == 4)
+        if (rule == COMPRULE_ANY)
             return 0;
 
         for (i = 0; i < 3; i++)
@@ -1278,21 +1279,21 @@ int32 ChooseComponent(int32 rule, int32 comps)
 
     switch (rule)
     {
-    case 1:
+    case COMPRULE_ONE_OF:
         numComps = CountCompsInRule(comps);
         rnd = CGeneral::GetRandomNumberInRange(0, numComps);
         return (comps >> (4 * rnd)) & 0xf;
-    case 2:
+    case COMPRULE_ONE_OF_IF_RAIN:
         numComps = CountCompsInRule(comps);
         rnd = CGeneral::GetRandomNumberInRange(0, numComps);
         return (comps >> (4 * rnd)) & 0xf;
-    case 3:
+    case COMPRULE_ONE_OF_OR_NONE:
         numComps = CountCompsInRule(comps);
         rnd = CGeneral::GetRandomNumberInRange(-1, numComps);
         if (rnd == -1)
             return -1;
         return (comps >> (4 * rnd)) & 0xf;
-    case 4:
+    case COMPRULE_ANY:
         return CGeneral::GetRandomNumberInRange(0, 5);
     }
 

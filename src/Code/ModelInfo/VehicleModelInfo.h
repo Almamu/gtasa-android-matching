@@ -100,6 +100,16 @@ enum VehiclePartPosn
     BIKE_MAX_POSNS,
 };
 
+// CVehicleModelInfo::m_compRules: two rules, one per 16 bits, each with up to three extras' numbers in its low
+// nibbles (15: none) and its kind in the top nibble (0: no rule). Names ours, not the original's (unconfirmed)
+enum
+{
+    COMPRULE_ONE_OF = 1,  // one of the listed extras
+    COMPRULE_ONE_OF_IF_RAIN = 2,  // the same, only while it rains (IsValidCompRule)
+    COMPRULE_ONE_OF_OR_NONE = 3,  // one of the listed extras or none
+    COMPRULE_ANY = 4,  // any of the first five extras
+};
+
 enum VehicleUpgradePosn
 {
     VEH_UPGRADE_BONNET,
