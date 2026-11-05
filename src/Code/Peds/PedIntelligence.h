@@ -60,6 +60,13 @@ public:
         m_nStuckCounter = 0;
         m_nStuck = 0;
     }
+    // m_nStuck's values (the DWARF's anonymous enum, PedIntelligence.h:62)
+    enum
+    {
+        PED_NOT_STUCK,
+        PED_STUCK_STAND_FOR_JUMP,
+        PED_STUCK_JUMP_FALLOFF_SIDE,
+    };
 };
 
 class CEntityScanner

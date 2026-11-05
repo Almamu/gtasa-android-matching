@@ -9,6 +9,16 @@ struct AnimBlendFrameData;
 class CPed;
 class CVector;
 
+// CPedIK::m_flags (the DWARF's anonymous enum, PedIK.h:22)
+enum
+{
+    PEDIK_GUN_REACHED_TARGET = 1,
+    PEDIK_TORSO_USED,
+    PEDIK_USE_ARM = 4,
+    PEDIK_SLOPE_PITCH = 8,
+    PEDIK_EVERYTHING_USED = 16,
+};
+
 enum MoveLimbResult
 {
     CANT_REACH_TARGET,

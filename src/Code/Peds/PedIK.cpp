@@ -20,13 +20,6 @@
 // DWARF's BONETAG_*)
 enum
 {
-    PEDIK_GUN_POINTED_SUCCESSFULLY = 1,
-    PEDIK_LOOKING = 2,
-    PEDIK_SLOPE_PITCH = 8,
-};
-
-enum
-{
     PED_FRAME_MID = 1,
     PED_FRAME_NECK = 16,
     PED_FRAME_NECK2 = 17,
@@ -216,8 +209,8 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch, float 
     yaw = yaw - m_pPed->GetCurrentHeading();
     yaw = CGeneral::LimitRadianAngle(yaw);
 
-    ClearFlag(PEDIK_GUN_POINTED_SUCCESSFULLY);
-    SetFlag(PEDIK_LOOKING);
+    ClearFlag(PEDIK_GUN_REACHED_TARGET);
+    SetFlag(PEDIK_TORSO_USED);
 
     {
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
@@ -238,7 +231,7 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch, float 
         {
             rt = true;
             if (bodyRt == REACHED_TARGET)
-                SetFlag(PEDIK_GUN_POINTED_SUCCESSFULLY);
+                SetFlag(PEDIK_GUN_REACHED_TARGET);
         }
     }
 

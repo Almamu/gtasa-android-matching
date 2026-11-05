@@ -87,19 +87,6 @@
 
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
-// unconfirmed: none of these names is in the DWARF; the values are the ones the original uses (as in PedIK.cpp)
-enum
-{
-    BONE_R_HAND = 24,
-    BONE_L_FOOT = 43,
-    BONE_R_FOOT = 53,
-};
-
-enum
-{
-    PEDIK_SLOPE_PITCH = 8,
-};
-
 int32 CPed::nCloseBlockedLosWaitTime = 1500;
 int32 CPed::nFarBlockedLosWaitTime = 3000;
 uint16 CPed::m_sGunFlashBlendStart = 10000;
@@ -1187,6 +1174,14 @@ bool CPed::CanWeRunAndFireWithWeapon()
 // `m_eMoveState == PEDMOVE_TURN_L ||` (|| at 42); the slope block's else at three tabs (2307:
 // `if(m_ik.GetSlopeAngle()!=0.f || m_ik.GetSlopeRollAngle()!=0.f)` gives 27/33/60), fRate `= const 0` at 2287, and
 // `m_ik.GetSlopeAngle() * fRate` (the multiply at 2311:44).
+// the DWARF's tweak values, declared before CalculateNewVelocity; PED_SLOPE_PITCH_RATE_SLOW (0.9f) is there too, its use
+// unconfirmed (the walking non-player's roll return below?), and which 0.1f the heading code spells as which is
+// unconfirmed beyond the rate's step and its floor
+static TweakFloat PED_SLOPE_PITCH_RATE = 0.75f;
+static TweakFloat PED_SLOPE_RETURN_RATE = 0.9f;
+static TweakFloat PED_HEADING_RATE_ACCEL_MIN = 0.1f;
+static TweakFloat PED_HEADING_RATE_ACCEL_ADD = 0.1f;
+
 void CPed::CalculateNewVelocity()
 {
     if (IsPedInControl())
@@ -1219,7 +1214,7 @@ void CPed::CalculateNewVelocity()
         if (fHeadingDiff > fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel))
         {
             m_fCurrentHeading += fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel);
-            m_fHeadingChangeRateAccel += 0.1f * CTimer::GetTimeStep();
+            m_fHeadingChangeRateAccel += PED_HEADING_RATE_ACCEL_ADD * CTimer::GetTimeStep();
             if (m_fHeadingChangeRateAccel > 1.0f)
                 m_fHeadingChangeRateAccel = 1.0f;
             bTurningAFAP = true;
@@ -1227,7 +1222,7 @@ void CPed::CalculateNewVelocity()
         else if (fHeadingDiff < -fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel))
         {
             m_fCurrentHeading -= fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel);
-            m_fHeadingChangeRateAccel -= 0.1f * CTimer::GetTimeStep();
+            m_fHeadingChangeRateAccel -= PED_HEADING_RATE_ACCEL_ADD * CTimer::GetTimeStep();
             if (m_fHeadingChangeRateAccel < -1.0f)
                 m_fHeadingChangeRateAccel = -1.0f;
             bTurningAFAP = true;
@@ -1240,7 +1235,8 @@ void CPed::CalculateNewVelocity()
         else
         {
             m_fCurrentHeading += fHeadingDiff;
-            m_fHeadingChangeRateAccel = CMaths::Max(CMaths::Abs(fHeadingDiff) / fMaxHeadingChange, 0.1f);
+            m_fHeadingChangeRateAccel =
+                CMaths::Max(CMaths::Abs(fHeadingDiff) / fMaxHeadingChange, PED_HEADING_RATE_ACCEL_MIN);
         }
 
         if (!IsPlayer() && (m_eMoveState == PEDMOVE_STILL || GetMoveState() == PEDMOVE_NONE) && bTurningAFAP &&
@@ -1277,13 +1273,13 @@ void CPed::CalculateNewVelocity()
 
             {
                 float fAngle = CMaths::ASin(MIN(MAX(fGroundNormalFwd, -1.0f), 1.0f));
-                m_ik.SetSlopeAngle(fAngle * 0.25f + m_ik.GetSlopeAngle() * 0.75f);
+                m_ik.SetSlopeAngle(fAngle * 0.25f + m_ik.GetSlopeAngle() * PED_SLOPE_PITCH_RATE);
             }
         }
         else
         {
             if (m_ik.GetSlopeAngle() != 0.0f || m_ik.GetSlopeRollAngle() != 0.0f)
-                fRate = CMaths::Pow(0.9f, CTimer::GetTimeStep());
+                fRate = CMaths::Pow(PED_SLOPE_RETURN_RATE, CTimer::GetTimeStep());
 
             if (CMaths::Abs(m_ik.GetSlopeAngle()) > 0.01f)
                 m_ik.SetSlopeAngle(m_ik.GetSlopeAngle() * fRate);
@@ -1350,6 +1346,8 @@ float CPed::WorkOutHeadingForMovingFirstPerson(float CurrentHeading)
 
     return 0.0f;
 }
+
+static TweakFloat PED_MAXFALLINGSPEEDCHANGE = 0.01f;
 
 void CPed::UpdatePosition()
 {
@@ -1452,10 +1450,10 @@ void CPed::UpdatePosition()
             else if (((CVehicle *)m_pGroundPhysical)->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
                 fMaxChangeMagnitude = fChangeMagnitude;
             else
-                fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
+                fMaxChangeMagnitude = PED_MAXFALLINGSPEEDCHANGE * CTimer::GetTimeStep();
         }
         else
-            fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
+            fMaxChangeMagnitude = PED_MAXFALLINGSPEEDCHANGE * CTimer::GetTimeStep();
 
         if (fChangeMagnitude > fMaxChangeMagnitude)
             vecChange *= fMaxChangeMagnitude / fChangeMagnitude;
@@ -1463,7 +1461,7 @@ void CPed::UpdatePosition()
     else if (m_nPedFlags.bFallenDown && !m_pGroundPhysical)
     {
         fChangeMagnitude = vecChange.Magnitude();
-        fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
+        fMaxChangeMagnitude = PED_MAXFALLINGSPEEDCHANGE * CTimer::GetTimeStep();
 
         if (fChangeMagnitude > fMaxChangeMagnitude)
             vecChange *= fMaxChangeMagnitude / fChangeMagnitude;
@@ -1677,7 +1675,7 @@ void CPed::ProcessControl()
                 if (pWeapon->m_pWeaponFxSys == NULL)
                 {
                     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
-                    int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONE_R_HAND);
+                    int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
                     RwMatrix *pPedHandMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
 
                     CVector offsetPos(0.0f, 0.0f, 0.0f);
@@ -1928,6 +1926,14 @@ void CPed::ProcessControl()
 // the `>` at 71, 14 columns right of `if(!GetWasStanding() && ((vecLandSpeed.Magnitude2D() > `, and 3905 puts the `*`
 // at 84, 18 columns right of `else if(!GetWasStanding() && pAnim && vecLandSpeed.z < -0.016f*`: text that leaves no
 // code (a folded term, a macro), not found.
+// landing faster than these (horizontally, vertically) hurts, by the speed over the threshold times the multipliers;
+// below FALL_HURT_SPEED_DIE it kills
+static TweakFloat FALL_HURT_SPEED_H = 0.33f;
+static TweakFloat FALL_HURT_SPEED_V = -0.25f;
+static TweakFloat FALL_HURT_MULT_H = 100.0f;
+static TweakFloat FALL_HURT_MULT_V = 400.0f;
+static TweakFloat FALL_HURT_SPEED_DIE = -0.6f;
+
 int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     float aLegLineRatios[2] = {1.0f, 1.0f};
@@ -2119,7 +2125,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     m_nPedFlags.bHitSteepSlope = true;
             }
 
-            float fHitGround = 0.0f, fHurtSpdHorz = 0.33f, fHurtSpdVert = -0.25f;
+            float fHitGround = 0.0f, fHurtSpdHorz = FALL_HURT_SPEED_H, fHurtSpdVert = FALL_HURT_SPEED_V;
             if (GetPedState() == PED_IDLE)
             {
                 fHurtSpdHorz = 0.66f;
@@ -2145,10 +2151,11 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     fVertThreshHold = -0.375f;
                 }
 
-                float fHitGroundHorz = CMaths::Max(vecLandSpeed.Magnitude2D() - fHorzThreshHold, 0.0f) * 100.0f;
-                fHitGround = fHitGroundHorz + CMaths::Max(fVertThreshHold - vecLandSpeed.z, 0.0f) * 400.0f;
+                float fHitGroundHorz =
+                    CMaths::Max(vecLandSpeed.Magnitude2D() - fHorzThreshHold, 0.0f) * FALL_HURT_MULT_H;
+                fHitGround = fHitGroundHorz + CMaths::Max(fVertThreshHold - vecLandSpeed.z, 0.0f) * FALL_HURT_MULT_V;
 
-                if (vecLandSpeed.z < -0.6f)
+                if (vecLandSpeed.z < FALL_HURT_SPEED_DIE)
                     fHitGround = 500.0f;
 
                 uint8 dir = 2;
@@ -2408,9 +2415,9 @@ void CPed::DoFootLanded(bool left, bool8 doWobble)
     CVector vec;
 
     if (left)
-        GetBonePosition((RwV3d &)vec, BONE_L_FOOT, false);
+        GetBonePosition((RwV3d &)vec, BONETAG_L_FOOT, false);
     else
-        GetBonePosition((RwV3d &)vec, BONE_R_FOOT, false);
+        GetBonePosition((RwV3d &)vec, BONETAG_R_FOOT, false);
 
     {
         const CVector vecFwd = GetMatrix().GetForward();
@@ -2859,7 +2866,7 @@ void CPed::AddWeaponModel(int32 weaponId)
             if (pWeapon->m_pWeaponFxSys == NULL)
             {
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
-                int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONE_R_HAND);
+                int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
                 RwMatrix *pPedHandMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
 
                 CVector offsetPos(0.0f, 0.0f, 0.0f);
@@ -3370,11 +3377,13 @@ void CPed::SetWeaponSkill(eWeaponType weaponType, int8 weaponSkill)
         m_nWeaponSkill = weaponSkill;
 }
 
+const float BIKE_RIDING_SKILL_LIMIT = 1000.0f;
+
 float CPed::GetBikeRidingSkill()
 {
     float fBikeSkill = 0.0f;
     if (GetPlayerData())
-        fBikeSkill = CMaths::Min(CStats::GetStatValue(229) / 1000.0f, 1.0f);
+        fBikeSkill = CMaths::Min(CStats::GetStatValue(229) / BIKE_RIDING_SKILL_LIMIT, 1.0f);
     else if (CharCreatedBy == MISSION_CHAR)
         fBikeSkill = 1.0f;
     return fBikeSkill;
