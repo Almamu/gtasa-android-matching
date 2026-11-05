@@ -4,7 +4,7 @@
 
 - #2123, RenderWare's world (#1499, #296 closed; #1495, #1497, #1498 in part): `rwRASTERSKIPRENDER`,
   `rwMAXTEXTURECOORDS`, `rpGEOMETRYTEXCOORDSETS`/`rpWORLDTEXCOORDSETS`, `rpWORLDMAXBSPDEPTH` (name unconfirmed) and
-  `rpOPENGLMAXLIGHTS` (ours); a stale local `rpLIGHTPOINT` define dropped; seven `original bug` notes (native
+  `rpOPENGLMAXLIGHTS` (ours); a stale local `rpLIGHTPOINT` define dropped; six `original bug` notes (native
   geometry size, night boost wrap, world sector colour format, compressed texture coordinate offsets,
   `_rpSkipNonblendRender`, bameshop's tag buffer).
 - #2132, the driver and two plugin chunks (#1476-#1478, #1484, #1485 in part): `RwRasterPrivateFlag` names in
