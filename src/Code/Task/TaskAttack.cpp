@@ -5884,6 +5884,10 @@ bool CTaskSimpleGangDriveBy::ManageAnim(CPed *pPed)
             }
         }
     }
+    // Line 8501 (free between the block's brace and the test on 8502): the no-anim path returns at once, so its edge
+    // gets a return block of its own that AArch64RedundantCopyElimination empties (`cbnz x0` then `b` to the epilogue)
+    else
+        return false;
     if (m_pAnim && m_pAnim->GetBlendAmount() > 0.9f && m_pAnim->GetBlendDelta() >= 0.0f)
         return true;
     return false;
@@ -5924,12 +5928,17 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
     if ((m_pAnim && (m_pAnim->GetAnimId() == ANIM_GANGDB_WINDOW_LHS || m_pAnim->GetAnimId() == ANIM_GANGDB_ROOF_RHS)) ||
         m_nFakeShootDirn == 1)
     {
-        fSideFrac = DotProduct(pPed->m_pMyVehicle->GetMatrix().GetRight(), vecShot);
-        fOffset =
-            (colModel.GetBoundBoxMin().x - DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetRight()) - 0.2f) /
-            -fSideFrac;
+        // Lines 8557-8560 (arm64): fOffset's dot product first (m_pMyVehicle at column 41, the DWARF's inlined
+        // DotProduct of the branch code on 8557), the box minus it on its own line (`.x` at column 39), then fSideFrac
+        // with vecShot as v1 (its loads at DotProduct's v1 columns), and the division in the branch
+        fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetRight());
+        fOffset = colModel.GetBoundBoxMin().x - fOffset - 0.2f;
+        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetRight());
         if (fSideFrac < -0.1f)
+        {
+            fOffset = fOffset / -fSideFrac;
             vecOffset = vec + fOffset * vecShot;
+        }
         else
             vecOffset = vec;
     }
@@ -5937,12 +5946,14 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
               (m_pAnim->GetAnimId() == ANIM_GANGDB_ROOF_LHS || m_pAnim->GetAnimId() == ANIM_GANGDB_WINDOW_RHS)) ||
              m_nFakeShootDirn == 3)
     {
-        fSideFrac = DotProduct(pPed->m_pMyVehicle->GetMatrix().GetRight(), vecShot);
-        fOffset =
-            (colModel.GetBoundBoxMax().x - DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetRight()) + 0.2f) /
-            fSideFrac;
+        fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetRight());
+        fOffset = colModel.GetBoundBoxMax().x - fOffset + 0.2f;
+        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetRight());
         if (fSideFrac > 0.1f)
+        {
+            fOffset = fOffset / fSideFrac;
             vecOffset = vec + fOffset * vecShot;
+        }
         else
             vecOffset = vec;
     }
@@ -5950,23 +5961,27 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
               (m_pAnim->GetAnimId() == ANIM_GANGDB_BAK_LHS || m_pAnim->GetAnimId() == ANIM_GANGDB_BAK_RHS)) ||
              m_nFakeShootDirn == 2)
     {
-        fSideFrac = DotProduct(pPed->m_pMyVehicle->GetMatrix().GetForward(), vecShot);
-        fOffset =
-            (colModel.GetBoundBoxMin().y - DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetForward()) - 0.2f) /
-            -fSideFrac;
+        fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetForward());
+        fOffset = colModel.GetBoundBoxMin().y - fOffset - 0.2f;
+        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetForward());
         if (fSideFrac < -0.1f)
+        {
+            fOffset = fOffset / -fSideFrac;
             vecOffset = vec + fOffset * vecShot;
+        }
         else
             vecOffset = vec;
     }
     else
     {
-        fSideFrac = DotProduct(pPed->m_pMyVehicle->GetMatrix().GetForward(), vecShot);
-        fOffset =
-            (colModel.GetBoundBoxMax().y - DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetForward()) + 0.2f) /
-            fSideFrac;
+        fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetForward());
+        fOffset = colModel.GetBoundBoxMax().y - fOffset + 0.2f;
+        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetForward());
         if (fSideFrac > 0.1f)
+        {
+            fOffset = fOffset / fSideFrac;
             vecOffset = vec + fOffset * vecShot;
+        }
         else
             vecOffset = vec;
     }
