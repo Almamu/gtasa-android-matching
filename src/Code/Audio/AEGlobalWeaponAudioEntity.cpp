@@ -1,4 +1,5 @@
 #include "AEGlobalWeaponAudioEntity.h"
+#include "PC/GameAudioEvents.h"
 #include "PC/SoundBankSlots.h"
 #include "PC/SoundBanks.h"
 #include "AEAudioHardware.h"
@@ -233,7 +234,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
             else
             {
                 m_pGunFirePhysical->SetType(6);
-                AudioEngine.ReportWeaponEvent(145, Weapon, m_pGunFirePhysical);
+                AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, Weapon, m_pGunFirePhysical);
                 if (--GunShots == 0)
                 {
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 40)

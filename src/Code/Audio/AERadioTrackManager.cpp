@@ -1382,7 +1382,7 @@ void CAERadioTrackManager::CheckForStationRetune()
         if (NewStationID == RS_OFF)
         {
             StopRadio(NULL, false);
-            AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_CLICK_OFF, 0.0f, 1.0f);
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
             StartRadio(NewStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
             m_nRetunesPending = 0;
@@ -1392,7 +1392,7 @@ void CAERadioTrackManager::CheckForStationRetune()
         {
             if (m_ActiveSettings.StationID == RS_OFF)
             {
-                AudioEngine.ReportFrontendAudioEvent(37, 0.0f, 1.0f);
+                AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_CLICK_ON, 0.0f, 1.0f);
                 m_ActiveSettings.StationID = -1;
             }
             else
@@ -1421,7 +1421,7 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
 
     if (m_nRetuneStationID == RS_OFF)
     {
-        AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_CLICK_OFF, 0.0f, 1.0f);
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         StartRadio(RS_OFF, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
         m_nRetuneStationID = -1;
@@ -1430,7 +1430,7 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
     {
         if (m_ActiveSettings.StationID == RS_OFF)
         {
-            AudioEngine.ReportFrontendAudioEvent(37, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_CLICK_ON, 0.0f, 1.0f);
             m_ActiveSettings.StationID = -1;
         }
         else

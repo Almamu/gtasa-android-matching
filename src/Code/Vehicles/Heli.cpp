@@ -1387,8 +1387,8 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (m_nModelIndex != 465 && m_nModelIndex != 501)
     {
-        SetBumperDamage((ePanels)5, false);
-        SetBumperDamage((ePanels)6, false);
+        SetBumperDamage(FRONT_BUMPER, false);
+        SetBumperDamage(REAR_BUMPER, false);
 
         SetDoorDamage(BONNET, false);
         SetDoorDamage(BOOT, false);
