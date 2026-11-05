@@ -280,12 +280,12 @@ CEntryExit *InteriorGroup_c::GetEntryExitPtr()
 
 void InteriorGroup_c::Setup()
 {
-    if (ContainsInteriorType(2))
-        m_groupType = 0;
-    else if (ContainsInteriorType(0) || ContainsInteriorType(6))
-        m_groupType = 1;
-    else if (ContainsInteriorType(1))
-        m_groupType = 2;
+    if (ContainsInteriorType(IT_LOUNGE))
+        m_groupType = INTGROUP_HOUSE;
+    else if (ContainsInteriorType(IT_SHOP) || ContainsInteriorType(IT_OFFLICENSE))
+        m_groupType = INTGROUP_SHOP;
+    else if (ContainsInteriorType(IT_OFFICE))
+        m_groupType = INTGROUP_OFFICE;
     else
         m_groupType = -1;
 
@@ -772,7 +772,7 @@ void InteriorGroup_c::SetupHousePeds()
             m_numPeds++;
 
             CTheScripts::ScriptsForBrains.StartOrRequestNewStreamedScriptBrainWithThisName("house", m_pPeds[pedId], 3);
-            m_pPeds[pedId]->SetCharCreatedBy(2);
+            m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
             m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
             m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorBeInHouse(this), false);
         }
@@ -818,7 +818,7 @@ void InteriorGroup_c::SetupShopPeds()
         int32 x, y;
         CVector pedPos(0.0f, 0.0f, 0.0f);
         Interior_c *pInterior = GetRandomInterior();
-        pInterior->GetRandomTile(3, &x, &y);
+        pInterior->GetRandomTile(TILE_ROUTE, &x, &y);
         pInterior->GetTileCentre(x, y, (RwV3d *)&pedPos);
         pedPos.z += 1.0f;
 
@@ -828,7 +828,7 @@ void InteriorGroup_c::SetupShopPeds()
         {
             m_numPeds++;
 
-            m_pPeds[pedId]->SetCharCreatedBy(2);
+            m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
             m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
             if (i == 0)
                 m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorShopKeeper(this, false), false);
@@ -870,13 +870,13 @@ void InteriorGroup_c::UpdatePeds()
 
     switch (m_groupType)
     {
-    case 0:
+    case INTGROUP_HOUSE:
         UpdateHousePeds();
         break;
-    case 2:
+    case INTGROUP_OFFICE:
         UpdateOfficePeds();
         break;
-    case 1:
+    case INTGROUP_SHOP:
         UpdateShopPeds();
         break;
     }
@@ -893,7 +893,7 @@ void InteriorGroup_c::UpdateOfficePeds()
         CVector pedPos(0.0f, 0.0f, 0.0f);
         pedPos = m_pEntity->GetMatrix() * pedPos;
 
-        int32 numDeskInfos = GetNumInteriorInfos(6);
+        int32 numDeskInfos = GetNumInteriorInfos(INTINFO_DESK);
         int32 numPedsToCreate = 0;
         if (CClock::GetIsTimeInRange(9, 18))
         {
@@ -920,7 +920,7 @@ void InteriorGroup_c::UpdateOfficePeds()
             {
                 m_numPeds++;
 
-                m_pPeds[pedId]->SetCharCreatedBy(2);
+                m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
                 m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
                 m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorBeInOffice(this), false);
             }
@@ -955,13 +955,13 @@ void InteriorGroup_c::ReferenceAnims()
     int32 blockIndex;
     switch (m_groupType)
     {
-    case 0:
+    case INTGROUP_HOUSE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
         break;
-    case 1:
+    case INTGROUP_SHOP:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
         break;
-    case 2:
+    case INTGROUP_OFFICE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
         break;
     }
@@ -969,7 +969,7 @@ void InteriorGroup_c::ReferenceAnims()
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
     if (pAnimBlock->m_loaded != true)
     {
-        CStreaming::RequestAnimations(blockIndex, 8);
+        CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
     }
     else
     {
@@ -986,13 +986,13 @@ void InteriorGroup_c::DereferenceAnims()
     int32 blockIndex;
     switch (m_groupType)
     {
-    case 0:
+    case INTGROUP_HOUSE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
         break;
-    case 1:
+    case INTGROUP_SHOP:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
         break;
-    case 2:
+    case INTGROUP_OFFICE:
         blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
         break;
     }

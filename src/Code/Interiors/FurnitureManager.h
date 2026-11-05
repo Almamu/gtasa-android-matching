@@ -4,9 +4,88 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 #include "../Effects/fxList.h"
+#include "../Renderer/2DEffect.h"
 
 class CEntity;
 class Furniture_c;
+
+// The furniture subgroups of each furniture group (an eInteriorType: IT_SHOP's, IT_OFFICE's...), as
+// FurnitureManager_c::GetSubGroupId reads them from furnitur.dat. Not in the DWARF: names ours, the data file's
+// strings (unconfirmed). A shop unit's three pieces follow each other: left, right, middle.
+enum
+{
+    SHOP_UNIT1_L,
+    SHOP_UNIT1_R,
+    SHOP_UNIT1_M,
+    SHOP_UNIT2_L,
+    SHOP_UNIT2_R,
+    SHOP_UNIT2_M,
+    SHOP_UNIT3_L,
+    SHOP_UNIT3_R,
+    SHOP_UNIT3_M,
+    SHOP_UNIT4_L,
+    SHOP_UNIT4_R,
+    SHOP_UNIT4_M,
+    SHOP_CHECKOUTS,
+    SHOP_BASKETS,
+    SHOP_LIGHTS,
+};
+
+enum
+{
+    OFFICE_DESKS,
+    OFFICE_CHAIRS,
+    OFFICE_WATERCOOLERS,
+    OFFICE_FILINGCABS,
+};
+
+enum
+{
+    LOUNGE_SOFAS,
+    LOUNGE_CHAIRS,
+    LOUNGE_TVSTANDS,
+    LOUNGE_TVS,
+    LOUNGE_TABLES,
+    LOUNGE_LAMPS,
+    LOUNGE_HIFI_TABLES,
+    LOUNGE_VIDEOS,
+    LOUNGE_HIFIS,
+    LOUNGE_CONSOLES,
+};
+
+enum
+{
+    BEDROOM_BEDS,
+    BEDROOM_TABLES,
+    BEDROOM_DRAWERS,
+    BEDROOM_WARDROBES,
+};
+
+enum
+{
+    KITCHEN_UNIT_L,
+    KITCHEN_UNIT_M,
+    KITCHEN_UNIT_R,
+    KITCHEN_UNIT_SINKS,
+    KITCHEN_UNIT_FRIDGES,
+    KITCHEN_UNIT_OVENS,
+    KITCHEN_UNIT_WASHERS,
+    KITCHEN_UNIT_CORNERS,
+    KITCHEN_MICROWAVES,
+    KITCHEN_TOASTERS,
+    KITCHEN_TVS,
+};
+
+enum
+{
+    MISC_PLANTS,
+    MISC_LIGHTS,
+    MISC_RUGS,
+    MISC_PLATES,
+    MISC_FOOD,
+    MISC_MAGAZINES,
+    MISC_CLOTHES,
+};
 
 class FurnitureEntity_c : public ListItem_c
 {
@@ -61,7 +140,7 @@ public:
 class FurnitureManager_c
 {
 public:
-    FurnitureGroup_c m_groups[9];
+    FurnitureGroup_c m_groups[MAX_NUM_INTERIOR_TYPES];
     FurnitureEntity_c m_furnitureEntities[512];
     List_c m_furnitureEntityPool;
     int32 Init();

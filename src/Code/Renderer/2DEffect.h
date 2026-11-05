@@ -59,6 +59,22 @@ enum ePedQueueType
     MAX_NUM_QUEUE_TYPES,
 };
 
+// CInteriorAttr::m_type; also the furniture group FurnitureManager_c reads (GetGroupId)
+enum eInteriorType
+{
+    IT_SHOP,
+    IT_OFFICE,
+    IT_LOUNGE,
+    IT_BEDROOM,
+    IT_KITCHEN,
+    IT_BATHROOM,
+    IT_OFFLICENSE,
+    IT_HOTELROOM,
+    IT_MISC,
+    MAX_NUM_INTERIOR_TYPES,
+    IT_TESTROOM = 99,
+};
+
 struct CLightAttr
 {
     RwRGBA_Base m_colour;
