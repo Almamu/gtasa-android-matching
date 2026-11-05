@@ -27,7 +27,13 @@ class CAccidentManager
 {
     friend CAccidentManager *GetAccidentManager();
 
-    CAccident m_accidents[16];
+    // the DWARF's anonymous enum in the class (accident.h:49)
+    enum
+    {
+        MAX_NUM_ACCIDENTS = 16,
+    };
+
+    CAccident m_accidents[MAX_NUM_ACCIDENTS];
 public:
     ~CAccidentManager();
     void ReportAccident(CPed *pInjuredPed);

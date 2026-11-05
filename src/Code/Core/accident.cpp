@@ -19,7 +19,7 @@ CAccidentManager *GetAccidentManager()
 
 CAccidentManager::CAccidentManager()
 {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < MAX_NUM_ACCIDENTS; i++)
     {
         m_accidents[i].m_pInjuredPed = NULL;
         m_accidents[i].m_bBeingDealtWith = false;
@@ -39,7 +39,7 @@ void CAccidentManager::ReportAccident(CPed *pInjuredPed)
         return;
     int i;
     int iFreeSlot = -1;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_NUM_ACCIDENTS; i++)
     {
         if (m_accidents[i].m_pInjuredPed == pInjuredPed)
             return;
@@ -60,7 +60,7 @@ int CAccidentManager::ComputeNoOfFreeAccidents() const
 {
     int i = 0;
     int iNoOfFreeAccidents = 0;
-    while (i < 16)
+    while (i < MAX_NUM_ACCIDENTS)
     {
         const CAccident &accident = m_accidents[i];
         i++;
@@ -81,7 +81,7 @@ CAccident *CAccidentManager::GetNearestFreeAccidentExceptThisOne(const CVector &
     CAccident *pNearestAccident = NULL;
     float fMinDistSquared = FLT_MAX;
     int i = 0;
-    while (i < 16)
+    while (i < MAX_NUM_ACCIDENTS)
     {
         CAccident &accident = m_accidents[i];
         i++;
