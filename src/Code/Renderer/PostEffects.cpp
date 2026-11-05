@@ -1289,6 +1289,11 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode)
     else
         m_bHeatHazeMaskModeTest = false;
 
+    if (fIntensity < 0.0f)
+        fIntensity = 0.0f;
+    if (fIntensity > 1.0f)
+        fIntensity = 1.0f;
+
     HeatHazeFXInit();
 
     RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
@@ -1304,7 +1309,7 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode)
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
     float u, v;
-    Int32 intensity = MIN(MAX(fIntensity, 0.0f), 1.0f) * m_HeatHazeFXIntensity;
+    Int32 intensity = m_HeatHazeFXIntensity * fIntensity;
     TempBufferVerticesStored = 0;
 
     if (bStencil)
@@ -2027,21 +2032,21 @@ void CPostEffects::UnderWaterRipple(RwRGBA col, float xoffset, float yoffset, in
     Int32 r = col.red;
     Int32 g = col.green;
     Int32 b = col.blue;
-    RwInt32 y = 0;
+    RwInt32 y;
     float xofs, u, v;
 
     Int32 xCorrect = xoffset * 2.0f;
 
-    while (y < RwRasterGetHeight(pRasterFrontBuffer))
+    for (y = 0; y < RwRasterGetHeight(pRasterFrontBuffer); y += yoffset)
     {
-        xofs = CMaths::Sin(y * freq + CTimer::GetTimeInMilliseconds() * speed) * xoffset;
+        xofs = xoffset * CMaths::Sin(CTimer::GetTimeInMilliseconds() * speed + y * freq);
+        u = (xofs + xoffset) / RwRasterGetWidth(pRasterFrontBuffer);
         v = (float)y / RwRasterGetHeight(pRasterFrontBuffer);
 
-        u = (xofs + xoffset) / RwRasterGetWidth(pRasterFrontBuffer);
-        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
-        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], y);
         RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], u, 1.0f);
         RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], v, 1.0f);
+        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], y);
         RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], RwIm2DGetNearScreenZ());
         RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
                                     1.0f / RwCameraGetNearClipPlane(Scene.camera));
@@ -2059,20 +2064,18 @@ void CPostEffects::UnderWaterRipple(RwRGBA col, float xoffset, float yoffset, in
         RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], r, g, b, 255);
         RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], r, g, b, 255);
         TempBufferVerticesStored += 2;
-
-        y += yoffset;
     }
 
     // the last row's offset isn't scaled by xoffset, as in the original
-    xofs = CMaths::Sin(y * freq + CTimer::GetTimeInMilliseconds() * speed);
-
-    v = (float)y / RwRasterGetHeight(pRasterFrontBuffer);
+    xofs = CMaths::Sin(CTimer::GetTimeInMilliseconds() * speed + y * freq);
 
     u = (xofs + xoffset) / RwRasterGetWidth(pRasterFrontBuffer);
-    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
-    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], y);
+    v = (float)y / RwRasterGetHeight(pRasterFrontBuffer);
+
     RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], u, 1.0f);
     RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], v, 1.0f);
+    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], y);
     RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], RwIm2DGetNearScreenZ());
     RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
                                 1.0f / RwCameraGetNearClipPlane(Scene.camera));

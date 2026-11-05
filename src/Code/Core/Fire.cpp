@@ -625,6 +625,12 @@ void CFire::ProcessFire()
     {
         Int16 Brightness = (CGeneral::GetRandomNumber() & 15) + 64;
 
+        // The original's line 1028 loads m_vLocation.z at column 15 (the `=` of this copy at depth 2), and the DWARF
+        // lists ShadowCoors with no location: the shadow these coordinates were for is gone. arm64 keeps that z load
+        // ahead of the AddLight copy's x and y. The z offset is unconfirmed (any constant gives the same code).
+        ShadowCoors = m_vLocation;
+        ShadowCoors.z += 0.5f;
+
         CPointLights::AddLight(0, m_vLocation, CVector(0.0f, 0.0f, 0.0f), 8.0f, Brightness / 512.0f,
                                Brightness / 512.0f, 0.0f, 0, false, NULL);
     }
