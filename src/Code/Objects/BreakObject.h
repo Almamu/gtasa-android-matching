@@ -10,6 +10,17 @@
 class BreakObject_c;
 class CObject;
 
+// BreakManager_c::Add's breakStyle (names ours, not the original's (unconfirmed)): the object breaks into the groups
+// its breakable plugin lists, or is smashed, every triangle flying off on its own (BreakObject_c::m_smashed)
+#define BREAKSTYLE_GROUPS 0
+#define BREAKSTYLE_SMASH 1
+
+// BreakGroup_t::m_restAxisId: the group's matrix axis along its shortest extent, the one it settles on (names ours,
+// not the original's (unconfirmed))
+#define BREAK_REST_AXIS_RIGHT 0
+#define BREAK_REST_AXIS_UP 1
+#define BREAK_REST_AXIS_AT 2
+
 typedef struct
 {
     char name[32];

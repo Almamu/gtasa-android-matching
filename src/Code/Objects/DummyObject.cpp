@@ -34,6 +34,7 @@ CObject *CDummyObject::CreateObject()
     if (pObject == NULL)
         return NULL;
 
+    // brain type 1: an object's script brain
     CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(pObject, 1, NULL);
 
     m_nFlags.bIsVisible = false;
