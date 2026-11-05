@@ -131,8 +131,8 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
             indexInPack++;
     }
 
-    char trackNm[64];
-    snprintf(trackNm, 64, "Track_%03d.mp3", indexInPack);
+    char trackNm[MP3_TRACK_FILENAME_SIZE];
+    snprintf(trackNm, sizeof(trackNm), "Track_%03d.mp3", indexInPack);
     int trackFileIdx = streamZip->Find(trackNm);
 
     if (trackFileIdx == -1)
@@ -153,12 +153,12 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
     CFileMgr::Seek(headerFile, TrackID * sizeof(tTrackHeader), 0);
     CFileMgr::ReadEndian(headerFile, header, 1);
 
-    tBeatInfoBeat ShortBeatInfoList[1000];
+    tBeatInfoBeat ShortBeatInfoList[MAX_TRACK_BEATS];
     if (header->BeatInfoList[0].Type != 0)
     {
         unsigned int nCurBeat = 0;
         unsigned int nEndBeat = 0;
-        for (unsigned int nDX = 0; nDX < 1000; nDX++)
+        for (unsigned int nDX = 0; nDX < MAX_TRACK_BEATS; nDX++)
         {
             if (header->BeatInfoList[nDX].Type == 33)
             {
@@ -174,7 +174,7 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
             }
         }
 
-        for (; nEndBeat < 1000; nEndBeat++)
+        for (; nEndBeat < MAX_TRACK_BEATS; nEndBeat++)
         {
             ShortBeatInfoList[nEndBeat].Time = -1;
             ShortBeatInfoList[nEndBeat].Type = 0;

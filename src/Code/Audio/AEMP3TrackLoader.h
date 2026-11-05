@@ -4,12 +4,21 @@
 #include "../../OSWrapper/OS_BASE/LIB/LIBArray.h"
 #include "../../OSWrapper/arch64define.h"
 
+// Names ours, not the original's (unconfirmed): fixed track metadata and filename capacities.
+enum
+{
+    MAX_TRACK_BEATS = 1000,
+    MAX_TRACK_STREAMS = 8,
+    STREAM_PACK_BASENAME_SIZE = 9,
+    MP3_TRACK_FILENAME_SIZE = 64,
+};
+
 class CAEDataStream;
 class ZIPFile;
 
 typedef struct
 {
-    char BaseFilename[9];
+    char BaseFilename[STREAM_PACK_BASENAME_SIZE];
     unsigned int FileLSN;
 } tStreamPackFile;
 
@@ -29,8 +38,8 @@ typedef struct
 
 struct tTrackHeader
 {
-    tBeatInfoBeat BeatInfoList[1000];
-    tStream Streams[8];
+    tBeatInfoBeat BeatInfoList[MAX_TRACK_BEATS];
+    tStream Streams[MAX_TRACK_STREAMS];
     short NumStreams;
 };
 
