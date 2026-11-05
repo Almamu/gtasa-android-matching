@@ -195,7 +195,6 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
     const GLubyte *tmps;
     const char *exts;
     const char *offs;
-    int cpuCount;
 
     if (!syscaps)
         return;
@@ -250,21 +249,26 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
             syscaps->has_atitc = 1;
     }
 
+    // cpuCount (381) is at function scope and starts at 0 for the test after the block, which folds away: JumpThreading
+    // unfolds the clamp's select through that test (select.unfold), so the select that comes back has no location (the
+    // cmp's row is line 0), its dbg.value is gone and the path that skips the block jumps past the store. The arms'
+    // order and the clamp's and the test's spelling left no trace
+    int cpuCount = 0;
     dataLen = readDataFile("/sys/devices/system/cpu/present", databuf, sizeof(databuf));
     if (dataLen > 1 && dataLen < 16)
     {
         const char *findstr = findDataNextToken(databuf);
         int fcount = strlen(findstr);
-        // FAKEMATCH: cpuCount's location list starts with 0 in the original, 1 here (`cpuCount = 0` and the Max after the
-        // if changes the code on both builds)
-        cpuCount = 1;
-        if (fcount != 1)
+        if (fcount == 1)
+            cpuCount = 1;
+        else
         {
-            cpuCount = atoi(findstr + 2) + 1;
+            cpuCount = 1 + atoi(findstr + 2);
             cpuCount = cpuCount > 1 ? cpuCount : 1;
         }
-        syscaps->cpu_num_cores = cpuCount;
     }
+    if (cpuCount > 0)
+        syscaps->cpu_num_cores = cpuCount;
 
     dataLen = readDataFile("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", databuf, sizeof(databuf));
     if (dataLen > 3 && dataLen < 16)

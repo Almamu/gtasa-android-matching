@@ -28,7 +28,9 @@ and `SetLinkPtr`, `CDirectory::Init`, `CStats::GetFatAndMuscleModifier`, `CTheZo
 **Left (not matching on arm64):** `CColModel::AllocateData` (the size sum's adds are reassociated in ours; the
 columns say `size += sizeof(X) * n` with `size = sizeof(CCollisionData)` first, which alone doesn't fix it),
 `CCollisionData::CCollisionData` (declaration order of the members matches both builds but contradicts the line
-table: bitfields at 34-36 after the pointers' memset; not taken), `CFire::ProcessFire` (store scheduling of the
+table: bitfields at 34-36 after the pointers' memset; not taken; **corrected** 2026-11-05 (#1999): no contradiction, it
+is an initialiser list written in another order, `docs/journal/2026-11-05-0320-fakematch-1999-ctor-cpucount.md`),
+`CFire::ProcessFire` (store scheduling of the
 merged location), `CFileMgr::ReadLine`, `FindSplinePathPositionVector` (fmul scheduling in the Bezier sums),
 `CTimer::Update`, `CTimeCycle::CalcColoursForPoint`, and the bigger units of the batch (World, Entity, Placeable,
 QuadTree, Physical, player, Matrix, Collision, Pad, Renderer, Camera, Init_overlay, FileLoader_overlay).
