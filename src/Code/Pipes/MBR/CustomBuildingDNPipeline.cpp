@@ -162,12 +162,14 @@ RwBool CCustomBuildingDNPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMes
             {
                 curOffset = sizeof(RwV3d);
 
-                if (geomFlags & rpGEOMETRYNORMALS)
+                // the vertex format tests use the pipeline's rxGEOMETRY_* names: the original unit's DWARF lists RxGeometryFlag
+                // right after RpGeometryLockMode (which of the tests did is unconfirmed)
+                if (geomFlags & rxGEOMETRY_NORMALS)
                 {
                     curOffset += sizeof(RwV3d);
                 }
 
-                if (geomFlags & rpGEOMETRYPRELIT)
+                if (geomFlags & rxGEOMETRY_PRELIT)
                 {
                     curOffset += 2 * sizeof(RwRGBA);
                 }
@@ -197,13 +199,13 @@ RwBool CCustomBuildingDNPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMes
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             curOffset = sizeof(RwV3d);
 
-            if (geomFlags & rpGEOMETRYNORMALS)
+            if (geomFlags & rxGEOMETRY_NORMALS)
             {
                 emu_ArraysVertexAttrib(2, 3, GL_FLOAT, GL_FALSE, curOffset);
                 curOffset += sizeof(RwV3d);
             }
 
-            if (geomFlags & rpGEOMETRYPRELIT)
+            if (geomFlags & rxGEOMETRY_PRELIT)
             {
                 emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, curOffset);
                 emu_ArraysVertexAttrib(6, 4, GL_UNSIGNED_BYTE, GL_TRUE, curOffset + sizeof(RwRGBA));
@@ -310,7 +312,9 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *o
                              pEnvMatData->GetfEnvScaleY(), offset);
         }
 
-        if (flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2))
+        // RenderWare's spelling, rx and rp names mixed: this unit's DWARF lists RpGeometryFlag only after this test (which
+        // half was rp's is unconfirmed)
+        if (flags & (rxGEOMETRY_TEXTURED | rpGEOMETRYTEXTURED2))
         {
             RwTexture *matTexture;
 
@@ -409,6 +413,8 @@ void *CCustomBuildingDNPipeline::pluginExtraVertColourConstructorCB(void *object
 
     if (ms_extraVertColourPluginOffset > 0)
     {
+        // clears the CDNGeomExtension's three words (the night and day colour tables, and m_fCurrentDNValue as 0.0f)
+        // through a uint8 ** (the DWARF's type for ppInfo)
         uint8 **ppInfo = (uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
         ppInfo[0] = NULL;
         ppInfo[1] = NULL;
@@ -551,7 +557,7 @@ static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
     RwTexture *envTexture = NULL;
 
     if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[0].data.envMap.texture;
+        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
 
     return envTexture;
 }

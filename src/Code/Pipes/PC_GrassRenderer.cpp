@@ -175,6 +175,8 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
             const float nearFadeLimit = m_closeDist - 2.0f;
             if (dist < nearFadeLimit)
             {
+                // too close to draw: still use up the three numbers a drawn plant takes (its XY and Z scales and its
+                // bending), so the plants after it come out the same whether or not this one is drawn
                 CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
                 CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
                 CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
