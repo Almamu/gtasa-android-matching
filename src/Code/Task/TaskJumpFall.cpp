@@ -256,8 +256,14 @@ bool CTaskSimpleGetUp::StartAnim(CPed *pPed)
         }
         return false;
     }
+    else
+    {
+        // Line 218's store is two tabs in (column 31), in an else block: the anim branch below then starts a block of
+        // its own, so the first SimplifyCFG sinks the two BlendAnimation calls (the clump load after the select on
+        // arm64) instead of hoisting the load.
+        pPed->m_pNOCollisionVehicle = NULL;
+    }
 
-    pPed->m_pNOCollisionVehicle = NULL;
     CAnimBlendAssociation *pFallAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800);
     if (pFallAnim)
         m_pAnim =
@@ -462,8 +468,10 @@ void CTaskSimpleFall::ProcessFall(CPed *pPed)
             pFallingAnim->SetFlag(ASSOC_RUNNING);
         }
     }
-    else if (pPed->m_nPedFlags.bIsStanding && !pPed->m_nPedFlags.bWasStanding &&
-             (pPed->m_nPedFlags.bKnockedUpIntoAir || pPed->m_nPedFlags.bKnockedOffBike))
+    // Line 464: the knocked flags first (columns 11, 47 and 50 are `((pPed`, `||` and its second operand), then the
+    // standing getters, which keeps the two standing tests as separate branches on arm64 (not `(flags & 3) == 1`)
+    else if ((pPed->m_nPedFlags.bKnockedUpIntoAir || pPed->m_nPedFlags.bKnockedOffBike) && pPed->GetIsStanding() &&
+             !pPed->GetWasStanding())
     {
         CAnimBlendAssociation *pAnim;
         if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONBACK)) ||
@@ -1114,7 +1122,8 @@ bool CTaskSimpleLand::ProcessPed(CPed *pPed)
         return true;
     }
 
-    if (!m_bDontPlayAnim && !m_pAnim)
+    // Line 1387: the m_pAnim test first (its load at column 5, the && at 19: `m_pAnim==NULL`)
+    if (m_pAnim == NULL && !m_bDontPlayAnim)
     {
         m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, m_animID, 100.0f);
         m_pAnim->SetFinishCallback(FinishAnimLandCB, this);
