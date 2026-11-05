@@ -234,6 +234,15 @@ typedef enum
     WS_LOCKED,
 } tWheelState;
 
+// cHandlingDataMgr::m_aResistanceTable's indices (the DWARF's anonymous enum, handlingMgr.h:328)
+enum
+{
+    RT_AIR,
+    RT_WATER,
+    RT_ROLLING,
+    RT_MAX,
+};
+
 enum VehModelFlags
 {
     MF_IS_VAN = 1,
@@ -402,7 +411,7 @@ class cHandlingDataMgr
 public:
     float m_fCoefficientOfRestitution;
     float m_fWheelFriction;
-    float m_aResistanceTable[3];
+    float m_aResistanceTable[RT_MAX];
     tHandlingData m_aHandlingData[210];
     tBikeHandlingData m_aBikeHandlingData[13];
     tFlyingHandlingData m_aFlyingHandlingData[24];
