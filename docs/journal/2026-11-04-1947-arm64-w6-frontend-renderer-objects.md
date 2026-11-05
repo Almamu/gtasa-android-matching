@@ -39,7 +39,7 @@
   loads: swapping them in the optimised IR (`m_pNextFreeBlock` before `m_pPrevFreeBlock`) gives the original's
   bytes exactly. The same body inlined in `Malloc` keeps clang's RHS-first order in the original too, so the body is
   right and something in `MoveMemory`'s context reorders them; I didn't find what (an unused `int32 offset` local at
-  982, which the DWARF lists, changes nothing).
+  982, which the DWARF lists, changes nothing). (**Corrected** in `2026-11-05-0314-fakematch-2013-baintogl-texcreate-memoryheap.md`: `pNewMem` computed before the call does.)
 - `SwapColors` (CustomBuildingDNPipeline): the original's widened counter increment has the compare's column
   (476:24, armv7's increment is at 476:46), so it is IndVarSimplify's widened IV from SCEVExpander, not a source
   `i++`. `int32 i` with a `(uint32)` bound widens it too but also widens the compare (`cmp x11, x12`); the original

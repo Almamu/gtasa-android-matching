@@ -614,7 +614,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                             {
                                 for (int x = 0; x < nextWidth; x++)
                                 {
-                                    const int srcPixel = (y * lastWidth * 3 + x * 3) * 2;
+                                    const int srcPixel = ((y * 2) * lastWidth + x * 2) * 3;
                                     RwUInt32 newColor;
 
                                     newColor = ((data[srcPixel + 0] + data[srcPixel + 3] + data[srcPixel + stride + 0] +
@@ -629,12 +629,9 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                                                  2)
                                                 << 16);
 
-                                    // FAKEMATCH: the columns (913:38, 914:42, 915:42) say all three indices are
-                                    // spelled alike, but only this mix gives both builds: all (y * nextWidth + x) * 3
-                                    // fails armv7 (a 64-bit store stride), all of this first form fails arm64
-                                    data[y * nextWidth * 3 + x * 3] = (RwUInt8)(newColor);
-                                    data[(y * nextWidth + x) * 3 + 1] = (RwUInt8)(newColor >> 8);
-                                    data[(y * nextWidth + x) * 3 + 2] = (RwUInt8)(newColor >> 16);
+                                    data[(y * nextWidth + x) * 3] = newColor & 0xFF;
+                                    data[(y * nextWidth + x) * 3 + 1] = (newColor & 0xFF00) >> 8;
+                                    data[(y * nextWidth + x) * 3 + 2] = (newColor & 0xFF0000) >> 16;
                                 }
                             }
                         }

@@ -27,10 +27,12 @@ from source on arm64)
 **FAKEMATCH**
 
 - `baintogl.cpp`, `_rwOpenGLRasterUnlock`: the three `data[...]` stores mix `y * nextWidth * 3 + x * 3` and
-  `(y * nextWidth + x) * 3`; the columns (913:38, 914:42, 915:42) say they're spelled alike.
+  `(y * nextWidth + x) * 3`; the columns (913:38, 914:42, 915:42) say they're spelled alike. (**Corrected** in
+  `2026-11-05-0314-fakematch-2013-baintogl-texcreate-memoryheap.md`: they are, and the mix was protecting `srcPixel`.)
 - `texcreate.cpp`, `ReadTextureDataRaster`: `curHeight - 1 == 0` in the break test. What's needed is a second term of two
   instructions before SROA, so the first SimplifyCFG doesn't fold the `&&`, the first InstCombine can't sink `curMip++`
-  alone and `curData`'s add ends up after it.
+  alone and `curData`'s add ends up after it. (**Corrected** in `2026-11-05-0314-fakematch-2013-baintogl-texcreate-memoryheap.md`: the test is plain, the halving is
+  if/else.)
 
 **Unconfirmed**
 
