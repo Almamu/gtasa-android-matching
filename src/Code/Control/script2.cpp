@@ -551,7 +551,7 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand)
             pPed->SetCurrentWeapon(WeaponSlot);
             if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
                 pPed->RemoveWeaponModel(
-                    CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->GetModelId());
+                    CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD)->GetModelId());
         }
         return 0;
     case 436:

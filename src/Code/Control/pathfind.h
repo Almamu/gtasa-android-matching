@@ -165,6 +165,17 @@ public:
 class CPathFind
 {
 public:
+    // From the DWARF: anonymous enums in the original's CPathFind (pathfind.h lines 390, 394 and 421)
+    enum
+    {
+        PF_MAXNUMNODES_INSEARCH = 5000,
+    };
+    // pAdjacentNodesFlags' bits
+    enum
+    {
+        ANFLAG_CROSSESROAD = 1,
+        ANFLAG_TRAFFICLIGHT,
+    };
     UInt8 ColourGroups[2];
     CPathNode *apHashTable[512];
     CPathNode *pNodes[72];
@@ -179,8 +190,13 @@ public:
     Int32 NumNodesPedNodes[72];
     Int32 NumCarPathLinks[72];
     Int32 NumAdjNodesOnList[72];
-    Int32 OldAdjNodeIndex[64][16];
-    Int32 NewAdjNodeIndex[64][16];
+    // the adjacent-node slots a region can have added at run time (OldAdjNodeIndex/NewAdjNodeIndex)
+    enum
+    {
+        MAX_NUM_DYNAMIC_LINKS = 16,
+    };
+    Int32 OldAdjNodeIndex[64][MAX_NUM_DYNAMIC_LINKS];
+    Int32 NewAdjNodeIndex[64][MAX_NUM_DYNAMIC_LINKS];
     Int32 NodesOnListDuringPathfinding;
     UInt32 InteriorID[8];
     Int32 NumNodeSwitches;
