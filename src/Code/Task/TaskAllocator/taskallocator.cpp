@@ -489,6 +489,7 @@ void CTaskAllocatorKillThreatsBasic::ComputeClosestPeds(CPedGroup &group, CPedGr
         }
     }
 
+    // pair members with targets greedily, the closest pair first, each member and each target used once
     int k;
     for (k = 0; k < 8; k++)
     {
@@ -520,6 +521,7 @@ void CTaskAllocatorKillThreatsBasic::ComputeClosestPeds(CPedGroup &group, CPedGr
         }
     }
 
+    // members left without a target (the other group is smaller) go for its leader, or its first live follower
     CPed *pPed2 = otherMembership.GetLeader();
     CPed *pOtherGroupTargetPed = NULL;
     if (pPed2 && pPed2->IsAlive())
@@ -619,7 +621,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(CPedGroupIntelligence *pGro
                 {
                     if (pMember->m_pMyVehicle->pDriver != pMember)
                     {
-                        CTaskSimpleGangDriveBy task(pClosestPeds[i], NULL, 60.0f, 90, 8, false);
+                        CTaskSimpleGangDriveBy task(pClosestPeds[i], NULL, 60.0f, 90, DRIVEBY_AI_ALL_DIRN, false);
                         pGroupIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
                     }
                 }
@@ -644,7 +646,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(CPedGroupIntelligence *pGro
                 {
                     if (pMember->m_pMyVehicle->pDriver != pMember)
                     {
-                        CTaskSimpleGangDriveBy task(m_pThreatPed, NULL, 60.0f, 90, 8, false);
+                        CTaskSimpleGangDriveBy task(m_pThreatPed, NULL, 60.0f, 90, DRIVEBY_AI_ALL_DIRN, false);
                         pGroupIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
                     }
                 }

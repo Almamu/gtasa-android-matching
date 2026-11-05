@@ -59,6 +59,7 @@ void CEntitySeekPosCalculatorVehicleId::ComputeEntitySeekPos(const CPed &ped, co
     CVector bBoxMin = colModel->GetBoundBoxMin();
     CVector bBoxMax = colModel->GetBoundBoxMax();
 
+    // m_posId 0 to 2: beside the left side, at its front, middle and back; 3 to 5: the same beside the right side
     CVector vTarget;
     if (m_posId <= 2)
     {
