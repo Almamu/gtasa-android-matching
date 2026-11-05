@@ -350,8 +350,8 @@ void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity, Int8 Br
     Int32 PedGeneratorIndex = -1;
     if (BrainType == PED_STREAMED)
     {
-        CPed *pPed = (CPed *)pNewEntity;
-        if (pPed->m_nPedFlags.bHasAScriptBrain || pPed->m_nPedFlags.bWaitingForScriptBrainToLoad)
+        if (((CPed *)pNewEntity)->m_nPedFlags.bHasAScriptBrain ||
+            ((CPed *)pNewEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad)
             return;
     }
     else
@@ -392,14 +392,14 @@ void CScriptsForBrains::StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIn
 
         switch (BrainType)
         {
-        case 0:
-        case 3:
+        case PED_STREAMED:
+        case CODE_PED:
             if (((CPed *)pEntity)->m_nPedFlags.bHasAScriptBrain ||
                 ((CPed *)pEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad)
                 return;
             break;
-        case 1:
-        case 4:
+        case OBJECT_STREAMED:
+        case CODE_OBJECT:
             if (((CObject *)pEntity)->m_nObjectFlags.ScriptBrainStatus != CObject::OBJECT_DOESNT_USE_SCRIPT_BRAIN)
                 return;
             break;
@@ -408,16 +408,15 @@ void CScriptsForBrains::StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIn
 
     if (BrainType == OBJECT_STREAMED)
     {
-        CObject *pObject = (CObject *)pEntity;
         if (bFirstTime)
         {
-            pObject->StreamedScriptBrainToLoad = ScriptBrainIndex;
-            pObject->m_nObjectFlags.ScriptBrainStatus = CObject::OBJECT_SCRIPT_BRAIN_NOT_LOADED;
+            ((CObject *)pEntity)->StreamedScriptBrainToLoad = ScriptBrainIndex;
+            ((CObject *)pEntity)->m_nObjectFlags.ScriptBrainStatus = CObject::OBJECT_SCRIPT_BRAIN_NOT_LOADED;
             CTheScripts::AddToWaitingForScriptBrainArray(pEntity, ScriptBrainIndex);
         }
         else
         {
-            pObject->m_nObjectFlags.ScriptBrainStatus = CObject::OBJECT_WAITING_FOR_SCRIPT_BRAIN_TO_LOAD;
+            ((CObject *)pEntity)->m_nObjectFlags.ScriptBrainStatus = CObject::OBJECT_WAITING_FOR_SCRIPT_BRAIN_TO_LOAD;
         }
     }
 
@@ -431,14 +430,13 @@ void CScriptsForBrains::StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIn
 
         switch (BrainType)
         {
-        case 0:
-        case 3:
-        case 4:
+        case PED_STREAMED:
+        case CODE_PED:
+        case CODE_OBJECT:  // original bug: an object brain written to as a ped (the switch above treats it as an object)
             if (bFirstTime)
             {
-                CPed *pPed = (CPed *)pEntity;
-                pPed->StreamedScriptBrainToLoad = ScriptBrainIndex;
-                pPed->m_nPedFlags.bWaitingForScriptBrainToLoad = true;
+                ((CPed *)pEntity)->StreamedScriptBrainToLoad = ScriptBrainIndex;
+                ((CPed *)pEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad = true;
                 CTheScripts::AddToWaitingForScriptBrainArray(pEntity, ScriptBrainIndex);
             }
             break;
@@ -449,29 +447,26 @@ void CScriptsForBrains::StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIn
 void CScriptsForBrains::StartNewStreamedScriptBrain(UInt8 ScriptBrainIndex, CEntity *pEntity,
                                                     Bool8 bPedCreatedAtAttractor)
 {
-    CRunningScript *pNewScript =
+    CRunningScript *pNewOne =
         CTheScripts::StreamedScripts.StartNewStreamedScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex);
-    pNewScript->ScriptBrainType = ScriptBrainArray[ScriptBrainIndex].TypeOfBrain;
+    pNewOne->ScriptBrainType = ScriptBrainArray[ScriptBrainIndex].TypeOfBrain;
 
     switch (ScriptBrainArray[ScriptBrainIndex].TypeOfBrain)
     {
-    case 0:
-    case 3:
-    case 5:
-    {
-        CPed *pPed = (CPed *)pEntity;
-        pNewScript->Locals[0] = CPools::GetPedPool().GetIndex(pPed);
-        pPed->m_nPedFlags.bHasAScriptBrain = true;
+    case PED_STREAMED:
+    case CODE_PED:
+    case CODE_ATTRACTOR_PED:
+        pNewOne->Locals[0] = CPools::GetPedPool().GetIndex((CPed *)pEntity);
+        ((CPed *)pEntity)->m_nPedFlags.bHasAScriptBrain = true;
         if (ScriptBrainArray[ScriptBrainIndex].TypeOfBrain == CODE_ATTRACTOR_PED)
-            pNewScript->Locals[1] = bPedCreatedAtAttractor;
-        pPed->m_nPedFlags.bWaitingForScriptBrainToLoad = false;
-        CTheScripts::RemoveFromWaitingForScriptBrainArray(pEntity, pPed->StreamedScriptBrainToLoad);
-        pPed->StreamedScriptBrainToLoad = -1;
+            pNewOne->Locals[1] = bPedCreatedAtAttractor;
+        ((CPed *)pEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad = false;
+        CTheScripts::RemoveFromWaitingForScriptBrainArray(pEntity, ((CPed *)pEntity)->StreamedScriptBrainToLoad);
+        ((CPed *)pEntity)->StreamedScriptBrainToLoad = -1;
         break;
-    }
-    case 1:
-    case 4:
-        pNewScript->Locals[0] = CPools::GetObjectPool().GetIndex((CObject *)pEntity);
+    case OBJECT_STREAMED:
+    case CODE_OBJECT:
+        pNewOne->Locals[0] = CPools::GetObjectPool().GetIndex((CObject *)pEntity);
         ((CObject *)pEntity)->m_nObjectFlags.ScriptBrainStatus = CObject::OBJECT_RUNNING_SCRIPT_BRAIN;
         break;
     }
@@ -491,43 +486,56 @@ Int16 CScriptsForBrains::GetIndexOfScriptBrainWithThisName(const Char *pScriptNa
 void CScriptsForBrains::StartOrRequestNewStreamedScriptBrainWithThisName(const Char *pScriptName, CEntity *pEntity,
                                                                          Int8 BrainType)
 {
-    Int16 Index = GetIndexOfScriptBrainWithThisName(pScriptName, BrainType);
-    if (Index >= 0)
-        StartOrRequestNewStreamedScriptBrain(Index, pEntity, BrainType, true);
+    Int16 ScriptBrainIndex;
+
+    ScriptBrainIndex = GetIndexOfScriptBrainWithThisName(pScriptName, BrainType);
+    if (ScriptBrainIndex >= 0)
+        StartOrRequestNewStreamedScriptBrain(ScriptBrainIndex, pEntity, BrainType, true);
 }
 
 void CScriptsForBrains::RequestAttractorScriptBrainWithThisName(const Char *pScriptName)
 {
-    Int16 Index = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
-    if (Index < 0)
+    Int16 ScriptBrainIndex;
+
+    ScriptBrainIndex = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
+    if (ScriptBrainIndex < 0)
         return;
 
-    if (!CStreaming::HasScriptLoaded(ScriptBrainArray[Index].StreamedScriptIndex))
-        CStreaming::RequestScript(ScriptBrainArray[Index].StreamedScriptIndex, 16);
+    if (!CStreaming::HasScriptLoaded(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex))
+        CStreaming::RequestScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex, 16);
 
-    Int16 ScriptIndex = ScriptBrainArray[Index].StreamedScriptIndex;
     CTheScripts::StreamedScripts.SetNumUsersOfStreamedScript(
-        ScriptIndex, CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(ScriptIndex) + 1);
+        ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex,
+        CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(
+            ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex) +
+            1);
 }
 
 void CScriptsForBrains::MarkAttractorScriptBrainWithThisNameAsNoLongerNeeded(const Char *pScriptName)
 {
-    Int16 Index = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
-    if (Index < 0)
+    UInt8 CurrentNumberOfUsers;
+
+    Int16 ScriptBrainIndex;
+
+    ScriptBrainIndex = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
+    if (ScriptBrainIndex < 0)
         return;
 
-    Int16 ScriptIndex = ScriptBrainArray[Index].StreamedScriptIndex;
-    if (CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(ScriptIndex) > 0)
-        CTheScripts::StreamedScripts.SetNumUsersOfStreamedScript(
-            ScriptIndex, CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(ScriptIndex) - 1);
+    CurrentNumberOfUsers = CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(
+        ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex);
+    if (CurrentNumberOfUsers > 0)
+        CTheScripts::StreamedScripts.SetNumUsersOfStreamedScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex,
+                                                                 CurrentNumberOfUsers - 1);
 }
 
 Bool8 CScriptsForBrains::HasAttractorScriptBrainWithThisNameLoaded(const Char *pScriptName)
 {
-    Int16 Index = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
-    if (Index >= 0)
+    Int16 ScriptBrainIndex;
+
+    ScriptBrainIndex = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
+    if (ScriptBrainIndex >= 0)
     {
-        if (CStreaming::HasScriptLoaded(ScriptBrainArray[Index].StreamedScriptIndex))
+        if (CStreaming::HasScriptLoaded(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex))
             return true;
     }
     return false;
@@ -563,23 +571,23 @@ Bool8 CScriptsForBrains::IsObjectWithinBrainActivationRange(CObject *pObject, co
     return false;
 }
 
-void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainIndex)
+void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainToLoad)
 {
-    Int16 FreeSlot = -1;
+    Int16 loop, free_index = -1;
 
-    for (Int16 loop = 0; loop < 150; loop++)
+    for (loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == NULL)
-            FreeSlot = loop;
+            free_index = loop;
         else if (EntitiesWaitingForScriptBrain[loop].pEntity == pEntity)
             return;
     }
 
-    if (FreeSlot > -1)
+    if (free_index > -1)
     {
-        EntitiesWaitingForScriptBrain[FreeSlot].pEntity = pEntity;
-        pEntity->RegisterReference(&EntitiesWaitingForScriptBrain[FreeSlot].pEntity);
-        EntitiesWaitingForScriptBrain[FreeSlot].ScriptBrainIndex = ScriptBrainIndex;
+        EntitiesWaitingForScriptBrain[free_index].pEntity = pEntity;
+        pEntity->RegisterReference(&EntitiesWaitingForScriptBrain[free_index].pEntity);
+        EntitiesWaitingForScriptBrain[free_index].ScriptBrainIndex = ScriptBrainToLoad;
     }
 }
 
