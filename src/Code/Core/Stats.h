@@ -330,8 +330,8 @@ enum
     MAX_INT_FLOAT_STATS,
 };
 
-// Stat ids for values the game works out when it shows them (GANG_MEMBER_COUNT counts the player's group), from the
-// DWARF: an anonymous enum in the original's Stats.h (line 476). They reuse the integer stats' last ids.
+// The stats screen's computed lines, from the DWARF: an anonymous enum in the original's Stats.h (line 476). They
+// reuse the integer stats' indices from 320 (ConstructStatLine builds each of them from other values).
 enum
 {
     PLAYING_TIME = 320,
@@ -355,8 +355,8 @@ enum
     MAX_BLANK_STATS,
 };
 
-// CStats::StatReactionValue's indices (how much each activity changes a stat, and how long it takes), from the
-// DWARF: an anonymous enum in the original's Stats.h (line 513)
+// StatReactionValue's indices (AR_STATS.DAT's rows), from the DWARF: an anonymous enum in the original's Stats.h
+// (line 513). Note STAT_TIMELIMIT_M4_SKILL and STAT_TIMELIMIT_AK47_SKILL: the other way round from the skills.
 enum
 {
     STAT_INC_CYCLE_STAMINA,
@@ -421,10 +421,6 @@ enum
     MAX_REACTION_STATS,
 };
 
-// float stat indices: names ours, not the original's (unconfirmed), as clothes.cpp and ClothesBuilder.cpp use them
-#define STAT_FAT 21
-#define STAT_MUSCLE 23
-
 typedef struct
 {
     uint16 stat_num;  // 0x0
@@ -441,6 +437,23 @@ typedef struct
     bool8 show;  // 0x3
     bool8 details;  // 0x4
 } sStatStruct;
+
+// sStatStruct's type: how ConstructStatLine and BuildStatLine show the value, from the DWARF: an anonymous enum in
+// the original's Stats.h (line 663)
+enum
+{
+    NUMBER_IS_INT,
+    NUMBER_IS_FLOAT,
+    NUMBER_IS_PERCENT,
+    NUMBER_IS_CASH,
+    NUMBER_IS_DEGREES,
+    NUMBER_IS_WEIGHT,
+    NUMBER_IS_MILES,
+    NUMBER_IS_METERS,
+    NUMBER_IS_FEET,
+    NUMBER_IS_SECONDS,
+    NUMBER_IS_CHART,
+};
 
 enum eStatModAbilities
 {
@@ -470,9 +483,9 @@ public:
     static bool usingSexCheat;
     static bool usingRespectCheat;
     static UInt32 DebugStatValue;
-    static float StatTypesFloat[82];
+    static float StatTypesFloat[MAX_FLOAT_STATS];
     static Int32 StatTypesInt[223];
-    static float StatReactionValue[59];
+    static float StatReactionValue[MAX_REACTION_STATS];
     static UInt32 PedsKilledOfThisType[32];
     static Int32 FavoriteRadioStationList[14];
     static Int32 TimesMissionAttempted[100];
@@ -527,7 +540,7 @@ public:
     static void Init();
     static Int32 ConstructStatLine(Int32 LineID, uint8 CurrentCategory);
     static Int32 ProcessStatDetails(uint16, Int32, Int32);
-    static void BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, int32 Type);
+    static void BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, Int32 Type);
     static GxtChar *FindCriminalRatingString();
     static Int32 FindCriminalRatingNumber();
     static bool Save();
