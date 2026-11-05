@@ -129,6 +129,19 @@ static const CRGBA COLMISSIONARROW(255, 255, 0, 255);
 static const CRGBA COLMISSIONTUBE(255, 0, 0, 100);
 static const CRGBA COLMISSIONTORUS(255, 0, 0, 255);
 
+// the 3D marker types (C3dMarkers::PlaceMarkerSet's nType): the DWARF's anonymous enum of specialfx.h (line 183)
+enum
+{
+    MARKER3D_ARROW,
+    MARKER3D_CYLINDER2,
+    MARKER3D_TUBE,
+    MARKER3D_ARROW2,
+    MARKER3D_TORUS,
+    MARKER3D_CONE,
+    MARKER3D_CONE_NO_COLLISION,
+    MARKER3D_NUM,
+};
+
 class C3dMarker
 {
 public:

@@ -55,6 +55,28 @@ enum eSaveTypes
     eNormalSave,
 };
 
+// the script's vehicle mod slots (GET_VEHICLE_MOD_TYPE...): the DWARF's anonymous enum of script.h (line 92)
+enum
+{
+    VEHICLE_UPGRADE_BONNET,
+    VEHICLE_UPGRADE_BONNET_LEFT_RIGHT,
+    VEHICLE_UPGRADE_SPOILER,
+    VEHICLE_UPGRADE_WING,
+    VEHICLE_UPGRADE_FRONT_BULLBAR,
+    VEHICLE_UPGRADE_REAR_BULLBAR,
+    VEHICLE_UPGRADE_FRONT_LIGHTS,
+    VEHICLE_UPGRADE_ROOF,
+    VEHICLE_UPGRADE_NITRO,
+    VEHICLE_UPGRADE_HYDRAULICS,
+    VEHICLE_UPGRADE_STEREO,
+    VEHICLE_REPLACEMENT_CHASSIS,
+    VEHICLE_REPLACEMENT_WHEEL,
+    VEHICLE_REPLACEMENT_EXHAUST,
+    VEHICLE_REPLACEMENT_FRONT_BUMPER,
+    VEHICLE_REPLACEMENT_REAR_BUMPER,
+    VEHICLE_REPLACEMENT_MISC,
+};
+
 // cleanup_entity_struct::Type values: the DWARF's anonymous enum of script.h (line 125)
 enum
 {
@@ -101,6 +123,17 @@ public:
     void RemoveEntityFromList(Int32 Id, UInt8 Type);
     cleanup_entity_struct *GetMissionEntities() { return cleanup_entities; }
     void DoFadeScrewUpCheck();
+};
+
+// script_brain_struct::TypeOfBrain (the BrainType arguments): the DWARF's anonymous enum of script.h (line 264)
+enum
+{
+    PED_STREAMED,
+    OBJECT_STREAMED,
+    PED_GENERATOR_STREAMED,
+    CODE_PED,
+    CODE_OBJECT,
+    CODE_ATTRACTOR_PED,
 };
 
 struct script_brain_struct
@@ -393,6 +426,17 @@ struct script_effect_struct
     UInt8 Pad;
     UInt16 ReferenceIndex;
     FxSystem_c *pFXSystem;
+};
+
+// script_searchlight_struct::SearchLightState's low bits (bit 0x80 is set while the light runs): the DWARF's anonymous
+// enum of script.h (line 766)
+enum
+{
+    SEARCHLIGHT_STATIONARY,
+    SEARCHLIGHT_MOVING_TOWARDS_POINT1,
+    SEARCHLIGHT_MOVING_TOWARDS_POINT2,
+    SEARCHLIGHT_MOVING_TOWARDS_TARGET_ENTITY,
+    SEARCHLIGHT_MOVING_TOWARDS_POINT1_TO_STOP,
 };
 
 struct script_searchlight_struct

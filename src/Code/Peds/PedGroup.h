@@ -285,6 +285,11 @@ public:
 class CPedGroups
 {
 public:
+    // the DWARF's anonymous enum (PedGroup.h:479)
+    enum
+    {
+        MAX_NUM_GROUPS = 8,
+    };
     static bool ms_activeGroups[8];
     static UInt16 ScriptReferenceIndex[8];
     static CPedGroup ms_groups[8];

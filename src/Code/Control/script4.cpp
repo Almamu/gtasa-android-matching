@@ -168,7 +168,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
                                                        *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]))
                             {
                                 RandomCarIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
-                                pVehicle->SetVehicleCreatedBy(2, false);
+                                pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE, false);
                                 if (IsThisAMissionScript)
                                     CTheScripts::MissionCleanUp.AddEntityToList(RandomCarIndex, CLEANUP_CAR);
                             }
@@ -184,9 +184,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         return 0;
     case 810:
         CollectParameters(1);
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 4)
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED)
             TheCamera.SetZoomValueFollowPedScript(ScriptParams[0]);
-        else if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 18)
+        else if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAM_ON_A_STRING)
             TheCamera.SetZoomValueCamStringScript(ScriptParams[0]);
         return 0;
     case 811:
@@ -1143,9 +1143,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
-        C3dMarkers::PlaceMarkerSet((u_native)this + (u_native)PCPointer, 1, TempCoors, *(float *)&ScriptParams[3],
-                                   COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue, 228, 2048, 0.1f,
-                                   0);
+        C3dMarkers::PlaceMarkerSet((u_native)this + (u_native)PCPointer, MARKER3D_CYLINDER2, TempCoors,
+                                   *(float *)&ScriptParams[3], COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+                                   COLMISSIONMARKER.blue, 228, 2048, 0.1f, 0);
         return 0;
     case 930:
         CollectParameters(2);
@@ -1438,9 +1438,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 pNewVehicle->m_nVehicleFlags.bIsLocked = false;
                 pNewVehicle->m_nVehicleFlags.bIsCarParkVehicle = true;
                 CCarCtrl::JoinCarWithRoadSystem(pNewVehicle);
-                pNewVehicle->AutoPilot.SetMission(0);
-                pNewVehicle->AutoPilot.TempAction = 0;
-                pNewVehicle->AutoPilot.DrivingMode = 0;
+                pNewVehicle->AutoPilot.SetMission(MISSION_NONE);
+                pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
                 pNewVehicle->AutoPilot.ActualSpeed = 9.0f;
                 pNewVehicle->AutoPilot.CruiseSpeed = 9;
                 pNewVehicle->AutoPilot.OldLane = 0;
@@ -1827,9 +1827,10 @@ void CTheScripts::DrawScriptSpheres()
     {
         if (ScriptSphereArray[loop].bUsed)
         {
-            C3dMarkers::PlaceMarkerSet(ScriptSphereArray[loop].UniqueId, 1, ScriptSphereArray[loop].Centre,
-                                       ScriptSphereArray[loop].Radius, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                                       COLMISSIONMARKER.blue, 228, 2048, 0.1f, 0);
+            C3dMarkers::PlaceMarkerSet(ScriptSphereArray[loop].UniqueId, MARKER3D_CYLINDER2,
+                                       ScriptSphereArray[loop].Centre, ScriptSphereArray[loop].Radius,
+                                       COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue, 228, 2048,
+                                       0.1f, 0);
         }
     }
 }
