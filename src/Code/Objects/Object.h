@@ -28,6 +28,9 @@ class CVector;
 #define CUTSCENE_OBJECT 4
 // from CHandObject's constructor; the name is unconfirmed
 #define HAND_OBJECT 5
+// from the script commands that create objects for streamed scripts and brains (script.cpp, script3.cpp); name ours, not
+// the original's (unconfirmed)
+#define SCRIPT_BRAIN_OBJECT 6
 
 // arm64 lays CObject's own members out with 4-byte alignment (its DWARF: m_pObjectInfo at 0x1c4, m_pFire at 0x1cc,
 // 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving

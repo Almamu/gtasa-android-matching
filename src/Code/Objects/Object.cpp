@@ -341,7 +341,7 @@ Bool8 CObject::CanBeDeleted()
         return false;
     case HAND_OBJECT:
         return false;
-    case 6:
+    case SCRIPT_BRAIN_OBJECT:
         return false;
     }
 
@@ -1105,9 +1105,9 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
         {
             RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
             if (fImpulse * m_pObjectInfo->m_fCollisionDamageMultiplier > m_pObjectInfo->m_smashMult * 150.0f)
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_SMASH);
             else
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 0);
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_GROUPS);
 
             m_nFlags.bIsVisible = false;
             m_nFlags.bUsesCollision = false;
@@ -1302,7 +1302,7 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
                         AudioEngine.ReportObjectDestruction(this);
 
                     RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
-                    g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
+                    g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, BREAKSTYLE_SMASH);
 
                     m_nFlags.bUsesCollision = false;
                     m_nFlags.bIsVisible = false;
@@ -1399,7 +1399,7 @@ void CObject::DeleteAllMissionObjects()
     for (int32 i = 0; i < size; i++)
     {
         CObject *pObject = pool.GetSlot(i);
-        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == 6))
+        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == SCRIPT_BRAIN_OBJECT))
         {
             CWorld::Remove(pObject);
             delete pObject;
