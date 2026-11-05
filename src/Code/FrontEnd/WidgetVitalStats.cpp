@@ -44,7 +44,7 @@ void CWidgetVitalStats::Draw()
     const char *pszStrings[6] = {"STAT068", "STAT022", "STAT023", "STAT021", "STAT025", "STAT225"};
 
     // the first five are float stats (no names in the DWARF); the second becomes the vehicle's skill in a vehicle
-    int nStats[6] = {64, 22, 23, 21, 25, UNDERWATER_BREATH_STAMINA};
+    int nStats[6] = {RESPECT_TOTAL, STAMINA, BODY_MUSCLE, FAT, SEX_APPEAL, UNDERWATER_BREATH_STAMINA};
 
     if (FindPlayerVehicle(-1, false))
     {
