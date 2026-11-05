@@ -22,6 +22,7 @@ CAnimBlendAssocGroup::~CAnimBlendAssocGroup()
     DestroyAssociations();
 }
 
+// Compare two names case-blind, where a digit on one side matches any digit, or the end, on the other
 bool strcmpIgnoringDigits(const char *pStr1, const char *pStr2)
 {
     while (*pStr1 != '\0' || *pStr2 != '\0')

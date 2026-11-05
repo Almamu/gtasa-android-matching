@@ -16,6 +16,7 @@ GxtChar gGxtString[550];
 GxtChar gGxtString2[550];
 GxtChar GxtErrorString[25];
 
+// GetUpperCase's tables for the font's characters 128-255 (the accented letters): French capitals drop the accent
 static const GxtChar FrenchUpperCaseTable[128] = {
     128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149,
     150, 65,  65,  65,  65,  132, 133, 69,  69,  69,  69,  73,  73,  73,  73,  79,  79,  79,  79,  85,  85,  85,
@@ -86,6 +87,8 @@ void CKeyArray::Unload()
     Count = 0;
 }
 
+// Until Update, each key's pData holds its text's offset in the TDAT chunk: Update makes them pointers into the loaded
+// data
 void CKeyArray::Update(GxtChar *pDataBuffer)
 {
     UInt32 I = 0;
@@ -183,6 +186,8 @@ void CMissionTextOffsets::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNum
     // a 32-bit product: with sizeof's 64-bit one arm64 adds the operands the other way round (how the source spelled
     // it is unconfirmed: a cast to UInt32 gives the same code)
     *pNumCharsRead += NumOfEntries * 12;
+    // an empty per-entry loop: its unused locals (check_value, UInt32AsCharacters) suggest a byte swap compiled out on
+    // this target (unconfirmed)
     for (loop = 0; loop < NumOfEntries; loop++)
     {
     }
@@ -217,6 +222,9 @@ GxtChar CText::GetUpperCase(const GxtChar C)
     return C;
 }
 
+// The font packs its accented letters from 0x80 on with no gaps: map them back to their Latin-1 codes (0x80-0x83 to
+// 0xc0-0xc3, and so on), the Spanish N, n and inverted question mark to theirs, and anything else above 0x7f to '#'.
+// amount_to_shift skips that many characters first
 Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift)
 {
     GxtChar *pU = pInString;
@@ -275,6 +283,7 @@ Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift)
     return aStr;
 }
 
+// A save's name as ASCII: anything past '~' and the characters a file name can't hold ('/', '*', '?') become spaces
 char *GxtCharToAsciiForSaveLoad(GxtChar *pInString)
 {
     GxtChar *pU = pInString;
@@ -317,6 +326,9 @@ bool8 CText::ReadChunkHeader(ChunkHeader *pHead, u_native FileId, UInt32 *pNumCh
     return true;
 }
 
+// The GXT file: two UInt16s of version, then chunks, each a header (ChunkHeader: its type and size) and its data. TABL
+// lists the mission text chunks (LoadMissionText seeks to them later), TKEY holds the keys (hash and text offset) and
+// TDAT the text; other chunks are skipped
 void CText::Load(bool8 bKeepMissionText)
 {
     ChunkHeader Head;
@@ -407,6 +419,7 @@ void CText::Load(bool8 bKeepMissionText)
 
     CFileMgr::SetDir("");
 
+    // a mission pack game waits here (asking for a valid pack through the menu) until its text is loaded
     if (!bKeepMissionText && CGame::bMissionPackGame)
     {
         while (!bMissionTextIsLoaded && CGame::bMissionPackGame)
@@ -422,6 +435,8 @@ void CText::Load(bool8 bKeepMissionText)
     }
 }
 
+// A mission pack's text: MPACK//MPACK<n>//TEXT.GXT in the user's documents, holding the keys and text only (no TABL).
+// A failed open or read leaves bMissionTextIsLoaded false
 void CText::LoadMissionPackText()
 {
     ChunkHeader Head;
@@ -525,6 +540,8 @@ void CText::GetNameOfLoadedMissionText(char *pStringToFill)
     strcpy(pStringToFill, LoadedMissionTextName);
 }
 
+// A mission's text: find its name in the TABL chunk's list and read the key and text chunks at its offset (after the
+// 8-character name stored there again). A mission pack game has its own text instead (LoadMissionPackText)
 void CText::LoadMissionText(char *pMissionTextStem)
 {
     if (CGame::bMissionPackGame)
@@ -677,6 +694,8 @@ void CText::Unload(bool8 bKeepMissionText)
     }
 }
 
+// The text for a key: the main text first, then the mission text if one is loaded. An empty or blank key, or one
+// found in neither, gives the (cleared) error string
 GxtChar *CText::Get(const char *Ident)
 {
     GxtChar *pReturnText;

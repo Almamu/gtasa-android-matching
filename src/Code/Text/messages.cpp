@@ -13,6 +13,8 @@ extern "C" float BigMessageInUse[8];
 UInt32 TextColourTable[7] = {0xffb0b0b0, 0xffff0000, 0xff00ff00, 0xff3979a0, 0xffff00ff, 0xffffff00, 0xff000000};
 UInt32 BrightTextColourTable[7] = {0xffffffff, 0xffff8080, 0xff80ff80, 0xff8080ff, 0xffff80ff, 0xffffff80, 0xff808080};
 
+// BIGMessages: a queue of up to 4 big messages for each of the HUD's 8 rows, the first one shown; BriefMessages: the
+// queue of subtitles, the first one shown; PreviousBriefs: the briefs shown, newest first
 CQueuedMessage CMessages::BIGMessages[8][4];
 CQueuedMessage CMessages::BriefMessages[8];
 CPreviousMessage CMessages::PreviousBriefs[20];
@@ -100,6 +102,8 @@ Bool8 CMessages::GxtStringCompare(GxtChar *pGxtString1, GxtChar *pGxtString2, UI
     return true;
 }
 
+// When a queue's shown message expires, the rest of the queue moves up and the next one starts (a brief going on
+// screen is added to the previous briefs then if it asked for that)
 void CMessages::Process()
 {
     Int16 CopyIndex;
@@ -190,6 +194,8 @@ void CMessages::Display(Bool8 bBeforeFade)
     }
 }
 
+// Cut a string into up to 8 lines of at most CharNum characters at the spaces (written over with terminators),
+// pointing ppCutStrings at each; returns their number
 Int16 CMessages::CutString(Int16 CharNum, char *pInString, char **ppCutStrings)
 {
     Int16 NumStrings = 0;
@@ -261,6 +267,7 @@ void CMessages::AddMessage(const char *Label, GxtChar *pText, UInt32 Duration, U
     }
 }
 
+// The JumpQ versions replace the message on screen instead of queueing behind it
 void CMessages::AddMessageJumpQ(const char *Label, GxtChar *pText, UInt32 Duration, UInt16 Colour,
                                 bool bAddToPrevBriefs)
 {
@@ -294,6 +301,8 @@ void CMessages::ClearMessages(bool8 bIgnoreMissionTitle)
 
     for (C = 0; C < 8; C++)
     {
+        // rows 1 and 4 hold the mission title, kept when bIgnoreMissionTitle (CHud::GetRidOfAllHudMessages does the
+        // same)
         if (!bIgnoreMissionTitle || (C != 1 && C != 4))
         {
             for (Counter2 = 0; Counter2 < 4; Counter2++)
@@ -359,6 +368,8 @@ void CMessages::AddBigMessageQ(GxtChar *pText, UInt32 Duration, UInt16 Row)
     }
 }
 
+// Push a brief onto the front of PreviousBriefs (the oldest drops off the end once it's full), unless the same text
+// with the same numbers and string is already there
 void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32 NumToInsert, Int32 NumToInsert2,
                                         Int32 NumToInsert3, Int32 NumToInsert4, Int32 NumToInsert5, Int32 NumToInsert6,
                                         GxtChar *pShortText)
@@ -421,6 +432,7 @@ void CMessages::ClearPreviousBriefArray()
     }
 }
 
+// After a load (GenericGameStorage) the briefs' text pointers are stale: look them up again by label
 void CMessages::ReloadPreviousBriefArray()
 {
     for (Int16 C = 0; C < 20; C++)
@@ -433,6 +445,7 @@ void CMessages::ReloadPreviousBriefArray()
     }
 }
 
+// Copy pOriginalString to pNewString with each ~1~ replaced by the next number, in order (up to six)
 void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToInsert, Int32 NumberToInsert2,
                                      Int32 NumberToInsert3, Int32 NumberToInsert4, Int32 NumberToInsert5,
                                      Int32 NumberToInsert6, GxtChar *pNewString)
@@ -511,6 +524,8 @@ void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToIns
     pNewString[NewCharLoop] = 0;
 }
 
+// Replace each ~a~ in pBigString with pSmallString, in place (pBigString holds 400 characters, zero-filled after the
+// result); a NULL or -1 pSmallString leaves it as it is
 void CMessages::InsertStringInString(GxtChar *pBigString, GxtChar *pSmallString)
 {
     GxtChar TotalString[400];
@@ -575,6 +590,8 @@ void CMessages::InsertStringInString(GxtChar *pBigString, GxtChar *pSmallString)
     }
 }
 
+// The With versions keep the numbers or string to insert for when the message is shown (Display); the TestString they
+// build first is never used
 void CMessages::AddMessageWithNumber(const char *Label, GxtChar *pText, UInt32 Duration, UInt16 Colour,
                                      Int32 NumToInsert, Int32 NumToInsert2, Int32 NumToInsert3, Int32 NumToInsert4,
                                      Int32 NumToInsert5, Int32 NumToInsert6, bool bAddToPrevBriefs)
@@ -765,6 +782,8 @@ void CMessages::AddMessageJumpQWithString(GxtChar *pText, UInt32 Duration, UInt1
     }
 }
 
+// Remove every brief whose text equals pText (compared by content), restarting the search after each; removing the
+// one on screen starts the next as Process does
 void CMessages::ClearThisPrint(GxtChar *pText)
 {
     Int16 Index, CopyIndex;

@@ -177,7 +177,7 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump)
 
     pAnimBlendClump->ForAllFrames(FrameInitCBskin, NULL);
 
-    pAnimBlendClump->GetFrameDataArray()[0].Flags |= 8;
+    pAnimBlendClump->GetFrameDataArray()[0].Flags |= ANIMFRAME_VELOCITY_EXTRACTION;
 }
 
 static RwFrame *FrameForAllChildrenCountCBnonskin(RwFrame *pFrame, void *pData)
@@ -221,7 +221,7 @@ static void RpAnimBlendClumpInitNonSkinned(RpClump *pClump)
 
     pAnimBlendClump->ForAllFrames(FrameInitCBnonskin, NULL);
 
-    pAnimBlendClump->GetFrameDataArray()[0].Flags |= 8;
+    pAnimBlendClump->GetFrameDataArray()[0].Flags |= ANIMFRAME_VELOCITY_EXTRACTION;
 }
 
 void RpAnimBlendClumpInit(RpClump *pClump)
