@@ -88,7 +88,7 @@ struct RpGeometry
     RpMaterialList matList;
     RpTriangle *triangles;
     RwRGBA *preLitLum;
-    RwTexCoords *texCoords[8];
+    RwTexCoords *texCoords[rwMAXTEXTURECOORDS];
     u_native vertexBuffer;
     RpMeshHeader *mesh;
     RwResEntry *repEntry;
