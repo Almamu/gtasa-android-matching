@@ -103,19 +103,19 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     case 512:
     case 520:
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(PI * 0.6f, 0.0f, 3, 1, 16);
+        Door[FRONT_LEFT_DOOR].Init(PI * 0.6f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
         break;
     case 519:
     {
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(-PI * 0.75f, 0.0f, 2, 1, 16);
+        Door[FRONT_LEFT_DOOR].Init(-PI * 0.75f, 0.0f, DOOR_DIRN_POS_Z, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
         RwObject *pRwObject = GetFirstObject(m_aCarNodes[5]);
         pRwObject->flags = 0;
         break;
     }
     case 553:
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
         break;
     case 539:
         if (BouncingPanels[0].GetCompIndex() == -1)
@@ -124,7 +124,7 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     case 513:
     {
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(PI * 0.6f, 0.0f, 3, 1, 16);
+        Door[FRONT_LEFT_DOOR].Init(PI * 0.6f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
         RwObject *pRwObject = GetFirstObject(m_aCarNodes[7]);
         pRwObject->flags = 0;
         pRwObject = GetFirstObject(m_aCarNodes[4]);

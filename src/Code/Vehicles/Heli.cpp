@@ -76,7 +76,7 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
     if (MI == 425)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, 0);
-        Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, 3, 1, 16);
+        Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
     }
 
     m_nSwatOnBoard = 4;

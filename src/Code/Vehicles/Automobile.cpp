@@ -158,13 +158,13 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
 
     if (m_nVehicleFlags.bIsBus)
     {
-        Door[FRONT_LEFT_DOOR].Init(-HALFPI, 0.0f, 4, 2, 16);
-        Door[FRONT_RIGHT_DOOR].Init(HALFPI, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-HALFPI, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(HALFPI, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
     else
     {
-        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
-        Door[FRONT_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[FRONT_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
 
     if (GetModelIndex() == 432)
@@ -181,26 +181,26 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
     }
     else if (m_nVehicleFlags.bIsVan)
     {
-        Door[REAR_LEFT_DOOR].Init(-HALFPI, 0.0f, 0, 2, 16);
-        Door[REAR_RIGHT_DOOR].Init(HALFPI, 0.0f, 3, 2, 16);
+        Door[REAR_LEFT_DOOR].Init(-HALFPI, 0.0f, DOOR_DIRN_POS_X, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[REAR_RIGHT_DOOR].Init(HALFPI, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
     else
     {
-        Door[REAR_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
-        Door[REAR_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, 4, 2, 16);
+        Door[REAR_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
+        Door[REAR_RIGHT_DOOR].Init(PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
     }
 
     if (pHandling->mFlags & MF_REVERSE_BONNET)
-        Door[BONNET].Init(-PI * 0.3f, 0.0f, 4, 0, 32);
+        Door[BONNET].Init(-PI * 0.3f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_X, DOOR_FLAG_BONNET);
     else
-        Door[BONNET].Init(PI * 0.3f, 0.0f, 1, 0, 32);
+        Door[BONNET].Init(PI * 0.3f, 0.0f, DOOR_DIRN_POS_Y, DOOR_AXIS_X, DOOR_FLAG_BONNET);
 
     if (pHandling->mFlags & MF_HANGING_BOOT)
-        Door[BOOT].Init(-PI * 0.4f, 0.0f, 5, 0, 16);
+        Door[BOOT].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Z, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
     else if (pHandling->mFlags & MF_TAILGATE_BOOT)
-        Door[BOOT].Init(HALFPI, 0.0f, 2, 0, 16);
+        Door[BOOT].Init(HALFPI, 0.0f, DOOR_DIRN_POS_Z, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
     else
-        Door[BOOT].Init(-PI * 0.3f, 0.0f, 4, 0, 16);
+        Door[BOOT].Init(-PI * 0.3f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_X, DOOR_FLAG_LATCHES);
 
     if (pHandling->mFlags & MF_NO_DOORS)
     {
@@ -236,11 +236,12 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
         else
             fMaxAngle = 0.02f;
 
-        ChassisDoor.Init(fMaxAngle * PI, fMaxAngle * -PI, 4, 2, 0xc0);
+        ChassisDoor.Init(fMaxAngle * PI, fMaxAngle * -PI, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z,
+                         DOOR_FLAG_SPRING | DOOR_FLAG_KEEP_STATE);
     }
     else if (GetModelIndex() == 544)
     {
-        ChassisDoor.Init(PI * 0.1f, -PI * 0.1f, 4, 2, 0x180);
+        ChassisDoor.Init(PI * 0.1f, -PI * 0.1f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_KEEP_STATE | DOOR_FLAG_SLOW);
         ChassisDoor.m_nDoorState = 1;
     }
 
@@ -4206,7 +4207,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
             CVector posn = matrix.GetTranslate();
             float orien[3] = {0.0f, 0.0f, 0.0f};
 
-            if (DoorID == BONNET && (Door[BONNET].m_nDirn & 0xf) == 1)
+            if (DoorID == BONNET && (Door[BONNET].m_nDirn & DOOR_DIRN_MASK) == DOOR_DIRN_POS_Y)
             {
                 static TweakFloat BONNET_DRAG_MULT = 0.05f;
                 Door[BONNET].m_fAngVel += DotProduct((CMaths::Sin(Door[BONNET].m_fAngle) + 0.1f) * BONNET_DRAG_MULT *
@@ -4220,7 +4221,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
                 Status--;
                 Damage.SetDoorStatus(DoorID, Status);
 
-                m_VehicleAudioEntity.AddAudioEvent(DoorID + 84, 0.0f);
+                m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_CAR_BONNET_CLOSE + DoorID, 0.0f);
             }
 
             orien[Door[DoorID].m_nAxis] = Door[DoorID].RetDoorAngle();
