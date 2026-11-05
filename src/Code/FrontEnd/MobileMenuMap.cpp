@@ -7,6 +7,7 @@
 #include "TouchInterface.h"
 #include "WidgetMap.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Control/script.h"
 #include "../Core/Timer.h"
 #include "../Core/user.h"
@@ -59,7 +60,7 @@ void UpdateMapArea(bool bForceTouch)
 {
     int nX = 0, nY = 0;
 
-    if (CHID::GetInputType() == 1 && !bForceTouch)
+    if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD && !bForceTouch)
     {
         nX = RsGlobal.screenWidth / 2;
         nY = RsGlobal.screenHeight / 2;
@@ -96,22 +97,22 @@ bool ProcessMapTeleport(bool bClicked, float fElapsedTime)
 
 void PlaceRedMarker(bool bClicked)
 {
-    if ((bClicked || CHID::IsReleased((HIDMapping)82)) && !CTheScripts::HideAllFrontEndMapBlips &&
+    if ((bClicked || CHID::IsReleased(HID_MAPPING_WAYPOINT_BLIP)) && !CTheScripts::HideAllFrontEndMapBlips &&
         !CTheScripts::bPlayerIsOffTheMap)
     {
         if (gMobileMenu.waypoint_blip)
         {
-            AudioEngine.ReportFrontendAudioEvent(2, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f, 1.0f);
             CRadar::ClearBlip(gMobileMenu.waypoint_blip);
             gMobileMenu.waypoint_blip = 0;
         }
         else
         {
-            AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
             gMobileMenu.waypoint_blip =
                 CRadar::SetCoordBlip(BLIPTYPE_COORDS, CVector(gMobileMenu.MAP_AREA_X, gMobileMenu.MAP_AREA_Y, 0.0f), 0,
                                      BLIPDISPLAY_BLIPONLY, (Char *)"CODEWAY");
-            CRadar::SetBlipSprite(gMobileMenu.waypoint_blip, 41);
+            CRadar::SetBlipSprite(gMobileMenu.waypoint_blip, RADAR_SPRITE_WAYPOINT);
         }
     }
 }
@@ -166,8 +167,8 @@ void Menu_MapRender()
 
     CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight), CRGBA(0, 0, 0, 255));
 
-    RwRenderStateSet((RwRenderState)10, (void *)2);
-    RwRenderStateSet((RwRenderState)11, (void *)2);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     emu_glEnable(0xbe2);
 
     int32 i, j;
@@ -202,18 +203,18 @@ void Menu_MapRender()
         }
     }
 
-    RwRenderStateSet((RwRenderState)10, (void *)9);
-    RwRenderStateSet((RwRenderState)11, (void *)1);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTCOLOR);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
 
     CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight), CRGBA(0x60, 0x60, 0x60, 255));
 
-    RwRenderStateSet((RwRenderState)10, (void *)2);
-    RwRenderStateSet((RwRenderState)11, (void *)2);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
     CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight), CRGBA(0xa0, 0xa0, 0xa0, 255));
 
-    RwRenderStateSet((RwRenderState)10, (void *)9);
-    RwRenderStateSet((RwRenderState)11, (void *)1);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTCOLOR);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
 
     CSprite2d::DrawRect(CRect(0.0f, yyy, xxx, yyy + StretchY(SECTION_SCALE) * 12.0f), CRGBA(0x6f, 0x89, 0xaa, 255));
     CSprite2d::DrawRect(CRect(xxx + StretchX(SECTION_SCALE) * 12.0f, yyy, xxx + StretchX(SECTION_SCALE) * 24.0f,
@@ -242,8 +243,8 @@ void Menu_MapRender()
         }
     }
 
-    RwRenderStateSet((RwRenderState)10, (void *)5);
-    RwRenderStateSet((RwRenderState)11, (void *)6);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
     CRadar::DrawRadarGangOverlay(true);
 
@@ -520,7 +521,7 @@ void Menu_MapRender()
 
     CFont::RenderFontBuffer();
 
-    if (CHID::GetInputType() == 1 && gMobileMenu.isMapMode)
+    if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD && gMobileMenu.isMapMode)
     {
         CVector2D vMidpoint;
         float fSizeX = 15.0f;
@@ -562,7 +563,7 @@ void Menu_MapUpdate(float deltaTime)
     int max_w = IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0;
     int max_e = 640;
 
-    if (CHID::GetInputType() == 1)
+    if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
     {
         max_n = 225;
         max_s = 228;
@@ -666,7 +667,7 @@ void Menu_MapUpdate(float deltaTime)
     else
         bZoomStarted = false;
 
-    if (zoomPower > 1.0f || LIB_PointerGetWheel(0) > 0.0f || CHID::IsPressed((HIDMapping)97, NULL))
+    if (zoomPower > 1.0f || LIB_PointerGetWheel(0) > 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_OUT, NULL))
     {
         if (zoomPower == 1.0f)
             gMobileMenu.NEW_MAP_SCALE += deltaTime * 7.0f * 100.0f;
@@ -727,7 +728,7 @@ void Menu_MapUpdate(float deltaTime)
         }
     }
 
-    if (zoomPower < 1.0f || LIB_PointerGetWheel(0) < 0.0f || CHID::IsPressed((HIDMapping)96, NULL))
+    if (zoomPower < 1.0f || LIB_PointerGetWheel(0) < 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_IN, NULL))
     {
         if (zoomPower == 1.0f)
             gMobileMenu.NEW_MAP_SCALE -= deltaTime * 7.0f * 100.0f;
@@ -769,10 +770,10 @@ void Menu_MapUpdate(float deltaTime)
 
     float fValue = 0.0f;
 
-    if (CHID::Implements((HIDMapping)30) && CHID::IsPressed((HIDMapping)30, &fValue))
+    if (CHID::Implements(HID_MAPPING_PED_MOVE_X) && CHID::IsPressed(HID_MAPPING_PED_MOVE_X, &fValue))
         XAxis = fValue * 128.0f;
 
-    if (CHID::Implements((HIDMapping)31) && CHID::IsPressed((HIDMapping)31, &fValue))
+    if (CHID::Implements(HID_MAPPING_PED_MOVE_Y) && CHID::IsPressed(HID_MAPPING_PED_MOVE_Y, &fValue))
         YAxis = fValue * 128.0f;
 
     if (XAxis > 0)
@@ -917,7 +918,7 @@ void Menu_MapUpdate(float deltaTime)
     {
         for (uint8 j = 0; j < 12; j++)
         {
-            float SCALE_ADVANCE = CHID::GetInputType() == 1 ? 10.0f : 3.0f;
+            float SCALE_ADVANCE = CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD ? 10.0f : 3.0f;
             if (IsWideScreen())
                 SCALE_ADVANCE = 5.0f;
 

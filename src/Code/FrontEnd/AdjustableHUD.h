@@ -29,13 +29,12 @@ enum ButtonsWeCanAdjust
     NUM_ADJUSTABLE_BUTTONS,
 };
 
-// the modes the screen edits, also each button's m_nAdjustmentModeFlags (name ours, not the original's (unconfirmed))
-enum
-{
-    ADJUSTMENT_MODE_ON_FOOT = 1,
-    ADJUSTMENT_MODE_IN_CAR = 2,
-    ADJUSTMENT_MODE_BOTH = ADJUSTMENT_MODE_ON_FOOT | ADJUSTMENT_MODE_IN_CAR,
-};
+// the modes the screen edits, also each button's m_nAdjustmentModeFlags: from the DWARF, const ints at the original's
+// AdjustableHUD.h:43-44 (not an enum)
+const int ADJUSTMENT_MODE_ON_FOOT = 1;
+const int ADJUSTMENT_MODE_IN_CAR = 2;
+// name ours, not the original's (unconfirmed): the DWARF has no third constant, so a macro (no debug info)
+#define ADJUSTMENT_MODE_BOTH (ADJUSTMENT_MODE_ON_FOOT | ADJUSTMENT_MODE_IN_CAR)
 
 // what a touch started on (m_nInitialTouchID; name ours, not the original's (unconfirmed))
 enum

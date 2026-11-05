@@ -3,10 +3,10 @@
 #include "MobileMenu.h"
 #include "../Core/fileMgr.h"
 #include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../../RWMBR/SDK/rq/RenderQueue.h"
 
-// defined in OS_AND (the screen functions) and RenderQueue.cpp (RQCaps, read through RenderQueue.h:415)
+// defined in OS_AND (the screen functions)
 unsigned int OS_ScreenGetWidth();
-extern "C" bool RQCaps[16];
 
 struct SettingSetup
 {
@@ -237,16 +237,16 @@ void MobileSettings::SaveToFile(u_native fid)
 
 void MobileSettings::SetRendererDefaults()
 {
-    if (RQCaps[14])
+    if (RQHasCap(RQC_SlowGPU))
     {
         settings[MS_Visuals].defaultValue = 1;
         settings[MS_Shadows].defaultValue = 0;
         settings[MS_CarReflections].defaultValue = 1;
 
-        if (RQCaps[5])
+        if (RQHasCap(RQC_PVR))
             settings[MS_FrameLimiter].defaultValue = 1;
     }
-    else if (OS_SystemChip() != OSDC_AmazonFire && (RQCaps[4] || RQCaps[5]))
+    else if (OS_SystemChip() != OSDC_AmazonFire && (RQHasCap(RQC_ATC) || RQHasCap(RQC_PVR)))
     {
         settings[MS_Shadows].defaultValue = 0;
         settings[MS_Visuals].defaultValue = 1;

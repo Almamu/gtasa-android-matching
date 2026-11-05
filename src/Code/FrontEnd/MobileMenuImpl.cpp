@@ -10,6 +10,7 @@
 #include "hud.h"
 #include "loadingscreen.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/RadioStations.h"
 #include "../Control/cheat.h"
 #include "../Control/script.h"
 #include "../Core/Camera.h"
@@ -25,6 +26,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+#include "../win/GameState.h"
 #include "../../OSWrapper/OS_BASE/LIB/LIBArray.h"
 
 // declared in other units' files (defined in Main.cpp, GameState.cpp, osw.cpp, MobileMenu.cpp,
@@ -51,7 +53,7 @@ void MobileMenu::InitGameVars()
 
 void SettingsBeforeStartingGame()
 {
-    for (int i = 0; i < 14; i++)
+    for (int i = 0; i < NUM_RADIO_STATIONS; i++)
         CStats::FavoriteRadioStationList[i] = 0;
 
     AudioEngine.Reset();
@@ -71,9 +73,9 @@ void SettingsBeforeStartingGame()
     CHud::SetZoneName(NULL, true);
 
     TheCamera.SetFadeColour(0, 0, 0);
-    TheCamera.Fade(0.0f, 0);
+    TheCamera.Fade(0.0f, CCamera::FADE_OUT);
     TheCamera.ProcessFade();
-    TheCamera.Fade(2.0f, 1);
+    TheCamera.Fade(2.0f, CCamera::FADE_IN);
 
     if (CWidgetHelpText *pWidgetHelpText =
             (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT))
@@ -348,7 +350,7 @@ void Menu_Resume()
 
 bool Menu_IsPlayingGame(bool checkThatGameIsResumable)
 {
-    return gGameState == 9;
+    return gGameState == GS_PLAYING_GAME;
 }
 
 bool Menu_LoadSlot(int slot)
@@ -378,7 +380,7 @@ void Menu_ClearSlots()
 {
     for (int SlotIndex = 0; SlotIndex < 9; SlotIndex++)
     {
-        CGenericGameStorage::ms_Slots[SlotIndex] = 1;
+        CGenericGameStorage::ms_Slots[SlotIndex] = SLOT_FREE;
         CGenericGameStorage::ms_SlotFileName[SlotIndex][0] = 0;
         CGenericGameStorage::ms_SlotSaveDate[SlotIndex][0] = 0;
     }
@@ -417,7 +419,7 @@ void Menu_PopulateSaves(bool ForceUpdate)
             int currentSlotVersionNumber = CGenericGameStorage::GetSavedVersionNumber(slotData.m_VersionNumber);
             if (currentSlotVersionNumber >= 2 && strncmp((char *)slotData.m_MissionName, TopLineEmptyFile, 26) != 0)
             {
-                CGenericGameStorage::ms_Slots[SlotIndex] = 0;
+                CGenericGameStorage::ms_Slots[SlotIndex] = SLOT_FILLED;
 
                 memcpy(MissionKeyUnicode, slotData.m_MissionName, sizeof(MissionKeyUnicode));
                 MissionKeyAscii = GxtCharToAscii(MissionKeyUnicode, 0);
@@ -430,7 +432,7 @@ void Menu_PopulateSaves(bool ForceUpdate)
             CFileMgr::CloseFile(FileHandle);
         }
 
-        if (CGenericGameStorage::ms_Slots[SlotIndex] == 0)
+        if (CGenericGameStorage::ms_Slots[SlotIndex] == SLOT_FILLED)
         {
             FileDataNotCorrupt = CGenericGameStorage::CheckDataNotCorrupt(SlotIndex, FileToOpen);
             if (!FileDataNotCorrupt)
