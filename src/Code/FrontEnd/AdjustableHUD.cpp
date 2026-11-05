@@ -91,8 +91,13 @@ CTouchInterface::WidgetPositionIDs PositionIDs[NUM_ADJUSTABLE_BUTTONS] = {
     CTouchInterface::WIDGET_POSITION_HYDRAULICS,
 };
 
-// 1: on foot, 2: in a car
-int nAdjustmentModeFlags[NUM_ADJUSTABLE_BUTTONS] = {3, 1, 1, 1, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2};
+int nAdjustmentModeFlags[NUM_ADJUSTABLE_BUTTONS] = {
+    ADJUSTMENT_MODE_BOTH,    ADJUSTMENT_MODE_ON_FOOT, ADJUSTMENT_MODE_ON_FOOT, ADJUSTMENT_MODE_ON_FOOT,
+    ADJUSTMENT_MODE_ON_FOOT, ADJUSTMENT_MODE_BOTH,    ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,
+    ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,
+    ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,  ADJUSTMENT_MODE_IN_CAR,
+    ADJUSTMENT_MODE_ON_FOOT, ADJUSTMENT_MODE_ON_FOOT, ADJUSTMENT_MODE_IN_CAR,
+};
 
 CAdjustableHUD *CAdjustableHUD::m_pInstance;
 static bool bUsedKeyboard;
@@ -110,9 +115,11 @@ void CAdjustableHUD::Toggle()
 
 CAdjustableHUD::CAdjustableHUD()
 {
-    m_nAdjustmentMode = (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedState() == PED_DRIVING) ? 2 : 1;
+    m_nAdjustmentMode = (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedState() == PED_DRIVING)
+                            ? ADJUSTMENT_MODE_IN_CAR
+                            : ADJUSTMENT_MODE_ON_FOOT;
     m_nSelectedButton = -1;
-    m_nInitialTouchID = -1;
+    m_nInitialTouchID = ADJUSTABLE_TOUCH_NONE;
     m_vecDragOffset = CVector2D(0.0f, 0.0f);
     m_bMovedButton = false;
     m_bOverlappingDialog = false;
@@ -157,18 +164,18 @@ void CAdjustableHUD::Update()
         LIB_PointerGetCoordinates(lastDevice, &x, &y, NULL);
         m_vecCoords = CVector2D(x, y);
 
-        if (m_nInitialTouchID == -1)
+        if (m_nInitialTouchID == ADJUSTABLE_TOUCH_NONE)
         {
             if (CWidget::IsInsideRect(m_vecCoords, m_RectSave) == true)
-                m_nInitialTouchID = 2;
+                m_nInitialTouchID = ADJUSTABLE_TOUCH_SAVE;
             else if (CWidget::IsInsideRect(m_vecCoords, m_RectCancel) == true)
-                m_nInitialTouchID = 3;
+                m_nInitialTouchID = ADJUSTABLE_TOUCH_CANCEL;
             else if (CWidget::IsInsideRect(m_vecCoords, m_RectRestoreDefaults) == true)
-                m_nInitialTouchID = 4;
+                m_nInitialTouchID = ADJUSTABLE_TOUCH_RESTORE_DEFAULTS;
             else if (CWidget::IsInsideRect(m_vecCoords, m_RectOnFoot) == true)
-                m_nInitialTouchID = 0;
+                m_nInitialTouchID = ADJUSTABLE_TOUCH_ON_FOOT;
             else if (CWidget::IsInsideRect(m_vecCoords, m_RectInCar) == true)
-                m_nInitialTouchID = 1;
+                m_nInitialTouchID = ADJUSTABLE_TOUCH_IN_CAR;
         }
 
         if (m_nSelectedButton == -1)
@@ -259,36 +266,39 @@ void CAdjustableHUD::Update()
     }
     else
     {
-        if (m_nInitialTouchID == 2 && CWidget::IsInsideRect(m_vecCoords, m_RectSave) == true)
+        if (m_nInitialTouchID == ADJUSTABLE_TOUCH_SAVE && CWidget::IsInsideRect(m_vecCoords, m_RectSave) == true)
             m_bQueuedExit = true;
-        else if ((m_nInitialTouchID == 3 && CWidget::IsInsideRect(m_vecCoords, m_RectCancel) == true) ||
+        else if ((m_nInitialTouchID == ADJUSTABLE_TOUCH_CANCEL &&
+                  CWidget::IsInsideRect(m_vecCoords, m_RectCancel) == true) ||
                  CHID::IsReleased(HID_MAPPING_MENU_BACK) == true)
         {
             RestoreButtonPositions();
             m_bQueuedExit = true;
         }
-        else if (m_nInitialTouchID == 4 && CWidget::IsInsideRect(m_vecCoords, m_RectRestoreDefaults) == true)
+        else if (m_nInitialTouchID == ADJUSTABLE_TOUCH_RESTORE_DEFAULTS &&
+                 CWidget::IsInsideRect(m_vecCoords, m_RectRestoreDefaults) == true)
         {
             RestoreDefaults();
             PlaySelectSound();
         }
-        else if (m_nInitialTouchID == 0 && CWidget::IsInsideRect(m_vecCoords, m_RectOnFoot))
+        else if (m_nInitialTouchID == ADJUSTABLE_TOUCH_ON_FOOT && CWidget::IsInsideRect(m_vecCoords, m_RectOnFoot))
         {
-            if (m_nAdjustmentMode != 1)
+            if (m_nAdjustmentMode != ADJUSTMENT_MODE_ON_FOOT)
             {
                 PlayNavSound();
-                m_nAdjustmentMode = 1;
+                m_nAdjustmentMode = ADJUSTMENT_MODE_ON_FOOT;
             }
         }
-        else if (m_nInitialTouchID == 1 && CWidget::IsInsideRect(m_vecCoords, m_RectInCar) == true)
+        else if (m_nInitialTouchID == ADJUSTABLE_TOUCH_IN_CAR &&
+                 CWidget::IsInsideRect(m_vecCoords, m_RectInCar) == true)
         {
-            if (m_nAdjustmentMode != 2)
+            if (m_nAdjustmentMode != ADJUSTMENT_MODE_IN_CAR)
             {
                 PlayNavSound();
-                m_nAdjustmentMode = 2;
+                m_nAdjustmentMode = ADJUSTMENT_MODE_IN_CAR;
             }
         }
-        m_nInitialTouchID = -1;
+        m_nInitialTouchID = ADJUSTABLE_TOUCH_NONE;
 
         if (m_nSelectedButton != -1 && !m_bMovedButton)
         {
@@ -353,7 +363,7 @@ void CAdjustableHUD::Update()
     if (m_bQueuedExit)
     {
         // leave only once every button of both modes sits clear of the others
-        for (int nModes = 1; nModes <= 2; nModes++)
+        for (int nModes = ADJUSTMENT_MODE_ON_FOOT; nModes <= ADJUSTMENT_MODE_IN_CAR; nModes++)
         {
             m_nAdjustmentMode = nModes;
             for (int ndx = 0; ndx < NUM_ADJUSTABLE_BUTTONS; ndx++)
@@ -395,7 +405,7 @@ void CAdjustableHUD::Draw()
     m_RectRestoreDefaults = CRect(SCREEN_SCALE_X * 320.0f - fScaleX * 1.5f, SCREEN_SCALE_Y * 30.0f - fScaleY,
                                   SCREEN_SCALE_X * 320.0f + fScaleX * 1.5f, SCREEN_SCALE_Y * 30.0f + fScaleY);
 
-    if (m_nAdjustmentMode == 1)
+    if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
         CSprite2d::DrawRect(m_RectOnFoot, CRGBA(240, 240, 240, 102), CRGBA(153, 204, 153, 102),
                             CRGBA(153, 204, 153, 50), CRGBA(153, 204, 153, 50));
     else
@@ -723,9 +733,10 @@ void CAdjustableHUD::SetTextures()
 
     CWidget *pWidgetDropCrane = CTouchInterface::GetWidget(CTouchInterface::WIDGET_DROP_CRANE);
     CWidget *pWidgetMinigameStart = CTouchInterface::GetWidget(CTouchInterface::WIDGET_MINIGAME_START);
-    if (pWidgetDropCrane && pWidgetDropCrane->GetCachedEnabled() && m_nAdjustmentMode == 1)
+    if (pWidgetDropCrane && pWidgetDropCrane->GetCachedEnabled() && m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
         m_AdjustableButtons[AB_ENTER_CAR].m_Sprite.SetTexture((char *)pWidgetDropCrane->GetSpriteTextureName());
-    else if (pWidgetMinigameStart && pWidgetMinigameStart->GetCachedEnabled() && m_nAdjustmentMode == 1)
+    else if (pWidgetMinigameStart && pWidgetMinigameStart->GetCachedEnabled() &&
+             m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
         m_AdjustableButtons[AB_ENTER_CAR].m_Sprite.SetTexture((char *)pWidgetMinigameStart->GetSpriteTextureName());
     else if (CWidget *pWidgetEnterCar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ENTER_CAR))
         m_AdjustableButtons[AB_ENTER_CAR].m_Sprite.SetTexture((char *)pWidgetEnterCar->GetSpriteTextureName());

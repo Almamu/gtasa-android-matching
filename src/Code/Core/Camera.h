@@ -343,6 +343,15 @@ public:
     Int16 MaxZoom;
 };
 
+// CCamera::GetLookDirection()'s directions
+enum
+{
+    LOOKING_BEHIND,
+    LOOKING_LEFT,
+    LOOKING_RIGHT,
+    LOOKING_FORWARD,
+};
+
 class CCamera : public CPlaceable
 {
     // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
