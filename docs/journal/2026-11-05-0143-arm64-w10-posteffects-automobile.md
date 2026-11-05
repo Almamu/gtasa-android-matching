@@ -55,4 +55,13 @@ Issues #1799 (PostEffects) and #1909 (Automobile), arm64 only; armv7 stays ident
   original has and we don't; `nDriveForceCheat` is `=0 =1` in the original (ours `const=0`); `bApplyToTractor`
   `const=0` in the original (ours `=0 =1`); `bOkToChange` `=1 =0 =1` (ours `=0 =1`); `fDampRate` and
   `fTempMoveSpeed` start with `=0` in the original.
-- `CPed::MakeTyresMuddySectorList` (the FAKEMATCH'd `pCar0..3`/`pBike0..1` copies): see below.
+- `CPed::MakeTyresMuddySectorList` (the FAKEMATCH'd `pCar0..3`/`pBike0..1` copies): the arm64 difference is only
+  the order of the eight copies' registers (zeroing in the preheader, the `csel`s of the bike arm, the `mov`s of the
+  car arm, and which copy each wheel case reads). IR search on the optimised IR (round trip exact): 47 differing
+  instructions to 6 with three edits: the type-test join block's phis bikes first (`%89, %92, %91` then `%96, %93,
+  %94, %95, %90` of our numbering), the bike arm's `select`s in the original's `csel` order (bikes then cars:
+  `%83, %80, %82, %87, %84, %85, %86, %81`), and the loop header's eight phis reordered (best `(4, 1, 2, 3, 0, 5, 7,
+  6)` over all 40,320 orders). The 6 left: the first preheader zero (`x21` in the original) and the car arm's
+  `mov x16, xzr` order. Not mapped to source; since the copies themselves are a FAKEMATCH (the original's DWARF has
+  only `pCar` and `pBike`, and `CMaths::Abs`/`Min` where we call them are `ABS`/`MIN` macros), the real fix is the
+  shape that makes the copies, not their declaration order.
