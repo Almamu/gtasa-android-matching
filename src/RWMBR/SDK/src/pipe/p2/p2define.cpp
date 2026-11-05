@@ -30,9 +30,17 @@
 // PipelineCalcNumUniqueClusters matched with its declarations on the DWARF's lines (newAddress and lastAddress on
 // one line, then numUniqueClusters, then i, j).
 // arm64 (27/28): RxPipelineInsertDebugNode differs, only in the `after` index test's `b.ls` / `b` against the original's
-// `b.hi` / `b`. A branch weight favouring the rest of the function on that IR branch gives the original's bytes;
-// machine block placement re-inserts that branch (both successors equal at ISel, 50/50), and moving the `after ==
-// NULL` block after the test in the IR doesn't change it. _NodeClone's size is two statements, each a parenthesised
+// `b.hi` / `b`. A branch weight favouring the rest of the function on that IR branch gives the original's bytes, and so
+// does moving one IR block (of the -O2 output, compiled with -disable-llvm-passes) to the end of the function, after
+// the RxLockedPipeUnlock part (any of 24 blocks), or the scope's `return NULL` join (debugNum's lifetime end) to just
+// after the clusterRefs RWERROR block. The mechanism (an
+// AArch64 debug clang's -debug-only=block-placement,branchfolding): the first layout places the test's `return NULL`
+// copy (`mov x24, xzr; b`) after it, so the branch is `b.hi` with a fall-through; the tail merge after placement keeps
+// the copy that falls into the return block (ours: the pipeline == NULL one) and, in its second round, re-reads the
+// test as a predecessor of the `afterNum` join: `b.hi join; b exit` comes back as `b.ls exit; b join` (BranchFolder's
+// FixTail: the exit is no longer the next block). With a block moved, another copy precedes the return block in the
+// first layout, becomes the common tail, and the test keeps `b.hi`. The source shape that gives such an IR order is
+// still open. _NodeClone's size is two statements, each a parenthesised
 // sum over continuation lines (the columns: 497:53, 498:13/53 and 499:13, then 501:10/14/63 and 502:14), the first
 // rounding its parts as RwUInt32s (rxP2ALIGNSIZE: the 32-bit `lsl w9` and the 0x78 added last) and the second the
 // validity and outputs parts; the cluster block step reads result->io.numClustersOfInterest, so EarlyCSE doesn't
