@@ -12,6 +12,7 @@
 #include "World.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AEPoliceScannerAudioEntity.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/carctrl.h"
 #include "../Control/cheat.h"
 #include "../Control/darkel.h"
@@ -442,7 +443,8 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             {
             }
             else if (pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED &&
-                     pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED + 1 && pPed->m_pMyVehicle->m_eDoorLockState != 4)
+                     pPed->m_pMyVehicle->GetStatus() != STATUS_TRAIN_MOVING &&
+                     pPed->m_pMyVehicle->m_eDoorLockState != CARLOCK_LOCKED_PLAYER_INSIDE)
             {
                 CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
                 if (!pTaskActive || pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
@@ -699,7 +701,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             bFadeAfterRemoteVehicleExplosion)
         {
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(1.0f, 0);
+            TheCamera.Fade(1.0f, CCamera::FADE_OUT);
         }
         if (TimeSince > 2000)
         {
@@ -707,7 +709,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             {
                 TheCamera.RestoreWithJumpCut();
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(1.0f, 1);
+                TheCamera.Fade(1.0f, CCamera::FADE_IN);
                 TheCamera.Process();
                 CTimer::Stop();
                 CRenderer::RequestObjectsInFrustum(NULL, 0);
@@ -862,7 +864,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
         Delta = ReqChaseValue - CurrentChaseValue;
         Delta *= CTimer::GetTimeStep() / 10000.0f;
         if (Delta < 0.0f || (bPlayerHasMoved && bPlayerIsNearCarNodes && !CCullZones::NoPolice() &&
-                             CCullZones::PoliceAbandonCars() == false && CGame::currArea == 0))
+                             CCullZones::PoliceAbandonCars() == false && CGame::currArea == AREA_MAIN_MAP))
             CurrentChaseValue += Delta;
     }
 
@@ -1255,7 +1257,7 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
     {
         if (CClock::ms_nGameClockHours != lastGameClockHours)
         {
-            pPed->Say(337, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_STOMACH_RUMBLE, 0, 1.0f, false, false, false);
             CPad::GetPad(0)->StartShake(400, 110, 0);
 
             if (!message_displayed)
@@ -1416,7 +1418,7 @@ void CPlayerInfo::StreamParachuteWeapon(bool bAllowParachute)
 
         if (m_nRequireParachuteTimer)
         {
-            CStreaming::RequestModel(371, STREAMING_MISSION_REQUIRED);
+            CStreaming::RequestModel(371, STRFLAG_MISSION_REQUIRED);
             m_bParachuteReferenced = true;
             return;
         }

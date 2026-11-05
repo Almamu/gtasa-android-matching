@@ -41,14 +41,13 @@ typedef struct
     float fRadius;
 } colModelNodeInfo;
 
+// m_pColNodeInfos' entries; name ours, not the original's (unconfirmed); a define, as PedModelInfo.cpp's DWARF has no
+// enum for it
+#define NUM_PED_COL_SPHERES 12
+
 class CPedModelInfo : public CClumpModelInfo
 {
 protected:
-    enum
-    {
-        NUM_PED_COL_SPHERES = 12,  // m_pColNodeInfos' entries; name ours, not the original's (unconfirmed)
-    };
-
     static RwObjectNameIdAssocation m_pPedIds[];
     static colModelNodeInfo m_pColNodeInfos[];
     AssocGroupId m_motionAnimGroup;

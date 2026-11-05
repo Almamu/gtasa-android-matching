@@ -96,8 +96,7 @@ void CClothesBuilder::RequestGeometry(int32 index, uint32 key)
 
     pModelInfo->SetHasComplexHierarchy(true);
     gPlayerImageDir.FindItem(CKeyGen::AppendStringToKey(key, ".DFF"), posn, size);
-    CStreaming::RequestFile(index, posn, size, CClothes::ms_clothesImageId,
-                            STREAMING_GAME_REQUIRED | STREAMING_PRIORITY_REQUEST);
+    CStreaming::RequestFile(index, posn, size, CClothes::ms_clothesImageId, STRFLAG_DONTDELETE | STRFLAG_PRIORITY_LOAD);
 }
 
 static void WorkOutRatios(CPedClothesDesc &clothesDesc, float &normal, float &fatness, float &strength)
@@ -941,6 +940,8 @@ void CClothesBuilder::ConstructGeometryArray(RpGeometry **ppGeometry, uint32 *pM
 {
     int32 i;
 
+    // clothes model i streams into model slot 384 + i, from player.img; the next one is requested while this one is
+    // blended, and each is removed once blended (ReleaseGeometry frees the same slots)
     for (i = 0; i < CLOTHES_MAX_MODELS; i++)
     {
         if (pModelKeys[i])
