@@ -17,6 +17,10 @@ float TRANSMISSION_NITROS_MULT = 2.0f;
 float TRANSMISSION_AI_CHEAT_INERTIA_MULT = 0.75f;
 float TRANSMISSION_NITROS_INERTIA_MULT = 0.5f;
 
+// where between two gears' top speeds the box changes down and up: the DWARF's file-scope constants
+const float CHANGE_DOWN_RATIO = 0.42f;
+const float CHANGE_UP_RATIO = 0.6667f;
+
 cTransmission::cTransmission()
 {
 }
@@ -46,8 +50,8 @@ void cTransmission::InitGearRatios()
 
         if (i < m_nNumberOfGears)
         {
-            m_GearRatio[i + 1].fChangeDownVelocity = pGearRatio0->fMaxVelocity + fIntermediate * 0.42f;
-            pGearRatio1->fChangeUpVelocity = pGearRatio0->fMaxVelocity + fIntermediate * 0.6667f;
+            m_GearRatio[i + 1].fChangeDownVelocity = pGearRatio0->fMaxVelocity + fIntermediate * CHANGE_DOWN_RATIO;
+            pGearRatio1->fChangeUpVelocity = pGearRatio0->fMaxVelocity + fIntermediate * CHANGE_UP_RATIO;
         }
         else
         {

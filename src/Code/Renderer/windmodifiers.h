@@ -3,12 +3,9 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
-// Names ours, not the original's (unconfirmed)
+// Names ours, not the original's (unconfirmed); defines, as the original's units have no enum for them in the DWARF
 #define NUM_WINDMODIFIERS 16
-enum
-{
-    WINDMODIFIER_HELI = 1,  // a helicopter's rotor wash (CHeli)
-};
+#define WINDMODIFIER_HELI 1  // a helicopter's rotor wash (CHeli)
 
 class CWindModifier
 {

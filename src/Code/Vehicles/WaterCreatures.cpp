@@ -66,7 +66,7 @@ bool8 WaterCreature_c::Init(int32 id, CVector *pos, WaterCreature_c *pLeader, fl
     m_pObject->m_nFlags.bUnderwater = true;
     m_pObject->m_nPhysicalFlags.bDoGravity = false;
     m_pObject->m_nFlags.bUsesCollision = false;
-    m_pObject->ObjectCreatedBy = 5;
+    m_pObject->ObjectCreatedBy = GAME_OBJECT;
 
     if (id == WC_JELLYFISH1 || id == WC_JELLYFISH2)
         m_pObject->m_nFlags.bDrawLast = true;
