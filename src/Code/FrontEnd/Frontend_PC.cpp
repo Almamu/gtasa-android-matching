@@ -89,14 +89,14 @@ void CMenuManager::UserInput()
 
                 switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction)
                 {
-                case 27:
-                case 28:
-                case 29:
-                case 64:
-                case 65:
+                case MENUOPT_SLIDER_BRIGHTNESS:
+                case MENUOPT_SLIDER_MUSICVOLUME:
+                case MENUOPT_SLIDER_SFXVOLUME:
+                case MENUOPT_SLIDER_LOD:
+                case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                     break;
                 default:
-                    MouseInBounds = 2;
+                    MouseInBounds = STANDARD_MENU_ITEM;
                     break;
                 }
                 break;
@@ -111,7 +111,7 @@ void CMenuManager::UserInput()
 
     if (DisplayTheMouse && oldOption != CurrentOption)
     {
-        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 1)
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENU_SUBTITLE)
         {
             CurrentOption++;
             CurrentMouseOption++;
@@ -135,7 +135,7 @@ void CMenuManager::UserInput()
     if (MousePosY > RsGlobal.screenHeight)
         MousePosY = RsGlobal.screenHeight;
 
-    if (CurrentScreen == 39)
+    if (CurrentScreen == SCR_CONTROLLER_REDEFINE)
     {
         if (!DisplayWarningScreenForUnboundControls)
             RedefineScreenUserInput(&EnterMenuOption, &GoBackOneMenu);
@@ -158,7 +158,7 @@ void CMenuManager::UserInput()
             }
         }
 
-        if (CurrentOption == 0 && CurrentScreen == 42)
+        if (CurrentOption == 0 && CurrentScreen == SCR_PAUSEMENU)
         {
             if (CPad::GetPad(0)->GetReturnJustUp() || CPad::GetPad(0)->ButtonCrossJustUp())
             {
@@ -177,9 +177,9 @@ void CMenuManager::UserInput()
 
         if (CPad::GetPad(0)->GetLeftMouseButtonJustUp())
         {
-            if (MouseInBounds == 2)
+            if (MouseInBounds == STANDARD_MENU_ITEM)
             {
-                if (CurrentScreen == 5)
+                if (CurrentScreen == SCR_MAP)
                 {
                     if (MousePosY > StretchY(388.0f))
                         EnterMenuOption = true;
@@ -193,18 +193,18 @@ void CMenuManager::UserInput()
         {
             switch (MouseInBounds)
             {
-            case 6:
-            case 8:
-            case 10:
-            case 12:
-            case 14:
+            case BRIGHTNESS_UP_MENU_ITEM:
+            case LOD_UP_MENU_ITEM:
+            case MUSVOL_UP_MENU_ITEM:
+            case SFXVOL_UP_MENU_ITEM:
+            case MS_SPD_UP_MENU_ITEM:
                 CheckSliderMovement(1);
                 break;
-            case 7:
-            case 9:
-            case 11:
-            case 13:
-            case 15:
+            case BRIGHTNESS_DN_MENU_ITEM:
+            case LOD_DN_MENU_ITEM:
+            case MUSVOL_DN_MENU_ITEM:
+            case SFXVOL_DN_MENU_ITEM:
+            case MS_SPD_DN_MENU_ITEM:
                 CheckSliderMovement(-1);
                 break;
             }
@@ -217,13 +217,13 @@ void CMenuManager::UserInput()
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {
-            case 29:
+            case MENUOPT_SLIDER_SFXVOLUME:
                 AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_NOISE_TEST, 0.0f, 1.0f);
                 break;
-            case 27:
-            case 28:
-            case 64:
-            case 65:
+            case MENUOPT_SLIDER_BRIGHTNESS:
+            case MENUOPT_SLIDER_MUSICVOLUME:
+            case MENUOPT_SLIDER_LOD:
+            case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                 AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
                 break;
             }
@@ -231,8 +231,9 @@ void CMenuManager::UserInput()
 
         if (CPad::GetPad(0)->ButtonTriangleJustDown() || CPad::GetPad(0)->GetEscapeJustDown())
         {
-            if (CurrentScreen != 14 && CurrentScreen != 16 && CurrentScreen != 18 && CurrentScreen != 22 &&
-                CurrentScreen != 34 && CurrentScreen != 42 && CurrentScreen != 44)
+            if (CurrentScreen != SCR_DELETE_WARNING && CurrentScreen != SCR_SAVEGAMELIST &&
+                CurrentScreen != SCR_SAVE_WARNING_SCR && CurrentScreen != SCR_SAVE_AND_CHEAT_SCR &&
+                CurrentScreen != SCR_MAINMENU && CurrentScreen != SCR_PAUSEMENU && CurrentScreen != SCR_QUITTING_TO_OS)
             {
                 DisplayTheMouse = false;
                 GoBackOneMenu = true;
@@ -255,12 +256,12 @@ void CMenuManager::UserInput()
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {
-            case 21:
-            case 27:
-            case 28:
-            case 29:
-            case 64:
-            case 65:
+            case MENUOPT_SCROLL_STATS:
+            case MENUOPT_SLIDER_BRIGHTNESS:
+            case MENUOPT_SLIDER_MUSICVOLUME:
+            case MENUOPT_SLIDER_SFXVOLUME:
+            case MENUOPT_SLIDER_LOD:
+            case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                 LeftRight = -1;
                 break;
             }
@@ -276,12 +277,12 @@ void CMenuManager::UserInput()
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {
-            case 21:
-            case 27:
-            case 28:
-            case 29:
-            case 64:
-            case 65:
+            case MENUOPT_SCROLL_STATS:
+            case MENUOPT_SLIDER_BRIGHTNESS:
+            case MENUOPT_SLIDER_MUSICVOLUME:
+            case MENUOPT_SLIDER_SFXVOLUME:
+            case MENUOPT_SLIDER_LOD:
+            case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                 LeftRight = 1;
                 break;
             }
@@ -291,12 +292,12 @@ void CMenuManager::UserInput()
 
     if (CPad::GetPad(0)->GetMouseWheelForwardJustDown())
     {
-        if (CurrentScreen != 5)
+        if (CurrentScreen != SCR_MAP)
             LeftRight = 1;
     }
     else if (CPad::GetPad(0)->GetMouseWheelBackwardJustDown())
     {
-        if (CurrentScreen != 5)
+        if (CurrentScreen != SCR_MAP)
             LeftRight = -1;
     }
 
@@ -321,7 +322,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
 
     uint8 max_list_items;
 
-    if (CurrentScreen == 39)
+    if (CurrentScreen == SCR_CONTROLLER_REDEFINE)
     {
         if (RedefiningControls)
             max_list_items = 25;
@@ -337,9 +338,9 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
         *EnterMenuOption = true;
     }
 
-    if (CPad::GetPad(0)->GetBackspaceJustDown() && CurrentScreen == 39 && !JustExitedRedefine)
+    if (CPad::GetPad(0)->GetBackspaceJustDown() && CurrentScreen == SCR_CONTROLLER_REDEFINE && !JustExitedRedefine)
     {
-        MouseInBounds = 16;
+        MouseInBounds = NO_SELECTION;
         m_EditingControlOptions = true;
         m_bJustEnteredOption = true;
         m_DeleteAllBoundControls = true;
@@ -424,23 +425,23 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
 
     if (CPad::GetPad(0)->GetLeftMouseButtonJustDown())
     {
-        if (MouseInBounds == 3)
+        if (MouseInBounds == BACK_MENU_ITEM)
             *GoBackOneMenu = true;
     }
 
     if (CPad::GetPad(0)->GetLeftMouseButtonJustDown())
     {
-        if (MouseInBounds == 4)
+        if (MouseInBounds == GAME_SELECTION)
         {
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
-            MouseInBounds = 5;
+            MouseInBounds = GAME_CLICK_SELECTION;
         }
     }
 
     if (*GoBackOneMenu)
     {
         if (!MenuIsAbleToQuit)
-            DisplayWarningScreenForUnboundControls = 3;
+            DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_GENERAL;
         else
         {
             RedefiningControls = !RedefiningControls;
@@ -473,7 +474,7 @@ void CMenuManager::DrawControllerSetupScreen()
     ControllerList[2] = TheText.Get("FEC_NWE");
     ControllerList[3] = TheText.Get("FEC_PWE");
 
-    if (RedefiningControls == 0)
+    if (RedefiningControls == REDEFINE_FOOT)
     {
         ControllerList[4] = TheText.Get("FEC_FOR");
         ControllerList[5] = TheText.Get("FEC_BAC");
@@ -539,7 +540,7 @@ void CMenuManager::DrawControllerSetupScreen()
 
     switch (RedefiningControls)
     {
-    case 0:
+    case REDEFINE_FOOT:
         CFont::PrintString(StretchX(48.0f), StretchY(11.0f), TheText.Get("FET_CFT"));
 
         if (m_ControlMethod == 0)
@@ -547,7 +548,7 @@ void CMenuManager::DrawControllerSetupScreen()
         else
             NewLineSize = 11;
         break;
-    case 1:
+    case REDEFINE_CAR:
         CFont::PrintString(StretchX(48.0f), StretchY(11.0f), TheText.Get("FET_CCR"));
         NewLineSize = 13;
         break;
@@ -587,18 +588,18 @@ void CMenuManager::DrawControllerSetupScreen()
             if (oldMousePosX != MousePosX || oldMousePosY != MousePosY)
                 ListSelection = i;
 
-            if (MouseInBounds == 5)
+            if (MouseInBounds == GAME_CLICK_SELECTION)
             {
                 if (ListSelection == i)
                 {
-                    MouseInBounds = 16;
+                    MouseInBounds = NO_SELECTION;
                     m_EditingControlOptions = true;
                     m_bJustEnteredOption = true;
                     pControlEdit = &m_KeyPressedCode;
                 }
             }
             else
-                MouseInBounds = 16;
+                MouseInBounds = NO_SELECTION;
         }
 
         if (ypos != ListSelection)
@@ -612,11 +613,11 @@ void CMenuManager::DrawControllerSetupScreen()
 
         switch (RedefiningControls)
         {
-        case 0:
+        case REDEFINE_FOOT:
             CFont::PrintString(StretchX(40.0f), StretchY(ypos * NewLineSize + 69),
                                ControllerList[ControllerActionsAvailableOnFoot[i]]);
             break;
-        case 1:
+        case REDEFINE_CAR:
             CFont::PrintString(StretchX(40.0f), StretchY(ypos * NewLineSize + 69),
                                ControllerList[ControllerActionsAvailableInCar[i]]);
             break;
@@ -634,12 +635,12 @@ void CMenuManager::DrawControllerSetupScreen()
         if (MousePosX < StretchX(35.0f) + StretchX(CFont::GetStringWidth(TheText.Get("FEDS_TB"), true, false)) &&
             MousePosX > StretchX(15.0f) && MousePosY > RsGlobal.screenHeight - StretchY(33.0f) &&
             MousePosY < RsGlobal.screenHeight - StretchY(10.0f))
-            MouseInBounds = 3;
+            MouseInBounds = BACK_MENU_ITEM;
         else if (MousePosX > StretchX(20.0f) && MousePosX < StretchX(600.0f) && MousePosY > StretchY(48.0f) &&
                  MousePosY < RsGlobal.screenHeight - StretchY(33.0f))
-            MouseInBounds = 4;
+            MouseInBounds = GAME_SELECTION;
         else
-            MouseInBounds = 16;
+            MouseInBounds = NO_SELECTION;
     }
 
     CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
@@ -662,7 +663,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
 
     switch (RedefiningControls)
     {
-    case 0:
+    case REDEFINE_FOOT:
         if (m_ControlMethod == 0)
         {
             NewLineSize = 15;
@@ -674,7 +675,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
             NumOptions = 28;
         }
         break;
-    case 1:
+    case REDEFINE_CAR:
         NewLineSize = 13;
         NumOptions = 25;
         break;
@@ -737,7 +738,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
     switch (RedefiningControls)
     {
-    case 0:
+    case REDEFINE_FOOT:
         if (m_ControlMethod == 0)
             NewLineSize = 15;
         else
@@ -748,7 +749,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
     default:
         NewLineSize = 0;
         break;
-    case 1:
+    case REDEFINE_CAR:
         NewLineSize = 13;
         break;
     }
@@ -762,13 +763,13 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
     switch (RedefiningControls)
     {
-    case 0:
+    case REDEFINE_FOOT:
         if (m_ControlMethod == 0)
             NumOptions = 22;
         else
             NumOptions = 28;
         break;
-    case 1:
+    case REDEFINE_CAR:
         NumOptions = 25;
         break;
     }
@@ -791,112 +792,112 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         switch (RedefiningControls)
         {
-        case 0:
+        case REDEFINE_FOOT:
             switch (ControllerActionsAvailableOnFoot[OptionProcessing])
             {
-            case 0:
+            case CONT_FIRE:
                 OptionToDisplay = PED_FIREWEAPON;
                 break;
-            case 1:
+            case CONT_FIRE_ALT:
                 OptionToDisplay = PED_FIREWEAPON_ALT;
                 break;
-            case 2:
+            case CONT_NEXT_WEP:
                 OptionToDisplay = PED_CYCLE_WEAPON_RIGHT;
                 break;
-            case 3:
+            case CONT_PREV_WEP:
                 OptionToDisplay = PED_CYCLE_WEAPON_LEFT;
                 break;
-            case 4:
+            case CONT_FORWARD:
                 OptionToDisplay = GO_FORWARD;
                 break;
-            case 5:
+            case CONT_BACKWARD:
                 OptionToDisplay = GO_BACK;
                 break;
-            case 6:
+            case CONT_LEFT:
                 OptionToDisplay = GO_LEFT;
                 break;
-            case 7:
+            case CONT_RIGHT:
                 OptionToDisplay = GO_RIGHT;
                 break;
-            case 10:
+            case CONT_CONVERSATION_YES:
                 OptionToDisplay = CONVERSATION_YES;
                 break;
-            case 11:
+            case CONT_CONVERSATION_NO:
                 OptionToDisplay = CONVERSATION_NO;
                 break;
-            case 12:
+            case CONT_GROUP_CONTROL_FWD:
                 OptionToDisplay = GROUP_CONTROL_FWD;
                 break;
-            case 13:
+            case CONT_GROUP_CONTROL_BWD:
                 OptionToDisplay = GROUP_CONTROL_BWD;
                 break;
-            case 14:
+            case CONT_ZOOM_IN:
                 OptionToDisplay = PED_SNIPER_ZOOM_IN;
                 break;
-            case 15:
+            case CONT_ZOOM_OUT:
                 OptionToDisplay = PED_SNIPER_ZOOM_OUT;
                 break;
-            case 16:
+            case CONT_VEHICLE_ENTER_EXIT:
                 OptionToDisplay = VEHICLE_ENTER_EXIT;
                 break;
-            case 17:
+            case CONT_CHANGE_RADIO_STATION_UP:
                 OptionToDisplay = -1;
                 break;
-            case 18:
+            case CONT_CHANGE_RADIO_STATION_DN:
                 OptionToDisplay = -1;
                 break;
-            case 19:
+            case CONT_RADIO_TRACK_SKIP:
                 OptionToDisplay = -1;
                 break;
-            case 20:
+            case CONT_HORN:
                 OptionToDisplay = -1;
                 break;
-            case 21:
+            case CONT_SUBMISSIONS:
                 OptionToDisplay = -1;
                 break;
-            case 22:
+            case CONT_CAMERA:
                 OptionToDisplay = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
                 break;
-            case 23:
+            case CONT_JUMPING:
                 OptionToDisplay = PED_JUMPING;
                 break;
-            case 24:
+            case CONT_SPRINT:
                 OptionToDisplay = PED_SPRINT;
                 break;
-            case 25:
+            case CONT_HANDBRAKE:
                 OptionToDisplay = -1;
                 break;
-            case 26:
+            case CONT_TARGET:
                 OptionToDisplay = PED_LOCK_TARGET;
                 break;
-            case 27:
+            case CONT_DUCK:
                 OptionToDisplay = PED_DUCK;
                 break;
-            case 28:
+            case CONT_ANSWER_PHONE:
                 OptionToDisplay = PED_ANSWER_PHONE;
                 break;
-            case 29:
+            case CONT_WALK:
                 OptionToDisplay = PED_WALK;
                 break;
-            case 30:
+            case CONT_TURRETLEFT:
                 OptionToDisplay = -1;
                 break;
-            case 31:
+            case CONT_TURRETRIGHT:
                 OptionToDisplay = -1;
                 break;
-            case 32:
+            case CONT_TURRETUP:
                 OptionToDisplay = -1;
                 break;
-            case 33:
+            case CONT_TURRETDOWN:
                 OptionToDisplay = -1;
                 break;
-            case 34:
+            case CONT_LOOKBEHIND:
                 OptionToDisplay = PED_LOOKBEHIND;
                 break;
-            case 35:
+            case CONT_MOUSELOOK:
                 OptionToDisplay = -1;
                 break;
-            case 36:
+            case CONT_LOOKLEFT:
                 // if/else, not a ternary: the original's OptionToDisplay has no location for the select (a ternary's
                 // store adds a register location before the phi's spill)
                 if (m_ControlMethod == 0)
@@ -904,147 +905,147 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                 else
                     OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT;
                 break;
-            case 37:
+            case CONT_LOOKRIGHT:
                 if (m_ControlMethod == 0)
                     OptionToDisplay = -1;
                 else
                     OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT;
                 break;
-            case 38:
+            case CONT_1RST_PERSON_LOOK_UP:
                 OptionToDisplay = PED_1RST_PERSON_LOOK_UP;
                 break;
-            case 39:
+            case CONT_1RST_PERSON_LOOK_DN:
                 OptionToDisplay = PED_1RST_PERSON_LOOK_DOWN;
                 break;
-            case 42:
+            case CONT_CAM_CENTRE:
                 OptionToDisplay = PED_CENTER_CAMERA_BEHIND_PLAYER;
                 break;
             }
             break;
-        case 1:
+        case REDEFINE_CAR:
             switch (ControllerActionsAvailableInCar[OptionProcessing])
             {
-            case 0:
+            case CONT_FIRE:
                 OptionToDisplay = VEHICLE_FIREWEAPON;
                 break;
-            case 1:
+            case CONT_FIRE_ALT:
                 OptionToDisplay = VEHICLE_FIREWEAPON_ALT;
                 break;
-            case 2:
+            case CONT_NEXT_WEP:
                 OptionToDisplay = -1;
                 break;
-            case 3:
+            case CONT_PREV_WEP:
                 OptionToDisplay = -1;
                 break;
-            case 4:
+            case CONT_FORWARD:
                 OptionToDisplay = VEHICLE_ACCELERATE;
                 break;
-            case 5:
+            case CONT_BACKWARD:
                 OptionToDisplay = VEHICLE_BRAKE;
                 break;
-            case 6:
+            case CONT_LEFT:
                 OptionToDisplay = VEHICLE_STEER_LEFT;
                 break;
-            case 7:
+            case CONT_RIGHT:
                 OptionToDisplay = VEHICLE_STEER_RIGHT;
                 break;
-            case 8:
+            case CONT_UP:
                 OptionToDisplay = VEHICLE_STEER_UP;
                 break;
-            case 9:
+            case CONT_DOWN:
                 OptionToDisplay = VEHICLE_STEER_DOWN;
                 break;
-            case 10:
+            case CONT_CONVERSATION_YES:
                 OptionToDisplay = CONVERSATION_YES;
                 break;
-            case 11:
+            case CONT_CONVERSATION_NO:
                 OptionToDisplay = -1;
                 break;
-            case 12:
+            case CONT_GROUP_CONTROL_FWD:
                 OptionToDisplay = -1;
                 break;
-            case 13:
+            case CONT_GROUP_CONTROL_BWD:
                 OptionToDisplay = -1;
                 break;
-            case 14:
+            case CONT_ZOOM_IN:
                 OptionToDisplay = -1;
                 break;
-            case 15:
+            case CONT_ZOOM_OUT:
                 OptionToDisplay = -1;
                 break;
-            case 16:
+            case CONT_VEHICLE_ENTER_EXIT:
                 OptionToDisplay = VEHICLE_ENTER_EXIT;
                 break;
-            case 17:
+            case CONT_CHANGE_RADIO_STATION_UP:
                 OptionToDisplay = VEHICLE_RADIO_STATION_UP;
                 break;
-            case 18:
+            case CONT_CHANGE_RADIO_STATION_DN:
                 OptionToDisplay = VEHICLE_RADIO_STATION_DOWN;
                 break;
-            case 19:
+            case CONT_RADIO_TRACK_SKIP:
                 OptionToDisplay = VEHICLE_RADIO_TRACK_SKIP;
                 break;
-            case 20:
+            case CONT_HORN:
                 OptionToDisplay = VEHICLE_HORN;
                 break;
-            case 21:
+            case CONT_SUBMISSIONS:
                 OptionToDisplay = TOGGLE_SUBMISSIONS;
                 break;
-            case 22:
+            case CONT_CAMERA:
                 OptionToDisplay = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
                 break;
-            case 23:
+            case CONT_JUMPING:
                 OptionToDisplay = -1;
                 break;
-            case 24:
+            case CONT_SPRINT:
                 OptionToDisplay = -1;
                 break;
-            case 25:
+            case CONT_HANDBRAKE:
                 OptionToDisplay = VEHICLE_HANDBRAKE;
                 break;
-            case 26:
+            case CONT_TARGET:
                 OptionToDisplay = -1;
                 break;
-            case 27:
+            case CONT_DUCK:
                 OptionToDisplay = -1;
                 break;
-            case 28:
+            case CONT_ANSWER_PHONE:
                 OptionToDisplay = -1;
                 break;
-            case 29:
+            case CONT_WALK:
                 OptionToDisplay = -1;
                 break;
-            case 30:
+            case CONT_TURRETLEFT:
                 OptionToDisplay = VEHICLE_TURRETLEFT;
                 break;
-            case 31:
+            case CONT_TURRETRIGHT:
                 OptionToDisplay = VEHICLE_TURRETRIGHT;
                 break;
-            case 32:
+            case CONT_TURRETUP:
                 OptionToDisplay = VEHICLE_TURRETDOWN;
                 break;
-            case 33:
+            case CONT_TURRETDOWN:
                 OptionToDisplay = VEHICLE_TURRETUP;
                 break;
-            case 34:
+            case CONT_LOOKBEHIND:
                 OptionToDisplay = VEHICLE_LOOKBEHIND;
                 break;
-            case 35:
+            case CONT_MOUSELOOK:
                 OptionToDisplay = VEHICLE_MOUSELOOK;
                 break;
-            case 36:
+            case CONT_LOOKLEFT:
                 OptionToDisplay = VEHICLE_LOOKLEFT;
                 break;
-            case 37:
+            case CONT_LOOKRIGHT:
                 OptionToDisplay = VEHICLE_LOOKRIGHT;
                 break;
-            case 38:
+            case CONT_1RST_PERSON_LOOK_UP:
                 OptionToDisplay = -1;
                 break;
-            case 39:
+            case CONT_1RST_PERSON_LOOK_DN:
                 OptionToDisplay = -1;
                 break;
-            case 42:
+            case CONT_CAM_CENTRE:
                 OptionToDisplay = -1;
                 break;
             }
@@ -1295,20 +1296,20 @@ void CMenuManager::SaveLoadFileError_SetUpErrorScreen()
     case 8:
     case 9:
     case 10:
-        SwitchToNewScreen(29);
+        SwitchToNewScreen(SCR_ERRORDELETING);
         break;
     case 1:
     case 2:
     case 3:
-        SwitchToNewScreen(30);
+        SwitchToNewScreen(SCR_ERRORSAVE_PC);
         break;
     case 4:
     case 5:
     case 6:
-        SwitchToNewScreen(31);
+        SwitchToNewScreen(SCR_ERRORLOAD_PC);
         break;
     case 7:
-        SwitchToNewScreen(32);
+        SwitchToNewScreen(SCR_ERROR_LOAD_CORRUPT);
         break;
     }
 }
@@ -1515,7 +1516,7 @@ void CMenuManager::SaveStatsToFile()
 
     CFileMgr::SetDir("");
 
-    SetHelperText(6);
+    SetHelperText(HELPER_SAVED_STATS);
 }
 
 void CMenuManager::SetHelperText(int helper_type)
@@ -1526,7 +1527,7 @@ void CMenuManager::SetHelperText(int helper_type)
 
 void CMenuManager::ResetHelperText()
 {
-    CurrentHelperMessage = 0;
+    CurrentHelperMessage = HELPER_NONE;
     DefaultsFadeCounter = 300;
 }
 
@@ -1537,7 +1538,7 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
     static UInt32 LastFlash = 0;
     int fade_value;
 
-    if (CurrentScreen != 5)
+    if (CurrentScreen != SCR_MAP)
         CFont::SetScale(StretchY(0.6f));
     else
         CFont::SetScale(StretchY(0.5f));
@@ -1556,7 +1557,7 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
     {
         // helper messages 0 and 1 stay; the others fade out from DefaultsFadeCounter (300, set with the message), 2
         // every 10 ms, and reset to 0 when it runs out
-        if (CurrentHelperMessage == 0 || CurrentHelperMessage == 1)
+        if (CurrentHelperMessage == HELPER_NONE || CurrentHelperMessage == HELPER_APPLY)
             fade_value = 255;
         else
         {
@@ -1579,56 +1580,56 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
 
         switch (CurrentHelperMessage)
         {
-        case 5:
+        case HELPER_SCAN_SUCCESS:
             pHelperString = TheText.Get("FEA_SCS");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
-        case 4:
+        case HELPER_SCAN_FAILED:
             pHelperString = TheText.Get("FEA_SCF");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
-        case 2:
+        case HELPER_DEFAULTS:
             pHelperString = TheText.Get("FET_HRD");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
-        case 3:
+        case HELPER_ORIGINAL:
             pHelperString = TheText.Get("FET_RSO");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
-        case 6:
+        case HELPER_SAVED_STATS:
             pHelperString = TheText.Get("FET_STS");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
-        case 1:
+        case HELPER_APPLY:
             pHelperString = TheText.Get("FET_APP");
             CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
             break;
         default:
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {
-            case 6:
+            case MENUOPT_SCAN:
                 pHelperString = TheText.Get("FEH_SNC");
                 CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
                 break;
-            case 5:
-            case 7:
-            case 8:
-            case 9:
+            case MENUOPT_JUMP:
+            case MENUOPT_JUMP_MOUSEJOYPAD:
+            case MENUOPT_JUMP_CONTROLS_FOOT:
+            case MENUOPT_JUMP_CONTROLS_CAR:
                 pHelperString = TheText.Get("FEH_JMP");
                 CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
                 break;
-            case 2:
+            case MENUOPT_BACK:
                 pHelperString = TheText.Get("FEH_BPO");
                 CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
                 break;
-            case 59:
+            case MENUOPT_RESOLUTION:
                 pHelperString = TheText.Get("FET_MIG");
                 CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
                 break;
             default:
-                pHelperString = TheText.Get(CurrentScreen == 0 ? "FEH_SSA" : "FET_MIG");
+                pHelperString = TheText.Get(CurrentScreen == SCR_STATS ? "FEH_SSA" : "FET_MIG");
 
-                if (CurrentScreen == 5)
+                if (CurrentScreen == SCR_MAP)
                     CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(2.0f),
                                                  pHelperString);
                 else
@@ -1647,43 +1648,43 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
 
     switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
     {
-    case 49:
+    case MENUOPT_ONOFF_MS_Y_INVERSION:
         MousePointerStateHelper.SetUpAndDownInverted(!MousePointerStateHelper.m_bUpAndDownInverted);
         SaveSettings();
         break;
-    case 50:
+    case MENUOPT_ONOFF_JOY_LEFT_X_INVERSION:
         m_PrefsJoyLeftXInvert = !m_PrefsJoyLeftXInvert;
         SaveSettings();
         break;
-    case 51:
+    case MENUOPT_ONOFF_JOY_LEFT_Y_INVERSION:
         m_PrefsJoyLeftYInvert = !m_PrefsJoyLeftYInvert;
         SaveSettings();
         break;
-    case 52:
+    case MENUOPT_ONOFF_JOY_RIGHT_X_INVERSION:
         m_PrefsJoyRightXInvert = !m_PrefsJoyRightXInvert;
         SaveSettings();
         break;
-    case 53:
+    case MENUOPT_ONOFF_JOY_RIGHT_Y_INVERSION:
         m_PrefsJoyRightYInvert = !m_PrefsJoyRightYInvert;
         SaveSettings();
         break;
-    case 54:
+    case MENUOPT_ONOFF_JOY_LEFT_AXIS_INVERSION:
         m_PrefsJoyLeftAxisInvert = !m_PrefsJoyLeftAxisInvert;
         SaveSettings();
         break;
-    case 55:
+    case MENUOPT_ONOFF_JOY_RIGHT_AXIS_INVERSION:
         m_PrefsJoyRightAxisInvert = !m_PrefsJoyRightAxisInvert;
         SaveSettings();
         break;
-    case 63:
+    case MENUOPT_MOUSE_FLYING:
         if (m_ControlMethod == 0)
             SaveSettings();
         break;
-    case 24:
+    case MENUOPT_ONOFF_FRAME:
         m_PrefsFrameLimiter = !m_PrefsFrameLimiter;
         SaveSettings();
         break;
-    case 46:
+    case MENUOPT_ONOFF_MIPMAP:
         if (m_MainMenu)
         {
             m_PrefsMipMap = !m_PrefsMipMap;
@@ -1691,26 +1692,26 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 67:
+    case MENUOPT_ONOFF_MP3_MEDIA_SCAN:
         m_PrefsAutoMediaScan = !m_PrefsAutoMediaScan;
         SaveSettings();
         break;
-    case 68:
+    case MENUOPT_ONOFF_GALLERY:
         m_PrefsSavePhotosToGallery = !m_PrefsSavePhotosToGallery;
         SaveSettings();
         break;
-    case 69:
+    case MENUOPT_ADJUSTABLE_HUD:
         CAdjustableHUD::Toggle();
         break;
-    case 61:
+    case MENUOPT_CONTROLMETHOD:
         SaveSettings();
         break;
-    case 47:
-    case 59:
-    case 62:
-    case 85:
+    case MENUOPT_ANTIALIASING:
+    case MENUOPT_RESOLUTION:
+    case MENUOPT_MOUSE_STEERING:
+    case MENUOPT_SC:
         break;
-    case 45:
+    case MENUOPT_FX_QUALITY:
         if (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH)
             g_fx.SetFxQuality(FX_QUALITY_LOW);
         else if (g_fx.GetFxQuality() == FX_QUALITY_HIGH)
@@ -1721,64 +1722,64 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             g_fx.SetFxQuality(FX_QUALITY_MEDIUM);
         SaveSettings();
         break;
-    case 66:
+    case MENUOPT_PLAY_MODE:
         m_PrefsPlayMode += LeftRight;
         if (m_PrefsPlayMode < 0)
-            m_PrefsPlayMode = 2;
+            m_PrefsPlayMode = AE_PLAY_MODE_SEQUENTIAL;
         if (m_PrefsPlayMode > 2)
-            m_PrefsPlayMode = 0;
+            m_PrefsPlayMode = AE_PLAY_MODE_RADIO;
         SaveSettings();
         break;
-    case 57:
+    case MENUOPT_RESUME:
         if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(9, true) == true)
         {
             gMobileMenu.SelectedSlot = 9;
-            CurrentScreen = 13;
+            CurrentScreen = SCR_LOAD_WARNING;
         }
         break;
-    case 60:
+    case MENUOPT_DEFAULT:
         SetDefaultPreferences(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
 
-        if (aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu == 37)
+        if (aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu == SCR_CONTROLLER_CONFIG_PC)
             ControlsManager.ReinitControls();
 
         SaveSettings();
         SwitchToNewScreen(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
-        SetHelperText(2);
+        SetHelperText(HELPER_DEFAULTS);
         break;
-    case 7:
+    case MENUOPT_JUMP_MOUSEJOYPAD:
         if (m_ControlMethod == 1)
-            SwitchToNewScreen(41);
+            SwitchToNewScreen(SCR_CONTROLLER_JOYPADSETTINGS);
         else
-            SwitchToNewScreen(40);
+            SwitchToNewScreen(SCR_CONTROLLER_MOUSESETTINGS);
         break;
-    case 8:
-        RedefiningControls = 0;
-        SwitchToNewScreen(39);
+    case MENUOPT_JUMP_CONTROLS_FOOT:
+        RedefiningControls = REDEFINE_FOOT;
+        SwitchToNewScreen(SCR_CONTROLLER_REDEFINE);
         ListSelection = 0;
         break;
-    case 9:
-        RedefiningControls = 1;
-        SwitchToNewScreen(39);
+    case MENUOPT_JUMP_CONTROLS_CAR:
+        RedefiningControls = REDEFINE_CAR;
+        SwitchToNewScreen(SCR_CONTROLLER_REDEFINE);
         ListSelection = 0;
         break;
-    case 48:
+    case MENUOPT_CONTROL_CONFIGURATOR:
         OptionToChange = CurrentOption;
         CanBeDefined = true;
         m_bJustEnteredOption = true;
         m_EditingControlOptions = true;
         pControlEdit = &m_KeyPressedCode;
         break;
-    case 56:
-        SwitchToNewScreen(44);
+    case MENUOPT_QUITGAME:
+        SwitchToNewScreen(SCR_QUITTING_TO_OS);
         break;
-    case 58:
+    case MENUOPT_NOSELECTED:
         SwitchToNewScreen(-2);
         break;
-    case 6:
+    case MENUOPT_SCAN:
         DisplayWarningScreenForUserTrackScanning = true;
         break;
-    case 38:
+    case MENUOPT_LANGUAGE_FRENCH:
         if (m_PrefsLanguage != LANGUAGE_FRENCH)
         {
             m_PrefsLanguage = LANGUAGE_FRENCH;
@@ -1787,7 +1788,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 39:
+    case MENUOPT_LANGUAGE_GERMAN:
         if (m_PrefsLanguage != LANGUAGE_GERMAN)
         {
             m_PrefsLanguage = LANGUAGE_GERMAN;
@@ -1796,7 +1797,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 40:
+    case MENUOPT_LANGUAGE_ITALIAN:
         if (m_PrefsLanguage != LANGUAGE_ITALIAN)
         {
             m_PrefsLanguage = LANGUAGE_ITALIAN;
@@ -1805,7 +1806,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 41:
+    case MENUOPT_LANGUAGE_SPANISH:
         if (m_PrefsLanguage != LANGUAGE_SPANISH)
         {
             m_PrefsLanguage = LANGUAGE_SPANISH;
@@ -1814,7 +1815,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 37:
+    case MENUOPT_LANGUAGE_ENGLISH:
         if (m_PrefsLanguage != LANGUAGE_ENGLISH)
         {
             m_PrefsLanguage = LANGUAGE_ENGLISH;
@@ -1823,7 +1824,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 42:
+    case MENUOPT_LANGUAGE_RUSSIAN:
         if (m_PrefsLanguage != LANGUAGE_RUSSIAN)
         {
             m_PrefsLanguage = LANGUAGE_RUSSIAN;
@@ -1832,7 +1833,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 43:
+    case MENUOPT_LANGUAGE_JAPANESE:
         if (m_PrefsLanguage != LANGUAGE_JAPANESE)
         {
             m_PrefsLanguage = LANGUAGE_JAPANESE;
@@ -1841,7 +1842,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 44:
+    case MENUOPT_LANGUAGE_KOREAN:
         if (m_PrefsLanguage != LANGUAGE_KOREAN)
         {
             m_PrefsLanguage = LANGUAGE_KOREAN;
@@ -1850,25 +1851,25 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SaveSettings();
         }
         break;
-    case 71:
-    case 74:
-    case 75:
-    case 76:
-    case 77:
-    case 78:
-    case 79:
-    case 80:
-    case 81:
-    case 82:
+    case MENUOPT_VISUALS:
+    case MENUOPT_STEERING_MODE:
+    case MENUOPT_TRAFFIC_MODE:
+    case MENUOPT_SHADOWS:
+    case MENUOPT_LANECORRECTION:
+    case MENUOPT_TARGETING_MODE:
+    case MENUOPT_CAR_REFLECTIONS:
+    case MENUOPT_ACCELEROMETER:
+    case MENUOPT_TOUCH_LAYOUT:
+    case MENUOPT_CAM_HEIGHT:
     {
         MobileSetting curSetting = (MobileSetting)(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction - 71);
         MobileSettings::Toggle(curSetting);
         SaveSettings();
         break;
     }
-    case 83:
+    case MENUOPT_RATE:
         OS_ServiceRateApp("");
-    case 84:
+    case MENUOPT_RATERETURN:
         CurrentScreen = PreviousScreen;
 
         if (WasDoingResumeBeforeRate)
@@ -1876,7 +1877,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(9, true) == true)
             {
                 gMobileMenu.SelectedSlot = 9;
-                CurrentScreen = 13;
+                CurrentScreen = SCR_LOAD_WARNING;
             }
         }
         else
@@ -2034,10 +2035,10 @@ void CMenuManager::ProcessMissionPackNewGame()
     }
 
     if (packFound)
-        SwitchToNewScreen(7);
+        SwitchToNewScreen(SCR_MISSIONPACKLIST);
     else
     {
-        SwitchToNewScreen(6);
+        SwitchToNewScreen(SCR_NEWGAME);
 
         if (CGame::bMissionPackGame)
             strcpy(aScreens[CurrentScreen].m_aEntries[0].m_szName, "FESZ_MR");

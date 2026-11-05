@@ -80,8 +80,8 @@ CMenuManager::CMenuManager()
     m_DeleteAllBoundControls = false;
     m_DeleteAllNextDefine = false;
     m_PrefsSubSystem = 0;
-    SetDefaultPreferences(27);
-    SetDefaultPreferences(37);
+    SetDefaultPreferences(SCR_DISPLAY_ADVANCED);
+    SetDefaultPreferences(SCR_CONTROLLER_CONFIG_PC);
     pControlEdit = NULL;
     OS_Language = 0;
     m_PrefsLastUserTrackID = 0;
@@ -92,10 +92,10 @@ CMenuManager::CMenuManager()
     oldMousePosX = 0;
     oldMousePosY = 0;
     DisplayTheMouse = false;
-    MouseInBounds = 16;
+    MouseInBounds = NO_SELECTION;
     bPauseWhenInWidescreen = false;
-    SetDefaultPreferences(3);
-    SetDefaultPreferences(4);
+    SetDefaultPreferences(SCR_AUDIO);
+    SetDefaultPreferences(SCR_DISPLAY);
     m_PrefsRadioStation = CAEAudioUtility::GetRandomNumberInRange(1, 13);
     m_KeyPressedCode = -1;
     bFrontEnd_ReloadObrTxtGxt = false;
@@ -123,7 +123,7 @@ void CMenuManager::Initialise()
     gMobileMenu.SelectedSlot = 0;
     BriefDisplay = 3;
     CPad::StopPadsShaking();
-    CurrentScreen = 43;
+    CurrentScreen = SCR_MAIN;
     InOptionsMenu = true;
     oldMousePosX = 0;
     oldMousePosY = 0;
@@ -150,7 +150,7 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN1.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = 0; Counter < 13; Counter++)
+    for (int Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -168,7 +168,7 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN_pc.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = 23; Counter < 25; Counter++)
+    for (int Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -185,7 +185,7 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN2.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = 13; Counter < 21; Counter++)
+    for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -204,17 +204,17 @@ void CMenuManager::UnloadTextures()
 
     SwapTexturesRound(false);
     int32 txdSlot = CTxdStore::FindTxdSlot("frontend1");
-    for (int Counter = 0; Counter < 13; Counter++)
+    for (int Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
         FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
     txdSlot = CTxdStore::FindTxdSlot("frontend_pc");
-    for (int Counter = 23; Counter < 25; Counter++)
+    for (int Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
         FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
     txdSlot = CTxdStore::FindTxdSlot("frontend2");
-    for (int Counter = 13; Counter < 21; Counter++)
+    for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
         FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
@@ -231,7 +231,7 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
     if (!loadMap && CTxdStore::FindTxdSlot("frontend3"))
     {
         int32 txdSlot = CTxdStore::FindTxdSlot("frontend3");
-        for (int Counter = 21; Counter < 23; Counter++)
+        for (int Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
             FrontEndSprites[Counter].Delete();
         CTxdStore::RemoveTxd(txdSlot);
 
@@ -244,7 +244,7 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN2.TXD");
         CTxdStore::AddRef(txdSlot);
         CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int Counter = 13; Counter < 21; Counter++)
+        for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
         {
             FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
             FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -253,7 +253,7 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
     else
     {
         int32 txdSlot = CTxdStore::FindTxdSlot("frontend2");
-        for (int Counter = 13; Counter < 21; Counter++)
+        for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
             FrontEndSprites[Counter].Delete();
         CTxdStore::RemoveTxd(txdSlot);
 
@@ -266,7 +266,7 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN3.TXD");
         CTxdStore::AddRef(txdSlot);
         CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int Counter = 21; Counter < 23; Counter++)
+        for (int Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
         {
             FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
             FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -342,9 +342,9 @@ void CMenuManager::DrawFrontEnd()
     MenuIsAbleToQuit = true;
     if (AudioEngine.IsRadioRetuneInProgress())
         MenuIsAbleToQuit = false;
-    if (CurrentScreen == 43)
+    if (CurrentScreen == SCR_MAIN)
         CurrentScreen = m_MainMenu ? 34 : 42;
-    if (CurrentOption == 0 && aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
+    if (CurrentOption == 0 && aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE)
         CurrentOption = 1;
     DrawBackground();
 }
@@ -368,7 +368,7 @@ void CMenuManager::DrawBackground()
 
     CSprite2d::DrawRect(CRect(-5.0f, -5.0f, RsGlobal.screenWidth + 5, RsGlobal.screenHeight + 5), CRGBA(0, 0, 0, 255));
 
-    if (CurrentScreen == 34)
+    if (CurrentScreen == SCR_MAINMENU)
     {
         GxtChar outputString[256];
         AsciiToGxtChar("v1.01", outputString);
@@ -379,10 +379,10 @@ void CMenuManager::DrawBackground()
 
     switch (CurrentScreen)
     {
-    case 39:
+    case SCR_CONTROLLER_REDEFINE:
         DrawControllerSetupScreen();
         break;
-    case 44:
+    case SCR_QUITTING_TO_OS:
         DrawQuitGameScreen();
         break;
     default:
@@ -402,10 +402,10 @@ void CMenuManager::DrawBackground()
 
         switch (DisplayWarningScreenForUnboundControls)
         {
-        case 1:
+        case REDEFINE_ERROR_UNBOUND_FOOT:
             MessageScreen("FEC_ER3", false, false);
             break;
-        case 2:
+        case REDEFINE_ERROR_UNBOUND_VEHICLE:
             MessageScreen("FEC_ER2", false, false);
             break;
         default:
@@ -469,7 +469,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
     if (DrawingCurrentScreen && aScreens[CurrentScreen].m_szTitle[0] != '\0')
     {
-        if (CurrentScreen != 5 || !InOptionsMenu)
+        if (CurrentScreen != SCR_MAP || !InOptionsMenu)
         {
             CFont::SetOrientation(FO_LEFT);
             CFont::SetFontStyle(FO_FONT_STYLE_BANK);
@@ -481,7 +481,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         }
     }
 
-    if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
+    if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE)
     {
         CFont::SetWrapx(RsGlobal.screenWidth - 40);
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
@@ -492,19 +492,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         CFont::SetColor(CRGBA(74, 90, 107, 255));
         switch (CurrentScreen)
         {
-        case 6:
+        case SCR_NEWGAME:
             if (m_MainMenu)
                 pMainString = TheText.Get("FESZ_QQ");
             else
                 pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
-        case 35:
+        case SCR_QUIT:
             if (m_MainMenu)
                 pMainString = TheText.Get("FEQ_SRW");
             else
                 pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
-        case 17:
+        case SCR_SAVEGAMEPROCEED:
             switch (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot))
             {
             case 0:
@@ -518,13 +518,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 break;
             }
             break;
-        case 11:
+        case SCR_SURETOLOAD:
             if (m_MainMenu)
                 pMainString = TheText.Get("FES_LCG");
             else
                 pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
-        case 12:
+        case SCR_SURETODELETE:
             pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         default:
@@ -536,7 +536,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         CFont::SetRightJustifyWrap(10.0f);
     }
 
-    if (CurrentScreen == 39)
+    if (CurrentScreen == SCR_CONTROLLER_REDEFINE)
     {
         if (m_EditingControlOptions)
             OptionHighlighted = false;
@@ -548,7 +548,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     Int32 MenuOptionTextSpace = 30;
     int16 ArrowPosition = 0;
     Int32 starting_count;
-    if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
+    if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE)
         starting_count = 1;
     else
         starting_count = 0;
@@ -558,8 +558,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         pExtraString = NULL;
         ArrowPosition = 0;
 
-        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
-            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
+        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType >= TI_SLOT1 &&
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType <= TI_SLOTCP1)
         {
             CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(1);
@@ -579,10 +579,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         else
             CFont::SetColor(CRGBA(74, 90, 107, 255));
 
-        if (CurrentScreen == 42 && !IsPlayingGame())
+        if (CurrentScreen == SCR_PAUSEMENU && !IsPlayingGame())
         {
-            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTargetMenu == 16 ||
-                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTargetMenu == 5)
+            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTargetMenu == SCR_SAVEGAMELIST ||
+                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTargetMenu == SCR_MAP)
                 CFont::SetColor(CRGBA(50, 50, 50, 255));
         }
 
@@ -601,7 +601,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
         if ((aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX == 0 &&
              aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY == 0) ||
-            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 == 12)
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType == TI_MPACK)
         {
             if (OptionLoop == 0 || (OptionLoop == 1 && starting_count == 1))
             {
@@ -617,12 +617,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             }
         }
 
-        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != 1 &&
+        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != MENU_SUBTITLE &&
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName[0] != '\0')
         {
             bool IsCloudSlot = false;
-            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
-                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
+            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType >= TI_SLOT1 &&
+                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType <= TI_SLOTCP1)
             {
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = 80;
                 CFont::SetOrientation(FO_LEFT);
@@ -638,7 +638,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 if (CGenericGameStorage::GetSlot(tempOptionLoop) == 0)
                 {
                     static GxtChar pEmpty[1];
-                    if (CurrentScreen == 16 && !IsSCCloudAvailable() && (tempOptionLoop == 6 || tempOptionLoop == 7))
+                    if (CurrentScreen == SCR_SAVEGAMELIST && !IsSCCloudAvailable() &&
+                        (tempOptionLoop == 6 || tempOptionLoop == 7))
                         pMainString = pEmpty;
                     else
                         pMainString = CGenericGameStorage::GetNameOfSavedGame(tempOptionLoop);
@@ -676,22 +677,22 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 else if (IsCloudSlot && OptionLoop != CurrentOption)
                     CFont::SetColor(CloudColor);
             }
-            else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 == 12)
+            else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType == TI_MPACK)
             {
                 if (MissionPack[OptionLoop - 2].id != 0)
                 {
                     AsciiToGxtChar(MissionPack[OptionLoop - 2].name, gGxtString);
                     pMainString = gGxtString;
-                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction = 11;
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction = MENUOPT_CHOOSE_MISSIONPACK;
                 }
                 else
                 {
-                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction = 20;
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction = MENUOPT_SKIP;
                     aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY =
                         aScreens[CurrentScreen].m_aEntries[OptionLoop - 1].m_nY;
                 }
             }
-            else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 == 13)
+            else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType == TI_MOUSEJOYPAD)
             {
                 if (m_ControlMethod == 0)
                     pMainString = TheText.Get("FEC_MOU");
@@ -705,37 +706,37 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
             switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction)
             {
-            case 31:
+            case MENUOPT_AUTO_RETUNE:
                 if (m_PrefsAutoRetune)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 30:
+            case MENUOPT_ONOFF_BASS:
                 if (m_PrefsUseBass)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 33:
+            case MENUOPT_ONOFF_LEGEND:
                 if (m_PrefsShowLegend)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 25:
+            case MENUOPT_ONOFF_SUBTITLES:
                 if (m_PrefsShowSubtitles)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 26:
+            case MENUOPT_ONOFF_WIDESCREEN:
                 if (m_PrefsUseWideScreen)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 36:
+            case MENUOPT_LANGUAGE:
                 switch (m_PrefsLanguage)
                 {
                 case 0:
@@ -764,33 +765,33 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     break;
                 }
                 break;
-            case 35:
+            case MENUOPT_HUD_MODE:
                 if (m_PrefsDisplayHud)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 68:
+            case MENUOPT_ONOFF_GALLERY:
                 if (m_PrefsSavePhotosToGallery)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 66:
+            case MENUOPT_PLAY_MODE:
                 switch (m_PrefsPlayMode)
                 {
-                case 0:
+                case AE_PLAY_MODE_RADIO:
                     pExtraString = TheText.Get("FEA_PR1");
                     break;
-                case 1:
+                case AE_PLAY_MODE_RANDOM:
                     pExtraString = TheText.Get("FEA_PR2");
                     break;
-                case 2:
+                case AE_PLAY_MODE_SEQUENTIAL:
                     pExtraString = TheText.Get("FEA_PR3");
                     break;
                 }
                 break;
-            case 45:
+            case MENUOPT_FX_QUALITY:
                 switch (g_fx.GetFxQuality())
                 {
                 case FX_QUALITY_LOW:
@@ -807,13 +808,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     break;
                 }
                 break;
-            case 24:
+            case MENUOPT_ONOFF_FRAME:
                 if (m_PrefsFrameLimiter)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 46:
+            case MENUOPT_ONOFF_MIPMAP:
                 if (m_PrefsMipMap)
                     pExtraString = TheText.Get("FEM_ON");
                 else
@@ -821,65 +822,65 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 if (!m_MainMenu)
                     CFont::SetColor(CRGBA(14, 30, 47, 255));
                 break;
-            case 67:
+            case MENUOPT_ONOFF_MP3_MEDIA_SCAN:
                 if (m_PrefsAutoMediaScan)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 49:
+            case MENUOPT_ONOFF_MS_Y_INVERSION:
                 if (MousePointerStateHelper.m_bUpAndDownInverted)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 50:
+            case MENUOPT_ONOFF_JOY_LEFT_X_INVERSION:
                 if (m_PrefsJoyLeftXInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 51:
+            case MENUOPT_ONOFF_JOY_LEFT_Y_INVERSION:
                 if (m_PrefsJoyLeftYInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 52:
+            case MENUOPT_ONOFF_JOY_RIGHT_X_INVERSION:
                 if (m_PrefsJoyRightXInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 53:
+            case MENUOPT_ONOFF_JOY_RIGHT_Y_INVERSION:
                 if (m_PrefsJoyRightYInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 54:
+            case MENUOPT_ONOFF_JOY_LEFT_AXIS_INVERSION:
                 if (m_PrefsJoyLeftAxisInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 55:
+            case MENUOPT_ONOFF_JOY_RIGHT_AXIS_INVERSION:
                 if (m_PrefsJoyRightAxisInvert)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 62:
+            case MENUOPT_MOUSE_STEERING:
                 pExtraString = TheText.Get("FEM_OFF");
                 if (m_ControlMethod == 1)
                     CFont::SetColor(CRGBA(14, 30, 47, 255));
                 break;
-            case 63:
+            case MENUOPT_MOUSE_FLYING:
                 pExtraString = TheText.Get("FEM_OFF");
                 if (m_ControlMethod == 1)
                     CFont::SetColor(CRGBA(14, 30, 47, 255));
                 break;
-            case 47:
+            case MENUOPT_ANTIALIASING:
             {
                 RwChar *pStr = (RwChar *)CMemoryMgr::Calloc(100, 1);
                 if (m_PrefsAntiAliasingDisp >= 2)
@@ -893,7 +894,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 CMemoryMgr::Free(pStr);
                 break;
             }
-            case 61:
+            case MENUOPT_CONTROLMETHOD:
                 switch (m_ControlMethod)
                 {
                 case 0:
@@ -907,22 +908,22 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     break;
                 }
                 break;
-            case 70:
+            case MENUOPT_ONOFF_MARKETING:
                 if (FrontEndMenuManager.m_PrefsMarketing)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
-            case 71:
-            case 74:
-            case 75:
-            case 76:
-            case 77:
-            case 78:
-            case 79:
-            case 80:
-            case 81:
-            case 82:
+            case MENUOPT_VISUALS:
+            case MENUOPT_STEERING_MODE:
+            case MENUOPT_TRAFFIC_MODE:
+            case MENUOPT_SHADOWS:
+            case MENUOPT_LANECORRECTION:
+            case MENUOPT_TARGETING_MODE:
+            case MENUOPT_CAR_REFLECTIONS:
+            case MENUOPT_ACCELEROMETER:
+            case MENUOPT_TOUCH_LAYOUT:
+            case MENUOPT_CAM_HEIGHT:
             {
                 MobileSetting curSetting =
                     (MobileSetting)(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction - 71);
@@ -942,8 +943,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetEdge(1);
                 CFont::SetOrientation(FO_RIGHT);
-                if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
-                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
+                if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType >= TI_SLOT1 &&
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType <= TI_SLOTCP1)
                     CFont::SetScale(StretchY(0.95f));
                 else
                     CFont::SetScale(StretchY(1.0f));
@@ -953,7 +954,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
             if (pMainString && OptionLoop == CurrentOption)
             {
-                if (CurrentScreen != 2 && CurrentScreen != 5)
+                if (CurrentScreen != SCR_BRIEF && CurrentScreen != SCR_MAP)
                 {
                     if (ArrowPosition == 0)
                     {
@@ -976,8 +977,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                             break;
                         }
                     }
-                    if (InOptionsMenu && CurrentScreen != 13 && CurrentScreen != 14 && CurrentScreen != 18)
-                        FrontEndSprites[0].Draw(
+                    if (InOptionsMenu && CurrentScreen != SCR_LOAD_WARNING && CurrentScreen != SCR_DELETE_WARNING &&
+                        CurrentScreen != SCR_SAVE_WARNING_SCR)
+                        FrontEndSprites[SPRITEI_MENU_ARROW].Draw(
                             CRect(ArrowPosition,
                                   RsGlobal.screenHeight / 448.0f * aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY -
                                       StretchX(5.0f),
@@ -991,37 +993,37 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             if (m_PrefsResolutionDisp == m_PrefsResolution &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
             {
-                if (CurrentHelperMessage == 1)
+                if (CurrentHelperMessage == HELPER_APPLY)
                     ResetHelperText();
             }
             if (m_PrefsAntiAliasingDisp == m_PrefsAntiAliasing &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
             {
-                if (CurrentHelperMessage == 1)
+                if (CurrentHelperMessage == HELPER_APPLY)
                     ResetHelperText();
             }
             if (m_PrefsResolutionDisp != m_PrefsResolution &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
-                SetHelperText(1);
+                SetHelperText(HELPER_APPLY);
             if (m_PrefsAntiAliasingDisp != m_PrefsAntiAliasing &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
-                SetHelperText(1);
+                SetHelperText(HELPER_APPLY);
             if (m_PrefsAntiAliasingDisp != m_PrefsAntiAliasing &&
                 strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
             {
-                if (CurrentScreen == 27 || CurrentScreen == 4)
+                if (CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_DISPLAY)
                 {
                     m_PrefsAntiAliasingDisp = m_PrefsAntiAliasing;
-                    SetHelperText(3);
+                    SetHelperText(HELPER_ORIGINAL);
                 }
             }
             if (m_PrefsResolutionDisp != m_PrefsResolution &&
                 strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
             {
-                if (CurrentScreen == 27 || CurrentScreen == 4)
+                if (CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_DISPLAY)
                 {
                     m_PrefsResolutionDisp = m_PrefsResolution;
-                    SetHelperText(3);
+                    SetHelperText(HELPER_ORIGINAL);
                 }
             }
 
@@ -1029,83 +1031,83 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             int8 y_pos = 0;
             switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction)
             {
-            case 28:
+            case MENUOPT_SLIDER_MUSICVOLUME:
                 y_pos = 95;
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsMusicVolume / 64.0f, StretchX(3.0f));
                 if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
-                        MouseInBounds = 11;
+                        MouseInBounds = MUSVOL_DN_MENU_ITEM;
                     else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                                         StretchY(y_pos + 25)))
                     {
-                        MouseInBounds = 10;
+                        MouseInBounds = MUSVOL_UP_MENU_ITEM;
                         if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
                             MousePosY > StretchY(y_pos + 25))
-                            MouseInBounds = 16;
+                            MouseInBounds = NO_SELECTION;
                     }
                     else
-                        MouseInBounds = 16;
+                        MouseInBounds = NO_SELECTION;
                 }
                 break;
-            case 29:
+            case MENUOPT_SLIDER_SFXVOLUME:
                 y_pos = 125;
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsSfxVolume / 64.0f, StretchX(3.0f));
                 if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
-                        MouseInBounds = 13;
+                        MouseInBounds = SFXVOL_DN_MENU_ITEM;
                     else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                                         StretchY(y_pos + 25)))
                     {
-                        MouseInBounds = 12;
+                        MouseInBounds = SFXVOL_UP_MENU_ITEM;
                         if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
                             MousePosY > StretchY(y_pos + 25))
-                            MouseInBounds = 16;
+                            MouseInBounds = NO_SELECTION;
                     }
                     else
-                        MouseInBounds = 16;
+                        MouseInBounds = NO_SELECTION;
                 }
                 break;
-            case 64:
+            case MENUOPT_SLIDER_LOD:
                 y_pos = 125;
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), (m_PrefsLOD - 0.875f) / 0.875f, StretchX(3.0f));
                 if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
-                        MouseInBounds = 9;
+                        MouseInBounds = LOD_DN_MENU_ITEM;
                     else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                                         StretchY(y_pos + 25)))
                     {
-                        MouseInBounds = 8;
+                        MouseInBounds = LOD_UP_MENU_ITEM;
                         if (MousePosX < StretchX(500.0f) || MousePosY < StretchY(y_pos) ||
                             MousePosY > StretchY(y_pos + 25))
-                            MouseInBounds = 16;
+                            MouseInBounds = NO_SELECTION;
                     }
                     else
-                        MouseInBounds = 16;
+                        MouseInBounds = NO_SELECTION;
                 }
                 break;
-            case 65:
+            case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                 y_pos = 125;
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), CCamera::m_fMouseAccelHorzntl / 0.005f, StretchX(3.0f));
                 if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
-                        MouseInBounds = 15;
+                        MouseInBounds = MS_SPD_DN_MENU_ITEM;
                     else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                                         StretchY(y_pos + 25)))
                     {
-                        MouseInBounds = 14;
+                        MouseInBounds = MS_SPD_UP_MENU_ITEM;
                         if (MousePosX < StretchX(500.0f))
-                            MouseInBounds = 16;
+                            MouseInBounds = NO_SELECTION;
                     }
                     else
-                        MouseInBounds = 16;
+                        MouseInBounds = NO_SELECTION;
                 }
                 break;
             }
@@ -1113,7 +1115,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             if (pMainString)
                 Y += CFont::GetNumberLines(60.0f, Y, pMainString) * PIXELSPERLINE;
 
-            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction == 32)
+            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction == MENUOPT_CHANNEL)
                 Y += 70.0f;
         }
     }
@@ -1179,10 +1181,10 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen, const char *Headin
     switch (NewScreen)
     {
     case 20:
-        aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 1;
+        aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = SCR_GAME;
         break;
     case 21:
-        aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 16;
+        aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = SCR_SAVEGAMELIST;
         break;
     }
     strncpy(aScreens[CurrentScreen].m_szTitle, HeadingText, 8);
@@ -1200,17 +1202,17 @@ void CMenuManager::Process()
     InitialiseChangedLanguageSettings(false);
     UserInput();
     ProcessFileActions();
-    if (CurrentScreen == 50)
+    if (CurrentScreen == SCR_LINK)
     {
         OS_ServiceOpenLink("http://www.rockstarwarehouse.com/");
-        CurrentScreen = 43;
+        CurrentScreen = SCR_MAIN;
     }
 }
 
 void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu, bool8 EnterMenuOption, bool8 GoBackOneMenu,
                                     Int8 LeftRight)
 {
-    if (CurrentScreen == 44)
+    if (CurrentScreen == SCR_QUITTING_TO_OS)
         return;
     if (CheckRedefineControlInput())
         return;
@@ -1218,47 +1220,48 @@ void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu, bool8 Ente
     Int32 old_CurrentOption = CurrentOption;
     if (GetNumberOfMenuOptions() > 1 && GoDownMenu)
     {
-        if (CurrentScreen != 5)
+        if (CurrentScreen != SCR_MAP)
             CurrentOption++;
-        while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 20)
+        while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENUOPT_SKIP)
             CurrentOption++;
-        if (CurrentOption > 11 || aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 0)
-            CurrentOption = aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1 ? 1 : 0;
+        if (CurrentOption > 11 || aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENUOPT_NONE)
+            CurrentOption = aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE ? 1 : 0;
     }
 
     if (GetNumberOfMenuOptions() > 1 && GoUpMenu)
     {
-        Int32 starting_option = aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1 ? 1 : 0;
+        Int32 starting_option = aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE ? 1 : 0;
         if (CurrentOption > starting_option)
         {
             do
                 CurrentOption--;
-            while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 20);
+            while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENUOPT_SKIP);
         }
         else
         {
-            while (CurrentOption < 11 && aScreens[CurrentScreen].m_aEntries[CurrentOption + 1].m_nAction != 0)
+            while (CurrentOption < 11 &&
+                   aScreens[CurrentScreen].m_aEntries[CurrentOption + 1].m_nAction != MENUOPT_NONE)
                 CurrentOption++;
-            while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == 20)
+            while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENUOPT_SKIP)
                 CurrentOption--;
         }
     }
 
     if (EnterMenuOption)
     {
-        if (CurrentScreen == 39)
+        if (CurrentScreen == SCR_CONTROLLER_REDEFINE)
         {
             m_bJustEnteredOption = true;
             m_EditingControlOptions = true;
             pControlEdit = &m_KeyPressedCode;
-            MouseInBounds = 16;
+            MouseInBounds = NO_SELECTION;
         }
         ProcessMenuOptions(0, &GoBackOneMenu, EnterMenuOption);
     }
 
     if (LeftRight)
     {
-        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 == 15)
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType == TI_OPTION)
         {
             ProcessMenuOptions(LeftRight, &GoBackOneMenu, false);
             CheckSliderMovement(LeftRight);
@@ -1311,46 +1314,46 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
 
     switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
     {
-    case 2:
+    case MENUOPT_BACK:
         *GoBackOneMenu = true;
         break;
-    case 25:
+    case MENUOPT_ONOFF_SUBTITLES:
         m_PrefsShowSubtitles = !m_PrefsShowSubtitles;
         SaveSettings();
         break;
-    case 33:
+    case MENUOPT_ONOFF_LEGEND:
         m_PrefsShowLegend = !m_PrefsShowLegend;
         break;
-    case 26:
+    case MENUOPT_ONOFF_WIDESCREEN:
         m_PrefsUseWideScreen = !m_PrefsUseWideScreen;
         SaveSettings();
         break;
-    case 35:
+    case MENUOPT_HUD_MODE:
         m_PrefsDisplayHud = !m_PrefsDisplayHud;
         SaveSettings();
         break;
     // two empty cases, here (lines 2061-2062 are free) and before case 3 (2098-2105): SimplifyCFG drops them and
     // moves the last cases (70, then 14) into their slots, which gives the original's literal pool order; unconfirmed
     // which values they were (any unhandled ones match)
-    case 34:
+    case MENUOPT_RADAR_MODE:
         break;
-    case 23:
+    case MENUOPT_ONOFF_CONTDISPLAY:
         m_DisplayControllerOnFoot = !m_DisplayControllerOnFoot;
         break;
-    case 31:
+    case MENUOPT_AUTO_RETUNE:
         m_PrefsAutoRetune = !m_PrefsAutoRetune;
         AudioEngine.SetRadioAutoRetuneOnOff(m_PrefsAutoRetune);
         SaveSettings();
         break;
-    case 30:
+    case MENUOPT_ONOFF_BASS:
         m_PrefsUseBass = !m_PrefsUseBass;
         AudioEngine.SetBassEnhanceOnOff(m_PrefsUseBass);
         SaveSettings();
         break;
-    case 32:
+    case MENUOPT_CHANNEL:
         ScrollRadioStations(LeftRight);
         break;
-    case 36:
+    case MENUOPT_LANGUAGE:
         // the store in both arms: no row of its own in the original (the merged store has no location) and the
         // constants load in the original's order, where one before or after the `if` changes one or the other
         if (LeftRight > 0)
@@ -1374,54 +1377,54 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         InitialiseChangedLanguageSettings(false);
         SaveSettings();
         break;
-    case 6:
+    case MENUOPT_SCAN:
         break;
-    case 3:
-    case 4:
-    case 5:
+    case MENUOPT_YES:
+    case MENUOPT_NO:
+    case MENUOPT_JUMP:
         SwitchToNewScreen(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTargetMenu);
         break;
-    case 11:
+    case MENUOPT_CHOOSE_MISSIONPACK:
         CurrentSelectedMissionPack = MissionPack[CurrentOption - 2].id;
-        SwitchToNewScreen(8);
+        SwitchToNewScreen(SCR_LOADMISSION);
         break;
-    case 10:
+    case MENUOPT_CHOOSE_NEWGAME:
         ProcessMissionPackNewGame();
         break;
-    case 13:
-        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 >= 1 &&
-            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 <= 10)
+    case MENUOPT_SELECTGAMESLOT:
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
+            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOTCP1)
         {
             gMobileMenu.SelectedSlot = CurrentOption == 1 ? 8 : CurrentOption - 2;
             switch (CurrentScreen)
             {
-            case 9:
+            case SCR_LOADGAME:
                 if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1 &&
                     CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 2)
-                    SwitchToNewScreen(11);
+                    SwitchToNewScreen(SCR_SURETOLOAD);
                 break;
-            case 10:
+            case SCR_DELETEGAME:
                 if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1)
-                    SwitchToNewScreen(12);
+                    SwitchToNewScreen(SCR_SURETODELETE);
                 break;
             }
         }
         break;
-    case 18:
-        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 >= 1 &&
-            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 <= 10)
+    case MENUOPT_SELECTSAVESLOT:
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
+            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOTCP1)
         {
             gMobileMenu.SelectedSlot = CurrentOption == 1 ? 8 : CurrentOption - 2;
-            SwitchToNewScreen(17);
+            SwitchToNewScreen(SCR_SAVEGAMEPROCEED);
         }
         break;
-    case 12:
+    case MENUOPT_LOAD_MISSION:
         CGame::bMissionPackGame = CurrentSelectedMissionPack;
         break;
-    case 14:
+    case MENUOPT_NEWGAME:
         CGame::bMissionPackGame = 0;
         break;
-    case 70:
+    case MENUOPT_ONOFF_MARKETING:
         m_PrefsMarketing = !m_PrefsMarketing;
         break;
     }
@@ -1433,7 +1436,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
     // copy for the call counts in its scheduling region (`docs/symptoms/arm64-merged-tail-call-counts-in-the-scheduler.md`)
     switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
     {
-    case 28:
+    case MENUOPT_SLIDER_MUSICVOLUME:
         m_PrefsMusicVolume += LeftRight * 4;
         if (m_PrefsMusicVolume < 0)
             m_PrefsMusicVolume = 0;
@@ -1442,7 +1445,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         AudioEngine.SetMusicMasterVolume(m_PrefsMusicVolume);
         SaveSettings();
         break;
-    case 29:
+    case MENUOPT_SLIDER_SFXVOLUME:
         m_PrefsSfxVolume += LeftRight * 4;
         if (m_PrefsSfxVolume < 0)
             m_PrefsSfxVolume = 0;
@@ -1451,7 +1454,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         AudioEngine.SetEffectsMasterVolume(m_PrefsSfxVolume);
         SaveSettings();
         break;
-    case 64:
+    case MENUOPT_SLIDER_LOD:
         m_PrefsLOD += LeftRight > 0 ? 0.0546875f : -0.0546875f;
         if (m_PrefsLOD > 1.75f)
             m_PrefsLOD = 1.75f;
@@ -1460,7 +1463,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         CRenderer::SetLodDistanceScale(m_PrefsLOD);
         SaveSettings();
         break;
-    case 65:
+    case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
         CCamera::m_fMouseAccelHorzntl += LeftRight * 0.005f / 15.0f;
         CCamera::m_fMouseAccelHorzntl = MAX(CCamera::m_fMouseAccelHorzntl, 0.0003125f);
         CCamera::m_fMouseAccelHorzntl = MIN(CCamera::m_fMouseAccelHorzntl, 0.005f);
@@ -1471,18 +1474,18 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
 
 void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
 {
-    if (newCurrentScreen == 16 || newCurrentScreen == 5)
+    if (newCurrentScreen == SCR_SAVEGAMELIST || newCurrentScreen == SCR_MAP)
     {
         if (IsPlayingGame() != true)
             return;
-        if (newCurrentScreen == 16 && CurrentScreen == 42)
+        if (newCurrentScreen == SCR_SAVEGAMELIST && CurrentScreen == SCR_PAUSEMENU)
             SaveGameFromMenu = true;
     }
 
     PreviousScreen = CurrentScreen;
     DisplayWarningScreenForUnboundControls = false;
     ResetHelperText();
-    if (CurrentScreen == 4)
+    if (CurrentScreen == SCR_DISPLAY)
     {
         m_PrefsAntiAliasingDisp = m_PrefsAntiAliasing;
         m_PrefsResolutionDisp = m_PrefsResolution;
@@ -1505,13 +1508,13 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
             // original)
             switch (CurrentScreen)
             {
-            case 1:
+            case SCR_GAME:
                 CurrentOption = 0;
                 break;
-            case 33:
+            case SCR_OPTIONS:
                 CurrentOption = 1;
                 break;
-            case 35:
+            case SCR_QUIT:
                 CurrentOption = 2;
                 break;
             default:
@@ -1531,21 +1534,21 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
         CurrentOption = 0;
     }
 
-    if (CurrentScreen == 16)
+    if (CurrentScreen == SCR_SAVEGAMELIST)
         CurrentOption = 9;
 
     if (m_MainMenu)
     {
         switch (CurrentScreen)
         {
-        case 6:
+        case SCR_NEWGAME:
             CGame::bMissionPackGame = 0;
             break;
-        case 8:
+        case SCR_LOADMISSION:
             CGame::bMissionPackGame = CurrentSelectedMissionPack;
             break;
-        case 11:
-            CurrentScreen = 13;
+        case SCR_SURETOLOAD:
+            CurrentScreen = SCR_LOAD_WARNING;
             break;
         }
     }
@@ -1588,7 +1591,7 @@ void CMenuManager::ScrollRadioStations(Int8 direction)
 
 void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu)
 {
-    if (CurrentScreen == 2)
+    if (CurrentScreen == SCR_BRIEF)
     {
         if (CheckFrontEndUpInput())
         {
@@ -1615,7 +1618,7 @@ void CMenuManager::ProcessFileActions()
 
     switch (CurrentScreen)
     {
-    case 14:
+    case SCR_DELETE_WARNING:
         static bool8 CurrentlyDeleting = false;
         if (!CurrentlyDeleting)
             CurrentlyDeleting = true;
@@ -1625,15 +1628,15 @@ void CMenuManager::ProcessFileActions()
             if (PcSaveHelper.DeleteSlot(gMobileMenu.SelectedSlot) == true)
             {
                 PcSaveHelper.PopulateSlotInfo();
-                SwitchToNewScreen(15);
+                SwitchToNewScreen(SCR_DELETE_SUCCESS);
                 CurrentOption = 1;
             }
             else
-                JumpToGenericMessageScreen(20, "FES_DEL", "FES_DEE");
+                JumpToGenericMessageScreen(SCR_LOAD_INFO, "FES_DEL", "FES_DEE");
             CurrentlyDeleting = false;
         }
         break;
-    case 18:
+    case SCR_SAVE_WARNING_SCR:
         static bool8 CurrentlySaving = false;
         if (!CurrentlySaving)
             CurrentlySaving = true;
@@ -1657,19 +1660,19 @@ void CMenuManager::ProcessFileActions()
                 PcSaveHelper.PopulateSlotInfo();
             }
             if (SaveSucessFull == 0 && (found_pack || CGame::bMissionPackGame == 0))
-                SwitchToNewScreen(19);
+                SwitchToNewScreen(SCR_SAVE_SUCCESS);
             // The pack test first and `!found_pack` put FES_NIM's aScreens entry first in the literal pool;
             // `found_pack == false && ...` swaps them unless bMissionPackGame is spelt `!= 0`. The original's `&&` is
             // at column 39 (the found_pack test's row; the pack test has line 0), which fits a 23-character left
             // operand better than `found_pack == false` (#702)
             else if (CGame::bMissionPackGame && !found_pack)
-                JumpToGenericMessageScreen(21, "FET_SG", "FES_NIM");
+                JumpToGenericMessageScreen(SCR_SAVE_INFO, "FET_SG", "FES_NIM");
             else
-                JumpToGenericMessageScreen(21, "FET_SG", "FES_CMP");
+                JumpToGenericMessageScreen(SCR_SAVE_INFO, "FET_SG", "FES_CMP");
             CurrentlySaving = false;
         }
         break;
-    case 13:
+    case SCR_LOAD_WARNING:
         static bool8 CurrentlyLoading = false;
         if (!CurrentlyLoading)
             CurrentlyLoading = true;
@@ -1681,7 +1684,7 @@ void CMenuManager::ProcessFileActions()
                 gMobileMenu.WantsToLoad = true;
             }
             else
-                JumpToGenericMessageScreen(20, "FET_LG", "FES_LCE");
+                JumpToGenericMessageScreen(SCR_LOAD_INFO, "FET_LG", "FES_LCE");
             CurrentlyLoading = false;
         }
         break;
@@ -1703,7 +1706,7 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault)
         m_PrefsUseBass = true;
         m_PrefsAutoRetune = true;
         m_PrefsAutoMediaScan = false;
-        m_PrefsPlayMode = 0;
+        m_PrefsPlayMode = AE_PLAY_MODE_RADIO;
         AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
         AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
         AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
@@ -1760,7 +1763,7 @@ uint8 CMenuManager::GetNumberOfMenuOptions()
     static int32 oldCurrentScreen = -99;
     static uint8 num_options = 0;
 
-    if (CurrentScreen == 2 || CurrentScreen == 5)
+    if (CurrentScreen == SCR_BRIEF || CurrentScreen == SCR_MAP)
         return 2;
     if (oldCurrentScreen == CurrentScreen)
         return num_options;
@@ -1768,10 +1771,10 @@ uint8 CMenuManager::GetNumberOfMenuOptions()
     num_options = 0;
     for (uint8 c = 0; c < 12; c++)
     {
-        if (aScreens[CurrentScreen].m_aEntries[c].m_nAction == 0)
+        if (aScreens[CurrentScreen].m_aEntries[c].m_nAction == MENUOPT_NONE)
             break;
-        if (aScreens[CurrentScreen].m_aEntries[c].m_nAction != 1 &&
-            aScreens[CurrentScreen].m_aEntries[c].m_nAction != 20)
+        if (aScreens[CurrentScreen].m_aEntries[c].m_nAction != MENU_SUBTITLE &&
+            aScreens[CurrentScreen].m_aEntries[c].m_nAction != MENUOPT_SKIP)
             num_options++;
     }
     oldCurrentScreen = CurrentScreen;
@@ -1879,7 +1882,7 @@ void CMenuManager::SmallMessageScreen(const char *pMsg)
     CFont::SetScale(StretchY(1.0f));
     DrawWindow(CRect(StretchX(95.0f), StretchY(125.0f), RsGlobal.screenWidth - StretchX(95.0f),
                      RsGlobal.screenHeight - StretchY(165.0f)),
-               NULL, 0, CRGBA(0, 0, 0, 255), false, true);
+               NULL, 0, CRGBA(0, 0, 0, 255), SWIRLS_NONE, true);
 
     Int32 num_lines = CFont::GetNumberLines(StretchX(320.0f), StretchY(135.0f), TheText.Get(pMsg));
     Int32 y_position;
