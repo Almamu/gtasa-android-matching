@@ -842,10 +842,10 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
     // clang-format on
 
     uint32 *p = (uint32 *)d;
-    int32 s = ((p[0] >> 30) & 2) | ((p[1] >> 28) & 8) | ((p[2] >> 26) & 32) | (p[3] >> 31) | ((p[4] >> 29) & 4) |
-              ((p[5] >> 27) & 16);
-    int32 e = ((p[6] >> 30) & 2) | ((p[7] >> 28) & 8) | ((p[8] >> 26) & 32) | (p[9] >> 31) | ((p[10] >> 29) & 4) |
-              ((p[11] >> 27) & 16);
+    int32 s = ((p[0] >> 31) << 1) | ((p[1] >> 31) << 3) | ((p[2] >> 31) << 5) | (p[3] >> 31) | ((p[4] >> 31) << 2) |
+              ((p[5] >> 31) << 4);
+    int32 e = ((p[6] >> 31) << 1) | ((p[7] >> 31) << 3) | ((p[8] >> 31) << 5) | (p[9] >> 31) | ((p[10] >> 31) << 2) |
+              ((p[11] >> 31) << 4);
     if (e & s)
         return false;
     if (e * s == 0)
@@ -1165,92 +1165,94 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
     float fDistanceToPlane2 = DotProduct(normal, line.m_vecEnd) - fNormalOffset;
     if (fDistanceToPlane1 * fDistanceToPlane2 > 0.0f)
         return false;
-
-    CVector vecDelta = line.m_vecEnd - line.m_vecStart;
-
-    float a = normal.x;
-    float b = normal.y;
-    float c = normal.z;
-    float d = fNormalOffset;
-
-    float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
-              (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
-    CVector vecInter = line.m_vecStart + vecDelta * t;
-
-    float fInterA, fInterB;
-    float fVertex3A, fVertex1B, fVertex1A, fVertex3B, fVertex2A, fVertex2B;
-    switch (plane.m_nPrincipalAxis)
+    else
     {
-    case 0:
-        fVertex1A = aVectors[triangle.m_nIndex1].y;
-        fVertex1B = aVectors[triangle.m_nIndex1].z;
-        fVertex2A = aVectors[triangle.m_nIndex2].y;
-        fVertex2B = aVectors[triangle.m_nIndex2].z;
-        fVertex3A = aVectors[triangle.m_nIndex3].y;
-        fVertex3B = aVectors[triangle.m_nIndex3].z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 1:
-        fVertex1A = aVectors[triangle.m_nIndex1].y;
-        fVertex1B = aVectors[triangle.m_nIndex1].z;
-        fVertex3A = aVectors[triangle.m_nIndex2].y;
-        fVertex3B = aVectors[triangle.m_nIndex2].z;
-        fVertex2A = aVectors[triangle.m_nIndex3].y;
-        fVertex2B = aVectors[triangle.m_nIndex3].z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 2:
-        fVertex1A = aVectors[triangle.m_nIndex1].z;
-        fVertex1B = aVectors[triangle.m_nIndex1].x;
-        fVertex2A = aVectors[triangle.m_nIndex2].z;
-        fVertex2B = aVectors[triangle.m_nIndex2].x;
-        fVertex3A = aVectors[triangle.m_nIndex3].z;
-        fVertex3B = aVectors[triangle.m_nIndex3].x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 3:
-        fVertex1A = aVectors[triangle.m_nIndex1].z;
-        fVertex1B = aVectors[triangle.m_nIndex1].x;
-        fVertex3A = aVectors[triangle.m_nIndex2].z;
-        fVertex3B = aVectors[triangle.m_nIndex2].x;
-        fVertex2A = aVectors[triangle.m_nIndex3].z;
-        fVertex2B = aVectors[triangle.m_nIndex3].x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 4:
-        fVertex1A = aVectors[triangle.m_nIndex1].x;
-        fVertex1B = aVectors[triangle.m_nIndex1].y;
-        fVertex2A = aVectors[triangle.m_nIndex2].x;
-        fVertex2B = aVectors[triangle.m_nIndex2].y;
-        fVertex3A = aVectors[triangle.m_nIndex3].x;
-        fVertex3B = aVectors[triangle.m_nIndex3].y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
-    case 5:
-        fVertex1A = aVectors[triangle.m_nIndex1].x;
-        fVertex1B = aVectors[triangle.m_nIndex1].y;
-        fVertex3A = aVectors[triangle.m_nIndex2].x;
-        fVertex3B = aVectors[triangle.m_nIndex2].y;
-        fVertex2A = aVectors[triangle.m_nIndex3].x;
-        fVertex2B = aVectors[triangle.m_nIndex3].y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
+        CVector vecDelta = line.m_vecEnd - line.m_vecStart;
+
+        float a = normal.x;
+        float b = normal.y;
+        float c = normal.z;
+        float d = fNormalOffset;
+
+        float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
+                  (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
+        CVector vecInter = line.m_vecStart + vecDelta * t;
+
+        float fInterA, fInterB;
+        float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
+        switch (plane.m_nPrincipalAxis)
+        {
+        case 0:
+            fVertex1A = aVectors[triangle.m_nIndex1].y;
+            fVertex1B = aVectors[triangle.m_nIndex1].z;
+            fVertex2A = aVectors[triangle.m_nIndex2].y;
+            fVertex2B = aVectors[triangle.m_nIndex2].z;
+            fVertex3A = aVectors[triangle.m_nIndex3].y;
+            fVertex3B = aVectors[triangle.m_nIndex3].z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 1:
+            fVertex1A = aVectors[triangle.m_nIndex1].y;
+            fVertex1B = aVectors[triangle.m_nIndex1].z;
+            fVertex3A = aVectors[triangle.m_nIndex2].y;
+            fVertex3B = aVectors[triangle.m_nIndex2].z;
+            fVertex2A = aVectors[triangle.m_nIndex3].y;
+            fVertex2B = aVectors[triangle.m_nIndex3].z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 2:
+            fVertex1A = aVectors[triangle.m_nIndex1].z;
+            fVertex1B = aVectors[triangle.m_nIndex1].x;
+            fVertex2A = aVectors[triangle.m_nIndex2].z;
+            fVertex2B = aVectors[triangle.m_nIndex2].x;
+            fVertex3A = aVectors[triangle.m_nIndex3].z;
+            fVertex3B = aVectors[triangle.m_nIndex3].x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 3:
+            fVertex1A = aVectors[triangle.m_nIndex1].z;
+            fVertex1B = aVectors[triangle.m_nIndex1].x;
+            fVertex3A = aVectors[triangle.m_nIndex2].z;
+            fVertex3B = aVectors[triangle.m_nIndex2].x;
+            fVertex2A = aVectors[triangle.m_nIndex3].z;
+            fVertex2B = aVectors[triangle.m_nIndex3].x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 4:
+            fVertex1A = aVectors[triangle.m_nIndex1].x;
+            fVertex1B = aVectors[triangle.m_nIndex1].y;
+            fVertex2A = aVectors[triangle.m_nIndex2].x;
+            fVertex2B = aVectors[triangle.m_nIndex2].y;
+            fVertex3A = aVectors[triangle.m_nIndex3].x;
+            fVertex3B = aVectors[triangle.m_nIndex3].y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        case 5:
+            fVertex1A = aVectors[triangle.m_nIndex1].x;
+            fVertex1B = aVectors[triangle.m_nIndex1].y;
+            fVertex3A = aVectors[triangle.m_nIndex2].x;
+            fVertex3B = aVectors[triangle.m_nIndex2].y;
+            fVertex2A = aVectors[triangle.m_nIndex3].x;
+            fVertex2B = aVectors[triangle.m_nIndex3].y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        }
+
+        if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) - (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
+            return false;
+        if (((fVertex2A - fVertex1A) * (fInterB - fVertex1B) - (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) > 0.0f)
+            return false;
+        if (((fVertex2A - fVertex3A) * (fInterB - fVertex3B) - (fVertex2B - fVertex3B) * (fInterA - fVertex3A)) < 0.0f)
+            return false;
+
+        return true;
     }
-
-    if ((fInterB - fVertex1B) * (fVertex3A - fVertex1A) - (fInterA - fVertex1A) * (fVertex3B - fVertex1B) < 0.0f)
-        return false;
-    if ((fInterB - fVertex1B) * (fVertex2A - fVertex1A) - (fInterA - fVertex1A) * (fVertex2B - fVertex1B) > 0.0f)
-        return false;
-    if ((fInterB - fVertex3B) * (fVertex2A - fVertex3A) - (fInterA - fVertex3A) * (fVertex2B - fVertex3B) < 0.0f)
-        return false;
-
-    return true;
 }
 
 bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector *aVectors,
@@ -1265,113 +1267,115 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
     float fDistanceToPlane2 = DotProduct(normal, line.m_vecEnd) - fNormalOffset;
     if (fDistanceToPlane1 * fDistanceToPlane2 > 0.0f)
         return false;
-
-    CVector vecDelta = line.m_vecEnd - line.m_vecStart;
-
-    float a = normal.x;
-    float b = normal.y;
-    float c = normal.z;
-    float d = fNormalOffset;
-
-    float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
-              (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
-    CVector vecInter = line.m_vecStart + vecDelta * t;
-
-    float fInterA, fInterB;
-    float fVertex3A, fVertex1B, fVertex1A, fVertex3B, fVertex2A, fVertex2B;
-    switch (plane.m_nPrincipalAxis)
+    else
     {
-    case 0:
-        fVertex1A = aVectors[triangle.m_nIndex1].y;
-        fVertex1B = aVectors[triangle.m_nIndex1].z;
-        fVertex2A = aVectors[triangle.m_nIndex2].y;
-        fVertex2B = aVectors[triangle.m_nIndex2].z;
-        fVertex3A = aVectors[triangle.m_nIndex3].y;
-        fVertex3B = aVectors[triangle.m_nIndex3].z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 1:
-        fVertex1A = aVectors[triangle.m_nIndex1].y;
-        fVertex1B = aVectors[triangle.m_nIndex1].z;
-        fVertex3A = aVectors[triangle.m_nIndex2].y;
-        fVertex3B = aVectors[triangle.m_nIndex2].z;
-        fVertex2A = aVectors[triangle.m_nIndex3].y;
-        fVertex2B = aVectors[triangle.m_nIndex3].z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 2:
-        fVertex1A = aVectors[triangle.m_nIndex1].z;
-        fVertex1B = aVectors[triangle.m_nIndex1].x;
-        fVertex2A = aVectors[triangle.m_nIndex2].z;
-        fVertex2B = aVectors[triangle.m_nIndex2].x;
-        fVertex3A = aVectors[triangle.m_nIndex3].z;
-        fVertex3B = aVectors[triangle.m_nIndex3].x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 3:
-        fVertex1A = aVectors[triangle.m_nIndex1].z;
-        fVertex1B = aVectors[triangle.m_nIndex1].x;
-        fVertex3A = aVectors[triangle.m_nIndex2].z;
-        fVertex3B = aVectors[triangle.m_nIndex2].x;
-        fVertex2A = aVectors[triangle.m_nIndex3].z;
-        fVertex2B = aVectors[triangle.m_nIndex3].x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 4:
-        fVertex1A = aVectors[triangle.m_nIndex1].x;
-        fVertex1B = aVectors[triangle.m_nIndex1].y;
-        fVertex2A = aVectors[triangle.m_nIndex2].x;
-        fVertex2B = aVectors[triangle.m_nIndex2].y;
-        fVertex3A = aVectors[triangle.m_nIndex3].x;
-        fVertex3B = aVectors[triangle.m_nIndex3].y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
-    case 5:
-        fVertex1A = aVectors[triangle.m_nIndex1].x;
-        fVertex1B = aVectors[triangle.m_nIndex1].y;
-        fVertex3A = aVectors[triangle.m_nIndex2].x;
-        fVertex3B = aVectors[triangle.m_nIndex2].y;
-        fVertex2A = aVectors[triangle.m_nIndex3].x;
-        fVertex2B = aVectors[triangle.m_nIndex3].y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
+        CVector vecDelta = line.m_vecEnd - line.m_vecStart;
+
+        float a = normal.x;
+        float b = normal.y;
+        float c = normal.z;
+        float d = fNormalOffset;
+
+        float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
+                  (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
+        CVector vecInter = line.m_vecStart + vecDelta * t;
+
+        float fInterA, fInterB;
+        float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
+        switch (plane.m_nPrincipalAxis)
+        {
+        case 0:
+            fVertex1A = aVectors[triangle.m_nIndex1].y;
+            fVertex1B = aVectors[triangle.m_nIndex1].z;
+            fVertex2A = aVectors[triangle.m_nIndex2].y;
+            fVertex2B = aVectors[triangle.m_nIndex2].z;
+            fVertex3A = aVectors[triangle.m_nIndex3].y;
+            fVertex3B = aVectors[triangle.m_nIndex3].z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 1:
+            fVertex1A = aVectors[triangle.m_nIndex1].y;
+            fVertex1B = aVectors[triangle.m_nIndex1].z;
+            fVertex3A = aVectors[triangle.m_nIndex2].y;
+            fVertex3B = aVectors[triangle.m_nIndex2].z;
+            fVertex2A = aVectors[triangle.m_nIndex3].y;
+            fVertex2B = aVectors[triangle.m_nIndex3].z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 2:
+            fVertex1A = aVectors[triangle.m_nIndex1].z;
+            fVertex1B = aVectors[triangle.m_nIndex1].x;
+            fVertex2A = aVectors[triangle.m_nIndex2].z;
+            fVertex2B = aVectors[triangle.m_nIndex2].x;
+            fVertex3A = aVectors[triangle.m_nIndex3].z;
+            fVertex3B = aVectors[triangle.m_nIndex3].x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 3:
+            fVertex1A = aVectors[triangle.m_nIndex1].z;
+            fVertex1B = aVectors[triangle.m_nIndex1].x;
+            fVertex3A = aVectors[triangle.m_nIndex2].z;
+            fVertex3B = aVectors[triangle.m_nIndex2].x;
+            fVertex2A = aVectors[triangle.m_nIndex3].z;
+            fVertex2B = aVectors[triangle.m_nIndex3].x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 4:
+            fVertex1A = aVectors[triangle.m_nIndex1].x;
+            fVertex1B = aVectors[triangle.m_nIndex1].y;
+            fVertex2A = aVectors[triangle.m_nIndex2].x;
+            fVertex2B = aVectors[triangle.m_nIndex2].y;
+            fVertex3A = aVectors[triangle.m_nIndex3].x;
+            fVertex3B = aVectors[triangle.m_nIndex3].y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        case 5:
+            fVertex1A = aVectors[triangle.m_nIndex1].x;
+            fVertex1B = aVectors[triangle.m_nIndex1].y;
+            fVertex3A = aVectors[triangle.m_nIndex2].x;
+            fVertex3B = aVectors[triangle.m_nIndex2].y;
+            fVertex2A = aVectors[triangle.m_nIndex3].x;
+            fVertex2B = aVectors[triangle.m_nIndex3].y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        }
+
+        if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) - (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
+            return false;
+        if (((fVertex2A - fVertex1A) * (fInterB - fVertex1B) - (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) > 0.0f)
+            return false;
+        if (((fVertex2A - fVertex3A) * (fInterB - fVertex3B) - (fVertex2B - fVertex3B) * (fInterA - fVertex3A)) < 0.0f)
+            return false;
+
+        if (t >= fCollisionRatio)
+            return false;
+
+        colPoint.SetPosition(vecInter);
+        colPoint.SetNormal(normal);
+        colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
+        colPoint.SetPieceTypeB(0);
+        colPoint.SetLightingB(triangle.m_nLighting);
+        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetPieceTypeA(0);
+
+        if (pStoredPoly)
+        {
+            DecompressTranslationVector(pStoredPoly->V1, aVectors[triangle.m_nIndex1]);
+            DecompressTranslationVector(pStoredPoly->V2, aVectors[triangle.m_nIndex2]);
+            DecompressTranslationVector(pStoredPoly->V3, aVectors[triangle.m_nIndex3]);
+            pStoredPoly->bValidPolyStored = true;
+            pStoredPoly->lighting = triangle.m_nLighting;
+        }
+
+        fCollisionRatio = t;
+        return true;
     }
-
-    if ((fInterB - fVertex1B) * (fVertex3A - fVertex1A) - (fInterA - fVertex1A) * (fVertex3B - fVertex1B) < 0.0f)
-        return false;
-    if ((fInterB - fVertex1B) * (fVertex2A - fVertex1A) - (fInterA - fVertex1A) * (fVertex2B - fVertex1B) > 0.0f)
-        return false;
-    if ((fInterB - fVertex3B) * (fVertex2A - fVertex3A) - (fInterA - fVertex3A) * (fVertex2B - fVertex3B) < 0.0f)
-        return false;
-
-    if (t >= fCollisionRatio)
-        return false;
-
-    colPoint.SetPosition(vecInter);
-    colPoint.SetNormal(normal);
-    colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
-    colPoint.SetPieceTypeB(0);
-    colPoint.SetLightingB(triangle.m_nLighting);
-    colPoint.SetSurfaceTypeA(0);
-    colPoint.SetPieceTypeA(0);
-
-    if (pStoredPoly)
-    {
-        DecompressTranslationVector(pStoredPoly->V1, aVectors[triangle.m_nIndex1]);
-        DecompressTranslationVector(pStoredPoly->V2, aVectors[triangle.m_nIndex2]);
-        DecompressTranslationVector(pStoredPoly->V3, aVectors[triangle.m_nIndex3]);
-        pStoredPoly->bValidPolyStored = true;
-        pStoredPoly->lighting = triangle.m_nLighting;
-    }
-
-    fCollisionRatio = t;
-    return true;
 }
 
 bool CCollision::TestLineOfSight(const CColLine &line, const CMatrix &mat, CColModel &colModel, bool bSeeThroughStuff,
@@ -1527,113 +1531,115 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
     float fDistanceToPlane2 = DotProduct(normal, line.m_vecEnd) - fNormalOffset;
     if (fDistanceToPlane1 * fDistanceToPlane2 > 0.0f)
         return false;
-
-    float ZDelta = line.m_vecEnd.z - line.m_vecStart.z;
-
-    float a = normal.x;
-    float b = normal.y;
-    float c = normal.z;
-    float d = fNormalOffset;
-
-    float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) / (c * ZDelta);
-
-    CVector vecInter(line.m_vecStart.x, line.m_vecStart.y, line.m_vecStart.z + ZDelta * t);
-
-    float fInterA, fInterB;
-    float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
-    switch (plane.m_nPrincipalAxis)
+    else
     {
-    case 0:
-        fVertex1A = vec1.y;
-        fVertex1B = vec1.z;
-        fVertex2A = vec2.y;
-        fVertex2B = vec2.z;
-        fVertex3A = vec3.y;
-        fVertex3B = vec3.z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 1:
-        fVertex1A = vec1.y;
-        fVertex1B = vec1.z;
-        fVertex3A = vec2.y;
-        fVertex3B = vec2.z;
-        fVertex2A = vec3.y;
-        fVertex2B = vec3.z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 2:
-        fVertex1A = vec1.z;
-        fVertex1B = vec1.x;
-        fVertex2A = vec2.z;
-        fVertex2B = vec2.x;
-        fVertex3A = vec3.z;
-        fVertex3B = vec3.x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 3:
-        fVertex1A = vec1.z;
-        fVertex1B = vec1.x;
-        fVertex3A = vec2.z;
-        fVertex3B = vec2.x;
-        fVertex2A = vec3.z;
-        fVertex2B = vec3.x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 4:
-        fVertex1A = vec1.x;
-        fVertex1B = vec1.y;
-        fVertex2A = vec2.x;
-        fVertex2B = vec2.y;
-        fVertex3A = vec3.x;
-        fVertex3B = vec3.y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
-    case 5:
-        fVertex1A = vec1.x;
-        fVertex1B = vec1.y;
-        fVertex3A = vec2.x;
-        fVertex3B = vec2.y;
-        fVertex2A = vec3.x;
-        fVertex2B = vec3.y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
+        float ZDelta = line.m_vecEnd.z - line.m_vecStart.z;
+
+        float a = normal.x;
+        float b = normal.y;
+        float c = normal.z;
+        float d = fNormalOffset;
+
+        float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) / (c * ZDelta);
+
+        CVector vecInter(line.m_vecStart.x, line.m_vecStart.y, line.m_vecStart.z + ZDelta * t);
+
+        float fInterA, fInterB;
+        float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
+        switch (plane.m_nPrincipalAxis)
+        {
+        case 0:
+            fVertex1A = vec1.y;
+            fVertex1B = vec1.z;
+            fVertex2A = vec2.y;
+            fVertex2B = vec2.z;
+            fVertex3A = vec3.y;
+            fVertex3B = vec3.z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 1:
+            fVertex1A = vec1.y;
+            fVertex1B = vec1.z;
+            fVertex3A = vec2.y;
+            fVertex3B = vec2.z;
+            fVertex2A = vec3.y;
+            fVertex2B = vec3.z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 2:
+            fVertex1A = vec1.z;
+            fVertex1B = vec1.x;
+            fVertex2A = vec2.z;
+            fVertex2B = vec2.x;
+            fVertex3A = vec3.z;
+            fVertex3B = vec3.x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 3:
+            fVertex1A = vec1.z;
+            fVertex1B = vec1.x;
+            fVertex3A = vec2.z;
+            fVertex3B = vec2.x;
+            fVertex2A = vec3.z;
+            fVertex2B = vec3.x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 4:
+            fVertex1A = vec1.x;
+            fVertex1B = vec1.y;
+            fVertex2A = vec2.x;
+            fVertex2B = vec2.y;
+            fVertex3A = vec3.x;
+            fVertex3B = vec3.y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        case 5:
+            fVertex1A = vec1.x;
+            fVertex1B = vec1.y;
+            fVertex3A = vec2.x;
+            fVertex3B = vec2.y;
+            fVertex2A = vec3.x;
+            fVertex2B = vec3.y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        }
+
+        if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) - (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
+            return false;
+        if (((fVertex2A - fVertex1A) * (fInterB - fVertex1B) - (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) > 0.0f)
+            return false;
+        if (((fVertex2A - fVertex3A) * (fInterB - fVertex3B) - (fVertex2B - fVertex3B) * (fInterA - fVertex3A)) < 0.0f)
+            return false;
+
+        if (t >= fCollisionRatio)
+            return false;
+
+        colPoint.SetPosition(line.m_vecStart + (line.m_vecEnd - line.m_vecStart) * t);
+        colPoint.SetNormal(normal);
+        colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
+        colPoint.SetPieceTypeB(0);
+        colPoint.SetLightingB(triangle.m_nLighting);
+        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetPieceTypeA(0);
+
+        if (pStoredPoly)
+        {
+            pStoredPoly->V1 = vec1;
+            pStoredPoly->V2 = vec2;
+            pStoredPoly->V3 = vec3;
+            pStoredPoly->bValidPolyStored = true;
+            pStoredPoly->lighting = triangle.m_nLighting;
+        }
+
+        fCollisionRatio = t;
+        return true;
     }
-
-    if ((fInterB - fVertex1B) * (fVertex3A - fVertex1A) - (fInterA - fVertex1A) * (fVertex3B - fVertex1B) < 0.0f)
-        return false;
-    if ((fInterB - fVertex1B) * (fVertex2A - fVertex1A) - (fInterA - fVertex1A) * (fVertex2B - fVertex1B) > 0.0f)
-        return false;
-    if ((fInterB - fVertex3B) * (fVertex2A - fVertex3A) - (fInterA - fVertex3A) * (fVertex2B - fVertex3B) < 0.0f)
-        return false;
-
-    if (t >= fCollisionRatio)
-        return false;
-
-    colPoint.SetPosition(line.m_vecStart + (line.m_vecEnd - line.m_vecStart) * t);
-    colPoint.SetNormal(normal);
-    colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
-    colPoint.SetPieceTypeB(0);
-    colPoint.SetLightingB(triangle.m_nLighting);
-    colPoint.SetSurfaceTypeA(0);
-    colPoint.SetPieceTypeA(0);
-
-    if (pStoredPoly)
-    {
-        pStoredPoly->V1 = vec1;
-        pStoredPoly->V2 = vec2;
-        pStoredPoly->V3 = vec3;
-        pStoredPoly->bValidPolyStored = true;
-        pStoredPoly->lighting = triangle.m_nLighting;
-    }
-
-    fCollisionRatio = t;
-    return true;
 }
 
 bool CCollision::ProcessVerticalLine(const CColLine &Line, const CMatrix &mat, CColModel &colModel, CColPoint &colPoint,
@@ -1762,94 +1768,98 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
         pStoredPoly->bValidPolyStored = false;
         return false;
     }
-
-    CVector vecDelta = line.m_vecEnd - line.m_vecStart;
-
-    float a = normal.x;
-    float b = normal.y;
-    float c = normal.z;
-    float d = fNormalOffset;
-
-    float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
-              (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
-    CVector vecInter = line.m_vecStart + vecDelta * t;
-
-    float fInterA, fInterB;
-    float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
-    switch (nPrincipalAxis)
+    else
     {
-    case 0:
-        fVertex1A = pStoredPoly->V1.y;
-        fVertex1B = pStoredPoly->V1.z;
-        fVertex2A = pStoredPoly->V2.y;
-        fVertex2B = pStoredPoly->V2.z;
-        fVertex3A = pStoredPoly->V3.y;
-        fVertex3B = pStoredPoly->V3.z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 1:
-        fVertex1A = pStoredPoly->V1.y;
-        fVertex1B = pStoredPoly->V1.z;
-        fVertex3A = pStoredPoly->V2.y;
-        fVertex3B = pStoredPoly->V2.z;
-        fVertex2A = pStoredPoly->V3.y;
-        fVertex2B = pStoredPoly->V3.z;
-        fInterA = vecInter.y;
-        fInterB = vecInter.z;
-        break;
-    case 2:
-        fVertex1A = pStoredPoly->V1.z;
-        fVertex1B = pStoredPoly->V1.x;
-        fVertex2A = pStoredPoly->V2.z;
-        fVertex2B = pStoredPoly->V2.x;
-        fVertex3A = pStoredPoly->V3.z;
-        fVertex3B = pStoredPoly->V3.x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 3:
-        fVertex1A = pStoredPoly->V1.z;
-        fVertex1B = pStoredPoly->V1.x;
-        fVertex3A = pStoredPoly->V2.z;
-        fVertex3B = pStoredPoly->V2.x;
-        fVertex2A = pStoredPoly->V3.z;
-        fVertex2B = pStoredPoly->V3.x;
-        fInterA = vecInter.z;
-        fInterB = vecInter.x;
-        break;
-    case 4:
-        fVertex1A = pStoredPoly->V1.x;
-        fVertex1B = pStoredPoly->V1.y;
-        fVertex2A = pStoredPoly->V2.x;
-        fVertex2B = pStoredPoly->V2.y;
-        fVertex3A = pStoredPoly->V3.x;
-        fVertex3B = pStoredPoly->V3.y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
-    case 5:
-        fVertex1A = pStoredPoly->V1.x;
-        fVertex1B = pStoredPoly->V1.y;
-        fVertex3A = pStoredPoly->V2.x;
-        fVertex3B = pStoredPoly->V2.y;
-        fVertex2A = pStoredPoly->V3.x;
-        fVertex2B = pStoredPoly->V3.y;
-        fInterA = vecInter.x;
-        fInterB = vecInter.y;
-        break;
-    }
+        CVector vecDelta = line.m_vecEnd - line.m_vecStart;
 
-    if ((fInterB - fVertex1B) * (fVertex3A - fVertex1A) - (fInterA - fVertex1A) * (fVertex3B - fVertex1B) >= 0.0f &&
-        (fInterB - fVertex1B) * (fVertex2A - fVertex1A) - (fInterA - fVertex1A) * (fVertex2B - fVertex1B) <= 0.0f &&
-        (fInterB - fVertex3B) * (fVertex2A - fVertex3A) - (fInterA - fVertex3A) * (fVertex2B - fVertex3B) >= 0.0f)
-    {
-        colPoint.SetPosition(vecInter);
-        return true;
-    }
+        float a = normal.x;
+        float b = normal.y;
+        float c = normal.z;
+        float d = fNormalOffset;
 
-    pStoredPoly->bValidPolyStored = false;
-    return false;
+        float t = (d - a * line.m_vecStart.x - b * line.m_vecStart.y - c * line.m_vecStart.z) /
+                  (a * vecDelta.x + b * vecDelta.y + c * vecDelta.z);
+        CVector vecInter = line.m_vecStart + vecDelta * t;
+
+        float fInterA, fInterB;
+        float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
+        switch (nPrincipalAxis)
+        {
+        case 0:
+            fVertex1A = pStoredPoly->V1.y;
+            fVertex1B = pStoredPoly->V1.z;
+            fVertex2A = pStoredPoly->V2.y;
+            fVertex2B = pStoredPoly->V2.z;
+            fVertex3A = pStoredPoly->V3.y;
+            fVertex3B = pStoredPoly->V3.z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 1:
+            fVertex1A = pStoredPoly->V1.y;
+            fVertex1B = pStoredPoly->V1.z;
+            fVertex3A = pStoredPoly->V2.y;
+            fVertex3B = pStoredPoly->V2.z;
+            fVertex2A = pStoredPoly->V3.y;
+            fVertex2B = pStoredPoly->V3.z;
+            fInterA = vecInter.y;
+            fInterB = vecInter.z;
+            break;
+        case 2:
+            fVertex1A = pStoredPoly->V1.z;
+            fVertex1B = pStoredPoly->V1.x;
+            fVertex2A = pStoredPoly->V2.z;
+            fVertex2B = pStoredPoly->V2.x;
+            fVertex3A = pStoredPoly->V3.z;
+            fVertex3B = pStoredPoly->V3.x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 3:
+            fVertex1A = pStoredPoly->V1.z;
+            fVertex1B = pStoredPoly->V1.x;
+            fVertex3A = pStoredPoly->V2.z;
+            fVertex3B = pStoredPoly->V2.x;
+            fVertex2A = pStoredPoly->V3.z;
+            fVertex2B = pStoredPoly->V3.x;
+            fInterA = vecInter.z;
+            fInterB = vecInter.x;
+            break;
+        case 4:
+            fVertex1A = pStoredPoly->V1.x;
+            fVertex1B = pStoredPoly->V1.y;
+            fVertex2A = pStoredPoly->V2.x;
+            fVertex2B = pStoredPoly->V2.y;
+            fVertex3A = pStoredPoly->V3.x;
+            fVertex3B = pStoredPoly->V3.y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        case 5:
+            fVertex1A = pStoredPoly->V1.x;
+            fVertex1B = pStoredPoly->V1.y;
+            fVertex3A = pStoredPoly->V2.x;
+            fVertex3B = pStoredPoly->V2.y;
+            fVertex2A = pStoredPoly->V3.x;
+            fVertex2B = pStoredPoly->V3.y;
+            fInterA = vecInter.x;
+            fInterB = vecInter.y;
+            break;
+        }
+
+        if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) - (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) >=
+                0.0f &&
+            ((fVertex2A - fVertex1A) * (fInterB - fVertex1B) - (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) <=
+                0.0f &&
+            ((fVertex2A - fVertex3A) * (fInterB - fVertex3B) - (fVertex2B - fVertex3B) * (fInterA - fVertex3A)) >= 0.0f)
+        {
+            colPoint.SetPosition(vecInter);
+            return true;
+        }
+
+        pStoredPoly->bValidPolyStored = false;
+        return false;
+    }
 }
 
 int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB,
