@@ -21,6 +21,7 @@
 // FireProjectile is same-size and in config/nonmatching.csv (see the note above it).
 #include "Weapon.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "BulletInfo.h"
 #include "explosion.h"
 #include "ProjectileInfo.h"
@@ -381,7 +382,7 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
 
             if (bPlayerFired && pTargetEnt && pTargetEnt->GetIsTypePed() && m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
 
-                ((CPed *)pEntity)->Say(182, 200, 1.0f, false, false, false);
+                ((CPed *)pEntity)->Say(CONTEXT_GLOBAL_SHOOT, 200, 1.0f, false, false, false);
         }
 
         if (m_eWeaponType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
