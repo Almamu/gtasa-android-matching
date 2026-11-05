@@ -10,6 +10,7 @@
 #include "../Core/ropes.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Peds/copped.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PlayerPed.h"
@@ -76,7 +77,7 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
 
     if (MI == 425)
     {
-        Damage.SetDoorStatus(FRONT_LEFT_DOOR, 0);
+        Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
     }
 
@@ -145,7 +146,7 @@ void CHeli::ProcessControl()
 
     CPad *pPad = CPad::GetPad(playerId);
 
-    if ((GetStatus() == STATUS_PLAYER || GetStatus() == 8) && pPad->HornJustDown())
+    if ((GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE) && pPad->HornJustDown())
         m_bSearchLightOn = !m_bSearchLightOn;
 
     bool bDoSearchLight;
@@ -155,7 +156,7 @@ void CHeli::ProcessControl()
     {
         CPhysical *pSearchLightTarget;
 
-        if (AutoPilot.Mission == 40 &&
+        if (AutoPilot.Mission == MISSION_HELI_POLICE_BEHAVIOUR &&
             !(FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI ||
                                                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE)))
         {
@@ -163,7 +164,8 @@ void CHeli::ProcessControl()
             bDoSearchLight = true;
             bFireSearchLightGun = true;
         }
-        else if (AutoPilot.Mission == 39 && AutoPilot.pTargetEntity && m_nHeliFlags.bUseSearchLightOnTarget)
+        else if (AutoPilot.Mission == MISSION_HELI_FOLLOW_ENTITY && AutoPilot.pTargetEntity &&
+                 m_nHeliFlags.bUseSearchLightOnTarget)
         {
             pSearchLightTarget = (CPhysical *)AutoPilot.pTargetEntity;
             bDoSearchLight = true;
@@ -204,6 +206,8 @@ void CHeli::ProcessControl()
                 TargetSpeed = m_vecMoveSpeed;
             }
 
+            // the light lags behind its target: once a second it samples where the target will be two seconds on,
+            // and it shines between the samples taken one and two seconds ago
             TimePassed = CTimer::GetTimeInMilliseconds() - m_LastSearchLightSample;
             while (TimePassed > 1000)
             {
@@ -248,6 +252,8 @@ void CHeli::ProcessControl()
                 m_nNextTalkTimer = CTimer::GetTimeInMilliseconds() + 4500 + (CGeneral::GetRandomNumber() & 4095);
             }
 
+            // the police heli opens fire once the light has held the player long enough, sooner at higher wanted
+            // levels (and in no-police zones), never below level 3
             if (bFireSearchLightGun == true)
             {
                 switch (FindPlayerPed(-1)->GetWantedLevel())
@@ -270,7 +276,8 @@ void CHeli::ProcessControl()
                 }
 
                 if (FindPlayerPed(-1)->GetWantedLevel())
-                    AudioEngine.SayPedless(52, 174, this, 0, 1.0f, 0, 0, 0);
+                    AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED, CONTEXT_GLOBAL_POLICE_HELICOPTER, this, 0, 1.0f, 0,
+                                           0, 0);
 
                 if (CCullZones::NoPolice())
                     WaitBeforeOpeningFire /= 2;
@@ -314,7 +321,7 @@ void CHeli::ProcessControl()
 
                         FireOneInstantHitRound(&Temp, &TargetCoors, 20);
 
-                        AudioEngine.ReportWeaponEvent(145, WEAPONTYPE_M4, this);
+                        AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_M4, this);
 
                         if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.15f)
                             m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 400;
@@ -336,12 +343,12 @@ void CHeli::ProcessControl()
         m_LightBrightness = 0.0f;
     }
 
-    if (AutoPilot.Mission == 40)
+    if (AutoPilot.Mission == MISSION_HELI_POLICE_BEHAVIOUR)
     {
         if (m_nSwatOnBoard)
         {
             SendDownSwat();
-            g_InterestingEvents.Add(CInterestingEvents::EType(26), this);
+            g_InterestingEvents.Add(CInterestingEvents::ESwatTeamAbseiling, this);
         }
     }
 
@@ -350,8 +357,8 @@ void CHeli::ProcessControl()
         if (m_SwatRopeActive[Rope])
         {
             m_SwatRopeActive[Rope]--;
-            CRopes::RegisterRope((u_native)this + Rope, 8, GetMatrix() * FindSwatPositionRelativeToHeli(Rope), false, 0,
-                                 false, NULL, 20000);
+            CRopes::RegisterRope((u_native)this + Rope, ROPETYPE_OTHER,
+                                 GetMatrix() * FindSwatPositionRelativeToHeli(Rope), false, 0, false, NULL, 20000);
             if (!m_SwatRopeActive[Rope])
             {
                 CVector Temp = Multiply3x3(GetMatrix(), FindSwatPositionRelativeToHeli(Rope) * 0.05f);
@@ -373,7 +380,7 @@ void CHeli::ProcessControl()
             fChance *= 2.0f;
         float fRandVal = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         if (fRandVal < fChance)
-            g_InterestingEvents.Add(CInterestingEvents::EType(21), this);
+            g_InterestingEvents.Add(CInterestingEvents::EHelicopterOverhead, this);
     }
 }
 
@@ -503,8 +510,9 @@ void CHeli::ProcessFlyingCarStuff()
 {
     bool bDoRotorWooop = false;
 
-    if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PHYSICS || GetStatus() == 8)
+    if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PHYSICS || GetStatus() == STATUS_PLAYER_REMOTE)
     {
+        // m_aWheelAngularVelocity[1] is the rotor's speed: it spins up to 0.22, and the heli flies above 0.15
         if (m_aWheelAngularVelocity[1] < 0.22f && !m_nPhysicalFlags.bIsInWater)
         {
             if (GetModelIndex() == 501 || GetModelIndex() == 465)
@@ -554,7 +562,7 @@ void CHeli::ProcessFlyingCarStuff()
                     else if (GetModelIndex() == 425)
                         fRotorImpactMult = 0.5f;
 
-                    if (GetStatus() == STATUS_PLAYER || GetStatus() == 8)
+                    if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE)
                     {
                         DoBladeCollision(matRotor.GetTranslate(), GetMatrix(), -3, fRotorRadius, fRotorImpactMult);
                     }
@@ -563,16 +571,17 @@ void CHeli::ProcessFlyingCarStuff()
 
             if ((GetStatus() == STATUS_PHYSICS || GetStatus() == STATUS_PLAYER) &&
                 m_aWheelAngularVelocity[1] > 0.15f * 0.05f)
-                CWindModifiers::RegisterOne(GetPosition(), 1, CMaths::Min(m_aWheelAngularVelocity[1] / 0.15f, 1.0f));
+                CWindModifiers::RegisterOne(GetPosition(), WINDMODIFIER_HELI,
+                                            CMaths::Min(m_aWheelAngularVelocity[1] / 0.15f, 1.0f));
             else if (GetStatus() == STATUS_SIMPLE)
-                CWindModifiers::RegisterOne(GetPosition(), 1, 1.0f);
+                CWindModifiers::RegisterOne(GetPosition(), WINDMODIFIER_HELI, 1.0f);
         }
 
         if (GetModelIndex() != 465 && GetModelIndex() != 501 && m_aWheelAngularVelocity[1] < 0.154f &&
             m_aWheelAngularVelocity[1] > 0.0044f)
             bDoRotorWooop = true;
     }
-    else if (pHandling->mFlags & 0x2000000)
+    else if (pHandling->mFlags & MF_IS_HELI)
     {
         m_nVehicleFlags.bEngineOn = false;
 
@@ -649,7 +658,7 @@ void CHeli::PreRender()
                 fHeight -= ratio * m_fSuspensionLength[i];
 
             if (fHeight > m_aWheelSuspensionHeights[i] ||
-                (m_nPhysicalFlags.bUsingSpecialColModel && (hFlagsLocal & 0x20000)))
+                (m_nPhysicalFlags.bUsingSpecialColModel && (hFlagsLocal & HF_HYDRAULICS_INSTALLED)))
                 m_aWheelSuspensionHeights[i] = fHeight;
             else
                 m_aWheelSuspensionHeights[i] += (fHeight - m_aWheelSuspensionHeights[i]) * 0.75f;
@@ -885,10 +894,10 @@ void CHeli::UpdateHelis()
         {
             if (pHelis[C]->m_nPhysicalFlags.bRenderScorched || pHelis[C]->m_nVehicleFlags.bIsDrowning)
             {
-                pHelis[C]->AutoPilot.Mission = 42;
+                pHelis[C]->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
                 pHelis[C] = NULL;
             }
-            else if (pHelis[C]->AutoPilot.Mission == 42 &&
+            else if (pHelis[C]->AutoPilot.Mission == MISSION_HELI_FLY_AWAY_FROM_PLAYER &&
                      CMaths::Abs((FindPlayerCoors(-1) - pHelis[C]->GetPosition()).Magnitude()) > 170.0f)
             {
                 CWorld::Remove(pHelis[C]);
@@ -904,7 +913,7 @@ void CHeli::UpdateHelis()
     Allowed = ReqNumHelis;
     for (int32 C = 0; C < 2; C++)
     {
-        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != 42)
+        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != MISSION_HELI_FLY_AWAY_FROM_PLAYER)
         {
             if (Allowed > 0)
             {
@@ -912,7 +921,7 @@ void CHeli::UpdateHelis()
             }
             else
             {
-                pHelis[C]->AutoPilot.Mission = 42;
+                pHelis[C]->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
                 pHelis[C]->m_LowestFlightHeight = pHelis[C]->m_MinHeightAboveTerrain = 100.0f;
             }
         }
@@ -980,8 +989,9 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
 
         CVector coronaSpot = position + lightToCam * 15.0f;
         CCoronas::RegisterCorona(UniqueID, NULL, 200, 200, 255, (UInt8)(dotBrightness * 255.0f), coronaSpot,
-                                 dotBrightness * 20.0f, 100.0f, (UInt8)0, 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f,
-                                 false, false);
+                                 dotBrightness * 20.0f, 100.0f, CCoronas::CORONATYPE_SHINYSTAR,
+                                 CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF,
+                                 CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false, 15.0f, false, false);
 
         float maxAlphaMult = 0.0f;
 
@@ -1134,9 +1144,9 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
     Int8 PotentialHeliNumber = 0;  // unused
 
     if (bNewsHeli)
-        pNewHeli = new CHeli(488, 4);
+        pNewHeli = new CHeli(488, PERMANENT_VEHICLE);
     else
-        pNewHeli = new CHeli(497, 4);
+        pNewHeli = new CHeli(497, PERMANENT_VEHICLE);
 
     Coors = pTargetPed->GetPosition();
 
@@ -1168,13 +1178,13 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
 
     if (bNewsHeli)
     {
-        pNewHeli->AutoPilot.Mission = 41;
+        pNewHeli->AutoPilot.Mission = MISSION_HELI_NEWS_BEHAVIOUR;
         pNewHeli->AutoPilot.pTargetEntity = FindPlayerPed(-1);
         pNewHeli->AutoPilot.CruiseSpeed = 35;
     }
     else
     {
-        pNewHeli->AutoPilot.Mission = 40;
+        pNewHeli->AutoPilot.Mission = MISSION_HELI_POLICE_BEHAVIOUR;
         pNewHeli->AutoPilot.CruiseSpeed = 70;
     }
 
@@ -1209,6 +1219,7 @@ bool CHeli::TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors)
         {
             if (pHelis[C] && !pHelis[C]->m_nPhysicalFlags.bNotDamagedByBullets)
             {
+                // a sniper round through the pilot's seat brings the heli down
                 CVector Pos = pHelis[C]->GetMatrix() * CVector(-0.43f, 1.49f, 1.5f);
 
                 if (CCollision::DistToLine(pStartCoors, pEndCoors, &Pos) < 0.8f)
@@ -1291,10 +1302,10 @@ bool CHeli::SendDownSwat()
                                                NULL) ||
             WaterZ < TempZ)
         {
-            if (CRopes::RegisterRope((u_native)this + m_nSwatOnBoard - 1, 8, vecHeliPosition, false, 0, false, NULL,
-                                     20000) >= 0)
+            if (CRopes::RegisterRope((u_native)this + m_nSwatOnBoard - 1, ROPETYPE_OTHER, vecHeliPosition, false, 0,
+                                     false, NULL, 20000) >= 0)
             {
-                pPed = CPopulation::AddPed(PEDTYPE_COP, 3, vecHeliPosition, true);
+                pPed = CPopulation::AddPed(PEDTYPE_COP, COPTYPE_HELI_SWAT, vecHeliPosition, true);
 
                 CTaskComplexSequence *pTask = new CTaskComplexSequence();
                 pTask->AddTask(new CTaskComplexUseSwatRope((u_native)this + m_nSwatOnBoard - 1, this));
@@ -1306,7 +1317,7 @@ bool CHeli::SendDownSwat()
                 m_nSwatOnBoard--;
                 m_SwatRopeActive[m_nSwatOnBoard] = 170;
 
-                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, (AnimationId)152, 4.0f);
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_ABSEIL, 4.0f);
 
                 return true;
             }
@@ -1338,9 +1349,10 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     if (!m_nVehicleFlags.bCanBeDamaged)
         return;
 
-    if (GetStatus() != STATUS_PLAYER && AutoPilot.Mission != 58 && GetModelIndex() != 465 && GetModelIndex() != 501)
+    if (GetStatus() != STATUS_PLAYER && AutoPilot.Mission != MISSION_HELI_CRASH_AND_BURN && GetModelIndex() != 465 &&
+        GetModelIndex() != 501)
     {
-        AutoPilot.Mission = 58;
+        AutoPilot.Mission = MISSION_HELI_CRASH_AND_BURN;
         m_nHealth = 0.0f;
         return;
     }
@@ -1349,7 +1361,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     {
         CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 20;
         CWorld::Players[CWorld::PlayerInFocus].CurrentChaseValue += 10.0f;
-        CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 6000 + 4000);
+        CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 6000 + 4000);
     }
 
     if (GetModelIndex() == 488)

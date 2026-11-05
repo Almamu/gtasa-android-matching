@@ -2,6 +2,7 @@
 #include "handlingMgr.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
+#include "../Core/SurfaceTable.h"
 #include "../Collision/ColSphere.h"
 #include "../Collision/Collision.h"
 #include "../RwStuff/MemoryMgr.h"
@@ -67,18 +68,20 @@ void CMonsterTruck::SetupSuspensionLines()
         else
             vecDiskDepth.x = 1.0f;
 
-        pColData->m_pDiskArray[i].Set(m_fWheelRadius, posn, vecDiskDepth, m_fWheelRadius * 0.6f, 60, 13, 255);
+        pColData->m_pDiskArray[i].Set(m_fWheelRadius, posn, vecDiskDepth, m_fWheelRadius * 0.6f, SURFACE_TYPE_WHEELBASE,
+                                      COLPOINT_PIECETYPE_FRONTLEFTWHEEL, 255);
 
+        // the wheels are in the order front left, rear left, front right, rear right
         switch (i)
         {
         case 1:
-            pColData->m_pDiskArray[i].m_data.m_nPieceType = 15;
+            pColData->m_pDiskArray[i].m_data.m_nPieceType = COLPOINT_PIECETYPE_REARLEFTWHEEL;
             break;
         case 2:
-            pColData->m_pDiskArray[i].m_data.m_nPieceType = 14;
+            pColData->m_pDiskArray[i].m_data.m_nPieceType = COLPOINT_PIECETYPE_FRONTRIGHTWHEEL;
             break;
         case 3:
-            pColData->m_pDiskArray[i].m_data.m_nPieceType = 16;
+            pColData->m_pDiskArray[i].m_data.m_nPieceType = COLPOINT_PIECETYPE_REARRIGHTWHEEL;
             break;
         }
 
