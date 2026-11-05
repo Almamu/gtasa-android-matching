@@ -17,8 +17,12 @@ const char *FindFileName(const char *path);
 
 void NvAPKInit(jobject assetManager)
 {
+    jobject assMan = assetManager;
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    s_manager = AAssetManager_fromJava(env, env->NewGlobalRef(assetManager));
+    jobject global_asset_manager = env->NewGlobalRef(assMan);
+    s_manager = AAssetManager_fromJava(env, global_asset_manager);
+    // assetfile.txt lists the APK's assets, one per line: NvAPKOpen opens a file by its listed spelling (the asset
+    // manager's names are case-sensitive)
     NvAPKFile *file = NvAPKOpen("assetfile.txt");
     if (file)
     {
@@ -46,6 +50,7 @@ void NvAPKInit(jobject assetManager)
             else
                 isWhiteSpace = 0;
         }
+        // original bug: buff - start is never positive, so a last line without a line break is left out
         if (buff - start >= 3)
         {
             buff[i] = 0;
@@ -110,7 +115,7 @@ long int NvAPKSeek(NvAPKFile *stream, long int offset, int type)
 
 long int NvAPKTell(NvAPKFile *stream)
 {
-    return AAsset_getLength((AAsset *)stream) - AAsset_getRemainingLength((AAsset *)stream);
+    return NvAPKSize(stream) - AAsset_getRemainingLength((AAsset *)stream);
 }
 
 size_t NvAPKRead(void *ptr, size_t size, size_t nmemb, NvAPKFile *stream)
@@ -124,5 +129,6 @@ size_t NvAPKRead(void *ptr, size_t size, size_t nmemb, NvAPKFile *stream)
 
 int NvAPKEOF(NvAPKFile *stream)
 {
-    return NvAPKTell(stream) >= NvAPKSize(stream);
+    int rv = NvAPKTell(stream) >= NvAPKSize(stream);
+    return rv;
 }

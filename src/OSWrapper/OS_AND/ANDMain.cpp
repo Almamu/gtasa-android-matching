@@ -129,6 +129,7 @@ int IsAndroidInMultiplayer;
 
 bool AndroidResume;
 
+// Handles NVIDIA's queued Java events (nv_event.cpp); true when the app is to quit
 bool ProcessEvents(bool hasInput)
 {
     NVEvent ev;
@@ -198,6 +199,8 @@ bool ProcessEvents(bool hasInput)
                     y[0] = 0;
                 }
             }
+            // Each pointer's change as a touch (AND_TouchEvent's actions: 1 up, 2 down, 3 move, 4 cancel); a move with
+            // no down before it is a down
             for (int i = 0; i < 2; i++)
             {
                 if (lastAction[i] == pAction[i] && pAction[i] == NV_MULTITOUCH_UP)
@@ -278,6 +281,7 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
     if (DoInitGraphics)
         initGraphics();
 
+    // Wait for the window (initGraphics) and for the app to be in front
     while ((!IsInitGraphics && !quit) || IsAndroidPaused)
     {
         static int iter = 0;
@@ -290,6 +294,8 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
 
     AND_SystemInitialize();
 
+    // AND_DeviceType packs the device's memory in MB from bit 6, and a processor flag in bit 1 (procs); a device with
+    // less than 250 MB or without the flag counts as low-memory
     int val = AND_DeviceType();
     int procs = (val >> 1) & 1;
     int mem = val >> 6;
@@ -328,6 +334,8 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
             base_time = tv.tv_sec + tv.tv_usec / 1000000.0;
         }
 
+        // The main loop: the app's tick with the time since the last one, then the gamepads, the async file reads and
+        // billing; while paused (and not in a multiplayer game) only events are handled, every 25 ms
         while (!quit && !OSQuit)
         {
             quit = ProcessEvents(false);

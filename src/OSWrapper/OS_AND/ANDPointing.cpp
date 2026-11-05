@@ -37,6 +37,7 @@ void AND_TouchInitialize()
 {
 }
 
+// A touch of pointer trackNum: actionType 1 up, 2 down, 3 move, 4 cancel (NV_MULTITOUCH_*'s values)
 void AND_TouchEvent(int actionType, int trackNum, int x, int y)
 {
     bool sendButton = false;

@@ -76,6 +76,10 @@ ZIPFile::~ZIPFile()
 // headerSig in the loop's block), and buffPos advanced in steps ("buffPos += 6" at line 180, column 11 is its
 // "+="). With the read repeated at the bottom, a DBG_VALUE of buffPos landed between "if (filenamelen)"'s compare
 // and branch, which kept ARMConstantIslands from folding them into a cbz.
+// Lists the archive's entries: from <archive>.idx when there is one (an entry count, then for each entry its offset,
+// length, a 16-bit name length and the name; read whole when under 2 MB), else by walking the zip's local file
+// headers. An entry is the stored data's offset and length: nothing is decompressed. original bug: zipFile is never
+// closed
 bool ZIPFile::Initialize(const char *withFilename)
 {
     OSFile zipFile;
@@ -152,7 +156,7 @@ bool ZIPFile::Initialize(const char *withFilename)
         OS_FileSetPosition(zipFile, buffPos);
         unsigned int headerSig;
         OS_FileRead(zipFile, &headerSig, 4);
-        if (headerSig != 0x04034b50)
+        if (headerSig != 0x04034b50)  // "PK\3\4", a local file header
             break;
         buffPos += 6;
         OS_FileSetPosition(zipFile, buffPos);
@@ -182,6 +186,7 @@ bool ZIPFile::Initialize(const char *withFilename)
             entries.Add(newEntry);
         }
         buffPos += compSize;
+        // A data descriptor follows the data (bit 3), with or without its "PK\7\8" signature
         if (bitFlag & 8)
         {
             OS_FileSetPosition(zipFile, buffPos);
@@ -225,6 +230,8 @@ int ZIPFile::Find(const char *filename)
     return -1;
 }
 
+// Opens the archive again as a window onto the entry (OS_FileSubHandle), trying 20 times, 30 ms apart. original bug:
+// when every try fails, subFile is NULL and OS_FileSubHandle dereferences it
 OSFile ZIPFile::Open(int index, OSFileAccessType access, unsigned int *size)
 {
     int attempts = 20;

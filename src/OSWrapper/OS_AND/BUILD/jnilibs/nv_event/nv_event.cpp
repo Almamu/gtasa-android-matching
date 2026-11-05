@@ -436,6 +436,9 @@ static void NVEventFlushQueue(NVEventQueue *q)
     pthread_mutex_unlock(&q->m_mutex);
 }
 
+// Queues an event from Java's thread and wakes the native side. A pause (unless NVEventWaitForEvents is waiting for
+// other types) also blocks Java until the native side has handled it: NVEventRemoveOldest signals m_javaSync when it's
+// next called after taking the pause
 static void NVEventInsertNewest(NVEventQueue *q, NVEvent *ev)
 {
     if (s_alreadyFinishing)

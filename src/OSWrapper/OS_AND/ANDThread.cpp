@@ -15,6 +15,8 @@
 pthread_key_t ANDThreadStorageKey;
 bool ANDThread_Initted;
 
+// Each thread's slot in ANDThreadStorageKey: the function it runs (NULL on the main thread: AND_ThreadOnMain) with its
+// argument, and the value OS_ThreadSetValue keeps
 struct ANDThreadData
 {
     unsigned int (*func)(void *);
@@ -56,6 +58,8 @@ void AND_ThreadCleanup()
     pthread_key_delete(ANDThreadStorageKey);
 }
 
+// Pins the calling thread to the cpuNo-th CPU of its affinity mask, starting again from CPU 0 at the first CPU not in
+// the mask; a single-CPU mask is left alone
 void AND_CurrentThreadAffinityMask(const char *name, int cpuNo)
 {
     pid_t pid = gettid();
@@ -141,7 +145,7 @@ OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, un
     pthread_attr_setschedparam(&thread->threadAttr, &schedParam);
     int ret = NVThreadSpawnJNIThread(&thread->threadHandle, &thread->threadAttr, thread->name, ANDRunThread, thread);
     pthread_setschedparam(thread->threadHandle, SCHED_OTHER, &schedParam);
-    pthread_setname_np(thread->threadHandle, threadName);
+    pthread_setname_np(thread->threadHandle, threadName);  // threadName, not thread->name: NULL if the caller gave none
     return thread;
 }
 
@@ -192,7 +196,10 @@ struct ANDMutex
     {
         pthread_mutexattr_init(&attr);
         pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-        pthread_mutex_init(&mutex, &attr);
+        {
+            // The DWARF has ret in a block of its own (a checking macro's, perhaps)
+            int ret = pthread_mutex_init(&mutex, &attr);
+        }
     }
     ~ANDMutex()
     {
