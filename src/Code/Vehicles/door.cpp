@@ -21,31 +21,31 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     CVector vecOldVelocity = CrossProduct(vecOldTurnSpeed, vecOffset) + vecOldMoveSpeed;
 
     CVector vecAcceleration = vecVelocity - vecOldVelocity;
-    vecAcceleration.z += CTimer::GetTimeStep() * (0.008f * ((m_nDirn & 0x20) ? 0.2f : 1.0f));
+    vecAcceleration.z += CTimer::GetTimeStep() * (0.008f * ((m_nDirn & DOOR_FLAG_BONNET) ? 0.2f : 1.0f));
 
     CMatrix mat(pVehicle->GetMatrix());
     vecAcceleration = Multiply3x3(vecAcceleration, mat);
 
     CVector vecDirn(0.0f, 0.0f, 0.0f);
-    uint8 nDirn = m_nDirn & 15;
+    uint8 nDirn = m_nDirn & DOOR_DIRN_MASK;
     switch (nDirn)
     {
-    case 0:
+    case DOOR_DIRN_POS_X:
         vecDirn.x = 1.0f;
         break;
-    case 1:
+    case DOOR_DIRN_POS_Y:
         vecDirn.y = 1.0f;
         break;
-    case 2:
+    case DOOR_DIRN_POS_Z:
         vecDirn.z = 1.0f;
         break;
-    case 3:
+    case DOOR_DIRN_NEG_X:
         vecDirn.x = -1.0f;
         break;
-    case 4:
+    case DOOR_DIRN_NEG_Y:
         vecDirn.y = -1.0f;
         break;
-    case 5:
+    case DOOR_DIRN_NEG_Z:
         vecDirn.z = -1.0f;
         break;
     }
@@ -56,17 +56,17 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
 
     switch (m_nAxis)
     {
-    case 2:
+    case DOOR_AXIS_Z:
         vecDirn = CVector(fCos * vecDirn.x - fSin * vecDirn.y, fSin * vecDirn.x + fCos * vecDirn.y, vecDirn.z);
         fAngVel = CrossProduct(vecAcceleration, vecDirn).z;
         break;
-    case 0:
+    case DOOR_AXIS_X:
         vecDirn = CVector(vecDirn.x, fCos * vecDirn.y - fSin * vecDirn.z, fSin * vecDirn.y + fCos * vecDirn.z);
         fAngVel = CrossProduct(vecAcceleration, vecDirn).x;
         break;
     }
 
-    if (m_nDirn & 0x40)
+    if (m_nDirn & DOOR_FLAG_SPRING)
     {
         if (TheCamera.m_WideScreenOn ||
             (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR && ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
@@ -80,7 +80,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
             m_fAngVel = fAngVel + m_fAngVel;
     }
 
-    if (m_nDirn & 0x40)
+    if (m_nDirn & DOOR_FLAG_SPRING)
     {
         float fRate = 0.98f;
         if (TheCamera.m_WideScreenOn ||
@@ -100,9 +100,9 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     }
 
     float fCapSpeed = DOOR_SPEED_MAX_CAPPED;
-    if (m_nDirn & 0x40)
+    if (m_nDirn & DOOR_FLAG_SPRING)
         fCapSpeed = 0.02f;
-    else if (m_nDirn & 0x100)
+    else if (m_nDirn & DOOR_FLAG_SLOW)
         fCapSpeed = 0.05f;
 
     if (m_fAngVel > fCapSpeed)
@@ -112,8 +112,8 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
 
     m_fAngle += m_fAngVel;
 
-    if (!(m_nDirn & 0x80))
-        m_nDoorState = 0;
+    if (!(m_nDirn & DOOR_FLAG_KEEP_STATE))
+        m_nDoorState = DOOR_STATE_SWINGING;
 
     bool bPosOpenRotation = !(m_fOpenAngle < m_fClosedAngle);
 
@@ -121,23 +121,24 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     {
         m_fAngle = m_fOpenAngle;
         m_fAngVel *= -0.8f;
-        if (!(m_nDirn & 0x80))
-            m_nDoorState = 1;
+        if (!(m_nDirn & DOOR_FLAG_KEEP_STATE))
+            m_nDoorState = DOOR_STATE_HIT_OPEN;
     }
     else if ((!bPosOpenRotation && m_fAngle > m_fClosedAngle) || (bPosOpenRotation && m_fAngle < m_fClosedAngle))
     {
         m_fAngle = m_fClosedAngle;
-        if ((m_nDirn & 0x90) == 0x10 && CMaths::Abs(m_fAngVel) > 0.1f)
+        if ((m_nDirn & (DOOR_FLAG_LATCHES | DOOR_FLAG_KEEP_STATE)) == DOOR_FLAG_LATCHES &&
+            CMaths::Abs(m_fAngVel) > 0.1f)
         {
             m_fAngVel = 0.0f;
-            m_nDoorState = 4;
+            m_nDoorState = DOOR_STATE_SLAMMED_SHUT;
             return true;
         }
         else
         {
-            m_fAngVel *= (m_nDirn & 0x20) ? -0.9f : -0.4f;
-            if (!(m_nDirn & 0x80))
-                m_nDoorState = 2;
+            m_fAngVel *= (m_nDirn & DOOR_FLAG_BONNET) ? -0.9f : -0.4f;
+            if (!(m_nDirn & DOOR_FLAG_KEEP_STATE))
+                m_nDoorState = DOOR_STATE_HIT_CLOSED;
         }
     }
 
@@ -154,25 +155,25 @@ bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector 
     CMatrix mat(pVehicle->GetMatrix());
 
     CVector vecDirection;
-    uint8 nDirn = m_nDirn & 15;
+    uint8 nDirn = m_nDirn & DOOR_DIRN_MASK;
     switch (nDirn)
     {
-    case 0:
+    case DOOR_DIRN_POS_X:
         vecDirection = pVehicle->GetMatrix().GetRight();
         break;
-    case 1:
+    case DOOR_DIRN_POS_Y:
         vecDirection = pVehicle->GetMatrix().GetForward();
         break;
-    case 2:
+    case DOOR_DIRN_POS_Z:
         vecDirection = pVehicle->GetMatrix().GetUp();
         break;
-    case 3:
+    case DOOR_DIRN_NEG_X:
         vecDirection = -pVehicle->GetMatrix().GetRight();
         break;
-    case 4:
+    case DOOR_DIRN_NEG_Y:
         vecDirection = -pVehicle->GetMatrix().GetForward();
         break;
-    case 5:
+    case DOOR_DIRN_NEG_Z:
         vecDirection = -pVehicle->GetMatrix().GetUp();
         break;
     }
@@ -180,10 +181,10 @@ bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector 
     float fAngVel;
     switch (m_nAxis)
     {
-    case 2:
+    case DOOR_AXIS_Z:
         fAngVel = CrossProduct(vecAcceleration, vecDirection).z;
         break;
-    case 0:
+    case DOOR_AXIS_X:
         fAngVel = CrossProduct(vecAcceleration, vecDirection).x;
         break;
     }
@@ -214,8 +215,8 @@ void CDoor::Open(float fAngRatio)
     else
     {
         m_fAngle = m_fOpenAngle;
-        if (!(m_nDirn & 0x80))
-            m_nDoorState = 1;
+        if (!(m_nDirn & DOOR_FLAG_KEEP_STATE))
+            m_nDoorState = DOOR_STATE_HIT_OPEN;
     }
 }
 
@@ -292,7 +293,7 @@ void CTrainDoor::Open(float fRatio)
     else
     {
         m_fTrans = fTransWhenFullyOpen;
-        m_nDoorState = 1;
+        m_nDoorState = DOOR_STATE_HIT_OPEN;
     }
 }
 
