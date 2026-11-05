@@ -4317,6 +4317,10 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
 // uses LanesToChooseFrom (int-promoted at the join, which the code needs: a plain block gives a uxth there and shares
 // the slow lane's LanesToChooseFrom - 1 with the MIN) and is always true for a 3-bit field, so it folds away: the
 // binary can't tell `>= 0` from `> -1`, `< 8` or `<= 7` (all give both builds' code; #808).
+// The next node towards the coordinates (the chased car's): the next step of a path search to them, or else the
+// neighbour pointing most nearly at them. In the countryside (the default and desert weather regions) the search
+// only looks for target nodes within 50 m, and gives up (true) when there's no path or it's over three times the
+// straight-line distance. Also true when the new nodes turn out invalid.
 bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY, float CarZ, CVehicle *pCarWeChase)
 {
     Int16 NeighLoop;

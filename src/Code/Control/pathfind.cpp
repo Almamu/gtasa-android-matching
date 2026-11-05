@@ -610,6 +610,10 @@ void CPathFind::CheckGrid()
     }
 }
 
+// A wandering ped's next node: from the current node (or the node nearest CurrentCoors once it's more than its width
+// away), the neighbour whose link points most nearly in Direction (an octant, 0 north (+y) clockwise to 7), skipping
+// switched-off and don't-wander nodes unless the start node is one too; *pDirectionFound gets that link's octant.
+// When that is the node passed in itself, its first loaded neighbour instead.
 void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNodeAddress *pCurrentNode,
                                       CNodeAddress *pResultNode, UInt8 Direction, UInt8 *pDirectionFound)
 {
