@@ -44,14 +44,18 @@ void TestMatrix(RwMatrix *pTempMatrix)
 
     if (pTempMatrix->up.x == 0.0f && pTempMatrix->up.y == 0.0f && pTempMatrix->up.z == 0.0f)
     {
-        pTempMatrix->up.y = 1.0f;
-        pTempMatrix->up.x = 0.0f;
+        // FAKEMATCH: the original's IR stores x as an i32 0 and then z before y (both builds need that order; arm64
+        // needs the i32 store, or it merges x with y instead of y with z). The line table says x, y, z, one statement
+        // a line; the source that gives this IR is unknown (#2034).
+        *(RwUInt32 *)&pTempMatrix->up.x = 0;
         pTempMatrix->up.z = 0.0f;
+        pTempMatrix->up.y = 1.0f;
     }
 
     if (pTempMatrix->at.x == 0.0f && pTempMatrix->at.y == 0.0f && pTempMatrix->at.z == 0.0f)
     {
-        pTempMatrix->at.x = 0.0f;
+        // FAKEMATCH: as for up (#2034).
+        *(RwUInt32 *)&pTempMatrix->at.x = 0;
         pTempMatrix->at.z = 1.0f;
         pTempMatrix->at.y = 0.0f;
     }
