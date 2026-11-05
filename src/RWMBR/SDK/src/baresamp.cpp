@@ -15,6 +15,17 @@
 // A clue for the source: the original's arm64 location list for rpSpan has `w12 + 4` at the end of the entry block
 // (then w12 again in both branches), a dbg.value LLVM 5 only writes when InstCombine erases a dead `rpSpan + 1`
 // (salvageDebugInfo): the original had an `rpSpan + 1` whose dbg.value sat in the entry block (ours has none).
+// That `rpSpan + 1` is the else part's `rpSpan++`: in the original InstCombine erased it (its rrAdd field GEPs merged
+// into `rpSpan, 1, k` and the loop phi folded the two `+ 1` GEPs into one after it), salvaging its dbg.value to
+// `rpSpan + 4`, which CodeGenPrepare's placeDbgValues then moved after rpSpan's definition in the entry. Ours keeps it:
+// InstCombine's GEP-of-GEP merge "waits until the source is folded" while rpSpan's entry value is a two-operand GEP
+// (`(RwRGBA *)(...) + rwFIXEDINTPART(_nStartX)`), forever. In IR (the front end's, through the -O2 pipeline), making
+// that GEP a three-operand one (`[0 x RwRGBA]`, index 0, x) gives the original's location list exactly (w13, w13 + 4,
+// w13) with the same 552 bytes; adding nPos's alloca before rpSpan's then gives 560 bytes with only the tail's red
+// fmadd's operands swapped (`s6, s18` against `s18, s6`): Reassociate's canonicalizeOperands puts the lower rank
+// first, and needs rank(red) <= rank(nScale) = rank(nPos's header phi) + 3 < rank(green, blue, alpha), which the old
+// header [pn, nPos, loads] gives but [nPos, pn, loads] (LoopRotate's order) doesn't. No source for either edit found
+// (byte arithmetic for rpSpan avoids the wait but its explicit `<< 2` is shared with LSR's base and costs 4 bytes).
 static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixed _nEndX, RwFixed _nY,
                                  RwRGBAReal *_rrpCol)
 {
