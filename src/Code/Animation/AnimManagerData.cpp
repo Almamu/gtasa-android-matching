@@ -2256,76 +2256,81 @@ CAnimManager::AnimAssocDefinition CAnimManager::ms_aAnimAssocDefinitions[145] = 
     {"nvadaplaneanims", "nevada", 7, 40, aPedNevadaPlaneAnimations, aPedVanCarAnimDescs},
 };
 
-int32 aBONETAG_ENUM_TAB[32] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  21, 22, 23, 24, 25,  26,  31,
-                               32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54, 302, 301, 201};
+int32 aBONETAG_ENUM_TAB[32] = {
+    BONETAG_ROOT,     BONETAG_PELVIS,    BONETAG_SPINE,      BONETAG_SPINE1,     BONETAG_NECK,       BONETAG_HEAD,
+    BONETAG_L_BROW,   BONETAG_R_BROW,    BONETAG_JAW,        BONETAG_R_CLAVICLE, BONETAG_R_UPPERARM, BONETAG_R_FOREARM,
+    BONETAG_R_HAND,   BONETAG_R_FINGERS, BONETAG_R_FINGER01, BONETAG_L_CLAVICLE, BONETAG_L_UPPERARM, BONETAG_L_FOREARM,
+    BONETAG_L_HAND,   BONETAG_L_FINGERS, BONETAG_L_FINGER01, BONETAG_L_THIGH,    BONETAG_L_CALF,     BONETAG_L_FOOT,
+    BONETAG_L_TOE,    BONETAG_R_THIGH,   BONETAG_R_CALF,     BONETAG_R_FOOT,     BONETAG_R_TOE,      BONETAG_L_BREAST,
+    BONETAG_R_BREAST, BONETAG_BELLY};
 
 const char *ConvertBoneTag2BoneName(int32 boneTag)
 {
     switch (boneTag)
     {
-    case 5:
+    case BONETAG_HEAD:
         return "Head";
-    case 4:
+    case BONETAG_NECK:
         return "Neck";
-    case 3:
+    case BONETAG_SPINE1:
         return "Spine1";
-    case 2:
+    case BONETAG_SPINE:
         return "Spine";
-    case 1:
+    case BONETAG_PELVIS:
         return "Pelvis";
-    case 0:
+    case BONETAG_ROOT:
         return "Root";
-    case 6:
+    case BONETAG_L_BROW:
         return "L Brow";
-    case 7:
+    case BONETAG_R_BROW:
         return "R Brow";
-    case 8:
+    case BONETAG_JAW:
         return "Jaw";
-    case 21:
+    case BONETAG_R_CLAVICLE:
         return "Bip01 R Clavicle";
-    case 22:
+    case BONETAG_R_UPPERARM:
         return "R UpperArm";
-    case 23:
+    case BONETAG_R_FOREARM:
         return "R Forearm";
-    case 24:
+    case BONETAG_R_HAND:
         return "R Hand";
-    case 25:
+    case BONETAG_R_FINGERS:
         return "R Fingers";
-    case 26:
+    case BONETAG_R_FINGER01:
         return "R Finger01";
-    case 31:
+    case BONETAG_L_CLAVICLE:
         return "Bip01 L Clavicle";
-    case 32:
+    case BONETAG_L_UPPERARM:
         return "L UpperArm";
-    case 33:
+    case BONETAG_L_FOREARM:
         return "L Forearm";
-    case 34:
+    case BONETAG_L_HAND:
         return "L Hand";
-    case 35:
+    case BONETAG_L_FINGERS:
         return "L Fingers";
-    case 36:
+    case BONETAG_L_FINGER01:
         return "L Finger01";
-    case 41:
+    case BONETAG_L_THIGH:
         return "L Thigh";
-    case 42:
+    case BONETAG_L_CALF:
         return "L Calf";
-    case 43:
+    case BONETAG_L_FOOT:
         return "L Foot";
-    case 44:
+    case BONETAG_L_TOE:
         return "L Toe";
-    case 51:
+    case BONETAG_R_THIGH:
         return "R Thigh";
-    case 52:
+    case BONETAG_R_CALF:
         return "R Calf";
-    case 53:
+    case BONETAG_R_FOOT:
         return "R Foot";
-    case 54:
+    case BONETAG_R_TOE:
         return "R Toe";
-    case 302:
+    case BONETAG_L_BREAST:
         return "L Breast";
-    case 301:
+    case BONETAG_R_BREAST:
         return "R Breast";
-    case 201:
+    case BONETAG_BELLY:
         return "Belly";
     }
 
@@ -2339,58 +2344,58 @@ int32 ConvertPedNode2BoneTag(int32 nPedNode)
     switch (nPedNode)
     {
     case 1:
-        nBoneTag = 3;
+        nBoneTag = BONETAG_SPINE1;
         break;
     case 2:
-        nBoneTag = 5;
+        nBoneTag = BONETAG_HEAD;
         break;
     case 3:
-        nBoneTag = 32;
+        nBoneTag = BONETAG_L_UPPERARM;
         break;
     case 4:
-        nBoneTag = 22;
+        nBoneTag = BONETAG_R_UPPERARM;
         break;
     case 5:
-        nBoneTag = 34;
+        nBoneTag = BONETAG_L_HAND;
         break;
     case 6:
-        nBoneTag = 24;
+        nBoneTag = BONETAG_R_HAND;
         break;
     case 7:
-        nBoneTag = 41;
+        nBoneTag = BONETAG_L_THIGH;
         break;
     case 8:
-        nBoneTag = 51;
+        nBoneTag = BONETAG_R_THIGH;
         break;
     case 9:
-        nBoneTag = 43;
+        nBoneTag = BONETAG_L_FOOT;
         break;
     case 10:
-        nBoneTag = 53;
+        nBoneTag = BONETAG_R_FOOT;
         break;
     case 11:
-        nBoneTag = 52;
+        nBoneTag = BONETAG_R_CALF;
         break;
     case 12:
-        nBoneTag = 42;
+        nBoneTag = BONETAG_L_CALF;
         break;
     case 13:
-        nBoneTag = 33;
+        nBoneTag = BONETAG_L_FOREARM;
         break;
     case 14:
-        nBoneTag = 23;
+        nBoneTag = BONETAG_R_FOREARM;
         break;
     case 15:
-        nBoneTag = 31;
+        nBoneTag = BONETAG_L_CLAVICLE;
         break;
     case 16:
-        nBoneTag = 21;
+        nBoneTag = BONETAG_R_CLAVICLE;
         break;
     case 17:
-        nBoneTag = 4;
+        nBoneTag = BONETAG_NECK;
         break;
     case 18:
-        nBoneTag = 8;
+        nBoneTag = BONETAG_JAW;
         break;
     default:
         nBoneTag = -1;
