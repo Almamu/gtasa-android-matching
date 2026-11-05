@@ -98,6 +98,7 @@ RwBool _rpMTEffectOpen()
     RPMULTITEXTUREGLOBAL(effect.currentDict) = DummyDict;
 
     pathSize = 256;
+    // The path, then the scratch buffer a file name (up to 31 characters, an effect's name) is appended to it in
     totalSize = pathSize * 2 + 32;
 
     path = (RwChar *)RwMalloc(totalSize, 0);
@@ -672,7 +673,7 @@ RpMTEffect *RpMTEffectFind(RwChar *name)
 
     scratch = RPMULTITEXTUREGLOBAL(effect.scratchMem);
     rwstrcpy(scratch, RPMULTITEXTUREGLOBAL(effect.path));
-    rwstrncat(scratch, name, 31);
+    rwstrncat(scratch, name, 31);  // the 32 bytes _rpMTEffectOpen leaves after the path
 
     stream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, scratch);
 
@@ -715,7 +716,7 @@ const RpMTEffect *RpMTEffectWrite(const RpMTEffect *effect)
 
 RpMTEffect *RpMTEffectSetName(RpMTEffect *effect, RwChar *name)
 {
-    rwstrncpy(effect->name, name, 31);
+    rwstrncpy(effect->name, name, sizeof(effect->name) - 1);
 
     return effect;
 }
