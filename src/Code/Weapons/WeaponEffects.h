@@ -7,15 +7,13 @@
 
 class CVector;
 
+// Names ours, not the original's (unconfirmed), from the standard and flight lock-on render paths.
+#define CROSSHAIR_STANDARD 0
+#define CROSSHAIR_FLIGHT_LOCK_ON 1
+
 class CWeaponEffects
 {
 public:
-    // Names ours, not the original's (unconfirmed), from the standard and flight lock-on render paths.
-    enum
-    {
-        CROSSHAIR_STANDARD = 0,
-        CROSSHAIR_FLIGHT_LOCK_ON = 1,
-    };
     bool m_bRender;
     uint32 clearTargetTimer;
     CVector m_vecTargetPos;

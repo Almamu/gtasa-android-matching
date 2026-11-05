@@ -3,14 +3,12 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// Name ours, not the original's (unconfirmed): capacity of each hospital/police restart table.
+#define MAX_RESTART_POINTS 10
+
 class CRestart
 {
 public:
-    // Name ours, not the original's (unconfirmed): capacity of each hospital/police restart table.
-    enum
-    {
-        MAX_RESTART_POINTS = 10
-    };
     static CVector HospitalRestartPoints[MAX_RESTART_POINTS];
     static float HospitalRestartHeadings[MAX_RESTART_POINTS];
     static Int32 HospitalRestartWhenToUse[MAX_RESTART_POINTS];

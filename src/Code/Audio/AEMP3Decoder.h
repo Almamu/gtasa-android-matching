@@ -5,13 +5,11 @@
 
 class CAEDataStream;
 
+// Name ours, not the original's (unconfirmed): bytes in the streaming and whole-file decode buffers.
+#define STREAM_BUFFER_SIZE 0x4000
+
 class CAEMP3Decoder : public CAEStreamingDecoder
 {
-    // Name ours, not the original's (unconfirmed): bytes in the streaming and whole-file decode buffers.
-    enum
-    {
-        STREAM_BUFFER_SIZE = 0x4000
-    };
     bool m_bInitialised;
     bool m_bEnforceMinLength;
     CAEDataStream *m_pStream;

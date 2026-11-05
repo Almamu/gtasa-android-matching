@@ -3,12 +3,9 @@
 #include "../Core/dma.h"
 
 // Names ours, not the original's (unconfirmed): fixed bank/pack metadata capacities.
-enum
-{
-    SFX_BANK_MAX_SOUNDS = 400,
-    SFX_PACK_BASENAME_SIZE = 9,
-    SFX_PACK_COPY_LOCATIONS = 10,
-};
+#define SFX_BANK_MAX_SOUNDS 400
+#define SFX_PACK_BASENAME_SIZE 9
+#define SFX_PACK_COPY_LOCATIONS 10
 
 typedef struct
 {
