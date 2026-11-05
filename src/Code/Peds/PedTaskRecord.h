@@ -14,6 +14,8 @@ public:
     const CEventScriptCommand *m_pEvent;
     const CTask *m_pTask;
     CPed *m_pPed;
+    // where the task is (CPedScriptedTaskRecord::Process): 0 its event is still queued, 1 it's the active task, 2 it's
+    // waiting in another primary slot, 3 none (a free record), 4 a group's task, 5 a scripted brain's task, 6 secondary
     int m_iStage;
     CPedScriptedTaskRecordData();
     // inline: the array's destructor call compiles to nothing and there's no out-of-line copy
