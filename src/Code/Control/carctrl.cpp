@@ -5757,6 +5757,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
     {
         if (PickNextNodeAccordingStrategy(pVehicle))
         {
+            // the roads give no useful path (none found, far longer than the straight line, or used up): a far-away
+            // mission becomes its close version, which heads straight for the target
             switch (pVehicle->AutoPilot.Mission)
             {
             case MISSION_GOTOCOORDINATES:
@@ -6077,6 +6079,8 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     {
         if (PickNextNodeAccordingStrategy(pVehicle))
         {
+            // the roads give no useful path (none found, far longer than the straight line, or used up): a far-away
+            // mission becomes its close version, which heads straight for the target
             switch (pVehicle->AutoPilot.Mission)
             {
             case MISSION_GOTOCOORDINATES:
@@ -7432,6 +7436,9 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(CVehicle *pCar, CVehicle *pTargetC
     *pSteerAngle = AngleDiff;
 }
 
+// Parallel parking in two stages: MISSION_PARK_PARALLEL drives to a point a unit past NewNode (along the link) and,
+// within 4 units of it, becomes MISSION_PARK_PARALLEL_2, which drives to NewNode itself; within 2 units of that the
+// car stops for good with its engine and lights off, and everybody in it gets out.
 void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float *pGasPedal, float *pBrakePedal,
                                       bool *pHandBrake)
 {
@@ -7496,6 +7503,9 @@ void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float 
     }
 }
 
+// Perpendicular parking in two stages: MISSION_PARK_PERPENDICULAR drives towards OldNode until the car is within 6
+// units of the line through the two nodes, then MISSION_PARK_PERPENDICULAR_2 drives to NewNode; within 2 units of
+// NewNode the car stops for good (and has to reverse out when it next drives off), and everybody in it gets out.
 void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle, float *pGasPedal, float *pBrakePedal,
                                            bool *pHandBrake)
 {
