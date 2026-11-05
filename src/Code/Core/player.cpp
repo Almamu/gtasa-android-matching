@@ -83,7 +83,7 @@ void CPlayerInfo::Clear()
 
     Score = 0;
     DisplayScore = 0;
-    PlayerState = 0;
+    PlayerState = PLAYERSTATE_PLAYING;
     CarDensityForCurrentZone = 0;
     RoadDensityAroundPlayer = 1.0f;
     bAfterRemoteVehicleExplosion = false;
@@ -479,13 +479,13 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             CTaskSimpleHoldEntity::m_nPutDownTimer =
                 MAX((Int32)(CTaskSimpleHoldEntity::m_nPutDownTimer - CTimer::GetTimeElapsedInMilliseconds()), 0);
 
-            if (pTask->GetTaskType() != 254 && !pPed->GetPedIntelligence()->GetTaskFighting() &&
-                !(pTaskHold && pTaskHold->GetEntityBeingHeld()))
+            if (pTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_CLIMB &&
+                !pPed->GetPedIntelligence()->GetTaskFighting() && !(pTaskHold && pTaskHold->GetEntityBeingHeld()))
             {
                 if (pStealObject)
                 {
                     CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-                    if (!pTaskActive || (pTaskActive->GetTaskType() != 310 &&
+                    if (!pTaskActive || (pTaskActive->GetTaskType() != CTaskTypes::TASK_COMPLEX_GO_PICKUP_ENTITY &&
                                          pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
                     {
                         if (CTaskSimpleHoldEntity::m_nPutDownTimer == 0)
@@ -562,7 +562,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                             else
                             {
                                 CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-                                if (pTaskActive && pTaskActive->GetTaskType() == 268 &&
+                                if (pTaskActive && pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_IN_WATER &&
                                     pPed->GetPedIntelligence()->GetTaskSwim())
                                 {
                                     if (pTargetVehicle->GetModelIndex() == 417 ||
@@ -598,8 +598,10 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                     (!TheCamera.m_WideScreenOn &&
                                      !(CCutsceneMgr::IsCutsceneRunning() || bFlameThrowerActive || bJetPackActive ||
                                        bMinigunActive) &&
-                                     pTaskActive->GetTaskType() != 1022 && pTaskActive->GetTaskType() != 1303 &&
-                                     pTaskActive->GetTaskType() != 504 && pTaskActive->GetTaskType() != 401 &&
+                                     pTaskActive->GetTaskType() != CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY &&
+                                     pTaskActive->GetTaskType() != CTaskTypes::TASK_SIMPLE_JETPACK &&
+                                     pTaskActive->GetTaskType() != CTaskTypes::TASK_COMPLEX_EVASIVE_DIVE_AND_GET_UP &&
+                                     pTaskActive->GetTaskType() != CTaskTypes::TASK_SIMPLE_NAMED_ANIM &&
                                      pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
                                 {
                                     if (CWorld::Players[1].pPed && !CGameLogic::bPlayersCanBeInSeparateCars)
@@ -617,25 +619,28 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
 
                                         switch (TaskType2)
                                         {
-                                        case 701:
+                                        case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
                                             pOtherGuyIsDriverInThis =
                                                 ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
                                             break;
-                                        case 702:
+                                        case CTaskTypes::TASK_COMPLEX_STEAL_CAR:
                                             pOtherGuyIsDriverInThis =
                                                 ((CTaskComplexStealCar *)pPrimaryTask)->GetTargetVehicle();
                                             break;
-                                        case 703:
+                                        case CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR:
                                             pOtherGuyIsDriverInThis =
                                                 ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
                                             break;
-                                        case 715:
+                                        case CTaskTypes::TASK_COMPLEX_ENTER_BOAT_AS_DRIVER:
                                             pOtherGuyIsDriverInThis =
                                                 ((CTaskComplexEnterBoatAsDriver *)pPrimaryTask)->GetTargetVehicle();
                                             break;
                                         }
 
-                                        if (TaskType2 == 1 || TaskType1 == 1 || TaskType1 == 709 || TaskType2 == 709)
+                                        if (TaskType2 == CTaskTypes::TASK_SIMPLE_PLAYER_IN_CAR ||
+                                            TaskType1 == CTaskTypes::TASK_SIMPLE_PLAYER_IN_CAR ||
+                                            TaskType1 == CTaskTypes::TASK_SIMPLE_CAR_DRIVE ||
+                                            TaskType2 == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
                                         {
                                             pOtherGuyIsPassengerInThis =
                                                 CWorld::Players[OtherPlayer].pPed->m_pMyVehicle;
@@ -646,7 +651,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                                 pOtherGuyIsPassengerInThis = NULL;
                                             }
                                         }
-                                        if (TaskType2 == 700)
+                                        if (TaskType2 == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)
                                             pOtherGuyIsPassengerInThis =
                                                 ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
 
@@ -690,14 +695,15 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
     {
         UInt32 TimeSinceLast = CTimer::GetPreviousTimeInMilliseconds() - TimeOfRemoteVehicleExplosion;
         UInt32 TimeSince = CTimer::GetTimeInMilliseconds() - TimeOfRemoteVehicleExplosion;
-        if (TimeSinceLast < 1000 && TimeSince >= 1000 && !PlayerState && bFadeAfterRemoteVehicleExplosion)
+        if (TimeSinceLast < 1000 && TimeSince >= 1000 && PlayerState == PLAYERSTATE_PLAYING &&
+            bFadeAfterRemoteVehicleExplosion)
         {
             TheCamera.SetFadeColour(0, 0, 0);
             TheCamera.Fade(1.0f, 0);
         }
         if (TimeSince > 2000)
         {
-            if (!PlayerState && bFadeAfterRemoteVehicleExplosion)
+            if (PlayerState == PLAYERSTATE_PLAYING && bFadeAfterRemoteVehicleExplosion)
             {
                 TheCamera.RestoreWithJumpCut();
                 TheCamera.SetFadeColour(0, 0, 0);
@@ -1183,25 +1189,25 @@ float FindPlayerHeight()
 
 Bool8 CPlayerInfo::IsRestartingAfterDeath()
 {
-    return PlayerState == 1;
+    return PlayerState == PLAYERSTATE_HASDIED;
 }
 
 Bool8 CPlayerInfo::IsRestartingAfterArrest()
 {
-    return PlayerState == 2;
+    return PlayerState == PLAYERSTATE_HASBEENARRESTED;
 }
 
 Bool8 CPlayerInfo::IsRestartingAfterMissionFailed()
 {
-    return PlayerState == 3;
+    return PlayerState == PLAYERSTATE_FAILEDMISSION;
 }
 
 void CPlayerInfo::KillPlayer()
 {
-    if (PlayerState != 0)
+    if (PlayerState != PLAYERSTATE_PLAYING)
         return;
 
-    PlayerState = 1;
+    PlayerState = PLAYERSTATE_HASDIED;
     CDarkel::ResetOnPlayerDeath();
     CMessages::AddBigMessage(TheText.Get("DEAD"), 4000, 2);
     CStats::IncrementStat(135, 1.0f);
@@ -1210,10 +1216,10 @@ void CPlayerInfo::KillPlayer()
 
 void CPlayerInfo::ArrestPlayer()
 {
-    if (PlayerState != 0)
+    if (PlayerState != PLAYERSTATE_PLAYING)
         return;
 
-    PlayerState = 2;
+    PlayerState = PLAYERSTATE_HASBEENARRESTED;
     m_nBustedAudioStatus = 0;
     CDarkel::ResetOnPlayerDeath();
     CStats::IncrementStat(133, 1.0f);
@@ -1222,7 +1228,7 @@ void CPlayerInfo::ArrestPlayer()
 
 void CPlayerInfo::WorkOutEnergyFromHunger()
 {
-    if (CCheat::IsCheatActive(76))
+    if (CCheat::IsCheatActive(CCheat::NOFOOD_CHEAT))
         return;
 
     static bool8 message_displayed = false;
@@ -1290,10 +1296,10 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
 
 void CPlayerInfo::PlayerFailedCriticalMission()
 {
-    if (PlayerState != 0)
+    if (PlayerState != PLAYERSTATE_PLAYING)
         return;
 
-    PlayerState = 3;
+    PlayerState = PLAYERSTATE_FAILEDMISSION;
     CGameLogic::GameState = 3;
     CGameLogic::TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
     CDarkel::ResetOnPlayerDeath();
