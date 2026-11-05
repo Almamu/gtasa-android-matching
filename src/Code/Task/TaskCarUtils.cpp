@@ -65,10 +65,10 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
 
     bool bFreeDoor = false;
 
-    switch (vehicle.pHandling->AnimGroup)
+    // As in IsCarSlowJackRequired: the group starts at 74:23 and ` + ANIM_VEH_STD ` fills the columns up to the `||` at 74:67.
+    if (ANIM_VEH_COACH == vehicle.pHandling->AnimGroup + ANIM_VEH_STD ||
+        ANIM_VEH_BUS == vehicle.pHandling->AnimGroup + ANIM_VEH_STD)
     {
-    case 15:
-    case 16:
         if ((!bRequireDoorNotBeingUsed || !(vehicle.m_nGettingInFlags & 4)) &&
             (!bRequireDoorNotBlocked || IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, NULL)))
         {
