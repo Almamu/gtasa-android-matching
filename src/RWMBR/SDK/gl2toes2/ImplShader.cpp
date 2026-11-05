@@ -289,7 +289,7 @@ void EmuShader::Select(bool isNewSelection)
         mat->dirty = false;
     }
 
-    if (programFlags & 0x2000000)
+    if (programFlags & SHADERFLAG_TEXMATRIX)
     {
         mat = GetCurrentTextureMatrix();
         shader->SetMatrixConstant(SCM_NormalMatrix, mat->arr);
@@ -322,10 +322,10 @@ void EmuShader::Select(bool isNewSelection)
         }
     }
 
-    if (programFlags & 0x80000)
+    if (programFlags & SHADERFLAG_WATER)
         shader->SetVectorConstant(SCV_WaterSpecs, waterVars.arr, 3);
 
-    if (programFlags & 0x100000)
+    if (programFlags & SHADERFLAG_COLOR2)
         shader->SetVectorConstant(SCV_ColorInterp, &colorInterp, 1);
 
     if (programFlags & 0x18807c0)

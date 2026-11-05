@@ -41,9 +41,9 @@ RQVector waterVars(0.0f, 0.0f, 0.0f, 1.0f);
 void emu_SetWater(GLboolean enabled)
 {
     if (enabled)
-        curShaderStateFlags |= 0x80000;
+        curShaderStateFlags |= SHADERFLAG_WATER;
     else
-        curShaderStateFlags &= ~0x80000;
+        curShaderStateFlags &= ~SHADERFLAG_WATER;
 }
 
 // The water shader's constants: the animation time, and two fixed factors (1/90 and 0.65)
@@ -60,11 +60,11 @@ void emu_SetSecondVertexColor(GLboolean enabled, GLfloat interpAmt)
 {
     if (enabled)
     {
-        curShaderStateFlags |= 0x100000;
+        curShaderStateFlags |= SHADERFLAG_COLOR2;
         colorInterp = interpAmt;
     }
     else
-        curShaderStateFlags &= ~0x100000;
+        curShaderStateFlags &= ~SHADERFLAG_COLOR2;
 }
 
 // values is a column-major 4x4 GL matrix. Only its 2D affine part goes into the current texture matrix: the x and y
@@ -73,7 +73,7 @@ void emu_SetTextureMatrixEnabled(float *values, GLboolean with)
 {
     if (with)
     {
-        curShaderStateFlags |= 0x2000000;
+        curShaderStateFlags |= SHADERFLAG_TEXMATRIX;
 
         RQMatrix *mat = GetCurrentTextureMatrix();
         *mat = RQMatrix::Identity;
@@ -85,5 +85,5 @@ void emu_SetTextureMatrixEnabled(float *values, GLboolean with)
         mat->f23 = values[13];
     }
     else
-        curShaderStateFlags &= ~0x2000000;
+        curShaderStateFlags &= ~SHADERFLAG_TEXMATRIX;
 }
