@@ -22,6 +22,50 @@ class CRect;
 class CVector;
 class CVehicle;
 
+// CCamera::WhoIsInControlOfTheCamera and TakeControl's WhoIsTakingControl: the DWARF's anonymous enum (camera.h:54)
+enum
+{
+    NO_ONE,
+    SCRIPT_CAM_CONTROL,
+    OBBE_CAM_CONTROL,
+};
+
+// CCamera::m_iModeObbeCamIsInForCar, the cinema camera's shots: the DWARF's anonymous enum (camera.h:66)
+enum
+{
+    MOVIECAM0,
+    MOVIECAM1,
+    MOVIECAM2,
+    MOVIECAM3,
+    MOVIECAM4,
+    MOVIECAM5,
+    MOVIECAM6,
+    MOVIECAM7,
+    MOVIECAM8,
+    MOVIECAM9,
+    MOVIECAM10,
+    MOVIECAM11,
+    MOVIECAM12,
+    MOVIECAM13,
+    MOVIECAM14,
+    MOVIECAM15,
+    MOVIECAM16,
+    MOVIECAM17,
+    MOVIECAM18,
+    MOVIECAM19,
+    MOVIECAM20,
+    MOVIECAM21,
+    MOVIECAM22,
+    MOVIECAM23,
+    MOVIECAM24,
+    MOVIECAM25,
+    MOVIECAMPLANE1,
+    MOVIECAMPLANE2,
+    MOVIECAMPLANE3,
+    CAM_ON_A_STRING_LAST_RESORT,
+    NOT_IN_OBBE_MODE_YET,
+};
+
 enum CarZoomLevel
 {
     ZOOM_ZERO,

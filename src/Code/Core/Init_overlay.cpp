@@ -1868,7 +1868,7 @@ void CCamera::Init()
 
     m_uiCamShakeStart = 0;
     m_fCamShakeForce = 0.0f;
-    m_iModeObbeCamIsInForCar = 30;  // NOT_IN_OBBE_MODE_YET (the DWARF's anonymous enum at Camera.h:66, MOVIECAM0...)
+    m_iModeObbeCamIsInForCar = NOT_IN_OBBE_MODE_YET;
     m_bIgnoreFadingStuffForMusic = false;
     m_bWaitForInterpolToFinish = false;
     pToGarageWeAreIn = NULL;
