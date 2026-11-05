@@ -64,11 +64,13 @@ void CQuadBike::ProcessControl()
         CVector TurnResistance = vecQuadResistance;
         CVector m_vecTurnSpeedTemp = Multiply3x3(m_vecTurnSpeed, GetMatrix());
 
-        if (m_aWheelRatios[0] == 1.0f && m_aWheelRatios[2] == 1.0f)
+        // a ratio of 1 is a fully extended suspension line: that wheel is off the ground
+        if (m_aWheelRatios[FRONT_LEFT_WHEEL] == 1.0f && m_aWheelRatios[FRONT_RIGHT_WHEEL] == 1.0f)
         {
             fSpeedMultX = 0.995f;
 
-            if ((m_aWheelRatios[1] < 1.0f || m_aWheelRatios[3] < 1.0f) && GetMatrix().GetForward().z > 0.0f)
+            if ((m_aWheelRatios[REAR_LEFT_WHEEL] < 1.0f || m_aWheelRatios[REAR_RIGHT_WHEEL] < 1.0f) &&
+                GetMatrix().GetForward().z > 0.0f)
             {
                 TurnResistance.x -=
                     MIN(0.25f * CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z), 0.07f);
@@ -78,7 +80,9 @@ void CQuadBike::ProcessControl()
                 TurnResistance.x = 0.995f;
             }
         }
-        else if (m_aWheelCounts[1] == 1.0f && m_aWheelCounts[3] == 1.0f)
+        // original bug: the rear wheels' contact counters (4 on contact, counting down to 0 after it), not their
+        // ratios as above, so this stoppie branch only runs when both counters happen to be exactly 1
+        else if (m_aWheelCounts[REAR_LEFT_WHEEL] == 1.0f && m_aWheelCounts[REAR_RIGHT_WHEEL] == 1.0f)
         {
             fSpeedMultX = 0.995f;
 
@@ -196,8 +200,8 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
                 ApplyTurnForce(-fLeanForce * GetMatrix().GetUp(), m_vecCOM + GetMatrix().GetForward());
             }
 
-            if (m_aWheelRatios[0] == 1.0f && m_aWheelRatios[1] == 1.0f && m_aWheelRatios[2] == 1.0f &&
-                m_aWheelRatios[3] == 1.0f && pPad)
+            if (m_aWheelRatios[FRONT_LEFT_WHEEL] == 1.0f && m_aWheelRatios[REAR_LEFT_WHEEL] == 1.0f &&
+                m_aWheelRatios[FRONT_RIGHT_WHEEL] == 1.0f && m_aWheelRatios[REAR_RIGHT_WHEEL] == 1.0f && pPad)
             {
                 float fStickX = pPad->GetSteeringLeftRight() * (1.0f / 128.0f);
 
@@ -285,18 +289,18 @@ void CQuadBike::PreRender()
     CMatrix matrix;
     CVector wheelPosn, posn;
 
-    pModelInfo->GetWheelPosn(1, wheelPosn, false);
-    SetTransmissionRotation(m_aCarNodes[QUAD_REAR_AXLE], m_aWheelSuspensionHeights[1], m_aWheelSuspensionHeights[3],
-                            wheelPosn, false);
+    pModelInfo->GetWheelPosn(REAR_LEFT_WHEEL, wheelPosn, false);
+    SetTransmissionRotation(m_aCarNodes[QUAD_REAR_AXLE], m_aWheelSuspensionHeights[REAR_LEFT_WHEEL],
+                            m_aWheelSuspensionHeights[REAR_RIGHT_WHEEL], wheelPosn, false);
 
-    pModelInfo->GetWheelPosn(0, wheelPosn, false);
+    pModelInfo->GetWheelPosn(FRONT_LEFT_WHEEL, wheelPosn, false);
 
     if (m_aCarNodes[QUAD_SUSPENSION_LF])
     {
         matrix.Attach(RwFrameGetMatrix(m_aCarNodes[QUAD_SUSPENSION_LF]), false);
         posn = matrix.GetTranslate();
 
-        fDiffWheelZ = m_aWheelSuspensionHeights[0] - wheelPosn.z;
+        fDiffWheelZ = m_aWheelSuspensionHeights[FRONT_LEFT_WHEEL] - wheelPosn.z;
 
         fAngY = CMaths::ATan2(fDiffWheelZ, CMaths::Abs(wheelPosn.x));
 
@@ -310,7 +314,8 @@ void CQuadBike::PreRender()
         matrix.Attach(RwFrameGetMatrix(m_aCarNodes[QUAD_SUSPENSION_RF]), false);
         posn = matrix.GetTranslate();
 
-        fDiffWheelZ = m_aWheelSuspensionHeights[2] - wheelPosn.z;
+        // the left wheel's position, mirrored
+        fDiffWheelZ = m_aWheelSuspensionHeights[FRONT_RIGHT_WHEEL] - wheelPosn.z;
 
         fAngY = CMaths::ATan2(fDiffWheelZ, CMaths::Abs(wheelPosn.x));
 
@@ -341,12 +346,13 @@ void CQuadBike::Fix()
 
     m_nVehicleFlags.bIsDamaged = false;
 
-    RpClumpForAllAtomics((RpClump *)m_pRwObject, CVehicleModelInfo::HideAllComponentsAtomicCB, (void *)2);
+    RpClumpForAllAtomics((RpClump *)m_pRwObject, CVehicleModelInfo::HideAllComponentsAtomicCB,
+                         (void *)VEHICLE_ATOMIC_DAMAGED);
 
-    Damage.SetWheelStatus(0, 0);
-    Damage.SetWheelStatus(1, 0);
-    Damage.SetWheelStatus(2, 0);
-    Damage.SetWheelStatus(3, 0);
+    Damage.SetWheelStatus(FRONT_LEFT_WHEEL, DT_WHEEL_INTACT);
+    Damage.SetWheelStatus(REAR_LEFT_WHEEL, DT_WHEEL_INTACT);
+    Damage.SetWheelStatus(FRONT_RIGHT_WHEEL, DT_WHEEL_INTACT);
+    Damage.SetWheelStatus(REAR_RIGHT_WHEEL, DT_WHEEL_INTACT);
 }
 
 void CQuadBike::SetupDamageAfterLoad()
