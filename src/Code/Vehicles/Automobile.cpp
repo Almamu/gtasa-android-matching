@@ -1990,7 +1990,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 void CAutomobile::TellHeliToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                       float LowestFlightHeight)
 {
-    AutoPilot.Mission = 20;  // MISSION_HELI_FLYTOCOORS
+    AutoPilot.Mission = MISSION_HELI_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -2020,7 +2020,7 @@ void CAutomobile::ClearHeliOrientation()
 void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                        float LowestFlightHeight)
 {
-    AutoPilot.Mission = 22;  // MISSION_PLANE_FLYTOCOORS
+    AutoPilot.Mission = MISSION_PLANE_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -5533,8 +5533,8 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
 
             if ((oldRatio - m_aWheelRatios[i]) * m_fLineLength[i] > TEST_CAR_LINE_COL_MIN_CHANGE &&
                 Damage.GetWheelStatus(i) == DT_WHEEL_INTACT &&
-                g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].GetSurfaceTypeB()) != 4 /* ADHESION_GROUP_SAND */
-                && m_aWheelColPoints[i].GetSurfaceTypeB() != SURFACE_TYPE_RAILTRACK)
+                g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].GetSurfaceTypeB()) != ADHESION_GROUP_SAND &&
+                m_aWheelColPoints[i].GetSurfaceTypeB() != SURFACE_TYPE_RAILTRACK)
             {
                 aColPoints[nNoOfCollisions] = m_aWheelColPoints[i];
 
@@ -5949,14 +5949,14 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnS
     {
         switch (AutoPilot.Mission)
         {
-        case 22:  // MISSION_PLANE_FLYTOCOORS
-        case 35:  // MISSION_PLANE_ATTACK_PLAYER
-        case 36:  // MISSION_PLANE_FLYINDIRECTION
-        case 37:  // MISSION_PLANE_FOLLOW_ENTITY
-        case 59:  // MISSION_PLANE_ATTACK_PLAYER_POLICE
-        case 62:  // MISSION_PLANE_DOG_FIGHT_ENTITY
-        case 63:  // MISSION_PLANE_DOG_FIGHT_PLAYER
-            AutoPilot.Mission = 57;  // MISSION_PLANE_CRASH_AND_BURN
+        case MISSION_PLANE_FLYTOCOORS:
+        case MISSION_PLANE_ATTACK_PLAYER:
+        case MISSION_PLANE_FLYINDIRECTION:
+        case MISSION_PLANE_FOLLOW_ENTITY:
+        case MISSION_PLANE_ATTACK_PLAYER_POLICE:
+        case MISSION_PLANE_DOG_FIGHT_ENTITY:
+        case MISSION_PLANE_DOG_FIGHT_PLAYER:
+            AutoPilot.Mission = MISSION_PLANE_CRASH_AND_BURN;
             return;
         }
     }

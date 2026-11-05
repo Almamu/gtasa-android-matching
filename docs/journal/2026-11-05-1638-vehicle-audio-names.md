@@ -12,6 +12,9 @@ AEVehicleAudioEntity.cpp also now uses its own DWARF enums (declared in the .cpp
 source) for every literal `m_State` (`AE_STATE_*`) and for the sound types of `PlayAircraftSound` and
 `PlayBicycleSound` (`AE_SOUND_AIRCRAFT_*`, `AE_SOUND_BICYCLE_*`), dropping the comments that spelled the names out.
 
+Automobile.cpp's helicopter/plane missions (`MISSION_HELI_FLYTOCOORS`, `MISSION_PLANE_*`) and `ADHESION_GROUP_SAND`,
+whose comments already gave the DWARF names.
+
 **Learned**: earlier passes named only the audio entities' own `AddAudioEvent` calls in vehicle units, so `Say()`
 contexts and the script/engine entities' events were still literals.
 
