@@ -87,7 +87,7 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
 
     for (Light = 0; Light < NumLights; Light++)
     {
-        if (aLights[Light].Type != 3 && aLights[Light].Type != 4)
+        if (aLights[Light].Type != PLTYPE_ONLYFOGEFFECT_ALWAYS && aLights[Light].Type != PLTYPE_ONLYFOGEFFECT)
         {
             Range = aLights[Light].Range;
             DeltaX = aLights[Light].Coors.x - pCoors->x;
@@ -103,7 +103,7 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                         if (Distance < Range)
                         {
                             DistScaled = Distance / Range;
-                            if (aLights[Light].Type == 2)
+                            if (aLights[Light].Type == PLTYPE_ANTILIGHT)
                             {
                                 LightMult *= DistScaled;
                             }
@@ -128,7 +128,8 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                                     DirY = CMaths::MultNorm(DeltaY, RDistance);
                                     DirZ = CMaths::MultNorm(DeltaZ, RDistance);
 
-                                    if (aLights[Light].Type == 1 && aLights[Light].pCastingEntity != pEntity)
+                                    if (aLights[Light].Type == PLTYPE_DIRECTIONAL &&
+                                        aLights[Light].pCastingEntity != pEntity)
                                     {
                                         DotPr = CMaths::MultNorm(DirX, aLights[Light].Dir.x) +
                                                 CMaths::MultNorm(DirY, aLights[Light].Dir.y) +
@@ -166,7 +167,7 @@ float CPointLights::GetLightMultiplier(const CVector *pCoors)
 
     for (Light = 0; Light < NumLights; Light++)
     {
-        if (aLights[Light].Type != 3 && aLights[Light].Type != 4)
+        if (aLights[Light].Type != PLTYPE_ONLYFOGEFFECT_ALWAYS && aLights[Light].Type != PLTYPE_ONLYFOGEFFECT)
         {
             Range = aLights[Light].Range;
             DeltaX = aLights[Light].Coors.x - pCoors->x;
@@ -182,7 +183,7 @@ float CPointLights::GetLightMultiplier(const CVector *pCoors)
                         if (Distance < Range)
                         {
                             DistScaled = Distance / Range;
-                            if (aLights[Light].Type == 2)
+                            if (aLights[Light].Type == PLTYPE_ANTILIGHT)
                             {
                                 lightMult *= DistScaled;
                             }
@@ -236,9 +237,9 @@ void CPointLights::RenderFogEffect()
 
     for (Light = 0; Light < NumLights; Light++)
     {
-        if (aLights[Light].FogEffect == 1 || aLights[Light].FogEffect == 2)
+        if (aLights[Light].FogEffect == FOGEFF_ON || aLights[Light].FogEffect == FOGEFF_ALWAYS)
         {
-            if (aLights[Light].FogEffect == 1)
+            if (aLights[Light].FogEffect == FOGEFF_ON)
             {
                 Strength = CWeather::Foggyness;
                 Size = 9.0f;
@@ -253,7 +254,7 @@ void CPointLights::RenderFogEffect()
             {
                 switch (aLights[Light].Type)
                 {
-                case 1:
+                case PLTYPE_DIRECTIONAL:
                 {
                     CVector LightEnd = aLights[Light].Coors + aLights[Light].Dir * 12.0f;
 
@@ -352,9 +353,9 @@ void CPointLights::RenderFogEffect()
                     }
                     break;
                 }
-                case 0:
-                case 3:
-                case 4:
+                case PLTYPE_POINTLIGHT:
+                case PLTYPE_ONLYFOGEFFECT_ALWAYS:
+                case PLTYPE_ONLYFOGEFFECT:
                 {
                     float GroundZ;
                     if (ProcessVerticalLineUsingCache(aLights[Light].Coors, &GroundZ))
