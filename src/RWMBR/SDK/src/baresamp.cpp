@@ -12,6 +12,9 @@
 // reverse of the old header's order, which has nPos's last (mem2reg's order). With nScale assigned once, an unused
 // local declared after nPos (a quick-path alloca for mem2reg) reverses that, but Reassociate then ranks nPos's phi one
 // lower and the tail's red fmadd swaps its operands; with nScale assigned four times the trick doesn't apply at all.
+// A clue for the source: the original's arm64 location list for rpSpan has `w12 + 4` at the end of the entry block
+// (then w12 again in both branches), a dbg.value LLVM 5 only writes when InstCombine erases a dead `rpSpan + 1`
+// (salvageDebugInfo): the original had an `rpSpan + 1` whose dbg.value sat in the entry block (ours has none).
 static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixed _nEndX, RwFixed _nY,
                                  RwRGBAReal *_rrpCol)
 {
