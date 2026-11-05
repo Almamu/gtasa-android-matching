@@ -21,6 +21,7 @@
 #include "World.h"
 #include "player.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/RadioStations.h"
 #include "../Maths/Maths.h"
 #include "../Peds/PlayerPed.h"
 #include "../Vehicles/Automobile.h"
@@ -341,7 +342,7 @@ bool8 CStats::PopulateFavoriteRadioStationList()
     bool8 bStillZero = true;
     Int32 *pStationListenTimes = AudioEngine.GetRadioStationListenTimes();
 
-    for (Int32 i = 0; i < 14; i++)
+    for (Int32 i = 0; i < NUM_RADIO_STATIONS; i++)
     {
         FavoriteRadioStationList[i] = pStationListenTimes[i];
         if (FavoriteRadioStationList[i] != 0)
@@ -364,9 +365,10 @@ Int32 *CStats::GetFullFavoriteRadioStationList()
 Int32 CStats::FindMostFavoriteRadioStation()
 {
     Int32 MaxListenTime = 0;
-    Int32 FavouriteStation = 1;
+    Int32 FavouriteStation = RS_CLASSIC_HIP_HOP;
 
-    for (int i = 1; i < 13; i++)
+    // every station but the police band (and off)
+    for (int i = RS_CLASSIC_HIP_HOP; i < RS_OFF; i++)
     {
         if (FavoriteRadioStationList[i] > MaxListenTime)
         {
@@ -380,10 +382,11 @@ Int32 CStats::FindMostFavoriteRadioStation()
 
 Int32 CStats::FindLeastFavoriteRadioStation()
 {
-    Int32 MinListenTime = FavoriteRadioStationList[1];
-    Int32 LeastFavouriteStation = 1;
+    Int32 MinListenTime = FavoriteRadioStationList[RS_CLASSIC_HIP_HOP];
+    Int32 LeastFavouriteStation = RS_CLASSIC_HIP_HOP;
 
-    for (int i = 1; i < 12; i++)
+    // the same without the user's tracks
+    for (int i = RS_CLASSIC_HIP_HOP; i < RS_MP3; i++)
     {
         if (FavoriteRadioStationList[i] < MinListenTime)
         {
