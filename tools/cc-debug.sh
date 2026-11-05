@@ -4,7 +4,7 @@
 # and the like work. Its code is clang.exe's (docs/toolchain.md#a-debug-build-of-the-compiler); a trace doesn't
 # change the object.
 #
-#   tools/cc-debug.sh [--lib] [--c|--c++|--ir] <source> <output.o> [extra flags...]
+#   tools/cc-debug.sh [--arch armv7|arm64] [--lib] [--c|--c++|--ir] <source> <output.o> [extra flags...]
 #
 # Same options as tools/cc.sh; everything after <output.o> goes to clang, e.g.
 #   cc-debug.sh src/Code/Maths/General.cpp /tmp/g.o -Isrc -mllvm -debug-only=regalloc 2> trace.txt
@@ -17,9 +17,10 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/build/clang-r15c-build
-lib=0 lang=
+lib=0 lang= arch=${GTASA_ARCH:-armv7}
 while [[ $# -gt 0 && $1 == --* ]]; do
   case $1 in
+    --arch) arch=$2; shift ;;
     --lib) lib=1 ;;
     --c) lang=c ;;
     --c++) lang=c++ ;;
@@ -32,15 +33,28 @@ src=$1 out=$2; shift 2
 [[ -z $lang ]] && { [[ $src == *.c ]] && lang=c || lang=c++; }
 [[ -n ${ANDROID_NDK_HOME:-} ]] || { echo "cc-debug.sh: ANDROID_NDK_HOME isn't set: run it in the dev shell" >&2; exit 2; }
 
-flags=(
-  -target armv7-none-linux-androideabi
-  -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
-  --sysroot="$ANDROID_NDK_HOME/sysroot"
-  -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
-  -D__ANDROID_API__=24
-  -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
-  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
-)
+case $arch in
+  armv7)
+    flags=(
+      -target armv7-none-linux-androideabi
+      -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
+      --sysroot="$ANDROID_NDK_HOME/sysroot"
+      -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
+      -D__ANDROID_API__=24
+      -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
+      -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
+    ) ;;
+  arm64)
+    flags=(
+      -target aarch64-none-linux-android
+      -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64"
+      --sysroot="$ANDROID_NDK_HOME/sysroot"
+      -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/aarch64-linux-android"
+      -D__ANDROID_API__=24
+      -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno -ffp-contract=fast
+    ) ;;
+  *) echo "tools/cc-debug.sh: --arch is armv7 or arm64" >&2; exit 2 ;;
+esac
 if [[ $lang == c++ ]]; then
   flags+=(-x c++ -std=gnu++14 -fno-exceptions -fno-rtti
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++/include"
