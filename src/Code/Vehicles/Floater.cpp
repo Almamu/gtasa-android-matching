@@ -1,4 +1,5 @@
 #include "Floater.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "Vehicle.h"
 #include "WaterLevel.h"
 #include "handlingMgr.h"
@@ -573,7 +574,7 @@ void cBuoyancy::AddSplashParticles(CPhysical *pPhysical, CVector pos1, CVector p
 
                 g_fx.m_fxSysWake->AddParticle(&pos, &velWake, 0.0f, &fxMultsWake, angle, 1.2f, 0.6f, false);
 
-                pPed->m_PedAudioEntity.AddAudioEvent(76, 0.0f, 1.0f, NULL, 0, 0, 0);
+                pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWIM_WAKE, 0.0f, 1.0f, NULL, 0, 0, 0);
             }
         }
 
