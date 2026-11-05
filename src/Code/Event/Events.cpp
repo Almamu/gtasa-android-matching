@@ -2,6 +2,7 @@
 #include "Events.h"
 #include "EventSources.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Buildings/Building.h"
 #include "../Control/cheat.h"
 #include "../Control/script.h"
@@ -495,7 +496,8 @@ bool CEventEditableResponse::TriggerLookAt(CPed *pPed) const
     if (pSource)
     {
         if (pSource->GetIsTypePed())
-            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSource, 2000, 5, NULL, true, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSource, 2000, BONETAG_HEAD, NULL, true, 0.25f, 500, 3,
+                                false);
         else
             g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSource, 2000, -1, NULL, true, 0.25f, 500, 3, false);
     }
@@ -1092,7 +1094,7 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
         pVictim->m_nHealth = CMaths::Max(pVictim->m_nHealth - m_fRawDamage, 5.0f);
         damageResponse.m_fHealthLost = fOldHealth - pVictim->m_nHealth;
         if (bTriggerPainAudio)
-            pVictim->Say(345, 0, 1.0f, 0, 0, 0);
+            pVictim->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, 0, 0, 0);
     }
     else if (pVictim->m_nHealth - m_fRawDamage < 1.0f)
     {
@@ -1108,15 +1110,15 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
         if (bTriggerPainAudio)
         {
             if (m_eWeaponUsed == WEAPONTYPE_DROWNING)
-                pVictim->Say(357, 0, 1.0f, 0, 0, 0);
+                pVictim->Say(CONTEXT_GLOBAL_PAIN_CJ_DROWNING, 0, 1.0f, 0, 0, 0);
             else
             {
                 if (pVictim == FindPlayerPed(-1))
                     CHaptics::PlayEffect(2, 101);
                 if (m_fRawDamage < 5.0f && pVictim->m_nHealth > 10.0f)
-                    pVictim->Say(345, 0, 1.0f, 0, 0, 0);
+                    pVictim->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, 0, 0, 0);
                 else
-                    pVictim->Say(344, 0, 1.0f, 0, 0, 0);
+                    pVictim->Say(CONTEXT_GLOBAL_PAIN_HIGH, 0, 1.0f, 0, 0, 0);
             }
         }
     }
@@ -1629,7 +1631,7 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
     if (m_pInflictor && m_pInflictor->GetIsTypePed())
         pTaskFight = ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskFighting();
     CVector vecHeadPos(0.0f, 0.0f, 0.0f);
-    pPed->GetBonePosition(vecHeadPos, 5, false);  // the head bone (BONE_HEAD, not in the DWARF)
+    pPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);  // the head bone (BONE_HEAD, not in the DWARF)
     if (vecHeadPos.z < pPed->GetPosition().z - 0.2f && pPed->GetPedIntelligence()->GetTaskActiveSimplest() &&
         (pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_FALL ||
          pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP))
@@ -1851,7 +1853,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
         }
     }
     CVector vecHeadPos(0.0f, 0.0f, 0.0f);
-    pPed->GetBonePosition(vecHeadPos, 5, false);  // the head bone (BONE_HEAD, not in the DWARF)
+    pPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);  // the head bone (BONE_HEAD, not in the DWARF)
     CTask *pTaskSimplest = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
     if (vecHeadPos.z < pPed->GetPosition().z && !pPed->IsPlayer() && pTaskSimplest &&
         (pTaskSimplest->GetTaskType() == CTaskTypes::TASK_SIMPLE_FALL ||

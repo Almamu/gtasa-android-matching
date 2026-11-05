@@ -69,6 +69,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Clothes/clothes.h"
 #include "../Core/player.h"
 #include "../Collision/ColModel.h"
@@ -914,9 +915,9 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
         pPed->m_vecMoveSpeed.z * 50.0f <= -20.0f)
     {
         if (pPed->IsPlayer())
-            pPed->Say(358, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_HIGH_FALL, 0, 1.0f, false, false, false);
         else
-            pPed->Say(346, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_ON_FIRE, 0, 1.0f, false, false, false);
         m_FallScreamTimer.Unset();
     }
 
@@ -1934,10 +1935,10 @@ void CTaskSimpleClimb::StartSpeech(CPed *pPed) const
         switch (m_nHeightForAnim)
         {
         case 2:
-            pPed->Say(354, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_STRAIN, 0, 1.0f, false, false, false);
             break;
         case 3:
-            pPed->Say(355, 0, 1.0f, false, false, false);
+            pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_STRAIN_EXHALE, 0, 1.0f, false, false, false);
             break;
         }
     }

@@ -12,6 +12,7 @@
 #include "../Animation/AnimBlendHierarchy.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/LoadMonitor.h"
 #include "../Core/Camera.h"
@@ -2212,7 +2213,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                                                    (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
-                pOtherPed->Say(28, 0, 1.0f, false, false, false);
+                pOtherPed->Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
             }
             else if (pOtherPed->IsPlayer())
             {
@@ -2221,7 +2222,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
                 ped.GetPedIntelligence()->IncrementAngerAtPlayer(1);
-                ped.Say(28, 0, 1.0f, false, false, false);
+                ped.Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
                 const int32 nAcquaintanceBitField = ped.m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_HATE);
                 if (CPedType::GetPedFlag(pOtherPed->GetPedType()) & nAcquaintanceBitField)
                 {
@@ -3261,7 +3262,7 @@ bool CPedIntelligence::TestForStealthKill(CPed *pTargetPed, bool bAboutToDoKill)
         return false;
 
     CVector vecHeadPos(0.0f, 0.0f, 0.0f);
-    pTargetPed->GetBonePosition(vecHeadPos, 5, false);
+    pTargetPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);
     if (pTargetPed->m_nPedFlags.bIsDucking || pTargetPed->m_nHealth < 1.0f ||
         vecHeadPos.z < pTargetPed->GetPosition().z)
         return false;

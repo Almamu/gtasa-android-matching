@@ -5,6 +5,7 @@
 #include "PedIntelligence.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Camera.h"
 #include "../Core/Pad.h"
 #include "../Core/Stats.h"
@@ -614,21 +615,22 @@ void CPlayerPed::ProcessControl()
             CGame::currArea == AREA_MAIN_MAP)
         {
             if (NumMembers == 1)
-                Say(158, 0, 1.0f, false, false, false);
+                Say(CONTEXT_GLOBAL_ORDER_KEEP_UP_ONE, 0, 1.0f, false, false, false);
             else
-                Say(157, 0, 1.0f, false, false, false);
+                Say(CONTEXT_GLOBAL_ORDER_KEEP_UP_MANY, 0, 1.0f, false, false, false);
 
             for (Int32 M = 0; M < 7; M++)
             {
                 CPed *pPed = CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->GetMember(M);
                 if (pPed && CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.5f)
-                    pPed->Say(92, CGeneral::GetRandomNumberInRange(3000, 4500), 1.0f, false, false, false);
+                    pPed->Say(CONTEXT_GLOBAL_FOLLOW_REPLY, CGeneral::GetRandomNumberInRange(3000, 4500), 1.0f, false,
+                              false, false);
             }
         }
     }
 
     if (IsHidden() && !CEntryExitManager::WeAreInInteriorTransition())
-        Say(338, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_BREATHING, 0, 1.0f, false, false, false);
 
     if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedIntelligence()->GetUsingParachute())
     {
@@ -1333,7 +1335,7 @@ bool LOSBlockedBetweenPeds(CEntity *pPed1, CEntity *pPed2)
 
     if (pPed1->GetIsTypePed())
     {
-        ((CPed *)pPed1)->GetBonePosition(VecPos1, 4 /* BONETAG_NECK */, false);
+        ((CPed *)pPed1)->GetBonePosition(VecPos1, BONETAG_NECK, false);
         if (((CPed *)pPed1)->m_nPedFlags.bIsDucking)
             VecPos1.z += 0.35f;
     }
@@ -1343,7 +1345,7 @@ bool LOSBlockedBetweenPeds(CEntity *pPed1, CEntity *pPed2)
     }
 
     if (pPed2->GetIsTypePed())
-        ((CPed *)pPed2)->GetBonePosition(VecPos2, 4 /* BONETAG_NECK */, false);
+        ((CPed *)pPed2)->GetBonePosition(VecPos2, BONETAG_NECK, false);
     else
         VecPos2 = pPed2->GetPosition();
 
@@ -2342,7 +2344,7 @@ void CPlayerPed::Compute3rdPersonMouseTarget(bool bUseCrosshair)
             if (task == NULL || task->GetTaskType() != CTaskTypes::TASK_COMPLEX_REACT_TO_GUN_AIMED_AT)
             {
                 if (GetWeapon()->m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
-                    Say(176, 0, 1.0f, false, false, false);
+                    Say(CONTEXT_GLOBAL_PULL_GUN, 0, 1.0f, false, false, false);
 
                 CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pTarget);
                 if (pPedGroup)
@@ -2868,9 +2870,9 @@ void CPlayerPed::DisbandPlayerGroup()
     if (NumMembers > 0)
     {
         if (NumMembers == 1)
-            Say(150, 0, 1.0f, false, false, false);
+            Say(CONTEXT_GLOBAL_ORDER_DISBAND_ONE, 0, 1.0f, false, false, false);
         else
-            Say(149, 0, 1.0f, false, false, false);
+            Say(CONTEXT_GLOBAL_ORDER_DISBAND_MANY, 0, 1.0f, false, false, false);
     }
 
     CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->RemoveAllFollowers(true);
@@ -2880,7 +2882,7 @@ void CPlayerPed::MakeThisPedJoinOurGroup(CPed *pCandidate)
 {
     if (pCandidate->m_nPedFlags.bDruggedUp)
     {
-        Say(82, 0, 1.0f, false, false, false);
+        Say(CONTEXT_GLOBAL_DRUGGED_IGNORE, 0, 1.0f, false, false, false);
         return;
     }
 
@@ -2893,7 +2895,7 @@ void CPlayerPed::MakeThisPedJoinOurGroup(CPed *pCandidate)
         !CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(pCandidate))
     {
         CAEPedSpeechAudioEntity::SetCJMood(-1, 10000, 1, -1, -1);
-        Say(127, 0, 1.0f, true, false, false);
+        Say(CONTEXT_GLOBAL_JOIN_ME_ASK, 0, 1.0f, true, false, false);
 
         Int32 NumThatCanJoin = CStats::FindMaxNumberOfGroupMembers();
         NumThatCanJoin = MIN(NumThatCanJoin, GetPlayerData()->m_nScriptLimitToGangSize);
@@ -2948,11 +2950,11 @@ void CPlayerPed::MakeThisPedJoinOurGroup(CPed *pCandidate)
             CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->SetMaxSeparation(
                 CPedGroupMembership::ms_fPlayerGroupMaxSeparation);
 
-            pCandidate->Say(126, 2500, 1.0f, true, false, false);
+            pCandidate->Say(CONTEXT_GLOBAL_JOIN_GANG_YES, 2500, 1.0f, true, false, false);
         }
         else
         {
-            pCandidate->Say(125, 2500, 1.0f, true, false, false);
+            pCandidate->Say(CONTEXT_GLOBAL_JOIN_GANG_NO, 2500, 1.0f, true, false, false);
             CEventDontJoinPlayerGroup event(this);
             pCandidate->GetPedIntelligence()->AddEvent(event, false);
         }
@@ -3059,28 +3061,28 @@ void CPlayerPed::TellGroupToStartFollowingPlayer(bool bFollow, bool bPlaySound, 
                 if (NumInGroup == 1)
                 {
                     if (FurthestDistance < 3.0f)
-                        Say(156, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_VNEAR_ONE, 0, 1.0f, false, false, false);
                     else if (FurthestDistance < 10.0f)
-                        Say(154, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_NEAR_ONE, 0, 1.0f, false, false, false);
                     else
-                        Say(152, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_FAR_ONE, 0, 1.0f, false, false, false);
                 }
                 else
                 {
                     if (FurthestDistance < 3.0f)
-                        Say(155, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_VNEAR_MANY, 0, 1.0f, false, false, false);
                     else if (FurthestDistance < 10.0f)
-                        Say(153, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_NEAR_MANY, 0, 1.0f, false, false, false);
                     else
-                        Say(151, 0, 1.0f, false, false, false);
+                        Say(CONTEXT_GLOBAL_ORDER_FOLLOW_FAR_MANY, 0, 1.0f, false, false, false);
                 }
             }
             else
             {
                 if (NumInGroup == 1)
-                    Say(160, 0, 1.0f, false, false, false);
+                    Say(CONTEXT_GLOBAL_ORDER_WAIT_ONE, 0, 1.0f, false, false, false);
                 else
-                    Say(159, 0, 1.0f, false, false, false);
+                    Say(CONTEXT_GLOBAL_ORDER_WAIT_MANY, 0, 1.0f, false, false, false);
             }
         }
     }
