@@ -12,6 +12,15 @@ class CVector;
 struct InteriorInfo_t;
 class Interior_c;
 
+// InteriorGroup_c::m_groupType (-1: none of these), which picks the peds and the animation block
+// (InteriorManager_c::AreAnimsLoaded takes one too). Not in the DWARF: names ours (unconfirmed).
+enum
+{
+    INTGROUP_HOUSE,  // has a lounge: "int_house"
+    INTGROUP_SHOP,  // a shop or off-licence: "int_shop"
+    INTGROUP_OFFICE,  // "int_office"
+};
+
 class InteriorGroup_c : public ListItem_c
 {
     CEntity *m_pEntity;

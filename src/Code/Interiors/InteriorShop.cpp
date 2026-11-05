@@ -3,6 +3,7 @@
 #include "../Core/General.h"
 #include "../Renderer/2DEffect.h"
 
+// subType: the furniture group the units come from (Furnish passes IT_SHOP)
 void Interior_c::FurnishShop(int32 subType)
 {
     m_shopSubType = subType;
@@ -15,10 +16,10 @@ void Interior_c::FurnishShop(int32 subType)
         return;
     }
 
-    SetTilesStatus(0, 0, 1, 1, 2, false);
-    SetTilesStatus(0, m_box->m_depth - 1, 1, 1, 2, false);
-    SetTilesStatus(m_box->m_width - 1, 0, 1, 1, 2, false);
-    SetTilesStatus(m_box->m_width - 1, m_box->m_depth - 1, 1, 1, 2, false);
+    SetTilesStatus(0, 0, 1, 1, TILE_RESERVED, false);
+    SetTilesStatus(0, m_box->m_depth - 1, 1, 1, TILE_RESERVED, false);
+    SetTilesStatus(m_box->m_width - 1, 0, 1, 1, TILE_RESERVED, false);
+    SetTilesStatus(m_box->m_width - 1, m_box->m_depth - 1, 1, 1, TILE_RESERVED, false);
 
     Shop_PlaceFixedUnits();
     Shop_FurnishEdges();
@@ -26,6 +27,8 @@ void Interior_c::FurnishShop(int32 subType)
     Shop_FurnishCeiling();
 }
 
+// type: a unit's left piece (SHOP_UNITn_L), with its right and middle pieces at type + 1 and type + 2; facing
+// down or left (dir 2 or 3), the right piece goes on the left
 bool8 Interior_c::Shop_Place3PieceUnit(int32 type, int32 x, int32 y, int32 dir, int32 len)
 {
     int32 w, d;
@@ -110,7 +113,7 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 type, int32 x, int32 y, int32 dir)
 
     if (type == -1)
     {
-        unitId = 9;
+        unitId = SHOP_UNIT4_L;
         Shop_Place3PieceUnit(unitId, x, y, dir, len);
     }
     else
@@ -124,15 +127,15 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 type, int32 x, int32 y, int32 dir)
 int32 Interior_c::Shop_PlaceCounter(bool8 onLeft)
 {
     int32 w, d;
-    Furniture_c *pCheckout = g_furnitureMan.GetFurniture(0, 12, -1, m_box->m_status);
-    Furniture_c *pBasket = g_furnitureMan.GetFurniture(0, 13, -1, m_box->m_status);
+    Furniture_c *pCheckout = g_furnitureMan.GetFurniture(IT_SHOP, SHOP_CHECKOUTS, -1, m_box->m_status);
+    Furniture_c *pBasket = g_furnitureMan.GetFurniture(IT_SHOP, SHOP_BASKETS, -1, m_box->m_status);
     int32 dir = CGeneral::GetRandomNumberInRange(0, 4);
 
     if (onLeft)
     {
         int32 currX = m_box->m_door - 5;
         PlaceFurniture(pCheckout, currX, 1, 0.0f, 1, 0, &w, &d, false);
-        SetTilesStatus(currX - 1, 0, w + 1, 1, 2, false);
+        SetTilesStatus(currX - 1, 0, w + 1, 1, TILE_RESERVED, false);
         PlaceFurniture(pBasket, m_box->m_door + 1, 0, 0.0f, 1, dir, &w, &d, true);
         return currX + 2;
     }
@@ -140,7 +143,7 @@ int32 Interior_c::Shop_PlaceCounter(bool8 onLeft)
     {
         int32 currX = m_box->m_door + 2;
         PlaceFurniture(pCheckout, currX, 1, 0.0f, 1, 0, &w, &d, false);
-        SetTilesStatus(currX, 0, w + 1, 1, 2, false);
+        SetTilesStatus(currX, 0, w + 1, 1, TILE_RESERVED, false);
         PlaceFurniture(pBasket, m_box->m_door - 2, 0, 0.0f, 1, dir, &w, &d, true);
         return currX + 2;
     }
@@ -151,7 +154,7 @@ void Interior_c::Shop_PlaceFixedUnits()
     if (m_box->m_door == -1)
         return;
 
-    SetTilesStatus(m_box->m_door - 1, 0, 2, 1, 7, false);
+    SetTilesStatus(m_box->m_door - 1, 0, 2, 1, TILE_DOORWAY, false);
 
     int32 shopKeeperX;
     int32 spaceL = m_box->m_door;
@@ -174,8 +177,8 @@ void Interior_c::Shop_PlaceFixedUnits()
         shopKeeperX = 0;
     }
 
-    AddInteriorInfo(9, shopKeeperX, 2.0f, 0, NULL);
-    AddInteriorInfo(10, shopKeeperX, 0.0f, 2, NULL);
+    AddInteriorInfo(INTINFO_SHOP_COUNTER, shopKeeperX, 2.0f, 0, NULL);
+    AddInteriorInfo(INTINFO_SHOPKEEPER, shopKeeperX, 0.0f, 2, NULL);
 }
 
 int32 Interior_c::Shop_GetRandomUnitType()
@@ -184,19 +187,19 @@ int32 Interior_c::Shop_GetRandomUnitType()
 
     if (unitId > 50)
     {
-        unitId = 0;
+        unitId = SHOP_UNIT1_L;
     }
     else if (unitId > 25)
     {
-        unitId = 3;
+        unitId = SHOP_UNIT2_L;
     }
     else if (unitId > 10)
     {
-        unitId = 6;
+        unitId = SHOP_UNIT3_L;
     }
     else
     {
-        unitId = 9;
+        unitId = SHOP_UNIT4_L;
     }
 
     return unitId;
@@ -240,9 +243,9 @@ void Interior_c::Shop_FurnishEdges()
             Shop_AddShelfInfo(j, top, 2);
         }
 
-        if (GetTileStatus(j, 1) == 0)
+        if (GetTileStatus(j, 1) == TILE_EMPTY)
         {
-            SetTilesStatus(j, 1, 1, 1, 2, false);
+            SetTilesStatus(j, 1, 1, 1, TILE_RESERVED, false);
         }
     }
 
@@ -265,21 +268,21 @@ void Interior_c::Shop_FurnishEdges()
 
     for (int32 j = 2; j <= right; j++)
     {
-        if (GetTileStatus(j, 2) == 0)
+        if (GetTileStatus(j, 2) == TILE_EMPTY)
         {
-            SetTilesStatus(j, 2, 1, 1, 2, false);
+            SetTilesStatus(j, 2, 1, 1, TILE_RESERVED, false);
         }
 
-        SetTilesStatus(j, top, 1, 1, 3, false);
+        SetTilesStatus(j, top, 1, 1, TILE_ROUTE, false);
     }
 
     for (int32 j = 3; j < top; j++)
     {
-        SetTilesStatus(2, j, 1, 1, 3, false);
-        SetTilesStatus(right, j, 1, 1, 3, false);
+        SetTilesStatus(2, j, 1, 1, TILE_ROUTE, false);
+        SetTilesStatus(right, j, 1, 1, TILE_ROUTE, false);
     }
 
-    SetTilesStatus(3, 3, right - 3, 1, 3, false);
+    SetTilesStatus(3, 3, right - 3, 1, TILE_ROUTE, false);
 }
 
 void Interior_c::Shop_FurnishAisles()
@@ -347,7 +350,7 @@ void Interior_c::Shop_FurnishAisles()
         }
         else if (i % aisleSize == 3)
         {
-            SetTilesStatus(left + i, bottom, 1, height, 3, false);
+            SetTilesStatus(left + i, bottom, 1, height, TILE_ROUTE, false);
             AddGotoPt(left + i, bottom - 1, -0.5f, -0.5f);
             AddGotoPt(left + i, top + 1, -0.5f, 0.5f);
         }
@@ -377,7 +380,7 @@ void Interior_c::Shop_AddShelfInfo(int32 tileX, int32 tileY, int32 dir)
     {
         if (CGeneral::GetRandomNumberInRange(0, 100) > 60)
         {
-            AddInteriorInfo(8, tileX, tileY, dir, NULL);
+            AddInteriorInfo(INTINFO_SHOP_SHELF, tileX, tileY, dir, NULL);
             lastPlacement = 0;
         }
     }
