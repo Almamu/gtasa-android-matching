@@ -96,7 +96,7 @@ struct SkinGlobals
 // defined in mbr/skinmbr.cpp
 extern "C" SkinGlobals _rpSkinGlobals;
 
-#define rwID_SKINPLUGIN 0x116
+#define rwID_SKINPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x16)
 
 #define RPSKINATOMICGETDATA(atomic) ((SkinAtomicData *)(((RwUInt8 *)(atomic)) + _rpSkinGlobals.atomicOffset))
 #define RPSKINATOMICGETCONSTDATA(atomic) \

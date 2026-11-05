@@ -1,5 +1,6 @@
 #include "CustomBuildingRenderer.h"
 #include "MBR/CustomBuildingPipeline.h"
+#include "../../RWMBR/SDK/src/pipe/p2/p2stdcls.h"
 #include "../Core/Clock.h"
 
 // defined in PipelinePlugin.cpp
@@ -43,8 +44,9 @@ RpAtomic *CCustomBuildingRenderer::AtomicSetup(RpAtomic *pAtomic)
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
 
     // geometry with night colours as well as day ones goes through the day and night pipeline
-    if ((RpGeometryGetFlags(pGeom) & (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT)) ==
-            (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT) ||
+    // (the pipeline's rxGEOMETRY_* names for RpGeometry's flags: this unit's DWARF has RxGeometryFlag, not RpGeometryFlag)
+    if ((RpGeometryGetFlags(pGeom) & (rxGEOMETRY_PRELIT2 | rxGEOMETRY_PRELIT)) ==
+            (rxGEOMETRY_PRELIT2 | rxGEOMETRY_PRELIT) ||
         (CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) && pGeom->preLitLum))
         return CCustomBuildingDNPipeline::CustomPipeAtomicSetup(pAtomic);
 
@@ -59,8 +61,8 @@ RwBool CCustomBuildingRenderer::IsCBPCPipelineAttached(RpAtomic *pAtomic)
     if (pipelineID == CUSTOM_BUILDING_DN_PIPE_ID || pipelineID == CUSTOM_BUILDING_PIPE_ID)
         return TRUE;
 
-    if ((RpGeometryGetFlags(pGeom) & (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT)) ==
-            (rpGEOMETRYPRELIT2 | rpGEOMETRYPRELIT) ||
+    if ((RpGeometryGetFlags(pGeom) & (rxGEOMETRY_PRELIT2 | rxGEOMETRY_PRELIT)) ==
+            (rxGEOMETRY_PRELIT2 | rxGEOMETRY_PRELIT) ||
         (CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) && pGeom->preLitLum))
         return TRUE;
 

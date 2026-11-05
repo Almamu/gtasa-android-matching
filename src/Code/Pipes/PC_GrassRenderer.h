@@ -37,6 +37,15 @@ public:
     static void SetCurrentScanCode(uint16 currScanCode);
 };
 
+// The plant model sets (CPPTriPlantBuffer's m_pPlantModelsTab), from the DWARF (an anonymous enum)
+enum
+{
+    PPPLANTBUF_MODEL_SET0,
+    PPPLANTBUF_MODEL_SET1,
+    PPPLANTBUF_MODEL_SET2,
+    PPPLANTBUF_MODEL_SET3,
+};
+
 // the plants CPPTriPlantBuffer holds before it draws them (name ours, not the original's (unconfirmed))
 #define PPTRIPLANT_BUFFER_SIZE 32
 

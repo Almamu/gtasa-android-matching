@@ -17,7 +17,7 @@
 #include "../../world/baclump.h"
 #include "../../world/bageomet.h"
 
-#define rwID_TOONPLUGIN 0x12e
+#define rwID_TOONPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x2E)
 
 static RwBool MatfxPluginIsAttached()
 {

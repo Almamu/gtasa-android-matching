@@ -281,6 +281,7 @@ void _rwGLHandleBlend(RwRaster *raster)
 
     if ((raster != NULL) && (raster->dbEntry != NULL))
     {
+        // AF_None and AF_Full (TDBAlphaFormat): numbers in the original, whose unit has no TDBAlphaFormat
         useAT = raster->dbEntry->alphaFormat != 0;
         useBlend = raster->dbEntry->alphaFormat == 2;
     }

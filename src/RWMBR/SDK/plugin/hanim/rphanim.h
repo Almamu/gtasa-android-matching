@@ -90,7 +90,7 @@ struct RpHAnimFrameExtension
 typedef RtAnimAnimation RpHAnimAnimation;
 
 // RenderWare's (defines, not in the DWARF)
-#define rwID_HANIMPLUGIN 0x11e
+#define rwID_HANIMPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x1E)
 #define rpHANIMSTREAMCURRENTVERSION 0x100
 #define rpHANIMSTDKEYFRAMETYPEID 0x1
 

@@ -37,7 +37,7 @@ struct _rpMultiTextureGlobals
 typedef struct _rpMultiTextureGlobals rpMultiTextureGlobals;
 
 // RenderWare's (not in the DWARF)
-#define rwID_MULTITEXPLUGIN 0x12c
+#define rwID_MULTITEXPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x2C)
 
 // defined in multiTex.cpp
 extern "C" rpMultiTextureRegEntry RegEntries[9];

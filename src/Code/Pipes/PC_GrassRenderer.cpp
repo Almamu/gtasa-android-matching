@@ -210,7 +210,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
 CPPTriPlantBuffer::CPPTriPlantBuffer()
 {
     m_currentIndex = 0;
-    SetPlantModelsSet(0);
+    SetPlantModelsSet(PPPLANTBUF_MODEL_SET0);
 
     for (int32 i = 0; i < 4; i++)
         m_pPlantModelsTab[i] = NULL;
@@ -228,17 +228,17 @@ void CPPTriPlantBuffer::Flush()
 
         switch (m_plantModelsSet)
         {
-        case 0:
-            plantModels = m_pPlantModelsTab[0];
+        case PPPLANTBUF_MODEL_SET0:
+            plantModels = m_pPlantModelsTab[PPPLANTBUF_MODEL_SET0];
             break;
-        case 1:
-            plantModels = m_pPlantModelsTab[1];
+        case PPPLANTBUF_MODEL_SET1:
+            plantModels = m_pPlantModelsTab[PPPLANTBUF_MODEL_SET1];
             break;
-        case 2:
-            plantModels = m_pPlantModelsTab[2];
+        case PPPLANTBUF_MODEL_SET2:
+            plantModels = m_pPlantModelsTab[PPPLANTBUF_MODEL_SET2];
             break;
-        case 3:
-            plantModels = m_pPlantModelsTab[3];
+        case PPPLANTBUF_MODEL_SET3:
+            plantModels = m_pPlantModelsTab[PPPLANTBUF_MODEL_SET3];
             break;
         }
 

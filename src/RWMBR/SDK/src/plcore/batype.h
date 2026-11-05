@@ -2,6 +2,10 @@
 
 #include "../../os/mbr/ostypes.h"
 
+// RenderWare's (a macro, not in the DWARF): a plugin's ID from its vendor (RwPluginVendor) and its number among the
+// vendor's plugins; the units that use it name an RwPluginVendor enumerator, as their DWARF shows
+#define MAKECHUNKID(vendorID, chunkID) ((((vendorID) & 0xFFFFFF) << 8) | ((chunkID) & 0xFF))
+
 enum RwPluginVendor
 {
     rwVENDORID_CORE,
