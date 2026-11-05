@@ -2509,25 +2509,27 @@ void CWaterLevel::RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D 
         fLocalX = (vecSegA.x + fLocalXAdd) / 32.0f - CMaths::Floor((vecSegA.x + fLocalXAdd) / 32.0f);
         fLocalY = (vecSegA.y + fLocalYAdd) / 32.0f - CMaths::Floor((vecSegA.y + fLocalYAdd) / 32.0f);
         fArg1 = TimeAngle + (fLocalX + fLocalY) * 6.2831855f;
-        fCurrentWakeZ = fWakeZ + CMaths::Sin(fArg1) * (CWeather::WindClipped * 0.4f + 0.2f);
+        // the wind factor before the sine (arm64 loads it before the call): the columns of the first copy put the
+        // factor's `+` at 34 and the wind at 41, `0.4f*CWeather::WindClipped` unspaced
+        fCurrentWakeZ = fWakeZ + (0.2f + 0.4f * CWeather::WindClipped) * CMaths::Sin(fArg1);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], vecSegA.x, vecSegA.y, fCurrentWakeZ);
 
         fLocalX = (vecSegB.x + fLocalXAdd) / 32.0f - CMaths::Floor((vecSegB.x + fLocalXAdd) / 32.0f);
         fLocalY = (vecSegB.y + fLocalYAdd) / 32.0f - CMaths::Floor((vecSegB.y + fLocalYAdd) / 32.0f);
         fArg1 = TimeAngle + (fLocalX + fLocalY) * 6.2831855f;
-        fCurrentWakeZ = fWakeZ + CMaths::Sin(fArg1) * (CWeather::WindClipped * 0.4f + 0.2f);
+        fCurrentWakeZ = fWakeZ + (0.2f + 0.4f * CWeather::WindClipped) * CMaths::Sin(fArg1);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], vecSegB.x, vecSegB.y, fCurrentWakeZ);
 
         fLocalX = (vecSegC.x + fLocalXAdd) / 32.0f - CMaths::Floor((vecSegC.x + fLocalXAdd) / 32.0f);
         fLocalY = (vecSegC.y + fLocalYAdd) / 32.0f - CMaths::Floor((vecSegC.y + fLocalYAdd) / 32.0f);
         fArg1 = TimeAngle + (fLocalX + fLocalY) * 6.2831855f;
-        fCurrentWakeZ = fWakeZ + CMaths::Sin(fArg1) * (CWeather::WindClipped * 0.4f + 0.2f);
+        fCurrentWakeZ = fWakeZ + (0.2f + 0.4f * CWeather::WindClipped) * CMaths::Sin(fArg1);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], vecSegC.x, vecSegC.y, fCurrentWakeZ);
 
         fLocalX = (vecSegD.x + fLocalXAdd) / 32.0f - CMaths::Floor((vecSegD.x + fLocalXAdd) / 32.0f);
         fLocalY = (vecSegD.y + fLocalYAdd) / 32.0f - CMaths::Floor((vecSegD.y + fLocalYAdd) / 32.0f);
         fArg1 = TimeAngle + (fLocalX + fLocalY) * 6.2831855f;
-        fCurrentWakeZ = fWakeZ + CMaths::Sin(fArg1) * (CWeather::WindClipped * 0.4f + 0.2f);
+        fCurrentWakeZ = fWakeZ + (0.2f + 0.4f * CWeather::WindClipped) * CMaths::Sin(fArg1);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], vecSegD.x, vecSegD.y, fCurrentWakeZ);
 
         TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
