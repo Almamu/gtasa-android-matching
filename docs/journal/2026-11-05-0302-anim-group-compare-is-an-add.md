@@ -36,3 +36,4 @@ that FAKEMATCH.
 columns the rows pin down. The code doesn't depend on either.
 
 **Next:** take the PedGroup and `GetNearestCarPassengerDoor` changes (not part of #2053).
+**Corrected:** done in `docs/journal/2026-11-05-0311-anim-group-siblings.md`.

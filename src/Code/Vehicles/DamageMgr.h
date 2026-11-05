@@ -6,6 +6,9 @@
 
 class CAutomobile;
 
+// Name ours, not the original's (unconfirmed): GetComponentGroup leaves this number on lookup failure.
+#define DAMAGE_COMPONENT_NONE 254
+
 // wheel status (anonymous in the DWARF)
 enum
 {

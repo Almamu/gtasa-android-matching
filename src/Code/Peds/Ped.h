@@ -286,6 +286,15 @@ enum
     REPLAY_CHAR,
 };
 
+// CantBeKnockedOffBike values: the DWARF's anonymous enum of Ped.h
+enum
+{
+    KNOCKOFFBIKE_DEFAULT,
+    KNOCKOFFBIKE_NEVER,
+    KNOCKOFFBIKE_ALWAYSNORMAL,
+    KNOCKOFFBIKE_EASY,
+};
+
 class CPed : public CPhysical
 {
 public:

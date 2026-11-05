@@ -320,6 +320,24 @@ public:
 
 class CMentalState
 {
+public:
+    enum
+    {
+        ANGER_LOW = 3,
+        ANGER_HIGH = 6,
+    };
+    enum
+    {
+        HEALTH_LOW = 50,
+        HEALTH_REALLY_LOW = 10,
+        CAR_HEALTH_LOW = 600,
+        CAR_HEALTH_REALLY_LOW = 300,
+    };
+    enum
+    {
+        ANGER_RECOVERY_TIME = 3000,
+    };
+private:
     uint8 m_iAngerAtPlayer;
     uint8 m_iLastAngerAtPlayer;
     CTaskTimer m_angerTimer;
@@ -335,7 +353,7 @@ public:
     {
         if (m_angerTimer.IsSet() && m_angerTimer.IsOutOfTime())
         {
-            m_angerTimer.Set(CTimer::GetTimeInMilliseconds(), 3000);
+            m_angerTimer.Set(CTimer::GetTimeInMilliseconds(), ANGER_RECOVERY_TIME);
             m_iAngerAtPlayer += iAnger;
         }
     }

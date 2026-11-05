@@ -7702,11 +7702,11 @@ void CCamera::CamControl()
                                 }
                                 else if (pDoor2)
                                 {
-                                    // 9709-9730 have no code in either binary, but something is here: an empty block
-                                    // lets the pre-inlining SimplifyCFG sink the z stores (armv7's frame then grows
-                                    // from 0x78 to 0xa0) and arm64's inlined GetPosition at 9732 loses its `this`
-                                    // unless this path reads the position. **Unconfirmed** in what form: a CVector
-                                    // local, a reference or one float give the same code and DWARF.
+                                    // FAKEMATCH: 9709-9730 have no code in either binary, but something is here: an
+                                    // empty block lets the pre-inlining SimplifyCFG sink the z stores (armv7's frame
+                                    // then grows from 0x78 to 0xa0) and arm64's inlined GetPosition at 9732 loses its
+                                    // `this` unless this path reads the position. **Unconfirmed** in what form: a
+                                    // CVector local, a reference or one float give the same code and DWARF.
                                     pDoor2->GetPosition();
                                     DoorWeAreUnder = 2;
                                 }

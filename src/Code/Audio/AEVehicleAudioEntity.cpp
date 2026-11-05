@@ -1862,19 +1862,22 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
 {
     CVehicle *pVehicle = vp.pVehicle;
     Int16 i;
-    float fFreq;
-    float fVol;
-    Bool8 bBackwards;
+    float fFreq = 1.0f;
+    float fVol = -100.0f;
+    Bool8 bBackwards = FALSE;
 
     // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
-    // evaluates ARM call arguments left to right (only the MS ABI reverses them), so an earlier read of the slot was
-    // reused for the argument. The pre-inline EarlyCSE does it: it keeps this load (its compare still uses it) as an
-    // available load, deletes the dead compare, then CSEs the argument's load onto it; the load takes the call's row.
-    // Works: any value computed from the slot and discarded (`!= -1`, `!x`, a `&&` range check). Doesn't: `(void)x;`
-    // (no load), an empty inline function's argument (the call clobbers at that point; once inlined the load is dead
-    // first), `?:` or an empty `if` (SimplifyCFG drops them before EarlyCSE). So probably an assertion macro that
-    // evaluates its condition in release builds; its spelling is unknown
-    (void)(m_DummySlot != -1);
+    // evaluates ARM call arguments left to right, so an earlier read of the slot was reused for the argument. An `if`
+    // whose body compiled to nothing is the likeliest statement: the first SimplifyCFG drops its branch but leaves the
+    // compare, the pre-inline EarlyCSE keeps the compare's load as available, gives it to the argument, then deletes
+    // the compare. That fits the empty lines above the call (`if`, braces, a commented-out or macro body) and leaves
+    // no row, since the load takes the call's. The test is a guess, the file's usual one: anything computed from the
+    // slot gives the same code (so does a discarded `(void)(m_DummySlot != -1);`, `__builtin_assume`, or an empty
+    // inline taking the slot as an int, not as an Int16). `if {} else {}`, `?:`, `(void)m_DummySlot;` and
+    // `if (...) EmptyInline();` don't
+    if (m_DummySlot == -1)
+    {
+    }
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;
 
@@ -5684,14 +5687,17 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
     float FreqShift, LeanAngle;
 
     // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
-    // evaluates ARM call arguments left to right (only the MS ABI reverses them), so an earlier read of the slot was
-    // reused for the argument. The pre-inline EarlyCSE does it: it keeps this load (its compare still uses it) as an
-    // available load, deletes the dead compare, then CSEs the argument's load onto it; the load takes the call's row.
-    // Works: any value computed from the slot and discarded (`!= -1`, `!x`, a `&&` range check). Doesn't: `(void)x;`
-    // (no load), an empty inline function's argument (the call clobbers at that point; once inlined the load is dead
-    // first), `?:` or an empty `if` (SimplifyCFG drops them before EarlyCSE). So probably an assertion macro that
-    // evaluates its condition in release builds; its spelling is unknown
-    (void)(m_DummySlot != -1);
+    // evaluates ARM call arguments left to right, so an earlier read of the slot was reused for the argument. An `if`
+    // whose body compiled to nothing is the likeliest statement: the first SimplifyCFG drops its branch but leaves the
+    // compare, the pre-inline EarlyCSE keeps the compare's load as available, gives it to the argument, then deletes
+    // the compare. That fits the empty lines above the call (`if`, braces, a commented-out or macro body) and leaves
+    // no row, since the load takes the call's. The test is a guess, the file's usual one: anything computed from the
+    // slot gives the same code (so does a discarded `(void)(m_DummySlot != -1);`, `__builtin_assume`, or an empty
+    // inline taking the slot as an int, not as an Int16). `if {} else {}`, `?:`, `(void)m_DummySlot;` and
+    // `if (...) EmptyInline();` don't
+    if (m_DummySlot == -1)
+    {
+    }
     if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;
 

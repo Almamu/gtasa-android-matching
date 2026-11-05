@@ -2014,20 +2014,20 @@ void CMentalState::Process(const CPed &ped)
 
     if (!ped.m_nPedFlags.bInVehicle)
     {
-        if (m_iLastHealth >= 50)
+        if (m_iLastHealth >= HEALTH_LOW)
         {
-            if (m_iHealth < 10)
+            if (m_iHealth < HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iHealth < 50)
+            else if (m_iHealth < HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastHealth >= 10 && m_iHealth < 10)
+        else if (m_iLastHealth >= HEALTH_REALLY_LOW && m_iHealth < HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2035,42 +2035,42 @@ void CMentalState::Process(const CPed &ped)
     }
     else
     {
-        if (m_iLastCarHealth >= 600)
+        if (m_iLastCarHealth >= CAR_HEALTH_LOW)
         {
-            if (m_iCarHealth < 300)
+            if (m_iCarHealth < CAR_HEALTH_REALLY_LOW)
             {
                 CEventHealthReallyLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
-            else if (m_iCarHealth < 600)
+            else if (m_iCarHealth < CAR_HEALTH_LOW)
             {
                 CEventHealthLow event;
                 ped.GetPedIntelligence()->AddEvent(event, false);
             }
         }
-        else if (m_iLastCarHealth >= 300 && m_iCarHealth < 300)
+        else if (m_iLastCarHealth >= CAR_HEALTH_REALLY_LOW && m_iCarHealth < CAR_HEALTH_REALLY_LOW)
         {
             CEventHealthReallyLow event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
 
-    if (m_iLastAngerAtPlayer <= 3)
+    if (m_iLastAngerAtPlayer <= ANGER_LOW)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
-        else if (m_iAngerAtPlayer >= 4)
+        else if (m_iAngerAtPlayer > ANGER_LOW)
         {
             CEventLowAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
         }
     }
-    else if (m_iLastAngerAtPlayer <= 6)
+    else if (m_iLastAngerAtPlayer <= ANGER_HIGH)
     {
-        if (m_iAngerAtPlayer >= 7)
+        if (m_iAngerAtPlayer > ANGER_HIGH)
         {
             CEventHighAngerAtPlayer event;
             ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2083,10 +2083,9 @@ void CMentalState::Process(const CPed &ped)
 }
 
 // ScanForCollisionEvents matches only with the FAKEMATCH in the player's fHitSpeed chain (cleanup #1126): without
-// it clang sinks the three DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block (ratio 0.966);
-// with -mllvm -simplifycfg-sink-common=false the function matches byte for byte. A compare and KillPedWithCar call
-// in each arm (tail-merged) gets 0.997, but the 3306 clamp then stays before the chain (the original's sits at the
-// one call) and the line table has one compare (3360).
+// it clang sinks the three DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block (ratio 0.966).
+// A compare and KillPedWithCar call in each arm (tail-merged) gets 0.997, but the 3306 clamp then stays before the
+// chain (the original's sits at the one call) and the line table has one compare (3360).
 const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
 const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
 
@@ -2149,17 +2148,15 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                         else
                         {
                             fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
-                            // FAKEMATCH (cleanup #1126): an llvm.assume as this arm's last instruction stops the
-                            // first SimplifyCFG after inlining from sinking the z term (the following InstCombine
-                            // makes the -1 arm end in an fsub, so nothing sinks later). It must not use fHitSpeed:
-                            // the arm64 build (lib/arm64-v8a) then SLP-vectorizes this arm, the original doesn't.
-                            // With this assume, or a lifetime.end put here in the IR, both builds match, so the
-                            // original's blocker didn't use the sum either. What it was (line 3353 is eight lines
-                            // after the second DotProduct, with no code between) is unknown. The decision is
-                            // SinkThenElseCodeToEnd/canSinkInstructions (SimplifyCFG.cpp): it sinks nothing when an
-                            // arm's last non-debug instruction differs from the others' (here the assume), when the
-                            // join has a second conditional predecessor, or when the sum has a second use.
-                            __builtin_assume(theta2 <= 0.0f);
+                            // FAKEMATCH (cleanup #1126): the mechanism fits, the statement is unknown. The original
+                            // likely had an unused inline float expression after a DotProduct: no code and no DWARF.
+                            // Once inlined, EarlyCSE erases only its last instruction (one forward walk), so the rest
+                            // is still at the arm's end for the next SimplifyCFG, where it stops the z term sinking
+                            // (docs/symptoms/dead-inline-call-stops-simplifycfg-sinking.md); InstCombine then drops
+                            // it. Any of the three arms works, and so does `if (x.MagnitudeSqr() > k) { }` or an
+                            // assignment to nForceStep as its body (its DWARF stays const 0), so this line is a
+                            // stand-in. Lines 3346-3350 and 3354-3358 are free, room for one such test per side arm.
+                            pVehicle->m_vecMoveSpeed.MagnitudeSqr();
                         }
 
                         if (fHitSpeed > 0.1f)

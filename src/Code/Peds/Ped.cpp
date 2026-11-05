@@ -1,6 +1,5 @@
 // Code/Peds/Ped.cpp (chunk #154), in the original's function order (definitions follow the original's DWARF lines,
-// and the order the functions are first referenced in matches its .text order). CPed::PositionAnyPedOutOfCollision
-// doesn't match (config/nonmatching.csv): see the comment above it.
+// and the order the functions are first referenced in matches its .text order).
 #include "Ped.h"
 #include "PedGroup.h"
 #include "PedIntelligence.h"
@@ -764,22 +763,29 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
 // `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best positions are uninitialised (the
 // original never sets vecBestPositionCar.z, and one zero register fills every spilled undefined component); the non-car
 // test (1403) and the car test (1413) are at five tabs with their bodies at six, under `if(pCar == NULL)`/`else`; the
-// tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Line 1381 reads vecOldPosition.y: no
-// GetPosition is inlined at 1381 in the DWARF and the load carries 1379:17.
+// tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. vecDiff is dead, on line 1392: arm64 keeps
+// that inlined operator-'s vector.h:114 loads of vecPosition (armv7's by-value copy reloads it, so its DWARF has no
+// trace). It's the only reader of vecOldPosition, which is why the y load carries 1379:17 although 1381:34 is the `-`
+// after `GetPosition().y`. The 999s are assignments, not initialisers: the DIEs list fBestDistance* before nSteps
+// (DBG_VALUEs for constants come out in reverse), and bFoundCar is set last (its location changes after
+// fBestDistanceCar's).
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
     CVector vecBestPosition, vecBestPositionCar;
-    int fBestDistance = 999, fBestDistanceCar = 999;
+    int fBestDistance, fBestDistanceCar;
     float fAmount = 0.5f, fDistance;
     bool bFound = false;
     bool bFoundCar = false;
     int nSteps = 15;
     CEntity *pCar = NULL;
 
+    fBestDistance = 999;
+    fBestDistanceCar = 999;
+
     vecOldPosition = GetPosition();
 
-    vecPosition.y = vecOldPosition.y - 3.5f;
+    vecPosition.y = GetPosition().y - 3.5f;
     vecPosition.z = GetPosition().z;
 
     for (int y = 0; y < nSteps; y++)
@@ -789,6 +795,8 @@ bool CPed::PositionAnyPedOutOfCollision()
         for (int x = 0; x < nSteps; x++)
         {
             CPedPlacement::FindZCoorForPed(&vecPosition);
+
+            vecDiff = vecPosition - vecOldPosition;
 
             if (!CWorld::TestSphereAgainstWorld(vecPosition, 0.6f, this, true, false, false, true, false, false))
             {
@@ -807,9 +815,9 @@ bool CPed::PositionAnyPedOutOfCollision()
                 {
                     if (fDistance < fBestDistanceCar)
                     {
-                        bFoundCar = true;
                         fBestDistanceCar = (int)fDistance;
                         vecBestPositionCar = vecPosition;
+                        bFoundCar = true;
                     }
                 }
             }
@@ -828,20 +836,7 @@ bool CPed::PositionAnyPedOutOfCollision()
         {
             CVector bBoxVMax = pCar->GetColModel().GetBoundBox().m_vecMax;
             vecBestPositionCar.z += bBoxVMax.z;
-            // FAKEMATCH (#1319): the original had at least two more quick-path slices in SROA's second (post-inlining) batch
-            // than ours, handed to mem2reg before vecBestPositionCar's: a CVector temporary bound to an inline's const
-            // reference survives the first SROA, and with it the header phis come out pos z/y/x, car z/y/x (IR surgery
-            // confirms that order is the whole difference; without it greedy swaps the 0 and 1 TestSphereAgainstWorld
-            // flags' registers and the car's undefined x/y spill stores). The copy's place is a guess: the same
-            // temporary in SetPosition(vecBestPosition), or a dead `vecDiff = CVector(...)`, gives the same object.
-            // Decision: SROA::runImpl pops the entry block's allocas from the back of its worklist and
-            // PromoteMem2Reg::QueuePhiNode inserts each phi at its block's front, so the header's phi order is the
-            // reverse of the promotion order, and each extra alloca reaching the post-inlining SROA shifts it (every
-            // CVector local does: CVector() is still a call before inlining). Undecidable from the binary: a dead
-            // `vecDiff = CVector(0.0f, 0.0f, 0.0f);` (before vecOldPosition's assignment, in the outer loop, before
-            // the += or before this call) or `vecDiff = vecPosition - GetPosition();` after fDistance's line give
-            // the same code on armv7 and arm64, the same line rows and a clean tools/dwcmp.py; the copy here too.
-            SetPosition(CVector(vecBestPositionCar));
+            SetPosition(vecBestPositionCar);
         }
         return true;
     }
