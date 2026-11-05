@@ -10,7 +10,9 @@
 # --c     compile as C (default: by extension, .c is C, everything else C++)
 # --c++   compile as C++ (libjpeg's .C files were compiled as C++)
 # --ir    compile LLVM IR (a .ll from -S -emit-llvm) with the same target and code generation flags; add
-#         -Xclang -disable-llvm-passes for code generation only (docs/decompiling.md#5-working-from-the-ir)
+#         -Xclang -disable-llvm-passes for code generation only (docs/decompiling.md#5-working-from-the-ir). For
+#         arm64 it runs LLVM's opt and llc, built from the compiler's own sources by tools/build-debug-clang.sh,
+#         which take -ffp-contract=fast for IR where clang can't (below)
 #
 # GTASA_CLANG=linux compiles with the Linux NDK's ndk-clang/ndk-clang++ instead: about twice as fast, no wine, and the
 # same code except where the host's unstable sorts decide it (a few functions; docs/toolchain.md#the-windows-host).
@@ -71,6 +73,76 @@ fi
 [[ $lib == 0 ]] && flags+=(-ffinite-math-only)
 
 mkdir -p "$(dirname "$out")"
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# arm64 IR: clang doesn't parse language options for -x ir (clang/lib/Frontend/CompilerInvocation.cpp: no
+# ParseLangArgs for IK_LLVM_IR), so -ffp-contract=fast's LangOptions::FPC_Fast never becomes the TargetMachine's
+# AllowFPOpFusion = FPOpFusion::Fast (clang/lib/CodeGen/BackendUtil.cpp, initTargetOptions): IR compiles get Strict.
+# AArch64 reads it in the machine combiner (fmul + fadd into fmadd/fmsub), DAGCombiner's fusions and, in the -O2
+# pipeline, SimplifyCFG's hoisting (AArch64TargetLowering::isProfitableToHoist). LLVM's opt and llc set it from
+# -fp-contract=fast, so they run the IR here: opt for the -O2 pipeline (unless -Xclang -disable-llvm-passes), llc for
+# code generation, with the target settings clang passes (`-###`). Both read bitcode (the IR is converted first, use
+# lists kept) so that their LLVMContext can discard value names as clang's does for a source file
+# (-discard-value-names: names that passes give new values change the -O2 result), and opt doesn't unique debug info
+# types by ODR name (clang doesn't). This gives the source build's object on every unit tried, and from the
+# frontend's IR its -O2 IR too (docs/decompiling.md#5-working-from-the-ir). GTASA_IR_CLANG=1 compiles with
+# clang -x ir as before (no fusion)
+if [[ $arch == arm64 && $lang == ir && ${GTASA_IR_CLANG:-0} != 1 ]]; then
+  bld=${GTASA_LLVM_BUILD:-$repo/build/clang-r15c-build}
+  for t in opt llc; do
+    [[ -x $bld/bin/$t ]] || { echo "tools/cc.sh: arm64 IR needs $bld/bin/$t: run tools/build-debug-clang.sh" \
+      "(GTASA_IR_CLANG=1 uses clang -x ir, which drops -ffp-contract=fast)" >&2; exit 2; }
+  done
+  # the original's host sorts, as tools/cc-debug.sh does (GTASA_CLANG=linux: glibc's, for ndk-clang's code)
+  case ${GTASA_CLANG:-windows} in
+    windows)
+      [[ -f $bld/msqsort.so ]] || { echo "tools/cc.sh: no $bld/msqsort.so: run tools/build-debug-clang.sh" >&2; exit 2; }
+      export LD_PRELOAD=$bld/msqsort.so${LD_PRELOAD:+:$LD_PRELOAD} ;;
+    linux) ;;
+    *) echo "tools/cc.sh: GTASA_CLANG is windows (the default) or linux" >&2; exit 2 ;;
+  esac
+  passes=1 s=0 ll=0 mllvm=()
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -Xclang)
+        [[ ${2:-} == -disable-llvm-passes ]] || { echo "tools/cc.sh: arm64 IR: -Xclang ${2:-} isn't supported" >&2; exit 2; }
+        passes=0; shift ;;
+      -mllvm) mllvm+=("$2"); shift ;;   # to opt and llc both, as clang's reach its whole pipeline
+      -S) s=1 ;;
+      -emit-llvm) ll=1 ;;
+      -c|-O2|-g|-w|-Wno-unused-command-line-argument) ;;
+      *) echo "tools/cc.sh: arm64 IR (opt and llc) takes only -Xclang -disable-llvm-passes, -mllvm, -S and" \
+           "-emit-llvm, not $1 (GTASA_IR_CLANG=1 runs clang -x ir)" >&2; exit 2 ;;
+    esac
+    shift
+  done
+  # clang's target settings (-target-cpu generic, -target-feature +neon, -mrelocation-model pic, -femulated-tls,
+  # -backend-option -aarch64-fix-cortex-a53-835769=1; -disable-llvm-verifier); the rest is in the IR's function
+  # attributes and module flags
+  target=(-mtriple=aarch64-none-linux-android -relocation-model=pic -fp-contract=fast -emulated-tls -disable-verify)
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/cc.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  "$bld/bin/opt" -disable-debug-info-type-map "$src" -o "$tmp/in.bc"
+  ir=$tmp/in.bc
+  if [[ $passes == 1 ]]; then
+    "$bld/bin/opt" -O2 "${target[@]}" -discard-value-names -disable-debug-info-type-map ${mllvm[@]+"${mllvm[@]}"} \
+      "$ir" -o "$tmp/opt.bc"
+    ir=$tmp/opt.bc
+  fi
+  if [[ $ll == 1 ]]; then   # the IR (after the -O2 pipeline unless disabled): text with -S, use lists kept
+    if [[ $s == 1 ]]; then
+      "$bld/bin/opt" -discard-value-names -disable-debug-info-type-map -S -preserve-ll-uselistorder "$ir" -o "$out"
+    else
+      cp "$ir" "$out"
+    fi
+  else
+    [[ $s == 1 ]] && filetype=asm || filetype=obj
+    "$bld/bin/llc" -O2 -filetype=$filetype "${target[@]}" -mcpu=generic -mattr=+neon -thread-model=posix \
+      -aarch64-fix-cortex-a53-835769=1 -discard-value-names ${mllvm[@]+"${mllvm[@]}"} "$ir" -o "$out"
+  fi
+  exit 0
+fi
+
 case ${GTASA_CLANG:-windows} in
   linux) exec "$compiler" "${flags[@]}" -c "$src" -o "$out" "$@" ;;
   windows) ;;
@@ -82,7 +154,6 @@ esac
 # thirdparty/ndk-r15c-windows (docs/third-party.md#vendored-copies) with its DLL and builtin headers, in the NDK's
 # layout, so it finds them itself (as its -resource-dir); the rest of the NDK (sysroot, libc++) is the Linux one's, the
 # same files, through wine's Z: drive. clang.exe compiles C++ too: the language comes from -x.
-repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 clang=$repo/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe
 [[ -f $clang ]] || { echo "tools/cc.sh: no $clang: it's committed; is the checkout complete?" >&2; exit 2; }
 command -v wine >/dev/null || { echo "tools/cc.sh: wine isn't on PATH: run it in the devenv shell" >&2; exit 2; }

@@ -2,7 +2,9 @@
 # Build an assertions-enabled clang from the exact sources of NDK r15c's compiler (docs/toolchain.md#the-compilers-
 # source), so `-mllvm -debug-only=<pass>` traces (regalloc, isel, jump-threading, machine-sink...) work:
 # tools/cc-debug.sh compiles with it. Its code matches clang.exe's on every unit (docs/toolchain.md#a-debug-build-of-
-# the-compiler).
+# the-compiler). It also builds LLVM's opt and llc from the same sources: tools/cc.sh --arch arm64 --ir compiles IR
+# with them (clang -x ir can't take -ffp-contract=fast; docs/decompiling.md#5-working-from-the-ir). Rerun it on an
+# existing build to add them (and the AArch64 target to a build made before it had one).
 #
 #   tools/build-debug-clang.sh [LLVM_CLONE CLANG_CLONE]
 #
@@ -67,7 +69,7 @@ cmake -G Ninja "$src/llvm" \
   -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_LIBEDIT=OFF \
   -DLLVM_ENABLE_OCAMLDOC=OFF -DLLVM_ENABLE_BINDINGS=OFF \
   -DPYTHON_EXECUTABLE="$(command -v python3)" >/dev/null
-ninja -j "${JOBS:-16}" clang
+ninja -j "${JOBS:-16}" clang opt llc
 # Android's config.h has CLANG_LIBDIR_SUFFIX "64": the driver looks for its builtin headers under lib64/
 ln -sfn lib lib64
 # an MSVC-CRT-style qsort for LLVM's array_pod_sort, as on the original's Windows host (docs/toolchain.md#the-windows-host)
