@@ -5,6 +5,13 @@
 #define rwFIXEDINTPART(f) ((f) >> 16)
 #define rwFIXEDTOREAL(f) ((RwReal)(f) * ((RwReal)(1.0 / 65536.0)))
 
+// ImageResampleGetSpan: nScale is assigned in each case (its arm64 location list has four ranges: nArea's register in
+// the single-pixel case, then the first and the last pixel's scales, then 1 / nArea), and nPos is initialised where
+// declared (line 92's column). arm64 still differs (552 bytes against 560): the loop header needs rpSpan's phi before
+// nPos's (an IR edit of the -O2 output that gives the original's bytes), and LoopRotate builds the header's phis in the
+// reverse of the old header's order, which has nPos's last (mem2reg's order). With nScale assigned once, an unused
+// local declared after nPos (a quick-path alloca for mem2reg) reverses that, but Reassociate then ranks nPos's phi one
+// lower and the tail's red fmadd swaps its operands; with nScale assigned four times the trick doesn't apply at all.
 static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixed _nEndX, RwFixed _nY,
                                  RwRGBAReal *_rrpCol)
 {
@@ -18,28 +25,30 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
     if (rwFIXEDINTPART(_nStartX) == rwFIXEDINTPART(_nEndX))
     {
         RwRGBARealFromRwRGBA(_rrpCol, rpSpan);
-        RwRGBARealScale(_rrpCol, _rrpCol, nArea);
+        nScale = nArea;
+        RwRGBARealScale(_rrpCol, _rrpCol, nScale);
     }
     else
     {
         RwRGBAReal rrAdd;
-        RwFixed nPos;
+        RwFixed nPos = (rwFIXEDINTPART(_nStartX) << 16) + 0x10000;
 
-        nPos = (rwFIXEDINTPART(_nStartX) << 16) + 0x10000;
         RwRGBARealFromRwRGBA(_rrpCol, rpSpan);
-        RwRGBARealScale(_rrpCol, _rrpCol, rwFIXEDTOREAL(nPos - _nStartX));
+        nScale = rwFIXEDTOREAL(nPos - _nStartX);
+        RwRGBARealScale(_rrpCol, _rrpCol, nScale);
 
         rpSpan++;
         RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
         while (rwFIXEDINTPART(nPos) != rwFIXEDINTPART(_nEndX))
         {
             RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
-            nPos += 0x10000;
             rpSpan++;
             RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
+            nPos += 0x10000;
         }
 
-        RwRGBARealScale(&rrAdd, &rrAdd, rwFIXEDTOREAL(_nEndX - nPos));
+        nScale = rwFIXEDTOREAL(_nEndX - nPos);
+        RwRGBARealScale(&rrAdd, &rrAdd, nScale);
         RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
     }
 

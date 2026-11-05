@@ -29,13 +29,15 @@
 // `j++`). The parameter checks are written `pipeline && pipeline->locked && ...` (perm-tested).
 // PipelineCalcNumUniqueClusters matched with its declarations on the DWARF's lines (newAddress and lastAddress on
 // one line, then numUniqueClusters, then i, j).
-// arm64 (26/28): RxPipelineInsertDebugNode and _NodeClone differ. RxPipelineInsertDebugNode: only the `after` index
-// test's `b.ls` / `b` against the original's `b.hi` / `b`. A branch weight favouring the rest of the function on that
-// IR branch gives the original's bytes (machine block placement puts the likelier target first), so something in the
-// source leaves that edge likelier or the block out of fallthrough at ISel; which spelling is unknown.
-// _NodeClone: the size sum's order and `node` kept in x19, not spilled. The original adds the 0x78 last and shifts
-// destnumcli in 32 bits (`lsl w9, w27, #4`, the name and cluster parts masked with a 32-bit ~7, the requirements part
-// with a 64-bit one); no order of the five terms gave both builds. _NodeCreate's outputs loop walks the pointer.
+// arm64 (27/28): RxPipelineInsertDebugNode differs, only in the `after` index test's `b.ls` / `b` against the original's
+// `b.hi` / `b`. A branch weight favouring the rest of the function on that IR branch gives the original's bytes;
+// machine block placement re-inserts that branch (both successors equal at ISel, 50/50), and moving the `after ==
+// NULL` block after the test in the IR doesn't change it. _NodeClone's size is two statements, each a parenthesised
+// sum over continuation lines (the columns: 497:53, 498:13/53 and 499:13, then 501:10/14/63 and 502:14), the first
+// rounding its parts as RwUInt32s (rxP2ALIGNSIZE: the 32-bit `lsl w9` and the 0x78 added last) and the second the
+// validity and outputs parts; the cluster block step reads result->io.numClustersOfInterest, so EarlyCSE doesn't
+// share the size's `destnumcli * 16` with it (the original recomputes `x27, lsl #4` there). _NodeCreate's outputs
+// loop walks the pointer.
 #include "p2define.h"
 #include "bapipe.h"
 #include "../../plcore/baerr.h"
@@ -286,10 +288,11 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
         destnumcli++;
     }
 
-    size = sizeof(RxNodeDefinition) + rxP2ALIGN(strlen(source->name) + 1) + destnumcli * sizeof(RxClusterRef) +
-           rxP2ALIGN(destnumcli * sizeof(RxClusterValidityReq));
+    size = (rxP2ALIGNSIZE(sizeof(RxNodeDefinition)) + rxP2ALIGNSIZE(strlen(source->name) + 1) +
+            rxP2ALIGNSIZE(destnumcli * sizeof(RxClusterRef)));
 
-    size += source->io.numOutputs * sizeof(RxOutputSpec);
+    size += (rxP2ALIGN(destnumcli * sizeof(RxClusterValidityReq)) +
+             rxP2ALIGN(source->io.numOutputs * sizeof(RxOutputSpec)));
 
     for (i = 0; i < source->io.numOutputs; i++)
     {
@@ -312,7 +315,7 @@ static RxNodeDefinition *_NodeClone(RxPipelineNode *node, RxClusterDefinition *c
 
         result->io.numClustersOfInterest = destnumcli;
         result->io.clustersOfInterest = (RxClusterRef *)block;
-        block += destnumcli * sizeof(RxClusterRef);
+        block += result->io.numClustersOfInterest * sizeof(RxClusterRef);
 
         for (i = 0; i < source->io.numClustersOfInterest; i++)
         {
