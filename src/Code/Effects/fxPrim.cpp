@@ -34,6 +34,7 @@ FxPrimBP_c::~FxPrimBP_c()
         RwTextureDestroy(m_texturePtr3);
         m_texturePtr3 = NULL;
     }
+    // original bug: m_texturePtr4 (the fourth animation frame, FxEmitterBP_c's) is never destroyed
 }
 
 void FxPrimBP_c::GetRWMatrix(RwMatrix *mat)
