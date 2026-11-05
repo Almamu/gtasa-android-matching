@@ -7,7 +7,7 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../RwStuff/VisibilityPlugins.h"
 
-CTagManager::TagDesc CTagManager::ms_tagDesc[150];
+CTagManager::TagDesc CTagManager::ms_tagDesc[MAX_NUM_TAGS];
 uint32 CTagManager::ms_numTags;
 uint32 CTagManager::ms_numTagged;
 
@@ -68,7 +68,7 @@ void CTagManager::SetAlpha(CEntity *pEntity, uint8 alpha)
 
     TagDesc *pTag = FindTagDesc(pEntity);
 
-    if (alpha > 228 && pTag->m_alpha <= 228)
+    if (alpha > TAG_SPRAYED_ALPHA && pTag->m_alpha <= TAG_SPRAYED_ALPHA)
         bJustSprayed = true;
 
     pTag->m_alpha = alpha;
@@ -105,10 +105,7 @@ uint8 CTagManager::GetAlpha(RpAtomic *pAtomic)
 void CTagManager::ResetAlpha(CEntity *pEntity)
 {
     if (pEntity->GetRwObject())
-    {
-        TagDesc *pTag = FindTagDesc(pEntity);
-        SetAlpha((RpAtomic *)pEntity->GetRwObject(), pTag->m_alpha);
-    }
+        SetAlpha((RpAtomic *)pEntity->GetRwObject(), FindTagDesc(pEntity)->m_alpha);
 }
 
 void CTagManager::SetAlphaInArea(CRect &area, uint8 alpha)
@@ -135,7 +132,7 @@ int CTagManager::GetPercentageTaggedInArea(CRect &area)
         if (area.IsInside(ms_tagDesc[i].m_pEntity->GetPosition()))
         {
             numTagsInside++;
-            if (ms_tagDesc[i].m_alpha > 228)
+            if (ms_tagDesc[i].m_alpha > TAG_SPRAYED_ALPHA)
                 numTaggedInside++;
         }
     }
@@ -153,7 +150,7 @@ void CTagManager::UpdateNumTagged()
     ms_numTagged = 0;
     for (int32 i = ms_numTags; i--;)
     {
-        if (ms_tagDesc[i].m_alpha > 228)
+        if (ms_tagDesc[i].m_alpha > TAG_SPRAYED_ALPHA)
             ms_numTagged++;
     }
 }
