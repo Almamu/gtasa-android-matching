@@ -173,6 +173,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         pObject = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         {
             int32 ModelIndex = ScriptParams[1];
+            // a negative model is an entry of the script's object names table (UsedObjectArray)
             if (ModelIndex < 0)
             {
                 int32 ArrayIndex = -ModelIndex;
@@ -427,6 +428,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
 
             CPad *pPad = CPad::GetPad(ScriptParams[0]);
 
+            // 0x20: the script's own lock (CPad::DisableControlsScript)
             UpdateCompareFlag(!(pPad->DisablePlayerControls & 0x20));
         }
         return 0;
@@ -496,7 +498,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
 
             float fPitch = *(float *)&ScriptParams[3];
 
-            TheCamera.m_VehicleTweaks[4].Set(nModelId, fLen, fHeight, fPitch);
+            TheCamera.m_VehicleTweaks[4].Set(nModelId, fLen, fHeight, fPitch);  // the last tweak slot is the script's
         }
         return 0;
     case COMMAND_RESET_VEHICLE_CAMERA_TWEAK:
@@ -706,7 +708,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
             float fHeading = *(float *)&ScriptParams[3];
 
             CTimer::Stop();
-            CRenderer::RequestObjectsInDirection(vec, fHeading * PI / 180.0f, 0x20);
+            CRenderer::RequestObjectsInDirection(vec, fHeading * PI / 180.0f, STRFLAG_LOADSCENE);
             CStreaming::LoadScene(vec);
             CTimer::Update();
         }
@@ -809,7 +811,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
     }
         return 0;
     case COMMAND_TASK_PLAY_ANIM_SECONDARY:
-        PlayAnimScriptCommand(2586);
+        PlayAnimScriptCommand(COMMAND_TASK_PLAY_ANIM_SECONDARY);
         return 0;
     case COMMAND_IS_CHAR_TOUCHING_CHAR:
         CollectParameters(2);
@@ -1426,6 +1428,8 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
 
         ReadTextLabelFromScript(TextLabel, 8);
 
+        // fills the mission skip menu: a first argument of 0 starts page n (the second argument, from 1), anything
+        // else adds the label to the current page
         static int currentMissionSlot;
         if (*(float *)&ScriptParams[0] == 0.0f)
         {
