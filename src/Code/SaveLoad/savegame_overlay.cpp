@@ -1035,8 +1035,8 @@ bool CPools::SaveVehiclePool()
     {
         pVehicle = GetVehiclePool().GetSlot(SlotNo);
         // 2: MISSION_VEHICLE
-        if (pVehicle && (pVehicle->GetVehicleCreatedBy() == 2 || (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) ||
-                         IsMissionSave))
+        if (pVehicle && (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE ||
+                         (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave))
         {
             PassengerFound = false;
             PassengerNumber = 0;
@@ -1058,8 +1058,8 @@ bool CPools::SaveVehiclePool()
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
         pVehicle = GetVehiclePool().GetSlot(SlotNo);
-        if (pVehicle && (pVehicle->GetVehicleCreatedBy() == 2 || (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) ||
-                         IsMissionSave))
+        if (pVehicle && (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE ||
+                         (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave))
         {
             PassengerFound = false;
             PassengerNumber = 0;
@@ -1083,7 +1083,7 @@ bool CPools::SaveVehiclePool()
                 {
                     CTrain::CTrainFlags trainflags = ((CTrain *)pVehicle)->m_nTrainFlags;
                     CGenericGameStorage::SaveDataToWorkBuffer(&trainflags, sizeof(trainflags));
-                    if (pVehicle->GetVehicleCreatedBy() == 2)
+                    if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
                         CGenericGameStorage::SaveDataToWorkBuffer(&CTrain::bDisableRandomTrains,
                                                                   sizeof(CTrain::bDisableRandomTrains));
                 }
@@ -1219,7 +1219,7 @@ bool CPools::LoadVehiclePool()
         {
             CTrain::CTrainFlags *trainflags = &((CTrain *)pNewVehicle)->m_nTrainFlags;
             CGenericGameStorage::LoadDataFromWorkBuffer(trainflags, sizeof(CTrain::CTrainFlags));
-            if (pNewVehicle->GetVehicleCreatedBy() == 2)
+            if (pNewVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
                 CGenericGameStorage::LoadDataFromWorkBuffer(&CTrain::bDisableRandomTrains,
                                                             sizeof(CTrain::bDisableRandomTrains));
         }
@@ -1263,7 +1263,7 @@ bool CPools::LoadVehiclePool()
             }
         }
 
-        if (pNewVehicle->GetVehicleCreatedBy() == 2)
+        if (pNewVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
         {
             int VehicleIndex = GetVehiclePool().GetIndex(pNewVehicle);
             CTheScripts::MissionCleanUp.AddEntityToList(VehicleIndex, CLEANUP_CAR);
@@ -1281,7 +1281,7 @@ bool CPools::LoadVehiclePool()
         if (FindPlayerVehicle(-1, false))
             // 9: Entity.h's (re3) names put STATUS_PLAYER_DISABLED there, but this is the player's remote vehicle;
             // the names of 8 and 9 look swapped (unconfirmed)
-            FindPlayerVehicle(-1, false)->SetStatus(9);
+            FindPlayerVehicle(-1, false)->SetStatus(STATUS_PLAYER_DISABLED);
     }
 
     int enttype;

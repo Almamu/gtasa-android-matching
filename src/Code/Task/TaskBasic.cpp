@@ -14,6 +14,7 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/carctrl.h"
 #include "../Core/General.h"
@@ -377,8 +378,8 @@ void CTaskComplexDieInCar::PreparePedVehicleForPedDeath(CVehicle *pVehicle) cons
     if (pVehicle->GetStatus() == STATUS_SIMPLE)
         CCarCtrl::SwitchVehicleToRealPhysics(pVehicle);
     pVehicle->AutoPilot.CruiseSpeed = 0;
-    pVehicle->AutoPilot.Mission = 0;  // MISSION_NONE
-    pVehicle->AutoPilot.TempAction = 6;  // TEMPACT_HANDBRAKESTRAIGHT (re3 name, unconfirmed)
+    pVehicle->AutoPilot.Mission = MISSION_NONE;
+    pVehicle->AutoPilot.TempAction = TEMPACT_HANDBRAKESTRAIGHT;
     pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
 }
 
@@ -534,7 +535,7 @@ bool CTaskSimpleDrownInCar::ProcessPed(CPed *pPed)
     if (pPed == FindPlayerPed(-1))
         CStats::IncrementStat(170, 1.0f);
     if (pPed == FindPlayerPed(-1))
-        pPed->m_pMyVehicle->SetStatus(9);  // STATUS_PLAYER_DISABLED (name unconfirmed)
+        pPed->m_pMyVehicle->SetStatus(STATUS_PLAYER_DISABLED);
     CEventDeath event(true);
     pPed->GetPedIntelligence()->AddEvent(event, false);
     return true;
@@ -583,7 +584,7 @@ void CTaskComplexDie::SayDeathSample(CPed *pPed) const
     case WEAPONTYPE_FALL:
         pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         if (CLocalisation::Blood())
-            pPed->m_PedAudioEntity.AddAudioEvent((tAudioEvent)119, 0.0f, 1.0f, pPed, 0, 0, 0);
+            pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPed, 0, 0, 0);
         break;
     default:
         pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_LOW, 0, 1.0f, false, false, false);
@@ -3180,7 +3181,7 @@ CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity, int32
     m_pIKChain = NULL;
     m_time = time;
     m_blendTime = blendTime;
-    m_effectorBoneTag = 5;  // BONETAG_HEAD
+    m_effectorBoneTag = BONETAG_HEAD;
     m_effectorVec = dir;
     m_pEntity = pEntity;
     m_offsetBoneTag = offsetBoneTag;
@@ -3221,7 +3222,7 @@ CTask *CTaskSimpleIKLookAt::Clone() const
 
 bool8 CTaskSimpleIKLookAt::CreateIKChain(CPed *pPed)
 {
-    m_pivotBoneTag = 4;  // BONETAG_NECK
+    m_pivotBoneTag = BONETAG_NECK;
     m_pIKChain = g_ikChainMan.AddIKChain("", 0, pPed, m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity,
                                          m_offsetBoneTag, m_offsetPos, m_speed, m_priority);
     if (m_pIKChain)
@@ -3287,9 +3288,9 @@ CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char *idString, int32 armId, CEntit
     m_pIKChain = NULL;
     m_blendTime = blendTime;
     if (m_armId == 0)
-        m_effectorBoneTag = 24;  // BONETAG_R_HAND
+        m_effectorBoneTag = BONETAG_R_HAND;
     else
-        m_effectorBoneTag = 34;  // BONETAG_L_HAND
+        m_effectorBoneTag = BONETAG_L_HAND;
     m_effectorVec = dir;
     m_pEntity = pEntity;
     m_offsetBoneTag = offsetBoneTag;
@@ -3696,7 +3697,7 @@ CTask *CTaskComplexUseGoggles::CreateNextSubTask(CPed *pPed)
     {
     case CTaskTypes::TASK_SIMPLE_GOGGLES_ON:
         pPed->PutOnGoggles();
-        pPed->m_PedWeaponAudioEntity.AddAudioEvent(145);
+        pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE);
         return NULL;
     case CTaskTypes::TASK_SIMPLE_GOGGLES_OFF:
         pPed->TakeOffGoggles();

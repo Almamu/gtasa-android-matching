@@ -460,7 +460,8 @@ bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle, 
             !(vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
         {
             if (CPedGroups::AreInSameGroup(vehicle.pPassengers[0], &ped) ||
-                vehicle.pPassengers[0]->m_nPedFlags.bDontDragMeOutCar || vehicle.GetVehicleCreatedBy() == 2)
+                vehicle.pPassengers[0]->m_nPedFlags.bDontDragMeOutCar ||
+                vehicle.GetVehicleCreatedBy() == MISSION_VEHICLE)
             {
                 if (IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_LF, pvecJackingDriverDoor))
                 {
@@ -946,7 +947,8 @@ bool CCarEnterExit::IsVehicleStealable(const CVehicle &vehicleToSteal, const CPe
         return false;
 
     if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.GetBaseVehicleType() == VEHICLE_TYPE_CAR) &&
-        (vehicle.GetVehicleCreatedBy() == 1 || vehicle.GetVehicleCreatedBy() == 3 || ped.m_pMyVehicle == &vehicle))
+        (vehicle.GetVehicleCreatedBy() == RANDOM_VEHICLE || vehicle.GetVehicleCreatedBy() == PARKED_VEHICLE ||
+         ped.m_pMyVehicle == &vehicle))
     {
         CUpsideDownCarCheck upsideDownCarChecker;
         if (!upsideDownCarChecker.IsCarUpsideDown(&vehicle) && vehicle.CanBeDriven() == true &&

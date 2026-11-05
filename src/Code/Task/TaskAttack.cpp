@@ -13,6 +13,7 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/localisation.h"
@@ -224,7 +225,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
     else
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(154);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_ACTIVE);
         if (pPed == FindPlayerPed(-1) && pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
             CHaptics::StartContinuousEffect(2, 116);
 
@@ -281,10 +282,10 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
             if (m_pAnim->GetCurrentTime() > currentCombo.aFireTime[m_nCurrentMove] &&
                 m_pAnim->GetCurrentTime() - m_pAnim->GetTimeStep() < currentCombo.aFireTime[m_nCurrentMove])
             {
-                pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0, currentCombo.aHitSound[m_nCurrentMove],
-                                                     0);
+                pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
+                                                     currentCombo.aHitSound[m_nCurrentMove], 0);
                 if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
-                    pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0,
+                    pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
                                                          currentCombo.aHitSound[m_nCurrentMove],
                                                          AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
 
@@ -800,7 +801,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     }
 
     if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-        pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+        pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
 
     if (nDirn == 0)
     {
@@ -880,7 +881,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
         CVector vecMoveSpeed(0.0f, 0.0f, 0.0f);
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
         // bone 24: the right hand
-        RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, 24)];
+        RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND)];
         CVector sparkDir(boneMat->at);
         float sparkSpeed = 5.0f;
         g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, 32, vecMoveSpeed, true, 0.3f, 1.0f);
@@ -918,7 +919,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
     if (pPed)
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
         tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
         pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitCar,
                                              nColSurfaceType, 0, 0);
@@ -965,7 +966,7 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
     }
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
         tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
         pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitObj,
                                              nColSurfaceType, 0, 0);
@@ -2597,7 +2598,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         {
             pPed->GetBonePosition(vecShotPos, BONETAG_L_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
-            pPed->GetTransformedBonePosition(vecBarrelPos, 34, false);
+            pPed->GetTransformedBonePosition(vecBarrelPos, BONETAG_L_HAND, false);
 
             if (pPed->m_ik.IsFlagSet(4))
             {
@@ -2611,7 +2612,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
         {
             pPed->GetBonePosition(vecShotPos, BONETAG_R_HAND, false);
             vecShotPos.z += vecBarrelPos.z + 0.15f;
-            pPed->GetTransformedBonePosition(vecBarrelPos, 24, false);
+            pPed->GetTransformedBonePosition(vecBarrelPos, BONETAG_R_HAND, false);
 
             if (pPed->m_ik.IsFlagSet(4))
             {

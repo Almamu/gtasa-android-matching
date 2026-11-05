@@ -1026,7 +1026,7 @@ void CEntryExit::ProcessStealableObjects(CPed *pPed)
         if (((CObject *)pHoldEntity)->m_nObjectFlags.bIsStealable)
         {
             if (((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
-                ((CObject *)pHoldEntity)->ObjectCreatedBy != 6)
+                ((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT)
             {
                 if (ms_spawnPoint->areacode == 0)
                 {
