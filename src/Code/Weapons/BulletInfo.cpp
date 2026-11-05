@@ -49,6 +49,7 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
 {
     int32 i = 0;
 
+    // original bug: tests the slot before the bound, so a full table reads gaBulletInfo[8]
     while (gaBulletInfo[i].m_bBulletActive && i < 8)
     {
         i++;
@@ -62,6 +63,7 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
     gaBulletInfo[i].m_nBulletDamage = CWeaponInfo::GetWeaponInfo(BulletType, WEAPONSKILL_STD)->GetWeaponDamage();
     gaBulletInfo[i].m_vecPosition = vecInitialPosition;
     gaBulletInfo[i].m_vecVelocity = vecInitialVelocity;
+    // a bullet lives for a second (a time in milliseconds, kept as a float)
     gaBulletInfo[i].m_fTimeExpires = (int32)(CTimer::GetTimeInMilliseconds() + 1000);
     gaBulletInfo[i].m_bBulletActive = true;
 
@@ -87,6 +89,7 @@ void CBulletInfo::Update()
         if (!pBullet->m_bBulletActive)
             continue;
 
+        // an expired bullet still travels this one last step
         if (CTimer::GetTimeInMilliseconds() > pBullet->m_fTimeExpires)
             pBullet->m_bBulletActive = false;
 
@@ -160,10 +163,12 @@ void CBulletInfo::Update()
             }
             else if (pHitEntity->GetIsTypeVehicle())
             {
+                // a ped doesn't damage the vehicle it's attached to (standing on it)
                 if (!(pBullet->m_pEntBulletOwner && pBullet->m_pEntBulletOwner->GetIsTypePed() &&
                       ((CPed *)pBullet->m_pEntBulletOwner)->m_pAttachToEntity == pHitEntity))
                 {
-                    if (colPoint.GetPieceTypeB() >= 13 && colPoint.GetPieceTypeB() <= 16)
+                    if (colPoint.GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
+                        colPoint.GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
                     {
                         ((CVehicle *)pHitEntity)->BurstTyre(colPoint.GetPieceTypeB(), true);
                         g_fx.AddTyreBurst(colPoint.GetPosition(), colPoint.GetNormal());

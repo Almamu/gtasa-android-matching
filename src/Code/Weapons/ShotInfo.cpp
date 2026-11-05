@@ -32,6 +32,7 @@ void CShotInfo::Initialise()
         gaShotInfo[i].m_fTimeExpires = 0.0f;
     }
 
+    // the spread table: 20 steps of 0.005 from -0.05
     float fRandValue = -0.05f;
     for (i = 0; i < 20; i++)
     {
@@ -51,6 +52,7 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
     int32 nRandTableIndex;
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, WEAPONSKILL_STD);
 
+    // original bug: tests the slot before the bound, so a full table reads gaShotInfo[100]
     i = 0;
     while (gaShotInfo[i].m_bShotActive && i < 100)
     {
@@ -138,7 +140,9 @@ void CShotInfo::Update()
 
             CEntity **ppNearbyPeds = ((CPed *)pShotInfo->m_pEntShotOwner)->GetPedIntelligence()->GetNearbyPeds();
 
-            nNumNearbyPeds = 16;
+            // original bug: reads the slot before counting down, so it reads one past the scanner's last entity
+            // (ppNearbyPeds[MAX_NUM_ENTITIES]) and never the first
+            nNumNearbyPeds = CEntityScanner::MAX_NUM_ENTITIES;
             while (nNumNearbyPeds > 0)
             {
                 pThisPed = (CPed *)ppNearbyPeds[nNumNearbyPeds];
@@ -152,6 +156,8 @@ void CShotInfo::Update()
                 if (!pThisPed->m_nPhysicalFlags.bNotDamagedByFlames && pThisPed->IsPedInControl() == true &&
                     vecPedPos.MagnitudeSqr() < fRadSqr)
                 {
+                    // a spray (paint or extinguisher) hits one ped once; anything else (flames) sets every ped in
+                    // reach on fire
                     if (pShotInfo->m_eShotType == WEAPONTYPE_SPRAYCAN ||
                         pShotInfo->m_eShotType == WEAPONTYPE_EXTINGUISHER)
                     {
@@ -210,14 +216,17 @@ void CShotInfo::Update()
 
 Bool8 CShotInfo::GetPositionOfPossibleFlame(UInt8 ShotIndex, CVector &vecFlamePosition)
 {
-    Bool8 bResult = false;
     vecFlamePosition = CVector(0.0f, 0.0f, 0.0f);
 
-    if (gaShotInfo[ShotIndex].m_bShotActive && gaShotInfo[ShotIndex].m_eShotType == WEAPONTYPE_FLAMETHROWER)
+    // two ifs (the line table: lines 337 and 339) and no result local (the DWARF has none)
+    if (gaShotInfo[ShotIndex].m_bShotActive)
     {
-        vecFlamePosition = gaShotInfo[ShotIndex].m_vecShotPosition;
-        bResult = true;
+        if (gaShotInfo[ShotIndex].m_eShotType == WEAPONTYPE_FLAMETHROWER)
+        {
+            vecFlamePosition = gaShotInfo[ShotIndex].m_vecShotPosition;
+            return true;
+        }
     }
 
-    return bResult;
+    return false;
 }

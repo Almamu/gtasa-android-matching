@@ -44,6 +44,21 @@ enum
     D_EFFECT_BREAKABLE_REMOVE = 202,
 };
 
+// CObjectInfo::m_nCollisionSpecial values: an anonymous enum in the DWARF (Object.h:57)
+enum
+{
+    OB_COL_DEFAULT,
+    OB_COL_LPOST,
+    OB_COL_SMALLBOX,
+    OB_COL_BIGBOX,
+    OB_COL_FENCE,
+    OB_COL_GRENADE,
+    OB_COL_SWINGDOOR,
+    OB_COL_LOCKDOOR,
+    OB_COL_HANGING,
+    OB_COL_POOLBALL,
+};
+
 // arm64 lays CObject's own members out with 4-byte alignment (its DWARF: m_pObjectInfo at 0x1c4, m_pFire at 0x1cc,
 // 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving
 // from it aren't packed (CHandObject::m_pTexture at 0x208).
