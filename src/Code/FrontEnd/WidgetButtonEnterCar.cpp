@@ -87,7 +87,7 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
             }
         }
 
-        if (nVehicleType == VEHICLE_TYPE_CAR && (hFlagsLocal & 0x20000))
+        if (nVehicleType == VEHICLE_TYPE_CAR && (hFlagsLocal & HF_HYDRAULICS_INSTALLED))
             SetTexture(m_Sprite, (char *)"hydraulicCar", true);
 
         if (CVector2D(vecVehicle) != CVector2D(0.0f, 0.0f))
