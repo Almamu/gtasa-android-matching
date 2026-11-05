@@ -53,12 +53,12 @@ unsigned int CBug::GetMessageSize()
 
 void CBug::SetOwner(const char *val)
 {
-    SetField(0, (void *)val, strlen(val));
+    SetField(BUG_ASSIGNED_TO, (void *)val, strlen(val));
 }
 
 void CBug::SetSeverity(const char *val)
 {
-    SetField(6, (void *)val, strlen(val));
+    SetField(BUG_SEVERITY, (void *)val, strlen(val));
 }
 
 void CBug::SetSummary(const char *val, ...)
@@ -70,12 +70,12 @@ void CBug::SetSummary(const char *val, ...)
     vsprintf(value, val, argptr);
     va_end(argptr);
 
-    SetField(9, value, strlen(value));
+    SetField(BUG_SHORT_DESC, value, strlen(value));
 }
 
 void CBug::SetProduct(const char *val)
 {
-    SetField(10, (void *)val, strlen(val));
+    SetField(BUG_PRODUCT, (void *)val, strlen(val));
 }
 
 void CBug::SetPlatform(unsigned int val)
@@ -83,7 +83,7 @@ void CBug::SetPlatform(unsigned int val)
     char value[2048];
 
     sprintf(value, "%d", val);
-    SetField(11, value, strlen(value));
+    SetField(BUG_REP_PLATFORM, value, strlen(value));
 }
 
 void CBug::SetVersion(unsigned int val)
@@ -91,7 +91,7 @@ void CBug::SetVersion(unsigned int val)
     char value[2048];
 
     sprintf(value, "%d", val);
-    SetField(12, value, strlen(value));
+    SetField(BUG_VERSION, value, strlen(value));
 }
 
 void CBug::SetComponent(unsigned int val)
@@ -99,7 +99,7 @@ void CBug::SetComponent(unsigned int val)
     char value[2048];
 
     sprintf(value, "%d", val);
-    SetField(14, value, strlen(value));
+    SetField(BUG_COMPONENT, value, strlen(value));
 }
 
 void CBug::BeginField(const char *name, const char *dtype)
@@ -123,7 +123,7 @@ void CBug::BeginField(const char *name, const char *dtype)
     offset += sizeof(type_len);
     memcpy(tmp + offset, dtype, type_len);
 
-    SetField(17, tmp, size);
+    SetField(BUG_CUSTOMFIELDS, tmp, size);
 
     delete[] tmp;
 }
@@ -223,7 +223,7 @@ void CBugstarInterface::CreateBug(float x, float y, float z, char *grid, char *o
     bug.EndCustomFieldData();
     bug.EndField();
 
-    SendMsg(0, bug.GetMessage(), bug.GetMessageSize());
+    SendMsg(MSG_BUG, bug.GetMessage(), bug.GetMessageSize());
 }
 
 void CBugstarInterface::Init()
