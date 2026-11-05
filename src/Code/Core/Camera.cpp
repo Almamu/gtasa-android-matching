@@ -1570,7 +1570,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     if (pPed->GetWeaponLockOnTarget())
     {
-        CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)175, NULL, 1);
+        CTouchInterface::IsTouched(CTouchInterface::WIDGET_LOOK, NULL, 1);
 
         {
             CPad *pPad = CPad::GetPad(0);
@@ -1667,7 +1667,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         if (Mode == MODE_AIMWEAPON_ATTACHED || Mode == MODE_AIMWEAPON_FROMCAR)
         {
             CVector2D vecTouch(0.0f, 0.0f);
-            if (CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)167, &vecTouch, 1))
+            if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
             {
                 fStickX = vecTouch.x * -0.075f;
                 fStickY = vecTouch.y * -0.075f;
@@ -4744,7 +4744,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
 
     if (CHID::GetInputType() == 0)
     {
-        if (CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)175, &vecTouch, 1))
+        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_LOOK, &vecTouch, 1))
         {
             fStickX = vecTouch.x * -0.5f;
             fStickY = vecTouch.y * -0.5f;
@@ -4753,18 +4753,18 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
     }
     else if (CHID::GetInputType() == 1)
     {
-        if (CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)167, &vecTouch, 1))
+        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
         {
-            if (CHID::IsPressed((HIDMapping)30, NULL) || CHID::IsPressed((HIDMapping)31, NULL))
+            if (CHID::IsPressed(HID_MAPPING_PED_MOVE_X, NULL) || CHID::IsPressed(HID_MAPPING_PED_MOVE_Y, NULL))
             {
                 fStickX = -vecTouch.x * (MobileSettings::Get((MobileSetting)25) / 100.0f + 0.3f);
                 fStickY = -vecTouch.y * (MobileSettings::Get((MobileSetting)26) / 100.0f + 0.3f);
             }
         }
 
-        if (CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)175, &vecTouch, 1))
+        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_LOOK, &vecTouch, 1))
         {
-            if (CHID::IsPressed((HIDMapping)28, NULL) || CHID::IsPressed((HIDMapping)29, NULL))
+            if (CHID::IsPressed(HID_MAPPING_LOOK_X, NULL) || CHID::IsPressed(HID_MAPPING_LOOK_Y, NULL))
             {
                 fStickX = -vecTouch.x * (MobileSettings::Get((MobileSetting)25) / 100.0f + 0.3f);
                 fStickY = -vecTouch.y * (MobileSettings::Get((MobileSetting)26) / 100.0f + 0.3f);
@@ -4778,7 +4778,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         fStickX = -vecMouseMovement.x;
         fStickY = -vecMouseMovement.y;
 
-        if (CTouchInterface::IsTouched((CTouchInterface::WidgetIDs)167, &vecTouch, 1))
+        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
         {
             fStickX = vecTouch.x * -0.075f;
             fStickY = vecTouch.y * -0.075f;

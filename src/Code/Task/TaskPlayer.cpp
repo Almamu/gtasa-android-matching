@@ -320,7 +320,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
                 pPlayerPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) != NULL;
             if (!TheCamera.Using1stPersonWeaponMode() && !bCarryingItem && !CRopes::IsPlayerControllingACrane() &&
                 pPad->MeleeAttackJustDown())
-                nAttackCombo = CHID::IsPressed((HIDMapping)36, NULL) ? 12 : 11;
+                nAttackCombo = CHID::IsPressed(HID_MAPPING_ENTER_AND_EXIT_TARGETING, NULL) ? 12 : 11;
 
             if (pPad->GetBlock())
                 nAttackCombo = 2;
@@ -515,7 +515,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
         }
     }
 
-    if (!pPlayerPed->GetWeaponLockOnTarget() && CHID::IsPressed((HIDMapping)36, NULL) == true)
+    if (!pPlayerPed->GetWeaponLockOnTarget() && CHID::IsPressed(HID_MAPPING_ENTER_AND_EXIT_TARGETING, NULL) == true)
         pPlayerPed->HandleMeleeTargeting();
 
     if ((!pPlayerPed->m_pFire ||
