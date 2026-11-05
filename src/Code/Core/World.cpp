@@ -3909,7 +3909,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
                             {
                                 CTaskSimpleStandStill *pTaskStandStill =
                                     new CTaskSimpleStandStill(0, true, false, 8.0f);
-                                CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTaskStandStill, false);
+                                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskStandStill, false);
                                 pPed->GetPedIntelligence()->AddEvent(event, false);
                             }
                         }

@@ -849,7 +849,7 @@ void CPedIntelligence::Save()
 {
     int saveTasks = 0;
     CTaskManager *taskMan = &m_taskManager;
-    for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+    for (int i = 0; i < TASK_PRIORITY_MAX; i++)
     {
         CTask *task = taskMan->GetTask(i);
         if (task)
@@ -861,7 +861,7 @@ void CPedIntelligence::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&saveTasks, sizeof(saveTasks));
     if (saveTasks)
     {
-        for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+        for (int i = 0; i < TASK_PRIORITY_MAX; i++)
         {
             CTask *task = taskMan->GetTask(i);
             if (task == NULL)
@@ -916,7 +916,7 @@ void CPedIntelligence::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&saveTasks, sizeof(saveTasks));
     if (saveTasks)
     {
-        for (int i = 0; i < TASK_PRIMARY_MAX; i++)
+        for (int i = 0; i < TASK_PRIORITY_MAX; i++)
         {
             if (UseDataFence)
                 ReadDataFence();
@@ -928,9 +928,9 @@ void CPedIntelligence::Load()
                 int IndexNo = CPools::GetPedRef(loadingPed);
                 if (task)
                 {
-                    if (i == TASK_PRIMARY_PRIMARY)
+                    if (i == TASK_PRIORITY_PRIMARY)
                         AddTaskPrimary(task, false);
-                    else if (i == TASK_PRIMARY_DEFAULT)
+                    else if (i == TASK_PRIORITY_DEFAULT)
                         AddTaskDefault(task, false);
                 }
             }

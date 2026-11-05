@@ -2805,7 +2805,7 @@ Bool8 CPed::CanBeDeleted()
         return true;
     case MISSION_CHAR:
         return false;
-    case UNKNOWN_CHAR:
+    case REPLAY_CHAR:
         return false;
     default:
         return true;
@@ -2820,7 +2820,7 @@ Bool8 CPed::CanBeDeletedEvenInVehicle()
         return true;
     case MISSION_CHAR:
         return false;
-    case UNKNOWN_CHAR:
+    case REPLAY_CHAR:
         return false;
     default:
         return true;

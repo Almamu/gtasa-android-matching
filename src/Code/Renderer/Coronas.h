@@ -90,6 +90,11 @@ public:
     };
     enum
     {
+        CORREFL_NONE,
+        CORREFL_SIMPLE,
+    };
+    enum
+    {
         TRAIL_OFF,
         TRAIL_ON,
     };

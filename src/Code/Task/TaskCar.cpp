@@ -2850,7 +2850,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             m_pTargetVehicle->CanPedLeanOut(pPed) == true)
         {
             CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, false);
-            CEventScriptCommand eventScriptCommand(TASK_PRIMARY_PRIMARY, pTask, false);
+            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
 
@@ -2923,7 +2923,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
         {
             bool bRhsSeat = m_pTargetVehicle->pPassengers[1] != pPed;
             CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, bRhsSeat);
-            CEventScriptCommand eventScriptCommand(TASK_PRIMARY_PRIMARY, pTask, false);
+            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
     }
@@ -2965,7 +2965,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
                 CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                 pSeq->AddTask(new CTaskComplexLeaveCar(m_pTargetVehicle, 0, 0, true, false));
                 pSeq->AddTask(new CTaskComplexCarDriveWander(m_pTargetVehicle, 0, 10.0f));
-                CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pSeq, false);
+                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
             }
         }

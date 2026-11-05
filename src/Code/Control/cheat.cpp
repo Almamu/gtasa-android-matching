@@ -1372,7 +1372,7 @@ void CCheat::JetpackCheat()
     if (!FindPlayerPed(-1)->GetPedIntelligence()->GetTaskJetPack())
     {
         CTask *pTask = new CTaskSimpleJetPack(NULL, 10.0f, 0, NULL);
-        CEventScriptCommand cEvent(TASK_PRIMARY_PRIMARY, pTask, false);
+        CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
         FindPlayerPed(-1)->GetPedIntelligence()->AddEvent(cEvent, false);
     }
 }

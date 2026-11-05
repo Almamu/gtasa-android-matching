@@ -13,7 +13,7 @@ CCivilianPed::~CCivilianPed()
 
 void CCivilianPed::ProcessControl()
 {
-    if (CharCreatedBy == UNKNOWN_CHAR)
+    if (CharCreatedBy == REPLAY_CHAR)
         return;
     CPed::ProcessControl();
     if (GetWasPostponed())

@@ -277,11 +277,14 @@ public:
     unsigned int bTestForShotInVehicle : 1;
 };
 
-// CharCreatedBy values: not in the DWARF (defines?); MISSION_CHAR from the code (CEventGunShot::AffectsPed), the
-// others from re3, unconfirmed
-#define RANDOM_CHAR 1
-#define MISSION_CHAR 2
-#define UNKNOWN_CHAR 3
+// CharCreatedBy values: the DWARF's anonymous enum of Ped.h (line 369)
+enum
+{
+    UNUSED_CHAR,
+    RANDOM_CHAR,
+    MISSION_CHAR,
+    REPLAY_CHAR,
+};
 
 class CPed : public CPhysical
 {

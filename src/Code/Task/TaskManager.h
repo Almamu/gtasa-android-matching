@@ -6,15 +6,15 @@ class CEvent;
 class CPed;
 class CTask;
 
-// Task slots. Not in the DWARF (only the values are, in the inlined copies); the names are guessed.
+// the primary task slots: the DWARF's anonymous enum of TaskManager.h (line 33)
 enum
 {
-    TASK_PRIMARY_PHYSICAL_RESPONSE = 0,
-    TASK_PRIMARY_EVENT_RESPONSE_TEMP,
-    TASK_PRIMARY_EVENT_RESPONSE_NONTEMP,
-    TASK_PRIMARY_PRIMARY,
-    TASK_PRIMARY_DEFAULT,
-    TASK_PRIMARY_MAX
+    TASK_PRIORITY_PHYSICAL_RESPONSE = 0,
+    TASK_PRIORITY_EVENT_RESPONSE_TEMP,
+    TASK_PRIORITY_EVENT_RESPONSE_NONTEMP,
+    TASK_PRIORITY_PRIMARY,
+    TASK_PRIORITY_DEFAULT,
+    TASK_PRIORITY_MAX
 };
 
 enum
@@ -30,7 +30,7 @@ enum
 
 class CTaskManager
 {
-    CTask *m_tasks[TASK_PRIMARY_MAX];
+    CTask *m_tasks[TASK_PRIORITY_MAX];
     CTask *m_tasksSecondary[TASK_SECONDARY_MAX];
     CPed *m_pPed;
 public:

@@ -1604,7 +1604,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
                 break;
             }
             CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, NULL);
-            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTask, false);
+            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
             CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
             const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
             CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(pPed, 1569, (CEventScriptCommand *)pEvent);
@@ -1706,7 +1706,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         {
             if (!pPed->IsPlayer())
             {
-                CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, true), false);
+                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, true), false);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
             }
             CPedGroups::ms_groups[iGroupID].GetGroupMembership()->SetLeader(pPed);
@@ -1722,7 +1722,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(iPedID);
         if (iGroupID >= 0 && iGroupID < 8)
         {
-            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, false), false);
+            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, false), false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
             if (CPedGroups::ms_groups[iGroupID].GetGroupMembership()->CountMembersExcludingLeader() >= 7 &&
                 CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader() &&
