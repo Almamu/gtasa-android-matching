@@ -71,7 +71,7 @@ void CClouds::Init()
     gpCloudTex[0] = RwTextureRead("cloud1", NULL);
     gpCloudTex[1] = RwTextureRead("cloudmasked", NULL);
     gpMoonMask = RwTextureRead("lunar", "lunarm");
-    ms_vc.pTexture[0] = RwTextureRead("cloudhigh", "cloudhighm");
+    ms_vc.pTexture[V_CLOUD_TEXTURE_1] = RwTextureRead("cloudhigh", "cloudhighm");
     CTxdStore::PopCurrentTxd();
     CloudRotation = 0.0f;
     VolumetricCloudsInit();
@@ -84,8 +84,8 @@ void CClouds::Shutdown()
     gpCloudTex[0] = NULL;
     RwTextureDestroy(gpCloudTex[1]);
     gpCloudTex[1] = NULL;
-    RwTextureDestroy(ms_vc.pTexture[0]);
-    ms_vc.pTexture[0] = NULL;
+    RwTextureDestroy(ms_vc.pTexture[V_CLOUD_TEXTURE_1]);
+    ms_vc.pTexture[V_CLOUD_TEXTURE_1] = NULL;
 }
 
 void CClouds::Update()
@@ -166,7 +166,8 @@ void CClouds::Render()
                 RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
                 RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[2]));
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                                 RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_MOON]));
 
                 CSprite::RenderOneXLUSprite(
                     ScreenCoors.x, ScreenCoors.y, CDraw::GetFarClipZ(), (4.0f + CCoronas::MoonSize * 2.0f) * ScaleX,
@@ -193,8 +194,10 @@ void CClouds::Render()
         {
             StarsBrightNess *= (1.0f - MAX(CWeather::CloudCoverage, CWeather::Foggyness));
 
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[0]));
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                             RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR]));
 
+            // eleven stars from nine positions: the last two mirror the first two to the other side
             for (Int32 Stars = 0; Stars < 11; Stars++)
             {
                 CVector Coors(100.0f, 0.0f, 10.0f);
@@ -266,7 +269,8 @@ void CClouds::Render()
 
     if (CWeather::Rainbow != 0.0f)
     {
-        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[0]));
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                         RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR]));
 
         for (Int32 Bit = 0; Bit < 6; Bit++)
         {
@@ -291,6 +295,7 @@ void CClouds::Render()
     if (CClock::GetGameClockHours() < 5 && IsExtraSunny(CWeather::OldWeatherType) &&
         IsExtraSunny(CWeather::NewWeatherType))
     {
+        // a shooting star for 800 ms of every 8.192 s, its path picked by which period it is
         Int32 StarTime = CTimer::GetTimeInMilliseconds() & 8191;
         Int32 StarType = (CTimer::GetTimeInMilliseconds() >> 13) & 63;
 
@@ -805,7 +810,7 @@ void CClouds::VolumetricCloudsInit()
     ms_vc.modelV[n] = 1.0f;
     n++;
 
-    for (Int32 i = 0; i < 180; i++)
+    for (Int32 i = 0; i < NUM_VOLUMETRIC_CLOUDS; i++)
     {
         ms_vc.bUsed[i] = false;
         ms_vc.bJustCreated[i] = false;
@@ -826,8 +831,8 @@ void CClouds::VolumetricClouds_Delete(Int32 id)
 {
     if (id < 0)
         id = 0;
-    if (id > 179)
-        id = 179;
+    if (id > NUM_VOLUMETRIC_CLOUDS - 1)
+        id = NUM_VOLUMETRIC_CLOUDS - 1;
 
     ms_vc.bUsed[id] = false;
     ms_vc.bJustCreated[id] = false;
@@ -882,7 +887,7 @@ Int32 CClouds::VolumetricClouds_Create(CVector *pPos)
 
         CVector posMain = TheCamera.GetPosition();
 
-        for (Int32 i = 0; i < 180; i++)
+        for (Int32 i = 0; i < NUM_VOLUMETRIC_CLOUDS; i++)
         {
             ms_vc.bUsed[i] = true;
             ms_vc.bJustCreated[i] = true;
@@ -925,11 +930,11 @@ void CClouds::VolumetricCloudsRender()
     if (fxq == FX_QUALITY_LOW)
         m_fVolumetricCloudDensity = 0.5f;
 
-    m_VolumetricCloudsUsedNum = m_fVolumetricCloudDensity * 180.0f;
+    m_VolumetricCloudsUsedNum = m_fVolumetricCloudDensity * NUM_VOLUMETRIC_CLOUDS;
     if (m_VolumetricCloudsUsedNum <= 0)
         return;
-    if (m_VolumetricCloudsUsedNum > 180)
-        m_VolumetricCloudsUsedNum = 180;
+    if (m_VolumetricCloudsUsedNum > NUM_VOLUMETRIC_CLOUDS)
+        m_VolumetricCloudsUsedNum = NUM_VOLUMETRIC_CLOUDS;
 
     m_fVolumetricCloudMaxDistance = VolumetricCloudsGetMaxDistance();
 
@@ -966,7 +971,7 @@ void CClouds::VolumetricCloudsRender()
 
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
 
-    RwTexture *pTexture = ms_vc.pTexture[0];
+    RwTexture *pTexture = ms_vc.pTexture[V_CLOUD_TEXTURE_1];
     RwRaster *pRaster = RwTextureGetRaster(pTexture);
 
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRaster);
@@ -1113,7 +1118,7 @@ void CClouds::VolumetricCloudsRender()
 
             CRGBA color[3] = {CRGBA(r, g, b, alpha[0]), CRGBA(r, g, b, alpha[1]), CRGBA(r, g, b, alpha[2])};
 
-            for (Int32 i = 0; i < 18; i++)
+            for (Int32 i = 0; i < NUM_VOLUMETRIC_CLOUD_VERTICES; i++)
             {
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], x + sx * ms_vc.modelX[i], y + sy * ms_vc.modelY[i],
                                    z + sz * ms_vc.modelZ[i]);
@@ -1175,7 +1180,7 @@ void CClouds::MovingFogInit()
     ms_mf.quadVT[4] = 2;
     ms_mf.quadVT[5] = 3;
 
-    for (Int32 i = 0; i < 50; i++)
+    for (Int32 i = 0; i < NUM_MOVING_FOG; i++)
         ms_mf.bUsed[i] = false;
 
     ms_mf.windVector.x = 0.06f;
@@ -1195,7 +1200,7 @@ CVector CClouds::MovingFog_GetWind()
 
 Int32 CClouds::MovingFog_GetFirstFreeSlot()
 {
-    for (Int32 i = 0; i < 50; i++)
+    for (Int32 i = 0; i < NUM_MOVING_FOG; i++)
     {
         if (!ms_mf.bUsed[i])
             return i;
@@ -1207,8 +1212,8 @@ void CClouds::MovingFog_Delete(Int32 id)
 {
     if (id < 0)
         id = 0;
-    if (id > 49)
-        id = 49;
+    if (id > NUM_MOVING_FOG - 1)
+        id = NUM_MOVING_FOG - 1;
 
     ms_mf.bUsed[id] = false;
 }
@@ -1246,7 +1251,7 @@ void CClouds::MovingFog_Update()
 
     CVector wind = MovingFog_GetWind();
 
-    int numFog = 50;
+    int numFog = NUM_MOVING_FOG;
     if (MobileSettings::Get(MS_Visuals) == 0)
         numFog = 25;
     if (MobileSettings::Get(MS_Visuals) == 1)
@@ -1348,7 +1353,7 @@ void CClouds::MovingFogRender()
     if (b > 255)
         b = 255;
 
-    for (Int32 c = 0; c < 50; c++)
+    for (Int32 c = 0; c < NUM_MOVING_FOG; c++)
     {
         if (ms_mf.bUsed[c])
         {
@@ -1374,7 +1379,7 @@ void CClouds::MovingFogRender()
 
             const Int32 a = ms_mf.fAlpha[c] * MovingFog_GetFXIntensity() * fgMovingFogAlphaFader;
 
-            for (Int32 i = 0; i < 6; i++)
+            for (Int32 i = 0; i < NUM_MOVING_FOG_VERTICES; i++)
             {
                 RwReal vx, vy, vz;
 

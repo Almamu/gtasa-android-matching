@@ -11,6 +11,19 @@
 extern RwTexture *gpCloudTex[2];
 extern RwTexture *gpMoonMask;
 
+// The DWARF's (anonymous, in the original's clouds.h at line 68)
+enum
+{
+    V_CLOUD_TEXTURE_1,
+    V_CLOUD_TEXTURES_TOTAL
+};
+
+// Names ours, not the original's (unconfirmed)
+#define NUM_VOLUMETRIC_CLOUDS 180
+#define NUM_VOLUMETRIC_CLOUD_VERTICES 18  // three crossed quads, two triangles (six vertices) each
+#define NUM_MOVING_FOG 50
+#define NUM_MOVING_FOG_VERTICES 6  // a quad, two triangles
+
 class CClouds
 {
 public:
@@ -38,18 +51,18 @@ public:
     static float m_fVolumetricCloudWindMoveFactor;
     struct volumeClouds
     {
-        bool bUsed[180];
-        bool bJustCreated[180];
-        CVector pos[180];
-        CVector size[180];
-        Int32 alpha[180];
-        RwTexture *pTexture[1];
+        bool bUsed[NUM_VOLUMETRIC_CLOUDS];
+        bool bJustCreated[NUM_VOLUMETRIC_CLOUDS];
+        CVector pos[NUM_VOLUMETRIC_CLOUDS];
+        CVector size[NUM_VOLUMETRIC_CLOUDS];
+        Int32 alpha[NUM_VOLUMETRIC_CLOUDS];
+        RwTexture *pTexture[V_CLOUD_TEXTURES_TOTAL];
         CVector quadNormal[3];
-        RwReal modelX[18];
-        RwReal modelY[18];
-        RwReal modelZ[18];
-        RwReal modelU[18];
-        RwReal modelV[18];
+        RwReal modelX[NUM_VOLUMETRIC_CLOUD_VERTICES];
+        RwReal modelY[NUM_VOLUMETRIC_CLOUD_VERTICES];
+        RwReal modelZ[NUM_VOLUMETRIC_CLOUD_VERTICES];
+        RwReal modelU[NUM_VOLUMETRIC_CLOUD_VERTICES];
+        RwReal modelV[NUM_VOLUMETRIC_CLOUD_VERTICES];
     };
     static CClouds::volumeClouds ms_vc;
     static void VolumetricCloudsInit();
@@ -60,16 +73,16 @@ public:
     static void VolumetricCloudsRender();
     struct movingFog
     {
-        bool bUsed[50];
-        CVector pos[50];
-        RwReal fSize[50];
-        float fAlpha[50];
-        float fAlphaMax[50];
+        bool bUsed[NUM_MOVING_FOG];
+        CVector pos[NUM_MOVING_FOG];
+        RwReal fSize[NUM_MOVING_FOG];
+        float fAlpha[NUM_MOVING_FOG];
+        float fAlphaMax[NUM_MOVING_FOG];
         CVector windVector;
-        float fSpeedFactor[50];
-        RwReal modelU[6];
-        RwReal modelV[6];
-        Int32 quadVT[6];
+        float fSpeedFactor[NUM_MOVING_FOG];
+        RwReal modelU[NUM_MOVING_FOG_VERTICES];
+        RwReal modelV[NUM_MOVING_FOG_VERTICES];
+        Int32 quadVT[NUM_MOVING_FOG_VERTICES];
     };
     static CClouds::movingFog ms_mf;
     static void MovingFogInit();
