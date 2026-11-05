@@ -127,6 +127,9 @@ void CLoadingScreen::RenderSplash()
     CRGBA ScreenColorBlack(0, 0, 0, 255);
     CSprite2d::DrawRect(ScreenRect, ScreenColorBlack);
 
+    // The loading screens are 4:3. On a screen from 4:3 to 17:9 the picture fills the width and is cropped
+    // vertically, each screen at its own height (cropPercent: 0 keeps its top edge, 1 its bottom, 0.5 its middle);
+    // on any other screen (and for the title splash) it's drawn whole, centred, at the screen's height.
     if (m_currDisplayedSplash && (float)RsGlobal.screenWidth / RsGlobal.screenHeight >= 4.0f / 3.0f &&
         (float)RsGlobal.screenWidth / RsGlobal.screenHeight <= 17.0f / 9.0f)
     {
@@ -318,6 +321,7 @@ void CLoadingScreen::LoadSplashes(bool8 use_splash_id, uint8 id)
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(txdId, nullptr);
 
+    // a random order of the seven loading screens (the first stays first); only splashOrder[1] is used
     for (i = 0; i < 7; i++)
         choices[i] = i;
     sizeOfChoicesArray = 7;
@@ -340,6 +344,7 @@ void CLoadingScreen::LoadSplashes(bool8 use_splash_id, uint8 id)
 
     splashOrder[6] = choices[0];
 
+    // the PC's logo splashes: the name is chosen but no texture is set from it
     if (use_splash_id)
     {
         if (id == 1)
@@ -349,6 +354,7 @@ void CLoadingScreen::LoadSplashes(bool8 use_splash_id, uint8 id)
     }
     else
     {
+        // splash 0 is the title screen's (empty here), splash 1 the loading screen
         m_aSplashes[0].SetTexture(nullptr);
 
         sprintf(texName, "mobilesc%d", splashOrder[1]);

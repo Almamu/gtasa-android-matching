@@ -393,9 +393,9 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     else
         CFont::PrintString(fX, fY, TheText.Get(gString));
 
-    // stat 336 is shown from the player's group (its members but the leader) rather than from the stats
+    // the gang member count is shown from the player's group (its members but the leader) rather than from the stats
     float fStatValue;
-    if (m_messages[0].m_nStatID == 336)
+    if (m_messages[0].m_nStatID == GANG_MEMBER_COUNT)
         fStatValue = CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup]
                          .GetGroupMembership()
                          ->CountMembersExcludingLeader();
