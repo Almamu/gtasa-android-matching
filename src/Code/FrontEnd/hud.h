@@ -21,6 +21,18 @@ typedef enum
     DS_WEAPON,
 } DRAW_FADE_STATE;
 
+// CHud::Sprites' indices, from the DWARF: an anonymous enum in the original's hud.h (line 53)
+enum
+{
+    HUD_FIST,
+    HUD_STANDARD_CROSSHAIR,
+    HUD_ROCKET_CROSSHAIR,
+    HUD_RADAR_DISC,
+    HUD_AVIATION_RADAR,
+    HUD_SKIP_TRIP,
+    HUD_END,
+};
+
 class CHud
 {
 public:
@@ -72,7 +84,7 @@ public:
     static Int32 m_WeaponState;
     static Int32 m_ClockState;
     static UInt32 m_LastBreathTime;
-    static CSprite2d Sprites[6];
+    static CSprite2d Sprites[HUD_END];
     static bool8 bScriptDontDisplayRadar;
     static bool8 bScriptForceDisplayWithCounters;
     static bool8 bScriptDontDisplayVehicleName;

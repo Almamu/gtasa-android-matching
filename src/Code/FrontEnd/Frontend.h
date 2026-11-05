@@ -43,6 +43,15 @@ enum
     REDEFINE_CAR,
 };
 
+// m_PrefsAudioOutputMode's values, from the DWARF (Frontend.h:80)
+enum eAudioOutputModes
+{
+    AE_OUTPUT_MODE_MONO,
+    AE_OUTPUT_MODE_STEREO,
+    AE_OUTPUT_MODE_PRO_LOGIC_II,
+    AE_NUM_OUTPUT_MODES,
+};
+
 // DisplayWarningScreenForUnboundControls
 enum
 {
@@ -185,7 +194,8 @@ public:
     bool m_PrefsAutoMediaScan;
     RwInt32 m_PrefsAntiAliasing;
     RwInt32 m_PrefsAntiAliasingDisp;
-    Int8 m_ControlMethod;
+    Int8
+        m_ControlMethod;  // 0 mouse and keyboard, 1 joypad (FEJ_TIT), 2 the default (shown as the mouse); no names in the DWARF
     RwInt32 m_PrefsResolution;
     RwInt32 m_PrefsResolutionDisp;
     int32 m_PrefsSubSystem;
