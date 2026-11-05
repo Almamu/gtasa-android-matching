@@ -300,10 +300,10 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
             if (CWeather::TrafficLightsBrightness > 0.5f)
             {
                 float lightMult = 0.4f / 255.0f;
-                CPointLights::AddLight(0, CentralCoors, CVector(0.0f, 0.0f, 0.0f), 14.0f,
+                CPointLights::AddLight(PLTYPE_POINTLIGHT, CentralCoors, CVector(0.0f, 0.0f, 0.0f), 14.0f,
                                        lightMult * MAX(aTrafficLightColoursR[LightState], 50),
                                        lightMult * MAX(aTrafficLightColoursG[LightState], 50),
-                                       lightMult * MAX(50, aTrafficLightColoursB[LightState]), 1, true, NULL);
+                                       lightMult * MAX(50, aTrafficLightColoursB[LightState]), FOGEFF_ON, true, NULL);
             }
 
             if (CWeather::TrafficLightsBrightness > 0.05f)
