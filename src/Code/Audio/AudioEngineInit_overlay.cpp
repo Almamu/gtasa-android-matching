@@ -20,6 +20,8 @@
 #include "AEScriptAudioEntity.h"
 #include "AECollisionAudioEntity.h"
 #include "PC/ModelToVoice.h"
+#include "PC/SoundBanks.h"
+#include "PC/SoundBankSlots.h"
 #include "../Core/fileMgr.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
@@ -305,8 +307,8 @@ void CAEAudioUtility::StaticInitialise()
 
 void CAEPedAudioEntity::StaticInitialise()
 {
-    AEAudioHardware.LoadSoundBank(0, 41);
-    AEAudioHardware.LoadSoundBank(128, 32);
+    AEAudioHardware.LoadSoundBank(SND_BANK_FEET_GENERIC, SND_BANK_SLOT_FOOTSTEPS_GENERIC);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_SWIMMING, SND_BANK_SLOT_SWIMMING);
 }
 
 void CAEPedSpeechAudioEntity::StaticInitialise()
@@ -362,9 +364,9 @@ void CAEVehicleAudioEntity::StaticInitialise()
         s_DummyEngineSlots[i].NumberOfUsers = 0;
     }
 
-    AEAudioHardware.LoadSoundBank(138, 19);
-    AEAudioHardware.LoadSoundBank(13, 18);
-    AEAudioHardware.LoadSoundBank(74, 17);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_VEHICLE_GEN, SND_BANK_SLOT_VEHICLE_GEN);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_APACHE_D, SND_BANK_SLOT_COP_HELI);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_HORN, SND_BANK_SLOT_HORN_AND_SIREN);
 
     s_pVehicleAudioSettingsForRadio = NULL;
     s_pPlayerAttachedForRadio = NULL;
@@ -375,22 +377,22 @@ void CAEVehicleAudioEntity::StaticInitialise()
 
 void CAEExplosionAudioEntity::StaticInitialise()
 {
-    AEAudioHardware.LoadSoundBank(52, 4);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_EXPLOSIONS, SND_BANK_SLOT_EXPLOSIONS);
 }
 
 void CAEWeatherAudioEntity::StaticInitialise()
 {
-    AEAudioHardware.LoadSoundBank(105, 6);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_RAIN, SND_BANK_SLOT_WEATHER);
 }
 
 void CAEDoorAudioEntity::StaticInitialise()
 {
-    AEAudioHardware.LoadSoundBank(51, 31);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_DOORS, SND_BANK_SLOT_DOORS);
 }
 
 void CAEFireAudioEntity::StaticInitialise()
 {
-    AEAudioHardware.LoadSoundBank(52, 4);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_EXPLOSIONS, SND_BANK_SLOT_EXPLOSIONS);
 }
 
 void CAEWaterCannonAudioEntity::StaticInitialise()
@@ -403,20 +405,20 @@ void CAEFrontendAudioEntity::Initialise()
     m_LastPartMissionCompleteEventFrame = 0;
     m_LastBulletPassEventFrame = 0;
     m_BulletPassCount = 0;
-    m_BulletPassBank = 28;
+    m_BulletPassBank = SND_BANK_GENRL_BULLET_PASS_1;
     m_nLastRetuneSoundID = -1;
     m_nResprayStartTimeMs = 0;
     m_nLastFrontendTimerCountTimeMs = 0;
     m_bWakeupAmplifierEventTriggered = false;
     m_pWakeupAmplifierSound = NULL;
 
-    AEAudioHardware.LoadSoundBank(60, 1);
-    AEAudioHardware.LoadSoundBank(59, 0);
-    AEAudioHardware.LoadSoundBank(28, 42);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_FRONTEND_MENU, SND_BANK_SLOT_FRONTEND_MENU);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_FRONTEND_GAME, SND_BANK_SLOT_FRONTEND_GAME);
+    AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_BULLET_PASS_1, SND_BANK_SLOT_BULLET_PASS);
 
     m_nLoadingTrackIndex = CAEAudioUtility::GetRandomNumberInRange(0, 3);
-    AEAudioHardware.LoadSound(82, 2 * m_nLoadingTrackIndex, 2);
-    AEAudioHardware.LoadSound(82, 2 * m_nLoadingTrackIndex + 1, 5);
+    AEAudioHardware.LoadSound(SND_BANK_GENRL_LOADING, 2 * m_nLoadingTrackIndex, SND_BANK_SLOT_COLLISIONS);
+    AEAudioHardware.LoadSound(SND_BANK_GENRL_LOADING, 2 * m_nLoadingTrackIndex + 1, SND_BANK_SLOT_WEAPON_GEN);
 }
 
 void CAEScriptAudioEntity::Initialise()
