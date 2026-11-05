@@ -26,7 +26,7 @@ uint8 CFont::PS2Symbol;
 CFontDetails CFont::Details;
 CFontRenderState CFont::RenderState;
 CSprite2d CFont::Sprite[3];
-CSprite2d CFont::PS2Sprite[15];
+CSprite2d CFont::PS2Sprite[FO_MAX_PS2_SYMBOLS];
 CFontSize CFont::Size[2];
 
 extern "C"
@@ -98,7 +98,8 @@ extern "C"
     jChar_st JMet[1800];
     int jCount;
 
-    unsigned short JPNUnicodePunct[9] = {0x3002, 0x141, 0x3001, 0x3002, 0x30fb, 0x300d, ':', '?', ')'};
+    const int JPNPunctCount = 9;
+    unsigned short JPNUnicodePunct[JPNPunctCount] = {0x3002, 0x141, 0x3001, 0x3002, 0x30fb, 0x300d, ':', '?', ')'};
 }
 
 Bool8 CFont::UsingJapaneseLanguage;
@@ -233,7 +234,7 @@ void ReadMetFile(char *filename, int textureSize)
             JMet[index].tv4 = (float)y2 / textureSize;
             if (CFont::UsingJapaneseLanguage)
             {
-                for (int i = 0; i < 9; i++)
+                for (int i = 0; i < JPNPunctCount; i++)
                 {
                     if (JMet[index].unicode == JPNUnicodePunct[i])
                     {
@@ -420,7 +421,8 @@ void MakeLowerCase(char *pString)
 
 inline float CFont::GetRenderedCharacterWidth(GxtChar Character)
 {
-    if (RenderState.Style == 2 && (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
+    if (RenderState.Style == FO_FONT_STYLE_JAPAN &&
+        (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
         return GetJapaneseWidth(Character + 32, UsingJapaneseLanguage);
 
     if (RenderState.Proportional == true)
@@ -445,17 +447,17 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
     proportional = CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextProportional;
     switch (CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle)
     {
-    case 3:
-        new_font = 1;
-        extrafont = 1;
+    case FO_FONT_STYLE_HEADING:
+        new_font = FO_FONT_STYLE_STANDARD;
+        extrafont = SUBFONT_STANDARD;
         break;
-    case 2:
-        new_font = 0;
-        extrafont = 2;
+    case FO_FONT_STYLE_SPACEAGE:
+        new_font = FO_FONT_STYLE_BANK;
+        extrafont = SUBFONT_LETTERS_ONLY;
         break;
     default:
         new_font = CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle;
-        extrafont = 0;
+        extrafont = SUBFONT_NOT_USED;
         break;
     }
 
@@ -483,7 +485,7 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
 float CFont::GetCharacterSize(GxtChar Character, bool fromRenderState)
 {
     float Width;
-    if (Details.Style == 2 && (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
+    if (Details.Style == FO_FONT_STYLE_JAPAN && (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
     {
         JAPANESE_CHAR_WIDTH(Character);
     }
@@ -581,7 +583,7 @@ void CFont::InitPerFrame()
 {
     SetDropShadowPosition(0);
     NewLine = false;
-    PS2Symbol = 0;
+    PS2Symbol = FO_PS2_NONE;
     RenderState.Style = -1;
     pFontBufferPosn = fontBuffer;
     CSprite::InitSpriteBuffer();
@@ -617,12 +619,12 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
 
         Width = GetRenderedCharacterWidth(Character) / 32.0f;
 
-        if (RenderState.Style == 2 &&
+        if (RenderState.Style == FO_FONT_STYLE_JAPAN &&
             (UsingKoreanLanguage || UsingRussianLanguage || (UsingJapaneseLanguage && IsJapanese)))
         {
             wchar_t output;
             float styleScale;
-            if (RenderState.Style == 2)
+            if (RenderState.Style == FO_FONT_STYLE_JAPAN)
                 styleScale = 1.0f;
             float HeightBase = 32.0f;
             int JIndex = GetJIndex(Character + 32);
@@ -643,9 +645,9 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
 
         switch (RenderState.Style)
         {
-        case 0:
-        case 1:
-        case 2:
+        case FO_FONT_STYLE_BANK:
+        case FO_FONT_STYLE_STANDARD:
+        case FO_FONT_STYLE_JAPAN:
             Texy = Texy / 12.8;
             // no code: the DWARF has Width as the constant 1 from this case's `if` to the end of the function
             Width = 1.0f;
@@ -726,7 +728,7 @@ void CFont::RenderFontBuffer()
             pBufferPosn += sizeof(CFontRenderState) / sizeof(GxtChar);
         }
 
-        PS2Symbol = 0;
+        PS2Symbol = FO_PS2_NONE;
 
         if (*pBufferPosn == '~' && pBufferPosn[1] == 'm')
         {
@@ -739,7 +741,7 @@ void CFont::RenderFontBuffer()
         while (*pBufferPosn == '~' && !PS2Symbol)
         {
             if (!first && pBufferPosn[1] == 'm')
-                PS2Symbol = 10;
+                PS2Symbol = FO_PS2_L2;
             else
                 pBufferPosn = ParseToken(pBufferPosn, rgba, RenderState.Shadow, NULL);
 
@@ -754,7 +756,8 @@ void CFont::RenderFontBuffer()
         {
             ThisChar = *pBufferPosn - ' ';
 
-            if (!(RenderState.Style == 2 && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage)))
+            if (!(RenderState.Style == FO_FONT_STYLE_JAPAN &&
+                  (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage)))
             {
                 if (RenderState.ExtraFont)
                     ThisChar = FindSubFontCharacter(ThisChar, RenderState.ExtraFont);
@@ -774,12 +777,12 @@ void CFont::RenderFontBuffer()
             if (ThisChar == 0)
                 x += RenderState.PixelsToAdd;
 
-            if (*pBufferPosn != '\0' && PS2Symbol == 0)
+            if (*pBufferPosn != '\0' && PS2Symbol == FO_PS2_NONE)
                 pBufferPosn++;
 
             if (PS2Symbol)
             {
-                PS2Symbol = 0;
+                PS2Symbol = FO_PS2_NONE;
                 Sprite[RenderState.Style].SetRenderState();
             }
         }
@@ -896,7 +899,7 @@ void CFont::RenderString(float x, float y, GxtChar *pCharacterStart, GxtChar *pC
                 ColourInUse = Details.Color;
             }
 
-            PS2Symbol = 0;
+            PS2Symbol = FO_PS2_NONE;
 
             while (pCharacterStart != pTokenEnd)
                 *pFontBufferPosn++ = *pCharacterStart++;
@@ -990,7 +993,7 @@ Int16 CFont::ProcessCurrentString(bool8 PrintTheString, float x, float y, GxtCha
     float fCurrentY = y;
 
     bool isAscii = true;
-    if (Details.Style == 2 && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
+    if (Details.Style == FO_FONT_STYLE_JAPAN && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
         IsJapanese = containsNonAscii(NewStringChars, -1);
 
     LineCharStart = pNewStringChars;
@@ -1001,7 +1004,7 @@ Int16 CFont::ProcessCurrentString(bool8 PrintTheString, float x, float y, GxtCha
 
     while (*pNewStringChars != '\0')
     {
-        PS2Symbol = 0;
+        PS2Symbol = FO_PS2_NONE;
 
         float WordWidth = GetStringWidth(pNewStringChars, false, false);
 
@@ -1145,7 +1148,7 @@ Int16 CFont::ProcessCurrentString(bool8 PrintTheString, float x, float y, GxtCha
         }
 
         if (PS2Symbol)
-            PS2Symbol = 0;
+            PS2Symbol = FO_PS2_NONE;
     }
 
     if (PrintTheString)
@@ -1215,7 +1218,7 @@ float CFont::GetStringWidth(GxtChar *pInCharacters, bool8 bIncludeSpaces, bool8 
     GxtChar *pCharacters = pInCharacters;
     bool isAscii = true;
 
-    if (Details.Style == 2 && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
+    if (Details.Style == FO_FONT_STYLE_JAPAN && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
     {
         IsJapanese = containsNonAscii(pCharacters, -1);
         isAscii = !IsJapanese;
@@ -1297,7 +1300,7 @@ GxtChar *CFont::GetNextSpace(GxtChar *pCharacters)
 {
     bool isAscii = true;
 
-    if (Details.Style == 2 && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
+    if (Details.Style == FO_FONT_STYLE_JAPAN && (UsingJapaneseLanguage || UsingKoreanLanguage || UsingRussianLanguage))
     {
         IsJapanese = containsNonAscii(pCharacters, -1);
         isAscii = !IsJapanese;
@@ -1340,35 +1343,35 @@ GxtChar *CFont::ParseToken(GxtChar *pCharacters, CRGBA &color, bool8 shadow, cha
         case 'R':
         case 'r':
             if (!shadow)
-                color = HudColour.GetRGB(0, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_RED, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'G':
         case 'g':
             if (!shadow)
-                color = HudColour.GetRGB(1, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_GREEN, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'B':
         case 'b':
             if (!shadow)
-                color = HudColour.GetRGB(2, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_DARKBLUE, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'F':
         case 'f':
             if (!shadow)
-                color = HudColour.GetRGB(4, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_NEWBLUE, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'W':
         case 'w':
             if (!shadow)
-                color = HudColour.GetRGB(5, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_WHITE, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
@@ -1397,83 +1400,83 @@ GxtChar *CFont::ParseToken(GxtChar *pCharacters, CRGBA &color, bool8 shadow, cha
         case 'Y':
         case 'y':
             if (!shadow)
-                color = HudColour.GetRGB(12, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_LIGHTYELLOW, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'P':
         case 'p':
             if (!shadow)
-                color = HudColour.GetRGB(8, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_PURPLE, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'l':
             if (!shadow)
-                color = HudColour.GetRGB(6, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_BLACK, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'S':
         case 's':
             if (!shadow)
-                color = HudColour.GetRGB(5, color.alpha);
+                color = HudColour.GetRGB(HUD_COLOUR_WHITE, color.alpha);
             if (latest_token)
                 *latest_token = *pCharacters;
             break;
         case 'Q':
         case 'q':
-            PS2Symbol = 7;
+            PS2Symbol = FO_PS2_SQUARE;
             break;
         case 'T':
         case 't':
-            PS2Symbol = 8;
+            PS2Symbol = FO_PS2_TRIANGLE;
             break;
         case 'O':
         case 'o':
-            PS2Symbol = 6;
+            PS2Symbol = FO_PS2_CIRCLE;
             break;
         case 'X':
         case 'x':
-            PS2Symbol = 5;
+            PS2Symbol = FO_PS2_CROSS;
             break;
         case '<':
-            PS2Symbol = 3;
+            PS2Symbol = FO_PS2_DPAD_LEFT;
             break;
         case '>':
-            PS2Symbol = 4;
+            PS2Symbol = FO_PS2_DPAD_RIGHT;
             break;
         case 'U':
         case 'u':
-            PS2Symbol = 1;
+            PS2Symbol = FO_PS2_DPAD_UP;
             break;
         case 'D':
         case 'd':
-            PS2Symbol = 2;
+            PS2Symbol = FO_PS2_DPAD_DOWN;
             break;
         case 'K':
         case 'k':
-            PS2Symbol = 9;
+            PS2Symbol = FO_PS2_L1;
             break;
         case 'M':
         case 'm':
-            PS2Symbol = 10;
+            PS2Symbol = FO_PS2_L2;
             break;
         case 'A':
         case 'a':
-            PS2Symbol = 11;
+            PS2Symbol = FO_PS2_L3;
             break;
         case 'J':
         case 'j':
-            PS2Symbol = 12;
+            PS2Symbol = FO_PS2_R1;
             break;
         case 'V':
         case 'v':
-            PS2Symbol = 13;
+            PS2Symbol = FO_PS2_R2;
             break;
         case 'C':
         case 'c':
-            PS2Symbol = 14;
+            PS2Symbol = FO_PS2_R3;
             break;
         case 'N':
         case 'n':
@@ -1518,7 +1521,7 @@ void CFont::FilterOutTokensFromString(GxtChar *String)
 
 GxtChar CFont::FindSubFontCharacter(GxtChar Character, uint8 subfont_type)
 {
-    if (subfont_type == 1)
+    if (subfont_type == SUBFONT_STANDARD)
     {
         if (Character == 26)
             return Character + 128;
@@ -1544,11 +1547,11 @@ GxtChar CFont::FindSubFontCharacter(GxtChar Character, uint8 subfont_type)
     case 31:
         return Character + 60;
     case 6:
-        return subfont_type == 2 ? 206 : Character + 4;
+        return subfont_type == SUBFONT_LETTERS_ONLY ? 206 : Character + 4;
     case 143:
         return 205;
     case 62:
-        return subfont_type == 1 ? 32 : 62;
+        return subfont_type == SUBFONT_STANDARD ? 32 : 62;
     }
 
     if (Character >= 16 && Character <= 25)
@@ -1615,21 +1618,21 @@ void CFont::SetFontStyle(uint8 NewStyle)
     {
         switch (NewStyle)
         {
-        case 4:
-            Details.Style = 0;
-            Details.ExtraFont = 0;
+        case FO_FONT_STYLE_JAPAN_BANK:
+            Details.Style = FO_FONT_STYLE_BANK;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
-        case 5:
-            Details.Style = 1;
-            Details.ExtraFont = 1;
+        case FO_FONT_STYLE_HEADING_JAPAN:
+            Details.Style = FO_FONT_STYLE_STANDARD;
+            Details.ExtraFont = SUBFONT_STANDARD;
             break;
-        case 6:
-            Details.Style = 1;
-            Details.ExtraFont = 0;
+        case FO_FONT_STYLE_STANDARD_JAPAN:
+            Details.Style = FO_FONT_STYLE_STANDARD;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
         default:
-            Details.Style = 2;
-            Details.ExtraFont = 0;
+            Details.Style = FO_FONT_STYLE_JAPAN;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
         }
     }
@@ -1637,29 +1640,29 @@ void CFont::SetFontStyle(uint8 NewStyle)
     {
         switch (NewStyle)
         {
-        case 3:
-            Details.Style = 1;
-            Details.ExtraFont = 1;
+        case FO_FONT_STYLE_HEADING:
+            Details.Style = FO_FONT_STYLE_STANDARD;
+            Details.ExtraFont = SUBFONT_STANDARD;
             break;
-        case 2:
-            Details.Style = 0;
-            Details.ExtraFont = 2;
+        case FO_FONT_STYLE_SPACEAGE:
+            Details.Style = FO_FONT_STYLE_BANK;
+            Details.ExtraFont = SUBFONT_LETTERS_ONLY;
             break;
-        case 4:
-            Details.Style = 0;
-            Details.ExtraFont = 0;
+        case FO_FONT_STYLE_JAPAN_BANK:
+            Details.Style = FO_FONT_STYLE_BANK;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
-        case 5:
-            Details.Style = 1;
-            Details.ExtraFont = 1;
+        case FO_FONT_STYLE_HEADING_JAPAN:
+            Details.Style = FO_FONT_STYLE_STANDARD;
+            Details.ExtraFont = SUBFONT_STANDARD;
             break;
-        case 6:
-            Details.Style = 1;
-            Details.ExtraFont = 0;
+        case FO_FONT_STYLE_STANDARD_JAPAN:
+            Details.Style = FO_FONT_STYLE_STANDARD;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
         default:
             Details.Style = NewStyle;
-            Details.ExtraFont = 0;
+            Details.ExtraFont = SUBFONT_NOT_USED;
             break;
         }
     }
@@ -1740,15 +1743,15 @@ void CFont::SetOrientation(uint8 orientation)
 {
     switch (orientation)
     {
-    case 0:
+    case FO_CENTRE:
         Details.Centre = true;
         Details.RightJustify = false;
         break;
-    case 1:
+    case FO_LEFT:
         Details.Centre = false;
         Details.RightJustify = false;
         break;
-    case 2:
+    case FO_RIGHT:
         Details.Centre = false;
         Details.RightJustify = true;
         break;

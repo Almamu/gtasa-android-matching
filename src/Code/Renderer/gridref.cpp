@@ -41,6 +41,8 @@ void CGridRef::Init()
     CFileMgr::CloseFile(fid);
 }
 
+// The map (-3000 to 3000 on both axes) as a 10 by 10 grid of 600-unit squares: columns from the west, rows from the
+// north (GRIDREF.DAT's lines name a square as a letter and a row number, "A1" its first)
 void CGridRef::GetGridRefPositions(CVector Coors, uint8 *pGridX, uint8 *pGridY)
 {
     *pGridX = (Coors.x + 3000.0f) / 600.0f;

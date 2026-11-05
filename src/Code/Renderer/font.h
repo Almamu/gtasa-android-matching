@@ -86,12 +86,42 @@ enum
     FO_RIGHT,
 };
 
+// The DWARF's anonymous enum (font.h:24): the sub-font CFontDetails::ExtraFont selects (CFont::FindSubFontCharacter's
+// subfont_type): none, the standard font's extra glyphs, or letters only (the space-age style)
+enum
+{
+    SUBFONT_NOT_USED,
+    SUBFONT_STANDARD,
+    SUBFONT_LETTERS_ONLY,
+};
+
+// The DWARF's anonymous enum (font.h:161): the button icons CFont::PS2Symbol selects (the `~u~`, `~x~`... tokens)
+enum
+{
+    FO_PS2_NONE,
+    FO_PS2_DPAD_UP,
+    FO_PS2_DPAD_DOWN,
+    FO_PS2_DPAD_LEFT,
+    FO_PS2_DPAD_RIGHT,
+    FO_PS2_CROSS,
+    FO_PS2_CIRCLE,
+    FO_PS2_SQUARE,
+    FO_PS2_TRIANGLE,
+    FO_PS2_L1,
+    FO_PS2_L2,
+    FO_PS2_L3,
+    FO_PS2_R1,
+    FO_PS2_R2,
+    FO_PS2_R3,
+    FO_MAX_PS2_SYMBOLS,
+};
+
 class CFont
 {
 protected:
     static CFontSize Size[2];
     static CSprite2d Sprite[3];
-    static CSprite2d PS2Sprite[15];
+    static CSprite2d PS2Sprite[FO_MAX_PS2_SYMBOLS];
     static CFontDetails Details;
     static bool8 NewLine;
     static uint8 PS2Symbol;
