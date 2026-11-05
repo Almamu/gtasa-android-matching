@@ -868,10 +868,13 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(RwInt32 Button
             }
         }
 
-        // camera modes: no enum in the DWARF
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 7 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 8 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 16 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 34 ||
-            TheCamera.Cams[TheCamera.ActiveCam].Mode == 46 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 51)
+        // the aiming and first-person camera modes (the unit's DWARF has the camera modes' anonymous enum, camera.h:101)
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_M16_1STPERSON ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA ||
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_HS)
         {
             InFirstPersonMode = true;
         }
