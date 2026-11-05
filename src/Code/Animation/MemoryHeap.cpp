@@ -521,22 +521,17 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align)
         HeapBlockDesc *pBlock = (HeapBlockDesc *)pMem - 1;
         int32 unalignedSize = (uint8 *)pMemAlign - (uint8 *)pMem;
         int32 alignedSize = (uint8 *)pMem - (uint8 *)pMemAlign + pBlock->blockSize;
-        uint8 *pNewMem;
+        uint8 *pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb);
         int32 offset;
 
         alignedSize &= -align;
 
         int32 id = m_id;
         m_id = pBlock->refId;
-        // FAKEMATCH: the DWARF has RemoveHeapFreeBlock inlined here, and every other copy loads m_pPrevFreeBlock first;
-        // arm64 needs this copy's m_pNextFreeBlock load before it in the IR, and no pass found moves it
-        HeapFreeBlockDesc *pNext = pNewBlock->m_pNextFreeBlock;
-        pNext->m_pPrevFreeBlock = pNewBlock->m_pPrevFreeBlock;
-        pNewBlock->m_pPrevFreeBlock->m_pNextFreeBlock = pNewBlock->m_pNextFreeBlock;
+        pNewBlock->RemoveHeapFreeBlock();
         FillInBlockData(&pNewBlock->hb, GetNextHeapBlock(&pNewBlock->hb), pBlock->blockSize);
         m_id = id;
 
-        pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb);
         memcpy(pNewMem, pMem, unalignedSize);
 
         pMemAlign = pNewMem + pBlock->blockSize - alignedSize;
