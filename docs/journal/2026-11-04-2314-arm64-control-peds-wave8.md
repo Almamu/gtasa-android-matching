@@ -41,6 +41,8 @@ values renumbered (the scratch `irmove.py` of this session did that).
   then keeps the `pLeaveCar` block on its own lines; ours keeps each store and tail-duplicates the `pLeaveCar` test.
   SimplifyCFG's sinking allows one conditional predecessor per join, so the original's switch reaches those joins
   differently (an if/else-if chain? fewer conditional edges into the join?). `return`s don't apply (code follows).
+  **Corrected:** it wasn't SimplifyCFG but the branch folder, and a case in the wrong place
+  (`docs/journal/2026-11-05-0123-arm64-eventhandler.md`).
 - Gangs `ChooseGangPedModel` (x22/x23 tie, not changed: moving the `CurrentWorldZone` load and splitting the row GEP in
   the IR don't move it), PedFight `KillPedWithCar`, PlayerPed `KeepAreaAroundPlayerClear`, carctrl's seven: not worked
   this wave (the 2128/2132 journals have their leads).
