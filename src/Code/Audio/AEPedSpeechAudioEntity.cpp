@@ -1997,35 +1997,29 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     for (Int16 i = 0; i < 19; i++)
         m_NextTimeCanSayPain[i] = 0;
 
-    // FAKEMATCH (#530): the order the stores are scheduled in only matched like this (the line table has the flags first)
-    // Ruled out (2026-10-28): every order of the seven stores with m_PedType before m_bFemale (the line table:
-    // 3096, 3098; 2520 orders), with the five bools separate or chained (whole, or the four at 0x98-0x9b) at every
-    // position; the original stores m_bFemale (3098) and the merged bool word before m_PedType (3096).
-    // Found (2026-10-31): the original's word store at 0x98 and byte store at 0x9c share one location (3089:19), so the
-    // five bools are one 5-byte memset made by MemCpyOpt from the NextTimeCanSayPain memset onwards; a memset takes
-    // the line of the second store it merged, the first bool after that memset: m_bPlayingSpeech = false on its own
-    // line 3089 (1-tab indent, `=` at 19). Every order of the bools gives the same code; what's left is m_bFemale
-    // (3098) stored before m_PedType (3096) (docs/symptoms/store-order-from-unchained-stores.md)
-    // Found (2026-11-04): the natural order (Int16 i declared at the top, the five bools from m_bPlayingSpeech, then
-    // m_PedType = 4, m_bFemale = false, b_Initialised = true) matches arm64 exactly, and this order doesn't. On armv7,
-    // that form's optimised IR gives the original once the 5-byte bool memset is replaced by `store i32 0` then
-    // `store i8 0` at its location (arm64 matches with the memset or byte-then-word stores, not word-then-byte). So the
-    // source order is the natural one, and the armv7 IR differs in how the bools reach the DAG: unknown how.
-    // Ruled out (2026-11-04, wave 7): all 5040 orders of the seven statements (none matches both builds: 24 match
-    // armv7, 120 arm64), the five bools as one chained assignment in every order (none), and the Windows clang.exe
-    // for the natural order. The natural order's IR is the same on both targets but for offsets, so the difference
-    // is in something that leaves no code (docs/journal/2026-11-04-2132-arm64-audio-w7.md).
-    // Ruled out (2026-11-05, wave 10, in the optimised IR of the natural order): no IR with the 5-byte memset gives
-    // armv7 (any order of M1/memset/P/F/I, alignment 1-8, i32 length, GEP placement, a DSE-trimmed dest); armv7 needs
-    // the 4-byte piece before the byte as separate IR writes, arm64 the byte first or the memset: no IR gives both
-    // (docs/journal/2026-11-05-0150-arm64-audio-w10.md).
-    m_bForceAudible = false;
+    // FAKEMATCH (#530): the five flags (m_bPlayingSpeech, m_bSpeechDisabled, m_bSpeechDisabledForScriptSpeech,
+    // m_bFrontEnd, m_bForceAudible, contiguous Bool8s) cleared by copying 5 bytes of a UInt64 temporary, and m_bFemale
+    // before m_PedType. The source is surely five `= false` statements from line 3089 and m_PedType (3096) before
+    // m_bFemale (3098), but no IR with them matches both builds (2026-11-05, wave 11; journal
+    // docs/journal/2026-11-05-0243-arm64-audio-w11.md):
+    // - the original's IR has one `store i40 0` at the flags (both originals put the word and the byte at 3089:19, the
+    //   first flag's `=`): kept whole through the first DAG combine, it's split into an i32 and an i8 store by type
+    //   legalization (armv7) or a truncating store's legalization (arm64), which orders word, byte on armv7 and byte,
+    //   word on arm64, as in the originals. MemCpyOpt's 5-byte memset (what five `= false` give) is split while the DAG
+    //   is built instead; the byte's address `(flags + 4)` then looks like it may alias m_PedType, m_bFemale and
+    //   b_Initialised, which the combiner chains after it, and armv7's bottom-up scheduler puts the word last;
+    // - with the i40 store, armv7's root TokenFactor follows the IR store order (the stores are emitted in it), so the
+    //   original order needs m_bFemale's store before m_PedType's in the IR (of the 120 orders of the pain memset, the
+    //   i40 and the three stores, only that one matches armv7; arm64 matches with either);
+    // - in this LLVM only SROA makes an i40 store from source (here, from the memcpy of a promoted UInt64); no local
+    //   but `i` is in the DWARF, and no 5-byte type is in the unit's.
+    // Ruled out earlier: all 5040 orders of the seven statements, the bools chained, separate or as a memset (any
+    // alignment, length type, GEP placement, a DSE-trimmed dest), the Windows clang.exe; a store of [5 x i8],
+    // <5 x i8>, {i8 x 5}, a memcpy from a zero constant, splitting the function into two blocks
+    memcpy(&m_bPlayingSpeech, &(const UInt64 &)UInt64(), 5);
+
     m_bFemale = false;
     m_PedType = 4;
-    m_bFrontEnd = false;
-    m_bSpeechDisabledForScriptSpeech = false;
-    m_bSpeechDisabled = false;
-    m_bPlayingSpeech = false;
 
     b_Initialised = true;
 }

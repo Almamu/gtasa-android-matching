@@ -19,10 +19,9 @@
 //   (the original's sxth at 10706 and ldrsh at 10738); SafeToInterpolate stays const_value 1 in the DWARF.
 //   At 9983, `PretendPlayerInAGarage == false` and the redundant inner garage guard keep the tests separate until
 //   after inlining and EarlyCSE. See docs/journal/2026-11-02-camcontrol-early-fold-investigation.md.
-//   DOOR_Z_FAKEMATCH: `CenterOfDoorTwo.z = 0.0f` moves between the garage paths per architecture. arm64's line table
-//   has it on the last path (9288:29, and the store merged with CenterOfDoorOne.z's through a phi of addresses at
-//   9732). Written so, the early SimplifyCFG's sink makes the same phi on armv7, whose SROA then leaves both vectors on
-//   the stack; the original armv7 has them in registers. The cause of that difference isn't known.
+//   Both garage cameras' last paths set CenterOfDoorTwo.z, not One's (arm64's 9288:29). In the second camera, the door 2
+//   path's dead read of the door's position keeps that block in the way of the pre-inlining SimplifyCFG, which would
+//   otherwise sink the z store through a phi of addresses before SROA runs: see that path's comment.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -4152,8 +4151,10 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
         Front = TargetCoors - Source;
         Front.Normalise();
-        // FAKEMATCH: both DWARFs have an inlined operator+= here (and no operator+), but `Source += 0.4f * Front;` orders
-        // armv7's loads differently (arm64 matches either way)
+        // FAKEMATCH: both DWARFs have an inlined operator+= here (and no operator+), and the stores' rows are its lines
+        // (vector.h 131-133), but `Source += 0.4f * Front;` orders armv7's loads differently (arm64 matches either way).
+        // armv7 needs all three stores after the third fadd in the IR; no order of +='s statements with its stores in
+        // place gives the original (docs/journal/2026-11-05-0243-fakematch-2032-garage-door.md).
         Source = Source + 0.4f * Front;
 
         TheCamera.m_AlphaForPlayerAnim1rstPerson = Alpha;
@@ -7301,7 +7302,7 @@ void CCamera::CamControl()
                                         if (pDoor1)
                                         {
                                             // x and y only, as integer copies (ldrd; CenterOfDoorOne's x and y
-                                            // stay i32 through SROA), with z = 0 here and not on the last path
+                                            // stay i32 through SROA)
                                             CenterOfDoorOne.x = pDoor1->GetPosition().x;
                                             CenterOfDoorOne.y = pDoor1->GetPosition().y;
                                             CenterOfDoorOne.z = 0.0f;
@@ -7309,21 +7310,16 @@ void CCamera::CamControl()
                                         }
                                         else if (pDoor2)
                                         {
-                                            // the original never reads pDoor2's position: CenterOfDoorTwo's
-                                            // x and y stay unset (DoorFront takes undefined values on this path;
-                                            // only z, 0, is selected) in both garage cameras
-#ifndef __aarch64__
-                                            CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
-#endif
+                                            // CenterOfDoorTwo stays unset here, in both garage cameras: DoorFront
+                                            // takes undefined x and y on this path (the last path's z, 0, folds in
+                                            // on armv7)
                                             DoorWeAreUnder = 2;
                                         }
                                         else
                                         {
                                             CenterOfDoorOne.x = pTargetEntity->GetPosition().x;
                                             CenterOfDoorOne.y = pTargetEntity->GetPosition().y;
-#ifdef __aarch64__
-                                            CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
-#endif
+                                            CenterOfDoorTwo.z = 0.0f;
                                             DoorWeAreUnder = 1;
                                         }
                                     }
@@ -7706,18 +7702,19 @@ void CCamera::CamControl()
                                 }
                                 else if (pDoor2)
                                 {
-#ifndef __aarch64__
-                                    CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
-#endif
+                                    // 9709-9730 have no code in either binary, but something is here: an empty block
+                                    // lets the pre-inlining SimplifyCFG sink the z stores (armv7's frame then grows
+                                    // from 0x78 to 0xa0) and arm64's inlined GetPosition at 9732 loses its `this`
+                                    // unless this path reads the position. **Unconfirmed** in what form: a CVector
+                                    // local, a reference or one float give the same code and DWARF.
+                                    pDoor2->GetPosition();
                                     DoorWeAreUnder = 2;
                                 }
                                 else
                                 {
                                     CenterOfDoorOne.x = pTargetEntity->GetPosition().x;
                                     CenterOfDoorOne.y = pTargetEntity->GetPosition().y;
-#ifdef __aarch64__
-                                    CenterOfDoorTwo.z = 0.0f;  // FAKEMATCH: see DOOR_Z_FAKEMATCH
-#endif
+                                    CenterOfDoorTwo.z = 0.0f;
                                     DoorWeAreUnder = 1;
                                 }
                             }

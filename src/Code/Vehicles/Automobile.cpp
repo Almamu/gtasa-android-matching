@@ -2796,6 +2796,17 @@ static TweakFloat SAND_WHEEL_MOVERES_MULT = 0.005f;
 static TweakFloat SAND_WHEEL_BOGDOWN_LIMIT = 0.3f;
 bool bHeliControl;
 
+// FAKEMATCH (#2066): a stand-in for a use of fSurfaceShakePad's address that the original had and that left no
+// code. On arm64 the original's wheel loop gives fBumpShakePad's phi the register before fSurfaceShakePad's (s15/s10,
+// the ratio difference in s9) and selects fSurfaceShakePad's reset before fBumpShakePad's after the loop: both are
+// the phi orders of fSurfaceShakePad promoted in a later SROA batch than fBumpShakePad (after inlining, its phis go
+// in front), which no change to the first batch's alloca population gives (tools/m2rorder.py --search). Any inline
+// taking it by reference does it; what the original called is unknown (an inlined call that leaves no instructions
+// leaves no DWARF). Same mechanism as FakeRefGet in EventHandler.cpp (#995).
+static inline void FakeRefUse(const float &)
+{
+}
+
 void CAutomobile::ProcessControl()
 {
     bool8 forceExplode = false;
@@ -2891,8 +2902,13 @@ void CAutomobile::ProcessControl()
     if (GetStatus() == STATUS_ABANDONED || GetStatus() == STATUS_WRECKED)
     {
         bool bForceStatic = false;
-        if (!m_nVehicleFlags.bVehicleColProcessed && m_vecMoveSpeed.x == 0.0f && m_vecMoveSpeed.y == 0.0f &&
-            m_vecMoveSpeed.z == 0.0f && m_aRatioHistory[3] != 1.0f)
+        // arm64's columns: the flag's "==" eight columns before its "&&" ("==false &&"), the ratio's load two columns
+        // after the line's "&& " ("!(") and its "==" at the constant. The "!(... == ...)" form branches to the join on
+        // the oeq test, which places the bForceStatic = true block out of line as in the original (with "!=" the
+        // floating-point branch heuristic makes it the likely successor). The ratio test's branch sits on a column
+        // after "1.0f" (an "&&" whose right side left no code, unconfirmed)
+        if (m_nVehicleFlags.bVehicleColProcessed == false && m_vecMoveSpeed.x == 0.0f && m_vecMoveSpeed.y == 0.0f &&
+            m_vecMoveSpeed.z == 0.0f && !(m_aRatioHistory[3] == 1.0f))
             bForceStatic = true;
 
         float fMoveSpeedLimit, fTurnSpeedLimit, fDistanceLimit;
@@ -3241,8 +3257,8 @@ void CAutomobile::ProcessControl()
         uint8 nDriveForceCheat = 0;
         if ((hFlagsLocal & HF_NOS_INSTALLED) && m_fTyreTemp < 0.0f)
             nDriveForceCheat = 2;
-        else
-            nDriveForceCheat = (nCarFlags & 1) || CCheat::IsCheatActive(CCheat::STRONGGRIP_CHEAT);
+        else if ((nCarFlags & 1) || CCheat::IsCheatActive(CCheat::STRONGGRIP_CHEAT))
+            nDriveForceCheat = 1;
 
         if (m_nVehicleFlags.bEngineOn && !(pHandling->mFlags & (MF_IS_HELI | MF_IS_PLANE)))
         {
@@ -3294,14 +3310,14 @@ void CAutomobile::ProcessControl()
                 colTempPoint.SetSurfaceTypeB(SURFACE_TYPE_TARMAC);
                 float fAdhesiveLimit = fAdhesiveScalar * 16.0f * g_surfaceInfos.GetAdhesiveLimit(colTempPoint);
 
-                fSteerLimitNotSkid = CMaths::ASin(CMaths::Min(fAdhesiveLimit / (fSpeed * fSpeed), 1.0f));
+                fSteerLimitNotSkid = CMaths::ASin(CMaths::Min(1.0f, fAdhesiveLimit / (fSpeed * fSpeed)));
                 fSteerLimitNotSkid /= pHandling->fSteeringLock * PI / 180.0f;
 
                 if ((m_fSteerAngle < 0.0f && fRightDotProd > 0.05f) ||
                     (m_fSteerAngle > 0.0f && fRightDotProd < -0.05f) || GetIsHandbrakeOn())
                     fSteerLimitNotSkid = 1.0f;
 
-                fSteerLimitNotSkid = CMaths::Min(fSteerLimitNotSkid, 1.0f);
+                fSteerLimitNotSkid = CMaths::Min(1.0f, fSteerLimitNotSkid);
             }
             m_fSteerAngle *= fSteerLimitNotSkid;
         }
@@ -3375,6 +3391,7 @@ void CAutomobile::ProcessControl()
             if (Damage.GetWheelStatus(i) == DT_WHEEL_BURST)
             {
                 // the original keeps only the call: whatever was here compiled to nothing
+                FakeRefUse(fSurfaceShakePad);  // FAKEMATCH (#2066): see FakeRefUse
             }
 
             if (fWheelRatioDiff > fBumpShakePad)
@@ -3405,7 +3422,7 @@ void CAutomobile::ProcessControl()
     else
         fCountWheelSpin /= 2.0f;
 
-    float fDampRate;
+    float fDampRate = 0.0f;  // the DWARF's location lists start fDampRate and fTempMoveSpeed at 0
     if (fCountWheelSpin < m_fWheelSpinForAudio)
         fDampRate = CMaths::Pow(CVehicle::WHEELSPIN_FALL_RATE, CTimer::GetTimeStep());
     else
@@ -3419,7 +3436,7 @@ void CAutomobile::ProcessControl()
         fSurfaceShakePad = 0.0f;
     }
 
-    float fTempMoveSpeed;
+    float fTempMoveSpeed = 0.0f;
     if (!(nCarFlags & 8) && (fBumpShakePad > 0.0f || fSurfaceShakePad > 0.0f) && GetStatus() == STATUS_PLAYER &&
         m_vecMoveSpeed.MagnitudeSqr() > 0.1f * 0.1f)
     {
@@ -3475,7 +3492,8 @@ void CAutomobile::ProcessControl()
             fYRotationDampForce = fYRotationSpeed * fYRotationDampForce - fYRotationSpeed;
 
             CVector vecTurnForce = -1.0f * GetMatrix().GetUp() * fYRotationDampForce * m_fTurnMass;
-            ApplyTurnForce(vecTurnForce, GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM));
+            CVector vecTurnOffset = GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM);  // a DWARF local
+            ApplyTurnForce(vecTurnForce, vecTurnOffset);
         }
     }
 
@@ -3530,8 +3548,10 @@ void CAutomobile::ProcessControl()
              CMaths::Abs(m_vecMoveSpeed.z) < 0.005f &&
              !(GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() == FindPlayerPed(-1)))
     {
-        if ((GetVehicleType() != VEHICLE_TYPE_PLANE || ((CPlane *)this)->m_fThrottleControl == 0.0f) &&
-            (GetVehicleType() != VEHICLE_TYPE_HELI || ((CHeli *)this)->m_fThrottleControl == 0.0f))
+        // "!(... && ... != 0.0f)": on arm64 the plane's throttle test branches away on "!=" (b.ne, then b), and the
+        // branch frequencies move forceExplode's reload into the wheel count loop as in the original
+        if (!(GetVehicleType() == VEHICLE_TYPE_PLANE && ((CPlane *)this)->m_fThrottleControl != 0.0f) &&
+            !(GetVehicleType() == VEHICLE_TYPE_HELI && ((CHeli *)this)->m_fThrottleControl != 0.0f))
         {
             if (m_nSuspensionHydraulics == 0 || m_nSuspensionHydraulics == m_nOldSuspensionHydraulics)
             {

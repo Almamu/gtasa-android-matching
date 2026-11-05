@@ -116,21 +116,6 @@ extern "C"
 #define PNG_INFO_PLTE 0x0008U
 #define PNG_INFO_tRNS 0x0010U
 
-// FAKEMATCH: the failure paths. armv7's image = NULL gives its shared RwStreamClose and arm64's returns give its
-// separate one (the phi's constant is copied at the end of each failure block there); the same source should give
-// both, and spelling image = NULL before the calls doesn't.
-#if defined(__aarch64__)
-#define RTPNGFAIL() return NULL
-#define RTPNGFAILCLOSE(_stream) \
-    { \
-        RwStreamClose((_stream), NULL); \
-        return NULL; \
-    }
-#else
-#define RTPNGFAIL() image = NULL
-#define RTPNGFAILCLOSE(_stream) image = NULL
-#endif
-
 typedef union RwUnionStream RwUnionStream;
 
 union RwUnionStream
@@ -221,114 +206,114 @@ RwImage *RtPNGImageWrite(RwImage *image, const RwChar *imageName)
 
             png_ptr = png_create_write_struct_2(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL, NULL, PNGMalloc, PNGFree);
 
-            if (!png_ptr)
+            if (png_ptr == NULL)
             {
                 RwStreamClose(stream, NULL);
-                RTPNGFAIL();
+                return NULL;
             }
-            else if (!(info_ptr = png_create_info_struct(png_ptr)))
+
+            info_ptr = png_create_info_struct(png_ptr);
+            if (info_ptr == NULL)
             {
                 RwStreamClose(stream, NULL);
                 png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                RTPNGFAIL();
+                return NULL;
             }
-            else if (setjmp(png_jmpbuf(png_ptr)))
+
+            if (setjmp(png_jmpbuf(png_ptr)))
             {
                 RwStreamClose(stream, NULL);
                 png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                RTPNGFAIL();
+                return NULL;
+            }
+
+            png_set_write_fn(png_ptr, stream, PNGWrite, PNGFlush);
+
+            depth = image->depth;
+            width = image->width;
+            height = image->height;
+
+            switch (depth)
+            {
+            case 32:
+                bit_depth = 8;
+                color_type = PNG_COLOR_TYPE_RGB_ALPHA;
+                imagePal = NULL;
+                break;
+            case 8:
+                bit_depth = 8;
+                color_type = PNG_COLOR_TYPE_PALETTE;
+                imagePal = image->palette;
+                break;
+            case 4:
+                bit_depth = 4;
+                color_type = PNG_COLOR_TYPE_PALETTE;
+                imagePal = image->palette;
+                break;
+            }
+
+            png_set_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, PNG_INTERLACE_NONE,
+                         PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+
+            if (color_type == PNG_COLOR_TYPE_PALETTE)
+            {
+                palette = (png_colorp)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_color));
+                trans = (png_bytep)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_byte));
+
+                for (i = 0; i < (1 << depth); i++)
+                {
+                    palette[i].red = imagePal[i].red;
+                    palette[i].green = imagePal[i].green;
+                    palette[i].blue = imagePal[i].blue;
+                    trans[i] = imagePal[i].alpha;
+                }
+
+                png_set_PLTE(png_ptr, info_ptr, palette, 1 << depth);
+
+                png_set_tRNS(png_ptr, info_ptr, trans, 1 << depth, NULL);
             }
             else
             {
-                png_set_write_fn(png_ptr, stream, PNGWrite, PNGFlush);
-
-                depth = image->depth;
-                width = image->width;
-                height = image->height;
-
-                switch (depth)
-                {
-                case 32:
-                    bit_depth = 8;
-                    color_type = PNG_COLOR_TYPE_RGB_ALPHA;
-                    imagePal = NULL;
-                    break;
-                case 8:
-                    bit_depth = 8;
-                    color_type = PNG_COLOR_TYPE_PALETTE;
-                    imagePal = image->palette;
-                    break;
-                case 4:
-                    bit_depth = 4;
-                    color_type = PNG_COLOR_TYPE_PALETTE;
-                    imagePal = image->palette;
-                    break;
-                }
-
-                png_set_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, PNG_INTERLACE_NONE,
-                             PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
-
-                if (color_type == PNG_COLOR_TYPE_PALETTE)
-                {
-                    palette = (png_colorp)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_color));
-                    trans = (png_bytep)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_byte));
-
-                    for (i = 0; i < (1 << depth); i++)
-                    {
-                        palette[i].red = imagePal[i].red;
-                        palette[i].green = imagePal[i].green;
-                        palette[i].blue = imagePal[i].blue;
-                        trans[i] = imagePal[i].alpha;
-                    }
-
-                    png_set_PLTE(png_ptr, info_ptr, palette, 1 << depth);
-
-                    png_set_tRNS(png_ptr, info_ptr, trans, 1 << depth, NULL);
-                }
-                else
-                {
-                    palette = NULL;
-                    trans = NULL;
-                }
-
-                png_write_info(png_ptr, info_ptr);
-
-                png_set_packing(png_ptr);
-
-                imagePixels = image->cpPixels;
-                imageStride = image->stride;
-
-                i = height * sizeof(png_bytep);
-                rowPointers = (png_bytepp)PNGMalloc(NULL, i);
-                if (!rowPointers)
-                {
-                    png_destroy_write_struct((png_structpp)&png_ptr, NULL);
-                    RTPNGFAILCLOSE(stream);
-                }
-                else
-                {
-                    for (i = 0; i < (RwInt32)height; i++)
-                    {
-                        rowPointers[i] = imagePixels + i * imageStride;
-                    }
-
-                    png_write_image(png_ptr, rowPointers);
-
-                    png_write_end(png_ptr, info_ptr);
-
-                    if (palette)
-                    {
-                        PNGFree(png_ptr, palette);
-                        PNGFree(png_ptr, trans);
-                    }
-
-                    PNGFree(NULL, rowPointers);
-
-                    png_destroy_write_struct((png_structpp)&png_ptr, (png_infopp)&info_ptr);
-                }
-
-                RwStreamClose(stream, NULL);
+                palette = NULL;
+                trans = NULL;
             }
+
+            png_write_info(png_ptr, info_ptr);
+
+            png_set_packing(png_ptr);
+
+            imagePixels = image->cpPixels;
+            imageStride = image->stride;
+
+            i = height * sizeof(png_bytep);
+            rowPointers = (png_bytepp)PNGMalloc(NULL, i);
+            if (rowPointers == NULL)
+            {
+                png_destroy_write_struct((png_structpp)&png_ptr, NULL);
+                RwStreamClose(stream, NULL);
+                return NULL;
+            }
+
+            for (i = 0; i < (RwInt32)height; i++)
+            {
+                rowPointers[i] = imagePixels + i * imageStride;
+            }
+
+            png_write_image(png_ptr, rowPointers);
+
+            png_write_end(png_ptr, info_ptr);
+
+            if (palette)
+            {
+                PNGFree(png_ptr, palette);
+                PNGFree(png_ptr, trans);
+            }
+
+            PNGFree(NULL, rowPointers);
+
+            png_destroy_write_struct((png_structpp)&png_ptr, (png_infopp)&info_ptr);
+
+            RwStreamClose(stream, NULL);
         }
         else
             image = NULL;
@@ -362,18 +347,21 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
 
             png_ptr = png_create_read_struct_2(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL, NULL, PNGMalloc, PNGFree);
 
-            if (!png_ptr)
+            if (png_ptr == NULL)
             {
                 RwStreamClose(unqualified_stream, NULL);
-                RTPNGFAIL();
+                return NULL;
             }
-            else if (!(info_ptr = png_create_info_struct(png_ptr)))
+
+            info_ptr = png_create_info_struct(png_ptr);
+            if (info_ptr == NULL)
             {
                 RwStreamClose(unqualified_stream, NULL);
                 png_destroy_read_struct((png_structpp)&png_ptr, NULL, NULL);
-                RTPNGFAIL();
+                return NULL;
             }
-            else if (setjmp(png_jmpbuf(png_ptr)))
+
+            if (setjmp(png_jmpbuf(png_ptr)))
             {
                 if (rowPointers)
                 {
@@ -388,139 +376,136 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                 png_ptr = NULL;
                 info_ptr = NULL;
 
-                RTPNGFAIL();
+                return NULL;
+            }
+
+            png_set_read_fn(png_ptr, unqualified_stream, PNGRead);
+
+            png_read_info(png_ptr, info_ptr);
+
+            png_get_IHDR(png_ptr, info_ptr, (png_uint_32 *)&width.VolatileUInt32, (png_uint_32 *)&height.VolatileUInt32,
+                         &bit_depth, &color_type, &interlace_type, NULL, NULL);
+
+            png_set_strip_16(png_ptr);
+
+            switch (color_type)
+            {
+            case PNG_COLOR_TYPE_PALETTE:
+                depth = 8;
+                if (bit_depth < 8)
+                {
+                    png_set_packing(png_ptr);
+                    depth = 4;
+                }
+                break;
+            case PNG_COLOR_TYPE_GRAY:
+                depth = 8;
+                if (bit_depth < 8)
+                {
+                    png_set_expand_gray_1_2_4_to_8(png_ptr);
+                }
+                break;
+            case PNG_COLOR_TYPE_GRAY_ALPHA:
+                depth = 32;
+                png_set_gray_to_rgb(png_ptr);
+                break;
+            case PNG_COLOR_TYPE_RGB:
+                depth = 32;
+                png_set_filler(png_ptr, 0xff, PNG_FILLER_AFTER);
+                break;
+            case PNG_COLOR_TYPE_RGB_ALPHA:
+                depth = 32;
+                break;
+            }
+
+            image = RwImageCreate(width.VolatileUInt32, height.VolatileUInt32, depth);
+            if (image)
+            {
+                RwInt32 i;
+                RwUInt8 *imagePixels;
+                RwRGBA *imagePallette;
+                RwUInt32 imageStride;
+
+                if (!RwImageAllocatePixels(image))
+                {
+                    RwImageDestroy(image);
+                    RwStreamClose(unqualified_stream, NULL);
+                    return NULL;
+                }
+
+                imagePallette = image->palette;
+                imageStride = image->stride;
+                imagePixels = image->cpPixels;
+
+                i = height.VolatileUInt32 * sizeof(png_bytep);
+                rowPointers = (png_bytepp)PNGMalloc(NULL, i);
+                if (!rowPointers)
+                {
+                    RwImageFreePixels(image);
+                    RwImageDestroy(image);
+                    RwStreamClose(unqualified_stream, NULL);
+                    return NULL;
+                }
+
+                for (i = 0; i < (RwInt32)height.VolatileUInt32; i++)
+                {
+                    rowPointers[i] = imagePixels + i * imageStride;
+                }
+
+                if ((depth == 4 || depth == 8) && imagePallette)
+                {
+                    for (i = 0; i < (1 << depth); i++)
+                    {
+                        imagePallette[i].red = imagePallette[i].green = imagePallette[i].blue = (RwUInt8)i;
+                        imagePallette[i].alpha = 0xff;
+                    }
+
+                    if (png_get_valid(png_ptr, info_ptr, PNG_INFO_PLTE))
+                    {
+                        png_colorp palette;
+                        int num_palette;
+
+                        png_get_PLTE(png_ptr, info_ptr, &palette, &num_palette);
+
+                        for (i = 0; i < num_palette; i++)
+                        {
+                            imagePallette[i].red = palette[i].red;
+                            imagePallette[i].green = palette[i].green;
+                            imagePallette[i].blue = palette[i].blue;
+                        }
+                    }
+
+                    if (png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS))
+                    {
+                        png_bytep trans;
+                        int num_trans;
+                        png_color_16p trans_values;
+
+                        png_get_tRNS(png_ptr, info_ptr, &trans, &num_trans, &trans_values);
+
+                        for (i = 0; i < num_trans; i++)
+                        {
+                            imagePallette[i].alpha = trans[i];
+                        }
+                    }
+                }
+
+                png_read_image(png_ptr, rowPointers);
+
+                png_read_end(png_ptr, info_ptr);
+
+                png_destroy_read_struct((png_structpp)&png_ptr, (png_infopp)&info_ptr, NULL);
+
+                png_ptr = NULL;
+                info_ptr = NULL;
+
+                PNGFree(NULL, rowPointers);
+                rowPointers = NULL;
             }
             else
-            {
-                png_set_read_fn(png_ptr, unqualified_stream, PNGRead);
+                image = NULL;
 
-                png_read_info(png_ptr, info_ptr);
-
-                png_get_IHDR(png_ptr, info_ptr, (png_uint_32 *)&width.VolatileUInt32,
-                             (png_uint_32 *)&height.VolatileUInt32, &bit_depth, &color_type, &interlace_type, NULL,
-                             NULL);
-
-                png_set_strip_16(png_ptr);
-
-                switch (color_type)
-                {
-                case PNG_COLOR_TYPE_PALETTE:
-                    depth = 8;
-                    if (bit_depth < 8)
-                    {
-                        png_set_packing(png_ptr);
-                        depth = 4;
-                    }
-                    break;
-                case PNG_COLOR_TYPE_GRAY:
-                    depth = 8;
-                    if (bit_depth < 8)
-                    {
-                        png_set_expand_gray_1_2_4_to_8(png_ptr);
-                    }
-                    break;
-                case PNG_COLOR_TYPE_GRAY_ALPHA:
-                    depth = 32;
-                    png_set_gray_to_rgb(png_ptr);
-                    break;
-                case PNG_COLOR_TYPE_RGB:
-                    depth = 32;
-                    png_set_filler(png_ptr, 0xff, PNG_FILLER_AFTER);
-                    break;
-                case PNG_COLOR_TYPE_RGB_ALPHA:
-                    depth = 32;
-                    break;
-                }
-
-                image = RwImageCreate(width.VolatileUInt32, height.VolatileUInt32, depth);
-                if (image)
-                {
-                    RwInt32 i;
-                    RwUInt8 *imagePixels;
-                    RwRGBA *imagePallette;
-                    RwUInt32 imageStride;
-
-                    if (RwImageAllocatePixels(image))
-                    {
-                        imagePallette = image->palette;
-                        imageStride = image->stride;
-                        imagePixels = image->cpPixels;
-
-                        i = height.VolatileUInt32 * sizeof(png_bytep);
-                        rowPointers = (png_bytepp)PNGMalloc(NULL, i);
-                        if (!rowPointers)
-                        {
-                            RwImageFreePixels(image);
-                            RwImageDestroy(image);
-                            RTPNGFAILCLOSE(unqualified_stream);
-                        }
-                        else
-                        {
-                            for (i = 0; i < (RwInt32)height.VolatileUInt32; i++)
-                            {
-                                rowPointers[i] = imagePixels + i * imageStride;
-                            }
-
-                            if ((depth == 4 || depth == 8) && imagePallette)
-                            {
-                                for (i = 0; i < (1 << depth); i++)
-                                {
-                                    imagePallette[i].red = imagePallette[i].green = imagePallette[i].blue = (RwUInt8)i;
-                                    imagePallette[i].alpha = 0xff;
-                                }
-
-                                if (png_get_valid(png_ptr, info_ptr, PNG_INFO_PLTE))
-                                {
-                                    png_colorp palette;
-                                    int num_palette;
-
-                                    png_get_PLTE(png_ptr, info_ptr, &palette, &num_palette);
-
-                                    for (i = 0; i < num_palette; i++)
-                                    {
-                                        imagePallette[i].red = palette[i].red;
-                                        imagePallette[i].green = palette[i].green;
-                                        imagePallette[i].blue = palette[i].blue;
-                                    }
-                                }
-
-                                if (png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS))
-                                {
-                                    png_bytep trans;
-                                    int num_trans;
-                                    png_color_16p trans_values;
-
-                                    png_get_tRNS(png_ptr, info_ptr, &trans, &num_trans, &trans_values);
-
-                                    for (i = 0; i < num_trans; i++)
-                                    {
-                                        imagePallette[i].alpha = trans[i];
-                                    }
-                                }
-                            }
-
-                            png_read_image(png_ptr, rowPointers);
-
-                            png_read_end(png_ptr, info_ptr);
-
-                            png_destroy_read_struct((png_structpp)&png_ptr, (png_infopp)&info_ptr, NULL);
-
-                            png_ptr = NULL;
-                            info_ptr = NULL;
-
-                            PNGFree(NULL, rowPointers);
-                            rowPointers = NULL;
-                        }
-                    }
-                    else
-                    {
-                        RwImageDestroy(image);
-                        RTPNGFAILCLOSE(unqualified_stream);
-                    }
-                }
-
-                RwStreamClose(unqualified_stream, NULL);
-            }
+            RwStreamClose(unqualified_stream, NULL);
 
             return image;
         }
