@@ -13,6 +13,10 @@ FixTail writes `b.ls exit; b rest` because the exit isn't the next block any mor
 block (by frequency in the first layout) decides it; `-debug-only=block-placement,branchfolding` on an AArch64 debug
 clang shows each step.
 
-**Try:** IR block order (the -O2 output with `-Xclang -disable-llvm-passes`): in `p2define.cpp`'s
-`RxPipelineInsertDebugNode` moving any of 16 blocks to the end of the function gives the original's bytes; the source
-shape for it is still open.
+**Try:** the line table's columns for an `if` block the original had around the rest of the function: in
+`p2define.cpp`'s `RxPipelineInsertDebugNode` everything after `lpipe = RxPipelineLock(pipeline)` sits one level deeper
+from line 3163 on (the `for` at 3167:13, the `if`s' conditions at 3173:17 and 3184:17, against 9 and 13 in ours), so
+the source is `if (lpipe != NULL) { ...; return pipeline; }` falling through to the function's last `return NULL`,
+not an early `if (lpipe == NULL) return NULL;`. That changes which `return NULL` copy precedes the return block, and
+the test keeps `b.hi`. (IR block order of the -O2 output, compiled with `-Xclang -disable-llvm-passes`, finds such
+cases: moving any of 16 blocks to the end of the function gave the original's bytes there.)

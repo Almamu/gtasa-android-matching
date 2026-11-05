@@ -1,5 +1,4 @@
 // CCarCtrl: the 122 functions of carctrl.cpp (138 with the weak copies the object emits), drafted from the binary.
-// FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
 // DragCarToPoint's ThisRoadObjectCouldMove call is a stand-in for a use only the layout shows (see its note; #1184).
 // SteerAICarWithPhysicsFollowPath_Racing has the dead OldDirX..NewDirY computations the original has (see its note).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
@@ -325,32 +324,9 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
 
         while (NodesFoundSoFar < 30 && DistanceAlongRoad < 230.0f)
         {
-            CurrentNode = aNodesFoundSoFar[NodesFoundSoFar - 1];
-            // FAKEMATCH: pCurrentNode is computed before the region test only to get the node index's lshr into the
-            // loop's first block (then the index*28 isn't folded differently in the two blocks and MachineCSE keeps one
-            // pointer, as the original does). The DWARF contradicts this order: the original has an inlined
-            // IsRegionLoaded record here (whose load survives) and no FindNodePointer record; the pointer arithmetic is
-            // on the NumNeighbours line. The line table has no row for this assignment (the loop's first row, 427, is
-            // the region test) and a free line between the DistanceAlongRoad and aNodesFoundSoFar lines at the end, so
-            // the original most likely wrote `CurrentNode = NewNode;` there: with that and the region test first, arm64
-            // matches (2928 bytes, either order) but armv7 is 12 bytes long. Trace (#819): the post-inline SROA splits
-            // CurrentNode into region [0,2) and index [2,4) slices (the IsEmpty/GetRegion loads and SetEmpty's store
-            // are i16 slices). The first InstCombine after it folds the region phi to an i32 phi, but the index phi of
-            // `lshr X, 16`s stays: InstCombiner::visitPHINode/FoldPHIArgOpIntoPHI (InstCombinePHI.cpp:891, 526) need
-            // every incoming lshr to have one use, and the latch's is EarlyCSE's merged copy of the extract of the
-            // inlined FindNodePointer(NewNode)'s by-value argument, which also feeds pNewNode's GEP. IR edit confirmed:
-            // one i32 phi with `lshr phi, 16` in the header (no line, as PHIArgMergedDebugLoc gives) and CurrentNode's
-            // whole copies taken from that phi gives 2924/2924. So the original's latch lshr had one use at that
-            // InstCombine; no source found. This order gets the same code from GVN's PRE of the loop-top load instead,
-            // with the lshr on this load's line.
-            // Wave 10: the region-test-first shape with `CurrentNode = NewNode;` on the free line (no top assignment)
-            // has the DWARF's calls and locals on armv7 (dwcmp clean) and matches arm64; on armv7 the same IR edit (one
-            // i32 phi, `lshr phi, 16`, and *pFromNode/*pToNode's CurrentNode stores from that phi instead of the
-            // rebuilt `(index << 16) | region`) gives 2924/2924. arm64's IR already has a whole i32 phi there (its
-            // by-value CNodeAddress is coerced differently). Still no source for armv7's.
-            pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
+            pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
 
             Int32 NumNeighbours = pCurrentNode->NumberAdjNodes;
 
@@ -368,6 +344,12 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
 
                 if (ThePaths.IsRegionLoaded(NewNode) && ThePaths.IsRegionLoaded(ConnectingLink))
                 {
+                    // pNewNode is found here, before the goto (#819). After the FoundNewNode label, its index (the shift of
+                    // NewNode) would have a second user when InstCombine folds CurrentNode's index phi at the loop's top.
+                    // The phi would then stay, and armv7 would be 12 bytes long. The DWARF has no FindNodePointer record for
+                    // this call (it leaves no code of its own), so the line table can't place it. Here (free lines 443-445)
+                    // and just before `if (!bInList)` give the same bytes and rows on both builds.
+                    pNewNode = ThePaths.FindNodePointer(NewNode);
                     // Make sure we haven't visited this node yet
                     bool bInList = false;
 
@@ -383,8 +365,6 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             return false;
 
         FoundNewNode:
-            pNewNode = ThePaths.FindNodePointer(NewNode);
-
             Dist1 = (Center - pCurrentNode->GetCoors()).Magnitude2D();
             Dist2 = (Center - pNewNode->GetCoors()).Magnitude2D();
 
@@ -475,6 +455,7 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             }
 
             DistanceAlongRoad += (pNewNode->GetCoors() - pCurrentNode->GetCoors()).Magnitude2D();
+            CurrentNode = NewNode;  // on the free line 559: the loop's first row (427) is the region test
             aNodesFoundSoFar[NodesFoundSoFar++] = NewNode;
         }
     }
