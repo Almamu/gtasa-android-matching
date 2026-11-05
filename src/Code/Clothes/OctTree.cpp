@@ -16,7 +16,7 @@ COctTree::COctTree()
     red = 0;
     green = 0;
     blue = 0;
-    for (Int32 i = 0; i < 8; i++)
+    for (Int32 i = 0; i < NUM_CHILDREN; i++)
         nextIndex[i] = -1;
     leaf = false;
 }
@@ -61,7 +61,7 @@ void COctTree::empty()
 
 void COctTree::RemoveChildren()
 {
-    for (Int32 i = 0; i < 8; i++)
+    for (Int32 i = 0; i < NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
         {
@@ -75,7 +75,7 @@ Int32 COctTree::NoOfChildren()
 {
     Int32 no = 0;
 
-    for (Int32 i = 0; i < 8; i++)
+    for (Int32 i = 0; i < NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
             no++;
@@ -93,7 +93,7 @@ void COctTree::ReduceTree()
 
     ms_level++;
 
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
         {
@@ -185,7 +185,7 @@ void COctTree::FillPalette(UInt8 *pPalette)
     }
     else
     {
-        for (Int32 i = 0; i < 8; i++)
+        for (Int32 i = 0; i < NUM_CHILDREN; i++)
         {
             if (nextIndex[i] >= 0)
                 gOctTreePool.GetSlot(nextIndex[i])->FillPalette(pPalette);
