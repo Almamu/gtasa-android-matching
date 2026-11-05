@@ -19,6 +19,32 @@ typedef enum
     OSGT_AndroidTV,
 } OSGamepadType;
 
+// Gamepad button and axis IDs (LIB_GamepadState's buttons, OS_GamepadAxis's axes), every pad mapped onto the
+// Xbox 360 layout. IDs below 16 are digital buttons; the axes start at 64.
+enum
+{
+    OSX360_A,
+    OSX360_B,
+    OSX360_X,
+    OSX360_Y,
+    OSX360_START,
+    OSX360_BACK,
+    OSX360_L1,
+    OSX360_R1,
+    OSX360_DPADUP,
+    OSX360_DPADDOWN,
+    OSX360_DPADLEFT,
+    OSX360_DPADRIGHT,
+    OSX360_L3,
+    OSX360_R3,
+    OSX360_AXIS_X1 = 64,
+    OSX360_AXIS_Y1,
+    OSX360_AXIS_X2,
+    OSX360_AXIS_Y2,
+    OSX360_AXIS_L2,
+    OSX360_AXIS_R2,
+};
+
 typedef struct
 {
     int padId;

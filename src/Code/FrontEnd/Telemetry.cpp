@@ -49,6 +49,9 @@ const int ProfileDataCount = 406;
 stProfileData ProfileData[ProfileDataCount];
 int baseID = 1;
 
+// The profile stats, in this order: progress, seconds played and missions passed, the menu counts, the first 33
+// mobile settings, the 82 float stats (MAX_FLOAT_STATS, stat ids 0-81), then the integer stats 120-300 (ids 82-119
+// have no entry: their slots are skipped and given no id). DoProfileStats walks the same layout.
 void InitProfileData()
 {
     int baseIndex = 0;
@@ -166,7 +169,7 @@ void DoProfileStats()
             int numMissionsCompleted = 0;
             for (int m = 0; m < 100; m++)
             {
-                if (Stats_GetTimesMissionAttempted(m) == 0xff)
+                if (Stats_GetTimesMissionAttempted(m) == 0xff)  // CStats::RegisterMissionPassed's mark
                     numMissionsCompleted++;
             }
             if (numMissionsCompleted != ProfileData[i].lastValue)
@@ -196,6 +199,7 @@ void DoProfileStats()
                     float val = CStats::GetStatValue(id);
                     if (WriteAllStats || val != ProfileData[i].lastValuef)
                     {
+                        // Data type 3 for the float stats, 4 (as everything else) for the integer ones
                         if (id < 82)
                             AddStat(i, val, 3, true);
                         else
@@ -221,7 +225,7 @@ void updateUsage(bool background)
 
     if (lastTime != 0)
     {
-        int index = (curTime / (1000 * 60 * 60 * 24)) % 30;
+        int index = (curTime / (1000 * 60 * 60 * 24)) % 30;  // the day, in a ring of the last 30
         if (currentDayindex != index)
         {
             DailyUse[index] = 0;
@@ -342,6 +346,7 @@ int teleVersion = 1;
 
 void SaveMenuStats(OSFile statsFile)
 {
+    // original bug: clears the counts before writing them, so the file only ever holds zeros
     memset(MenuCounts, 0, sizeof(MenuCounts));
     int len = eMenuStatMax;
     OS_FileWrite(statsFile, &len, 4);
@@ -383,6 +388,7 @@ void LoadUsage(OSFile statsFile)
     ReadNoEndian((u_native)statsFile, &curTime, 1);
     ReadNoEndian((u_native)statsFile, &firstStartTime, 1);
     ReadNoEndian((u_native)statsFile, &currentDayindex, 1);
+    // original bug: SaveUsage writes 30 days of each; reading 7 leaves TimeInBackground reading DailyUse's 8th-14th days
     ReadNoEndian((u_native)statsFile, DailyUse, 7);
     ReadNoEndian((u_native)statsFile, TimeInBackground, 7);
 }
@@ -424,7 +430,7 @@ void LoadTelemetry()
             LoadUsage(statsFile);
         }
         else
-            return;
+            return;  // original bug: leaves the file open
 
         OS_FileClose(statsFile);
     }

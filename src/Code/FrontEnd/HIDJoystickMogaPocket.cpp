@@ -4,72 +4,72 @@
 CHIDJoystickMogaPocket::CHIDJoystickMogaPocket(const char *pszTextureName)
     : CHIDJoystick(pszTextureName)
 {
-    AddMapping(0, HID_MAPPING_SPRINT);
-    AddMapping(7, HID_MAPPING_ACCELERATE);
-    AddMapping(1, HID_MAPPING_ATTACK);
-    AddMapping(2, HID_MAPPING_JUMP);
-    AddMapping(6, HID_MAPPING_BRAKE);
-    AddMapping(3, HID_MAPPING_ENTER_CAR);
-    AddMapping(5, HID_MAPPING_CAMERA_CLOSER);
-    AddMapping(5, HID_MAPPING_CAMERA_FARTHER);
-    AddMapping(2, HID_MAPPING_HANDBRAKE);
-    AddMapping(4, HID_MAPPING_RADAR);
-    AddMapping(3, HID_MAPPING_MISSION_START_AND_CANCEL);
-    AddMapping(1, HID_MAPPING_AUTO_HYDRAULICS);
-    AddMapping(6, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
-    AddMapping(2, HID_MAPPING_WEAPON_ZOOM_IN);
-    AddMapping(0, HID_MAPPING_WEAPON_ZOOM_OUT);
-    AddMapping(7, HID_MAPPING_ENTER_AND_EXIT_TARGETING);
-    AddMapping(0, HID_MAPPING_VEHICLE_BOMB);
-    AddMapping(64, HID_MAPPING_VEHICLE_STEER_X);
-    AddMapping(65, HID_MAPPING_VEHICLE_STEER_Y);
-    AddMapping(66, HID_MAPPING_LOOK_X);
-    AddMapping(67, HID_MAPPING_LOOK_Y);
-    AddMapping(64, HID_MAPPING_PED_MOVE_X);
-    AddMapping(65, HID_MAPPING_PED_MOVE_Y);
-    AddMapping(1, HID_MAPPING_MAGNET);
-    AddMapping(4, HID_MAPPING_SKIP_CUTSCENE);
-    AddMapping(0, HID_MAPPING_SKIP_CUTSCENE);
-    AddMapping(65, HID_MAPPING_RHYTHM_UP);
-    AddMapping(65, HID_MAPPING_RHYTHM_DOWN);
-    AddMapping(64, HID_MAPPING_RHYTHM_LEFT);
-    AddMapping(64, HID_MAPPING_RHYTHM_RIGHT);
-    AddMapping(1, HID_MAPPING_DROP_CRANE);
-    AddMapping(3, HID_MAPPING_DROP_ITEM);
-    AddMapping(6, HID_MAPPING_PHONE);
-    AddMapping(1, HID_MAPPING_NITRO);
-    AddMapping(2, HID_MAPPING_CRANE_UP);
-    AddMapping(0, HID_MAPPING_CRANE_DOWN);
-    AddMapping(0, HID_MAPPING_ACCEPT);
-    AddMapping(3, HID_MAPPING_CANCEL);
-    AddMapping(1, HID_MAPPING_STINGER);
-    AddMapping(4, HID_MAPPING_MENU_ACCEPT);
-    AddMapping(0, HID_MAPPING_MENU_ACCEPT);
-    AddMapping(1, HID_MAPPING_MENU_BACK);
-    AddMapping(5, HID_MAPPING_MENU_MAP);
-    AddMapping(0, HID_MAPPING_ARCADE_BUTTON);
-    AddMapping(5, HID_MAPPING_ARCADE_RESET);
-    AddMapping(3, HID_MAPPING_ARCADE_POWER_OFF);
-    AddMapping(64, HID_MAPPING_ARCADE_JOYSTICK);
-    AddMapping(0, HID_MAPPING_GYM_ACTION);
-    AddMapping(6, HID_MAPPING_GYM_EASIER_LEVEL);
-    AddMapping(7, HID_MAPPING_GYM_HARDER_LEVEL);
-    AddMapping(7, HID_MAPPING_BLACK_JACK_SPLIT);
-    AddMapping(2, HID_MAPPING_BLACK_JACK_DOUBLE);
-    AddMapping(0, HID_MAPPING_BLACK_JACK_HIT);
-    AddMapping(1, HID_MAPPING_BLACK_JACK_STAND);
-    AddMapping(1, HID_MAPPING_PLACE_BET);
-    AddMapping(2, HID_MAPPING_REMOVE_BET);
-    AddMapping(0, HID_MAPPING_WAYPOINT_BLIP);
-    AddMapping(9, HID_MAPPING_LOCK_HYDRAULICS);
-    AddMapping(0, HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
-    AddMapping(1, HID_MAPPING_FLIGHT_SECONDARY_ATTACK);
-    AddMapping(1, HID_MAPPING_BASKETBALL_SHOOT);
-    AddMapping(6, HID_MAPPING_MAP_ZOOM_IN);
-    AddMapping(7, HID_MAPPING_MAP_ZOOM_OUT);
-    AddMapping(6, HID_MAPPING_TAKE_COVER_LEFT);
-    AddMapping(7, HID_MAPPING_TAKE_COVER_RIGHT);
-    AddMapping(6, HID_MAPPING_KISS);
+    AddMapping(OSX360_A, HID_MAPPING_SPRINT);
+    AddMapping(OSX360_R1, HID_MAPPING_ACCELERATE);
+    AddMapping(OSX360_B, HID_MAPPING_ATTACK);
+    AddMapping(OSX360_X, HID_MAPPING_JUMP);
+    AddMapping(OSX360_L1, HID_MAPPING_BRAKE);
+    AddMapping(OSX360_Y, HID_MAPPING_ENTER_CAR);
+    AddMapping(OSX360_BACK, HID_MAPPING_CAMERA_CLOSER);
+    AddMapping(OSX360_BACK, HID_MAPPING_CAMERA_FARTHER);
+    AddMapping(OSX360_X, HID_MAPPING_HANDBRAKE);
+    AddMapping(OSX360_START, HID_MAPPING_RADAR);
+    AddMapping(OSX360_Y, HID_MAPPING_MISSION_START_AND_CANCEL);
+    AddMapping(OSX360_B, HID_MAPPING_AUTO_HYDRAULICS);
+    AddMapping(OSX360_L1, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
+    AddMapping(OSX360_X, HID_MAPPING_WEAPON_ZOOM_IN);
+    AddMapping(OSX360_A, HID_MAPPING_WEAPON_ZOOM_OUT);
+    AddMapping(OSX360_R1, HID_MAPPING_ENTER_AND_EXIT_TARGETING);
+    AddMapping(OSX360_A, HID_MAPPING_VEHICLE_BOMB);
+    AddMapping(OSX360_AXIS_X1, HID_MAPPING_VEHICLE_STEER_X);
+    AddMapping(OSX360_AXIS_Y1, HID_MAPPING_VEHICLE_STEER_Y);
+    AddMapping(OSX360_AXIS_X2, HID_MAPPING_LOOK_X);
+    AddMapping(OSX360_AXIS_Y2, HID_MAPPING_LOOK_Y);
+    AddMapping(OSX360_AXIS_X1, HID_MAPPING_PED_MOVE_X);
+    AddMapping(OSX360_AXIS_Y1, HID_MAPPING_PED_MOVE_Y);
+    AddMapping(OSX360_B, HID_MAPPING_MAGNET);
+    AddMapping(OSX360_START, HID_MAPPING_SKIP_CUTSCENE);
+    AddMapping(OSX360_A, HID_MAPPING_SKIP_CUTSCENE);
+    AddMapping(OSX360_AXIS_Y1, HID_MAPPING_RHYTHM_UP);
+    AddMapping(OSX360_AXIS_Y1, HID_MAPPING_RHYTHM_DOWN);
+    AddMapping(OSX360_AXIS_X1, HID_MAPPING_RHYTHM_LEFT);
+    AddMapping(OSX360_AXIS_X1, HID_MAPPING_RHYTHM_RIGHT);
+    AddMapping(OSX360_B, HID_MAPPING_DROP_CRANE);
+    AddMapping(OSX360_Y, HID_MAPPING_DROP_ITEM);
+    AddMapping(OSX360_L1, HID_MAPPING_PHONE);
+    AddMapping(OSX360_B, HID_MAPPING_NITRO);
+    AddMapping(OSX360_X, HID_MAPPING_CRANE_UP);
+    AddMapping(OSX360_A, HID_MAPPING_CRANE_DOWN);
+    AddMapping(OSX360_A, HID_MAPPING_ACCEPT);
+    AddMapping(OSX360_Y, HID_MAPPING_CANCEL);
+    AddMapping(OSX360_B, HID_MAPPING_STINGER);
+    AddMapping(OSX360_START, HID_MAPPING_MENU_ACCEPT);
+    AddMapping(OSX360_A, HID_MAPPING_MENU_ACCEPT);
+    AddMapping(OSX360_B, HID_MAPPING_MENU_BACK);
+    AddMapping(OSX360_BACK, HID_MAPPING_MENU_MAP);
+    AddMapping(OSX360_A, HID_MAPPING_ARCADE_BUTTON);
+    AddMapping(OSX360_BACK, HID_MAPPING_ARCADE_RESET);
+    AddMapping(OSX360_Y, HID_MAPPING_ARCADE_POWER_OFF);
+    AddMapping(OSX360_AXIS_X1, HID_MAPPING_ARCADE_JOYSTICK);
+    AddMapping(OSX360_A, HID_MAPPING_GYM_ACTION);
+    AddMapping(OSX360_L1, HID_MAPPING_GYM_EASIER_LEVEL);
+    AddMapping(OSX360_R1, HID_MAPPING_GYM_HARDER_LEVEL);
+    AddMapping(OSX360_R1, HID_MAPPING_BLACK_JACK_SPLIT);
+    AddMapping(OSX360_X, HID_MAPPING_BLACK_JACK_DOUBLE);
+    AddMapping(OSX360_A, HID_MAPPING_BLACK_JACK_HIT);
+    AddMapping(OSX360_B, HID_MAPPING_BLACK_JACK_STAND);
+    AddMapping(OSX360_B, HID_MAPPING_PLACE_BET);
+    AddMapping(OSX360_X, HID_MAPPING_REMOVE_BET);
+    AddMapping(OSX360_A, HID_MAPPING_WAYPOINT_BLIP);
+    AddMapping(OSX360_DPADDOWN, HID_MAPPING_LOCK_HYDRAULICS);
+    AddMapping(OSX360_A, HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
+    AddMapping(OSX360_B, HID_MAPPING_FLIGHT_SECONDARY_ATTACK);
+    AddMapping(OSX360_B, HID_MAPPING_BASKETBALL_SHOOT);
+    AddMapping(OSX360_L1, HID_MAPPING_MAP_ZOOM_IN);
+    AddMapping(OSX360_R1, HID_MAPPING_MAP_ZOOM_OUT);
+    AddMapping(OSX360_L1, HID_MAPPING_TAKE_COVER_LEFT);
+    AddMapping(OSX360_R1, HID_MAPPING_TAKE_COVER_RIGHT);
+    AddMapping(OSX360_L1, HID_MAPPING_KISS);
 }
 
 CRect CHIDJoystickMogaPocket::FindUVsFromMapping(const char *pszCharacters, HIDMapping Mapping, bool bNegated)
@@ -84,45 +84,45 @@ CRect CHIDJoystickMogaPocket::FindUVsFromMapping(const char *pszCharacters, HIDM
         {
             switch (m_Mappings[i].nButtonID)
             {
-            case 0:
+            case OSX360_A:
                 nCellX = 0;
                 nCellY = 1;
                 break;
-            case 1:
+            case OSX360_B:
                 nCellX = 1;
                 nCellY = 1;
                 break;
-            case 2:
+            case OSX360_X:
                 nCellX = 2;
                 nCellY = 1;
                 break;
-            case 3:
+            case OSX360_Y:
                 nCellX = 3;
                 nCellY = 1;
                 break;
-            case 4:
+            case OSX360_START:
                 nCellX = 1;
                 nCellY = 0;
                 break;
-            case 5:
+            case OSX360_BACK:
                 nCellX = 0;
                 nCellY = 0;
                 break;
-            case 6:
+            case OSX360_L1:
                 nCellX = 0;
                 nCellY = 2;
                 break;
-            case 7:
+            case OSX360_R1:
                 nCellX = 1;
                 nCellY = 2;
                 break;
-            case 64:
-            case 65:
+            case OSX360_AXIS_X1:
+            case OSX360_AXIS_Y1:
                 nCellX = 2;
                 nCellY = 0;
                 break;
-            case 66:
-            case 67:
+            case OSX360_AXIS_X2:
+            case OSX360_AXIS_Y2:
                 nCellX = 3;
                 nCellY = 0;
                 break;

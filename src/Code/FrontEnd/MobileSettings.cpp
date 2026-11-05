@@ -38,6 +38,8 @@ static const char *radioStations[13] = {"FEA_R0", "FEA_R1", "FEA_R2", "FEA_R3", 
 static const char *languages[9] = {"FEL_ENG", "FEL_FRE", "FEL_GER", "FEL_ITA", "FEL_SPA",
                                    "FEL_RUS", "FEL_JPN", "FEL_KOR", ""};
 
+// Each setting's {default, min, max, type, name's GXT key, its values' GXT keys, forceDefault}, in MobileSetting
+// order; Initialize then fits the graphics defaults to the device
 SettingSetup setupValues[MS_MAX] = {
     {1, 0, 3, MST_Toggle, "MOB_VS", visualSettings, false},
     {65, 0, 100, MST_Range, "MOB_RES", NULL, false},
@@ -266,6 +268,7 @@ void MobileSettings::LoadFromFile(u_native fid)
     int32 numSettings = 0;
     Menu_ReadSetting(fid, &numSettings, 1);
 
+    // original bug: trusts the file's count; one above MS_MAX writes past settings
     for (int32 i = 0; i < numSettings; i++)
     {
         int32 curValue = 0;

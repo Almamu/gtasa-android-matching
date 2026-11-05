@@ -43,6 +43,8 @@ CHoldEffect::~CHoldEffect()
 
 void CHoldEffect::Draw()
 {
+    // The progress as a pie swept from 12 o'clock: up to 16 triangles of the circle (3 vertices of 2 floats each),
+    // each vertex's UV its position within the widget's rectangle.
     if (m_fProgress > 0.0f && m_Sprite.mpTexture)
     {
         float fRadiansPerSegment = PI / 8.0f;
@@ -103,6 +105,7 @@ void CHoldEffect::SetVertices(int32 number, float *pVert, float *pTc, const CRGB
 {
     float fNearScreenZ = CSprite2d::NearScreenZ;
 
+    // *(p + n), not p[n]: indexing compiles differently here
     for (int32 i = 0; i < number; i++)
     {
         RwIm2DVertexSetScreenX(&maVertices[i], *(pVert + i * 2));
