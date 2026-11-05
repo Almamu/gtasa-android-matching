@@ -1733,7 +1733,7 @@ CPed *CVehicle::SetUpDriver(Int32 CarRating, bool bMustBeMale, bool bCriminal)
 {
     if (pDriver)
         return pDriver;
-    if (VehicleCreatedBy != 1)  // RANDOM_VEHICLE
+    if (VehicleCreatedBy != RANDOM_VEHICLE)
         return NULL;
     CPopulation::AddPedInCar(this, true, CarRating, 0, bMustBeMale, bCriminal);
     return pDriver;

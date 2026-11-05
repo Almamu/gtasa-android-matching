@@ -8,6 +8,10 @@ AudioEngine.cpp's loading-tune and entry-exit door events. Automobile.cpp's driv
 `CTaskTypes` car-exit and drive-by tasks, `CCam::MODE_AIMWEAPON_FROMCAR`), Bike.cpp's `TASK_SIMPLE_GANG_DRIVEBY` and
 Ped.cpp's `WEAPONTYPE_MINIGUN` (#1622).
 
+AEVehicleAudioEntity.cpp also now uses its own DWARF enums (declared in the .cpp, lines 57-156, and already in the
+source) for every literal `m_State` (`AE_STATE_*`) and for the sound types of `PlayAircraftSound` and
+`PlayBicycleSound` (`AE_SOUND_AIRCRAFT_*`, `AE_SOUND_BICYCLE_*`), dropping the comments that spelled the names out.
+
 **Learned**: earlier passes named only the audio entities' own `AddAudioEvent` calls in vehicle units, so `Say()`
 contexts and the script/engine entities' events were still literals.
 
