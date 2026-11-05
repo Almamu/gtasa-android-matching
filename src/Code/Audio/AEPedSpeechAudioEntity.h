@@ -76,6 +76,19 @@ public:
     void SetReservedForPlayerConversation(Bool8 c) { m_ReservedForPlayerConversation = c; }
 };
 
+// the speech ped types (CAEPedSpeechAudioEntity::m_PedType, indexing aAudioPedTypeNames): from the DWARF, an
+// anonymous enum (AEPedSpeechAudioEntity.h:49)
+enum
+{
+    PED_TYPE_GEN,
+    PED_TYPE_EMG,
+    PED_TYPE_PLAYER,
+    PED_TYPE_GANG,
+    PED_TYPE_GIRLFRIEND,
+    PED_TYPE_SPECIAL,
+    PED_TYPE_END,
+};
+
 class CAEPedSpeechAudioEntity : public CAEAudioEntity
 {
 public:
