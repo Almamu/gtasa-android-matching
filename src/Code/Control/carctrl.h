@@ -15,6 +15,13 @@ class CSector;
 class CVector;
 class CVehicle;
 
+// FindPathDirection's results, the bits PickNextNodeRandomly and PickNextNodeForPlayer test against the turns a
+// car's lane allows. Names ours, not the original's (unconfirmed): the DWARF has no names for them.
+#define PATHDIR_UNKNOWN 0  // a node missing, not loaded, or a zero-length link
+#define PATHDIR_STRAIGHT 1  // straight on (the links' directions within about 66 degrees)
+#define PATHDIR_RIGHT 2
+#define PATHDIR_LEFT 4
+
 class CCarCtrl
 {
 public:

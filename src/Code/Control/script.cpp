@@ -538,7 +538,8 @@ void CMissionCleanup::Process()
 
     pPlayer = &CWorld::Players[0];
     PlayersGroup = pPlayer->pPed->GetPlayerData()->m_PlayerGroup;
-    CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetDefaultTaskAllocatorType(1);
+    CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetDefaultTaskAllocatorType(
+        CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_FOLLOW_LIMITED);
     CPedGroups::ms_groups[PlayersGroup].GetGroupIntelligence()->SetGroupDecisionMakerType(
         CDecisionMakerTypes::DEFAULT_DECISION_MAKER);
     CPedGroups::ms_groups[PlayersGroup].GetGroupMembership()->SetMaxSeparation(
@@ -582,8 +583,8 @@ void CMissionCleanup::Process()
 
     CGameLogic::ClearSkip(true);
 
-    if (CGameLogic::GameState != 1 && CGameLogic::GameState != 2 && FindPlayerPed(-1)->GetPedState() != PED_DEAD &&
-        FindPlayerPed(-1)->GetPedState() != PED_DIE)
+    if (CGameLogic::GameState != CGameLogic::GAMESTATE_DEATH && CGameLogic::GameState != CGameLogic::GAMESTATE_ARREST &&
+        FindPlayerPed(-1)->GetPedState() != PED_DEAD && FindPlayerPed(-1)->GetPedState() != PED_DIE)
     {
         CRestart::ClearRespawnPointForDurationOfMission();
     }
@@ -1945,7 +1946,7 @@ void CTheScripts::Init()
         IntroRectangles[Counter].ScriptRectRotation = 0.0f;
         IntroRectangles[Counter].ScriptRectColour = CRGBA(255, 255, 255, 255);
         IntroRectangles[Counter].pTitle[0] = 0;
-        IntroRectangles[Counter].nSwirl = 3;
+        IntroRectangles[Counter].nSwirl = SWIRLS_BOTH;
     }
 
     NumberOfIntroRectanglesThisFrame = 0;
@@ -1982,7 +1983,7 @@ void CTheScripts::Init()
         ScriptSearchLightArray[Counter].bUsed = false;
         ScriptSearchLightArray[Counter].bClipIfColliding = false;
         ScriptSearchLightArray[Counter].bRenderGroundLight = true;
-        ScriptSearchLightArray[Counter].SearchLightState = 0;
+        ScriptSearchLightArray[Counter].SearchLightState = SEARCHLIGHT_STATIONARY;
         ScriptSearchLightArray[Counter].ReferenceIndex = 1;
         ScriptSearchLightArray[Counter].SearchLightSource.Set(0.0f, 0.0f, 0.0f);
         ScriptSearchLightArray[Counter].SearchLightPointAt.Set(0.0f, 0.0f, 0.0f);
@@ -2379,7 +2380,7 @@ Bool8 CRunningScript::Process()
     {
         if (CCutsceneMgr::IsCutsceneSkipButtonBeingPressed() == TRUE)
         {
-            CHud::m_BigMessage[1][0] = 0;
+            CHud::m_BigMessage[BIG_MESSAGE_TITLE][0] = 0;
             UpdatePC(EndOfScriptedCutscenePC);
             EndOfScriptedCutscenePC = 0;
             ActivateTime = 0;
