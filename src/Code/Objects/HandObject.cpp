@@ -37,10 +37,10 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft)
         m_pTexture = RwTextureRead(buff, NULL);
     }
 
-    m_nFlags.bStreamingDontDelete = true;
-    m_nFlags.bLightObject = true;
     SetStatus(STATUS_SIMPLE);
     SetUsesCollision(false);
+    m_nFlags.bStreamingDontDelete = true;
+    m_nFlags.bLightObject = true;
     ObjectCreatedBy = HAND_OBJECT;
     SetIsStatic(false);
 

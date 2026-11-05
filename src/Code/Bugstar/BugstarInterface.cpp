@@ -17,14 +17,15 @@ void CBug::AppendData(void *data, unsigned int size)
     m_buff = tmp;
 }
 
+// A field in the bug's buffer: its id, its data's size, then the data
 void CBug::SetField(int id, void *data, unsigned int size)
 {
     int new_size = size + 2 * sizeof(int);
     char *tmp = new char[new_size];
 
     memcpy(tmp, &id, sizeof(id));
-    memcpy(tmp + 4, &size, sizeof(size));
-    memcpy(tmp + 8, data, size);
+    memcpy(tmp + sizeof(id), &size, sizeof(size));
+    memcpy(tmp + sizeof(id) + sizeof(size), data, size);
 
     AppendData(tmp, new_size);
 
@@ -102,6 +103,8 @@ void CBug::SetComponent(unsigned int val)
     SetField(BUG_COMPONENT, value, strlen(value));
 }
 
+// A custom field (BUG_CUSTOMFIELDS) starts with its name and data type, each a length and its characters; its data
+// follows as AddCustomFieldData's length-prefixed chunks, ended by EndCustomFieldData's zero length
 void CBug::BeginField(const char *name, const char *dtype)
 {
     int name_len = 0;
@@ -234,6 +237,7 @@ void CBugstarInterface::Term()
 {
 }
 
+// Each block goes out as its size, its bytes and a zero word
 void CBugstarInterface::SendData(void *data, unsigned int size)
 {
     unsigned int zero;
@@ -255,11 +259,14 @@ void CBugstarInterface::RecvData(void **data, unsigned int *size)
         *data = new char[tmp_data];
         *size = tmp_data;
 
+        // original bug: receives into data itself, not the buffer *data points to
         m_network->RecvBytes(m_socket, data, tmp_data);
+        // the block should end with a zero word (SendData's); anything else drops it
         m_network->RecvBytes(m_socket, &tmp_data, sizeof(tmp_data));
 
         if (tmp_data)
         {
+            // original bug: scalar delete of the new[] buffer
             if (*data)
                 delete (char *)*data;
             *data = NULL;
@@ -268,6 +275,7 @@ void CBugstarInterface::RecvData(void **data, unsigned int *size)
     }
 }
 
+// A config line is "name: value\n": stores the value of target_ip, target_name, user_name or method
 void CBugstarInterface::ParseParameterLine(char *param)
 {
     int i;

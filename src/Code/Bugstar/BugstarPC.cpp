@@ -17,6 +17,7 @@ void CBugstarPC::ReadConfigData()
     {
         char c;
 
+        // one line for each of ParseParameterLine's four settings
         for (int i = 0; i < 4; i++)
         {
             int count = 0;
@@ -34,4 +35,5 @@ void CBugstarPC::ReadConfigData()
         fclose(file);
         delete[] buff;
     }
+    // original bug: buff leaks when the file doesn't open
 }
