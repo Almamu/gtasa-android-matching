@@ -1,5 +1,6 @@
 #include "explosion.h"
 #include "../Audio/AEExplosionAudioEntity.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Control/gamelogic.h"
 #include "../Core/Camera.h"
 #include "../Core/Crime.h"
@@ -48,7 +49,7 @@ void CExplosion::ClearAllExplosions()
         gaExplosion[i].m_pEntExplosionOwner = NULL;
         gaExplosion[i].m_pExplodingEntity = NULL;
         gaExplosion[i].m_TimeExpires = 0.0f;
-        gaExplosion[i].m_cExplosionActive = false;
+        gaExplosion[i].m_cExplosionActive = 0;
         gaExplosion[i].m_ParticleTimer = 0.0f;
         gaExplosion[i].m_bMakeSound = true;
         gaExplosion[i].m_fuelTime = 0;
@@ -138,7 +139,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     if (pExplodingEntity)
         pExplodingEntity->RegisterReference(&pExplosion->m_pExplodingEntity);
 
-    pExplosion->m_cExplosionActive = true;
+    pExplosion->m_cExplosionActive = 1;
     pExplosion->m_nTriggerExplosionSfx = true;
 
     pExplosion->m_bMakeSound = bMakeSound;
@@ -196,7 +197,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -243,7 +244,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             if (fxSysPtr)
             {
                 if (pExplosion->m_bMakeSound)
-                    m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, -36.0f);
+                    m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition,
+                                                         -36.0f);
                 fxSysPtr->PlayAndKill();
             }
         }
@@ -287,7 +289,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -326,7 +328,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
                 if (fxSysPtr)
                 {
                     if (pExplosion->m_bMakeSound)
-                        m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                        m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition,
+                                                             0.0f);
                     fxSysPtr->PlayAndKill();
                 }
             }
@@ -366,7 +369,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -390,7 +393,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         CWorld::FindGroundZFor3DCoord(Temp.x, Temp.y, Temp.z + 4.0f, NULL, NULL);
 
         if (pExplosion->m_bMakeSound)
-            m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+            m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
         break;
     }
     case EXP_TYPE_OBJECT:
@@ -409,7 +412,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         if (pExplosion->m_bMakeSound)
-            m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+            m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
         break;
     }
     case EXP_TYPE_TANK_GRENADE:
@@ -443,7 +446,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -479,7 +482,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -515,7 +518,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         if (fxSysPtr)
         {
             if (pExplosion->m_bMakeSound)
-                m_ExplosionAudioEntity.AddAudioEvent(129, pExplosion->m_vecExplosionPosition, 0.0f);
+                m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pExplosion->m_vecExplosionPosition, 0.0f);
             fxSysPtr->PlayAndKill();
         }
         break;
@@ -608,7 +611,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
         }
     }
     else
-        pExplosion->m_cExplosionActive = false;
+        pExplosion->m_cExplosionActive = 0;
 
     return !bExplosionFumbled;
 }
@@ -687,6 +690,7 @@ void CExplosion::Update()
             CWorld::SetCarsOnFire(Temp.x, Temp.y, Temp.z, 6.0f, pExplosion->m_pEntExplosionOwner);
             CWorld::SetWorldOnFire(Temp.x, Temp.y, Temp.z, 0.1f, pExplosion->m_pEntExplosionOwner);
 
+            // m_cExplosionActive counts the explosion's updates: 1 is its first
             if (pExplosion->m_cExplosionActive == 1)
             {
                 CColPoint TestColPoint;
@@ -775,7 +779,7 @@ void CExplosion::RemoveAllExplosionsInArea(CVector Centre, float Radius)
                           (Centre.z - gaExplosion[i].m_vecExplosionPosition.z);
 
             if (DistSqr < Radius * Radius)
-                gaExplosion[i].m_cExplosionActive = false;
+                gaExplosion[i].m_cExplosionActive = 0;
         }
     }
 }

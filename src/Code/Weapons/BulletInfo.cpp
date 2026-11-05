@@ -59,7 +59,7 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
 
     gaBulletInfo[i].m_pEntBulletOwner = pEntBulletOwner;
     gaBulletInfo[i].m_eBulletType = BulletType;
-    gaBulletInfo[i].m_nBulletDamage = CWeaponInfo::GetWeaponInfo(BulletType, 1)->GetWeaponDamage();
+    gaBulletInfo[i].m_nBulletDamage = CWeaponInfo::GetWeaponInfo(BulletType, WEAPONSKILL_STD)->GetWeaponDamage();
     gaBulletInfo[i].m_vecPosition = vecInitialPosition;
     gaBulletInfo[i].m_vecVelocity = vecInitialVelocity;
     gaBulletInfo[i].m_fTimeExpires = (int32)(CTimer::GetTimeInMilliseconds() + 1000);
@@ -140,7 +140,7 @@ void CBulletInfo::Update()
                     if (pHitPed->GetPedState() == PED_DEAD)
                     {
                         CAnimBlendAssociation *pNewAnim;
-                        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pHitPed->m_pRwObject, 0x800))
+                        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pHitPed->m_pRwObject, ABA_FLAG_USER4))
                             pNewAnim = CAnimManager::BlendAnimation((RpClump *)pHitPed->m_pRwObject, ANIM_STD_PED,
                                                                     ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
                         else
@@ -150,8 +150,8 @@ void CBulletInfo::Update()
                         if (pNewAnim)
                         {
                             pNewAnim->SetCurrentTime(0.0f);
-                            pNewAnim->SetFlag(ASSOC_RUNNING);
-                            pNewAnim->ClearFlag(8);
+                            pNewAnim->SetFlag(ABA_FLAG_ISPLAYING);
+                            pNewAnim->ClearFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
                         }
                     }
 
@@ -201,7 +201,7 @@ void CBulletInfo::Update()
                     {
                         CObject *pObj = (CObject *)pHitEntity;
 
-                        if (pObj->m_nCollisionDamageEffect >= 200)
+                        if (pObj->m_nCollisionDamageEffect >= D_EFFECT_BREAKABLE)
                         {
                             if (pObj->m_pObjectInfo->m_gunBreakMode == 1)
                                 pObj->ObjectDamage(151.0f, &colPoint.GetPosition(), &colPoint.GetNormal(),
@@ -211,6 +211,8 @@ void CBulletInfo::Update()
                                                    &colPoint.GetNormal(), pBullet->m_pEntBulletOwner,
                                                    pBullet->m_eBulletType);
 
+                            // original bug (probably): no `else` as in CWeapon::DoBulletImpact, so an object that
+                            // breaks by gun break mode 1 or 2 takes this damage too
                             pObj->ObjectDamage(50.0f, &colPoint.GetPosition(), &colPoint.GetNormal(),
                                                pBullet->m_pEntBulletOwner, pBullet->m_eBulletType);
                         }

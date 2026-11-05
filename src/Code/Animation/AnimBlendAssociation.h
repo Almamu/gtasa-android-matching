@@ -41,6 +41,28 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
 #define ASSOC_FACIAL 0x8000
 
+// the same bits as the DWARF names them: an anonymous enum (AnimBlendAssociation.h:49). The ASSOC_* macros above
+// came first; the units that use them haven't been moved to these names yet
+enum
+{
+    ABA_FLAG_ISPLAYING = 0x1,
+    ABA_FLAG_ISLOOPED = 0x2,
+    ABA_FLAG_ISBLENDAUTOREMOVE = 0x4,
+    ABA_FLAG_ISFINISHAUTOREMOVE = 0x8,
+    ABA_FLAG_ISPARTIAL = 0x10,
+    ABA_FLAG_ISSYNCRONISED = 0x20,
+    ABA_FLAG_CANEXTRACTVELOCITY = 0x40,
+    ABA_FLAG_CANEXTRACTXVELOCITY = 0x80,
+    ABA_FLAG_USER1 = 0x100,
+    ABA_FLAG_USER2 = 0x200,
+    ABA_FLAG_USER3 = 0x400,
+    ABA_FLAG_USER4 = 0x800,
+    ABA_FLAG_USER5 = 0x1000,
+    ABA_FLAG_IGNORE_ROOT_TRANSLATION = 0x2000,
+    ABA_FLAG_REFERENCE_BLOCK = 0x4000,
+    ABA_FLAG_FACIAL = 0x8000,
+};
+
 class CAnimBlendStaticAssociation
 {
     friend class CAnimBlendAssociation;

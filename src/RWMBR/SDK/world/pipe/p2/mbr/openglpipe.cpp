@@ -8,7 +8,7 @@
 #include "../../../baworld.h"
 #include <string.h>
 
-GLenum _rwOpenGLPrimConvTbl[7];
+GLenum _rwOpenGLPrimConvTbl[7];  // indexed by RwPrimitiveType
 RwBool _rwOpenGLVertexArrayEnabled;
 RwBool _rwOpenGLNormalArrayEnabled;
 RwBool _rwOpenGLColorArrayEnabled;
@@ -173,6 +173,7 @@ void _rpSkipBlendRender(bool doSkip)
 
 void _rpSkipNonblendRender(bool doSkip)
 {
+    // original bug: doSkip is ignored, so DrawStored never skips the meshes drawn without blending
     skipNonblendRender = false;
 }
 
@@ -275,7 +276,7 @@ void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry, void *object, const 
 
                 matRaster = RwTextureGetRaster(matTexture);
 
-                if (matRaster->privateFlags & 1)
+                if (matRaster->privateFlags & rwRASTERSKIPRENDER)
                 {
                     if (vertexAlphaEnabled)
                         emu_DisableAlphaModulate();
@@ -389,7 +390,7 @@ RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode *node)
         }
 
         _rwOpenGLTexCoordArrayEnabled =
-            (RwBool *)RwMalloc(sizeof(RwBool) * 8, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
+            (RwBool *)RwMalloc(sizeof(RwBool) * rwMAXTEXTURECOORDS, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
 
         {
             _rwOpenGLSetActiveTextureUnit(0);

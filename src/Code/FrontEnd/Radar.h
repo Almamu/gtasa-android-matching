@@ -10,7 +10,7 @@ class CEntryExit;
 class CRGBA;
 class CSprite2d;
 
-// From the DWARF: an anonymous enum in the original's Radar.h (line 47), the blip sprites (SetBlipSprite)
+// the radar's blip sprites (RadarBlipSprites's indices)
 enum
 {
     RADAR_SPRITE_NONE,
@@ -78,6 +78,24 @@ enum
     RADAR_SPRITE_GANG_G,
     RADAR_SPRITE_SPRAY,
     MAX_RADAR_SPRITE_BLIPS,
+};
+
+// ShowRadarTraceWithHeight's blip shapes: where the blip is against the player
+enum
+{
+    BLIP_HEIGHER_THAN_PLAYER,
+    BLIP_LOWER_THAN_PLAYER,
+    BLIP_LEVEL_TO_PLAYER,
+};
+
+// the airstrips planes get a runway blip for (airstrip_table)
+enum
+{
+    RADAR_AIRSTRIP_LA,
+    RADAR_AIRSTRIP_SF,
+    RADAR_AIRSTRIP_VEGAS,
+    RADAR_AIRSTRIP_DESERT,
+    RADAR_AIRSTRIP_MAX,
 };
 
 enum eBlipType
@@ -153,7 +171,7 @@ private:
     static uint8 airstrip_location;
 
 public:
-    static CSprite2d RadarBlipSprites[64];
+    static CSprite2d RadarBlipSprites[MAX_RADAR_SPRITE_BLIPS];
 
 private:
     static void ClearActualBlip(int32 ActualIndex);

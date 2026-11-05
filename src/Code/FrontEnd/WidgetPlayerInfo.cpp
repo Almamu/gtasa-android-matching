@@ -38,7 +38,8 @@
 void emu_GammaSet(unsigned char enabled);
 
 CWidgetPlayerInfo::CWidgetPlayerInfo(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 0x402, HID_MAPPING_VITAL_STATS)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_PRESERVE_ASPECT | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+              HID_MAPPING_VITAL_STATS)
 {
     m_LastWanted = 0;
     m_LastBreathTime = 0;

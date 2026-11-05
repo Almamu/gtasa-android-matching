@@ -4,8 +4,7 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 
-// From the DWARF: an anonymous enum in the original's onsctime.h (line 20), COnscreenCounterEntry's
-// CounterDisplayMethod
+// COnscreenCounterEntry's CounterDisplayMethod
 enum
 {
     COUNTER_DISPLAY_NUMBER,

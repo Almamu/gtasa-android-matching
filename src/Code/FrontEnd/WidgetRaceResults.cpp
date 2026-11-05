@@ -6,7 +6,7 @@
 #include <string.h>
 
 CWidgetRaceResults::CWidgetRaceResults(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
     strcpy(m_szTitle, "WTF");
 }

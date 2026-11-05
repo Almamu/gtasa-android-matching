@@ -1,6 +1,7 @@
 #include "ShotInfo.h"
 #include "Weapon.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Fire.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
@@ -48,7 +49,7 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
 {
     int32 i;
     int32 nRandTableIndex;
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, WEAPONSKILL_STD);
 
     i = 0;
     while (gaShotInfo[i].m_bShotActive && i < 100)
@@ -111,7 +112,7 @@ void CShotInfo::Update()
         if (!pShotInfo->m_bShotActive)
             continue;
 
-        pWeaponInfo = CWeaponInfo::GetWeaponInfo(pShotInfo->m_eShotType, 1);
+        pWeaponInfo = CWeaponInfo::GetWeaponInfo(pShotInfo->m_eShotType, WEAPONSKILL_STD);
         int32 nFlags = pWeaponInfo->GetWeaponFlags();
 
         if (pShotInfo->m_fTimeExpires < CTimer::GetTimeInMilliseconds())
@@ -184,8 +185,9 @@ void CShotInfo::Update()
                     float fVelTowardTag = DotProduct(pShotInfo->m_vecShotVelocity, vecHitNormal);
                     pShotInfo->m_vecShotVelocity -= fVelTowardTag * vecHitNormal;
                     pShotInfo->m_vecShotVelocity *= 2.0f;
+                    // 2: a tag was finished this frame
                     if (SprayResult == 2 && pShotInfo->m_pEntShotOwner == FindPlayerPed(-1))
-                        AudioEngine.ReportFrontendAudioEvent(43, 0.0f, 1.0f);
+                        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
                 }
             }
             break;

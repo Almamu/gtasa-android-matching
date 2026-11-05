@@ -572,6 +572,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         ProcessLineOfSight(vecShotOrigin, vecShotVector, colPoint, pHitEntity, m_eWeaponType, pEntity, true, true, true,
                            true, true, false, false);
     }
+    // IK flag 1: the DWARF's PEDIK_GUN_REACHED_TARGET (PedIK.h has no flag names yet)
     else if (pThisPed && (pTargetEnt || pTargetPosn) && (pThisPed->m_ik.IsFlagSet(1) || bCrossHairGun))
     {
         if (pTargetPosn)
@@ -1005,8 +1006,7 @@ bool8 CWeapon::GenerateDamageEvent(CPed *pHitPed, CEntity *pEntity, eWeaponType 
         pHitPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_DEAD)
     {
         CAnimBlendAssociation *pNewAnim;
-        // 0x800: ABA_FLAG_USER4
-        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pHitPed->GetRwObject(), 0x800))
+        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pHitPed->GetRwObject(), ABA_FLAG_USER4))
             pNewAnim = CAnimManager::BlendAnimation((RpClump *)pHitPed->GetRwObject(), ANIM_STD_PED,
                                                     ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
         else
@@ -1015,9 +1015,8 @@ bool8 CWeapon::GenerateDamageEvent(CPed *pHitPed, CEntity *pEntity, eWeaponType 
         if (pNewAnim)
         {
             pNewAnim->SetCurrentTime(0.0f);
-            // ABA_FLAG_ISPLAYING, ABA_FLAG_ISFINISHAUTOREMOVE
-            pNewAnim->SetFlag(1);
-            pNewAnim->ClearFlag(8);
+            pNewAnim->SetFlag(ABA_FLAG_ISPLAYING);
+            pNewAnim->ClearFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
         }
         return true;
     }
@@ -1097,7 +1096,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                              CColPoint *pColPoint, int nIncrementalHit)
 {
     CVector Temp;
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
     if (pEntity && pEntity->GetIsTypePed())
         pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, ((CPed *)pEntity)->GetWeaponSkill());
 
@@ -1337,7 +1336,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                 }
 
                 CObject *pObj = (CObject *)pHitEntity;
-                if (pObj->m_nCollisionDamageEffect >= 200)
+                if (pObj->m_nCollisionDamageEffect >= D_EFFECT_BREAKABLE)
                 {
                     if (pObj->m_pObjectInfo->m_gunBreakMode == 1)
                         pObj->ObjectDamage(151.0f, &pColPoint->GetPosition(), &pColPoint->GetNormal(), pEntity,
@@ -2661,7 +2660,7 @@ void CVehicle::DoDriveByShootings()
 
     CWeapon *pWeapon = pPlayerPed->GetWeapon();
 
-    if (CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, WEAPONSKILL_STD)->m_nWeaponSlot != 4)
+    if (CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, WEAPONSKILL_STD)->m_nWeaponSlot != WEAPONSLOT_TYPE_SMG)
         return;
 
     AnimationId nAnimIds[3];
@@ -2746,8 +2745,7 @@ void CVehicle::DoDriveByShootings()
                     CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, nAnimGroup, nAnimIds[2], 16.0f);
         }
 
-        // 1: ABA_FLAG_ISPLAYING
-        if (pAnim == NULL || (!pAnim->IsFlagSet(1) && pAnim->GetBlendAmount() > 0.99f))
+        if (pAnim == NULL || (!pAnim->IsFlagSet(ABA_FLAG_ISPLAYING) && pAnim->GetBlendAmount() > 0.99f))
         {
             if (bFireWeapon)
             {

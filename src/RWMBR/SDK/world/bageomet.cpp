@@ -539,6 +539,7 @@ RpGeometry *RpGeometryCreate(RwInt32 numVerts, RwInt32 numTriangles, RwUInt32 fo
 
     gsize = geometryTKList.sizeOfStruct;
 
+    // The number of sets from the format's bits 16 to 23 (rpGEOMETRYTEXCOORDSETS), or from the flags of older streams
     numTexCoordSets = (format & 0xff0000)
                           ? ((format & 0xff0000) >> 16)
                           : ((format & rpGEOMETRYTEXTURED2) ? 2 : ((format & rpGEOMETRYTEXTURED) ? 1 : 0));
@@ -778,7 +779,7 @@ const RpGeometry *RpGeometryStreamWrite(const RpGeometry *geometry, RwStream *st
     }
 
     flags = RpGeometryGetFlags(geometry);
-    geom.format = flags | ((geometry->numTexCoordSets & 0xff) << 16);
+    geom.format = flags | rpGEOMETRYTEXCOORDSETS(geometry->numTexCoordSets);
     geom.numTriangles = geometry->numTriangles;
     geom.numVertices = geometry->numVertices;
     geom.numMorphTargets = geometry->numMorphTargets;

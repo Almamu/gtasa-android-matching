@@ -32,6 +32,17 @@ class CVector;
 // the original's (unconfirmed)
 #define SCRIPT_BRAIN_OBJECT 6
 
+// m_nCollisionDamageEffect values: an anonymous enum in the DWARF (Object.h:42)
+enum
+{
+    D_EFFECT_NONE = 0,
+    D_EFFECT_CHANGE_MODEL = 1,
+    D_EFFECT_SMASH_COMPLETELY = 20,
+    D_EFFECT_CHANGE_THEN_SMASH = 21,
+    D_EFFECT_BREAKABLE = 200,
+    D_EFFECT_BREAKABLE_REMOVE = 202,
+};
+
 // arm64 lays CObject's own members out with 4-byte alignment (its DWARF: m_pObjectInfo at 0x1c4, m_pFire at 0x1cc,
 // 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving
 // from it aren't packed (CHandObject::m_pTexture at 0x208).
