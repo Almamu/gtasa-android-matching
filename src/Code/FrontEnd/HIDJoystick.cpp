@@ -118,6 +118,7 @@ void CHIDJoystick::InternalCacheAnalogValues(unsigned int gamepadIndex)
 {
     for (int i = 0; i < m_Mappings.n(); i++)
     {
+        // IDs below 16 are digital buttons, the rest analog axes (OSX360_AXIS_X1 on).
         if (m_Mappings[i].nButtonID < 16)
         {
             OSPointerState state = LIB_GamepadState(gamepadIndex, m_Mappings[i].nButtonID);
@@ -220,7 +221,8 @@ bool CHIDJoystick::InternalIsPressed(HIDMapping Mapping, float *pfValueOut)
         }
     }
 
-    if (!OS_GetDeviceInfo(1) && GetButtonID(Mapping) == 4)
+    // Without a touch screen (device info 1), F1 on a keyboard stands in for the pad's Start button.
+    if (!OS_GetDeviceInfo(1) && GetButtonID(Mapping) == OSX360_START)
     {
         if (LIB_KeyboardIsDown(KK_F1))
         {
@@ -251,7 +253,7 @@ bool CHIDJoystick::InternalIsReleased(HIDMapping Mapping)
         }
     }
 
-    if (!OS_GetDeviceInfo(1) && GetButtonID(Mapping) == 4)
+    if (!OS_GetDeviceInfo(1) && GetButtonID(Mapping) == OSX360_START)
     {
         if (!LIB_KeyboardIsDown(KK_F1) && m_bContextButtonActive)
         {

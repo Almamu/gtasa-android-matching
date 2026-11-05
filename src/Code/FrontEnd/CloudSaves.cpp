@@ -34,6 +34,7 @@ bool IsSCCloudFree()
     return cloudGetBufferPtr() == NULL;
 }
 
+// The two cloud saves live in save slots 6 and 7
 void SaveSCCloudGameToDisk(int SlotNum, void *pSaveData, int nBytes)
 {
     if (nBytes > 0)
@@ -113,6 +114,8 @@ void AddSCCloudWatch()
             OS_FileClose(inFile);
         }
 
+        // A cloud slot without a good local copy (anything but SLOT_FILLED) forgets the cloud file's date, so the next
+        // check downloads it again
         if (CGenericGameStorage::GetSlot(6))
             memset(&myCloudSaves[0], 0, sizeof(cloudMod));
         if (CGenericGameStorage::GetSlot(7))
@@ -127,6 +130,7 @@ void AddSCCloudWatch()
     }
 }
 
+// Starts checking the slot's cloud file when it changed since we last took it; the answer is always "no" for now
 bool NewSCCloudSaveAvailable(int SlotNum)
 {
     cloudMod *pMod = cloudModFind(cloudFilename[SlotNum]);
@@ -167,6 +171,9 @@ void SCCloudSaveStateUpdate()
         unsigned int lastTime;
         int currentSaveCheck;
 
+        // For each slot: download the cloud file (CHECK), write it to its save slot (DONE), read its modification info
+        // and remember it (DONECHECK); a slot with nothing to download ends the round. Nothing here sets the
+        // CHECKSTART states.
         switch (CloudSaveState)
         {
         case CLOUDSAVE_INIT:

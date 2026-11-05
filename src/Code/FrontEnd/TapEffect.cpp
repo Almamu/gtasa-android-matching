@@ -19,6 +19,7 @@ CTapEffect::CTapEffect(const char *pszSprite, CVector2D vecScreen)
 
     m_pChainTail = this;
 
+    // Kept in the 640x448 base screen, scaled to the real one when drawn.
     m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * 640.0f, vecScreen.y / RsGlobal.screenHeight * 448.0f);
     m_fScale = 0.0f;
     m_fRate = 200.0f;
@@ -40,6 +41,8 @@ CTapEffect::~CTapEffect()
         m_pChainTail = m_pPrev;
 }
 
+// The ripple grows, slowing down, and removes itself once its radius passes 60 (in 640-wide screen units),
+// fading out over the last 30 (Draw).
 void CTapEffect::Update()
 {
     m_fScale += CWidget::GetElapsedTime() * m_fRate;
@@ -72,7 +75,7 @@ void CTapEffect::UpdateAll()
     CTapEffect *pTapEffect = m_pChainHead;
     while (pTapEffect)
     {
-        CTapEffect *pNext = pTapEffect->m_pNext;
+        CTapEffect *pNext = pTapEffect->m_pNext;  // Update() may delete the effect
         pTapEffect->Update();
         pTapEffect = pNext;
     }

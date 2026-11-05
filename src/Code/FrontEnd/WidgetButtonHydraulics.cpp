@@ -27,6 +27,7 @@ void CWidgetButtonHydraulics::Draw()
     {
         CWidgetButton::Draw();
 
+        // The lock over the button's middle half (shrinking m_RectScreen itself: CWidget::Update rebuilds it)
         if (m_bLocked)
         {
             m_RectScreen.left += m_RectScreen.Width() * 0.25f;
@@ -75,6 +76,8 @@ void CWidgetButtonHydraulics::Update()
         m_eHydraulicState = INACTIVE;
     }
 
+    // A tap toggles the lock (unlocking lets the car down). A drag from the button picks the wheels to raise, in eight
+    // 45-degree sectors around it; holding the same direction for 2 seconds locks it.
     if (IsReleased(NULL) == true && (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH || GetNumTapsInTime(0.42f) > 0))
     {
         m_bLocked = !m_bLocked;

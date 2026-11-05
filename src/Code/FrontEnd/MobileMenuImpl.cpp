@@ -201,6 +201,7 @@ void Menu_LoadSettings()
             Menu_ReadSetting(fid, &MousePointerStateHelper.m_bUpAndDownInverted, 1);
             Menu_ReadSetting(fid, &CVehicle::m_bEnableMouseSteering, 1);
             Menu_ReadSetting(fid, &CVehicle::m_bEnableMouseFlying, 1);
+            // Read to keep the file's layout, but mouse steering and flying are always off here
             CVehicle::m_bEnableMouseSteering = false;
             CVehicle::m_bEnableMouseFlying = false;
             Menu_ReadSetting(fid, (int *)&SavedfxQuality, 1);
@@ -252,6 +253,8 @@ void Menu_DrawLoadScreen(bool lastOne, int ChunksToLoad)
 
 bool Menu_LoadSlot(int slot);
 
+// Reloads the resume save (slot 9, after the nine user slots); AllowMissionReplay's 6 has the
+// script code restore the player's health once it's loaded
 void Menu_RetryMission()
 {
     AllowMissionReplay = 6;
@@ -338,6 +341,7 @@ void Menu_PauseGame(bool pause)
         CTimer::EndUserPause();
 }
 
+// Continues from the resume save (slot 9, after the nine user slots)
 void Menu_Resume()
 {
     if (CGenericGameStorage::CheckSlotDataValid(9, true) == true)
@@ -365,7 +369,7 @@ bool Menu_LoadSlot(int slot)
 
     gMobileMenu.SelectedSlot = slot;
     gMobileMenu.WantsToLoad = true;
-    if (AllowMissionReplay != 6)
+    if (AllowMissionReplay != 6)  // keep a retry's (Menu_RetryMission)
         AllowMissionReplay = 0;
 
     return true;
@@ -413,7 +417,7 @@ void Menu_PopulateSaves(bool ForceUpdate)
             CSimpleVariablesSaveStructure slotData;
             char tag[5];
 
-            CFileMgr::Seek(FileHandle, 5, 0);
+            CFileMgr::Seek(FileHandle, 5, 0);  // past the first block's "BLOCK" tag
             CFileMgr::ReadEndian(FileHandle, &slotData, 1);
 
             int currentSlotVersionNumber = CGenericGameStorage::GetSavedVersionNumber(slotData.m_VersionNumber);
@@ -426,7 +430,7 @@ void Menu_PopulateSaves(bool ForceUpdate)
                 MissionText = TheText.Get(MissionKeyAscii);
                 memcpy(CGenericGameStorage::ms_SlotFileName[SlotIndex], MissionText, 48);
 
-                CGenericGameStorage::ms_SlotFileName[SlotIndex][24] = 0;
+                CGenericGameStorage::ms_SlotFileName[SlotIndex][24] = 0;  // cut the mission's name to 24 characters
             }
 
             CFileMgr::CloseFile(FileHandle);

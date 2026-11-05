@@ -36,7 +36,7 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
 
     if (bEntering == true)
     {
-        if (nModelIndex == 539)
+        if (nModelIndex == 539)  // the Vortex hovercraft
             SetTexture(m_Sprite, (char *)"hud_boat", true);
         else
         {
@@ -90,6 +90,7 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
         if (nVehicleType == VEHICLE_TYPE_CAR && (hFlagsLocal & HF_HYDRAULICS_INSTALLED))
             SetTexture(m_Sprite, (char *)"hydraulicCar", true);
 
+        // An arrow on the button's rim showing where the vehicle is, seen from the camera
         if (CVector2D(vecVehicle) != CVector2D(0.0f, 0.0f))
         {
             CPlayerPed *pPlayerPed = FindPlayerPed(-1);
@@ -118,7 +119,7 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
     {
         if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedIntelligence()->GetTaskJetPack())
             SetTexture(m_Sprite, (char *)"hud_drop_jetpack", true);
-        else if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() == 539)
+        else if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() == 539)  // the Vortex
             SetTexture(m_Sprite, (char *)"hud_boat", true);
         else
         {

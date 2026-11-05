@@ -161,6 +161,7 @@ void CWidget::Update()
     if (m_nFlags & WIDGET_FLAG_PULSATE)
         Pulsate();
 
+    // The hold effect starts filling a quarter of the period into the hold and is full at seven eighths
     if (m_pHoldEffect)
     {
         float fProgress = CMaths::Min(
@@ -175,6 +176,7 @@ void CWidget::Update()
     }
 }
 
+// A debug view of the widget's touch area and state
 void CWidget::Visualize()
 {
     if (m_nFlags & WIDGET_FLAG_CIRCULAR)
@@ -186,6 +188,7 @@ void CWidget::Visualize()
                                             CRGBA(255, 255, 0, 128), 15);
         }
 
+        // original bug: the radius subtracts the scale where CoordsAreInsideWidget multiplies by it (both circles)
         CSprite2d::DrawCircleAtNearClip(CVector2D(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y),
                                         (RsGlobal.screenWidth / 640.0f - m_fScaleX) * 2.0f,
                                         m_bEnabled ? CRGBA(0, 255, 0, 128) : CRGBA(255, 0, 0, 128), 15);
@@ -220,6 +223,7 @@ void CWidget::Visualize()
                        strGxt);
 }
 
+// Android's back key (Escape) presses the widgets flagged for it, unless the radar widget is enabled
 bool CWidget::AndroidBackEnabled()
 {
     CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
@@ -393,6 +397,7 @@ void CWidget::OnInitialTouch()
     m_bTaphold = true;
     m_fTapHoldTime = 0.0f;
 
+    // The times of the last 10 taps, newest first (GetNumTapsInTime)
     for (int ndx = 9; ndx > 0; ndx--)
         m_fTapHistory[ndx] = m_fTapHistory[ndx - 1];
 
