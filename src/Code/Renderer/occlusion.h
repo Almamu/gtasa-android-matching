@@ -72,14 +72,21 @@ public:
     bool IsPointBehindOccluder(CVector Pos, float Radius);
 };
 
+// Names ours, not the original's (unconfirmed)
+#define NUM_OCCLUDERS 1000
+#define NUM_INTERIOR_OCCLUDERS 40
+#define NUM_ACTIVE_OCCLUDERS 28
+
+// The map's occluders are in two lists linked by index (NextInList, -1 ending them): the far-away one, walked a few
+// at a time each frame for those that came near the camera, and the nearby one, processed every frame
 class COcclusion
 {
 public:
-    static COccluder aOccluders[1000];
+    static COccluder aOccluders[NUM_OCCLUDERS];
     static Int32 NumOccludersOnMap;
-    static COccluder aInteriorOccluders[40];
+    static COccluder aInteriorOccluders[NUM_INTERIOR_OCCLUDERS];
     static Int32 NumInteriorOccludersOnMap;
-    static CActiveOccluder aActiveOccluders[28];
+    static CActiveOccluder aActiveOccluders[NUM_ACTIVE_OCCLUDERS];
     static Int32 NumActiveOccluders;
     static Int16 FarAwayList;
     static Int16 NearbyList;
