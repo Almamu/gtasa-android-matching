@@ -315,6 +315,13 @@ void CEventHandler::SetEventResponseTask(const CEvent &event) const
     }
 }
 
+// Once a frame: first the event history is kept in step with the ped's event response tasks (an aborted response is
+// remembered only while it is still the ped's response task; the stored events go when their tasks have). Then the
+// highest priority event, unless it repeats a current event that can't be interrupted by the same event, gets a
+// response if it takes priority over the current event: the active task is asked to abort urgently and, if it can,
+// the response task is computed (from the aborted response, if any) and set, and the event removed. If it can't, the
+// event is untick'd to try again next frame, and when a response task is running it is asked to abort at leisure and
+// remembered as the aborted response.
 void CEventHandler::HandleEvents()
 {
     m_history.TickStoredEvent(m_pPed);
@@ -1023,13 +1030,13 @@ void CEventHandler::ComputeVehicleCollisionResponse(CEvent *pEvent, CTask *pTask
                                                pEventVehicleCollision->GetNormal());
             if (fPedVelAlongCol < 0.0f)
             {
-                fImpMag = CMaths::Max(fImpMag + fPedVelAlongCol * m_pPed->m_fMass, 0.0f);
+                fImpMag = MAX(fImpMag + fPedVelAlongCol * m_pPed->m_fMass, 0.0f);
             }
         }
 
         if (m_pPed->IsPlayer() == true)
         {
-            fImpMag = CMaths::Min(fImpMag, CEventVehicleCollision::ms_fMaxPlayerImpulse);
+            fImpMag = MIN(fImpMag, CEventVehicleCollision::ms_fMaxPlayerImpulse);
             m_pTaskEventResponse = new CTaskComplexHitPedWithCar(pVehicle, fImpMag);
         }
         else
@@ -3328,7 +3335,7 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
                 CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_pPed->GetWeapon()->GetWeaponType(), 1);
                 const float fWeaponRange = pWeaponInfo->GetTargetRange();
                 const float fSenseRange = m_pPed->GetPedIntelligence()->GetSenseRange() + 5.0f;
-                const float fAbortRange = CMaths::Max(fWeaponRange, fSenseRange);
+                const float fAbortRange = MAX(fWeaponRange, fSenseRange);
                 const CVector vecDelta = pAcquaintancePed->GetPosition() - m_pPed->GetPosition();
                 float fRangeToTarget = vecDelta.Magnitude();
                 if (fRangeToTarget < fAbortRange)
@@ -4781,8 +4788,10 @@ bool CEventHandler::IsKillTaskAppropriate(CPed *pPed, CPed *pOtherPed, const CEv
     {
         return true;
     }
-    CWeapon *pWeapon = pOtherPed->GetWeapon();
-    if (pPed->GetWeapon()->IsTypeMelee() == true && pWeapon->IsTypeMelee() != true)
+    // a ped with a melee weapon doesn't take on someone armed with more
+    const CWeapon *pWeapon = pPed->GetWeapon();
+    const CWeapon *pWeaponOther = pOtherPed->GetWeapon();
+    if (pWeapon->IsTypeMelee() == true && pWeaponOther->IsTypeMelee() != true)
     {
         return false;
     }
