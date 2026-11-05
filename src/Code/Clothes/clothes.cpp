@@ -20,12 +20,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum ClothesLoadingState
-{
-    LOADING_NOTHING,
-    LOADING_RULES,
-};
-
 uint32 CClothes::ms_clothesRules[600];
 uint32 CClothes::ms_numRuleTags;
 int32 CClothes::ms_clothesImageId;
@@ -96,22 +90,22 @@ bool CPedClothesDesc::HasVisibleNewHairCut(int nType)
 
 bool CPedClothesDesc::HasVisibleTattoo()
 {
-    return GetTexture(CLOTHES_TEX_TATTOOS1) != 0 || GetTexture(CLOTHES_TEX_TATTOOS2) != 0 ||
-           GetTexture(CLOTHES_TEX_TATTOOS3) != 0 || GetTexture(CLOTHES_TEX_TATTOOS4) != 0 ||
-           GetTexture(CLOTHES_TEX_TATTOOS5) != 0 || GetTexture(CLOTHES_TEX_TATTOOS6) != 0 ||
-           GetTexture(CLOTHES_TEX_TATTOOS7) != 0 || GetTexture(CLOTHES_TEX_TATTOOS8) != 0 ||
-           GetTexture(CLOTHES_TEX_TATTOOS9) != 0;
+    return texturesKeyArray[CLOTHES_TEX_TATTOOS1] != 0 || texturesKeyArray[CLOTHES_TEX_TATTOOS2] != 0 ||
+           texturesKeyArray[CLOTHES_TEX_TATTOOS3] != 0 || texturesKeyArray[CLOTHES_TEX_TATTOOS4] != 0 ||
+           texturesKeyArray[CLOTHES_TEX_TATTOOS5] != 0 || texturesKeyArray[CLOTHES_TEX_TATTOOS6] != 0 ||
+           texturesKeyArray[CLOTHES_TEX_TATTOOS7] != 0 || texturesKeyArray[CLOTHES_TEX_TATTOOS8] != 0 ||
+           texturesKeyArray[CLOTHES_TEX_TATTOOS9] != 0;
 }
 
 void SetFatStat(float fat)
 {
-    CStats::SetStatValue(STAT_FAT, fat);
+    CStats::SetStatValue(FAT, fat);
     CClothes::RebuildPlayer(CWorld::Players[0].pPed, false);
 }
 
 void SetMuscleStat(float muscle)
 {
-    CStats::SetStatValue(STAT_MUSCLE, muscle);
+    CStats::SetStatValue(BODY_MUSCLE, muscle);
     CClothes::RebuildPlayer(CWorld::Players[0].pPed, false);
 }
 
@@ -194,6 +188,12 @@ void CClothes::Init()
 
 void CClothes::LoadClothesFile()
 {
+    // the original declares the enum here (the DWARF's CClothes::LoadClothesFile::ClothesLoadingState)
+    enum ClothesLoadingState
+    {
+        LOADING_NOTHING,
+        LOADING_RULES,
+    };
     ClothesLoadingState loadingState = LOADING_NOTHING;
     char *pLine;
     static const char whitespace[] = " \t,";
@@ -292,8 +292,8 @@ void CClothes::LoadClothesFile()
 
 void CClothes::RebuildCutscenePlayer(CPlayerPed *pPlayer, int32 modelId)
 {
-    pPlayer->GetPlayerData()->m_pClothes->SetFatStat(CStats::GetStatValue(STAT_FAT));
-    pPlayer->GetPlayerData()->m_pClothes->SetStrengthStat(CStats::GetStatValue(STAT_MUSCLE));
+    pPlayer->GetPlayerData()->m_pClothes->SetFatStat(CStats::GetStatValue(FAT));
+    pPlayer->GetPlayerData()->m_pClothes->SetStrengthStat(CStats::GetStatValue(BODY_MUSCLE));
     ConstructPedModel(modelId, *pPlayer->GetPlayerData()->m_pClothes, NULL, true);
 }
 
@@ -310,8 +310,8 @@ void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay)
 
     if (!bForReplay)
     {
-        pPlayer->GetPlayerData()->m_pClothes->SetFatStat(CStats::GetStatValue(STAT_FAT));
-        pPlayer->GetPlayerData()->m_pClothes->SetStrengthStat(CStats::GetStatValue(STAT_MUSCLE));
+        pPlayer->GetPlayerData()->m_pClothes->SetFatStat(CStats::GetStatValue(FAT));
+        pPlayer->GetPlayerData()->m_pClothes->SetStrengthStat(CStats::GetStatValue(BODY_MUSCLE));
     }
 
     ConstructPedModel(pPlayer->GetModelIndex(), *pPlayer->GetPlayerData()->m_pClothes, &gOldClothesState, false);
@@ -322,8 +322,8 @@ void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay)
 
 void CClothes::RebuildPlayerIfNeeded(CPlayerPed *pPlayer)
 {
-    if (pPlayer->GetPlayerData()->m_pClothes->GetFatStat() != CStats::GetStatValue(STAT_FAT) ||
-        pPlayer->GetPlayerData()->m_pClothes->GetStrengthStat() != CStats::GetStatValue(STAT_MUSCLE))
+    if (pPlayer->GetPlayerData()->m_pClothes->GetFatStat() != CStats::GetStatValue(FAT) ||
+        pPlayer->GetPlayerData()->m_pClothes->GetStrengthStat() != CStats::GetStatValue(BODY_MUSCLE))
         RebuildPlayer(pPlayer, false);
 }
 
@@ -445,9 +445,9 @@ AssocGroupId CClothes::GetDefaultPlayerMotionGroup()
 
 AssocGroupId CClothes::GetPlayerMotionGroupToLoad()
 {
-    if (CStats::GetStatValue(STAT_FAT) > 500.0f && CStats::GetStatValue(STAT_MUSCLE) < CStats::GetStatValue(STAT_FAT))
+    if (CStats::GetStatValue(FAT) > 500.0f && CStats::GetStatValue(BODY_MUSCLE) < CStats::GetStatValue(FAT))
         return ANIM_PLAYER_FAT_PED;
-    if (CStats::GetStatValue(STAT_MUSCLE) > 500.0f)
+    if (CStats::GetStatValue(BODY_MUSCLE) > 500.0f)
         return ANIM_PLAYER_MUSCLE_PED;
     return ANIM_PLAYER_PED;
 }

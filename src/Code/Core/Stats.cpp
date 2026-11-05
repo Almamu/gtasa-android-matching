@@ -2,16 +2,16 @@
 // Shapes found from the binary that a reviewer may want to know about (ConstructStatLine):
 // - FindLeastFavoriteRadioStation's loop starts at 1, comparing List[1] with itself (folded away): the DWARF's `i` has
 //   the constants 1 and 2, and LeastFavouriteStation is const 1. Starting at 2 gives the same standalone code, but
-//   inlined into case 327 its extra dbg.value of LeastFavouriteStation moves the AudioEngine GOT address's
-//   `add r0, pc` two instructions later. Both Find loops count with a plain `int` (DW_OP_consts in the DWARF; Int32,
-//   a typedef, gives DW_OP_constu).
+//   inlined into case LEAST_FAVORITE_RADIO_STATION (327) its extra dbg.value of LeastFavouriteStation moves the
+//   AudioEngine GOT address's `add r0, pc` two instructions later. Both Find loops count with a plain `int`
+//   (DW_OP_consts in the DWARF; Int32, a typedef, gives DW_OP_constu).
 // - The STAT_*_LINE macros end in `Index++`, so a conditional one needs braces: the original only counts the line
 //   when the condition holds (cases 252-257 and 173).
 // - FindPlayerPed has a default argument (-1): the line table's columns fit `FindPlayerPed()`, not `(-1)` (lines 1351
-//   and 1363). Case 328 initialises CurrentWeaponType with a `?:` (both calls on its declaration's line), which
-//   gives the original's ldrh; an if/else assignment loads the full word.
-// - Case 329's loop counts lwt from 1 to 10: the DWARF gives lwt a DW_AT_const_value of 1 (its first value; counting
-//   from 0 with `lwt + 1` everywhere gives the same code but const 0). 1383:33 is its `<=`.
+//   and 1363). Case CURRENT_WEAPON_SKILL (328) initialises CurrentWeaponType with a `?:` (both calls on its
+//   declaration's line), which gives the original's ldrh; an if/else assignment loads the full word.
+// - Case WEAPON_SKILLS (329)'s loop counts lwt from 1 to 10: the DWARF gives lwt a DW_AT_const_value of 1 (its first
+//   value; counting from 0 with `lwt + 1` everywhere gives the same code but const 0). 1383:33 is its `<=`.
 // LoadActionReactionStats matches with a dead `c_num++` at the end of its loop (see there); it isn't a FAKEMATCH:
 // c_num is in the DWARF (const 0, which our increment gives too) and lines 2071-2074 have no code. Line 2068 loads
 // num at column 7 with no compare: an `if (num ...)` whose body leaves no code (unconfirmed, not reproduced).
@@ -50,63 +50,263 @@
 extern char gString[];
 
 sStatStruct StatsPlayerList[25] = {
-    {21, 10, 1, 0},  {22, 10, 1, 0},  {64, 10, 1, 0},  {225, 10, 1, 0}, {25, 10, 1, 0}, {23, 10, 1, 0}, {160, 10, 1, 0},
-    {223, 10, 1, 0}, {229, 10, 1, 0}, {230, 10, 1, 0}, {164, 0, 1, 1},  {81, 10, 0, 0}, {330, 0, 1, 1}, {170, 0, 1, 0},
-    {135, 0, 1, 0},  {184, 0, 0, 0},  {186, 0, 0, 0},  {188, 0, 0, 0},  {185, 0, 0, 0}, {187, 0, 0, 0}, {189, 0, 0, 0},
-    {190, 0, 0, 0},  {200, 0, 1, 0},  {233, 0, 1, 0},  {-99, 0, 0, 0},
+    {FAT, NUMBER_IS_CHART, 1, 0},
+    {STAMINA, NUMBER_IS_CHART, 1, 0},
+    {RESPECT_TOTAL, NUMBER_IS_CHART, 1, 0},
+    {UNDERWATER_BREATH_STAMINA, NUMBER_IS_CHART, 1, 0},
+    {SEX_APPEAL, NUMBER_IS_CHART, 1, 0},
+    {BODY_MUSCLE, NUMBER_IS_CHART, 1, 0},
+    {DRIVING_SKILL, NUMBER_IS_CHART, 1, 0},
+    {FLYING_SKILL, NUMBER_IS_CHART, 1, 0},
+    {BIKE_SKILL, NUMBER_IS_CHART, 1, 0},
+    {CYCLE_SKILL, NUMBER_IS_CHART, 1, 0},
+    {ARMOUR, NUMBER_IS_INT, 1, 1},
+    {GAMBLING, NUMBER_IS_CHART, 0, 0},
+    {PILOT_RANKING, NUMBER_IS_INT, 1, 1},
+    {TIMES_DROWNED, NUMBER_IS_INT, 1, 0},
+    {TIMES_DIED, NUMBER_IS_INT, 1, 0},
+    {CURRENT_GIRLFRIENDS, NUMBER_IS_INT, 0, 0},
+    {GIRLS_DATED, NUMBER_IS_INT, 0, 0},
+    {DATES, NUMBER_IS_INT, 0, 0},
+    {BAD_DATES, NUMBER_IS_INT, 0, 0},
+    {TIMES_SCORED_WITH_GIRL, NUMBER_IS_INT, 0, 0},
+    {GIRLS_DUMPED, NUMBER_IS_INT, 0, 0},
+    {TIMES_VISITED_PROSTITUTE, NUMBER_IS_INT, 0, 0},
+    {MEALS_EATEN, NUMBER_IS_INT, 1, 0},
+    {LUCK, NUMBER_IS_INT, 1, 0},
+    {-99, 0, 0, 0},
 };
 sStatStruct StatsMoneyList[20] = {
-    {53, 3, 0, 0},  {13, 3, 1, 0}, {14, 3, 1, 0}, {15, 3, 1, 0}, {16, 3, 1, 0}, {30, 3, 1, 0},  {31, 3, 1, 0},
-    {33, 3, 1, 0},  {54, 3, 1, 0}, {55, 3, 1, 0}, {20, 3, 1, 0}, {62, 3, 1, 0}, {35, 3, 0, 0},  {37, 3, 0, 0},
-    {334, 3, 0, 1}, {38, 3, 0, 0}, {39, 3, 0, 0}, {41, 3, 0, 0}, {40, 3, 0, 0}, {-99, 0, 0, 0},
+    {WAGE_BILL, NUMBER_IS_CASH, 0, 0},
+    {WEAPON_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {FASHION_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {PROPERTY_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {SPRAYING_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {TATTOO_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {HAIRDRESSING_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {PROSTITUTE_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {STRIP_CLUB_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {CAR_MOD_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {FOOD_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {TOTAL_SHOPPING_BUDGET, NUMBER_IS_CASH, 1, 0},
+    {MONEY_SPENT_GAMBLING, NUMBER_IS_CASH, 0, 0},
+    {MONEY_WON_GAMBLING, NUMBER_IS_CASH, 0, 0},
+    {MONEY_LOST_GAMBLING, NUMBER_IS_CASH, 0, 1},
+    {BIGGEST_GAMBLING_WIN, NUMBER_IS_CASH, 0, 0},
+    {BIGGEST_GAMBLING_LOSS, NUMBER_IS_CASH, 0, 0},
+    {MONEY_MADE_BURGLARY, NUMBER_IS_CASH, 0, 0},
+    {LARGEST_BURGLARY_SWAG, NUMBER_IS_CASH, 0, 0},
+    {-99, 0, 0, 0},
 };
 sStatStruct StatsWeaponList[6] = {
-    {328, 0, 1, 1}, {329, 0, 1, 1}, {126, 0, 1, 0}, {127, 0, 1, 0}, {128, 0, 1, 0}, {-99, 0, 0, 0},
+    {CURRENT_WEAPON_SKILL, NUMBER_IS_INT, 1, 1}, {WEAPON_SKILLS, NUMBER_IS_INT, 1, 1},
+    {ROUNDS_FIRED, NUMBER_IS_INT, 1, 0},         {EXPLOSIVES_USED, NUMBER_IS_INT, 1, 0},
+    {BULLETS_HIT, NUMBER_IS_INT, 1, 0},          {-99, 0, 0, 0},
 };
 sStatStruct StatsCriminalList[25] = {
-    {191, 0, 0, 0}, {192, 0, 0, 0}, {182, 0, 0, 0}, {183, 0, 0, 0}, {194, 0, 0, 0}, {131, 0, 1, 0}, {132, 0, 1, 0},
-    {133, 0, 1, 0}, {155, 0, 0, 0}, {217, 0, 0, 0}, {218, 0, 0, 0}, {325, 0, 1, 1}, {324, 0, 1, 1}, {120, 0, 1, 0},
-    {121, 0, 1, 0}, {122, 0, 1, 0}, {123, 0, 1, 0}, {124, 0, 1, 0}, {125, 3, 1, 0}, {129, 0, 1, 0}, {130, 0, 1, 0},
-    {216, 0, 1, 0}, {176, 0, 0, 0}, {177, 0, 1, 0}, {-99, 0, 0, 0},
+    {HOUSES_BURGLED, NUMBER_IS_INT, 0, 0},
+    {SAFES_CRACKED, NUMBER_IS_INT, 0, 0},
+    {POLICE_BRIBES, NUMBER_IS_INT, 0, 0},
+    {CARS_STOLEN, NUMBER_IS_INT, 0, 0},
+    {STOLEN_ITEMS_SOLD, NUMBER_IS_INT, 0, 0},
+    {WANTED_STARS_ATTAINED, NUMBER_IS_INT, 1, 0},
+    {WANTED_STARS_EVADED, NUMBER_IS_INT, 1, 0},
+    {TIMES_ARRESTED, NUMBER_IS_INT, 1, 0},
+    {ASSASSINATIONS, NUMBER_IS_INT, 0, 0},
+    {DRUGS_SOLD, NUMBER_IS_INT, 0, 0},
+    {DRUGS_BOUGHT, NUMBER_IS_INT, 0, 0},
+    {CRIMINALS_WASTED, NUMBER_IS_INT, 1, 1},
+    {GANG_MEMBERS_WASTED, NUMBER_IS_INT, 1, 1},
+    {PEOPLE_KILLED_BY_OTHERS, NUMBER_IS_INT, 1, 0},
+    {PEOPLE_KILLED_BY_PLAYER, NUMBER_IS_INT, 1, 0},
+    {CARS_DESTROYED, NUMBER_IS_INT, 1, 0},
+    {BOATS_DESTROYED, NUMBER_IS_INT, 1, 0},
+    {HELICOPTORS_DESTROYED, NUMBER_IS_INT, 1, 0},
+    {PROPERTY_DESTROYED, NUMBER_IS_CASH, 1, 0},
+    {TYRES_POPPED, NUMBER_IS_INT, 1, 0},
+    {HEADS_POPPED, NUMBER_IS_INT, 1, 0},
+    {FIRES_STARTED, NUMBER_IS_INT, 1, 0},
+    {KILLS_SINCE_LAST_CHECKPOINT, NUMBER_IS_INT, 0, 0},
+    {TOTAL_LEGITIMATE_KILLS, NUMBER_IS_INT, 1, 0},
+    {-99, 0, 0, 0},
 };
 sStatStruct StatsGangList[14] = {
-    {323, 0, 1, 1}, {234, 0, 0, 0}, {235, 0, 0, 0}, {337, 0, 0, 1}, {236, 0, 0, 0}, {237, 0, 0, 0}, {238, 0, 0, 0},
-    {163, 0, 0, 0}, {239, 0, 0, 0}, {240, 0, 0, 0}, {331, 0, 1, 1}, {332, 0, 1, 1}, {333, 0, 1, 1}, {-99, 0, 0, 0},
+    {LEAST_FAVORITE_GANG, NUMBER_IS_INT, 1, 1},
+    {TERRITORIES_TAKEN_OVER, NUMBER_IS_INT, 0, 0},
+    {TERRITORIES_LOST, NUMBER_IS_INT, 0, 0},
+    {TERRITORY_UNDER_CONTROL, NUMBER_IS_INT, 0, 1},
+    {NUMBER_TERRITORIES_HELD, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_NUMBER_TERRITORIES_HELD, NUMBER_IS_INT, 0, 0},
+    {NUMBER_GANG_MEMBERS_RECRUITED, NUMBER_IS_INT, 0, 0},
+    {RECRUITED_GANG_MEMBERS_KILLED, NUMBER_IS_INT, 0, 0},
+    {NUMBER_ENEMY_GANG_MEMBERS_KILLED, NUMBER_IS_INT, 0, 0},
+    {NUMBER_FRIENDLY_GANG_MEMBERS_KILLED, NUMBER_IS_INT, 0, 0},
+    {STRONGEST_GANG_1, NUMBER_IS_INT, 1, 1},
+    {STRONGEST_GANG_2, NUMBER_IS_INT, 1, 1},
+    {STRONGEST_GANG_3, NUMBER_IS_INT, 1, 1},
+    {-99, 0, 0, 0},
 };
 sStatStruct StatsAchievementList[50] = {
-    {252, 0, 0, 1}, {253, 0, 0, 1}, {254, 0, 0, 1}, {255, 0, 0, 1}, {256, 0, 0, 1}, {257, 0, 0, 1}, {3, 7, 0, 0},
-    {26, 7, 0, 0},  {4, 7, 0, 0},   {27, 7, 0, 0},  {5, 7, 0, 0},   {6, 7, 0, 0},   {7, 7, 0, 0},   {8, 7, 0, 0},
-    {9, 7, 0, 0},   {28, 7, 0, 0},  {169, 0, 1, 1}, {173, 0, 1, 1}, {44, 9, 0, 0},  {29, 7, 0, 0},  {45, 9, 0, 0},
-    {143, 0, 1, 1}, {144, 0, 1, 1}, {145, 0, 1, 1}, {10, 7, 1, 0},  {17, 9, 1, 0},  {11, 7, 1, 0},  {18, 9, 1, 0},
-    {12, 7, 1, 0},  {19, 9, 1, 0},  {139, 7, 1, 0}, {140, 0, 1, 0}, {141, 4, 1, 0}, {142, 4, 1, 0}, {52, 9, 1, 0},
-    {51, 9, 1, 0},  {156, 0, 0, 0}, {2, 7, 0, 0},   {46, 5, 0, 0},  {47, 5, 0, 0},  {205, 0, 0, 0}, {206, 0, 0, 0},
-    {207, 0, 0, 0}, {208, 0, 0, 0}, {209, 0, 0, 0}, {322, 0, 1, 1}, {231, 0, 1, 1}, {243, 0, 1, 1}, {241, 0, 1, 1},
+    {GIRLFRIEND_DENISE, NUMBER_IS_INT, 0, 1},
+    {GIRLFRIEND_MICHELLE, NUMBER_IS_INT, 0, 1},
+    {GIRLFRIEND_HELENA, NUMBER_IS_INT, 0, 1},
+    {GIRLFRIEND_BARBARA, NUMBER_IS_INT, 0, 1},
+    {GIRLFRIEND_KATIE, NUMBER_IS_INT, 0, 1},
+    {GIRLFRIEND_MILLIE, NUMBER_IS_INT, 0, 1},
+    {DIST_FOOT, NUMBER_IS_METERS, 0, 0},
+    {DIST_SWIMMING, NUMBER_IS_METERS, 0, 0},
+    {DIST_CAR, NUMBER_IS_METERS, 0, 0},
+    {DIST_CYCLE, NUMBER_IS_METERS, 0, 0},
+    {DIST_BIKE, NUMBER_IS_METERS, 0, 0},
+    {DIST_BOAT, NUMBER_IS_METERS, 0, 0},
+    {DIST_GOLF_CART, NUMBER_IS_METERS, 0, 0},
+    {DIST_HELICOPTOR, NUMBER_IS_METERS, 0, 0},
+    {DIST_PLANE, NUMBER_IS_METERS, 0, 0},
+    {DIST_TREADMILL, NUMBER_IS_METERS, 0, 0},
+    {FLIGHT_TIME, NUMBER_IS_INT, 1, 1},
+    {FLIGHT_TIME_JETPACK, NUMBER_IS_INT, 1, 1},
+    {LONGEST_TREADMILL_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {DIST_EXCERSISE_BIKE, NUMBER_IS_METERS, 0, 0},
+    {LONGEST_EXCERSISE_BIKE_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_STUNT, NUMBER_IS_INT, 1, 1},
+    {UNIQUE_JUMPS_FOUND, NUMBER_IS_INT, 1, 1},
+    {UNIQUE_JUMPS_DONE, NUMBER_IS_INT, 1, 1},
+    {LONGEST_WHEELIE_DIST, NUMBER_IS_METERS, 1, 0},
+    {LONGEST_WHEELIE_TIME, NUMBER_IS_SECONDS, 1, 0},
+    {LONGEST_STOPPIE_DIST, NUMBER_IS_METERS, 1, 0},
+    {LONGEST_STOPPIE_TIME, NUMBER_IS_SECONDS, 1, 0},
+    {LONGEST_2WHEEL_DIST, NUMBER_IS_METERS, 1, 0},
+    {LONGEST_2WHEEL_TIME, NUMBER_IS_SECONDS, 1, 0},
+    {MAX_JUMP_DISTANCE, NUMBER_IS_METERS, 1, 0},
+    {MAX_JUMP_HEIGHT, NUMBER_IS_INT, 1, 0},
+    {MAX_JUMP_FLIPS, NUMBER_IS_DEGREES, 1, 0},
+    {MAX_JUMP_SPINS, NUMBER_IS_DEGREES, 1, 0},
+    {LAST_CHASE_TIME, NUMBER_IS_SECONDS, 1, 0},
+    {LONGEST_CHASE_TIME, NUMBER_IS_SECONDS, 1, 0},
+    {LATEST_DANCE_SCORE, NUMBER_IS_INT, 0, 0},
+    {LONGEST_BASKETBALL, NUMBER_IS_METERS, 0, 0},
+    {HEAVIEST_WEIGHT_BENCH_PRESS, NUMBER_IS_WEIGHT, 0, 0},
+    {HEAVIEST_WEIGHT_DUMBELLS, NUMBER_IS_WEIGHT, 0, 0},
+    {HIGHEST_PED_KILLS_ON_SPREE, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_POLICE_KILLS_ON_SPREE, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_CIV_VEHICLES_DESTROYED_ON_SPREE, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_COP_VEHICLES_DESTROYED_ON_SPREE, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_TANKS_DESTROYED_ON_SPREE, NUMBER_IS_INT, 0, 0},
+    {NUMBER_TAGS, NUMBER_IS_INT, 1, 1},
+    {SNAPSHOTS_TAKEN, NUMBER_IS_INT, 1, 1},
+    {OYSTERS_COLLECTED, NUMBER_IS_INT, 1, 1},
+    {HORSESHOES_COLLECTED, NUMBER_IS_INT, 1, 1},
     {-99, 0, 0, 0},
 };
 sStatStruct StatsMissionList[87] = {
-    {146, 0, 1, 0}, {147, 0, 1, 0}, {157, 0, 0, 0}, {152, 0, 0, 0}, {159, 0, 0, 0}, {153, 0, 0, 0}, {158, 0, 0, 0},
-    {151, 0, 0, 0}, {149, 3, 0, 0}, {150, 0, 0, 0}, {161, 0, 0, 0}, {162, 3, 0, 0}, {210, 0, 0, 0}, {171, 0, 0, 0},
-    {36, 3, 0, 0},  {213, 0, 0, 1}, {214, 0, 0, 0}, {201, 3, 0, 0}, {202, 9, 0, 0}, {154, 0, 0, 0}, {166, 0, 0, 0},
-    {167, 0, 0, 1}, {168, 0, 0, 1}, {246, 9, 0, 0}, {247, 9, 0, 0}, {248, 9, 0, 0}, {249, 9, 0, 0}, {250, 9, 0, 0},
-    {172, 0, 0, 0}, {48, 9, 0, 0},  {212, 9, 0, 0}, {221, 0, 0, 0}, {220, 9, 0, 0}, {219, 9, 0, 0}, {49, 9, 0, 0},
-    {222, 9, 0, 0}, {174, 0, 0, 1}, {175, 0, 0, 1}, {179, 9, 0, 0}, {178, 0, 0, 0}, {211, 0, 0, 0}, {215, 0, 0, 0},
-    {258, 0, 0, 0}, {259, 9, 0, 0}, {260, 0, 0, 0}, {261, 9, 0, 0}, {262, 0, 0, 0}, {263, 9, 0, 0}, {264, 0, 0, 0},
-    {265, 9, 0, 0}, {266, 0, 0, 0}, {267, 9, 0, 0}, {268, 0, 0, 0}, {269, 9, 0, 0}, {270, 0, 0, 0}, {271, 9, 0, 0},
-    {272, 0, 0, 0}, {273, 9, 0, 0}, {274, 0, 0, 0}, {275, 9, 0, 0}, {276, 0, 0, 0}, {277, 9, 0, 0}, {278, 0, 0, 0},
-    {279, 9, 0, 0}, {280, 0, 0, 0}, {281, 9, 0, 0}, {282, 0, 0, 0}, {283, 9, 0, 0}, {284, 0, 0, 0}, {285, 9, 0, 0},
-    {286, 0, 0, 0}, {287, 9, 0, 0}, {288, 0, 0, 0}, {289, 9, 0, 0}, {290, 0, 0, 0}, {291, 9, 0, 0}, {292, 0, 0, 0},
-    {293, 9, 0, 0}, {294, 0, 0, 0}, {295, 9, 0, 0}, {296, 9, 0, 0}, {297, 9, 0, 0}, {298, 9, 0, 0}, {299, 9, 0, 0},
-    {300, 9, 0, 0}, {301, 9, 0, 0}, {-99, 0, 0, 0},
+    {MISSIONS_ATTEMPTED, NUMBER_IS_INT, 1, 0},
+    {MISSIONS_PASSED, NUMBER_IS_INT, 1, 0},
+    {VIGILANTE_LEVEL, NUMBER_IS_INT, 0, 0},
+    {CRIMINALS_CAUGHT, NUMBER_IS_INT, 0, 0},
+    {FIREFIGHTER_LEVEL, NUMBER_IS_INT, 0, 0},
+    {FIRES_EXTINGUISHED, NUMBER_IS_INT, 0, 0},
+    {AMBULANCE_LEVEL, NUMBER_IS_INT, 0, 0},
+    {LIVES_SAVED, NUMBER_IS_INT, 0, 0},
+    {TAXI_MONEY_MADE, NUMBER_IS_CASH, 0, 0},
+    {PASSENGERS_DELIVERED_IN_TAXI, NUMBER_IS_INT, 0, 0},
+    {TRUCK_MISSIONS_PASSED, NUMBER_IS_INT, 0, 0},
+    {TRUCK_MONEY_MADE, NUMBER_IS_CASH, 0, 0},
+    {PIMPING_LEVEL, NUMBER_IS_INT, 0, 0},
+    {NUM_GIRLS_PIMPED, NUMBER_IS_INT, 0, 0},
+    {MONEY_MADE_PIMPING, NUMBER_IS_CASH, 0, 0},
+    {VEHICLES_EXPORTED, NUMBER_IS_INT, 0, 1},
+    {VEHICLES_IMPORTED, NUMBER_IS_INT, 0, 0},
+    {QUARRY_MONEY_MADE, NUMBER_IS_CASH, 0, 0},
+    {QUARRY_COMPLETION_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {PIZZAS_DELIVERED, NUMBER_IS_INT, 0, 0},
+    {PHOTOS_TAKEN, NUMBER_IS_INT, 0, 0},
+    {KILL_FRENZIES_ATTEMPTED, NUMBER_IS_INT, 0, 1},
+    {KILL_FRENZIES_PASSED, NUMBER_IS_INT, 0, 1},
+    {P2_RAMPAGE_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {P2_CARS_RAMPAGE_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {P2_PEDS_RAMPAGE_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {P2_HELI_RAMPAGE_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {P2_BIKE_RAMPAGE_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_POSITION_HOTRING, NUMBER_IS_INT, 0, 0},
+    {BEST_TIME_HOTRING, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_LAP_TIME_HOTRING, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_POSITION_DIRTTRACK, NUMBER_IS_INT, 0, 0},
+    {BEST_TIME_DIRTTRACK, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_LAP_TIME_DIRTTRACK, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_TIME_BMX, NUMBER_IS_SECONDS, 0, 0},
+    {BEST_TIME_NRG, NUMBER_IS_SECONDS, 0, 0},
+    {SHOOTING_RANGE_SCORE, NUMBER_IS_INT, 0, 1},
+    {VALET_CARS_PARKED, NUMBER_IS_INT, 0, 1},
+    {BLOODRING_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {BLOODRING_KILLS, NUMBER_IS_INT, 0, 0},
+    {KICKSTART_BEST_SCORE, NUMBER_IS_INT, 0, 0},
+    {HIGHEST_SCORE_IN_BASKETBALL_CHALLENGE, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_0_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_0_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_1_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_1_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_2_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_2_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_3_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_3_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_4_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_4_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_5_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_5_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_6_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_6_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_7_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_7_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_8_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_8_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_9_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_9_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_10_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_10_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_11_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_11_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_12_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_12_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_13_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_13_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_14_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_14_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_15_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_15_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_16_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_16_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_17_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_17_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_18_BEST_POSITION, NUMBER_IS_INT, 0, 0},
+    {RACETOUR_18_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_19_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_20_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_21_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_22_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_23_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {RACETOUR_24_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
+    {-99, 0, 0, 0},
 };
 sStatStruct StatsMiscList[13] = {
-    {0, 0, 1, 1},   {320, 0, 1, 1}, {134, 0, 1, 0}, {136, 0, 1, 0}, {137, 0, 0, 0}, {138, 0, 1, 0}, {326, 0, 1, 1},
-    {327, 0, 1, 1}, {195, 0, 0, 0}, {196, 0, 0, 0}, {197, 0, 0, 0}, {198, 0, 0, 0}, {-99, 0, 0, 0},
+    {PROGRESS_MADE, NUMBER_IS_INT, 1, 1},
+    {PLAYING_TIME, NUMBER_IS_INT, 1, 1},
+    {DAYS_PASSED, NUMBER_IS_INT, 1, 0},
+    {TIMES_SAVED, NUMBER_IS_INT, 1, 0},
+    {TIMES_CHEATED, NUMBER_IS_INT, 0, 0},
+    {SPRAYINGS, NUMBER_IS_INT, 1, 0},
+    {MOST_FAVORITE_RADIO_STATION, NUMBER_IS_INT, 1, 1},
+    {LEAST_FAVORITE_RADIO_STATION, NUMBER_IS_INT, 1, 1},
+    {EIGHT_BALLS_IN_POOL, NUMBER_IS_INT, 0, 0},
+    {WINS_IN_POOL, NUMBER_IS_INT, 0, 0},
+    {LOSSES_IN_POOL, NUMBER_IS_INT, 0, 0},
+    {VISITS_TO_GYM, NUMBER_IS_INT, 0, 0},
+    {-99, 0, 0, 0},
 };
 
 UInt32 CStats::DebugStatValue;
-float CStats::StatTypesFloat[82];
+float CStats::StatTypesFloat[MAX_FLOAT_STATS];
 Int32 CStats::StatTypesInt[223];
-float CStats::StatReactionValue[59];
+float CStats::StatReactionValue[MAX_REACTION_STATS];
 uint16 CStats::m_ThisStatIsABarChart;
 UInt32 CStats::PedsKilledOfThisType[32];
 Int32 CStats::FavoriteRadioStationList[14];
@@ -145,26 +345,26 @@ int32 CStats::m_LastWeaponTypeFired;
 
 void CStats::Init()
 {
-    Int32 i;
+    UInt32 C;
 
     CTimer::m_snTimeInMilliseconds = 0;
 
-    for (i = 0; i < 82; i++)
-        StatTypesFloat[i] = 0.0f;
+    for (C = 0; C < MAX_FLOAT_STATS; C++)
+        StatTypesFloat[C] = 0.0f;
 
-    for (i = 0; i < 223; i++)
-        StatTypesInt[i] = 0;
+    for (C = 0; C < 223; C++)
+        StatTypesInt[C] = 0;
 
     CheckForStatsMessage(true);
 
-    SetStatValue(24, 569.0f);
-    SetStatValue(22, 100.0f);
+    SetStatValue(MAX_HEALTH, 569.0f);
+    SetStatValue(STAMINA, 100.0f);
 
-    for (i = 0; i < 32; i++)
-        PedsKilledOfThisType[i] = 0;
+    for (C = 0; C < 32; C++)
+        PedsKilledOfThisType[C] = 0;
 
-    for (i = 0; i < 100; i++)
-        TimesMissionAttempted[i] = 0;
+    for (C = 0; C < 100; C++)
+        TimesMissionAttempted[C] = 0;
 
     memset(LastMissionPassedName, 0, 8);
 
@@ -189,7 +389,7 @@ void CStats::Init()
 
 char *CStats::GetStatID(UInt16 index)
 {
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
         sprintf(gString, "stat_f_%d", index);
     else
         sprintf(gString, "stat_i_%d", index);
@@ -199,14 +399,14 @@ char *CStats::GetStatID(UInt16 index)
 
 bool8 CStats::GetStatType(UInt16 index)
 {
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
         return true;
     return false;
 }
 
 float CStats::GetStatValue(UInt16 index)
 {
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
         return StatTypesFloat[index];
     return (float)StatTypesInt[index - 120];
 }
@@ -224,7 +424,7 @@ void CStats::IncrementStat(UInt16 index, float amount)
     if (amount <= 0.0f)
         return;
 
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
     {
         StatTypesFloat[index] += amount;
         if (IsStatCapped(index))
@@ -234,17 +434,17 @@ void CStats::IncrementStat(UInt16 index, float amount)
     {
         CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
 
-        if (index == 245)
+        if (index == CALORIES)
         {
-            Int32 healthNeeded = CWorld::Players[CWorld::PlayerInFocus].MaxHealth - pPlayer->pPed->m_nHealth;
-            IncrementStat(335, amount);
+            int32 healthNeeded = CWorld::Players[CWorld::PlayerInFocus].MaxHealth - pPlayer->pPed->m_nHealth;
+            IncrementStat(HEALTH, amount);
             if (healthNeeded < amount)
-                IncrementStat(21, (amount - healthNeeded) * 0.5f);
+                IncrementStat(FAT, (amount - healthNeeded) * 0.5f);
         }
-        else if (index == 335)
+        else if (index == HEALTH)
         {
             pPlayer->TimeLastEaten = CMaths::Min(CMaths::Max(pPlayer->TimeLastEaten + amount * -0.5f, 0.0f), 36.0f);
-            Int32 healthNeeded = pPlayer->MaxHealth - pPlayer->pPed->m_nHealth;
+            int32 healthNeeded = pPlayer->MaxHealth - pPlayer->pPed->m_nHealth;
             if (amount >= healthNeeded)
             {
                 amount = healthNeeded;
@@ -270,7 +470,7 @@ void CStats::DecrementStat(UInt16 index, float amount)
     if (amount <= 0.0f)
         return;
 
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
     {
         StatTypesFloat[index] = CMaths::Max(StatTypesFloat[index] - amount, 0.0f);
     }
@@ -291,7 +491,7 @@ void CStats::SetNewRecordStat(UInt16 index, float NewLevel)
 
 void CStats::SetStatValue(UInt16 index, float NewValue)
 {
-    if (index <= 81)
+    if (index < MAX_FLOAT_STATS)
     {
         StatTypesFloat[index] = NewValue;
         CheckForStatsMessage(false);
@@ -339,10 +539,10 @@ void CStats::RegisterBestPosition(Int32 StatIndex, Int32 NewPosition)
 
 bool8 CStats::PopulateFavoriteRadioStationList()
 {
-    bool8 bStillZero = true;
+    Bool8 bStillZero = true;
     Int32 *pStationListenTimes = AudioEngine.GetRadioStationListenTimes();
 
-    for (Int32 i = 0; i < NUM_RADIO_STATIONS; i++)
+    for (int i = 0; i < NUM_RADIO_STATIONS; i++)
     {
         FavoriteRadioStationList[i] = pStationListenTimes[i];
         if (FavoriteRadioStationList[i] != 0)
@@ -469,7 +669,7 @@ GxtChar *CStats::FindCriminalRatingString()
             return TheText.Get("RATNG24");
         else if (CriminalRating < 1300)
         {
-            if (GetStatValue(133) > 0)
+            if (GetStatValue(TIMES_ARRESTED) > 0)
                 return TheText.Get("RATNG25");
             else
                 return TheText.Get("RATNG24");
@@ -524,7 +724,7 @@ GxtChar *CStats::FindCriminalRatingString()
             return TheText.Get("RATNG49");
         else if (CriminalRating < 500000)
         {
-            Int32 FlightHours = GetStatValue(169) / 60000.0f / 60.0f;
+            Int32 FlightHours = GetStatValue(FLIGHT_TIME) / 60000.0f / 60.0f;
             if (FlightHours > 10)
                 return TheText.Get("RATNG50");
             else
@@ -541,35 +741,37 @@ GxtChar *CStats::FindCriminalRatingString()
 
 Int32 CStats::FindCriminalRatingNumber()
 {
-    Int32 rating = GetStatValue(177) - GetStatValue(133) * 3 - GetStatValue(135) * 3 + GetStatValue(124) * 30 +
-                   GetStatValue(151) + GetStatValue(152) + GetStatValue(158) * 10 + GetStatValue(159) * 10 +
-                   GetStatValue(153) + CWorld::Players[CWorld::PlayerInFocus].Score / 5000;
+    Int32 CriminalRating = GetStatValue(TOTAL_LEGITIMATE_KILLS) - GetStatValue(TIMES_ARRESTED) * 3 -
+                           GetStatValue(TIMES_DIED) * 3 + GetStatValue(HELICOPTORS_DESTROYED) * 30 +
+                           GetStatValue(LIVES_SAVED) + GetStatValue(CRIMINALS_CAUGHT) +
+                           GetStatValue(AMBULANCE_LEVEL) * 10 + GetStatValue(FIREFIGHTER_LEVEL) * 10 +
+                           GetStatValue(FIRES_EXTINGUISHED) + CWorld::Players[CWorld::PlayerInFocus].Score / 5000;
 
-    if (CCheat::m_bHasPlayerCheated || GetStatValue(137) > 0)
+    if (CCheat::m_bHasPlayerCheated || GetStatValue(TIMES_CHEATED) > 0)
     {
-        rating -= GetStatValue(137) * 10;
-        rating = MAX(rating, -10000);
+        CriminalRating -= GetStatValue(TIMES_CHEATED) * 10;
+        CriminalRating = MAX(CriminalRating, -10000);
     }
-    else if (rating <= 0)
-        rating = 0;
+    else if (CriminalRating <= 0)
+        CriminalRating = 0;
 
-    if (GetStatValue(126) > 100)
-        rating += GetStatValue(128) / GetStatValue(126) * 500.0f;
+    if (GetStatValue(ROUNDS_FIRED) > 100)
+        CriminalRating += GetStatValue(BULLETS_HIT) / GetStatValue(ROUNDS_FIRED) * 500.0f;
 
-    if (GetStatValue(1) != 0)
-        rating += GetStatValue(0) / GetStatValue(1) * 1000.0f;
+    if (GetStatValue(TOTAL_PROGRESS) != 0)
+        CriminalRating += GetStatValue(PROGRESS_MADE) / GetStatValue(TOTAL_PROGRESS) * 1000.0f;
 
-    return rating;
+    return CriminalRating;
 }
 
 float CStats::GetPercentageProgress()
 {
     float Percentage;
 
-    if (GetStatValue(1) == 0.0f)
+    if (GetStatValue(TOTAL_PROGRESS) == 0.0f)
         Percentage = 0.0f;
     else
-        Percentage = GetStatValue(0) * 100.0f / GetStatValue(1);
+        Percentage = GetStatValue(PROGRESS_MADE) * 100.0f / GetStatValue(TOTAL_PROGRESS);
 
     Percentage = MIN(Percentage, 100.0f);
     return Percentage;
@@ -665,41 +867,41 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                 {
                     switch (pCurrent_category[co].type)
                     {
-                    case 10:
+                    case NUMBER_IS_CHART:
                         m_ThisStatIsABarChart = stat_num;
-                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), 0);
+                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), NUMBER_IS_INT);
                         break;
-                    case 5:
-                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), 5);
+                    case NUMBER_IS_WEIGHT:
+                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), NUMBER_IS_WEIGHT);
                         break;
-                    case 3:
-                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), 3);
+                    case NUMBER_IS_CASH:
+                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_CASH);
                         break;
-                    case 4:
-                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), 4);
+                    case NUMBER_IS_DEGREES:
+                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), NUMBER_IS_DEGREES);
                         break;
-                    case 9:
+                    case NUMBER_IS_SECONDS:
                         STAT_TWO_NUMBER_LINE(ConvertToMins(GetStatValue(stat_num)),
                                              ConvertToSecs(GetStatValue(stat_num)), 1);
                         break;
-                    case 1:
-                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), 1);
+                    case NUMBER_IS_FLOAT:
+                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_FLOAT);
                         break;
-                    case 6:
-                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), 6);
+                    case NUMBER_IS_MILES:
+                        STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_MILES);
                         break;
-                    case 7:
+                    case NUMBER_IS_METERS:
                         if (CLocalisation::Metric())
                         {
-                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), 7);
+                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_METERS);
                         }
                         else
                         {
-                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), 8);
+                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_FEET);
                         }
                         break;
                     default:
-                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), 0);
+                        STAT_NUMBER_LINE(int32, GetStatValue(stat_num), NUMBER_IS_INT);
                         break;
                     }
                 }
@@ -707,51 +909,52 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                 {
                     switch (stat_num)
                     {
-                    case 252:
-                    case 253:
-                    case 254:
-                    case 255:
-                    case 256:
-                    case 257:
+                    case GIRLFRIEND_DENISE:
+                    case GIRLFRIEND_MICHELLE:
+                    case GIRLFRIEND_HELENA:
+                    case GIRLFRIEND_BARBARA:
+                    case GIRLFRIEND_KATIE:
+                    case GIRLFRIEND_MILLIE:
                         if (GetStatValue(stat_num) > 0.0f)
                         {
-                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), 2);
+                            STAT_NUMBER_LINE(float, GetStatValue(stat_num), NUMBER_IS_PERCENT);
                         }
                         break;
-                    case 164:
-                        STAT_NUMBER_LINE(int32, CWorld::Players[0].pPed->m_nArmour, 0);
+                    case ARMOUR:
+                        STAT_NUMBER_LINE(int32, CWorld::Players[0].pPed->m_nArmour, NUMBER_IS_INT);
                         break;
-                    case 0:
-                        STAT_NUMBER_LINE(float, GetPercentageProgress(), 2);
+                    case PROGRESS_MADE:
+                        STAT_NUMBER_LINE(float, GetPercentageProgress(), NUMBER_IS_PERCENT);
                         break;
-                    case 322:
+                    case NUMBER_TAGS:
                         STAT_TWO_NUMBER_LINE(CTagManager::GetNumTagged(), CTagManager::GetNumTags(), 0);
                         break;
-                    case 213:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(213), 30, 0);
+                    case VEHICLES_EXPORTED:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(VEHICLES_EXPORTED), 30, 0);
                         break;
-                    case 174:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(174), 12, 0);
+                    case SHOOTING_RANGE_SCORE:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(SHOOTING_RANGE_SCORE), 12, 0);
                         break;
-                    case 175:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(175), 25, 0);
+                    case VALET_CARS_PARKED:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(VALET_CARS_PARKED), 25, 0);
                         break;
-                    case 231:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(231), GetStatValue(232), 0);
+                    case SNAPSHOTS_TAKEN:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(SNAPSHOTS_TAKEN), GetStatValue(TOTAL_SNAPSHOTS), 0);
                         break;
-                    case 243:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(243), GetStatValue(244), 0);
+                    case OYSTERS_COLLECTED:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(OYSTERS_COLLECTED), GetStatValue(TOTAL_OYSTERS), 0);
                         break;
-                    case 144:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(144), CStuntJumpManager::GetNumStuntJumps(), 0);
+                    case UNIQUE_JUMPS_FOUND:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(UNIQUE_JUMPS_FOUND), CStuntJumpManager::GetNumStuntJumps(),
+                                             0);
                         break;
-                    case 145:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(145), CStuntJumpManager::GetNumStuntJumps(), 0);
+                    case UNIQUE_JUMPS_DONE:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(UNIQUE_JUMPS_DONE), CStuntJumpManager::GetNumStuntJumps(), 0);
                         break;
-                    case 241:
-                        STAT_TWO_NUMBER_LINE(GetStatValue(241), GetStatValue(242), 0);
+                    case HORSESHOES_COLLECTED:
+                        STAT_TWO_NUMBER_LINE(GetStatValue(HORSESHOES_COLLECTED), GetStatValue(TOTAL_HORSESHOES), 0);
                         break;
-                    case 320:
+                    case PLAYING_TIME:
                     {
                         Int32 Minutes, Hours;
                         Minutes = CTimer::GetTimeInMilliseconds() / 60000;
@@ -760,16 +963,16 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         STAT_TWO_NUMBER_LINE(Hours, Minutes, 1);
                         break;
                     }
-                    case 334:
+                    case MONEY_LOST_GAMBLING:
                     {
                         float MoneyLostGambling;
-                        MoneyLostGambling = GetStatValue(35) - GetStatValue(37);
+                        MoneyLostGambling = GetStatValue(MONEY_SPENT_GAMBLING) - GetStatValue(MONEY_WON_GAMBLING);
                         if (MoneyLostGambling < 0.0f)
                             MoneyLostGambling = 0.0f;
-                        STAT_NUMBER_LINE(float, MoneyLostGambling, 3);
+                        STAT_NUMBER_LINE(float, MoneyLostGambling, NUMBER_IS_CASH);
                         break;
                     }
-                    case 323:
+                    case LEAST_FAVORITE_GANG:
                     {
                         Int32 LeastFavoriteGang = 0;
                         Int32 LeastFavoriteGangCount = 0;
@@ -816,24 +1019,24 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 324:
+                    case GANG_MEMBERS_WASTED:
                         STAT_NUMBER_LINE(int32,
                                          PedsKilledOfThisType[PEDTYPE_GANG1] + PedsKilledOfThisType[PEDTYPE_GANG2] +
                                              PedsKilledOfThisType[PEDTYPE_GANG3] + PedsKilledOfThisType[PEDTYPE_GANG4] +
                                              PedsKilledOfThisType[PEDTYPE_GANG5] + PedsKilledOfThisType[PEDTYPE_GANG6] +
                                              PedsKilledOfThisType[PEDTYPE_GANG7] + PedsKilledOfThisType[PEDTYPE_GANG8] +
                                              PedsKilledOfThisType[PEDTYPE_GANG9],
-                                         0);
+                                         NUMBER_IS_INT);
                         break;
-                    case 337:
-                        STAT_NUMBER_LINE(float, CGangWars::TerritoryUnderControlPercentage * 100.0f, 2);
+                    case TERRITORY_UNDER_CONTROL:
+                        STAT_NUMBER_LINE(float, CGangWars::TerritoryUnderControlPercentage * 100.0f, NUMBER_IS_PERCENT);
                         break;
-                    case 325:
-                        STAT_NUMBER_LINE(int32, PedsKilledOfThisType[PEDTYPE_CRIMINAL], 0);
+                    case CRIMINALS_WASTED:
+                        STAT_NUMBER_LINE(int32, PedsKilledOfThisType[PEDTYPE_CRIMINAL], NUMBER_IS_INT);
                         break;
-                    case 143:
+                    case BEST_STUNT:
                         STAT_HEADING_LINE();
-                        switch ((Int32)GetStatValue(143))
+                        switch ((Int32)GetStatValue(BEST_STUNT))
                         {
                         case 1:
                             STAT_TEXT_LINE("INSTUN");
@@ -864,19 +1067,19 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                             break;
                         }
                         break;
-                    case 169:
+                    case FLIGHT_TIME:
                     {
                         Int32 FlightHours, FlightMinutes;
-                        FlightMinutes = GetStatValue(169) / 60000.0f;
+                        FlightMinutes = GetStatValue(FLIGHT_TIME) / 60000.0f;
                         FlightHours = FlightMinutes / 60;
                         FlightMinutes = FlightMinutes % 60;
                         STAT_TWO_NUMBER_LINE(FlightHours, FlightMinutes, 1);
                         break;
                     }
-                    case 173:
+                    case FLIGHT_TIME_JETPACK:
                     {
                         Int32 FlightMinutes, FlightHours;
-                        FlightMinutes = GetStatValue(173) / 60000.0f;
+                        FlightMinutes = GetStatValue(FLIGHT_TIME_JETPACK) / 60000.0f;
                         FlightHours = FlightMinutes / 60;
                         FlightMinutes = FlightMinutes % 60;
                         if (FlightHours > 0 || FlightMinutes > 0)
@@ -885,10 +1088,10 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 330:
+                    case PILOT_RANKING:
                     {
                         Int32 FlightMinutes, FlightHours;
-                        FlightMinutes = GetStatValue(169) / 60000.0f;
+                        FlightMinutes = GetStatValue(FLIGHT_TIME) / 60000.0f;
                         FlightHours = FlightMinutes / 60;
                         FlightMinutes = FlightMinutes % 60;
 
@@ -978,7 +1181,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 326:
+                    case MOST_FAVORITE_RADIO_STATION:
                     {
                         bool8 no_pref = PopulateFavoriteRadioStationList();
                         if (!no_pref)
@@ -992,7 +1195,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 327:
+                    case LEAST_FAVORITE_RADIO_STATION:
                     {
                         bool8 no_pref = PopulateFavoriteRadioStationList();
                         if (!no_pref)
@@ -1006,7 +1209,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 328:
+                    case CURRENT_WEAPON_SKILL:
                     {
                         uint16 CurrentWeaponType = FindPlayerPed() ? FindPlayerPed()->GetWeapon()->GetWeaponType() : 0;
 
@@ -1016,7 +1219,9 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         if (CurrentWeaponType >= WEAPONTYPE_PISTOL && CurrentWeaponType <= WEAPONTYPE_TEC9)
                         {
                             uint8 CurrentWeaponTypeDisplay = CurrentWeaponType - WEAPONTYPE_PISTOL + 1;
-                            STAT_NUMBER_LINE(int32, GetStatValue(CurrentWeaponTypeDisplay + 68), 0);
+                            STAT_NUMBER_LINE(int32,
+                                             GetStatValue(CurrentWeaponTypeDisplay + WEAPONTYPE_PISTOL_SKILL - 1),
+                                             NUMBER_IS_INT);
 
                             if (FindPlayerPed() && FindPlayerPed()->GetWeapon()->GetWeaponType() == WEAPONTYPE_TEC9)
                                 CurrentWeaponTypeDisplay = 11;
@@ -1031,7 +1236,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         }
                         break;
                     }
-                    case 329:
+                    case WEAPON_SKILLS:
                         STAT_HEADING_LINE();
                         for (uint16 lwt = 1; lwt <= 10; lwt++)
                         {
@@ -1065,9 +1270,9 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                             Index++;
                         }
                         break;
-                    case 331:
-                    case 332:
-                    case 333:
+                    case STRONGEST_GANG_1:
+                    case STRONGEST_GANG_2:
+                    case STRONGEST_GANG_3:
                     {
                         Int32 Gang = stat_num - 331;
                         Int32 GangStrength = CGangWars::GangRatingStrength[Gang];
@@ -1112,9 +1317,9 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
 #undef STAT_NUMBER_LINE
 #undef STAT_TWO_NUMBER_LINE
 
-void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, int32 Type)
+void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, void *NumberPtr2, Int32 Type)
 {
-    Int32 inum1, inum2;
+    int32 inum1, inum2;
     float fnum1, fnum2;
 
     if (TEXT == NULL)
@@ -1124,8 +1329,8 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, vo
 
     if (Type == 1)
     {
-        Int32 n1 = *(Int32 *)NumberPtr;
-        Int32 n2 = *(Int32 *)NumberPtr2;
+        int32 n1 = *(int32 *)NumberPtr;
+        int32 n2 = *(int32 *)NumberPtr2;
         if (n2 < 10)
         {
             sprintf(gString2, "%d:0%d", n1, n2);
@@ -1139,17 +1344,17 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, vo
     {
         switch (bNumberIsFloat)
         {
-        case 0:
+        case NUMBER_IS_INT:
             inum1 = *(Int32 *)NumberPtr;
             inum2 = *(Int32 *)NumberPtr2;
             sprintf(gString2, " %d %s %d", inum1, GxtCharToAscii(TheText.Get("FEST_OO"), 0), inum2);
             break;
-        case 1:
+        case NUMBER_IS_FLOAT:
             fnum1 = *(float *)NumberPtr;
             fnum2 = *(float *)NumberPtr2;
             sprintf(gString2, "%.2f %s %.2f", fnum1, GxtCharToAscii(TheText.Get("FEST_OO"), 0), fnum2);
             break;
-        case 3:
+        case NUMBER_IS_CASH:
             fnum1 = *(float *)NumberPtr;
             fnum2 = *(float *)NumberPtr2;
             sprintf(gString2, "$%.2f %s $%.2f", fnum1, GxtCharToAscii(TheText.Get("FEST_OO"), 0), fnum2);
@@ -1160,46 +1365,46 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat, vo
     {
         switch (bNumberIsFloat)
         {
-        case 0:
+        case NUMBER_IS_INT:
             inum1 = *(Int32 *)NumberPtr;
             sprintf(gString2, "%d", inum1);
             break;
-        case 1:
+        case NUMBER_IS_FLOAT:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "%.2f", fnum1);
             break;
-        case 2:
+        case NUMBER_IS_PERCENT:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "%0.2f%%", fnum1);
             break;
-        case 4:
+        case NUMBER_IS_DEGREES:
             inum1 = *(Int32 *)NumberPtr;
             sprintf(gString2, "%d|", inum1);
             break;
-        case 5:
+        case NUMBER_IS_WEIGHT:
             inum1 = *(Int32 *)NumberPtr;
             if (CLocalisation::Metric())
                 sprintf(gString2, "%dkgs", (Int32)(inum1 * 0.4536f));
             else
                 sprintf(gString2, "%dlbs", inum1);
             break;
-        case 3:
+        case NUMBER_IS_CASH:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "$%.2f", fnum1);
             break;
-        case 7:
+        case NUMBER_IS_METERS:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "%.2f m", fnum1);
             break;
-        case 8:
+        case NUMBER_IS_FEET:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "%.2f ft", fnum1 / 0.3f);
             break;
-        case 6:
+        case NUMBER_IS_MILES:
             fnum1 = *(float *)NumberPtr;
             sprintf(gString2, "%.2f %s", fnum1, GxtCharToAscii(TheText.Get("ST_MILE"), 0));
             break;
-        case 9:
+        case NUMBER_IS_SECONDS:
             inum1 = *(Int32 *)NumberPtr;
             sprintf(gString2, "%d %s", inum1, GxtCharToAscii(TheText.Get("ST_SECS"), 0));
             break;
@@ -1240,14 +1445,14 @@ bool8 CStats::SafeToShowThisStat(uint8 index)
     {
         switch (index)
         {
-        case 205:
-        case 206:
-        case 207:
-        case 208:
-        case 209:
-        case 167:
-        case 168:
-        case 177:
+        case HIGHEST_PED_KILLS_ON_SPREE:
+        case HIGHEST_POLICE_KILLS_ON_SPREE:
+        case HIGHEST_CIV_VEHICLES_DESTROYED_ON_SPREE:
+        case HIGHEST_COP_VEHICLES_DESTROYED_ON_SPREE:
+        case HIGHEST_TANKS_DESTROYED_ON_SPREE:
+        case KILL_FRENZIES_ATTEMPTED:
+        case KILL_FRENZIES_PASSED:
+        case TOTAL_LEGITIMATE_KILLS:
             return false;
         }
     }
@@ -1258,14 +1463,14 @@ void CStats::ProcessReactionStatsOnIncrement(UInt8 index)
 {
     switch (index)
     {
-    case 165:
-        if (GetStatValue(165) > 1000.0f)
-            IncrementStat(21, GetStatValue(165) - 1000.0f);
+    case ENERGY:
+        if (GetStatValue(ENERGY) > 1000.0f)
+            IncrementStat(FAT, GetStatValue(ENERGY) - 1000.0f);
         break;
-    case 22:
-    case 225:
-        if (GetStatValue(165) < 0.0f)
-            DecrementStat(21, 23.0f);
+    case STAMINA:
+    case UNDERWATER_BREATH_STAMINA:
+        if (GetStatValue(ENERGY) < 0.0f)
+            DecrementStat(FAT, 23.0f);
         break;
     }
 }
@@ -1284,38 +1489,38 @@ bool8 CStats::IsStatCapped(UInt16 index)
 {
     switch (index)
     {
-    case 21:
-    case 22:
-    case 23:
-    case 24:
-    case 25:
-    case 65:
-    case 66:
-    case 67:
-    case 69:
-    case 70:
-    case 71:
-    case 72:
-    case 73:
-    case 74:
-    case 75:
-    case 76:
-    case 77:
-    case 78:
-    case 79:
-    case 80:
-    case 160:
-    case 164:
-    case 165:
-    case 223:
-    case 225:
-    case 229:
-    case 230:
-    case 233:
-    case 241:
-    case 242:
-    case 243:
-    case 244:
+    case FAT:
+    case STAMINA:
+    case BODY_MUSCLE:
+    case MAX_HEALTH:
+    case SEX_APPEAL:
+    case RESPECT_GIRLFRIEND:
+    case RESPECT_CLOTHES:
+    case RESPECT_FITNESS:
+    case WEAPONTYPE_PISTOL_SKILL:
+    case WEAPONTYPE_PISTOL_SILENCED_SKILL:
+    case WEAPONTYPE_DESERT_EAGLE_SKILL:
+    case WEAPONTYPE_SHOTGUN_SKILL:
+    case WEAPONTYPE_SAWNOFF_SHOTGUN_SKILL:
+    case WEAPONTYPE_SPAS12_SHOTGUN_SKILL:
+    case WEAPONTYPE_MICRO_UZI_SKILL:
+    case WEAPONTYPE_MP5_SKILL:
+    case WEAPONTYPE_AK47_SKILL:
+    case WEAPONTYPE_M4_SKILL:
+    case WEAPONTYPE_SNIPERRIFLE_SKILL:
+    case SEX_APPEAL_CLOTHES:
+    case DRIVING_SKILL:
+    case ARMOUR:
+    case ENERGY:
+    case FLYING_SKILL:
+    case UNDERWATER_BREATH_STAMINA:
+    case BIKE_SKILL:
+    case CYCLE_SKILL:
+    case LUCK:
+    case HORSESHOES_COLLECTED:
+    case TOTAL_HORSESHOES:
+    case OYSTERS_COLLECTED:
+    case TOTAL_OYSTERS:
         return true;
     }
     return false;
@@ -1325,9 +1530,9 @@ void CStats::ProcessReactionStatsOnDecrement(UInt8 index)
 {
     switch (index)
     {
-    case 165:
-        if (GetStatValue(165) < 0.0f)
-            DecrementStat(21, 23.0f);
+    case ENERGY:
+        if (GetStatValue(ENERGY) < 0.0f)
+            DecrementStat(FAT, 23.0f);
         break;
     }
 }
@@ -1342,51 +1547,53 @@ void CStats::DisplayScriptStatUpdateMessage(bool8 IncOrDec, UInt32 StatIndex, fl
 
     switch (StatIndex)
     {
-    case 64:
+    case RESPECT_TOTAL:
         CHud::SetHelpMessageStatUpdate(IncOrDec, StatIndex, fValue, 1000.0f);
         break;
-    case 252:
-    case 253:
-    case 254:
-    case 255:
-    case 256:
-    case 257:
+    case GIRLFRIEND_DENISE:
+    case GIRLFRIEND_MICHELLE:
+    case GIRLFRIEND_HELENA:
+    case GIRLFRIEND_BARBARA:
+    case GIRLFRIEND_KATIE:
+    case GIRLFRIEND_MILLIE:
         CHud::SetHelpMessageStatUpdate(IncOrDec, StatIndex, fValue, 100.0f);
         break;
-    case 210:
+    case PIMPING_LEVEL:
         CHud::SetHelpMessageStatUpdate(IncOrDec, StatIndex, fValue, 10.0f);
         break;
-    case 336:
+    case GANG_MEMBER_COUNT:
         if (FindPlayerPed(-1))
-            CHud::SetHelpMessageStatUpdate(
-                IncOrDec, StatIndex, fValue,
-                MIN(FindMaxNumberOfGroupMembers(), FindPlayerPed(-1)->GetPlayerData()->m_nScriptLimitToGangSize));
+        {
+            float max_members =
+                MIN(FindMaxNumberOfGroupMembers(), FindPlayerPed(-1)->GetPlayerData()->m_nScriptLimitToGangSize);
+            CHud::SetHelpMessageStatUpdate(IncOrDec, StatIndex, fValue, max_members);
+        }
         break;
-    case 21:
-    case 22:
-    case 23:
-    case 24:
-    case 25:
-    case 69:
-    case 70:
-    case 71:
-    case 72:
-    case 73:
-    case 74:
-    case 75:
-    case 76:
-    case 77:
-    case 78:
-    case 79:
-    case 81:
-    case 160:
-    case 164:
-    case 165:
-    case 223:
-    case 225:
-    case 229:
-    case 230:
-    case 233:
+    case FAT:
+    case STAMINA:
+    case BODY_MUSCLE:
+    case MAX_HEALTH:
+    case SEX_APPEAL:
+    case WEAPONTYPE_PISTOL_SKILL:
+    case WEAPONTYPE_PISTOL_SILENCED_SKILL:
+    case WEAPONTYPE_DESERT_EAGLE_SKILL:
+    case WEAPONTYPE_SHOTGUN_SKILL:
+    case WEAPONTYPE_SAWNOFF_SHOTGUN_SKILL:
+    case WEAPONTYPE_SPAS12_SHOTGUN_SKILL:
+    case WEAPONTYPE_MICRO_UZI_SKILL:
+    case WEAPONTYPE_MP5_SKILL:
+    case WEAPONTYPE_AK47_SKILL:
+    case WEAPONTYPE_M4_SKILL:
+    case WEAPONTYPE_SNIPERRIFLE_SKILL:
+    case GAMBLING:
+    case DRIVING_SKILL:
+    case ARMOUR:
+    case ENERGY:
+    case FLYING_SKILL:
+    case UNDERWATER_BREATH_STAMINA:
+    case BIKE_SKILL:
+    case CYCLE_SKILL:
+    case LUCK:
         if (fValue > 1.0f)
             CHud::SetHelpMessageStatUpdate(IncOrDec, StatIndex, fValue, 1000.0f);
         break;
@@ -1522,19 +1729,25 @@ void CStats::LoadActionReactionStats()
 
 Int32 CStats::FindMaxNumberOfGroupMembers()
 {
-    if (GetStatValue(64) < 10.0f)
-        return 0;
-    if (GetStatValue(64) < 60.0f)
-        return 2;
-    if (GetStatValue(64) < 160.0f)
-        return 3;
-    if (GetStatValue(64) < 330.0f)
-        return 4;
-    if (GetStatValue(64) < 540.0f)
-        return 5;
-    if (GetStatValue(64) < 800.0f)
-        return 6;
-    return 7;
+    float StatVal = GetStatValue(RESPECT_TOTAL);
+    Int32 ReturnVal;
+
+    if (StatVal < 10.0f)
+        ReturnVal = 0;
+    else if (StatVal < 60.0f)
+        ReturnVal = 2;
+    else if (StatVal < 160.0f)
+        ReturnVal = 3;
+    else if (StatVal < 330.0f)
+        ReturnVal = 4;
+    else if (StatVal < 540.0f)
+        ReturnVal = 5;
+    else if (StatVal < 800.0f)
+        ReturnVal = 6;
+    else
+        ReturnVal = 7;
+
+    return ReturnVal;
 }
 
 void CStats::UpdateRespectStat(bool8 reset)
@@ -1551,13 +1764,14 @@ void CStats::UpdateRespectStat(bool8 reset)
         return;
     }
 
-    float Added_Running_Respect = GetStatValue(68);
+    float Added_Running_Respect = GetStatValue(RESPECT);
     Respect_Total += Added_Running_Respect * 0.4f;
 
-    float Added_Mission_Respect = GetStatValue(224) * 1000.0f / CMaths::Max(GetStatValue(228), 1.0f);
+    float Added_Mission_Respect =
+        GetStatValue(RESPECT_MISSION) * 1000.0f / CMaths::Max(GetStatValue(RESPECT_MISSION_TOTAL), 1.0f);
     Respect_Total += Added_Mission_Respect * 0.36f;
 
-    float Added_Girlfriend = GetStatValue(65);
+    float Added_Girlfriend = GetStatValue(RESPECT_GIRLFRIEND);
     Respect_Total += Added_Girlfriend * 0.03f;
 
     float Added_Territory = CMaths::Max(CGangWars::GetTerritoryUnderControlPercentage() - 0.2f, 0.0f) * 1000.0f / 0.8f;
@@ -1566,10 +1780,10 @@ void CStats::UpdateRespectStat(bool8 reset)
     float Added_Money = CMaths::Min(CWorld::Players[CWorld::PlayerInFocus].Score / 10000000.0f, 1.0f) * 1000.0f;
     Respect_Total += Added_Money * 0.05f;
 
-    float Added_Muscle = GetStatValue(23);
+    float Added_Muscle = GetStatValue(BODY_MUSCLE);
     Respect_Total += Added_Muscle * 0.03f;
 
-    float Added_Clothes = GetStatValue(66);
+    float Added_Clothes = GetStatValue(RESPECT_CLOTHES);
     Respect_Total += Added_Clothes * 0.03f;
 
     float Added_Tags = CTagManager::GetPercentageTagged() * 10;
@@ -1594,14 +1808,14 @@ void CStats::UpdateRespectStat(bool8 reset)
 
     if ((Int32)oldRespect_Total != (Int32)Respect_Total)
     {
-        SetStatValue(64, Respect_Total);
+        SetStatValue(RESPECT_TOTAL, Respect_Total);
 
         if (Respect_Total > old_diff_value || oldRespect_Total < 2.0f)
         {
             if (oldRespect_Total != -99.0f && old_diff_value != -99.0f)
             {
                 if (CheckForThreshold(&old_diff_value, Respect_Total) || oldRespect_Total < 2.0f)
-                    DisplayScriptStatUpdateMessage(1, 64, Respect_Total);
+                    DisplayScriptStatUpdateMessage(1, RESPECT_TOTAL, Respect_Total);
             }
 
             if (Respect_Total < oldRespect_Total)
@@ -1612,7 +1826,7 @@ void CStats::UpdateRespectStat(bool8 reset)
             if (oldRespect_Total != -99.0f && old_diff_value != -99.0f)
             {
                 if (CheckForThreshold(&old_diff_value, Respect_Total) || Respect_Total < 2.0f)
-                    DisplayScriptStatUpdateMessage(0, 64, Respect_Total);
+                    DisplayScriptStatUpdateMessage(0, RESPECT_TOTAL, Respect_Total);
             }
 
             if (Respect_Total > oldRespect_Total)
@@ -1628,7 +1842,7 @@ void CStats::UpdateSexAppealStat()
     static CVehicle *pLastVehicle;
 
     float Sex_Appeal_Total;
-    float Added_Sex_Appeal_Clothes = GetStatValue(80) * 0.5f;
+    float Added_Sex_Appeal_Clothes = GetStatValue(SEX_APPEAL_CLOTHES) * 0.5f;
     Sex_Appeal_Total = 0.0f + Added_Sex_Appeal_Clothes;
 
     float Added_Car = 0.0f;
@@ -1688,21 +1902,21 @@ void CStats::UpdateSexAppealStat()
         }
     }
 
-    SetStatValue(25, Sex_Appeal_Total);
+    SetStatValue(SEX_APPEAL, Sex_Appeal_Total);
 }
 
 void CStats::UpdateFatAndMuscleStats(uint32 nExerciseRate)
 {
     static uint8 dispMessage;
 
-    if (m_FatCounter > StatReactionValue[42] * 1000.0f)
+    if (m_FatCounter > StatReactionValue[STAT_TIMELIMIT_FAT_ADJUST] * 1000.0f)
     {
         m_FatCounter = 0;
 
-        if (GetStatValue(21) > 0.0f)
+        if (GetStatValue(FAT) > 0.0f)
         {
-            DecrementStat(21, StatReactionValue[23]);
-            IncrementStat(23, StatReactionValue[9]);
+            DecrementStat(FAT, StatReactionValue[STAT_DEC_FAT]);
+            IncrementStat(BODY_MUSCLE, StatReactionValue[STAT_INC_BODY_MUSCLE]);
 
             if (dispMessage == 1)
                 dispMessage = 2;
@@ -1710,24 +1924,24 @@ void CStats::UpdateFatAndMuscleStats(uint32 nExerciseRate)
                 dispMessage = 1;
 
             if (dispMessage == 1)
-                DisplayScriptStatUpdateMessage(0, 21, StatReactionValue[23]);
+                DisplayScriptStatUpdateMessage(0, FAT, StatReactionValue[STAT_DEC_FAT]);
             else
-                DisplayScriptStatUpdateMessage(1, 23, StatReactionValue[9]);
+                DisplayScriptStatUpdateMessage(1, BODY_MUSCLE, StatReactionValue[STAT_INC_BODY_MUSCLE]);
         }
         else
         {
-            DecrementStat(23, StatReactionValue[24]);
+            DecrementStat(BODY_MUSCLE, StatReactionValue[STAT_DEC_BODY_MUSCLE]);
             dispMessage = 3;
-            DisplayScriptStatUpdateMessage(0, 23, StatReactionValue[24]);
+            DisplayScriptStatUpdateMessage(0, BODY_MUSCLE, StatReactionValue[STAT_DEC_BODY_MUSCLE]);
         }
     }
     else
         m_FatCounter += CTimer::GetTimeElapsedInMilliseconds() * nExerciseRate / 10;
 
-    if (m_MaxHealthCounter > StatReactionValue[45] * 1000.0f)
+    if (m_MaxHealthCounter > StatReactionValue[STAT_TIMELIMIT_MAX_HEALTH] * 1000.0f)
     {
-        IncrementStat(24, StatReactionValue[11]);
-        DisplayScriptStatUpdateMessage(1, 24, StatReactionValue[11]);
+        IncrementStat(MAX_HEALTH, StatReactionValue[STAT_INC_MAX_HEALTH]);
+        DisplayScriptStatUpdateMessage(1, MAX_HEALTH, StatReactionValue[STAT_INC_MAX_HEALTH]);
         m_MaxHealthCounter = 0;
     }
     else
@@ -1736,13 +1950,13 @@ void CStats::UpdateFatAndMuscleStats(uint32 nExerciseRate)
 
 void CStats::UpdateStatsWhenSprinting()
 {
-    UpdateFatAndMuscleStats(StatReactionValue[30]);
+    UpdateFatAndMuscleStats(StatReactionValue[STAT_EXERCISE_RATE_SPRINT]);
 
-    if (m_SprintStaminaCounter > StatReactionValue[35] * 1000.0f)
+    if (m_SprintStaminaCounter > StatReactionValue[STAT_TIMELIMIT_SPRINT_STAMINA] * 1000.0f)
     {
         m_SprintStaminaCounter = 0;
-        IncrementStat(22, StatReactionValue[2]);
-        DisplayScriptStatUpdateMessage(1, 22, StatReactionValue[2]);
+        IncrementStat(STAMINA, StatReactionValue[STAT_INC_SPRINT_STAMINA]);
+        DisplayScriptStatUpdateMessage(1, STAMINA, StatReactionValue[STAT_INC_SPRINT_STAMINA]);
     }
     else
         m_SprintStaminaCounter += CTimer::GetTimeElapsedInMilliseconds();
@@ -1750,149 +1964,179 @@ void CStats::UpdateStatsWhenSprinting()
 
 void CStats::UpdateStatsWhenRunning()
 {
-    UpdateFatAndMuscleStats(StatReactionValue[31]);
+    UpdateFatAndMuscleStats(StatReactionValue[STAT_EXERCISE_RATE_RUN]);
 
-    if (m_RunningCounter > StatReactionValue[36] * 1000.0f)
+    if (m_RunningCounter > StatReactionValue[STAT_TIMELIMIT_RUNNING] * 1000.0f)
     {
         m_RunningCounter = 0;
-        IncrementStat(22, StatReactionValue[3]);
-        DisplayScriptStatUpdateMessage(1, 22, StatReactionValue[3]);
+        IncrementStat(STAMINA, StatReactionValue[STAT_INC_RUNNING]);
+        DisplayScriptStatUpdateMessage(1, STAMINA, StatReactionValue[STAT_INC_RUNNING]);
     }
     else
         m_RunningCounter += CTimer::GetTimeElapsedInMilliseconds();
 }
 
+static TweakFloat CYCLE_SKILL_SPEED_STD = 0.2f;
+static TweakFloat CYCLE_SKILL_SPEED_INAIR = 0.05f;
+static TweakFloat CYCLE_SKILL_INC_STD = 1.0f;
+static TweakFloat CYCLE_SKILL_INC_SPRINT = 1.5f;
+static TweakFloat CYCLE_SKILL_INC_SPECIAL = 3.0f;
+
 void CStats::UpdateStatsWhenCycling(bool bSprinting, CBmx *pBmx)
 {
     if (pBmx->m_fGasPedal != 0.0f || bSprinting == true)
     {
-        UpdateFatAndMuscleStats(bSprinting ? StatReactionValue[27] : StatReactionValue[26]);
+        UpdateFatAndMuscleStats(bSprinting ? StatReactionValue[STAT_EXERCISE_RATE_CYCLE_SPRINT]
+                                           : StatReactionValue[STAT_EXERCISE_RATE_CYCLE]);
 
-        if (m_CycleStaminaCounter > StatReactionValue[33] * 1000.0f)
+        if (m_CycleStaminaCounter > StatReactionValue[STAT_TIMELIMIT_CYCLE_STAMINA] * 1000.0f)
         {
             m_CycleStaminaCounter = 0;
-            IncrementStat(22, StatReactionValue[0]);
-            DisplayScriptStatUpdateMessage(1, 22, StatReactionValue[0]);
+            IncrementStat(STAMINA, StatReactionValue[STAT_INC_CYCLE_STAMINA]);
+            DisplayScriptStatUpdateMessage(1, STAMINA, StatReactionValue[STAT_INC_CYCLE_STAMINA]);
         }
         else
             m_CycleStaminaCounter += CTimer::GetTimeElapsedInMilliseconds();
     }
 
-    if (m_CycleSkillCounter > StatReactionValue[39] * 1000.0f)
+    if (m_CycleSkillCounter > StatReactionValue[STAT_TIMELIMIT_CYCLE_SKILL] * 1000.0f)
     {
         m_CycleSkillCounter = 0;
-        IncrementStat(230, StatReactionValue[6]);
-        DisplayScriptStatUpdateMessage(1, 230, StatReactionValue[6]);
+        IncrementStat(CYCLE_SKILL, StatReactionValue[STAT_INC_CYCLE_SKILL]);
+        DisplayScriptStatUpdateMessage(1, CYCLE_SKILL, StatReactionValue[STAT_INC_CYCLE_SKILL]);
     }
     else
     {
         float fIncMult;
-        if (pBmx->nNoOfContactWheels < 2 && pBmx->m_vecMoveSpeed.MagnitudeSqr() > 0.05f * 0.05f)
-            fIncMult = 3.0f;
-        else if (pBmx->m_vecMoveSpeed.MagnitudeSqr() > 0.2f * 0.2f)
-            fIncMult = bSprinting ? 1.5f : 1.0f;
+        if (pBmx->nNoOfContactWheels < 2 &&
+            pBmx->m_vecMoveSpeed.MagnitudeSqr() > CYCLE_SKILL_SPEED_INAIR * CYCLE_SKILL_SPEED_INAIR)
+            fIncMult = CYCLE_SKILL_INC_SPECIAL;
+        else if (pBmx->m_vecMoveSpeed.MagnitudeSqr() > CYCLE_SKILL_SPEED_STD * CYCLE_SKILL_SPEED_STD)
+            fIncMult = bSprinting ? CYCLE_SKILL_INC_SPRINT : CYCLE_SKILL_INC_STD;
         else
             return;
 
-        m_CycleSkillCounter += (UInt32)ceilf(fIncMult * CTimer::GetTimeElapsedInMilliseconds());
+        m_CycleSkillCounter += (UInt32)CMaths::Ceil(fIncMult * CTimer::GetTimeElapsedInMilliseconds());
     }
 }
 
 void CStats::UpdateStatsWhenSwimming(bool bUnderWater, bool bSprinting)
 {
-    UpdateFatAndMuscleStats((bUnderWater || bSprinting) ? StatReactionValue[29] : StatReactionValue[28]);
+    UpdateFatAndMuscleStats((bUnderWater || bSprinting) ? StatReactionValue[STAT_EXERCISE_RATE_SWIM_SPRINT]
+                                                        : StatReactionValue[STAT_EXERCISE_RATE_SWIM]);
 
-    if (m_SwimStaminaCounter > StatReactionValue[34] * 1000.0f)
+    if (m_SwimStaminaCounter > StatReactionValue[STAT_TIMELIMIT_SWIM_STAMINA] * 1000.0f)
     {
         m_SwimStaminaCounter = 0;
-        IncrementStat(22, StatReactionValue[1]);
-        DisplayScriptStatUpdateMessage(1, 22, StatReactionValue[1]);
+        IncrementStat(STAMINA, StatReactionValue[STAT_INC_SWIM_STAMINA]);
+        DisplayScriptStatUpdateMessage(1, STAMINA, StatReactionValue[STAT_INC_SWIM_STAMINA]);
     }
     else
         m_SwimStaminaCounter += CTimer::GetTimeElapsedInMilliseconds();
 
     if (bUnderWater == true)
     {
-        if (m_SwimUnderWaterCounter > StatReactionValue[44] * 1000.0f)
+        if (m_SwimUnderWaterCounter > StatReactionValue[STAT_TIMELIMIT_BREATH_UNDERWATER] * 1000.0f)
         {
             m_SwimUnderWaterCounter = 0;
-            IncrementStat(225, StatReactionValue[10]);
-            DisplayScriptStatUpdateMessage(1, 225, StatReactionValue[10]);
+            IncrementStat(UNDERWATER_BREATH_STAMINA, StatReactionValue[STAT_INC_BREATH_UNDERWATER]);
+            DisplayScriptStatUpdateMessage(1, UNDERWATER_BREATH_STAMINA, StatReactionValue[STAT_INC_BREATH_UNDERWATER]);
         }
         else
             m_SwimUnderWaterCounter += CTimer::GetTimeElapsedInMilliseconds();
     }
 }
 
+static TweakFloat DRIVING_STD_STAT_SPEED = 0.2f;
+static TweakFloat DRIVING_STD_STAT_RATE = 0.5f;
+static TweakFloat DRIVING_FAST_STAT_SPEED = 0.8f;
+static TweakFloat DRIVING_FAST_STAT_RATE = 1.5f;
+
 void CStats::UpdateStatsWhenDriving(CVehicle *pVehicle)
 {
     CAutomobile *pCar = NULL;
-    if (pVehicle->GetBaseVehicleType() == 0)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         pCar = (CAutomobile *)pVehicle;
 
-    if (m_DrivingCounter > StatReactionValue[37] * 1000.0f)
+    if (m_DrivingCounter > StatReactionValue[STAT_TIMELIMIT_DRIVING_SKILL] * 1000.0f)
     {
         m_DrivingCounter = 0;
-        IncrementStat(160, StatReactionValue[4]);
-        DisplayScriptStatUpdateMessage(1, 160, StatReactionValue[4]);
+        IncrementStat(DRIVING_SKILL, StatReactionValue[STAT_INC_DRIVING_SKILL]);
+        DisplayScriptStatUpdateMessage(1, DRIVING_SKILL, StatReactionValue[STAT_INC_DRIVING_SKILL]);
     }
     else
     {
         float fSpeed = pVehicle->m_vecMoveSpeed.Magnitude();
-        if (fSpeed > 0.8f || (pCar && pCar->nNoOfContactWheels == 0))
-            m_DrivingCounter += 1.5f * CTimer::GetTimeElapsedInMilliseconds();
-        else if (fSpeed > 0.2f)
-            m_DrivingCounter += 0.5f * CTimer::GetTimeElapsedInMilliseconds();
+        if (fSpeed > DRIVING_FAST_STAT_SPEED || (pCar && pCar->nNoOfContactWheels == 0))
+            m_DrivingCounter += DRIVING_FAST_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
+        else if (fSpeed > DRIVING_STD_STAT_SPEED)
+            m_DrivingCounter += DRIVING_STD_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
     }
 }
+
+static TweakFloat FLYING_STD_STAT_SPEED = 0.5f;
+static TweakFloat FLYING_STD_STAT_RATE = 0.5f;
+static TweakFloat FLYING_FAST_STAT_SPEED = 1.3f;
+static TweakFloat FLYING_FAST_STAT_RATE = 1.5f;
 
 void CStats::UpdateStatsWhenFlying(CVehicle *pVehicle)
 {
-    if (pVehicle->GetBaseVehicleType() == 0)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     {
-        if (m_FlyingCounter > StatReactionValue[38] * 1000.0f)
+        CAutomobile *pCar = (CAutomobile *)pVehicle;
+
+        if (m_FlyingCounter > StatReactionValue[STAT_TIMELIMIT_FLYING_SKILL] * 1000.0f)
         {
             m_FlyingCounter = 0;
-            IncrementStat(223, StatReactionValue[5]);
-            DisplayScriptStatUpdateMessage(1, 223, StatReactionValue[5]);
+            IncrementStat(FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
+            DisplayScriptStatUpdateMessage(1, FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
         }
-        else if (((CAutomobile *)pVehicle)->nNoOfContactWheels == 0)
+        else if (pCar->nNoOfContactWheels == 0)
         {
             float fSpeed = pVehicle->m_vecMoveSpeed.Magnitude();
-            if (fSpeed > 1.3f || pVehicle->GetMatrix().GetUp().z < 0.0f)
-                m_FlyingCounter += 1.5f * CTimer::GetTimeElapsedInMilliseconds();
-            else if (fSpeed > 0.5f)
-                m_FlyingCounter += 0.5f * CTimer::GetTimeElapsedInMilliseconds();
+            if (fSpeed > FLYING_FAST_STAT_SPEED || pVehicle->GetMatrix().GetUp().z < 0.0f)
+                m_FlyingCounter += FLYING_FAST_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
+            else if (fSpeed > FLYING_STD_STAT_SPEED)
+                m_FlyingCounter += FLYING_STD_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
         }
     }
 }
 
+static TweakFloat MOTORBIKE_STD_STAT_SPEED = 0.2f;
+static TweakFloat MOTORBIKE_STD_STAT_RATE = 0.5f;
+static TweakFloat MOTORBIKE_FAST_STAT_SPEED = 0.6f;
+static TweakFloat MOTORBIKE_FAST_STAT_RATE = 1.5f;
+static TweakFloat MOTORBIKE_STD_STAT_SPEED_MIN = 0.1f;
+
 void CStats::UpdateStatsWhenOnMotorBike(CBike *pBike)
 {
-    if (m_BikeCounter > StatReactionValue[40] * 1000.0f)
+    if (m_BikeCounter > StatReactionValue[STAT_TIMELIMIT_MOTORBIKE_SKILL] * 1000.0f)
     {
         m_BikeCounter = 0;
-        IncrementStat(229, StatReactionValue[7]);
-        DisplayScriptStatUpdateMessage(1, 229, StatReactionValue[7]);
+        IncrementStat(BIKE_SKILL, StatReactionValue[STAT_INC_MOTORBIKE_SKILL]);
+        DisplayScriptStatUpdateMessage(1, BIKE_SKILL, StatReactionValue[STAT_INC_MOTORBIKE_SKILL]);
     }
     else
     {
         float fSpeed = pBike->m_vecMoveSpeed.Magnitude();
-        if (fSpeed > 0.6f || (fSpeed > 0.1f && pBike->nNoOfContactWheels < 3))
-            m_BikeCounter += 1.5f * CTimer::GetTimeElapsedInMilliseconds();
-        else if (fSpeed > 0.2f)
-            m_BikeCounter += 0.5f * CTimer::GetTimeElapsedInMilliseconds();
+        if (fSpeed > MOTORBIKE_FAST_STAT_SPEED ||
+            (fSpeed > MOTORBIKE_STD_STAT_SPEED_MIN && pBike->nNoOfContactWheels < 3))
+            m_BikeCounter += MOTORBIKE_FAST_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
+        else if (fSpeed > MOTORBIKE_STD_STAT_SPEED)
+            m_BikeCounter += MOTORBIKE_STD_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
     }
 }
 
 void CStats::UpdateStatsWhenWeaponHit(int32 nWeaponType)
 {
     int32 nStatIndex = CWeaponInfo::GetSkillStatIndex((eWeaponType)nWeaponType);
-    int32 nWeaponIndex = nStatIndex - 69;
+    int32 nWeaponIndex = nStatIndex - WEAPONTYPE_PISTOL_SKILL;
     float fOldSkill = GetStatValue(nStatIndex);
 
     if (!CGameLogic::IsCoopGameGoingOn() && fOldSkill < 1000.0f)
     {
+        // nStatIndex - 57 is the skill's STAT_INC_*_SKILL row and nStatIndex - 23 its STAT_TIMELIMIT_*_SKILL row (the
+        // AK47's and M4's time limits the other way round from their names)
         IncrementStat(nStatIndex, StatReactionValue[nStatIndex - 57]);
 
         if (m_LastWeaponTypeFired == nWeaponIndex)
@@ -1915,17 +2159,18 @@ void CStats::UpdateStatsWhenWeaponHit(int32 nWeaponType)
 
 void CStats::UpdateStatsWhenFighting()
 {
-    UpdateFatAndMuscleStats(StatReactionValue[32]);
+    UpdateFatAndMuscleStats(StatReactionValue[STAT_EXERCISE_RATE_FIGHT]);
 }
 
 void CStats::UpdateStatsOnRespawn()
 {
-    if (m_DeathCounter > StatReactionValue[57])
+    if (m_DeathCounter > StatReactionValue[STAT_TIMELIMIT_DEATH_HEALTH])
     {
-        if (GetStatValue(24) > 400.0f)
+        if (GetStatValue(MAX_HEALTH) > 400.0f)
         {
-            IncrementStat(24, StatReactionValue[25]);
-            DisplayScriptStatUpdateMessage(0, 24, StatReactionValue[25]);
+            // original bug: a decrease (STAT_DEC_MAX_HEALTH, and a decrease message) made with IncrementStat
+            IncrementStat(MAX_HEALTH, StatReactionValue[STAT_DEC_MAX_HEALTH]);
+            DisplayScriptStatUpdateMessage(0, MAX_HEALTH, StatReactionValue[STAT_DEC_MAX_HEALTH]);
         }
         m_DeathCounter = 0;
     }
@@ -1937,10 +2182,10 @@ void CStats::UpdateStatsAddToHealth(uint32 nAdd)
 {
     m_AddToHealthCounter += nAdd;
 
-    if (m_AddToHealthCounter > StatReactionValue[58])
+    if (m_AddToHealthCounter > StatReactionValue[STAT_TIMELIMIT_ADD_TO_HEALTH])
     {
-        IncrementStat(24, StatReactionValue[11]);
-        DisplayScriptStatUpdateMessage(1, 24, StatReactionValue[11]);
+        IncrementStat(MAX_HEALTH, StatReactionValue[STAT_INC_MAX_HEALTH]);
+        DisplayScriptStatUpdateMessage(1, MAX_HEALTH, StatReactionValue[STAT_INC_MAX_HEALTH]);
         m_AddToHealthCounter = 0;
     }
 }
@@ -1960,9 +2205,9 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
     switch (nAbility)
     {
     case STAT_MODIFIER_CLIMB_HEIGHT:
-        if (GetStatValue(21) > 800.0f)
+        if (GetStatValue(FAT) > 800.0f)
             fModifier = 2.0f;
-        else if (GetStatValue(21) > 400.0f)
+        else if (GetStatValue(FAT) > 400.0f)
             fModifier = 1.0f;
         else
             fModifier = 0.0f;
@@ -1970,32 +2215,32 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
     case STAT_MODIFIER_CLIMB_SPEED:
         static float CLIMB_FAT_MULT = 0.4f;
         static float CLIMB_MUSCLE_MULT = 0.2f;
-        fModifier = 1.0f - CLIMB_FAT_MULT * CMaths::Max((GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
-        fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * CLIMB_MUSCLE_MULT / 950.0f;
+        fModifier = 1.0f - CLIMB_FAT_MULT * CMaths::Max((GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
+        fModifier += (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) * CLIMB_MUSCLE_MULT / 950.0f;
         if (fModifier < 0.7f)
             fModifier = 0.7f;
         break;
     case STAT_MODIFIER_JUMP_SPEED:
         static float JUMP_FAT_MULT = 0.2f;
         static float JUMP_MUSCLE_MULT = -0.1f;
-        fModifier = 1.0f - JUMP_FAT_MULT * CMaths::Max((GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
-        fModifier += JUMP_MUSCLE_MULT * (GetStatValue(23) - BASE_MUSCLE_LEVEL) / 950.0f;
+        fModifier = 1.0f - JUMP_FAT_MULT * CMaths::Max((GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
+        fModifier += JUMP_MUSCLE_MULT * (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) / 950.0f;
         if (fModifier < 0.8f)
             fModifier = 0.8f;
         break;
     case STAT_MODIFIER_FIGHT_SPEED:
         static float FIGHT_FAT_MULT = 0.2f;
         static float FIGHT_MUSCLE_MULT = 0.1f;
-        fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * FIGHT_FAT_MULT / 800.0f;
-        fModifier -= (GetStatValue(23) - BASE_MUSCLE_LEVEL) * FIGHT_MUSCLE_MULT / 950.0f;
+        fModifier = 1.0f - (GetStatValue(FAT) - BASE_FAT_LEVEL) * FIGHT_FAT_MULT / 800.0f;
+        fModifier -= (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) * FIGHT_MUSCLE_MULT / 950.0f;
         if (fModifier < 0.8f)
             fModifier = 0.8f;
         break;
     case STAT_MODIFIER_FIGHT_DAMAGE:
         static float FIGHTDAM_FAT_MULT = 0.5f;
         static float FIGHTDAM_MUSCLE_MULT = 1.0f;
-        fModifier = 1.0f + (GetStatValue(21) - BASE_FAT_LEVEL) * FIGHTDAM_FAT_MULT / 800.0f;
-        fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * FIGHTDAM_MUSCLE_MULT / 950.0f;
+        fModifier = 1.0f + (GetStatValue(FAT) - BASE_FAT_LEVEL) * FIGHTDAM_FAT_MULT / 800.0f;
+        fModifier += (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) * FIGHTDAM_MUSCLE_MULT / 950.0f;
         if (fModifier > 2.0f)
             fModifier = 2.0f;
         break;
@@ -2004,10 +2249,10 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         static float BMXSPRINT_MUSCLE_MULT = 0.5f;
         static float BMXSPRINT_STAMINA_MULT = 0.5f;
         static float BMXSPRINT_SKILL_MULT = 1.0f;
-        fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * BMXSPRINT_FAT_MULT / 800.0f;
-        fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * BMXSPRINT_MUSCLE_MULT / 950.0f;
-        fModifier += GetStatValue(22) / 1000.0f * BMXSPRINT_STAMINA_MULT;
-        fModifier += GetStatValue(230) / 1000.0f * BMXSPRINT_SKILL_MULT;
+        fModifier = 1.0f - (GetStatValue(FAT) - BASE_FAT_LEVEL) * BMXSPRINT_FAT_MULT / 800.0f;
+        fModifier += (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) * BMXSPRINT_MUSCLE_MULT / 950.0f;
+        fModifier += GetStatValue(STAMINA) / 1000.0f * BMXSPRINT_STAMINA_MULT;
+        fModifier += GetStatValue(CYCLE_SKILL) / 1000.0f * BMXSPRINT_SKILL_MULT;
         if (fModifier > 2.0f)
             fModifier = 2.0f;
         else if (fModifier < 0.25f)
@@ -2016,8 +2261,8 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
     case STAT_MODIFIER_BMX_BUNNYHOP:
         static float BMXHOP_FAT_MULT = 0.5f;
         static float BMXHOP_SKILL_MULT = 1.0f;
-        fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * BMXHOP_FAT_MULT / 800.0f;
-        fModifier += GetStatValue(230) / 1000.0f * BMXHOP_SKILL_MULT;
+        fModifier = 1.0f - (GetStatValue(FAT) - BASE_FAT_LEVEL) * BMXHOP_FAT_MULT / 800.0f;
+        fModifier += GetStatValue(CYCLE_SKILL) / 1000.0f * BMXHOP_SKILL_MULT;
         if (fModifier > 2.0f)
             fModifier = 2.0f;
         else if (fModifier < 0.5f)
@@ -2025,44 +2270,45 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         break;
     case STAT_MODIFIER_SPRINT_ENERGY:
         static float SPRINT_MAX_TIME = 3000.0f;
-        fModifier = GetStatValue(22) / 1000.0f * SPRINT_MAX_TIME + 150.0f;
+        fModifier = GetStatValue(STAMINA) / 1000.0f * SPRINT_MAX_TIME + 150.0f;
         break;
     case STAT_MODIFIER_BREATH_UNDERWATER:
         static float BREATH_MAX_TIME = 3000.0f;
         // stat 225 first: arm64 loads it before stat 22 (InstCombine then puts the float operand first)
-        fModifier = (GetStatValue(225) + GetStatValue(22)) / 2000.0f * BREATH_MAX_TIME + 1000.0f;
+        fModifier =
+            (GetStatValue(UNDERWATER_BREATH_STAMINA) + GetStatValue(STAMINA)) / 2000.0f * BREATH_MAX_TIME + 1000.0f;
         break;
     case STAT_MODIFIER_MAX_HEALTH:
-        fModifier = GetStatValue(24) / 1000.0f * MAX_HEALTH_MULT;
+        fModifier = GetStatValue(MAX_HEALTH) / 1000.0f * MAX_HEALTH_MULT;
         break;
     case STAT_MODIFIER_MAX_HEALTH_LIMIT:
         fModifier = MAX_HEALTH_MULT;
         break;
     case STAT_MODIFIER_BIKE_WHEELIE_MULT:
         static float BIKE_WHEELIE_FORCE_MULT = 0.5f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_WHEELIE_FORCE_MULT;
+        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_WHEELIE_FORCE_MULT;
         break;
     case STAT_MODIFIER_BIKE_BALANCE_FORCE:
         static float BIKE_BALANCE_FORCE_MULT = 0.3f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_BALANCE_FORCE_MULT;
+        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_BALANCE_FORCE_MULT;
         break;
     case STAT_MODIFIER_BIKE_BALANCE_DAMPING:
         static float BIKE_BALANCE_DAMP_MULT = 0.25f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_BALANCE_DAMP_MULT;
+        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_BALANCE_DAMP_MULT;
         break;
     case STAT_MODIFIER_CAR_INAIR_BALANCE:
         static float INAIR_DRIVING_SKILL_MULT = 0.5f;
         static float INAIR_FAT_MULT = 0.5f;
-        fModifier = 1.0f + GetStatValue(160) / 1000.0f * INAIR_DRIVING_SKILL_MULT;
-        fModifier += (GetStatValue(21) - BASE_FAT_LEVEL) * INAIR_FAT_MULT / 800.0f;
+        fModifier = 1.0f + GetStatValue(DRIVING_SKILL) / 1000.0f * INAIR_DRIVING_SKILL_MULT;
+        fModifier += (GetStatValue(FAT) - BASE_FAT_LEVEL) * INAIR_FAT_MULT / 800.0f;
         if (fModifier > 1.0f)
             fModifier = 1.0f;
         break;
     case STAT_MODIFIER_TAKE_DAMAGE_MULT:
         static float TAKE_DAMAGE_FAT_MULT = -0.5f;
         static float TAKE_DAMAGE_MUSCLE_MULT = -0.25f;
-        fModifier += TAKE_DAMAGE_FAT_MULT * (GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f;
-        fModifier += TAKE_DAMAGE_MUSCLE_MULT * (GetStatValue(23) - BASE_MUSCLE_LEVEL) / 950.0f;
+        fModifier += TAKE_DAMAGE_FAT_MULT * (GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f;
+        fModifier += TAKE_DAMAGE_MUSCLE_MULT * (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) / 950.0f;
         static float TAKE_DAMAGE_MIN_MOD = 0.5f;
         if (fModifier < TAKE_DAMAGE_MIN_MOD)
             fModifier = TAKE_DAMAGE_MIN_MOD;
