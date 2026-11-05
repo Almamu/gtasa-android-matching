@@ -1,4 +1,5 @@
 // The OpenGL driver's 2D immediate mode.
+#include <stddef.h>
 #include <string.h>
 
 #include "drvmodel.h"
@@ -9,9 +10,6 @@
 #include "../../src/baraster.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/baimmedi.h"
-
-// a matrix mode of the emulation's own, not OpenGL's
-#define EMU_MATRIXMODE_1703 0x1703
 
 static GLenum PrimLookup[7];
 static RwDevice *GlobalDevice;
@@ -63,7 +61,7 @@ inline void SetupScreenSpaceProjection()
         emu_glTranslated(frameBuffer->width * -0.5, frameBuffer->height * -0.5, 0.0);
     }
 
-    emu_glMatrixMode(EMU_MATRIXMODE_1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glPushMatrix();
     emu_glLoadIdentity();
     emu_glMatrixMode(GL_MODELVIEW);
@@ -75,7 +73,7 @@ inline void CleanUpScreenSpaceProjection()
 {
     emu_glMatrixMode(GL_PROJECTION);
     emu_glPopMatrix();
-    emu_glMatrixMode(EMU_MATRIXMODE_1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glPopMatrix();
     emu_glMatrixMode(GL_MODELVIEW);
     emu_glPopMatrix();
@@ -88,8 +86,8 @@ static RwBool OpenGLIm2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *
     emu_ArraysReset();
     emu_ArraysVertex(vertices, numVertices * sizeof(RwIm2DVertex), numVertices, sizeof(RwIm2DVertex));
     emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
-    emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 16);
-    emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, 20);
+    emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(RwIm2DVertex, r));
+    emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, offsetof(RwIm2DVertex, s));
     emu_ArraysDrawCurrent(PrimLookup[primType]);
 
     CleanUpScreenSpaceProjection();
@@ -106,8 +104,8 @@ static RwBool OpenGLIm2DRenderIndexedPrimitive(RwPrimitiveType primType, RwIm2DV
     emu_ArraysIndices(indices, GL_UNSIGNED_SHORT, numIndices);
     emu_ArraysVertex(vertices, numVertices * sizeof(RwIm2DVertex), numVertices, sizeof(RwIm2DVertex));
     emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
-    emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 16);
-    emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, 20);
+    emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(RwIm2DVertex, r));
+    emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, offsetof(RwIm2DVertex, s));
     emu_ArraysDrawCurrent(PrimLookup[primType]);
 
     CleanUpScreenSpaceProjection();

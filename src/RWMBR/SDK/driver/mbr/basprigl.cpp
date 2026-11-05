@@ -224,7 +224,7 @@ static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstR
 
     emu_glMatrixMode(GL_PROJECTION);
     emu_glLoadIdentity();
-    emu_glMatrixMode(0x1703);
+    emu_glMatrixMode(EMU_MATRIXMODE_VIEW);
     emu_glLoadIdentity();
     emu_glMatrixMode(GL_MODELVIEW);
     emu_glLoadIdentity();
