@@ -2,11 +2,12 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/handy.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Weapons/WeaponInfo.h"
 
 void CWeaponModelInfo::Init()
 {
     CClumpModelInfo::Init();
-    m_weaponInfo = 0;
+    m_weaponInfo = WEAPONTYPE_UNARMED;
 }
 
 void CWeaponModelInfo::SetClump(RpClump *pClump)

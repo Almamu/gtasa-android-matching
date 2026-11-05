@@ -152,7 +152,7 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
 
     pColModel->GetBoundSphere().Set(1.5f, CVector(0.0f, 0.0f, 0.0f));
     pColModel->GetBoundBox().Set(CVector(-0.5f, -0.5f, -1.2f), CVector(0.5f, 0.5f, 1.2f));
-    pColModel->m_level = 0;
+    pColModel->m_level = LEVEL_GENERIC;
     m_pHitColModel = pColModel;
 }
 

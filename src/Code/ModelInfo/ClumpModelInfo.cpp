@@ -1,4 +1,5 @@
 #include "ClumpModelInfo.h"
+#include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Core/General.h"
@@ -197,7 +198,7 @@ RwObject *CClumpModelInfo::CreateInstance()
         CAnimBlendHierarchy *pHier = CAnimManager::GetAnimation(GetHashKey(), pAnimBlock);
 
         if (pHier)
-            CAnimManager::BlendAnimation(pClump, pHier, 2, 1.0f);
+            CAnimManager::BlendAnimation(pClump, pHier, ABA_FLAG_ISLOOPED, 1.0f);
     }
 
     RemoveRef();

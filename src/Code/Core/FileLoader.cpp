@@ -355,6 +355,15 @@ bool CFileLoader::FinishLoadClumpFile(RwStream *pStream, uint32 index)
     return false;
 }
 
+// iCollType below: the version of a collision file's record, from its tag
+enum
+{
+    COLLTYPE1,
+    COLLTYPE2,
+    COLLTYPE3,
+    COLLTYPE4,
+};
+
 bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 {
     ColTag tag;
@@ -375,18 +384,17 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 
         switch (*(uint32 *)tag.tag)
         {
-        // iCollType: the file's version less one
         case 0x4c4c4f43:  // "COLL"
-            iCollType = 0;
+            iCollType = COLLTYPE1;
             break;
         case 0x324c4f43:  // "COL2"
-            iCollType = 1;
+            iCollType = COLLTYPE2;
             break;
         case 0x334c4f43:  // "COL3"
-            iCollType = 2;
+            iCollType = COLLTYPE3;
             break;
         case 0x344c4f43:  // "COL4"
-            iCollType = 3;
+            iCollType = COLLTYPE4;
             break;
         default:
             return true;
@@ -399,7 +407,7 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
             pBuffer += 24;
             size -= sizeof(ColTag) + 24;
 
-            if (index16 < CModelInfo::NUM_MODEL_INFOS)
+            if (index16 < NUM_MODEL_INFOS)
                 pModel = CModelInfo::GetModelInfo(index16);
 
             if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
@@ -419,16 +427,16 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 
                 switch (iCollType)
                 {
-                case 0:
+                case COLLTYPE1:
                     LoadCollisionModel(pBuffer, *pColModel, colModelName);
                     break;
-                case 1:
+                case COLLTYPE2:
                     LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
-                case 2:
+                case COLLTYPE3:
                     LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
-                case 3:
+                case COLLTYPE4:
                     LoadCollisionModelVer4(pBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
                 }
@@ -568,6 +576,8 @@ void CFileLoader::LoadCollisionModelVer4(uint8 *pData, uint32 size, CColModel &c
 
     uint8 *pAllocedData = (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData));
     colModel.m_pColData = (CCollisionData *)pAllocedData;
+    // the file's pointers are offsets from the record's size field, 28 bytes before CColModelFile: the size, the
+    // model's name and its index
     ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) - sizeof(CColModelFile) - 28;
 
     memcpy(pAllocedData + sizeof(CCollisionData), pData, size);
@@ -697,6 +707,8 @@ void CFileLoader::LoadCollisionModelVer3(uint8 *pData, uint32 size, CColModel &c
 
     uint8 *pAllocedData = (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData));
     colModel.m_pColData = (CCollisionData *)pAllocedData;
+    // the file's pointers are offsets from the record's size field, 28 bytes before CColModelFile: the size, the
+    // model's name and its index
     ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) - sizeof(CColModelFile) - 28;
 
     memcpy(pAllocedData + sizeof(CCollisionData), pData, size);
@@ -818,6 +830,8 @@ void CFileLoader::LoadCollisionModelVer2(uint8 *pData, uint32 size, CColModel &c
 
     uint8 *pAllocedData = (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData));
     colModel.m_pColData = (CCollisionData *)pAllocedData;
+    // the file's pointers are offsets from the record's size field, 28 bytes before CColModelFile: the size, the
+    // model's name and its index
     ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) - sizeof(CColModelFile) - 28;
 
     memcpy(pAllocedData + sizeof(CCollisionData), pData, size);
@@ -915,6 +929,7 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel, const char *
 
     pColData->m_nNoOfLines = *(int32 *)p;
     p += sizeof(int32);
+    // the lines (two CVectors each) are skipped: the game keeps none
     if (pColData->m_nNoOfLines > 0)
     {
         for (i = 0; i < pColData->m_nNoOfLines; i++)
@@ -1069,7 +1084,8 @@ CEntity *CFileLoader::LoadObjectInstance(CFileObjectInstance *pObject, const cha
     }
 
     if (CMaths::Abs(pObject->quatx) > 0.05f || CMaths::Abs(pObject->quaty) > 0.05f ||
-        ((pObject->aaf.flags & 2) && pObject->quatx != 0.0f && pObject->quaty != 0.0f))
+        ((pObject->aaf.flags & CFileObjectInstance::FLAG_FULLMATRIX) && pObject->quatx != 0.0f &&
+         pObject->quaty != 0.0f))
     {
         pObject->quatx = -pObject->quatx;
         pObject->quaty = -pObject->quaty;
@@ -1087,13 +1103,13 @@ CEntity *CFileLoader::LoadObjectInstance(CFileObjectInstance *pObject, const cha
 
     pEntity->SetPosition(pObject->posx, pObject->posy, pObject->posz);
 
-    if (pObject->aaf.flags & 4)
+    if (pObject->aaf.flags & CFileObjectInstance::FLAG_UNDERWATER)
         pEntity->m_nFlags.bUnderwater = true;
-    if (pObject->aaf.flags & 8)
+    if (pObject->aaf.flags & CFileObjectInstance::FLAG_TUNNEL)
         pEntity->m_nFlags.bTunnel = true;
-    if (pObject->aaf.flags & 0x10)
+    if (pObject->aaf.flags & CFileObjectInstance::FLAG_TUNNELTRANSITION)
         pEntity->m_nFlags.bTunnelTransition = true;
-    if (pObject->aaf.flags & 1)
+    if (pObject->aaf.flags & CFileObjectInstance::FLAG_LOWPRIORITY)
         pEntity->SetIsUnimportantStream(true);
 
     pEntity->SetAreaCode(pObject->aaf.areacode);

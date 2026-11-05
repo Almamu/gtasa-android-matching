@@ -66,7 +66,7 @@ int32 numBBfailed;
 CEntity::CEntity()
 {
     SetType(ENTITY_TYPE_NOTHING);
-    SetStatus(STATUS_ABANDONED);
+    m_info.nStatus = STATUS_ABANDONED;
     m_nFlags.bUsesCollision = false;
     m_nFlags.bCollisionProcessed = false;
     m_nFlags.bIsStatic = false;
@@ -218,6 +218,9 @@ void CEntity::CreateEffects()
             TransformIntoWorldSpace(posn, pEffect->m_posn);
             spawn = TransformIntoWorldSpace(spawn);
 
+            // extra flag 4 (0x400 once shifted into AddOne's flags): AddOne closes the entry-exit on a coin toss. Seeding the
+            // random numbers with the game day and the entity gives the same toss all day long; a day that starts at the
+            // opening time if the entry-exit opens later than it shuts (open over midnight)
             if (ee.extraFlags & 4)
             {
                 uint32 day = CClock::GetGameClockDays();
@@ -233,6 +236,7 @@ void CEntity::CreateEffects()
 
             if (eeIndex != -1)
             {
+                // 0x4000 is the enabled flag: disabled if the entry-exit it links to is
                 CEntryExit *pEE = CEntryExitManager::GetEntryExit(eeIndex);
                 if (pEE->pLink && !(pEE->pLink->flags & 0x4000))
                     pEE->flags &= ~0x4000;
@@ -295,6 +299,8 @@ void CEntity::DestroyEffects()
             int32 eeIndex = CEntryExitManager::FindNearestEntryExit(CVector2D(posn), 1.5f, -1);
             if (eeIndex != -1)
             {
+                // one in use for a warp (0x2000) is only marked for deletion (0x8000): TransitionFinished and
+                // ShutdownForRestart delete it
                 CEntryExit *pEE = CEntryExitManager::GetEntryExit(eeIndex);
                 if (pEE->flags & 0x2000)
                     pEE->flags |= 0x8000;
@@ -329,9 +335,9 @@ void CEntity::CreateRwObject()
             gBuildings++;
 
         if (HasFullTransform())
-            m_pMat->UpdateRwMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+            m_pMat->UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
         else
-            m_transform.UpdateRwMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+            m_transform.UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
 
         switch (RwObjectGetType(m_pRwObject))
         {
@@ -395,7 +401,7 @@ void CEntity::AttachToRwObject(RwObject *pObj, bool bUpdateMatrix)
     if (m_pRwObject)
     {
         if (bUpdateMatrix)
-            GetMatrix().UpdateMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+            GetMatrix().UpdateMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
 
         if (RwObjectGetType(m_pRwObject) == rpCLUMP)
         {
@@ -566,8 +572,8 @@ void CEntity::UpdateAnim()
 
 bool CEntity::HasPreRenderEffects()
 {
-    CAtomicModelInfo *pModel = (CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
-    if (pModel->GetIsAnyTree() || pModel->GetIsCrane())
+    if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetIsAnyTree() ||
+        ((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetIsCrane())
         return true;
 
     if (m_nModelIndex == MI_COLLECTABLE1 || m_nModelIndex == MI_MONEY || m_nModelIndex == MI_CARMINE ||
@@ -595,8 +601,8 @@ bool CEntity::HasPreRenderEffects()
 
 bool CEntity::DoesNotCollideWithFlyers()
 {
-    CAtomicModelInfo *pModel = (CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
-    return pModel->GetIsAnyTree() || pModel->GetDontCollideWithFlyer();
+    return ((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetIsAnyTree() ||
+           ((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetDontCollideWithFlyer();
 }
 
 RpMaterial *MaterialUpdateUVAnimCB(RpMaterial *pMaterial, void *pData)
@@ -644,7 +650,7 @@ void CEntity::PreRender()
         float Distance =
             CMaths::Sqrt((TheCamera.GetPosition().x - GetPosition().x) * (TheCamera.GetPosition().x - GetPosition().x) +
                          (TheCamera.GetPosition().y - GetPosition().y) * (TheCamera.GetPosition().y - GetPosition().y));
-        CObject::fDistToNearestTree = CMaths::Min(CObject::fDistToNearestTree, Distance);
+        CObject::fDistToNearestTree = MIN(CObject::fDistToNearestTree, Distance);
         ModifyMatrixForTreeInWind();
     }
 
@@ -684,10 +690,12 @@ void CEntity::PreRender()
             CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f,
                                               -8.0f, 255, I * 200.0f, I * 160.0f, I * 120.0f, 20.0f, false, 1.0f, NULL,
                                               false);
-            CPointLights::AddLight(0, TempCoors, CVector(0.0f, 0.0f, 0.0f), 8.0f, I, I * 0.8f, I * 0.6f, 0, true, NULL);
+            CPointLights::AddLight(PLTYPE_POINTLIGHT, TempCoors, CVector(0.0f, 0.0f, 0.0f), 8.0f, I, I * 0.8f, I * 0.6f,
+                                   FOGEFF_OFF, true, NULL);
             CCoronas::RegisterCorona((u_native)this, NULL, I * 255.0f, I * 220.0f, I * 190.0f, 255, TempCoors, I * 6.0f,
-                                     300.0f, gpCoronaTexture[0], 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false,
-                                     false);
+                                     300.0f, gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR], CCoronas::FLARETYPE_NONE,
+                                     CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF, 0, 0.0f, false, 1.5f, false,
+                                     15.0f, false, false);
         }
         else if (m_nModelIndex == MI_FLARE)
         {
@@ -696,10 +704,12 @@ void CEntity::PreRender()
             CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f, 0.0f,
                                               -8.0f, 255, I * 200.0f, I * 200.0f, I * 200.0f, 20.0f, false, 1.0f, NULL,
                                               false);
-            CPointLights::AddLight(0, TempCoors, CVector(0.0f, 0.0f, 0.0f), 32.0f, I, I, I, 0, true, NULL);
+            CPointLights::AddLight(PLTYPE_POINTLIGHT, TempCoors, CVector(0.0f, 0.0f, 0.0f), 32.0f, I, I, I, FOGEFF_OFF,
+                                   true, NULL);
             CCoronas::RegisterCorona((u_native)this, NULL, I * 255.0f, I * 255.0f, I * 255.0f, 255, TempCoors, I * 6.0f,
-                                     300.0f, gpCoronaTexture[0], 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false,
-                                     false);
+                                     300.0f, gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR], CCoronas::FLARETYPE_NONE,
+                                     CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF, 0, 0.0f, false, 1.5f, false,
+                                     15.0f, false, false);
         }
         else if (CGlass::IsObjectGlass(this))
         {
@@ -861,7 +871,7 @@ void CEntity::RenderEffects()
     if (m_nFlags.bHasRoadsignText)
     {
         CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(m_nModelIndex);
-        int32 numEffects = pBaseModel->GetNum2dEffects();
+        const int32 numEffects = pBaseModel->GetNum2dEffects();
         for (int32 i = 0; i < numEffects; i++)
         {
             C2dEffect *pEffect = pBaseModel->Get2dEffect(i);
@@ -994,6 +1004,8 @@ void CEntity::Add()
 
 void CEntity::Add(const CRect &unclippedRect)
 {
+    // clipped to the world, 6000 units square; then the sectors it covers: 200-unit LOD sectors (30 by 30) for big
+    // buildings, else 50-unit sectors (120 by 120)
     CRect clippedRect = unclippedRect;
 
     if (clippedRect.left < -3000.0f)
@@ -1035,7 +1047,7 @@ void CEntity::Add(const CRect &unclippedRect)
                 CPtrListDoubleLink *pList = NULL;
                 CPtrListSingleLink *pList2 = NULL;
 
-                switch (GetType())
+                switch (m_info.nType)
                 {
                 case ENTITY_TYPE_BUILDING:
                     pList2 = &CWorld::GetSector(x, y).GetOverlapBuildingPtrList();
@@ -1105,7 +1117,7 @@ void CEntity::Remove()
                 CPtrListDoubleLink *pList = NULL;
                 CPtrListSingleLink *pList2 = NULL;
 
-                switch (GetType())
+                switch (m_info.nType)
                 {
                 case ENTITY_TYPE_BUILDING:
                     pList2 = &CWorld::GetSector(x, y).GetOverlapBuildingPtrList();
@@ -1148,7 +1160,11 @@ bool CEntity::LivesInThisNonOverlapSector(Int32 x, Int32 y)
 
 float CEntity::GetDistanceFromCentreOfMassToBaseOfModel()
 {
-    return -GetColModel().GetBoundBoxMin().z;
+    float LowestZ;
+
+    CColModel &ColMod = GetColModel();
+    LowestZ = ColMod.GetBoundBoxMin().z;
+    return -LowestZ;
 }
 
 void CEntity::SetupBigBuilding()
@@ -1281,7 +1297,7 @@ static RpAtomic *SetAtomicAlpha(RpAtomic *pAtomic, void *data)
 {
     int32 nAlpha = (int32)(u_native)data;
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
-    RwUInt32 flags = RpGeometryGetFlags(pGeom);
+    uint32 flags = RpGeometryGetFlags(pGeom);
     RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
     RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)nAlpha);
     return pAtomic;
@@ -1331,7 +1347,7 @@ bool IsEntityPointerValid(CEntity *pEntity)
 
 CColModel &CEntity::GetColModel()
 {
-    return GetIsTypeVehicle() && ((CVehicle *)this)->m_nSpecialColModel >= 0
+    return m_info.nType == ENTITY_TYPE_VEHICLE && ((CVehicle *)this)->m_nSpecialColModel >= 0
                ? CVehicle::m_aSpecialColModel[((CVehicle *)this)->m_nSpecialColModel]
                : CModelInfo::GetColModel(m_nModelIndex);
 }

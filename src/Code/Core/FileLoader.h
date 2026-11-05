@@ -22,6 +22,16 @@ public:
     float quatz;
     float quatw;
     int32 instanceIndex;
+    // aaf.flags
+    enum
+    {
+        FLAG_NONE,
+        FLAG_LOWPRIORITY,
+        FLAG_FULLMATRIX,
+        FLAG_UNDERWATER = 4,
+        FLAG_TUNNEL = 8,
+        FLAG_TUNNELTRANSITION = 16,
+    };
     union
     {
         int32 areaCodeAndFlags;

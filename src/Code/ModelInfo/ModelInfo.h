@@ -19,27 +19,22 @@ class CVehicleModelInfo;
 class CWeaponModelInfo;
 
 // The models CModelInfo::Initialise adds itself, with the generic textures and the temporary collision models
-// (CTempColModels) of the vehicle parts and body parts they stand for. Names ours, not the original's (unconfirmed)
-enum
-{
-    MODELID_CAR_DOOR = 374,
-    MODELID_CAR_BUMPER,
-    MODELID_CAR_PANEL,
-    MODELID_CAR_BONNET,
-    MODELID_CAR_BOOT,
-    MODELID_CAR_WHEEL,
-    MODELID_BODYPART_1,
-    MODELID_BODYPART_2,
-};
+// (CTempColModels) of the vehicle parts and body parts they stand for. Names ours, not the original's (unconfirmed);
+// defines, as ModelInfo.cpp's DWARF has no enum for them
+#define MODELID_CAR_DOOR 374
+#define MODELID_CAR_BUMPER 375
+#define MODELID_CAR_PANEL 376
+#define MODELID_CAR_BONNET 377
+#define MODELID_CAR_BOOT 378
+#define MODELID_CAR_WHEEL 379
+#define MODELID_BODYPART_1 380
+#define MODELID_BODYPART_2 381
+
+// name ours, not the original's (unconfirmed); a define, as no unit that uses it has an enum for it in its DWARF
+#define NUM_MODEL_INFOS 20000
 
 class CModelInfo
 {
-public:
-    enum
-    {
-        NUM_MODEL_INFOS = 20000,  // name ours, not the original's (unconfirmed)
-    };
-
 private:
     static CBaseModelInfo *ms_modelInfoPtrs[NUM_MODEL_INFOS];
     static int32 ms_lastPositionSearched;
