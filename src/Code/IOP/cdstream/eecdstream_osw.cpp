@@ -10,7 +10,18 @@
 void StartTexdbThread();
 void StopTexdbThread();
 
-char gCdImageNames[32][64];
+// names ours, not the original's (unconfirmed)
+#define MAX_CDIMAGES 32  // image files open at once
+#define CDSTREAM_SECTOR_SIZE 2048  // the unit of a stream position and size
+// a stream position holds the image in its top 8 bits and the sector in the rest
+#define CDSTREAM_IMAGE_SHIFT 24
+#define CDSTREAM_SECTOR_MASK 0xffffff
+// CdStreamGetStatus's codes, besides 0 (idle)
+#define CDSTREAM_STATUS_READING 255
+#define CDSTREAM_STATUS_QUEUED 250
+#define CDSTREAM_STATUS_READ_ERROR 254
+
+char gCdImageNames[MAX_CDIMAGES][64];
 
 static int gNumChannels;
 
@@ -38,7 +49,7 @@ typedef struct
     int size;
 } Queue;
 
-static OSFile gImgHandleArray[32];
+static OSFile gImgHandleArray[MAX_CDIMAGES];
 static OSThreadHandle cdThread;
 OSSemaphore cdSemaphore;
 static CdStreamReadInfo *gpReadInfo;
@@ -71,8 +82,7 @@ void CdStreamInitThread()
     if (cdSemaphore == NULL)
         return;
 
-    // the priority is passed as 3 (one past OSTP_HIGH); how the source spelled it is unconfirmed
-    cdThread = OS_ThreadLaunch(CdStreamThread, NULL, 3, "CdStream", 0, (OSThreadPriority)3);
+    cdThread = OS_ThreadLaunch(CdStreamThread, NULL, 3, "CdStream", 0, OSTP_MAX);
     if (cdThread == NULL)
         return;
 
@@ -87,7 +97,7 @@ void CdStreamInit(int numChannels)
     {
         int i;
 
-        for (i = 0; i < 32; i++)
+        for (i = 0; i < MAX_CDIMAGES; i++)
         {
             gImgHandleArray[i] = NULL;
             gCdImageNames[i][0] = '\0';
@@ -131,7 +141,7 @@ void CdStreamShutdown()
 void AddToQueue(Queue *pQ, int value);
 
 // Queue a read on channel cid. posn holds the image (the CdStreamOpen handle) in its top 8 bits and the start
-// sector in the low 24; posn and size count 2048-byte sectors. Returns 0 if the channel is still busy
+// sector in the low 24; posn and size count CDSTREAM_SECTOR_SIZE-byte sectors. Returns 0 if the channel is still busy
 int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
 {
     volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
@@ -139,8 +149,8 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
 
     lastPosnRead = posn + size;
 
-    OSFile hFile = gImgHandleArray[posn >> 24];
-    posn &= 0xffffff;
+    OSFile hFile = gImgHandleArray[posn >> CDSTREAM_IMAGE_SHIFT];
+    posn &= CDSTREAM_SECTOR_MASK;
 
     pReadInfo->hImgFile = hFile;
 
@@ -159,18 +169,18 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
     return 1;
 }
 
-// 255 while the thread is reading, 250 while queued, else the last read's error once (254 for a failed read), 0 when
-// idle
+// CDSTREAM_STATUS_READING while the thread is reading, CDSTREAM_STATUS_QUEUED while queued, else the last read's
+// error once (CDSTREAM_STATUS_READ_ERROR for a failed read), 0 when idle
 int CdStreamGetStatus(int cid)
 {
     volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
     int error;
 
     if (pReadInfo->loading)
-        return 255;
+        return CDSTREAM_STATUS_READING;
 
     if (pReadInfo->size)
-        return 250;
+        return CDSTREAM_STATUS_QUEUED;
 
     if (pReadInfo->error)
     {
@@ -252,13 +262,14 @@ unsigned int CdStreamThread(void *data)
 
         if (pReadInfo->error == 0)
         {
-            OS_FileSetPosition(pReadInfo->hImgFile, pReadInfo->posn * 2048);
-            OSFileError err = OS_FileRead(pReadInfo->hImgFile, pReadInfo->pBuffer, pReadInfo->size * 2048);
+            OS_FileSetPosition(pReadInfo->hImgFile, pReadInfo->posn * CDSTREAM_SECTOR_SIZE);
+            OSFileError err =
+                OS_FileRead(pReadInfo->hImgFile, pReadInfo->pBuffer, pReadInfo->size * CDSTREAM_SECTOR_SIZE);
 
             if (err == OSFE_NoError)
                 pReadInfo->error = 0;
             else
-                pReadInfo->error = 254;
+                pReadInfo->error = CDSTREAM_STATUS_READ_ERROR;
         }
 
         RemoveFirstInQueue(&gChannelRequestQ);
@@ -294,13 +305,13 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
 {
     int i;
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < MAX_CDIMAGES; i++)
     {
         if (gImgHandleArray[i] == NULL)
             break;
     }
 
-    // original bug: with all 32 slots in use, i is 32 and this writes past the end of gImgHandleArray
+    // original bug: with all MAX_CDIMAGES slots in use, i is 32 and this writes past the end of gImgHandleArray
     OSFileError err = OS_FileOpen(OSFDA_Storage, &gImgHandleArray[i], pFilename, OSFAT_Read);
 
     if (gImgHandleArray[i] == NULL)
@@ -309,12 +320,12 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
     strcpy(gCdImageNames[i], pFilename);
 
     // the handle is the image's index in the top 8 bits of a stream position
-    return i << 24;
+    return i << CDSTREAM_IMAGE_SHIFT;
 }
 
 bool CdStreamClose(int32 image)
 {
-    int i = image >> 24;
+    int i = image >> CDSTREAM_IMAGE_SHIFT;
 
     if (gImgHandleArray[i] == NULL)
         return false;
