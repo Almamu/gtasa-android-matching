@@ -12,6 +12,8 @@
 RQDrawMode GLDrawModeToRQ(GLenum mode);  // ImplArrays.cpp
 void RQDrawNonIndexed(RQShader *withShader, RQDrawMode mode, unsigned int offset, unsigned int count);  // RQDraw.cpp
 
+// The glBegin/glEnd arrays, in RQVertexAttributeType's order (VAT_Position, VAT_TexCoord, VAT_Normal, VAT_Color):
+// glEnd hands Arrays[i] to the vertex description as attribute i
 struct ImmModeStorage
 {
     union
@@ -78,6 +80,7 @@ void emu_glBegin(GLenum mode)
         memset(&Imm, 0, sizeof(Imm));
         storageInited = true;
     }
+    // between glBegin and glEnd: glColor4* add to the colour array instead of setting the global colour
     curEmulatorStateFlags |= 0x40000000;
     Imm.VertexArray.Reset();
     Imm.ColorArray.Reset();
@@ -119,8 +122,11 @@ void emu_glEndInternal()
     RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(ImmArrayMode), 0, Imm.VertexArray.GetNum());
 }
 
+// Picks the shader for what the arrays hold, then draws them
 void emu_glEnd()
 {
+    // texture coordinates: four components are projective (the shader divides by w), integers are fixed point (the
+    // shader divides by 512)
     if (Imm.TexCoordArray.GetNum() > 0)
     {
         if (Imm.TexCoordArray.GetValuesPerConstant() == 4)
@@ -135,6 +141,7 @@ void emu_glEnd()
     else
         curShaderStateFlags &= ~0x40000;
 
+    // per-vertex colours, or the global colour (ImplShader sets it as a constant attribute)
     if (Imm.ColorArray.GetNum() > 0)
     {
         curEmulatorStateFlags |= 0x800000;
@@ -150,6 +157,7 @@ void emu_glEnd()
         curShaderStateFlags |= 0x400000;
     else
         curShaderStateFlags &= ~0x400000;
+    // no skinning in immediate mode
     curShaderStateFlags &= ~0x180;
 
     EmuShader::AssignShader(Imm.NormalArray.GetNum() > 0);
