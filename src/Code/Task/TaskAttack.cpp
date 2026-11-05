@@ -1154,9 +1154,11 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
     else
         nChosenMove = -1;
 
-    uint8 nCurrentComboFlags = m_nComboSet < MCOMBO_UNARMED_1 ? 0 : m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags;
+    uint8 nCurrentComboFlags =
+        m_nComboSet >= MCOMBO_UNARMED_1 ? m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags : 0;
     if (m_nComboSet >= MCOMBO_UNARMED_2 && m_nComboSet <= MCOMBO_UNARMED_4)
         nCurrentComboFlags &= pPed->m_nExtraMeleeComboFlags;
+    // (Line 1532's columns, 32, 66, 91 and 111, are those of the ternary above with its `>=` test first)
 
     if (nChosenMove == -1)
     {
@@ -1169,23 +1171,29 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
                 nMaxMove = MATTACK_3;
             else if (nCurrentComboFlags & 1)
                 nMaxMove = MATTACK_2;
-            if (!FindTargetOnGround(pPed))
+            // Lines 1554-1564: the `||` test's columns (12, 30, 45, 48, 66: `>` CHAIN_COUNT_LIMIT) and the next-move
+            // block before the chain block (1558: m_nCurrentMove at column 19; 1559: the test at 8, nMaxMove at 22,
+            // i.e. `nChosenMove > nMaxMove`); arm64 makes it one csinc
+            if (FindTargetOnGround(pPed))
+                nChosenMove = -1;
+            else if (m_nNextCommand == m_nLastCommand || m_nChainCounter > CHAIN_COUNT_LIMIT)
             {
-                if (m_nNextCommand != m_nLastCommand && m_nChainCounter <= CHAIN_COUNT_LIMIT)
-                {
-                    m_nChainCounter++;
-                    int nSumStuff = m_nNextCommand - m_nLastCommand + m_nCurrentMove;
-                    if (nSumStuff & 1)
-                        nChosenMove = MATTACK_1;
-                    else if (nSumStuff & 2)
-                        nChosenMove = MATTACK_2;
-                    else
-                        nChosenMove = MATTACK_3;
-                    if (nChosenMove > nMaxMove)
-                        nChosenMove = MATTACK_1;
-                }
-                else if (m_nCurrentMove < nMaxMove)
-                    nChosenMove = m_nCurrentMove + 1;
+                nChosenMove = m_nCurrentMove + 1;
+                if (nChosenMove > nMaxMove)
+                    nChosenMove = -1;
+            }
+            else
+            {
+                m_nChainCounter++;
+                int nSumStuff = m_nNextCommand - m_nLastCommand + m_nCurrentMove;
+                if (nSumStuff & 1)
+                    nChosenMove = MATTACK_1;
+                else if (nSumStuff & 2)
+                    nChosenMove = MATTACK_2;
+                else
+                    nChosenMove = MATTACK_3;
+                if (nChosenMove > nMaxMove)
+                    nChosenMove = MATTACK_1;
             }
         }
         else
@@ -1225,8 +1233,10 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
         }
     }
 
-    float PLAYER_MELEE_SNAP_DISTANCE = 2.0f;
-    float PLAYER_MELEE_SNAP_HEADING;  // Original local; its optimized-away initializer is unconfirmed.
+    // Function-scope statics: the DWARF gives both (plain `float`) no location on either architecture, as GlobalOpt
+    // folds a never-written static away; a local would get a constant one. HEADING's initializer is unconfirmed.
+    static float PLAYER_MELEE_SNAP_DISTANCE = 2.0f;
+    static float PLAYER_MELEE_SNAP_HEADING;
     if (bLookForTarget)
     {
         float fBestHeading = -1000.0f, fHeading;
@@ -1238,8 +1248,12 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
                 (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
                     PLAYER_MELEE_SNAP_DISTANCE * PLAYER_MELEE_SNAP_DISTANCE)
             {
-                fHeading = CMaths::ATan2(-(ppClosePeds[i]->GetPosition().x - pPed->GetPosition().x),
-                                         ppClosePeds[i]->GetPosition().y - pPed->GetPosition().y);
+                // Two CVector temporaries (the subtraction's inlined copy leaves no code of its own): on arm64
+                // operator- returns them in registers and the first SROA promotes them with the scalars, which puts
+                // fBestHeadingDiff's loop phis before fBestHeading's as in the original (tools/m2rorder.py's "phis
+                // after SROA"); armv7 returns them through memory and keeps its order
+                fHeading = CMaths::ATan2(-(ppClosePeds[i]->GetPosition() - pPed->GetPosition()).x,
+                                         (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).y);
                 fHeadingDiff = fHeading - pPed->GetCurrentHeading();
                 if (fHeadingDiff > PI)
                     fHeadingDiff -= TWOPI;
@@ -5930,13 +5944,16 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
     {
         // Lines 8557-8560 (arm64): fOffset's dot product first (m_pMyVehicle at column 41, the DWARF's inlined
         // DotProduct of the branch code on 8557), the box minus it on its own line (`.x` at column 39), then fSideFrac
-        // with vecShot as v1 (its loads at DotProduct's v1 columns), and the division in the branch
+        // with vecShot as v1 (its loads at DotProduct's v1 columns), and the division in the branch. fSideFrac is the
+        // negated dot product, tested with `>` (line 8560's `>` at column 16 as on 8574, and the DWARF's local order):
+        // InstCombine turns the test into `< -0.1f` and sinks the negation into the branch after line 8558's code,
+        // which puts the negated value in the original's register on arm64
         fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetRight());
         fOffset = colModel.GetBoundBoxMin().x - fOffset - 0.2f;
-        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetRight());
-        if (fSideFrac < -0.1f)
+        fSideFrac = -DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetRight());
+        if (fSideFrac > 0.1f)
         {
-            fOffset = fOffset / -fSideFrac;
+            fOffset = fOffset / fSideFrac;
             vecOffset = vec + fOffset * vecShot;
         }
         else
@@ -5963,10 +5980,10 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
     {
         fOffset = DotProduct(vecOffset, pPed->m_pMyVehicle->GetMatrix().GetForward());
         fOffset = colModel.GetBoundBoxMin().y - fOffset - 0.2f;
-        fSideFrac = DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetForward());
-        if (fSideFrac < -0.1f)
+        fSideFrac = -DotProduct(vecShot, pPed->m_pMyVehicle->GetMatrix().GetForward());
+        if (fSideFrac > 0.1f)
         {
-            fOffset = fOffset / -fSideFrac;
+            fOffset = fOffset / fSideFrac;
             vecOffset = vec + fOffset * vecShot;
         }
         else

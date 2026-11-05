@@ -441,6 +441,7 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, i
         size += sizeof(CColLine) * numLines;
     size += sizeof(CColBox) * numBoxes;
     size += sizeof(CollisionVector) * numVertices;
+    size = align4bytes(size);
     size += sizeof(CColTriangle) * numTriangles;
 
     m_pColData = (CCollisionData *)CMemoryMgr::Malloc(size);

@@ -12,4 +12,5 @@ machine. **Unconfirmed:** the workflow itself, until it runs on `main`: `pull_re
 
 **Learned:** with the checkout under a long path (about 150 characters, Claude's scratch directory), `make -j` fails
 under wine in every unit that reaches `<asm/types.h>`, while one `clang.exe` alone works. The same compile from a short
-path is clean. Why isn't known; it doesn't touch CI's short workspace paths.
+path is clean. Why isn't known; it doesn't touch CI's short workspace paths. **Corrected:** that's `clang.exe`'s
+`MAX_PATH` limit on input paths, `docs/toolchain.md#the-windows-host`.

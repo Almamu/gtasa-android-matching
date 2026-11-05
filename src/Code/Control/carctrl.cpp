@@ -343,6 +343,11 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             // whole copies taken from that phi gives 2924/2924. So the original's latch lshr had one use at that
             // InstCombine; no source found. This order gets the same code from GVN's PRE of the loop-top load instead,
             // with the lshr on this load's line.
+            // Wave 10: the region-test-first shape with `CurrentNode = NewNode;` on the free line (no top assignment)
+            // has the DWARF's calls and locals on armv7 (dwcmp clean) and matches arm64; on armv7 the same IR edit (one
+            // i32 phi, `lshr phi, 16`, and *pFromNode/*pToNode's CurrentNode stores from that phi instead of the
+            // rebuilt `(index << 16) | region`) gives 2924/2924. arm64's IR already has a whole i32 phi there (its
+            // by-value CNodeAddress is coerced differently). Still no source for armv7's.
             pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
@@ -4440,6 +4445,19 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
         pVehicle->AutoPilot.InvertDirNewLink = 1;
         LanesToChooseFrom = ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesFro;
     }
+
+    // Unused here (the DWARF lists the four with no location), but the original has them: its inlined
+    // FindLinkPointer(OldLink) at line 5959, between the lane counts (5952) and the lane test (5965), sits where
+    // PickNextNodeToFollowPath's (6149) does. GVN keeps that copy for the distance test, so OldLink's address comes
+    // before NewLink's coordinates (arm64: `and x9, x9, #0x3ff` before `mov w14, #0xe`).
+    OldDirX =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    NewDirX =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
 
     if (LanesToChooseFrom >= 0)
     {
