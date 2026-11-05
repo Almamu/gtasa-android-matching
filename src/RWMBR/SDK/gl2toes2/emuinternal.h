@@ -11,6 +11,12 @@ class RQMatrix;
 
 // Which headers declared these isn't in the DWARF (this one, unconfirmed); defined in the files named
 extern unsigned int curShaderStateFlags;  // ImplState.cpp
+
+// Bits of curShaderStateFlags, the features the shader is built with (RQES2ShaderBuilder writes its source from
+// them). The DWARF names none: names ours, not the original's (unconfirmed); the other bits aren't named yet
+#define SHADERFLAG_WATER 0x80000  // the water's detail texture and alpha blend (WaterSpecs)
+#define SHADERFLAG_COLOR2 0x100000  // a second vertex colour, mixed in by ColorInterp
+#define SHADERFLAG_TEXMATRIX 0x2000000  // texture coordinates through the texture matrix
 extern EmuShader *curAssignedShader;  // ImplShader.cpp
 RQMatrix *GetCurrentTextureMatrix();  // EmuMatrices.cpp
 int emu_IsAltRenderTarget();  // EmuRenderTarget.cpp
