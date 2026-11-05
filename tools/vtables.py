@@ -2,11 +2,16 @@
 """Check the virtual function tables of the hand-written headers against the original's vtables.
 
     python tools/vtables.py lib/armeabi-v7a/libGTASA.so src/Code/Core/Entity.h [more headers...] [-v]
+    python tools/vtables.py lib/arm64-v8a/libGTASA.so src/Code/Core/Entity.h [more headers...] [-v]
 
 For each class defined in the headers that has a vtable in the original (_ZTV<class>), a probe file that deletes an
 instance is compiled with clang's -fdump-vtable-layouts, and each slot is compared with the function the original's
 vtable points to (by method name and parameter count: the dump spells types as the source does). Pure virtual slots
 are __cxa_pure_virtual in the original. Exits non-zero if any class differs.
+
+Given the arm64 library (lib/arm64-v8a), the slots are 8 bytes, filled by its RELA relocations (R_AARCH64_ABS64 against
+the function's symbol, or R_AARCH64_RELATIVE with the address in the addend), and the probe is compiled for arm64
+(tools/cc.sh's GTASA_ARCH), so the headers' arm64 conditionals are the ones checked.
 """
 import argparse
 import os
@@ -33,6 +38,8 @@ def original_vtables(m):
     for s in m.symtab:
         if s.type == "FUNC" and s.bind in ("GLOBAL", "WEAK", "LOCAL") and s.name:
             by_addr.setdefault(s.value & ~1, s.name)
+    if m.arm64:
+        return original_vtables64(m, by_addr)
     # most slots are filled at load time: R_ARM_ABS32 against the function's symbol, or R_ARM_RELATIVE with the
     # address in the word
     abs_targets = {off: name for off, typ, name, _ in m.relocs[".rel.dyn"] if typ == "R_ARM_ABS32" and name}
@@ -45,6 +52,25 @@ def original_vtables(m):
             target = abs_targets.get(a) or by_addr.get(word & ~1)
             slots.append(target)
         out[s.name] = slots
+    return out
+
+
+def original_vtables64(m, by_addr):
+    """original_vtables() for arm64: 8-byte slots after the offset to top and the RTTI pointer, filled by RELA
+    relocations (the words in the file are zero): R_AARCH64_ABS64 against the function's symbol, R_AARCH64_RELATIVE
+    with the function's address in the addend."""
+    abs_targets, relative = {}, {}
+    for off, typ, name, value in m.relocs[m.dynrel]:
+        if typ == "R_AARCH64_ABS64" and name:
+            abs_targets[off] = name
+        elif typ == "R_AARCH64_RELATIVE":
+            relative[off] = value
+    out = {}
+    for s in m.symtab:
+        if not (s.name.startswith("_ZTV") and s.type == "OBJECT" and s.size):
+            continue
+        out[s.name] = [abs_targets.get(a) or by_addr.get(relative.get(a, m.u64(a)))
+                       for a in range(s.value + 16, s.value + s.size, 8)]
     return out
 
 
@@ -64,6 +90,16 @@ def key(sig):
     return f"{m.group(1).split(' ')[-1]}/{argc}"
 
 
+def include(header):
+    """How a probe includes `header`: (the #include path, extra flags). clang.exe (tools/cc.sh, under wine) takes an
+    #include "/home/..." for a relative path and doesn't find it, and long relative paths pass Windows' MAX_PATH: a
+    header under src/ is included through -I src, as the units do, any other through its own directory."""
+    path, src = os.path.abspath(header), os.path.join(ROOT, "src")
+    if path.startswith(src + os.sep):
+        return os.path.relpath(path, src), []
+    return os.path.basename(path), ["-I" + os.path.dirname(path)]
+
+
 def dump_layout(header, cls, tmp, virtuals=()):
     """clang's layout of cls's vtable: computed for a delete through a pointer (a virtual destructor) or, failing
     that, for the address of one of its virtual functions."""
@@ -72,11 +108,13 @@ def dump_layout(header, cls, tmp, virtuals=()):
     probes += [f"struct Probe : {cls} {{ void probe() {{ (void)&Probe::{v}; }} }};\nvoid use(Probe *p) {{ p->probe(); }}"
                for v in virtuals[:1]]
     m = None
+    inc, flags = include(header)
     for probe in probes:
         src = os.path.join(tmp, "p.cpp")
         with open(src, "w") as f:
-            f.write(f'#include "{os.path.abspath(header)}"\n{probe}\n')
+            f.write(f'#include "{inc}"\n{probe}\n')
         r = subprocess.run([os.path.join(HERE, "cc.sh"), src, os.path.join(tmp, "p.o"), "-I" + os.path.join(ROOT, "src"),
+                            *flags,
                             "-Xclang", "-fdump-vtable-layouts"], capture_output=True, text=True)
         m = re.search(rf"^Vtable for '{cls}' \(\d+ entries\)\.\n(.*?)(?:\n\n|\Z)", r.stdout + r.stderr, re.S | re.M)
         if m:
@@ -98,6 +136,8 @@ def main():
     ap.add_argument("-v", action="store_true")
     args = ap.parse_args()
     m = elfmodel.load(args.binary)
+    # the probes compile for the binary's architecture (tools/cc.sh's GTASA_ARCH), unless GTASA_ARCH is set
+    os.environ.setdefault("GTASA_ARCH", "arm64" if m.arm64 else "armv7")
     vt = original_vtables(m)
     bad = checked = 0
     with tempfile.TemporaryDirectory() as tmp:
