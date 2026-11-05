@@ -43,6 +43,20 @@ public:
     }
 };
 
+// the rows CHud draws big messages in (CMessages's Row)
+enum
+{
+    BIG_MESSAGE_COMPLETE,
+    BIG_MESSAGE_TITLE,
+    BIG_MESSAGE_WASTED,
+    BIG_MESSAGE_4,
+    BIG_MESSAGE_5,
+    BIG_MESSAGE_6,
+    BIG_MESSAGE_7,
+    BIG_MESSAGE_8,
+    NUM_BIG_MESSAGE_ROWS,
+};
+
 class CMessages
 {
 public:

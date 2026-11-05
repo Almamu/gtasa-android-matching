@@ -18,5 +18,7 @@
 
 **Next**
 
-- Still numbers, with no DWARF names: the menu screens and actions (`SwitchToNewScreen(n)`, `ProcessPCMenuOptions`'s
+- (Corrected 2026-11-05: the menu screens and actions, hud.cpp's zone states and big-message rows do have DWARF
+  names, in anonymous enums `tools/dwarf2h.py` drops; see `2026-11-05-1000-frontend-anonymous-enums.md`.)
+  Still numbers, with no DWARF names: the menu screens and actions (`SwitchToNewScreen(n)`, `ProcessPCMenuOptions`'s
   cases), PcSave's error codes, hud.cpp's zone and vehicle name states and big-message rows, the float stats.

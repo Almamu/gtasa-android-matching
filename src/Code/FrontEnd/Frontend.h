@@ -4,6 +4,7 @@
 #include "../Core/Endianness.h"
 #include "../Core/Timer.h"
 #include "../Core/controllerconfig.h"
+#include "Menus.h"
 #include "../Core/dma.h"
 #include "../Renderer/sprite2d.h"
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
@@ -24,6 +25,103 @@ enum LANGUAGE
     LANGUAGE_RUSSIAN,
     LANGUAGE_JAPANESE,
     LANGUAGE_KOREAN,
+};
+
+// m_PrefsPlayMode: the user tracks' play modes
+enum
+{
+    AE_PLAY_MODE_RADIO,
+    AE_PLAY_MODE_RANDOM,
+    AE_PLAY_MODE_SEQUENTIAL,
+    AE_NUM_PLAY_MODES,
+};
+
+// RedefiningControls: which controls the redefine screen edits
+enum
+{
+    REDEFINE_FOOT,
+    REDEFINE_CAR,
+};
+
+// DisplayWarningScreenForUnboundControls
+enum
+{
+    REDEFINE_ERROR_UNBOUND_OK,
+    REDEFINE_ERROR_UNBOUND_FOOT,
+    REDEFINE_ERROR_UNBOUND_VEHICLE,
+    REDEFINE_ERROR_UNBOUND_GENERAL,
+};
+
+// DrawWindow's swirls
+enum
+{
+    SWIRLS_NONE,
+    SWIRLS_LEFT,
+    SWIRLS_RIGHT,
+    SWIRLS_BOTH,
+};
+
+// CurrentHelperMessage: the helper texts
+enum
+{
+    HELPER_NONE,
+    HELPER_APPLY,
+    HELPER_DEFAULTS,
+    HELPER_ORIGINAL,
+    HELPER_SCAN_FAILED,
+    HELPER_SCAN_SUCCESS,
+    HELPER_SAVED_STATS,
+};
+
+// MouseInBounds: what the mouse is over
+enum
+{
+    STANDARD_MENU_ITEM = 2,
+    BACK_MENU_ITEM,
+    GAME_SELECTION,
+    GAME_CLICK_SELECTION,
+    BRIGHTNESS_UP_MENU_ITEM,
+    BRIGHTNESS_DN_MENU_ITEM,
+    LOD_UP_MENU_ITEM,
+    LOD_DN_MENU_ITEM,
+    MUSVOL_UP_MENU_ITEM,
+    MUSVOL_DN_MENU_ITEM,
+    SFXVOL_UP_MENU_ITEM,
+    SFXVOL_DN_MENU_ITEM,
+    MS_SPD_UP_MENU_ITEM,
+    MS_SPD_DN_MENU_ITEM,
+    NO_SELECTION,
+};
+
+// FrontEndSprites's indices
+enum
+{
+    SPRITEI_MENU_ARROW,
+    SPRITEI_FE_RADIO_1,
+    SPRITEI_FE_RADIO_2,
+    SPRITEI_FE_RADIO_3,
+    SPRITEI_FE_RADIO_4,
+    SPRITEI_FE_RADIO_5,
+    SPRITEI_FE_RADIO_6,
+    SPRITEI_FE_RADIO_7,
+    SPRITEI_FE_RADIO_8,
+    SPRITEI_FE_RADIO_9,
+    SPRITEI_FE_RADIO_10,
+    SPRITEI_FE_RADIO_11,
+    SPRITEI_FE_RADIO_MP3,
+    SPRITEI_MENU_BACKGROUND2,
+    SPRITEI_MENU_BACKGROUND3,
+    SPRITEI_MENU_BACKGROUND4,
+    SPRITEI_MENU_BACKGROUND5,
+    SPRITEI_MENU_BACKGROUND6,
+    SPRITEI_MENU_BACKGROUND7,
+    SPRITEI_MENU_BACKGROUND8,
+    SPRITEI_MAP,
+    SPRITEI_MENU_BACKGROUND8_A,
+    SPRITEI_MENU_BACKGROUND8_B,
+    SPRITEI_MOUSE_POINTER,
+    SPRITEI_MOUSE_POINTER_CROSSHAIR,
+    SPRITEI_MAX_NUM,
 };
 
 class CMenuManager
@@ -103,7 +201,7 @@ private:
     uint8 CurrentPadInUse;
     bool8 bFrontEnd_ReloadObrTxtGxt;
     RwInt32 *pControlEdit;
-    CSprite2d FrontEndSprites[25];
+    CSprite2d FrontEndSprites[SPRITEI_MAX_NUM];
     bool8 TexturesLoaded;
     Int8 CurrentScreen;
     Int8 PreviousScreen;
