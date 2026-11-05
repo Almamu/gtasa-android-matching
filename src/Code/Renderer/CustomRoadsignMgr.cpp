@@ -164,6 +164,7 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
             return NULL;
         }
 
+        // the text's colour: 1 black, 2 grey, 3 red, anything else white
         CRGBA matColor(255, 255, 255, 255);
         switch (nPalID)
         {
@@ -270,6 +271,7 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
         RwV3d trans = {fRsWidth * -0.5f, 0.0f, 0.0f};
         const float TRANS_Y = -0.5f;
 
+        // each line's height on the sign, the lines centred as a block
         switch (nNumLines)
         {
         case 4:
