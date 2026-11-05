@@ -12,7 +12,8 @@ class body. Then:
 - the other virtuals are compared with the original's copies (`tools/funcdiff.py`). A `Clone` that calls a
   constructor the original defined out of line can't match here: the original inlined it in the `.cpp`.
 
-The functions the probe defines itself (key functions, constructors) and destructors aren't reported.
+The functions the probe defines itself (key functions, constructors) and destructors aren't reported. Given the
+arm64 library (lib/arm64-v8a), the probe is compiled for arm64 (tools/cc.sh's GTASA_ARCH) and compared with it.
 """
 import argparse
 import os
@@ -25,10 +26,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 
+def include(header):
+    """How a probe includes `header`: (the #include path, extra flags). clang.exe (tools/cc.sh, under wine) takes an
+    #include "/home/..." for a relative path and doesn't find it, and long relative paths pass Windows' MAX_PATH: a
+    header under src/ is included through -I src, as the units do, any other through its own directory."""
+    path, src = os.path.abspath(header), os.path.join(ROOT, "src")
+    if path.startswith(src + os.sep):
+        return os.path.relpath(path, src), []
+    return os.path.basename(path), ["-I" + os.path.dirname(path)]
+
+
 def probe_source(header):
     """The probe's source and the names (Class::method) of the functions it defines."""
     text = open(header).read()
-    lines, stubs = ['#include "%s"' % os.path.abspath(header)], set()
+    lines, stubs = ['#include "%s"' % include(header)[0]], set()
     global unreached
     unreached = []
     for c in re.finditer(r"^(?:class|struct) (\w+)(?: : public [\w:<>]+)?\n\{\n(.*?)^\};", text, re.M | re.S):
@@ -42,8 +53,8 @@ def probe_source(header):
         key = None
         for l in body.split("\n"):
             k = re.match(r"^    virtual (.+?)\b(\w+)\((.*)\)( const)?;  // vtable \d+$", l)
-            if k and "= 0" not in l and "~" not in l:
-                key = k
+            if k and "= 0" not in l and "~" not in l and not re.search(rf"\b{cls}::{k.group(2)}\(", text):
+                key = k  # declared without a body, and not defined (inline) further down the header either
                 break
         if key:
             ret, name, args, const = key.groups()
@@ -79,6 +90,9 @@ def main():
     ap.add_argument("headers", nargs="+")
     ap.add_argument("-v", action="store_true", help="list every virtual checked")
     args = ap.parse_args()
+    # the probe compiles for the binary's architecture (tools/cc.sh's GTASA_ARCH), unless GTASA_ARCH is set
+    with open(args.binary, "rb") as f:
+        os.environ.setdefault("GTASA_ARCH", "arm64" if f.read(5)[4:] == b"\x02" else "armv7")
     errors = differ = ok = 0
     with tempfile.TemporaryDirectory() as tmp:
         for header in args.headers:
@@ -88,7 +102,8 @@ def main():
                 print(f"?? {rel}: {cls}'s vtable can't be emitted by the probe (its constructors are defined inline)")
             cpp, obj = os.path.join(tmp, "probe.cpp"), os.path.join(tmp, "probe.o")
             open(cpp, "w").write(src)
-            r = subprocess.run([os.path.join(HERE, "cc.sh"), cpp, obj, "-I" + os.path.join(ROOT, "src")],
+            r = subprocess.run([os.path.join(HERE, "cc.sh"), cpp, obj, "-I" + os.path.join(ROOT, "src"),
+                                *include(header)[1]],
                                capture_output=True, text=True)
             if r.returncode:
                 print(f"{rel}: the probe doesn't compile\n{r.stderr[:2000]}")
