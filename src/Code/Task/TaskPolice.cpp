@@ -356,7 +356,7 @@ CTask *CTaskComplexArrestPed::CreateFirstSubTask(CPed *pPed)
     return CreateSubTask(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT, pPed);
 }
 
-CTask *CTaskComplexArrestPed::CreateSubTask(const int iSubTaskType, CPed *pPed)
+CTask *CTaskComplexArrestPed::CreateSubTask(int iSubTaskType, CPed *pPed)
 {
     CTask *pSubTask = NULL;
     switch (iSubTaskType)
@@ -383,8 +383,7 @@ CTask *CTaskComplexArrestPed::CreateSubTask(const int iSubTaskType, CPed *pPed)
         break;
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
     {
-        const float fTargetRadius =
-            !m_pTargetPed->m_nPedFlags.bIsBeingArrested ? ms_fArrestRange : ms_fArrestAssistRange;
+        float fTargetRadius = !m_pTargetPed->m_nPedFlags.bIsBeingArrested ? ms_fArrestRange : ms_fArrestAssistRange;
         pSubTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(m_pTargetPed, 50000, 1000,
                                                                                 fTargetRadius, 2.0f, 2.0f, true, true);
         break;
@@ -606,7 +605,7 @@ CTask *CTaskComplexPolicePursuit::ControlSubTask(CPed *pPed)
         newTaskType = CTaskTypes::TASK_FINISHED;
     else if (pPed->m_pMyVehicle == NULL)
         newTaskType = CTaskTypes::TASK_SIMPLE_STAND_STILL;
-    else if (pWanted->GetWantedLevel() == 0)
+    else if (pWanted->GetWantedLevel() == WANTED_CLEAN)
         newTaskType = CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER;
     else
     {
@@ -642,12 +641,12 @@ void CTaskComplexPolicePursuit::SetWeapon(CPed *pPed)
     CWanted *pWanted = FindPlayerWanted(-1);
     const int WantedLevel = pWanted->GetWantedLevel();
 
-    if (WantedLevel >= 2)
+    if (WantedLevel >= WANTED_LEVEL2)
     {
         if (pPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_UNARMED)
             return;
     }
-    else if (WantedLevel == 1)
+    else if (WantedLevel == WANTED_LEVEL1)
     {
         if (FindPlayerPed(-1)->m_pGroundPhysical)
             return;
@@ -738,7 +737,7 @@ bool CTaskComplexPolicePursuit::PersistPursuit(CPed *pPed)
             m_bPlayerInCullZone = false;
             ClearPursuit(pPed);
         }
-        else if (pWanted->GetWantedLevel() == 0 && m_bRoadBlockCop && !m_bPlayerInCullZone)
+        else if (pWanted->GetWantedLevel() == WANTED_CLEAN && m_bRoadBlockCop && !m_bPlayerInCullZone)
         {
             m_bRoadBlockCop = false;
             m_bPlayerInCullZone = false;
@@ -816,10 +815,10 @@ CTaskComplexKillCriminal::~CTaskComplexKillCriminal()
             m_pCopPed->m_pMyVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange = false;
             if (m_pCopPed->m_pMyVehicle->pDriver == m_pCopPed)
             {
-                m_pCopPed->m_pMyVehicle->AutoPilot.DrivingMode = 2;
-                m_pCopPed->m_pMyVehicle->AutoPilot.Mission = 1;
+                m_pCopPed->m_pMyVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                m_pCopPed->m_pMyVehicle->AutoPilot.Mission = MISSION_CRUISE;
                 m_pCopPed->m_pMyVehicle->AutoPilot.CruiseSpeed = 10;
-                if (m_pCopPed->m_pMyVehicle->GetStatus() != 2)
+                if (m_pCopPed->m_pMyVehicle->GetStatus() != STATUS_SIMPLE)
                     CCarCtrl::JoinCarWithRoadSystem(m_pCopPed->m_pMyVehicle);
                 m_pCopPed->m_pMyVehicle->m_nVehicleFlags.bSirenOrAlarm = false;
             }
@@ -1380,8 +1379,8 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
                     else
                     {
                         float stopDist = pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ? 5.0f : 16.0f;
-                        if ((pPed->m_pMyVehicle->AutoPilot.Mission != 54 &&
-                             pPed->m_pMyVehicle->AutoPilot.Mission != 55) ||
+                        if ((pPed->m_pMyVehicle->AutoPilot.Mission != MISSION_KILLPED_FARAWAY &&
+                             pPed->m_pMyVehicle->AutoPilot.Mission != MISSION_KILLPED_CLOSE) ||
                             DistToTarget < stopDist)
                             newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT;
                     }
@@ -1729,7 +1728,7 @@ CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed)
     {
         CTaskComplexPolicePursuit *taskPursuit = (CTaskComplexPolicePursuit *)m_pSubTask;
         CWanted *pWanted = FindPlayerWanted(-1);
-        if (pWanted->GetWantedLevel() == 0)
+        if (pWanted->GetWantedLevel() == WANTED_CLEAN)
             return NULL;
         if (pWanted->CanCopJoinPursuit((CCopPed *)pPed) == true && taskPursuit->CouldJoinPursuit())
         {

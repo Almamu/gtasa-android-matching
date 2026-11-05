@@ -4722,6 +4722,12 @@ void CAutomobile::PreRender()
             // SirenCoorsL is the one at +x: the order of the products below fixes which is which
             switch (GetModelIndex())
             {
+            // An empty label the switch drops (SimplifyCFG's removeCase moves its last case, 427, into this slot): on
+            // arm64 the original's float constants have 407's 3.2 before 427's -0.55, in instruction selection's
+            // order. The value and its place among the cases are unknowable: the line table has no rows in the cases
+            // on either build, and any slot before 407 gives the same code.
+            case 400:
+                break;
             case 596:
             case 597:
             case 598:
@@ -6532,25 +6538,15 @@ void CPed::DeadPedMakesTyresBloody()
     }
 }
 
-// FAKEMATCH: pCar0-pCar3 and pBike0/pBike1 aren't in the DWARF (its locals are pNode, pEntity, pVehicle, pCar,
-// pBike, WheelOffset, WheelOffsetXFormed, i and DistSqr, no lexical blocks). The original keeps a separate
-// loop-carried copy of pCar for each of the 4 wheel cases and of pBike for each of the 2 bike cases (own stack slot,
-// own zero store in the prologue, own ldr/moveq/str at the type checks, and unlike the main copies never reset to 0
-// on the paths that tested them null), i.e. its IR had one select/phi web per case use, as if each case read its own
-// variable. Separate locals reproduce that exactly; declared before pCar/pBike in this reverse order they match
-// byte for byte (other orders: same size, ratio 0.94-0.995). No natural shape found: moving the allocas out of
-// SROA's reach (GVN load PRE), the type test as if/else-if chains, continue forms, while loops and the switch as an
-// if chain all give one copy. arm64 has the copies too: a single pCar/pBike is 1336 bytes there against the
-// original's 1492 (this form is 1492, with the copies in another register order). pEntity is declared but never
-// assigned: the original has no location for it, and
-// pVehicle takes the node's pointer directly.
+// pCar and pBike are assigned from pEntity, not pVehicle. Each case's GetModelIndex() casts them back to CEntity *, so
+// the first InstCombine, while their phis' incoming values are still casts from CEntity *, gives each of those casts
+// its own copy of the phis (optimizeBitCastFromPhi): the original's separate loop-carried copy per case, which GVN's
+// null propagation after if (pCar) doesn't reach.
 void CPed::MakeTyresMuddySectorList(CPtrList &list)
 {
     CPtrNode *pNode;
     CEntity *pEntity;
     CVehicle *pVehicle;
-    CAutomobile *pCar3 = NULL, *pCar2 = NULL, *pCar1 = NULL, *pCar0 = NULL;
-    CBike *pBike1 = NULL, *pBike0 = NULL;
     CAutomobile *pCar = NULL;
     CBike *pBike = NULL;
     CVector WheelOffset, WheelOffsetXFormed;
@@ -6559,25 +6555,26 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
 
     for (pNode = list.GetHeadPtr(); pNode;)
     {
-        pVehicle = (CVehicle *)pNode->GetPtr();
+        pEntity = (CEntity *)pNode->GetPtr();
+        pVehicle = (CVehicle *)pEntity;
         pNode = pNode->GetNextPtr();
 
-        if (pVehicle->GetScanCode() != CWorld::GetCurrentScanCode())
+        if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
         {
-            pVehicle->SetScanCode(CWorld::GetCurrentScanCode());
+            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
             if (CMaths::Abs(GetPosition().x - pVehicle->GetPosition().x) < 10.0f &&
                 CMaths::Abs(GetPosition().y - pVehicle->GetPosition().y) < 10.0f)
             {
                 if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                 {
-                    pCar = pCar0 = pCar1 = pCar2 = pCar3 = (CAutomobile *)pVehicle;
-                    pBike = pBike0 = pBike1 = NULL;
+                    pCar = (CAutomobile *)pEntity;
+                    pBike = NULL;
                 }
                 else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                 {
-                    pBike = pBike0 = pBike1 = (CBike *)pVehicle;
-                    pCar = pCar0 = pCar1 = pCar2 = pCar3 = NULL;
+                    pBike = (CBike *)pEntity;
+                    pCar = NULL;
                 }
 
                 if (pVehicle->m_vecMoveSpeed.x * pVehicle->m_vecMoveSpeed.x +
@@ -6596,23 +6593,23 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                     {
                                     case 0:
                                         WheelOffset = CVector(
-                                            -CModelInfo::GetColModel(pCar0->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar0->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
+                                            -CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
                                         break;
                                     case 1:
                                         WheelOffset = CVector(
-                                            -CModelInfo::GetColModel(pCar1->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar1->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
+                                            -CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
                                         break;
                                     case 2:
                                         WheelOffset = CVector(
-                                            CModelInfo::GetColModel(pCar2->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar2->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().y, 0.0f);
                                         break;
                                     case 3:
                                         WheelOffset = CVector(
-                                            CModelInfo::GetColModel(pCar3->GetModelIndex()).GetBoundBoxMax().x,
-                                            CModelInfo::GetColModel(pCar3->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMax().x,
+                                            CModelInfo::GetColModel(pCar->GetModelIndex()).GetBoundBoxMin().y, 0.0f);
                                         break;
                                     }
 
@@ -6665,13 +6662,13 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
                                     case 0:
                                         WheelOffset = CVector(
                                             0.0f,
-                                            CModelInfo::GetColModel(pBike0->GetModelIndex()).GetBoundBoxMax().y * 0.8f,
+                                            CModelInfo::GetColModel(pBike->GetModelIndex()).GetBoundBoxMax().y * 0.8f,
                                             0.0f);
                                         break;
                                     case 1:
                                         WheelOffset = CVector(
                                             0.0f,
-                                            CModelInfo::GetColModel(pBike1->GetModelIndex()).GetBoundBoxMin().y * 0.8f,
+                                            CModelInfo::GetColModel(pBike->GetModelIndex()).GetBoundBoxMin().y * 0.8f,
                                             0.0f);
                                         break;
                                     }
