@@ -6,6 +6,9 @@
 #include "AEPedSpeechAudioEntity.h"
 #include "RadioStations.h"
 #include "RadioLookup.h"
+#include "AECutsceneTrackManager.h"
+#include "AudioTracks.h"
+#include "PC/GameAudioEvents.h"
 #include "../Core/Clock.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
@@ -27,6 +30,35 @@
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
 #include <string.h>
+
+// m_nSpecialDJBanterIndex for DJ_BANTER_TYPE_NEWS: which mission the DJ talks about (from the DWARF, defined in the
+// original's AERadioTrackManager.cpp)
+enum eSpecificDJBanterTriggers
+{
+    SPECIFIC_DJ_BANTER_PASSED_CASINO3,
+    SPECIFIC_DJ_BANTER_PASSED_CASINO6,
+    SPECIFIC_DJ_BANTER_PASSED_CASINO10,
+    SPECIFIC_DJ_BANTER_PASSED_CAT1,
+    SPECIFIC_DJ_BANTER_PASSED_DESERT1,
+    SPECIFIC_DJ_BANTER_PASSED_DESERT3,
+    SPECIFIC_DJ_BANTER_PASSED_DESERT5,
+    SPECIFIC_DJ_BANTER_PASSED_DESERT8,
+    SPECIFIC_DJ_BANTER_PASSED_DESERT10,
+    SPECIFIC_DJ_BANTER_PASSED_FARLIE3,
+    SPECIFIC_DJ_BANTER_PASSED_LAFIN2,
+    SPECIFIC_DJ_BANTER_PASSED_MANSION2,
+    SPECIFIC_DJ_BANTER_PASSED_RYDER2,
+    SPECIFIC_DJ_BANTER_PASSED_RIOT1,
+    SPECIFIC_DJ_BANTER_PASSED_SCRASH1,
+    SPECIFIC_DJ_BANTER_PASSED_STRAP4,
+    SPECIFIC_DJ_BANTER_PASSED_SWEET2,
+    SPECIFIC_DJ_BANTER_PASSED_TRUTH2,
+    SPECIFIC_DJ_BANTER_PASSED_VCRASH2,
+    SPECIFIC_DJ_BANTER_STARTED_BADLANDS,
+    SPECIFIC_DJ_BANTER_STARTED_CAT2,
+    SPECIFIC_DJ_BANTER_STARTED_CRASH1,
+    NUM_SPECIFIC_DJ_BANTER_TRIGGERS,
+};
 
 enum eTalkRadioShows
 {
@@ -230,7 +262,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
         if (m_bUseBassEnhance)
             AEAudioHardware.SetBassSetting(m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor);
         else
-            AEAudioHardware.SetBassSetting(0, m_ActiveSettings.BassFactor);
+            AEAudioHardware.SetBassSetting(BASS_NORMAL, m_ActiveSettings.BassFactor);
         AEAudioHardware.PlayTrack(m_ActiveSettings.TrackIDs[0], m_ActiveSettings.TrackIDs[1], m_ActiveSettings.PlayTime,
                                   m_ActiveSettings.TrackFlags, m_ActiveSettings.TrackTypes[0] == RADIO_TRACK_TYPE_USER,
                                   m_ActiveSettings.TrackTypes[1] == RADIO_TRACK_TYPE_USER);
@@ -239,7 +271,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
     case RADIO_WAITING_TO_PLAY:
         if (m_ActiveSettings.PlayTime == -2)
         {
-            AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
             StartTrackPlayback();
             m_nLastPlayStartTimeMs = CTimer::GetTimeInMilliseconds();
             m_StationTrackingList[m_ActiveSettings.StationID].GameTimeWhenStartedMs =
@@ -320,7 +352,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
         CheckForPause();
         UpdateRadioVolumes();
         CheckForTrackConcatenation();
-        AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         break;
     case RADIO_STOPPING:
         AEAudioHardware.StopTrack();
@@ -385,7 +417,7 @@ void CAERadioTrackManager::Reset()
     }
 
     m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(1, 13);
-    m_RequestedSettings.BassSetting = 0;
+    m_RequestedSettings.BassSetting = BASS_NORMAL;
     m_RequestedSettings.TrackFlags = 2;
     for (i = 0; i < 5; i++)
     {
@@ -504,7 +536,7 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float Bass
     {
         if (!(CTimer::m_UserPause || CTimer::m_CodePause) && AudioEngine.DoesAmbienceTrackOverrideRadio())
         {
-            AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
             return;
         }
         AudioEngine.StopAmbienceTrack(false);
@@ -565,7 +597,7 @@ void CAERadioTrackManager::StartRadio(tVehicleAudioSettings *pSettings)
                 Int32 nHours = CClock::GetGameClockHours() + nDays * 24 - m_nLastVehicleExitGameClockHours;
                 if (nHours <= 5)
                 {
-                    AudioEngine.ReportFrontendAudioEvent(34, 0.0f, 1.0f);
+                    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_START, 0.0f, 1.0f);
                     StartRadio(m_nLastVehicleStationID, pSettings->BassSetting, pSettings->BassFactor, false);
                     return;
                 }
@@ -701,7 +733,7 @@ void CAERadioTrackManager::StopRadio(tVehicleAudioSettings *pSettings, Bool8 bFo
         m_nScriptRetuneStationID = -1;
         m_bDisplayNewStationName = false;
         m_bRetuneStartedThisFrame = false;
-        AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
 
         if (m_ActiveSettings.StationID == -1)
             m_ActiveSettings.StationID = RS_OFF;
@@ -765,7 +797,7 @@ void CAERadioTrackManager::SetBassSetting(Int8 Setting, float BassFactor)
     if (m_bUseBassEnhance)
         AEAudioHardware.SetBassSetting(Setting, BassFactor);
     else
-        AEAudioHardware.SetBassSetting(0, BassFactor);
+        AEAudioHardware.SetBassSetting(BASS_NORMAL, BassFactor);
 }
 
 void CAERadioTrackManager::InitialiseRadioStationID(Int8 Station)
@@ -850,9 +882,9 @@ void CAERadioTrackManager::DisplayRadioStationName()
                 CFont::SetEdge(1);
                 CFont::SetDropColor(CRGBA(0, 0, 0, 255));
                 if (m_nRetunesPending || m_nPreviousRetunesPending)
-                    CFont::SetColor(HudColour.GetRGBA(9));
+                    CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_GREY));
                 else
-                    CFont::SetColor(HudColour.GetRGBA(7));
+                    CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
                 CFont::PrintString(
                     IsWideAspect() ? 100.0f : 0.0f,
                     CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 20.0f,
@@ -984,9 +1016,9 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NONE;
     }
 
-    if (CStats::GetStatValue(181) > m_nStatsCitiesPassed)
+    if (CStats::GetStatValue(CITIES_PASSED) > m_nStatsCitiesPassed)
     {
-        m_nStatsCitiesPassed = CStats::GetStatValue(181);
+        m_nStatsCitiesPassed = CStats::GetStatValue(CITIES_PASSED);
         if (m_nStatsCitiesPassed == 1 || m_nStatsCitiesPassed == 2)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
@@ -997,289 +1029,289 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         }
     }
 
-    if (CStats::GetStatValue(327) > m_nStatsPassedCasino3)
+    if (CStats::GetStatValue(PASSED_CASINO3) > m_nStatsPassedCasino3)
     {
-        m_nStatsPassedCasino3 = CStats::GetStatValue(327);
+        m_nStatsPassedCasino3 = CStats::GetStatValue(PASSED_CASINO3);
         if (m_nStatsPassedCasino3 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 0;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO3;
         }
     }
 
-    if (CStats::GetStatValue(328) > m_nStatsPassedCasino6)
+    if (CStats::GetStatValue(PASSED_CASINO6) > m_nStatsPassedCasino6)
     {
-        m_nStatsPassedCasino6 = CStats::GetStatValue(328);
+        m_nStatsPassedCasino6 = CStats::GetStatValue(PASSED_CASINO6);
         if (m_nStatsPassedCasino6 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 1;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO6;
         }
     }
 
-    if (CStats::GetStatValue(329) > m_nStatsPassedCasino10)
+    if (CStats::GetStatValue(PASSED_CASINO10) > m_nStatsPassedCasino10)
     {
-        m_nStatsPassedCasino10 = CStats::GetStatValue(329);
+        m_nStatsPassedCasino10 = CStats::GetStatValue(PASSED_CASINO10);
         if (m_nStatsPassedCasino10 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 2;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO10;
         }
     }
 
-    if (CStats::GetStatValue(318) > m_nStatsPassedCat1)
+    if (CStats::GetStatValue(PASSED_CAT1) > m_nStatsPassedCat1)
     {
-        m_nStatsPassedCat1 = CStats::GetStatValue(318);
+        m_nStatsPassedCat1 = CStats::GetStatValue(PASSED_CAT1);
         if (m_nStatsPassedCat1 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 3;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CAT1;
         }
     }
 
-    if (CStats::GetStatValue(320) > m_nStatsPassedDesert1)
+    if (CStats::GetStatValue(PASSED_DESERT1) > m_nStatsPassedDesert1)
     {
-        m_nStatsPassedDesert1 = CStats::GetStatValue(320);
+        m_nStatsPassedDesert1 = CStats::GetStatValue(PASSED_DESERT1);
         if (m_nStatsPassedDesert1 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 4;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT1;
         }
     }
 
-    if (CStats::GetStatValue(330) > m_nStatsPassedDesert3)
+    if (CStats::GetStatValue(PASSED_DESERT3) > m_nStatsPassedDesert3)
     {
-        m_nStatsPassedDesert3 = CStats::GetStatValue(330);
+        m_nStatsPassedDesert3 = CStats::GetStatValue(PASSED_DESERT3);
         if (m_nStatsPassedDesert3 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 5;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT3;
         }
     }
 
-    if (CStats::GetStatValue(331) > m_nStatsPassedDesert5)
+    if (CStats::GetStatValue(PASSED_DESERT5) > m_nStatsPassedDesert5)
     {
-        m_nStatsPassedDesert5 = CStats::GetStatValue(331);
+        m_nStatsPassedDesert5 = CStats::GetStatValue(PASSED_DESERT5);
         if (m_nStatsPassedDesert5 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 6;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT5;
         }
     }
 
-    if (CStats::GetStatValue(332) > m_nStatsPassedDesert8)
+    if (CStats::GetStatValue(PASSED_DESERT8) > m_nStatsPassedDesert8)
     {
-        m_nStatsPassedDesert8 = CStats::GetStatValue(332);
+        m_nStatsPassedDesert8 = CStats::GetStatValue(PASSED_DESERT8);
         if (m_nStatsPassedDesert8 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 7;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT8;
         }
     }
 
-    if (CStats::GetStatValue(333) > m_nStatsPassedDesert10)
+    if (CStats::GetStatValue(PASSED_DESERT10) > m_nStatsPassedDesert10)
     {
-        m_nStatsPassedDesert10 = CStats::GetStatValue(333);
+        m_nStatsPassedDesert10 = CStats::GetStatValue(PASSED_DESERT10);
         if (m_nStatsPassedDesert10 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 8;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT10;
         }
     }
 
-    if (CStats::GetStatValue(311) > m_nStatsPassedFarlie3)
+    if (CStats::GetStatValue(PASSED_FARLIE3) > m_nStatsPassedFarlie3)
     {
-        m_nStatsPassedFarlie3 = CStats::GetStatValue(311);
+        m_nStatsPassedFarlie3 = CStats::GetStatValue(PASSED_FARLIE3);
         if (m_nStatsPassedFarlie3 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 9;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_FARLIE3;
         }
     }
 
-    if (CStats::GetStatValue(323) > m_nStatsPassedLAFin2)
+    if (CStats::GetStatValue(PASSED_LAFIN2) > m_nStatsPassedLAFin2)
     {
-        m_nStatsPassedLAFin2 = CStats::GetStatValue(323);
+        m_nStatsPassedLAFin2 = CStats::GetStatValue(PASSED_LAFIN2);
         if (m_nStatsPassedLAFin2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 10;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_LAFIN2;
         }
     }
 
-    if (CStats::GetStatValue(308) > m_nStatsPassedMansion2)
+    if (CStats::GetStatValue(PASSED_MANSION2) > m_nStatsPassedMansion2)
     {
-        m_nStatsPassedMansion2 = CStats::GetStatValue(308);
+        m_nStatsPassedMansion2 = CStats::GetStatValue(PASSED_MANSION2);
         if (m_nStatsPassedMansion2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 11;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_MANSION2;
         }
     }
 
-    if (CStats::GetStatValue(310) > m_nStatsPassedRyder2)
+    if (CStats::GetStatValue(PASSED_RYDER2) > m_nStatsPassedRyder2)
     {
-        m_nStatsPassedRyder2 = CStats::GetStatValue(310);
+        m_nStatsPassedRyder2 = CStats::GetStatValue(PASSED_RYDER2);
         if (m_nStatsPassedRyder2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 12;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_RYDER2;
         }
     }
 
-    if (CStats::GetStatValue(335) > m_nStatsPassedRiot1)
+    if (CStats::GetStatValue(PASSED_RIOT1) > m_nStatsPassedRiot1)
     {
-        m_nStatsPassedRiot1 = CStats::GetStatValue(335);
+        m_nStatsPassedRiot1 = CStats::GetStatValue(PASSED_RIOT1);
         if (m_nStatsPassedRiot1 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 13;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_RIOT1;
         }
     }
 
-    if (CStats::GetStatValue(336) > m_nStatsPassedSCrash1)
+    if (CStats::GetStatValue(PASSED_SCRASH1) > m_nStatsPassedSCrash1)
     {
-        m_nStatsPassedSCrash1 = CStats::GetStatValue(336);
+        m_nStatsPassedSCrash1 = CStats::GetStatValue(PASSED_SCRASH1);
         if (m_nStatsPassedSCrash1 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 14;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_SCRASH1;
         }
     }
 
-    if (CStats::GetStatValue(337) > m_nStatsPassedStrap4)
+    if (CStats::GetStatValue(PASSED_STRAP4) > m_nStatsPassedStrap4)
     {
-        m_nStatsPassedStrap4 = CStats::GetStatValue(337);
+        m_nStatsPassedStrap4 = CStats::GetStatValue(PASSED_STRAP4);
         if (m_nStatsPassedStrap4 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 15;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_STRAP4;
         }
     }
 
-    if (CStats::GetStatValue(302) > m_nStatsPassedSweet2)
+    if (CStats::GetStatValue(PASSED_SWEET2) > m_nStatsPassedSweet2)
     {
-        m_nStatsPassedSweet2 = CStats::GetStatValue(302);
+        m_nStatsPassedSweet2 = CStats::GetStatValue(PASSED_SWEET2);
         if (m_nStatsPassedSweet2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 16;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_SWEET2;
         }
     }
 
-    if (CStats::GetStatValue(338) > m_nStatsPassedTruth2)
+    if (CStats::GetStatValue(PASSED_TRUTH2) > m_nStatsPassedTruth2)
     {
-        m_nStatsPassedTruth2 = CStats::GetStatValue(338);
+        m_nStatsPassedTruth2 = CStats::GetStatValue(PASSED_TRUTH2);
         if (m_nStatsPassedTruth2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 17;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_TRUTH2;
         }
     }
 
-    if (CStats::GetStatValue(339) > m_nStatsPassedVCrash2)
+    if (CStats::GetStatValue(PASSED_VCRASH2) > m_nStatsPassedVCrash2)
     {
-        m_nStatsPassedVCrash2 = CStats::GetStatValue(339);
+        m_nStatsPassedVCrash2 = CStats::GetStatValue(PASSED_VCRASH2);
         if (m_nStatsPassedVCrash2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 18;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_VCRASH2;
         }
     }
 
-    if (CStats::GetStatValue(340) > m_nStatsStartedBadlands)
+    if (CStats::GetStatValue(STARTED_BADLANDS) > m_nStatsStartedBadlands)
     {
-        m_nStatsStartedBadlands = CStats::GetStatValue(340);
+        m_nStatsStartedBadlands = CStats::GetStatValue(STARTED_BADLANDS);
         if (m_nStatsStartedBadlands == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 19;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_BADLANDS;
         }
     }
 
-    if (CStats::GetStatValue(341) > m_nStatsStartedCat2)
+    if (CStats::GetStatValue(STARTED_CAT2) > m_nStatsStartedCat2)
     {
-        m_nStatsStartedCat2 = CStats::GetStatValue(341);
+        m_nStatsStartedCat2 = CStats::GetStatValue(STARTED_CAT2);
         if (m_nStatsStartedCat2 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 20;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_CAT2;
         }
     }
 
-    if (CStats::GetStatValue(342) > m_nStatsStartedCrash1)
+    if (CStats::GetStatValue(STARTED_CRASH1) > m_nStatsStartedCrash1)
     {
-        m_nStatsStartedCrash1 = CStats::GetStatValue(342);
+        m_nStatsStartedCrash1 = CStats::GetStatValue(STARTED_CRASH1);
         if (m_nStatsStartedCrash1 == 1)
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
             m_nStatsLastHitTimeOutHours = 168;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
-            m_nSpecialDJBanterIndex = 21;
+            m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_CRASH1;
         }
     }
 }
@@ -1297,7 +1329,7 @@ void CAERadioTrackManager::CheckForStationRetune()
     if ((m_nRadioStatus == RADIO_STARTING || m_nRadioStatus == RADIO_WAITING_TO_PLAY ||
          m_nRadioStatus == RADIO_PLAYING || m_bStationChangePending || m_nRetunesPending || m_nPreviousRetunesPending ||
          m_ActiveSettings.StationID == RS_OFF) &&
-        !AudioEngine.GetCutsceneTrackStatus() && IsVehicleRadioActive())
+        AudioEngine.GetCutsceneTrackStatus() == CUTSCENE_TRACK_STOPPED && IsVehicleRadioActive())
     {
         if (CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio()->RadioType != 0)
             return;
@@ -1351,7 +1383,7 @@ void CAERadioTrackManager::CheckForStationRetune()
         {
             StopRadio(NULL, false);
             AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
-            AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
             StartRadio(NewStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
             m_nRetunesPending = 0;
             m_nPreviousRetunesPending = 0;
@@ -1365,7 +1397,7 @@ void CAERadioTrackManager::CheckForStationRetune()
             }
             else
                 StopRadio(NULL, false);
-            AudioEngine.ReportFrontendAudioEvent(34, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_START, 0.0f, 1.0f);
             CurrentTimeMs = CTimer::GetTimeInMilliseconds();
             if (TheCamera.GetAverageCameraSpeed() > 0.9f)
                 PlayStartDelayTimeMs = 4000;
@@ -1390,7 +1422,7 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
     if (m_nRetuneStationID == RS_OFF)
     {
         AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
-        AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         StartRadio(RS_OFF, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
         m_nRetuneStationID = -1;
     }
@@ -1403,7 +1435,7 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
         }
         else
             AudioEngine.StopRadio(NULL, true);
-        AudioEngine.ReportFrontendAudioEvent(34, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_START, 0.0f, 1.0f);
         if (CTimer::GetCurrentTimeInPauseMode() > m_nRetuneTimeMs + 700)
         {
             StartRadio(m_nRetuneStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
@@ -1842,166 +1874,167 @@ Int8 CAERadioTrackManager::ChooseTalkRadioShow()
     for (i = 0; i < NUM_TALK_SHOWS; i++)
         ShowHotList[i] = -1;
 
-    if (CStats::GetStatValue(310) && !CStats::GetStatValue(311))
+    if (CStats::GetStatValue(PASSED_RYDER2) && !CStats::GetStatValue(PASSED_FARLIE3))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_SHOW1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(312))
+    else if (CStats::GetStatValue(PASSED_HEIST1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_SHOW2;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(313))
+    if (!CStats::GetStatValue(PASSED_SYNDICATE2))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_PROMO1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(313) && !CStats::GetStatValue(312))
+    else if (CStats::GetStatValue(PASSED_SYNDICATE2) && !CStats::GetStatValue(PASSED_HEIST1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_PROMO2;
         ShowIndex++;
     }
 
-    if (CStats::GetStatValue(315) && !CStats::GetStatValue(316))
+    if (CStats::GetStatValue(PASSED_CAT2) && !CStats::GetStatValue(PASSED_SYNDICATE1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_LAZ_PROMO;
         ShowIndex++;
     }
 
-    if (CStats::GetStatValue(302) && !CStats::GetStatValue(314))
+    if (CStats::GetStatValue(PASSED_SWEET2) && !CStats::GetStatValue(PASSED_LAFIN1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(316) && !CStats::GetStatValue(317))
+    else if (CStats::GetStatValue(PASSED_SYNDICATE1) && !CStats::GetStatValue(PASSED_CASINO4))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_2;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(317))
+    else if (CStats::GetStatValue(PASSED_CASINO4))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_3;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(318))
+    if (!CStats::GetStatValue(PASSED_CAT1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_I_SAY_U_SAY1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(318))
+    else if (CStats::GetStatValue(PASSED_CAT1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_I_SAY_U_SAY2;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(319))
+    if (!CStats::GetStatValue(PASSED_BCRASH1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(319) && !CStats::GetStatValue(304) && !CStats::GetStatValue(320))
+    else if (CStats::GetStatValue(PASSED_BCRASH1) && !CStats::GetStatValue(PASSED_ZERO1) &&
+             !CStats::GetStatValue(PASSED_DESERT1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS2;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(320))
+    else if (CStats::GetStatValue(PASSED_DESERT1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS3;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(321))
+    if (!CStats::GetStatValue(PASSED_GARAGE1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_TIGHT_END1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(321))
+    else if (CStats::GetStatValue(PASSED_GARAGE1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_TIGHT_END2;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(322))
+    if (!CStats::GetStatValue(PASSED_BCESAR4))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_TRAVELLER1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(322))
+    else if (CStats::GetStatValue(PASSED_BCESAR4))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_TRAVELLER2;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(323))
+    if (!CStats::GetStatValue(PASSED_LAFIN2))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_AREA53_1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(324) && !CStats::GetStatValue(325))
+    else if (CStats::GetStatValue(PASSED_GARAGE2) && !CStats::GetStatValue(PASSED_DESERT4))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_AREA53_2;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(326))
+    else if (CStats::GetStatValue(PASSED_DESERT12))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_AREA53_3;
         ShowIndex++;
     }
 
-    if (!CStats::GetStatValue(302))
+    if (!CStats::GetStatValue(PASSED_SWEET2))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_1;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(302) && !CStats::GetStatValue(303))
+    else if (CStats::GetStatValue(PASSED_SWEET2) && !CStats::GetStatValue(PASSED_STRAP3))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_2;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(303) && !CStats::GetStatValue(323))
+    else if (CStats::GetStatValue(PASSED_STRAP3) && !CStats::GetStatValue(PASSED_LAFIN2))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_3;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(323) && !CStats::GetStatValue(304))
+    else if (CStats::GetStatValue(PASSED_LAFIN2) && !CStats::GetStatValue(PASSED_ZERO1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_4;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(304) && !CStats::GetStatValue(305))
+    else if (CStats::GetStatValue(PASSED_ZERO1) && !CStats::GetStatValue(PASSED_SYNDICATE_AND_WOOZIE))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_5;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(305) && !CStats::GetStatValue(306))
+    else if (CStats::GetStatValue(PASSED_SYNDICATE_AND_WOOZIE) && !CStats::GetStatValue(PASSED_CASINO7))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_6;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(306) && !CStats::GetStatValue(307))
+    else if (CStats::GetStatValue(PASSED_CASINO7) && !CStats::GetStatValue(PASSED_HEIST8))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_7;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(307) && !CStats::GetStatValue(308))
+    else if (CStats::GetStatValue(PASSED_HEIST8) && !CStats::GetStatValue(PASSED_MANSION2))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_8;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(308) && !CStats::GetStatValue(309))
+    else if (CStats::GetStatValue(PASSED_MANSION2) && !CStats::GetStatValue(STARTED_RIOT1))
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_9;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(309) && CStats::GetStatValue(181) != 4.0f)
+    else if (CStats::GetStatValue(STARTED_RIOT1) && CStats::GetStatValue(CITIES_PASSED) != 4.0f)
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_10;
         ShowIndex++;
     }
-    else if (CStats::GetStatValue(181) == 4.0f)
+    else if (CStats::GetStatValue(CITIES_PASSED) == 4.0f)
     {
         ShowHotList[ShowIndex] = TALK_SHOW_NEWS_11;
         ShowIndex++;
@@ -2036,7 +2069,7 @@ Int32 CAERadioTrackManager::ChooseIdentIndex(Int8 Station)
     Int32 IdentIndex = -1, i;
     int DuplicateCheckCount = 0;
 
-    if (gRadioIdents[Station][0] == 1922)
+    if (gRadioIdents[Station][0] == NUM_AUDIO_TRACKS)
         return -1;
 
     do
@@ -2044,7 +2077,8 @@ Int32 CAERadioTrackManager::ChooseIdentIndex(Int8 Station)
         do
         {
             IdentIndex = CAEAudioUtility::GetRandomNumberInRange(gRadioIdents[Station][0], gRadioIdents[Station][1]);
-        } while (Station == RS_MODERN_HIP_HOP && IdentIndex == 1100 && CStats::GetStatValue(338) == 0.0f);
+        } while (Station == RS_MODERN_HIP_HOP && IdentIndex == AUDIO_TRACK_MH_ID_MH_001 &&
+                 CStats::GetStatValue(PASSED_TRUTH2) == 0.0f);
 
         bDuplicateTrack = FALSE;
         if (DuplicateCheckCount++ < gRadioIdents[Station][1] - gRadioIdents[Station][0] &&
@@ -2127,7 +2161,7 @@ Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station)
         break;
     }
 
-    if (Index == 1922)
+    if (Index == NUM_AUDIO_TRACKS)
         Index = -1;
 
     Bool8 bInHistory = false;
@@ -2157,7 +2191,8 @@ Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station)
 
     UInt8 nHours = CClock::GetGameClockHours();
 
-    if (CWeather::ForecastWeather(16, 3) || CWeather::ForecastWeather(8, 3) == true)
+    if (CWeather::ForecastWeather(WEATHER_RAINY_COUNTRYSIDE, 3) ||
+        CWeather::ForecastWeather(WEATHER_RAINY_SF, 3) == true)
     {
         if (CAEAudioUtility::ResolveProbability(0.5f))
         {
@@ -2306,7 +2341,7 @@ void CAERadioTrackManager::CheckForPause()
     else
     {
         StopRadio(NULL, false);
-        AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         m_bPausedLastFrame = false;
         return;
     }
