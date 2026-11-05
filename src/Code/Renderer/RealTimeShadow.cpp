@@ -488,6 +488,8 @@ RwTexture *CShadowCamera::GetRwRenderTexture()
     return m_pShadowTexture;
 }
 
+const float TEXELOFFSET = 0.0f;
+
 RwRaster *CShadowCamera::RasterResample(RwRaster *pSourceRaster)
 {
     if (m_pShadowCamera == NULL)
@@ -496,7 +498,7 @@ RwRaster *CShadowCamera::RasterResample(RwRaster *pSourceRaster)
     RwRaster *destRaster = GetRwRenderRaster();
 
     float size = (float)RwRasterGetWidth(destRaster);
-    float uvOffset = 0.0f / size;
+    float uvOffset = TEXELOFFSET / size;
     float recipCamZ = 1.0f / RwCameraGetNearClipPlane(m_pShadowCamera);
 
     if (RwCameraBeginUpdate(m_pShadowCamera))
@@ -662,6 +664,8 @@ bool CRealTimeShadow::Create(int type, bool bResampleRaster, int NumBlurPass, bo
     RwFrame *frame = RwFrameCreate();
     RpLightSetFrame(m_pDirectionalLight, frame);
 
+    // the shadow camera's raster is 1 << size pixels square: 512 for a big shadow (type 0), 256 for a small one, 16
+    // for a tiny one
     int size;
     if (type == 0)
         size = 9;
@@ -929,6 +933,7 @@ void CRealTimeShadowManager::Init()
     {
         m_pRealTimeShadows[i] = new CRealTimeShadow;
 
+        // four big shadows, eight small ones, the rest tiny
         int type;
         if (i < 4)
             type = 0;
@@ -992,6 +997,7 @@ void CRealTimeShadowManager::Update()
 
     CShadowCamera *cameraObjs[40];
 
+    // the shadows' cameras by raster size: the big ones first (0-3), then the small (4-11) and the tiny (12-39)
     int numBig = 0;
 
     int numSmall = 4;
@@ -1010,6 +1016,7 @@ void CRealTimeShadowManager::Update()
         }
     }
 
+    // nearest first (the first shadow stays where it is), then the four nearest vehicles get the big cameras
     qsort(&m_pRealTimeShadows[1], 39, sizeof(CRealTimeShadow *), CamDistComp);
 
     numBig = 0;
@@ -1023,6 +1030,7 @@ void CRealTimeShadowManager::Update()
             m_pRealTimeShadows[i]->m_ShadowCamera = NULL;
     }
 
+    // the others take the cameras left, in order: big ones the vehicles didn't use, then small, then tiny
     for (int32 i = 0; i < 40; i++)
     {
         if (m_pRealTimeShadows[i]->m_ShadowCamera == NULL)
@@ -1035,6 +1043,8 @@ void CRealTimeShadowManager::Update()
     {
         if (m_pRealTimeShadows[i]->m_pPhysical)
         {
+            // a shadow used this frame among the twelve nearest fades in, any other fades out (and is returned once
+            // gone)
             if (m_pRealTimeShadows[i]->m_usedThisFrame && i < 12)
                 m_pRealTimeShadows[i]->m_fadeVal =
                     m_pRealTimeShadows[i]->m_fadeVal < 90 ? m_pRealTimeShadows[i]->m_fadeVal + 10 : 100;

@@ -643,12 +643,13 @@ void CPostEffects::Render()
             if (pVehicle)
             {
                 Int32 vehicleType = pVehicle->GetVehicleType();
-                if (vehicleType >= 3 && vehicleType <= 6)
+                // no speed blur in helis, planes, boats and trains; a car with nitro shows it while the nitro burns (m_fTyreTemp below zero)
+                if (vehicleType >= VEHICLE_TYPE_HELI && vehicleType <= VEHICLE_TYPE_TRAIN)
                     bUseSpeedFX = false;
-                else if (vehicleType == 0)
+                else if (vehicleType == VEHICLE_TYPE_CAR)
                 {
                     CAutomobile *pCar = (CAutomobile *)pVehicle;
-                    if ((pVehicle->hFlagsLocal & 0x80000) && pCar->m_fTyreTemp < 0.0f)
+                    if ((pVehicle->hFlagsLocal & HF_NOS_INSTALLED) && pCar->m_fTyreTemp < 0.0f)
                     {
                         float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed, pCar->GetMatrix().GetForward());
                         if (fFwdSpeed > 0.2f)
@@ -1756,7 +1757,7 @@ static float gfFogAngle;
 
 void CPostEffects::Fog()
 {
-    RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[0]);
+    RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[V_CLOUD_TEXTURE_1]);
 
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
@@ -1820,9 +1821,9 @@ void CPostEffects::SpeedFX(float speed)
     bool bRightView = false;
     Int32 stripWidth;
     Int32 numStrips = 1;
-    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 1)
+    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == LOOKING_LEFT)
         bLeftView = true;
-    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 2)
+    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == LOOKING_RIGHT)
         bRightView = true;
     RwRaster *pDrawBuffer;
     Int32 fxLoop, shift, speedFXShake;

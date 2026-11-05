@@ -147,6 +147,8 @@ void CFallingGlassPane::Update()
 
 void CGlass::Render()
 {
+    // the temporary buffers in three parts: the highlights from vertex 0 (index 0), the shattered panes from vertex
+    // 1024 (index 2048) and the reflections from vertex 1536 (index 3072)
     TempBufferVerticesStoredHiLight = 0;
     TempBufferIndicesStoredHiLight = 0;
     TempBufferVerticesStoredShattered = 1024;
@@ -820,7 +822,8 @@ void CGlass::BreakGlassPhysically(CVector Coors, float Radius)
 
     Sphere.m_fRadius = Radius;
     Sphere.m_data.m_nPieceType = 0;
-    Sphere.m_data.m_nSurfaceType = SURFACE_TYPE_DEFAULT;
+    // SURFACE_TYPE_DEFAULT, as a number: the original's DWARF for glass.cpp has no surface type enum
+    Sphere.m_data.m_nSurfaceType = 0;
 
     while (i--)
     {
