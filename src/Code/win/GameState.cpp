@@ -302,10 +302,14 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
         saveSlot = 9;
     }
 
-    // FAKEMATCH: the logic is the select the code has (state != eExitSave && saveSlot == 8 ? 8 : 9), but the original's
-    // columns (the test at 11, the operator at 24, line 531 of a 2-line statement) say no `!(`. `== eExitSave ||` gives
-    // other code
-    if (!(state != eExitSave && saveSlot == 8))
+    // The original's columns (the `!=` at 11, the `&&` at 24 of `\tif(state != ...`, line 531) and its two lines (533
+    // starts the next test) fit an if/else with both branches on line 532, which leaves no row of its own: the same
+    // rows as the original on both builds
+    if (state != eExitSave && saveSlot == 8)
+    {
+        saveSlot = 8;
+    }
+    else
     {
         saveSlot = 9;
     }
