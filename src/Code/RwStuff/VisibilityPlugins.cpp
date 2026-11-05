@@ -204,9 +204,10 @@ void CVisibilityPlugins::RenderWeaponPedsForPC()
         {
             pPed->SetupLighting();
 
-            int32 boneId = 24;
+            // the weapon is held in the right hand; a parachute is worn on the back
+            int32 boneId = BONETAG_R_HAND;
             if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
-                boneId = 3;
+                boneId = BONETAG_SPINE1;
 
             RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
             RwMatrix *pBoneMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneId)];
@@ -230,7 +231,8 @@ void CVisibilityPlugins::RenderWeaponPedsForPC()
             if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill())
                     ->IsWeaponFlagSet(WEAPONINFO_TWIN_PISTOL))
             {
-                *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, 34)];
+                // the second pistol, in the left hand
+                *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_L_HAND)];
 
                 static RwV3d axis = {1.0f, 0.0f, 0.0f};
                 RwMatrixRotate(pMatrix, &axis, 180.0f, rwCOMBINEPRECONCAT);
@@ -1100,7 +1102,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
     }
     else
     {
-        if (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer())
+        if (CGame::currArea == AREA_MAIN_MAP && !pModelInfo->GetDontWriteZBuffer())
             RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)100);
         else
             RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);

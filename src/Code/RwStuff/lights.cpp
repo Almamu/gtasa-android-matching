@@ -236,6 +236,7 @@ void SetAmbientAndDirectionalColours(float Mult)
     RpLightSetColor(pDirect, &DirectionalLightColour);
 }
 
+// flashes: bright for 256 ms, normal for the next 256
 void SetFlashyColours(float Mult)
 {
     if (CTimer::GetTimeInMilliseconds() & 256)
