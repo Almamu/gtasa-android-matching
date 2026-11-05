@@ -1601,7 +1601,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                                 pVehicle = VehPool.GetSlot(i);
                                 if (pVehicle)
                                 {
-                                    if (pVehicle->AutoPilot.Mission == 59)
+                                    if (pVehicle->AutoPilot.Mission == MISSION_PLANE_ATTACK_PLAYER_POLICE)
                                         NumPolicePlanes++;
                                 }
                             }
@@ -1872,7 +1872,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (GetStatus() != STATUS_PLAYER)
     {
-        if (AutoPilot.Mission != 57 && GetModelIndex() != 464)
+        if (AutoPilot.Mission != MISSION_PLANE_CRASH_AND_BURN && GetModelIndex() != 464)
         {
             AutoPilot.Mission = MISSION_PLANE_CRASH_AND_BURN;
             m_nHealth = 0.0f;
@@ -1915,16 +1915,16 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (GetModelIndex() != 464)
     {
-        SetBumperDamage((ePanels)5, false);
-        SetBumperDamage((ePanels)6, false);
+        SetBumperDamage(FRONT_BUMPER, false);
+        SetBumperDamage(REAR_BUMPER, false);
 
-        SetDoorDamage((eDoors)0, false);
-        SetDoorDamage((eDoors)1, false);
+        SetDoorDamage(BONNET, false);
+        SetDoorDamage(BOOT, false);
 
-        SetDoorDamage((eDoors)2, false);
-        SetDoorDamage((eDoors)3, false);
-        SetDoorDamage((eDoors)4, false);
-        SetDoorDamage((eDoors)5, false);
+        SetDoorDamage(FRONT_LEFT_DOOR, false);
+        SetDoorDamage(FRONT_RIGHT_DOOR, false);
+        SetDoorDamage(REAR_LEFT_DOOR, false);
+        SetDoorDamage(REAR_RIGHT_DOOR, false);
 
         SpawnFlyingComponent(5, 1);
 
@@ -1974,7 +1974,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     CDarkel::RegisterCarBlownUpByPlayer(this, 0);
 
     if (GetModelIndex() == 464)
-        CExplosion::AddExplosion(this, pCulprit, (eExplosionType)12, GetPosition(), 0, true, -1.0f, false);
+        CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_TINY, GetPosition(), 0, true, -1.0f, false);
     else
-        CExplosion::AddExplosion(this, pCulprit, (eExplosionType)7, GetPosition(), 0, true, -1.0f, false);
+        CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_HELI, GetPosition(), 0, true, -1.0f, false);
 }

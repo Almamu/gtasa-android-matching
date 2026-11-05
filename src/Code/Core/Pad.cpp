@@ -2583,7 +2583,8 @@ float CPad::AimWeaponLeftRight(CPed *pPed, bool *pbTouchInputX)
         CHID::IsPressed(HID_MAPPING_ATTACK, NULL) == true)
         vecTouch.x += GetFreeAimAssistance(pPed).x;
 
-    if ((TheCamera.Cams[TheCamera.ActiveCam].Mode == 65 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 55) &&
+    if ((TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON_ATTACHED ||
+         TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON_FROMCAR) &&
         CHID::IsPressed(HID_MAPPING_PED_MOVE_X, NULL) == true)
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1);
 
@@ -2680,7 +2681,8 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed, bool *pbTouchInputY)
         vecTouch.y += MobileSettings::Get(MS_InvertLook) ? -vecAssist.y : vecAssist.y;
     }
 
-    if ((TheCamera.Cams[TheCamera.ActiveCam].Mode == 65 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 55) &&
+    if ((TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON_ATTACHED ||
+         TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON_FROMCAR) &&
         CHID::IsPressed(HID_MAPPING_PED_MOVE_Y, NULL) == true)
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1);
 
