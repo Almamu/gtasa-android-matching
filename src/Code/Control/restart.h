@@ -6,12 +6,17 @@
 class CRestart
 {
 public:
-    static CVector HospitalRestartPoints[10];
-    static float HospitalRestartHeadings[10];
-    static Int32 HospitalRestartWhenToUse[10];
-    static CVector PoliceRestartPoints[10];
-    static float PoliceRestartHeadings[10];
-    static Int32 PoliceRestartWhenToUse[10];
+    // Name ours, not the original's (unconfirmed): capacity of each hospital/police restart table.
+    enum
+    {
+        MAX_RESTART_POINTS = 10
+    };
+    static CVector HospitalRestartPoints[MAX_RESTART_POINTS];
+    static float HospitalRestartHeadings[MAX_RESTART_POINTS];
+    static Int32 HospitalRestartWhenToUse[MAX_RESTART_POINTS];
+    static CVector PoliceRestartPoints[MAX_RESTART_POINTS];
+    static float PoliceRestartHeadings[MAX_RESTART_POINTS];
+    static Int32 PoliceRestartWhenToUse[MAX_RESTART_POINTS];
     static UInt16 NumberOfHospitalRestarts;
     static UInt16 NumberOfPoliceRestarts;
     static Bool8 bOverrideRestart;
