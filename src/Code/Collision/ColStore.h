@@ -25,6 +25,11 @@ typedef struct
 
 class CColStore
 {
+    enum
+    {
+        NUM_COL_SLOTS = 255,  // the collision file pool's size; name ours, not the original's (unconfirmed)
+    };
+
     static CPool<ColDef, ColDef> *ms_pColPool;
     static CQuadTreeNode *ms_pQuadTree;
     static bool m_onlyBB;

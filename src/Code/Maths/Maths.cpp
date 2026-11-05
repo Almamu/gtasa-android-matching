@@ -1,9 +1,9 @@
 #include "Maths.h"
 
-float CMaths::ms_SinTable[256];
+float CMaths::ms_SinTable[SIN_TABLE_SIZE];
 
 void CMaths::InitMathsTables()
 {
-    for (int32 i = 0; i < 256; i++)
-        ms_SinTable[i] = Sin(i * (TWOPI / 256.0f));
+    for (int32 i = 0; i < SIN_TABLE_SIZE; i++)
+        ms_SinTable[i] = Sin(i * (TWOPI / SIN_TABLE_SIZE));
 }

@@ -2,7 +2,7 @@
 #include "ColModel.h"
 
 CColModel CTempColModels::ms_colModelBBox;
-CColModel CTempColModels::ms_colModelCutObj[20];
+CColModel CTempColModels::ms_colModelCutObj[NUM_CUTOBJ_COLMODELS];
 CColModel CTempColModels::ms_colModelPed1;
 CColModel CTempColModels::ms_colModelPed2;
 CColModel CTempColModels::ms_colModelDoor1;
@@ -30,6 +30,6 @@ void CTempColModels::Shutdown()
     ms_colModelBodyPart2.RemoveCollisionVolumes();
     ms_colModelWeapon.RemoveCollisionVolumes();
 
-    for (UInt32 i = 0; i < 20; i++)
+    for (UInt32 i = 0; i < NUM_CUTOBJ_COLMODELS; i++)
         ms_colModelCutObj[i].RemoveCollisionVolumes();
 }
