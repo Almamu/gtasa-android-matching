@@ -418,7 +418,8 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
     // return before SimplifyCFG sinks the two skill scalings into one
     if (pVehicle->pDriver && pVehicle->pDriver->GetPedState() == PED_DRIVING && fFallImpulse > 10.0f &&
         (!pVehicle->pDriver->GetPedIntelligence()->GetTaskActive() ||
-         pVehicle->pDriver->GetPedIntelligence()->GetTaskActive()->GetTaskType() != 1022 ||
+         pVehicle->pDriver->GetPedIntelligence()->GetTaskActive()->GetTaskType() !=
+             CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY ||
          pVehicle->pDriver->GetPedType() == PEDTYPE_COP))
     {
         float fScaledFront = 0.6f;

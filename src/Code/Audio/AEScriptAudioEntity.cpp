@@ -599,11 +599,11 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1157:
         if (pPhysical)
-            AudioEngine.ReportWeaponEvent(145, (eWeaponType)31, pPhysical);
+            AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_M4, pPhysical);
         break;
     case 1132:
         if (pPhysical)
-            AudioEngine.ReportWeaponEvent(145, (eWeaponType)43, pPhysical);
+            AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_CAMERA, pPhysical);
         else
             PlayResidentSoundEvent(5, 143, 45, 1132, vPosition, NULL, 0.0f, 1.0f, 0, 1.0f);
         break;

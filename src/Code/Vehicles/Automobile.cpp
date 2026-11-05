@@ -5591,10 +5591,12 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
     float fSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
     bool bForceBrake = false;
 
-    if (pDriver && !pDriver->GetPedIntelligence()->FindTaskActiveByType(814) &&
-        (pDriver->GetPedState() == 63 || pDriver->GetPedIntelligence()->FindTaskActiveByType(823) ||
-         pDriver->GetPedIntelligence()->FindTaskActiveByType(825) ||
-         pDriver->GetPedIntelligence()->FindTaskActiveByType(809) || CPad::GetPad(CtrlNum)->GetExitVehicle()))
+    if (pDriver && !pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_CAR_JUMP_OUT) &&
+        (pDriver->GetPedState() == PED_ARRESTED ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_CAR_SLOW_BE_DRAGGED_OUT) ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_CAR_QUICK_BE_DRAGGED_OUT) ||
+         pDriver->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_CAR_WAIT_TO_SLOW_DOWN) ||
+         CPad::GetPad(CtrlNum)->GetExitVehicle()))
     {
         SetIsHandbrakeOn(true);
         bForceBrake = true;
@@ -5614,7 +5616,8 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
     Forwardness = (CPad::GetPad(CtrlNum)->GetAccelerate() - CPad::GetPad(CtrlNum)->GetBrake()) / 255.0f;
 
     if (Forwardness == 0.0f && pDriver && pDriver->GetPedIntelligence()->GetTaskActiveSimplest() &&
-        pDriver->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == 1022 && TheCamera.Cams[0].Mode == 55)
+        pDriver->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY &&
+        TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_FROMCAR)
     {
         Forwardness =
             (CPad::GetPad(CtrlNum)->NewState.RightShoulder2 - CPad::GetPad(CtrlNum)->NewState.LeftShoulder2) / 255.0f;
