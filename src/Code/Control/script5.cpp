@@ -45,6 +45,8 @@ extern "C"
     UInt16 DbgLineColour = 0xFFFF;
 }
 
+// AndOrState: 0 for a single condition; 1-8 while an AND of conditions runs (counting down the ones left),
+// 21-28 while an OR does (the last one, 21, ends it)
 void CRunningScript::UpdateCompareFlag(Bool8 LatestResult)
 {
     Bool8 UseResult = FALSE;
@@ -91,12 +93,12 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 254:
-    case 255:
-    case 256:
-    case 257:
-    case 258:
-    case 259:
+    case 254:  // COMMAND_LOCATE_CHAR_ANY_MEANS_3D
+    case 255:  // COMMAND_LOCATE_CHAR_ON_FOOT_3D
+    case 256:  // COMMAND_LOCATE_CHAR_IN_CAR_3D
+    case 257:  // COMMAND_LOCATE_STOPPED_CHAR_ANY_MEANS_3D
+    case 258:  // COMMAND_LOCATE_STOPPED_CHAR_ON_FOOT_3D
+    case 259:  // COMMAND_LOCATE_STOPPED_CHAR_IN_CAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -118,12 +120,12 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 239:
-    case 240:
-    case 241:
-    case 257:
-    case 258:
-    case 259:
+    case 239:  // COMMAND_LOCATE_STOPPED_CHAR_ANY_MEANS_2D
+    case 240:  // COMMAND_LOCATE_STOPPED_CHAR_ON_FOOT_2D
+    case 241:  // COMMAND_LOCATE_STOPPED_CHAR_IN_CAR_2D
+    case 257:  // COMMAND_LOCATE_STOPPED_CHAR_ANY_MEANS_3D
+    case 258:  // COMMAND_LOCATE_STOPPED_CHAR_ON_FOOT_3D
+    case 259:  // COMMAND_LOCATE_STOPPED_CHAR_IN_CAR_3D
         if (CTheScripts::IsPedStopped(pPed) == FALSE)
             SkipRestOfCheck = TRUE;
         break;
@@ -180,23 +182,23 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 236:
-        case 239:
-        case 254:
-        case 257:
+        case 236:  // COMMAND_LOCATE_CHAR_ANY_MEANS_2D
+        case 239:  // COMMAND_LOCATE_STOPPED_CHAR_ANY_MEANS_2D
+        case 254:  // COMMAND_LOCATE_CHAR_ANY_MEANS_3D
+        case 257:  // COMMAND_LOCATE_STOPPED_CHAR_ANY_MEANS_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 237:
-        case 240:
-        case 255:
-        case 258:
+        case 237:  // COMMAND_LOCATE_CHAR_ON_FOOT_2D
+        case 240:  // COMMAND_LOCATE_STOPPED_CHAR_ON_FOOT_2D
+        case 255:  // COMMAND_LOCATE_CHAR_ON_FOOT_3D
+        case 258:  // COMMAND_LOCATE_STOPPED_CHAR_ON_FOOT_3D
             if (!pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 238:
-        case 241:
-        case 256:
-        case 259:
+        case 238:  // COMMAND_LOCATE_CHAR_IN_CAR_2D
+        case 241:  // COMMAND_LOCATE_STOPPED_CHAR_IN_CAR_2D
+        case 256:  // COMMAND_LOCATE_CHAR_IN_CAR_3D
+        case 259:  // COMMAND_LOCATE_STOPPED_CHAR_IN_CAR_3D
             if (pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -205,6 +207,7 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
 
     UpdateCompareFlag(LatestCmpFlagResult);
 
+    // the script and its program counter give each highlighted area a unique id
     if (HighlightArea)
     {
         if (Do3dCheck)
@@ -242,9 +245,9 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 260:
-    case 261:
-    case 262:
+    case 260:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CHAR_3D
+    case 261:  // COMMAND_LOCATE_CHAR_ON_FOOT_CHAR_3D
+    case 262:  // COMMAND_LOCATE_CHAR_IN_CAR_CHAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -309,17 +312,17 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 242:
-        case 260:
+        case 242:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CHAR_2D
+        case 260:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CHAR_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 243:
-        case 261:
+        case 243:  // COMMAND_LOCATE_CHAR_ON_FOOT_CHAR_2D
+        case 261:  // COMMAND_LOCATE_CHAR_ON_FOOT_CHAR_3D
             if (!pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 244:
-        case 262:
+        case 244:  // COMMAND_LOCATE_CHAR_IN_CAR_CHAR_2D
+        case 262:  // COMMAND_LOCATE_CHAR_IN_CAR_CHAR_3D
             if (pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -366,9 +369,9 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 517:
-    case 518:
-    case 519:
+    case 517:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CAR_3D
+    case 518:  // COMMAND_LOCATE_CHAR_ON_FOOT_CAR_3D
+    case 519:  // COMMAND_LOCATE_CHAR_IN_CAR_CAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -431,17 +434,17 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 514:
-        case 517:
+        case 514:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CAR_2D
+        case 517:  // COMMAND_LOCATE_CHAR_ANY_MEANS_CAR_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 515:
-        case 518:
+        case 515:  // COMMAND_LOCATE_CHAR_ON_FOOT_CAR_2D
+        case 518:  // COMMAND_LOCATE_CHAR_ON_FOOT_CAR_3D
             if (!pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 516:
-        case 519:
+        case 516:  // COMMAND_LOCATE_CHAR_IN_CAR_CAR_2D
+        case 519:  // COMMAND_LOCATE_CHAR_IN_CAR_CAR_3D
             if (pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -490,9 +493,9 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1140:
-    case 1141:
-    case 1142:
+    case 1140:  // COMMAND_LOCATE_CHAR_ANY_MEANS_OBJECT_3D
+    case 1141:  // COMMAND_LOCATE_CHAR_ON_FOOT_OBJECT_3D
+    case 1142:  // COMMAND_LOCATE_CHAR_IN_CAR_OBJECT_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -555,17 +558,17 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 1137:
-        case 1140:
+        case 1137:  // COMMAND_LOCATE_CHAR_ANY_MEANS_OBJECT_2D
+        case 1140:  // COMMAND_LOCATE_CHAR_ANY_MEANS_OBJECT_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 1138:
-        case 1141:
+        case 1138:  // COMMAND_LOCATE_CHAR_ON_FOOT_OBJECT_2D
+        case 1141:  // COMMAND_LOCATE_CHAR_ON_FOOT_OBJECT_3D
             if (!pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 1139:
-        case 1142:
+        case 1139:  // COMMAND_LOCATE_CHAR_IN_CAR_OBJECT_2D
+        case 1142:  // COMMAND_LOCATE_CHAR_IN_CAR_OBJECT_3D
             if (pFirstPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -613,8 +616,8 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 431:
-    case 432:
+    case 431:  // COMMAND_LOCATE_CAR_3D
+    case 432:  // COMMAND_LOCATE_STOPPED_CAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -631,8 +634,8 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 430:
-    case 432:
+    case 430:  // COMMAND_LOCATE_STOPPED_CAR_2D
+    case 432:  // COMMAND_LOCATE_STOPPED_CAR_3D
         if (CTheScripts::IsVehicleStopped(pVehicle) == FALSE)
             SkipRestOfCheck = TRUE;
         break;
@@ -716,7 +719,7 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1254:
+    case 1254:  // COMMAND_LOCATE_OBJECT_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -794,6 +797,8 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     }
 }
 
+// An angled area is the rectangle on the side from point 1 to point 2, DistanceFrom1To4 deep (points 3 and 4 are
+// derived); a position is inside when its projections onto both sides fall within them.
 void CRunningScript::CharInAngledAreaCheckCommand(Int32 CurrCommand)
 {
     CPed *pPed;
@@ -825,12 +830,12 @@ void CRunningScript::CharInAngledAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1532:
-    case 1533:
-    case 1534:
-    case 1535:
-    case 1536:
-    case 1537:
+    case 1532:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_3D
+    case 1533:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_ON_FOOT_3D
+    case 1534:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_IN_CAR_3D
+    case 1535:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_3D
+    case 1536:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_ON_FOOT_3D
+    case 1537:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_IN_CAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -847,12 +852,12 @@ void CRunningScript::CharInAngledAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1529:
-    case 1530:
-    case 1531:
-    case 1535:
-    case 1536:
-    case 1537:
+    case 1529:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_2D
+    case 1530:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_ON_FOOT_2D
+    case 1531:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_IN_CAR_2D
+    case 1535:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_3D
+    case 1536:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_ON_FOOT_3D
+    case 1537:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_IN_CAR_3D
         if (CTheScripts::IsPedStopped(pPed) == FALSE)
             SkipRestOfCheck = TRUE;
         break;
@@ -941,23 +946,23 @@ void CRunningScript::CharInAngledAreaCheckCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 1526:
-        case 1529:
-        case 1532:
-        case 1535:
+        case 1526:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_2D
+        case 1529:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_2D
+        case 1532:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_3D
+        case 1535:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 1527:
-        case 1530:
-        case 1533:
-        case 1536:
+        case 1527:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_ON_FOOT_2D
+        case 1530:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_ON_FOOT_2D
+        case 1533:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_ON_FOOT_3D
+        case 1536:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_ON_FOOT_3D
             if (!pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 1528:
-        case 1531:
-        case 1534:
-        case 1537:
+        case 1528:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_IN_CAR_2D
+        case 1531:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_IN_CAR_2D
+        case 1534:  // COMMAND_IS_CHAR_IN_ANGLED_AREA_IN_CAR_3D
+        case 1537:  // COMMAND_IS_CHAR_STOPPED_IN_ANGLED_AREA_IN_CAR_3D
             if (pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -1021,7 +1026,7 @@ void CRunningScript::ObjectInAngledAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 2276:
+    case 2276:  // COMMAND_IS_OBJECT_IN_ANGLED_AREA_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -1166,7 +1171,7 @@ void CRunningScript::FlameInAngledAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1838:
+    case 1838:  // COMMAND_IS_FLAME_IN_ANGLED_AREA_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -1228,6 +1233,7 @@ void CRunningScript::FlameInAngledAreaCheckCommand(Int32 CurrCommand)
     DistanceFrom1To2 = vec1To2.Magnitude();
     DistanceFrom1To4Test = vec1To4.Magnitude();
 
+    // every shot in ShotInfo.cpp's gaShotInfo[100] that may be a flame
     FlameLoop = 0;
     while (FlameLoop < 100 && LatestCmpFlagResult == FALSE)
     {
@@ -1306,12 +1312,12 @@ void CRunningScript::CharInAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 164:
-    case 422:
-    case 423:
-    case 424:
-    case 425:
-    case 426:
+    case 164:  // COMMAND_IS_CHAR_IN_AREA_3D
+    case 422:  // COMMAND_IS_CHAR_IN_AREA_ON_FOOT_3D
+    case 423:  // COMMAND_IS_CHAR_IN_AREA_IN_CAR_3D
+    case 424:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_3D
+    case 425:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_ON_FOOT_3D
+    case 426:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_IN_CAR_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -1333,12 +1339,12 @@ void CRunningScript::CharInAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 419:
-    case 420:
-    case 421:
-    case 424:
-    case 425:
-    case 426:
+    case 419:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_2D
+    case 420:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_ON_FOOT_2D
+    case 421:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_IN_CAR_2D
+    case 424:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_3D
+    case 425:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_ON_FOOT_3D
+    case 426:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_IN_CAR_3D
         if (CTheScripts::IsPedStopped(pPed) == FALSE)
             SkipRestOfCheck = TRUE;
         break;
@@ -1403,23 +1409,23 @@ void CRunningScript::CharInAreaCheckCommand(Int32 CurrCommand)
     {
         switch (CurrCommand)
         {
-        case 163:
-        case 164:
-        case 419:
-        case 424:
+        case 163:  // COMMAND_IS_CHAR_IN_AREA_2D
+        case 164:  // COMMAND_IS_CHAR_IN_AREA_3D
+        case 419:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_2D
+        case 424:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_3D
             LatestCmpFlagResult = TRUE;
             break;
-        case 417:
-        case 420:
-        case 422:
-        case 425:
+        case 417:  // COMMAND_IS_CHAR_IN_AREA_ON_FOOT_2D
+        case 420:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_ON_FOOT_2D
+        case 422:  // COMMAND_IS_CHAR_IN_AREA_ON_FOOT_3D
+        case 425:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_ON_FOOT_3D
             if (!pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
-        case 418:
-        case 421:
-        case 423:
-        case 426:
+        case 418:  // COMMAND_IS_CHAR_IN_AREA_IN_CAR_2D
+        case 421:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_IN_CAR_2D
+        case 423:  // COMMAND_IS_CHAR_IN_AREA_IN_CAR_3D
+        case 426:  // COMMAND_IS_CHAR_STOPPED_IN_AREA_IN_CAR_3D
             if (pPed->m_nPedFlags.bInVehicle)
                 LatestCmpFlagResult = TRUE;
             break;
@@ -1468,8 +1474,8 @@ void CRunningScript::CarInAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 177:
-    case 428:
+    case 177:  // COMMAND_IS_CAR_IN_AREA_3D
+    case 428:  // COMMAND_IS_CAR_STOPPED_IN_AREA_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -1486,8 +1492,8 @@ void CRunningScript::CarInAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 427:
-    case 428:
+    case 427:  // COMMAND_IS_CAR_STOPPED_IN_AREA_2D
+    case 428:  // COMMAND_IS_CAR_STOPPED_IN_AREA_3D
         if (CTheScripts::IsVehicleStopped(pVehicle) == FALSE)
             SkipRestOfCheck = TRUE;
         break;
@@ -1592,7 +1598,7 @@ void CRunningScript::ObjectInAreaCheckCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1258:
+    case 1258:  // COMMAND_IS_OBJECT_IN_AREA_3D
         Do3dCheck = TRUE;
         break;
     default:
@@ -1695,6 +1701,7 @@ void CRunningScript::DoDeatharrestCheck()
         {
             if (AllowMissionReplay == 7 || AllowMissionReplay == 0)
             {
+                // return to where the outermost gosub was called from, and leave the mission
                 while (StackDepth > 1)
                     StackDepth--;
 
@@ -1867,13 +1874,33 @@ void CTheScripts::DrawDebugAngledSquare(float X1, float Y1, float X2, float Y2, 
                       DbgLineColour);
 }
 
+// the drawing code left no code, only its locals in the DWARF
 void CTheScripts::DrawDebugCube(float X1, float Y1, float Z1, float X2, float Y2, float Z2)
 {
+    CVector LinePointTop1;
+    CVector LinePointTop2;
+    CVector LinePointTop3;
+    CVector LinePointTop4;
+
+    CVector LinePointBottom1;
+    CVector LinePointBottom2;
+    CVector LinePointBottom3;
+    CVector LinePointBottom4;
 }
 
+// the drawing code left no code, only its locals in the DWARF
 void CTheScripts::DrawDebugAngledCube(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float X3, float Y3,
                                       float X4, float Y4)
 {
+    CVector LinePointTop1;
+    CVector LinePointTop2;
+    CVector LinePointTop3;
+    CVector LinePointTop4;
+
+    CVector LinePointBottom1;
+    CVector LinePointBottom2;
+    CVector LinePointBottom3;
+    CVector LinePointBottom4;
 }
 
 void CTheScripts::ScriptDebugCircle2D(float x, float y, float radiusX, float radiusY, int32 color)
@@ -1950,6 +1977,8 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
     CPed *pPed;
     CVehicle *pVehicle;
     UInt16 loop;
+
+    CBaseModelInfo *pModelInfo;  // unused
 
     Range = pEnt->GetBoundRadius();
 
@@ -2292,6 +2321,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     {
                     case VEHICLE_TYPE_HELI:
                     {
+                        // send it away high over the edge of the map
                         CHeli *pHeli = (CHeli *)pPed->m_pMyVehicle;
                         pHeli->AutoPilot.SetMission(MISSION_HELI_FLYTOCOORS);
                         pHeli->AutoPilot.TargetCoors = CVector(10000.0f, -10000.0f, 1000.0f);
@@ -2358,7 +2388,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                             CTaskComplexWander *pTaskWander = CTaskComplexWander::GetWanderTaskByPedType(*pPed);
                             pTaskSequence->AddTask(pTaskLeaveAnyCar);
                             pTaskSequence->AddTask(pTaskWander);
-                            CEventScriptCommand event(3, pTaskSequence, false);
+                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskSequence, false);
                             pPed->GetPedIntelligence()->AddEvent(event, false);
                         }
                     }
@@ -2385,7 +2415,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                         if (!bAlreadyAdded)
                         {
                             CTaskComplexWander *pTaskWander = CTaskComplexWander::GetWanderTaskByPedType(*pPed);
-                            CEventScriptCommand event(3, pTaskWander, false);
+                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskWander, false);
                             pPed->GetPedIntelligence()->AddEvent(event, false);
                         }
                     }
@@ -2422,7 +2452,7 @@ void CTheScripts::CleanUpThisObject(CObject *pObj)
         if (pObj->ObjectCreatedBy == MISSION_OBJECT || pObj->ObjectCreatedBy == MISSION_BRAIN_OBJECT)
         {
             pObj->ObjectCreatedBy = TEMP_OBJECT;
-            pObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000000;
+            pObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000000;  // about five and a half hours
             pObj->m_nParentModelIndex = -1;
             pObj->m_nObjectFlags.bParentIsACar = FALSE;
             CObject::nNoTempObjects++;
@@ -2439,6 +2469,8 @@ void CTheScripts::ReadObjectNamesFromScript()
     Int32 JumpTo;
     UInt16 ObjectLoop, CharLoop;
 
+    // the main script opens with a GOTO (command, argument type, address) over each header segment: past the global
+    // variables to the object names, which follow the second GOTO and a segment byte
     pCurrentProgramCounter = ScriptSpace;
 
     CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
@@ -2484,6 +2516,7 @@ void CTheScripts::ReadMultiScriptFileOffsetsFromScript()
     Int32 JumpTo;
     UInt16 loop;
 
+    // follow the header's GOTOs past the global variables and the object names to the mission scripts' segment
     pCurrentProgramCounter = ScriptSpace;
 
     CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
