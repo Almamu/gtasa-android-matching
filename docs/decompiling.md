@@ -1811,11 +1811,26 @@ source-guessing passes, `FxEmitterBP_c::RenderHeatHaze` (#1206) after four and `
    and leave it out of the second, which then runs the whole `-O2` pipeline. Without `-emit-llvm-uselists` the round
    trip can differ (use-list order steers some passes). `GTASA_CLANG=linux` or `tools/cc-debug.sh --ir` are faster
    and give the same code but where the host's sorts decide it (`docs/toolchain.md#the-windows-host`).
-   On arm64 the IR already carries `contract` on each `fmul`/`fadd`/`fsub`, but a `-x ir` compile doesn't parse
-   language options, so the backend runs with `-ffp-contract=off`'s `FPOpFusion::Strict`, and the AArch64 machine
-   combiner, which fuses an `fmul` and an `fadd` into `fmadd` only under `Fast` (`isCombineInstrCandidateFP`), stays
-   off: a function where that combiner fused something doesn't round-trip (`AEVehicleAudioEntity.cpp`: 19 fused
-   instructions fewer, 15 of 112 functions changed). The release compiler has no flag for it; edit the source there.
+   **On arm64, `tools/cc.sh --arch arm64 --ir` runs LLVM's `opt` and `llc`, not clang** (the same commands; build
+   them once with `tools/build-debug-clang.sh`, which puts them next to its clang). clang doesn't parse language
+   options for `-x ir` (`CompilerInvocation.cpp` skips `ParseLangArgs` for IR input), so `-ffp-contract=fast` never
+   becomes the target's `FPOpFusion::Fast` (`BackendUtil.cpp`'s `initTargetOptions`) and an IR compile runs with
+   `Strict`: the AArch64 machine combiner (`isCombineInstrCandidateFP`) and DAGCombiner stop fusing `fmul` and
+   `fadd`/`fsub` into `fmadd`/`fmsub` (the IR's `contract` flags don't cover the distributive ones), and in the `-O2`
+   pipeline SimplifyCFG hoists differently (`AArch64TargetLowering::isProfitableToHoist`). No flag of the release
+   compiler sets it. `opt -O2` and `llc` take `-fp-contract=fast`; the script gives them clang's target settings,
+   bitcode (so their context discards value names, as clang's does for source: a pass's name for a new value can
+   change the `-O2` result) and the original's host sorts (`msqsort.so`; `GTASA_CLANG=linux` leaves glibc's, for
+   `ndk-clang`'s code). **Measured** (2026-11-05, 18 units, 1,843 functions: vehicles, peds, camera, tasks, audio,
+   maths and RenderWare): both round trips give every function of the source build, codegen only from the `-O2` IR
+   and the whole pipeline from the frontend's IR, whose `-O2` IR is then the source build's too but for the numeric
+   suffixes of private globals (`@switch.table.3` for `.4`). `clang -x ir` lost up to 101 functions per unit there
+   (none where nothing fuses; `GTASA_IR_CLANG=1` still runs it). It takes only `-Xclang -disable-llvm-passes`, `-mllvm` (to `opt`
+   and `llc` both; `tools/cc-debug.sh --arch arm64 --ir` runs the same, for `-debug-only` traces), `-S` and
+   `-emit-llvm`.
+   A `.ll` can fail to parse back on a `uselistorder` line for a constant ("wrong number of indexes":
+   `WaterLevel.cpp` on both targets, `Camera.cpp` on armv7; clang and `opt` alike): delete that line, or round-trip
+   bitcode (`-c -emit-llvm -Xclang -emit-llvm-uselists`, then `--ir opt.bc`); either gave the same object there.
 2. **A fast loop.** `tools/irfunc.py opt.ll MANGLED one.ll` keeps only that function's definition (the others become
    declarations); `one.ll` compiles in tens of milliseconds, so a script can try thousands of edits, several at a
    time. Check once that `one.o`'s function equals `rt.o`'s: it doesn't when the function tail-calls another
