@@ -7,7 +7,7 @@
 #include <string.h>
 
 CWidgetHorseResults::CWidgetHorseResults(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 0x14, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE, HID_MAPPING_UNKNOWN)
 {
 }
 
@@ -17,6 +17,8 @@ void CWidgetHorseResults::Update()
     ManageAlpha();
 }
 
+// The race's results, shown only once all seven cells are set (SetWidgetInfo2): a title row, the first five horses
+// (each with its colour square, from the cell's first value, and its place), and a last row with the winnings
 void CWidgetHorseResults::Draw()
 {
     if (m_Color.alpha == 0)

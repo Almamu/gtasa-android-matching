@@ -4,7 +4,8 @@
 #include <math.h>
 
 CWidgetThumbCircle::CWidgetThumbCircle(const char *pszSprite, const WidgetPosition &WidgetPos)
-    : CWidget(pszSprite, WidgetPos, 6, HID_MAPPING_GYM_ACTION)
+    : CWidget(pszSprite, WidgetPos, WIDGET_FLAG_PRESERVE_ASPECT | WIDGET_FLAG_ENABLED_IN_CUTSCENE,
+              HID_MAPPING_GYM_ACTION)
 {
     SetTexture(m_SpriteIndicator, (char *)"hud_analognub", true);
 
@@ -44,12 +45,13 @@ void CWidgetThumbCircle::Update()
     m_vecMouseToOrigin.Normalise();
     m_vecMouseToOrigin *= m_RectClient.Width() * 0.5f;
 
-    float fRadians = atan2f(m_vecMouseToOrigin.y, m_vecMouseToOrigin.x) + 1.5707964f;
+    // the thumb's angle round the circle, split into eighths: each new eighth it reaches adds power
+    float fRadians = atan2f(m_vecMouseToOrigin.y, m_vecMouseToOrigin.x) + HALFPI;
 
     if (fRadians < 0.0f)
-        fRadians += 6.2831855f;
+        fRadians += TWOPI;
 
-    int nSubsection = fRadians / 0.7853982f;
+    int nSubsection = fRadians / (PI / 4.0f);
 
     if (m_nLastSubsection != nSubsection)
     {

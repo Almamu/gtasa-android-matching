@@ -1,5 +1,6 @@
 #include "WidgetRegionSteeringSelection.h"
 #include "HID.h"
+#include "MobileSettings.h"
 #include "TouchInterface.h"
 #include "../Renderer/font.h"
 #include "../Text/text.h"
@@ -8,7 +9,7 @@
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
 CWidgetRegionSteeringSelection::CWidgetRegionSteeringSelection(const char *pszSprite, const WidgetPosition &WidgetPos)
-    : CWidgetRegion(pszSprite, WidgetPos, 0x2000, HID_MAPPING_UNKNOWN)
+    : CWidgetRegion(pszSprite, WidgetPos, WIDGET_FLAG_ALT_INPUT_BACK, HID_MAPPING_UNKNOWN)
 {
     SetTexture(mSpriteOverlay, (char *)"white", true);
 
@@ -69,7 +70,7 @@ void CWidgetRegionSteeringSelection::Draw()
         CFont::SetEdge(1);
         CFont::SetOrientation(1);
 
-        CFont::SetFontStyle(0);
+        CFont::SetFontStyle(FO_FONT_STYLE_BANK);
 
         float fTextScale = mTitle.Height() * 0.0265f;
         CFont::SetScale(fTextScale);
@@ -85,7 +86,7 @@ void CWidgetRegionSteeringSelection::Draw()
                            TheText.Get("STR_HEA"));
         CFont::RenderFontBuffer();
 
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         fTextScale = mTitle.Height() * 0.015f;
         CFont::SetScale(fTextScale);
@@ -101,7 +102,7 @@ void CWidgetRegionSteeringSelection::Draw()
                            TheText.Get("STR_TXT"));
         CFont::RenderFontBuffer();
 
-        CFont::SetFontStyle(2);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
 
         fTextScale = mTitle.Height() * 0.0165f;
         CFont::SetScale(fTextScale);
@@ -144,7 +145,7 @@ void CWidgetRegionSteeringSelection::Draw()
                            TheText.Get("STR_F"));
         CFont::RenderFontBuffer();
 
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         fTextScale = mDigitalSelection.Height() * 0.05f * 0.65f * 0.25f;
         CFont::SetScale(fTextScale);
@@ -187,13 +188,13 @@ void CWidgetRegionSteeringSelection::Draw()
 
         switch (m_nCurrentSelection)
         {
-        case 0:
+        case MobileSettings::SM_ANALOG:
             mSpriteOverlay.Draw(mAnalogSelection, CRGBA(255, 255, 255, fAlpha * 75.0f));
             break;
-        case 1:
+        case MobileSettings::SM_DIGITAL:
             mSpriteOverlay.Draw(mDigitalSelection, CRGBA(255, 255, 255, fAlpha * 75.0f));
             break;
-        case 2:
+        case MobileSettings::SM_FLICK:
             mSpriteOverlay.Draw(mFlickSelection, CRGBA(255, 255, 255, fAlpha * 75.0f));
             break;
         }
@@ -257,14 +258,16 @@ void CWidgetRegionSteeringSelection::DrawButtons()
     mSpriteNub.Draw(RectNub, CRGBA(255, 255, 255, fAlpha * 255.0f));
 }
 
+// The selections are MobileSettings' steering modes (CPad sets MS_SteerType from GetCurrentSelection), -1 for none: the
+// one touched first, kept while the touch stays on it
 void CWidgetRegionSteeringSelection::OnInitialTouch()
 {
     if (mAnalogSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-        m_nInitialSelection = 0;
+        m_nInitialSelection = MobileSettings::SM_ANALOG;
     else if (mDigitalSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-        m_nInitialSelection = 1;
+        m_nInitialSelection = MobileSettings::SM_DIGITAL;
     else if (mFlickSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-        m_nInitialSelection = 2;
+        m_nInitialSelection = MobileSettings::SM_FLICK;
     else
         m_nInitialSelection = -1;
 }
@@ -284,14 +287,15 @@ void CWidgetRegionSteeringSelection::Update()
     {
         if (IsTouched(NULL) == true)
         {
-            if (m_nInitialSelection == 0 && mAnalogSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-                m_nCurrentSelection = 0;
-            else if (m_nInitialSelection == 1 &&
+            if (m_nInitialSelection == MobileSettings::SM_ANALOG &&
+                mAnalogSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
+                m_nCurrentSelection = MobileSettings::SM_ANALOG;
+            else if (m_nInitialSelection == MobileSettings::SM_DIGITAL &&
                      mDigitalSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-                m_nCurrentSelection = 1;
-            else if (m_nInitialSelection == 2 &&
+                m_nCurrentSelection = MobileSettings::SM_DIGITAL;
+            else if (m_nInitialSelection == MobileSettings::SM_FLICK &&
                      mFlickSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
-                m_nCurrentSelection = 2;
+                m_nCurrentSelection = MobileSettings::SM_FLICK;
             else
                 m_nCurrentSelection = -1;
         }
@@ -318,7 +322,7 @@ void CWidgetRegionSteeringSelection::Update()
             fLastAnalogtime = OS_TimeAccurate();
 
             if (m_nCurrentSelection < 0)
-                m_nCurrentSelection = 2;
+                m_nCurrentSelection = MobileSettings::SM_FLICK;
         }
 
         if (CHID::IsReleased(HID_MAPPING_MENU_DOWN) ||
@@ -328,8 +332,8 @@ void CWidgetRegionSteeringSelection::Update()
 
             fLastAnalogtime = OS_TimeAccurate();
 
-            if (m_nCurrentSelection >= 3)
-                m_nCurrentSelection = 0;
+            if (m_nCurrentSelection >= MobileSettings::SM_MAX)
+                m_nCurrentSelection = MobileSettings::SM_ANALOG;
         }
     }
 }
@@ -337,7 +341,7 @@ void CWidgetRegionSteeringSelection::Update()
 bool CWidgetRegionSteeringSelection::IsReleased(CVector2D *pVecOut)
 {
     if (LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonReleased)
-        m_nCurrentSelection = 0;
+        m_nCurrentSelection = MobileSettings::SM_ANALOG;
 
     if (CWidget::IsReleased(pVecOut))
         return true;
