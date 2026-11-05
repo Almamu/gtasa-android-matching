@@ -12,7 +12,7 @@
 #include <string.h>
 
 CWidgetMissionTimers::CWidgetMissionTimers(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
 }
 
@@ -85,7 +85,7 @@ void CWidgetMissionTimers::Draw()
                 GxtCharStrcpy(GxtLeftRowString[nRows], TheText.Get(pCurrCounterEntry->CounterTextKey));
             }
 
-            if (pCurrCounterEntry->CounterDisplayMethod == 1)
+            if (pCurrCounterEntry->CounterDisplayMethod == COUNTER_DISPLAY_BAR)
             {
                 nBarValue[nRows] = atoi(pCurrCounterEntry->CounterString);
                 BarColor[nRows] = HudColour.GetRGBA(pCurrCounterEntry->GetColourID());

@@ -50,6 +50,21 @@ void SaveSCCloudGameToDisk(int SlotNum, void *pSaveData, int nBytes)
     }
 }
 
+// CloudSaveState: checking the cloud copies of save slots 0 and 1 in turn
+enum
+{
+    CLOUDSAVE_INIT,
+    CLOUDSAVE_CHECK0,
+    CLOUDSAVE_DONE0,
+    CLOUDSAVE_CHECKSTART0,
+    CLOUDSAVE_DONECHECK0,
+    CLOUDSAVE_CHECK1,
+    CLOUDSAVE_DONE1,
+    CLOUDSAVE_CHECKSTART1,
+    CLOUDSAVE_DONECHECK1,
+    CLOUDSAVE_IDLE,
+};
+
 int CloudSaveState;
 
 void UpdateCloudSaves()
@@ -58,9 +73,9 @@ void UpdateCloudSaves()
 
     if (getUnixTime() >= lastUpdateCheck + 30)
     {
-        if (IsSCCloudAvailable() && IsSCCloudFree() && CloudSaveState == 9)
+        if (IsSCCloudAvailable() && IsSCCloudFree() && CloudSaveState == CLOUDSAVE_IDLE)
         {
-            CloudSaveState = 1;
+            CloudSaveState = CLOUDSAVE_CHECK0;
             lastUpdateCheck = getUnixTime();
         }
     }
@@ -117,9 +132,9 @@ bool NewSCCloudSaveAvailable(int SlotNum)
     cloudMod *pMod = cloudModFind(cloudFilename[SlotNum]);
     if (pMod && (pMod->IsModified || (pMod->Date[0] && strcmp(pMod->Date, myCloudSaves[SlotNum].Date))))
     {
-        if (CloudSaveState == 9)
+        if (CloudSaveState == CLOUDSAVE_IDLE)
         {
-            CloudSaveState = SlotNum == 0 ? 1 : 5;
+            CloudSaveState = SlotNum == 0 ? CLOUDSAVE_CHECK0 : CLOUDSAVE_CHECK1;
 
             cloudModReset(cloudFilename[SlotNum]);
         }
@@ -154,14 +169,14 @@ void SCCloudSaveStateUpdate()
 
         switch (CloudSaveState)
         {
-        case 0:
-            CloudSaveState = 1;
+        case CLOUDSAVE_INIT:
+            CloudSaveState = CLOUDSAVE_CHECK0;
             break;
-        case 1:
+        case CLOUDSAVE_CHECK0:
             if (cloudStartDownload(cloudFilename[0]) == true)
-                CloudSaveState = 2;
+                CloudSaveState = CLOUDSAVE_DONE0;
             break;
-        case 2:
+        case CLOUDSAVE_DONE0:
             if (!cloudIsBusy())
             {
                 if (cloudGetBufferPtr())
@@ -171,22 +186,22 @@ void SCCloudSaveStateUpdate()
                     SaveSCCloudGameToDisk(0, data, length);
                     cloudGetFree();
                     cloudStartCheckMod(cloudFilename[0]);
-                    CloudSaveState = 4;
+                    CloudSaveState = CLOUDSAVE_DONECHECK0;
                 }
                 else
                 {
-                    CloudSaveState = 9;
+                    CloudSaveState = CLOUDSAVE_IDLE;
                 }
             }
             break;
-        case 3:
+        case CLOUDSAVE_CHECKSTART0:
             if (!cloudIsBusy())
             {
                 cloudStartCheckMod(cloudFilename[0]);
-                CloudSaveState = 4;
+                CloudSaveState = CLOUDSAVE_DONECHECK0;
             }
             break;
-        case 4:
+        case CLOUDSAVE_DONECHECK0:
             if (!cloudIsBusy())
             {
                 cloudMod *find = cloudModFind(cloudFilename[0]);
@@ -197,14 +212,14 @@ void SCCloudSaveStateUpdate()
                     PcSaveHelper.PopulateSlotInfo();
                 }
 
-                CloudSaveState = 5;
+                CloudSaveState = CLOUDSAVE_CHECK1;
             }
             break;
-        case 5:
+        case CLOUDSAVE_CHECK1:
             if (cloudStartDownload(cloudFilename[1]) == true)
-                CloudSaveState = 6;
+                CloudSaveState = CLOUDSAVE_DONE1;
             break;
-        case 6:
+        case CLOUDSAVE_DONE1:
             if (!cloudIsBusy())
             {
                 if (cloudGetBufferPtr())
@@ -214,22 +229,22 @@ void SCCloudSaveStateUpdate()
                     SaveSCCloudGameToDisk(1, data, length);
                     cloudGetFree();
                     cloudStartCheckMod(cloudFilename[1]);
-                    CloudSaveState = 8;
+                    CloudSaveState = CLOUDSAVE_DONECHECK1;
                 }
                 else
                 {
-                    CloudSaveState = 9;
+                    CloudSaveState = CLOUDSAVE_IDLE;
                 }
             }
             break;
-        case 7:
+        case CLOUDSAVE_CHECKSTART1:
             if (!cloudIsBusy())
             {
                 cloudStartCheckMod(cloudFilename[1]);
-                CloudSaveState = 8;
+                CloudSaveState = CLOUDSAVE_DONECHECK1;
             }
             break;
-        case 8:
+        case CLOUDSAVE_DONECHECK1:
             if (!cloudIsBusy())
             {
                 cloudMod *find = cloudModFind(cloudFilename[1]);
@@ -240,7 +255,7 @@ void SCCloudSaveStateUpdate()
                     PcSaveHelper.PopulateSlotInfo();
                 }
 
-                CloudSaveState = 9;
+                CloudSaveState = CLOUDSAVE_IDLE;
             }
             break;
         }
