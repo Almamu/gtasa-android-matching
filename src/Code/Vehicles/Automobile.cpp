@@ -5616,8 +5616,10 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         }
         else
         {
-            SetBrakePedal(0.0f);
+            // gas first: arm64 tail-merges this block with the two other `SetGasPedal(Forwardness);
+            // SetBrakePedal(0.0f);` ones
             SetGasPedal(Forwardness);
+            SetBrakePedal(0.0f);
         }
     }
     else
