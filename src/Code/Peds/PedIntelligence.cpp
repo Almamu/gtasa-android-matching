@@ -38,6 +38,7 @@
 #include "../Core/player.h"
 #include "../Objects/Object.h"
 #include "../Event/Events.h"
+#include "../Event/EventSources.h"
 #include "../Task/Task.h"
 #include "../Task/TaskAttack.h"
 #include "../Task/TaskBasic.h"
@@ -77,7 +78,7 @@ const int CObjectPotentialCollisionScanner::ms_iPeriod = 500;
 CPedStuckChecker::CPedStuckChecker()
 {
     m_nStuckCounter = 0;
-    m_nStuck = 0;
+    m_nStuck = PED_NOT_STUCK;
 }
 
 // Line 117's columns (8, 12, 14, 31, 33) give the negated frame test with the 3 first; line 138 (the merged 32-bit
@@ -94,7 +95,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         pPed->GetPedState() == PED_DEAD)
     {
         m_nStuckCounter = 0;
-        m_nStuck = 0;
+        m_nStuck = PED_NOT_STUCK;
         return false;
     }
 
@@ -107,7 +108,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         pPed->GetPedIntelligence()->GetTaskClimb())
     {
         m_nStuckCounter = 0;
-        m_nStuck = 0;
+        m_nStuck = PED_NOT_STUCK;
         return false;
     }
 
@@ -121,7 +122,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         if (m_nStuckCounter == 0 || m_nStuckCounter > 10000)
         {
             m_nStuckCounter = 1;
-            m_nStuck = 0;
+            m_nStuck = PED_NOT_STUCK;
             m_vecPreviousPos = pPed->GetPosition();
             vecMoveDelta = CVector(0.0f, 0.0f, 0.0f);
         }
@@ -162,7 +163,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                     }
 
                     pPed->SetIsStanding(true);
-                    m_nStuck = 0;
+                    m_nStuck = PED_NOT_STUCK;
                     m_nStuckCounter = 0;
                 }
             }
@@ -238,7 +239,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
             }
 
-            m_nStuck = 2;
+            m_nStuck = PED_STUCK_JUMP_FALLOFF_SIDE;
         }
         if (0)
         {
@@ -247,7 +248,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         }
     }
 
-    if (m_nStuck == 0)
+    if (m_nStuck == PED_NOT_STUCK)
         return false;
 
     bool bUnderWater = false;
@@ -271,7 +272,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 
 CEntityScanner::CEntityScanner()
 {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < MAX_NUM_ENTITIES; i++)
     {
         m_entities[i] = NULL;
     }
@@ -286,7 +287,7 @@ CEntityScanner::~CEntityScanner()
 
 void CEntityScanner::Clear()
 {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < MAX_NUM_ENTITIES; i++)
     {
         if (m_entities[i])
         {
@@ -315,8 +316,8 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
 
         int iNoOfEntities = 0;
         float fMinDistSqr = FLT_MAX;
-        float fDistanceSqr[16];
-        for (int i = 0; i < 16; i++)
+        float fDistanceSqr[MAX_NUM_ENTITIES];
+        for (int i = 0; i < MAX_NUM_ENTITIES; i++)
         {
             fDistanceSqr[i] = FLT_MAX;
         }
@@ -340,13 +341,13 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
                 CPtrList *pEntityPtrList = NULL;
                 switch (iScanType)
                 {
-                case 0:
+                case VEHICLE_SCAN:
                     pEntityPtrList = &sector.GetOverlapVehiclePtrList();
                     break;
-                case 1:
+                case PED_SCAN:
                     pEntityPtrList = &sector.GetOverlapPedPtrList();
                     break;
-                case 2:
+                case OBJECT_SCAN:
                     pEntityPtrList = &sector.GetOverlapObjectPtrList();
                     break;
                 }
@@ -361,7 +362,7 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
                     {
                         pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
-                        if (iScanType == 1 && !bIsPlayer)
+                        if (iScanType == PED_SCAN && !bIsPlayer)
                         {
                             if (((CPed *)pEntity)->GetPedState() == PED_DEAD)
                                 continue;
@@ -370,7 +371,7 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
                         float fDistSqr = (pEntity->GetPosition() - vCentre).MagnitudeSqr();
                         if (fDistSqr < fRadius * fRadius)
                         {
-                            for (int nTestDist = 0; nTestDist < 16; nTestDist++)
+                            for (int nTestDist = 0; nTestDist < MAX_NUM_ENTITIES; nTestDist++)
                             {
                                 if (m_entities[nTestDist] == NULL)
                                 {
@@ -381,8 +382,8 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
                                 }
                                 else if (fDistSqr < fDistanceSqr[nTestDist])
                                 {
-                                    for (int nShuffle = CMaths::Min(iNoOfEntities, 15); nShuffle > nTestDist;
-                                         nShuffle--)
+                                    for (int nShuffle = CMaths::Min(iNoOfEntities, MAX_NUM_ENTITIES - 1);
+                                         nShuffle > nTestDist; nShuffle--)
                                     {
                                         m_entities[nShuffle] = m_entities[nShuffle - 1];
                                         fDistanceSqr[nShuffle] = fDistanceSqr[nShuffle - 1];
@@ -391,7 +392,7 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
                                     m_entities[nTestDist] = pEntity;
                                     fDistanceSqr[nTestDist] = fDistSqr;
 
-                                    if (iNoOfEntities < 16)
+                                    if (iNoOfEntities < MAX_NUM_ENTITIES)
                                         iNoOfEntities++;
                                     break;
                                 }
@@ -424,7 +425,7 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed &ped)
         {
             if (ped.GetCharCreatedBy() == MISSION_CHAR)
             {
-                CEntityScanner::ScanForEntitiesInRange(0, ped);
+                CEntityScanner::ScanForEntitiesInRange(VEHICLE_SCAN, ped);
             }
 
             if (m_pClosestEntity)
@@ -435,7 +436,7 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed &ped)
         }
         else
         {
-            CEntityScanner::ScanForEntitiesInRange(0, ped);
+            CEntityScanner::ScanForEntitiesInRange(VEHICLE_SCAN, ped);
         }
     }
 }
@@ -449,7 +450,7 @@ void CPedScanner::ScanForPedsInRange(const CPed &ped)
 {
     if (ped.IsAlive() == true)
     {
-        CEntityScanner::ScanForEntitiesInRange(1, ped);
+        CEntityScanner::ScanForEntitiesInRange(PED_SCAN, ped);
     }
 }
 
@@ -465,7 +466,7 @@ void CObjectScanner::ScanForObjectsInRange(const CPed &ped)
 
     if (ped.IsAlive() == true)
     {
-        CEntityScanner::ScanForEntitiesInRange(2, ped);
+        CEntityScanner::ScanForEntitiesInRange(OBJECT_SCAN, ped);
     }
 }
 
@@ -544,9 +545,10 @@ void CAttractorScanner::ScanForAttractorsInRange(const CPed &ped)
             }
         }
 
-        for (int i = 0; i < 64; i++)
+        for (int i = 0; i < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS; i++)
         {
             if (CScripted2dEffects::ms_activated[i])
+
             {
                 if (CScripted2dEffects::ms_userLists[i].IsUserModel(ped.GetModelIndex()) ||
                     CScripted2dEffects::ms_userLists[i].IsUserType(ped.GetPedType()))
@@ -871,7 +873,11 @@ void CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(const CPe
     }
 }
 
+// The DWARF's file-scope constant (PedIntelligence.cpp:1158, right before this function)
+const float g_HalfPedHeight = 0.5f;
+
 void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(const CPed &ped,
+
                                                                                CEntity **ppNearbyVehicles,
                                                                                const int iMaxNumVehicles)
 {
@@ -903,8 +909,8 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(c
                 const CVector down_vec = up_vec * -1.0f;
                 const float down_planedist = DotProduct(down_vec, wldmin);
 
-                const bool isZThreat = DotProduct(up_vec, ped.GetPosition()) - up_planedist < 0.5f &&
-                                       DotProduct(down_vec, ped.GetPosition()) - down_planedist < 0.5f;
+                const bool isZThreat = DotProduct(up_vec, ped.GetPosition()) - up_planedist < g_HalfPedHeight &&
+                                       DotProduct(down_vec, ped.GetPosition()) - down_planedist < g_HalfPedHeight;
 
                 const float fVehicleAvoidDistance = pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAIN
                                                         ? 2.0f * ms_fVehicleAvoidDistance
@@ -1437,12 +1443,12 @@ CDecision::CDecision()
 
 void CDecision::SetDefault()
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < MAX_NUM_CHOICES; i++)
     {
         m_tasks[i] = (CTaskTypes::eTaskType)-1;
 
         int j;
-        for (j = 0; j < 4; j++)
+        for (j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             m_probs[i][j] = 0;
 
         for (j = 0; j < 2; j++)
@@ -1452,17 +1458,17 @@ void CDecision::SetDefault()
 
 void CDecision::Set(int *pTasks, float (*probs)[4], int (*bools)[2], float (*facialProbs)[6])
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < MAX_NUM_CHOICES; i++)
     {
         m_tasks[i] = (CTaskTypes::eTaskType)pTasks[i];
 
         uint32 fSum = 0;
         int j;
-        for (j = 0; j < 4; j++)
+        for (j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             fSum += (uint32)probs[i][j];
         fSum = fSum / 255 + 1;
 
-        for (j = 0; j < 4; j++)
+        for (j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             m_probs[i][j] = (uint8)(probs[i][j] / fSum);
 
         for (j = 0; j < 2; j++)
@@ -1474,7 +1480,7 @@ void CDecision::Add(const int iTaskType, float *pProbs, int *pBools)
 {
     int iEmptySlot = -1;
     int i;
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < MAX_NUM_CHOICES; i++)
     {
         bool bIsEmpty = true;
 
@@ -1483,7 +1489,7 @@ void CDecision::Add(const int iTaskType, float *pProbs, int *pBools)
 
         if (bIsEmpty)
         {
-            for (int j = 0; j < 4; j++)
+            for (int j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             {
                 if (m_probs[i][j] != 0)
                 {
@@ -1515,7 +1521,7 @@ void CDecision::Add(const int iTaskType, float *pProbs, int *pBools)
     if (iEmptySlot != -1)
     {
         m_tasks[iEmptySlot] = (CTaskTypes::eTaskType)iTaskType;
-        for (int j = 0; j < 4; j++)
+        for (int j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             m_probs[iEmptySlot][j] = (uint8)pProbs[j];
         for (int j = 0; j < 2; j++)
             m_bools[iEmptySlot][j] = pBools[j];
@@ -1524,12 +1530,12 @@ void CDecision::Add(const int iTaskType, float *pProbs, int *pBools)
 
 void CDecision::From(const CDecision &src)
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < MAX_NUM_CHOICES; i++)
     {
         m_tasks[i] = src.m_tasks[i];
 
         int j;
-        for (j = 0; j < 4; j++)
+        for (j = 0; j < CEventSource::MAX_NUM_EVENT_SOURCES; j++)
             m_probs[i][j] = src.m_probs[i][j];
 
         for (j = 0; j < 2; j++)
@@ -1543,11 +1549,11 @@ void CDecision::MakeDecision(const int iEventSourceType, const bool bInVehicle, 
 {
     CDecisionSimple decision;
 
-    int tasks[6];
-    uint8 probs[6];
-    uint8 indices[6];
+    int tasks[MAX_NUM_CHOICES];
+    uint8 probs[MAX_NUM_CHOICES];
+    uint8 indices[MAX_NUM_CHOICES];
     int i;
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < MAX_NUM_CHOICES; i++)
     {
         tasks[i] = CTaskTypes::TASK_NONE;
         probs[i] = 0;
@@ -1555,7 +1561,7 @@ void CDecision::MakeDecision(const int iEventSourceType, const bool bInVehicle, 
 
     int iApplicable = 0;
     const int iCarIndex = bInVehicle ? 1 : 0;
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < MAX_NUM_CHOICES; i++)
     {
         const uint8 iProb = m_probs[i][iEventSourceType];
         if (iProb && m_tasks[i] != -1 && m_tasks[i] != iTaskTypeToReject1 && m_tasks[i] != iTaskTypeToReject2 &&
@@ -1575,7 +1581,7 @@ void CDecision::MakeDecision(const int iEventSourceType, const bool bInVehicle, 
     int index = -1;
     if (iApplicable > 0)
     {
-        decision.Set(tasks, probs, 6);
+        decision.Set(tasks, probs, MAX_NUM_CHOICES);
         decision.MakeDecision(iTaskTypeToSeek, iTask, index);
     }
 
@@ -1585,7 +1591,7 @@ void CDecision::MakeDecision(const int iEventSourceType, const bool bInVehicle, 
 bool CDecision::HasResponse() const
 {
     bool bHasResponse = false;
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < MAX_NUM_CHOICES; i++)
     {
         if (m_tasks[i] != CTaskTypes::TASK_NONE)
         {
@@ -1598,15 +1604,15 @@ bool CDecision::HasResponse() const
 
 void CDecisionSimple::SetDefault()
 {
-    int tasks[6];
-    uint8 probs[6];
-    for (int i = 0; i < 6; i++)
+    int tasks[CDecision::MAX_NUM_CHOICES];
+    uint8 probs[CDecision::MAX_NUM_CHOICES];
+    for (int i = 0; i < CDecision::MAX_NUM_CHOICES; i++)
     {
         tasks[i] = CTaskTypes::TASK_NONE;
         probs[i] = 0;
     }
     probs[0] = 1;
-    Set(tasks, probs, 6);
+    Set(tasks, probs, CDecision::MAX_NUM_CHOICES);
 }
 
 void CDecisionSimple::Set(int *pTasks, uint8 *pProbs, const int iSize)
@@ -1686,13 +1692,13 @@ void CDecisionMakerTypes::MakeDecision(const CPed &ped, const int iEventType, co
     iTaskType = CTaskTypes::TASK_NONE;
     iFacialTaskType = -1;
 
-    if (iDecisionMakerType == -2)
+    if (iDecisionMakerType == PLAYER_DECISION_MAKER)
     {
         const CDecisionMaker &decisionMaker = m_defaultPlayerPedDecisionMaker;
         decisionMaker.MakeDecision(index, iEventSourceType, bInVehicle, iTaskToAvoid1, iTaskToAvoid2, iTaskToAvoid3,
                                    iTaskToSeek, iTaskType, iFacialTaskType);
     }
-    else if (iDecisionMakerType == -1)
+    else if (iDecisionMakerType == DEFAULT_DECISION_MAKER)
     {
         if (ped.GetCharCreatedBy() == MISSION_CHAR)
         {
@@ -1725,9 +1731,9 @@ int CDecisionMakerTypes::MakeDecision(const CPedGroup &pedGroup, const int iEven
     int16 iTask = CTaskTypes::TASK_NONE;
     int16 iFacialTask = -1;
 
-    if (iDecisionMakerType == -1)
+    if (iDecisionMakerType == DEFAULT_DECISION_MAKER)
     {
-        if (pedGroup.GetGroupCreatedBy() == 1)
+        if (pedGroup.GetGroupCreatedBy() == CPedGroup::MISSION_GROUP)
         {
             const CDecisionMaker &decisionMaker = m_defaultMissionPedGroupDecisionMaker;
             decisionMaker.MakeDecision(index, iEventSourceType, bInVehicle, iTaskToAvoid1, iTaskToAvoid2, iTaskToAvoid3,
@@ -1762,12 +1768,12 @@ bool CDecisionMakerTypes::HasResponse(const CPed &ped, const int *pEventTypes, c
         const int index = m_eventIndices[iEventType];
         i++;
 
-        if (iDecisionMakerType == -2)
+        if (iDecisionMakerType == PLAYER_DECISION_MAKER)
         {
             const CDecisionMaker &decisionMaker = m_defaultPlayerPedDecisionMaker;
             bHasResponse = decisionMaker.HasResponse(index);
         }
-        else if (iDecisionMakerType == -1)
+        else if (iDecisionMakerType == DEFAULT_DECISION_MAKER)
         {
             if (ped.GetCharCreatedBy() == MISSION_CHAR)
             {
@@ -1797,8 +1803,9 @@ int CDecisionMakerTypes::AddDecisionMaker(const CDecisionMaker &decisionMaker, c
     UInt16 EndIndex;
     if (bDecisionMakerForMission)
     {
+        // the last five slots are kept for missions' decision makers
         StartIndex = 15;
-        EndIndex = 20;
+        EndIndex = MAX_NUM_DECISION_MAKER_TYPES;
     }
     else
     {
@@ -1826,6 +1833,8 @@ void CDecisionMakerTypes::RemoveDecisionMaker(const int iDecisionMakerIndex)
 {
     if (m_bIsActive[iDecisionMakerIndex])
     {
+        // a ped decision maker (m_types 0): its peds go back to their stats' default; a group one: its groups to
+        // DEFAULT_DECISION_MAKER
         if (m_types[iDecisionMakerIndex] == 0)
         {
             CPedPool &pool = CPools::GetPedPool();
@@ -1842,14 +1851,14 @@ void CDecisionMakerTypes::RemoveDecisionMaker(const int iDecisionMakerIndex)
         }
         else
         {
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < CPedGroups::MAX_NUM_GROUPS; i++)
             {
                 if (CPedGroups::ms_activeGroups[i])
                 {
                     CPedGroup &group = CPedGroups::ms_groups[i];
                     const int iGroupDecisionMakerIndex = group.m_intelligence.GetGroupDecisionMakerType();
                     if (iGroupDecisionMakerIndex == iDecisionMakerIndex)
-                        group.m_intelligence.SetGroupDecisionMakerType(-1);
+                        group.m_intelligence.SetGroupDecisionMakerType(DEFAULT_DECISION_MAKER);
                 }
             }
         }
@@ -1862,8 +1871,9 @@ void CDecisionMakerTypes::RemoveDecisionMaker(const int iDecisionMakerIndex)
 
 int CDecisionMakerTypes::CopyDecisionMaker(const int index, const int iType, const Bool8 bDecisionMakerForMission)
 {
-    if (index == -1)
+    if (index == DEFAULT_DECISION_MAKER)
     {
+        // iType: 0 a ped's decision maker, else a group's
         if (iType == 0)
         {
             const CDecisionMaker &dm = m_defaultMissionPedDecisionMaker;
@@ -1905,7 +1915,9 @@ void CDecisionMakerTypesFileLoader::GetGrpDMName(const int index, char *pName)
 
 void CDecisionMakerTypesFileLoader::ReStart()
 {
-    for (int8 i = 10; i < 20; i++)
+    // the script-loaded decision makers
+    for (int8 i = CDecisionMakerTypes::DECISION_MAKER_MISSION0; i < CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES;
+         i++)
     {
         UnloadDecisionMaker(i);
     }
@@ -1931,17 +1943,17 @@ bool CDecisionMakerTypesFileLoader::LoadDecisionMaker(const char *pFileName, CDe
     if (fileID)
     {
         // The file's probability columns per event source, and its facial columns
-        const int iFriend = 2;
-        const int iThreat = 3;
-        const int iPlayer = 1;
-        const int iOther = 0;
+        const int iFriend = CEventSource::EVENT_SOURCE_FRIEND;
+        const int iThreat = CEventSource::EVENT_SOURCE_THREAT;
+        const int iPlayer = CEventSource::EVENT_SOURCE_PLAYER;
+        const int iOther = CEventSource::EVENT_SOURCE_UNDEFINED;
 
-        const int iPanic = 0;
-        const int iSurprise = 1;
-        const int iCuriosity = 2;
-        const int iAnger = 3;
-        const int iHappy = 4;
-        const int iSad = 5;
+        const int iPanic = CTaskSimpleFacial::FACIAL_SURPRISEPANIC;
+        const int iSurprise = CTaskSimpleFacial::FACIAL_SURPRISEMILD;
+        const int iCuriosity = CTaskSimpleFacial::FACIAL_CURIOSITY;
+        const int iAnger = CTaskSimpleFacial::FACIAL_ANGER;
+        const int iHappy = CTaskSimpleFacial::FACIAL_HAPPINESS;
+        const int iSad = CTaskSimpleFacial::FACIAL_SADNESS;
 
         // skip the header line
         CFileMgr::ReadLine(fileID, line, 512);
@@ -1949,10 +1961,10 @@ bool CDecisionMakerTypesFileLoader::LoadDecisionMaker(const char *pFileName, CDe
         {
             int iEventType;
             int iNumChoices;
-            int tasks[6];
-            float probs[6][4];
-            int bools[6][2];
-            float facialProbs[6][6];
+            int tasks[CDecision::MAX_NUM_CHOICES];
+            float probs[CDecision::MAX_NUM_CHOICES][CEventSource::MAX_NUM_EVENT_SOURCES];
+            int bools[CDecision::MAX_NUM_CHOICES][2];
+            float facialProbs[CDecision::MAX_NUM_CHOICES][CTaskSimpleFacial::MAX_NUM_EMOTIONS];
 
             sscanf(
                 line,
@@ -2376,7 +2388,7 @@ void CEventScanner::ScanForEventsNow(const CPed &ped, const int iScanType)
     {
         m_vehicleCollisionScanner.ResetTimer();
         m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pPedIntelligence->GetNearbyVehicles(),
-                                                                         16);
+                                                                         CEntityScanner::MAX_NUM_ENTITIES);
     }
 }
 
@@ -2386,7 +2398,8 @@ void CEventScanner::ScanForEvents(CPed &ped)
     {
         CPedIntelligence &pedIntelligence = *ped.GetPedIntelligence();
 
-        m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pedIntelligence.GetNearbyVehicles(), 16);
+        m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pedIntelligence.GetNearbyVehicles(),
+                                                                         CEntityScanner::MAX_NUM_ENTITIES);
 
         {
             CPedPotentialCollisionScanner scanner;
@@ -2395,7 +2408,8 @@ void CEventScanner::ScanForEvents(CPed &ped)
 
         m_objectCollisionScanner.ScanForObjectPotentialCollisionEvents(ped);
 
-        m_acquaintanceScanner.ScanForPedAcquaintanceEvents(ped, pedIntelligence.GetNearbyPeds(), 16);
+        m_acquaintanceScanner.ScanForPedAcquaintanceEvents(ped, pedIntelligence.GetNearbyPeds(),
+                                                           CEntityScanner::MAX_NUM_ENTITIES);
 
         m_attractorScanner.ScanForAttractorsInRange(ped);
 
@@ -2434,7 +2448,7 @@ void CEventScanner::ScanForEvents(CPed &ped)
             }
         }
 
-        m_sexyPedScanner.ScanForSexyPedEvents(ped, pedIntelligence.GetNearbyPeds(), 16);
+        m_sexyPedScanner.ScanForSexyPedEvents(ped, pedIntelligence.GetNearbyPeds(), CEntityScanner::MAX_NUM_ENTITIES);
 
         {
             CPed *pTargetPed;
@@ -3708,7 +3722,8 @@ void CInterestingEvents::ScanForNearbyEntities()
                     bool bMadDriver = false;
                     if (pVehicle->pDriver)
                     {
-                        if (pVehicle->AutoPilot.DrivingMode != 0 && pVehicle->AutoPilot.DrivingMode != 6)
+                        if (pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_STOPFORCARS &&
+                            pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
                             bMadDriver = true;
                     }
 
