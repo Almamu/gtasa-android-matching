@@ -10,6 +10,19 @@ class CVector;
 class CPedPathNode
 {
 public:
+    // BlockedState's values and the distance of a node not reached yet: the DWARF's anonymous enums in the class
+    // (pedpath.h:40 and :41). The blockade functions store true (1) for buildings too
+    enum
+    {
+        BLST_FREE,
+        BLST_CAR,
+        BLST_BUILDING,
+    };
+    enum
+    {
+        LARGESTPOSSIBLEDISTANCE = 32767,
+    };
+
     UInt8 BlockedState;
     Int8 X;
     Int8 Y;
@@ -21,6 +34,14 @@ public:
 class CPedPath
 {
 public:
+    // CalcPedRoute's Flag: the DWARF's anonymous enum in the class (pedpath.h:63)
+    enum
+    {
+        PPFLG_FREEPATHONLY,
+        PPFLG_CANJUMPCARS,
+        PPFLG_FREETHENJUMP,
+    };
+
     static UInt8 CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList,
                               Int16 *pNumNodesGiven, Int16 NumNodesRequested);
     static void PossiblyAddThisNode(CPedPathNode *pNode, Int16 Distance, CPedPathNode *pDistList);

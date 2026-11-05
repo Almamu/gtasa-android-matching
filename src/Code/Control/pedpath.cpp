@@ -8,7 +8,7 @@
 #include "../Maths/Vector.h"
 #include "../ModelInfo/ModelInfo.h"
 
-// A route for a ped round vehicles and objects (not with Flag 1) over a 40x40 grid of 0.7 m cells, centred halfway
+// A route for a ped round vehicles and objects (not with PPFLG_CANJUMPCARS) over a 40x40 grid of 0.7 m cells, centred halfway
 // between the two points; the target has to be within 85% of the grid's 28 m. aNodes[x][y]: a node pointer's
 // +-40 is the next cell in x and +-1 in y. The search spreads out from the target with a queue bucketed by distance
 // (aDistList; a straight step costs 5, a diagonal 7) until it reaches the start, then walks back down the distances
@@ -50,7 +50,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
         for (CountY = 0; CountY < 40; CountY++)
         {
             aNodes[CountX][CountY].BlockedState = false;
-            aNodes[CountX][CountY].DistanceToTarget = 32767;
+            aNodes[CountX][CountY].DistanceToTarget = CPedPathNode::LARGESTPOSSIBLEDISTANCE;
             aNodes[CountX][CountY].X = CountX;
             aNodes[CountX][CountY].Y = CountY;
         }
@@ -63,7 +63,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
     nRight = MIN((Int32)CMaths::Floor(BottomRightPoint.x / 50.0f + 60.0f), 119);
     nBottom = MIN((Int32)CMaths::Floor(BottomRightPoint.y / 50.0f + 60.0f), 119);
 
-    if (Flag != 1)
+    if (Flag != PPFLG_CANJUMPCARS)
     {
         for (LoopY = nTop; LoopY <= nBottom; LoopY++)
         {
@@ -169,12 +169,12 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
     return true;
 }
 
-// Move an unblocked node into the bucket for Distance if that's shorter than what it has (32767: not reached yet)
+// Move an unblocked node into the bucket for Distance if that's shorter than what it has (LARGESTPOSSIBLEDISTANCE: not reached yet)
 inline void CPedPath::PossiblyAddThisNode(CPedPathNode *pNode, Int16 Distance, CPedPathNode *pDistList)
 {
     if (!pNode->BlockedState && pNode->DistanceToTarget > Distance)
     {
-        if (pNode->DistanceToTarget != 32767)
+        if (pNode->DistanceToTarget != CPedPathNode::LARGESTPOSSIBLEDISTANCE)
             RemoveNodeFromList(pNode);
         AddNodeToList(pNode, Distance, pDistList);
     }
