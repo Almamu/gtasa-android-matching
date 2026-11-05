@@ -2435,6 +2435,7 @@ Int8 CRunningScript::ProcessOneCommand()
 
     CTheScripts::CommandsExecuted++;
     CurrentCommand = CTheScripts::ReadInt16FromScript(PCPointer);
+    // the command word's top bit negates the condition it tests (UpdateCompareFlag inverts its result)
     NotForLatestExpression = (CurrentCommand & 0x8000) ? TRUE : FALSE;
     CurrentCommand &= 0x7FFF;
 
