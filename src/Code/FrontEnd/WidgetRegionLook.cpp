@@ -38,7 +38,7 @@ void CWidgetRegionLook::Update()
 
     if (!bTouchJetpack)
     {
-        if (TheCamera.Using1stPersonWeaponMode() || TheCamera.Cams[TheCamera.ActiveCam].Mode == 53)
+        if (TheCamera.Using1stPersonWeaponMode() || TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON)
             m_fTapHoldTime = 0.0f;
     }
 

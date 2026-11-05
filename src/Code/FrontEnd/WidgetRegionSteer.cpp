@@ -4,7 +4,7 @@
 #include "../skeleton/skeleton.h"
 
 CWidgetRegionSteer::CWidgetRegionSteer(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetRegion(pszSprite, Position, 0x20, HID_MAPPING_UNKNOWN)
+    : CWidgetRegion(pszSprite, Position, WIDGET_FLAG_ALLOW_EARLY_TOUCH, HID_MAPPING_UNKNOWN)
 {
     m_fTouchLimit = 0.275f;
     m_vecIndicatorOrigin = CVector2D(0.0f, 0.0f);
