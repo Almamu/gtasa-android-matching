@@ -968,7 +968,7 @@ bool CRoadBlocks::ClearSpaceForRoadBlockObject(CVector BoxMinTrans, CVector BoxM
         {
             bCanDelete = true;
         }
-        else if (pObject->GetIsTypeObject() && ((CObject *)pObject)->ObjectCreatedBy != GAME_OBJECT &&
+        else if (pObject->GetIsTypeObject() && ((CObject *)pObject)->ObjectCreatedBy != RANDOM_OBJECT &&
                  ((CObject *)pObject)->CanBeDeleted())
         {
             bCanDelete = true;

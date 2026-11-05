@@ -19,18 +19,19 @@ class CPhysical;
 class CPtrNodeDoubleLink;
 class CVector;
 
-// ObjectCreatedBy values: not in the DWARF (defines?); TEMP_OBJECT from the code (CPools::MakeSureSlotInObjectPoolIsEmpty),
-// the names are the PC game's
-#define GAME_OBJECT 1
-#define MISSION_OBJECT 2
-#define TEMP_OBJECT 3
-// from CEntity::UpdateAnim (cutscene objects animate on the unclipped time step); the name is unconfirmed
-#define CUTSCENE_OBJECT 4
-// from CHandObject's constructor; the name is unconfirmed
-#define HAND_OBJECT 5
-// from the script commands that create objects for streamed scripts and brains (script.cpp, script3.cpp); name ours, not
-// the original's (unconfirmed)
-#define SCRIPT_BRAIN_OBJECT 6
+// ObjectCreatedBy values: the DWARF's anonymous enum of Object.h (line 36). RANDOM_OBJECT is CObject's default,
+// GAME_OBJECT what game code makes (hand objects, projectiles, procedural objects), MISSION_BRAIN_OBJECT what the
+// script commands make for streamed scripts and brains (script.cpp, script3.cpp)
+enum
+{
+    UNUSED_OBJECT,
+    RANDOM_OBJECT,
+    MISSION_OBJECT,
+    TEMP_OBJECT,
+    CUTSCENE_OBJECT,
+    GAME_OBJECT,
+    MISSION_BRAIN_OBJECT
+};
 
 // m_nCollisionDamageEffect values: an anonymous enum in the DWARF (Object.h:42)
 enum

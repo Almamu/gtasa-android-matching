@@ -385,11 +385,11 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre)
                         // takes): written the other way round, jump threading merges this test with line 667's
                         if (CTimer::GetTimeInMilliseconds() > pPed->DontUseSmallerRemovalRange && !bPedIsOnScreen)
                         {
-                            // the camera modes are literals: no enum for them is in the DWARF. The Looking* tests are
+                            // not while aiming through a scope or camera, or looking around. The Looking* tests are
                             // a continuation of the same condition (line 663 starts at the condition's column, 12)
-                            if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 7 &&
-                                TheCamera.Cams[TheCamera.ActiveCam].Mode != 39 &&
-                                TheCamera.Cams[TheCamera.ActiveCam].Mode != 46 &&
+                            if (TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_SNIPER &&
+                                TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_SNIPER_RUNABOUT &&
+                                TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_CAMERA &&
                                 (!TheCamera.Cams[TheCamera.ActiveCam].LookingLeft) &&
                                 (!TheCamera.Cams[TheCamera.ActiveCam].LookingRight) &&
                                 (!TheCamera.Cams[TheCamera.ActiveCam].LookingBehind))
@@ -570,7 +570,7 @@ void CPopulation::RemoveAllRandomPeds()
 {
     CPedPool &pool = CPools::GetPedPool();
 
-    int32 i = pool.GetSize();
+    Int32 i = pool.GetSize();
     while (i--)
     {
         CPed *pPed = pool.GetSlot(i);
@@ -593,7 +593,7 @@ void CPopulation::ConvertAllObjectsToDummyObjects()
     while (i--)
     {
         pObj = CPools::GetObjectPool().GetSlot(i);
-        if (pObj && pObj->ObjectCreatedBy == GAME_OBJECT)
+        if (pObj && pObj->ObjectCreatedBy == RANDOM_OBJECT)
         {
             ConvertToDummyObject(pObj);
         }
@@ -946,7 +946,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
             if (TheCamera.IsSphereVisible(vecResult, 2.0f) == true &&
                 (vecResult - PlayerPos).Magnitude2D() < PedCreationDistMultiplier() * 42.5f)
                 bGoAhead = false;
-            else if (((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))->GetDefaultPedStats() == 40)
+            else if (((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))->GetDefaultPedStats() ==
+                     PEDSTAT_SKATER)
                 bGoAhead = IsSkateable(vecResult);
             else
                 bGoAhead = true;
@@ -981,8 +982,10 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                                                 pColEntity, true, false, false, false, false, false, NULL);
                     if (pColEntity)
                     {
-                        if (g_surfaceInfos.IsBeach(colPoint.GetSurfaceTypeB()) || colPoint.GetSurfaceTypeB() == 34 ||
-                            colPoint.GetSurfaceTypeB() == 160 || CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT))
+                        if (g_surfaceInfos.IsBeach(colPoint.GetSurfaceTypeB()) ||
+                            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CONCRETE_BEACH ||
+                            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_PARKGRASS ||
+                            CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT))
                         {
                             if (CTaskComplexSunbathe::CanSunbathe() || CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT))
                             {
@@ -1001,7 +1004,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                                 }
                                 // the original reads this surface here (line 1698) and tests it at the towel; which
                                 // outer local holds it is a guess
-                                bCreateBeachToys = colPoint.GetSurfaceTypeB() != 160;
+                                bCreateBeachToys = colPoint.GetSurfaceTypeB() != SURFACE_TYPE_PARKGRASS;
                             }
                         }
                     }
@@ -1111,23 +1114,22 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPos
         pPed = new CCivilianPed(PedType, PedOcc);
         if (CCheat::IsCheatActive(CCheat::WEAPONSFORALL_CHEAT) || CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT))
         {
-            // the weapon types are literals, as the original's table has them
             switch (CGeneral::GetRandomNumber() % 5)
             {
             case 1:
-                weaponType = (eWeaponType)5;
+                weaponType = WEAPONTYPE_BASEBALLBAT;
                 break;
             case 2:
-                weaponType = (eWeaponType)25;
+                weaponType = WEAPONTYPE_SHOTGUN;
                 break;
             case 3:
-                weaponType = (eWeaponType)31;
+                weaponType = WEAPONTYPE_M4;
                 break;
             case 4:
-                weaponType = (eWeaponType)35;
+                weaponType = WEAPONTYPE_ROCKETLAUNCHER;
                 break;
             default:
-                weaponType = (eWeaponType)22;
+                weaponType = WEAPONTYPE_PISTOL;
                 break;
             }
             pPed->GiveDelayedWeapon(weaponType, 25001);
@@ -1712,27 +1714,27 @@ void CPopulation::CreateWaitingCoppers(CVector SpawnCoors, float SpawnOrientatio
 
     switch (FindPlayerPed(-1)->GetWantedLevel())
     {
-    case 1:
+    case WANTED_LEVEL1:
         NumberCopPeds = 1;
         NumberCopCars = 0;
         break;
-    case 2:
+    case WANTED_LEVEL2:
         NumberCopPeds = 2;
         NumberCopCars = 0;
         break;
-    case 3:
+    case WANTED_LEVEL3:
         NumberCopPeds = 4;
         NumberCopCars = 1;
         break;
-    case 4:
+    case WANTED_LEVEL4:
         NumberCopPeds = 5;
         NumberCopCars = 1;
         break;
-    case 5:
+    case WANTED_LEVEL5:
         NumberCopPeds = 6;
         NumberCopCars = 2;
         break;
-    case 6:
+    case WANTED_LEVEL6:
         NumberCopPeds = 7;
         NumberCopCars = 2;
         break;
@@ -2395,7 +2397,7 @@ bool CPopulation::IsCorrectTimeOfDayForEffect(const C2dEffect *pEffect)
     case 2:
     case 8:
     {
-        Int32 iTime = CClock::GetGameClockHours();
+        const int iTime = CClock::GetGameClockHours();
         return iTime >= 9 && iTime < 20;
     }
     }
