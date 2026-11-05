@@ -503,6 +503,7 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                 rowPointers = NULL;
             }
             else
+                // FAKEMATCH: the null on this edge and the single RwStreamClose are confirmed, this spelling isn't
                 image = NULL;
 
             RwStreamClose(unqualified_stream, NULL);

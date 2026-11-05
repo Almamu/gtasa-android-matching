@@ -4722,10 +4722,10 @@ void CAutomobile::PreRender()
             // SirenCoorsL is the one at +x: the order of the products below fixes which is which
             switch (GetModelIndex())
             {
-            // An empty label the switch drops (SimplifyCFG's removeCase moves its last case, 427, into this slot): on
-            // arm64 the original's float constants have 407's 3.2 before 427's -0.55, in instruction selection's
-            // order. The value and its place among the cases are unknowable: the line table has no rows in the cases
-            // on either build, and any slot before 407 gives the same code.
+            // FAKEMATCH: an empty label the switch drops (SimplifyCFG's removeCase moves its last case, 427, into this
+            // slot): on arm64 the original's float constants have 407's 3.2 before 427's -0.55, in instruction
+            // selection's order. The value and its place among the cases are unknowable: the line table has no rows in
+            // the cases on either build, and any slot before 407 gives the same code.
             case 400:
                 break;
             case 596:
