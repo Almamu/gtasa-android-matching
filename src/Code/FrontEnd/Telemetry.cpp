@@ -83,13 +83,13 @@ void InitProfileData()
     }
     baseIndex += 33;
 
-    for (int i = 0; i < 82; i++)
+    for (int i = 0; i < MAX_FLOAT_STATS; i++)
     {
         ProfileData[baseIndex + i].type = TeleStatFloat;
         ProfileData[baseIndex + i].lastValuef = 0.0f;
         ProfileData[baseIndex + i].id = baseID + baseIndex + i;
     }
-    baseIndex += 82;
+    baseIndex += MAX_FLOAT_STATS;
 
     for (int i = 0; i < 38; i++)
         ProfileData[baseIndex + i].id = -1;
@@ -194,13 +194,13 @@ void DoProfileStats()
             if (i >= 63)
             {
                 int id = i - 63;
-                if ((id >= 0 && id < 82) || (id >= PEOPLE_KILLED_BY_OTHERS && id <= 300))
+                if ((id >= 0 && id < MAX_FLOAT_STATS) || (id >= PEOPLE_KILLED_BY_OTHERS && id <= 300))
                 {
                     float val = CStats::GetStatValue(id);
                     if (WriteAllStats || val != ProfileData[i].lastValuef)
                     {
                         // Data type 3 for the float stats, 4 (as everything else) for the integer ones
-                        if (id < 82)
+                        if (id < MAX_FLOAT_STATS)
                             AddStat(i, val, 3, true);
                         else
                             AddStat(i, val, 4, true);
