@@ -36,7 +36,7 @@ void CWidgetRegionSprint::Update()
                                   FindPlayerPed(-1)->GetPadFromPlayer()->GetPedWalkUpDown()))
         {
             CVector vecMouthPos(0.0f, 0.0f, 0.1f);
-            FindPlayerPed(-1)->GetTransformedBonePosition(vecMouthPos, 5, false);
+            FindPlayerPed(-1)->GetTransformedBonePosition(vecMouthPos, BONETAG_HEAD, false);
             bool bUnderWater = vecMouthPos.z < mod_Buoyancy.GetWaterLevel();
 
             if (!bUnderWater)
