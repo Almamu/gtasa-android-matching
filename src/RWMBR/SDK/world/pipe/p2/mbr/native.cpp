@@ -71,6 +71,7 @@ void RegisterStream(RQVertexAttributeType type, unsigned int count, RQVertexAttr
     streams[i].ownsBuffer = ownsBuffer;
 }
 
+// Whether a set has coordinates too large for 16-bit fixed point (1/512 steps), which then stay floats
 bool _rpGeometryNeedsPrecideUVs(const RpGeometry *geometry, int texCoordIndex)
 {
     const float maxUV = 32767.0f / 512.0f;
@@ -205,6 +206,8 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
     {
         RwRGBA *extraColor = GetExtraColorPtr((RpGeometry *)geometry);
 
+        // A geometry with both prelight sets (day and night) has both brightened by 18, clamped, in the geometry
+        // itself: the streams registered above point at its arrays
         for (unsigned int i = 0; i < (unsigned int)geometry->numVertices; i++)
         {
             geometry->preLitLum[i].red = geometry->preLitLum[i].red + 18 < 255 ? geometry->preLitLum[i].red + 18 : 255;
@@ -473,6 +476,7 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
             {
                 RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
 
+                // original bug: not clamped, so a channel above 243 (239 for blue) wraps around to a dark value
                 nightColor->red += 12;
                 nightColor->green += 12;
                 nightColor->blue += 16;
@@ -508,6 +512,10 @@ RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
         return 0;
     }
 
+    // Each stream's bytes per vertex, as _rpGeometryNativeWrite lays them out: positions, texture coordinates (floats,
+    // or two 16-bit values), normals (three bytes and a pad), colours, skin weights (four 16-bit or 8-bit values) and
+    // their four bone indices. original bug: the second prelight set (rpGEOMETRYPRELIT2), which the write adds as a
+    // stream too, isn't counted, and every texture coordinate set is where the write only keeps the first
     RwUInt32 size = geometry->numVertices * sizeof(RwV3d);
     int numStreams = 1;
 

@@ -235,6 +235,8 @@ static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader 
         maxVertex |= indices[i];
     }
 
+    // One bit per vertex, in 32-bit words. original bug: when maxVertex is a multiple of 32 this is a byte short of
+    // the last word, which the tagging below reads and writes whole
     vertexTagBuffer = (RwUInt32 *)RwMalloc((maxVertex + 31) / 8, 0);
     if (vertexTagBuffer)
     {
@@ -269,6 +271,7 @@ static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader 
                 {
                     RxVertexIndex *testInds = &oldIndices[inIndex * 3];
 
+                    // A triangle already output has all three indices set to 0xFFFF
                     if ((testInds[0] & testInds[1] & testInds[2]) != 0xFFFF &&
                         !(vertexTagBuffer[testInds[0] >> 5] & (1 << (testInds[0] & 31))) &&
                         !(vertexTagBuffer[testInds[1] >> 5] & (1 << (testInds[1] & 31))) &&
@@ -2100,7 +2103,7 @@ RpMeshHeader *RpBuildMeshGenerateTrivialTriStrip(RpBuildMesh *buildMesh, void *d
 
     meshSize = sizeof(RpMeshHeader) + numStrips * sizeof(RpMesh) + numIndices * sizeof(RxVertexIndex);
     result = _rpMeshHeaderCreate(meshSize);
-    memset(result, 0xCD, meshSize);
+    memset(result, 0xCD, meshSize);  // a fill that shows bytes left unwritten
 
     result->flags = rpMESHHEADERTRISTRIP;
     result->numMeshes = numStrips;
