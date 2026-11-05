@@ -8,8 +8,16 @@
 #include "../src/plcore/balibtyp.h"
 #include "../src/plcore/bamemory.h"
 
+// The default and exhaustive tristrippers (TriStripMeshGenerate, BuildMeshGenerateExhaustiveTriStrip) work on these:
+// one TriBinEntry per triangle, one Edge per pair of vertices with the one or two triangles on it, and the triangles
+// binned by how many neighbours they have, so that strips start where they're least likely to strand a triangle. The
+// RpTriStrip* functions further down are RenderWare's newer tristripper (RpBuildMeshGenerateTriStrip), on the
+// polygons and edges of bameshop.h.
+
 typedef struct TriStripListEntry TriStripListEntry;
 
+// One strip: stripLen vertex indices in a buffer of stripSize (allocated as RwUInt32s, twice what it needs:
+// RenderWare's)
 struct TriStripListEntry
 {
     RwUInt16 *strip;
@@ -29,6 +37,7 @@ typedef struct TriBinEntry TriBinEntry;
 
 typedef struct Edge Edge;
 
+// An edge, from v1 to v2 as tri1 has them; tri2 is the neighbour that has it the other way round (NULL on a border)
 struct Edge
 {
     RwUInt16 v1;
@@ -38,6 +47,8 @@ struct Edge
     Edge *next;
 };
 
+// A triangle (tri: its index in the triangle list) with its edges and its links in the bin of its adjCount (its
+// neighbours not in a strip yet, 0 to 3); used once it's in a strip, used2 while a trial attempt has it in its strip
 struct TriBinEntry
 {
     RwUInt32 tri;
@@ -51,6 +62,7 @@ struct TriBinEntry
 
 typedef struct TriBinList TriBinList;
 
+// One bin: the triangles with the same adjCount
 struct TriBinList
 {
     TriBinEntry *head;
@@ -98,7 +110,9 @@ struct _rpTriStripEdge
     RwLLLink inVertexLink;
 };
 
-// RenderWare's (not in the DWARF): a triangle is used for the current attempt
+// RenderWare's (not in the DWARF): a triangle is used for the current attempt. currentAttempt 0 to 3 is a trial,
+// which marks used2 (see TriStripStripTris); 4 is the real one, which marks used. EDGEFREE2 and EDGEFREE count an
+// edge's triangles that are free in a trial and for real
 #define TRIFREE(tri) ((currentAttempt <= 3) ? ((tri) && !(tri)->used2) : ((tri) && !(tri)->used))
 #define EDGEFREE2(edge) (((edge)->tri1 && !(edge)->tri1->used2) + ((edge)->tri2 && !(edge)->tri2->used2))
 #define EDGEFREE(edge) (((edge)->tri1 && !(edge)->tri1->used) + ((edge)->tri2 && !(edge)->tri2->used))
@@ -109,6 +123,9 @@ struct _rpTriStripEdge
 
 static RpMeshopStatic MeshopStatic = {{0, 0, 0, 0, 0}, RpBuildMeshGenerateDefaultTriStrip, NULL};
 
+// qsort's comparison for the triangles of a build mesh: groups them by material, with every translucent one (a
+// texture with alpha in its raster format, or a material colour that isn't opaque) after the opaque ones, then by
+// raster, pipeline, texture and material pointer
 static int SortPolygons(const void *pA, const void *pB)
 {
     const RwUInt32 transBIT = 16;
@@ -219,6 +236,8 @@ static int SortPolygons(const void *pA, const void *pB)
     return orderA - orderB;
 }
 
+// Reorders a triangle list's triangles in passes: each pass takes, in order, the triangles left that share no vertex
+// with one the pass already took
 static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader __attribute__((unused)),
                                          void *pData __attribute__((unused)))
 {
@@ -229,6 +248,7 @@ static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader 
     indices = mesh->indices;
     numTriangles = mesh->numIndices / 3;
 
+    // Every index ORed together: at least the largest index
     maxVertex = 0;
     for (i = 0; i < mesh->numIndices; i++)
     {
@@ -301,6 +321,8 @@ static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader 
     return mesh;
 }
 
+// The edge v1 to v2 of triangle tri: the edge from v2 to v1 if another triangle has it and no neighbour yet (both
+// triangles gain a neighbour), else a new edge at the head of the list
 static Edge *TriStripAddEdge(RwFreeList *edgeFreeList, Edge **edgelist, RwUInt16 v1, RwUInt16 v2, RwUInt32 tri,
                              TriBinEntry **binEntryArray)
 {
@@ -411,6 +433,8 @@ static Edge *TriStripGetTriEdge(TriBinEntry *binEntry, RwUInt16 v1, RwUInt16 v2)
     return NULL;
 }
 
+// Puts a triangle in a strip. A trial only marks used2; for real, the triangle leaves its bin and each neighbour not
+// in a strip yet moves down one bin
 static void TriStripMarkTriUsed(TriBinEntry *tri, TriBinList *binListArray, RwInt32 currentAttempt)
 {
     RwUInt8 i;
@@ -490,6 +514,7 @@ static void TriStripMarkTriUsed(TriBinEntry *tri, TriBinList *binListArray, RwIn
     }
 }
 
+// Grows a strip across nextEdge, one triangle at a time, while the edge has a free triangle; returns how many it added
 static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinList *binListArray,
                                RpBuildMeshTriangle *triList, RwInt32 currentAttempt)
 {
@@ -526,6 +551,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
         RwUInt16 v2;
         RwUInt16 v3;
 
+        // The strip's last two vertices: the edge it continues across
         if (strip->stripLen & 1)
         {
             v1 = strip->strip[strip->stripLen - 1];
@@ -570,6 +596,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
         TriStripMarkTriUsed(bestTri, binListArray, currentAttempt);
 
+        // The new triangle's third vertex
         v3 = 0;
         if (triList[bestTri->tri].vertIndex[0] != v1 && triList[bestTri->tri].vertIndex[0] != v2)
         {
@@ -587,6 +614,8 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
         prevEdge = nextEdge;
         nextEdge = TriStripGetTriEdge(bestTri, strip->strip[strip->stripLen - 1], v3);
 
+        // A dead end straight on: turn onto the triangle's third edge if a free triangle is there. The turn costs a
+        // repeated vertex (a swap) and is only taken at an even length; at an odd one the strip ends here
         if ((currentAttempt <= 3) ? (!nextEdge || !EDGEFREE2(nextEdge)) : (!nextEdge || !EDGEFREE(nextEdge)))
         {
             turnResult = FALSE;
@@ -644,6 +673,9 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     return addedTris;
 }
 
+// Joins a material's strips into one through degenerate triangles: the next strip is one that starts on the joined
+// strip's last vertex, else on its second-to-last, else the first left, with repeated vertices between them (one more
+// where maintainWinding keeps the next strip's winding). Returns FALSE either way; the callers ignore it
 static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
 {
     RwUInt32 i, j;
@@ -659,6 +691,7 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
     newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
     newStrip->stripLen = 0;
     newStrip->stripSize = 0;
+    // Each strip plus room for the vertices that join it
     for (stripPtr = stripList->head; stripPtr; stripPtr = stripPtr->next)
     {
         newStrip->stripSize += stripPtr->stripLen + 6;
@@ -775,6 +808,11 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
 // RenderWare's (not in the DWARF): the number of unused triangles on an edge
 #define EDGEAVAIL(e) (((e)->tri1 && !(e)->tri1->used) + ((e)->tri2 && !(e)->tri2->used))
 
+// Strips one material's triangles into stripList. A triangle with no neighbours left is a strip of its own; otherwise
+// a strip starts at the first triangle of the lowest bin, on the edge the free-triangle counts favour, and grows both
+// ways: forwards across nextEdge, backwards (reversed, then prepended) across firstEdge. With preprocess, three trial
+// attempts first try each of the triangle's edges (trisUsed counts what each would strip), and the real attempt
+// takes the best
 static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, TriStripList *stripList,
                                 RwBool preprocess)
 {
@@ -916,6 +954,8 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
                 binEntryArray[j]->used2 = binEntryArray[j]->used;
             }
 
+            // Attempts 0 to 2 try each edge; 3 (the first and only one without preprocess) is the real one, with the
+            // best edge. currentAttempt is then 1 to 3 for the trials and 4 for the real one
             switch (currentAttempt++)
             {
             case 0:
@@ -975,6 +1015,7 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
                 revBuildStrip->stripLen = 2;
                 trisUsed += TriStripFollow(revBuildStrip, firstEdge, binListArray, triList, currentAttempt);
 
+                // Prepended reversed, an odd-length backward strip would flip the forward one's winding: pad it
                 if (revBuildStrip->stripLen & 1)
                 {
                     revBuildStrip->strip[revBuildStrip->stripLen] = revBuildStrip->strip[revBuildStrip->stripLen - 2];
@@ -1049,6 +1090,8 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
     return TRUE;
 }
 
+// The default and preprocess tristrippers: sorts the triangles by material (SortPolygons), strips each material's
+// triangles and joins them into one strip, and builds the mesh header with one mesh per strip
 static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, RwBool maintainWinding)
 {
     RpMeshHeader *result;
@@ -1101,6 +1144,7 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     outMeshes = (RpMesh **)RwMalloc(sizeof(RpMesh *) * numMats, 0);
     outMeshInfo = (RpMesh *)RwMalloc(sizeof(RpMesh) * numMats, 0);
 
+    // Each material's run of sorted triangles; numIndices counts triangles here, first as the run's start
     numMats = 1;
     outMeshInfo[0].material = triPointers[0]->material;
     outMeshInfo[0].numIndices = 0;
@@ -1221,6 +1265,7 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     return result;
 }
 
+// Whether the four polygons share a vertex (four strip triangles around one vertex: a fan)
 static RwBool _rpTriStripPolygonSharedVertex4(RpTriStripPolygon *poly1, RpTriStripPolygon *poly2,
                                               RpTriStripPolygon *poly3, RpTriStripPolygon *poly4)
 {
@@ -1256,7 +1301,8 @@ static RwBool _rpTriStripPolygonSharedVertex4(RpTriStripPolygon *poly1, RpTriStr
                     }
                 }
 
-                /* The original tests l against poly3's edge count (RenderWare's bug, kept) */
+                // original bug: l is tested against poly3's edge count, not poly4's (RenderWare's; harmless, as
+                // every polygon is a triangle)
                 if (l < poly3->numEdges)
                 {
                     return TRUE;
@@ -1268,6 +1314,7 @@ static RwBool _rpTriStripPolygonSharedVertex4(RpTriStripPolygon *poly1, RpTriStr
     return FALSE;
 }
 
+// The vertex the three polygons share (the callers know there is one)
 static RxVertexIndex _rpTriStripPolygonSharedVertex3(RpTriStripPolygon *polygon1, RpTriStripPolygon *polygon2,
                                                      RpTriStripPolygon *polygon3)
 {
@@ -1352,6 +1399,7 @@ static RxVertexIndex _rpTriStripPolygonOtherVertex(RpTriStripPolygon *polygon, R
     return polygon->vertIndex[i];
 }
 
+// Flips every edge of the tunnel in or out of the strips: applies it, or undoes it
 static void _rpTriStripTunnelEdges(RpTriStripTunnel *tunnel)
 {
     RwUInt32 i;
@@ -1378,6 +1426,8 @@ static RwUInt32 _rpTriStripPolygonNumStripEdges(RpTriStripPolygon *polygon)
     return numStripEdges;
 }
 
+// Applies a tunnel and keeps polygonEndList up to date: a polygon is a strip's end while at most one of its edges is in
+// a strip
 static void _rpTriStripMeshComplementTunnel(RpTriStripMesh *mesh, RpTriStripTunnel *tunnel)
 {
     RwUInt32 i;
@@ -1406,6 +1456,7 @@ static void _rpTriStripMeshComplementTunnel(RpTriStripMesh *mesh, RpTriStripTunn
     }
 }
 
+// With the tunnel applied: FALSE if following the strips from any of its new strip edges comes back round (a loop)
 static RwBool _rpTriStripTunnelCheckStrips(RpTriStripTunnel *tunnel)
 {
     RpTriStripPolygon *curr, *polygon, *next, *temp;
@@ -1433,6 +1484,8 @@ static RwBool _rpTriStripTunnelCheckStrips(RpTriStripTunnel *tunnel)
     return TRUE;
 }
 
+// The cost (tunnelData's costCB) of the strips through the tunnel's polygons, each strip counted once: costCB stamps
+// its polygons with testFrame
 static RwUInt32 _rpTriStripTunnelCost(RpTriStripTunnel *tunnel, RpTriStripTunnelData *tunnelData)
 {
     static RwUInt32 testFrame = 1;
@@ -1463,6 +1516,8 @@ static RwUInt32 _rpTriStripTunnelCost(RpTriStripTunnel *tunnel, RpTriStripTunnel
     return cost;
 }
 
+// Whether applying the tunnel helps: an odd length must end on a strip's end, the strips it makes mustn't loop, and
+// (from length 2) they must cost less than before. The tunnel is left unapplied
 static RwBool _rpTriStripTunnelValid(RpTriStripTunnel *tunnel, RpTriStripTunnelData *tunnelData)
 {
     RwBool result;
@@ -1493,6 +1548,8 @@ static RwBool _rpTriStripTunnelValid(RpTriStripTunnel *tunnel, RpTriStripTunnelD
     return result;
 }
 
+// A depth-first search from tunnel->polygons[0] (a strip's end) for a valid tunnel of up to maxLength edges: a path
+// whose edges alternate between not in a strip and in one, through polygons it hasn't visited
 static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelData *tunnelData,
                                     _rpTriStripTunnelStack *stack)
 {
@@ -1571,6 +1628,7 @@ static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelDa
     return FALSE;
 }
 
+// Whether index1 then index2 runs the way winding wants round the polygon: 1 its own order, 2 the other way
 static RwBool _rpTriStripPolygonWindingCorrect(RpTriStripPolygon *polygon, RxVertexIndex index1, RxVertexIndex index2,
                                                RwUInt32 winding)
 {
@@ -1592,6 +1650,7 @@ static RwBool _rpTriStripPolygonWindingCorrect(RpTriStripPolygon *polygon, RxVer
     return (winding == 2);
 }
 
+// The polygon's vertex that isn't one of the three (index1 if it has none other), and whether it has index2
 static RwBool _rpTriStripPolygonStripIndex(RpTriStripPolygon *polygon, RxVertexIndex index1, RxVertexIndex index2,
                                            RxVertexIndex index3, RxVertexIndex *index)
 {
@@ -1637,6 +1696,7 @@ static RwUInt32 _rpTriStripPolygonSharedVertices(RpTriStripPolygon *polygon1, Rp
     return numShared;
 }
 
+// The polygon's neighbours still free (linked by inFreeLink, into RpTriStripMeshQuick's adjacency lists)
 static RwUInt32 _rpTriStripPolygonAdjCount(RpTriStripPolygon *polygon)
 {
     RwUInt32 i;
@@ -1656,6 +1716,8 @@ static RwUInt32 _rpTriStripPolygonAdjCount(RpTriStripPolygon *polygon)
     return adj;
 }
 
+// The edge to leave polygon by after entering it across edge: one to a free polygon this walk (testFrame) hasn't
+// visited, preferring an edge without otherIndex, the vertex the last two edges share (no swap needed)
 static RpTriStripEdge *_rpTriStripEdgeFindNext(RpTriStripEdge *edge, RpTriStripPolygon *polygon,
                                                RxVertexIndex otherIndex, RwUInt32 testFrame)
 {
@@ -1692,6 +1754,9 @@ static RpTriStripEdge *_rpTriStripEdgeFindNext(RpTriStripEdge *edge, RpTriStripP
     return NULL;
 }
 
+// Builds the polygons and edges of one material's triangles (degenerate ones left out), every polygon a strip of its
+// own (on polygonEndList); an edge is shared by at most two polygons, the second one with the same two vertices and
+// two vertices in common with the first
 static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, RwUInt32 numTriangles)
 {
     RwUInt32 i, j;
@@ -1714,6 +1779,7 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
         }
     }
 
+    // The largest index, not the count: edges are looked up at their smaller vertex, which is always below it
     vertices = (_rpTriStripVertex *)RwMalloc(numVertices * sizeof(_rpTriStripVertex), 0);
     for (i = 0; i < numVertices; i++)
     {
@@ -1811,6 +1877,7 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
     return mesh;
 }
 
+// The strip that starts at an end polygon: its first three polygons (NULL past its end) and its first three vertices
 static void _rpTriStripGetStrip(RwLLLink *link, RpTriStripPolygon **polygon1, RpTriStripPolygon **polygon2,
                                 RpTriStripPolygon **polygon3, RxVertexIndex *index1, RxVertexIndex *index2,
                                 RxVertexIndex *index3)
@@ -1842,6 +1909,10 @@ static void _rpTriStripGetStrip(RwLLLink *link, RpTriStripPolygon **polygon1, Rp
     }
 }
 
+// Writes the strips of inMesh as one strip into outMesh's indices, joined by degenerate triangles. winding is 0 when
+// it's ignored, else the order (1 or 2, _rpTriStripPolygonWindingCorrect) the next triangle's first two vertices must
+// have, flipped (winding ^= 3) as triangles go out. It prefers, as the next strip, one that starts on the last index
+// written
 static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh, RpTriStripData *data)
 {
     RwLLLink *curr, *end;
@@ -2083,6 +2154,7 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
     outMesh->numIndices = indices - outMesh->indices;
 }
 
+// Every triangle a strip of its own
 RpMeshHeader *RpBuildMeshGenerateTrivialTriStrip(RpBuildMesh *buildMesh, void *data __attribute__((unused)))
 {
     /* Two stores take result off mem2reg's quick path, which puts numStrips' loop phi before meshTriangles' (the
@@ -2150,6 +2222,8 @@ RpMeshHeader *RpBuildMeshGeneratePreprocessIgnoreWindingTriStrip(RpBuildMesh *bu
     return TriStripMeshGenerate(buildMesh, TRUE, FALSE);
 }
 
+// TriStripStripTris that, for each strip, tries every triangle with neighbours and each of its edges (as a trial) and
+// starts from the one with the best score
 static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32 numTris, TriStripList *stripList)
 {
     Edge *edgelist = NULL;
@@ -2272,6 +2346,8 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
 
                             TriStripMarkTriUsed(entry, binListArray, 1);
                             length = TriStripFollow(buildStrip, nextEdge, binListArray, triList, 1);
+                            // The score: the strip's triangles less the indices it has beyond one per triangle
+                            // (two, plus one for each swap)
                             length = (length + 1) - (buildStrip->stripLen - (length + 1));
 
                             if (length > bestLength)
@@ -2548,14 +2624,20 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
 
 RpMeshHeader *RpBuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh, void *data)
 {
+    RpMeshHeader *result;  // unused (the DWARF lists it, with no location)
+
     return BuildMeshGenerateExhaustiveTriStrip(buildMesh, data, TRUE);
 }
 
 RpMeshHeader *RpBuildMeshGenerateExhaustiveIgnoreWindingTriStrip(RpBuildMesh *buildMesh, void *data)
 {
+    RpMeshHeader *result;  // unused (the DWARF lists it, with no location)
+
     return BuildMeshGenerateExhaustiveTriStrip(buildMesh, data, FALSE);
 }
 
+// The tunneller's default cost of the strip from startPolygon: 40000 for the strip, 10000 for each fan in it (four
+// triangles round one vertex), plus the shorter of its runs before the first fan and after the last
 RwUInt32 RpTriStripDefaultCost(RpTriStripPolygon *startPolygon, RwUInt32 testFrame, void *data __attribute__((unused)))
 {
     RwUInt32 cost;
@@ -2615,6 +2697,9 @@ RwUInt32 RpTriStripDefaultCost(RpTriStripPolygon *startPolygon, RwUInt32 testFra
     return cost + RwMin(afterFan, beforeFan);
 }
 
+// A strip callback: improves the strips with tunnels (_rpTriStripTunnelFind), searching from every strip end with the
+// tunnel length limit growing by one each pass, until the passes stop finding enough tunnels (coeff, a decaying
+// average of tunnels per polygon, below 0.001 to the power quality) or the length reaches lengthLimit
 RpTriStripMesh *RpTriStripMeshTunnel(RpTriStripMesh *mesh, void *data)
 {
     RpTriStripTunnelData *tunnelData;
@@ -2672,6 +2757,9 @@ RpTriStripMesh *RpTriStripMeshTunnel(RpTriStripMesh *mesh, void *data)
     return mesh;
 }
 
+// A strip callback: greedy strips. It takes a free polygon with the fewest free neighbours (adjList's bins), walks
+// each of the six ways a strip could leave it (three edges, each starting on either of its vertices), makes the
+// longest walk a strip, re-bins the strip's free neighbours and starts again from the lowest bin
 RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute__((unused)))
 {
     RwLLLink *end, *curr;
@@ -2866,6 +2954,7 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
     return mesh;
 }
 
+// The next polygon of curr's strip, away from prev (NULL: either way)
 RpTriStripPolygon *RpTriStripPolygonFollowStrip(RpTriStripPolygon *curr, RpTriStripPolygon *prev)
 {
     RwUInt32 i;
@@ -2883,6 +2972,9 @@ RpTriStripPolygon *RpTriStripPolygonFollowStrip(RpTriStripPolygon *curr, RpTriSt
     return NULL;
 }
 
+// The newer tristripper: sorts the triangles by material (SortPolygons), builds each material's polygon mesh, has
+// data's stripCB (RpTriStripMeshQuick, RpTriStripMeshTunnel...) choose the strip edges and writes each material's
+// strips as one mesh
 RpMeshHeader *RpBuildMeshGenerateTriStrip(RpBuildMesh *buildMesh, void *data)
 {
     RpBuildMeshTriangle **triangles;
@@ -2932,6 +3024,7 @@ RpMeshHeader *RpBuildMeshGenerateTriStrip(RpBuildMesh *buildMesh, void *data)
     meshes[materialNum] = _rpTriStripMeshCreate(&triangles[materialStart], i - materialStart);
     triStripData->stripCB(meshes[materialNum], triStripData->data);
 
+    // Room for six indices per triangle, the worst case; shrunk to what's written below
     header = (RpMeshHeader *)RwMalloc(
         sizeof(RpMeshHeader) + numMaterials * sizeof(RpMesh) + buildMesh->numTriangles * 6 * sizeof(RxVertexIndex), 0);
     header->flags = rpMESHHEADERTRISTRIP;
@@ -2964,6 +3057,7 @@ RpMeshHeader *RpBuildMeshGenerateTriStrip(RpBuildMesh *buildMesh, void *data)
 
     header = (RpMeshHeader *)RwRealloc(header, (RwUInt8 *)indices - (RwUInt8 *)header, 0);
 
+    // The block may have moved: point the meshes at their indices again
     mesh = (RpMesh *)(header + 1);
     indices = (RxVertexIndex *)(mesh + numMaterials);
     for (i = 0; i < numMaterials; i++)
@@ -3010,6 +3104,8 @@ RwBool RpMeshGetTriStripMethod(RpTriStripMeshCallBack *callback, void **data)
     return TRUE;
 }
 
+// A triangle list: the triangles sorted by material, one mesh per material, each mesh's triangles reordered by
+// SortPolygonsInTriListMesh
 RpMeshHeader *_rpTriListMeshGenerate(RpBuildMesh *buildMesh, void *data __attribute__((unused)))
 {
     RpBuildMeshTriangle **triPointers;
@@ -3104,6 +3200,8 @@ RpMeshHeader *_rpTriListMeshGenerate(RpBuildMesh *buildMesh, void *data __attrib
     return NULL;
 }
 
+// Turns a build mesh into a mesh header (tristrips with the method RpMeshSetTriStripMethod set, or a triangle list)
+// and destroys it; an empty one gives the shared empty header
 RpMeshHeader *_rpMeshOptimise(RpBuildMesh *mesh, RwUInt32 flags)
 {
     RpTriStripMeshCallBack func;
