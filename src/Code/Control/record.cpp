@@ -563,7 +563,7 @@ Int32 CVehicleRecording::FindIndexWithFileNameNumber(Int32 ArgFileNameNumber)
 void CVehicleRecording::RequestRecordingFile(Int32 FileNameNo)
 {
     Int32 Index = FindIndexWithFileNameNumber(FileNameNo);
-    CStreaming::RequestModel(Index + RESOURCE_ID_RRR, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+    CStreaming::RequestModel(Index + RESOURCE_ID_RRR, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
 }
 
 bool CVehicleRecording::HasRecordingFileBeenLoaded(Int32 FileNameNo)

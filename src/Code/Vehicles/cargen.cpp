@@ -189,12 +189,12 @@ void CCarGenerator::DoInternalProcessing()
             return;
         }
 
-        CStreaming::RequestModel(VisibleModel, STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(VisibleModel, STRFLAG_FORCE_LOAD);
         CarModelToUse = VisibleModel;
 
         if (CarModelToUse == 588)
         {
-            CStreaming::RequestModel(168, STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestModel(168, STRFLAG_FORCE_LOAD);
         }
     }
 
