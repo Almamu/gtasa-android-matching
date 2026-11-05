@@ -4,6 +4,7 @@
 #include "../Core/Endianness.h"
 #include "../Core/Timer.h"
 #include "../Core/controllerconfig.h"
+#include "Menus.h"
 #include "../Core/dma.h"
 #include "../Renderer/sprite2d.h"
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"

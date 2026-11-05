@@ -55,6 +55,16 @@ public:
 
 typedef class CPool<CEntryExit, CEntryExit> CEntryExitPool;
 
+// CEntryExitManager's ms_exitEnterState
+enum
+{
+    EE_DOING_NOTHING,
+    EE_ENTERING,
+    EE_CAMERA_FADE,
+    EE_JUST_ENTERED,
+    EE_JUST_ENTERED2,
+};
+
 // The DWARF makes the statics and the last few functions private; they're public here for the units that reach them
 class CEntryExitManager
 {

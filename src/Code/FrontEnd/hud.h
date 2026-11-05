@@ -24,6 +24,16 @@ typedef enum
 class CHud
 {
 public:
+    // the zone and vehicle names' states, also the fading HUD items' (DrawFadeState)
+    enum
+    {
+        ZONE_OFF,
+        ZONE_ON,
+        ZONE_FADEIN,
+        ZONE_FADEOUT,
+        ZONE_FADEOUT_NEW_WAITING,  // fading the name out to show the next one
+        ZONE_FORCE_ON,  // shown without fading
+    };
     static GxtChar *m_pZoneName;
     static GxtChar *m_pLastZoneName;
     static GxtChar *m_ZoneToPrint;
