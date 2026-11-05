@@ -161,6 +161,8 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                     memcpy(lastLR, lastImage + (y * 2 * lastWidth + x * 2 + 1 + lastWidth) * 4, 4);
                 }
 
+                // Transparent texels take the colour of the first visible one of the four, so they don't darken the
+                // average
                 if (hasAlpha)
                 {
                     if (lastUL[3] != 0)
@@ -305,6 +307,7 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
     {
         if (rasExt->dxtFormat)
         {
+            // the compressed data starts with a table of the mips' sizes
             RwUInt32 *mipSizes = (RwUInt32 *)info.allPixelData;
 
             if (curMip == 0)
@@ -424,7 +427,7 @@ struct _rwD3D9NativeRaster
     RwUInt8 depth;
     RwUInt8 numMipLevels;
     RwUInt8 type;
-    RwUInt8 flags;
+    RwUInt8 flags;  // 1: has alpha, 2: a cube map (read by the generic path)
 };
 
 RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
@@ -435,6 +438,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
     _rwD3D9NativeRaster nativeRaster;
     _rwD3D9NativeTexture nativeTexture;
 
+    // the chunk's id was read already, so the id test below always passes
     nativeTexture.id = rwID_PCD3D9;
 
     if (RwStreamRead(stream, &nativeTexture.filterAndAddress, sizeof(nativeTexture) - sizeof(RwInt32)) !=

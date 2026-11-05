@@ -140,6 +140,7 @@ RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 wid
 {
     RwUInt32 *ret = (RwUInt32 *)malloc(width * height * 4);
 
+    // sizes that aren't whole blocks give a white image
     if ((width & 3) || (height & 3))
     {
         memset(ret, 0xFF, width * height * 4);
@@ -176,6 +177,8 @@ RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 wid
             }
             else
             {
+                // original bug: the 6-alpha mode's steps are fifths, but these divide by 7 (DXTTextureSwizzler's
+                // decoders divide by 5)
                 alphaTable[2] = (4 * alphaTable[0] + 1 * alphaTable[1]) / 7;
                 alphaTable[3] = (3 * alphaTable[0] + 2 * alphaTable[1]) / 7;
                 alphaTable[4] = (2 * alphaTable[0] + 3 * alphaTable[1]) / 7;
@@ -398,6 +401,7 @@ RwBool _rwOpenGLNativeTextureReadXBOX(void *streamIn, void *textureIn)
                     break;
                 }
 
+                // only the top mip is read and uploaded; the loop walks the mip sizes, and the rest is skipped below
                 if (curMip == 0)
                 {
                     wrapped_glCompressedTexImage2D(rasExt->tex, curMip, compressedFormat, curWidth, curHeight,

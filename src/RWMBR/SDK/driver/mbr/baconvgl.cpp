@@ -747,9 +747,11 @@ RwBool _rwOpenGLImageFindRasterFormat(void *pRaster, void *pImage, RwInt32 flags
         if (rpRas->height > maxTexSize)
             rpRas->height = maxTexSize;
 
+        // textures are rounded down to powers of two
         rpRas->width = 1 << OpenGLFindMSB(rpRas->width);
         rpRas->height = 1 << OpenGLFindMSB(rpRas->height);
 
+        // 8888 if any pixel isn't opaque, else 888; cFormat keeps the format's high byte (RwRasterGetFormat)
         OpenGLImageFindFormat(ipImage, &format);
         rpRas->cFormat = (RwUInt8)((format | (flags & (rwRASTERFORMATMIPMAP | rwRASTERFORMATAUTOMIPMAP))) >> 8);
 

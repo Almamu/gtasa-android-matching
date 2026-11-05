@@ -420,6 +420,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
 
     u4 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);
 
+    // Sizes that aren't multiples of 4 (mips under 4 pixels a side) decode into a scratch image at least 4x4 first
     if (width % 4 != 0 || height % 4 != 0)
     {
         pitch = Max<unsigned int>(width, 4);
@@ -433,6 +434,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
         newPixel = newData;
     }
 
+    // Each block fills 4 rows of 4 pixels; after a row of blocks, newPixel skips the 3 rows below the first
     pitch2 = pitch * 2;
     pitch3 = pitch * 3;
 

@@ -14,6 +14,9 @@
 
 typedef unsigned long OctantMap;
 
+// The tree splits on one bit of each of the 4 channels per level (16 children), 5 levels deep: the colours' top 5
+// bits. splice[v] spreads v's 5 bits one per nibble, most significant bit in the lowest nibble, so GetOctAdr's OR of
+// the four channels' gives each level's child index in turn (Octs & 15, then Octs >> 4)
 static OctantMap splice[256];
 
 static void InitLeaf(LeafNode *Leaf)
