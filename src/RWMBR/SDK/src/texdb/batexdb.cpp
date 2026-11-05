@@ -622,6 +622,14 @@ bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
     return true;
 }
 
+// arm64: LoadDataFile differs in two registers only (`dataPos + 16` in x9 against the original's x20, the container
+// in x25 against x19). The greedy allocator gives the container's madd dataPos's register (x25 is free while
+// `dataPos + 16` is live) because x19 holds `entrySize - 4` then (an AArch64 debug clang's -debug-only=regalloc).
+// Moving one block of the inlined RLEDecompress in the -O2 IR gives the original's bytes (compiled with
+// -Xclang -disable-llvm-passes: the plain IR round trip re-optimises and isn't exact here): while.body.lr.ph.i after
+// for.body.lr.ph.i or before if.end.i, for.body.i before while.body.i or before if.end.i, or if.end.i before
+// while.body.i or before for.body.i. No instruction move within a block and no phi order does. RLEDecompress's own
+// variants (an inverted if, `for (; dest < end;)`, a `continue`, `*source == token`) leave LoadDataFile as is.
 bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListingContainer> &intoArray)
 {
     OSFile file;

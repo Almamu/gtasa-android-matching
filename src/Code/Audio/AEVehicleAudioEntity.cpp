@@ -3350,14 +3350,14 @@ float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp, Int
     case AE_SOUND_PLAYER_CRZ:
         if (m_bSingleGear)
         {
-            Freq = AE_PLAYER_CRZ_SINGLE_GEAR_FREQ;
+            Freq = AE_PLAYER_CRZ_SINGLE_GEAR_FREQ + m_CrzCount * AE_CRZ_MODE_FREQ_INCREMENT;
+            Freq += vp.fWheelSpin / 5.0f * 0.25f;
         }
         else
         {
-            Freq = AE_PLAYER_CRZ_BASE_FREQ;
+            Freq = AE_PLAYER_CRZ_BASE_FREQ + m_CrzCount * AE_CRZ_MODE_FREQ_INCREMENT;
+            Freq += vp.fWheelSpin / 5.0f * 0.25f;
         }
-        Freq = m_CrzCount * AE_CRZ_MODE_FREQ_INCREMENT + Freq;
-        Freq += vp.fWheelSpin / 5.0f * 0.25f;
         Freq *= 1.0f + PitchWithHeightAdj;
         Freq *= BikePitchAdj;
         break;

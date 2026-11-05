@@ -3771,7 +3771,10 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
             m_vecCOM.z = pHandling->CentreOfMass.z;
         }
 
-        if (pPad && nNoOfContactWheels == 0 && GetVehicleType() != VEHICLE_TYPE_HELI &&
+        // the wheels test first: SimplifyCFG then merges it with the pPad test into one condition, whose two
+        // branches share one column in the original (6339:30); the merged branch's probability places the
+        // strong-grip else above after the in-air code on arm64
+        if (nNoOfContactWheels == 0 && pPad && GetVehicleType() != VEHICLE_TYPE_HELI &&
             GetVehicleType() != VEHICLE_TYPE_PLANE)
         {
             float fRotSpeed;
