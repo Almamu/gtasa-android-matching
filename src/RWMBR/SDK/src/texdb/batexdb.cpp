@@ -630,6 +630,11 @@ bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
 // for.body.lr.ph.i or before if.end.i, for.body.i before while.body.i or before if.end.i, or if.end.i before
 // while.body.i or before for.body.i. No instruction move within a block and no phi order does. RLEDecompress's own
 // variants (an inverted if, `for (; dest < end;)`, a `continue`, `*source == token`) leave LoadDataFile as is.
+// The columns put a few statements in another shape, written so here with the same bytes on both builds: line 655's
+// `cont.data = dataPos` (depth 3, before the segSize block at 657) is the first arm of the rleToken test; the listing,
+// entrySize and rleToken reads have the statement's column (633:3, 641:3, 642:3: memcpy calls, not loads, which take
+// the `*`'s column); toMalloc stops before the `+ 64`, which goes in malloc's argument (659:31, the add, after
+// malloc's 659:16); OS_FileRead's result is cast away (613:8; err's location list has no second range).
 bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListingContainer> &intoArray)
 {
     OSFile file;
@@ -641,7 +646,7 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
     unsigned int size = OS_FileSize(file);
     void *fileData = malloc(size);
 
-    OS_FileRead(file, fileData, size);
+    (void)OS_FileRead(file, fileData, size);
     OS_FileClose(file);
 
     RwUInt8 *dataPos = (RwUInt8 *)fileData;
@@ -661,14 +666,14 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
             return false;
         }
 
-        cont.listing = *(TextureListing *)dataPos;
+        memcpy(&cont.listing, dataPos, sizeof(TextureListing));
         cont.dataSize = cont.listing.GetTotalSize();
 
         unsigned int entrySize;
         unsigned int rleToken = 0;
 
-        entrySize = *(unsigned int *)(dataPos + 8);
-        rleToken = *(unsigned int *)(dataPos + 12);
+        memcpy(&entrySize, dataPos + 8, sizeof(entrySize));
+        memcpy(&rleToken, dataPos + 12, sizeof(rleToken));
 
         dataPos += 16;
         sizeLeft -= 16;
@@ -680,19 +685,19 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
             return false;
         }
 
-        if (rleToken)
+        if (!rleToken)
         {
-            const unsigned int segSize = cont.listing.GetRLESegSize();
-            const unsigned int toMalloc = ((cont.dataSize + segSize - 1) & -segSize) + 64;
-
-            cont.data = malloc(toMalloc);
-            cont.ownsData = true;
-
-            RLEDecompress((unsigned char *)cont.data, cont.dataSize, dataPos, cont.listing.GetRLESegSize(), rleToken);
+            cont.data = dataPos;
         }
         else
         {
-            cont.data = dataPos;
+            const unsigned int segSize = cont.listing.GetRLESegSize();
+            const unsigned int toMalloc = (cont.dataSize + segSize - 1) & -segSize;
+
+            cont.data = malloc(toMalloc + 64);
+            cont.ownsData = true;
+
+            RLEDecompress((unsigned char *)cont.data, cont.dataSize, dataPos, cont.listing.GetRLESegSize(), rleToken);
         }
 
         dataPos += entrySize - 4;
