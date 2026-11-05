@@ -6,6 +6,22 @@
 class CAutomobile;
 class CCopPed;
 
+// CSetPiece::Type's values: what the set piece sends at the player. Names ours, not the original's (unconfirmed): the
+// DWARF has no enum (Type is a plain UInt8), the script (ADD_SET_PIECE) passes them as numbers, and CSetPiece::Update
+// says what each does
+enum
+{
+    SETPIECE_NONE,
+    SETPIECE_TWOCOPCARS_DRIVE_TO_PED,  // two cop cars drive slowly at a player on foot
+    SETPIECE_COPCAR_BLOCKS_PLAYER,  // a cop car comes out to block the player's car
+    SETPIECE_COPCAR_RAMS_PLAYER,  // a cop car comes out to ram the player's car
+    SETPIECE_COPPED_RUNS_TO_POINT,  // a cop runs at a player on foot
+    SETPIECE_TWOCOPPEDS_RUN_TO_POINT,  // two cops run at a player on foot
+    SETPIECE_TWOCOPCARS_BLOCK_PLAYER,  // two cop cars come out to block the player's car
+    SETPIECE_TWOCOPCARS_RAM_PLAYER,  // two cop cars come out to ram the player's car
+    SETPIECE_TWOCOPCARS_DRIVE_FAST_TO_PED,  // as SETPIECE_TWOCOPCARS_DRIVE_TO_PED, faster
+};
+
 class CSetPiece
 {
 public:
@@ -73,7 +89,7 @@ public:
     // inline: the static initialiser's copies are at setpieces.h:71
     CSetPiece()
     {
-        Type = 0;
+        Type = SETPIECE_NONE;
         LastActivationTime = 0;
     }
     void Update();
