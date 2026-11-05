@@ -297,6 +297,14 @@ struct TextureDatabaseEntry
         const char *matchingName;
     };
 
+    // the tool-side functions the DWARF declares (not in this library): only declared, as in the original, whose
+    // units get TextureDatabaseFormat's enumerators from them
+    void CalculateAlphaFormat(RwImage *);
+    unsigned short GetThumbFormat(TextureDatabaseFormat) const;
+    unsigned short GetDataFormat(TextureDatabaseFormat) const;
+    void WriteListEntry(OSFile, const TextureCategory &);
+    TextureListingContainer *CreateThumb(const TDBArray<RwImage *> &, TextureDatabaseFormat, void *) const;
+    TextureListingContainer *CreateImage(const TDBArray<RwImage *> &, TextureDatabaseFormat, void *) const;
     RwTexture *GetInstance() const { return instance; }
     RwTexture *LoadInstance(const TextureListingContainer &container);
     RwTexture *LoadPNG(const char *filename);

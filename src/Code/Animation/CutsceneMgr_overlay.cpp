@@ -511,15 +511,15 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 if (CModelInfo::GetModelInfo(ms_cLoadObjectName[i], &index))
                 {
                     ms_iModelIndex[i] = index;
-                    CStreaming::RequestModel(index, STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
-                                                        STREAMING_PRIORITY_REQUEST);
+                    CStreaming::RequestModel(index,
+                                             STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD | STRFLAG_PRIORITY_LOAD);
                 }
                 else
                 {
                     ms_iModelIndex[i] = iSpecialModelIndex + 300;
                     CStreaming::RequestSpecialModel(ms_iModelIndex[i], ms_cLoadObjectName[i],
-                                                    STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
-                                                        STREAMING_PRIORITY_REQUEST);
+                                                    STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD |
+                                                        STRFLAG_PRIORITY_LOAD);
                     iSpecialModelIndex++;
 
                     while (CStreaming::HasModelLoaded(iSpecialModelIndex + 300))
