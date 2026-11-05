@@ -58,10 +58,10 @@ bool8 CPlantSurfPropMgr::Initialise()
 {
     AllocSurfProperties(0, true);
 
-    for (int32 i = 0; i < 178; i++)
+    for (int32 i = 0; i < PLANTSURFPROP_NUM_SURFACE_TYPES; i++)
         m_SurfPropPtrTab[i] = NULL;
 
-    for (int32 i = 0; i < 57; i++)
+    for (int32 i = 0; i < PLANTSURFPROP_MAX_PROPS; i++)
     {
         CPlantSurfProp *pSurfProp = &m_SurfPropTab[i];
 
@@ -99,7 +99,7 @@ CPlantSurfProp *CPlantSurfPropMgr::AllocSurfProperties(uint16 nSurfaceType, bool
         return NULL;
     }
 
-    if (m_countSurfPropsAllocated >= 57)
+    if (m_countSurfPropsAllocated >= PLANTSURFPROP_MAX_PROPS)
     {
         return NULL;
     }
