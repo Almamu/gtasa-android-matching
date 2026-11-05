@@ -1,5 +1,4 @@
-// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422: the two inline
-// helpers its anim group test calls are invented; see above the function). ComputeResponseLeaderEnteredCar's
+// Every function matches. ComputeResponseLeaderEnteredCar's
 // `pLastFollower = membership.GetLeader()` re-reads the
 // leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
 // outer header so the latch compares `cmp #6; blt`).
@@ -1421,27 +1420,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
     return NULL;
 }
 
-// FAKEMATCH (#1422): these two helpers are invented; the original compared AnimGroup with something that was a
-// constant only after inlining, of a narrow type. The line table puts the range test (`subs; cmp; bhi`) at 1932:71,
-// the `||` (a switch would put it at its keyword), so the first compare's right side is 29 characters long, not a
-// literal; and only a non-constant right side keeps the compares 32-bit: InstCombine's first run (the module
-// pipeline's, before inlining) narrows `icmp eq (zext i8 X), 15` to i8 (foldICmpWithCastAndCast,
-// InstCombineCompares.cpp) and the SimplifyCFG right after it merges the chain on i8 (a `uxtb`), while
-// `icmp eq (zext i8 X), (sext i8 call)` is neither narrowed nor swapped (both casts, equal complexity), becomes
-// `icmp eq i32 X, 15` after the inliner and EarlyCSE, and the post-inline SimplifyCFG merges it on i32. An int-returning
-// helper doesn't do it (InstCombine moves the call to the left, and SimplifyCFG only gathers a constant on the right).
-// An inline call that leaves no code leaves no DWARF either, so the helpers' names and types (any signed char or short,
-// or unsigned short) aren't recoverable. They aren't `static`: IPSCCP (before that InstCombine) replaces an internal
-// function's calls with its constant return value, and the compares are narrowed again.
-inline Int8 FirstWaitingAnimGroup()
-{
-    return 15;
-}
-inline Int8 SecondWaitingAnimGroup()
-{
-    return 16;
-}
-
 CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent &rEvent, CPedGroup *pPedGroup,
                                                                    CPed *pOriginatorPed)
 {
@@ -1482,8 +1460,9 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
 
             if (pVeh)
             {
-                if (pVeh->pHandling->AnimGroup == FirstWaitingAnimGroup() ||
-                    pVeh->pHandling->AnimGroup == SecondWaitingAnimGroup())
+                // The add keeps the compares on i32, so the chain merges without a uxtb (see IsCarSlowJackRequired, TaskCarUtils.cpp).
+                if (pVeh->pHandling->AnimGroup + ANIM_VEH_STD == ANIM_VEH_COACH ||
+                    pVeh->pHandling->AnimGroup + ANIM_VEH_STD == ANIM_VEH_BUS)
                 {
                     if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
