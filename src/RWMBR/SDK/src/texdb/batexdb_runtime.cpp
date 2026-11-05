@@ -91,7 +91,7 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
     if (forEntry.format == F_RUNTIME)
     {
         raster->cpPixels = (RwUInt8 *)malloc(curWidth * curHeight * 4);
-        raster->privateFlags |= 0x100;
+        raster->privateFlags |= rwRASTERMAINTAINCPU;
         RQTexture::ConvertToRaw32(raster->cpPixels, (unsigned char *)data, curWidth, curHeight, destFormat);
     }
 
@@ -130,26 +130,27 @@ RwTexture *TextureDatabaseEntry::LoadInstance(const TextureListingContainer &con
 
     if (HasMipBias())
     {
-        raster->privateFlags |= 0x80;
+        raster->privateFlags |= rwRASTERENHANCEDDETAIL;
 
         _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
         rasExt->tex->SetAniso(AM_High);
     }
 
     if (HasDetailTexture())
-        raster->privateFlags |= 0x40;
+        raster->privateFlags |= rwRASTERDETAILTEXTURE;
 
+    // the entry's camnorm=, forcez=, decalz= and noalphatest= options
     if (flags & 0x40)
-        raster->privateFlags |= 0x20;
+        raster->privateFlags |= rwRASTERCAMERANORMALS;
 
     if (flags & 0x80)
-        raster->privateFlags |= 0x10;
+        raster->privateFlags |= rwRASTERFORCEZOFF;
 
     if (flags & 0x100)
-        raster->privateFlags |= 0x200;
+        raster->privateFlags |= rwRASTERDECALZ;
 
     if (flags & 0x200)
-        raster->privateFlags |= 0x400;
+        raster->privateFlags |= rwRASTERNOALPHATEST;
 
     return instance;
 }
@@ -769,25 +770,26 @@ void TextureDatabaseRuntime::ReloadEntries()
             {
                 RwRaster *inst = entries[i].instance->raster;
 
-                inst->privateFlags &= ~0x6F0;
+                inst->privateFlags &= ~(rwRASTERFORCEZOFF | rwRASTERCAMERANORMALS | rwRASTERDETAILTEXTURE |
+                                        rwRASTERENHANCEDDETAIL | rwRASTERDECALZ | rwRASTERNOALPHATEST);
 
                 if (entries[i].HasMipBias())
-                    inst->privateFlags |= 0x80;
+                    inst->privateFlags |= rwRASTERENHANCEDDETAIL;
 
                 if (entries[i].HasDetailTexture())
-                    inst->privateFlags |= 0x40;
+                    inst->privateFlags |= rwRASTERDETAILTEXTURE;
 
                 if (entries[i].flags & 0x40)
-                    inst->privateFlags |= 0x20;
+                    inst->privateFlags |= rwRASTERCAMERANORMALS;
 
                 if (entries[i].flags & 0x80)
-                    inst->privateFlags |= 0x10;
+                    inst->privateFlags |= rwRASTERFORCEZOFF;
 
                 if (entries[i].flags & 0x100)
-                    inst->privateFlags |= 0x200;
+                    inst->privateFlags |= rwRASTERDECALZ;
 
                 if (entries[i].flags & 0x200)
-                    inst->privateFlags |= 0x400;
+                    inst->privateFlags |= rwRASTERNOALPHATEST;
             }
         }
     }

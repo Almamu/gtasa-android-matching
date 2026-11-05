@@ -3,10 +3,8 @@
 #include "plcore/balibtyp.h"
 #include "plcore/baresour.h"
 #include "plcore/batype.h"
+#include "plcore/rwdbgerr.h"
 #include <string.h>
-
-// the raw error code the original passes when the raster context stack is empty (its name isn't in the binary)
-#define E_RW_RASTERSTACK 0x15
 
 #define RWRASTERGLOBAL(var) (RWPLUGINOFFSET(rwRasterGlobals, RwEngineInstance, rasterModule.globalsOffset)->var)
 
@@ -66,7 +64,7 @@ RwBool RwRasterClear(RwInt32 pixelValue)
     }
     else
     {
-        RWERROR((E_RW_RASTERSTACK));
+        RWERROR((E_RW_RASTERSTACKEMPTY));
     }
 
     return result;

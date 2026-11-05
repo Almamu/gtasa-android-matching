@@ -1,6 +1,7 @@
 #include "babinary.h"
 #include "baerr.h"
 #include "bastream.h"
+#include "batype.h"
 
 #include <string.h>
 
@@ -16,6 +17,9 @@ struct __rwMark
     RwUInt32 libraryID;
 };
 
+// The chunk types that hold other chunks: camera, texture, material, material list, atomic sector, plane sector, world,
+// frame list, geometry, clump, light, atomic and geometry list (RwCorePluginID values; this compile unit has no
+// RwCorePluginID enum, so the cases may have been numbers in the original too)
 static RwBool ChunkIsComplex(RwChunkHeaderInfo *chunkHeaderInfo)
 {
     RwBool result;
@@ -56,7 +60,7 @@ RwBool _rwStreamReadChunkHeader(RwStream *stream, RwUInt32 *type, RwUInt32 *leng
     {
         // the core plugin's ID here, unlike the other errors of this file
         RwError _rwErrorCode;
-        _rwErrorCode.pluginID = 1;
+        _rwErrorCode.pluginID = rwID_COREPLUGIN;
         _rwErrorCode.errorCode = _rwerror(E_RW_READ);
         RwErrorSet(&_rwErrorCode);
         return FALSE;
@@ -122,6 +126,8 @@ RwBool RwStreamFindChunk(RwStream *stream, RwUInt32 type, RwUInt32 *lengthOut, R
 
     while (_rwStreamReadChunkHeader(stream, &readType, &readLength, &readVersion, NULL))
     {
+        // a chunk of another type ends the search unless it's a UV animation dictionary (0x2b) or a core chunk type up
+        // to the atomic (0x14)
         if (readType != 0x2b && readType != type && readType > 0x14)
         {
             return FALSE;
