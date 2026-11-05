@@ -10,7 +10,7 @@ CWidgetInfoFrame *CWidgetInfoFrame::m_pChainHead;
 CWidgetInfoFrame *CWidgetInfoFrame::m_pChainTail;
 
 CWidgetInfoFrame::CWidgetInfoFrame(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 0x14, HID_MAPPING_UNKNOWN)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE, HID_MAPPING_UNKNOWN)
 {
     m_pPrev = m_pChainTail;
     m_pNext = NULL;
@@ -160,6 +160,7 @@ void CWidgetInfoFrame::SetWidgetInfo(char *pszText, float fValue, bool bTitle, b
     m_bIsNumber = bNumber;
     m_nColorType = nColor;
 
+    // the frame stays up for two frames unless it's set again (CWidget::DecrementFrameCount disables it at 0)
     m_nFrameCount = 2;
 }
 

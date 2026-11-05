@@ -3,7 +3,8 @@
 #include <stdio.h>
 
 CWidgetRouletteSpin::CWidgetRouletteSpin()
-    : CWidget(NULL, WidgetPosition(), 0x14, HID_MAPPING_UNKNOWN)
+    : CWidget(NULL, WidgetPosition(), WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_DRAW_AFTER_FADE,
+              HID_MAPPING_UNKNOWN)
 {
     m_nBallNumber = 0;
     SetTexture(m_SpriteBallColor, (char *)"roulred", true);
@@ -40,6 +41,7 @@ void CWidgetRouletteSpin::Draw()
     }
 }
 
+// fValue0 is the ball's colour (1 black, 2 red, 3 green), fValue1 its number
 void CWidgetRouletteSpin::SetWidgetValue2(float fValue0, float fValue1)
 {
     if (fValue0 == 1.0f)
