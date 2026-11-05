@@ -9,6 +9,7 @@
 // cases sink into one block at once. pFrame = NULL before the switch (no default) gives pFrame's r0 location in the
 // default edge, and the pFrame assignments in the later blocks give its r0/r10 locations there.
 #include "Bike.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Control/cheat.h"
 #include "../Core/Entity.h"
 #include "../Core/Physical.h"
@@ -2659,7 +2660,7 @@ bool CBike::BurstTyre(uint8 nWheelPieceType, bool bApplyForce)
     {
         m_nWheelStatus[nWheelPieceType] = 1;
 
-        m_VehicleAudioEntity.AddAudioEvent(90, 0.0f);
+        m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TYRE_BURST, 0.0f);
 
         if (GetStatus() == STATUS_SIMPLE)
             CCarCtrl::SwitchVehicleToRealPhysics(this);

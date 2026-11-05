@@ -20,6 +20,7 @@
 //   is declared at 1177, 7 lines after the switch), then the Uzi case, pistols, shotguns.
 // FireProjectile is same-size and in config/nonmatching.csv (see the note above it).
 #include "Weapon.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "BulletInfo.h"
 #include "explosion.h"
 #include "ProjectileInfo.h"
@@ -376,7 +377,7 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
                 }
             }
 
-            ((CPed *)pEntity)->m_PedWeaponAudioEntity.AddAudioEvent(145);
+            ((CPed *)pEntity)->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE);
 
             if (bPlayerFired && pTargetEnt && pTargetEnt->GetIsTypePed() && m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
 
@@ -482,7 +483,7 @@ bool CWeapon::FireFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool
     FireInstantHitFromCar(pVehicle, LeftIsTrue_FalseIsRight, RightIsTrue_ForceForBikes);
 
     if (pVehicle->pDriver)
-        pVehicle->pDriver->m_PedWeaponAudioEntity.AddAudioEvent(145);
+        pVehicle->pDriver->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE);
 
     if (FindPlayerVehicle(-1, false) == pVehicle)
         CHaptics::PlayEffect(2, 3);
@@ -2396,7 +2397,7 @@ void CWeapon::Update(CPed *pOwnerPed)
             if (SampleTimer && CTimer::GetPreviousTimeInMilliseconds() < m_nTimer + SampleTimer &&
                 CTimer::GetTimeInMilliseconds() >= m_nTimer + SampleTimer)
             {
-                pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(146);
+                pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_A);
             }
 
             SampleTimer = pWeaponInfo->GetReloadSampleTimeB(pOwnerPed->m_nPedFlags.bIsDucking);
@@ -2404,7 +2405,7 @@ void CWeapon::Update(CPed *pOwnerPed)
             if (SampleTimer && CTimer::GetPreviousTimeInMilliseconds() < m_nTimer + SampleTimer &&
                 CTimer::GetTimeInMilliseconds() >= m_nTimer + SampleTimer)
             {
-                pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(147);
+                pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_B);
             }
         }
 
@@ -2442,14 +2443,14 @@ void CWeapon::Update(CPed *pOwnerPed)
                 if (pReloadAnim->GetCurrentTime() >= fSampleTime &&
                     pReloadAnim->GetCurrentTime() - pReloadAnim->GetTimeStep() < fSampleTime)
                 {
-                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(146);
+                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_A);
                 }
 
                 fSampleTime = pWeaponInfo->GetReloadSampleTimeB(pOwnerPed->m_nPedFlags.bIsDucking) * 0.001f;
                 if (pReloadAnim->GetCurrentTime() >= fSampleTime &&
                     pReloadAnim->GetCurrentTime() - pReloadAnim->GetTimeStep() < fSampleTime)
                 {
-                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(147);
+                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_B);
                 }
 
                 if (CTimer::GetTimeInMilliseconds() > m_nTimer &&
@@ -2471,7 +2472,7 @@ void CWeapon::Update(CPed *pOwnerPed)
                 if (SampleTimer && CTimer::GetPreviousTimeInMilliseconds() < CurrentTimer + SampleTimer &&
                     CTimer::GetTimeInMilliseconds() >= CurrentTimer + SampleTimer)
                 {
-                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(146);
+                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_A);
                 }
 
                 SampleTimer = pWeaponInfo->GetReloadSampleTimeB(pOwnerPed->m_nPedFlags.bIsDucking);
@@ -2479,7 +2480,7 @@ void CWeapon::Update(CPed *pOwnerPed)
                 if (SampleTimer && CTimer::GetPreviousTimeInMilliseconds() < CurrentTimer + SampleTimer &&
                     CTimer::GetTimeInMilliseconds() >= CurrentTimer + SampleTimer)
                 {
-                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(147);
+                    pOwnerPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_RELOAD_B);
                 }
             }
         }
