@@ -584,7 +584,7 @@ void CTaskComplexDie::SayDeathSample(CPed *pPed) const
     case WEAPONTYPE_FALL:
         pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_HIGH, 0, 1.0f, false, false, false);
         if (CLocalisation::Blood())
-            pPed->m_PedAudioEntity.AddAudioEvent((tAudioEvent)119, 0.0f, 1.0f, pPed, 0, 0, 0);
+            pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPed, 0, 0, 0);
         break;
     default:
         pPed->Say(CONTEXT_GLOBAL_PAIN_DEATH_LOW, 0, 1.0f, false, false, false);
