@@ -640,6 +640,8 @@ int CapturePad(unsigned int padID)
     {
         if (!MarketingControllerEnabled)
         {
+            // The OS wrapper's numbering: axes 64-67 the two sticks, 68 and 69 the analogue triggers; buttons 0-13.
+            // m_NewJoyState gets bit N - 1 for the controller config's joystick button N (eJOY_BUTTONS)
             leftStickPos[padID].x = OS_GamepadAxis(padID, 64);
             leftStickPos[padID].y = OS_GamepadAxis(padID, 65);
             rightStickPos[padID].x = OS_GamepadAxis(padID, 66);

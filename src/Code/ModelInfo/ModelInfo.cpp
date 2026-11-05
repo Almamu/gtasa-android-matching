@@ -24,7 +24,7 @@ static CStore<CVehicleModelInfo, 212> ms_vehicleModelStore;
 static CStore<CPedModelInfo, 278> ms_pedModelStore;
 static CStore<C2dEffect, 100> ms_2dEffectStore;
 
-CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[20000];
+CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[NUM_MODEL_INFOS];
 int32 CModelInfo::ms_lastPositionSearched;
 
 void CModelInfo::Initialise()
@@ -44,42 +44,42 @@ void CModelInfo::Initialise()
     ms_pedModelStore.Init();
     ms_2dEffectStore.Init();
 
-    pModelInfo = AddAtomicModel(374);
+    pModelInfo = AddAtomicModel(MODELID_CAR_DOOR);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelDoor1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(375);
+    pModelInfo = AddAtomicModel(MODELID_CAR_BUMPER);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelBumper1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(376);
+    pModelInfo = AddAtomicModel(MODELID_CAR_PANEL);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelPanel1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(377);
+    pModelInfo = AddAtomicModel(MODELID_CAR_BONNET);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelBonnet1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(378);
+    pModelInfo = AddAtomicModel(MODELID_CAR_BOOT);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelBoot1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(379);
+    pModelInfo = AddAtomicModel(MODELID_CAR_WHEEL);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelWheel1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(380);
+    pModelInfo = AddAtomicModel(MODELID_BODYPART_1);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelBodyPart1, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
 
-    pModelInfo = AddAtomicModel(381);
+    pModelInfo = AddAtomicModel(MODELID_BODYPART_2);
     pModelInfo->SetColModel(&CTempColModels::ms_colModelBodyPart2, false);
     pModelInfo->SetTexDictionary("generic", "txd");
     pModelInfo->SetLodDistance(80.0f);
@@ -93,7 +93,7 @@ void CModelInfo::ReInit2dEffects()
 {
     ms_2dEffectStore.Init();
 
-    for (int32 i = 0; i < 20000; i++)
+    for (int32 i = 0; i < NUM_MODEL_INFOS; i++)
     {
         if (ms_modelInfoPtrs[i])
             ms_modelInfoPtrs[i]->Init2dEffects();
@@ -131,7 +131,7 @@ CBaseModelInfo *CModelInfo::GetModelInfo(const char *pName, int32 *pIndex)
     uint32 key = CKeyGen::GetUppercaseKey(pName);
     int32 i;
 
-    for (i = ms_lastPositionSearched; i < 20000; i++)
+    for (i = ms_lastPositionSearched; i < NUM_MODEL_INFOS; i++)
     {
         pModelInfo = ms_modelInfoPtrs[i];
 
@@ -166,7 +166,7 @@ CBaseModelInfo *CModelInfo::GetModelInfoFromHashKey(uint32 key, int32 *pIndex)
 {
     CBaseModelInfo *pModelInfo;
 
-    for (int32 i = 0; i < 20000; i++)
+    for (int32 i = 0; i < NUM_MODEL_INFOS; i++)
     {
         pModelInfo = ms_modelInfoPtrs[i];
 
@@ -502,7 +502,7 @@ Bool8 CModelInfo::IsTrailerModel(int32 index)
 
 int32 CModelInfo::IsVehicleModelType(int32 index)
 {
-    if (index >= 20000)
+    if (index >= NUM_MODEL_INFOS)
         return -1;
 
     CBaseModelInfo *pModelInfo = GetModelInfo(index);
