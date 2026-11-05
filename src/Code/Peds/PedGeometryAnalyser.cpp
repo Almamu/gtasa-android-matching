@@ -318,7 +318,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
         }
 
         OffsetLength = ABS(OffsetLength1) + ABS(OffsetLength2);
-        OffsetWidth = ABS(OffsetWidth2) + ABS(OffsetWidth1);
+        OffsetWidth = ABS(OffsetWidth1) + ABS(OffsetWidth2);
 
         MainVecPerp = CVector(MainVec.y, -MainVec.x, 0.0f);
 
@@ -435,8 +435,8 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
 
     for (i = 0; i < 4; i++)
     {
-        const float fStartDist = ds[i] + DotProduct(normals[i], vStartPos);
-        const float fTargetDist = ds[i] + DotProduct(normals[i], vTargetPos);
+        const float fStartDist = DotProduct(normals[i], vStartPos) + ds[i];
+        const float fTargetDist = DotProduct(normals[i], vTargetPos) + ds[i];
         if (fStartDist > 0.0f && fTargetDist > 0.0f)
             return 0;
     }
@@ -518,8 +518,8 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
 
     for (i = 0; i < 4; i++)
     {
-        const float ffSide1 = ds[i] + DotProduct(normals[i], vPos1);
-        const float ffSide2 = ds[i] + DotProduct(normals[i], vPos2);
+        const float ffSide1 = DotProduct(normals[i], vPos1) + ds[i];
+        const float ffSide2 = DotProduct(normals[i], vPos2) + ds[i];
 
         if (ffSide1 == 0.0f && ffSide2 == 0.0f)
         {
@@ -527,13 +527,13 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
         else if (ffSide1 >= 0.0f && ffSide2 <= 0.0f)
         {
             iPlane1 = i;
-            const float t = -(DotProduct(v, normals[i]) + ds[i]) / DotProduct(normals[i], w);
+            const float t = -(ds[i] + DotProduct(v, normals[i])) / DotProduct(normals[i], w);
             vPos1 = v + w * t;
         }
         else if (ffSide1 <= 0.0f && ffSide2 >= 0.0f)
         {
             iPlane2 = i;
-            const float t = -(DotProduct(v, normals[i]) + ds[i]) / DotProduct(normals[i], w);
+            const float t = -(ds[i] + DotProduct(v, normals[i])) / DotProduct(normals[i], w);
             vPos2 = v + w * t;
         }
     }
@@ -703,11 +703,11 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
         }
 
         float fLength1 = 0.0f;
-        for (k = 1; k < iPath1Size; k++)
-            fLength1 += (vPath1[k] - vPath1[k - 1]).Magnitude();
+        for (k = 0; k < iPath1Size - 1; k++)
+            fLength1 += (vPath1[k + 1] - vPath1[k]).Magnitude();
         float fLength2 = 0.0f;
-        for (k = 1; k < iPath2Size; k++)
-            fLength2 += (vPath2[k] - vPath2[k - 1]).Magnitude();
+        for (k = 0; k < iPath2Size - 1; k++)
+            fLength2 += (vPath2[k + 1] - vPath2[k]).Magnitude();
 
         if (bIsPath1Clear && bIsPath2Clear)
         {
@@ -1026,17 +1026,17 @@ int CPedGeometryAnalyser::IsWanderPathClear(const CVector &vStart, const CVector
                                      false, NULL))
         return 3;
 
-    float z = colPoint.GetPosition().z;
+    float z = colPoint.GetPosition().z + 0.5f;
     for (i = 1; i < iNoOfSamples; i++)
     {
         CVector v1 = vStart + w * (float)i;
-        v1.z = z + 0.5f;
+        v1.z = z;
         if (!CWorld::ProcessVerticalLine(v1, v1.z - 2.0f, colPoint, pHitEntity, true, false, false, false, false, false,
                                          NULL))
             return 3;
-        if (CMaths::Abs(colPoint.GetPosition().z - (z + 0.5f)) > 1.0f)
+        if (CMaths::Abs(colPoint.GetPosition().z - z) > 1.0f)
             return 3;
-        z = colPoint.GetPosition().z;
+        z = colPoint.GetPosition().z + 0.5f;
     }
 
     return 4;

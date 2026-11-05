@@ -1182,7 +1182,9 @@ void CFont::GetTextRect(CRect *pRect, float x, float y, GxtChar *pCharacters)
     }
 
     pRect->top = y - 4.0f;
-    pRect->bottom = y + GetHeight(false) * NumberLines + 4.0f;
+    // NumberLines first: arm64 converts it before GetHeight's inlined arithmetic (an IR reorder of the conversion
+    // matches the original exactly; armv7 matches either way)
+    pRect->bottom = y + NumberLines * GetHeight(false) + 4.0f;
 }
 
 inline GxtChar *skipToken(GxtChar *c)
@@ -1282,11 +1284,15 @@ float CFont::GetStringWidth(GxtChar *pInCharacters, bool8 bIncludeSpaces, bool8 
     return Width;
 }
 
+// The original's DWARF records no inlined ComputeHeight here and its arithmetic has no line rows of its own (each
+// branch's copy, merged when SimplifyCFG speculates both): the expression is written out in each branch. Calling
+// ComputeHeight in each branch sinks the two calls before inlining and loads RenderState's ScaleY before Details' on
+// arm64 (armv7 matches either way)
 float CFont::GetHeight(bool UseRenderState)
 {
     if (UseRenderState)
-        return ComputeHeight(RenderState.ScaleY);
-    return ComputeHeight(Details.ScaleY);
+        return RenderState.ScaleY * 2.0f + RenderState.ScaleY * 32.0f / 2.0f;
+    return Details.ScaleY * 2.0f + Details.ScaleY * 32.0f / 2.0f;
 }
 
 float CFont::ComputeHeight(float fHeight)

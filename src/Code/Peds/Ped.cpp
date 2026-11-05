@@ -1199,9 +1199,9 @@ void CPed::CalculateNewVelocity()
         float fMaxHeadingChange;
         bool bReverseDir = false;  // unused
 
-        fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
-
         fBestHeading = m_fDesiredHeading;
+
+        fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
         m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
         fBestHeading = CGeneral::LimitRadianAngle(fBestHeading);
 
@@ -1900,6 +1900,10 @@ void CPed::ProcessControl()
 
     m_PedWeaponAudioEntity.Service();
 
+    // The arm64 original has no code for this block (lines 3440-3452 have rows in armv7's line table only, and its
+    // FindPlayerPed call is gone too, which only leaving the block out of the build does): a per-architecture
+    // conditional, the original's macro unconfirmed
+#if !defined(__aarch64__)
     if (FindPlayerPed(-1) == this && GetPedState() != PED_ATTACK)
     {
         if (GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW ||
@@ -1907,6 +1911,7 @@ void CPed::ProcessControl()
             GetWeapon()->GetWeaponType() == WEAPONTYPE_MINIGUN)
             CHaptics::StopContinuousEffect();
     }
+#endif
 }
 
 // The bounding-box setters follow the DWARF's inlined-call lines and fHitGround starts at const 0. From the line table:
@@ -4373,8 +4378,8 @@ void CPed::PositionAttachedPed()
             m_vecTurnSpeed = ((CPhysical *)m_pAttachToEntity)->m_vecTurnSpeed;
         }
 
-        SetIsStanding(true);
         m_pGroundPhysical = NULL;
+        SetIsStanding(true);
     }
 }
 
@@ -4976,7 +4981,7 @@ void CPed::GetHeadAndFootPositions(CVector &vecPedHead, CVector &vecPedFeet, boo
 
     int32 nHeadBoneID = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[2]->boneTag);
     RwMatrix *pMatHead = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nHeadBoneID];
-    vecPedHead = *(CVector *)RwMatrixGetPos(pMatHead);
+    vecPedHead = pMatHead->pos;
 
     int32 nLeftFootBoneID = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[9]->boneTag);
     RwMatrix *pMatLeftFoot = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nLeftFootBoneID];

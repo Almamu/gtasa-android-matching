@@ -806,17 +806,17 @@ void CMenuSystem::FillGridWithCarColours(uint8 id)
     uint8 colour_count = 0;
     uint8 num = 0;
 
-    while (colour_count < 64)
+    while (num < 64)
     {
-        RwRGBA col = CVehicleModelInfo::GetVehicleColour(num);
-        uint8 temp_col_num = num;
+        RwRGBA col = CVehicleModelInfo::GetVehicleColour(colour_count);
+        uint8 temp_col_num = colour_count;
         CRGBA temp_col(col.red, col.green, col.blue, 255);
 
         bool8 found = false;
 
-        for (uint8 cc = 0; cc <= colour_count; cc++)
+        for (uint8 cc = 0; cc <= num; cc++)
         {
-            if (colour_count > 0)
+            if (num > 0)
             {
                 if (TempCarCols[cc].red - 15 < temp_col.red && TempCarCols[cc].green - 15 < temp_col.green &&
                     TempCarCols[cc].blue - 15 < temp_col.blue && TempCarCols[cc].red + 15 > temp_col.red &&
@@ -825,18 +825,25 @@ void CMenuSystem::FillGridWithCarColours(uint8 id)
             }
         }
 
-        if (found)
+        if (!found)
         {
+            TempCarCols[num] = temp_col;
+            MenuNumber[id]->CarColsNum[num] = temp_col_num;
             num++;
-
-            if (num < 128)
-                continue;
+            colour_count = 0;
         }
+        else
+        {
+            colour_count++;
 
-        TempCarCols[colour_count] = temp_col;
-        MenuNumber[id]->CarColsNum[colour_count] = temp_col_num;
-        colour_count++;
-        num = 0;
+            if (colour_count >= 128)
+            {
+                TempCarCols[num] = temp_col;
+                MenuNumber[id]->CarColsNum[num] = temp_col_num;
+                num++;
+                colour_count = 0;
+            }
+        }
     }
 }
 

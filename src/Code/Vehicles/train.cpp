@@ -227,7 +227,10 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNode
     Int32 Node, NumStations;
     float RunningLength, Length;
     Int32 C;
-    int32 pos, fpos;
+    int32 fpos, pos;
+    // Unused, but the DWARF lists them (lines 359-360)
+    CVector TempVec, VectorToNext, VectorPerp, FirstVector;
+    CColPoint TestColPoint;
     bool bFreshFile, bProcessed;
     UInt8 *pFileBuffer;
 
@@ -516,8 +519,8 @@ void CTrain::ProcessControl()
             LinearSpeed += Gas * 0.00390625f * CTimer::GetTimeStep() * 0.002f / NumWagons;
             if (Brake != 0.0f)
             {
-                float BrakingThisFrame = Brake * 0.00390625f * CTimer::GetTimeStep() * 0.006f / NumWagons;
                 float AbsSpeed = ABS(LinearSpeed);
+                float BrakingThisFrame = Brake * 0.00390625f * CTimer::GetTimeStep() * 0.006f / NumWagons;
                 if (AbsSpeed < BrakingThisFrame)
                     LinearSpeed = 0.0f;
                 else

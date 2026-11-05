@@ -1928,7 +1928,9 @@ void CCamera::Init()
         m_fMouseAccelHorzntl = 0.0025f;
         m_fMouseAccelVertical = 0.0015f;
     }
-    else if (gMobileMenu.m_WantsToRestartGame == TRUE)
+
+    // a separate if, not an else: line 4111's `if (` is at depth 1 (column 6), and arm64 tests FALSE first
+    if (gMobileMenu.m_WantsToRestartGame == TRUE)
     {
         m_fTimeToFadeMusic = 0.0f;
     }
@@ -1952,9 +1954,11 @@ void CCamera::Init()
     m_bInitialNoNodeStaticsSet = false;
     m_uiLongestTimeInMill = 5000;
     m_uiTimeLastChange = 0;
-    m_uiTimeWeLeftIdle_StillNoInput = 0;
-    m_bIdleOn = false;
 
+    m_bIdleOn = false;
+    // after m_bIdleOn (line 4137): arm64 stores it with m_uiTimeLastChange as one 64-bit store placed after
+    // m_bIdleOn's
+    m_uiTimeWeLeftIdle_StillNoInput = 0;
     m_uiTimeWeEnteredIdle = 0;
 
     LODDistMultiplier = 1.0f;
@@ -2247,10 +2251,10 @@ void CWeaponInfo::Initialise()
         aWeaponInfo[i].m_nDamage = 0;
         aWeaponInfo[i].m_vecFireOffset = CVector(0.0f, 0.0f, 0.0f);
         aWeaponInfo[i].m_SkillLevel = WEAPONSKILL_STD;
-        aWeaponInfo[i].m_nFlags = 0;
         aWeaponInfo[i].m_nReqStatLevel = 0;
         aWeaponInfo[i].m_fAccuracy = 1.0f;
         aWeaponInfo[i].m_fMoveSpeed = 1.0f;
+        aWeaponInfo[i].m_nFlags = 0;
         aWeaponInfo[i].m_animLoopStart = 0.0f;
         aWeaponInfo[i].m_animLoopEnd = 0.0f;
         aWeaponInfo[i].m_animFireTime = 0.0f;
@@ -2593,11 +2597,10 @@ void CPopulation::LoadCarGroups()
         }
         line[i] = '\0';
 
-        end = 0;
+        start = 0;
         carsingroup = 0;
         for (i = 0; i < 23; i++)
         {
-            start = end;
             while (line[start] != '\0' && line[start] <= ' ')
                 start++;
 
@@ -2621,13 +2624,15 @@ void CPopulation::LoadCarGroups()
                 SetCarGroupCar(cargrp, carsingroup, MI);
                 carsingroup++;
             }
+
+            start = end;
         }
 
         if (carsingroup > 0)
         {
             SetNumCarsInGroup(cargrp, carsingroup);
-            for (i = carsingroup; i < 23; i++)
-                SetCarGroupCarIsEmpty(cargrp, i);
+            for (; carsingroup < 23; carsingroup++)
+                SetCarGroupCarIsEmpty(cargrp, carsingroup);
             cargrp++;
         }
     }
