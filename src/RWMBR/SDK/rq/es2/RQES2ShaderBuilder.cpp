@@ -33,41 +33,42 @@ void BuildPixelSource(unsigned int flags)
     const bool isTegra2 = OS_SystemChip() == OSDC_Tegra3;
 
     PXL("precision mediump float;");
-    if (flags & 0x20)
+    if (flags & SHADERFLAG_TEXTURE)
     {
         PXL("uniform sampler2D Diffuse;");
         PXL("varying mediump vec2 Out_Tex0;");
     }
-    if (flags & 0x1000040)
+    if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
     {
         PXL("uniform sampler2D EnvMap;");
         PXL("uniform lowp float EnvMapCoefficient;");
-        if (flags & 0x40)
+        if (flags & SHADERFLAG_ENVMAP)
             PXL("varying mediump vec2 Out_Tex1;")
         else
             PXL("varying mediump vec3 Out_Refl;")
     }
-    else if (flags & 0x10000)
+    else if (flags & SHADERFLAG_DETAILTEXTURE)
     {
         PXL("uniform sampler2D EnvMap;");
         PXL("uniform float DetailTiling;");
     }
-    if (flags & 0x400)
+    if (flags & SHADERFLAG_FOG)
     {
         PXL("varying mediump float Out_FogAmt;");
         PXL("uniform lowp vec3 FogColor;");
     }
     // Two tests, as the line table has them: the compare is on the `||` (column 45 here, 46 a level deeper, 39 characters
-    // into the condition), and BuildVertexSource reuses the first test's `flags & 0x10` (column 13). EarlyCSE merges only
-    // the single-compare spellings, so with `flags & 0x12` the else arm's branch below keeps its successor order and
-    // the literal pool its entries' order the other way round.
-    if ((flags & 0x10) || (flags & 0x2))
+    // into the condition: longer than `(flags & 0x10) `, a name of 28 characters in `(flags & NAME) `), and
+    // BuildVertexSource reuses the first test's `flags & SHADERFLAG_VERTEXCOLOR` (column 13). EarlyCSE merges only the
+    // single-compare spellings, so with one `flags & (SHADERFLAG_VERTEXCOLOR | SHADERFLAG_LIGHTING)` the else arm's
+    // branch below keeps its successor order and the literal pool its entries' order the other way round.
+    if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING))
         PXL("varying lowp vec4 Out_Color;");
-    if ((flags & 0x2000) && (flags & 0x10001c0))
+    if ((flags & SHADERFLAG_DIRLIGHT1) && (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_REFLECTION)))
         PXL("varying lowp vec3 Out_Spec;");
-    if (flags & 0x4)
+    if (flags & SHADERFLAG_ALPHAMODULATE)
         PXL("uniform lowp float AlphaModulate;");
-    if (flags & 0x80000)
+    if (flags & SHADERFLAG_WATER)
     {
         PXL("varying mediump vec2 Out_WaterDetail;");
         PXL("varying mediump vec2 Out_WaterDetail2;");
@@ -80,20 +81,20 @@ void BuildPixelSource(unsigned int flags)
     PXL("void main()");
     PXL("{");
     PXL("lowp vec4 fcolor;");
-    if (flags & 0x20)
+    if (flags & SHADERFLAG_TEXTURE)
     {
-        if (flags & 0x800)
+        if (flags & SHADERFLAG_ENHANCEDDETAIL)
             PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0, -1.5);")
         else if (RQHasCap(RQC_SlowGPU))
             PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0);")
         else
             PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0, -0.5);")
         PXL("fcolor = diffuseColor;");
-        if ((flags & 0x10) || (flags & 0x2))
+        if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING))
         {
-            if (flags & 0x10000)
+            if (flags & SHADERFLAG_DETAILTEXTURE)
             {
-                if (flags & 0x80000)
+                if (flags & SHADERFLAG_WATER)
                 {
                     PXL("float waterDetail = texture2D(EnvMap, Out_WaterDetail, -1.0).x + texture2D(EnvMap, "
                         "Out_WaterDetail2, -1.0).x;");
@@ -106,21 +107,21 @@ void BuildPixelSource(unsigned int flags)
             else
                 PXL("fcolor *= Out_Color;")
         }
-        if (flags & 0x80000)
+        if (flags & SHADERFLAG_WATER)
             PXL("fcolor.a += Out_WaterAlphaBlend;");
-        if (flags & 0x40)
+        if (flags & SHADERFLAG_ENVMAP)
             PXL("fcolor.xyz = mix(fcolor.xyz, texture2D(EnvMap, Out_Tex1).xyz, EnvMapCoefficient);");
     }
     else
     {
-        if ((flags & 0x10) || (flags & 0x2))
+        if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING))
             PXL("fcolor = Out_Color;")
         else
             PXL("fcolor = 0.0;")
-        if (flags & 0x40)
+        if (flags & SHADERFLAG_ENVMAP)
             PXL("fcolor.xyz = mix(fcolor.xyz, texture2D(EnvMap, Out_Tex1).xyz, EnvMapCoefficient);");
     }
-    if (flags & 0x1000000)
+    if (flags & SHADERFLAG_REFLECTION)
     {
         PXL("vec2 ReflPos = normalize(Out_Refl.xy) * (Out_Refl.z * 0.5 + 0.5);");
         PXL("ReflPos = (ReflPos * vec2(0.5,0.5)) + vec2(0.5,0.5);");
@@ -128,22 +129,23 @@ void BuildPixelSource(unsigned int flags)
         PXL("fcolor.xyz = mix(fcolor.xyz,ReflTexture.xyz, EnvMapCoefficient);");
         PXL("fcolor.w += ReflTexture.b * 0.125;");
     }
-    if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000) && (flags & 0x10001c0))
+    if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_DIRLIGHT1) &&
+        (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_REFLECTION)))
         PXL("fcolor.xyz += Out_Spec;");
-    if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
+    if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_FOG))
         PXL("fcolor.xyz = mix(fcolor.xyz, FogColor, Out_FogAmt);");
-    if (flags & 0x4000000)
+    if (flags & SHADERFLAG_GAMMA)
         PXL("fcolor.xyz += fcolor.xyz * 0.5;");
     PXL("gl_FragColor = fcolor;");
 
-    if (flags & 0x1)
+    if (flags & SHADERFLAG_ALPHATEST)
     {
         PXL("/*ATBEGIN*/");
-        if (isTegra2 && (flags & 0x20))
+        if (isTegra2 && (flags & SHADERFLAG_TEXTURE))
         {
-            if (flags & 0x800)
+            if (flags & SHADERFLAG_ENHANCEDDETAIL)
                 PXL("if (diffuseColor.a < 0.8) { discard; }")
-            else if (flags & 0x200)
+            else if (flags & SHADERFLAG_CAMERANORMALS)
             {
                 PXL("gl_FragColor.a = Out_Color.a;");
                 PXL("if (diffuseColor.a < 0.5) { discard; }");
@@ -153,9 +155,9 @@ void BuildPixelSource(unsigned int flags)
         }
         else
         {
-            if (flags & 0x800)
+            if (flags & SHADERFLAG_ENHANCEDDETAIL)
                 PXL("if (gl_FragColor.a < 0.8) { discard; }")
-            else if (flags & 0x200)
+            else if (flags & SHADERFLAG_CAMERANORMALS)
             {
                 PXL("if (gl_FragColor.a < 0.5) { discard; }");
                 PXL("gl_FragColor.a = Out_Color.a;");
@@ -165,7 +167,7 @@ void BuildPixelSource(unsigned int flags)
         }
         PXL("/*ATEND*/");
     }
-    if (flags & 0x4)
+    if (flags & SHADERFLAG_ALPHAMODULATE)
         PXL("gl_FragColor.a *= AlphaModulate;");
     PXL("}");
 }
@@ -180,25 +182,25 @@ void BuildVertexSource(unsigned int flags)
     VTX("uniform mat4 ProjMatrix;");
     VTX("uniform mat4 ViewMatrix;");
     VTX("uniform mat4 ObjMatrix;");
-    if (flags & 0x2)
+    if (flags & SHADERFLAG_LIGHTING)
     {
         VTX("uniform lowp vec3 AmbientLightColor;");
         VTX("uniform lowp vec4 MaterialEmissive;");
         VTX("uniform lowp vec4 MaterialAmbient;");
         VTX("uniform lowp vec4 MaterialDiffuse;");
-        if (flags & 0x2000)
+        if (flags & SHADERFLAG_DIRLIGHT1)
         {
             VTX("uniform lowp vec3 DirLightDiffuseColor;");
             VTX("uniform vec3 DirLightDirection;");
-            if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
+            if (GetMobileEffectSetting() == 3 && (flags & (SHADERFLAG_SKIN | SHADERFLAG_BACKLIGHT)))
                 VTX("uniform vec3 DirBackLightDirection;");
         }
-        if (flags & 0x4000)
+        if (flags & SHADERFLAG_DIRLIGHT2)
         {
             VTX("uniform lowp vec3 DirLight2DiffuseColor;");
             VTX("uniform vec3 DirLight2Direction;");
         }
-        if (flags & 0x8000)
+        if (flags & SHADERFLAG_DIRLIGHT3)
         {
             VTX("uniform lowp vec3 DirLight3DiffuseColor;");
             VTX("uniform vec3 DirLight3Direction;");
@@ -206,60 +208,61 @@ void BuildVertexSource(unsigned int flags)
     }
     VTX("attribute vec3 Position;");
     VTX("attribute vec3 Normal;");
-    if (flags & 0x20)
+    if (flags & SHADERFLAG_TEXTURE)
     {
-        if (flags & 0x40000)
+        if (flags & SHADERFLAG_TEXCOORDPROJECTED)
             VTX("attribute vec4 TexCoord0;")
         else
             VTX("attribute vec2 TexCoord0;")
     }
     VTX("attribute vec4 GlobalColor;");
-    if (flags & 0x180)
+    if (flags & SHADERFLAG_SKIN)
     {
         VTX("attribute vec4 BoneWeight;");
         VTX("attribute vec4 BoneIndices;");
         VTX("uniform highp vec4 Bones[%d];", RQMaxBones * 3);
     }
-    if (flags & 0x20)
+    if (flags & SHADERFLAG_TEXTURE)
         VTX("varying mediump vec2 Out_Tex0;");
-    if (flags & 0x2000000)
+    if (flags & SHADERFLAG_TEXMATRIX)
         VTX("uniform mat3 NormalMatrix;");
-    if (flags & 0x1000040)
+    if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
     {
-        if (flags & 0x40)
+        if (flags & SHADERFLAG_ENVMAP)
             VTX("varying mediump vec2 Out_Tex1;")
         else
             VTX("varying mediump vec3 Out_Refl;")
         VTX("uniform lowp float EnvMapCoefficient;");
     }
-    if (flags & 0x18807c0)
+    if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_CAMERANORMALS | SHADERFLAG_FOG | SHADERFLAG_WATER |
+                 SHADERFLAG_RENDERSPHERE | SHADERFLAG_REFLECTION))
         VTX("uniform vec3 CameraPosition;");
-    if (flags & 0x400)
+    if (flags & SHADERFLAG_FOG)
     {
         VTX("varying mediump float Out_FogAmt;");
         VTX("uniform vec3 FogDistances;");
     }
-    if (flags & 0x80000)
+    if (flags & SHADERFLAG_WATER)
     {
         VTX("uniform vec3 WaterSpecs;");
         VTX("varying mediump vec2 Out_WaterDetail;");
         VTX("varying mediump vec2 Out_WaterDetail2;");
         VTX("varying mediump float Out_WaterAlphaBlend;");
     }
-    if (flags & 0x100000)
+    if (flags & SHADERFLAG_COLOR2)
     {
         VTX("attribute vec4 Color2;");
         VTX("uniform lowp float ColorInterp;");
     }
-    // `(flags & 0x10) || (flags & 0x2)` as in BuildPixelSource: the original's line 509 test reuses its `flags & 0x10`
-    if ((flags & 0x10) || (flags & 0x2))
+    // two tests as in BuildPixelSource: the original's line 509 test reuses this one's `flags & SHADERFLAG_VERTEXCOLOR`
+    if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING))
         VTX("varying lowp vec4 Out_Color;");
-    if ((flags & 0x2000) && (flags & 0x10001c0))
+    if ((flags & SHADERFLAG_DIRLIGHT1) && (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_REFLECTION)))
         VTX("varying lowp vec3 Out_Spec;");
 
     VTX("void main() {");
     {
-        if (flags & 0x180)
+        if (flags & SHADERFLAG_SKIN)
         {
             VTX("\tivec4 BlendIndexArray = ivec4(BoneIndices);");
             VTX("\tmat4 BoneToLocal;");
@@ -273,7 +276,7 @@ void BuildVertexSource(unsigned int flags)
             VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.z*3] * BoneWeight.z;");
             VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.z*3+1] * BoneWeight.z;");
             VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.z*3+2] * BoneWeight.z;");
-            if (flags & 0x100)
+            if (flags & SHADERFLAG_SKIN4WEIGHTS)
             {
                 VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.w*3] * BoneWeight.w;");
                 VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.w*3+1] * BoneWeight.w;");
@@ -284,7 +287,7 @@ void BuildVertexSource(unsigned int flags)
         else
             VTX("\tvec4 WorldPos = ObjMatrix * vec4(Position,1.0);")
 
-        if (flags & 0x800000)
+        if (flags & SHADERFLAG_RENDERSPHERE)
         {
             VTX("    vec3 ReflVector = WorldPos.xyz - CameraPosition.xyz;");
             VTX("\tvec3 ReflPos = normalize(ReflVector);");
@@ -297,49 +300,51 @@ void BuildVertexSource(unsigned int flags)
             VTX("\tgl_Position = ProjMatrix * ViewPos;");
         }
 
-        if (flags & 0x2)
+        if (flags & SHADERFLAG_LIGHTING)
         {
-            if ((flags & 0x201) == 0x201 && (flags & 0xe000))
+            if ((flags & (SHADERFLAG_ALPHATEST | SHADERFLAG_CAMERANORMALS)) ==
+                    (SHADERFLAG_ALPHATEST | SHADERFLAG_CAMERANORMALS) &&
+                (flags & SHADERFLAG_DIRLIGHTS))
                 VTX("vec3 WorldNormal = normalize(vec3(WorldPos.xy - CameraPosition.xy, 0.0001)) * 0.85;")
-            else if (flags & 0x180)
+            else if (flags & SHADERFLAG_SKIN)
                 VTX("vec3 WorldNormal = mat3(ObjMatrix) * (Normal * mat3(BoneToLocal));")
             else
                 VTX("vec3 WorldNormal = (ObjMatrix * vec4(Normal,0.0)).xyz;")
         }
-        else if (flags & 0x1000040)
+        else if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
             VTX("vec3 WorldNormal = vec3(0.0, 0.0, 0.0);")
 
-        if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
+        if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_FOG))
             VTX("Out_FogAmt = clamp((length(WorldPos.xyz - CameraPosition.xyz) - FogDistances.x) * FogDistances.z, 0.0, "
                 "0.90);");
 
-        if (flags & 0x20)
+        if (flags & SHADERFLAG_TEXTURE)
         {
             char texSrcBuffer[256];
-            if (flags & 0x40000)
+            if (flags & SHADERFLAG_TEXCOORDPROJECTED)
                 snprintf(texSrcBuffer, 256, "TexCoord0.xy / TexCoord0.w");
-            else if (flags & 0x20000)
+            else if (flags & SHADERFLAG_TEXCOORDFIXED)
                 snprintf(texSrcBuffer, 256, "TexCoord0 / 512.0");
             else
                 snprintf(texSrcBuffer, 256, "TexCoord0");
-            if (flags & 0x2000000)
+            if (flags & SHADERFLAG_TEXMATRIX)
                 VTX("Out_Tex0 = (NormalMatrix * vec3(%s, 1.0)).xy;", texSrcBuffer)
             else
                 VTX("Out_Tex0 = %s;", texSrcBuffer)
         }
 
-        if (flags & 0x1000040)
+        if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
         {
             VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
             VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
-            if (flags & 0x1000000)
+            if (flags & SHADERFLAG_REFLECTION)
                 VTX("Out_Refl = reflVector;")
             else
                 VTX("Out_Tex1 = vec2(length(reflVector.xy), (reflVector.z * 0.5) + 0.25);")
         }
 
         char colorSource[512];
-        if (flags & 0x100000)
+        if (flags & SHADERFLAG_COLOR2)
         {
             VTX("lowp vec4 InterpColor = mix(GlobalColor, Color2, ColorInterp);");
             strcpy(colorSource, "InterpColor");
@@ -347,40 +352,40 @@ void BuildVertexSource(unsigned int flags)
         else
             strcpy(colorSource, "GlobalColor");
 
-        if (flags & 0x2)
+        if (flags & SHADERFLAG_LIGHTING)
         {
             VTX("vec3 Out_LightingColor;");
-            if (flags & 0x8)
+            if (flags & SHADERFLAG_COLORMATERIAL)
             {
-                if (flags & 0x200)
+                if (flags & SHADERFLAG_CAMERANORMALS)
                     VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz * 1.5;")
                 else
                     VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + %s.xyz;", colorSource)
             }
             else
                 VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + MaterialEmissive.xyz;")
-            if (flags & 0xe000)
+            if (flags & SHADERFLAG_DIRLIGHTS)
             {
-                if (flags & 0x2000)
+                if (flags & SHADERFLAG_DIRLIGHT1)
                 {
-                    if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
+                    if (GetMobileEffectSetting() == 3 && (flags & (SHADERFLAG_SKIN | SHADERFLAG_BACKLIGHT)))
                         VTX("Out_LightingColor += (max(dot(DirLightDirection, WorldNormal), 0.0) + "
                             "max(dot(DirBackLightDirection, WorldNormal), 0.0)) * DirLightDiffuseColor;")
                     else
                         VTX("Out_LightingColor += max(dot(DirLightDirection, WorldNormal), 0.0) * DirLightDiffuseColor;")
                 }
-                if (flags & 0x4000)
+                if (flags & SHADERFLAG_DIRLIGHT2)
                     VTX("Out_LightingColor += max(dot(DirLight2Direction, WorldNormal), 0.0) * DirLight2DiffuseColor;");
-                if (flags & 0x8000)
+                if (flags & SHADERFLAG_DIRLIGHT3)
                     VTX("Out_LightingColor += max(dot(DirLight3Direction, WorldNormal), 0.0) * DirLight3DiffuseColor;");
             }
         }
 
-        if ((flags & 0x10) || (flags & 0x2))
+        if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING))
         {
-            if (flags & 0x2)
+            if (flags & SHADERFLAG_LIGHTING)
             {
-                if (flags & 0x10)
+                if (flags & SHADERFLAG_VERTEXCOLOR)
                     VTX("Out_Color = vec4((Out_LightingColor.xyz + %s.xyz * 1.5) * MaterialDiffuse.xyz, "
                         "(MaterialAmbient.w) * %s.w);",
                         colorSource, colorSource)
@@ -393,16 +398,16 @@ void BuildVertexSource(unsigned int flags)
                 VTX("Out_Color = %s;", colorSource)
         }
 
-        if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000))
+        if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_DIRLIGHT1))
         {
-            if (flags & 0x1000040)
+            if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
             {
                 float specPow = RQHasCap(RQC_IsMali) ? 9.0f : 10.0f;
                 VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * EnvMapCoefficient * 2.0;",
                     specPow);
                 VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
             }
-            else if (flags & 0x180)
+            else if (flags & SHADERFLAG_SKIN)
             {
                 VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
                 VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
@@ -412,7 +417,7 @@ void BuildVertexSource(unsigned int flags)
             }
         }
 
-        if (flags & 0x80000)
+        if (flags & SHADERFLAG_WATER)
         {
             VTX("Out_WaterDetail = (Out_Tex0 * 4.0) + vec2(WaterSpecs.x * -0.3, WaterSpecs.x * 0.21);");
             VTX("Out_WaterDetail2 = (Out_Tex0 * -8.0) + vec2(WaterSpecs.x * 0.12, WaterSpecs.x * -0.05);");
