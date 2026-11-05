@@ -551,7 +551,7 @@ void CCarCtrl::GenerateOneRandomCar()
     CColPoint TestColPoint;
     CEntity *TestEntity;
     CVector PlayerPos, PlayerSpeed;
-    float NewLaneOffset, OldLaneOffset;
+    float OldLaneOffset, NewLaneOffset;  // in this order: the BMX test's selects come out New first on arm64
     float DirX;
     float DirY;
     float RequiredDistance, RequiredDotProduct, Dist;
@@ -1042,12 +1042,13 @@ void CCarCtrl::GenerateOneRandomCar()
                     if (Fraction < FractionOfLinkBetweenNodes)
                     {
                         // we're between the old link and the old node
-                        OurDistToOldNode =
-                            (Result - ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
-                                .Magnitude2D();
+                        // The link's distance first (line 1394 loads OldLink; OurDistToOldNode is on 1395).
                         DistOldLinkToOldNode = (ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->GetCoors() -
                                                 ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
                                                    .Magnitude2D();
+                        OurDistToOldNode =
+                            (Result - ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
+                                .Magnitude2D();
                         FractionBetweenLinks =
                             (OurDistToOldNode + DistOldLinkToOldNode) / (DistNewLinkToOldNode + DistOldLinkToOldNode);
                     }
@@ -1239,12 +1240,23 @@ void CCarCtrl::GenerateOneRandomCar()
                     {
                         // on screen: only far away (in the fog) and not too close to the camera
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
+                        // Three tests, each deleting (lines 1606/1607, 1612 and 1619: the `||` with bTopDown ends
+                        // its own condition, compared with 1 on arm64).
                         if (Dist > CMaths::Max(170.0f, pNewVehicle->ExtendedRemovalRange) *
                                        TheCamera.GenerationDistMultiplier ||
-                            !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f) ||
-                            !((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
+                            !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f))
+                        {
+                            delete pNewVehicle;
+                            return;
+                        }
+                        if (!((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
                               TheCamera.GenerationDistMultiplier * 120.0f) ||
-                            bTopDown || pNewVehicle->GetModelIndex() == 484)  // MI_MARQUIS
+                            bTopDown)
+                        {
+                            delete pNewVehicle;
+                            return;
+                        }
+                        if (pNewVehicle->GetModelIndex() == 484)  // MI_MARQUIS
                         {
                             delete pNewVehicle;
                             return;
@@ -1295,8 +1307,8 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     if (pNewVehicle->GetModelIndex() == 457)  // MI_CADDY
                     {
+                        pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = 2;
-                        pNewVehicle->SetStatus(STATUS_PHYSICS);
                     }
 
                     if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -1334,8 +1346,8 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     if (pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && pNewVehicle->AutoPilot.DrivingMode == 0)
                     {
+                        pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = 6;
-                        pNewVehicle->SetStatus(STATUS_PHYSICS);
                     }
 
                     {
@@ -1373,8 +1385,8 @@ void CCarCtrl::GenerateOneRandomCar()
                                 {
                                     SetUpDriverAndPassengersForVehicle(pNewVehicle, CarRating, 1, true, false, 99);
 
+                                    pNewVehicle->SetStatus(STATUS_PHYSICS);  // lines 1798-1800
                                     pNewVehicle->AutoPilot.DrivingMode = 2;
-                                    pNewVehicle->SetStatus(STATUS_PHYSICS);
                                     pNewVehicle->AutoPilot.CruiseSpeed += 10;
 
                                     pNewVehicle->SetMoveSpeed(pNewVehicle->GetForward() *
