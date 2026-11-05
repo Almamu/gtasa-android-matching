@@ -251,6 +251,8 @@ CScriptsForBrains::CScriptsForBrains()
     Init();
 }
 
+const float default_object_activation_range = 5.0f;
+
 void CScriptsForBrains::Init()
 {
     UInt8 loop;
@@ -264,7 +266,7 @@ void CScriptsForBrains::Init()
         ScriptBrainArray[loop].TypeOfBrain = -1;
         ScriptBrainArray[loop].ObjectGroupingID = -1;
         ScriptBrainArray[loop].bBrainActive = true;
-        ScriptBrainArray[loop].ObjectBrainActivationRange = 5.0f;
+        ScriptBrainArray[loop].ObjectBrainActivationRange = default_object_activation_range;
     }
 }
 
@@ -308,7 +310,7 @@ void CScriptsForBrains::AddNewScriptBrain(Int16 StreamedScriptIndex, Int16 PedMo
         ScriptBrainArray[loop].ObjectGroupingID = object_grouping_id;
         ScriptBrainArray[loop].bBrainActive = true;
         if (ObjectActivationRange <= 0.0f)
-            ScriptBrainArray[loop].ObjectBrainActivationRange = 5.0f;
+            ScriptBrainArray[loop].ObjectBrainActivationRange = default_object_activation_range;
         else
             ScriptBrainArray[loop].ObjectBrainActivationRange = ObjectActivationRange;
     }
@@ -337,7 +339,7 @@ void CScriptsForBrains::AddNewStreamedScriptBrainForCodeUse(Int16 StreamedScript
         ScriptBrainArray[loop].TypeOfBrain = BrainType;
         ScriptBrainArray[loop].ObjectGroupingID = -1;
         ScriptBrainArray[loop].bBrainActive = true;
-        ScriptBrainArray[loop].ObjectBrainActivationRange = 5.0f;
+        ScriptBrainArray[loop].ObjectBrainActivationRange = default_object_activation_range;
     }
 }
 
@@ -1053,11 +1055,15 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         return 0;
     }
     case COMMAND_DAMAGE_CAR_PANEL:
+    {
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        const ePanels iPanel = (ePanels)ScriptParams[1];
+        // 11 is CT_PANEL_FRONT_LEFT, the first of the components in ePanels's order
         ((CAutomobile *)pVehicle)
-            ->Damage.ApplyDamage((CAutomobile *)pVehicle, (tComponent)(ScriptParams[1] + 11), DAMAGE_THESHOLD, 1.0f);
+            ->Damage.ApplyDamage((CAutomobile *)pVehicle, (tComponent)(iPanel + 11), DAMAGE_THESHOLD, 1.0f);
         return 0;
+    }
     case COMMAND_SET_CAR_ROLL:
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
@@ -1155,11 +1161,15 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             pVehicle->AutoPilot.bDontGoAgainstTraffic = true;
         return 0;
     case COMMAND_DAMAGE_CAR_DOOR:
+    {
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        const eDoors iDoor = (eDoors)ScriptParams[1];
+        // 5 is CT_DOOR_BONNET, the first of the components in eDoors's order
         ((CAutomobile *)pVehicle)
-            ->Damage.ApplyDamage((CAutomobile *)pVehicle, (tComponent)(ScriptParams[1] + 5), DAMAGE_THESHOLD, 1.0f);
+            ->Damage.ApplyDamage((CAutomobile *)pVehicle, (tComponent)(iDoor + 5), DAMAGE_THESHOLD, 1.0f);
         return 0;
+    }
     case COMMAND_GET_RANDOM_CAR_IN_SPHERE:
         return 0;
     case COMMAND_GET_RANDOM_CAR_IN_SPHERE_NO_SAVE:
@@ -1274,13 +1284,23 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             ((CAutomobile *)pVehicle)->m_nSuspensionHydraulics = 0;
         return 0;
     case COMMAND_SET_RELATIONSHIP:
+    {
         CollectParameters(3);
-        CPedType::SetPedTypeAsAcquaintance(ScriptParams[0], ScriptParams[1], CPedType::GetPedFlag(ScriptParams[2]));
+        const int iRelationshipType = ScriptParams[0];
+        const int iPedType = ScriptParams[1];
+        const int iAcquaintancePedType = ScriptParams[2];
+        CPedType::SetPedTypeAsAcquaintance(iRelationshipType, iPedType, CPedType::GetPedFlag(iAcquaintancePedType));
         return 0;
+    }
     case COMMAND_CLEAR_RELATIONSHIP:
+    {
         CollectParameters(3);
-        CPedType::ClearPedTypeAsAcquaintance(ScriptParams[0], ScriptParams[1], CPedType::GetPedFlag(ScriptParams[2]));
+        const int iRelationshipType = ScriptParams[0];
+        const int iPedType = ScriptParams[1];
+        const int iAcquaintancePedType = ScriptParams[2];
+        CPedType::ClearPedTypeAsAcquaintance(iRelationshipType, iPedType, CPedType::GetPedFlag(iAcquaintancePedType));
         return 0;
+    }
     case COMMAND_CLEAR_ALL_RELATIONSHIPS:
         return 0;
     case COMMAND_CLEAR_GROUP_DECISION_MAKER_EVENT_RESPONSE:
