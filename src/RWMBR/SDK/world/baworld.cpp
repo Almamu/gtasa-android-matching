@@ -35,6 +35,7 @@ static RpWorldSector *WorldFindSector(RpWorldSector *sector, void *data)
     return sector;
 }
 
+// An atomic can be in several sectors: renderFrame makes sure it's tested and rendered once per frame
 static void WorldSectorRenderAtomics(RpWorldSector *worldSector)
 {
     RwLLLink *cur, *end;
@@ -397,6 +398,8 @@ RpWorldSector *_rpWorldSectorForAllLocalLights(RpWorldSector *sector, RpLightCal
     return sector;
 }
 
+// The union of the world sectors' tight boxes, walking the BSP tree with a stack (a negative type is a world sector,
+// a leaf; the others are planes)
 RwBool _rpWorldFindBBox(RpWorld *world, RwBBox *boundingBox)
 {
     RpSector *sector;
@@ -439,6 +442,8 @@ RwBool _rpWorldFindBBox(RpWorld *world, RwBBox *boundingBox)
     return TRUE;
 }
 
+// Each world sector's box is the world's, cut by every plane above it: the left side's sup at leftValue, the right
+// side's inf at rightValue (the two overlap where the planes do)
 RpWorld *_rpWorldSetupSectorBoundingBoxes(RpWorld *world)
 {
     RwInt32 nStack;
@@ -601,6 +606,7 @@ RpWorld *RpWorldSectorGetWorld(const RpWorldSector *sector)
     {
         const RpListedWorld *listedWorld = rwLLLinkGetData(cur, RpListedWorld, nextEl);
 
+        // a world read in one allocation holds its sectors in it; others are searched sector by sector
         if (rwObjectTestPrivateFlags(listedWorld->world, rpWORLDSINGLEMALLOC))
         {
             const void *endOfWorld = (const RwUInt8 *)listedWorld->world + listedWorld->memorySize;

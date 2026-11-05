@@ -1684,6 +1684,7 @@ RpClumpChunkInfo *_rpClumpChunkInfoRead(RwStream *stream, RpClumpChunkInfo *clum
         return NULL;
     }
 
+    // clumps up to 3.3 store only the atomic count
     if (version <= 0x33000)
     {
         readSize = sizeof(RwInt32);
