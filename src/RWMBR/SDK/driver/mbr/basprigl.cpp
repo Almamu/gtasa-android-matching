@@ -72,7 +72,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect, RwB
     }
 
     dstPixelData = NULL;
-    if (!(parentDstRaster->privateFlags & rwRASTERLOCKREAD << 1))
+    if (!(parentDstRaster->privateFlags & rwRASTERPIXELLOCKEDWRITE))
     {
         dstPixelData = RwRasterLock(parentDstRaster, 0, rwRASTERLOCKWRITE);
         if (dstPixelData == NULL)
@@ -82,7 +82,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect, RwB
     }
 
     srcPixelData = NULL;
-    if (!(parentSrcRaster->privateFlags & rwRASTERLOCKREAD))
+    if (!(parentSrcRaster->privateFlags & rwRASTERPIXELLOCKEDREAD))
     {
         srcPixelData = RwRasterLock(parentSrcRaster, 0, rwRASTERLOCKREAD);
         if (srcPixelData == NULL)

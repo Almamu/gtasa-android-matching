@@ -60,4 +60,4 @@ RpMaterial *RpMatFXMaterialSetUVTransformMatrices(RpMaterial *material, RwMatrix
 const RpMaterial *RpMatFXMaterialGetUVTransformMatrices(const RpMaterial *material, RwMatrix **baseTransform,
                                                         RwMatrix **dualTransform);
 
-#define rwID_MATERIALEFFECTSPLUGIN 0x120
+#define rwID_MATERIALEFFECTSPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x20)

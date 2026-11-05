@@ -23,7 +23,7 @@ int GetMobileEffectSetting();
 void _rwOpenGLApplyRwMatrix(RwMatrix *matrix);
 
 // RenderWare's (not in the DWARF)
-#define rwID_MATERIALEFFECTSPLUGIN 0x120
+#define rwID_MATERIALEFFECTSPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x20)
 
 static RxPipeline *openglMatFXAtomicPipeline;
 static RxPipeline *openglMatFXWorldSectorPipeline;

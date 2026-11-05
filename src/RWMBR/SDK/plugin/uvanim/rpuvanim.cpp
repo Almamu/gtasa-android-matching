@@ -14,7 +14,7 @@
 #include "../matfx/rpmatfx.h"
 
 // RenderWare's (not in the DWARF)
-#define rwID_UVANIMPLUGIN 0x135
+#define rwID_UVANIMPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0x35)
 #define rtANIMGETINTERPFRAME(anim, nodeIndex) \
     ((void *)(((RwUInt8 *)&(anim[1])) + ((nodeIndex) * (anim)->currentInterpKeyFrameSize)))
 #define MATERIALUVANIMEXTFROMMATERIAL(material) \

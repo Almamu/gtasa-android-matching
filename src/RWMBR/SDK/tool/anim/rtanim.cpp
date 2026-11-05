@@ -10,7 +10,7 @@
 #include <string.h>
 
 // RenderWare's (not in the DWARF)
-#define rwID_ANIMPLUGIN 0x1b7
+#define rwID_ANIMPLUGIN MAKECHUNKID(rwVENDORID_CRITERIONTK, 0xB7)
 
 #define rtANIMSTREAMCURRENTVERSION 0x100
 

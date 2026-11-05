@@ -6,14 +6,12 @@
 #include "../../src/plcore/bamatrix.h"
 #include "../../src/plcore/bamath.h"
 
-// RenderWare's (not in the DWARF)
-enum RtSlerpType
-{
-    rtSLERPREFNONE = 0,
-    rtSLERPREFSTARTMAT = 1,
-    rtSLERPREFENDMAT = 2,
-    rtSLERPREFALL = rtSLERPREFSTARTMAT | rtSLERPREFENDMAT
-};
+// RenderWare's (not in the DWARF): RtSlerp::matRefMask's bits, which matrices the slerp references rather than
+// copies. Macros: rtslerp.cpp names two of them, and its compile unit has no enum for them (an enum would be there)
+#define rtSLERPREFNONE 0
+#define rtSLERPREFSTARTMAT 1
+#define rtSLERPREFENDMAT 2
+#define rtSLERPREFALL (rtSLERPREFSTARTMAT | rtSLERPREFENDMAT)
 
 typedef struct RtSlerp RtSlerp;
 
