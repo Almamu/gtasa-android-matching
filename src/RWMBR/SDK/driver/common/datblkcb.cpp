@@ -47,6 +47,8 @@ RwBool _rwDataBlockMgrDestroy(RwDataBlockMgr *blockMgr)
     return TRUE;
 }
 
+// Each block is its callback followed by nSize bytes of data (what the caller gets), packed into one growing buffer;
+// dataBlockOffsets holds each block's offset (grown 5 entries at a time) for the recall
 void *_rwDataBlockMgrCreateBlock(RwDataBlockMgr *blockMgr, RwUInt32 nSize, RwDataBlockCallBack callBack)
 {
     RwUInt32 realSizeWanted;
@@ -142,6 +144,7 @@ RwDataBlockMgr *_rwDataBlockMgrEmptyBlocks(RwDataBlockMgr *blockMgr)
     if (blockMgr->dataBlocksLevel > blockMgr->peakLevel)
         blockMgr->peakLevel = blockMgr->dataBlocksLevel;
 
+    // Every 64 empties, the buffer shrinks to the peak level seen since when it's more than half as big again
     blockMgr->sampleNum = (blockMgr->sampleNum + 1) & 63;
     if (!blockMgr->sampleNum)
     {

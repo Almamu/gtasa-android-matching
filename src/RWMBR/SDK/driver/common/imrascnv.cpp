@@ -74,6 +74,7 @@ void _rwRGBAFromImage32(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *ima
     colOut->alpha = (RwUInt8)(alpha >> size);
 }
 
+// The box filters that average a mip level's texel from the image, indexed by the image's depth - 1 (8 and 32 bits)
 static const mipmapPixFn mipmapPixFns[32] = {
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, _rwRGBAFromImage8,
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -109,6 +110,7 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
             {
                 RwUInt8 alpha = palette[*cpInCur].alpha;
 
+                // 0xf0 and up counts as opaque here (32-bit images need 0xff), 0x0f and below as masked out
                 if (alpha < 0xf0)
                 {
                     if (alpha > 0x0f)
@@ -172,6 +174,7 @@ RwInt32 _rwImageFindNearestPaletteColor(RwRGBA *palette, RwRGBA *color, RwInt32 
         colorError.blue = color->blue - palette->blue;
         colorError.alpha = color->alpha - palette->alpha;
 
+        // the colour channels weighted by their share of luminance (30/59/11)
         error = colorError.red * colorError.red * 30 + colorError.green * colorError.green * 59 +
                 colorError.blue * colorError.blue * 11 + colorError.alpha * colorError.alpha * 50;
         if (error < nearestError)
@@ -205,6 +208,8 @@ RwImage *_rwImageSetFromRaster8888(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
         {
             RwUInt32 pixel = *npIn++;
 
+            // original bug: the shifts are one byte short for alpha and red (ARGB's are 24 and 16), so alpha gets red
+            // and red gets green
             rpOut->alpha = (RwUInt8)(pixel >> 16);
             rpOut->red = (RwUInt8)(pixel >> 8);
             rpOut->green = (RwUInt8)(pixel >> 8);
@@ -240,7 +245,7 @@ RwImage *_rwImageSetFromRaster888(RwImage *image, RwUInt8 *rasPixels, RwInt32 ra
             RwUInt32 pixel = *npIn++;
 
             rpOut->alpha = (RwUInt8)(0xff);
-            rpOut->red = (RwUInt8)(pixel >> 8);
+            rpOut->red = (RwUInt8)(pixel >> 8);  // original bug: green's byte (red's is pixel >> 16), as in 8888
             rpOut->green = (RwUInt8)(pixel >> 8);
             rpOut->blue = (RwUInt8)(pixel);
             rpOut++;
@@ -276,6 +281,8 @@ RwImage *_rwImageSetFromRaster4444(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
 
             // pixelAs8888 has no location; its expression is unconfirmed, it gives the rows' order (512, 513, then the
             // four byte stores on one row, 515)
+            // original bug: the nibbles land one channel off (ARGB 4444 has alpha in bits 12-15): alpha gets red's
+            // nibble, red and green both green's, blue blue's
             pixelAs8888 = (inPixel & 0xf0) | ((inPixel << 4) & 0xf0) << 8;
             rpOut->alpha = (RwUInt8)((inPixel >> 4) & 0xf0);
             rpOut->red = (RwUInt8)(pixelAs8888);
