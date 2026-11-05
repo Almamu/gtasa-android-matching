@@ -91,9 +91,8 @@ void CWanted::Update()
     }
     else if (m_bTimeCounting)
     {
-        // the float stats LONGEST_CHASE_TIME (51) and LAST_CHASE_TIME (52), whose DWARF enum Stats.h doesn't have yet
-        CStats::SetNewRecordStat(51, current_chase_time);
-        CStats::SetStatValue(52, current_chase_time);
+        CStats::SetNewRecordStat(LONGEST_CHASE_TIME, current_chase_time);
+        CStats::SetStatValue(LAST_CHASE_TIME, current_chase_time);
         m_bTimeCounting = false;
     }
 
@@ -562,7 +561,7 @@ void CWanted::ReportCrimeNow(eCrimeType CrimeType, const CVector &Coors, bool bP
 
     // the Max in each branch: arm64's line table has the multiplication at column 48 of the Max line (804), which is
     // `\t\tMultiplier = CMaths::Max(0.0f, m_fMultiplier * 0.3f);`, and loads m_fMultiplier after the Darkel test
-    if (CDarkel::Status == 1)  // darkel.h's DARKSTAT_FRENZYONGOING (the DWARF's name; not in our header yet)
+    if (CDarkel::Status == CDarkel::DARKSTAT_FRENZYONGOING)
         Multiplier = CMaths::Max(0.0f, m_fMultiplier * 0.3f);
     else
         Multiplier = CMaths::Max(0.0f, m_fMultiplier);

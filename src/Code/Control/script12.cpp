@@ -1325,8 +1325,8 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
     case COMMAND_ALLOCATE_STREAMED_SCRIPT_TO_RANDOM_PED:
         CollectParameters(3);
         ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
-        CTheScripts::ScriptsForBrains.AddNewScriptBrain(ScriptParams[0], ScriptParams[1], ScriptParams[2], PED_STREAMED,
-                                                        -1, -1.0f);
+        CTheScripts::ScriptsForBrains.AddNewScriptBrain(ScriptParams[0], ScriptParams[1], ScriptParams[2],
+                                                        CScriptsForBrains::PED_STREAMED, -1, -1.0f);
         return 0;
     case COMMAND_ALLOCATE_STREAMED_SCRIPT_TO_OBJECT:
         CollectParameters(5);
@@ -1339,15 +1339,15 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
         fRadius = *(float *)&ScriptParams[3];
-        CTheScripts::ScriptsForBrains.AddNewScriptBrain(ScriptParams[0], ModelIndex, ScriptParams[2], OBJECT_STREAMED,
-                                                        ScriptParams[4], fRadius);
+        CTheScripts::ScriptsForBrains.AddNewScriptBrain(ScriptParams[0], ModelIndex, ScriptParams[2],
+                                                        CScriptsForBrains::OBJECT_STREAMED, ScriptParams[4], fRadius);
         return 0;
     case COMMAND_SET_PLAYER_CAN_BE_DAMAGED:
         return 0;
     case COMMAND_GET_GROUP_MEMBER:
         CollectParameters(2);
         {
-            int32 nGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+            int32 nGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
             int32 nMember = ScriptParams[1];
             CPedGroup &pedGroup = CPedGroups::ms_groups[nGroupID];
             CPed *pMember = pedGroup.GetGroupMembership()->GetMember(nMember);
@@ -1506,7 +1506,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
     case COMMAND_SET_GROUP_FOLLOW_STATUS:
         CollectParameters(2);
         {
-            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+            const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
             if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
                 CPedGroups::ms_groups[iGroupID].m_followLeader = ScriptParams[1] != 0;
         }
@@ -1514,7 +1514,8 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
     case COMMAND_SET_SEARCHLIGHT_CLIP_IF_COLLIDING:
         CollectParameters(2);
         {
-            int32 ActualSearchlightIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 2);
+            int32 ActualSearchlightIndex =
+                CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEARCHLIGHT);
             if (ActualSearchlightIndex >= 0)
                 CTheScripts::ScriptSearchLightArray[ActualSearchlightIndex].bClipIfColliding = ScriptParams[1] != 0;
         }
@@ -1970,7 +1971,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     case COMMAND_DOES_SCRIPT_FIRE_EXIST:
     {
         CollectParameters(1);
-        int32 ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 5);
+        int32 ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
         if (ActualIndex >= 0 && ActualIndex < 60)
             LatestCmpFlagResult = TRUE;
         else
@@ -2000,7 +2001,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     case COMMAND_KILL_FX_SYSTEM_NOW:
         CollectParameters(1);
         FXSystemIndex = ScriptParams[0];
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
         if (ActualIndex >= 0)
         {
             if (CTheScripts::ScriptEffectSystemArray[ActualIndex].pFXSystem)
@@ -2032,14 +2033,14 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         int iDecisionMakerIndex;
         if (ScriptParams[0] != -1)
         {
-            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         }
         else
         {
             iDecisionMakerIndex = -1;
         }
         TempID = CollectNextParameterWithoutIncreasingPC();
-        if (CTheScripts::GetActualScriptThingIndex(TempID, 7) != -1)
+        if (CTheScripts::GetActualScriptThingIndex(TempID, SCRIPT_THING_DECISION_MAKER) != -1)
         {
             ScriptParams[0] = TempID;
         }
@@ -2047,7 +2048,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         {
             const int iCopy = CDecisionMakerTypes::GetDecisionMakerTypes()->CopyDecisionMaker(iDecisionMakerIndex, 0,
                                                                                               IsThisAMissionScript);
-            TempID = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, 7);
+            TempID = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, SCRIPT_THING_DECISION_MAKER);
             ScriptParams[0] = TempID;
             if (IsThisAMissionScript)
             {
@@ -2287,7 +2288,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     case COMMAND_SET_CHECKPOINT_HEADING:
         CollectParameters(2);
         NewX = *(float *)&ScriptParams[1];
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 3);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_CHECKPOINT);
         if (ActualIndex >= 0)
         {
             if (CTheScripts::ScriptCheckpointArray[ActualIndex].pCheckpoint)

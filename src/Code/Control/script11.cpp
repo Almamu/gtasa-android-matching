@@ -588,7 +588,8 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CollectParameters(1);
         ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
         ReadTextLabelFromScript(ScriptBrainName, 8);
-        CTheScripts::ScriptsForBrains.AddNewStreamedScriptBrainForCodeUse(ScriptParams[0], ScriptBrainName, CODE_PED);
+        CTheScripts::ScriptsForBrains.AddNewStreamedScriptBrainForCodeUse(ScriptParams[0], ScriptBrainName,
+                                                                          CScriptsForBrains::CODE_PED);
         return 0;
     case COMMAND_REGISTER_OBJECT_SCRIPT_BRAIN_FOR_CODE_USE:
         return 0;
@@ -760,16 +761,16 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         int iDecisionMakerIndex;
         if (ScriptParams[0] != -1)
         {
-            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         }
         else
         {
             iDecisionMakerIndex = -1;
         }
-        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 7);
+        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_DECISION_MAKER);
         const int iCopy = CDecisionMakerTypes::GetDecisionMakerTypes()->CopyDecisionMaker(iDecisionMakerIndex, 0,
                                                                                           IsThisAMissionScript);
-        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, 7);
+        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, SCRIPT_THING_DECISION_MAKER);
         StoreParameters(1);
         if (IsThisAMissionScript)
         {
@@ -783,16 +784,16 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         int iDecisionMakerIndex;
         if (ScriptParams[0] != -1)
         {
-            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 7);
+            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         }
         else
         {
             iDecisionMakerIndex = -1;
         }
-        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), 7);
+        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_DECISION_MAKER);
         const int iCopy = CDecisionMakerTypes::GetDecisionMakerTypes()->CopyDecisionMaker(iDecisionMakerIndex, 1,
                                                                                           IsThisAMissionScript);
-        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, 7);
+        ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, SCRIPT_THING_DECISION_MAKER);
         StoreParameters(1);
         if (IsThisAMissionScript)
         {
@@ -945,7 +946,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
         TempCoors = CVector(NewX, NewY, NewZ);
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 3);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_CHECKPOINT);
         if (ActualIndex >= 0)
         {
             if (CTheScripts::ScriptCheckpointArray[ActualIndex].pCheckpoint)
@@ -979,7 +980,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
     case COMMAND_GET_GROUP_SIZE:
     {
         CollectParameters(1);
-        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
         if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
             const int iHasLeader = CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader() ? 1 : 0;
@@ -1072,7 +1073,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
     case COMMAND_DOES_GROUP_EXIST:
     {
         CollectParameters(1);
-        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
         UpdateCompareFlag(iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS);
         return 0;
     }
@@ -2123,14 +2124,14 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
     case COMMAND_SET_GROUP_SEQUENCE:
     {
         CollectParameters(2);
-        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
 
         if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
             int iSequenceID = ScriptParams[1];
             if (iSequenceID != -1)
             {
-                iSequenceID = CTheScripts::GetActualScriptThingIndex(iSequenceID, 4);
+                iSequenceID = CTheScripts::GetActualScriptThingIndex(iSequenceID, SCRIPT_THING_SEQUENCE_TASK);
             }
             CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetGroupSequenceTaskID(iSequenceID);
         }
@@ -2172,7 +2173,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         CollectParameters(3);
         FXSystemIndex = ScriptParams[0];
         pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, SCRIPT_THING_EFFECT_SYSTEM);
         if (ActualIndex >= 0)
         {
             if (CTheScripts::ScriptEffectSystemArray[ActualIndex].pFXSystem)
@@ -2186,7 +2187,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
         ReadTextLabelFromScript(ScriptBrainName, 8);
         CTheScripts::ScriptsForBrains.AddNewStreamedScriptBrainForCodeUse(ScriptParams[0], ScriptBrainName,
-                                                                          CODE_ATTRACTOR_PED);
+                                                                          CScriptsForBrains::CODE_ATTRACTOR_PED);
         return 0;
     case COMMAND_CONST_INT:
         return 0;
