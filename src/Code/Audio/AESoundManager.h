@@ -4,6 +4,24 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// Names ours, not the original's (unconfirmed): bits tested by CAESound's environment getters.
+enum
+{
+    SOUND_FRONT_END = 0x1,
+    SOUND_UNCANCELLABLE = 0x2,
+    SOUND_REQUEST_UPDATES = 0x4,
+    SOUND_PLAY_PHYSICALLY = 0x8,
+    SOUND_UNPAUSABLE = 0x10,
+    SOUND_START_PERCENTAGE = 0x20,
+    SOUND_MUSIC_MASTERED = 0x40,
+    SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY = 0x80,
+    SOUND_UNDUCKABLE = 0x100,
+    SOUND_UNCOMPRESSABLE = 0x200,
+    SOUND_ROLLED_OFF = 0x400,
+    SOUND_SMOOTH_DUCKING = 0x800,
+    SOUND_FORCED_FRONT = 0x1000,
+};
+
 class CAEAudioEntity;
 class CAEPhysicallyPlayingSound;
 class CAESound;

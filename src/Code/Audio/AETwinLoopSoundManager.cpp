@@ -146,7 +146,7 @@ void CAETwinLoopSoundEntity::PlayTwinLoopSound(CVector Position, float Volume, f
         StartPercent = CAEAudioUtility::GetRandomNumberInRange(0, 99);
 
     Sound.Initialise(m_BankSlotID, m_FirstSoundID, this, Position, Volume, RollOffFactor, RelativeFrequency, Doppler, 0,
-                     Environment | 0x24, 0.0f, 0);
+                     Environment | SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE, 0.0f, 0);
     Sound.SetPlayTime(StartPercent);
     m_pFirstSoundPtr = AESoundManager.RequestNewSound(&Sound);
 
@@ -155,7 +155,7 @@ void CAETwinLoopSoundEntity::PlayTwinLoopSound(CVector Position, float Volume, f
         StartPercent = CAEAudioUtility::GetRandomNumberInRange(0, 99);
 
     Sound.Initialise(m_BankSlotID, m_SecondSoundID, this, Position, -100.0f, RollOffFactor, RelativeFrequency, Doppler,
-                     0, Environment | 0x24, 0.0f, 0);
+                     0, Environment | SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE, 0.0f, 0);
     Sound.SetPlayTime(StartPercent);
     m_pSecondSoundPtr = AESoundManager.RequestNewSound(&Sound);
 

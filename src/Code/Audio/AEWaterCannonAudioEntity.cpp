@@ -87,7 +87,7 @@ void CAEWaterCannonAudioEntity::UpdateGenericWaterCannonSound(Bool8 bPlaying, In
             ScratchSound.SetEmittedVolume(fVolume);
             ScratchSound.SetRollOffFactor(fRollOff);
             ScratchSound.SetRelativeFrequency(fFrequency);
-            ScratchSound.SetEnvironment(4);
+            ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
             m_WaterCannonSounds[SoundType].SoundPtr = AESoundManager.RequestNewSound(&ScratchSound);
         }
         else
