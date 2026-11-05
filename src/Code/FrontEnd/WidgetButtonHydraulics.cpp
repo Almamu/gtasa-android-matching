@@ -52,7 +52,7 @@ void CWidgetButtonHydraulics::Update()
     CVehicle *pVeh = FindPlayerVehicle(-1, false);
     if (pVeh)
     {
-        if (!(pVeh->hFlagsLocal & 0x20000))
+        if (!(pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED))
         {
             m_bLocked = false;
             m_bHasHydraulics = false;
