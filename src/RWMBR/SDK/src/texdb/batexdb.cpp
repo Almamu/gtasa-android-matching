@@ -214,6 +214,12 @@ unsigned int TextureListing::GetMipSize(unsigned int mip) const
     return 0;
 }
 
+// The four 16-byte formats are one case group: with two (DXT3/5 and PVRTC 4bpp), the inlined copies in LoadDataFile
+// have one more block before register allocation (branch folding merges the two `16` blocks later, so the code is
+// the same). Its slots lengthen the container pointer's live range (the first copy's `ldrh [x19, #2]!` to the
+// second copy's `ldrh [x19]`) to tie inlined RLEDecompress's `end` and outlast its `segSize + 2`, so the greedy
+// allocator's longest-first queue took the container before them: on arm64 it got x25 instead of x19, and
+// `dataPos + 16` x9 instead of x20 (an AArch64 debug clang's -debug-only=regalloc). armv7 is the same either way.
 unsigned int TextureListing::GetRLESegSize() const
 {
     switch (format)
@@ -223,7 +229,6 @@ unsigned int TextureListing::GetRLESegSize() const
         return 8;
     case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
     case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
-        return 16;
     case GL_COMPRESSED_RGB_PVRTC_4BPPV1_IMG:
     case GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG:
         return 16;
@@ -622,19 +627,12 @@ bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
     return true;
 }
 
-// arm64: LoadDataFile differs in two registers only (`dataPos + 16` in x9 against the original's x20, the container
-// in x25 against x19). The greedy allocator gives the container's madd dataPos's register (x25 is free while
-// `dataPos + 16` is live) because x19 holds `entrySize - 4` then (an AArch64 debug clang's -debug-only=regalloc).
-// Moving one block of the inlined RLEDecompress in the -O2 IR gives the original's bytes (compiled with
-// -Xclang -disable-llvm-passes: the plain IR round trip re-optimises and isn't exact here): while.body.lr.ph.i after
-// for.body.lr.ph.i or before if.end.i, for.body.i before while.body.i or before if.end.i, or if.end.i before
-// while.body.i or before for.body.i. No instruction move within a block and no phi order does. RLEDecompress's own
-// variants (an inverted if, `for (; dest < end;)`, a `continue`, `*source == token`) leave LoadDataFile as is.
 // The columns put a few statements in another shape, written so here with the same bytes on both builds: line 655's
 // `cont.data = dataPos` (depth 3, before the segSize block at 657) is the first arm of the rleToken test; the listing,
 // entrySize and rleToken reads have the statement's column (633:3, 641:3, 642:3: memcpy calls, not loads, which take
 // the `*`'s column); toMalloc stops before the `+ 64`, which goes in malloc's argument (659:31, the add, after
 // malloc's 659:16); OS_FileRead's result is cast away (613:8; err's location list has no second range).
+// On arm64 its two x19/x20 registers depend on GetRLESegSize's case groups (see there).
 bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListingContainer> &intoArray)
 {
     OSFile file;
