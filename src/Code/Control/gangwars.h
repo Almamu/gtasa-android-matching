@@ -9,6 +9,28 @@ class CZoneInfo;
 class CGangWars
 {
 public:
+    // Gang indices (Gang1, Gang2, CZoneInfo::aGangStrengths) count from PEDTYPE_GANG1: 1 is the player's gang
+    // (PEDTYPE_GANG2), 0 and 2 the enemy gangs that hold territory.
+
+    // From the DWARF: two anonymous enums in the original's CGangWars (gangwars.h lines 59 and 61), State's and
+    // State2's values
+    enum
+    {
+        GW_INACTIVE,
+        GW_CLEARINGSTREETS,
+        GW_WAVE1,
+        GW_WAIT_FOR_WAVE2,
+        GW_WAVE2,
+        GW_WAIT_FOR_WAVE3,
+        GW_WAVE3,
+    };
+    enum
+    {
+        GW2_INACTIVE,
+        GW2_WAITINGFORPLAYER,
+        GW2_FIGHT,
+    };
+
     static bool bGangWarsActive;
     static bool bTrainingMission;
     static Int32 ZoneInfoForTraining;
@@ -46,7 +68,7 @@ public:
     static bool DontCreateCivilians();
     static void EndGangWar(const bool bMakePedsWanderAway);
     static void ClearTheStreets();
-    static void TellGangMembersTo(Int32 ToDoWhat);
+    static void TellGangMembersTo(Int32 ToDoWhat);  // 0: attack the player, 1: go back to wandering
     static bool PedStreamedInForThisGang(Int32 Gang);
     static bool PickStreamedInPedForThisGang(Int32 Gang, Int32 *pMI);
     static bool CreateAttackWave(Int32 Ferocity, Int32 Number);

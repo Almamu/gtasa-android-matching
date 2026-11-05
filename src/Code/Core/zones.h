@@ -16,6 +16,14 @@ enum eZoneType
     ZONE_MAP,
 };
 
+// From the DWARF: an anonymous enum in the original's zones.h (line 40), CZoneInfo's RadarMode
+enum
+{
+    RADARMODE_OFF,
+    RADARMODE_ON,
+    RADARMODE_FLASHING,
+};
+
 class CZoneInfo
 {
 public:
@@ -26,7 +34,7 @@ public:
     UInt8 RadarBlue;
     UInt8 RadarAlpha;
     UInt8 ZonePopulationType : 5;
-    UInt8 RadarMode : 2;
+    UInt8 RadarMode : 2;  // RADARMODE_*
     UInt8 bNoCops : 1;
     UInt8 ZonePopulationRace : 4;
 };

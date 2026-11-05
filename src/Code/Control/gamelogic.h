@@ -12,6 +12,16 @@ class CWeapon;
 class CGameLogic
 {
 public:
+    // From the DWARF: an anonymous enum in the original's CGameLogic (gamelogic.h line 32), GameState's values
+    enum
+    {
+        GAMESTATE_PLAYING,
+        GAMESTATE_DEATH,
+        GAMESTATE_ARREST,
+        GAMESTATE_FAILEDMISSION,
+        GAMESTATE_PASSEDMISSION,
+    };
+
     static UInt8 ActivePlayers;
     static UInt8 GameState;
     static UInt32 TimeOfLastEvent;
