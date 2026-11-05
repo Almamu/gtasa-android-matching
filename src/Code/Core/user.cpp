@@ -67,7 +67,7 @@ void CPlaceName::Process()
     if (!CurrNavZone)
         Init();
 
-    if (((CurrNavZone == pNavZone || CGame::currArea != 0) && pNavZone) ||
+    if (((CurrNavZone == pNavZone || CGame::currArea != AREA_MAIN_MAP) && pNavZone) ||
         (pNavZone && CurrNavZone && CurrNavZone->TextLabel == pNavZone->TextLabel))
     {
         if (Timer)
@@ -94,7 +94,7 @@ void CPlaceName::Display()
 
 void CPlaceName::ProcessAfterFrontEndShutDown()
 {
-    CHud::m_ZoneState = 0;
+    CHud::m_ZoneState = CHud::ZONE_OFF;
     CHud::m_pLastZoneName = NULL;
     Timer = 250;
 }
