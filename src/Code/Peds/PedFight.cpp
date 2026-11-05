@@ -289,8 +289,11 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                     CPhysical *pBonnet = ((CAutomobile *)pVehicle)->RemoveBonnetInPedCollision();
                     if (pBonnet)
                     {
+                        // Both arms start with GetMoveSpeed(): the original hoists the `0.1f * GetRight()` products
+                        // and the load of m_vecMoveSpeed.x above the test (arm64), which SimplifyCFG only does while
+                        // the two arms' instructions agree one by one from the start.
                         if (CGeneral::GetRandomNumber() & 1)
-                            pBonnet->SetMoveSpeed(0.1f * pVehicle->GetMatrix().GetRight() + GetMoveSpeed() +
+                            pBonnet->SetMoveSpeed(GetMoveSpeed() + 0.1f * pVehicle->GetMatrix().GetRight() +
                                                   0.5f * pVehicle->GetMatrix().GetUp());
                         else
                             pBonnet->SetMoveSpeed(GetMoveSpeed() - 0.1f * pVehicle->GetMatrix().GetRight() +

@@ -551,7 +551,7 @@ void CCarCtrl::GenerateOneRandomCar()
     CColPoint TestColPoint;
     CEntity *TestEntity;
     CVector PlayerPos, PlayerSpeed;
-    float NewLaneOffset, OldLaneOffset;
+    float OldLaneOffset, NewLaneOffset;  // in this order: the BMX test's selects come out New first on arm64
     float DirX;
     float DirY;
     float RequiredDistance, RequiredDotProduct, Dist;
@@ -575,14 +575,15 @@ void CCarCtrl::GenerateOneRandomCar()
         if (CCullZones::FewerCars())
             LocalCarDensityMultiplier *= 0.6f;
 
-        if (!(LocalCarDensityMultiplier * MaxNumberOfCarsInUse * CPopulation::FindCarMultiplierMotorway() >
-              TotalCarsOnMap))
+        // The count on the left and the limit's factors in this order (lines 824/826: TotalCarsOnMap at column 7,
+        // `CCarCtrl::MaxNumberOfCarsInUse` at 26, its `*`s at 57 and 85; LocalCarDensityMultiplier at 25 on 826).
+        if (TotalCarsOnMap >=
+            (CCarCtrl::MaxNumberOfCarsInUse * LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway()))
             return;
 
-        if (!(LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway() *
-                  (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars + CPopCycle::m_NumCops_Cars +
-                   CPopCycle::m_NumOther_Cars) >
-              TotalCarsOnMap))
+        if (TotalCarsOnMap >= LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway() *
+                                  (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars +
+                                   CPopCycle::m_NumCops_Cars + CPopCycle::m_NumOther_Cars))
             return;
     }
 
@@ -1041,12 +1042,13 @@ void CCarCtrl::GenerateOneRandomCar()
                     if (Fraction < FractionOfLinkBetweenNodes)
                     {
                         // we're between the old link and the old node
-                        OurDistToOldNode =
-                            (Result - ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
-                                .Magnitude2D();
+                        // The link's distance first (line 1394 loads OldLink; OurDistToOldNode is on 1395).
                         DistOldLinkToOldNode = (ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->GetCoors() -
                                                 ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
                                                    .Magnitude2D();
+                        OurDistToOldNode =
+                            (Result - ThePaths.FindNodePointer(pNewVehicle->AutoPilot.OldNode)->GetCoors())
+                                .Magnitude2D();
                         FractionBetweenLinks =
                             (OurDistToOldNode + DistOldLinkToOldNode) / (DistNewLinkToOldNode + DistOldLinkToOldNode);
                     }
@@ -1097,18 +1099,19 @@ void CCarCtrl::GenerateOneRandomCar()
                     pNewVehicle->AutoPilot.ActualSpeed =
                         pNewVehicle->AutoPilot.SpeedMultiplier * pNewVehicle->AutoPilot.CruiseSpeed;
 
+                    // The lane offsets multiply the directions (line 1431: `+` at column 124, `*` at 133, no spaces).
                     pNewVehicle->AutoPilot.TimeToGetToNextLink =
                         1000.0f / pNewVehicle->AutoPilot.ActualSpeed *
                         CCurves::CalcSpeedScaleFactor(
                             CVector(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->GetCoorsX() +
-                                        OldLaneOffset * OldDirY,
+                                        OldDirY * OldLaneOffset,
                                     ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->GetCoorsY() -
-                                        OldLaneOffset * OldDirX,
+                                        OldDirX * OldLaneOffset,
                                     0.0f),
                             CVector(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->GetCoorsX() +
-                                        NewLaneOffset * NewDirY,
+                                        NewDirY * NewLaneOffset,
                                     ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->GetCoorsY() -
-                                        NewLaneOffset * NewDirX,
+                                        NewDirX * NewLaneOffset,
                                     0.0f),
                             ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirXb * 0.01f *
                                 pNewVehicle->AutoPilot.InvertDirOldLink,
@@ -1237,12 +1240,23 @@ void CCarCtrl::GenerateOneRandomCar()
                     {
                         // on screen: only far away (in the fog) and not too close to the camera
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
+                        // Three tests, each deleting (lines 1606/1607, 1612 and 1619: the `||` with bTopDown ends
+                        // its own condition, compared with 1 on arm64).
                         if (Dist > CMaths::Max(170.0f, pNewVehicle->ExtendedRemovalRange) *
                                        TheCamera.GenerationDistMultiplier ||
-                            !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f) ||
-                            !((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
+                            !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f))
+                        {
+                            delete pNewVehicle;
+                            return;
+                        }
+                        if (!((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
                               TheCamera.GenerationDistMultiplier * 120.0f) ||
-                            bTopDown || pNewVehicle->GetModelIndex() == 484)  // MI_MARQUIS
+                            bTopDown)
+                        {
+                            delete pNewVehicle;
+                            return;
+                        }
+                        if (pNewVehicle->GetModelIndex() == 484)  // MI_MARQUIS
                         {
                             delete pNewVehicle;
                             return;
@@ -1293,8 +1307,8 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     if (pNewVehicle->GetModelIndex() == 457)  // MI_CADDY
                     {
+                        pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = 2;
-                        pNewVehicle->SetStatus(STATUS_PHYSICS);
                     }
 
                     if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -1332,8 +1346,8 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     if (pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && pNewVehicle->AutoPilot.DrivingMode == 0)
                     {
+                        pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = 6;
-                        pNewVehicle->SetStatus(STATUS_PHYSICS);
                     }
 
                     {
@@ -1371,8 +1385,8 @@ void CCarCtrl::GenerateOneRandomCar()
                                 {
                                     SetUpDriverAndPassengersForVehicle(pNewVehicle, CarRating, 1, true, false, 99);
 
+                                    pNewVehicle->SetStatus(STATUS_PHYSICS);  // lines 1798-1800
                                     pNewVehicle->AutoPilot.DrivingMode = 2;
-                                    pNewVehicle->SetStatus(STATUS_PHYSICS);
                                     pNewVehicle->AutoPilot.CruiseSpeed += 10;
 
                                     pNewVehicle->SetMoveSpeed(pNewVehicle->GetForward() *
@@ -4132,7 +4146,8 @@ void CCarCtrl::PickNextNodeForPlayer(CVehicle *pVehicle)
         FoundNewLink = pVehicle->AutoPilot.NewLink;
     }
 
-    pVehicle->AutoPilot.TimeToLeaveLink += pVehicle->AutoPilot.TimeToGetToNextLink;
+    // Written out (the loads at columns 60 and 98, the `+` at 76): the operand loads come in this order on arm64.
+    pVehicle->AutoPilot.TimeToLeaveLink = pVehicle->AutoPilot.TimeToLeaveLink + pVehicle->AutoPilot.TimeToGetToNextLink;
 
     pVehicle->AutoPilot.VeryOldLink = pVehicle->AutoPilot.OldLink;
     pVehicle->AutoPilot.OldLink = pVehicle->AutoPilot.NewLink;
@@ -4400,7 +4415,8 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     pVehicle->AutoPilot.OldNode = pVehicle->AutoPilot.NewNode;
     pVehicle->AutoPilot.NewNode = ClosestCandidate;
 
-    pVehicle->AutoPilot.TimeToLeaveLink += pVehicle->AutoPilot.TimeToGetToNextLink;
+    // Written out (the loads at columns 60 and 98, the `+` at 76): the operand loads come in this order on arm64.
+    pVehicle->AutoPilot.TimeToLeaveLink = pVehicle->AutoPilot.TimeToLeaveLink + pVehicle->AutoPilot.TimeToGetToNextLink;
 
     pVehicle->AutoPilot.VeryOldLink = pVehicle->AutoPilot.OldLink;
     pVehicle->AutoPilot.OldLink = pVehicle->AutoPilot.NewLink;
@@ -5029,8 +5045,9 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
                 pVehicle->AutoPilot.TempAction = 0;
-                pVehicle->AutoPilot.LastTimeNotStuck = pVehicle->AutoPilot.LastTimeMoving =
-                    CTimer::GetTimeInMilliseconds();
+                // Two statements (lines 6824/6825 and 6835/6836, the `=`s at columns 43 and 41): the stores in this order.
+                pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
+                pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
             }
             break;
         case 24:
@@ -5040,8 +5057,9 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
                 pVehicle->AutoPilot.TempAction = 0;
-                pVehicle->AutoPilot.LastTimeNotStuck = pVehicle->AutoPilot.LastTimeMoving =
-                    CTimer::GetTimeInMilliseconds();
+                // Two statements (lines 6824/6825 and 6835/6836, the `=`s at columns 43 and 41): the stores in this order.
+                pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
+                pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
             }
             break;
         case 3:
@@ -5904,7 +5922,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
     if (DistanceToLink > 40.0f || pVehicle->AutoPilot.CruiseSpeed < 12)
         SpeedMultiplierBend = 1.0f;
     else
-        SpeedMultiplierBend = 1.0f - (1.0f - DistanceToLink / 40.0f) * (1.0f - SpeedMultiplierBend);
+        // The bend's factor first (line 8145: the `-`s at columns 30, 38 and 69, the `/` at 86).
+        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / 40.0f);
 
     SpeedMultiplier = MIN(MIN(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
 
@@ -6219,7 +6238,8 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     if (DistanceToLink > 40.0f || pVehicle->AutoPilot.CruiseSpeed < 12)
         SpeedMultiplierBend = 1.0f;
     else
-        SpeedMultiplierBend = 1.0f - (1.0f - DistanceToLink / 40.0f) * (1.0f - SpeedMultiplierBend);
+        // The bend's factor first (line 8145: the `-`s at columns 30, 38 and 69, the `/` at 86).
+        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / 40.0f);
 
     SpeedMultiplier = MIN(MIN(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
 
