@@ -6,6 +6,16 @@
 #include "../../tool/anim/rtanim.h"
 #include "../../src/plcore/balibtyp.h"
 
+// RenderWare's (not in the DWARF): a material's animation slots, and the UV channels (matrices) they animate
+#define RP_UVANIM_MAXSLOTS 8
+#define RP_UVANIM_APPLIEDCHANNELS 2
+
+// names ours, not the original's (unconfirmed): an animation's name size (as streamed), and the interpolation
+// schemes' type ids
+#define rpUVANIMNAMELENGTH 32
+#define rpUVANIMLINEARKEYFRAMETYPEID 0x1c0
+#define rpUVANIMPARAMKEYFRAMETYPEID 0x1c1
+
 typedef struct RpUVAnimMaterialGlobalVars RpUVAnimMaterialGlobalVars;
 
 struct RpUVAnimMaterialGlobalVars
@@ -17,7 +27,7 @@ typedef struct _rpUVAnimCustomData _rpUVAnimCustomData;
 
 struct _rpUVAnimCustomData
 {
-    RwChar name[32];
+    RwChar name[rpUVANIMNAMELENGTH];
     RwUInt32 nodeToUVChannelMap[8];
     RwUInt32 refCount;
 };
@@ -84,8 +94,8 @@ typedef struct RpUVAnimMaterialExtension RpUVAnimMaterialExtension;
 
 struct RpUVAnimMaterialExtension
 {
-    RwMatrix *uv[2];
-    RtAnimInterpolator *interp[8];
+    RwMatrix *uv[RP_UVANIM_APPLIEDCHANNELS];
+    RtAnimInterpolator *interp[RP_UVANIM_MAXSLOTS];
 };
 
 // defined in linear.cpp and param.cpp

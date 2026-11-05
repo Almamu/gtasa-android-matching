@@ -6,6 +6,7 @@
 #include "../../src/plcore/balibtyp.h"
 #include "../../src/plcore/bamemory.h"
 #include "../../src/plcore/bastream.h"
+#include "../../src/plcore/batype.h"
 #include "../../src/plcore/batypes.h"
 #include "../../tool/anim/rtanim.h"
 #include "../../tool/dict/rtdict.h"
@@ -14,9 +15,6 @@
 
 // RenderWare's (not in the DWARF)
 #define rwID_UVANIMPLUGIN 0x135
-#define rwID_STRUCT 1
-#define RP_UVANIM_MAXSLOTS 8
-#define RP_UVANIM_APPLIEDCHANNELS 2
 #define rtANIMGETINTERPFRAME(anim, nodeIndex) \
     ((void *)(((RwUInt8 *)&(anim[1])) + ((nodeIndex) * (anim)->currentInterpKeyFrameSize)))
 #define MATERIALUVANIMEXTFROMMATERIAL(material) \
@@ -50,9 +48,9 @@ const RwV3d rpUVAnimInvPivot = {0.5f, 0.5f, 0.0f};
 
 RtDictSchema _rpUVAnimDictSchema = {
     "UVAnim",
-    0x2b,
-    0x1b,
-    0x36000,
+    rwID_UVANIMDICT,
+    rwID_ANIMANIMATION,
+    0x36000,  // compatibilityVersion: older streams need the compatibility reader (none here)
     NULL,
     NULL,
     (RtDictEntryAddRefCallBack *)RpUVAnimAddRef,
@@ -65,33 +63,17 @@ RtDictSchema _rpUVAnimDictSchema = {
 };
 
 RtAnimInterpolatorInfo _rpUVAnimLinearInterpolatorInfo = {
-    0x1c0,
-    sizeof(RpUVAnimInterpFrame),
-    sizeof(RpUVAnimKeyFrame),
-    RpUVAnimLinearKeyFrameApply,
-    RpUVAnimLinearKeyFrameBlend,
-    RpUVAnimLinearKeyFrameInterpolate,
-    RpUVAnimLinearKeyFrameAdd,
-    RpUVAnimLinearKeyFrameMulRecip,
-    RpUVAnimKeyFrameStreamRead,
-    RpUVAnimKeyFrameStreamWrite,
-    RpUVAnimKeyFrameStreamGetSize,
-    sizeof(_rpUVAnimCustomData),
+    rpUVANIMLINEARKEYFRAMETYPEID, sizeof(RpUVAnimInterpFrame),    sizeof(RpUVAnimKeyFrame),
+    RpUVAnimLinearKeyFrameApply,  RpUVAnimLinearKeyFrameBlend,    RpUVAnimLinearKeyFrameInterpolate,
+    RpUVAnimLinearKeyFrameAdd,    RpUVAnimLinearKeyFrameMulRecip, RpUVAnimKeyFrameStreamRead,
+    RpUVAnimKeyFrameStreamWrite,  RpUVAnimKeyFrameStreamGetSize,  sizeof(_rpUVAnimCustomData),
 };
 
 RtAnimInterpolatorInfo _rpUVAnimParamInterpolatorInfo = {
-    0x1c1,
-    sizeof(RpUVAnimInterpFrame),
-    sizeof(RpUVAnimKeyFrame),
-    RpUVAnimParamKeyFrameApply,
-    RpUVAnimParamKeyFrameBlend,
-    RpUVAnimParamKeyFrameInterpolate,
-    RpUVAnimParamKeyFrameAdd,
-    RpUVAnimParamKeyFrameMulRecip,
-    RpUVAnimKeyFrameStreamRead,
-    RpUVAnimKeyFrameStreamWrite,
-    RpUVAnimKeyFrameStreamGetSize,
-    sizeof(_rpUVAnimCustomData),
+    rpUVANIMPARAMKEYFRAMETYPEID, sizeof(RpUVAnimInterpFrame),   sizeof(RpUVAnimKeyFrame),
+    RpUVAnimParamKeyFrameApply,  RpUVAnimParamKeyFrameBlend,    RpUVAnimParamKeyFrameInterpolate,
+    RpUVAnimParamKeyFrameAdd,    RpUVAnimParamKeyFrameMulRecip, RpUVAnimKeyFrameStreamRead,
+    RpUVAnimKeyFrameStreamWrite, RpUVAnimKeyFrameStreamGetSize, sizeof(_rpUVAnimCustomData),
 };
 
 RwBool RpMaterialUVAnimExists(const RpMaterial *material);
@@ -284,7 +266,7 @@ static RwStream *UVAnimWrite(RwStream *stream, RwInt32 binaryLength, const void 
         if (interp)
         {
             flags |= 1 << i;
-            size += 32;
+            size += rpUVANIMNAMELENGTH;
         }
     }
 
@@ -301,7 +283,7 @@ static RwStream *UVAnimWrite(RwStream *stream, RwInt32 binaryLength, const void 
         {
             RtAnimAnimation *anim = interp->pCurrentAnim;
             const RwChar *name = RpUVAnimGetName(anim);
-            RwStreamWrite(stream, name, 32);
+            RwStreamWrite(stream, name, rpUVANIMNAMELENGTH);
         }
     }
 
@@ -332,7 +314,7 @@ static RpUVAnim *CreateDummyAnim(const RwChar *name)
 
 static RwStream *_rwStreamReadSingleUVAnim(RwStream *stream, RpUVAnim **anim)
 {
-    RwChar name[32];
+    RwChar name[rpUVANIMNAMELENGTH];
 
     if (!RwStreamRead(stream, name, sizeof(name)))
         return NULL;
@@ -424,7 +406,7 @@ static RwInt32 UVAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 si
     for (size_t i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
         if (matExt->interp[i])
-            size += 32;
+            size += rpUVANIMNAMELENGTH;
     }
 
     return size;

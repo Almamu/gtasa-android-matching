@@ -97,7 +97,10 @@ struct RpMeshStatic
     RwFreeList *BuildMeshFreeList;
 };
 
-typedef RwUInt32 RpIndexBuffer[256];
+#define rpINDEXBUFFERLENGTH 256  // name ours, not the original's (unconfirmed)
+
+// the indices a mesh streams at a time, as 32-bit values
+typedef RwUInt32 RpIndexBuffer[rpINDEXBUFFERLENGTH];
 
 extern "C" RwModuleInfo meshModule;
 
