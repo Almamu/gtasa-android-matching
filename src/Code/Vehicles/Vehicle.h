@@ -96,6 +96,22 @@ enum
     PERMANENT_VEHICLE,
 };
 
+// SetComponentRotation's axis (anonymous in the DWARF, Vehicle.h:199)
+enum
+{
+    ROT_AXIS_X,
+    ROT_AXIS_Y,
+    ROT_AXIS_Z,
+};
+
+// OverrideLights (anonymous in the DWARF, Vehicle.h:201)
+enum
+{
+    NO_CAR_LIGHT_OVERRIDE,
+    FORCE_CAR_LIGHTS_OFF,
+    FORCE_CAR_LIGHTS_ON,
+};
+
 class CRideAnimData
 {
 public:

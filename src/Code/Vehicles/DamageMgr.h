@@ -40,6 +40,14 @@ enum
     DT_PANEL_MISSING,
 };
 
+// aeroplane component status (anonymous in the DWARF, DamageMgr.h:82)
+enum
+{
+    DT_PLANE_INTACT,
+    DT_PLANE_BASHED,
+    DT_PLANE_MISSING,
+};
+
 typedef enum
 {
     FRONT_LEFT_WHEEL,

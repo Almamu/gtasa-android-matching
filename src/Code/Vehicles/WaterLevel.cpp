@@ -293,7 +293,7 @@ void CWaterLevel::FillQuadsAndTrianglesList()
                     CoorsYMin < m_aVertices[m_aQuads[Quad].Index3].m_Y &&
                     CoorsYMax > m_aVertices[m_aQuads[Quad].Index1].m_Y)
                 {
-                    AddToQuadsAndTrianglesList(BlockX, BlockY, Quad, 1);
+                    AddToQuadsAndTrianglesList(BlockX, BlockY, Quad, QUADSTRIS_QUAD);
                 }
             }
 
@@ -310,7 +310,7 @@ void CWaterLevel::FillQuadsAndTrianglesList()
 
                 if (CoorsXMin < MaxX && CoorsXMax > MinX && CoorsYMin < MaxY && CoorsYMax > MinY)
                 {
-                    AddToQuadsAndTrianglesList(BlockX, BlockY, Tri, 2);
+                    AddToQuadsAndTrianglesList(BlockX, BlockY, Tri, QUADSTRIS_TRI);
                 }
             }
         }
@@ -319,17 +319,17 @@ void CWaterLevel::FillQuadsAndTrianglesList()
 
 void CWaterLevel::AddToQuadsAndTrianglesList(Int32 BlockX, Int32 BlockY, Int32 Element, UInt32 Type)
 {
-    if ((m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == 0)
+    if ((m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == QUADSTRIS_EMPTY)
     {
         m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] = Element | (Type << 14);
     }
-    else if ((m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == 1 ||
-             (m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == 2)
+    else if ((m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == QUADSTRIS_QUAD ||
+             (m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >> 14) == QUADSTRIS_TRI)
     {
         m_QuadsAndTrianglesList[m_ElementsOnQuadsAndTrianglesList] = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
         m_QuadsAndTrianglesList[m_ElementsOnQuadsAndTrianglesList + 1] = Element | (Type << 14);
         m_QuadsAndTrianglesList[m_ElementsOnQuadsAndTrianglesList + 2] = 0;
-        m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] = m_ElementsOnQuadsAndTrianglesList | (3 << 14);
+        m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] = m_ElementsOnQuadsAndTrianglesList | (QUADSTRIS_INDEX << 14);
         m_ElementsOnQuadsAndTrianglesList += 3;
     }
     else
@@ -348,7 +348,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
 
     switch (Value >> 14)
     {
-    case 1:
+    case QUADSTRIS_QUAD:
         Index = Value & 0x3fff;
         if (!m_aQuads[Index].bInvisible)
         {
@@ -359,7 +359,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
             }
         }
         break;
-    case 2:
+    case QUADSTRIS_TRI:
         Index = Value & 0x3fff;
         if (!m_aTriangles[Index].bInvisible)
         {
@@ -370,14 +370,14 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
             }
         }
         break;
-    case 3:
+    case QUADSTRIS_INDEX:
         Index = Value & 0x3fff;
         while (m_QuadsAndTrianglesList[Index] >> 14)
         {
             Value = m_QuadsAndTrianglesList[Index];
             switch (Value >> 14)
             {
-            case 1:
+            case QUADSTRIS_QUAD:
                 if (!m_aQuads[Value & 0x3fff].bInvisible)
                 {
                     bWaterInInterior = m_aVertices[m_aQuads[Value & 0x3fff].Index1].m_P.m_Z > 950.0f;
@@ -387,7 +387,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
                     }
                 }
                 break;
-            case 2:
+            case QUADSTRIS_TRI:
                 if (!m_aTriangles[Value & 0x3fff].bInvisible)
                 {
                     bWaterInInterior = m_aVertices[m_aTriangles[Value & 0x3fff].Index1].m_P.m_Z > 950.0f;
@@ -712,22 +712,22 @@ bool CWaterLevel::GetWaterLevelNoWaves(float x, float y, float z, float *pWaterZ
 
     switch (Value >> 14)
     {
-    case 1:
+    case QUADSTRIS_QUAD:
         return TestQuadToGetWaterLevel(&m_aQuads[Value & 0x3fff], x, y, z, pWaterZ, pBigWaves, pSmallWaves);
-    case 2:
+    case QUADSTRIS_TRI:
         return TestTriangleToGetWaterLevel(&m_aTriangles[Value & 0x3fff], x, y, z, pWaterZ, pBigWaves, pSmallWaves);
-    case 3:
+    case QUADSTRIS_INDEX:
         Index = Value & 0x3fff;
         while (m_QuadsAndTrianglesList[Index] >> 14)
         {
             Value = m_QuadsAndTrianglesList[Index];
             switch (Value >> 14)
             {
-            case 1:
+            case QUADSTRIS_QUAD:
                 if (TestQuadToGetWaterLevel(&m_aQuads[Value & 0x3fff], x, y, z, pWaterZ, pBigWaves, pSmallWaves))
                     return true;
                 break;
-            case 2:
+            case QUADSTRIS_TRI:
                 if (TestTriangleToGetWaterLevel(&m_aTriangles[Value & 0x3fff], x, y, z, pWaterZ, pBigWaves,
                                                 pSmallWaves))
                     return true;
@@ -939,9 +939,9 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
 
                 switch (Value >> 14)
                 {
-                case 0:
+                case QUADSTRIS_EMPTY:
                     break;
-                case 1:
+                case QUADSTRIS_QUAD:
                 {
                     CWaterQuad *pQ = &m_aQuads[Value & 0x3fff];
                     float Diff1 = StartCoors.z;
@@ -960,18 +960,18 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                     }
                     break;
                 }
-                case 3:
+                case QUADSTRIS_INDEX:
                     Index = Value & 0x3fff;
                     break;
                 }
 
                 if (Index != -1)
                 {
-                    while ((m_QuadsAndTrianglesList[Index] >> 14) != 0)
+                    while ((m_QuadsAndTrianglesList[Index] >> 14) != QUADSTRIS_EMPTY)
                     {
                         switch (m_QuadsAndTrianglesList[Index] >> 14)
                         {
-                        case 1:
+                        case QUADSTRIS_QUAD:
                         {
                             CWaterQuad *pQ = &m_aQuads[m_QuadsAndTrianglesList[Index] & 0x3fff];
                             float Diff1 = StartCoors.z;
@@ -1349,7 +1349,7 @@ void CWaterLevel::BlockHit(Int32 BlockX, Int32 BlockY)
 {
     if (BlockX >= 0 && BlockY >= 0 && BlockX < 12 && BlockY < 12)
     {
-        MarkQuadsAndPolysToBeRendered(BlockX, BlockY, CGame::currArea != 0);
+        MarkQuadsAndPolysToBeRendered(BlockX, BlockY, CGame::currArea != AREA_MAIN_MAP);
     }
 
     if (BlockX < 1 || BlockX > 10 || BlockY < 1 || BlockY > 10)
@@ -1509,21 +1509,21 @@ void CWaterLevel::RenderHighDetailWaterTriangle(Int32 X1, Int32 Y1, CRenPar P1, 
         VerticesNeeded += C + 1;
     }
 
-    if (PolysNeeded * 3 >= 4096 || VerticesNeeded >= 2048)
+    if (PolysNeeded * 3 >= TEMPBUFFERINDEXSIZE || VerticesNeeded >= TEMPBUFFERVERTSIZE)
     {
         SplitWaterTriangleAlongXLine(X1 + 2 * (SizeInPolys / 2), X1, Y1, P1, X2, Y2, P2, X3, Y3, P3);
         return;
     }
 
-    RenderHighDetailWaterTriangle_OneLayer(X1, Y1, P1, X2, Y2, P2, X3, Y3, P3, 0, PolysNeeded, VerticesNeeded,
-                                           SizeInPolys);
+    RenderHighDetailWaterTriangle_OneLayer(X1, Y1, P1, X2, Y2, P2, X3, Y3, P3, WATERLAYER_MAIN, PolysNeeded,
+                                           VerticesNeeded, SizeInPolys);
 }
 
 extern "C"
 {
-    UInt8 TempColourBufferR[2048];
-    UInt8 TempColourBufferG[2048];
-    UInt8 TempColourBufferB[2048];
+    UInt8 TempColourBufferR[TEMPBUFFERVERTSIZE];
+    UInt8 TempColourBufferG[TEMPBUFFERVERTSIZE];
+    UInt8 TempColourBufferB[TEMPBUFFERVERTSIZE];
     Int32 TempColourBufferIndex;
 }
 
@@ -1583,13 +1583,13 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
 
     switch (WaterLayer)
     {
-    case 0:
+    case WATERLAYER_MAIN:
         BaseTextureU = StartCoorsX * 0.08f + TextureShiftU;
         BaseTextureV = StartCoorsY * 0.08f + TextureShiftV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
         BaseTextureV = BaseTextureV - CMaths::Floor(BaseTextureV);
         break;
-    case 1:
+    case WATERLAYER_SECOND:
         BaseTextureU = StartCoorsX * 0.04f + TextureShiftSecondU;
         BaseTextureV = StartCoorsY * 0.04f + TextureShiftSecondV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
@@ -1616,7 +1616,7 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
 
             switch (WaterLayer)
             {
-            case 0:
+            case WATERLAYER_MAIN:
                 CalculateWavesForCoordinate(CalculatedCoorsX, CalculatedCoorsY, BigWaves * Amplitude,
                                             SmallWaves * Amplitude, &CalculatedCoorsZ, &Shading, &HighLight,
                                             &VecForWaterNormalCalculation);
@@ -1634,7 +1634,7 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
                 TempColourBufferB[TempColourBufferIndex] = Shading * WaterColor.blue;
                 TempColourBufferIndex++;
                 break;
-            case 1:
+            case WATERLAYER_SECOND:
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
                                  BaseTextureU + XLoop * DeltaCoorsXDirX * 0.04f);
                 RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
@@ -1644,7 +1644,7 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
                                     TempColourBufferB[TempColourBufferIndex], 90);
                 TempColourBufferIndex++;
                 break;
-            case 2:
+            case WATERLAYER_HIGHLIGHT:
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
                                  XLoop * DeltaCoorsXDirX * 0.1f + TextureShiftHighLightU);
                 RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
@@ -1695,7 +1695,7 @@ void CWaterLevel::RenderFlatWaterTriangle(Int32 X1, Int32 Y1, CRenPar P1, Int32 
         return;
     }
 
-    RenderFlatWaterTriangle_OneLayer(X1, Y1, P1, X2, Y2, P2, X3, Y3, P3, 0);
+    RenderFlatWaterTriangle_OneLayer(X1, Y1, P1, X2, Y2, P2, X3, Y3, P3, WATERLAYER_MAIN);
 }
 
 void CWaterLevel::RenderFlatWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2, Int32 Y2, CRenPar P2,
@@ -1703,7 +1703,7 @@ void CWaterLevel::RenderFlatWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRenPar P
 {
     const int32 Try = 7;
 
-    if (TempBufferIndicesStored >= 4093 || TempBufferVerticesStored >= 2045)
+    if (TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE - 3 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE - 3)
     {
         RenderAndEmptyRenderBuffer();
     }
@@ -1714,7 +1714,7 @@ void CWaterLevel::RenderFlatWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRenPar P
 
     switch (WaterLayer)
     {
-    case 0:
+    case WATERLAYER_MAIN:
         DiffTexture = 0.08f;
         BaseTextureU = X1 * 0.08f + TextureShiftU;
         BaseTextureV = Y1 * 0.08f + TextureShiftV;
@@ -1723,7 +1723,7 @@ void CWaterLevel::RenderFlatWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRenPar P
         HeightOffset = 0.0f;
         Alpha = AlphaMain;
         break;
-    case 1:
+    case WATERLAYER_SECOND:
         DiffTexture = 0.04f;
         BaseTextureU = X1 * 0.04f + TextureShiftSecondU;
         BaseTextureV = Y1 * 0.04f + TextureShiftSecondV;
@@ -1797,7 +1797,7 @@ void CWaterLevel::RenderHighDetailWaterRectangle(Int32 MinX, Int32 MaxX, Int32 Y
     Int32 PolysNeeded = XSizeInPolys * YSizeInPolys;
     Int32 VerticesNeeded = (XSizeInPolys + 1) * (YSizeInPolys + 1);
 
-    if (PolysNeeded * 6 >= 4096 || VerticesNeeded >= 2048)
+    if (PolysNeeded * 6 >= TEMPBUFFERINDEXSIZE || VerticesNeeded >= TEMPBUFFERVERTSIZE)
     {
         if (XSizeInPolys > YSizeInPolys)
         {
@@ -1811,8 +1811,8 @@ void CWaterLevel::RenderHighDetailWaterRectangle(Int32 MinX, Int32 MaxX, Int32 Y
     else
     {
         SetUpWaterFog(MinX, MinY, MaxX, MaxY);
-        RenderHighDetailWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, 0, PolysNeeded, VerticesNeeded,
-                                                XSizeInPolys, YSizeInPolys);
+        RenderHighDetailWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, WATERLAYER_MAIN, PolysNeeded,
+                                                VerticesNeeded, XSizeInPolys, YSizeInPolys);
     }
 }
 
@@ -1867,13 +1867,13 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX
 
     switch (WaterLayer)
     {
-    case 0:
+    case WATERLAYER_MAIN:
         BaseTextureU = MinX * 0.08f + TextureShiftU;
         BaseTextureV = Y1 * 0.08f + TextureShiftV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
         BaseTextureV = BaseTextureV - CMaths::Floor(BaseTextureV);
         break;
-    case 1:
+    case WATERLAYER_SECOND:
         BaseTextureU = MinX * 0.04f + TextureShiftSecondU;
         BaseTextureV = Y1 * 0.04f + TextureShiftSecondV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
@@ -1916,7 +1916,7 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX
 
             switch (WaterLayer)
             {
-            case 0:
+            case WATERLAYER_MAIN:
                 CalculateWavesForCoordinate(CalculatedCoorsX, CalculatedCoorsY, BigWaves * Amplitude,
                                             SmallWaves * Amplitude, &CalculatedCoorsZ, &Shading, &HighLight,
                                             &VecForWaterNormalCalculation);
@@ -1933,7 +1933,7 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX
                 TempColourBufferB[TempColourBufferIndex] = Shading * WaterColor.blue;
                 TempColourBufferIndex++;
                 break;
-            case 1:
+            case WATERLAYER_SECOND:
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
                                  BaseTextureU + XLoop * DeltaCoorsXDir1X * 0.04f);
                 RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
@@ -1990,8 +1990,8 @@ void CWaterLevel::RenderFlatWaterRectangle(Int32 MinX, Int32 MaxX, Int32 Y1, Int
         }
     }
 
-    RenderFlatWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, 0);
-    RenderFlatWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, 1);
+    RenderFlatWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, WATERLAYER_MAIN);
+    RenderFlatWaterRectangle_OneLayer(MinX, MaxX, Y1, Y2, P1, P2, P3, P4, WATERLAYER_SECOND);
 }
 
 void CWaterLevel::RenderFlatWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX, Int32 Y1, Int32 Y2, CRenPar P1, CRenPar P2,
@@ -2001,14 +2001,14 @@ void CWaterLevel::RenderFlatWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX, Int3
     float HeightOffset, DiffTexture;
     uint8 Alpha = 0;
 
-    if (TempBufferIndicesStored >= 4090 || TempBufferVerticesStored >= 2044)
+    if (TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE - 6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE - 4)
     {
         RenderAndEmptyRenderBuffer();
     }
 
     switch (WaterLayer)
     {
-    case 0:
+    case WATERLAYER_MAIN:
         DiffTexture = 0.08f;
         BaseTextureU = MinX * 0.08f + TextureShiftU;
         BaseTextureV = Y1 * 0.08f + TextureShiftV;
@@ -2017,7 +2017,7 @@ void CWaterLevel::RenderFlatWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX, Int3
         HeightOffset = 0.0f;
         Alpha = AlphaMain;
         break;
-    case 1:
+    case WATERLAYER_SECOND:
         DiffTexture = 0.04f;
         BaseTextureU = MinX * 0.04f + TextureShiftSecondU;
         BaseTextureV = Y1 * 0.04f + TextureShiftSecondV;
@@ -2450,7 +2450,7 @@ void CWaterLevel::RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D 
 
     for (int32 nCurrentSlice = 0; nCurrentSlice < 4; nCurrentSlice++)
     {
-        if (TempBufferIndicesStored >= 4090 || TempBufferVerticesStored >= 2044)
+        if (TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE - 6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE - 4)
         {
             RenderAndEmptyRenderBuffer();
         }

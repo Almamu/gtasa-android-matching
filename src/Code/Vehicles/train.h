@@ -12,6 +12,16 @@ class CTrain;
 class CTrainNode;
 class CVector;
 
+// The track files InitTrains reads, one per track
+enum
+{
+    TTYPE_MAIN,
+    TTYPE_SF,
+    TTYPE_DOCKS,
+    TTYPE_PARRALLEL_STRETCH,
+    TTYPE_NUMBEROFTHEM,
+};
+
 class CTrainNode
 {
     Int16 CoorX;
@@ -38,6 +48,30 @@ public:
 class CTrain : public CVehicle
 {
 public:
+    // DoorState
+    enum
+    {
+        DOORS_CLOSED,
+        DOORS_OPENING,
+        DOORS_OPEN,
+        DOORS_CLOSING,
+    };
+    // m_PassengersMode, the steps of a stop at a station
+    enum
+    {
+        EReadyToDisembark,
+        EDisembarking,
+        EReadyToBoard,
+        EBoarding,
+        EFinishedBoarding,
+    };
+    // GenTrain_Status
+    enum
+    {
+        TGEN_NOTRAINPENDING,
+        TGEN_TRAINPENDING,
+    };
+
     UInt16 CurrentNode;
     float LinearSpeed;
     float PositionOnTrack;

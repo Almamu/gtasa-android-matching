@@ -15,6 +15,13 @@ class FxSystem_c;
 class CPlane : public CAutomobile
 {
 public:
+    // GenPlane_Status
+    enum
+    {
+        PGEN_NOPLANE,
+        PGEN_PLANEPENDING,
+    };
+
     float m_fYawControl;
     float m_fPitchControl;
     float m_fRollControl;
