@@ -465,8 +465,8 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
         Character = RemapCharacterWithoutGraphic(Character);
 
     if (proportional)
-        return (edge + (float)Size[new_font].x[Character]) * scale;
-    return (edge + (float)Size[new_font].NonProportionalWidth) * scale;
+        return ((float)Size[new_font].x[Character] + edge) * scale;
+    return ((float)Size[new_font].NonProportionalWidth + edge) * scale;
 }
 
 // The Japanese branch of GetCharacterSize is a macro: the original's line table gives the whole branch one row

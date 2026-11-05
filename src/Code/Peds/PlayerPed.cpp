@@ -2606,8 +2606,10 @@ void CPlayerPed::KeepAreaAroundPlayerClear()
                 pVehicle->AutoPilot.TempAction = 1;
                 pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 5000;
             }
-            else if ((vecPosition.x - pVehicle->GetPosition().x) * pVehicle->GetMatrix().GetForward().x +
-                         (vecPosition.y - pVehicle->GetPosition().y) * pVehicle->GetMatrix().GetForward().y >
+            // Each product reads the forward vector first (line 4051: the `.y` load at column 43, its `*` at 45,
+            // the `-` at 62), which sets the registers on arm64.
+            else if ((pVehicle->GetMatrix().GetForward().x * (vecPosition.x - pVehicle->GetPosition().x)) +
+                         (pVehicle->GetMatrix().GetForward().y * (vecPosition.y - pVehicle->GetPosition().y)) >
                      0.0f)
             {
                 // TEMPACT_REVERSE
