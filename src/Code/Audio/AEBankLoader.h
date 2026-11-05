@@ -2,6 +2,14 @@
 
 #include "../Core/dma.h"
 
+// Names ours, not the original's (unconfirmed): fixed bank/pack metadata capacities.
+enum
+{
+    SFX_BANK_MAX_SOUNDS = 400,
+    SFX_PACK_BASENAME_SIZE = 9,
+    SFX_PACK_COPY_LOCATIONS = 10,
+};
+
 typedef struct
 {
     int BankOffset;
@@ -18,7 +26,7 @@ typedef struct
     int PlaySemaID;
     short Bank;
     short NumSounds;
-    tSound Sounds[400];
+    tSound Sounds[SFX_BANK_MAX_SOUNDS];
 } tBankSlot;
 
 typedef struct
@@ -30,8 +38,8 @@ typedef struct
 
 typedef struct
 {
-    char BaseFilename[9];
-    unsigned int FileCopyLSNs[10];
+    char BaseFilename[SFX_PACK_BASENAME_SIZE];
+    unsigned int FileCopyLSNs[SFX_PACK_COPY_LOCATIONS];
 } tSfxPackFile;
 
 class CAEBankLoader
