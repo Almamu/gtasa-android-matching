@@ -29,19 +29,12 @@
 // `j++`). The parameter checks are written `pipeline && pipeline->locked && ...` (perm-tested).
 // PipelineCalcNumUniqueClusters matched with its declarations on the DWARF's lines (newAddress and lastAddress on
 // one line, then numUniqueClusters, then i, j).
-// arm64 (27/28): RxPipelineInsertDebugNode differs, only in the `after` index test's `b.ls` / `b` against the original's
-// `b.hi` / `b`. A branch weight favouring the rest of the function on that IR branch gives the original's bytes, and so
-// does moving one IR block (of the -O2 output, compiled with -disable-llvm-passes) to the end of the function, after
-// the RxLockedPipeUnlock part (any of 24 blocks), or the scope's `return NULL` join (debugNum's lifetime end) to just
-// after the clusterRefs RWERROR block. The mechanism (an
-// AArch64 debug clang's -debug-only=block-placement,branchfolding): the first layout places the test's `return NULL`
-// copy (`mov x24, xzr; b`) after it, so the branch is `b.hi` with a fall-through; the tail merge after placement keeps
-// the copy that falls into the return block (ours: the pipeline == NULL one) and, in its second round, re-reads the
-// test as a predecessor of the `afterNum` join: `b.hi join; b exit` comes back as `b.ls exit; b join` (BranchFolder's
-// FixTail: the exit is no longer the next block). With a block moved, another copy precedes the return block in the
-// first layout, becomes the common tail, and the test keeps `b.hi`. The source shape that gives such an IR order is
-// still open. _NodeClone's size is two statements, each a parenthesised
-// sum over continuation lines (the columns: 497:53, 498:13/53 and 499:13, then 501:10/14/63 and 502:14), the first
+// arm64: RxPipelineInsertDebugNode's lock part is an `if (lpipe != NULL)` block (lines 3157-3200: from 3163 on the
+// original's columns are one level deeper, 3161's call col 17 a continuation line after `lpipe =`), with no `else`:
+// a failed lock falls to the function's last `return NULL`. With an early `return NULL` instead, block placement's
+// tail merge keeps another `return NULL` copy and the `after` index test came out `b.ls` / `b` (`b.hi` / `b`).
+// _NodeClone's size is two statements, each a parenthesised sum
+// over continuation lines (the columns: 497:53, 498:13/53 and 499:13, then 501:10/14/63 and 502:14), the first
 // rounding its parts as RwUInt32s (rxP2ALIGNSIZE: the 32-bit `lsl w9` and the 0x78 added last) and the second the
 // validity and outputs parts; the cluster block step reads result->io.numClustersOfInterest, so EarlyCSE doesn't
 // share the size's `destnumcli * 16` with it (the original recomputes `x27, lsl #4` there). _NodeCreate's outputs
@@ -1542,40 +1535,38 @@ RxPipeline *RxPipelineInsertDebugNode(RxPipeline *pipeline, RxPipelineNode *befo
         }
 
         lpipe = RxPipelineLock(pipeline);
-        if (lpipe == NULL)
+        if (lpipe != NULL)
         {
-            return NULL;
+            lpipe = RxLockedPipeAddFragment(lpipe, &debugNum, debugNodeDef, NULL);
+
+            debugNode = &(lpipe->nodes[debugNum]);
+
+            for (i = 0; i < numClustersToRequest; i++)
+            {
+                RxPipelineNodeRequestCluster(pipeline, debugNode, clusterRefs[i]);
+            }
+
+            if (before != NULL)
+            {
+                RxLockedPipeDeletePath(lpipe, RxPipelineNodeFindOutputByIndex(before, outputNum), after);
+                RxLockedPipeAddPath(lpipe, RxPipelineNodeFindOutputByIndex(before, outputNum), debugNode);
+            }
+
+            if (after != NULL)
+            {
+                RxLockedPipeAddPath(lpipe, RxPipelineNodeFindOutputByIndex(debugNode, 0), after);
+            }
+
+            pipeline = RxLockedPipeUnlock(lpipe);
+            if (pipeline == NULL)
+            {
+                _rxPipelineDestroy(lpipe);
+            }
+
+            RwFree(clusterRefs);
+
+            return pipeline;
         }
-
-        lpipe = RxLockedPipeAddFragment(lpipe, &debugNum, debugNodeDef, NULL);
-
-        debugNode = &lpipe->nodes[debugNum];
-
-        for (i = 0; i < numClustersToRequest; i++)
-        {
-            RxPipelineNodeRequestCluster(pipeline, debugNode, clusterRefs[i]);
-        }
-
-        if (before != NULL)
-        {
-            RxLockedPipeDeletePath(lpipe, RxPipelineNodeFindOutputByIndex(before, outputNum), after);
-            RxLockedPipeAddPath(lpipe, RxPipelineNodeFindOutputByIndex(before, outputNum), debugNode);
-        }
-
-        if (after != NULL)
-        {
-            RxLockedPipeAddPath(lpipe, RxPipelineNodeFindOutputByIndex(debugNode, 0), after);
-        }
-
-        pipeline = RxLockedPipeUnlock(lpipe);
-        if (pipeline == NULL)
-        {
-            _rxPipelineDestroy(lpipe);
-        }
-
-        RwFree(clusterRefs);
-
-        return pipeline;
     }
 
     return NULL;
