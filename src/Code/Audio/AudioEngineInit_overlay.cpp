@@ -3,6 +3,7 @@
 #include "AudioEngine.h"
 #include "AEAudioHardware.h"
 #include "AERadioTrackManager.h"
+#include "RadioStations.h"
 #include "AECutsceneTrackManager.h"
 #include "AEAmbienceTrackManager.h"
 #include "AESoundManager.h"
@@ -124,7 +125,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
 
     memcpy(m_nStationListenTimes, CStats::GetFullFavoriteRadioStationList(), sizeof(m_nStationListenTimes));
 
-    for (i = 0; i < 14; i++)
+    for (i = 0; i < NUM_RADIO_STATIONS; i++)
     {
         for (i2 = 0; i2 < 20; i2++)
             m_nMusicTrackIndexHistory[i][i2] = -1;
@@ -150,7 +151,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
         m_nTracksSinceLastAdvertOrDJList[i] = 0;
     }
 
-    m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(1, 13);
+    m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(RS_CLASSIC_HIP_HOP, RS_OFF);
     m_RequestedSettings.BassSetting = BASS_NORMAL;
     m_RequestedSettings.TrackFlags = 2;
     for (i2 = 0; i2 < 5; i2++)
