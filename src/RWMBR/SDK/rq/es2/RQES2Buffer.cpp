@@ -307,7 +307,7 @@ void RQ_Command_rqDrawIndexed(char *&qData)
     if (mode == RDM_TriStrip && ES2IndexBuffer::curCPUBuffer && ES2VertexBuffer::curCPUBuffer && RQHasCap(RQC_IsMali))
     {
         // unused attributes still need a valid pointer
-        unsigned int stride = activeDesc.attributes[0].stride;
+        unsigned int stride = activeDesc.attributes[VAT_Position].stride;
         for (unsigned int i = 0; i < VAT_MAX; i++)
         {
             const RQVertexAttributeDescription &curAttr = activeDesc.attributes[i];

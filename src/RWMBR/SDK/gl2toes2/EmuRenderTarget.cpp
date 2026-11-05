@@ -194,13 +194,13 @@ void emu_ResolveShadowTarget(float alpha)
     if (NoRenderTarget)
         return;
 
-    bool wasDepthEnabled = (curEmulatorStateFlags & 0x1000000) != 0;
+    bool wasDepthEnabled = (curEmulatorStateFlags & EMUFLAG_DEPTHTEST) != 0;
     GLboolean wasBlendEnabled = emu_InternalGetBlend();
 
     float alphaColor[4] = {alpha, alpha, alpha, alpha};
 
     emu_CustomShaderSet(shadowResolveShader);
-    emu_CustomShaderUniform(shadowResolveShader, 0x14, 4, alphaColor);
+    emu_CustomShaderUniform(shadowResolveShader, SCV_RedGrade, 4, alphaColor);
 
     renderQueue->QueueCommand(rqEnableDepthRead);
     {
@@ -211,17 +211,17 @@ void emu_ResolveShadowTarget(float alpha)
     emu_InternalEnableBlend();
     renderQueue->QueueCommand(rqBlendFunc);
     {
-        const int send = 4;
+        const int send = RBF_SrcAlpha;
         renderQueue->QueueData(&send, sizeof(send));
     }
     {
-        const int send = 5;
+        const int send = RBF_InvSrcAlpha;
         renderQueue->QueueData(&send, sizeof(send));
     }
     renderQueue->ApplyQueued();
     renderQueue->QueueCommand(rqSetCull);
     {
-        const unsigned int send = 0;
+        const unsigned int send = RCM_None;
         renderQueue->QueueData(&send, sizeof(send));
     }
     renderQueue->ApplyQueued();
@@ -262,22 +262,22 @@ void emu_FlushAltRenderTarget()
 
     RQRenderTarget::Select(NULL, true);
 
-    bool wasDepthEnabled = (curEmulatorStateFlags & 0x1000000) != 0;
+    bool wasDepthEnabled = (curEmulatorStateFlags & EMUFLAG_DEPTHTEST) != 0;
     GLboolean wasBlendEnabled = emu_InternalGetBlend();
 
     if (usingGrading)
     {
         GLvoid *curShader = gradeBlur != 0.0f ? blurShader : gradingShader;
         emu_CustomShaderSet(curShader);
-        emu_CustomShaderUniform(curShader, 0x14, 4, redGrade.arr);
-        emu_CustomShaderUniform(curShader, 0x15, 4, greenGrade.arr);
-        emu_CustomShaderUniform(curShader, 0x16, 4, blueGrade.arr);
+        emu_CustomShaderUniform(curShader, SCV_RedGrade, 4, redGrade.arr);
+        emu_CustomShaderUniform(curShader, SCV_GreenGrade, 4, greenGrade.arr);
+        emu_CustomShaderUniform(curShader, SCV_BlueGrade, 4, blueGrade.arr);
     }
     else
     {
         emu_CustomShaderSet(contrastShader);
-        emu_CustomShaderUniform(contrastShader, 0xf, 3, contrastMult.arr);
-        emu_CustomShaderUniform(contrastShader, 0x10, 3, contrastAdd.arr);
+        emu_CustomShaderUniform(contrastShader, SCV_ContrastMult, 3, contrastMult.arr);
+        emu_CustomShaderUniform(contrastShader, SCV_ContrastAdd, 3, contrastAdd.arr);
     }
 
     renderQueue->QueueCommand(rqEnableDepthRead);
@@ -289,7 +289,7 @@ void emu_FlushAltRenderTarget()
     emu_InternalDisableBlend();
     renderQueue->QueueCommand(rqSetCull);
     {
-        const unsigned int send = 0;
+        const unsigned int send = RCM_None;
         renderQueue->QueueData(&send, sizeof(send));
     }
     renderQueue->ApplyQueued();

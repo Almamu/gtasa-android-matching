@@ -3,7 +3,9 @@
 
 void InternalRegisterShader(unsigned int flags);
 
-unsigned int regShaders[1200];
+#define MAX_REGISTERED_SHADERS 1200  // name ours, not the original's (unconfirmed)
+
+unsigned int regShaders[MAX_REGISTERED_SHADERS];
 bool dirtyCache;
 int curNumShaders;
 
@@ -26,7 +28,7 @@ void InitShaderCache()
 
 void InternalRegisterShader(unsigned int flags)
 {
-    for (unsigned int i = 0; i < 1200; i++)
+    for (unsigned int i = 0; i < MAX_REGISTERED_SHADERS; i++)
     {
         if (regShaders[i] == flags)
             return;

@@ -24,6 +24,28 @@ enum
     RADARMODE_FLASHING,
 };
 
+// CZoneInfo's ZonePopulationRace: which races' peds the zone gets, one bit each (H, O, W, B: presumably Hispanic,
+// Oriental, White and Black, unconfirmed): the DWARF's anonymous enum (zones.h:56)
+enum
+{
+    POPRACE_NONE,
+    POPRACE_B,
+    POPRACE_W,
+    POPRACE_WB,
+    POPRACE_O,
+    POPRACE_OB,
+    POPRACE_OW,
+    POPRACE_OWB,
+    POPRACE_H,
+    POPRACE_HB,
+    POPRACE_HW,
+    POPRACE_HWB,
+    POPRACE_HO,
+    POPRACE_HOB,
+    POPRACE_HOW,
+    POPRACE_HOWB,
+};
+
 class CZoneInfo
 {
 public:

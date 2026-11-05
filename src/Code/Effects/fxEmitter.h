@@ -21,6 +21,7 @@ class FxEmitterPrt_c : public Particle_c
     RwV3d m_pos;
     RwV3d m_vel;
     FxSystem_c *m_fxSysPtr;
+    // FxPrtMult_c's multipliers in 255ths (255: 1, left out when rendering)
     uint8 m_multR;
     uint8 m_multG;
     uint8 m_multB;
@@ -30,8 +31,8 @@ class FxEmitterPrt_c : public Particle_c
     uint8 m_randR;
     uint8 m_randG;
     uint8 m_randB;
-    uint8 m_brightness;
-    uint8 m_zRot;
+    uint8 m_brightness;  // percent (above 100: the system's brightness instead)
+    uint8 m_zRot;  // in 2-degree steps; 255: none (m_currRot runs free)
     bool8 m_localToSystem;
     float m_currRot;
 public:

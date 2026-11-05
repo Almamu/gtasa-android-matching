@@ -20,6 +20,21 @@ class CVector;
 #define STREAMING_KEEP_IN_MEMORY 0x8
 #define STREAMING_PRIORITY_REQUEST 0x10
 
+// CStreamingInfo::m_flags as the DWARF names them (an anonymous enum, streaming.h:107): the same bits as the
+// STREAMING_* defines above (DONTDELETE is GAME_REQUIRED, FORCE_LOAD KEEP_IN_MEMORY, PRIORITY_LOAD PRIORITY_REQUEST);
+// a unit moves to these where its compile unit has the enum
+enum
+{
+    STRFLAG_ONHARDDRIVE = 0x1,
+    STRFLAG_DONTDELETE = 0x2,
+    STRFLAG_MISSION_REQUIRED = 0x4,
+    STRFLAG_FORCE_LOAD = 0x8,
+    STRFLAG_PRIORITY_LOAD = 0x10,
+    STRFLAG_LOADSCENE = 0x20,
+    STRFLAG_READFROMHD = 0x40,
+    STRFLAG_CPU_TEXTURE = 0x80,
+};
+
 #define RESOURCE_ID_TXD 20000
 #define RESOURCE_ID_COL 25000
 #define RESOURCE_ID_IPL 25255
