@@ -274,7 +274,8 @@ int GetMeshPriority(const RpMesh *mesh)
     {
         if (mesh->material->texture)
         {
-            if ((mesh->material->texture->raster->cFormat & 0xf) == 6)
+            if ((mesh->material->texture->raster->cFormat & (rwRASTERFORMATPIXELFORMATMASK >> 8)) ==
+                (rwRASTERFORMAT888 >> 8))
                 priority = mesh->material->color.alpha == 255 ? 1 : 3;
             else
                 priority = mesh->material->color.alpha == 255 ? 5 : 6;
@@ -391,7 +392,7 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
         {
             qsort(meshHeader + 1, meshHeader->numMeshes, sizeof(RpMesh), MeshSorter);
             emu_ArraysReset();
-            emu_ArraysIndices(meshBufferStart, 0x1403, bmh.totalIndicesInMesh);
+            emu_ArraysIndices(meshBufferStart, GL_UNSIGNED_SHORT, bmh.totalIndicesInMesh);
             meshHeader->indexBuffer = emu_ArraysStore(0, 0);
             free(meshBufferStart);
         }
