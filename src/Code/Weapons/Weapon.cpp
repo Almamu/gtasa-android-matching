@@ -21,6 +21,7 @@
 // FireProjectile is same-size and in config/nonmatching.csv (see the note above it).
 #include "Weapon.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "BulletInfo.h"
 #include "explosion.h"
 #include "ProjectileInfo.h"
@@ -381,7 +382,7 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
 
             if (bPlayerFired && pTargetEnt && pTargetEnt->GetIsTypePed() && m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
 
-                ((CPed *)pEntity)->Say(182, 200, 1.0f, false, false, false);
+                ((CPed *)pEntity)->Say(CONTEXT_GLOBAL_SHOOT, 200, 1.0f, false, false, false);
         }
 
         if (m_eWeaponType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
@@ -587,7 +588,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
                     ->GetTransformedBonePosition(vecShotVector, pThisPed->GetPlayerData()->m_nTargetBone, false);
             }
             else
-                ((CPed *)pTargetEnt)->GetBonePosition(vecShotVector, 3, false);
+                ((CPed *)pTargetEnt)->GetBonePosition(vecShotVector, BONETAG_SPINE1, false);
         }
         else if (pTargetEnt->GetIsTypeVehicle() && CVehicle::GetTappedGasTankVehicle() == pTargetEnt)
             vecShotVector = ((CVehicle *)pTargetEnt)->GetGasTankPosition();
@@ -1617,7 +1618,7 @@ bool CWeapon::FireAreaEffect(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
             vecShotDestination = *pTargetPosn;
         else if (pTargetEnt->GetIsTypePed())
             // 3: BONE_SPINE1
-            ((CPed *)pTargetEnt)->GetBonePosition(vecShotDestination, 3, false);
+            ((CPed *)pTargetEnt)->GetBonePosition(vecShotDestination, BONETAG_SPINE1, false);
         else
             vecShotDestination = pTargetEnt->GetPosition();
 
@@ -1813,8 +1814,8 @@ bool CWeapon::TakePhotograph(CEntity *pEntity, CVector *cameraPos)
 
             if (Distance < 125.0f)
             {
-                // 5: BONE_HEAD
-                pPed->GetBonePosition(PedCoors, 5, false);
+                // the head
+                pPed->GetBonePosition(PedCoors, BONETAG_HEAD, false);
 
                 if (CSprite::CalcScreenCoors(PedCoors, &ScreenCoors, &ScaleX, &ScaleY, false, true))
                 {
