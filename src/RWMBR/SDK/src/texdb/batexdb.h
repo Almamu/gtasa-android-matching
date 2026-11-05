@@ -281,6 +281,10 @@ struct TextureDatabaseEntry
     unsigned short alphaFormat : 4;
     unsigned short streamMode : 4;
     unsigned short status : 4;
+    // the entry's options (LoadEntry; no names in the DWARF): 1 mipmaps (mipmode=), 2 has siblings, 4 an affiliate,
+    // 8 a mip bias (hasbias=), 0x10 is a detail texture (isdetail=), 0x20 has one (hasdetail=), then the raster flags:
+    // 0x40 camera normals (camnorm=), 0x80 z test off (forcez=), 0x100 decal z (decalz=), 0x200 no alpha test
+    // (noalphatest=)
     unsigned short flags;
     unsigned char category;
     unsigned char detailTexture;

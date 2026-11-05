@@ -6,9 +6,12 @@
 #include "plcore/baimmedi.h"
 
 static RwRaster *LogoRaster;
+static const RwInt32 LogoRasterWidth = 128;
+static const RwInt32 LogoRasterHeight = 64;
+static const RwReal LogoImageRatio = 2.0f;
 
 // the RenderWare logo: a 128x64 32-bit image
-static RwUInt8 LogoData[32768] = {
+static RwUInt8 LogoData[LogoRasterWidth * LogoRasterHeight * 4] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -1746,8 +1749,8 @@ void _rwCameraValOpen()
         return;
     }
 
-    image = RwImageCreate(128, 64, 32);
-    RwImageSetStride(image, 512);
+    image = RwImageCreate(LogoRasterWidth, LogoRasterHeight, 32);
+    RwImageSetStride(image, LogoRasterWidth * 4);
     RwImageSetPixels(image, LogoData);
 
     RwImageFindRasterFormat(image, rwRASTERTYPETEXTURE, &width, &height, &depth, &flags);
@@ -1843,7 +1846,7 @@ void _rwCameraValRender(RwCamera *camera)
 
     vw = &camera->viewWindow;
 
-    ratio = (vw->x * rect.h) / (2.0f * rect.w * vw->y);
+    ratio = (vw->x * rect.h) / (LogoImageRatio * rect.w * vw->y);
 
     width = (RwInt32)(rect.w * 0.1f);
     height = (RwInt32)(ratio * width);

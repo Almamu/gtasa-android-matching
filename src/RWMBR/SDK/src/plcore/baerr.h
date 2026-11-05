@@ -68,12 +68,13 @@ RwInt32 _rwerror(RwInt32 code, ...);
         RwErrorSet(&_rwErrorCode); \
     } while (0)
 
-// As RWERROR, for the error sites that set the core plugin's ID (1) instead (not RenderWare's name)
+// As RWERROR, for the error sites that set the core plugin's ID (rwID_COREPLUGIN, batype.h) instead (not RenderWare's
+// name)
 #define RWERRORCORE(ecode) \
     do \
     { \
         RwError _rwErrorCode; \
-        _rwErrorCode.pluginID = 1; \
+        _rwErrorCode.pluginID = rwID_COREPLUGIN; \
         _rwErrorCode.errorCode = _rwerror ecode; \
         RwErrorSet(&_rwErrorCode); \
     } while (0)

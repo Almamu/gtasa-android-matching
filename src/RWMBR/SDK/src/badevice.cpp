@@ -20,10 +20,8 @@
 #include "plcore/batkreg.h"
 #include "plcore/batype.h"
 #include "plcore/bavector.h"
+#include "plcore/rwdbgerr.h"
 #include "plcore/rwstring.h"
-
-// RenderWare's (not in the DWARF): the core plugin's device error
-#define E_RW_DEVICEERROR 0x18
 
 static RwUInt32 engineInstancesOpened;
 
@@ -163,7 +161,7 @@ RwBool _rwDeviceSystemRequest(RwDevice *device, RwInt32 requestID, void *pOut, v
         return TRUE;
     }
 
-    RWERROR((E_RW_DEVICEERROR, requestID));
+    RWERROR((E_RW_SYSTEMREQUEST, requestID));
 
     return FALSE;
 }
