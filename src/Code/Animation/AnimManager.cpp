@@ -644,7 +644,10 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
             int32 iNumNodes;
             int32 iAllocSize;
             int32 iFlags;
-            uint8 *pPreAlloc;
+            // the NULL is an initialiser, not an else arm: a dbg.value of a null pointer dangles until the phi's constant
+            // is materialised, so its DBG_VALUE sinks with the 'mov r8, #0' into the split edge. That gives pPreAlloc's
+            // two-byte range at +0x21e, and keeps pAnim's location alive through the join into its spill slot
+            uint8 *pPreAlloc = NULL;
 
             enum
             {
@@ -666,8 +669,6 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
 
                 pPreAlloc = (uint8 *)CMemoryMgr::Malloc(iAllocSize);
             }
-            else
-                pPreAlloc = NULL;
 
             pAnim->SetName(cNameBuffer);
             pAnim->SetAnimBlock(pAnimBlock - ms_aAnimBlocks);
@@ -732,11 +733,13 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                     // const 0 either way); its constant dbg.value is the last thing in the first-node (peeled) copy
                     // of this case, which gives the original's 'cmp r0, #0; bne' instead of 'cbnz'. The original's
                     // source of a constant dbg.value there is unknown (cleanup issue #1085)
-                    // Traced: the store also gives bFirstNode a phi with 0 from case 4 at the switch's end (EarlyCSE's
-                    // dump on), folded later; what survives to isel is `call RwStreamRead; dbg.value(i8 0); br` in the
-                    // peeled case 4. EmitSchedule (ScheduleDAGSDNodes.cpp, "Add trailing DbgValue's before the
-                    // terminator") puts that DBG_VALUE between the compare and the branch, and ARMConstantIslands'
-                    // optimizeThumb2Branches only folds a tCMPi8 #0 that is the instruction right before the tBcc.
+                    // Traced: EmitSchedule puts that DBG_VALUE between the compare and the branch, where
+                    // LiveDebugVariables re-emits it in this peeled copy (the loop copy's goes before the reload), and
+                    // ARMConstantIslands only folds a tCMPi8 #0 right before the tBcc. One at the end of all four
+                    // cases' blocks gives the same bytes (checked in IR, why cases 2 and 3 still fold: not traced):
+                    // the statement may be common to the cases, on the line with no code before each 'if'.
+                    // Unexplained rows, in all eight case copies: the m_pKeyFrames load and the iNumKeys load in the
+                    // 'if' have no location in the original, and that iNumKeys load has no dbg.value (ours has both).
                     bFirstNode = false;
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrame);
