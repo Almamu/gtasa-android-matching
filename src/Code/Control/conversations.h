@@ -38,6 +38,16 @@ public:
 class CConversationForPed
 {
 public:
+    // From the DWARF: an anonymous enum in the original's CConversationForPed (conversations.h line 63), m_Status's
+    // values
+    enum
+    {
+        STATUS_INACTIVE,
+        STATUS_PLAYER_SPEAKING,
+        STATUS_PED_SPEAKING,
+        STATUS_WAITINGFORINPUT,
+    };
+
     Int32 m_FirstNode;
     Int32 m_CurrentNode;
     CPed *m_pPed;
@@ -54,6 +64,15 @@ public:
 class CConversations
 {
 public:
+    // From the DWARF: an anonymous enum in the original's CConversations (conversations.h line 96),
+    // m_AwkwardSayStatus's values
+    enum
+    {
+        AWKWARDSAY_INACTIVE,
+        AWKWARDSAY_LOADING,
+        AWKWARDSAY_PLAYING,
+    };
+
     static CConversationNode m_aNodes[50];
     static CTempConversationNode m_aTempNodes[12];
     static CConversationForPed m_aConversations[14];
@@ -82,6 +101,16 @@ public:
 class CPedToPlayerConversations
 {
 public:
+    // From the DWARF: an anonymous enum in the original's CPedToPlayerConversations (conversations.h line 139),
+    // m_State's values
+    enum
+    {
+        P2PSTATE_INACTIVE,
+        P2PSTATE_PEDHASOPENED,
+        P2PSTATE_WAITINGFORFINALWORD,
+        P2PSTATE_WAITINGTOFINISH,
+    };
+
     static UInt32 m_State;
     static CPed *m_pPed;
     static UInt32 m_Topic;

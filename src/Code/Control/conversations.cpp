@@ -2,6 +2,7 @@
 #include "gangwars.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Clothes/clothes.h"
 #include "../Core/Clock.h"
 #include "../Core/Debug.h"
@@ -24,6 +25,7 @@
 #include "../Renderer/weather.h"
 #include "../Task/TaskAttack.h"
 #include "../Task/TaskBasic.h"
+#include "../Task/TaskManager.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
@@ -93,26 +95,27 @@ void CConversations::Clear()
     }
 
     m_bSettingUpConversation = false;
-    m_AwkwardSayStatus = 0;
+    m_AwkwardSayStatus = AWKWARDSAY_INACTIVE;
 }
 
 void CConversations::Update()
 {
+    // a negative speech ID is mission audio (AwkwardSay): load it, play it, and hold the conversations till it's done
     switch (m_AwkwardSayStatus)
     {
-    case 0:
+    case AWKWARDSAY_INACTIVE:
         break;
-    case 1:
+    case AWKWARDSAY_LOADING:
         if (AudioEngine.GetMissionAudioLoadingStatus(0) == 1)
         {
             AudioEngine.PlayLoadedMissionAudio(0);
-            m_AwkwardSayStatus = 2;
+            m_AwkwardSayStatus = AWKWARDSAY_PLAYING;
         }
         return;
-    case 2:
+    case AWKWARDSAY_PLAYING:
         if (!AudioEngine.IsMissionAudioSampleFinished(0))
             return;
-        m_AwkwardSayStatus = 0;
+        m_AwkwardSayStatus = AWKWARDSAY_INACTIVE;
         break;
     }
 
@@ -129,7 +132,7 @@ void CConversationForPed::Update()
         if (IsPlayerInPositionForConversation(false) == true)
         {
             if (CTimer::GetTimeInMilliseconds() > m_LastTimeWeWereCloseEnough + 10000 ||
-                (m_Status == 1 &&
+                (m_Status == STATUS_PLAYER_SPEAKING &&
                  (CTimer::GetTimeInMilliseconds() > m_LastChange + 4000 || CPad::GetPad(0)->ConversationNoJustDown() ||
                   CPad::GetPad(0)->ConversationYesJustDown())))
             {
@@ -144,13 +147,14 @@ void CConversationForPed::Update()
                     m_pPed->Say(CConversations::m_aNodes[m_CurrentNode].m_Speech, 0, 1.0f, false, false, false);
                 if (CConversations::m_aNodes[m_CurrentNode].m_Speech < 0)
                     CConversations::AwkwardSay(-CConversations::m_aNodes[m_CurrentNode].m_Speech, m_pPed);
-                m_Status = 2;
+                m_Status = STATUS_PED_SPEAKING;
                 m_LastChange = m_LastTimeWeWereCloseEnough = CTimer::GetTimeInMilliseconds();
             }
             else
             {
                 if (CTimer::GetTimeInMilliseconds() > m_LastChange + 400 &&
-                    (m_Status == 0 || m_Status == 2 || m_Status == 3))
+                    (m_Status == STATUS_INACTIVE || m_Status == STATUS_PED_SPEAKING ||
+                     m_Status == STATUS_WAITINGFORINPUT))
                 {
                     if (CConversations::m_aNodes[m_CurrentNode].m_NodeNo >= 0 &&
                         CPad::GetPad(0)->ConversationNoJustDown())
@@ -174,7 +178,7 @@ void CConversationForPed::Update()
                             CMessages::AddMessage(CConversations::m_aNodes[m_CurrentNode].m_Name,
                                                   TheText.Get(CConversations::m_aNodes[m_CurrentNode].m_Name), 4000, 1,
                                                   true);
-                        m_Status = 1;
+                        m_Status = STATUS_PLAYER_SPEAKING;
                     }
                     else if (CConversations::m_aNodes[m_CurrentNode].m_NodeYes >= 0 &&
                              CPad::GetPad(0)->ConversationYesJustDown() == true)
@@ -198,25 +202,25 @@ void CConversationForPed::Update()
                             CMessages::AddMessage(CConversations::m_aNodes[m_CurrentNode].m_Name,
                                                   TheText.Get(CConversations::m_aNodes[m_CurrentNode].m_Name), 4000, 1,
                                                   true);
-                        m_Status = 1;
+                        m_Status = STATUS_PLAYER_SPEAKING;
                     }
                 }
                 m_LastTimeWeWereCloseEnough = CTimer::GetTimeInMilliseconds();
             }
 
-            if (m_Status == 2 && CTimer::GetTimeInMilliseconds() > m_LastChange + 4000)
+            if (m_Status == STATUS_PED_SPEAKING && CTimer::GetTimeInMilliseconds() > m_LastChange + 4000)
             {
-                m_Status = 3;
+                m_Status = STATUS_WAITINGFORINPUT;
             }
         }
         else
         {
-            m_Status = 0;
+            m_Status = STATUS_INACTIVE;
         }
     }
     else
     {
-        m_Status = 0;
+        m_Status = STATUS_INACTIVE;
     }
 }
 
@@ -226,7 +230,7 @@ void CConversations::AwkwardSay(Int32 WhatToSay, CPed *pSpeakingPed)
 
     AudioEngine.AttachMissionAudioToPed(0, pSpeakingPed);
 
-    m_AwkwardSayStatus = 1;
+    m_AwkwardSayStatus = AWKWARDSAY_LOADING;
 }
 
 bool CConversationForPed::IsPlayerInPositionForConversation(bool bRandomConversation)
@@ -327,7 +331,7 @@ void CConversations::DoneSettingUpConversation(bool bSuppressSubtitles)
     pConv->m_LastTimeWeWereCloseEnough = 0;
     pConv->m_bEnabled = true;
     pConv->m_bSuppressSubtitles = bSuppressSubtitles;
-    pConv->m_Status = 0;
+    pConv->m_Status = CConversationForPed::STATUS_INACTIVE;
 
     m_SettingUpConversationNumNodes = 0;
     m_bSettingUpConversation = false;
@@ -370,7 +374,7 @@ bool CConversations::IsConversationAtNode(char *pName, CPed *pPed)
 {
     CConversationForPed *pConv = FindConversationForPed(pPed);
 
-    if (pConv->m_CurrentNode < 0 || pConv->m_Status == 1)
+    if (pConv->m_CurrentNode < 0 || pConv->m_Status == CConversationForPed::STATUS_PLAYER_SPEAKING)
         return false;
 
     MakeUpperCase(pName);
@@ -424,24 +428,27 @@ Int32 CConversations::FindFreeNodeSlot()
 
 bool CConversations::IsPlayerInPositionForConversation(CPed *pPed, bool bRandomConversation)
 {
-    return FindConversationForPed(pPed)->IsPlayerInPositionForConversation(bRandomConversation);
+    CConversationForPed *pConv = FindConversationForPed(pPed);
+    return pConv->IsPlayerInPositionForConversation(bRandomConversation);
 }
 
 void CConversations::EnableConversation(CPed *pPed, bool bEnable)
 {
-    FindConversationForPed(pPed)->m_bEnabled = bEnable;
+    CConversationForPed *pConv = FindConversationForPed(pPed);
+    pConv->m_bEnabled = bEnable;
 }
 
 Int32 CConversations::GetConversationStatus(CPed *pPed)
 {
-    return FindConversationForPed(pPed)->m_Status;
+    CConversationForPed *pConv = FindConversationForPed(pPed);
+    return pConv->m_Status;
 }
 
 bool CConversations::IsConversationGoingOn()
 {
     for (Int32 C = 0; C < 14; C++)
     {
-        if (m_aConversations[C].m_Status != 0)
+        if (m_aConversations[C].m_Status != CConversationForPed::STATUS_INACTIVE)
             return true;
     }
     return false;
@@ -449,10 +456,10 @@ bool CConversations::IsConversationGoingOn()
 
 void CPedToPlayerConversations::Clear()
 {
-    if (m_State)
+    if (m_State != P2PSTATE_INACTIVE)
     {
         CAEPedSpeechAudioEntity::ReleasePlayerConversation();
-        m_State = 0;
+        m_State = P2PSTATE_INACTIVE;
     }
     m_pPed = NULL;
     m_TimeOfLastPlayerConversation = 0;
@@ -470,21 +477,24 @@ void CPedToPlayerConversations::Update()
         pLastVehicle->RegisterReference((CEntity **)&pLastVehicle);
     }
 
+    // a random ped opens on a topic (m_Topic: 0 car, 1 clothes, 2 hair, 3 physique, 4 shoes, 5 smell, 6 tattoo,
+    // 7 weather, 8 where you're from, 9 gang bang, the order of the CONV_LIKE/CONV_DISL contexts), the player answers
+    // yes or no, and the ped has the last word
     switch (m_State)
     {
-    case 0:
+    case P2PSTATE_INACTIVE:
         if (CTimer::GetTimeInMilliseconds() > m_TimeOfLastPlayerConversation + 30000 && !FindPlayerVehicle(-1, false) &&
             FindPlayerPed(-1)->GetWantedLevel() == 0 && !CConversations::IsConversationGoingOn() &&
             pPlayerPed->PedIsReadyForConversation(true) == true && !CGangWars::bGangWarsActive)
         {
-            CPedPool &PedPool = CPools::GetPedPool();
-            for (Int32 Attempt = 0; Attempt < 8; Attempt++)
+            CPedPool &pool = CPools::GetPedPool();
+            for (Int32 Tries = 0; Tries < 8; Tries++)
             {
                 RandomPed++;
-                if (RandomPed >= PedPool.GetSize())
+                if (RandomPed >= pool.GetSize())
                     RandomPed = 0;
 
-                CPed *pPed = PedPool.GetSlot(RandomPed);
+                CPed *pPed = pool.GetSlot(RandomPed);
                 if (pPed && pPed->GetCharCreatedBy() == RANDOM_CHAR && pPed->PedIsReadyForConversation(true) == true &&
                     !pPed->m_nPedFlags.bHasAScriptBrain && pPed->GetIsOnScreen() == true &&
                     DotProduct(pPed->GetForward(), pPlayerPed->GetPosition() - pPed->GetPosition()) > 0.0f &&
@@ -492,7 +502,7 @@ void CPedToPlayerConversations::Update()
                 {
                     if ((pPed->GetPosition() - FindPlayerCoors(-1)).Magnitude() < 7.0f)
                     {
-                        bool bStarted = false;
+                        bool bConversationStarted = false;
 
                         switch (pPed->GetPedType())
                         {
@@ -532,8 +542,8 @@ void CPedToPlayerConversations::Update()
                                             if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                             {
                                                 m_bPositiveOpening = true;
-                                                pPed->Say(57, 0, 1.0f, true, false, false);
-                                                bStarted = true;
+                                                pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_CAR, 0, 1.0f, true, false, false);
+                                                bConversationStarted = true;
                                             }
                                         }
                                         break;
@@ -544,8 +554,8 @@ void CPedToPlayerConversations::Update()
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = false;
-                                            pPed->Say(48, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_DISL_CAR, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                         break;
                                     }
@@ -553,48 +563,48 @@ void CPedToPlayerConversations::Update()
                                 break;
                             case 1:
                             {
-                                Int32 Score = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
-                                if (Score > 500)
+                                Int32 RespectForClothes = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
+                                if (RespectForClothes > 500)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = true;
-                                        pPed->Say(58, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_CLOTHES, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
-                                else if (Score < 150)
+                                else if (RespectForClothes < 150)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = false;
-                                        pPed->Say(49, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_DISL_CLOTHES, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
                                 break;
                             }
                             case 2:
                             {
-                                Int32 Score = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
+                                Int32 RespectForHair = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
                                 if (FindPlayerPed(-1)->GetPlayerData()->m_pClothes->HasVisibleNewHairCut(0) == true)
                                 {
-                                    if (Score > 500)
+                                    if (RespectForHair > 500)
                                     {
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = true;
-                                            pPed->Say(59, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_HAIR, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                     }
-                                    else if (Score < 150 || CStats::GetStatValue(31) < 5.0f)
+                                    else if (RespectForHair < 150 || CStats::GetStatValue(31) < 5.0f)
                                     {
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = false;
-                                            pPed->Say(50, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_DISL_HAIR, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                     }
                                 }
@@ -602,70 +612,70 @@ void CPedToPlayerConversations::Update()
                             }
                             case 3:
                             {
-                                Int32 Fat = CStats::GetStatValue(23) + (UInt8)pPed->RandomSeed + -128.0f;
-                                Int32 Muscle = CStats::GetStatValue(21) + (UInt8)pPed->RandomSeed + -128.0f;
-                                if (Fat > 400 && Muscle < 250)
+                                Int32 Muscle = CStats::GetStatValue(23) + (UInt8)pPed->RandomSeed + -128.0f;
+                                Int32 Weight = CStats::GetStatValue(21) + (UInt8)pPed->RandomSeed + -128.0f;
+                                if (Muscle > 400 && Weight < 250)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = true;
-                                        pPed->Say(60, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_PHYS, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
-                                else if (Muscle > 500 && Fat - Muscle < 200)
+                                else if (Weight > 500 && Muscle - Weight < 200)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = false;
-                                        pPed->Say(51, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_DISL_PHYS, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
                                 break;
                             }
                             case 4:
                             {
-                                Int32 Score = CStats::GetStatValue(66) + (pPed->RandomSeed & 1023) + -512.0f;
-                                if (Score > 700)
+                                Int32 RespectForShoes = CStats::GetStatValue(66) + (pPed->RandomSeed & 1023) + -512.0f;
+                                if (RespectForShoes > 700)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = true;
-                                        pPed->Say(61, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_SHOES, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
-                                else if (Score < 300)
+                                else if (RespectForShoes < 300)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = false;
-                                        pPed->Say(52, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_DISL_SHOES, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
                                 break;
                             }
                             case 5:
                             {
-                                Int32 Score = CStats::GetStatValue(25) + (pPed->RandomSeed & 511) + -256.0f;
-                                if (Score > 700)
+                                Int32 RespectForSmell = CStats::GetStatValue(25) + (pPed->RandomSeed & 511) + -256.0f;
+                                if (RespectForSmell > 700)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = true;
-                                        pPed->Say(62, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_SMELL, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
-                                else if (Score < 300)
+                                else if (RespectForSmell < 300)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = false;
-                                        pPed->Say(53, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_DISL_SMELL, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
                                 break;
@@ -673,23 +683,23 @@ void CPedToPlayerConversations::Update()
                             case 6:
                                 if (FindPlayerPed(-1)->GetPlayerData()->m_pClothes->HasVisibleTattoo() == true)
                                 {
-                                    Int32 Score = CGeneral::GetRandomNumberInRange(0, 1000);
-                                    if (Score > 700)
+                                    Int32 RespectForTattoo = CGeneral::GetRandomNumberInRange(0, 1000);
+                                    if (RespectForTattoo > 700)
                                     {
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = true;
-                                            pPed->Say(63, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_TATTOO, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                     }
-                                    else if (Score < 300)
+                                    else if (RespectForTattoo < 300)
                                     {
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = false;
-                                            pPed->Say(54, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_DISL_TATTOO, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                     }
                                 }
@@ -702,8 +712,8 @@ void CPedToPlayerConversations::Update()
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
                                             m_bPositiveOpening = true;
-                                            pPed->Say(64, 0, 1.0f, true, false, false);
-                                            bStarted = true;
+                                            pPed->Say(CONTEXT_GLOBAL_CONV_LIKE_WEATHER, 0, 1.0f, true, false, false);
+                                            bConversationStarted = true;
                                         }
                                     }
                                 }
@@ -712,32 +722,32 @@ void CPedToPlayerConversations::Update()
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                     {
                                         m_bPositiveOpening = false;
-                                        pPed->Say(55, 0, 1.0f, true, false, false);
-                                        bStarted = true;
+                                        pPed->Say(CONTEXT_GLOBAL_CONV_DISL_WEATHER, 0, 1.0f, true, false, false);
+                                        bConversationStarted = true;
                                     }
                                 }
                                 break;
                             case 8:
                                 if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                 {
-                                    pPed->Say(251, 0, 1.0f, true, false, false);
+                                    pPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM, 0, 1.0f, true, false, false);
                                     m_bPositiveOpening = true;
-                                    bStarted = true;
+                                    bConversationStarted = true;
                                 }
                                 break;
                             case 9:
                                 if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                 {
-                                    pPed->Say(252, 0, 1.0f, true, false, false);
+                                    pPed->Say(CONTEXT_GLOBAL_GANGBANG, 0, 1.0f, true, false, false);
                                     m_bPositiveOpening = true;
-                                    bStarted = true;
+                                    bConversationStarted = true;
                                 }
                                 break;
                             }
 
-                            if (bStarted)
+                            if (bConversationStarted)
                             {
-                                m_State = 1;
+                                m_State = P2PSTATE_PEDHASOPENED;
                                 m_pPed = pPed;
                                 m_pPed->RegisterReference((CEntity **)&m_pPed);
                                 m_StartTime = m_TimeOfLastPlayerConversation = CTimer::GetTimeInMilliseconds();
@@ -751,7 +761,7 @@ void CPedToPlayerConversations::Update()
 
                             if ((CGeneral::GetRandomNumber() & 4095) == 3)
                             {
-                                pPed->Say(88, 0, 1.0f, false, false, false);
+                                pPed->Say(CONTEXT_GLOBAL_EYEING_PLAYER, 0, 1.0f, false, false, false);
                                 return;
                             }
                         }
@@ -760,10 +770,10 @@ void CPedToPlayerConversations::Update()
             }
         }
         break;
-    case 1:
+    case P2PSTATE_PEDHASOPENED:
         if (m_pPed == NULL)
         {
-            m_State = 0;
+            m_State = P2PSTATE_INACTIVE;
             CAEPedSpeechAudioEntity::ReleasePlayerConversation();
             if (g_ikChainMan.IsLooking(pPlayerPed))
             {
@@ -772,7 +782,7 @@ void CPedToPlayerConversations::Update()
         }
         else if (CTimer::GetTimeInMilliseconds() > m_StartTime + 4000)
         {
-            m_State = 0;
+            m_State = P2PSTATE_INACTIVE;
             CAEPedSpeechAudioEntity::ReleasePlayerConversation();
             m_pPed->EnablePedSpeech();
             if (g_ikChainMan.IsLooking(pPlayerPed))
@@ -783,7 +793,7 @@ void CPedToPlayerConversations::Update()
             {
                 g_ikChainMan.AbortLookAt(m_pPed, 250);
                 if (m_bPositiveOpening)
-                    m_pPed->Say(56, 0, 1.0f, false, false, false);
+                    m_pPed->Say(CONTEXT_GLOBAL_CONV_IGNORED, 0, 1.0f, false, false, false);
             }
         }
         else if (CPad::GetPad(0)->ConversationYesJustDown() == true)
@@ -793,50 +803,50 @@ void CPedToPlayerConversations::Update()
                 switch (m_Topic)
                 {
                 case 0:
-                    pPlayerPed->Say(129, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_CAR_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 1:
-                    pPlayerPed->Say(130, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_CLOTHES_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 2:
-                    pPlayerPed->Say(134, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_HAIR_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 3:
-                    pPlayerPed->Say(137, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_PHYS_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 4:
-                    pPlayerPed->Say(138, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_SHOES_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 5:
-                    pPlayerPed->Say(139, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_SMELL_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 6:
-                    pPlayerPed->Say(140, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_TATTOO_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 7:
-                    pPlayerPed->Say(234, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_WEATHER_LIKE_REPLY, 0, 1.0f, true, false, false);
                     break;
                 case 8:
-                    pPlayerPed->Say(236, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM_POS, 0, 1.0f, true, false, false);
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 75)
                     {
-                        CTaskComplexSequence *pSequence = new CTaskComplexSequence();
-                        pSequence->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSequence->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
-                        CEventScriptCommand Event(3, pSequence, false);
-                        m_pPed->GetPedIntelligence()->AddEvent(Event, false);
+                        CTaskComplexSequence *pSeq = new CTaskComplexSequence();
+                        pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
+                        m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                     EndConversation();
                     return;
                 case 9:
-                    pPlayerPed->Say(107, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_GANGBANG_YES, 0, 1.0f, true, false, false);
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 75)
                     {
-                        CTaskComplexSequence *pSequence = new CTaskComplexSequence();
-                        pSequence->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSequence->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
-                        CEventScriptCommand Event(3, pSequence, false);
-                        m_pPed->GetPedIntelligence()->AddEvent(Event, false);
+                        CTaskComplexSequence *pSeq = new CTaskComplexSequence();
+                        pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
+                        m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                     EndConversation();
                     return;
@@ -845,11 +855,11 @@ void CPedToPlayerConversations::Update()
             else
             {
                 if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
-                    pPlayerPed->Say(131, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_FEMALE, 0, 1.0f, true, false, false);
                 else
-                    pPlayerPed->Say(132, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_MALE, 0, 1.0f, true, false, false);
             }
-            m_State = 3;
+            m_State = P2PSTATE_WAITINGTOFINISH;
             m_StartTime = CTimer::GetTimeInMilliseconds();
         }
         else if (CPad::GetPad(0)->ConversationNoJustDown() == true)
@@ -858,51 +868,51 @@ void CPedToPlayerConversations::Update()
             {
                 if (m_Topic == 8)
                 {
-                    pPlayerPed->Say(235, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM_NEG, 0, 1.0f, true, false, false);
                     EndConversation();
                     return;
                 }
                 if (m_Topic == 9)
                 {
-                    pPlayerPed->Say(106, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_GANGBANG_NO, 0, 1.0f, true, false, false);
                     EndConversation();
                     return;
                 }
                 if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
-                    pPlayerPed->Say(131, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_FEMALE, 0, 1.0f, true, false, false);
                 else
-                    pPlayerPed->Say(132, 0, 1.0f, true, false, false);
-                m_State = 2;
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_MALE, 0, 1.0f, true, false, false);
+                m_State = P2PSTATE_WAITINGFORFINALWORD;
                 m_StartTime = CTimer::GetTimeInMilliseconds();
                 break;
             }
             else
             {
                 if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
-                    pPlayerPed->Say(135, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_NEGATIVE_FEMALE, 0, 1.0f, true, false, false);
                 else
-                    pPlayerPed->Say(136, 0, 1.0f, true, false, false);
+                    pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_NEGATIVE_MALE, 0, 1.0f, true, false, false);
 
                 if (m_pPed->GetPedType() != PEDTYPE_GANG2)
                 {
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 40)
                     {
-                        CTaskComplexSequence *pSequence = new CTaskComplexSequence();
-                        pSequence->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSequence->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
-                        CEventScriptCommand Event(3, pSequence, false);
-                        m_pPed->GetPedIntelligence()->AddEvent(Event, false);
+                        CTaskComplexSequence *pSeq = new CTaskComplexSequence();
+                        pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
+                        m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                 }
-                m_State = 3;
+                m_State = P2PSTATE_WAITINGTOFINISH;
                 m_StartTime = CTimer::GetTimeInMilliseconds();
             }
         }
         break;
-    case 2:
+    case P2PSTATE_WAITINGFORFINALWORD:
         if (m_pPed == NULL)
         {
-            m_State = 0;
+            m_State = P2PSTATE_INACTIVE;
             CAEPedSpeechAudioEntity::ReleasePlayerConversation();
             if (g_ikChainMan.IsLooking(pPlayerPed))
             {
@@ -913,13 +923,13 @@ void CPedToPlayerConversations::Update()
         {
             if (!m_pPed->GetPedTalking())
             {
-                m_pPed->Say(133, 0, 1.0f, true, false, false);
-                m_State = 3;
+                m_pPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_REPLY, 0, 1.0f, true, false, false);
+                m_State = P2PSTATE_WAITINGTOFINISH;
                 m_StartTime = CTimer::GetTimeInMilliseconds();
             }
         }
         break;
-    case 3:
+    case P2PSTATE_WAITINGTOFINISH:
         if (CTimer::GetTimeInMilliseconds() > m_StartTime + 2500 || m_pPed == NULL)
         {
             EndConversation();
@@ -932,7 +942,7 @@ void CPedToPlayerConversations::EndConversation()
 {
     CPed *pPlayerPed = FindPlayerPed(-1);
 
-    m_State = 0;
+    m_State = P2PSTATE_INACTIVE;
     CAEPedSpeechAudioEntity::ReleasePlayerConversation();
     if (m_pPed)
         m_pPed->EnablePedSpeech();
@@ -961,13 +971,13 @@ bool CPed::PedIsReadyForConversation(bool bRandomConversation)
     if (bRandomConversation == true && ((CPlayerPed *)FindPlayerPed(-1))->GetWantedLevel())
         return false;
 
-    if (m_eMoveState == PEDMOVE_JOG || m_eMoveState == PEDMOVE_RUN || m_eMoveState == PEDMOVE_SPRINT)
+    if (GetMoveState() == PEDMOVE_JOG || GetMoveState() == PEDMOVE_RUN || GetMoveState() == PEDMOVE_SPRINT)
         return false;
 
-    if (CharCreatedBy != MISSION_CHAR)
+    if (GetCharCreatedBy() != MISSION_CHAR)
     {
         if (GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_PARTNER_CHAT) ||
-            GetPedIntelligence()->m_eventGroup.GetEventOfType(CEventTypes::EVENT_CHAT_PARTNER))
+            GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_CHAT_PARTNER))
             return false;
     }
 
