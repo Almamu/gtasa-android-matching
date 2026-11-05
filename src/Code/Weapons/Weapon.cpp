@@ -588,7 +588,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
                     ->GetTransformedBonePosition(vecShotVector, pThisPed->GetPlayerData()->m_nTargetBone, false);
             }
             else
-                ((CPed *)pTargetEnt)->GetBonePosition(vecShotVector, 3, false);
+                ((CPed *)pTargetEnt)->GetBonePosition(vecShotVector, BONETAG_SPINE1, false);
         }
         else if (pTargetEnt->GetIsTypeVehicle() && CVehicle::GetTappedGasTankVehicle() == pTargetEnt)
             vecShotVector = ((CVehicle *)pTargetEnt)->GetGasTankPosition();
@@ -1618,7 +1618,7 @@ bool CWeapon::FireAreaEffect(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
             vecShotDestination = *pTargetPosn;
         else if (pTargetEnt->GetIsTypePed())
             // 3: BONE_SPINE1
-            ((CPed *)pTargetEnt)->GetBonePosition(vecShotDestination, 3, false);
+            ((CPed *)pTargetEnt)->GetBonePosition(vecShotDestination, BONETAG_SPINE1, false);
         else
             vecShotDestination = pTargetEnt->GetPosition();
 
@@ -1814,8 +1814,8 @@ bool CWeapon::TakePhotograph(CEntity *pEntity, CVector *cameraPos)
 
             if (Distance < 125.0f)
             {
-                // 5: BONE_HEAD
-                pPed->GetBonePosition(PedCoors, 5, false);
+                // the head
+                pPed->GetBonePosition(PedCoors, BONETAG_HEAD, false);
 
                 if (CSprite::CalcScreenCoors(PedCoors, &ScreenCoors, &ScaleX, &ScaleY, false, true))
                 {
