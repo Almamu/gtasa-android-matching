@@ -166,6 +166,7 @@ ListItem_c *List_c::RemoveTail()
     if (returnPtr == NULL)
         return NULL;
 
+    // original bug: with one item left, m_tail becomes NULL and is written through (unlike RemoveHead, no check)
     m_tail = returnPtr->m_prev;
     m_tail->m_next = NULL;
     m_numItems--;

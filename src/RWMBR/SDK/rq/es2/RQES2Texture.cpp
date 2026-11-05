@@ -739,8 +739,8 @@ void RQ_Command_rqTargetClear(char *&qData)
         glClearStencil(stencil);
     }
     unsigned int glFlags = 0;
-    glFlags |= (flags & 1) ? GL_COLOR_BUFFER_BIT : 0;
-    glFlags |= (flags & 2) ? GL_DEPTH_BUFFER_BIT : 0;
-    glFlags |= (flags & 4) ? GL_STENCIL_BUFFER_BIT : 0;
+    glFlags |= (flags & CC_Color) ? GL_COLOR_BUFFER_BIT : 0;
+    glFlags |= (flags & CC_Depth) ? GL_DEPTH_BUFFER_BIT : 0;
+    glFlags |= (flags & CC_Stencil) ? GL_STENCIL_BUFFER_BIT : 0;
     glClear(glFlags);
 }

@@ -15,6 +15,7 @@
 #include "../../RWMBR/SDK/include/mbr/rtquat.h"
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 #include "../../RWMBR/SDK/src/plcore/bavector.h"
+#include <string.h>
 
 IKChain_c::IKChain_c()
 {
@@ -519,16 +520,10 @@ void IKChainManager_c::LookAt(char *idString, CPed *pPed, CEntity *pEntity, int3
         pIKManagerTask = (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
     }
 
-    RwV3d offsetPos;
+    RwV3d offsetPos = {0.0f, 0.0f, 0.0f};
     if (pOffsetPos)
     {
         offsetPos = *pOffsetPos;
-    }
-    else
-    {
-        offsetPos.x = 0.0f;
-        offsetPos.y = 0.0f;
-        offsetPos.z = 0.0f;
     }
 
     CTaskSimpleIKLookAt *pTaskIKLookAt = (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
@@ -537,11 +532,17 @@ void IKChainManager_c::LookAt(char *idString, CPed *pPed, CEntity *pEntity, int3
         if (pTaskIKLookAt->m_priority > priority)
             return;
 
-        if (useTorso || !pTaskIKLookAt->m_useTorso)
-            pTaskIKLookAt->UpdateLookAtInfo(idString, pPed, pEntity, time, offsetBoneTag, offsetPos,
-                                            pTaskIKLookAt->m_useTorso ? useTorso : false, speed, blendTime, priority);
-        else
+        if (useTorso && !pTaskIKLookAt->m_useTorso)
+        {
+            useTorso = false;
+        }
+        else if (!useTorso && pTaskIKLookAt->m_useTorso)
+        {
             AbortLookAt(pPed);
+            return;
+        }
+        pTaskIKLookAt->UpdateLookAtInfo(idString, pPed, pEntity, time, offsetBoneTag, offsetPos, useTorso, speed,
+                                        blendTime, priority);
     }
     else
     {
@@ -581,24 +582,21 @@ void IKChainManager_c::GetLookAtOffset(CPed *pPed, CVector *pOffset)
 {
     CTaskSimpleIKManager *pIKManagerTask = (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-    if (!pIKManagerTask)
+    if (pIKManagerTask)
     {
-        pOffset->x = 0.0f;
-        pOffset->y = 0.0f;
-        pOffset->z = 0.0f;
-        return;
-    }
-
-    CTaskSimpleIKLookAt *pTaskIKLookAt = (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
-    if (pTaskIKLookAt)
-    {
-        *pOffset = pTaskIKLookAt->GetLookAtOffset();
+        CTaskSimpleIKLookAt *pTaskIKLookAt = (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
+        if (pTaskIKLookAt)
+        {
+            *pOffset = pTaskIKLookAt->GetLookAtOffset();
+        }
+        else
+        {
+            memset(pOffset, 0, sizeof(CVector));
+        }
     }
     else
     {
-        pOffset->x = 0.0f;
-        pOffset->y = 0.0f;
-        pOffset->z = 0.0f;
+        memset(pOffset, 0, sizeof(CVector));
     }
 }
 

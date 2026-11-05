@@ -320,6 +320,24 @@ public:
 
 class CMentalState
 {
+public:
+    enum
+    {
+        ANGER_LOW = 3,
+        ANGER_HIGH = 6,
+    };
+    enum
+    {
+        HEALTH_LOW = 50,
+        HEALTH_REALLY_LOW = 10,
+        CAR_HEALTH_LOW = 600,
+        CAR_HEALTH_REALLY_LOW = 300,
+    };
+    enum
+    {
+        ANGER_RECOVERY_TIME = 3000,
+    };
+private:
     uint8 m_iAngerAtPlayer;
     uint8 m_iLastAngerAtPlayer;
     CTaskTimer m_angerTimer;
@@ -335,7 +353,7 @@ public:
     {
         if (m_angerTimer.IsSet() && m_angerTimer.IsOutOfTime())
         {
-            m_angerTimer.Set(CTimer::GetTimeInMilliseconds(), 3000);
+            m_angerTimer.Set(CTimer::GetTimeInMilliseconds(), ANGER_RECOVERY_TIME);
             m_iAngerAtPlayer += iAnger;
         }
     }
@@ -691,8 +709,14 @@ public:
     void AddTaskPhysResponse(CTask *pTask, const bool bForce);
     void AddTaskEventResponseTemp(CTask *pTask, const bool bForce);
     void AddTaskEventResponseNonTemp(CTask *pTask, const bool bForce);
-    void AddTaskPrimary(CTask *pTask, const bool bForce) { m_taskManager.SetTask(pTask, TASK_PRIMARY_PRIMARY, bForce); }
-    void AddTaskDefault(CTask *pTask, const bool bForce) { m_taskManager.SetTask(pTask, TASK_PRIMARY_DEFAULT, bForce); }
+    void AddTaskPrimary(CTask *pTask, const bool bForce)
+    {
+        m_taskManager.SetTask(pTask, TASK_PRIORITY_PRIMARY, bForce);
+    }
+    void AddTaskDefault(CTask *pTask, const bool bForce)
+    {
+        m_taskManager.SetTask(pTask, TASK_PRIORITY_DEFAULT, bForce);
+    }
     void AddTaskPrimaryMaybeInGroup(CTask *pTask, const bool bAcceptWhenDead);
     void ClearTaskEventResponse() { m_taskManager.ClearTaskEventResponse(); }
     void AddTaskSecondaryDuck(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_DUCK); }
@@ -708,29 +732,29 @@ public:
     }
     void AddTaskSecondaryIK(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_IK); }
     void AddTaskSecondary(CTask *pTask, const int iType) { m_taskManager.SetTaskSecondary(pTask, iType); }
-    CTask *GetTaskPhysResponse() const { return m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE); }
+    CTask *GetTaskPhysResponse() const { return m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE); }
     // the DWARF's copy has a local `p` and three GetTask calls (CPedScriptedTaskRecord::Process,
     // CPedGroup::Teleport)
     CTask *GetTaskEventResponse() const
     {
-        CTask *p = m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE);
+        CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
         if (p == NULL)
-            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_TEMP);
+            p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_TEMP);
         if (p == NULL)
-            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
+            p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
         return p;
     }
     CTask *GetTempTaskEventResponse() const;
     // the body is from its inlined copies (CEventHandler::HandleEvents, CPlayerPed::CanPlayerStartMission)
     CTask *GetNonTempTaskEventResponse() const
     {
-        CTask *p = m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE);
+        CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
         if (p == NULL)
-            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
+            p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
         return p;
     }
-    CTask *GetTaskPrimary() const { return m_taskManager.GetTask(TASK_PRIMARY_PRIMARY); }
-    CTask *GetTaskDefault() const { return m_taskManager.GetTask(TASK_PRIMARY_DEFAULT); }
+    CTask *GetTaskPrimary() const { return m_taskManager.GetTask(TASK_PRIORITY_PRIMARY); }
+    CTask *GetTaskDefault() const { return m_taskManager.GetTask(TASK_PRIORITY_DEFAULT); }
     CTask *GetTaskSecondaryDuck() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK); }
     CTask *GetTaskSecondarySay() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_SAY); }
     CTask *GetTaskSecondaryAttack() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK); }
@@ -748,18 +772,18 @@ public:
     CTask *FindTaskActiveByType(const int iType) const { return m_taskManager.FindActiveTaskByType(iType); }
     CTask *FindTaskEventResponseByType(const int iType) const
     {
-        CTask *pTask = m_taskManager.FindTaskByType(TASK_PRIMARY_EVENT_RESPONSE_TEMP, iType);
+        CTask *pTask = m_taskManager.FindTaskByType(TASK_PRIORITY_EVENT_RESPONSE_TEMP, iType);
         if (!pTask)
-            pTask = m_taskManager.FindTaskByType(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP, iType);
+            pTask = m_taskManager.FindTaskByType(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, iType);
         return pTask;
     }
     CTask *FindTaskPrimaryByType(const int iType) const
     {
-        return m_taskManager.FindTaskByType(TASK_PRIMARY_PRIMARY, iType);
+        return m_taskManager.FindTaskByType(TASK_PRIORITY_PRIMARY, iType);
     }
     CTask *FindTaskDefaultByType(const int iType) const
     {
-        return m_taskManager.FindTaskByType(TASK_PRIMARY_DEFAULT, iType);
+        return m_taskManager.FindTaskByType(TASK_PRIORITY_DEFAULT, iType);
     }
     CTask *FindTaskByType(const int iType) const;
     bool HasTaskSecondary(const CTask *pTask) const { return m_taskManager.HasTaskSecondary(pTask); }

@@ -149,13 +149,13 @@ void Fx_c::AddBlood(CVector &pos, CVector &dir, int32 num, float lightMult)
 
     if ((m_randomizer & 7) == 5)
     {
-        CShadows::AddPermanentShadow(1, gpBloodPoolTex, &vecTemp, 0.1f, 0.0f, 0.0f, -0.1f, 255, 200, 0, 0, 4.0f,
-                                     2000 + (CGeneral::GetRandomNumber() & 4095), 1.0f);
+        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &vecTemp, 0.1f, 0.0f, 0.0f, -0.1f, 255, 200, 0, 0,
+                                     4.0f, 2000 + (CGeneral::GetRandomNumber() & 4095), 1.0f);
     }
     else if ((m_randomizer & 7) == 2)
     {
-        CShadows::AddPermanentShadow(1, gpBloodPoolTex, &vecTemp, 0.2f, 0.0f, 0.0f, -0.2f, 255, 200, 0, 0, 4.0f,
-                                     8000 + (CGeneral::GetRandomNumber() & 4095), 1.0f);
+        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &vecTemp, 0.2f, 0.0f, 0.0f, -0.2f, 255, 200, 0, 0,
+                                     4.0f, 8000 + (CGeneral::GetRandomNumber() & 4095), 1.0f);
     }
 }
 

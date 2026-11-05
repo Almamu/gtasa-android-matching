@@ -3,6 +3,7 @@
 #include "fxEmitter.h"
 #include "fxManager.h"
 #include "fxPrim.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Entity.h"
 #include "../Core/General.h"
 #include "../Core/KeyGen.h"
@@ -246,6 +247,7 @@ void FxSystem_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince, FxPrtMu
     if (lightMult < lightMultLimit)
         prtBrightness = 1.0f - lightMultLimit + lightMult;
 
+    // unlike the position version, disabled prims get particles too
     for (int32 i = 0; i < m_bpPtr->m_numFxPrimBPs; i++)
         m_fxPrimPtrs[i]->AddParticle(mat, vel, timeSince, fxMults, zRot, prtBrightness, createLocal);
 }
@@ -667,41 +669,41 @@ void FxSystem_c::DoFxAudio(CVector fxPos)
     const uint32 hash_heliDust = CKeyGen::GetUppercaseKey("heli_dust");
 
     if (m_bpPtr->m_hashName == hash_fire)
-        m_FireAudioEntity.AddAudioEvent(0x82, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE, fxPos);
 
     if (m_bpPtr->m_hashName == hash_fireMed)
-        m_FireAudioEntity.AddAudioEvent(0x83, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_MEDIUM, fxPos);
 
     if (m_bpPtr->m_hashName == hash_fireLarge)
-        m_FireAudioEntity.AddAudioEvent(0x84, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_LARGE, fxPos);
 
     if (m_bpPtr->m_hashName == hash_fireCar)
-        m_FireAudioEntity.AddAudioEvent(0x85, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_CAR, fxPos);
 
     if (m_bpPtr->m_hashName == hash_fireBike)
-        m_FireAudioEntity.AddAudioEvent(0x86, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_BIKE, fxPos);
 
     if (m_bpPtr->m_hashName == hash_Flame)
-        m_FireAudioEntity.AddAudioEvent(0x87, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_FLAME, fxPos);
 
     if (m_bpPtr->m_hashName == hash_molotovFlame)
-        m_FireAudioEntity.AddAudioEvent(0x88, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_MOLOTOV_FLAME, fxPos);
 
     if (m_bpPtr->m_hashName == hash_waterHydrant)
-        m_FireAudioEntity.AddAudioEvent(0x89, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_HYDRANT, fxPos);
 
     if (m_bpPtr->m_hashName == hash_waterFountain)
-        m_FireAudioEntity.AddAudioEvent(0x89, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_HYDRANT, fxPos);
 
     if (m_bpPtr->m_hashName == hash_waterFountainTimed)
-        m_FireAudioEntity.AddAudioEvent(0x89, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_FIRE_HYDRANT, fxPos);
 
     if (m_bpPtr->m_hashName == hash_smokeFlare)
-        m_FireAudioEntity.AddAudioEvent(0x8a, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_SMOKE_FLARE, fxPos);
 
     if (m_bpPtr->m_hashName == hash_teargas)
-        m_FireAudioEntity.AddAudioEvent(0x8b, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_TEARGAS, fxPos);
 
     if (m_bpPtr->m_hashName == hash_heliDust)
-        m_FireAudioEntity.AddAudioEvent(0x8c, fxPos);
+        m_FireAudioEntity.AddAudioEvent(AUDIO_EVENT_HELI_DUST, fxPos);
 }

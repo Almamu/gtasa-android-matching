@@ -550,6 +550,9 @@ void PlayErrorSound()
 
 bool IsDownloadBack;
 
+// from the DWARF (MobileMenu.cpp:678): how fast a screen fades in, in opacity per second
+const float menuFadeSpeed = 5.0f;
+
 MenuScreen::MenuScreen(bool _hasBack)
 {
     hasBack = _hasBack;
@@ -566,7 +569,7 @@ void MenuScreen::Update(float deltaTime)
 {
     if (opacity < 1.0f)
     {
-        opacity += deltaTime * 5.0f;
+        opacity += deltaTime * menuFadeSpeed;
         if (opacity > 1.0f)
             opacity = 1.0f;
     }
@@ -1750,8 +1753,10 @@ public:
         m_szHelpTop[0] = '\0';
         m_szHelpBottom[0] = '\0';
 
-        m_nAdjustmentMode = (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedState() == PED_DRIVING) ? 2 : 1;
-        if (m_nAdjustmentMode == 1)
+        m_nAdjustmentMode = (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedState() == PED_DRIVING)
+                                ? ADJUSTMENT_MODE_IN_CAR
+                                : ADJUSTMENT_MODE_ON_FOOT;
+        if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
         {
             DoOnFootMappings();
         }
@@ -2118,19 +2123,19 @@ public:
                 PlaySelectSound();
             }
             else if (m_nInitialTouchID == 0 && CWidget::IsInsideRect(vecCoords, m_RectOnFoot) == true &&
-                     m_nAdjustmentMode != 1)
+                     m_nAdjustmentMode != ADJUSTMENT_MODE_ON_FOOT)
             {
                 PlayNavSound();
                 DoOnFootMappings();
-                m_nAdjustmentMode = 1;
+                m_nAdjustmentMode = ADJUSTMENT_MODE_ON_FOOT;
                 m_fScrollY = 0.0f;
             }
             else if (m_nInitialTouchID == 1 && CWidget::IsInsideRect(vecCoords, m_RectInCar) == true &&
-                     m_nAdjustmentMode != 2)
+                     m_nAdjustmentMode != ADJUSTMENT_MODE_IN_CAR)
             {
                 PlayNavSound();
                 DoVehicleMappings();
-                m_nAdjustmentMode = 2;
+                m_nAdjustmentMode = ADJUSTMENT_MODE_IN_CAR;
                 m_fScrollY = 0.0f;
             }
         }
@@ -2175,7 +2180,7 @@ public:
             CRect(SCREEN_WIDTH / 640.0f * 320.0f - fScaleX * 1.5f, SCREEN_HEIGHT / 448.0f * 30.0f - fScaleY,
                   SCREEN_WIDTH / 640.0f * 320.0f + fScaleX * 1.5f, SCREEN_HEIGHT / 448.0f * 30.0f + fScaleY);
 
-        if (m_nAdjustmentMode == 1)
+        if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
             CSprite2d::DrawRect(m_RectOnFoot, CRGBA(240, 240, 240, opacity * 102.0f),
                                 CRGBA(153, 204, 153, opacity * 102.0f), CRGBA(153, 204, 153, opacity * 50.8f),
                                 CRGBA(153, 204, 153, opacity * 50.8f));
@@ -2574,7 +2579,7 @@ public:
 
         GxtChar *GetSaveName()
         {
-            if (CGenericGameStorage::GetSlot(slotNum) == 0)
+            if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 return CGenericGameStorage::ms_SlotFileName[slotNum];
             if (IsCloudSlot(slotNum))
             {
@@ -2615,7 +2620,7 @@ public:
             int8 result = PcSaveHelper.SaveSlot(slotNum, false);
             if (IsCloudSlot(slotNum))
                 PushScreen(new CloudWaitScreen("FET_SG", "FESZ_WR", SaveDone, &slotNum), false);
-            else if (result)
+            else if (result != NO_ERR_SUCCESS)
                 PushScreen(new OkScreen("FET_SG", "FES_SVF", SaveFailed, NULL), false);
             else
                 PushScreen(new OkScreen("FET_SG", "FES_SSC", SaveDone, NULL), false);
@@ -2629,7 +2634,7 @@ public:
                 if (!IsCloudSlot(slotNum) || IsSCCloudAvailable())
                 {
                     PlaySelectSound();
-                    if (CGenericGameStorage::GetSlot(slotNum) == 0)
+                    if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                         PushScreen(new YesNoScreen("FET_SG", "FESZ_QO", ConfirmSave, this, NULL), false);
                     else
                         Save();
@@ -2694,7 +2699,7 @@ public:
             if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
                 gMobileMenu.pointerState[lastDevice] == 0)
             {
-                if (CGenericGameStorage::GetSlot(slotNum) == 0)
+                if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
                     PlaySelectSound();
                     if (shouldConfirm)
@@ -2740,7 +2745,7 @@ public:
             if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
                 gMobileMenu.pointerState[lastDevice] == 0)
             {
-                if (CGenericGameStorage::GetSlot(slotNum) == 0)
+                if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
                     PlaySelectSound();
                     PushScreen(new YesNoScreen("FES_DEL", "FESZ_QD", ConfirmDelete, this, NULL), false);
@@ -3702,7 +3707,7 @@ public:
         bool haveSave = Menu_IsPlayingGame(true) && !gMobileMenu.CurrentGameNotResumable;
         for (int i = 0; i < 9 - GameToSKip; i++)
         {
-            if (CGenericGameStorage::GetSlot(i) == 0)
+            if (CGenericGameStorage::GetSlot(i) == SLOT_FILLED)
             {
                 haveSave = true;
                 break;
