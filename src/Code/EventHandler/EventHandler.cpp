@@ -1081,9 +1081,9 @@ void CEventHandler::ComputeVehicleCollisionResponse(CEvent *pEvent, CTask *pTask
             pPlayerPed->AnnoyPlayerPed(false);
             g_ikChainMan.LookAt("CompVehicleCollResp", m_pPed, pVehicle, 1300, -1, NULL, true, 0.25f, 500, 3, false);
             if (pPlayerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_UNARMED ||
-                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == 2 ||
-                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == 4 ||
-                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == 1)
+                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == WEAPONSLOT_TYPE_HANDGUN ||
+                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == WEAPONSLOT_TYPE_SMG ||
+                pPlayerPed->GetWeaponSlot(pPlayerPed->GetWeapon()->GetWeaponType()) == WEAPONSLOT_TYPE_MELEE)
             {
                 m_pTaskSecondaryPartialAnim = new CTaskSimpleShakeFist();
             }
@@ -2434,7 +2434,7 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
             if ((eWeaponUsed == WEAPONTYPE_TEARGAS || eWeaponUsed == WEAPONTYPE_SPRAYCAN ||
                  eWeaponUsed == WEAPONTYPE_EXTINGUISHER) &&
                 (!pInflictorPed->GetPedIntelligence()->GetTaskUseGun() ||
-                 pInflictorPed->GetPedIntelligence()->GetTaskUseGun()->GetCurrentCommand() != 5))
+                 pInflictorPed->GetPedIntelligence()->GetTaskUseGun()->GetCurrentCommand() != GCOMMAND_PISTOLWHIP))
             {
                 if (m_pPed->GetPedIntelligence()->GetTaskPhysResponse() &&
                     m_pPed->GetPedIntelligence()->GetTaskPhysResponse()->GetTaskType() ==
@@ -2565,7 +2565,7 @@ void CEventHandler::RegisterKill(const CPed *pPed, const CEntity *pInflictor, co
         }
         else if (pInflictor && pInflictor->GetIsTypeVehicle() && pInflictor == FindPlayerVehicle(-1, false))
         {
-            CStats::IncrementStat(121, 1.0f);
+            CStats::IncrementStat(PEOPLE_KILLED_BY_PLAYER, 1.0f);
         }
         else
         {
@@ -2688,10 +2688,10 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
     CPedGeometryAnalyser::ComputeMoveDirToAvoidEntity(*m_pPed, *pVehicle, vMoveDir);
 
     CVector vFront;
-    vFront.FromAdd(corners[0], corners[3]);
+    vFront.FromAdd(corners[CPedGeometryAnalyser::FRONT_LEFT], corners[CPedGeometryAnalyser::FRONT_RIGHT]);
     vFront *= 0.5f;
     CVector vRear;
-    vRear.FromAdd(corners[1], corners[2]);
+    vRear.FromAdd(corners[CPedGeometryAnalyser::REAR_LEFT], corners[CPedGeometryAnalyser::REAR_RIGHT]);
     vRear *= 0.5f;
 
     const float fForwardSpeed = DotProduct(pVehicle->GetMatrix().GetForward(), pVehicle->m_vecMoveSpeed);
@@ -4137,17 +4137,18 @@ void CEventHandler::ComputeCreatePartnerTaskResponse(CEvent *pEvent, CTask *pTas
         return;
     }
 
-    if (pPartnerEvent->m_type == 0)
+    if (pPartnerEvent->m_type == CTaskComplexPartner::PT_DRUG_DEAL)
     {
         m_pTaskEventResponse =
             new CTaskComplexPartnerDeal("CompPartnerTaskResp", pPartnerEvent->m_pPartner, pPartnerEvent->m_isLeader,
                                         pPartnerEvent->m_meetDist, CVector(0.0f, 0.0f, 0.0f));
     }
-    else if (pPartnerEvent->m_type >= 1 && pPartnerEvent->m_type <= 6)
+    else if (pPartnerEvent->m_type >= CTaskComplexPartner::PT_GREET_A &&
+             pPartnerEvent->m_type <= CTaskComplexPartner::PT_GREET_F)
     {
-        m_pTaskEventResponse = new CTaskComplexPartnerGreet("CompPartnerTaskResp", pPartnerEvent->m_pPartner,
-                                                            pPartnerEvent->m_isLeader, pPartnerEvent->m_meetDist,
-                                                            pPartnerEvent->m_type - 1, CVector(0.0f, 0.0f, 0.0f));
+        m_pTaskEventResponse = new CTaskComplexPartnerGreet(
+            "CompPartnerTaskResp", pPartnerEvent->m_pPartner, pPartnerEvent->m_isLeader, pPartnerEvent->m_meetDist,
+            pPartnerEvent->m_type - CTaskComplexPartner::PT_GREET_A, CVector(0.0f, 0.0f, 0.0f));
     }
 }
 
