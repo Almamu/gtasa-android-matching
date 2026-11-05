@@ -63,7 +63,7 @@ bool ES2Shader::CheckCompile(GLuint shader, GLuint shaderType, const char *sourc
     OutputShaderCode(source);
     char buffer[512];
     int outLength;
-    glGetShaderInfoLog(shader, 512, &outLength, buffer);
+    glGetShaderInfoLog(shader, 512, &outLength, buffer);  // the log isn't printed in this build
     return false;
 }
 
@@ -316,6 +316,7 @@ void RQDeleteShader(RQShader *toDelete)
     renderQueue->ApplyQueued();
 }
 
+// Overwrites every occurrence of find in place: with must be as long as find, and gets no terminator
 void strreplace(char *str, const char *find, const char *with)
 {
     char *result = str;
@@ -351,6 +352,9 @@ void RQ_Command_rqBuildShader(char *&qData)
     shad->flags = flags;
 }
 
+// The shader is followed by its constants, each a type, an index (none for RQCT_Bones, which has its count) and its
+// data, up to RQCT_MAX (ES2Shader::Select, SetBonesConstant). Constants the program doesn't use (no uniform location)
+// are skipped
 void RQ_Command_rqSelectShader(char *&qData)
 {
     ES2Shader *shad = RQ_PopFromQueue<ES2Shader *>(qData);

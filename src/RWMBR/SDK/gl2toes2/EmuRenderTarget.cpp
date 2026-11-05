@@ -164,6 +164,8 @@ void emu_ClearAltRenderTarget(float r, float g, float b)
     RQRenderTarget::Clear(CC_Color, clearColor, 0.0f, 0);
 }
 
+// A full-screen quad. z carries the blur amount, which contrastVShader passes to the pixel shader as Out_Z (the blur
+// shader's sample distance); UseWP8Orientation isn't used on Android
 void SetTargetCoords(bool UseWP8Orientation)
 {
     emu_glVertex3f(-1.0f, 1.0f, gradeBlur);
@@ -200,6 +202,7 @@ void emu_ResolveShadowTarget(float alpha)
     float alphaColor[4] = {alpha, alpha, alpha, alpha};
 
     emu_CustomShaderSet(shadowResolveShader);
+    // the shadow resolve shader takes its alpha in the RedGrade uniform
     emu_CustomShaderUniform(shadowResolveShader, SCV_RedGrade, 4, alphaColor);
 
     renderQueue->QueueCommand(rqEnableDepthRead);
@@ -372,6 +375,7 @@ void emu_BindAltRenderTarget()
 
 void emu_BindShadowRenderTarget()
 {
+    // without the back target, a small dummy one; else one the back target's size, sharing its depth buffer
     if (NoRenderTarget && !shadowTarget)
         shadowTarget = RQRenderTarget::Create(16, 16, TCT_RGB_565, TDT_None);
     if (!shadowTarget)
@@ -409,7 +413,7 @@ void emu_ShutdownAltRenderTarget()
         emu_CustomShaderDelete(gradingShader);
         gradingShader = NULL;
     }
-    // the original deletes shadowResolveShader here and leaves blurShader alone
+    // original bug: blurShader isn't deleted (emu_SetAltRenderTarget creates a new one, as contrastShader is NULL)
     if (shadowResolveShader)
     {
         emu_CustomShaderDelete(shadowResolveShader);

@@ -105,6 +105,7 @@ void RQ_Command_rqBlendFunc(char *&qData)
 {
     const GLenum srcFactor = GLFactorFromRQFactor((RQBlendFactor)RQ_PopFromQueue<unsigned int>(qData));
     const GLenum dstFactor = GLFactorFromRQFactor((RQBlendFactor)RQ_PopFromQueue<unsigned int>(qData));
+    // the multiplicative blend (zero, 1 - source colour) blends alpha with (one, one) instead
     if (srcFactor == GL_ZERO && dstFactor == GL_ONE_MINUS_SRC_COLOR)
         glBlendFuncSeparate(GL_ZERO, GL_ONE_MINUS_SRC_COLOR, GL_ONE, GL_ONE);
     else
@@ -120,6 +121,8 @@ bool cullEnabled;
 RQCullMode curMode;
 bool cullDisabled;
 
+// Face culling is on while the mode isn't RCM_None and rqDisableCull hasn't turned it off (RQRenderTarget::Select
+// does for square targets); the mode is kept so culling comes back when it's allowed again
 void es2SetCull(RQCullMode mode)
 {
     if (cullEnabled != (mode != RCM_None && !cullDisabled))
@@ -179,6 +182,7 @@ void RQ_Command_rqSetAlphaTest(char *&qData)
 
     GLenum glFunc = GLDepthFuncFromRQ(func);
 
+    // GL_NEVER stands for no alpha test (Qualcomm's extension; the ES2 shaders do theirs in the shader)
     static GLenum curFunc = GL_NEVER;
     static float curVal = -1.0f;
 

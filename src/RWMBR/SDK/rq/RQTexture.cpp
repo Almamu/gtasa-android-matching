@@ -274,7 +274,8 @@ void RQTexture::ConvertToRaw32(unsigned char *rawData, unsigned char *srcData, u
             rawData[0] = (srcData[0] & 0xf0);
             rawData[1] = (srcData[0] & 0x0f) << 4;
             rawData[2] = (srcData[1] & 0xf0);
-            // the original reads the next pixel's first byte here (and for 5551's alpha below)
+            // original bug: alpha comes from the next pixel's first byte (srcData[2]; 5551's alpha below too), and
+            // the last pixel reads past the source
             rawData[3] = (srcData[2] & 0x0f) << 4;
         }
         break;
@@ -286,7 +287,7 @@ void RQTexture::ConvertToRaw32(unsigned char *rawData, unsigned char *srcData, u
             rawData[0] = (srcData[0] & 0xf8) | ((srcData[0] & 0xe0) >> 5);
             rawData[1] = ((srcData[0] & 0x07) << 5) | ((srcData[1] & 0xc0) >> 3) | (srcData[0] & 0x07);
             rawData[2] = ((srcData[1] & 0x3e) << 2) | ((srcData[1] & 0x38) >> 3);
-            rawData[3] = (srcData[2] & 0x01) * 0xff;
+            rawData[3] = (srcData[2] & 0x01) * 0xff;  // original bug: the next pixel's byte, as for 4444
         }
         break;
     case TF_RGB_565:

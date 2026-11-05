@@ -65,6 +65,8 @@ RQVertexBuffer *RQVertexBuffer::Create(const void *data, unsigned int size)
     return ret;
 }
 
+// A client-side (CPU) buffer points into the render queue; SetSafe copies it to storage of its own (grown to 4/3 of
+// what's needed) so it stays valid for later draws
 void RQVertexBuffer::SetSafe()
 {
     if (ES2VertexBuffer::curCPUBuffer == NULL)
@@ -250,6 +252,7 @@ RQVertexState *RQVertexState::Create(RQVertexBuffer *vBuffer, RQIndexBuffer *iBu
     return ret;
 }
 
+// Vertex states (vertex array objects) aren't implemented on ES2: these commands only read their arguments
 void RQ_Command_rqVertexStateCreate(char *&qData)
 {
     RQ_PopFromQueue<ES2VertexState *>(qData);
@@ -331,6 +334,7 @@ void RQ_Command_rqDrawIndexed(char *&qData)
         glDrawElements(GL_TRIANGLE_FAN, count, GL_UNSIGNED_SHORT, offset);
         break;
     case RDM_Quads:
+        // original bug: every quad is drawn from the same place, count bytes past offset, instead of quad i's indices
         for (unsigned int i = 0; i < count; i += 4)
             glDrawElements(GL_TRIANGLE_FAN, 4, GL_UNSIGNED_SHORT, (char *)offset + count);
         break;

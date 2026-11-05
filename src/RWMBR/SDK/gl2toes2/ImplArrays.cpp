@@ -16,6 +16,8 @@ void RQDrawNonIndexed(RQShader *withShader, RQDrawMode mode, unsigned int offset
 
 struct ArrayState;
 
+// GPU buffers created 16 at a time and handed out one vertex and one index buffer per SharedGPUResource; all 16 are
+// deleted once every handed-out one is released
 struct PreallocatedBuffers
 {
     RQIndexBuffer *indexBuffers[16];
@@ -88,6 +90,8 @@ struct PreallocatedBuffers
 
 PreallocatedBuffers *curPreallocSource;
 
+// One vertex and one index buffer that several stored arrays share (while emu_ArraysShareResource is on): the arrays
+// are chained from firstArray until Construct uploads them all, each at its own offset
 struct SharedGPUResource
 {
     int referenceCount;
@@ -207,6 +211,7 @@ void SharedGPUResource::Construct()
         curArray = curArray->nextGPUArray;
     }
 
+    // each array's vertices 16-byte aligned, the index count rounded up to an even one; filled from the end
     char *vertexToCreate = (char *)malloc(totalVertexDataSize);
     GLushort *indexToCreate = (GLushort *)malloc((totalIndexCount + (totalIndexCount & 1)) * 2);
 
@@ -292,6 +297,7 @@ void emu_ArraysIndices(GLvoid *indexData, GLenum type, GLuint count)
 
 void emu_ArraysVertex(GLvoid *vertexData, GLuint bufferSize, GLuint vertexCount, GLuint vertexStride)
 {
+    // a stored array being edited (emu_ArraysLock copied it here) gets the new vertices in its own copy
     if (staticState.isCopy)
         memcpy(staticState.vertexPtr, vertexData, bufferSize);
     else
@@ -491,6 +497,7 @@ ArrayState::~ArrayState()
 
 void ArrayState::Draw(GLenum mode)
 {
+    // nothing is drawn while arrays are being gathered into a shared resource
     if (sharingGPUResource)
         return;
     bool usingState = SetupVertexState(this, indexCount != 0);
@@ -552,7 +559,7 @@ bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices)
             RQIndexBuffer::Set(indexRef->indexPtr, indexRef->indexCount * 2);
     }
     RQSetDescription(desc);
-    return false;
+    return false;  // vertex states (RQVertexState) aren't used
 }
 
 void ArrayState::SetupDrawState()
