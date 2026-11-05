@@ -14,6 +14,19 @@ struct AnimBlendFrameData;
 
 typedef void (*AnimBlendFrameCallback)(AnimBlendFrameData *, void *);
 
+// AnimBlendFrameData::Flags bits: not in the DWARF (macros?); names ours, not the original's (unconfirmed), from their
+// uses. The updates leave a frame's rotation or translation alone; the root (frame 0) gets the clump's translation as
+// its extracted velocity (2D, or 3D: SetExtract3dVelocity). On frame 0 only: the last update was off screen (only
+// the velocity was extracted, so the keyframes are found again on screen), the clump's animations run compressed (a
+// cutscene's), and it has been updated at least once
+#define ANIMFRAME_IGNORE_ROTATION 0x2
+#define ANIMFRAME_IGNORE_TRANSLATION 0x4
+#define ANIMFRAME_VELOCITY_EXTRACTION 0x8
+#define ANIMFRAME_VELOCITY_EXTRACTION_3D 0x10
+#define ANIMFRAME_UPDATED_OFFSCREEN 0x20
+#define ANIMFRAME_COMPRESSED 0x40
+#define ANIMFRAME_UPDATED 0x80
+
 struct AnimBlendFrameData
 {
     RwInt8 Flags;
@@ -84,9 +97,9 @@ public:
     void SetExtract3dVelocity(bool extract)
     {
         if (extract)
-            m_pFrameDataArray[0].Flags |= 0x10;
+            m_pFrameDataArray[0].Flags |= ANIMFRAME_VELOCITY_EXTRACTION_3D;
         else
-            m_pFrameDataArray[0].Flags &= ~0x10;
+            m_pFrameDataArray[0].Flags &= ~ANIMFRAME_VELOCITY_EXTRACTION_3D;
     }
     ListLink *GetList() { return &m_list; }
     void LoadFramesIntoSPR();

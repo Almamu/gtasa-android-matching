@@ -43,6 +43,8 @@ void CAnimBlendHierarchy::SetName(const char *pName)
     m_hashKey = CKeyGen::GetUppercaseKey(pName);
 }
 
+// The keyframes come with absolute times: the total is the longest sequence's last time, then each keyframe's time
+// becomes the step from the one before (what CAnimBlendNode counts down)
 void CAnimBlendHierarchy::CalcTotalTime()
 {
     m_fTotalTime = 0.0f;

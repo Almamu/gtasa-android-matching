@@ -29,8 +29,15 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 // isn't scaled by the caller's partial scale (CAnimBlendNode)
 #define ASSOC_PARTIAL 0x10
 #define ASSOC_MOVEMENT 0x20
+// names ours, not the original's (unconfirmed), from the velocity extraction in AnimBlendUpdate.cpp: the animation's
+// translation moves the clump (goes to the extracted velocity) instead of its root frame; the sideways (x) part too;
+// a partial animation whose blend amount takes no weight from the others; translation ignored altogether
+#define ASSOC_HAS_TRANSLATION 0x40
+#define ASSOC_HAS_X_TRANSLATION 0x80
 // a player idle animation (CTaskSimplePlayerOnFoot::PlayIdleAnimations); the name is ours
 #define ASSOC_IDLE 0x200
+#define ASSOC_PARTIAL_NO_BLEND_WEIGHT 0x400
+#define ASSOC_IGNORE_TRANSLATION 0x2000
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
 #define ASSOC_FACIAL 0x8000
 
