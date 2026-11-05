@@ -17,7 +17,7 @@
 - A `.ll` with its `uselistorder` lines dropped loses unrelated matches (`fmsub` contraction at the top here), so a
   good result from such a file can look worse than it is.
 
-**FAKEMATCH:** `SameChannel`, an inline helper on the loop's first `RwIm3DVertexSetRGBA`. It puts at least 3 more
+**FAKEMATCH (corrected: the original keeps the value unknown with `= 0` then `+= 4`, no extra instructions needed; see `docs/journal/2026-11-05-0228-coronas-samechannel-compound-stores.md`):** `SameChannel`, an inline helper on the loop's first `RwIm3DVertexSetRGBA`. It puts at least 3 more
 instructions between the `= 4` store and the promoted load (InstCombine's scan limit is 6). The bytes prove the load
 stays unforwarded, not how the original does it.
 
