@@ -88,6 +88,9 @@ enum eWeaponType
     WEAPONTYPE_FLARE,
 };
 
+// Name ours, not the original's (unconfirmed): each nonstandard skill table covers pistol through TEC9.
+#define NUM_WEAPON_TYPES_WITH_SKILL (WEAPONTYPE_TEC9 - WEAPONTYPE_PISTOL + 1)
+
 enum eWeaponSkill
 {
     WEAPONSKILL_POOR,
