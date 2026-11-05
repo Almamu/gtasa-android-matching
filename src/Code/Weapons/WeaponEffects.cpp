@@ -39,7 +39,7 @@ void CWeaponEffects::Init()
         gCrossHair[C].m_fScale = 1.0f;
         gCrossHair[C].m_fRotate = 0.0f;
         gCrossHair[C].clearTargetTimer = 0;
-        gCrossHair[C].m_type = 0;
+        gCrossHair[C].m_type = CROSSHAIR_STANDARD;
         gCrossHair[C].m_bLockedOn = 0.0f;
     }
     CTxdStore::PushCurrentTxd();
@@ -131,9 +131,9 @@ void CWeaponEffects::Render()
             gCrossHair[C].m_bRender = false;
         if (gCrossHair[C].m_bRender)
         {
-            // type 1: the flight lock-on. A spinning marker closes in on the target box and m_bLockedOn is set once
+            // The flight lock-on: a spinning marker closes in on the target box and m_bLockedOn is set once
             // it reaches the centre
-            if (gCrossHair[C].m_type == 1)
+            if (gCrossHair[C].m_type == CROSSHAIR_FLIGHT_LOCK_ON)
             {
                 CVector targetPos3d = gCrossHair[C].m_vecTargetPos;
                 if (CSprite::CalcScreenCoors(targetPos3d, &ScreenCoords, &ScaleX, &ScaleY, true, true) == true)

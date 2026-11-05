@@ -1,5 +1,6 @@
 #include <strings.h>
 #include "WeaponInfo.h"
+#include "../Core/Stats.h"
 
 CWeaponInfo aWeaponInfo[80];
 
@@ -54,11 +55,11 @@ int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType)
     if (WeaponType < WEAPONTYPE_PISTOL || WeaponType > WEAPONTYPE_TEC9)
         return -1;
 
-    // 69 and 75: the pistol and micro uzi skill stats (defines, not in the DWARF); the TEC9 shares the micro uzi's
+    // The TEC9 shares the micro uzi's skill stat.
     if (WeaponType > WEAPONTYPE_M4)
-        return 75;
+        return STAT_MICRO_UZI_SKILL;
 
-    return nWeaponIndex + 69;
+    return nWeaponIndex + STAT_PISTOL_SKILL;
 }
 
 eWeaponType CWeaponInfo::FindWeaponType(const char *pString)
