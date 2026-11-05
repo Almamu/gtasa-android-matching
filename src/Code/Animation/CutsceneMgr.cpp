@@ -30,7 +30,7 @@ char CCutsceneMgr::ms_cAppendAnimName[50][32];
 
 void CCutsceneMgr::Initialise()
 {
-    ms_cutsceneLoadStatus = 0;
+    ms_cutsceneLoadStatus = CUTS_NOTLOADED;
     ms_running = false;
     ms_animLoaded = false;
     ms_cutsceneProcessing = false;
@@ -162,7 +162,7 @@ void CCutsceneMgr::LoadEverythingBecauseCutsceneDeletedAllOfIt()
 
 void CCutsceneMgr::Update()
 {
-    if (ms_cutsceneLoadStatus != 0)
+    if (ms_cutsceneLoadStatus != CUTS_NOTLOADED)
         Update_overlay();
 }
 

@@ -37,6 +37,32 @@ struct CutscenePEffect
     bool m_bPlayed;
 };
 
+// CCutsceneMgr::ms_cutscenePlayStatus, the DWARF's anonymous enum (CutsceneMgr.h:25): Update steps through the
+// started states one frame each
+enum
+{
+    CUTS_DOING_NOTHING,
+    CUTS_WANT_TO_START,
+    CUTS_STARTED,
+    CUTS_STARTED2,
+    CUTS_START_AUDIO,
+};
+
+// CCutsceneMgr::ms_cutsceneLoadStatus, the DWARF's anonymous enum (CutsceneMgr.h:34)
+enum
+{
+    CUTS_NOTLOADED,
+    CUTS_LOADING,
+    CUTS_LOADED,
+};
+
+// the columns of CCutsceneMgr::ms_iAttachObjectToBone, the DWARF's anonymous enum (CutsceneMgr.h:41)
+enum
+{
+    CUTS_ATTACH_PARENTID,
+    CUTS_ATTACH_CHILDID,
+    CUTS_ATTACH_BONEID,
+};
 class CCutsceneMgr
 {
 public:
@@ -87,7 +113,7 @@ private:
 public:
     static void Initialise();
     static void Shutdown();
-    static bool IsCutsceneLoaded() { return ms_cutsceneLoadStatus == 2; }
+    static bool IsCutsceneLoaded() { return ms_cutsceneLoadStatus == CUTS_LOADED; }
     static bool IsCutsceneRunning() { return ms_running; }
     static void LoadCutsceneData(const char *pName);
     static void AppendToNextCutscene(const char *pModelName, const char *pAnimName);

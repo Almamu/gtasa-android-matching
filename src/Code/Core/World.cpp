@@ -1586,7 +1586,7 @@ void CWorld::Process()
         }
     }
 
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < MAX_NUM_GROUPS; i++)
     {
         if (CPedGroups::ms_activeGroups[i])
         {
@@ -2542,7 +2542,7 @@ void CWorld::FindMissionEntitiesIntersectingCubeSectorList(CPtrList &list, const
             IsAMissionEntity = FALSE;
             if (EntitiesAreVehicles)
             {
-                if (((CVehicle *)pEntity)->GetVehicleCreatedBy() == 2 /* MISSION_VEHICLE */)
+                if (((CVehicle *)pEntity)->GetVehicleCreatedBy() == MISSION_VEHICLE)
                     IsAMissionEntity = TRUE;
             }
             else if (EntitiesArePeds)
@@ -2553,7 +2553,7 @@ void CWorld::FindMissionEntitiesIntersectingCubeSectorList(CPtrList &list, const
             else
             {
                 if (((CObject *)pEntity)->ObjectCreatedBy == MISSION_OBJECT ||
-                    ((CObject *)pEntity)->ObjectCreatedBy == 6)
+                    ((CObject *)pEntity)->ObjectCreatedBy == MISSION_BRAIN_OBJECT)
                     IsAMissionEntity = TRUE;
             }
 
@@ -2998,7 +2998,7 @@ void CWorld::RemoveFallenCars()
         {
             if (pVehicle->GetPosition().z < -100.0f)
             {
-                if ((pVehicle->GetVehicleCreatedBy() == 2 /* MISSION_VEHICLE */ &&
+                if ((pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE &&
                      !pVehicle->m_nPhysicalFlags.bRenderScorched) ||
                     FindPlayerVehicle(-1, false) == pVehicle || (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()))
                 {
@@ -3017,8 +3017,8 @@ void CWorld::RemoveFallenCars()
                     }
                     pVehicle->SetMoveSpeed(0.0f, 0.0f, 0.0f);
                 }
-                else if (pVehicle->GetVehicleCreatedBy() == 1 /* RANDOM_VEHICLE */ ||
-                         pVehicle->GetVehicleCreatedBy() == 3 /* PARKED_VEHICLE */)
+                else if (pVehicle->GetVehicleCreatedBy() == RANDOM_VEHICLE ||
+                         pVehicle->GetVehicleCreatedBy() == PARKED_VEHICLE)
                 {
                     Remove(pVehicle);
                     delete pVehicle;
@@ -3820,14 +3820,14 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(CPtrList &list, float MinX, f
                 {
                     if (pVehicle->GetIsLawEnforcer())
                     {
-                        if (pVehicle->AutoPilot.Mission == 2 /* MISSION_RAMPLAYER_FARAWAY */ ||
-                            pVehicle->AutoPilot.Mission == 3 /* MISSION_RAMPLAYER_CLOSE */ ||
-                            pVehicle->AutoPilot.Mission == 4 /* MISSION_BLOCKPLAYER_FARAWAY */ ||
-                            pVehicle->AutoPilot.Mission == 5 /* MISSION_BLOCKPLAYER_CLOSE */ ||
-                            pVehicle->AutoPilot.Mission == 60 /* MISSION_DO_DRIVEBY_CLOSE */ ||
-                            pVehicle->AutoPilot.Mission == 61 /* MISSION_DO_DRIVEBY_FARAWAY */)
+                        if (pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_FARAWAY ||
+                            pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE ||
+                            pVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_FARAWAY ||
+                            pVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_CLOSE ||
+                            pVehicle->AutoPilot.Mission == MISSION_DO_DRIVEBY_CLOSE ||
+                            pVehicle->AutoPilot.Mission == MISSION_DO_DRIVEBY_FARAWAY)
                         {
-                            pVehicle->AutoPilot.TempAction = 1 /* TEMPACT_WAIT */;
+                            pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
                             pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
 
                             pColModel = &pVehicle->GetColModel();
@@ -3950,7 +3950,7 @@ bool CWorld::CameraToIgnoreThisObject(CEntity *pObject)
     {
         uint8 flagCollide = ObTest->m_pObjectInfo->m_CamAvoidThis;
 
-        bool bPedMode = gCurCamColVars < 10;
+        bool bPedMode = gCurCamColVars < CAM_COL_VARS_FOLLOW_CAR_NEAR_RANGE;
 
         switch (flagCollide)
         {
@@ -4014,7 +4014,7 @@ CVehicle *CWorld::FindUnsuspectingTargetCar(CVector Coors, CVector AimTowardsCoo
         pVehicle = VehPool.GetSlot(i);
 
         if (pVehicle && pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR &&
-            pVehicle->GetVehicleCreatedBy() == 1 /* RANDOM_VEHICLE */ &&
+            pVehicle->GetVehicleCreatedBy() == RANDOM_VEHICLE &&
             (pVehicle->GetStatus() == STATUS_SIMPLE || pVehicle->GetStatus() == STATUS_PHYSICS))
         {
             float Dist = (Coors - pVehicle->GetPosition()).Magnitude2D();

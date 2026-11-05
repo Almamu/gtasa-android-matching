@@ -290,6 +290,12 @@ public:
     float FindDistanceToNearestMember(CPed **ppNearestPed);
 };
 
+// the number of ped groups, the DWARF's anonymous enum (PedGroup.h:479)
+enum
+{
+    MAX_NUM_GROUPS = 8,
+};
+
 class CPedGroups
 {
 public:
