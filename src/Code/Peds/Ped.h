@@ -12,6 +12,7 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
+#include "../Renderer/HierarchyIds.h"
 #include "PedIK.h"
 #include "PedType.h"
 #include "../Weapons/Weapon.h"
@@ -129,31 +130,6 @@ enum eBulletHitType
     PED_MISS_HIT,
     PED_BODY_HIT,
     PED_HEAD_HIT,
-};
-
-// m_aPedFrames' indices: the DWARF's anonymous enum of Ped.h (line 369)
-enum
-{
-    PED_NULL,
-    PED_TORSO,
-    PED_HEAD,
-    PED_UPPERARML,
-    PED_UPPERARMR,
-    PED_HANDL,
-    PED_HANDR,
-    PED_UPPERLEGL,
-    PED_UPPERLEGR,
-    PED_FOOTL,
-    PED_FOOTR,
-    PED_KNEER,
-    PED_KNEEL,
-    PED_LOWERARML,
-    PED_LOWERARMR,
-    PED_UPPERCLAVICLEL,
-    PED_UPPERCLAVICLER,
-    PED_NECK,
-    PED_JAW,
-    MAX_PED_NODES
 };
 
 class CPedFlags
