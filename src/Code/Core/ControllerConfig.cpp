@@ -74,54 +74,56 @@ void CControllerConfigManager::SaveSettings(int FileHandle)
 
 bool CControllerConfigManager::LoadSettings(int FileHandle)
 {
-    bool FileIsValid = false;
+    bool FileIsValid = true;
     int SettingsVersionNumber = 0;
 
     if (FileHandle)
     {
         char FirstLine[50];
         CFileMgr::ReadBytes(FileHandle, FirstLine, 29);
-        if (strncmp(FirstLine, TopLineEmptyFile, 26) != 0)
-            FileIsValid = true;
+        if (strncmp(FirstLine, TopLineEmptyFile, 26) == 0)
+        {
+            FileIsValid = false;
+        }
+        else
+        {
+            CFileMgr::Seek(FileHandle, 0, 0);
+            CFileMgr::ReadEndian(FileHandle, &SettingsVersionNumber, 1);
+        }
     }
 
-    if (FileIsValid)
+    if (FileIsValid && SettingsVersionNumber >= 8)
     {
-        CFileMgr::Seek(FileHandle, 0, 0);
-        CFileMgr::ReadEndian(FileHandle, &SettingsVersionNumber, 1);
-        if (SettingsVersionNumber >= 8)
+        int ControllerAction;
+        int CheckControllerAction = 0;
+        int ControlNum;
+
+        for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
         {
-            int ControllerAction;
-            int CheckControllerAction = 0;
-            int ControlNum;
-
-            for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
+            for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
             {
-                for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
-                {
-                    CFileMgr::ReadEndian(FileHandle, &CheckControllerAction, 1);
-                    if (ControllerAction != CheckControllerAction)
-                        return false;
-                    CFileMgr::Seek(FileHandle, sizeof(CControllerConfig), 1);
-                }
+                CFileMgr::ReadEndian(FileHandle, &CheckControllerAction, 1);
+                if (ControllerAction != CheckControllerAction)
+                    return false;
+                CFileMgr::Seek(FileHandle, sizeof(CControllerConfig), 1);
             }
-
-            CFileMgr::Seek(FileHandle, 4, 0);
-            ControlsManager.MakeControllerActionsBlank();
-
-            for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
-            {
-                for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
-                {
-                    CFileMgr::Seek(FileHandle, 4, 1);
-                    CFileMgr::ReadEndian(FileHandle,
-                                         &ControlsManager.ConfigurationForAction[ControllerAction][ControlNum], 1);
-                }
-            }
-
-            if (ControlsManager.ConfigurationForAction[0][JOY_STICK].m_uiActionInitiator == NO_JOYBUTTONS)
-                ControlsManager.InitDefaultControlConfigJoyPad(32);
         }
+
+        CFileMgr::Seek(FileHandle, 4, 0);
+        ControlsManager.MakeControllerActionsBlank();
+
+        for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
+        {
+            for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
+            {
+                CFileMgr::Seek(FileHandle, 4, 1);
+                CFileMgr::ReadEndian(FileHandle, &ControlsManager.ConfigurationForAction[ControllerAction][ControlNum],
+                                     1);
+            }
+        }
+
+        if (ControlsManager.ConfigurationForAction[0][JOY_STICK].m_uiActionInitiator == NO_JOYBUTTONS)
+            ControlsManager.InitDefaultControlConfigJoyPad(32);
     }
 
     return true;
@@ -2019,7 +2021,11 @@ GxtChar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_Controller
     static GxtChar ActionText[50];
     UInt8 AsciiText[5];
 
-    for (int i = 0; i < 50; i++)
+    int i;
+
+    ActionText[0] = 0;
+
+    for (i = 0; i < 50; i++)
         ActionText[i] = 0;
 
     if (GetControllerKeyAssociatedWithAction(Action, ArrayToEnter) != rsNULL)
@@ -2027,6 +2033,7 @@ GxtChar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_Controller
         if (ConfigurationForAction[Action][ArrayToEnter].m_uiActionInitiator <= 255)
         {
             AsciiText[0] = ConfigurationForAction[Action][ArrayToEnter].m_uiActionInitiator;
+            AsciiText[1] = 0;
 
             switch (AsciiText[0])
             {
