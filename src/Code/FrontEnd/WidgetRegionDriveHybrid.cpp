@@ -33,8 +33,8 @@ void CWidgetRegionDriveHybrid::Update()
         if (IsTouched(NULL) == true)
         {
             if (m_fVehicleSpeed <= 15.0f && IsDoubleTapped() == true &&
-                FindPlayerVehicle(-1, false)->GetVehicleType() != 10 &&
-                FindPlayerVehicle(-1, false)->GetVehicleType() != 4)
+                FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX &&
+                FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE)
             {
                 FindPlayerPed(-1)->GetPadFromPlayer()->bApplyGas = true;
                 FindPlayerPed(-1)->GetPadFromPlayer()->bApplyBrake = true;
@@ -48,8 +48,9 @@ void CWidgetRegionDriveHybrid::Update()
                                    FindPlayerPed(-1)->GetPadFromPlayer()->bApplyBrake);
 
             bool bFlyingVehicle = false;
-            if (FindPlayerVehicle(-1, false)->GetVehicleType() == 4 ||
-                FindPlayerVehicle(-1, false)->GetVehicleType() == 3 || CPad::GetPad(0)->IsFlyingRCVehicle())
+            if (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI ||
+                CPad::GetPad(0)->IsFlyingRCVehicle())
                 bFlyingVehicle = true;
 
             bool bFuckingBullshit = false;

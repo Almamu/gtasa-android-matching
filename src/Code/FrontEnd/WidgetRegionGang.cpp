@@ -3,7 +3,10 @@
 #include "WidgetReplay.h"
 
 CWidgetRegionGang::CWidgetRegionGang(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetRegion(pszSprite, Position, 0xc0c, HID_MAPPING_GANG_RECRUIT)
+    : CWidgetRegion(pszSprite, Position,
+                    WIDGET_FLAG_ENABLED_IN_CUTSCENE | WIDGET_FLAG_INPUT_FALLS_THROUGH |
+                        WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+                    HID_MAPPING_GANG_RECRUIT)
 {
     SetTexture(mSpriteOverlay, (char *)"white", true);
     SetTexture(mGangTitle, (char *)"GangBackground", true);

@@ -10,7 +10,7 @@
 static CRect rect;
 
 CWidgetRegionResponse::CWidgetRegionResponse(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetRegion(pszSprite, Position, 8, HID_MAPPING_UNKNOWN)
+    : CWidgetRegion(pszSprite, Position, WIDGET_FLAG_INPUT_FALLS_THROUGH, HID_MAPPING_UNKNOWN)
 {
     m_bTapped = m_bDoubleTapped = false;
 }
