@@ -58,7 +58,7 @@ CObject::CObject()
     m_pRelatedDummy = NULL;
     Init();
 
-    ObjectCreatedBy = 0;
+    ObjectCreatedBy = UNUSED_OBJECT;
 }
 
 CObject::CObject(int32 nModelIndex, bool bCreateRW)
@@ -201,7 +201,7 @@ void CObject::Init()
     m_nCollisionDamageEffect = 0;
     m_nStoredCollisionDamageEffect = 0;
 
-    ObjectCreatedBy = GAME_OBJECT;
+    ObjectCreatedBy = RANDOM_OBJECT;
 
     SetIsStatic(true);
 
@@ -331,7 +331,7 @@ Bool8 CObject::CanBeDeleted()
 {
     switch (ObjectCreatedBy)
     {
-    case GAME_OBJECT:
+    case RANDOM_OBJECT:
         return true;
     case MISSION_OBJECT:
         return false;
@@ -339,9 +339,9 @@ Bool8 CObject::CanBeDeleted()
         return true;
     case CUTSCENE_OBJECT:
         return false;
-    case HAND_OBJECT:
+    case GAME_OBJECT:
         return false;
-    case SCRIPT_BRAIN_OBJECT:
+    case MISSION_BRAIN_OBJECT:
         return false;
     }
 
@@ -1399,7 +1399,7 @@ void CObject::DeleteAllMissionObjects()
     for (int32 i = 0; i < size; i++)
     {
         CObject *pObject = pool.GetSlot(i);
-        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == SCRIPT_BRAIN_OBJECT))
+        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == MISSION_BRAIN_OBJECT))
         {
             CWorld::Remove(pObject);
             delete pObject;

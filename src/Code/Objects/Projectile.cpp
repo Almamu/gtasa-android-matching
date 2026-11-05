@@ -17,7 +17,7 @@ CProjectile::CProjectile(int32 nModelIndex)
     SetModelIndex(nModelIndex);
 
     // the same value as CHandObject's
-    ObjectCreatedBy = HAND_OBJECT;
+    ObjectCreatedBy = GAME_OBJECT;
 }
 
 CProjectile::~CProjectile()

@@ -28,6 +28,15 @@ public:
     Int16 NumPoints;
     UInt8 Status;
     bool bUpdatedThisFrame;
+
+    // Status's values: the DWARF's (anonymous, in the original's skidmarks.h at line 60). An active skidmark is
+    // still being laid; an inactive one fades out and is removed
+    enum
+    {
+        EMPTY,
+        ACTIVE,
+        INACTIVE,
+    };
 };
 
 class CSkidmarks

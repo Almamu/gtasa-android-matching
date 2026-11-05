@@ -96,6 +96,15 @@ enum
     PERMANENT_VEHICLE,
 };
 
+// CVehicle::WinchType, the DWARF's anonymous enum (Vehicle.h:156)
+enum
+{
+    WINCHTYPE_NONE,
+    WINCHTYPE_MAGNET,
+    WINCHTYPE_PEOPLEPICKUP,
+    WINCHTYPE_RCHELI,
+};
+
 // SetComponentRotation's axis (anonymous in the DWARF, Vehicle.h:199)
 enum
 {

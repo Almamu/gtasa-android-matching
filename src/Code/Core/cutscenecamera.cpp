@@ -7,6 +7,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+// m_arrPathArray's splines, the DWARF's anonymous enum (cutscenecamera.cpp:17): the field of view, the roll (up),
+// the camera's position and the point it looks at
+enum
+{
+    SPLINE_FOV,
+    SPLINE_UP,
+    SPLINE_SOURCE,
+    SPLINE_FRONT,
+};
+
 extern "C" float MAX_CUTJUMP_TIME = 32.0f;
 
 void CCamera::LoadPathSplines(u_native fid)
@@ -246,16 +256,16 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         if (!TheCamera.m_bStartingSpline)
         {
             m_fTimeElapsedFloat = 0.0f;
-            NoOfPoints = TheCamera.m_arrPathArray[2].m_arr_PathData[0];
+            NoOfPoints = TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[0];
             // an unsigned index (arm64's uxtw): the original's operand after the * is about 29 characters long (the line
             // table's columns), an unsigned named constant (unconfirmed)
-            m_uiFinishTime = TheCamera.m_arrPathArray[2].m_arr_PathData[NoOfPoints * 10u - 9] * 1000.0f;
+            m_uiFinishTime = TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[NoOfPoints * 10u - 9] * 1000.0f;
             TheCamera.m_bStartingSpline = true;
             ArrayMarkerSource = 11;
             ArrayMarkerFront = 11;
             ArrayMarkerUp = 5;
             ArrayMarkerFOV = 5;
-            FirstFOVValue = TheCamera.m_arrPathArray[0].m_arr_PathData[2];
+            FirstFOVValue = TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[2];
             PsuedoFOV = FirstFOVValue;
         }
         else
@@ -268,45 +278,49 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         {
             TheCamera.m_fPositionAlongSpline = Timer / m_uiFinishTime;
 
-            while ((TheCamera.m_arrPathArray[2].m_arr_PathData[ArrayMarkerSource] -
-                    TheCamera.m_arrPathArray[2].m_arr_PathData[1]) *
+            while ((TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[ArrayMarkerSource] -
+                    TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[1]) *
                        1000.0f <=
                    Timer)
             {
                 ArrayMarkerSource += 10;
             }
-            FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[2].m_arr_PathData, Timer, ArrayMarkerSource);
+            FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData, Timer,
+                                         ArrayMarkerSource);
 
-            while ((TheCamera.m_arrPathArray[3].m_arr_PathData[ArrayMarkerFront] -
-                    TheCamera.m_arrPathArray[3].m_arr_PathData[1]) *
+            while ((TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData[ArrayMarkerFront] -
+                    TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData[1]) *
                        1000.0f <=
                    Timer)
             {
                 ArrayMarkerFront += 10;
             }
-            FindSplinePathPositionVector(&Front, TheCamera.m_arrPathArray[3].m_arr_PathData, Timer, ArrayMarkerFront);
+            FindSplinePathPositionVector(&Front, TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData, Timer,
+                                         ArrayMarkerFront);
 
-            while ((TheCamera.m_arrPathArray[1].m_arr_PathData[ArrayMarkerUp] -
-                    TheCamera.m_arrPathArray[1].m_arr_PathData[1]) *
+            while ((TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData[ArrayMarkerUp] -
+                    TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData[1]) *
                        1000.0f <=
                    Timer)
             {
                 ArrayMarkerUp += 4;
             }
-            FindSplinePathPositionFloat(&RollValue, TheCamera.m_arrPathArray[1].m_arr_PathData, Timer, ArrayMarkerUp);
+            FindSplinePathPositionFloat(&RollValue, TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData, Timer,
+                                        ArrayMarkerUp);
             RollValue = RollValue * PI / 180.0f;
             RollValue = RollValue + HALFPI;
             Up.x = CMaths::Cos(RollValue);
             Up.z = CMaths::Sin(RollValue);
 
-            while ((TheCamera.m_arrPathArray[0].m_arr_PathData[ArrayMarkerFOV] -
-                    TheCamera.m_arrPathArray[0].m_arr_PathData[1]) *
+            while ((TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[ArrayMarkerFOV] -
+                    TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[1]) *
                        1000.0f <=
                    Timer)
             {
                 ArrayMarkerFOV += 4;
             }
-            FindSplinePathPositionFloat(&PsuedoFOV, TheCamera.m_arrPathArray[0].m_arr_PathData, Timer, ArrayMarkerFOV);
+            FindSplinePathPositionFloat(&PsuedoFOV, TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData, Timer,
+                                        ArrayMarkerFOV);
 
             m_cvecTargetCoorsForFudgeInter = Front;
             Front = Front - Source;
@@ -317,19 +331,23 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         }
         else if (Timer >= m_uiFinishTime)
         {
-            ArrayMarkerSource = (int)TheCamera.m_arrPathArray[2].m_arr_PathData[0] * 10 - 9;
-            ArrayMarkerFront = (int)TheCamera.m_arrPathArray[3].m_arr_PathData[0] * 10 - 9;
-            ArrayMarkerUp = (int)TheCamera.m_arrPathArray[1].m_arr_PathData[0] * 4 - 3;
-            ArrayMarkerFOV = (int)TheCamera.m_arrPathArray[0].m_arr_PathData[0] * 4 - 3;
+            ArrayMarkerSource = (int)TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[0] * 10 - 9;
+            ArrayMarkerFront = (int)TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData[0] * 10 - 9;
+            ArrayMarkerUp = (int)TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData[0] * 4 - 3;
+            ArrayMarkerFOV = (int)TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[0] * 4 - 3;
 
-            FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[2].m_arr_PathData, Timer, ArrayMarkerSource);
-            FindSplinePathPositionVector(&Front, TheCamera.m_arrPathArray[3].m_arr_PathData, Timer, ArrayMarkerFront);
-            FindSplinePathPositionFloat(&RollValue, TheCamera.m_arrPathArray[1].m_arr_PathData, Timer, ArrayMarkerUp);
+            FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData, Timer,
+                                         ArrayMarkerSource);
+            FindSplinePathPositionVector(&Front, TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData, Timer,
+                                         ArrayMarkerFront);
+            FindSplinePathPositionFloat(&RollValue, TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData, Timer,
+                                        ArrayMarkerUp);
             RollValue = RollValue * PI / 180.0f;
             RollValue = RollValue + HALFPI;
             Up.x = CMaths::Cos(RollValue);
             Up.z = CMaths::Sin(RollValue);
-            FindSplinePathPositionFloat(&PsuedoFOV, TheCamera.m_arrPathArray[0].m_arr_PathData, Timer, ArrayMarkerFOV);
+            FindSplinePathPositionFloat(&PsuedoFOV, TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData, Timer,
+                                        ArrayMarkerFOV);
 
             TheCamera.m_fPositionAlongSpline = 1.0f;
             ArrayMarkerSource = 0;

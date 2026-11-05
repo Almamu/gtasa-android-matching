@@ -77,7 +77,8 @@ void RenderAddTri(float x1, float y1, float z1, float x2, float y2, float z2, fl
 
     g_numTris++;
 
-    if (g_numTris > 4094 || g_numVertices > 2044)
+    // flush before TempVertexBuffer fills up
+    if (g_numTris > TEMPBUFFERINDEXSIZE - 2 || g_numVertices > TEMPBUFFERVERTSIZE - 4)
     {
         if (RwIm3DTransform(TempVertexBuffer.m_3d, g_numTris * 3, g_pMatrix, g_rwFlags))
         {
@@ -189,7 +190,7 @@ void *FxEmitterPrt_c::operator new[](size_t nSize)
 
 FxEmitterBP_c::FxEmitterBP_c()
 {
-    m_type = 0;
+    m_type = FX_PRIM_EMITTER;
 }
 
 FxEmitterBP_c::~FxEmitterBP_c()
@@ -1139,12 +1140,12 @@ void FxEmitter_c::CreateParticles(float currTime, float deltaTime)
 FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo, RwMatrix *wldMat, RwV3d *velOverride,
                                             float timeSince, FxPrtMult_c *fxMults, float brightness, bool8 createLocal)
 {
-    FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(0);
+    FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
 
     if (prtPtr == NULL && m_fxSysPtr->m_mustCreatePrts)
     {
         g_fxMan.FreeUpParticle();
-        prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(0);
+        prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
     }
 
     if (prtPtr)

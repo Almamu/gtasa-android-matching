@@ -11,6 +11,10 @@
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
+// names ours, not the original's (unconfirmed)
+#define FX_NUM_TEMP_MATRICES 8  // FxRwMatrixCreate's matrices
+#define FX_NUM_EMITTER_PARTICLES 1000  // the particles all emitters share
+
 class FxEmitterPrt_c;
 class FxFrustumInfo_c;
 class FxSystemBP_c;
@@ -33,7 +37,8 @@ class FxManager_c
     float *m_windStrength;
     FxFrustumInfo_c m_frustumInfo;
     int32 m_currTempMatrix;
-    RwMatrix *m_pFxMatrices[8];
+    // a stack: FxRwMatrixCreate takes the next, FxRwMatrixDestroy gives back the last
+    RwMatrix *m_pFxMatrices[FX_NUM_TEMP_MATRICES];
 public:
     FxMemoryPool_c m_fxMemPool;
     bool8 m_foundHeatHazeInfo;
