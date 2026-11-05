@@ -2706,9 +2706,9 @@ void CAutomobile::ProcessBuoyancy()
                     else
                     {
                         CPedDamageResponseCalculator damageResponseCalculator(
-                            this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, (ePedPieceTypes)3, false);
-                        CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING,
-                                           (ePedPieceTypes)3, 0, false, true);
+                            this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST, false);
+                        CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST,
+                                           0, false, true);
                         if (event.AffectsPed(pDriver) == true)
                             damageResponseCalculator.ComputeDamageResponse(pDriver, event.GetDamageResponseData(),
                                                                            true);
@@ -2745,9 +2745,9 @@ void CAutomobile::ProcessBuoyancy()
                         else
                         {
                             CPedDamageResponseCalculator damageResponseCalculator(
-                                this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, (ePedPieceTypes)3, false);
+                                this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING, PED_SPHERE_CHEST, false);
                             CEventDamage event(this, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_DROWNING,
-                                               (ePedPieceTypes)3, 0, false, true);
+                                               PED_SPHERE_CHEST, 0, false, true);
                             if (event.AffectsPed(pPassengers[i]) == true)
                                 damageResponseCalculator.ComputeDamageResponse(pPassengers[i],
                                                                                event.GetDamageResponseData(), true);
