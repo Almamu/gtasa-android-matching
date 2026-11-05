@@ -27,6 +27,8 @@ Session: Claude Code, compiler-trace round (#1422, #1285, #1268).
 - The same pattern is in `GetNearestCarPassengerDoor`'s own `switch (AnimGroup) case 15/16` (TaskCarUtils.cpp:74 in
   the original: the `ldrb` at 74:23, the range at 74:67). There the first compare's right side is about 11
   characters, against 29 in PedGroup's. Not changed here.
+  **Corrected (2026-11-05, #2053):** the text before the `||` isn't only a right side. Here it's ` + ANIM_VEH_STD`,
+  in PedGroup ` + ANIM_VEH_STD == ANIM_VEH_COACH`.
 - **#1285:** InstCombine's `SliceUpIllegalIntegerPHI` narrows the join's i8 `bFreeDoor` phi. It puts an
   `icmp ne i8 bFreeDoor.0, 0` at the end of each incoming block. With the FAKEMATCH, the incoming blocks are three
   else blocks, kept alive by their stores until the inliner. With the `&&` chain, the first SimplifyCFG removes the
@@ -40,4 +42,7 @@ Session: Claude Code, compiler-trace round (#1422, #1285, #1268).
 ## Next
 
 - #1422: if a header turns out to have a narrow-typed constant getter for vehicle anim groups, use it.
+  **Corrected (2026-11-05, #2053):** there's no getter. The sites add `ANIM_VEH_STD` and compare with
+  `ANIM_VEH_COACH`/`ANIM_VEH_BUS`; the "constant only after inlining" reading was wrong. See
+  `docs/journal/2026-11-05-0302-anim-group-compare-is-an-add.md`.
 - #1285: find a natural source that gives each failing test of the chain its own non-empty block until the inliner.

@@ -25,6 +25,8 @@ one line with the load at 1144:31 and the compare at 1144:75 (`||`, or a long co
 i8 first and armv7 gets a `uxtb` (130 bytes against 128). Ranges (`>= && <=`), `(int)` casts, `|`, order, and constants
 from an inline function give the same; `a - 15 < 2u` matches both, but with an extra row. The switch keeps the i32
 compare and the row count. Not found: the source that gets i32 from a `||`.
+**Corrected (#2053):** found, `ANIM_VEH_COACH == AnimGroup + ANIM_VEH_STD || ANIM_VEH_BUS == AnimGroup + ANIM_VEH_STD`.
+The load's 1144:31 is the start of `vehicle`, not the member, so the `||` can sit at 1144:75.
 
 **Unconfirmed:** the 1146 switch's other cases (lines 1146-1160 have room for more than `case CAR_DOOR_LF`; they'd be
 empty, and no code shows them).

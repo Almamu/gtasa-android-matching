@@ -812,9 +812,9 @@ bool CCarEnterExit::IsCarQuickJackPossible(const CVehicle &vehicle, const int iD
 
 // Each case is `if (...) { b = true; }`: the DWARF's b is const 0 then const 1 and the ifs are six lines apart. As
 // `b = ... != NULL` arm64's tails differ (cset w8 and a copy on every path, where one case has cset w0; ret).
-// FAKEMATCH: the line table has the 15/16 test as an `else if` on one line (the AnimGroup load at 1144:31, the
-// compare at 1144:75, likely `||`, with `switch (iDoor)` at 1146:6), but `==`/`||` narrow to an i8 compare, which
-// costs armv7 a uxtb the original lacks. The outer switch keeps the compare in i32.
+// The 15/16 test adds ANIM_VEH_STD to compare with the AssocGroupId: the add has two uses after EarlyCSE, so the first
+// InstCombine can't drop it and narrow the compares to i8 (a uxtb on armv7), and the chain merges on i32. The columns
+// fit: the group's start at 1144:31, after `ANIM_VEH_COACH == `, and the `||` at 1144:75, after `+ ANIM_VEH_STD`.
 bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDoor, const CPed &ped)
 {
     bool b = false;
@@ -839,49 +839,45 @@ bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDo
             break;
         }
     }
-    else
+    else if (ANIM_VEH_COACH == vehicle.pHandling->AnimGroup + ANIM_VEH_STD ||
+             ANIM_VEH_BUS == vehicle.pHandling->AnimGroup + ANIM_VEH_STD)
     {
-        switch (vehicle.pHandling->AnimGroup)
+        switch (iDoor)
         {
-        case 15:
-        case 16:
-            switch (iDoor)
+        case CAR_DOOR_LF:
+            if (vehicle.pDriver)
             {
-            case CAR_DOOR_LF:
-                if (vehicle.pDriver)
-                {
-                    b = true;
-                }
-                break;
+                b = true;
             }
             break;
-        default:
-            switch (iDoor)
+        }
+    }
+    else
+    {
+        switch (iDoor)
+        {
+        case CAR_DOOR_LF:
+            if (vehicle.pDriver)
             {
-            case CAR_DOOR_LF:
-                if (vehicle.pDriver)
-                {
-                    b = true;
-                }
-                break;
-            case CAR_DOOR_RF:
-                if (vehicle.pPassengers[0])
-                {
-                    b = true;
-                }
-                break;
-            case CAR_DOOR_LR:
-                if (vehicle.pPassengers[1])
-                {
-                    b = true;
-                }
-                break;
-            case CAR_DOOR_RR:
-                if (vehicle.pPassengers[2])
-                {
-                    b = true;
-                }
-                break;
+                b = true;
+            }
+            break;
+        case CAR_DOOR_RF:
+            if (vehicle.pPassengers[0])
+            {
+                b = true;
+            }
+            break;
+        case CAR_DOOR_LR:
+            if (vehicle.pPassengers[1])
+            {
+                b = true;
+            }
+            break;
+        case CAR_DOOR_RR:
+            if (vehicle.pPassengers[2])
+            {
+                b = true;
             }
             break;
         }
