@@ -310,6 +310,8 @@ static void AtomicDestroyTies(RpAtomic *atomic)
     }
 }
 
+// Ties the atomic to every world sector its bounding sphere's box reaches (a sector's lists keep colliding and other
+// atomics apart)
 static void WorldAttachAtomicSphere(RpWorld *world, RpAtomic *atomic)
 {
     RpSector *spaStack[rpWORLDMAXBSPDEPTH];
@@ -481,6 +483,7 @@ static RwObjectHasFrame *WorldLightSync(RwObjectHasFrame *object)
         RwFrame *lightFrame;
         RpLightType type = RpLightGetType(light);
 
+        // local lights (point and spot types) are tied to the sectors their range's box reaches, as atomics are
         if (type >= rpLIGHTPOINT)
         {
             world = lightExt->world;
@@ -621,6 +624,8 @@ static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera)
             RpWorldSector *worldSector = (RpWorldSector *)spSect;
             const RwV3d *const base = (const RwV3d *)&worldSector->boundingBox;
 
+            // The sector is outside when, for one of the 6 frustum planes, even its bounding box corner nearest the
+            // inside (the plane's closestX/Y/Z pick inf or sup per axis) lies in front of it
             outside = FALSE;
             for (i = 0; i < 6; i++)
             {
@@ -665,6 +670,8 @@ static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera)
             sbLeft.nReal = GETCOORD(inf, pspPlane->type) - pspPlane->leftValue;
             sbRight.nReal = pspPlane->rightValue - GETCOORD(sup, pspPlane->type);
 
+            // The frustum's box reaches both sides of the plane (the sign bits of the two overlaps): both subtrees are
+            // walked, the viewpoint's side first (last when rendering back to front); else only the side it's on
             if ((sbLeft.nInt < 0) && (sbRight.nInt < 0))
             {
                 const RwBool viewPointIsHigher = (GETCOORD(vViewPoint, pspPlane->type) > pspPlane->value);

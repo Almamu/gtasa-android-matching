@@ -528,6 +528,7 @@ RpGeometry *RpGeometryCreate(RwInt32 numVerts, RwInt32 numTriangles, RwUInt32 fo
     RwUInt32 numTexCoordSets;
     RwInt32 flags;
 
+    // triangles index their vertices with 16 bits
     if ((numVerts < 0) || (numVerts > 65535) || (numTriangles < 0))
     {
         if (numVerts > 65535)
@@ -821,6 +822,7 @@ const RpGeometry *RpGeometryStreamWrite(const RpGeometry *geometry, RwStream *st
                 RwInt32 numTris = geometry->numTriangles;
                 RpTriangle *srceTri = geometry->triangles;
 
+                // streamed as two 32-bit words, vertices 0 and 1, then vertex 2 and the material
                 while (numTris--)
                 {
                     tri.vertex01 = ((RwUInt32)srceTri->vertIndex[0] << 16) | (RwUInt32)srceTri->vertIndex[1];
@@ -911,6 +913,7 @@ RpGeometry *RpGeometryStreamRead(RwStream *stream)
         return NULL;
     }
 
+    // Streams before 3.4.0.1 keep the surface properties in the geometry; they become its materials' defaults
     if (version < 0x34001)
     {
         if (RwStreamRead(stream, &geom, sizeof(geom)) != sizeof(geom))

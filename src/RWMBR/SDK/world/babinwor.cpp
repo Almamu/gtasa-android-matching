@@ -433,6 +433,7 @@ static RpWorldSector *WorldSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
                 return NULL;
             }
 
+            // streams before 3.4 have 4-byte polygons, widened after the read
             sizeToRead = polygonSize;
             if (version < 0x30400)
             {
@@ -1028,6 +1029,7 @@ RpWorld *RpWorldStreamRead(RwStream *stream)
     rwLinkListInitialize(&world->lightList);
     rwLinkListInitialize(&world->directionalLightList);
 
+    // streams before 3.4.0.3 have no bounding box: it's computed
     if (worldVersion < 0x34003)
     {
         _rpWorldFindBBox(world, &world->boundingBox);
