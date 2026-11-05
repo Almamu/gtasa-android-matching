@@ -31,6 +31,14 @@ public:
 class CGlass
 {
 public:
+    // GeneratePanesForWindow's TypeOfAccident: the DWARF's anonymous enum in the class (glass.h:93)
+    enum
+    {
+        ALL_AT_ONCE,
+        SLOWLY_FROM_POINT,
+        SMASH_CAR_WINDSCREEN,
+    };
+
     static UInt32 NumGlassEntities;
     static CEntity *apEntitiesToBeRendered[32];
     static CFallingGlassPane aGlassPanes[45];
