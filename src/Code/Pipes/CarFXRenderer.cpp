@@ -7,7 +7,7 @@
 // defined in PipelinePlugin.cpp
 const uint32 GetPipelineID(RpAtomic *pAtomic);
 
-RwTexture *CCarFXRenderer::ms_aDirtTextures[16];
+RwTexture *CCarFXRenderer::ms_aDirtTextures[NUM_DIRT_TEXTURES];
 
 RwBool CCarFXRenderer::Initialise()
 {
@@ -19,7 +19,7 @@ RwBool CCarFXRenderer::Initialise()
 
 void CCarFXRenderer::Shutdown()
 {
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < NUM_DIRT_TEXTURES; i++)
     {
         if (ms_aDirtTextures[i])
         {
@@ -70,7 +70,7 @@ RpAtomic *CCarFXRenderer::SetCustomFXAtomicRenderPipelinesVMICB(RpAtomic *pAtomi
 
 RwBool CCarFXRenderer::IsCCPCPipelineAttached(RpAtomic *pAtomic)
 {
-    return GetPipelineID(pAtomic) == 0x53F2009A;
+    return GetPipelineID(pAtomic) == CUSTOM_CAR_ENVMAP_PIPE_ID;
 }
 
 void CCarFXRenderer::SetFxEnvMapLightMult(float m)
@@ -98,7 +98,7 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
     const int32 drWidth = RwRasterGetWidth(pOldDirtRaster);
     const int32 drHeight = RwRasterGetHeight(pOldDirtRaster);
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < NUM_DIRT_TEXTURES; i++)
     {
         ms_aDirtTextures[i] = CClothesBuilder::CopyTexture(pDirtTex);
         RwTextureSetName(ms_aDirtTextures[i], "vehiclegrunge256");
@@ -109,6 +109,8 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
         UInt32 pixelIndex;
         float scale, invScale;
 
+        // texture i fades the grunge from white (i = 0, clean) towards the full texture: each colour is i/16 of
+        // the grunge's and (16 - i)/16 of white (the alpha is left as it is)
         for (int j = 0; j < drHeight; j++)
         {
             for (int k = 0; k < drWidth; k++)

@@ -15,6 +15,12 @@
 #include "../../../RWMBR/SDK/world/bamateri.h"
 #include "../../../RWMBR/SDK/world/pipe/p2/mbr/openglpipe.h"
 
+// the pipeline's ID (GetPipelineID) and its plugins' (names ours, not the original's (unconfirmed))
+#define CUSTOM_CAR_ENVMAP_PIPE_ID 0x53F2009A
+#define rwID_CUSTOMENVMAPMATPLUGIN 0x253F2FC
+#define rwID_CUSTOMENVMAPATMPLUGIN 0x253F2F4
+#define rwID_CUSTOMSPECMAPMATPLUGIN 0x253F2F6
+
 struct CustomEnvMapPipeAtomicData;
 struct CustomEnvMapPipeMaterialData;
 struct CustomSpecMapPipeMaterialData;
