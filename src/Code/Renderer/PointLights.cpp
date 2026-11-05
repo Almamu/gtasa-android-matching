@@ -13,9 +13,9 @@
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 
 Int32 CPointLights::NumLights;
-CRegisteredPointLight CPointLights::aLights[32];
-CVector CPointLights::aCachedMapReads[32];
-float CPointLights::aCachedMapReadResults[32];
+CRegisteredPointLight CPointLights::aLights[NUM_POINTLIGHTS];
+CVector CPointLights::aCachedMapReads[NUM_CACHED_MAP_READS];
+float CPointLights::aCachedMapReadResults[NUM_CACHED_MAP_READS];
 Int32 CPointLights::NextCachedValue;
 
 static const float FogSizes[8] = {1.3f, 2.0f, 1.7f, 2.0f, 1.4f, 2.1f, 1.5f, 2.3f};
@@ -24,7 +24,7 @@ void CPointLights::Init()
 {
     Int32 C;
 
-    for (C = 0; C < 32; C++)
+    for (C = 0; C < NUM_CACHED_MAP_READS; C++)
     {
         aCachedMapReads[C] = CVector(0.0f, 0.0f, 0.0f);
         aCachedMapReadResults[C] = 0.0f;
@@ -43,7 +43,7 @@ void CPointLights::AddLight(UInt8 Type, CVector Coors, CVector Dir, float Range,
         DiffY = Coors.y - TheCamera.GetPosition().y;
         if (DiffY < Range + 15.0f && DiffY > -(Range + 15.0f))
         {
-            if (NumLights < 32)
+            if (NumLights < NUM_POINTLIGHTS)
             {
                 Distance = CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY +
                                         (Coors.z - TheCamera.GetPosition().z) * (Coors.z - TheCamera.GetPosition().z));
@@ -429,7 +429,7 @@ void CPointLights::RenderFogEffect()
 
 bool CPointLights::ProcessVerticalLineUsingCache(CVector Coors, float *pResult)
 {
-    for (int32 C = 0; C < 32; C++)
+    for (int32 C = 0; C < NUM_CACHED_MAP_READS; C++)
     {
         if (aCachedMapReads[C] == Coors)
         {
@@ -446,7 +446,7 @@ bool CPointLights::ProcessVerticalLineUsingCache(CVector Coors, float *pResult)
     {
         aCachedMapReads[NextCachedValue] = Coors;
         aCachedMapReadResults[NextCachedValue] = TestColPoint.GetPosition().z;
-        NextCachedValue = (NextCachedValue + 1) % 32;
+        NextCachedValue = (NextCachedValue + 1) % NUM_CACHED_MAP_READS;
         *pResult = TestColPoint.GetPosition().z;
         return true;
     }
