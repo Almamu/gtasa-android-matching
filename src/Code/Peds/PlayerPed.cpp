@@ -2569,7 +2569,7 @@ void CPlayerPed::KeepAreaAroundPlayerClear()
                                                             CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
                                                             CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
                         pTask->SetMoveState(PEDMOVE_WALK);
-                        CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
                         pNearbyPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                 }
@@ -2921,7 +2921,7 @@ void CPlayerPed::MakeThisPedJoinOurGroup(CPed *pCandidate)
                 pCandidatesGroup->GetGroupMembership()->RemoveMember(pCandidate);
 
             CEventScriptCommand event(
-                TASK_PRIMARY_PRIMARY,
+                TASK_PRIORITY_PRIMARY,
                 new CTaskComplexBeInGroup(FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup, false), false);
             pCandidate->GetPedIntelligence()->AddEvent(event, false);
 

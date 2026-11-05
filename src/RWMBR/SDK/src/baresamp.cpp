@@ -5,27 +5,10 @@
 #define rwFIXEDINTPART(f) ((f) >> 16)
 #define rwFIXEDTOREAL(f) ((RwReal)(f) * ((RwReal)(1.0 / 65536.0)))
 
-// ImageResampleGetSpan: nScale is assigned in each case (its arm64 location list has four ranges: nArea's register in
-// the single-pixel case, then the first and the last pixel's scales, then 1 / nArea), and nPos is initialised where
-// declared (line 92's column). arm64 still differs (552 bytes against 560): the loop header needs rpSpan's phi before
-// nPos's (an IR edit of the -O2 output that gives the original's bytes), and LoopRotate builds the header's phis in the
-// reverse of the old header's order, which has nPos's last (mem2reg's order). With nScale assigned once, an unused
-// local declared after nPos (a quick-path alloca for mem2reg) reverses that, but Reassociate then ranks nPos's phi one
-// lower and the tail's red fmadd swaps its operands; with nScale assigned four times the trick doesn't apply at all.
-// A clue for the source: the original's arm64 location list for rpSpan has `w12 + 4` at the end of the entry block
-// (then w12 again in both branches), a dbg.value LLVM 5 only writes when InstCombine erases a dead `rpSpan + 1`
-// (salvageDebugInfo): the original had an `rpSpan + 1` whose dbg.value sat in the entry block (ours has none).
-// That `rpSpan + 1` is the else part's `rpSpan++`: in the original InstCombine erased it (its rrAdd field GEPs merged
-// into `rpSpan, 1, k` and the loop phi folded the two `+ 1` GEPs into one after it), salvaging its dbg.value to
-// `rpSpan + 4`, which CodeGenPrepare's placeDbgValues then moved after rpSpan's definition in the entry. Ours keeps it:
-// InstCombine's GEP-of-GEP merge "waits until the source is folded" while rpSpan's entry value is a two-operand GEP
-// (`(RwRGBA *)(...) + rwFIXEDINTPART(_nStartX)`), forever. In IR (the front end's, through the -O2 pipeline), making
-// that GEP a three-operand one (`[0 x RwRGBA]`, index 0, x) gives the original's location list exactly (w13, w13 + 4,
-// w13) with the same 552 bytes; adding nPos's alloca before rpSpan's then gives 560 bytes with only the tail's red
-// fmadd's operands swapped (`s6, s18` against `s18, s6`): Reassociate's canonicalizeOperands puts the lower rank
-// first, and needs rank(red) <= rank(nScale) = rank(nPos's header phi) + 3 < rank(green, blue, alpha), which the old
-// header [pn, nPos, loads] gives but [nPos, pn, loads] (LoopRotate's order) doesn't. No source for either edit found
-// (byte arithmetic for rpSpan avoids the wait but its explicit `<< 2` is shared with LSR's base and costs 4 bytes).
+// ImageResampleGetSpan: rrAdd is read at the top of the loop and again after it, not before the loop and at the end of
+// the body. SimplifyCFG hoists the two reads into the loop header (hence the original's line 0 rows on those loads),
+// which keeps rpSpan's `+ 1` there and gives the loop header's phis the original's order. nScale is assigned in each
+// case (its arm64 location list has four ranges) and nPos is initialised where declared (line 92's column).
 static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixed _nEndX, RwFixed _nY,
                                  RwRGBAReal *_rrpCol)
 {
@@ -34,7 +17,7 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
     RwRGBA *rpSpan;
 
     nArea = rwFIXEDTOREAL(_nEndX - _nStartX);
-    rpSpan = ((RwRGBA *)((rwFIXEDINTPART(_nY) * _image->stride) + _image->cpPixels)) + rwFIXEDINTPART(_nStartX);
+    rpSpan = ((RwRGBA *)(_image->cpPixels + (rwFIXEDINTPART(_nY) * _image->stride))) + rwFIXEDINTPART(_nStartX);
 
     if (rwFIXEDINTPART(_nStartX) == rwFIXEDINTPART(_nEndX))
     {
@@ -52,15 +35,15 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
         RwRGBARealScale(_rrpCol, _rrpCol, nScale);
 
         rpSpan++;
-        RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
         while (rwFIXEDINTPART(nPos) != rwFIXEDINTPART(_nEndX))
         {
+            RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
             RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
             rpSpan++;
-            RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
             nPos += 0x10000;
         }
 
+        RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
         nScale = rwFIXEDTOREAL(_nEndX - nPos);
         RwRGBARealScale(&rrAdd, &rrAdd, nScale);
         RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);

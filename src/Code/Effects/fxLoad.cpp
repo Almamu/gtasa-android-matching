@@ -23,6 +23,7 @@ bool8 FxManager_c::LoadFxProject(char *filename)
     strcpy(txdFilename, filename);
     int32 len = strlen(txdFilename);
 
+    // "effects.fxp" becomes "effects.txd", then (the PC version's name, written over it) "effectsPC.txd"
     txdFilename[len - 3] = 't';
     txdFilename[len - 2] = 'x';
     txdFilename[len - 1] = 'd';

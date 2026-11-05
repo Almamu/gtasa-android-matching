@@ -232,7 +232,7 @@ void SharedGPUResource::Construct()
             curArray->indexGPUOffset = curIndexSize * 2;
         }
 
-        if (curArray->desc.attributes[0].stride == 0)
+        if (curArray->desc.attributes[VAT_Position].stride == 0)
         {
             for (int i = 0; i < VAT_MAX; i++)
                 curArray->desc.attributes[i].stride = curArray->vertexStride;
@@ -365,7 +365,7 @@ GLboolean sharingGPUResource;
 void emu_ArraysShareResource(GLboolean start)
 {
     sharingGPUResource = start;
-    if (!start && curGPUResource && curGPUResource->firstArray && curGPUResource->GetCurrentSize() > 0x4000)
+    if (!start && curGPUResource && curGPUResource->firstArray && curGPUResource->GetCurrentSize() > 0x4000)  // 16 KB
     {
         curGPUResource->Construct();
         curGPUResource = NULL;
@@ -527,7 +527,7 @@ void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode, GLuint indexOf
 
 bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices)
 {
-    if (desc.attributes[0].stride == 0)
+    if (desc.attributes[VAT_Position].stride == 0)
     {
         for (int i = 0; i < VAT_MAX; i++)
             desc.attributes[i].stride = vertexStride;
@@ -558,29 +558,30 @@ bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices)
 void ArrayState::SetupDrawState()
 {
     if (desc.attributes[VAT_TexCoord].enabled && desc.attributes[VAT_TexCoord].count == 4)
-        curShaderStateFlags |= 0x40000;
+        curShaderStateFlags |= SHADERFLAG_TEXCOORDPROJECTED;
     else
-        curShaderStateFlags &= ~0x40000;
+        curShaderStateFlags &= ~SHADERFLAG_TEXCOORDPROJECTED;
     if (desc.attributes[VAT_TexCoord].enabled && desc.attributes[VAT_TexCoord].format == VAF_Short)
-        curShaderStateFlags |= 0x20000;
+        curShaderStateFlags |= SHADERFLAG_TEXCOORDFIXED;
     else
-        curShaderStateFlags &= ~0x20000;
+        curShaderStateFlags &= ~SHADERFLAG_TEXCOORDFIXED;
     if (desc.attributes[VAT_Normal].enabled && desc.attributes[VAT_Normal].format == VAF_UByte)
-        curShaderStateFlags |= 0x400000;
+        curShaderStateFlags |= SHADERFLAG_BYTENORMALS;
     else
-        curShaderStateFlags &= ~0x400000;
+        curShaderStateFlags &= ~SHADERFLAG_BYTENORMALS;
     if (desc.attributes[VAT_Color].enabled)
     {
-        curEmulatorStateFlags |= 0x800000;
-        curShaderStateFlags &= ~0x200000;
+        curEmulatorStateFlags |= EMUFLAG_VERTEXCOLORS;
+        curShaderStateFlags &= ~SHADERFLAG_GLOBALCOLOR;
     }
     else
     {
-        curEmulatorStateFlags &= ~0x800000;
-        curShaderStateFlags |= 0x200000;
+        curEmulatorStateFlags &= ~EMUFLAG_VERTEXCOLORS;
+        curShaderStateFlags |= SHADERFLAG_GLOBALCOLOR;
     }
-    curShaderStateFlags &= ~0x180;
+    curShaderStateFlags &= ~SHADERFLAG_SKIN;
     if (desc.attributes[VAT_BoneIndices].enabled && desc.attributes[VAT_BoneWeight].enabled)
-        curShaderStateFlags |= desc.attributes[VAT_BoneWeight].count == 4 ? 0x100 : 0x80;
+        curShaderStateFlags |=
+            desc.attributes[VAT_BoneWeight].count == 4 ? SHADERFLAG_SKIN4WEIGHTS : SHADERFLAG_SKIN3WEIGHTS;
     EmuShader::AssignShader(desc.attributes[VAT_Normal].enabled);
 }

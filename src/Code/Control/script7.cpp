@@ -11,6 +11,7 @@
 #include "../Core/ModelIndices.h"
 #include "../Core/Timer.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
 #include "../Clothes/clothes.h"
@@ -84,7 +85,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
     switch (CurrCommand)
     {
     case 1200:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         CollectParameters(1);
         if (*pGlobalVar > ScriptParams[0])
             LatestCmpFlagResult = true;
@@ -93,7 +94,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1201:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         CollectParameters(1);
         if (*pLocalVar > ScriptParams[0])
             LatestCmpFlagResult = true;
@@ -103,7 +104,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         return 0;
     case 1202:
         CollectParameters(1);
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         if (ScriptParams[0] > *pGlobalVar)
             LatestCmpFlagResult = true;
         else
@@ -112,7 +113,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         return 0;
     case 1203:
         CollectParameters(1);
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         if (ScriptParams[0] > *pLocalVar)
             LatestCmpFlagResult = true;
         else
@@ -120,7 +121,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1204:
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         CollectParameters(1);
         if (*pGlobalVar >= ScriptParams[0])
             LatestCmpFlagResult = true;
@@ -129,7 +130,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1205:
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         CollectParameters(1);
         if (*pLocalVar >= ScriptParams[0])
             LatestCmpFlagResult = true;
@@ -139,7 +140,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         return 0;
     case 1206:
         CollectParameters(1);
-        pGlobalVar = GetPointerToScriptVariable(2);
+        pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         if (ScriptParams[0] >= *pGlobalVar)
             LatestCmpFlagResult = true;
         else
@@ -148,7 +149,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         return 0;
     case 1207:
         CollectParameters(1);
-        pLocalVar = GetPointerToScriptVariable(1);
+        pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         if (ScriptParams[0] >= *pLocalVar)
             LatestCmpFlagResult = true;
         else
@@ -371,8 +372,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CCoronas::RegisterCorona((u_native)this + (u_native)PCPointer, NULL, ScriptParams[6], ScriptParams[7],
                                  ScriptParams[8], 255, CVector(NewX, NewY, NewZ), *(float *)&ScriptParams[3], 150.0f,
-                                 ScriptParams[4], ScriptParams[5], 1, 0, 0, 0.0f, false, 0.2f, false, 15.0f, false,
-                                 false);
+                                 ScriptParams[4], ScriptParams[5], CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF,
+                                 CCoronas::TRAIL_OFF, 0.0f, false, 0.2f, false, 15.0f, false, false);
         return 0;
     case 1238:
         CollectParameters(1);
@@ -738,8 +739,8 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         pString = TheText.Get(TextLabel);
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        PickupIndex =
-            CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY, 17, 0, 0, false, TextLabel);
+        PickupIndex = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY, PICKUP_PROPERTY_LOCKED, 0,
+                                               0, false, TextLabel);
         ScriptParams[0] = PickupIndex;
         StoreParameters(1);
         return 0;
@@ -754,8 +755,8 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         pString = TheText.Get(TextLabel);
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY_FORSALE, 18,
-                                                   ScriptParams[3], 0, false, TextLabel);
+        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY_FORSALE,
+                                                   PICKUP_PROPERTY_FORSALE, ScriptParams[3], 0, false, TextLabel);
         StoreParameters(1);
         return 0;
     case 1305:
@@ -939,7 +940,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
             vecFirePos = pVehicle->GetMatrix() * vecFirePos + pVehicle->m_vecMoveSpeed * CTimer::GetTimeStep();
             tempWeapon.FireInstantHit(pVehicle, &vecFirePos, &vecFirePos, NULL, NULL, NULL, false, true);
             tempWeapon.AddGunshell(pVehicle, vecFirePos, CVector2D(0.0f, 0.1f), 0.025f);
-            AudioEngine.ReportWeaponEvent(149, WEAPONTYPE_MINIGUN, pVehicle);
+            AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE_PLANE, WEAPONTYPE_MINIGUN, pVehicle);
             pVehicle->TimeOfLastShotFired = CTimer::GetTimeInMilliseconds();
         }
         return 0;
@@ -1060,10 +1061,11 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         pPlayer = &CWorld::Players[ScriptParams[0]];
         if (pPlayer->pPed->m_nPedFlags.bInVehicle)
         {
-            if (pPlayer->pPed->m_WeaponSlots[4].m_eWeaponType)
+            if (pPlayer->pPed->m_WeaponSlots[WEAPONSLOT_TYPE_SMG].m_eWeaponType)
             {
-                if (pPlayer->pPed->m_WeaponSlots[4].m_nAmmoTotal < ScriptParams[1])
-                    pPlayer->pPed->SetAmmo(pPlayer->pPed->m_WeaponSlots[4].m_eWeaponType, ScriptParams[1]);
+                if (pPlayer->pPed->m_WeaponSlots[WEAPONSLOT_TYPE_SMG].m_nAmmoTotal < ScriptParams[1])
+                    pPlayer->pPed->SetAmmo(pPlayer->pPed->m_WeaponSlots[WEAPONSLOT_TYPE_SMG].m_eWeaponType,
+                                           ScriptParams[1]);
             }
             else
             {
@@ -1077,7 +1079,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
     case 1380:
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->AutoPilot.SetMission(58);
+        pVehicle->AutoPilot.SetMission(MISSION_HELI_CRASH_AND_BURN);
         return 0;
     case 1381:
         CollectParameters(4);

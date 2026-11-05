@@ -5,18 +5,13 @@
 #include "stubbedgl.h"
 #include "../../../OSWrapper/arch64define.h"
 #include "../rq/RenderQueue.h"
+#include "../rq/RQShader.h"
 
 class EmuShader;
 class RQMatrix;
 
 // Which headers declared these isn't in the DWARF (this one, unconfirmed); defined in the files named
-extern unsigned int curShaderStateFlags;  // ImplState.cpp
-
-// Bits of curShaderStateFlags, the features the shader is built with (RQES2ShaderBuilder writes its source from
-// them). The DWARF names none: names ours, not the original's (unconfirmed); the other bits aren't named yet
-#define SHADERFLAG_WATER 0x80000  // the water's detail texture and alpha blend (WaterSpecs)
-#define SHADERFLAG_COLOR2 0x100000  // a second vertex colour, mixed in by ColorInterp
-#define SHADERFLAG_TEXMATRIX 0x2000000  // texture coordinates through the texture matrix
+extern unsigned int curShaderStateFlags;  // ImplState.cpp; its bits are SHADERFLAG_* (../rq/RQShader.h)
 extern EmuShader *curAssignedShader;  // ImplShader.cpp
 RQMatrix *GetCurrentTextureMatrix();  // EmuMatrices.cpp
 int emu_IsAltRenderTarget();  // EmuRenderTarget.cpp
@@ -82,6 +77,15 @@ void emu_SetTextureMatrixEnabled(float *values, GLboolean with);  // EmuCustomSh
 extern bool emu_InternalBlendEnabled;  // ImplInternal.cpp
 
 extern unsigned int curEmulatorStateFlags;  // ImplState.cpp
+
+// Bits of curEmulatorStateFlags, the emulator's state that isn't a shader feature. The DWARF names none: names
+// ours, not the original's (unconfirmed)
+#define EMUFLAG_VERTEXCOLORS 0x800000  // the arrays have a colour per vertex (else the global colour is set)
+#define EMUFLAG_DEPTHTEST 0x1000000  // GL_DEPTH_TEST
+#define EMUFLAG_BLEND 0x4000000  // GL_BLEND
+#define EMUFLAG_COLORMATERIAL 0x8000000  // GL_COLOR_MATERIAL
+#define EMUFLAG_LIGHTSCHANGED 0x10000000  // lighting or a light changed: AssignShader re-counts the lights
+#define EMUFLAG_INBEGINEND 0x40000000  // between emu_glBegin and emu_glEnd
 RQVertexAttributeFormat GLTypeToRQ(GLenum type);  // EmuImmRendering.cpp
 RQMatrix *GetCurrentObjectMatrix();  // EmuMatrices.cpp
 RQMatrix *GetCurrentViewMatrix();  // EmuMatrices.cpp

@@ -294,7 +294,7 @@ void CAEAudioHardware::RescaleChannelVolumes()
     Int16 SoundLengthMs;
     int Channel;
     float fLoudest = 0.0f, fLoudestFrontend = 0.0f, fTotalCompressableVolume = 0.0f;
-    float fTotalUncompressableVolume = 0.0f, fCompressedHardwareScalingFactor = 0.0f;
+    float fTotalUncompressableVolume = 0.0f, fCompressedHardwareScalingFactor;
     float fCompressionContribution;
 
     for (Channel = 0; Channel < m_nNumAudioChannels; Channel++)
@@ -369,9 +369,14 @@ void CAEAudioHardware::RescaleChannelVolumes()
         else if ((m_nRequestedChannelSoundFlagsList[Channel] & 0x40) && m_pPhysicalAudioChannels[Channel] &&
                  m_pPhysicalAudioChannels[Channel]->GetPlayTime() > -1)
         {
-            // FAKEMATCH: both originals sign-extend at the assignment (the line table puts it at the `)` of an (Int16) cast),
-            // as if the value went through an int, but the DWARF's SoundLengthMs is an Int16
-            SoundLengthMs = (int)(Int16)m_pPhysicalAudioChannels[Channel]->GetLength();
+            // the cast's operand is parenthesised: the sign extension the divisor uses carries the truncation's column,
+            // the `(` just before m_pPhysicalAudioChannels (1099:27, the name at 28)
+            SoundLengthMs = (Int16)(m_pPhysicalAudioChannels[Channel]->GetLength());
+            // FAKEMATCH (#1962): a dead read of SoundLengthMs as an int, standing for the original's statement on the
+            // empty lines 1100-1101 (most likely an assertion whose release form still evaluates its condition, as
+            // for #731's m_DummySlot). The pre-inline EarlyCSE keeps its `sext i16 to i32` while the compare still
+            // uses it and gives it to the division, so both originals sign-extend before GetPlayTime is called
+            (void)(SoundLengthMs > 0);
             fCompressionContribution = m_fLinearChannelVolumeList[Channel] *
                                        (SoundLengthMs - m_pPhysicalAudioChannels[Channel]->GetPlayTime()) /
                                        SoundLengthMs;
@@ -394,8 +399,12 @@ void CAEAudioHardware::RescaleChannelVolumes()
         fCompressedHardwareScalingFactor = 0.0f;
     else
     {
-        fCompressedHardwareScalingFactor = fTotalUncompressableVolume * -0.8f + 3.0f;
-        fCompressedHardwareScalingFactor = fCompressedHardwareScalingFactor * 16383.0f / fTotalCompressableVolume;
+        // one statement (the original's spans lines 1135-1136), and no initialiser above: the original's location list
+        // for fCompressedHardwareScalingFactor is only the clamp's 16383, with no range for the computed value. The rows
+        // fit `3.0f - (... * 0.8f)` (the `-` 30 columns before the `*`); the columns put 28 characters before the `-`
+        // and 31 between the `*` and the `/`, so the original probably named these two constants
+        fCompressedHardwareScalingFactor =
+            (3.0f - (fTotalUncompressableVolume * 0.8f)) * 16383.0f / fTotalCompressableVolume;
     }
 
     if (fCompressedHardwareScalingFactor > 16383.0f)

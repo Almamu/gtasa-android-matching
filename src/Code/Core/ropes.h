@@ -9,6 +9,31 @@ class CEntity;
 class CObject;
 class CPhysical;
 
+// CRope::RopeType, the DWARF's anonymous enum (Ropes.h:11): the winches hanging from helicopters, the cranes'
+// ropes and the others (the SWAT peds' ropes)
+enum
+{
+    ROPETYPE_NONE,
+    ROPETYPE_WINCHMAGNET,
+    ROPETYPE_WINCHPEOPLEPICKUP,
+    ROPETYPE_RCHELI,
+    ROPETYPE_CRANEDOCKS,
+    ROPETYPE_CRANEBUILDINGSITE,
+    ROPETYPE_CRANEQUARRY,
+    ROPETYPE_CRANELASVEGAS,
+    ROPETYPE_OTHER,
+};
+
+// CRopes::PlayerControlsCrane: which crane the player is working, the DWARF's anonymous enum (Ropes.h:77)
+enum
+{
+    CONTROL_NONE,
+    CONTROL_DOCKCRANE,
+    CONTROL_BUILDINGSITECRANE,
+    CONTROL_LASVEGASCRANE,
+    CONTROL_QUARRYCRANE,
+};
+
 class CRope
 {
 public:

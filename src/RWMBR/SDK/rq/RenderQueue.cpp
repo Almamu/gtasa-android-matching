@@ -26,6 +26,7 @@ RenderQueue::RenderQueue()
       useMutex(true)
 {
     commandMutex = OS_MutexCreate("RenderCommand");
+    // 512 KB of commands on low-spec devices, else 1 MB
     queueStart = (char *)malloc(IsLowSpecDevice() ? 0x80000 : 0x100000);
     queueEnd = queueStart + (IsLowSpecDevice() ? 0x80000 : 0x100000);
     renderPointer = queueStart;

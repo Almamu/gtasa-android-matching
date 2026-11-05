@@ -975,7 +975,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         {
             pPed = CPools::GetPedPool().GetAt(iPedID);
             CTask *pTaskPrimary = pPed->GetPedIntelligence()->GetTaskManager()->FindTaskByType(
-                TASK_PRIMARY_PRIMARY, CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
+                TASK_PRIORITY_PRIMARY, CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
             if (pTaskPrimary && pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE)
             {
                 CTaskComplexUseMobilePhone *pTaskPhone = (CTaskComplexUseMobilePhone *)pTaskPrimary;
