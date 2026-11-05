@@ -148,6 +148,10 @@ struct CRoadsignAttrFlags
     uint16 nNumLines : 2;
     uint16 nNumLetters : 2;
     uint16 nPaletteID : 2;
+    // Unnamed, so not in the DWARF (its width is unconfirmed): it makes the bit-fields' storage an i16, and arm64's
+    // calls that take the struct by value then load it as one zero-extended halfword (CEntity::CreateEffects)
+    // rather than through a coercion temporary.
+    uint16 : 10;
 };
 
 struct CRoadsignAttr
