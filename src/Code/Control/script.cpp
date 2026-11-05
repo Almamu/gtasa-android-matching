@@ -662,7 +662,7 @@ void CMissionCleanup::Process()
                     CDecisionMakerTypesFileLoader::UnloadDecisionMaker(ActualIndex);
                 }
                 break;
-            case CLEANUP_PED_GROUP:
+            case CLEANUP_PEDGROUP:
                 ActualIndex = CTheScripts::GetActualScriptThingIndex(Curr->Id, 8);
                 if (ActualIndex >= 0)
                 {
@@ -678,7 +678,7 @@ void CMissionCleanup::Process()
                     CTheScripts::ScriptSequenceTaskArray[ActualIndex].bUsed = false;
                 }
                 break;
-            case CLEANUP_SCRIPTED_2D_EFFECT:
+            case CLEANUP_ATTRACTOR:
                 ActualIndex = CTheScripts::GetActualScriptThingIndex(Curr->Id, 6);
                 if (ActualIndex >= 0)
                 {
@@ -2347,7 +2347,7 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask, int32 CurrC
         }
         else
         {
-            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTask, false);
+            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
             CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
             if (pEvent)
             {
