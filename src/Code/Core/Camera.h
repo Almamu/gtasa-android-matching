@@ -395,6 +395,14 @@ class CCamera : public CPlaceable
     friend class CTimeCycle;
 
 public:
+    // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 455), TakeControl's CamSwitchStyle
+    enum
+    {
+        TRANS_NONE,
+        TRANS_INTERPOLATION,
+        TRANS_JUMP_CUT,
+    };
+
     bool m_bAboveGroundTrainNodesLoaded;
     bool m_bBelowGroundTrainNodesLoaded;
     bool m_bCamDirectlyBehind;
