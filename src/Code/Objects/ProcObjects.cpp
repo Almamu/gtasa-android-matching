@@ -105,7 +105,7 @@ EntityItem_c *ProcSurfaceInfo_c::AddObject(CVector pos, CVector normal, uint8 li
             return NULL;
         }
 
-        ((CObject *)pEntityItem->pData)->ObjectCreatedBy = HAND_OBJECT;
+        ((CObject *)pEntityItem->pData)->ObjectCreatedBy = GAME_OBJECT;
         ((CObject *)pEntityItem->pData)->SetMoveSpeed(0.0f, 0.0f, 0.0f);
         CPools::GetObjectPool().SetCanDealWithNoMemory(false);
 

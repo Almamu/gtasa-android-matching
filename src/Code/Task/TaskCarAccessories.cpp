@@ -12,6 +12,7 @@
 #include "../Animation/RpAnimBlend.h"
 #include "../Control/Route.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Control/carctrl.h"
 #include "../Control/cheat.h"
 #include "../Control/garages.h"
@@ -484,9 +485,9 @@ void CTaskSimpleCarAlign::FixHeading(CPed *pPed)
 
 void CTaskSimpleCarAlign::StartAnim(const CPed *pPed)
 {
-    CVector vecDoorPos = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
+    const CVector vecDoorPos = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
     float fHeight = vecDoorPos.z - pPed->GetPosition().z;
-    fHeight = CMaths::Max(fHeight, 0.0f);
+    fHeight = MAX(fHeight, 0.0f);
     int animID;
     if (m_iTargetDoor == CAR_DOOR_LF || m_iTargetDoor == CAR_DOOR_LR)
     {
@@ -502,7 +503,7 @@ void CTaskSimpleCarAlign::StartAnim(const CPed *pPed)
         else
             animID = ANIM_VEH_ALIGN_RHS;
     }
-    int animGroup = CVehicleAnimGroupData::GetAnimGroup(m_pTargetVehicle->pHandling->AnimGroup, animID);
+    const int animGroup = CVehicleAnimGroupData::GetAnimGroup(m_pTargetVehicle->pHandling->AnimGroup, animID);
     m_pAnim =
         CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, (AssocGroupId)animGroup, (AnimationId)animID, 4.0f);
     m_pAnim->SetFinishCallback(FinishAnimCarAlignCB, this);
@@ -1051,9 +1052,10 @@ void CTaskSimpleCarCloseDoorFromOutside::StartAnim(const CPed *pPed)
         {
             if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             {
-                if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                    ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
+                if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
+                    ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_BASHED)
                 {
+                    // the door now swings free (DT_DOOR_SWINGING_FREE or DT_DOOR_BASHED_AND_SWINGING_FREE)
                     uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
                     ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus);
                 }
@@ -1268,8 +1270,8 @@ bool CTaskSimpleCarShuffle::SetPedPosition(CPed *pPed)
 
 void CTaskSimpleCarShuffle::StartAnim(const CPed *pPed)
 {
-    int animId = ANIM_VEH_SHUFFLE_RHS;
-    int animGroupId = CVehicleAnimGroupData::GetAnimGroup(m_pTargetVehicle->pHandling->AnimGroup, animId);
+    const int animId = ANIM_VEH_SHUFFLE_RHS;
+    const int animGroupId = CVehicleAnimGroupData::GetAnimGroup(m_pTargetVehicle->pHandling->AnimGroup, animId);
     m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, (AssocGroupId)animGroupId, (AnimationId)animId,
                                            1000.0f);
     m_pAnim->SetFinishCallback(FinishAnimCarShuffleCB, this);
@@ -1536,6 +1538,7 @@ bool CTaskSimpleCarSetPedInAsPassenger::ProcessPed(CPed *pPed)
     pPed->SetMoveState(PEDMOVE_NONE);
     pPed->SetMoveAnim();
     pPed->SetUsesCollision(false);
+    // 0xffff: an armed alarm (a generated car's); getting in sets it off for 15 seconds
     if (m_pTargetVehicle->CarAlarmState == 0xffff)
         m_pTargetVehicle->CarAlarmState = 15000;
     pPed->SetPedState(PED_DRIVING);
@@ -1626,6 +1629,7 @@ bool CTaskSimpleCarSetPedInAsDriver::ProcessPed(CPed *pPed)
     pPed->SetMoveState(PEDMOVE_NONE);
     pPed->SetMoveAnim();
     pPed->SetUsesCollision(false);
+    // 0xffff: an armed alarm (a generated car's); getting in sets it off for 15 seconds
     if (m_pTargetVehicle->CarAlarmState == 0xffff)
         m_pTargetVehicle->CarAlarmState = 15000;
     m_pTargetVehicle->SetEngineOn(true);
@@ -1918,9 +1922,10 @@ bool CTaskSimpleCarJumpOut::ProcessPed(CPed *pPed)
         pPed->m_nPedFlags.bKnockedOffBike = true;
         if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         {
-            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 0 ||
-                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == 2)
+            if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
+                ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_BASHED)
             {
+                // the door now swings free (DT_DOOR_SWINGING_FREE or DT_DOOR_BASHED_AND_SWINGING_FREE)
                 uint32 nStatus = ((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) + 1;
                 ((CAutomobile *)m_pTargetVehicle)->Damage.SetDoorStatus(m_iTargetDoor, nStatus);
             }
@@ -2318,9 +2323,10 @@ void CTaskSimpleCarSlowDragPedOut::FinishAnimCarSlowDragPedOutCB(CAnimBlendAssoc
     }
     if (p->m_pTargetVehicle && p->m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     {
-        if (((CAutomobile *)p->m_pTargetVehicle)->Damage.GetDoorStatus(p->m_iTargetDoor) == 0 ||
-            ((CAutomobile *)p->m_pTargetVehicle)->Damage.GetDoorStatus(p->m_iTargetDoor) == 2)
+        if (((CAutomobile *)p->m_pTargetVehicle)->Damage.GetDoorStatus(p->m_iTargetDoor) == DT_DOOR_INTACT ||
+            ((CAutomobile *)p->m_pTargetVehicle)->Damage.GetDoorStatus(p->m_iTargetDoor) == DT_DOOR_BASHED)
         {
+            // the door now swings free (DT_DOOR_SWINGING_FREE or DT_DOOR_BASHED_AND_SWINGING_FREE)
             uint32 nStatus = ((CAutomobile *)p->m_pTargetVehicle)->Damage.GetDoorStatus(p->m_iTargetDoor) + 1;
             ((CAutomobile *)p->m_pTargetVehicle)->Damage.SetDoorStatus(p->m_iTargetDoor, nStatus);
         }
@@ -3001,9 +3007,10 @@ void CTaskSimpleCarFallOut::FinishAnimFallOutCB(CAnimBlendAssociation *pAnim, vo
     if (pVeh && pVeh->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     {
         const int iTargetDoor = p->m_iTargetDoor;
-        if (((CAutomobile *)pVeh)->Damage.GetDoorStatus(iTargetDoor) == 0 ||
-            ((CAutomobile *)pVeh)->Damage.GetDoorStatus(iTargetDoor) == 2)
+        if (((CAutomobile *)pVeh)->Damage.GetDoorStatus(iTargetDoor) == DT_DOOR_INTACT ||
+            ((CAutomobile *)pVeh)->Damage.GetDoorStatus(iTargetDoor) == DT_DOOR_BASHED)
         {
+            // the door now swings free (DT_DOOR_SWINGING_FREE or DT_DOOR_BASHED_AND_SWINGING_FREE)
             uint32 nStatus = ((CAutomobile *)pVeh)->Damage.GetDoorStatus(iTargetDoor) + 1;
             ((CAutomobile *)pVeh)->Damage.SetDoorStatus(iTargetDoor, nStatus);
         }
@@ -3296,26 +3303,26 @@ bool CTaskSimpleWaitUntilPedIsInCar::ProcessPed(CPed *pPed)
 bool SayJacked(CPed *pJackee, CVehicle *pVehicle, uint32 StartTimeDelay)
 {
     Int16 nSpeechVariant;
-    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 0)
-        nSpeechVariant = 0x76;
+    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_CAR)
+        nSpeechVariant = CONTEXT_GLOBAL_JACKED_CAR;
     else
-        nSpeechVariant = 0x77;
+        nSpeechVariant = CONTEXT_GLOBAL_JACKED_GENERIC;
     return pJackee->Say(nSpeechVariant, StartTimeDelay, 1.0f, false, false, false) != -1;
 }
 
 bool SayJacking(CPed *pJacker, CPed *pJackee, CVehicle *pVehicle, uint32 StartTimeDelay)
 {
     Int16 nSpeechVariant;
-    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 1)
-        nSpeechVariant = 0x79;
-    else if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 0)
+    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_BIKE)
+        nSpeechVariant = CONTEXT_GLOBAL_JACKING_BIKE;
+    else if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_CAR)
     {
         if (pJackee->m_PedSpeechAudioEntity.IsPedFemaleForAudio())
-            nSpeechVariant = 0x7a;
+            nSpeechVariant = CONTEXT_GLOBAL_JACKING_CAR_FEM;
         else
-            nSpeechVariant = 0x7b;
+            nSpeechVariant = CONTEXT_GLOBAL_JACKING_CAR_MALE;
     }
     else
-        nSpeechVariant = 0x7c;
+        nSpeechVariant = CONTEXT_GLOBAL_JACKING_GENERIC;
     return pJacker->Say(nSpeechVariant, StartTimeDelay, 1.0f, false, false, false) != -1;
 }
