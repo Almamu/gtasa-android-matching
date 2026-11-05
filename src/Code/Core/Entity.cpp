@@ -948,7 +948,9 @@ bool CEntity::GetIsBoundingBoxOnScreen()
     if (HasFullTransform())
     {
         CMatrix matInv;
-        Invert(*m_pMat, matInv);
+        // GetMatrix(): its inlined `if (!m_pMat)` body folds away (the DWARF lists no inlined call that left no code),
+        // but until then it uses &m_transform, which is where arm64 computes it (before the Invert call).
+        Invert(GetMatrix(), matInv);
         TransformVectors(entitySpaceNormals, NUM_REJECTION_PLANES, matInv, TheCamera.m_vecFrustumWorldNormals);
     }
     else

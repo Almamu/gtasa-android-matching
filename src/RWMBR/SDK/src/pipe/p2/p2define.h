@@ -34,6 +34,10 @@ struct tagTopSortData
 // _NodeClone's block parts are rounded the same way (each part one row of the line table: a function-like macro; the
 // name is ours)
 #define rxP2ALIGN(_size) (((_size) + rxSTALACMASK) & ~rxSTALACMASK)
+// _NodeClone's first size sum rounds its fixed part, the name and the cluster references as RwUInt32s: arm64's 32-bit
+// `add w8, w0, #8` and `lsl w9, w27, #4` under a 64-bit mask (0xfffffff8), against the 64-bit validity part (a
+// longer macro name in the original: its columns put the name 13 characters before the `(`). The name is ours.
+#define rxP2ALIGNSIZE(_size) ((((RwUInt32)(_size)) + rxSTALACMASK) & ~rxSTALACMASK)
 
 // functions (defined in p2define.cpp)
 void *StalacTiteAlloc(RwUInt32 size);

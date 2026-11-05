@@ -2452,9 +2452,14 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         ApplyTurnForce(vecRudderForce, vecTailOffset + vecCOM);
 
         vecRudderForce = GetMatrix().GetRight();
+        // two statements SimplifyCFG sinks into one: the products have no line rows in either DWARF (their merged
+        // locations are empty) and the ApplyTurnForce call is five lines after the test
         if (fRollControl == -9999.99f)
-            fRollControl = fYawControl;
-        vecRudderForce *= fRollControl * pFlyingHandling->fRollMult * fForwardSpd * m_fTurnMass * CTimer::GetTimeStep();
+            vecRudderForce *=
+                fYawControl * pFlyingHandling->fRollMult * fForwardSpd * m_fTurnMass * CTimer::GetTimeStep();
+        else
+            vecRudderForce *=
+                fRollControl * pFlyingHandling->fRollMult * fForwardSpd * m_fTurnMass * CTimer::GetTimeStep();
         ApplyTurnForce(vecRudderForce, GetMatrix().GetUp() + vecCOM);
 
         vecRudderForce = CrossProduct(GetMatrix().GetForward(), CVector(0.0f, 0.0f, 1.0f));
@@ -2551,8 +2556,9 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
                 CAutomobile *pThisCar = (CAutomobile *)this;
                 // macros: the DWARF has no inlined CMaths::Min/Max on this line
                 fSpeedThroRotor = MIN(MAX(fSpeedThroRotor, -AUTOGYRO_ROTORSPIN_MULTLIMIT), 0.0f);
+                // the arm64 line table's columns: the GOT load at 46, the product at 69 (no spaces)
                 pThisCar->m_aWheelAngularVelocity[1] -=
-                    CTimer::GetTimeStep() * (AUTOGYRO_ROTORSPIN_MULT * fSpeedThroRotor);
+                    AUTOGYRO_ROTORSPIN_MULT * fSpeedThroRotor * CTimer::GetTimeStep();
                 pThisCar->m_aWheelAngularVelocity[1] *= CMaths::Pow(AUTOGYRO_ROTORSPIN_DAMP, CTimer::GetTimeStep());
                 if (pThisCar->m_aWheelAngularVelocity[1] > 0.4f)
                     pThisCar->m_aWheelAngularVelocity[1] = 0.4f;
@@ -5431,25 +5437,37 @@ void CVehicle::ProcessWeapons()
     }
 }
 
+// Every model is its own case, in ascending order of angle (the planes, then the helicopters, by model): arm64 has
+// three separate `fmov s0, #15; ret` blocks (476/520, 487/576, 497/548), which only separate case blocks give (two
+// instructions are too short to tail-merge unless one block falls through into the other); grouped labels give one
+// block. About 2% of the 10! orders give the arm64 code (the first label's value must be 10, 20 or 25, which the switch
+// passes to the join directly); this is the only one of the regular orders tried that does besides the order of the
+// gun-position statics with 564 among the planes. Unconfirmed: the line table only has the switch (9164) and the
+// closing brace (9193), four lines more than this layout takes.
 float CVehicle::GetPlaneGunsAutoAimAngle()
 {
     switch (GetModelIndex())
     {
-    case 425:
-        return 25.0f;
     case 447:
         return 10.0f;
-    case 464:
-        return 30.0f;
-    case 564:
-        return 20.0f;
     case 476:
-    case 487:
-    case 497:
+        return 15.0f;
     case 520:
-    case 548:
+        return 15.0f;
     case 576:
         return 15.0f;
+    case 487:
+        return 15.0f;
+    case 497:
+        return 15.0f;
+    case 548:
+        return 15.0f;
+    case 564:
+        return 20.0f;
+    case 425:
+        return 25.0f;
+    case 464:
+        return 30.0f;
     default:
         return 0.0f;
     }

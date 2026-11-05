@@ -64,7 +64,9 @@ void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
 }
 
 // A ped model of the gang's ped group that is loaded, tried in a random order (CCarCtrl's sequence), or -1. With an
-// override set, the override's value isn't used: the group's first ped is returned
+// override set, the override's value isn't used: the group's first ped is returned. MI >= 0 is always true (it folds
+// once GetPedGroupPed is inlined) and only shows in the branch it leaves: the if's own, with the condition's line and
+// column (any test of MI that folds would do: the test itself is unconfirmed)
 uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
 {
     CGangInfo *pGang;
@@ -81,7 +83,7 @@ uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
             Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
             Int32 MI = CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray,
                                                    CPopulation::CurrentWorldZone);
-            if (CStreaming::HasModelLoaded(MI))
+            if (MI >= 0 && CStreaming::HasModelLoaded(MI))
                 return MI;
         }
         return -1;
