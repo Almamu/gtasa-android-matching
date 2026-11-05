@@ -525,7 +525,7 @@ void CMenuManager::DrawControllerSetupScreen()
     CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetScale(StretchY(1.7f));
     CFont::SetEdge(0);
-    CFont::SetColor(HudColour.GetRGBA(3));
+    CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
     CFont::SetOrientation(FO_RIGHT);
 
     if (m_ControlMethod == 0)
@@ -1287,6 +1287,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
     }
 }
 
+// PcSaveHelper's error codes come in groups, each with its own error screen
 void CMenuManager::SaveLoadFileError_SetUpErrorScreen()
 {
     switch (PcSaveHelper.GetErrorCode())
@@ -1553,6 +1554,8 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
     }
     else
     {
+        // helper messages 0 and 1 stay; the others fade out from DefaultsFadeCounter (300, set with the message), 2
+        // every 10 ms, and reset to 0 when it runs out
         if (CurrentHelperMessage == 0 || CurrentHelperMessage == 1)
             fade_value = 255;
         else
@@ -1776,72 +1779,72 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         DisplayWarningScreenForUserTrackScanning = true;
         break;
     case 38:
-        if (m_PrefsLanguage != 1)
+        if (m_PrefsLanguage != LANGUAGE_FRENCH)
         {
-            m_PrefsLanguage = 1;
+            m_PrefsLanguage = LANGUAGE_FRENCH;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 39:
-        if (m_PrefsLanguage != 2)
+        if (m_PrefsLanguage != LANGUAGE_GERMAN)
         {
-            m_PrefsLanguage = 2;
+            m_PrefsLanguage = LANGUAGE_GERMAN;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 40:
-        if (m_PrefsLanguage != 3)
+        if (m_PrefsLanguage != LANGUAGE_ITALIAN)
         {
-            m_PrefsLanguage = 3;
+            m_PrefsLanguage = LANGUAGE_ITALIAN;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 41:
-        if (m_PrefsLanguage != 4)
+        if (m_PrefsLanguage != LANGUAGE_SPANISH)
         {
-            m_PrefsLanguage = 4;
+            m_PrefsLanguage = LANGUAGE_SPANISH;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 37:
-        if (m_PrefsLanguage != 0)
+        if (m_PrefsLanguage != LANGUAGE_ENGLISH)
         {
-            m_PrefsLanguage = 0;
+            m_PrefsLanguage = LANGUAGE_ENGLISH;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 42:
-        if (m_PrefsLanguage != 5)
+        if (m_PrefsLanguage != LANGUAGE_RUSSIAN)
         {
-            m_PrefsLanguage = 5;
+            m_PrefsLanguage = LANGUAGE_RUSSIAN;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 43:
-        if (m_PrefsLanguage != 6)
+        if (m_PrefsLanguage != LANGUAGE_JAPANESE)
         {
-            m_PrefsLanguage = 6;
+            m_PrefsLanguage = LANGUAGE_JAPANESE;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
         }
         break;
     case 44:
-        if (m_PrefsLanguage != 7)
+        if (m_PrefsLanguage != LANGUAGE_KOREAN)
         {
-            m_PrefsLanguage = 7;
+            m_PrefsLanguage = LANGUAGE_KOREAN;
             bFrontEnd_ReloadObrTxtGxt = true;
             InitialiseChangedLanguageSettings(false);
             SaveSettings();
@@ -1964,6 +1967,8 @@ bool8 CMenuManager::CheckRedefineControlInput()
     return pControlEdit != NULL;
 }
 
+// List the mission packs (MPACK//MPACK<n>//MPACK.DAT in the user's documents, n up to 24): each file holds
+// '#'-separated fields, alternately a pack's id and its name. Then the pack list screen, or a "none found" one
 void CMenuManager::ProcessMissionPackNewGame()
 {
     uint8 c;
@@ -1990,6 +1995,7 @@ void CMenuManager::ProcessMissionPackNewGame()
             char tempname;
             uint8 count = 0;
 
+            // original bug: a uint8 counter, so a file over 255 bytes never ends the loop
             for (uint8 c = 0; c < ends; c++)
             {
                 CFileMgr::ReadBytes(fid, &tempname, 1);
@@ -2040,6 +2046,8 @@ void CMenuManager::ProcessMissionPackNewGame()
     }
 }
 
+// A mission pack needs its script and its text: without them, show NO_PAK until the player confirms and go back to
+// the main game
 bool8 CMenuManager::CheckMissionPackValidMenu()
 {
     u_native fid1, fid2;
