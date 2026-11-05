@@ -46,6 +46,10 @@ bool IsPlayingGame();
 // defined in ANDService.cpp
 void OS_ServiceRateApp(const char *appId);
 
+// The PC menus' input. The mouse picks the entry under the pointer (an entry that does something: not empty or a
+// subtitle), then the keyboard, the pad and the mouse give up, down, enter and back (the redefine screen has its own,
+// RedefineScreenUserInput), and left/right (repeating every 200 ms while held) move sliders and scroll the stats.
+// ProcessUserInput acts on them.
 void CMenuManager::UserInput()
 {
     if (DisplayWarningScreenForUserTrackScanning || DisplayWarningScreenForUnboundControls)
@@ -69,7 +73,7 @@ void CMenuManager::UserInput()
 
     for (Int8 OptionLoop = 0; OptionLoop < 12; OptionLoop++)
     {
-        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction >= 2)
+        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction >= MENUOPT_BACK)
         {
             Int32 text_size = CFont::GetStringWidth(
                 TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName), true, false);
@@ -322,6 +326,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
 
     uint8 max_list_items;
 
+    // the number of actions listed: in a car, on foot with a joypad, on foot with the mouse
     if (CurrentScreen == SCR_CONTROLLER_REDEFINE)
     {
         if (RedefiningControls)
@@ -349,6 +354,8 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
     else
         JustExitedRedefine = false;
 
+    // up and down move the selection once per press (key_pressed[2] and [3]), and again every 200 ms while held;
+    // the list wraps round
     static UInt32 LastPressed;
 
     if (GETTIMEINMILLISECONDS() - LastPressed > 200)
@@ -444,6 +451,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
             DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_GENERAL;
         else
         {
+            // leaving checks the other list too: switch to it and go through it without drawing (bOppositeScreen)
             RedefiningControls = !RedefiningControls;
 
             DrawControllerBound(69, true);
@@ -603,6 +611,7 @@ void CMenuManager::DrawControllerSetupScreen()
                 MouseInBounds = NO_SELECTION;
         }
 
+        // the selected row's colour is the same as the others'
         if (ypos != ListSelection)
             CFont::SetColor(CRGBA(74, 90, 107, 255));
         else
