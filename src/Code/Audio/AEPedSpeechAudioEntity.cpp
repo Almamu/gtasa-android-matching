@@ -2015,6 +2015,10 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // armv7, 120 arm64), the five bools as one chained assignment in every order (none), and the Windows clang.exe
     // for the natural order. The natural order's IR is the same on both targets but for offsets, so the difference
     // is in something that leaves no code (docs/journal/2026-11-04-2132-arm64-audio-w7.md).
+    // Ruled out (2026-11-05, wave 10, in the optimised IR of the natural order): no IR with the 5-byte memset gives
+    // armv7 (any order of M1/memset/P/F/I, alignment 1-8, i32 length, GEP placement, a DSE-trimmed dest); armv7 needs
+    // the 4-byte piece before the byte as separate IR writes, arm64 the byte first or the memset: no IR gives both
+    // (docs/journal/2026-11-05-0150-arm64-audio-w10.md).
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;

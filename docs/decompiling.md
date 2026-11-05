@@ -1811,6 +1811,11 @@ source-guessing passes, `FxEmitterBP_c::RenderHeatHaze` (#1206) after four and `
    and leave it out of the second, which then runs the whole `-O2` pipeline. Without `-emit-llvm-uselists` the round
    trip can differ (use-list order steers some passes). `GTASA_CLANG=linux` or `tools/cc-debug.sh --ir` are faster
    and give the same code but where the host's sorts decide it (`docs/toolchain.md#the-windows-host`).
+   On arm64 the IR already carries `contract` on each `fmul`/`fadd`/`fsub`, but a `-x ir` compile doesn't parse
+   language options, so the backend runs with `-ffp-contract=off`'s `FPOpFusion::Strict`, and the AArch64 machine
+   combiner, which fuses an `fmul` and an `fadd` into `fmadd` only under `Fast` (`isCombineInstrCandidateFP`), stays
+   off: a function where that combiner fused something doesn't round-trip (`AEVehicleAudioEntity.cpp`: 19 fused
+   instructions fewer, 15 of 112 functions changed). The release compiler has no flag for it; edit the source there.
 2. **A fast loop.** `tools/irfunc.py opt.ll MANGLED one.ll` keeps only that function's definition (the others become
    declarations); `one.ll` compiles in tens of milliseconds, so a script can try thousands of edits, several at a
    time. Check once that `one.o`'s function equals `rt.o`'s: it doesn't when the function tail-calls another
