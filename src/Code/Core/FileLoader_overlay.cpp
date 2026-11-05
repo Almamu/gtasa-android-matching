@@ -17,6 +17,7 @@
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../ModelInfo/WeaponModelInfo.h"
 #include "../Collision/TempColModels.h"
+#include "../Objects/Object.h"
 #include "../Objects/ObjectData.h"
 #include "../Renderer/Streaming.h"
 #include "../Vehicles/train.h"
@@ -2019,17 +2020,17 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
     ms_aObjectInfo[0].m_fCollisionDamageMultiplier = 1.0f;
     ms_aObjectInfo[0].m_nCollisionDamageEffect = 0;
     ms_aObjectInfo[0].m_nCollisionSpecial = 0;
-    ms_aObjectInfo[0].m_CamAvoidThis = 2;
+    ms_aObjectInfo[0].m_CamAvoidThis = CAMERA_ALLOW_COLLISION;
 
     ms_aObjectInfo[1] = ms_aObjectInfo[0];
-    ms_aObjectInfo[1].m_CamAvoidThis = 0;
+    ms_aObjectInfo[1].m_CamAvoidThis = CAMERA_DISALLOW_COLLISION;
 
     ms_aObjectInfo[2] = ms_aObjectInfo[0];
     ms_aObjectInfo[2].m_nCollisionSpecial = 4;
 
     ms_aObjectInfo[3] = ms_aObjectInfo[0];
     ms_aObjectInfo[3].m_nCollisionSpecial = 4;
-    ms_aObjectInfo[3].m_CamAvoidThis = 0;
+    ms_aObjectInfo[3].m_CamAvoidThis = CAMERA_DISALLOW_COLLISION;
 
     ms_aObjectInfo[4] = ms_aObjectInfo[0];
     ms_aObjectInfo[4].m_nCollisionSpecial = 5;
@@ -2100,14 +2101,14 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
                 {
                     // SetDynamicIndex(1) is inlined at 3558 and (0) at 3560 (and (3) at 3565, (2) at 3567): the test is
                     // for zero (`!` instead keeps the second pair from being if-converted)
-                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == 0)
+                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == CAMERA_DISALLOW_COLLISION)
                         pModelInfo->SetDynamicIndex(1);
                     else
                         pModelInfo->SetDynamicIndex(0);
                 }
                 else
                 {
-                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == 0)
+                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == CAMERA_DISALLOW_COLLISION)
                         pModelInfo->SetDynamicIndex(3);
                     else
                         pModelInfo->SetDynamicIndex(2);

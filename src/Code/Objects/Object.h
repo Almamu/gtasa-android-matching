@@ -48,6 +48,16 @@ enum
 // 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving
 // from it aren't packed (CHandObject::m_pTexture at 0x208).
 #pragma pack(push, 4)
+// CObjectInfo::m_CamAvoidThis (object.dat's camera column): whether the camera collides with the object, the DWARF's
+// anonymous enum (Object.h:70)
+enum
+{
+    CAMERA_DISALLOW_COLLISION,
+    CAMERA_ALLOW_COLLISION_PED_ONLY,
+    CAMERA_ALLOW_COLLISION,
+    CAMERA_ALLOW_COLLISION_VEHICLE_ONLY,
+};
+
 class CObject : public CPhysical
 {
 public:
