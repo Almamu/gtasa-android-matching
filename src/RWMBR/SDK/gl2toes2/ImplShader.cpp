@@ -71,7 +71,7 @@ void EmuShader::AssignShader(bool hasNormals)
     {
         if (RQHasCap(RQC_AlphaTest))
         {
-            EMU_QUEUE2(rqSetAlphaTest, unsigned int, 0, float, 0.0f)
+            EMU_QUEUE2(rqSetAlphaTest, unsigned int, RDF_Never, float, 0.0f)
         }
         return;
     }
@@ -79,7 +79,7 @@ void EmuShader::AssignShader(bool hasNormals)
     if (!ShaderClosetInitialized)
         InitializeShaderCloset();
 
-    if ((curEmulatorStateFlags & 0x10000000) || !hasNormals)
+    if ((curEmulatorStateFlags & EMUFLAG_LIGHTSCHANGED) || !hasNormals)
         ReevaluateLightingFlags(hasNormals);
 
     unsigned int origRenderFlags = curShaderStateFlags;
@@ -89,21 +89,21 @@ void EmuShader::AssignShader(bool hasNormals)
 
     if (RQHasCap(RQC_AlphaTest))
     {
-        if (newRenderFlags & 1)
+        if (newRenderFlags & SHADERFLAG_ALPHATEST)
         {
-            newRenderFlags &= ~1;
-            float val = (newRenderFlags & 4) ? GetAlphaModulate() : 1.0f;
-            if (newRenderFlags & 0x800)
+            newRenderFlags &= ~SHADERFLAG_ALPHATEST;
+            float val = (newRenderFlags & SHADERFLAG_ALPHAMODULATE) ? GetAlphaModulate() : 1.0f;
+            if (newRenderFlags & SHADERFLAG_ENHANCEDDETAIL)
                 val *= 0.8f;
-            else if (newRenderFlags & 0x200)
+            else if (newRenderFlags & SHADERFLAG_CAMERANORMALS)
                 val *= 0.5f;
             else
                 val *= 0.2f;
-            EMU_QUEUE2(rqSetAlphaTest, unsigned int, 4, float, val)
+            EMU_QUEUE2(rqSetAlphaTest, unsigned int, RDF_Greater, float, val)
         }
         else
         {
-            EMU_QUEUE2(rqSetAlphaTest, unsigned int, 0, float, 0.0f)
+            EMU_QUEUE2(rqSetAlphaTest, unsigned int, RDF_Never, float, 0.0f)
         }
     }
 
@@ -144,47 +144,49 @@ void EmuShader::RecompileShaders()
 
 void EmuShader::EvaluateRenderFlags()
 {
-    if ((curShaderStateFlags & 0x201) == 0x200)
-        curShaderStateFlags &= ~0x200;
+    if ((curShaderStateFlags & (SHADERFLAG_ALPHATEST | SHADERFLAG_CAMERANORMALS)) == SHADERFLAG_CAMERANORMALS)
+        curShaderStateFlags &= ~SHADERFLAG_CAMERANORMALS;
 
     if (!rwIsDepthWriteOn() || (emu_IsAltRenderTarget() && !emu_IsAltDrawing()))
     {
-        if ((curShaderStateFlags & 0x201) == 1)
-            curShaderStateFlags &= ~1;
+        if ((curShaderStateFlags & (SHADERFLAG_ALPHATEST | SHADERFLAG_CAMERANORMALS)) == SHADERFLAG_ALPHATEST)
+            curShaderStateFlags &= ~SHADERFLAG_ALPHATEST;
     }
 
-    if ((curShaderStateFlags & 0x3000) == 0x1000)
-        curShaderStateFlags &= ~0x1000;
+    if ((curShaderStateFlags & (SHADERFLAG_BACKLIGHT | SHADERFLAG_DIRLIGHT1)) == SHADERFLAG_BACKLIGHT)
+        curShaderStateFlags &= ~SHADERFLAG_BACKLIGHT;
 
-    if (!(curShaderStateFlags & 0x20))
-        curShaderStateFlags &= ~0x30800;
-    if (curShaderStateFlags & 0x1000040)
-        curShaderStateFlags &= ~0x10000;
+    if (!(curShaderStateFlags & SHADERFLAG_TEXTURE))
+        curShaderStateFlags &= ~(SHADERFLAG_ENHANCEDDETAIL | SHADERFLAG_DETAILTEXTURE | SHADERFLAG_TEXCOORDFIXED);
+    if (curShaderStateFlags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
+        curShaderStateFlags &= ~SHADERFLAG_DETAILTEXTURE;
 
-    if ((curShaderStateFlags & 4) && !emu_InternalGetBlend())
+    if ((curShaderStateFlags & SHADERFLAG_ALPHAMODULATE) && !emu_InternalGetBlend())
         emu_InternalEnableBlend();
 
-    if (!emu_InternalGetBlend() || !(curEmulatorStateFlags & 0x800000))
-        curShaderStateFlags &= ~4;
+    if (!emu_InternalGetBlend() || !(curEmulatorStateFlags & EMUFLAG_VERTEXCOLORS))
+        curShaderStateFlags &= ~SHADERFLAG_ALPHAMODULATE;
 
-    if ((curEmulatorStateFlags & 0x8000000) && (curShaderStateFlags & 2))
+    if ((curEmulatorStateFlags & EMUFLAG_COLORMATERIAL) && (curShaderStateFlags & SHADERFLAG_LIGHTING))
     {
-        curShaderStateFlags |= 8;
-        curShaderStateFlags &= ~0x10;
+        curShaderStateFlags |= SHADERFLAG_COLORMATERIAL;
+        curShaderStateFlags &= ~SHADERFLAG_VERTEXCOLOR;
     }
     else
     {
-        curShaderStateFlags |= 0x10;
-        curShaderStateFlags &= ~8;
+        curShaderStateFlags |= SHADERFLAG_VERTEXCOLOR;
+        curShaderStateFlags &= ~SHADERFLAG_COLORMATERIAL;
     }
 
-    if (curShaderStateFlags & 0x800000)
-        curShaderStateFlags &= ~0x1011a44;
+    if (curShaderStateFlags & SHADERFLAG_RENDERSPHERE)
+        curShaderStateFlags &=
+            ~(SHADERFLAG_ALPHAMODULATE | SHADERFLAG_ENVMAP | SHADERFLAG_CAMERANORMALS | SHADERFLAG_ENHANCEDDETAIL |
+              SHADERFLAG_BACKLIGHT | SHADERFLAG_DETAILTEXTURE | SHADERFLAG_REFLECTION);
 }
 
 void EmuShader::ReevaluateLightingFlags(bool hasNormals)
 {
-    if ((curShaderStateFlags & 2) && hasNormals)
+    if ((curShaderStateFlags & SHADERFLAG_LIGHTING) && hasNormals)
     {
         int numByType[3] = {0, 0, 0};
         for (unsigned int i = 0; i < 8; i++)
@@ -199,33 +201,33 @@ void EmuShader::ReevaluateLightingFlags(bool hasNormals)
 
         if (numByType[ELT_DIRECTIONAL] > 0)
         {
-            curShaderStateFlags |= 0x2000;
+            curShaderStateFlags |= SHADERFLAG_DIRLIGHT1;
             GetLightByType(ELT_DIRECTIONAL, 0)->SetDirty(true);
         }
         else
-            curShaderStateFlags &= ~0x2000;
+            curShaderStateFlags &= ~SHADERFLAG_DIRLIGHT1;
 
         if (numByType[ELT_DIRECTIONAL] > 1)
         {
-            curShaderStateFlags |= 0x4000;
+            curShaderStateFlags |= SHADERFLAG_DIRLIGHT2;
             GetLightByType(ELT_DIRECTIONAL, 1)->SetDirty(true);
         }
         else
-            curShaderStateFlags &= ~0x4000;
+            curShaderStateFlags &= ~SHADERFLAG_DIRLIGHT2;
 
         if (numByType[ELT_DIRECTIONAL] > 2 && GetMobileEffectSetting() > 0)
         {
-            curShaderStateFlags |= 0x8000;
+            curShaderStateFlags |= SHADERFLAG_DIRLIGHT3;
             GetLightByType(ELT_DIRECTIONAL, 2)->SetDirty(true);
         }
         else
-            curShaderStateFlags &= ~0x8000;
+            curShaderStateFlags &= ~SHADERFLAG_DIRLIGHT3;
     }
     else
-        curShaderStateFlags &= ~0xe000;
+        curShaderStateFlags &= ~SHADERFLAG_DIRLIGHTS;
 
     if (hasNormals)
-        curEmulatorStateFlags &= ~0x10000000;
+        curEmulatorStateFlags &= ~EMUFLAG_LIGHTSCHANGED;
 }
 
 EmuShader::EmuShader(unsigned int flags)
@@ -295,24 +297,24 @@ void EmuShader::Select(bool isNewSelection)
         shader->SetMatrixConstant(SCM_NormalMatrix, mat->arr);
     }
 
-    if (programFlags & 0x1000040)
+    if (programFlags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
     {
         float val = emu_GetEnvMapCoefficient();
-        if (!(programFlags & 0x20))
+        if (!(programFlags & SHADERFLAG_TEXTURE))
             val *= 0.5f;
         shader->SetVectorConstant(SCV_EnvMapCoefficient, &val, 1);
     }
 
-    if (programFlags & 4)
+    if (programFlags & SHADERFLAG_ALPHAMODULATE)
     {
         float val = GetAlphaModulate();
         shader->SetVectorConstant(SCV_AlphaModulate, &val, 1);
     }
 
-    if (programFlags & 0x10000)
+    if (programFlags & SHADERFLAG_DETAILTEXTURE)
         shader->SetVectorConstant(SCV_DetailTilingFactor, &detailTilingFactor, 1);
 
-    if (programFlags & 0x400)
+    if (programFlags & SHADERFLAG_FOG)
     {
         if (isNewSelection || emu_DistanceFogIsDirty())
         {
@@ -328,7 +330,8 @@ void EmuShader::Select(bool isNewSelection)
     if (programFlags & SHADERFLAG_COLOR2)
         shader->SetVectorConstant(SCV_ColorInterp, &colorInterp, 1);
 
-    if (programFlags & 0x18807c0)
+    if (programFlags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_CAMERANORMALS | SHADERFLAG_FOG |
+                        SHADERFLAG_WATER | SHADERFLAG_RENDERSPHERE | SHADERFLAG_REFLECTION))
     {
         if (emu_CameraPositionIsDirty() || isNewSelection)
         {
@@ -337,7 +340,7 @@ void EmuShader::Select(bool isNewSelection)
         }
     }
 
-    if (programFlags & 0x180)
+    if (programFlags & SHADERFLAG_SKIN)
     {
         if (isNewSelection || emu_InternalSkinMatricesDirty())
         {
@@ -346,7 +349,7 @@ void EmuShader::Select(bool isNewSelection)
         }
     }
 
-    if (programFlags & 2)
+    if (programFlags & SHADERFLAG_LIGHTING)
     {
         static const RQVector zero(0.0f, 0.0f, 0.0f, 1.0f);
         static const RQVector one(0.0f, 0.0f, 1.0f, 1.0f);
@@ -357,7 +360,7 @@ void EmuShader::Select(bool isNewSelection)
             GetAmbientLightDirty() = false;
         }
 
-        if (programFlags & 0x2000)
+        if (programFlags & SHADERFLAG_DIRLIGHT1)
         {
             EmuLight *light = GetLightByType(ELT_DIRECTIONAL, 0);
             if (isNewSelection || (light && light->IsDirty()))
@@ -379,7 +382,7 @@ void EmuShader::Select(bool isNewSelection)
             }
         }
 
-        if (programFlags & 0x4000)
+        if (programFlags & SHADERFLAG_DIRLIGHT2)
         {
             EmuLight *light = GetLightByType(ELT_DIRECTIONAL, 1);
             if (isNewSelection || (light && light->IsDirty()))
@@ -398,7 +401,7 @@ void EmuShader::Select(bool isNewSelection)
             }
         }
 
-        if (programFlags & 0x8000)
+        if (programFlags & SHADERFLAG_DIRLIGHT3)
         {
             EmuLight *light = GetLightByType(ELT_DIRECTIONAL, 2);
             if (isNewSelection || (light && light->IsDirty()))
@@ -419,23 +422,23 @@ void EmuShader::Select(bool isNewSelection)
 
         if (isNewSelection || GetMaterialDirty())
         {
-            if (!(programFlags & 8))
+            if (!(programFlags & SHADERFLAG_COLORMATERIAL))
                 shader->SetVectorConstant(SCV_MaterialEmissive, GetMaterialParameter(GL_EMISSION).arr, 4);
             shader->SetVectorConstant(SCV_MaterialAmbient, GetMaterialParameter(GL_AMBIENT).arr, 4);
-            if (programFlags & 0xe000)
+            if (programFlags & SHADERFLAG_DIRLIGHTS)
                 shader->SetVectorConstant(SCV_MaterialDiffuse, GetMaterialParameter(GL_DIFFUSE).arr, 4);
             SetMaterialDirty(false);
         }
     }
 
-    if (isNewSelection && (programFlags & 0x200))
+    if (isNewSelection && (programFlags & SHADERFLAG_CAMERANORMALS))
     {
-        float ambient[4] = {1.0f, 1.0f, 1.0f, (programFlags & 4) ? GetAlphaModulate() : 1.0f};
+        float ambient[4] = {1.0f, 1.0f, 1.0f, (programFlags & SHADERFLAG_ALPHAMODULATE) ? GetAlphaModulate() : 1.0f};
         shader->SetVectorConstant(SCV_AmbientLightColor, (const float *)&DirectionalLightColourFromDay, 3);
         shader->SetVectorConstant(SCV_MaterialAmbient, ambient, 4);
     }
 
-    if ((isNewSelection || GetGlobalColorDirty()) && !(curEmulatorStateFlags & 0x800000))
+    if ((isNewSelection || GetGlobalColorDirty()) && !(curEmulatorStateFlags & EMUFLAG_VERTEXCOLORS))
     {
         shader->SetColorAttribute(GetGlobalColor().arr);
         GetGlobalColorDirty() = false;
@@ -508,10 +511,10 @@ void emu_ShaderListCompile(GLuint *buffer, GLuint count)
                     break;
                 case 1:
                     emu_InternalEnableBlend();
-                    EMU_QUEUE2(rqBlendFunc, int, 4, int, 5)
+                    EMU_QUEUE2(rqBlendFunc, int, RBF_SrcAlpha, int, RBF_InvSrcAlpha)
                     break;
                 case 2:
-                    EMU_QUEUE2(rqBlendFunc, int, 1, int, 1)
+                    EMU_QUEUE2(rqBlendFunc, int, RBF_One, int, RBF_One)
                     break;
                 }
                 emu_glBegin(GL_TRIANGLE_STRIP);
@@ -529,7 +532,7 @@ void emu_ShaderListCompile(GLuint *buffer, GLuint count)
     if (wasBlendEnabled)
     {
         emu_InternalEnableBlend();
-        EMU_QUEUE2(rqBlendFunc, int, 4, int, 5)
+        EMU_QUEUE2(rqBlendFunc, int, RBF_SrcAlpha, int, RBF_InvSrcAlpha)
     }
     else
         emu_InternalDisableBlend();

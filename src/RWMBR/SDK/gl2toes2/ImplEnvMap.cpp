@@ -13,7 +13,7 @@ GLfloat emu_GetEnvMapCoefficient()
 void emu_SetEnvMap(void *texture, float coefficient, int mode)
 {
     if (mode == 0)
-        curShaderStateFlags |= 0x40;
+        curShaderStateFlags |= SHADERFLAG_ENVMAP;
     else if (mode == 1)
     {
         if (coefficient != 0.0f)
@@ -22,7 +22,7 @@ void emu_SetEnvMap(void *texture, float coefficient, int mode)
             coefficient = coefficient > 0.01f ? coefficient : 0.01f;
             coefficient = coefficient * 1.4f;
         }
-        curShaderStateFlags |= 0x1000000;
+        curShaderStateFlags |= SHADERFLAG_REFLECTION;
     }
     RQTexture *tex = (RQTexture *)texture;
     tex->Select(1);
@@ -32,15 +32,15 @@ void emu_SetEnvMap(void *texture, float coefficient, int mode)
 
 void emu_ResetEnvMap()
 {
-    curShaderStateFlags &= ~0x1000040;
+    curShaderStateFlags &= ~(SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION);
 }
 
 void emu_SetRenderingSphere(float *direction, GLboolean with)
 {
     if (with)
-        curShaderStateFlags |= 0x800000;
+        curShaderStateFlags |= SHADERFLAG_RENDERSPHERE;
     else
-        curShaderStateFlags &= ~0x800000;
+        curShaderStateFlags &= ~SHADERFLAG_RENDERSPHERE;
 }
 
 float emu_cameraPosition[3];
@@ -49,9 +49,9 @@ GLboolean emu_cameraPositionDirty = GL_TRUE;
 void emu_SetCameraBasedNormals(GLboolean enabled)
 {
     if (enabled)
-        curShaderStateFlags |= 0x200;
+        curShaderStateFlags |= SHADERFLAG_CAMERANORMALS;
     else
-        curShaderStateFlags &= ~0x200;
+        curShaderStateFlags &= ~SHADERFLAG_CAMERANORMALS;
 }
 
 void emu_SetCameraPosition(GLfloat *cameraPosition)
@@ -104,9 +104,9 @@ void emu_DistanceFogSetup(GLfloat minDistance, GLfloat maxDistance, GLfloat red,
 void emu_DistanceFogSetEnabled(GLboolean enabled)
 {
     if (enabled)
-        curShaderStateFlags |= 0x400;
+        curShaderStateFlags |= SHADERFLAG_FOG;
     else
-        curShaderStateFlags &= ~0x400;
+        curShaderStateFlags &= ~SHADERFLAG_FOG;
 }
 
 GLfloat *emu_DistanceFogGetColor()
@@ -132,7 +132,7 @@ void emu_DistanceFogSetDirty(GLboolean dirty)
 void emu_GammaSet(GLboolean enabled)
 {
     if (enabled)
-        curShaderStateFlags |= 0x4000000;
+        curShaderStateFlags |= SHADERFLAG_GAMMA;
     else
-        curShaderStateFlags &= ~0x4000000;
+        curShaderStateFlags &= ~SHADERFLAG_GAMMA;
 }

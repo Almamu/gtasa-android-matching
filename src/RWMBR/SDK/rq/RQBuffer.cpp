@@ -203,9 +203,11 @@ void RQVertexState::Apply(RQVertexState *state)
         }
         renderQueue->ApplyQueued();
         curState = state;
+        // a vertex state sets its own buffers and attributes: forget the cached ones, so the next Set and
+        // RQSetDescription queue theirs again (no description or buffer matches these)
         if (state)
         {
-            cachedDescription.attributes[0].count = 0xffff;
+            cachedDescription.attributes[VAT_Position].count = 0xffff;
             RQVertexBuffer::curBuffer = (RQVertexBuffer *)0xFFFFFFFF;  // 32 bits wide: arm64 stores 0x00000000ffffffff
             RQIndexBuffer::curBuffer = (RQIndexBuffer *)0xFFFFFFFF;
         }
