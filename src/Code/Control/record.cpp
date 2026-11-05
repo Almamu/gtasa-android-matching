@@ -182,9 +182,12 @@ bool CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle *pCar)
     return false;
 }
 
+// original bug: finds the car's playback but never reads bPlaybackPaused, so it always returns false
 bool CVehicleRecording::IsPlaybackPausedForCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < 16; C++)
+    Int32 C;
+
+    for (C = 0; C < 16; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -216,7 +219,7 @@ void CVehicleRecording::PausePlaybackRecordedCar(CVehicle *pCar)
             break;
     }
 
-    bPlaybackPaused[C] = true;
+    bPlaybackPaused[C] = true;  // original bug: writes past the arrays (C is 16) when the car has no playback
 }
 
 void CVehicleRecording::UnpausePlaybackRecordedCar(CVehicle *pCar)
@@ -358,6 +361,7 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
     }
 }
 
+// the recording keeps the right and forward vectors as bytes scaled by 127, the up vector is their cross product
 void CVehicleRecording::RestoreInfoForMatrix(CMatrix &mat, CVehicleStateEachFrame *pCarState)
 {
     CVector ThirdVec;
@@ -564,7 +568,8 @@ void CVehicleRecording::RequestRecordingFile(Int32 FileNameNo)
 
 bool CVehicleRecording::HasRecordingFileBeenLoaded(Int32 FileNameNo)
 {
-    return StreamingArray[FindIndexWithFileNameNumber(FileNameNo)].pRecordingData != NULL;
+    Int32 Index = FindIndexWithFileNameNumber(FileNameNo);
+    return StreamingArray[Index].pRecordingData != NULL;
 }
 
 void CVehicleRecording::RemoveRecordingFile(Int32 FileNameNo)
