@@ -39,19 +39,6 @@ class CVector2D;
 
 class CObject;
 
-// the seek position calculators' types, which Serialize writes (the DWARF's anonymous enum, TaskSeekEntity.h:18)
-enum
-{
-    eCEntitySeekPosCalculator,
-    eCEntitySeekPosCalculatorStandard,
-    eCEntitySeekPosCalculatorRadiusAngleOffset,
-    eCEntitySeekPosCalculatorXYOffset,
-    eCEntitySeekPosCalculatorEntitySurface,
-    eCEntitySeekPosCalculatorVehicleId,
-    eCEntitySeekPosCalculatorDriving,
-    eCEntitySeekPosCalculatorFixedPos,
-};
-
 class CVehicle;
 class CTaskSimpleStandStill;
 class CTaskSimpleTired;
