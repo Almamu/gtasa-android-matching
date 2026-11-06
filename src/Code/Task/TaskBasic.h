@@ -192,6 +192,16 @@ public:
 
 class CTaskSimpleDuckToggle : public CTaskSimple
 {
+public:
+    // m_nToggleType (the DWARF's anonymous enum, TaskBasic.h:279): AUTO toggles, stopping a duck the ped is doing
+    // and starting one otherwise
+    enum
+    {
+        TOGGLE_DUCK_AUTO = -1,
+        TOGGLE_DUCK_OFF,
+        TOGGLE_DUCK_ON,
+    };
+private:
     int m_nToggleType;
 public:
     CTaskSimpleDuckToggle(int);
@@ -416,17 +426,18 @@ public:
         }
         if (GetTaskType() == CTaskTypes::TASK_SIMPLE_DIE_IN_CAR)
         {
+            // the DWARF's names, the other way round: animid holds the group, animgroup the animation
             {
-                AssocGroupId value = m_animGroup;
+                AssocGroupId animid = m_animGroup;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&animid, 4);
             }
             {
-                AnimationId value = m_animID;
+                AnimationId animgroup = m_animID;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&animgroup, 4);
             }
         }
         else
@@ -573,16 +584,16 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_animID, 4);
             {
-                float value = m_fBlendDelta;
+                float tmp = m_fBlendDelta;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
             }
             {
-                float value = m_fAnimSpeed;
+                float tmp = m_fAnimSpeed;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -652,12 +663,10 @@ public:
             if (UseDataFence)
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_iTimeOfDeath, 4);
-            {
-                bool value = m_bHasDrowned;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 1);
-            }
+            uint8 temp = m_bHasDrowned;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&temp, 1);
         }
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_DEAD, GetTaskType());
@@ -1432,8 +1441,21 @@ public:
 
 class CTaskComplexSequence : public CTaskComplex
 {
+public:
+    // the DWARF's anonymous enums (TaskBasic.h:2073, 2078)
+    enum
+    {
+        MAX_SEQUENCE_SIZE = 8,
+    };
+    // m_iRepeatMode: play the tasks once, loop forever, or (any other value) play them that many times
+    enum
+    {
+        REPEAT_NOT,
+        REPEAT_FOREVER,
+    };
+private:
     int m_iProgress;
-    CTask *m_tasks[8];
+    CTask *m_tasks[MAX_SEQUENCE_SIZE];
     int m_iRepeatMode;
     int m_iRepeatProgress;
     bool m_bCanBeEmptied;
@@ -1447,18 +1469,18 @@ public:
     void SetRepeatMode(const int iRepeatMode) { m_iRepeatMode = iRepeatMode; }
     virtual CTask *Clone() const
     {
-        CTaskComplexSequence *pClone = new CTaskComplexSequence();
+        CTaskComplexSequence *p = new CTaskComplexSequence();
         int i;
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < MAX_SEQUENCE_SIZE; i++)
         {
             if (m_tasks[i])
-                pClone->m_tasks[i] = m_tasks[i]->Clone();
+                p->m_tasks[i] = m_tasks[i]->Clone();
             else
-                pClone->m_tasks[i] = NULL;
+                p->m_tasks[i] = NULL;
         }
-        pClone->m_iRepeatMode = m_iRepeatMode;
-        pClone->m_iProgress = m_iProgress;
-        return pClone;
+        p->m_iRepeatMode = m_iRepeatMode;
+        p->m_iProgress = m_iProgress;
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
@@ -1475,7 +1497,7 @@ public:
     bool Contains(const int iTaskType)
     {
         int i;
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < MAX_SEQUENCE_SIZE; i++)
         {
             if (m_tasks[i] && m_tasks[i]->GetTaskType() == iTaskType)
                 return true;
@@ -1559,10 +1581,10 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
         {
             {
-                int ref = GettPoolPedRef(m_pPed);
+                int slot = GettPoolPedRef(m_pPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -1909,10 +1931,10 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_SIMPLE_TRIGGER_LOOK_AT)
         {
             {
-                int ref = m_pEntity && m_pEntity->GetType() == ENTITY_TYPE_PED ? GettPoolPedRef((CPed *)m_pEntity) : -1;
+                int slot = m_pEntity && m_pEntity->GetIsTypePed() ? GettPoolPedRef((CPed *)m_pEntity) : -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -1927,10 +1949,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_useTorso, 1);
             {
-                float value = m_speed;
+                float tmp = m_speed;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&value, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -2308,10 +2330,10 @@ public:
     virtual ~CTaskComplexUseSequence();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexUseSequence *pClone = new CTaskComplexUseSequence(m_id);
-        pClone->m_iProgress1 = m_iProgress1;
-        pClone->m_iProgress2 = m_iProgress2;
-        return pClone;
+        CTaskComplexUseSequence *p = new CTaskComplexUseSequence(m_id);
+        p->m_iProgress1 = m_iProgress1;
+        p->m_iProgress2 = m_iProgress2;
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_USE_SEQUENCE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -2396,17 +2418,17 @@ public:
         {
             if (m_pTargetPed)
             {
-                int ref = GettPoolPedRef(m_pTargetPed);
+                int slot = GettPoolPedRef(m_pTargetPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int ref = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
         }
         else
@@ -2458,17 +2480,17 @@ public:
         {
             if (m_pTargetPed)
             {
-                int ref = GettPoolPedRef(m_pTargetPed);
+                int slot = GettPoolPedRef(m_pTargetPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int ref = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
         }
         else
@@ -2505,7 +2527,14 @@ public:
 
 class CScriptedBrainTaskStore
 {
-    static CScriptedBrainTaskStoreEntry ms_entries[48];
+public:
+    // the DWARF's anonymous enum (TaskBasic.h:3388)
+    enum
+    {
+        MAX_SCRIPTED_BRAIN_STORE_SIZE = 48,
+    };
+private:
+    static CScriptedBrainTaskStoreEntry ms_entries[MAX_SCRIPTED_BRAIN_STORE_SIZE];
 public:
     static void Clear(CTask *pTask);
     static void Clear(CPed *pPed);
