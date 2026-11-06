@@ -231,16 +231,16 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_FALL_AND_STAY_DOWN)
         {
             {
-                int animID = m_animID;
+                AnimationId animid = m_animID;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&animID, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&animid, 4);
             }
             {
-                int animGroup = m_animGroup;
+                AssocGroupId animgroup = m_animGroup;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&animGroup, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&animgroup, 4);
             }
         }
         else
@@ -360,22 +360,22 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
         {
             {
-                bool b = m_bIsJumping;
+                uint8 bjump = m_bIsJumping;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&bjump, 1);
             }
             {
-                bool b = m_bIsFallingToDeath;
+                uint8 bfall = m_bIsFallingToDeath;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&bfall, 1);
             }
             {
-                bool b = m_bTumbleWhilstFalling;
+                uint8 btumble = m_bTumbleWhilstFalling;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&btumble, 1);
             }
         }
         else
@@ -425,9 +425,9 @@ public:
     virtual ~CTaskSimpleJump();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskSimpleJump *pClone = new CTaskSimpleJump(m_bForceEdgeSearch);
-        pClone->SetUsePlayerLaunchForce(m_bUsePlayerLaunchForce);
-        return pClone;
+        CTaskSimpleJump *p = new CTaskSimpleJump(m_bForceEdgeSearch);
+        p->m_bUsePlayerLaunchForce = m_bUsePlayerLaunchForce;
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_JUMP; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -564,16 +564,16 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_NudgeVec, sizeof(CVector));
             {
-                bool b = m_bFallingOverRailing;
+                uint8 bfall = m_bFallingOverRailing;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&bfall, 1);
             }
             {
-                bool b = m_bTumbleWhilstFalling;
+                uint8 btumb = m_bTumbleWhilstFalling;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&btumb, 1);
             }
         }
         else
@@ -683,45 +683,45 @@ public:
             if (m_pTargetEnt)
             {
                 {
-                    int entityType = m_pTargetEnt->GetType();
+                    int entType = m_pTargetEnt->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pTargetEnt->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pTargetEnt);
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pTargetEnt);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pTargetEnt);
+                    int slot = GettPoolObjRef((CObject *)m_pTargetEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
         }
         else
@@ -806,9 +806,9 @@ public:
     virtual ~CTaskComplexJump();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexJump *pClone = new CTaskComplexJump(m_nForceClimb);
-        pClone->SetUsePlayerLaunchForce(m_bUsePlayerLaunchForce);
-        return pClone;
+        CTaskComplexJump *p = new CTaskComplexJump(m_nForceClimb);
+        p->m_bUsePlayerLaunchForce = m_bUsePlayerLaunchForce;
+        return p;
     }  // vtable 2
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_JUMP; }  // vtable 5
@@ -960,45 +960,45 @@ public:
             if (m_pClimbEnt)
             {
                 {
-                    int entityType = m_pClimbEnt->GetType();
+                    int entType = m_pClimbEnt->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pClimbEnt->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pClimbEnt);
+                    int slot = GettPoolPedRef((CPed *)m_pClimbEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pClimbEnt);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pClimbEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pClimbEnt);
+                    int slot = GettPoolObjRef((CObject *)m_pClimbEnt);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
             if (UseDataFence)
                 AddDataFence();
