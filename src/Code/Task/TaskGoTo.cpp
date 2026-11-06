@@ -2161,7 +2161,7 @@ float CTaskComplexWanderGang::GetDistanceSqToNode(CPed *pPed)
         vecLast = ThePaths.pNodes[m_LastNode.GetRegion()][m_LastNode.GetIndex()].GetCoors();
         distSqLast = (vecLast - pPed->GetPosition()).MagnitudeSqr();
     }
-    return CMaths::Min(distSqLast, distSqNext);
+    return MIN(distSqLast, distSqNext);
 }
 
 const float CTaskComplexAvoidOtherPedWhileWandering::ms_fPedAvoidRadius = 1.05f;
@@ -2292,7 +2292,8 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(CColSphere &sphere, 
             vDiff.FromSubtract(accountedPeds[i]->GetPosition(), vCentre);
             vDiff.z = 0.0f;
             const float f2 = vDiff.MagnitudeSqr();
-            fMaxRadius2 = CMaths::Max(f2, fMaxRadius2);
+            if (f2 > fMaxRadius2)
+                fMaxRadius2 = f2;
         }
     }
     float fMaxRadius = CMaths::Sqrt(fMaxRadius2);
@@ -2326,14 +2327,17 @@ bool CTaskComplexAvoidOtherPedWhileWandering::ComputeDetourTarget(const CPed &pe
     vStart.z = ped.GetPosition().z;
     vTarget.z = ped.GetPosition().z;
     sphere.m_vecCentre.z = ped.GetPosition().z;
-    return CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, vStart, vTarget, m_vNewTarget, m_vDetourTarget);
+    bool must_avoid =
+        CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, vStart, vTarget, m_vNewTarget, m_vDetourTarget);
+    return must_avoid;
 }
 
 bool CTaskComplexAvoidOtherPedWhileWandering::ComputeDetourTarget(const CPed &ped)
 {
     CColSphere sphere;
     ComputeAvoidSphere(ped, sphere);
-    return ComputeDetourTarget(ped, sphere);
+    bool must_avoid = ComputeDetourTarget(ped, sphere);
+    return must_avoid;
 }
 
 void CTaskComplexAvoidOtherPedWhileWandering::SetUpIK(CPed *pPed)
@@ -2556,7 +2560,9 @@ CTask *CTaskComplexAvoidEntity::CreateFirstSubTask(CPed *pPed)
 bool CTaskComplexAvoidEntity::NearbyEntitiesInSphere(const CPed &ped, const CColSphere &sphere,
                                                      CEntity **nearbyEntities, CEntity **accountedEntities)
 {
-    return false;
+    // the original's body (lines 4199-4229) leaves no code: only its result, always false
+    bool bNearbyEntityInSphere = false;
+    return bNearbyEntityInSphere;
 }
 
 void CTaskComplexAvoidEntity::ComputeSphere(CColSphere &sphere, CEntity **accountedEntities)
@@ -2585,7 +2591,8 @@ void CTaskComplexAvoidEntity::ComputeSphere(CColSphere &sphere, CEntity **accoun
             vDiff.FromSubtract(entity_pos, vCentre);
             const float r2 = accountedEntities[i]->GetBoundRadius() * accountedEntities[i]->GetBoundRadius();
             const float f2 = vDiff.MagnitudeSqr() + r2;
-            fMaxRadius2 = CMaths::Max(f2, fMaxRadius2);
+            if (f2 > fMaxRadius2)
+                fMaxRadius2 = f2;
         }
     }
     float fMaxRadius = CMaths::Sqrt(fMaxRadius2);
@@ -2605,15 +2612,17 @@ void CTaskComplexAvoidEntity::ComputeAvoidSphere(const CPed &ped, CColSphere &sp
 
 bool CTaskComplexAvoidEntity::ComputeDetourTarget(const CPed &ped, const CColSphere &sphere)
 {
-    return CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, m_vStartPoint, m_vTarget, m_vNewTarget,
-                                                         m_vDetourTarget);
+    bool must_avoid = CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, m_vStartPoint, m_vTarget,
+                                                                    m_vNewTarget, m_vDetourTarget);
+    return must_avoid;
 }
 
 bool CTaskComplexAvoidEntity::ComputeDetourTarget(const CPed &ped)
 {
     CColSphere sphere;
     ComputeAvoidSphere(ped, sphere);
-    return ComputeDetourTarget(ped, sphere);
+    bool must_avoid = ComputeDetourTarget(ped, sphere);
+    return must_avoid;
 }
 
 CTask *CTaskComplexAvoidEntity::ControlSubTask(CPed *pPed)
