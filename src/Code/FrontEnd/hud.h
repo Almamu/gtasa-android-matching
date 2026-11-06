@@ -59,6 +59,8 @@ public:
     static bool8 bDrawingVitalStats;
     static bool m_Wants_To_Draw_Hud;
     static bool m_Wants_To_Draw_3dMarkers;
+    // the HUD item a script makes flash, -1 for none: 3 armour, 4 health, 8 the radar, 10 breath (no names in the
+    // DWARF)
     static Int16 m_ItemToFlash;
     static GxtChar *m_pVehicleName;
     static GxtChar *m_pLastVehicleName;

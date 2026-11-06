@@ -211,6 +211,7 @@ void CWidgetWager::RenderRowText(GxtChar *pGxtTop, GxtChar *pGxtBottom, CRect Re
                        RectCell.GetCenter().y - CFont::GetHeight(false) * 1.25f, pGxtTop);
     CFont::RenderFontBuffer();
 
+    // the value's colour: 1 green (money, as the "$~1~" prefix in Draw), 2 blue, else white
     CRGBA Color(255, 255, 255, 255);
 
     if (nColorIndex == 1)
