@@ -17,6 +17,9 @@
 
 #include <string.h>
 
+// The scripts' menus: up to two at once (MenuNumber), each a standard menu of up to 4 columns of 12 text items or an
+// 8 x 8 grid of car colours. -99 means no option accepted (CurrentOptionInUse, CheckForAccept) and, for Process,
+// every menu in use
 bool8 CMenuSystem::MenuInUse[2];
 int8 CMenuSystem::CurrentMenuInUse;
 uint8 CMenuSystem::num_menus_in_use;
@@ -112,6 +115,7 @@ void CMenuSystem::SwitchOffMenu(uint8 id)
         num_menus_in_use--;
         MenuInUse[id] = false;
 
+        // the first menu still in use becomes the current one (original bug: reads MenuInUse[2] before the bound test)
         CurrentMenuInUse = 0;
         while (!MenuInUse[CurrentMenuInUse] && CurrentMenuInUse < 2)
             CurrentMenuInUse++;
@@ -123,6 +127,7 @@ void CMenuSystem::SwitchOffMenu(uint8 id)
 
 void CMenuSystem::Process(int8 menu_num)
 {
+    // -99: every menu in use, the current one last (on top) and the only one taking input
     if (menu_num == -99)
     {
         for (uint8 count = 0; count < 2; count++)
@@ -211,12 +216,15 @@ void CMenuSystem::InputStandardMenu(uint8 id)
             MenuNumber[id]->CurrentOptionInUse = MenuNumber[id]->CurrentSelectedItem;
     }
 
+    // an accepted option lasts only while it stays selected
     if (MenuNumber[id]->CurrentOptionInUse != MenuNumber[id]->CurrentSelectedItem)
         MenuNumber[id]->CurrentOptionInUse = -99;
 
     if (MenuNumber[id]->TotalItemsInThisMenu < 2)
         return;
 
+    // up and down (at most every 0.15 seconds) move to the previous or next active, non-empty item, wrapping round
+    // (original bug, here and in the loops below: each test reads the item before checking the index is in range)
     if (OS_TimeAccurate() - m_fLastAnalogTime > 0.15f)
     {
         if (CHID::IsPressedNegative(HID_MAPPING_PED_MOVE_Y) ||
@@ -279,6 +287,7 @@ void CMenuSystem::InputGridMenu(uint8 id)
     if (MenuNumber[id]->CurrentOptionInUse != MenuNumber[id]->CurrentSelectedItem)
         MenuNumber[id]->CurrentOptionInUse = -99;
 
+    // the grid's items are row by row: up and down move a row, left and right one item (no wrapping)
     if (OS_TimeAccurate() - m_fLastAnalogTime > 0.15f)
     {
         if (CHID::IsPressedNegative(HID_MAPPING_PED_MOVE_Y) ||
@@ -338,11 +347,13 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
     uint8 colour_fade = 0;
     uint16 y = RsGlobal.screenHeight / 448.0f * 20.0f;
 
+    // a menu other than the current one is drawn darker
     if (!selected)
         colour_fade = 120;
 
     if (MenuNumber[id]->border)
     {
+        // the window is taller, and the items start lower, when a column has a header
         uint8 adjust_value;
         uint16 total_col_size = 0;
 
@@ -421,6 +432,8 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
         {
             if (MenuNumber[id]->Item[Column][count][0])
             {
+                // with input: the selected item light blue, highlighted ones green, active ones dark blue, inactive
+                // ones grey; without: highlighted green, active light blue, inactive dark blue
                 if (MenuNumber[id]->InputEnabled)
                 {
                     if (count == MenuNumber[id]->CurrentSelectedItem && MenuNumber[id]->ItemActive[count])
@@ -466,6 +479,7 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
 
                     CFont::SetOrientation(MenuNumber[id]->ItemOrientation[Column]);
 
+                    // shrunk until it fits its column
                     float adptsize = 1.0f;
                     CFont::SetScale(RsGlobal.screenHeight / 448.0f);
 
@@ -524,7 +538,7 @@ void CMenuSystem::DisplayGridMenu(uint8 id, bool8 selected)
             CRect(MenuNumber[id]->x_pos, MenuNumber[id]->y_pos,
                   MenuNumber[id]->x_pos + MenuNumber[id]->ColumnSize[0] * MenuNumber[id]->TotalColumnsInThisMenu,
                   MenuNumber[id]->y_pos + MenuNumber[id]->ColumnSize[0] * MenuNumber[id]->TotalColumnsInThisMenu),
-            NULL, colour_fade, CRGBA(0, 0, 0, 190), false, true);
+            NULL, colour_fade, CRGBA(0, 0, 0, 190), SWIRLS_NONE, true);
     }
 
     uint8 colour_count = 0;
@@ -534,6 +548,7 @@ void CMenuSystem::DisplayGridMenu(uint8 id, bool8 selected)
         {
             RwRGBA col = CVehicleModelInfo::ms_vehicleColourTable[MenuNumber[id]->CarColsNum[colour_count]];
 
+            // the selected colour gets a white frame
             if (colour_count == MenuNumber[id]->CurrentSelectedItem)
             {
                 CSprite2d::DrawRect(
@@ -577,6 +592,7 @@ void CMenuSystem::ActivateItems(uint8 id, bool8 active1, bool8 active2, bool8 ac
     MenuNumber[id]->ItemActive[10] = active11;
     MenuNumber[id]->ItemActive[11] = active12;
 
+    // keeps the selection on an active, non-empty item: the next one, else the first, else item 0
     while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
             !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
            MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
@@ -619,6 +635,7 @@ void CMenuSystem::ActivateOneItem(uint8 id, uint8 item, bool8 active)
         MenuNumber[id]->CurrentSelectedItem = 0;
 }
 
+// a highlighted item is also made active
 void CMenuSystem::HighlightOneItem(uint8 id, uint8 item, bool8 highlight)
 {
     MenuNumber[id]->ItemHighlight[item] = highlight;
@@ -654,6 +671,7 @@ void CMenuSystem::InsertOneMenuItem(uint8 id, uint8 column, uint8 item, char *It
     MenuNumber[id]->FirstNumberToInsert[column][item] = -1;
     MenuNumber[id]->SecondNumberToInsert[column][item] = -1;
 
+    // the menu's length: up to the last non-empty item of the first column, gaps included
     uint8 temp_count = 0;
     MenuNumber[id]->TotalItemsInThisMenu = 0;
     for (uint8 c = 0; c < 12; c++)
@@ -796,6 +814,10 @@ void CMenuSystem::SetActiveMenuItem(uint8 id, int8 item)
     MenuNumber[id]->CurrentSelectedItem = item;
 }
 
+// Fills the 8 x 8 grid with car colours that differ: each slot takes the first colour of the table that isn't within
+// 15 of one already in the grid in every channel (after 128 tries, whatever the last one was). Original bug: the
+// search also compares with the slot being filled (cc <= num), still black, so colours near black are never taken
+// from the search
 void CMenuSystem::FillGridWithCarColours(uint8 id)
 {
     CRGBA TempCarCols[64];

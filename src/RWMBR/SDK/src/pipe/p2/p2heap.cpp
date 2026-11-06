@@ -160,6 +160,7 @@ static rxHeapBlockHeader *HeapGrow(RxHeap *heap, RwUInt32 toServiceAllocation)
                     newSize += tempSuperBlock->size;
                 }
 
+                // a debug message: nothing reads it in this build
                 rwsprintf(string, "Heap resized from %d to %d bytes", newSize - superBlockSize, newSize);
             }
 
@@ -176,6 +177,8 @@ static void *HeapAllocFrom(RxHeap *heap, rxHeapFreeBlock *freeEntry, RwUInt32 si
 {
     RwUInt32 delta = freeEntry->size - size;
 
+    // a free block is only split when at least 256 bytes would be left over (here, and when a block grows or
+    // shrinks): a smaller remainder stays part of the allocation
     if (delta < 256)
     {
         rxHeapBlockHeader *blockHdr = freeEntry->ptr;
@@ -306,6 +309,7 @@ static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxH
 
 static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool allowCopy)
 {
+    void *result;
     rxHeapBlockHeader *blockHdr = (rxHeapBlockHeader *)block - 1;
     RwInt32 delta;
 
@@ -315,10 +319,14 @@ static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool all
 
     if (delta > 0)
     {
-        return HeapReallocLarger(heap, block, newSize, blockHdr, delta);
+        result = HeapReallocLarger(heap, block, newSize, blockHdr, delta);
+    }
+    else
+    {
+        result = HeapReallocSmaller(heap, block, newSize, blockHdr, delta);
     }
 
-    return HeapReallocSmaller(heap, block, newSize, blockHdr, delta);
+    return result;
 }
 
 void RxHeapFree(RxHeap *heap, void *block)
@@ -389,6 +397,8 @@ void *RxHeapAlloc(RxHeap *heap, RwUInt32 size)
     size = (size + 31) & ~31;
 
     {
+        // searches the free blocks newest first; original bug: with none left (entriesUsed 0), it starts at
+        // freeBlocks[-1] and n wraps
         RwUInt32 n = heap->entriesUsed;
         rxHeapFreeBlock *freeEntry = &heap->freeBlocks[n - 1];
 

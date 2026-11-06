@@ -109,7 +109,8 @@ public:
     template <typename T>
     static bool LoadDataFromWorkBuffer(T *pData, int32 size)
     {
-        return _LoadDataFromWorkBuffer(pData, size);
+        bool result = _LoadDataFromWorkBuffer(pData, size);
+        return result;
     }
 
 private:

@@ -3,7 +3,7 @@
 // too): it adds no code, but with a plain `else` both arms start with `ms_channel[ch]` and SimplifyCFG hoists that GEP
 // above `if (status == 0)`. The line table places the status store first and leaves lines 2317-2323 without code.
 // Its MakeSpaceFor test is `!(index >= IPL && index < DAT)` (row column 10, the parenthesis), which gives the
-// original's register order in the loop; the 255 and 250 tests are two ifs (their row is the first condition's start,
+// original's register order in the loop; the CDSTREAM_STATUS_READING and _QUEUED tests are two ifs (their row is the first condition's start,
 // not the `||`), and the -1 stores are two copies InstCombine merges (the store has no row of its own).
 // CompareRequest's range test checks a, then b, on the `const void *` parameters themselves: SimplifyCFG folds b's two
 // tests into the a > end block (a cast on b would be one bitcast used by both, which stops the fold), and Reassociate's
@@ -17,6 +17,7 @@
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
 #include "../../RWMBR/SDK/src/plcore/babinary.h"
 #include "../../RWMBR/SDK/tool/dict/rtdict.h"
+#include "../../RWMBR/SDK/src/texdb/batexdb.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Buildings/IplStore.h"
@@ -84,6 +85,9 @@ int32 CdStreamRead(int32 ch, void *pBuffer, uint32 posn, uint32 size);
 int32 CdStreamGetStatus(int32 ch);
 int32 CdStreamSync(int32 ch);
 int32 CdStreamGetLastPosn();
+// CdStreamGetStatus's codes, as eecdstream_osw.cpp names them
+#define CDSTREAM_STATUS_READING 255
+#define CDSTREAM_STATUS_QUEUED 250
 
 // defined in ClumpLoad.cpp
 void RpClumpGtaCancelStream();
@@ -98,16 +102,9 @@ extern bool modelNightBoost;
 // defined in rpuvanim.cpp
 extern RtDictSchema _rpUVAnimDictSchema;
 
-// defined in batexdb_runtime.cpp
-class TextureDatabaseRuntime
-{
-public:
-    static void UpdateStreaming(float delta, bool shouldFlush);
-};
-
 CStreamingInfo *CStreamingInfo::ms_pArrayBase;
 bool CStreaming::ms_disableStreaming;
-CStreamingInfo CStreaming::ms_aInfoForModel[26316];
+CStreamingInfo CStreaming::ms_aInfoForModel[NUM_RESOURCE_IDS];
 uint32 CStreaming::ms_imageOffsets[6];
 uint32 CStreaming::ms_imageSizes[6];
 uint32 CStreaming::ms_interiorImageOffsets[2];
@@ -156,6 +153,9 @@ static bool gDisableCopsOnBikes;
 static int32 gTimeBeforeChangeVehicles;
 static bool gbForceLayerRead;
 static CLink<CEntity *> *pCurrentRenderLink;
+// gCopList's and gCopCarList's entry after the levels' (LEVEL_*): the bike cop (name ours, not the original's
+// (unconfirmed))
+#define COPS_ON_BIKES 4
 static const int32 gCopCarList[5] = {599, 596, 597, 598, 523};
 static const int32 gCopList[5] = {283, 280, 281, 282, 284};
 static const int32 gAmbulanceList[4] = {-1, 416, 416, 416};
@@ -318,13 +318,13 @@ void CStreaming::ReInit()
     DeleteAllRwObjects();
     RemoveAllUnusedModels();
 
-    for (int32 i = 0; i < 26316; i++)
+    for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
     {
         if (ms_aInfoForModel[i].IsFlagSet(STRFLAG_MISSION_REQUIRED))
             SetMissionDoesntRequireModel(i);
     }
 
-    for (int32 i = 0; i < 82; i++)
+    for (int32 i = 0; i < NUM_STREAMED_SCRIPTS; i++)
         RemoveScript(i);
 
     ms_disableStreaming = false;
@@ -438,14 +438,17 @@ void CStreaming::PurgeRequestList()
 {
     CStreamingInfo *pToDelete;
     CStreamingInfo *pPrev;
+    int32 index;
 
     pToDelete = ms_pEndRequestedList->GetPrev();
     while (pToDelete != ms_pStartRequestedList)
     {
+        index = pToDelete - ms_aInfoForModel;
         pPrev = pToDelete->GetPrev();
+        // only the requests nobody insists on are dropped
         if (!pToDelete->IsFlagSet(STRFLAG_DONTDELETE | STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD |
                                   STRFLAG_PRIORITY_LOAD))
-            RemoveModel(pToDelete - ms_aInfoForModel);
+            RemoveModel(index);
         pToDelete = pPrev;
     }
 }
@@ -478,14 +481,15 @@ void CStreaming::RetryLoadFile(int32 ch)
         case STATUS_ERROR:
             ms_channel[ch].attempts++;
             cdStreamStatus = CdStreamGetStatus(ch);
-            if (cdStreamStatus == 250)
+            if (cdStreamStatus == CDSTREAM_STATUS_QUEUED)
                 break;
-            if (cdStreamStatus == 255)
+            if (cdStreamStatus == CDSTREAM_STATUS_READING)
             {
                 cdStreamStatus = CdStreamGetStatus(ch);
-                if (cdStreamStatus == 255)
+                if (cdStreamStatus == CDSTREAM_STATUS_READING)
                     break;
             }
+            // nothing in flight: fall through and read again
         case STATUS_IDLE:
             CdStreamRead(ch, ms_pStreamingBuffer[ch], ms_channel[ch].loadStart, ms_channel[ch].loadSize);
             ms_channel[ch].status = STATUS_LOADING;
@@ -806,6 +810,7 @@ void CStreaming::RequestModel(int32 index, int32 flags)
         ms_numModelsRequested++;
         if (flags & STRFLAG_PRIORITY_LOAD)
             ms_numPriorityRequests++;
+        // fall through: a newly requested model takes the request's flags only
     default:
         ms_aInfoForModel[index].ClearFlags();
         ms_aInfoForModel[index].SetFlag(flags);
@@ -912,13 +917,16 @@ void CStreaming::RequestVehicleUpgrade(int32 modelId, int32 flags)
 
 bool CStreaming::HasVehicleUpgradeLoaded(int32 modelId)
 {
-    if (ms_aInfoForModel[modelId].GetStatus() != STRINFO_LOADED)
-        return false;
+    bool hasLoaded = HasModelLoaded(modelId);
 
-    int32 otherModelId = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
-    if (otherModelId == -1)
-        return true;
-    return HasModelLoaded(otherModelId);
+    // a linked upgrade (one half of a pair) also needs its other half
+    if (hasLoaded)
+    {
+        Int32 otherModelId = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
+        if (otherModelId != -1)
+            hasLoaded = HasModelLoaded(otherModelId);
+    }
+    return hasLoaded;
 }
 
 bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
@@ -1138,9 +1146,9 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
     int32 size;
     int32 txd;
 
-    if (status == 255)
+    if (status == CDSTREAM_STATUS_READING)
         return false;
-    if (status == 250)
+    if (status == CDSTREAM_STATUS_QUEUED)
         return false;
 
     if (status == 0)
@@ -1437,6 +1445,7 @@ void CStreaming::RequestModelStream(int32 ch)
                 if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STRINFO_LOADED)
                     break;
             }
+            // a non-model resource over 200 sectors counts as a large file, as a vehicle does
             else if (bIsLoadingLargeFile && size > 200)
                 break;
 
@@ -1532,6 +1541,8 @@ CStreamingInfo **sorted;
 int numberOfEntries;
 bool hasSortError;
 
+// original bug: qsort passes pointers to sorted's elements (CStreamingInfo **), but they're read as the
+// CStreamingInfos themselves
 int CompareRequest(const void *a, const void *b)
 {
     CStreamingInfo *A = (CStreamingInfo *)a;
@@ -1771,7 +1782,7 @@ void CStreaming::LoadScene(const CVector &posn)
 
 void CStreaming::ClearFlagForAll(uint32 flag)
 {
-    for (int32 i = 0; i < 26316; i++)
+    for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
         ms_aInfoForModel[i].ClearFlag(flag);
 }
 
@@ -1965,6 +1976,7 @@ void CStreaming::RequestAllModels()
 
 void CStreaming::RemoveAllUnusedModels()
 {
+    bool bOnHardDrive = false;  // unused (the original's DWARF has it)
     int32 i;
 
     for (i = 0; i < 50; i++)
@@ -2175,6 +2187,8 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly, uint32 ignoreF
     return false;
 }
 
+// Frees memory down to `memory` by deleting entities' RW objects along the camera's main axis: first in the sectors
+// 2 to 10 behind the camera, then, from 10 ahead back to 2 behind, those not in the frustum and then any
 void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
 {
     float dirY, dirX;
@@ -2187,9 +2201,8 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
     if (ms_memoryUsed < memory)
         return;
 
-    const CVector &cameraPosn = TheCamera.GetPosition();
-    posnSectorX = CMaths::Floor(cameraPosn.x / 50.0f + 60.0f);
-    posnSectorY = CMaths::Floor(cameraPosn.y / 50.0f + 60.0f);
+    posnSectorX = CMaths::Floor(TheCamera.GetPosition().x / 50.0f + 60.0f);
+    posnSectorY = CMaths::Floor(TheCamera.GetPosition().y / 50.0f + 60.0f);
 
     dirX = TheCamera.m_cameraMatrix.GetForward().x;
     dirY = TheCamera.m_cameraMatrix.GetForward().y;
@@ -2336,6 +2349,8 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
             }
         }
 
+        // original bug: unlike the x-axis case, the scan code isn't advanced first, so this pass skips every entity
+        // the previous one visited and deletes nothing
         for (j = nStart; j != nEnd; j -= direction)
         {
             for (i = nLeft; i <= nRight; i++)
@@ -2638,6 +2653,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
 {
     uint32 oldSize, oldPosn;
 
+    // a CD position keeps its image's index in the top byte
     posn |= image << 24;
 
     if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize))
@@ -2690,8 +2706,9 @@ int32 CStreaming::GetDefaultCopCarModel(Bool bNoBikes)
     int32 desiredCop;
     int32 desiredCopCar;
 
-    if (!bNoBikes && gGenerateCopsOnBikes && HasModelLoaded(gCopList[4]) && HasModelLoaded(gCopCarList[4]))
-        return gCopCarList[4];
+    if (!bNoBikes && gGenerateCopsOnBikes && HasModelLoaded(gCopList[COPS_ON_BIKES]) &&
+        HasModelLoaded(gCopCarList[COPS_ON_BIKES]))
+        return gCopCarList[COPS_ON_BIKES];
 
     desiredCop = gCopList[level];
     desiredCopCar = gCopCarList[level];
@@ -2699,7 +2716,7 @@ int32 CStreaming::GetDefaultCopCarModel(Bool bNoBikes)
     if (HasModelLoaded(desiredCop) && HasModelLoaded(desiredCopCar))
         return desiredCopCar;
 
-    Int32 LoopMax = bNoBikes ? 4 : 5;
+    Int32 LoopMax = bNoBikes ? COPS_ON_BIKES : COPS_ON_BIKES + 1;
 
     for (int32 i = 0; i < LoopMax; i++)
     {
@@ -2721,10 +2738,10 @@ void CStreaming::StreamCopModels(int32 level)
         {
             gGenerateCopsOnBikes = !gGenerateCopsOnBikes;
             gTimeBeforeChangeVehicles =
-                CTimer::GetTimeInMilliseconds() + CGeneral::GetRandomNumberInRange(0, 20000) + 30000;
+                CTimer::GetTimeInMilliseconds() + CGeneral::GetRandomNumberInRange(30000, 50000);
         }
         if (gGenerateCopsOnBikes)
-            level = 4;
+            level = COPS_ON_BIKES;
     }
     else
         gGenerateCopsOnBikes = false;
@@ -2738,7 +2755,7 @@ void CStreaming::StreamCopModels(int32 level)
         {
             if (i != level)
             {
-                if (level != 4)
+                if (level != COPS_ON_BIKES)
                     SetModelIsDeletable(gCopList[i]);
                 SetModelIsDeletable(gCopCarList[i]);
             }
@@ -2820,6 +2837,7 @@ bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory)
     return false;
 }
 
+// medic and ambulance hold the fireman and the fire engine: the DWARF's names, from StreamAmbulanceAndMedic
 bool CStreaming::StreamFireEngineAndFireman(bool bInMemory)
 {
     int32 level;
@@ -3119,9 +3137,10 @@ bool CStreaming::IsCarModelNeededInCurrentZone(Int32 MI)
         return false;
 
     if (CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT))
-        return CPopulation::IsCarInCarGroup(4, MI);
+        return CPopulation::IsCarInCarGroup(POPCYCLE_GROUP_BEACHFOLK, MI);
     if (CCheat::IsCheatActive(CCheat::COUNTRYSIDEINVASION_CHEAT))
-        return CPopulation::IsCarInCarGroup(3, MI);
+        return CPopulation::IsCarInCarGroup(POPCYCLE_GROUP_FARMERS, MI);
+    // car groups 30 to 33: the cheats' own (unnamed)
     if (CCheat::IsCheatActive(CCheat::ALLCARSARESHIT_CHEAT))
         return CPopulation::IsCarInCarGroup(30, MI);
     if (CCheat::IsCheatActive(CCheat::ALLCARSAREGREAT_CHEAT))
@@ -3285,9 +3304,10 @@ void CStreaming::StreamOneNewCar()
         return;
 
     if (CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT))
-        MI = CCarCtrl::ChooseCarModelToLoad(4);
+        MI = CCarCtrl::ChooseCarModelToLoad(POPCYCLE_GROUP_BEACHFOLK);
     else if (CCheat::IsCheatActive(CCheat::COUNTRYSIDEINVASION_CHEAT))
-        MI = CCarCtrl::ChooseCarModelToLoad(3);
+        MI = CCarCtrl::ChooseCarModelToLoad(POPCYCLE_GROUP_FARMERS);
+    // car groups 30 to 33: the cheats' own (unnamed)
     else if (CCheat::IsCheatActive(CCheat::ALLCARSARESHIT_CHEAT))
         MI = CCarCtrl::ChooseCarModelToLoad(30);
     else if (CCheat::IsCheatActive(CCheat::ALLCARSAREGREAT_CHEAT))
@@ -3530,7 +3550,7 @@ void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI)
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(MI);
 
-    if (pModelInfo->GetFlag(0))
+    if (pModelInfo->GetFlag(VEHICLE_MODINFO_FLAGS_STREAM_OUT_QUICKLY))
     {
         if (CGeneral::GetRandomNumber() & 1)
         {
@@ -3542,7 +3562,9 @@ void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI)
 
 bool CStreaming::WeAreTryingToPhaseVehicleOut(Int32 MI)
 {
-    return HasModelLoaded(MI) && (ms_aInfoForModel[MI].m_nextIndex > -1 || ms_aInfoForModel[MI].m_prevIndex > -1);
+    // loaded but in a list (the loaded list): deletable, so on its way out
+    return ms_aInfoForModel[MI].GetStatus() == STRINFO_LOADED &&
+           (ms_aInfoForModel[MI].m_nextIndex > -1 || ms_aInfoForModel[MI].m_prevIndex > -1);
 }
 
 void CStreaming::ClearSlots(Int32 SlotsToClear)
@@ -3561,7 +3583,8 @@ void CStreaming::ClearSlots(Int32 SlotsToClear)
 
 void CStreaming::StreamPedsForInterior(Int32 InteriorType)
 {
-    // ped groups 29 to 32: the shop keepers, office workers, husbands and wives (unnamed)
+    // ped groups 29 to 32: the shop keepers, office workers, husbands and wives (unnamed); InteriorType 0 is a home
+    // (a husband and his wife), 1 a shop (a shop keeper), 2 an office (eight office workers)
     switch (InteriorType)
     {
     case 0:
@@ -3630,7 +3653,7 @@ Int32 CStreaming::FindMIPedSlotForInterior(Int32 Slot)
     return 7;
 }
 
-bool CStreaming::AddToLoadedVehiclesList(int32 MI)
+bool CStreaming::AddToLoadedVehiclesList(Int32 MI)
 {
     ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->ResetNumTimesUsed();
 
@@ -3652,6 +3675,7 @@ bool CStreaming::AddToLoadedVehiclesList(int32 MI)
     return true;
 }
 
+// pMI has a model per slot: -1 leaves the slot alone, -2 empties it
 void CStreaming::StreamPedsIntoRandomSlots(Int32 *pMI)
 {
     for (Int32 C = 0; C < 8; C++)
