@@ -527,7 +527,7 @@ void CCarCtrl::GenerateOneRandomCar()
     float OldDirX, OldDirY, NewDirX, NewDirY, ClosestZ;
     CNodeAddress FromNode, ToNode;
     CPlayerInfo *pPlayer;
-    Int32 CarRating, CarModel;
+    int32 CarRating, CarModel;
     CVehicle *pNewVehicle;
     CVector Result, Dir, SetCoors, ResultSpeed, DirF, Diff;
     CVector RelSpeed, RelCoors, TempVec;
@@ -1652,7 +1652,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
 // counts cast with float(...) (`/` and `&&`/`||` columns), the cops' test is negated around the return (its
 // `*CarRating = 13` is one tab deeper) and the gang branch falls out of the if chain to the final `return -1` (no line
 // for a return after its retry loop): that leaves the cleanup-destination switch the original keeps in the retry loop.
-int32 CCarCtrl::ChooseModel(Int32 *CarRating)
+int32 CCarCtrl::ChooseModel(int32 *CarRating)
 {
     Int32 MI, Tries;
 
@@ -6851,9 +6851,10 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
             1.0f - MIN(1.0f, ABS(SteerInForBend)) * 0.6f * (SlowdownForBend - *pDistToBend) / SlowdownForBend;
     }
 
-    // no SteerIn local in the DWARF: the product is the test's operand, the ABS part first (arm64 keeps the order;
-    // the line table has it on its own line, 8823, the compare on 8824)
-    if (*pDistToBend < MIN(1.0f, ABS(SteerInForBend)) * 20.0f * MAX(0.2f, MIN(1.0f, Speed / 30.0f)))
+    // the distance before the bend at which to steer for the inside point: the DWARF's SteerIn (line 8823), the
+    // compare on 8824
+    float SteerIn = MIN(1.0f, ABS(SteerInForBend)) * 20.0f * MAX(0.2f, MIN(1.0f, Speed / 30.0f));
+    if (*pDistToBend < SteerIn)
     {
         *pTargetOrientation =
             CGeneral::GetATanOfXY(pInPoint->x - pVehicle->GetPosition().x, pInPoint->y - pVehicle->GetPosition().y);
@@ -7944,7 +7945,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         }
     }
 
-    static const float TAKEOFFSPEED_RCBARON = 7.0f;
+    static float TAKEOFFSPEED_RCBARON = 7.0f;
     float TakeOffSpeed = 32.0f;
     if (pPlane->m_nVehicleFlags.bIsRCVehicle)
         TakeOffSpeed = TAKEOFFSPEED_RCBARON;
@@ -7956,8 +7957,10 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 
     bool bTakingOff = false;
 
-    if (pPlane->m_aWheelRatios[FRONT_LEFT_WHEEL] < 1.0f || pPlane->m_aWheelRatios[REAR_LEFT_WHEEL] < 1.0f ||
-        pPlane->m_aWheelRatios[FRONT_RIGHT_WHEEL] < 1.0f || pPlane->m_aWheelRatios[REAR_RIGHT_WHEEL] < 1.0f)
+    if (pPlane->m_aWheelRatios[FRONT_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+        pPlane->m_aWheelRatios[REAR_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+        pPlane->m_aWheelRatios[FRONT_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+        pPlane->m_aWheelRatios[REAR_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT)
     {
         pPlane->m_OnGroundTimer = CTimer::GetTimeInMilliseconds();
     }
@@ -8006,7 +8009,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         }
 
         float TiltDiff = DesiredTilt - FutureTilt;
-        static const float Tweak2 = 0.5f;
+        static float Tweak2 = 0.5f;
         pPlane->m_fPitchControl = TiltDiff * Tweak2;
     }
 
@@ -8057,7 +8060,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         }
 
         float CurrentRoll = pPlane->GetRoll();
-        static const float Tweak = 30.0f;
+        static float Tweak = 30.0f;
         float PredictedRoll =
             CurrentRoll + (CurrentRoll - pPlane->m_fPreviousRoll) * (Tweak / CMaths::Max(CTimer::GetTimeStep(), 1.0f));
         float RollChange = DesiredRoll - PredictedRoll;
@@ -8066,12 +8069,12 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         while (RollChange < -PI)
             RollChange += TWOPI;
         pPlane->m_fPreviousRoll = CurrentRoll;
-        static const float Mult = 1.0f;
+        static float Mult = 1.0f;
         pPlane->m_fRollControl = -RollChange * Mult;
         pPlane->m_fRollControl = MIN(pPlane->m_fRollControl, 1.0f);
         pPlane->m_fRollControl = MAX(pPlane->m_fRollControl, -1.0f);
 
-        static const float Tweak3 = 0.23f;
+        static float Tweak3 = 0.23f;
         float OldPitchControl = pPlane->m_fPitchControl;
         pPlane->m_fPitchControl += ABS(CurrentRoll * Tweak3);
         if (OldPitchControl < 0.0f)
@@ -8832,8 +8835,10 @@ void CCarCtrl::SteerAIHeliToLand(CAutomobile *pVeh)
         pHeli->m_MinHeightAboveTerrain = 0.0f;
         pHeli->m_LowestFlightHeight = 0.0f;
 
-        if (pVeh->m_aWheelRatios[FRONT_LEFT_WHEEL] < 1.0f || pVeh->m_aWheelRatios[REAR_LEFT_WHEEL] < 1.0f ||
-            pVeh->m_aWheelRatios[FRONT_RIGHT_WHEEL] < 1.0f || pVeh->m_aWheelRatios[REAR_RIGHT_WHEEL] < 1.0f)
+        if (pVeh->m_aWheelRatios[FRONT_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+            pVeh->m_aWheelRatios[REAR_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+            pVeh->m_aWheelRatios[FRONT_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT ||
+            pVeh->m_aWheelRatios[REAR_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT)
         {
             pHeli->m_fYawControl = 0.0f;
             pHeli->m_fPitchControl = 0.0f;
@@ -9788,7 +9793,7 @@ bool CCarCtrl::IsAnyoneParking()
 {
     CVehiclePool &pool = CPools::GetVehiclePool();
     CVehicle *pVehicle;
-    Int32 i = pool.GetSize();
+    int32 i = pool.GetSize();
 
     while (i--)
     {
