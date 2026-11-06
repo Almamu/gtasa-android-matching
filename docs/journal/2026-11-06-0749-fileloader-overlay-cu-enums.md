@@ -9,6 +9,8 @@ didn't use. 8 of them are now used, and nothing is only in ours:
 - `RACE_*`, added to population.h (the DWARF's anonymous enum at population.h:62), for FindPedRaceFromName;
 - `STRFLAG_DONTDELETE` and `POPCYCLE_TYPEGROUPS` in CStreaming::Init.
 
+Also dwcmp's one type item: ScaleLODDistance's `index` is the DWARF's `UInt16` (was `uint16`).
+
 **Learned**: in the original's unit, `RwTextureAddressMode` comes only from `CSprite2d::SetAddressingUV`'s
 declaration in sprite2d.h (a member our sprite2d.h lacks), and `MemInfo.h`'s `NULL_MEM_ID...` enum has no reference
 at all. Neither is a literal in this file.

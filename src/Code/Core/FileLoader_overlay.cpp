@@ -2202,7 +2202,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
     CFileMgr::CloseFile(fid);
 }
 
-void ScaleLODDistance(uint16 index)
+void ScaleLODDistance(UInt16 index)
 {
     CBaseModelInfo *info = CModelInfo::GetModelInfo(index);
     if (info)
