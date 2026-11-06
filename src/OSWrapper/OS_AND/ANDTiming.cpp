@@ -17,7 +17,8 @@ void AND_TimeInitialize()
 
 unsigned int OS_TimeMS()
 {
-    return (OS_TimeAccurate() * 1000.0);
+    double curTime = OS_TimeAccurate();
+    return curTime * 1000.0;
 }
 
 double OS_TimeAccurate()
@@ -27,6 +28,7 @@ double OS_TimeAccurate()
     double current_time = tv.tv_sec;
     double usec = tv.tv_usec / 1000000.0;
     static double last_current_time = 0;
+    // A bad tv_usec: the fraction of the last time returned, plus a third of a millisecond
     if (tv.tv_usec > 1000000 || tv.tv_usec < 0)
     {
         double new_usec = last_current_time - (unsigned int)last_current_time + 0.00033;
@@ -37,6 +39,7 @@ double OS_TimeAccurate()
     static double lastPrint = 0;
     if (current_time - lastPrint > 5.0)
     {
+        // every 5 seconds (a debug print here is compiled out)
         lastPrint = current_time;
     }
     return current_time - base_time;
@@ -55,7 +58,7 @@ void OS_GetDateTime(DateTime *ret)
     ret->hour = timeInfo.tm_hour;
     ret->minute = timeInfo.tm_min;
     ret->second = timeInfo.tm_sec;
-    ret->centisecond = timeInfo.tm_sec / 100;
+    ret->centisecond = timeInfo.tm_sec / 100;  // original bug: always 0 (now.tv_nsec would give them)
 }
 
 void OS_ThreadSleep(int uS)

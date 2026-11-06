@@ -7,9 +7,6 @@
 
 #include "../../RWMBR/SDK/src/baframe.h"
 
-// from CCutsceneObject's constructor; the name is unconfirmed
-#define CUTSCENE_OBJECT 4
-
 class CCutsceneObject : public CObject
 {
     union

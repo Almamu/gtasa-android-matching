@@ -828,7 +828,8 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed)
     CPad *pPad = pPlayerPed->GetPadFromPlayer();
     fStickX = pPad->GetPedWalkLeftRight();
     fStickY = pPad->GetPedWalkUpDown();
-    CVector2D vec2dStickVector(fStickX / 128.0f, fStickY / 128.0f);
+    CVector2D vec2dStickVector(fStickX, fStickY);
+    vec2dStickVector /= 128.0f;
     float maxAccel = CTimer::GetTimeStep() * 0.07f;
     uint32 nBreakOutCommand = 0;
 
@@ -902,7 +903,9 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed)
     else
     {
         fStickAngle = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -fStickX, fStickY);
-        moveBlendRatio = CMaths::Min(vec2dStickVector.Magnitude(), 1.0f);
+        moveBlendRatio = vec2dStickVector.Magnitude();
+        if (moveBlendRatio > 1.0f)
+            moveBlendRatio = 1.0f;
         if (moveBlendRatio == 0.0f)
         {
             pPlayerPed->GetPlayerData()->m_vecFightMovement.x = 0.0f;
@@ -928,7 +931,7 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed)
         if (pPad->GetSprint(0) || pPad->GetDuck() || bForceEndFight || vec2dStickVector.y > 0.0f ||
             m_nFightIdleMoveCount >= FIGHTER_NOLOCK_BREAKFIGHT_COUNTER)
         {
-            pPad->GetSprint(0);
+            pPad->GetSprint(0);  // result unused: the original calls it here too
             nBreakOutCommand = moveBlendRatio > 0.5f ? MCOMMAND_END_RUNAWAY : MCOMMAND_END_QUICK;
             if (CTaskSimpleDuck::CanPedDuck(pPlayerPed) == true && pPad->DuckJustDown(pPlayerPed) == true)
             {
@@ -1044,14 +1047,16 @@ void CTaskSimplePlayerOnFoot::PlayerControlDucked(CPlayerPed *pPlayerPed)
         pPad->ExitVehicleJustDown(false, NULL, true, CVector(0.0f, 0.0f, 0.0f)) == true ||
         !CTaskSimpleDuck::CanPedDuck(pPlayerPed))
     {
+        CAnimBlendAssociation *pAnim;
         pPlayerPed->GetPedIntelligence()->ClearTaskDuckSecondary();
+        float TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED = 1.5f;
         if (pPlayerPed->GetPedIntelligence()->GetTaskUseGun() &&
             !pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->GetWeaponInfo()->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
         {
             if (moveBlendRatio > 0.5f)
             {
-                CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject,
-                                                                            ANIM_STD_PED, ANIM_STD_WEAPON_FWD, 4.0f);
+                pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
+                                                     ANIM_STD_WEAPON_FWD, 4.0f);
                 pAnim->SetFlag(ABA_FLAG_ISPLAYING);
                 pPlayerPed->GetPlayerData()->m_moveBlendRatio = 1.0f;
                 CVector2D vecTempGunMove(1.0f, 0.0f);
@@ -1060,11 +1065,10 @@ void CTaskSimplePlayerOnFoot::PlayerControlDucked(CPlayerPed *pPlayerPed)
         }
         else
         {
-            float TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED = 1.5f;
             if (pPad->GetSprint(0) == true && moveBlendRatio > 0.5f)
             {
-                CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation(
-                    (RpClump *)pPlayerPed->m_pRwObject, pPlayerPed->m_motionAnimGroup, ANIM_STD_RUN, 4.0f);
+                pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, pPlayerPed->m_motionAnimGroup,
+                                                     ANIM_STD_RUN, 4.0f);
                 pAnim->SetFlag(ABA_FLAG_ISPLAYING);
                 pPlayerPed->GetPlayerData()->m_moveBlendRatio = TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED;
                 pPlayerPed->m_eMoveStateAnim = PEDMOVE_RUN;
@@ -1072,8 +1076,8 @@ void CTaskSimplePlayerOnFoot::PlayerControlDucked(CPlayerPed *pPlayerPed)
             }
             else if (moveBlendRatio > 0.5f)
             {
-                CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation(
-                    (RpClump *)pPlayerPed->m_pRwObject, pPlayerPed->m_motionAnimGroup, ANIM_STD_WALK, 4.0f);
+                pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, pPlayerPed->m_motionAnimGroup,
+                                                     ANIM_STD_WALK, 4.0f);
                 pAnim->SetFlag(ABA_FLAG_ISPLAYING);
                 pPlayerPed->GetPlayerData()->m_moveBlendRatio = TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED;
                 pPlayerPed->m_eMoveStateAnim = PEDMOVE_WALK;
@@ -1193,6 +1197,8 @@ void CTaskSimplePlayerOnFoot::PlayerControlZelda(CPlayerPed *pPlayerPed, const b
     }
 
     pPlayerPed->SetRealMoveAnim();
+    // The DWARF's names, both unused: leftovers of a skating move. 11 and 12 aren't skate anims in this AnimationId list
+    // (ANIM_STD_IDLE_BIGGUN, ANIM_STD_CHAT), so they stay numbers
     CAnimBlendAssociation *pSkateLeft = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), 11);
     CAnimBlendAssociation *pSkateRight = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), 12);
 
@@ -1484,6 +1490,7 @@ void CTaskSimpleSwim::ProcessControlAI(CPed *pPed)
     {
         CVector vecDirn = m_pTargetPed->GetPosition() - pPed->GetPosition();
         vecDirn.Normalise();
+        // follow 1.5, 2, 2.5 or 3 m short of the target ped, picked once
         if (fDistanceOffset == 0.0f)
             fDistanceOffset = (CGeneral::GetRandomNumber() & 3) * 0.5f + 1.5f;
         m_vecTargetPos = m_pTargetPed->GetPosition() - fDistanceOffset * vecDirn;
@@ -1512,12 +1519,15 @@ void CTaskSimpleSwim::ProcessControlAI(CPed *pPed)
         }
     }
 
+    // look for an edge to climb out on one frame in 128, staggered by each ped's random seed
     if (m_pTargetPed && m_pTargetPed->GetIsStanding() && !m_pTargetPed->m_nPhysicalFlags.bIsInWater)
     {
         if (((CTimer::m_FrameCounter + pPed->RandomSeed + 124) & 127) == 0 &&
             CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, true))
             m_nSwimState = SWIM_JUMP;
     }
+    // original bug: m_pTargetPed can be NULL here (the test above fails on it too), unless bCanClimbOntoBoat is only
+    // ever set with a target ped
     else if (pPed->m_nPedFlags.bCanClimbOntoBoat && !m_pTargetPed->m_nPhysicalFlags.bIsInWater &&
              (m_vecTargetPos - pPed->GetPosition()).Magnitude2D() < 1.0f)
     {
@@ -1528,11 +1538,10 @@ void CTaskSimpleSwim::ProcessControlAI(CPed *pPed)
 
     m_fPitchTorso = 0.0f;
     m_fRollTorso = 0.0f;
+    // declared at function scope, between the stores and the test (the DWARF's scope and lines)
+    float SWIM_AI_PED_MOVESPEED_MULT = 0.5f;
     if (!bFollowingPlayer && !pPed->IsPlayer() && m_fControlSpeed < 0.0f)
-    {
-        float SWIM_AI_PED_MOVESPEED_MULT = 0.5f;
         pPed->m_extractedVelocity *= SWIM_AI_PED_MOVESPEED_MULT;
-    }
 }
 
 // the DWARF's tweak values, declared before ProcessControlInput in this order; SURFACE_DIVE_ANGLE_MULT (1.0f) and
@@ -1652,7 +1661,7 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
 
         m_fDiveAngle += CTimer::GetTimeStep() * SWIM_DIVE_GO_VERT;
 
-        m_fDiveAngle = MAX(-1.3962635f, MIN(1.3962635f, m_fDiveAngle));
+        m_fDiveAngle = MAX(-80.0f * PI / 180.0f, MIN(80.0f * PI / 180.0f, m_fDiveAngle));
 
         if (pPlayerPed->GetPlayerData()->m_fSprintEnergy <= 0.0f)
             pPlayerPed->GetPlayerData()->m_fSprintEnergy = 0.1f;
@@ -1662,7 +1671,8 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
     case SWIM_IDLE:
     case SWIM_BREAST:
     case SWIM_CRAWL:
-    {
+        // no braces: b2PlayerControls is in the switch body's scope (the DWARF's block encloses the other cases),
+        // legal as this is the last case group
         bool b2PlayerControls = false;
         if (CGameLogic::IsPlayerUse2PlayerControls(pPlayerPed) == true)
         {
@@ -1791,7 +1801,6 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
         else
             m_nSwimState = SWIM_IDLE;
         break;
-    }
     }
 
     float fReturnRate = 0.95f;
@@ -2002,6 +2011,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
                 if (CGeneral::GetRandomNumberInRange(0, 100) < chance)
                 {
                     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
+                    // node 3 of the skin hierarchy: the head (headPos), by index, not through RpHAnimIDGetIndex
                     RwMatrix *pNodeMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[3];
                     CVector headPos(pNodeMatrix->pos);
                     static FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.25f, 0.3f, 0.0f, 0.5f);
@@ -2352,9 +2362,9 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
         if (fHeightBelowWater > 0.0f)
         {
             fWaterZPos -= fHeightBelowWater + pPed->GetPosition().z;
-            float fReqZSpeed = CMaths::Max(
-                -SWIM_BUOYANCY_BOB_SPEED_LIMIT * CTimer::GetTimeStep(),
-                CMaths::Min(SWIM_BUOYANCY_BOB_SPEED_LIMIT * CTimer::GetTimeStep(), fWaterZPos / CTimer::GetTimeStep()));
+            float fReqZSpeed = fWaterZPos / CTimer::GetTimeStep();
+            fReqZSpeed = CMaths::Max(-SWIM_BUOYANCY_BOB_SPEED_LIMIT * CTimer::GetTimeStep(),
+                                     CMaths::Min(SWIM_BUOYANCY_BOB_SPEED_LIMIT * CTimer::GetTimeStep(), fReqZSpeed));
             fReqZSpeed -= pPed->m_vecMoveSpeed.z;
             fReqZSpeed = CMaths::Max(-SWIM_BUOYANCY_BOB_RATE * CTimer::GetTimeStep(),
                                      CMaths::Min(SWIM_BUOYANCY_BOB_RATE * CTimer::GetTimeStep(), fReqZSpeed));

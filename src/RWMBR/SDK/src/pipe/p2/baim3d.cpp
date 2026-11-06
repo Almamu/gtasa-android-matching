@@ -1,6 +1,8 @@
 #include "baim3d.h"
+#include "bapipe.h"
 #include "p2heap.h"
 #include "mbr/im3dpipe.h"
+#include "../../baframe.h"
 #include "../../plcore/baerr.h"
 #include "../../plcore/rwdbgerr.h"
 

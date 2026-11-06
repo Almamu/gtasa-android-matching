@@ -27,7 +27,10 @@ RwInt32 RwRasterGetPluginOffset(RwUInt32 pluginID)
 
 RwRaster *RwRasterGetCurrentContext()
 {
-    return RWRASTERGLOBAL(rasterStack[RWRASTERGLOBAL(rasterSP)]);
+    RwInt32 top = RWRASTERGLOBAL(rasterSP);
+    RwRaster *raster = RWRASTERGLOBAL(rasterStack[top]);
+
+    return raster;
 }
 
 RwRaster *RwRasterRenderScaled(RwRaster *raster, RwRect *rect)
@@ -72,7 +75,9 @@ RwBool RwRasterClear(RwInt32 pixelValue)
 
 RwBool RwRasterValidatePlugins(const RwRaster *raster)
 {
-    return TRUE;
+    RwBool ret = TRUE;
+
+    return ret;
 }
 
 RwRaster *RwRasterRenderFast(RwRaster *raster, RwInt32 x, RwInt32 y)
@@ -89,7 +94,11 @@ RwRaster *RwRasterRenderFast(RwRaster *raster, RwInt32 x, RwInt32 y)
 
 RwBool RwRasterClearRect(RwRect *rect, RwInt32 pixelValue)
 {
-    RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERCLEARRECT])(NULL, rect, pixelValue);
+    RwInt32 top;  // unused in this build, as is curRaster (both without a location in the DWARF)
+    RwStandardFunc RasterClearRectFunc = RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERCLEARRECT]);
+    RwRaster *curRaster;
+
+    RasterClearRectFunc(NULL, rect, pixelValue);
 
     return TRUE;
 }
@@ -108,7 +117,9 @@ RwRaster *RwRasterRender(RwRaster *raster, RwInt32 x, RwInt32 y)
 
 RwRaster *RwRasterUnlockPalette(RwRaster *raster)
 {
-    RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERUNLOCKPALETTE])(NULL, raster, 0);
+    RwStandardFunc RasterUnlockPaletteFunc = RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERUNLOCKPALETTE]);
+
+    RasterUnlockPaletteFunc(NULL, raster, 0);
 
     return raster;
 }
@@ -279,6 +290,7 @@ RwUInt8 *RwRasterLock(RwRaster *raster, RwUInt8 level, RwInt32 lockMode)
 {
     RwUInt8 *pixelPtr;
 
+    // The driver takes the mip level in the lock mode's second byte
     if (RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERLOCK])(&pixelPtr, raster, (RwInt32)lockMode + (((RwInt32)level) << 8)))
     {
         return pixelPtr;

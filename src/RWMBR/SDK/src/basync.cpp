@@ -2,6 +2,8 @@
 #include "batypehf.h"
 #include "plcore/balibtyp.h"
 
+// Updates a dirty root's descendants: a frame's LTM is rebuilt from its parent's when it or an ancestor is marked
+// (the flags accumulate down the hierarchy), and its objects are synced
 static void FrameSyncHierarchyRecurse(RwFrame *frame, RwInt32 flags)
 {
     while (frame)
@@ -72,9 +74,11 @@ static void FrameSyncHierarchy(RwFrame *frame)
         }
 
         {
-            RwLLLink *current = rwLinkListGetFirstLLLink(&frame->objectList);
+            RwLLLink *current, *end;
 
-            while (current != rwLinkListGetTerminator(&frame->objectList))
+            current = rwLinkListGetFirstLLLink(&frame->objectList);
+            end = rwLinkListGetTerminator(&frame->objectList);
+            while (current != end)
             {
                 RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
 
@@ -88,9 +92,11 @@ static void FrameSyncHierarchy(RwFrame *frame)
     else
     {
         {
-            RwLLLink *current = rwLinkListGetFirstLLLink(&frame->objectList);
+            RwLLLink *current, *end;
 
-            while (current != rwLinkListGetTerminator(&frame->objectList))
+            current = rwLinkListGetFirstLLLink(&frame->objectList);
+            end = rwLinkListGetTerminator(&frame->objectList);
+            while (current != end)
             {
                 RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
 
