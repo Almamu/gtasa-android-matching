@@ -43,3 +43,7 @@ evidence)
 
 - If the maintainer agrees on an assertion macro, #731 and #1962 (and `carctrl.cpp`'s
   `(void)(LanesToChooseFrom - 1)`) could share it; the conditions themselves stay guesses.
+
+**Corrected (2026-11-06):** #1962's dead read and its assertion theory were wrong; the original has explicit `(float)`
+casts. See `docs/journal/2026-11-06-0247-fakematch-1962-float-casts.md` and
+`docs/symptoms/explicit-float-cast-of-a-narrow-int.md`, which replaces the symptom named above.

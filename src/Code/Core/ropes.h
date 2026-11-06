@@ -82,7 +82,7 @@ public:
     static float FindPickUpHeight(CEntity *pCarried);
     static int CreateRopeForSwatPed(const CVector &Coors);
     // inline: no out-of-line copy in the original (CPlayerPed::ProcessControl inlines it, Ropes.h:108)
-    static bool IsPlayerControllingACrane() { return PlayerControlsCrane != 0; }
+    static bool IsPlayerControllingACrane() { return PlayerControlsCrane != CONTROL_NONE; }
     static void GetPlayerToControlDockCrane() { PlayerControlsCrane = 1; }
     static void GetPlayerToControlBuildingSiteCrane() { PlayerControlsCrane = 2; }
     static void GetPlayerToControlQuarryCrane() { PlayerControlsCrane = 4; }

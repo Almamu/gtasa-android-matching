@@ -989,11 +989,13 @@ protected:
     bool renderLastAtBottom;
     virtual float GetMenuLeft()
     {
-        return CMaths::Max(ScreenToMenu(CVector2D(RsGlobal.screenWidth * 0.0f, 0.0f)).x, 20.0f);
+        float fTitleSafe = ScreenToMenu(CVector2D(RsGlobal.screenWidth * 0.0f, 0.0f)).x;
+        return MAX(fTitleSafe, 20.0f);
     }
     virtual float GetMenuRight()
     {
-        return CMaths::Min(ScreenToMenu(CVector2D(RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f, 0.0f)).x, 630.0f);
+        float fTitleSafe = ScreenToMenu(CVector2D(RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f, 0.0f)).x;
+        return MIN(fTitleSafe, 630.0f);
     }
     virtual bool LoopSelections() { return true; }
     SelectScreen(const char *title, bool hasBack)
@@ -1531,17 +1533,19 @@ class YesNoScreen : public ConfirmationScreen
 public:
     static void NoFunc(SelectScreen *screen, int data)
     {
-        void (*func)(void *) = ((YesNoScreen *)screen)->noFunc;
+        YesNoScreen *nScreen = (YesNoScreen *)screen;
+        void (*callFunc)(void *) = nScreen->noFunc;
         PopScreen(false);
-        if (func)
-            func(NULL);
+        if (callFunc)
+            callFunc(NULL);
     }
     static void YesFunc(SelectScreen *screen, int data)
     {
-        void (*func)(void *) = ((YesNoScreen *)screen)->yesFunc;
-        void *funcData = ((YesNoScreen *)screen)->yesData;
+        YesNoScreen *yScreen = (YesNoScreen *)screen;
+        void (*callFunc)(void *) = yScreen->yesFunc;
+        void *callData = yScreen->yesData;
         PopScreen(false);
-        func(funcData);
+        callFunc(callData);
     }
     YesNoScreen(const char *title, const char *subtitle, void (*yesFunc)(void *), void *yesData, void (*noFunc)(void *),
                 bool hasBack = true)
@@ -1584,10 +1588,11 @@ class OkScreen : public ConfirmationScreen
 public:
     static void OkFunc(SelectScreen *screen, int data)
     {
-        void (*func)(void *) = ((OkScreen *)screen)->okFunc;
-        void *funcData = ((OkScreen *)screen)->okData;
+        OkScreen *oScreen = (OkScreen *)screen;
+        void (*callFunc)(void *) = oScreen->okFunc;
+        void *callData = oScreen->okData;
         PopScreen(false);
-        func(funcData);
+        callFunc(callData);
     }
     OkScreen(const char *title, const char *subtitle, void (*okFunc)(void *), void *okData)
         : ConfirmationScreen(title, subtitle, true)
@@ -1811,12 +1816,12 @@ public:
         int nMappingIndex0 = -1;
         int nMappingIndex1 = -1;
 
-        for (unsigned int i = 0; i < m_MappingStructs.n(); i++)
+        for (int ndx = 0; ndx < m_MappingStructs.n(); ndx++)
         {
-            if (m_MappingStructs[i].m_Mapping == Mapping0)
-                nMappingIndex0 = i;
-            if (m_MappingStructs[i].m_Mapping == Mapping1)
-                nMappingIndex1 = i;
+            if (m_MappingStructs[ndx].m_Mapping == Mapping0)
+                nMappingIndex0 = ndx;
+            if (m_MappingStructs[ndx].m_Mapping == Mapping1)
+                nMappingIndex1 = ndx;
         }
 
         if (nMappingIndex0 == -1 || nMappingIndex1 == -1)
@@ -2430,11 +2435,11 @@ public:
             }
             if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], ul, lr))
             {
-                int station = (int)((gMobileMenu.pointerCoords[lastDevice].x - ul.x) * 12.0f / (lr.x - ul.x)) + 1;
-                if (station != RS_MP3 && station != MobileSettings::Get(MS_DefaultStation))
+                int selected = (int)((gMobileMenu.pointerCoords[lastDevice].x - ul.x) * 12.0f / (lr.x - ul.x)) + 1;
+                if (selected != RS_MP3 && selected != MobileSettings::Get(MS_DefaultStation))
                 {
-                    MobileSettings::Set(MS_DefaultStation, station);
-                    AudioEngine.RetuneRadio(station);
+                    MobileSettings::Set(MS_DefaultStation, selected);
+                    AudioEngine.RetuneRadio(selected);
                 }
             }
         }
@@ -2616,15 +2621,19 @@ public:
 
         static void SaveFailed(void *data) {}
 
-        static void ConfirmSave(void *data) { ((SaveScreenSelection *)data)->Save(); }
+        static void ConfirmSave(void *data)
+        {
+            SaveScreenSelection *obj = (SaveScreenSelection *)data;
+            obj->Save();
+        }
 
         void Save()
         {
             SaveGameStateType = eNormalSave;
-            int8 result = PcSaveHelper.SaveSlot(slotNum, false);
+            int ret = PcSaveHelper.SaveSlot(slotNum, false);
             if (IsCloudSlot(slotNum))
                 PushScreen(new CloudWaitScreen("FET_SG", "FESZ_WR", SaveDone, &slotNum), false);
-            else if (result != NO_ERR_SUCCESS)
+            else if (ret != NO_ERR_SUCCESS)
                 PushScreen(new OkScreen("FET_SG", "FES_SVF", SaveFailed, NULL), false);
             else
                 PushScreen(new OkScreen("FET_SG", "FES_SSC", SaveDone, NULL), false);
@@ -2683,7 +2692,11 @@ public:
 
         static void LoadFailed(void *data) {}
 
-        static void ConfirmLoad(void *data) { ((LoadScreenSelection *)data)->Load(); }
+        static void ConfirmLoad(void *data)
+        {
+            LoadScreenSelection *obj = (LoadScreenSelection *)data;
+            obj->Load();
+        }
 
         void Load()
         {
@@ -2736,7 +2749,11 @@ public:
         {
         }
 
-        static void ConfirmDelete(void *data) { ((DeleteScreenSelection *)data)->Delete(); }
+        static void ConfirmDelete(void *data)
+        {
+            DeleteScreenSelection *obj = (DeleteScreenSelection *)data;
+            obj->Delete();
+        }
 
         void Delete()
         {
@@ -2879,22 +2896,23 @@ public:
 
     float ComputeTotalHeight()
     {
-        float total = 0.0f;
-        for (int i = numBriefs - 1; i >= 0; i--)
+        float fHeight = 0.0f;
+        for (Int32 i = numBriefs - 1; i >= 0; i--)
         {
-            CPreviousMessage &brief = CMessages::PreviousBriefs[i];
-            if (brief.pMessage == NULL)
+            GxtChar *BriefStr = CMessages::PreviousBriefs[i].pMessage;
+            if (BriefStr == NULL)
                 continue;
-            CMessages::InsertNumberInString(brief.pMessage, brief.NumberToInsert, brief.NumberToInsert2,
-                                            brief.NumberToInsert3, brief.NumberToInsert4, brief.NumberToInsert5,
-                                            brief.NumberToInsert6, gGxtString);
-            CMessages::InsertStringInString(gGxtString, brief.pShortMessage);
+            CMessages::InsertNumberInString(
+                BriefStr, CMessages::PreviousBriefs[i].NumberToInsert, CMessages::PreviousBriefs[i].NumberToInsert2,
+                CMessages::PreviousBriefs[i].NumberToInsert3, CMessages::PreviousBriefs[i].NumberToInsert4,
+                CMessages::PreviousBriefs[i].NumberToInsert5, CMessages::PreviousBriefs[i].NumberToInsert6, gGxtString);
+            CMessages::InsertStringInString(gGxtString, CMessages::PreviousBriefs[i].pShortMessage);
             int nLines = 0;
-            DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, 0), true, CVector2D(GetMenuLeft(), total),
+            DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, 0), true, CVector2D(GetMenuLeft(), fHeight),
                            CVector2D(630.0f - GetMenuLeft(), 20.0f), true, &nLines);
-            total += (nLines + 1.5f) * CFont::GetHeight(false) / (RsGlobal.screenHeight / 448.0f);
+            fHeight += (nLines + 1.5f) * CFont::GetHeight(false) / (RsGlobal.screenHeight / 448.0f);
         }
-        return total;
+        return fHeight;
     }
 
     virtual void DrawBack(bool showAcceptButton) { MenuScreen::DrawBack(false); }
@@ -4131,9 +4149,9 @@ void MobileMenu::RemoveTopScreen(bool immediate, bool dontExit)
 void MobileMenu::Load()
 {
     OS_ServiceAppCommand("resetinput", NULL);
-    TextureDatabaseRuntime *db = TextureDatabaseRuntime::GetDatabase("menu");
+    TextureDatabaseRuntime *menuDB = TextureDatabaseRuntime::GetDatabase("menu");
     TextureDatabaseRuntime::UpdateStreaming(0.01f, true);
-    TextureDatabaseRuntime::Register(db);
+    TextureDatabaseRuntime::Register(menuDB);
     bgTex = GetTexture("menu_bgmap");
     sliderEmpty = GetTexture("menu_sliderempty");
     sliderFull = GetTexture("menu_sliderfull");
@@ -4143,15 +4161,16 @@ void MobileMenu::Load()
     CTimer::StartUserPause();
     for (int i = 0; i < 4; i++)
     {
-        int x, y;
-        LIB_PointerGetCoordinates(i, &x, &y, NULL);
-        pointerCoords[i] = ScreenToMenu(CVector2D(x, y));
+        int coord1, coord2;
+        LIB_PointerGetCoordinates(i, &coord1, &coord2, NULL);
+        pointerCoords[i] = ScreenToMenu(CVector2D(coord1, coord2));
     }
 }
 
 void MobileMenu::Unload()
 {
-    TextureDatabaseRuntime::Unregister(TextureDatabaseRuntime::GetDatabase("menu"));
+    TextureDatabaseRuntime *menuDB = TextureDatabaseRuntime::GetDatabase("menu");
+    TextureDatabaseRuntime::Unregister(menuDB);
     DestroyTexture(bgTex);
     DestroyTexture(sliderEmpty);
     DestroyTexture(sliderFull);
@@ -4263,9 +4282,9 @@ void MobileMenu::LoadFailed()
 {
     InitializedForSignOut = false;
     Load();
-    OkScreen *screen = new OkScreen("FET_LG", "FES_LCE", Menu_LoadFailedOK, NULL);
-    screen->hasBack = false;
-    AddScreen(screen, false);
+    OkScreen *scr = new OkScreen("FET_LG", "FES_LCE", Menu_LoadFailedOK, NULL);
+    scr->hasBack = false;
+    AddScreen(scr, false);
 }
 
 void Menu_SaveFailedOK(void *data)

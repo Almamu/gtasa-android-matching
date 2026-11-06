@@ -146,10 +146,12 @@ bool CControllerState::CheckForInput()
 
 void CKeyboardState::Clear()
 {
-    for (Int32 C = 0; C < 12; C++)
-        kFunc[C] = 0;
-    for (Int32 C = 0; C < 256; C++)
-        kAscii[C] = 0;
+    int16 i;
+
+    for (i = 0; i < 12; i++)
+        kFunc[i] = 0;
+    for (i = 0; i < 256; i++)
+        kAscii[i] = 0;
     kESC = 0;
     kINS = 0;
     kDEL = 0;
@@ -303,18 +305,25 @@ bool CMouseControllerState::CheckForInput()
 
 CMouseControllerState CMousePointerStateHelper::GetMouseSetUp()
 {
-    CMouseControllerState MouseSetUp;
-    return MouseSetUp;
+    CMouseControllerState MouseStuffSupported;
+    return MouseStuffSupported;
 }
 
-bool IsPointerDown(unsigned int nPointer, unsigned int nButton)
+bool IsPointerDown(uint32 deviceIdx, uint32 buttonIdx)
 {
-    OSPointerState State = LIB_PointerGetButton(nPointer, nButton);
-    return State == OSPS_ButtonPressed || State == OSPS_ButtonDown;
+    OSPointerState state = LIB_PointerGetButton(deviceIdx, buttonIdx);
+    return state == OSPS_ButtonPressed || state == OSPS_ButtonDown;
 }
 
 void CPad::UpdateMouse()
 {
+    // locals the DWARF lists with constant values (lines 472-473 and 541-542, around code this build leaves out):
+    // nothing here uses them
+    bool ClearMouseWheelUp = false;
+    bool ClearMouseWheelDown = false;
+    int HorizontalSign = 1;
+    int VerticalSign = 1;
+
     PCTempMouseControllerState.Clear();
     PCTempMouseControllerState.m_AmountMoved.x = vecMouseDelta.x;
     PCTempMouseControllerState.m_AmountMoved.y = vecMouseDelta.y;
@@ -490,23 +499,24 @@ void CPad::StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y
 
 void CPad::UpdatePads()
 {
-    static bool bLastLock;
-
-    bool bRhythmExit = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT) &&
-                       CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT)->GetEnabled();
+    // the lowrider game's rhythm widget (its exit button) or the steering selection on screen: the keyboard player
+    // needs the pointer, so it isn't locked for mouse look
+    bool bLoriderGame = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT) &&
+                        CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT)->GetEnabled();
     bool bSteeringSelection = CTouchInterface::GetWidget(CTouchInterface::WIDGET_STEERING_SELECTION) &&
                               CTouchInterface::GetWidget(CTouchInterface::WIDGET_STEERING_SELECTION)->GetEnabled();
+    static bool bLastLock;
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD &&
-        !(Pads[0].IsDisabled() || bRhythmExit || gMobileMenu.IsActive() || bSteeringSelection))
+        !(GetPad(0)->DisablePlayerControls || bLoriderGame || gMobileMenu.IsActive() || bSteeringSelection))
     {
         OS_PointerLock(true);
         vecLastMouse = CVector2D(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 2);
-        int X = 0;
-        int Y = 0;
-        LIB_PointerGetCoordinates(0, &X, &Y, NULL);
+        int nTempX = 0;
+        int nTempY = 0;
+        LIB_PointerGetCoordinates(0, &nTempX, &nTempY, NULL);
         if (bLastLock)
-            vecMouseDelta = CVector2D(X, Y) - vecLastMouse;
+            vecMouseDelta = CVector2D(nTempX - vecLastMouse.x, nTempY - vecLastMouse.y);
         else
             vecMouseDelta = CVector2D(0.0f, 0.0f);
         bLastLock = true;
@@ -517,6 +527,9 @@ void CPad::UpdatePads()
         vecMouseDelta = CVector2D(0.0f, 0.0f);
         bLastLock = false;
     }
+
+    // the DWARF's constant local (line 944): nothing in this build tests it
+    bool OkToUpdatePad = true;
 
     GetPad(0)->UpdateMouse();
     CapturePad(0);
@@ -646,9 +659,9 @@ void CPad::Update(Int16 PadNum)
              FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BIKE) &&
             MobileSettings::Get(MS_SteerType))
         {
-            float m_fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(CVector(0.0f, 0.0f, 0.0f)),
+            float m_fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0.0f, 0.0f, 0.0f),
                                                FindPlayerVehicle(-1, false)->GetMatrix().GetForward()) /
-                                    0.00555556f;
+                                    GAME_VELOCITY_CONST;
             if (ABS(m_fVehicleSpeed) < 0.42)
                 m_fVehicleSpeed = 0.0f;
 
@@ -936,12 +949,12 @@ int16 CPad::GetSteeringLeftRight()
 
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_LEFT, NULL, 1) == true)
         {
-            CWidgetHelpText::ConditionSatisfied(4);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
             FinalVal -= 128;
         }
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_RIGHT, NULL, 1) == true)
         {
-            CWidgetHelpText::ConditionSatisfied(4);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
             FinalVal += 128;
         }
         break;
@@ -950,7 +963,7 @@ int16 CPad::GetSteeringLeftRight()
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_ANALOG, &vecTouch, 1) == true)
         {
             if (ABS(vecTouch.x) > 64.0f)
-                CWidgetHelpText::ConditionSatisfied(4);
+                CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
 
             float fLowRange = MobileSettings::Get(MS_TweakAnalogLow) / 100.0f;
             float fLowRangeMaxVal = MobileSettings::Get(MS_TweakAnalogLowMax) / 100.0f;
@@ -975,7 +988,7 @@ int16 CPad::GetSteeringLeftRight()
             if (pWidget && CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_FLICK, &vecTouch, 1) == true)
             {
                 if (ABS(vecTouch.x) > 64.0f)
-                    CWidgetHelpText::ConditionSatisfied(4);
+                    CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
                 FinalVal = vecTouch.x + nAccelerometerModifier;
             }
         }
@@ -1005,7 +1018,7 @@ int16 CPad::GetSteeringUpDown()
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_ANALOG, &vecTouch, 1) == true)
         {
             if (ABS(vecTouch.y) > 64.0f)
-                CWidgetHelpText::ConditionSatisfied(4);
+                CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
 
             float fLowRange = MobileSettings::Get(MS_TweakAnalogLow) / 100.0f;
             float fLowRangeMaxVal = MobileSettings::Get(MS_TweakAnalogLowMax) / 100.0f;
@@ -1159,11 +1172,11 @@ int16 CPad::GetCarGunLeftRight(bool bCheckHydraulics, bool bPoop)
             return GetRightStickX();
 
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_HYDRAULICS, NULL, 2);
-        CWidgetButtonHydraulics *pHydraulics =
-            (CWidgetButtonHydraulics *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HYDRAULICS);
-        if (pHydraulics)
+        if (CWidgetButtonHydraulics *pWidgetButtonHydraulics =
+                (CWidgetButtonHydraulics *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HYDRAULICS))
         {
-            switch (pHydraulics->GetHydraulicState())
+            int eSuspensionState = pWidgetButtonHydraulics->GetHydraulicState();
+            switch (eSuspensionState)
             {
             case CWidgetButtonHydraulics::LEFT_2_ACTIVE:
             case CWidgetButtonHydraulics::FRONT_LEFT_ACTIVE:
@@ -1187,7 +1200,8 @@ void CPad::GetLeftAnalogue(CVector2D *pVecOut)
     if (!FindPlayerVehicle(-1, false) &&
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1) == true)
     {
-        *pVecOut = vecTouch;
+        pVecOut->x = vecTouch.x;
+        pVecOut->y = vecTouch.y;
         return;
     }
 
@@ -1222,7 +1236,7 @@ int16 CPad::GetPedWalkLeftRight()
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1) == true)
     {
         if (ABS(vecTouch.x) > 64.0f)
-            CWidgetHelpText::ConditionSatisfied(4);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
         return vecTouch.x;
     }
 
@@ -1244,7 +1258,7 @@ int16 CPad::GetPedWalkUpDown()
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1) == true)
     {
         if (ABS(vecTouch.y) > 64.0f)
-            CWidgetHelpText::ConditionSatisfied(4);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
         return vecTouch.y;
     }
 
@@ -1259,12 +1273,11 @@ bool CPad::GetLookLeft(bool bCheckWidget)
     if (DisablePlayerControls || CTimer::m_UserPause || CTimer::m_CodePause)
         return false;
 
-    CPed *pPlayerPed = FindPlayerPed(-1);
+    CWeapon *pWeapon = FindPlayerPed(-1)->GetWeapon();
 
     if (!bHasJetPack && bCheckWidget)
     {
-        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot ==
-                 WEAPONSLOT_TYPE_SMG &&
+        if ((CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, 1)->m_nWeaponSlot == WEAPONSLOT_TYPE_SMG &&
              FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->m_nAmmoTotal > 0) ||
             CHID::Implements(HID_MAPPING_VEHICLE_LOOK_LEFT) == true)
         {
@@ -1285,12 +1298,11 @@ bool CPad::GetLookRight(bool bCheckWidget)
     if (DisablePlayerControls || CTimer::m_UserPause || CTimer::m_CodePause)
         return false;
 
-    CPed *pPlayerPed = FindPlayerPed(-1);
+    CWeapon *pWeapon = FindPlayerPed(-1)->GetWeapon();
 
     if (!bHasJetPack && bCheckWidget)
     {
-        if ((CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, 1)->m_nWeaponSlot ==
-                 WEAPONSLOT_TYPE_SMG &&
+        if ((CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, 1)->m_nWeaponSlot == WEAPONSLOT_TYPE_SMG &&
              FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->m_nAmmoTotal > 0) ||
             CHID::Implements(HID_MAPPING_VEHICLE_LOOK_RIGHT) == true)
         {
@@ -1529,11 +1541,11 @@ int16 CPad::GetBrake()
 
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_BRAKE, NULL, 1) || bApplyBrake)
     {
-        CWidgetHelpText::ConditionSatisfied(8);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_BRAKE);
         return 255;
     }
 
-    if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && NewState.ButtonSquare)
+    if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && GetButtonSquare())
         return 255;
 
     return 0;
@@ -1570,14 +1582,14 @@ bool CPad::ExitVehicleJustDown(bool bCheckTouch, CVehicle *pVehicle, bool bEnter
     if (CWorld::Players[0].pRemoteVehicle)
         nVehicleType = CWorld::Players[0].pRemoteVehicle->GetVehicleType();
 
-    if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_ENTER_CAR))
-        ((CWidgetButtonEnterCar *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_ENTER_CAR))
-            ->SetEnterCarVehicleType(nVehicleType, pVehicle ? pVehicle->hFlagsLocal : 0, bEntering, vecVehicle,
-                                     pVehicle ? pVehicle->GetModelIndex() : -1);
+    if (CWidgetButtonEnterCar *pWidgetButtonEnterCar =
+            (CWidgetButtonEnterCar *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_ENTER_CAR))
+        pWidgetButtonEnterCar->SetEnterCarVehicleType(nVehicleType, pVehicle ? pVehicle->hFlagsLocal : 0, bEntering,
+                                                      vecVehicle, pVehicle ? pVehicle->GetModelIndex() : -1);
 
     if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_ENTER_CAR, NULL, 1) == true)
     {
-        CWidgetHelpText::ConditionSatisfied(1);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ENTER_CAR);
         return true;
     }
 
@@ -1596,9 +1608,9 @@ bool PlayerIsEnteringCar()
     if (!FindPlayerPed(-1))
         return false;
 
-    return FindPlayerPed(-1)->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(
+    return FindPlayerPed(-1)->GetPedIntelligence()->FindTaskActiveByType(
                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER) ||
-           FindPlayerPed(-1)->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(
+           FindPlayerPed(-1)->GetPedIntelligence()->FindTaskActiveByType(
                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
 }
 
@@ -1666,46 +1678,45 @@ Int32 CPad::GetWeapon(CPed *pPed, bool bShoulderPossible)
 
 int CPad::WeaponUsesAttackButton(CPed *pPlayerPed)
 {
-    if (!pPlayerPed)
-        return 0;
-
-    int nResult = 0;
-    switch (pPlayerPed->GetWeapon()->m_eWeaponType)
+    // 1: the weapon fires with the attack button (thrown weapons, sprays, satchel charges); 2: it's used with it
+    // (detonator, goggles)
+    if (pPlayerPed && pPlayerPed->GetWeapon())
     {
-    case 16:
-    case 17:
-    case 18:
-    case 37:
-    case 39:
-    case 41:
-    case 42:
-        nResult = 1;
-        break;
-    case 40:
-    case 44:
-    case 45:
-        nResult = 2;
-        break;
-    default:
-        return 0;
+        eWeaponType WeaponType = pPlayerPed->GetWeapon()->GetWeaponType();
+        switch (WeaponType)
+        {
+        case WEAPONTYPE_GRENADE:
+        case WEAPONTYPE_TEARGAS:
+        case WEAPONTYPE_MOLOTOV:
+        case WEAPONTYPE_FLAMETHROWER:
+        case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
+        case WEAPONTYPE_SPRAYCAN:
+        case WEAPONTYPE_EXTINGUISHER:
+            return 1;
+        case WEAPONTYPE_DETONATOR:
+        case WEAPONTYPE_NIGHTVISION:
+        case WEAPONTYPE_INFRARED:
+            return 2;
+        }
     }
 
-    return nResult;
+    return 0;
 }
 
 bool CPad::WeaponUsesTargetingButton()
 {
     if (FindPlayerPed(-1))
     {
-        switch (FindPlayerPed(-1)->GetWeapon()->m_eWeaponType)
+        eWeaponType WeaponType = FindPlayerPed(-1)->GetWeapon()->GetWeaponType();
+        switch (WeaponType)
         {
-        case 33:
-        case 34:
-        case 35:
-        case 36:
-        case 43:
-        case 44:
-        case 45:
+        case WEAPONTYPE_COUNTRYRIFLE:
+        case WEAPONTYPE_SNIPERRIFLE:
+        case WEAPONTYPE_ROCKETLAUNCHER:
+        case WEAPONTYPE_ROCKETLAUNCHER_HS:
+        case WEAPONTYPE_CAMERA:
+        case WEAPONTYPE_NIGHTVISION:
+        case WEAPONTYPE_INFRARED:
             return true;
         }
     }
@@ -1725,8 +1736,8 @@ bool CPad::WeaponJustDown(CPed *pPed, bool bShoulderPossible, bool bEnableTouch)
     {
         int nUsesAttackButton = WeaponUsesAttackButton(pPed);
 
-        bool bCarryingItem = pPed->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(
-                                 CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) != NULL;
+        bool bCarryingItem =
+            pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) != NULL;
 
         if (nUsesAttackButton && !bCarryingItem)
         {
@@ -1764,7 +1775,7 @@ Int8 CPad::MeleeAttackJustDown()
     if (PlayerIsEnteringCar())
         return 0;
 
-    if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->m_eWeaponType == 9 &&
+    if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW &&
         (CycleWeaponLeftJustDown() || CycleWeaponRightJustDown()))
         fStopAttackTimer = FindPlayerPed(-1)->GetPlayerData()->m_bStoppedMoving ? 1.3f : 0.3f;
 
@@ -1804,10 +1815,10 @@ bool CPad::CycleWeaponLeftJustDown()
     if (bDisablePlayerCycleWeapon || CTimer::m_UserPause || CTimer::m_CodePause)
         return false;
 
-    CWidgetPlayerInfo *pPlayerInfo =
+    CWidgetPlayerInfo *pWidgetPlayerInfo =
         (CWidgetPlayerInfo *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_PLAYER_INFO);
-    if (pPlayerInfo && pPlayerInfo->m_fTapHoldTime < pPlayerInfo->m_fHoldEffectPeriod &&
-        pPlayerInfo->PassesDisplayConditions() == true)
+    if (pWidgetPlayerInfo && pWidgetPlayerInfo->GetTapHoldTime() < pWidgetPlayerInfo->GetHoldEffectPeriod() &&
+        pWidgetPlayerInfo->PassesDisplayConditions() == true)
     {
         if (CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_PLAYER_INFO, 1))
             return true;
@@ -1824,10 +1835,10 @@ bool CPad::CycleWeaponRightJustDown()
     if (bDisablePlayerCycleWeapon || CTimer::m_UserPause || CTimer::m_CodePause)
         return false;
 
-    CWidgetPlayerInfo *pPlayerInfo =
+    CWidgetPlayerInfo *pWidgetPlayerInfo =
         (CWidgetPlayerInfo *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_PLAYER_INFO);
-    if (pPlayerInfo && pPlayerInfo->m_fTapHoldTime < pPlayerInfo->m_fHoldEffectPeriod &&
-        pPlayerInfo->PassesDisplayConditions() == true)
+    if (pWidgetPlayerInfo && pWidgetPlayerInfo->GetTapHoldTime() < pWidgetPlayerInfo->GetHoldEffectPeriod() &&
+        pWidgetPlayerInfo->PassesDisplayConditions() == true)
     {
         if (CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_PLAYER_INFO, 1))
             return true;
@@ -1861,18 +1872,18 @@ int16 CPad::GetAccelerate()
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_ACCELERATE, NULL, 1) ||
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_DRIVE_HYBRID, NULL, 1) == true)
     {
-        CWidgetHelpText::ConditionSatisfied(2);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ACCELERATE);
         return 255;
     }
 
     if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE &&
         bApplyGas)
     {
-        CWidgetHelpText::ConditionSatisfied(2);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ACCELERATE);
         return 255;
     }
 
-    if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && NewState.ButtonCross)
+    if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && GetButtonCross())
         return 255;
 
     return 0;
@@ -2023,8 +2034,8 @@ bool CPad::GetExitTargeting()
     if (DisablePlayerControls)
         return false;
 
-    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
-    if (!pPlayerPed)
+    CPlayerPed *pPlayer = FindPlayerPed(-1);
+    if (!pPlayer)
         return false;
 
     if (MobileSettings::IsLockOnMode() || CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
@@ -2034,8 +2045,8 @@ bool CPad::GetExitTargeting()
             if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH &&
                 CTouchInterface::IsReleased(CTouchInterface::WIDGET_EXIT_TARGETING, NULL, 1) == true)
             {
-                pPlayerPed->ClearWeaponTarget();
-                pPlayerPed->GetPlayerData()->m_bFreeAiming = false;
+                pPlayer->ClearWeaponTarget();
+                pPlayer->GetPlayerData()->m_bFreeAiming = false;
                 return true;
             }
 
@@ -2044,8 +2055,8 @@ bool CPad::GetExitTargeting()
                 if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_EXIT_TARGETING, NULL, 1) == true &&
                     OS_TimeAccurate() - m_fKeyboardEnterTargetingTime > 0.25)
                 {
-                    pPlayerPed->ClearWeaponTarget();
-                    pPlayerPed->GetPlayerData()->m_bFreeAiming = false;
+                    pPlayer->ClearWeaponTarget();
+                    pPlayer->GetPlayerData()->m_bFreeAiming = false;
                     return true;
                 }
                 return false;
@@ -2054,8 +2065,8 @@ bool CPad::GetExitTargeting()
             if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD &&
                 !CTouchInterface::IsTouched(CTouchInterface::WIDGET_EXIT_TARGETING, NULL, 1))
             {
-                pPlayerPed->ClearWeaponTarget();
-                pPlayerPed->GetPlayerData()->m_bFreeAiming = false;
+                pPlayer->ClearWeaponTarget();
+                pPlayer->GetPlayerData()->m_bFreeAiming = false;
                 return true;
             }
             return false;
@@ -2064,8 +2075,8 @@ bool CPad::GetExitTargeting()
         if (CHID::IsReleased(HID_MAPPING_ENTER_AND_EXIT_TARGETING) == true &&
             !CHID::IsPressed(HID_MAPPING_ATTACK, NULL))
         {
-            pPlayerPed->ClearWeaponTarget();
-            pPlayerPed->GetPlayerData()->m_bFreeAiming = false;
+            pPlayer->ClearWeaponTarget();
+            pPlayer->GetPlayerData()->m_bFreeAiming = false;
             return true;
         }
         return false;
@@ -2078,14 +2089,15 @@ bool CPad::GetExitTargeting()
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_ATTACK, NULL, 1) ||
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_ENTER_TARGETING, NULL, 1) || WeaponUsesTargetingButton())
     {
-        bool bAiming = CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, pPlayerPed->GetWeaponSkill())
-                           ->m_eFireType != 0;
+        // the swipe's and release's frame count: 1 for a weapon that fires, 0 for a melee one
+        bool bShowWidget = true;
+        CWeaponInfo *pWeaponInfo =
+            CWeaponInfo::GetWeaponInfo(pPlayer->GetWeapon()->GetWeaponType(), pPlayer->GetWeaponSkill());
+        bShowWidget = pWeaponInfo->GetWeaponFireType() != FIRETYPE_MELEE;
 
-        if (CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_EXIT_TARGETING, bAiming))
+        if (CTouchInterface::IsSwiped(CTouchInterface::WIDGET_EXIT_TARGETING, bShowWidget))
             return false;
-        if (CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_EXIT_TARGETING, bAiming))
-            return false;
-        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_EXIT_TARGETING, NULL, bAiming) != true)
+        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_EXIT_TARGETING, NULL, bShowWidget) != true)
             return false;
 
         if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD &&
@@ -2093,8 +2105,8 @@ bool CPad::GetExitTargeting()
             return false;
     }
 
-    pPlayerPed->ClearWeaponTarget();
-    pPlayerPed->GetPlayerData()->m_bFreeAiming = false;
+    pPlayer->ClearWeaponTarget();
+    pPlayer->GetPlayerData()->m_bFreeAiming = false;
     return true;
 }
 
@@ -2115,7 +2127,7 @@ bool CPad::ShiftTargetLeftJustDown()
         if (!pPlayer->GetPlayerData()->m_bFreeAiming &&
             CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_LOOK, 1) == true)
         {
-            CWidgetHelpText::ConditionSatisfied(0x800);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CYCLE_TARGETS);
             return true;
         }
     }
@@ -2140,7 +2152,7 @@ bool CPad::ShiftTargetRightJustDown()
         if (!pPlayer->GetPlayerData()->m_bFreeAiming &&
             CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_LOOK, 1) == true)
         {
-            CWidgetHelpText::ConditionSatisfied(0x800);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CYCLE_TARGETS);
             return true;
         }
     }
@@ -2158,14 +2170,14 @@ bool CPad::GetDuck()
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_BUTTON_CROUCH, NULL, 1) == true)
         {
             CTouchInterface::ClearTapHistory(CTouchInterface::WIDGET_BUTTON_CROUCH);
-            CWidgetHelpText::ConditionSatisfied(0x1000);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CROUCH);
             return true;
         }
     }
     else if (CTouchInterface::IsDoubleTapped(CTouchInterface::WIDGET_PED_MOVE, true, 1) == true)
     {
         CTouchInterface::ClearTapHistory(CTouchInterface::WIDGET_PED_MOVE);
-        CWidgetHelpText::ConditionSatisfied(0x1000);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CROUCH);
         return true;
     }
 
@@ -2185,14 +2197,14 @@ bool CPad::DuckJustDown(CPed *pPed)
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_BUTTON_CROUCH, NULL, 1) == true)
         {
             CTouchInterface::ClearTapHistory(CTouchInterface::WIDGET_BUTTON_CROUCH);
-            CWidgetHelpText::ConditionSatisfied(0x1000);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CROUCH);
             return true;
         }
     }
     else if (CTouchInterface::IsDoubleTapped(CTouchInterface::WIDGET_PED_MOVE, true, 0) == true)
     {
         CTouchInterface::ClearTapHistory(CTouchInterface::WIDGET_PED_MOVE);
-        CWidgetHelpText::ConditionSatisfied(0x1000);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CROUCH);
         return true;
     }
 
@@ -2230,7 +2242,7 @@ bool CPad::GetAutoClimb()
 
 bool CPad::GetAbortClimb()
 {
-    if (NewState.LeftStickY > 64)
+    if (GetLeftStickY() > 64)
         return true;
 
     CVector2D vecTouch(0.0f, 0.0f);
@@ -2327,7 +2339,7 @@ bool CPad::GetSprint(int nSprintType)
     if (DisablePlayerControls)
         return false;
 
-    if (CRopes::PlayerControlsCrane != CONTROL_NONE)
+    if (CRopes::IsPlayerControllingACrane())
         return false;
 
     if (FindPlayerPed(-1) && FindPlayerPed(-1)->m_nPedFlags.bIsDucking &&
@@ -2392,7 +2404,7 @@ int16 CPad::GetDisplayVitalStats(CPed *pPed)
 
     if (CTouchInterface::IsHeldDown(CTouchInterface::WIDGET_PLAYER_INFO, 1) == true)
     {
-        CWidgetHelpText::ConditionSatisfied(0x200);
+        CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_VIEW_STATS);
         return 1;
     }
 
@@ -2404,11 +2416,11 @@ bool CPad::CollectPickupJustDown()
     if (DisablePlayerControls)
         return false;
 
-    CVector2D vecTouch(0.0f, 0.0f);
-    if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_SWAP_WEAPONS, &vecTouch, -1))
+    CVector2D vecOut(0.0f, 0.0f);
+    if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_SWAP_WEAPONS, &vecOut, -1))
         return true;
 
-    return CTouchInterface::IsReleased(CTouchInterface::WIDGET_PURCHASE, &vecTouch, -1);
+    return CTouchInterface::IsReleased(CTouchInterface::WIDGET_PURCHASE, &vecOut, -1);
 }
 
 bool CPad::GetForceCameraBehindPlayer()
@@ -2511,29 +2523,23 @@ Int16 CPad::LookAroundLeftRight()
 
 Int16 CPad::LookAroundUpDown()
 {
-    Int16 nAxis = GetPad(0)->NewState.RightStickY;
+    Int16 StickY = GetPad(0)->GetRightStickY();
 
     if (MobileSettings::Get(MS_InvertLook))
-        nAxis = -nAxis;
+        StickY = -StickY;
 
-    int32 nAbsAxis = ABS(nAxis);
-
-    if (nAbsAxis > 100)
+    if (ABS(StickY) > 100 && !GetLookBehindForPed())
     {
-        if (DisablePlayerControls || (bHasJetPack && CHID::GetInputType() == HID_INPUT_TYPE_TOUCH) ||
-            !CTouchInterface::IsHeldDown(CTouchInterface::WIDGET_LOOK, 1))
-        {
-            if (nAxis > 0)
-                return nAxis - 50;
-            return nAxis + 50;
-        }
+        if (StickY > 0)
+            return StickY - 50;
+        return StickY + 50;
     }
 
-    if (TheCamera.Cams[0].Using3rdPersonMouseCam() == true && nAbsAxis > 50)
+    if (TheCamera.Cams[0].Using3rdPersonMouseCam() == true && ABS(StickY) > 50)
     {
-        if (nAxis > 0)
-            return (nAxis - 50) * 0.5f;
-        return (nAxis + 50) * 0.5f;
+        if (StickY > 0)
+            return (StickY - 50) * 0.5f;
+        return (StickY + 50) * 0.5f;
     }
 
     return 0;
@@ -2544,21 +2550,20 @@ float CPad::AimWeaponLeftRight(CPed *pPed, bool *pbTouchInputX)
     if (DisablePlayerControls)
         return 0.0f;
 
-    CVehicle *pVehicle = FindPlayerVehicle(-1, false);
-    if (pVehicle && !pVehicle->IsPassenger(pPed))
+    CVehicle *playerVehicle = FindPlayerVehicle(-1, false);
+    if (playerVehicle && !playerVehicle->IsPassenger(pPed))
     {
-        if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI || pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+        if (playerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
+            playerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
             return 0.0f;
-        if (CWorld::Players[0].pRemoteVehicle &&
-            (CWorld::Players[0].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
-             CWorld::Players[0].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE))
+        if (IsFlyingRCVehicle())
             return 0.0f;
     }
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
     {
-        CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
-        if (pPlayerVehicle && (pPlayerVehicle->hFlagsLocal & 0x20000))
+        CVehicle *pVeh = FindPlayerVehicle(-1, false);
+        if (pVeh && (pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED))
             return 0.0f;
     }
 
@@ -2588,7 +2593,9 @@ float CPad::AimWeaponLeftRight(CPed *pPed, bool *pbTouchInputX)
         CHID::IsPressed(HID_MAPPING_PED_MOVE_X, NULL) == true)
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1);
 
-    return vecTouch.x * (MobileSettings::Get(MS_JoypadLookX) / 100.0f + 0.3f);
+    float fSensitivity = MobileSettings::Get(MS_JoypadLookX) / 100.0f + 0.3f;
+
+    return vecTouch.x * fSensitivity;
 }
 
 static CVector2D vecDebug(0.0f, 0.0f);
@@ -2597,10 +2604,10 @@ CVector2D CPad::GetFreeAimAssistance(CPed *pPlayerPed)
 {
     CVector2D vecReturn(0.0f, 0.0f);
 
-    if (!pPlayerPed || !pPlayerPed->m_pEntMagnetizeTarget)
+    if (!pPlayerPed || !pPlayerPed->GetMagnetizeTarget())
         return vecReturn;
 
-    CEntity *pTarget = pPlayerPed->m_pEntMagnetizeTarget;
+    CEntity *pTarget = pPlayerPed->GetMagnetizeTarget();
     CVector vecTarget = pTarget->GetPosition();
 
     if (pTarget->GetIsTypePed())
@@ -2639,21 +2646,20 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed, bool *pbTouchInputY)
     if (DisablePlayerControls)
         return 0;
 
-    CVehicle *pVehicle = FindPlayerVehicle(-1, false);
-    if (pVehicle && !pVehicle->IsPassenger(pPed))
+    CVehicle *playerVehicle = FindPlayerVehicle(-1, false);
+    if (playerVehicle && !playerVehicle->IsPassenger(pPed))
     {
-        if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI || pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+        if (playerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
+            playerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
             return 0;
-        if (CWorld::Players[0].pRemoteVehicle &&
-            (CWorld::Players[0].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
-             CWorld::Players[0].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE))
+        if (IsFlyingRCVehicle())
             return 0;
     }
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
     {
-        CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
-        if (pPlayerVehicle && (pPlayerVehicle->hFlagsLocal & 0x20000))
+        CVehicle *pVeh = FindPlayerVehicle(-1, false);
+        if (pVeh && (pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED))
             return 0;
     }
 
@@ -2677,8 +2683,8 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed, bool *pbTouchInputY)
     if (CHID::IsPressed(HID_MAPPING_ENTER_AND_EXIT_TARGETING, NULL) ||
         CHID::IsPressed(HID_MAPPING_ATTACK, NULL) == true)
     {
-        CVector2D vecAssist = GetFreeAimAssistance(pPed);
-        vecTouch.y += MobileSettings::Get(MS_InvertLook) ? -vecAssist.y : vecAssist.y;
+        float freeAimY = GetFreeAimAssistance(pPed).y;
+        vecTouch.y += MobileSettings::Get(MS_InvertLook) ? -freeAimY : freeAimY;
     }
 
     if ((TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_AIMWEAPON_ATTACHED ||
@@ -2700,12 +2706,12 @@ bool CPad::ConversationYesJustDown()
     if (DisablePlayerControls)
         return false;
 
-    CWidgetRegionResponse *pResponse =
+    CWidgetRegionResponse *pWidget =
         (CWidgetRegionResponse *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_RESPONSE);
-    if (pResponse)
+    if (pWidget)
     {
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_RESPONSE, NULL, 1);
-        if (pResponse->m_bTapped)
+        if (pWidget->GetTapped())
             return true;
     }
 
@@ -2717,12 +2723,12 @@ bool CPad::ConversationNoJustDown()
     if (DisablePlayerControls)
         return false;
 
-    CWidgetRegionResponse *pResponse =
+    CWidgetRegionResponse *pWidget =
         (CWidgetRegionResponse *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_RESPONSE);
-    if (pResponse)
+    if (pWidget)
     {
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_RESPONSE, NULL, 1);
-        if (pResponse->m_bDoubleTapped)
+        if (pWidget->GetDoubleTapped())
             return true;
     }
 
@@ -2743,7 +2749,7 @@ bool CPad::GetGroupControlForward(bool bCheckWidget, bool bCheckAlt)
         }
         else if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_GANG_RECRUIT, NULL, 1) == true)
         {
-            CWidgetHelpText::ConditionSatisfied(0x10);
+            CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_RECRUIT_GANG_MEMBER);
             if (FindPlayerPed(-1))
                 FindPlayerPed(-1)->ClearWeaponTarget();
             return true;
@@ -2809,39 +2815,22 @@ char *CPad::EditString(char *pString, Int32 MaxStringLength)
 
 RwInt32 *CPad::EditCodesForControls(RwInt32 *pRwKeyCode, Int32 MaxCodeLength)
 {
+    Int32 Key;
+
     *pRwKeyCode = rsNULL;
 
-    for (Int32 C = 0; C < 255; C++)
+    // the last key (then function key) pressed this frame
+    for (Key = 0; Key < 255; Key++)
     {
-        Int32 Key = RsKeyToOSWKey((RsKeyCodes)C);
-        if (Key != KK_MAX && LIB_KeyboardPressed((OSKeyboardKey)Key))
-            *pRwKeyCode = C;
+        if (GetPad(0)->GetKeyJustDown(Key))
+            *pRwKeyCode = Key;
     }
 
-    if (LIB_KeyboardPressed(KK_F1))
-        *pRwKeyCode = rsF1;
-    if (LIB_KeyboardPressed(KK_F2))
-        *pRwKeyCode = rsF2;
-    if (LIB_KeyboardPressed(KK_F3))
-        *pRwKeyCode = rsF3;
-    if (LIB_KeyboardPressed(KK_F4))
-        *pRwKeyCode = rsF4;
-    if (LIB_KeyboardPressed(KK_F5))
-        *pRwKeyCode = rsF5;
-    if (LIB_KeyboardPressed(KK_F6))
-        *pRwKeyCode = rsF6;
-    if (LIB_KeyboardPressed(KK_F7))
-        *pRwKeyCode = rsF7;
-    if (LIB_KeyboardPressed(KK_F8))
-        *pRwKeyCode = rsF8;
-    if (LIB_KeyboardPressed(KK_F9))
-        *pRwKeyCode = rsF9;
-    if (LIB_KeyboardPressed(KK_F10))
-        *pRwKeyCode = rsF10;
-    if (LIB_KeyboardPressed(KK_F11))
-        *pRwKeyCode = rsF11;
-    if (LIB_KeyboardPressed(KK_F12))
-        *pRwKeyCode = rsF12;
+    for (int FunctionKeyCheck = 0; FunctionKeyCheck < 12; FunctionKeyCheck++)
+    {
+        if (GetPad(0)->GetFunctionKeyJustDown(FunctionKeyCheck))
+            *pRwKeyCode = rsF1 + FunctionKeyCheck;
+    }
 
     return pRwKeyCode;
 }
@@ -2857,8 +2846,8 @@ bool CPad::GetEscapeJustDown()
         CTouchInterface::IsReleased(CTouchInterface::WIDGET_RADAR, NULL, 1))
         return true;
 
-    CWidget *pRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (CTouchInterface::AnyWidgetsUsingAltBack() == true && (!pRadar || pRadar->GetEnabled() != true))
+    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
+    if (CTouchInterface::AnyWidgetsUsingAltBack() == true && (!pWidgetRadar || pWidgetRadar->GetEnabled() != true))
         return false;
 
     if (CHID::IsReleased(HID_MAPPING_RADAR))

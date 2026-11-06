@@ -8,6 +8,25 @@
 #include "../Maths/matrix.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 
+static TweakFloat DOOR_SPEED_MIN_LIMIT = 0.001f;
+static TweakFloat DOOR_SPEED_MIN_LIMIT_TRAIN = 0.002f;
+static TweakFloat DOOR_DAMP_RATE = 0.97f;
+static TweakFloat DOOR_DAMP_RATE_BOAT = 0.98f;
+static TweakFloat DOOR_DAMP_RATE_FIRETRUCK = 0.92f;
+// in the original's DWARF, so used somewhere, but no 0.97 here but DOOR_DAMP_RATE's (perhaps a bonnet test whose
+// two equal arms were merged; unconfirmed)
+static TweakFloat DOOR_DAMP_RATE_BONNET = 0.97f;
+
+static TweakFloat DOOR_DAMP_RATE_CHASSIS = 0.98f;  // the spring-loaded (DOOR_FLAG_SPRING) doors' rates
+static TweakFloat DOOR_DAMP_RATE_CHASSIS_CUTSCENE = 0.95f;
+static TweakFloat DOOR_SPRING_RATE_CHASSIS = 0.06f;
+static TweakFloat DOOR_APPLY_RATE_CHASSIS = 0.025f;
+static TweakFloat DOOR_APPLY_RATE_CHASSIS_CUTSCENE = 0.0f;
+static TweakFloat DOOR_SPEED_MAX_CAPPED_CHASSIS = 0.02f;
+static TweakFloat DOOR_SPEED_MAX_CAPPED_FIRETRUCK = 0.05f;
+static TweakFloat DOOR_SPRING_RATE_FIRETRUCK = 0.01f;
+static TweakFloat DOOR_SLAM_SHUT_SPEED = 0.1f;
+
 float CDoor::DOOR_SPEED_MAX_CAPPED = 0.5f;
 float CBouncingPanel::BOUNCE_SPRING_DAMP_MULT = 0.95f;
 float CBouncingPanel::BOUNCE_SPRING_RETURN_MULT = 0.1f;
@@ -70,40 +89,41 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     {
         if (TheCamera.m_WideScreenOn ||
             (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR && ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
-            m_fAngVel = fAngVel * 0.0f + m_fAngVel;
+            m_fAngVel = fAngVel * DOOR_APPLY_RATE_CHASSIS_CUTSCENE + m_fAngVel;
         else
-            m_fAngVel = fAngVel * 0.025f + m_fAngVel;
+            m_fAngVel = fAngVel * DOOR_APPLY_RATE_CHASSIS + m_fAngVel;
     }
     else
     {
-        if (CMaths::Abs(fAngVel) > 0.001f || CMaths::Abs(m_fAngVel) > 0.001f)
+        if (CMaths::Abs(fAngVel) > DOOR_SPEED_MIN_LIMIT || CMaths::Abs(m_fAngVel) > DOOR_SPEED_MIN_LIMIT)
             m_fAngVel = fAngVel + m_fAngVel;
     }
 
     if (m_nDirn & DOOR_FLAG_SPRING)
     {
-        float fRate = 0.98f;
+        float fRate = DOOR_DAMP_RATE_CHASSIS;
         if (TheCamera.m_WideScreenOn ||
             (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR && ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
-            fRate = 0.95f;
+            fRate = DOOR_DAMP_RATE_CHASSIS_CUTSCENE;
         m_fAngVel *= CMaths::Pow(fRate, CTimer::GetTimeStep());
-        m_fAngVel += m_fAngle * -0.06f * CTimer::GetTimeStep();
+        m_fAngVel += m_fAngle * -DOOR_SPRING_RATE_CHASSIS * CTimer::GetTimeStep();
     }
     else
     {
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
-            m_fAngVel *= 0.98f;
+            m_fAngVel *= DOOR_DAMP_RATE_BOAT;
         else if (pVehicle->GetModelIndex() == 544)
-            m_fAngVel = m_fAngVel * 0.92f + m_fAngle * -0.01f * CTimer::GetTimeStep();
+            m_fAngVel =
+                m_fAngVel * DOOR_DAMP_RATE_FIRETRUCK + m_fAngle * -DOOR_SPRING_RATE_FIRETRUCK * CTimer::GetTimeStep();
         else
-            m_fAngVel *= 0.97f;
+            m_fAngVel *= DOOR_DAMP_RATE;
     }
 
     float fCapSpeed = DOOR_SPEED_MAX_CAPPED;
     if (m_nDirn & DOOR_FLAG_SPRING)
-        fCapSpeed = 0.02f;
+        fCapSpeed = DOOR_SPEED_MAX_CAPPED_CHASSIS;
     else if (m_nDirn & DOOR_FLAG_SLOW)
-        fCapSpeed = 0.05f;
+        fCapSpeed = DOOR_SPEED_MAX_CAPPED_FIRETRUCK;
 
     if (m_fAngVel > fCapSpeed)
         m_fAngVel = fCapSpeed;
@@ -128,7 +148,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     {
         m_fAngle = m_fClosedAngle;
         if ((m_nDirn & (DOOR_FLAG_LATCHES | DOOR_FLAG_KEEP_STATE)) == DOOR_FLAG_LATCHES &&
-            CMaths::Abs(m_fAngVel) > 0.1f)
+            CMaths::Abs(m_fAngVel) > DOOR_SLAM_SHUT_SPEED)
         {
             m_fAngVel = 0.0f;
             m_nDoorState = DOOR_STATE_SLAMMED_SHUT;
@@ -189,7 +209,7 @@ bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector 
         break;
     }
 
-    const float POP_OPEN_DOOR_ACCEL_LIMIT = 0.1f;
+    static float POP_OPEN_DOOR_ACCEL_LIMIT = 0.1f;
     float fLimit = CGeneral::GetRandomNumberInRange(0.75f, 1.5f) * POP_OPEN_DOOR_ACCEL_LIMIT;
 
     bool bPosOpenRotation = m_fOpenAngle >= m_fClosedAngle;
@@ -258,7 +278,7 @@ bool CTrainDoor::IsInUse()
 {
     float fDiff = m_fPrevTrans - m_fTrans;
     m_fPrevTrans = m_fTrans;
-    return CMaths::Abs(fDiff) > 0.002f;
+    return CMaths::Abs(fDiff) > DOOR_SPEED_MIN_LIMIT_TRAIN;
 }
 
 float CTrainDoor::RetTranslationWhenClosed() const

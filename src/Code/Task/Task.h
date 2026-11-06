@@ -5,17 +5,19 @@
 
 class CEvent;
 class CPed;
-// MakeAbortable's priorities. The DWARF has these names as an anonymous enum in CTask (Task.h line 195), values
-// 0-2 in this order; they stay defines here until every user (~30 units, outside CTask's classes too) can say
-// CTask::ABORT_PRIORITY_*
-#define ABORT_PRIORITY_LEISURE 0
-#define ABORT_PRIORITY_URGENT 1
-#define ABORT_PRIORITY_IMMEDIATE 2
 
 class CTask;
 
 class CTask
 {
+public:
+    // MakeAbortable's priorities: the DWARF has this anonymous enum in CTask (Task.h:195)
+    enum
+    {
+        ABORT_PRIORITY_LEISURE,
+        ABORT_PRIORITY_URGENT,
+        ABORT_PRIORITY_IMMEDIATE
+    };
 protected:
     CTask *m_pParent;
 public:
