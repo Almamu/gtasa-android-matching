@@ -830,10 +830,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_OffsetVector, 12);
             {
-                bool bIsHeadOnCollision = m_bIsHeadOnCollision;
+                bool mcol = m_bIsHeadOnCollision;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&bIsHeadOnCollision, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&mcol, 1);
             }
         }
         else
@@ -1268,10 +1268,10 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_FIRE)
         {
             {
-                int iMoveState = m_iMoveState;
+                int ms = m_iMoveState;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&iMoveState, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&ms, 4);
             }
             if (UseDataFence)
                 AddDataFence();

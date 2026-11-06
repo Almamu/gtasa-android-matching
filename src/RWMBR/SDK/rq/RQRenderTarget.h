@@ -30,9 +30,9 @@ protected:
     RQTargetColorType colorType;
     RQTargetDepthType depthType;
     RQRenderTarget *sharedDepth;
-    RQRenderTarget(RQTargetColorType c, RQTargetDepthType d)
-        : colorType(c),
-          depthType(d),
+    RQRenderTarget(RQTargetColorType cType, RQTargetDepthType dType)
+        : colorType(cType),
+          depthType(dType),
           sharedDepth(NULL)
     {
     }

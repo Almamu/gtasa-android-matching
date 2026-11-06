@@ -42,13 +42,13 @@ struct EmuTypeBuffer
         if (allocated < newNum)
         {
             allocated = newNum * 3 / 2;
-            char *newData = (char *)malloc(allocated);
+            char *newAlloc = (char *)malloc(allocated);
             if (data)
             {
-                memcpy(newData, data, num);
+                memcpy(newAlloc, data, num);
                 free(data);
             }
-            data = newData;
+            data = newAlloc;
         }
         char *ret = data + num;
         num = newNum;
@@ -63,8 +63,8 @@ struct EmuTypeBuffer
             type = F;
             elementsPerType = 1;
         }
-        T *values = (T *)Increment();
-        values[0] = x;
+        T *ptr = (T *)Increment();
+        ptr[0] = x;
     }
     template <typename T, RQVertexAttributeFormat F>
     void Add2(T x, T y)
@@ -75,9 +75,9 @@ struct EmuTypeBuffer
             type = F;
             elementsPerType = 2;
         }
-        T *values = (T *)Increment();
-        values[0] = x;
-        values[1] = y;
+        T *ptr = (T *)Increment();
+        ptr[0] = x;
+        ptr[1] = y;
     }
     template <typename T, RQVertexAttributeFormat F>
     void Add3(T x, T y, T z)
@@ -88,10 +88,10 @@ struct EmuTypeBuffer
             type = F;
             elementsPerType = 3;
         }
-        T *values = (T *)Increment();
-        values[0] = x;
-        values[1] = y;
-        values[2] = z;
+        T *ptr = (T *)Increment();
+        ptr[0] = x;
+        ptr[1] = y;
+        ptr[2] = z;
     }
     template <typename T, RQVertexAttributeFormat F>
     void Add4(T x, T y, T z, T w)
@@ -102,10 +102,10 @@ struct EmuTypeBuffer
             type = F;
             elementsPerType = 4;
         }
-        T *values = (T *)Increment();
-        values[0] = x;
-        values[1] = y;
-        values[2] = z;
-        values[3] = w;
+        T *ptr = (T *)Increment();
+        ptr[0] = x;
+        ptr[1] = y;
+        ptr[2] = z;
+        ptr[3] = w;
     }
 };

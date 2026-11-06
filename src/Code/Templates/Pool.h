@@ -18,14 +18,14 @@ protected:
     bool m_bOwnsArrays;
     bool m_bDealWithNoMemory;
 public:
-    CPool(const char *)
+    CPool(const char *pName)
     {
         m_aStorage = NULL;
         m_aFlags = NULL;
         m_nSize = 0;
         m_nFreeIndex = 0;
     }
-    CPool(int32 nSize, const char *)
+    CPool(int32 nSize, const char *pName)
     {
         m_aStorage = new StorageType[nSize];
         m_aFlags = new uint8[nSize];
@@ -57,14 +57,14 @@ public:
     }
     // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
     int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
-    void Init(int32 size, ReturnType *pStorage, uint8 *pFlags)
+    void Init(int32 nSize, ReturnType *pPool, uint8 *pFlags)
     {
-        m_aStorage = (StorageType *)pStorage;
+        m_aStorage = (StorageType *)pPool;
         m_aFlags = pFlags;
         m_bOwnsArrays = false;
-        m_nSize = size;
+        m_nSize = nSize;
         m_nFreeIndex = -1;
-        for (int32 i = 0; i < size; i++)
+        for (int32 i = 0; i < nSize; i++)
         {
             SetIsFree(i, true);
             SetReference(i, 0);
@@ -87,10 +87,10 @@ public:
     }
     void Empty()
     {
-        for (int32 i = 0; i < m_nSize; i++)
+        for (int32 C = 0; C < m_nSize; C++)
         {
-            SetIsFree(i, true);
-            SetReference(i, 0);
+            SetIsFree(C, true);
+            SetReference(C, 0);
         }
     }
     T *New()
