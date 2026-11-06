@@ -8,31 +8,31 @@
 #include <string.h>
 
 extern "C" bool SkipBriefsClear;
-extern "C" float BigMessageInUse[8];
+extern "C" float BigMessageInUse[NUM_BIG_MESSAGE_ROWS];
 
 UInt32 TextColourTable[7] = {0xffb0b0b0, 0xffff0000, 0xff00ff00, 0xff3979a0, 0xffff00ff, 0xffffff00, 0xff000000};
 UInt32 BrightTextColourTable[7] = {0xffffffff, 0xffff8080, 0xff80ff80, 0xff8080ff, 0xffff80ff, 0xffffff80, 0xff808080};
 
 // BIGMessages: a queue of up to 4 big messages for each of the HUD's 8 rows, the first one shown; BriefMessages: the
 // queue of subtitles, the first one shown; PreviousBriefs: the briefs shown, newest first
-CQueuedMessage CMessages::BIGMessages[8][4];
-CQueuedMessage CMessages::BriefMessages[8];
+CQueuedMessage CMessages::BIGMessages[NUM_BIG_MESSAGE_ROWS][MAX_NUM_BIG_MESSAGES];
+CQueuedMessage CMessages::BriefMessages[MAX_NUM_BRIEF_MESSAGES];
 CPreviousMessage CMessages::PreviousBriefs[20];
 
 void CMessages::Init()
 {
     Int16 C, Counter2;
 
-    for (C = 0; C < 8; C++)
+    for (C = 0; C < NUM_BIG_MESSAGE_ROWS; C++)
     {
-        for (Counter2 = 0; Counter2 < 4; Counter2++)
+        for (Counter2 = 0; Counter2 < MAX_NUM_BIG_MESSAGES; Counter2++)
         {
             BIGMessages[C][Counter2].pMessage = NULL;
             BIGMessages[C][Counter2].pShortMessage = NULL;
         }
     }
 
-    for (C = 0; C < 8; C++)
+    for (C = 0; C < MAX_NUM_BRIEF_MESSAGES; C++)
     {
         BriefMessages[C].pMessage = NULL;
         BriefMessages[C].pShortMessage = NULL;
@@ -109,7 +109,7 @@ void CMessages::Process()
     Int16 CopyIndex;
     UInt16 BigMessageRow;
 
-    for (BigMessageRow = 0; BigMessageRow < 8; BigMessageRow++)
+    for (BigMessageRow = 0; BigMessageRow < NUM_BIG_MESSAGE_ROWS; BigMessageRow++)
     {
         if (BIGMessages[BigMessageRow][0].pMessage != NULL)
         {
@@ -119,7 +119,8 @@ void CMessages::Process()
                 BIGMessages[BigMessageRow][0].pMessage = NULL;
 
                 CopyIndex = 0;
-                while (CopyIndex < 3 && BIGMessages[BigMessageRow][CopyIndex + 1].pMessage != NULL)
+                while (CopyIndex < MAX_NUM_BIG_MESSAGES - 1 &&
+                       BIGMessages[BigMessageRow][CopyIndex + 1].pMessage != NULL)
                 {
                     BIGMessages[BigMessageRow][CopyIndex] = BIGMessages[BigMessageRow][CopyIndex + 1];
                     CopyIndex++;
@@ -139,7 +140,7 @@ void CMessages::Process()
             BriefMessages[0].pMessage = NULL;
 
             CopyIndex = 0;
-            while (CopyIndex < 7 && BriefMessages[CopyIndex + 1].pMessage != NULL)
+            while (CopyIndex < MAX_NUM_BRIEF_MESSAGES - 1 && BriefMessages[CopyIndex + 1].pMessage != NULL)
             {
                 BriefMessages[CopyIndex] = BriefMessages[CopyIndex + 1];
                 CopyIndex++;
@@ -168,7 +169,7 @@ void CMessages::Display(Bool8 bBeforeFade)
 
     if (bBeforeFade)
     {
-        for (BigMessageRow = 0; BigMessageRow < 8; BigMessageRow++)
+        for (BigMessageRow = 0; BigMessageRow < NUM_BIG_MESSAGE_ROWS; BigMessageRow++)
         {
             InsertNumberInString(
                 BIGMessages[BigMessageRow][0].pMessage, BIGMessages[BigMessageRow][0].NumberToInsert,
@@ -234,10 +235,10 @@ void CMessages::AddMessage(const char *Label, GxtChar *pText, UInt32 Duration, U
     Int16 Index;
 
     Index = 0;
-    while (Index < 8 && BriefMessages[Index].pMessage != NULL)
+    while (Index < MAX_NUM_BRIEF_MESSAGES && BriefMessages[Index].pMessage != NULL)
         Index++;
 
-    if (Index < 8)
+    if (Index < MAX_NUM_BRIEF_MESSAGES)
     {
         if (Label)
             strncpy(BriefMessages[Index].TextLabel, Label, 8);
@@ -299,13 +300,13 @@ void CMessages::ClearMessages(bool8 bIgnoreMissionTitle)
 {
     Int16 C, Counter2;
 
-    for (C = 0; C < 8; C++)
+    for (C = 0; C < NUM_BIG_MESSAGE_ROWS; C++)
     {
         // rows 1 and 4 hold the mission title, kept when bIgnoreMissionTitle (CHud::GetRidOfAllHudMessages does the
         // same)
-        if (!bIgnoreMissionTitle || (C != 1 && C != 4))
+        if (!bIgnoreMissionTitle || (C != BIG_MESSAGE_TITLE && C != BIG_MESSAGE_5))
         {
-            for (Counter2 = 0; Counter2 < 4; Counter2++)
+            for (Counter2 = 0; Counter2 < MAX_NUM_BIG_MESSAGES; Counter2++)
             {
                 BIGMessages[C][Counter2].pMessage = NULL;
                 BIGMessages[C][Counter2].pShortMessage = NULL;
@@ -313,7 +314,7 @@ void CMessages::ClearMessages(bool8 bIgnoreMissionTitle)
         }
     }
 
-    for (C = 0; C < 8; C++)
+    for (C = 0; C < MAX_NUM_BRIEF_MESSAGES; C++)
     {
         BriefMessages[C].pMessage = NULL;
         BriefMessages[C].pShortMessage = NULL;
@@ -322,7 +323,7 @@ void CMessages::ClearMessages(bool8 bIgnoreMissionTitle)
 
 void CMessages::ClearSmallMessagesOnly()
 {
-    for (Int16 C = 0; C < 8; C++)
+    for (Int16 C = 0; C < MAX_NUM_BRIEF_MESSAGES; C++)
     {
         BriefMessages[C].pMessage = NULL;
         BriefMessages[C].pShortMessage = NULL;
@@ -349,10 +350,10 @@ void CMessages::AddBigMessageQ(GxtChar *pText, UInt32 Duration, UInt16 Row)
     Int16 Index;
 
     Index = 0;
-    while (Index < 4 && BIGMessages[Row][Index].pMessage != NULL)
+    while (Index < MAX_NUM_BIG_MESSAGES && BIGMessages[Row][Index].pMessage != NULL)
         Index++;
 
-    if (Index < 4)
+    if (Index < MAX_NUM_BIG_MESSAGES)
     {
         BIGMessages[Row][Index].pMessage = pText;
         BIGMessages[Row][Index].Colour = 0;
@@ -603,10 +604,10 @@ void CMessages::AddMessageWithNumber(const char *Label, GxtChar *pText, UInt32 D
                          TestString);
 
     Index = 0;
-    while (Index < 8 && BriefMessages[Index].pMessage != NULL)
+    while (Index < MAX_NUM_BRIEF_MESSAGES && BriefMessages[Index].pMessage != NULL)
         Index++;
 
-    if (Index < 8)
+    if (Index < MAX_NUM_BRIEF_MESSAGES)
     {
         if (Label)
             strncpy(BriefMessages[Index].TextLabel, Label, 8);
@@ -698,10 +699,10 @@ void CMessages::AddBigMessageWithNumberQ(GxtChar *pText, UInt32 Duration, UInt16
                          TestString);
 
     Index = 0;
-    while (Index < 4 && BIGMessages[Row][Index].pMessage != NULL)
+    while (Index < MAX_NUM_BIG_MESSAGES && BIGMessages[Row][Index].pMessage != NULL)
         Index++;
 
-    if (Index < 4)
+    if (Index < MAX_NUM_BIG_MESSAGES)
     {
         BIGMessages[Row][Index].pMessage = pText;
         BIGMessages[Row][Index].Colour = 0;
@@ -727,10 +728,10 @@ void CMessages::AddMessageWithString(GxtChar *pText, UInt32 Duration, UInt16 Col
     InsertStringInString(TestString, pShortText);
 
     Index = 0;
-    while (Index < 8 && BriefMessages[Index].pMessage != NULL)
+    while (Index < MAX_NUM_BRIEF_MESSAGES && BriefMessages[Index].pMessage != NULL)
         Index++;
 
-    if (Index < 8)
+    if (Index < MAX_NUM_BRIEF_MESSAGES)
     {
         BriefMessages[Index].pMessage = pText;
         BriefMessages[Index].Colour = Colour;
@@ -798,7 +799,7 @@ void CMessages::ClearThisPrint(GxtChar *pText)
         Index = 0;
         bStringsMatch = false;
 
-        while (Index < 8 && BriefMessages[Index].pMessage != NULL && !bStringsMatch)
+        while (Index < MAX_NUM_BRIEF_MESSAGES && BriefMessages[Index].pMessage != NULL && !bStringsMatch)
         {
             HandyTextToClearPointer = pText;
             HandyBriefPointer = BriefMessages[Index].pMessage;
@@ -826,7 +827,7 @@ void CMessages::ClearThisPrint(GxtChar *pText)
                 BriefMessages[0].pMessage = NULL;
 
                 CopyIndex = 0;
-                while (CopyIndex < 7 && BriefMessages[CopyIndex + 1].pMessage != NULL)
+                while (CopyIndex < MAX_NUM_BRIEF_MESSAGES - 1 && BriefMessages[CopyIndex + 1].pMessage != NULL)
                 {
                     BriefMessages[CopyIndex] = BriefMessages[CopyIndex + 1];
                     CopyIndex++;
@@ -849,7 +850,7 @@ void CMessages::ClearThisPrint(GxtChar *pText)
             {
                 BriefMessages[Index].pMessage = NULL;
 
-                while (Index < 7 && BriefMessages[Index + 1].pMessage != NULL)
+                while (Index < MAX_NUM_BRIEF_MESSAGES - 1 && BriefMessages[Index + 1].pMessage != NULL)
                 {
                     BriefMessages[Index] = BriefMessages[Index + 1];
                     Index++;
@@ -876,7 +877,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
         Index = 0;
         bStringsMatch = false;
 
-        while (RowIndex < 8 && Index < 4 && !bStringsMatch)
+        while (RowIndex < NUM_BIG_MESSAGE_ROWS && Index < MAX_NUM_BIG_MESSAGES && !bStringsMatch)
         {
             if (BIGMessages[RowIndex][Index].pMessage != NULL)
             {
@@ -899,7 +900,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
             if (!bStringsMatch)
             {
                 Index++;
-                if (Index == 4)
+                if (Index == MAX_NUM_BIG_MESSAGES)
                 {
                     RowIndex++;
                     Index = 0;
@@ -914,7 +915,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
                 BIGMessages[RowIndex][0].pMessage = NULL;
 
                 CopyIndex = 0;
-                while (CopyIndex < 3 && BIGMessages[RowIndex][CopyIndex + 1].pMessage != NULL)
+                while (CopyIndex < MAX_NUM_BIG_MESSAGES - 1 && BIGMessages[RowIndex][CopyIndex + 1].pMessage != NULL)
                 {
                     BIGMessages[RowIndex][CopyIndex] = BIGMessages[RowIndex][CopyIndex + 1];
                     CopyIndex++;
@@ -928,7 +929,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
             {
                 BIGMessages[RowIndex][Index].pMessage = NULL;
 
-                while (Index < 3 && BIGMessages[RowIndex][Index + 1].pMessage != NULL)
+                while (Index < MAX_NUM_BIG_MESSAGES - 1 && BIGMessages[RowIndex][Index + 1].pMessage != NULL)
                 {
                     BIGMessages[RowIndex][Index] = BIGMessages[RowIndex][Index + 1];
                     Index++;

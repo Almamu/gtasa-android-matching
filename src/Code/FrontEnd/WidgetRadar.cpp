@@ -3,7 +3,8 @@
 #include "HoldEffect.h"
 
 CWidgetRadar::CWidgetRadar(const char *pszSprite, const WidgetPosition &Position)
-    : CWidget(pszSprite, Position, 0x402, HID_MAPPING_RADAR)
+    : CWidget(pszSprite, Position, WIDGET_FLAG_PRESERVE_ASPECT | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID,
+              HID_MAPPING_RADAR)
 {
     CreateHoldEffect("hud_ticks", false, CRGBA(255, 255, 255, 255), true);
     m_fHoldEffectPeriod = 0.66f;
