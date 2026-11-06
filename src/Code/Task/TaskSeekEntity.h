@@ -38,7 +38,6 @@ class CVector;
 class CVector2D;
 
 class CObject;
-
 class CVehicle;
 class CTaskSimpleStandStill;
 class CTaskSimpleTired;
