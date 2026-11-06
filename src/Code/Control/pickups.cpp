@@ -160,7 +160,7 @@ void CPickups::Update()
             if (aPickUps[Index].IsPickUpCloseEnoughForObjects())
             {
                 aPickUps[Index].bIsPickupNearby = true;
-                if (!aPickUps[Index].State && !aPickUps[Index].pObject)
+                if (aPickUps[Index].State == CPickup::PUSTATE_ON && !aPickUps[Index].pObject)
                 {
                     aPickUps[Index].GiveUsAPickUpObject(&aPickUps[Index].pObject, -1);
                     if (aPickUps[Index].pObject)
@@ -187,7 +187,7 @@ void CPickups::Update()
     if (CPad::GetPad(0)->GetTarget(false) == true)
         CollectPickupBuffer = 0;
 
-    bool bPlayer0CanPickUp, bPlayer1CanPickUp;
+    bool bPlayer1CanPickUp, bPlayer0CanPickUp;
     bPlayer0CanPickUp = CWorld::Players[0].pPed->PedCanPickUpPickUp();
     if (CWorld::Players[1].pPed)
         bPlayer1CanPickUp = CWorld::Players[1].pPed->PedCanPickUpPickUp();
@@ -339,7 +339,7 @@ bool CPickups::TryToMerge_WeaponType(CVector Coors, eWeaponType WeaponType, UInt
 
 Int32 CPickups::ModelForWeapon(eWeaponType WeaponType)
 {
-    return CWeaponInfo::GetWeaponInfo(WeaponType, 1)->GetModelId();
+    return CWeaponInfo::GetWeaponInfo(WeaponType, WEAPONSKILL_STD)->GetModelId();
 }
 
 eWeaponType CPickups::WeaponForModel(Int32 MI)
@@ -627,7 +627,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         }
                         else if (weaponType > WEAPONTYPE_UNARMED && weaponType < WEAPONTYPE_LAST_WEAPONTYPE)
                         {
-                            Int32 Slot = CWeaponInfo::GetWeaponInfo(weaponType, 1)->m_nWeaponSlot;
+                            Int32 Slot = CWeaponInfo::GetWeaponInfo(weaponType, WEAPONSKILL_STD)->m_nWeaponSlot;
                             Int32 PlayersWeaponInSlot = pPlayerPed->m_WeaponSlots[Slot].m_eWeaponType;
 
                             if (PlayersWeaponInSlot != weaponType)
@@ -930,8 +930,10 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
 void CPickup::Remove()
 {
-    Int32 ActualIndex = this - CPickups::aPickUps;
-    Int32 UniqueIndex = CPickups::GetUniquePickupIndex(ActualIndex);
+    Int32 UniqueIndex, ActualIndex;
+
+    ActualIndex = this - CPickups::aPickUps;
+    UniqueIndex = CPickups::GetUniquePickupIndex(ActualIndex);
 
     CRadar::ClearBlipForEntity(BLIPTYPE_PICKUP, UniqueIndex);
     GetRidOfObjects();
@@ -942,7 +944,7 @@ void CPickup::Remove()
 void CPickup::ExtractAmmoFromPickup(CPlayerPed *pPlayerPed)
 {
     eWeaponType weaponType = CPickups::WeaponForModel(pObject->GetModelIndex());
-    int32 slot = CWeaponInfo::GetWeaponInfo(weaponType, 1)->m_nWeaponSlot;
+    int32 slot = CWeaponInfo::GetWeaponInfo(weaponType, WEAPONSKILL_STD)->m_nWeaponSlot;
 
     if (Type != PICKUP_IN_SHOP && CWeapon::WeaponGroupSharesAmmo(slot))
     {
@@ -1013,18 +1015,27 @@ bool CPickup::PickUpShouldBeInvisible()
 
 void CPickups::DoPickUpEffects(CEntity *pEntity)
 {
+    // the original's function-scope locals (its DWARF, lines 2143-2148): Coors and bDoLightEffect unused, bShine set
+    // but never read (false, then true once the camera pickup is seen through the camera)
+    CVector Coors;
+    Int16 Index;  // into aWeaponDisplay: a weapon type, or one of the slots past the weapons for the other pickups
+    float a, ca, sa;
+    float Distance;
+    bool bDoLightEffect = true;
+    bool bShine = false;
+
     CPickup *pPickUp = FindPickUpForThisObject((CObject *)pEntity);
-    CObject *pObject = (CObject *)pEntity;
 
     if (pEntity->GetModelIndex() == MI_PICKUP_CAMERA)
     {
         if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA)
         {
-            pObject->m_nObjectFlags.bDoPreRenderButDontRender = false;
+            ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = false;
+            bShine = true;
         }
         else
         {
-            pObject->m_nObjectFlags.bDoPreRenderButDontRender = true;
+            ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = true;
 
             if (CClock::GetGameClockHours() < 5 || CPostEffects::IsVisionFXActive() == true)
             {
@@ -1040,152 +1051,153 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
     }
     else
     {
-        pObject->m_nObjectFlags.bDoPreRenderButDontRender = pPickUp->PickUpShouldBeInvisible();
+        ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = pPickUp->PickUpShouldBeInvisible();
     }
 
-    if (!pObject->m_nObjectFlags.bDoPreRenderButDontRender)
+    // the line table: this test at depth 1 (2181:6) and the rest after it at depth 1 too (SizeX and the others are
+    // function-scope locals in the DWARF)
+    if (((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender)
+        return;
+
+    if (pEntity->GetModelIndex() == MI_PICKUP_ADRENALINE)
     {
-        // Index into aWeaponDisplay: a weapon type, or one of the slots past the weapons for the other pickups
-        Int16 Index;
-        Int32 MI = pEntity->GetModelIndex();
+        Index = WEAPONTYPE_LAST_WEAPONTYPE;  // the first slot past the weapons
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_BODYARMOUR)
+    {
+        Index = WEAPONTYPE_ARMOUR;
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_BRIBE)
+    {
+        Index = 0;
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_INFO || pEntity->GetModelIndex() == MI_PICKUP_KILLFRENZY)
+    {
+        Index = 0;
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_HEALTH || pEntity->GetModelIndex() == MI_PICKUP_BONUS)
+    {
+        Index = WEAPONTYPE_LAST_WEAPONTYPE;  // the first slot past the weapons
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY)
+    {
+        Index = 0;
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY_FORSALE)
+    {
+        Index = WEAPONTYPE_LAST_WEAPONTYPE;  // the first slot past the weapons
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_REVENUE)
+    {
+        Index = 53;  // aWeaponDisplay's last slot
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_SAVEGAME)
+    {
+        Index = 0;
+    }
+    else if (pEntity->GetModelIndex() == MI_PICKUP_CLOTHES)
+    {
+        Index = WEAPONTYPE_LAST_WEAPONTYPE;  // the first slot past the weapons
+    }
+    else
+    {
+        Index = WeaponForModel(pEntity->GetModelIndex());
+    }
 
-        if (MI == MI_PICKUP_ADRENALINE)
+    if (((CObject *)pEntity)->m_nObjectFlags.bPickUpCostsMoney ||
+        ((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock || ((CObject *)pEntity)->ObjectMessage ||
+        ((CObject *)pEntity)->ObjectMessageAmount)
+    {
+        Distance = CMaths::Sqrt((TheCamera.GetPosition().x - pEntity->GetPosition().x) *
+                                    (TheCamera.GetPosition().x - pEntity->GetPosition().x) +
+                                (TheCamera.GetPosition().y - pEntity->GetPosition().y) *
+                                    (TheCamera.GetPosition().y - pEntity->GetPosition().y));
+        if (Distance < 14.0f)
         {
-            Index = 47;
-        }
-        else if (MI == MI_PICKUP_BODYARMOUR)
-        {
-            Index = 48;
-        }
-        else if (MI == MI_PICKUP_BRIBE)
-        {
-            Index = 0;
-        }
-        else if (MI == MI_PICKUP_INFO || MI == MI_PICKUP_KILLFRENZY)
-        {
-            Index = 0;
-        }
-        else if (MI == MI_PICKUP_HEALTH || MI == MI_PICKUP_BONUS)
-        {
-            Index = 47;
-        }
-        else if (MI == MI_PICKUP_PROPERTY)
-        {
-            Index = 0;
-        }
-        else if (MI == MI_PICKUP_PROPERTY_FORSALE)
-        {
-            Index = 47;
-        }
-        else if (MI == MI_PICKUP_REVENUE)
-        {
-            Index = 53;
-        }
-        else if (MI == MI_PICKUP_SAVEGAME)
-        {
-            Index = 0;
-        }
-        else if (MI == MI_PICKUP_CLOTHES)
-        {
-            Index = 47;
-        }
-        else
-        {
-            Index = WeaponForModel(MI);
-        }
-
-        if (pObject->m_nObjectFlags.bPickUpCostsMoney || pObject->m_nObjectFlags.bPickUpOutOfStock ||
-            pObject->ObjectMessage || pObject->ObjectMessageAmount)
-        {
-            float Distance = CMaths::Sqrt((TheCamera.GetPosition().x - pEntity->GetPosition().x) *
-                                              (TheCamera.GetPosition().x - pEntity->GetPosition().x) +
-                                          (TheCamera.GetPosition().y - pEntity->GetPosition().y) *
-                                              (TheCamera.GetPosition().y - pEntity->GetPosition().y));
-            if (Distance < 14.0f)
+            if (NumMessages < NUMPICKUPMESSAGES)
             {
-                if (NumMessages < NUMPICKUPMESSAGES)
+                RwV3d ScreenCoors, In;
+                float ScaleX, ScaleY;
+
+                In.x = pEntity->GetPosition().x;
+                In.y = pEntity->GetPosition().y;
+                In.z = pEntity->GetPosition().z + 0.7f;
+
+                if (CSprite::CalcScreenCoors(In, &ScreenCoors, &ScaleX, &ScaleY, true, true) == true)
                 {
-                    RwV3d ScreenCoors, In;
-                    float ScaleX, ScaleY;
-
-                    In.x = pEntity->GetPosition().x;
-                    In.y = pEntity->GetPosition().y;
-                    In.z = pEntity->GetPosition().z + 0.7f;
-
-                    if (CSprite::CalcScreenCoors(In, &ScreenCoors, &ScaleX, &ScaleY, true, true) == true)
+                    aMessages[NumMessages].ScreenX = ScreenCoors.x;
+                    aMessages[NumMessages].ScreenY = ScreenCoors.y;
+                    aMessages[NumMessages].ScaleX = ScaleX;
+                    aMessages[NumMessages].ScaleY = ScaleY;
+                    aMessages[NumMessages].WeaponType = WeaponForModel(pEntity->GetModelIndex());
+                    aMessages[NumMessages].R = aWeaponDisplay[Index].r;
+                    aMessages[NumMessages].G = aWeaponDisplay[Index].g;
+                    aMessages[NumMessages].B = aWeaponDisplay[Index].b;
+                    aMessages[NumMessages].A = (1.0f - Distance / 14.0f) * 255.0f;
+                    if (((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock)
                     {
-                        aMessages[NumMessages].ScreenX = ScreenCoors.x;
-                        aMessages[NumMessages].ScreenY = ScreenCoors.y;
-                        aMessages[NumMessages].ScaleX = ScaleX;
-                        aMessages[NumMessages].ScaleY = ScaleY;
-                        aMessages[NumMessages].WeaponType = WeaponForModel(pEntity->GetModelIndex());
-                        aMessages[NumMessages].R = aWeaponDisplay[Index].r;
-                        aMessages[NumMessages].G = aWeaponDisplay[Index].g;
-                        aMessages[NumMessages].B = aWeaponDisplay[Index].b;
-                        aMessages[NumMessages].A = (1.0f - Distance / 14.0f) * 255.0f;
-                        if (((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock)
-                        {
-                            aMessages[NumMessages].bOutOfStock = true;
-                        }
-                        else
-                        {
-                            aMessages[NumMessages].bOutOfStock = false;
-                        }
-
-                        aMessages[NumMessages].MessageNumber = pObject->ObjectMessage;
-                        aMessages[NumMessages].Amount = pObject->ObjectMessageAmount * 5;
-
-                        if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY)
-                        {
-                            aMessages[NumMessages].pGxtString = TheText.Get(
-                                CPickup::FindStringForTextIndex(FindPickUpForThisObject(pObject)->TextIndex));
-                            aMessages[NumMessages].bInsertAmountInString = false;
-                        }
-                        else if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY_FORSALE)
-                        {
-                            aMessages[NumMessages].pGxtString = TheText.Get(
-                                CPickup::FindStringForTextIndex(FindPickUpForThisObject(pObject)->TextIndex));
-                            aMessages[NumMessages].bInsertAmountInString = true;
-                        }
-                        else
-                        {
-                            aMessages[NumMessages].pGxtString = NULL;
-                            aMessages[NumMessages].bInsertAmountInString = false;
-                        }
-
-                        NumMessages++;
+                        aMessages[NumMessages].bOutOfStock = true;
                     }
+                    else
+                    {
+                        aMessages[NumMessages].bOutOfStock = false;
+                    }
+
+                    aMessages[NumMessages].MessageNumber = ((CObject *)pEntity)->ObjectMessage;
+                    aMessages[NumMessages].Amount = ((CObject *)pEntity)->ObjectMessageAmount * 5;
+
+                    if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY)
+                    {
+                        aMessages[NumMessages].pGxtString = TheText.Get(
+                            CPickup::FindStringForTextIndex(FindPickUpForThisObject((CObject *)pEntity)->TextIndex));
+                        aMessages[NumMessages].bInsertAmountInString = false;
+                    }
+                    else if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY_FORSALE)
+                    {
+                        aMessages[NumMessages].pGxtString = TheText.Get(
+                            CPickup::FindStringForTextIndex(FindPickUpForThisObject((CObject *)pEntity)->TextIndex));
+                        aMessages[NumMessages].bInsertAmountInString = true;
+                    }
+                    else
+                    {
+                        aMessages[NumMessages].pGxtString = NULL;
+                        aMessages[NumMessages].bInsertAmountInString = false;
+                    }
+
+                    NumMessages++;
                 }
             }
         }
-
-        CColModel *pColModel = &CModelInfo::GetColModel(pEntity->GetModelIndex());
-        float SizeX = pColModel->GetBoundBox().m_vecMax.x - pColModel->GetBoundBox().m_vecMin.x;
-        float SizeY = pColModel->GetBoundBox().m_vecMax.y - pColModel->GetBoundBox().m_vecMin.y;
-        float SizeZ = pColModel->GetBoundBox().m_vecMax.z - pColModel->GetBoundBox().m_vecMin.z;
-        float Size = MAX(SizeX, MAX(SizeY, SizeZ));
-
-        float Scale = 1.0f;
-        if (1.2f / Size >= 1.0f)
-            Scale = (1.2f / Size - 1.0f) * 0.6f + 1.0f;
-
-        if (pEntity->GetModelIndex() == 362)
-            Scale = 1.2f;
-
-        float a = (CTimer::GetTimeInMilliseconds() & 2047) * (6.26f / 2048.0f);
-        float ca = CMaths::Cos(a) * Scale;
-        float sa = Scale * CMaths::Sin(a);
-
-        pEntity->GetMatrix().GetRight().x = ca;
-        pEntity->GetMatrix().GetRight().y = sa;
-        pEntity->GetMatrix().GetRight().z = 0.0f;
-        pEntity->GetMatrix().GetForward().x = -sa;
-        pEntity->GetMatrix().GetForward().y = ca;
-        pEntity->GetMatrix().GetForward().z = 0.0f;
-        pEntity->GetMatrix().GetUp().x = 0.0f;
-        pEntity->GetMatrix().GetUp().y = 0.0f;
-        pEntity->GetMatrix().GetUp().z = Scale;
     }
+
+    float SizeX = CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMax.x -
+                  CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMin.x;
+    float SizeY = CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMax.y -
+                  CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMin.y;
+    float SizeZ = CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMax.z -
+                  CModelInfo::GetColModel(pEntity->GetModelIndex()).GetBoundBox().m_vecMin.z;
+    float Size = MAX(SizeX, MAX(SizeY, SizeZ));
+
+    float Scale = 1.0f;
+    if (1.2f / Size >= 1.0f)
+        Scale = (1.2f / Size - 1.0f) * 0.6f + 1.0f;
+
+    if (pEntity->GetModelIndex() == 362)
+        Scale = 1.2f;
+
+    a = (CTimer::GetTimeInMilliseconds() & 2047) * (6.26f / 2048.0f);
+    ca = CMaths::Cos(a) * Scale;
+    sa = Scale * CMaths::Sin(a);
+
+    pEntity->GetMatrix().GetRight().x = ca;
+    pEntity->GetMatrix().GetRight().y = sa;
+    pEntity->GetMatrix().GetRight().z = 0.0f;
+    pEntity->GetMatrix().GetForward().x = -sa;
+    pEntity->GetMatrix().GetForward().y = ca;
+    pEntity->GetMatrix().GetForward().z = 0.0f;
+    pEntity->GetMatrix().GetUp().x = 0.0f;
+    pEntity->GetMatrix().GetUp().y = 0.0f;
+    pEntity->GetMatrix().GetUp().z = Scale;
 }
 
 void CPickups::DoCollectableEffects(CEntity *pEntity)
@@ -1291,8 +1303,8 @@ void CPickups::DoMineEffects(CEntity *pEntity)
 
 void CPickups::RenderPickUpText()
 {
-    GxtChar *StringToPrint;
     Int16 Index;
+    GxtChar *StringToPrint;
     CPickupMessage *pPickUpMsg;
 
     if (NumMessages != 0)
@@ -1357,7 +1369,7 @@ CPickup *CPickups::FindPickUpForThisObject(CObject *pObj)
         if (aPickUps[C].Type != CPickup::PICKUP_NONE && aPickUps[C].pObject == pObj)
             return &aPickUps[C];
     }
-    return aPickUps;
+    return aPickUps;  // none: the first pickup (the callers don't check)
 }
 
 void CPickups::RemoveUnnecessaryPickups(const CVector &Centre, float Radius)
@@ -1638,7 +1650,7 @@ void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex)
     if (CModelInfo::GetModelInfo(MI)->GetModelType() == MI_TYPE_WEAPON)
     {
         CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-            (eWeaponType)((CWeaponModelInfo *)CModelInfo::GetModelInfo(MI))->GetWeaponInfo(), 1);
+            (eWeaponType)((CWeaponModelInfo *)CModelInfo::GetModelInfo(MI))->GetWeaponInfo(), WEAPONSKILL_STD);
     }
 
     if (ForcedObjectIndex >= 0)
@@ -1721,8 +1733,8 @@ int32 CPickups::GetActualPickupIndex(int32 Index)
     if (Index == -1)
         return -1;
 
-    int32 ArrayIndex = (UInt16)Index;
     UInt32 ReferenceIndexOfThisPickup = (UInt32)Index >> 16;
+    int32 ArrayIndex = (UInt16)Index;
 
     if (aPickUps[ArrayIndex].ReferenceIndex != ReferenceIndexOfThisPickup)
         return -1;
@@ -1799,19 +1811,20 @@ void CPickups::PickedUpHorseShoe()
 {
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_COLLECTABLE1, 0.0f, 1.0f);
 
-    CStats::IncrementStat(241, 1.0f);
-    CStats::IncrementStat(233, 1000.0f / CStats::GetStatValue(242));
+    CStats::IncrementStat(HORSESHOES_COLLECTED, 1.0f);
+    CStats::IncrementStat(LUCK, 1000.0f / CStats::GetStatValue(TOTAL_HORSESHOES));
 
     CWorld::Players[0].Score += 100;
 
-    if (CStats::GetStatValue(241) == CStats::GetStatValue(242))
+    if (CStats::GetStatValue(HORSESHOES_COLLECTED) == CStats::GetStatValue(TOTAL_HORSESHOES))
     {
         CGarages::TriggerMessage("HO_ALL", -1, 5000, -1);
         CWorld::Players[0].Score += 100000;
     }
     else
     {
-        CGarages::TriggerMessage("HO_ONE", CStats::GetStatValue(241), 5000, CStats::GetStatValue(242));
+        CGarages::TriggerMessage("HO_ONE", CStats::GetStatValue(HORSESHOES_COLLECTED), 5000,
+                                 CStats::GetStatValue(TOTAL_HORSESHOES));
     }
 }
 
@@ -1832,7 +1845,7 @@ void CPickups::RemovePickupObjects()
 
 bool CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(eWeaponType WeaponType)
 {
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, WEAPONSKILL_STD);
 
     if (!pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
     {
@@ -1869,11 +1882,12 @@ char *CPickup::FindStringForTextIndex(Int32 TextIndex)
     return (char *)"FESZ_CA";
 }
 
+// original bug: it tests player 0's tasks whichever ped it's called for (CPickups::Update asks for both players)
 bool CPed::PedCanPickUpPickUp()
 {
-    if (CWorld::Players[0].pPed->GetPedIntelligence()->FindTaskByType(701))
+    if (CWorld::Players[0].pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER))
         return false;
-    if (CWorld::Players[0].pPed->GetPedIntelligence()->FindTaskByType(1600))
+    if (CWorld::Players[0].pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE))
         return false;
     return true;
 }

@@ -68,6 +68,7 @@ void CWidgetRegionGang::BuildRects()
     mTitle.top = mTitle.bottom + m_RectScreen.Height() * 0.22f;
 }
 
+// shown while any of the gang buttons or the yes/no buttons is
 void CWidgetRegionGang::Update()
 {
     SetEnabled(false);

@@ -99,6 +99,8 @@ void CRenderer::Shutdown()
 {
 }
 
+// The list for the reflections: as ConstructRenderList, but seen from the player's position with the camera's heading
+// reversed, and without the mirror setup and the LOD scale for the camera's height.
 void CRenderer::ConstructReflectionList()
 {
     Int32 TunnelAttrFlags = CCullZones::FindTunnelAttributesForCoors(TheCamera.GetPosition());
@@ -155,7 +157,8 @@ void CRenderer::ConstructRenderList()
         if (height > 80.0f && !inRemotePlane)
         {
             float ratio = (height - 80.0f) / 170.0f;
-            ratio = MIN(ratio, 1.0f);
+            if (ratio > 1.0f)
+                ratio = 1.0f;
 
             ms_lowLodDistScale = ratio * 1.2f + 1.0f;
         }
@@ -258,6 +261,7 @@ void CRenderer::PreRender()
         CShadows::RenderExtraPlayerShadows();
 }
 
+// The roads are the buildings whose model has the wet road reflection flag; RenderEverythingBarRoads leaves them out.
 void CRenderer::RenderRoads()
 {
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
@@ -296,11 +300,12 @@ void CRenderer::RenderFadingInUnderwaterEntities()
     CVisibilityPlugins::RenderFadingUnderwaterEntities();
 }
 
+// The vertex buffer of the entity's atomic (a clump's first one), 0 if there's nothing instanced to take it from.
 u_native GetBufferID(CEntity *ent)
 {
-    RpAtomic *atomic = (RpAtomic *)ent->m_pRwObject;
-    if (atomic)
+    if (ent->m_pRwObject)
     {
+        RpAtomic *atomic = (RpAtomic *)ent->m_pRwObject;
         if (RwObjectGetType(atomic) != rpATOMIC)
             atomic = GetFirstAtomic((RpClump *)atomic);
         RpGeometry *geom = RpAtomicGetGeometry(atomic);
@@ -318,6 +323,7 @@ u_native GetBufferID(CEntity *ent)
     return 0;
 }
 
+// qsort's order for the LODs: by vertex buffer, highest first, which puts those sharing a buffer next to each other.
 int sortLODs(const void *A, const void *B)
 {
     CEntity *aEnt = *(CEntity **)A;
@@ -332,6 +338,9 @@ int sortLODs(const void *A, const void *B)
     return 0;
 }
 
+// The visible entities by kind: the player, what isn't a vehicle, ped or object (nor a road), the other peds, the
+// objects, the vehicles; the LODs last. Peds with a faded clump, cutscene objects and vehicles go through the alpha
+// lists when those take them, and are drawn here when they don't.
 void CRenderer::RenderEverythingBarRoads()
 {
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
@@ -395,19 +404,22 @@ void CRenderer::RenderEverythingBarRoads()
         CEntity *pEntity = (CEntity *)ms_aVisibleEntityPtrs[i];
         if (pEntity->GetIsTypeVehicle())
         {
-            bool bUnderwater = ((CPhysical *)pEntity)->m_nPhysicalFlags.bForceFullWaterCheck;
+            // the underwater list, despite the DWARF's name, also holds other vehicles: those with the flag set
+            bool bPutInBoatList = false;
             if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                Int16 camMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-                if (camMode == CCam::MODE_WHEELCAM ||
-                    (camMode == CCam::MODE_1STPERSON && TheCamera.GetLookDirection() != LOOKING_FORWARD &&
-                     TheCamera.GetLookDirection() != LOOKING_BEHIND) ||
-                    CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) != 255)
-                    bUnderwater = false;
-                else
-                    bUnderwater = true;
+                // not from the wheel camera, from first person looking to the side, or while the boat is faded
+                if (!(TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_WHEELCAM ||
+                      (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON &&
+                       TheCamera.GetLookDirection() != LOOKING_FORWARD &&
+                       TheCamera.GetLookDirection() != LOOKING_BEHIND) ||
+                      CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) != 255))
+                    bPutInBoatList = true;
             }
-            if (bUnderwater)
+            else
+                bPutInBoatList = ((CPhysical *)pEntity)->m_nPhysicalFlags.bForceFullWaterCheck;
+
+            if (bPutInBoatList)
             {
                 if (!CVisibilityPlugins::InsertEntityIntoUnderwaterList(
                         pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
@@ -466,29 +478,30 @@ void CRenderer::RenderEverythingBarRoads()
 
 void CRenderer::RenderFirstPersonVehicle()
 {
-    if (m_pFirstPersonVehicle == NULL)
-        return;
+    if (m_pFirstPersonVehicle)
+    {
+        bool bDontDrawWindows = false;
+        CPlayerPed *pPlayer = CWorld::Players[0].pPed;
+        if (pPlayer->GetWeapon()->GetWeaponType() == WEAPONTYPE_MICRO_UZI)
+        {
+            bDontDrawWindows = true;
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)80);
+        }
 
-    bool bDontDrawWindows;
-    CPlayerPed *pPlayer = CWorld::Players[0].pPed;
-    bDontDrawWindows = pPlayer->GetWeapon()->GetWeaponType() == WEAPONTYPE_MICRO_UZI;
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
-    if (bDontDrawWindows)
-        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)80);
+        RenderOneNonRoad(m_pFirstPersonVehicle);
 
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 
-    RenderOneNonRoad(m_pFirstPersonVehicle);
-
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-
-    if (bDontDrawWindows)
-        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+        if (bDontDrawWindows)
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+    }
 }
 
 void CRenderer::RenderOneRoad(CEntity *pEntity)
@@ -557,6 +570,8 @@ void CRenderer::RenderOneNonRoad(CEntity *pEntity)
     pEntity->RemoveLighting(ResetColours);
 }
 
+const float TEST_BASE_LIGHTING_VAL = 0.05f;
+
 bool CEntity::SetupLighting()
 {
     if (m_nFlags.bLightObject)
@@ -619,7 +634,9 @@ inline bool CRenderer::SetupVehiclePedLights(CPhysical *pEntity)
         CVector Temp = pEntity->GetPosition();
         pEntity->m_lightingFromPointLights = 0.0f;
         LightMult = CPointLights::GenerateLightsAffectingObject(&Temp, &pEntity->m_lightingFromPointLights, pEntity);
-        LightMult = CMaths::MultNorm(LightMult, CMaths::MultNorm(pEntity->GetLightingFromCol(true), 0.95f) + 0.05f);
+        LightMult =
+            CMaths::MultNorm(LightMult, TEST_BASE_LIGHTING_VAL + CMaths::MultNorm(pEntity->GetLightingFromCol(true),
+                                                                                  1.0f - TEST_BASE_LIGHTING_VAL));
     }
 
     CCarFXRenderer::SetFxEnvMapLightMult(LightMult);
@@ -684,6 +701,8 @@ void LimitFrustumVector(CVector &vec, const CVector &origin, float minZ)
     vec = origin + (vec - origin) * ratio;
 }
 
+// Scans the sectors the camera's view covers, on two grids: the map's sectors (50 units) up to 300 units away, and the
+// big buildings' (200 units) up to the far plane.
 void CRenderer::ScanWorld()
 {
     static CVector oldCameraPosn;
@@ -710,16 +729,18 @@ void CRenderer::ScanWorld()
     oldCameraPosn = TheCamera.GetPosition();
     oldCameraView = TheCamera.m_cameraMatrix.GetForward();
 
-    *(CVector *)&frustumPoints[5] = CVector(frustumPoints[1]) * 300.0f / farPlane;
-    *(CVector *)&frustumPoints[6] = CVector(frustumPoints[2]) * 300.0f / farPlane;
+    // 0 is the camera, 1-4 the far plane's corners; 5, 6, 9 and 10 the same corners 300 units away, and 7, 8, 11 and 12
+    // those pulled towards the view's axis (not used after this)
+    frustumPoints[5] = CVector(frustumPoints[1]) * 300.0f / farPlane;
+    frustumPoints[6] = CVector(frustumPoints[2]) * 300.0f / farPlane;
     frustumPoints[7] = frustumPoints[5];
     frustumPoints[8] = frustumPoints[6];
     frustumPoints[7].x *= 0.2f;
     frustumPoints[8].x *= 0.2f;
     frustumPoints[7].y *= 0.2f;
     frustumPoints[8].y *= 0.2f;
-    *(CVector *)&frustumPoints[9] = CVector(frustumPoints[3]) * 300.0f / farPlane;
-    *(CVector *)&frustumPoints[10] = CVector(frustumPoints[4]) * 300.0f / farPlane;
+    frustumPoints[9] = CVector(frustumPoints[3]) * 300.0f / farPlane;
+    frustumPoints[10] = CVector(frustumPoints[4]) * 300.0f / farPlane;
     frustumPoints[11] = frustumPoints[9];
     frustumPoints[12] = frustumPoints[10];
     frustumPoints[11].x *= 0.2f;
@@ -731,6 +752,7 @@ void CRenderer::ScanWorld()
 
     m_loadingPriority = false;
 
+    // in grid coordinates: 50 unit sectors with the map's centre at 60
     frustumTri[0].x = frustumPoints[0].x / 50.0f + 60.0f;
     frustumTri[0].y = frustumPoints[0].y / 50.0f + 60.0f;
     frustumTri[1].x = frustumPoints[5].x / 50.0f + 60.0f;
@@ -744,6 +766,7 @@ void CRenderer::ScanWorld()
 
     CWorldScan::ScanWorld(frustumTri, 5, ScanSectorList);
 
+    // and 200 unit sectors with the map's centre at 15
     frustumTri[0].x = frustumPoints[0].x / 200.0f + 15.0f;
     frustumTri[0].y = frustumPoints[0].y / 200.0f + 15.0f;
     frustumTri[1].x = frustumPoints[1].x / 200.0f + 15.0f;
@@ -758,6 +781,8 @@ void CRenderer::ScanWorld()
     CWorldScan::ScanWorld(frustumTri, 5, ScanBigBuildingList);
 }
 
+// A faded entity, or one drawn last, goes on the sorted alpha list if that takes it; if not, or for any other, on the
+// visible LOD list when it has LOD children (and isn't underwater), on the visible list otherwise.
 void CRenderer::AddEntityToRenderList(CEntity *pEntity, float dist)
 {
     CModelInfo::GetModelInfo(pEntity->GetModelIndex())->SetHasBeenPreRendered(false);
@@ -924,6 +949,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
     {
         if (pModelInfo->GetModelType() != MI_TYPE_CLUMP && pModelInfo->GetModelType() != MI_TYPE_WEAPON)
         {
+            // the player's vehicle in first person: hidden, or left to RenderFirstPersonVehicle
             if (FindPlayerVehicle(-1, false) == pEntity)
             {
                 CCam *pCam = &TheCamera.Cams[TheCamera.ActiveCam];
@@ -1024,7 +1050,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
 
     if (dist > 300.0f && pModelInfo->GetLodDistance() > 300.0f)
     {
-        if (dist < pModelInfo->GetLodDistance() + 22.0f * GetFadeDistMult())
+        if (dist < pModelInfo->GetLodDistance() + LOD_FADE_LENGTH)
             dist += pModelInfo->GetLodDistance() - 300.0f;
     }
 
@@ -1096,6 +1122,8 @@ CRenderer::VisibilityState CRenderer::SetupBigBuildingVisibility(CEntity *pEntit
     return rt;
 }
 
+// Leaves the sector's 5 lists at the start of PC_Scratch. Outside the map only the repeat sector's exist: the building
+// and dummy lists are NULL.
 inline void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY)
 {
     CRepeatSector *pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
@@ -1122,7 +1150,7 @@ inline void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY)
 
 void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
 {
-    int32 i;
+    int32 i = 5;
     float DiffX, DiffY;
     VisibilityState visState;
     CPtrNode *pNode;
@@ -1148,7 +1176,6 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     ConstructPtrList(BlockX, BlockY);
 
     CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
-    i = 5;
     while (i--)
     {
         if (*ppPtrListArray != NULL)
@@ -1175,8 +1202,8 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
                             bPriorityEntity = bPrioritySector;
                         else
                         {
-                            if (pEntity->IsEntityOccluded() == false && bPrioritySector)
-                                bPriorityEntity = true;
+                            if (pEntity->IsEntityOccluded() == false)
+                                bPriorityEntity = bPrioritySector;
                             if (bPriorityEntity)
                                 m_loadingPriority = true;
                         }
@@ -1193,6 +1220,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
                     // invisible glass still gets its pre-render effects, like an entity off screen
                 case ENTITY_OFFSCREEN:
                     pEntity->m_nFlags.bOffscreen = true;
+                    // close enough (and the list not full), its pre-render effects still run: see PreRender
                     if (pEntity->m_nFlags.bHasPreRenderEffects)
                     {
                         float DistNotVisible;
@@ -1261,7 +1289,7 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
                 case ENTITY_STREAM_MODEL:
                     if (!CStreaming::IsStreamingDisabled() && !bPrioritySector)
                     {
-                        bool bPriorityEntity = false;
+                        bool bPriorityEntity;  // unused (the DWARF's, line 2199)
                         CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
                     }
                     break;
@@ -1278,10 +1306,13 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
 
 void CRenderer::ScanSectorList_RequestModels(Int32 BlockX, Int32 BlockY)
 {
+    CSector *pSector;
+    CRepeatSector *pRSector;
+
     if (BlockX >= 0 && BlockY >= 0 && BlockX < 120 && BlockY < 120)
     {
-        CSector *pSector = &CWorld::GetSector(BlockX, BlockY);
-        CRepeatSector *pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
+        pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
+        pSector = &CWorld::GetSector(BlockX, BlockY);
         ScanPtrList_RequestModels(pSector->GetOverlapBuildingPtrList());
         ScanPtrList_RequestModels(pSector->GetOverlapDummyPtrList());
         ScanPtrList_RequestModels(pRSector->GetOverlapObjectPtrList());
@@ -1304,6 +1335,7 @@ void CRenderer::ScanPtrList_RequestModels(CPtrList &ptrList)
     }
 }
 
+// Requests what a camera at posn with that heading would see. flags isn't used: the request is always a load scene's.
 void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading, int32 flags)
 {
     RwMatrix matrix;
@@ -1339,22 +1371,22 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
         pMatrix = RwFrameGetMatrix(pFrame);
     }
 
-    ms_vecCameraPosition = *(CVector *)&pMatrix->pos;
+    ms_vecCameraPosition = pMatrix->pos;
     ms_fFarClipPlane = 300.0f;
     gStreamingFlags = flags;
 
     uint32 camMode;  // unused (the DWARF's, line 2513)
 
     // a camera looking up takes the far plane's other two corners for the triangle
-    if (pMatrix->at.z > 0.0f)
+    if (RwMatrixGetAt(pMatrix)->z <= 0.0f)
     {
-        *(CVector *)&frustumPoints[5] = CVector(frustumPoints[4]) * 300.0f / farPlane;
-        *(CVector *)&frustumPoints[6] = CVector(frustumPoints[3]) * 300.0f / farPlane;
+        frustumPoints[5] = CVector(frustumPoints[1]) * 300.0f / farPlane;
+        frustumPoints[6] = CVector(frustumPoints[2]) * 300.0f / farPlane;
     }
     else
     {
-        *(CVector *)&frustumPoints[5] = CVector(frustumPoints[1]) * 300.0f / farPlane;
-        *(CVector *)&frustumPoints[6] = CVector(frustumPoints[2]) * 300.0f / farPlane;
+        frustumPoints[5] = CVector(frustumPoints[4]) * 300.0f / farPlane;
+        frustumPoints[6] = CVector(frustumPoints[3]) * 300.0f / farPlane;
     }
 
     RwV3dTransformPoints(frustumPoints, frustumPoints, 13, pMatrix);
@@ -1371,14 +1403,14 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
 
 void CRenderer::ScanSectorList_ListModels(Int32 BlockX, Int32 BlockY)
 {
-    int32 i;
+    int32 i = 5;
     CPtrNode *pNode;
 
     ConstructPtrList(BlockX, BlockY);
 
     CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
 
-    for (i = 0; i < 5; i++)
+    while (i--)
     {
         if (*ppPtrListArray)
         {
@@ -1415,6 +1447,8 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY)
         if (*ppPtrListArray)
         {
             pNode = (*ppPtrListArray)->GetHeadPtr();
+            // original bug: this only moves past a list that isn't NULL, so outside the map (a NULL first list, see
+            // ConstructPtrList) the repeat sector's lists aren't reached
             ppPtrListArray++;
 
             while (pNode)
@@ -1436,6 +1470,8 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY)
     }
 }
 
+// Lists the current area's entities in the frustum into pEntityList and returns how many: with a matrix all of them,
+// for the camera's own (pMatrix NULL) only the visible ones.
 int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMatrix *pMatrix)
 {
     const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
@@ -1460,7 +1496,8 @@ int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMa
     ms_vecCameraPosition = TheCamera.GetPosition();
     ms_fFarClipPlane = 300.0f;
 
-    if (pMatrix2->at.z > 0.0f)
+    // as in RequestObjectsInFrustum: a camera looking up takes the far plane's other two corners
+    if (RwMatrixGetAt(pMatrix2)->z > 0.0f)
     {
         frustumPoints[1] = frustumPoints[4];
         frustumPoints[2] = frustumPoints[3];
@@ -1581,8 +1618,8 @@ void CRenderer::ProcessLodRenderLists()
                     pEntity->GetNumLodChildrenRendered() == pEntity->GetNumLodChildren())
                 {
                     pEntity->ResetLodRenderedCounter();
-                    bAction = true;
                     pDoRenderList->pEntity = NULL;
+                    bAction = true;
                     pDoRenderList++;
                     continue;
                 }
