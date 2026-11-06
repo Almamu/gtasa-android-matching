@@ -29,11 +29,61 @@
 bool WasDoingResumeBeforeRate;
 bool AlreadyAsked;
 
-static const int ControllerActionsAvailableOnFoot[28] = {0,  2,  3,  12, 13, 11, 10, 4,  5,  6,  7,  14, 15, 16,
-                                                         22, 23, 24, 26, 27, 28, 29, 34, 36, 37, 38, 39, 42, 1};
+// the actions the redefine screens list, in order (CONT_*: rows of the controls list)
+static const int ControllerActionsAvailableOnFoot[28] = {CONT_FIRE,
+                                                         CONT_NEXT_WEP,
+                                                         CONT_PREV_WEP,
+                                                         CONT_GROUP_CONTROL_FWD,
+                                                         CONT_GROUP_CONTROL_BWD,
+                                                         CONT_CONVERSATION_NO,
+                                                         CONT_CONVERSATION_YES,
+                                                         CONT_FORWARD,
+                                                         CONT_BACKWARD,
+                                                         CONT_LEFT,
+                                                         CONT_RIGHT,
+                                                         CONT_ZOOM_IN,
+                                                         CONT_ZOOM_OUT,
+                                                         CONT_VEHICLE_ENTER_EXIT,
+                                                         CONT_CAMERA,
+                                                         CONT_JUMPING,
+                                                         CONT_SPRINT,
+                                                         CONT_TARGET,
+                                                         CONT_DUCK,
+                                                         CONT_ANSWER_PHONE,
+                                                         CONT_WALK,
+                                                         CONT_LOOKBEHIND,
+                                                         CONT_LOOKLEFT,
+                                                         CONT_LOOKRIGHT,
+                                                         CONT_1RST_PERSON_LOOK_UP,
+                                                         CONT_1RST_PERSON_LOOK_DN,
+                                                         CONT_CAM_CENTRE,
+                                                         CONT_FIRE_ALT};
 
-static const int ControllerActionsAvailableInCar[25] = {0,  1,  4,  5,  6,  7,  8,  9,  16, 10, 17, 18, 19,
-                                                        20, 21, 22, 25, 34, 35, 36, 37, 30, 31, 32, 33};
+static const int ControllerActionsAvailableInCar[25] = {CONT_FIRE,
+                                                        CONT_FIRE_ALT,
+                                                        CONT_FORWARD,
+                                                        CONT_BACKWARD,
+                                                        CONT_LEFT,
+                                                        CONT_RIGHT,
+                                                        CONT_UP,
+                                                        CONT_DOWN,
+                                                        CONT_VEHICLE_ENTER_EXIT,
+                                                        CONT_CONVERSATION_YES,
+                                                        CONT_CHANGE_RADIO_STATION_UP,
+                                                        CONT_CHANGE_RADIO_STATION_DN,
+                                                        CONT_RADIO_TRACK_SKIP,
+                                                        CONT_HORN,
+                                                        CONT_SUBMISSIONS,
+                                                        CONT_CAMERA,
+                                                        CONT_HANDBRAKE,
+                                                        CONT_LOOKBEHIND,
+                                                        CONT_MOUSELOOK,
+                                                        CONT_LOOKLEFT,
+                                                        CONT_LOOKRIGHT,
+                                                        CONT_TURRETLEFT,
+                                                        CONT_TURRETRIGHT,
+                                                        CONT_TURRETUP,
+                                                        CONT_TURRETDOWN};
 
 void Menu_SaveSettings();
 void Menu_LoadSettings();
@@ -69,6 +119,7 @@ void CMenuManager::UserInput()
 
     for (Int8 OptionLoop = 0; OptionLoop < 12; OptionLoop++)
     {
+        // an option the mouse can pick: not MENUOPT_NONE or a MENU_SUBTITLE
         if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction >= 2)
         {
             Int32 text_size = CFont::GetStringWidth(
@@ -444,6 +495,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
             DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_GENERAL;
         else
         {
+            // check the other screen's controls too: bOppositeScreen counts its unbound actions without drawing
             RedefiningControls = !RedefiningControls;
 
             DrawControllerBound(69, true);
@@ -603,6 +655,7 @@ void CMenuManager::DrawControllerSetupScreen()
                 MouseInBounds = NO_SELECTION;
         }
 
+        // the same colour either way, as in the original
         if (ypos != ListSelection)
             CFont::SetColor(CRGBA(74, 90, 107, 255));
         else
@@ -692,7 +745,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
         int8 OptionOrderToDisplay;
         int8 NumOfOptionsFoundWithOrder;
 
-        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay <= FOURTH; OptionOrderToDisplay++)
+        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay < NUM_OR_ORDER_STATES; OptionOrderToDisplay++)
         {
             ControllerActionText = ControlsManager.GetControllerSettingTextWithOrderNumber(
                 (e_ControllerAction)OptionToDisplay, (eContSetOrder)OptionOrderToDisplay);
@@ -762,6 +815,8 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
     GxtChar *ControllerActionText;
     uint8 NumOptions;
 
+    // rows of ControllerActionsAvailableOnFoot/InCar to list: with mouse and keyboard (m_ControlMethod 0) the
+    // on-foot screen stops before the last six (the look actions, CONT_CAM_CENTRE and CONT_FIRE_ALT: the mouse does those)
     switch (RedefiningControls)
     {
     case REDEFINE_FOOT:
@@ -1078,7 +1133,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         NumOfOptionsFoundWithOrder = 0;
 
-        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay <= FOURTH && OptionToDisplay != -1 &&
+        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay < NUM_OR_ORDER_STATES && OptionToDisplay != -1 &&
                                            !(m_DeleteAllNextDefine && OptionProcessing == ListSelection);
              OptionOrderToDisplay++)
         {
@@ -1097,6 +1152,8 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
             }
         }
 
+        // OptionToDisplay -1: an action this screen lists without bindings; -2 is never set here, so FEC_CMP's branch
+        // is dead
         if (OptionToDisplay != -1)
         {
             if (OptionToDisplay == -2)
@@ -1241,7 +1298,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
     {
         if (m_DeleteAllNextDefine)
         {
-            for (int ArraytoClear = 0; ArraytoClear < 4; ArraytoClear++)
+            for (int ArraytoClear = 0; ArraytoClear < MAX_WAYS_OF_CONTROL; ArraytoClear++)
                 ControlsManager.ClearSettingsAssociatedWithAction((e_ControllerAction)OptionToChange,
                                                                   (eControllerType)ArraytoClear);
 
@@ -1727,14 +1784,16 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         m_PrefsPlayMode += LeftRight;
         if (m_PrefsPlayMode < 0)
             m_PrefsPlayMode = AE_PLAY_MODE_SEQUENTIAL;
-        if (m_PrefsPlayMode > 2)
+        if (m_PrefsPlayMode > AE_PLAY_MODE_SEQUENTIAL)
             m_PrefsPlayMode = AE_PLAY_MODE_RADIO;
         SaveSettings();
         break;
     case MENUOPT_RESUME:
-        if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(9, true) == true)
+        // the resume save's slot, after the user slots. TI_SLOTAUTO (9) is our guess: the original compile unit lists
+        // the TI_* enum and no other literal here fits it (unconfirmed)
+        if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(TI_SLOTAUTO, true) == true)
         {
-            gMobileMenu.SelectedSlot = 9;
+            gMobileMenu.SelectedSlot = TI_SLOTAUTO;
             CurrentScreen = SCR_LOAD_WARNING;
         }
         break;
@@ -1775,7 +1834,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         SwitchToNewScreen(SCR_QUITTING_TO_OS);
         break;
     case MENUOPT_NOSELECTED:
-        SwitchToNewScreen(-2);
+        SwitchToNewScreen(-2);  // back to the parent screen
         break;
     case MENUOPT_SCAN:
         DisplayWarningScreenForUserTrackScanning = true;
@@ -1871,14 +1930,15 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     }
     case MENUOPT_RATE:
         OS_ServiceRateApp("");
+        // fall through: leave the rate screen as its return option does
     case MENUOPT_RATERETURN:
         CurrentScreen = PreviousScreen;
 
         if (WasDoingResumeBeforeRate)
         {
-            if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(9, true) == true)
+            if (!IsPlayingGame() && CGenericGameStorage::CheckSlotDataValid(TI_SLOTAUTO, true) == true)
             {
-                gMobileMenu.SelectedSlot = 9;
+                gMobileMenu.SelectedSlot = TI_SLOTAUTO;
                 CurrentScreen = SCR_LOAD_WARNING;
             }
         }

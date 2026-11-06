@@ -4,7 +4,7 @@
 #include "../Renderer/Sprite.h"
 
 CWidgetRegionPoolBallInHand::CWidgetRegionPoolBallInHand(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetRegion(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+    : CWidgetRegion(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
 }
 

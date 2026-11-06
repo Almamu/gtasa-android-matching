@@ -229,8 +229,11 @@ static RwInt32 BMPWriteBits(RwStream *stream, RwUInt32 cx, RwUInt32 cy, RwUInt32
     nbyte = 0;
     packed = (RwPixel24 *)RwMalloc(cx * sizeof(RwPixel24), rwMEMHINTDUR_FUNCTION);
 
+    // bottom-up, as BMP stores its rows
     for (y = cy - 1; y >= 0; y--)
     {
+        RwInt32 rc;  // unused: the DWARF gives it no value
+
         BMPWriteRow(stream, image, y, cx, cBitCount / 8, packed);
     }
 
@@ -244,10 +247,14 @@ static RwInt32 BMPWriteBits(RwStream *stream, RwUInt32 cx, RwUInt32 cy, RwUInt32
 
 static void BMPEncode(RwStream *stream, const RwInt32 category, const RwUInt32 x, const RwUInt32 y, RwImage *image)
 {
-    RwUInt32 bpp = 24;
+    const RwUInt32 bpp = 24;
+    RwUInt32 nbyte = 0;
 
     BMPWriteFileHeader(stream, category, bpp, x, y);
     BMPWriteInfoHeader(stream, category, bpp, x, y);
+    // the bytes written so far, which nothing reads (the DWARF has nbyte 0, then 54); a 24-bit image has no palette
+    nbyte += BMPFILEHEADERSIZE + BMPINFOHEADERSIZE;
+
     BMPWriteBits(stream, x, y, bpp, image);
 }
 
@@ -333,6 +340,7 @@ static RwBool BMPImageSetSpan(RwImage *image, RwInt32 y, RwUInt8 *cpSpan, RwInt3
         }
         break;
     case (15 << 8) | 32:
+        // 5:5:5 pixels, each channel's 5 bits as the top of a byte
         while (i--)
         {
             j = *(RwUInt16 *)cpSpan;
@@ -346,6 +354,7 @@ static RwBool BMPImageSetSpan(RwImage *image, RwInt32 y, RwUInt8 *cpSpan, RwInt3
         }
         break;
     case (16 << 8) | 32:
+        // 5:6:5 pixels
         while (i--)
         {
             j = *(RwUInt16 *)cpSpan;

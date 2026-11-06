@@ -160,6 +160,12 @@ void CTrailer::SetupSuspensionLines()
 
 float TRAILER_TOWED_MINRATIO = 0.9f;
 
+// How fast the support legs retract while towed, extend once unhitched, and extend while still almost retracted
+// (the legs' extension runs from 0, retracted, to 1)
+static const float TRAILER_SUPPORT_RETRACTION_RATE = 0.002f;
+static const float TRAILER_SUPPORT_EXTENSION_RATE = 0.002f;
+static const float TRAILER_SUPPORT_WAIT_EXTENSION_RATE = 0.0005f;
+
 void CTrailer::ProcessControl()
 {
     CAutomobile::ProcessControl();
@@ -176,17 +182,19 @@ void CTrailer::ProcessControl()
 
     if (m_pTowingVehicle && m_fSupportExtension > 0.0f)
     {
-        m_fSupportExtension = CMaths::Max(m_fSupportExtension + CTimer::GetTimeStep() * -0.002f, 0.0f);
+        m_fSupportExtension =
+            CMaths::Max(m_fSupportExtension + CTimer::GetTimeStep() * -TRAILER_SUPPORT_RETRACTION_RATE, 0.0f);
     }
     else if (m_fSupportExtension < 1.0f && !m_pTowingVehicle)
     {
         if (m_fSupportExtension > 0.1f)
         {
-            m_fSupportExtension = CMaths::Min(m_fSupportExtension + CTimer::GetTimeStep() * 0.002f, 1.0f);
+            m_fSupportExtension =
+                CMaths::Min(m_fSupportExtension + CTimer::GetTimeStep() * TRAILER_SUPPORT_EXTENSION_RATE, 1.0f);
         }
         else
         {
-            m_fSupportExtension += CTimer::GetTimeStep() * 0.0005f;
+            m_fSupportExtension += CTimer::GetTimeStep() * TRAILER_SUPPORT_WAIT_EXTENSION_RATE;
         }
 
         m_nNoOfStaticFrames = 0;
@@ -372,7 +380,7 @@ void CTrailer::PreRender()
 
         PropRotate -= fRotCarbAngle * CTimer::GetTimeStep();
 
-        SetComponentRotation(m_aCarNodes[CAR_MISC_B], 0, PropRotate, true);
+        SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, PropRotate, true);
     }
 }
 
@@ -425,12 +433,15 @@ bool CTrailer::GetTowHitchPos(CVector &vecResult, bool bGenericPosOk, CVehicle *
     return false;
 }
 
+static TweakFloat TRAILER_TOWBAR_OFFSET_Y = -0.05f;
+
 bool CTrailer::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh)
 {
     if (bGenericPosOk || GetModelIndex() == 606 || GetModelIndex() == 607)
     {
         vecResult.x = 0.0f;
-        vecResult.y = CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().y + 0.05f;
+        vecResult.y =
+            CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().y - TRAILER_TOWBAR_OFFSET_Y;
         vecResult.z = 0.5f - m_fHeightAboveRoad;
 
         vecResult = GetMatrix() * vecResult;

@@ -321,10 +321,7 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
         }
         else if (0 == m_iTargetSeat)
         {
-            // FAKEMATCH: the original keeps line 483's address of m_vTarget (column 49, as in an aligned
-            // `vPreviousTarget = m_vTarget;`) for every later store to it, which only a constructor call (not inlined
-            // before EarlyCSE) reproduces; a plain copy is deleted by SROA first (arm64's x22). #2023
-            const CVector vPreviousTarget(m_vTarget.x, m_vTarget.y, m_vTarget.z);
+            const CVector vPreviousTarget = m_vTarget;
             const int iPreviousTargetDoor = m_iTargetDoor;
             int iNewTargetDoor = 0;
             bool bFoundValidDoor;
@@ -343,10 +340,18 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
             if (bFoundValidDoor)
             {
                 pReturnTask = m_pSubTask;
-                m_vTarget = vNewTarget;
-                m_iTargetDoor = iNewTargetDoor;
-                CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
-                p->SetTarget(m_vTarget, m_fTargetRadius, false);
+                // FAKEMATCH: something passed vPreviousTarget to an inline here (DWARF lines 513-518 are empty): that
+                // keeps its copy, and with it line 483's address of m_vTarget, past SROA, for EarlyCSE to give every
+                // later access (arm64's x22). What the test was can't be read from either binary. #2023
+                if (iNewTargetDoor != iPreviousTargetDoor || vNewTarget != vPreviousTarget)
+                {
+                }
+                {
+                    m_vTarget = vNewTarget;
+                    m_iTargetDoor = iNewTargetDoor;
+                    CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
+                    p->SetTarget(m_vTarget, m_fTargetRadius, false);
+                }
             }
             else if (m_bIsDriver)
             {
@@ -380,9 +385,11 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
             vNewTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
             CVector vDiff;
             vDiff.FromSubtract(vNewTarget, m_vTarget);
-            m_vTarget = vNewTarget;
-            CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
-            p->SetTarget(m_vTarget, m_fTargetRadius, false);
+            {
+                m_vTarget = vNewTarget;
+                CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
+                p->SetTarget(m_vTarget, m_fTargetRadius, false);
+            }
             pReturnTask = m_pSubTask;
         }
         pPed->m_nPedFlags.bPushOtherPeds = true;

@@ -26,7 +26,7 @@ void CWidgetRegionDriveHybrid::Update()
     {
         float m_fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0.0f, 0.0f, 0.0f),
                                            FindPlayerVehicle(-1, false)->GetMatrix().GetForward()) /
-                                0.00555556f;
+                                GAME_VELOCITY_CONST;
         if (CMaths::Abs(m_fVehicleSpeed) < 0.42)
             m_fVehicleSpeed = 0.0f;
 

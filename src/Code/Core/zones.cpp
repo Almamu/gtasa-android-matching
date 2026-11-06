@@ -65,6 +65,8 @@ void CTheZones::Init()
         }
     }
 
+    MaxZCoord = 2000.0f;
+
     strcpy((char *)&NavigationZoneArray[0].InfoLabel, "SAN_AND");
     strcpy((char *)&NavigationZoneArray[0].TextLabel, "SAN_AND");
     NavigationZoneArray[0].x1 = -3000;
@@ -72,7 +74,7 @@ void CTheZones::Init()
     NavigationZoneArray[0].z1 = -3000 + 1000;
     NavigationZoneArray[0].x2 = 3000;
     NavigationZoneArray[0].y2 = 3000;
-    NavigationZoneArray[0].z2 = 2000;
+    NavigationZoneArray[0].z2 = MaxZCoord;
     NavigationZoneArray[0].Level = LEVEL_GENERIC;
     NavigationZoneArray[0].ZoneType = ZONE_NAVIGATION;
 
@@ -101,7 +103,7 @@ void CTheZones::Init()
     MapZoneArray[0].z1 = -3000 + 1000;
     MapZoneArray[0].x2 = 3000;
     MapZoneArray[0].y2 = 3000;
-    MapZoneArray[0].z2 = 2000;
+    MapZoneArray[0].z2 = MaxZCoord;
     MapZoneArray[0].Level = LEVEL_GENERIC;
 }
 
@@ -109,13 +111,20 @@ void CTheZones::InitZonesPopulationSettings()
 {
     for (Int32 loop = 0; loop < 380; loop++)
     {
+        // the order is the line table's: the bit fields' merged store takes the first statement's line (a 38-character
+        // member: ZonePopulationType or ZonePopulationRace) and the last's (bNoCops), and the zeroed strengths the
+        // gang loop's, which only comes out so with DealerStrength just before the loop (the first three's order is
+        // unconfirmed)
         ZoneInfoArray[loop].ZonePopulationType = POPCYCLE_ZONE_RESIDENTIAL_AVERAGE;
         ZoneInfoArray[loop].RadarMode = RADARMODE_OFF;
-        ZoneInfoArray[loop].bNoCops = false;
-        for (Int32 C = 0; C < 10; C++)
-            ZoneInfoArray[loop].aGangStrengths[C] = 0;
-        ZoneInfoArray[loop].DealerStrength = 0;
         ZoneInfoArray[loop].ZonePopulationRace = POPRACE_HOWB;
+        ZoneInfoArray[loop].DealerStrength = 0;
+        for (Int32 C = 0; C < 10; C++)
+        {
+            ZoneInfoArray[loop].aGangStrengths[C] = 0;
+        }
+
+        ZoneInfoArray[loop].bNoCops = false;
     }
 }
 
@@ -304,13 +313,17 @@ void CTheZones::AssignZoneInfoForThisZone(UInt16 NewZoneIndex)
 
 void CTheZones::CheckZonesForOverlap()
 {
-    for (Int32 i = 0; i < TotalNumberOfNavigationZones; i++)
+    // a debug check that leaves no code: the DWARF keeps its two UInt16 counters, loop starting at 1 (past the map's
+    // first zone; loop2's start is unconfirmed); the call only places ZoneIsEntirelyContainedWithinOtherZone
+    UInt16 loop, loop2;
+
+    for (loop = 1; loop < TotalNumberOfNavigationZones; loop++)
     {
-        for (Int32 j = 0; j < TotalNumberOfNavigationZones; j++)
+        for (loop2 = 1; loop2 < TotalNumberOfNavigationZones; loop2++)
         {
-            if (i != j && ZoneIsEntirelyContainedWithinOtherZone(&NavigationZoneArray[i], &NavigationZoneArray[j]))
+            if (loop != loop2 &&
+                ZoneIsEntirelyContainedWithinOtherZone(&NavigationZoneArray[loop], &NavigationZoneArray[loop2]))
             {
-                // nothing left in the original: the call only places ZoneIsEntirelyContainedWithinOtherZone
             }
         }
     }
@@ -528,21 +541,17 @@ CZone *CTheZones::GetMapZone(const UInt16 Index)
 
 float CTheZones::Calc2DDistanceBetween2Zones(CZone *pZone1, CZone *pZone2)
 {
-    float DistanceX, DistanceY;
+    float DistanceX = 0.0f, DistanceY = 0.0f;
 
     if (pZone1->x1 > pZone2->x2)
         DistanceX = pZone1->x1 - pZone2->x2;
     else if (pZone1->x2 < pZone2->x1)
         DistanceX = pZone2->x1 - pZone1->x2;
-    else
-        DistanceX = 0.0f;
 
     if (pZone1->y1 > pZone2->y2)
         DistanceY = pZone1->y1 - pZone2->y2;
     else if (pZone1->y2 < pZone2->y1)
         DistanceY = pZone2->y1 - pZone1->y2;
-    else
-        DistanceY = 0.0f;
 
     return CMaths::Sqrt(DistanceX * DistanceX + DistanceY * DistanceY);
 }

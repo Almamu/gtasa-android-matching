@@ -6,7 +6,7 @@
 #include <string.h>
 
 CWidgetRegionMove::CWidgetRegionMove(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetRegion(pszSprite, Position, 0x20, HID_MAPPING_PED_MOVE_X)
+    : CWidgetRegion(pszSprite, Position, WIDGET_FLAG_ALLOW_EARLY_TOUCH, HID_MAPPING_PED_MOVE_X)
 {
     m_fRadians = 0.0f;
     m_fTouchLimit = 0.45f;

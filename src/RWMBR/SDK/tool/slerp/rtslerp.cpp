@@ -101,6 +101,7 @@ RtSlerp *RtSlerpInitialize(RtSlerp *spSlerp, RwMatrix *mpMat1, RwMatrix *mpMat2)
 
     RwMatrixQueryRotate(&mScratch, &spSlerp->axis, &spSlerp->angle, &vCentre);
 
+    // rotations under 2 degrees interpolate the matrices linearly
     spSlerp->useLerp = (spSlerp->angle < ((RwReal)2));
 
     return spSlerp;

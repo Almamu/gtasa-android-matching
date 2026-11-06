@@ -101,15 +101,19 @@ void emu_GammaSet(unsigned char enabled);
 
 void CHud::Shutdown()
 {
-    for (int i = 0; i < HUD_END; i++)
+    int32 hudTxdId;
+
+    for (int32 i = 0; i < HUD_END; i++)
         Sprites[i].Delete();
 
-    int32 slot = CTxdStore::FindTxdSlot("hud");
-    CTxdStore::RemoveTxdSlot(slot);
+    hudTxdId = CTxdStore::FindTxdSlot("hud");
+    CTxdStore::RemoveTxdSlot(hudTxdId);
 }
 
 void CHud::ReInitialise()
 {
+    Int32 Counter, Counter2;
+
     m_Wants_To_Draw_Hud = true;
     m_Wants_To_Draw_3dMarkers = true;
 
@@ -128,8 +132,8 @@ void CHud::ReInitialise()
 
     memset(m_Message, 0, sizeof(m_Message));
 
-    for (int i = 0; i < NUM_BIG_MESSAGE_ROWS; i++)
-        BigMessageInUse[i] = 0.0f;
+    for (Counter = 0; Counter < NUM_BIG_MESSAGE_ROWS; Counter++)
+        BigMessageInUse[Counter] = 0.0f;
 
     memset(m_BigMessage, 0, sizeof(m_BigMessage));
 
@@ -197,10 +201,12 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
 
 float CHud::GetYPosBasedOnHealth(uint8 player, float initial_pos, int8 adjuster)
 {
-    if (CWorld::Players[player].MaxHealth <= 100)
-        initial_pos -= adjuster * (RsGlobal.screenHeight / 448.0f);
+    float y_position = initial_pos;
 
-    return initial_pos;
+    if (CWorld::Players[player].MaxHealth <= 100)
+        y_position -= adjuster * (RsGlobal.screenHeight / 448.0f);
+
+    return y_position;
 }
 
 void CHud::SetZoneName(GxtChar *pZoneName, bool8 forced)
@@ -328,6 +334,7 @@ void CHud::DrawCrossHairs()
 
     if (CameraMode == CCam::MODE_1STPERSON)
     {
+        // the Hydra (520) and the Hunter (425) aim from first person
         if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == 520 ||
                                              FindPlayerVehicle(-1, false)->GetModelIndex() == 425))
             bOrig1stPersonMode = true;
@@ -386,6 +393,7 @@ void CHud::DrawCrossHairs()
             float ch_size_y = fScopeSizeMult * (RsGlobal.screenHeight / 448.0f * 64.0f);
             float ch_size_x = ch_size_y;
 
+            // the crosshair sprite is one quarter, drawn four times mirrored around the aim point
             float ch_pos_x = f3rdPersonAimX + ch_size_x * 0.5f - ch_size_x;
             float ch_pos_y = f3rdPersonAimY + ch_size_y * 0.5f - ch_size_y;
 
@@ -447,7 +455,7 @@ void CHud::DrawCrossHairs()
                                            : (CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA ? 0.275f : 0.4f));
                     fSizey = fSizex;
 
-                    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, 1);
+                    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, WEAPONSKILL_STD);
 
                     if (pWeaponInfo->m_modelId > 0 || CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
                     {
@@ -535,6 +543,7 @@ void CHud::DrawRadar()
     if (CEntryExitManager::GetEnterState() == EE_ENTERING || CEntryExitManager::GetEnterState() == EE_CAMERA_FADE)
         return;
 
+    // flashing: hidden for 150 ms of every 350
     if (m_ItemToFlash == 8 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
         return;
 
@@ -576,6 +585,8 @@ void CHud::DrawRadar()
                                                      verts[2].y, verts[3].x, verts[3].y, CRGBA(255, 255, 255, nAlpha));
                 }
 
+                // the altimeter beside the radar (in an aircraft other than the Vortex, 539, or on a parachute): the
+                // scale runs to 200 m, or 950 m above 200
                 if ((pPlayerVehicle &&
                      (pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE ||
                       pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) &&
@@ -997,15 +1008,15 @@ void CHud::DrawSubtitles()
             if (MobileSettings::Get(MS_Subtitles))
             {
                 CFont::SetCentreSize(RsGlobal.screenWidth -
-                                     CMaths::Max(RsGlobal.screenWidth / 640.0f * 40.0f,
-                                                 RsGlobal.screenWidth * 0.0f + RsGlobal.screenWidth * 0.0f));
+                                     MAX(RsGlobal.screenWidth / 640.0f * 40.0f,
+                                         RsGlobal.screenWidth * 0.0f + RsGlobal.screenWidth * 0.0f));
 
                 float fScale = OS_SystemForm() == OSDF_Phone ? RsGlobal.screenHeight / 448.0f * 1.02f
                                                              : RsGlobal.screenHeight / 448.0f * 0.85f;
 
                 CFont::SetScale(fScale);
 
-                float BottomSafeArea;
+                float BottomSafeArea = 0.0f;
 
                 float fBarTop =
                     RsGlobal.screenHeight - CMaths::Max(TheCamera.GetCutsceneBarHeight(), RsGlobal.screenHeight * 0.0f);
@@ -1072,6 +1083,8 @@ void CHud::DrawSuccessFailedMessage()
 {
     static float complete_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 10.0f;
 
+    // BigMessageInUse is 0 until the message starts, then counts frames: the message fades in while BigMessageX
+    // runs to the right edge, stays 120 frames, then fades out and clears itself
     if (m_BigMessage[BIG_MESSAGE_COMPLETE][0])
     {
         if (BigMessageInUse[BIG_MESSAGE_COMPLETE] != 0.0f)
@@ -1158,7 +1171,7 @@ void CHud::DrawBustedWastedMessage()
         else
         {
             BigMessageAlpha[BIG_MESSAGE_WASTED] += CTimer::GetTimeElapsedInMilliseconds() * 0.4f;
-            BigMessageAlpha[BIG_MESSAGE_WASTED] = CMaths::Min(BigMessageAlpha[BIG_MESSAGE_WASTED], 255.0f);
+            BigMessageAlpha[BIG_MESSAGE_WASTED] = MIN(BigMessageAlpha[BIG_MESSAGE_WASTED], 255.0f);
 
             CFont::SetBackground(false, false);
             CFont::SetScale(RsGlobal.screenHeight / 448.0f * 2.1f);
@@ -1265,7 +1278,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
                 if (OddJob2XOffset > 2.0f)
                 {
                     float MoveAmount = OddJob2XOffset / 6.0f;
-                    MoveAmount = CMaths::Min(MoveAmount, 40.0f);
+                    MoveAmount = MIN(MoveAmount, 40.0f);
                     OddJob2XOffset -= MoveAmount;
                 }
                 else
@@ -1283,7 +1296,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             case 3:
             {
                 float MoveAmount = OddJob2XOffset / 5.0f;
-                MoveAmount = CMaths::Max(MoveAmount, 30.0f);
+                MoveAmount = MAX(MoveAmount, 30.0f);
                 OddJob2XOffset -= MoveAmount;
 
                 if (OddJob2XOffset < -380.0f)
@@ -1621,8 +1634,8 @@ float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change)
         break;
     }
 
-    alpha = CMaths::Max(alpha, 0.0f);
-    alpha = CMaths::Min(alpha, 255.0f);
+    alpha = MAX(alpha, 0.0f);
+    alpha = MIN(alpha, 255.0f);
 
     return alpha;
 }

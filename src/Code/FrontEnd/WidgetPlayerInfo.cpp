@@ -299,7 +299,7 @@ void CWidgetPlayerInfo::DrawWeaponIcon(CPed *pPlayerPed, CRect RectWeapon, float
     }
     else
     {
-        CHud::Sprites[0].Draw(RectWeapon, CRGBA(255, 255, 255, fWeaponAlpha));
+        CHud::Sprites[HUD_FIST].Draw(RectWeapon, CRGBA(255, 255, 255, fWeaponAlpha));
     }
 }
 
@@ -314,8 +314,8 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
          pPlayerPed->GetWeapon()->m_eWeaponType < WEAPONTYPE_GRENADE) ||
         pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_PARACHUTE ||
         CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->GetWeaponFireType() == FIRETYPE_USE ||
-        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->m_nWeaponSlot <
-            WEAPONSLOT_TYPE_HANDGUN)
+        // slots 0 and 1, unarmed and melee: a number in the original, whose unit has no eWeaponSlot
+        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->m_nWeaponSlot < 2)
         return;
 
     int32 nClipSize =
@@ -372,7 +372,7 @@ void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
         return;
 
     {
-        float fMaxHealthPct = CMaths::Min(CStats::GetStatValue(24) / 1000.0f, 1.0f);
+        float fMaxHealthPct = CMaths::Min(CStats::GetStatValue(MAX_HEALTH) / 1000.0f, 1.0f);
         uint16 nHealthBarSize = fMaxHealthPct * m_RectScreen.Width() * 0.55f;
         float fHealthBarValue = CWorld::Players[Player].pPed->m_nHealth / CWorld::Players[Player].MaxHealth * 100.0f;
 
