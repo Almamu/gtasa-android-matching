@@ -114,6 +114,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect, RwB
         }
     }
 
+    // Both copies place the source at its own raster's offset in the destination's parent: dstRect isn't used
     switch (srcRasterFormat)
     {
     case rwRASTERFORMAT888:
@@ -350,7 +351,9 @@ static RwBool OpenGLRasterRenderFunc(RwRaster *srcRaster, RwRect *dstRect, RwBoo
 
     if (renderToSubRaster)
     {
-        emu_glViewport(0, 0, 0, 0);
+        // original bug: savedViewport is never filled in (nothing here reads the viewport), so this restores an
+        // empty one
+        emu_glViewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
         emu_glDisable(GL_SCISSOR_TEST);
     }
 
@@ -519,7 +522,9 @@ RwBool _rwOpenGLRasterClear(void *inOut, void *in, RwInt32 value)
 
 RwBool _rwOpenGLSetRasterContext(void *inOut, void *ras, RwInt32 flags)
 {
-    CurrRasterTarget = (RwRaster *)ras;
+    RwRaster *raster = (RwRaster *)ras;
+
+    CurrRasterTarget = raster;
 
     return TRUE;
 }

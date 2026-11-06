@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-SFileEntry CWidgetListShop::m_FileEntry[800];
+SFileEntry CWidgetListShop::m_FileEntry[MAX_SHOP_FILE_ENTRIES];
 
 CWidgetListShop::CWidgetListShop(const char *pszTitle, const char *pszSprite, const WidgetPosition &Position,
                                  const char **ppszEntries, int nEntries, bool bShowThumbs)
@@ -92,6 +92,7 @@ void CWidgetListShop::Draw()
                                        RectScreen.right - fPadding, RectScreen.top - fPadding);
                 }
 
+                // the car colour items draw the player's car's colour instead of an image
                 if (!strcasecmp(m_ItemData[ndx].m_szItemName, "CARCOL1") ||
                     !strcasecmp(m_ItemData[ndx].m_szItemName, "CARCOL2"))
                 {
@@ -133,6 +134,7 @@ void CWidgetListShop::Draw()
 
             float fIndent = m_bShowThumbs ? fThumbSize : fThumbSize * 0.5f;
 
+            // a free item shows its name alone, centred in the row; the others add the price below it
             if (!strcasecmp(m_ItemData[ndx].m_szItemPrice, "0"))
             {
                 float fTextY = fItemYTop + m_fRowHeight * 0.5f - CFont::GetHeight(false) * 0.5f;
@@ -196,7 +198,7 @@ void CWidgetListShop::Draw()
 
 void CWidgetListShop::LoadFromFile()
 {
-    for (int ndx = 0; ndx < 800; ndx++)
+    for (int ndx = 0; ndx < MAX_SHOP_FILE_ENTRIES; ndx++)
         m_FileEntry[ndx].Reset();
 
     CFileMgr::SetDir("data");
@@ -206,6 +208,8 @@ void CWidgetListShop::LoadFromFile()
     int nEntries = 0;
     char *pLine;
 
+    // one item per line: its name, its texture, the UV rectangle, an RGBA colour and TRUE for a border; lines with a
+    // ';' are comments, and only the first line for each name counts
     while ((pLine = CFileLoader::LoadLine(nFileID)) != NULL)
     {
         if (*pLine == '\0' || strchr(pLine, ';'))
@@ -235,7 +239,7 @@ void CWidgetListShop::LoadFromFile()
             m_FileEntry[nEntries++] =
                 SFileEntry(szItemName, szFileName, CRect(fUVS[0], fUVS[1], fUVS[2], fUVS[3]),
                            CRGBA(nColors[0], nColors[1], nColors[2], nColors[3]), !strcasecmp(szBorder, "TRUE"));
-            if (nEntries == 800)
+            if (nEntries == MAX_SHOP_FILE_ENTRIES)
                 break;
         }
     }
@@ -253,7 +257,7 @@ void CWidgetListShop::AssignImage(int nIndex)
 {
     CTouchInterface::LoadAllTextureDBs();
 
-    for (int ndx = 0; ndx < 800; ndx++)
+    for (int ndx = 0; ndx < MAX_SHOP_FILE_ENTRIES; ndx++)
     {
         if (!strcasecmp(m_FileEntry[ndx].m_szItemName, m_ItemData[nIndex].m_szItemName))
         {

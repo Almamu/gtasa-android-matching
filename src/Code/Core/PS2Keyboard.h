@@ -5,6 +5,16 @@
 
 typedef unsigned char u_char;
 
+// GetKeyDown's and the like's use_mode: the DWARF's anonymous enum (PS2Keyboard.h:232)
+enum
+{
+    KEYBOARD_MODE_STANDARD,
+    KEYBOARD_MODE_LEVELS,
+    KEYBOARD_MODE_CONTROLLER,
+    KEYBOARD_MODE_OVERRIDE,
+    KEYBOARD_MODE_VARCONSOLE,
+};
+
 class CPCKeyboard
 {
 public:

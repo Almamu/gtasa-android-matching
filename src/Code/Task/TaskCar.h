@@ -88,9 +88,9 @@ public:
     virtual ~CTaskComplexEnterCarAsDriver();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexEnterCarAsDriver *pTask = new CTaskComplexEnterCarAsDriver(m_pTargetVehicle);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        CTaskComplexEnterCarAsDriver *p = new CTaskComplexEnterCarAsDriver(m_pTargetVehicle);
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER; }  // vtable 5
     virtual void Serialize()  // vtable 8
@@ -140,10 +140,10 @@ public:
     virtual ~CTaskComplexEnterCarAsPassenger();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexEnterCarAsPassenger *pTask =
+        CTaskComplexEnterCarAsPassenger *p =
             new CTaskComplexEnterCarAsPassenger(m_pTargetVehicle, m_iTargetSeat, m_bCarryOnAfterFallingOff);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER; }  // vtable 5
     virtual void Serialize()  // vtable 8
@@ -210,9 +210,9 @@ public:
     virtual ~CTaskComplexOpenDriverDoor();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexOpenDriverDoor *pTask = new CTaskComplexOpenDriverDoor(m_pTargetVehicle);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        CTaskComplexOpenDriverDoor *p = new CTaskComplexOpenDriverDoor(m_pTargetVehicle);
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_OPEN_DRIVER_DOOR; }  // vtable 5
     // unconfirmed: the code only shows the bit tested (bit 1 of the enter-car flags, m_bQuitAfterOpeningDoor)
@@ -264,9 +264,9 @@ public:
     virtual ~CTaskComplexOpenPassengerDoor();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexOpenPassengerDoor *pTask = new CTaskComplexOpenPassengerDoor(m_pTargetVehicle, m_iTargetSeat);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        CTaskComplexOpenPassengerDoor *p = new CTaskComplexOpenPassengerDoor(m_pTargetVehicle, m_iTargetSeat);
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR; }  // vtable 5
     bool AchievedOpenPassengerDoor() const { return m_bQuitAfterOpeningDoor; }
@@ -398,9 +398,9 @@ public:
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexEnterCarAsDriverTimed *pTask = new CTaskComplexEnterCarAsDriverTimed(m_pTargetVehicle, m_iTime);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        CTaskComplexEnterCarAsDriverTimed *p = new CTaskComplexEnterCarAsDriverTimed(m_pTargetVehicle, m_iTime);
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
@@ -456,10 +456,10 @@ public:
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexEnterCarAsPassengerTimed *pTask = new CTaskComplexEnterCarAsPassengerTimed(
+        CTaskComplexEnterCarAsPassengerTimed *p = new CTaskComplexEnterCarAsPassengerTimed(
             m_pTargetVehicle, m_iTargetSeat, m_iTime, m_bCarryOnAfterFallingOff);
-        pTask->SetMoveState(m_iMoveState);
-        return pTask;
+        p->m_iMoveState = m_iMoveState;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
@@ -1327,9 +1327,9 @@ public:
     virtual ~CTaskSimpleCarDrive();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskSimpleCarDrive *pTask = new CTaskSimpleCarDrive(m_pTargetVehicle, NULL, false);
-        pTask->m_bDriveAnyCar = m_bDriveAnyCar;
-        return pTask;
+        CTaskSimpleCarDrive *p = new CTaskSimpleCarDrive(m_pTargetVehicle, NULL, false);
+        p->m_bDriveAnyCar = m_bDriveAnyCar;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_DRIVE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -1468,10 +1468,10 @@ public:
     virtual ~CTaskComplexCarDrive();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexCarDrive *pTask =
+        CTaskComplexCarDrive *p =
             new CTaskComplexCarDrive(m_pVehicle, m_fCruiseSpeed, m_iDesiredCarModel, m_iDrivingStyle);
-        pTask->SetAsDriver(m_bAsDriver);
-        return pTask;
+        p->m_bAsDriver = m_bAsDriver;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10

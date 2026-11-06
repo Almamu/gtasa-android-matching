@@ -36,28 +36,28 @@ OALBuffer::OALBuffer(void *dataPtr, unsigned int numBytes, unsigned int freq, un
     bufferSize = numBytes;
 }
 
-OALBuffer::OALBuffer(void *preloopData, unsigned int preloopBytes, void *loopData, unsigned int loopBytes,
+OALBuffer::OALBuffer(void *preloopPtr, unsigned int preLoopSize, void *loopPtr, unsigned int loopSize,
                      unsigned int freq, unsigned int channels)
 {
     alGenBuffers(2, &bufferId);
 
-    ALenum format = channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
-    alBufferData(preloopBufferId, format, preloopData, preloopBytes, freq);
+    alBufferData(preloopBufferId, channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16, preloopPtr, preLoopSize, freq);
 
-    if (loopBytes < 400)
+    // a short loop is queued as four copies of itself
+    if (loopSize < 400)
     {
-        void *loopCopies = malloc(loopBytes * 4);
+        char *tempBuffer = (char *)malloc(loopSize * 4);
         for (int i = 0; i < 4; i++)
-            memcpy((char *)loopCopies + i * loopBytes, loopData, loopBytes);
-        alBufferData(bufferId, format, loopCopies, loopBytes * 4, freq);
-        free(loopCopies);
+            memcpy(tempBuffer + i * loopSize, loopPtr, loopSize);
+        alBufferData(bufferId, channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16, tempBuffer, loopSize * 4, freq);
+        free(tempBuffer);
     }
     else
     {
-        alBufferData(bufferId, format, loopData, loopBytes, freq);
+        alBufferData(bufferId, channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16, loopPtr, loopSize, freq);
     }
 
-    bufferSize = loopBytes + preloopBytes;
+    bufferSize = loopSize + preLoopSize;
 }
 
 OALBuffer::~OALBuffer()
@@ -150,17 +150,17 @@ void OALSource::UnqueueBuffers()
 
 void OALSource::SetData(void *dataPtr, unsigned int numBytes, unsigned int freq, unsigned int channels)
 {
-    OALBuffer *buffer = new OALBuffer(dataPtr, numBytes, freq, channels);
-    SetBuffer(buffer);
-    buffer->Release();
+    OALBuffer *newBuffer = new OALBuffer(dataPtr, numBytes, freq, channels);
+    SetBuffer(newBuffer);
+    newBuffer->Release();
 }
 
 void OALSource::SetZero(unsigned int numBytes, unsigned int freq)
 {
-    void *data = malloc(numBytes);
-    memset(data, 0, numBytes);
-    SetData(data, numBytes, freq, 1);
-    free(data);
+    void *zeroMem = malloc(numBytes);
+    memset(zeroMem, 0, numBytes);
+    SetData(zeroMem, numBytes, freq, 1);
+    free(zeroMem);
 }
 
 void OALSource::SetBuffer(OALBuffer *withBuffer)
@@ -247,7 +247,7 @@ void OALSource::SetVolume(float volume)
 {
     ObtainSource();
 
-    float newVol = 1.0f / pow(2.0f, volume / -6.0f);
+    float newVol = 1.0f / powf(2.0f, volume / -6.0f);
     newVol = newVol < 1.0f ? newVol : 1.0f;
 
     if (curVolume != newVol)
