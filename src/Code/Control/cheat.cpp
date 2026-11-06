@@ -639,6 +639,7 @@ void CCheat::WeaponCheat1()
         FindPlayerPed(1)->GiveWeapon(WEAPONTYPE_SPRAYCAN, 200, true);
     }
 
+    // original bug: 346 (the pistol) is requested above but never made deletable again
     CStreaming::SetModelIsDeletable(331);
     CStreaming::SetModelIsDeletable(352);
     CStreaming::SetModelIsDeletable(336);
@@ -861,6 +862,8 @@ void CCheat::MayhemCheat()
 
     if (m_aCheatsActive[MAYHEM_CHEAT])
     {
+        // 0xfffff: the flags (1 << type) of PEDTYPE_PLAYER1..PEDTYPE_FIRE, so the criminals, bums and prostitutes
+        // this loop covers don't hate each other as a type, only through the per-ped loop below
         for (int i = PEDTYPE_CIVMALE; i <= PEDTYPE_PROSTITUTE; i++)
         {
             CPedType::SetPedTypeAsAcquaintance(ACQUAINTANCE_TYPE_PED_HATE, i, 0xfffff);
@@ -1017,7 +1020,7 @@ void CCheat::TimeTravelCheat()
 
 void CCheat::ScriptBypassCheat()
 {
-    m_nLastScriptBypasstime = CTimer::m_snTimeInMilliseconds;
+    m_nLastScriptBypasstime = CTimer::GetTimeInMilliseconds();
 }
 
 void CCheat::ShowMappingsCheat()
@@ -1125,8 +1128,7 @@ void CCheat::BlackCarsCheat()
 
 void CCheat::FatCheat()
 {
-    // the fat stat
-    CStats::SetStatValue(21, 1000.0f);
+    CStats::SetStatValue(FAT, 1000.0f);
     if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
     {
         CClothes::RebuildPlayer(FindPlayerPed(-1), false);
@@ -1135,8 +1137,7 @@ void CCheat::FatCheat()
 
 void CCheat::MuscleCheat()
 {
-    // the muscle stat
-    CStats::SetStatValue(23, 1000.0f);
+    CStats::SetStatValue(BODY_MUSCLE, 1000.0f);
     if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
     {
         CClothes::RebuildPlayer(FindPlayerPed(-1), false);
@@ -1145,14 +1146,13 @@ void CCheat::MuscleCheat()
 
 void CCheat::TheGamblerCheat()
 {
-    // the gambling stat
-    CStats::SetStatValue(81, 1000.0f);
+    CStats::SetStatValue(GAMBLING, 1000.0f);
 }
 
 void CCheat::SkinnyCheat()
 {
-    CStats::SetStatValue(21, 0.0f);
-    CStats::SetStatValue(23, 0.0f);
+    CStats::SetStatValue(FAT, 0.0f);
+    CStats::SetStatValue(BODY_MUSCLE, 0.0f);
 
     if (FindPlayerPed(-1)->GetPedState() != PED_DRIVING)
     {
@@ -1483,23 +1483,23 @@ void CCheat::CountrysideInvasionCheat()
 
 void CCheat::StaminaCheat()
 {
-    CStats::SetStatValue(22, 1000.0f);
+    CStats::SetStatValue(STAMINA, 1000.0f);
     CStats::SetStatValue(UNDERWATER_BREATH_STAMINA, 1000.0f);
 }
 
 void CCheat::WeaponSkillsCheat()
 {
-    CStats::SetStatValue(69, 1000.0f);
-    CStats::SetStatValue(70, 1000.0f);
-    CStats::SetStatValue(71, 1000.0f);
-    CStats::SetStatValue(72, 1000.0f);
-    CStats::SetStatValue(73, 1000.0f);
-    CStats::SetStatValue(74, 1000.0f);
-    CStats::SetStatValue(75, 1000.0f);
-    CStats::SetStatValue(76, 1000.0f);
-    CStats::SetStatValue(77, 1000.0f);
-    CStats::SetStatValue(78, 1000.0f);
-    CStats::SetStatValue(79, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_PISTOL_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_PISTOL_SILENCED_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_DESERT_EAGLE_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_SHOTGUN_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_SAWNOFF_SHOTGUN_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_SPAS12_SHOTGUN_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_MICRO_UZI_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_MP5_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_AK47_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_M4_SKILL, 1000.0f);
+    CStats::SetStatValue(WEAPONTYPE_SNIPERRIFLE_SKILL, 1000.0f);
 }
 
 void CCheat::VehicleSkillsCheat()
@@ -1564,9 +1564,13 @@ void CCheat::MonsterTruckCheat()
 
 void CCheat::WeaponSlotCheat()
 {
+    // the SLOT_* cheats share this function: the entry picked in the cheat list says which weapon slot's list to
+    // show (0 melee ... 9 other, in SLOT_MELEE..SLOT_OTHER's order); ProcessWeaponSlotCheats hands the pick to that
+    // slot's HandleSlot* function
     char szEntry[260];
     nWeaponSlot =
-        ((CWidgetList *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEATS))->GetSelectedEntry(szEntry) - 100;
+        ((CWidgetList *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEATS))->GetSelectedEntry(szEntry) -
+        SLOT_MELEE;
 
     CTouchInterface::DeleteWidget(CTouchInterface::WIDGET_CHEATS);
 
@@ -1648,7 +1652,7 @@ void CCheat::WeaponSlotCheat()
 void CCheat::xboxHelperCheat()
 {
     CStats::SetStatValue(TIMES_ARRESTED, 49.0f);
-    CStats::SetStatValue(30, 6968.0f);
+    CStats::SetStatValue(TATTOO_BUDGET, 6968.0f);
     CStats::SetStatValue(PEOPLE_KILLED_BY_PLAYER, 3999.0f);
 }
 
@@ -1904,6 +1908,7 @@ void CCheat::ProcessCheatMenu()
             if (nSelectedEntry != -1)
             {
                 HandleCheatMenu(true);
+                // HandleCheatMenu's entries: CHT_GAM, CHT_CAR, the mission pages CHT_MJ0..CHT_MJ4, CHT_FPS
                 switch (nSelectedEntry)
                 {
                 case 0:

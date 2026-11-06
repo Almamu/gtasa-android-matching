@@ -443,7 +443,7 @@ void CStats::IncrementStat(UInt16 index, float amount)
         }
         else if (index == HEALTH)
         {
-            pPlayer->TimeLastEaten = CMaths::Min(CMaths::Max(pPlayer->TimeLastEaten + amount * -0.5f, 0.0f), 36.0f);
+            pPlayer->TimeLastEaten = CMaths::Min(CMaths::Max(0.0f, pPlayer->TimeLastEaten + amount * -0.5f), 36.0f);
             int32 healthNeeded = pPlayer->MaxHealth - pPlayer->pPed->m_nHealth;
             if (amount >= healthNeeded)
             {
@@ -1477,12 +1477,15 @@ void CStats::ProcessReactionStatsOnIncrement(UInt8 index)
 
 bool8 CStats::CheckForThreshold(float *stored_value, float new_value)
 {
+    bool8 valid_new_value = false;
+
+    // a change of more than 40 since the last value stored
     if (*stored_value + 40.0f < new_value || *stored_value - 40.0f > new_value)
     {
         *stored_value = new_value;
         return true;
     }
-    return false;
+    return valid_new_value;
 }
 
 bool8 CStats::IsStatCapped(UInt16 index)
@@ -1768,16 +1771,16 @@ void CStats::UpdateRespectStat(bool8 reset)
     Respect_Total += Added_Running_Respect * 0.4f;
 
     float Added_Mission_Respect =
-        GetStatValue(RESPECT_MISSION) * 1000.0f / CMaths::Max(GetStatValue(RESPECT_MISSION_TOTAL), 1.0f);
+        GetStatValue(RESPECT_MISSION) * 1000.0f / CMaths::Max(1.0f, GetStatValue(RESPECT_MISSION_TOTAL));
     Respect_Total += Added_Mission_Respect * 0.36f;
 
     float Added_Girlfriend = GetStatValue(RESPECT_GIRLFRIEND);
     Respect_Total += Added_Girlfriend * 0.03f;
 
-    float Added_Territory = CMaths::Max(CGangWars::GetTerritoryUnderControlPercentage() - 0.2f, 0.0f) * 1000.0f / 0.8f;
+    float Added_Territory = CMaths::Max(0.0f, CGangWars::GetTerritoryUnderControlPercentage() - 0.2f) * 1000.0f / 0.8f;
     Respect_Total += Added_Territory * 0.05f;
 
-    float Added_Money = CMaths::Min(CWorld::Players[CWorld::PlayerInFocus].Score / 10000000.0f, 1.0f) * 1000.0f;
+    float Added_Money = CMaths::Min(1.0f, CWorld::Players[CWorld::PlayerInFocus].Score / 10000000.0f) * 1000.0f;
     Respect_Total += Added_Money * 0.05f;
 
     float Added_Muscle = GetStatValue(BODY_MUSCLE);
@@ -1789,7 +1792,8 @@ void CStats::UpdateRespectStat(bool8 reset)
     float Added_Tags = CTagManager::GetPercentageTagged() * 10;
     Respect_Total += Added_Tags * 0.05f;
 
-    Respect_Total = CMaths::Max(Respect_Total, 0.0f);
+    if (Respect_Total < 0.0f)
+        Respect_Total = 0.0f;
 
     if (!CLoadingScreen::IsActive())
     {
@@ -1854,7 +1858,7 @@ void CStats::UpdateSexAppealStat()
 
     if (pLastVehicle && (pLastVehicle->GetPosition() - FindPlayerCoors(-1)).Magnitude2D() < 35.0f)
     {
-        Added_Car = CMaths::Max(CMaths::Min(pLastVehicle->m_nHealth * 2 - 1000.0f, 1000.0f), 0.0f);
+        Added_Car = CMaths::Max(0.0f, CMaths::Min(1000.0f, pLastVehicle->m_nHealth * 2 - 1000.0f));
 
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pLastVehicle->GetModelIndex()))->GetVehicleList())
         {
@@ -1883,8 +1887,10 @@ void CStats::UpdateSexAppealStat()
     }
 
     Sex_Appeal_Total = Sex_Appeal_Total + Added_Car * 0.5f;
-    Sex_Appeal_Total = CMaths::Max(Sex_Appeal_Total, 0.0f);
-    Sex_Appeal_Total = CMaths::Min(Sex_Appeal_Total, 1000.0f);
+    if (Sex_Appeal_Total < 0.0f)
+        Sex_Appeal_Total = 0.0f;
+    if (Sex_Appeal_Total > 1000.0f)
+        Sex_Appeal_Total = 1000.0f;
 
     if (!CLoadingScreen::IsActive())
     {
@@ -2215,7 +2221,7 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
     case STAT_MODIFIER_CLIMB_SPEED:
         static float CLIMB_FAT_MULT = 0.4f;
         static float CLIMB_MUSCLE_MULT = 0.2f;
-        fModifier = 1.0f - CLIMB_FAT_MULT * CMaths::Max((GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
+        fModifier = 1.0f - CLIMB_FAT_MULT * CMaths::Max(0.0f, (GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f);
         fModifier += (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) * CLIMB_MUSCLE_MULT / 950.0f;
         if (fModifier < 0.7f)
             fModifier = 0.7f;
@@ -2223,7 +2229,7 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
     case STAT_MODIFIER_JUMP_SPEED:
         static float JUMP_FAT_MULT = 0.2f;
         static float JUMP_MUSCLE_MULT = -0.1f;
-        fModifier = 1.0f - JUMP_FAT_MULT * CMaths::Max((GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
+        fModifier = 1.0f - JUMP_FAT_MULT * CMaths::Max(0.0f, (GetStatValue(FAT) - BASE_FAT_LEVEL) / 800.0f);
         fModifier += JUMP_MUSCLE_MULT * (GetStatValue(BODY_MUSCLE) - BASE_MUSCLE_LEVEL) / 950.0f;
         if (fModifier < 0.8f)
             fModifier = 0.8f;
@@ -2286,15 +2292,15 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         break;
     case STAT_MODIFIER_BIKE_WHEELIE_MULT:
         static float BIKE_WHEELIE_FORCE_MULT = 0.5f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_WHEELIE_FORCE_MULT;
+        fModifier = 1.0f + CMaths::Min(1.0f, GetStatValue(BIKE_SKILL) / 1000.0f) * BIKE_WHEELIE_FORCE_MULT;
         break;
     case STAT_MODIFIER_BIKE_BALANCE_FORCE:
         static float BIKE_BALANCE_FORCE_MULT = 0.3f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_BALANCE_FORCE_MULT;
+        fModifier = 1.0f + CMaths::Min(1.0f, GetStatValue(BIKE_SKILL) / 1000.0f) * BIKE_BALANCE_FORCE_MULT;
         break;
     case STAT_MODIFIER_BIKE_BALANCE_DAMPING:
         static float BIKE_BALANCE_DAMP_MULT = 0.25f;
-        fModifier = 1.0f + CMaths::Min(GetStatValue(BIKE_SKILL) / 1000.0f, 1.0f) * BIKE_BALANCE_DAMP_MULT;
+        fModifier = 1.0f + CMaths::Min(1.0f, GetStatValue(BIKE_SKILL) / 1000.0f) * BIKE_BALANCE_DAMP_MULT;
         break;
     case STAT_MODIFIER_CAR_INAIR_BALANCE:
         static float INAIR_DRIVING_SKILL_MULT = 0.5f;

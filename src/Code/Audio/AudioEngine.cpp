@@ -9,6 +9,7 @@
 #include "AEPoliceScannerAudioEntity.h"
 #include "AERadioTrackManager.h"
 #include "AESoundManager.h"
+#include "AEStreamingChannel.h"
 #include "AETwinLoopSoundManager.h"
 #include "AEWeaponAudioEntity.h"
 #include "AEWeatherAudioEntity.h"
@@ -29,19 +30,19 @@ void CAudioEngine::Service()
 {
     int TrackPlayTime;
 
-    ReportFrontendAudioEvent(31, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_WAKEUP_AMPLIFIER, 0.0f, 1.0f);
 
     if (!CTimer::m_UserPause && !CTimer::m_CodePause)
-        ReportFrontendAudioEvent(36, 0.0f, 1.0f);
+        ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP_PAUSED, 0.0f, 1.0f);
 
     TrackPlayTime = AEAudioHardware.GetTrackPlayTime();
     AEAudioHardware.GetChannelPlayTimes(m_nAudioStreamClientHandle, NULL);
 
-    if (m_bPlayingMissionCompleteTrack && TrackPlayTime == -4)
+    if (m_bPlayingMissionCompleteTrack && TrackPlayTime == STREAM_STATUS_STARVED)
     {
         m_bStoppingMissionCompleteTrack = true;
     }
-    else if (m_bStoppingMissionCompleteTrack && TrackPlayTime == -6)
+    else if (m_bStoppingMissionCompleteTrack && TrackPlayTime == STREAM_STATUS_STOPPED)
     {
         m_bStoppingMissionCompleteTrack = false;
 
@@ -175,8 +176,8 @@ void CAudioEngine::Reset()
     AERadioTrackManager.Reset();
     AEAmbienceTrackManager.Reset();
 
-    ReportFrontendAudioEvent(36, 0.0f, 1.0f);
-    ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP_PAUSED, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
     m_FrontendAudioEntity.Reset();
 
     m_ScriptAudioEntity.Reset();
@@ -204,8 +205,8 @@ void CAudioEngine::ResetSoundEffects()
 
     m_CollisionAudioEntity.Reset();
 
-    ReportFrontendAudioEvent(36, 0.0f, 1.0f);
-    ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP_PAUSED, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
     m_FrontendAudioEntity.Reset();
 
     m_ScriptAudioEntity.Reset();
@@ -241,8 +242,8 @@ void CAudioEngine::Shutdown()
     m_CollisionAudioEntity.Reset();
     AERadioTrackManager.Reset();
 
-    ReportFrontendAudioEvent(36, 0.0f, 1.0f);
-    ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP_PAUSED, 0.0f, 1.0f);
+    ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
     m_FrontendAudioEntity.Reset();
 
     m_ScriptAudioEntity.Reset();
@@ -352,13 +353,13 @@ void CAudioEngine::ReportDoorMovement(CPhysical *pDoor)
 
 void CAudioEngine::StartRadio(Int8 Station, Int8 BassSetting)
 {
-    if (GetBeatTrackStatus() == 0)
+    if (GetBeatTrackStatus() == CUTSCENE_TRACK_STOPPED)
         AERadioTrackManager.StartRadio(Station, BassSetting, 0.0f, false);
 }
 
 void CAudioEngine::StartRadio(tVehicleAudioSettings *pSettings)
 {
-    if (GetBeatTrackStatus() == 0 || m_bPlayingMissionCompleteTrack)
+    if (GetBeatTrackStatus() == CUTSCENE_TRACK_STOPPED || m_bPlayingMissionCompleteTrack)
         AERadioTrackManager.StartRadio(pSettings);
 }
 
@@ -369,7 +370,7 @@ void CAudioEngine::StopRadio(tVehicleAudioSettings *pSettings, Bool8 bForceStop)
 
 void CAudioEngine::RetuneRadio(Int8 Station)
 {
-    if (GetBeatTrackStatus() == 0)
+    if (GetBeatTrackStatus() == CUTSCENE_TRACK_STOPPED)
         AERadioTrackManager.RetuneRadio(Station);
 }
 
@@ -448,7 +449,7 @@ void CAudioEngine::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitForPreload)
     {
         m_nActiveRadioStationBeforeCutscene = AERadioTrackManager.GetCurrentRadioStationID();
         AERadioTrackManager.StopRadio(CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio(), true);
-        ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
 
         while (IsRadioOn())
         {
@@ -497,7 +498,7 @@ void CAudioEngine::StopCutsceneTrack(Bool8 bWaitForFinish)
 
         if (m_nActiveRadioStationBeforeCutscene >= 0)
         {
-            if (IsVehicleRadioActive())
+            if (AERadioTrackManager.IsVehicleRadioActive())
                 AERadioTrackManager.StartRadio(m_nActiveRadioStationBeforeCutscene, 0, 0.0f, false);
             m_nActiveRadioStationBeforeCutscene = -1;
         }
@@ -530,7 +531,7 @@ void CAudioEngine::PreloadBeatTrack(Int16 BeatTrack)
     {
         m_nActiveRadioStationBeforeCutscene = AERadioTrackManager.GetCurrentRadioStationID();
         AERadioTrackManager.StopRadio(CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio(), true);
-        ReportFrontendAudioEvent(35, 0.0f, 1.0f);
+        ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
 
         while (IsRadioOn())
         {

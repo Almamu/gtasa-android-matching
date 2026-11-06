@@ -77,7 +77,7 @@ void CEntryExitManager::Init()
 
     mp_QuadTree = new CQuadTreeNode(worldBB, 4);
 
-    ms_exitEnterState = 0;
+    ms_exitEnterState = EE_DOING_NOTHING;
     ms_bDisabled = false;
     ms_entryExitStackPosn = 0;
     ms_bBurglaryHousesEnabled = false;
@@ -115,8 +115,8 @@ void CEntryExitManager::ShutdownForRestart()
         CEntryExit *pEE = mp_poolEntryExits->GetSlot(i);
         if (pEE)
         {
-            pEE->flags |= 0x4000;
-            if (pEE->flags & 0x8000)
+            pEE->flags |= EEFLAG_ENABLED;
+            if (pEE->flags & EEFLAG_DELETE_AFTER_USE)
                 DeleteOne(i);
         }
     }
@@ -126,7 +126,7 @@ void CEntryExitManager::ShutdownForRestart()
     if (mp_Active)
     {
         ResetAreaCodeForVisibleObjects();
-        ms_exitEnterState = 0;
+        ms_exitEnterState = EE_DOING_NOTHING;
         mp_Active = NULL;
     }
     ms_bDisabled = false;
@@ -139,7 +139,7 @@ void CEntryExitManager::Update()
     bool bDisabled = CCutsceneMgr::IsCutsceneProcessing() || CPad::GetPad(0)->IsDisabled() ||
                      CGameLogic::IsCoopGameGoingOn() || ms_bDisabled;
 
-    if (ms_exitEnterState == 0)
+    if (ms_exitEnterState == EE_DOING_NOTHING)
     {
         CPtrListSingleLink Found;
         CRect rect(TheCamera.GetPosition() + 30.0f * TheCamera.GetMatrix().GetForward(), 30.0f);
@@ -153,7 +153,8 @@ void CEntryExitManager::Update()
         while (pLinkNode)
         {
             pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
-            if ((pEntryExit->flags & 0x4000) && (pEntryExit->pLink || pEntryExit->areacode != CGame::currArea) &&
+            if ((pEntryExit->flags & EEFLAG_ENABLED) &&
+                (pEntryExit->pLink || pEntryExit->areacode != CGame::currArea) &&
                 (pEntryExit->pLink == NULL || pEntryExit->areacode == CGame::currArea))
             {
                 CVector posn;
@@ -203,7 +204,7 @@ void CEntryExitManager::Update()
         while (pLinkNode)
         {
             pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
-            if (pEntryExit->IsInArea(Pos3D) == true && (pEntryExit->flags & 0x4000))
+            if (pEntryExit->IsInArea(Pos3D) == true && (pEntryExit->flags & EEFLAG_ENABLED))
             {
                 bInEntryExit = true;
                 if (!bDisabled && pEntryExit->TransitionStarted(pPlayerPed) == true)
@@ -216,13 +217,13 @@ void CEntryExitManager::Update()
         }
 
         if (!bInEntryExit)
-            ms_exitEnterState = ms_exitEnterState == 3 ? 4 : 0;
+            ms_exitEnterState = ms_exitEnterState == EE_JUST_ENTERED ? EE_JUST_ENTERED2 : EE_DOING_NOTHING;
     }
 }
 
 void CEntryExitManager::SetEnabledByName(const char *p_cName, bool enabled)
 {
-    SetEntryExitFlag(p_cName, 0x4000, enabled);
+    SetEntryExitFlag(p_cName, EEFLAG_ENABLED, enabled);
 }
 
 void CEntryExitManager::SetEntryExitFlag(const char *pName, uint32 flag, bool bSet)
@@ -248,17 +249,17 @@ void CEntryExitManager::SetEntryExitFlag(const char *pName, uint32 flag, bool bS
 
 void CEntryExitManager::SetEnabled(int32 index, bool enabled)
 {
-    SetEntryExitFlagWithIndex(index, 0x4000, enabled);
+    SetEntryExitFlagWithIndex(index, EEFLAG_ENABLED, enabled);
 }
 
 void CEntryExitManager::SetEntryExitFlagWithIndex(const int32 index, uint32 flag, bool bSet)
 {
-    CEntryExit *pEE = mp_poolEntryExits->GetSlot(index);
+    CEntryExit *p_newEntryExit = mp_poolEntryExits->GetSlot(index);
 
     if (bSet == true)
-        pEE->flags |= flag;
+        p_newEntryExit->flags |= flag;
     else
-        pEE->flags &= ~flag;
+        p_newEntryExit->flags &= ~flag;
 }
 
 int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float wx, float wy, float wz, float spawnx,
@@ -272,13 +273,13 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
     if (p_newEntryExit == NULL)
         return 0;
 
-    if (flags & 0x1000)
+    if (flags & EEFLAG_BURGLARY_HOUSE)
     {
         openTime = 0;
         shutTime = 24;
     }
 
-    if ((flags & 0x1400) == 0x400)
+    if ((flags & (EEFLAG_BURGLARY_HOUSE | EEFLAG_RANDOMLY_CLOSED)) == EEFLAG_RANDOMLY_CLOSED)
     {
         if (CGeneral::GetRandomTrueFalse())
         {
@@ -287,8 +288,8 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
         }
     }
 
-    if (ms_bBurglaryHousesEnabled || !(flags & 0x1000))
-        flags |= 0x4000;
+    if (ms_bBurglaryHousesEnabled || !(flags & EEFLAG_BURGLARY_HOUSE))
+        flags |= EEFLAG_ENABLED;
 
     p_newEntryExit->rect.left = px - wx * 0.5f;
     p_newEntryExit->rect.bottom = py - wy * 0.5f;
@@ -362,7 +363,7 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
 
     mp_QuadTree->AddItem(p_newEntryExit, actualDim);
 
-    if (p_newEntryExit->flags & 4)
+    if (p_newEntryExit->flags & EEFLAG_LINK_TO_PAIR)
         LinkEntryExit(p_newEntryExit);
 
     return mp_poolEntryExits->GetJustIndex(p_newEntryExit);
@@ -396,7 +397,7 @@ int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint16 flagsSet, u
 
 void CEntryExitManager::LinkEntryExit(CEntryExit *pEntryExit)
 {
-    int32 index = GetEntryExitIndex(pEntryExit->cTitle, 0x4000, 4);
+    int32 index = GetEntryExitIndex(pEntryExit->cTitle, EEFLAG_ENABLED, EEFLAG_LINK_TO_PAIR);
 
     if (index != -1)
     {
@@ -418,7 +419,7 @@ void CEntryExitManager::PostEntryExitsCreation()
     while (i--)
     {
         CEntryExit *pEE = mp_poolEntryExits->GetSlot(i);
-        if (pEE && (pEE->flags & 4) && pEE->pLink == NULL)
+        if (pEE && (pEE->flags & EEFLAG_LINK_TO_PAIR) && pEE->pLink == NULL)
             LinkEntryExit(pEE);
     }
 }
@@ -443,9 +444,9 @@ void CEntryExitManager::GotoEntryExit(CEntryExit *pEE)
 
         gDummyEE.extracol = 0;
         strncpy(gDummyEE.cTitle, pEE->cTitle, 7);
-        gDummyEE.flags = 0x4002;
-        if (pEE->flags & 8)
-            gDummyEE.flags |= 0x10;
+        gDummyEE.flags = EEFLAG_ENABLED | EEFLAG_SKIP_WALK_IN;
+        if (pEE->flags & EEFLAG_SHOP)
+            gDummyEE.flags |= EEFLAG_LEAVE_SHOP;
 
         pEE->pLink = &gDummyEE;
         gDummyEE.pLink = pEE;
@@ -456,7 +457,7 @@ void CEntryExitManager::GotoEntryExit(CEntryExit *pEE)
 
 void CEntryExitManager::GotoEntryExitVC(const char *pName)
 {
-    int32 index = GetEntryExitIndex(pName, 0, 4);
+    int32 index = GetEntryExitIndex(pName, 0, EEFLAG_LINK_TO_PAIR);
 
     if (index != -1)
     {
@@ -478,7 +479,7 @@ void CEntryExitManager::GotoNextEntryExit()
         if (index == mp_poolEntryExits->GetSize())
             index = 0;
         pNext = mp_poolEntryExits->GetSlot(index);
-    } while (pNext == NULL || !(pNext->flags & 4) || pNext->pLink == NULL);
+    } while (pNext == NULL || !(pNext->flags & EEFLAG_LINK_TO_PAIR) || pNext->pLink == NULL);
 
     GotoEntryExit(pNext->pLink);
 
@@ -499,7 +500,7 @@ void CEntryExitManager::GotoPreviousEntryExit()
             index = mp_poolEntryExits->GetSize();
         index--;
         pNext = mp_poolEntryExits->GetSlot(index);
-    } while (pNext == NULL || !(pNext->flags & 4) || pNext->pLink == NULL);
+    } while (pNext == NULL || !(pNext->flags & EEFLAG_LINK_TO_PAIR) || pNext->pLink == NULL);
 
     GotoEntryExit(pNext->pLink);
 
@@ -508,20 +509,21 @@ void CEntryExitManager::GotoPreviousEntryExit()
 
 bool CEntryExitManager::WeAreInInteriorTransition()
 {
-    return ms_exitEnterState != 0;
+    return ms_exitEnterState != EE_DOING_NOTHING;
 }
 
 void CEntryExitManager::AddEntryExitToStack(CEntryExit *pEE)
 {
-    CEntryExit *pOutside = pEE->pLink;
-    if (pOutside == NULL)
-        pOutside = pEE;
+    CEntryExit *pSpawnEE = pEE->pLink;
+    if (pSpawnEE == NULL)
+        pSpawnEE = pEE;
 
-    if (ms_entryExitStackPosn > 0 && ms_entryExitStack[ms_entryExitStackPosn - 1] == pOutside)
+    // going back out through the entry exit we came in by pops it; reaching the main map clears the stack
+    if (ms_entryExitStackPosn > 0 && ms_entryExitStack[ms_entryExitStackPosn - 1] == pSpawnEE)
     {
         ms_entryExitStackPosn--;
     }
-    else if (pOutside->areacode == 0)
+    else if (pSpawnEE->areacode == AREA_MAIN_MAP)
     {
         ms_entryExitStackPosn = 0;
     }
@@ -546,12 +548,12 @@ void CEntryExitManager::EnableBurglaryHouses(bool bEnable)
     while (i--)
     {
         CEntryExit *pEE = mp_poolEntryExits->GetSlot(i);
-        if (pEE && (pEE->flags & 0x1000))
+        if (pEE && (pEE->flags & EEFLAG_BURGLARY_HOUSE))
         {
             if (bEnable)
-                pEE->flags |= 0x4000;
+                pEE->flags |= EEFLAG_ENABLED;
             else
-                pEE->flags &= ~0x4000;
+                pEE->flags &= ~EEFLAG_ENABLED;
         }
     }
 }
@@ -584,7 +586,7 @@ bool CEntryExit::IsInArea(const CVector &posn)
 
 bool CEntryExit::TransitionStarted(CPed *pPed)
 {
-    if (!(flags & 0x4000) || CEntryExitManager::ms_exitEnterState != 0 ||
+    if (!(flags & EEFLAG_ENABLED) || CEntryExitManager::ms_exitEnterState != EE_DOING_NOTHING ||
         CClock::GetIsTimeInRange(openTime, shutTime) != true)
         return false;
 
@@ -597,13 +599,13 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
             (pVehicle->pHandling->mFlags & MF_IS_BIG))
             return false;
 
-        if (!(flags & 0x20) && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+        if (!(flags & EEFLAG_CARS_ALLOWED) && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             return false;
 
-        if (!(flags & 0x40) && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        if (!(flags & EEFLAG_BIKES_ALLOWED) && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
             return false;
     }
-    else if (flags & 0x800)
+    else if (flags & EEFLAG_VEHICLES_ONLY)
         return false;
 
     if (pLink)
@@ -621,11 +623,11 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
     if (!((CPlayerPed *)pPed)->CanPlayerStartMission())
         return false;
 
-    flags |= 0x2000;
+    flags |= EEFLAG_IN_USE;
     ms_pDoor = NULL;
     pPed->m_nPedFlags.bCanExitCar = false;
 
-    if (!(flags & 0x202) && !pPed->m_nPedFlags.bInVehicle)
+    if (!(flags & (EEFLAG_SKIP_WALK_IN | EEFLAG_NO_TELEPORT)) && !pPed->m_nPedFlags.bInVehicle)
     {
         if (vec.Magnitude() > 10.0f)
             ms_bWarping = true;
@@ -634,9 +636,9 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
 
         vec.Normalise();
 
-        const float fBehind = 3.0f;
-        const float fUp = 1.0f;
-        const float fInfront = 1.0f;
+        float fBehind = 3.0f;
+        float fUp = 1.0f;
+        float fInfront = 1.0f;
         CVector Source;
         CVector LookAt;
 
@@ -645,6 +647,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
         if (pDoor)
         {
             CTask *pTask = new CTaskComplexGotoDoorAndOpen((CObject *)pDoor);
+            // 3: CTaskManager::TASK_PRIORITY_PRIMARY, a number in the original (its unit's DWARF lacks the enum)
             CEventScriptCommand event(3, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
             ms_pDoor = pDoor;
@@ -661,7 +664,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
         }
         else
         {
-            flags |= 0x2;
+            flags |= EEFLAG_SKIP_WALK_IN;
             return true;
         }
 
@@ -669,6 +672,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
         Source.z += fUp;
         LookAt = vec * fInfront + posn;
 
+        // a fixed nudge of the camera's target for the entry exits at x = 2229
         if (ABS(LookAt.x - 2229.0f) < 1.0f)
         {
             LookAt.x += 1.875f;
@@ -676,7 +680,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
         }
 
         TheCamera.SetCamPositionForFixedMode(Source, CVector(0.0f, 0.0f, 0.0f));
-        TheCamera.TakeControlNoEntity(LookAt, 2, 1);
+        TheCamera.TakeControlNoEntity(LookAt, CCamera::TRANS_JUMP_CUT, 1);
     }
     else
     {
@@ -704,15 +708,15 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
     if (pHoldEntity)
         pHoldEntity->SetAreaCode(ms_spawnPoint->areacode);
 
-    if ((flags & 0x202) || pPed->m_nPedFlags.bInVehicle)
+    if ((flags & (EEFLAG_SKIP_WALK_IN | EEFLAG_NO_TELEPORT)) || pPed->m_nPedFlags.bInVehicle)
     {
         switch (CEntryExitManager::ms_exitEnterState)
         {
-        case 0:
+        case EE_DOING_NOTHING:
         {
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(0.5f, 0);
-            CEntryExitManager::ms_exitEnterState = 2;
+            TheCamera.Fade(0.5f, CCamera::FADE_OUT);
+            CEntryExitManager::ms_exitEnterState = EE_CAMERA_FADE;
 
             CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
             if (pPedGroup)
@@ -727,10 +731,10 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
                 CHud::SetZoneName(TheText.Get(pNameEE->cTitle), true);
             return false;
         }
-        case 2:
+        case EE_CAMERA_FADE:
             if (TheCamera.GetFading())
                 return false;
-            CEntryExitManager::ms_exitEnterState = 3;
+            CEntryExitManager::ms_exitEnterState = EE_JUST_ENTERED;
             return false;
         default:
             CGame::currArea = (eVisibleArea)ms_spawnPoint->areacode;
@@ -746,17 +750,17 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
         if (ms_bWarping)
         {
             CRenderer::SetIsLoadingPriority(false);
-            CStreaming::AddModelsToRequestList(spawn, 0x20);
+            CStreaming::AddModelsToRequestList(spawn, STRFLAG_LOADSCENE);
             ms_spawnPoint->RequestObjectsInFrustum();
             ThePaths.SetPathsNeededAtPosition(spawn);
         }
 
         switch (CEntryExitManager::ms_exitEnterState)
         {
-        case 0:
+        case EE_DOING_NOTHING:
         {
             CEntryExitManager::SetAreaCodeForVisibleObjects();
-            CEntryExitManager::ms_exitEnterState = 1;
+            CEntryExitManager::ms_exitEnterState = EE_ENTERING;
             CGame::currArea = (eVisibleArea)ms_spawnPoint->areacode;
 
             CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
@@ -768,15 +772,15 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
             }
             return false;
         }
-        case 1:
+        case EE_ENTERING:
         {
             if (pPed->GetPedIntelligence()->GetTaskPrimary() == NULL ||
                 pPed->GetPedIntelligence()->GetTaskPrimary()->GetTaskType() !=
                     CTaskTypes::TASK_COMPLEX_GOTO_DOOR_AND_OPEN)
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(1.0f, 0);
-                CEntryExitManager::ms_exitEnterState = 2;
+                TheCamera.Fade(1.0f, CCamera::FADE_OUT);
+                CEntryExitManager::ms_exitEnterState = EE_CAMERA_FADE;
             }
 
             CEntryExit *pNameEE = GetEntryExitToDisplayNameOf();
@@ -784,10 +788,10 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
                 CHud::SetZoneName(TheText.Get(pNameEE->cTitle), true);
             return false;
         }
-        case 2:
+        case EE_CAMERA_FADE:
             if (TheCamera.GetFading())
                 return false;
-            CEntryExitManager::ms_exitEnterState = 3;
+            CEntryExitManager::ms_exitEnterState = EE_JUST_ENTERED;
             break;
         default:
             break;
@@ -798,7 +802,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
     if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
         pPed->m_pMyVehicle->SetAreaCode(CGame::currArea);
 
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
         pPed->m_pLastEntryExit = NULL;
     else
         pPed->m_pLastEntryExit = this;
@@ -810,9 +814,9 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
 
     CClothes::RebuildPlayerIfNeeded((CPlayerPed *)pPed);
 
-    if (flags & 0x200)
+    if (flags & EEFLAG_NO_TELEPORT)
     {
-        ms_spawnPoint->flags &= ~0x2000;
+        ms_spawnPoint->flags &= ~EEFLAG_IN_USE;
         return true;
     }
 
@@ -834,7 +838,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
 
     CTimer::Suspend();
 
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
     {
         float farClip = CTimeCycle::FindFarClipForCoors(spawn);
         RwCameraSetFarClipPlane(TheCamera, farClip);
@@ -855,14 +859,14 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
 
     CTimer::Resume();
 
-    CStreaming::ClearFlagForAll(0x20);
+    CStreaming::ClearFlagForAll(STRFLAG_LOADSCENE);
 
     if (ms_spawnPoint->extracol == 0)
         CTimeCycle::StopExtraColour(false);
     else
         CTimeCycle::StartExtraColour(ms_spawnPoint->extracol - 1, false);
 
-    CRubbish::SetVisibility(ms_spawnPoint->flags & 1);
+    CRubbish::SetVisibility(ms_spawnPoint->flags & EEFLAG_RUBBISH_VISIBLE);
 
     if (pPed->m_nPedFlags.bInVehicle)
     {
@@ -885,34 +889,34 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
         pPed->SetHeading(pPed->m_fCurrentHeading);
     }
 
-    TheCamera.Fade(1.0f, 1);
+    TheCamera.Fade(1.0f, CCamera::FADE_IN);
 
     CTheScripts::ClearSpaceForMissionEntity(pPed->GetPosition(), pPed);
 
-    if (ms_spawnPoint->flags & 0x10)
+    if (ms_spawnPoint->flags & EEFLAG_LEAVE_SHOP)
     {
         CShopping::RemoveLoadedShop();
     }
-    else if (ms_spawnPoint->flags & 0x8)
+    else if (ms_spawnPoint->flags & EEFLAG_SHOP)
     {
         CShopping::LoadShop(cTitle);
 
         if (pLink)
-            SetFlag(0x10);
+            SetFlag(EEFLAG_LEAVE_SHOP);
     }
 
     CPopulation::ManageAllPopulation();
 
     CTheScripts::Process();
 
-    if (ms_spawnPoint->flags & 0x100)
+    if (ms_spawnPoint->flags & EEFLAG_WARP_GANG)
         WarpGangWithPlayer(pPed);
 
     ProcessStealableObjects(pPed);
 
-    ms_spawnPoint->flags &= ~0x2000;
+    ms_spawnPoint->flags &= ~EEFLAG_IN_USE;
 
-    if (ms_spawnPoint->flags & 0x8000)
+    if (ms_spawnPoint->flags & EEFLAG_DELETE_AFTER_USE)
     {
         int32 index = CEntryExitManager::mp_poolEntryExits->GetJustIndex(ms_spawnPoint);
         CEntryExitManager::DeleteOne(index);
@@ -929,7 +933,7 @@ CEntryExit *CEntryExit::GetEntryExitToDisplayNameOf()
 {
     if (ms_spawnPoint->areacode && cTitle[0])
     {
-        if (areacode == 0)
+        if (areacode == AREA_MAIN_MAP)
             return this;
 
         if (CEntryExitManager::ms_entryExitStackPosn > 1 &&
@@ -945,12 +949,12 @@ CEntryExit *CEntryExit::GetEntryExitToDisplayNameOf()
 void CEntryExit::RequestObjectsInFrustum()
 {
     CVector spawn(ms_spawnPoint->spawnx, ms_spawnPoint->spawny, ms_spawnPoint->spawnz);
-    CRenderer::RequestObjectsInDirection(spawn, spawnrot, 0x20);
+    CRenderer::RequestObjectsInDirection(spawn, spawnrot, STRFLAG_LOADSCENE);
 }
 
 void CEntryExit::RequestAmbientPeds()
 {
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
     {
         CStreaming::RemoveDodgyPedsFromRandomSlots();
         return;
@@ -989,7 +993,7 @@ void CEntryExit::RequestAmbientPeds()
 
 void CEntryExit::GenerateAmbientPeds(const CVector &spawn)
 {
-    if (CGame::currArea == 0)
+    if (CGame::currArea == AREA_MAIN_MAP)
     {
         CPopulation::NumberOfPedsInUseInterior = 0;
         CPopulation::bInPoliceStation = false;
@@ -1028,7 +1032,7 @@ void CEntryExit::ProcessStealableObjects(CPed *pPed)
             if (((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
                 ((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT)
             {
-                if (ms_spawnPoint->areacode == 0)
+                if (ms_spawnPoint->areacode == AREA_MAIN_MAP)
                 {
                     g_interiorMan.SetStealableObjectStolen(pHoldEntity, true);
                 }
@@ -1117,34 +1121,34 @@ void CEntryExit::WarpGangWithPlayer(CPed *pPed)
             CVector2D vOffset;
             int iOffset = 0;
 
-            for (int32 i = 0; i < 7; i++)
+            for (int32 i = 0; i < CPedGroupMembership::LEADER; i++)
             {
                 CPed *pMember = pGroupMembership->GetMember(i);
 
-                if (pMember && pMember != pPed && iOffset < 8)
+                if (pMember && pMember != pPed && iOffset < CFollowLeaderOffSets::MAX_NUM_OFFSETS)
                 {
                     bool bCanWarp = false;
 
                     vOffset = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(iOffset);
-                    posn = CVector(vOffset.x, vOffset.y, 0.0f) + pPed->GetPosition();
+                    posn = pPed->GetPosition() + CVector(vOffset.x, vOffset.y, 0.0f);
                     iOffset++;
                     if (IsTeleportPointValid(pPed->GetPosition(), posn))
                     {
                         bCanWarp = true;
                     }
-                    else if (iOffset < 8)
+                    else if (iOffset < CFollowLeaderOffSets::MAX_NUM_OFFSETS)
                     {
                         vOffset = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(iOffset);
-                        posn = CVector(vOffset.x, vOffset.y, 0.0f) + pPed->GetPosition();
+                        posn = pPed->GetPosition() + CVector(vOffset.x, vOffset.y, 0.0f);
                         iOffset++;
                         if (IsTeleportPointValid(pPed->GetPosition(), posn))
                         {
                             bCanWarp = true;
                         }
-                        else if (iOffset < 8)
+                        else if (iOffset < CFollowLeaderOffSets::MAX_NUM_OFFSETS)
                         {
                             vOffset = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(iOffset);
-                            posn = CVector(vOffset.x, vOffset.y, 0.0f) + pPed->GetPosition();
+                            posn = pPed->GetPosition() + CVector(vOffset.x, vOffset.y, 0.0f);
                             iOffset++;
                             if (IsTeleportPointValid(pPed->GetPosition(), posn) == true)
                                 bCanWarp = true;
@@ -1252,6 +1256,8 @@ CEntity *CEntryExitManager::FindNearestDoor(const CEntryExit &entryExit, float r
 
 void CEntryExitManager::SetAreaCodeForVisibleObjects()
 {
+    // keep what the camera sees visible through the area change (AREA_EVERYWHERE), until
+    // ResetAreaCodeForVisibleObjects gives it its area back; the renderer's list goes in the scratch buffer
     CEntity **pSprEntities = (CEntity **)&PC_Scratch[256];
     int32 num = CRenderer::GetObjectsInFrustum(pSprEntities, 6.0f, NULL);
     CEntity *pPlayer = FindPlayerPed(-1);
@@ -1262,7 +1268,7 @@ void CEntryExitManager::SetAreaCodeForVisibleObjects()
         if (*pSprEntities != pPlayer && (*pSprEntities)->GetAreaCode() == CGame::currArea)
         {
             ms_visibleEntityList[ms_numVisibleEntities++] = *pSprEntities;
-            (*pSprEntities)->SetAreaCode(13);
+            (*pSprEntities)->SetAreaCode(AREA_EVERYWHERE);
         }
         pSprEntities++;
     }

@@ -1,4 +1,5 @@
 #include "Planes.h"
+#include "component.h"
 #include "../Maths/Quaternion.h"
 #include "../Renderer/Shadows.h"
 #include "../Collision/ColModel.h"
@@ -109,7 +110,8 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(-PI * 0.75f, 0.0f, DOOR_DIRN_POS_Z, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
-        RwObject *pRwObject = GetFirstObject(m_aCarNodes[5]);
+        // the plane's model keeps parts it hides in the car's wheel frames
+        RwObject *pRwObject = GetFirstObject(m_aCarNodes[CAR_WHEEL_LF]);
         pRwObject->flags = 0;
         break;
     }
@@ -125,9 +127,9 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.6f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
-        RwObject *pRwObject = GetFirstObject(m_aCarNodes[7]);
+        RwObject *pRwObject = GetFirstObject(m_aCarNodes[CAR_WHEEL_LR]);
         pRwObject->flags = 0;
-        pRwObject = GetFirstObject(m_aCarNodes[4]);
+        pRwObject = GetFirstObject(m_aCarNodes[CAR_WHEEL_RR]);
         pRwObject->flags = 0;
         break;
     }
@@ -226,7 +228,7 @@ void CPlane::ProcessControl()
     if (GetModelIndex() == 539)
     {
         for (int i = 0; i < 4; i++)
-            m_aWheelState[i] = (tWheelState)0;
+            m_aWheelState[i] = WS_ROLLING;
     }
 
     if (m_fxSysFire)
@@ -250,6 +252,8 @@ void CPlane::ProcessControl()
         }
     }
 }
+
+static TweakFloat PLANE_RETRACT_GEAR_RATE = 0.02f;  // m_fLGearAngle's change per time step
 
 void CPlane::ProcessControlInputs(uint8 CtrlNum)
 {
@@ -307,7 +311,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     m_fYawControl = MIN(MAX(m_fYawControl, -1.0f), 1.0f);
 
-    SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * CMaths::Max(1.0f - fSpeed, 0.1f));
+    SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * MAX(1.0f - fSpeed, 0.1f));
 
     if (GetModelIndex() == 539 && CPad::GetPad(CtrlNum)->GetHandBrake())
     {
@@ -359,13 +363,13 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
     {
         if (m_fLGearAngle == 0.0f)
         {
-            m_fLGearAngle += CTimer::GetTimeStep() * 0.02f;
+            m_fLGearAngle += CTimer::GetTimeStep() * PLANE_RETRACT_GEAR_RATE;
 
-            Damage.m_Wheel[0] = Damage.m_Wheel[1] = Damage.m_Wheel[2] = Damage.m_Wheel[3] = 2;
+            Damage.m_Wheel[0] = Damage.m_Wheel[1] = Damage.m_Wheel[2] = Damage.m_Wheel[3] = DT_WHEEL_MISSING;
         }
         else if (m_fLGearAngle == 1.0f)
         {
-            m_fLGearAngle = CTimer::GetTimeStep() * 0.02f - 1.0f;
+            m_fLGearAngle = CTimer::GetTimeStep() * PLANE_RETRACT_GEAR_RATE - 1.0f;
         }
         else
         {
@@ -374,13 +378,13 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
     }
     else if (m_fLGearAngle < 0.0f)
     {
-        m_fLGearAngle += CTimer::GetTimeStep() * 0.02f;
+        m_fLGearAngle += CTimer::GetTimeStep() * PLANE_RETRACT_GEAR_RATE;
         if (m_fLGearAngle >= 0.0f)
             SetGearDown();
     }
     else if (m_fLGearAngle > 0.0f && m_fLGearAngle < 1.0f)
     {
-        m_fLGearAngle += CTimer::GetTimeStep() * 0.02f;
+        m_fLGearAngle += CTimer::GetTimeStep() * PLANE_RETRACT_GEAR_RATE;
         if (m_fLGearAngle >= 1.0f)
             SetGearUp();
     }
@@ -394,8 +398,10 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
             if (fSpeed > 0.15f && CPad::GetPad(CtrlNum)->GetAccelerate())
             {
                 m_nOldSuspensionHydraulics = m_nSuspensionHydraulics;
+                // original bug (probably): the angle is subtracted from the step rather than the step from the
+                // angle, so accelerating swings the nozzles back to (about) level at once
                 m_nSuspensionHydraulics =
-                    CMaths::Max(-m_nSuspensionHydraulics + HARRIER_NOZZLE_ROTATERATE * CTimer::GetTimeStep(), 0.0f);
+                    MAX(0.0f, -m_nSuspensionHydraulics + HARRIER_NOZZLE_ROTATERATE * CTimer::GetTimeStep());
 
                 if (m_nSuspensionHydraulics > HARRIER_NOZZLE_ROTATE_LIMIT)
                     m_nSuspensionHydraulics = HARRIER_NOZZLE_ROTATE_LIMIT;
@@ -405,7 +411,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
             {
                 m_nOldSuspensionHydraulics = m_nSuspensionHydraulics;
                 m_nSuspensionHydraulics =
-                    CMaths::Max(HARRIER_NOZZLE_ROTATERATE * CTimer::GetTimeStep() + m_nSuspensionHydraulics, 0.0f);
+                    MAX(0.0f, HARRIER_NOZZLE_ROTATERATE * CTimer::GetTimeStep() + m_nSuspensionHydraulics);
             }
         }
         else if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
@@ -499,7 +505,7 @@ void CPlane::ProcessFlyingCarStuff()
             if (m_aCarNodes[nComp] && nDamageLevel > 0)
             {
                 int nBounceIndex = -1;
-                for (int i = 0; i < 4; i++)  // reads past BouncingPanels[2] into ChassisDoor, as the original does
+                for (int i = 0; i < 4; i++)  // original bug: reads past BouncingPanels[2] into ChassisDoor
                 {
                     if (BouncingPanels[i].m_nComponentIndex == nComp)
                     {
@@ -607,7 +613,7 @@ void CPlane::ProcessFlyingCarStuff()
                                                              PLANE_ROLL_DAMAGE_BOUNCEVAR) *
                             CTimer::GetTimeStep();
 
-                        if (nComp == 19)
+                        if (nComp == PLANE_AILERON_L)
                             fApplyRollControl +=
                                 PLANE_ROLL_DAMAGE_BOUNCEMULT * BouncingPanels[nBounceIndex].m_vecBounceAngle.y;
                         else
@@ -723,9 +729,25 @@ void CPlane::ProcessFlyingCarStuff()
     }
 }
 
+// the control surfaces' full deflections (degrees) and the flaps
+static TweakFloat PLANE_RUDDER_ANGLE = 40.0f;
+static TweakFloat PLANE_ELEVATOR_ANGLE = 25.0f;
+static TweakFloat PLANE_AILERON_ANGLE = -30.0f;
+static TweakFloat PLANE_FLAPS_LENGTH_MULT = 0.5f;
+static TweakFloat PLANE_FLAPS_ANGLE_MULT = 0.3f;
+static TweakFloat PLANE_FLAPS_MOVE_FLAP_DIST = 0.03f;
+
+// how far each plane's undercarriage turns when retracted (radians)
+static TweakFloat MUSTANG_UNDERCARRIGE_ANGLE = 85.0f * PI / 180.0f;
+static TweakFloat HARRIER_UNDERCARRIGE_ANGLE = -90.0f * PI / 180.0f;
+static TweakFloat HARRIER_UNDERCARRIGE_ANGLE_F1 = -80.0f * PI / 180.0f;
+static TweakFloat HARRIER_UNDERCARRIGE_ANGLE_F2 = 130.0f * PI / 180.0f;
+static TweakFloat ANDROM_UNDERCARRIGE_ANGLE = 130.0f * PI / 180.0f;
+static TweakFloat NEVADA_UNDERCARRIGE_ANGLE = 75.0f * PI / 180.0f;
+
 void CPlane::PreRender()
 {
-    const int32 alpha = 255;
+    int32 alpha = 255;
     CQuaternion quat;
     CMatrix matrix;
     CVector posn;
@@ -778,12 +800,12 @@ void CPlane::PreRender()
     }
 
     int nWheelOptions = 1;
-    UpdateWheelMatrix(4, nWheelOptions);
-    UpdateWheelMatrix(7, nWheelOptions);
-    UpdateWheelMatrix(2, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_RR, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_LR, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_RF, nWheelOptions);
     if (GetModelIndex() == 520)
         nWheelOptions = 3;
-    UpdateWheelMatrix(5, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_LF, nWheelOptions);
 
     m_fPropellerAngle += m_fEngineSpeed * CTimer::GetTimeStep();
     while (m_fPropellerAngle > TWOPI)
@@ -805,7 +827,7 @@ void CPlane::PreRender()
                 vecDirn.Normalise();
             }
 
-            fAngle = m_fYawControl * (40.0f * PI / 180.0f);
+            fAngle = m_fYawControl * (PLANE_RUDDER_ANGLE * PI / 180.0f);
 
             quat.Set((RwV3d *)&vecDirn, fAngle);
             quat.Get(matrix.GetRwMatrix());
@@ -825,8 +847,8 @@ void CPlane::PreRender()
             if (pFlyingHandling->fGearDownLiftMult > 1.0f && CMaths::Abs(m_fLGearAngle) < 1.0f &&
                 (m_aCarNodes[PLANE_GEAR_L] || m_aCarNodes[PLANE_GEAR_R]))
             {
-                fExtendFlapsMult = 1.0f + 0.5f * (1.0f - CMaths::Abs(m_fLGearAngle));
-                fExtendFlapAngle = 0.3f * (1.0f - CMaths::Abs(m_fLGearAngle));
+                fExtendFlapsMult = 1.0f + PLANE_FLAPS_LENGTH_MULT * (1.0f - CMaths::Abs(m_fLGearAngle));
+                fExtendFlapAngle = PLANE_FLAPS_ANGLE_MULT * (1.0f - CMaths::Abs(m_fLGearAngle));
             }
 
             matrix.Attach(RwFrameGetMatrix(m_aCarNodes[PLANE_AILERON_R]), false);
@@ -841,7 +863,7 @@ void CPlane::PreRender()
                 vecDirn.Normalise();
             }
 
-            fAngle = fExtendFlapAngle + m_fRollControl * (-30.0f * PI / 180.0f);
+            fAngle = fExtendFlapAngle + m_fRollControl * (PLANE_AILERON_ANGLE * PI / 180.0f);
 
             quat.Set((RwV3d *)&vecDirn, fAngle);
             quat.Get(matrix.GetRwMatrix());
@@ -850,9 +872,10 @@ void CPlane::PreRender()
                 matrix.Update();
                 if (vecDirn.x == 1.0f)
                     matrix.GetForward().y *= fExtendFlapsMult;
-                else if (pModelInfo->GetOriginalCompPosition(posn, 20))
+                else if (pModelInfo->GetOriginalCompPosition(posn, PLANE_AILERON_R))
                 {
-                    posn.y += (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * 0.03f);
+                    posn.y +=
+                        (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * PLANE_FLAPS_MOVE_FLAP_DIST);
                     matrix.SetTranslateOnly(posn);
                 }
                 matrix.UpdateRW();
@@ -865,7 +888,7 @@ void CPlane::PreRender()
 
                 vecDirn.x = -vecDirn.x;
 
-                fAngle = m_fRollControl * (-30.0f * PI / 180.0f) - fExtendFlapAngle;
+                fAngle = m_fRollControl * (PLANE_AILERON_ANGLE * PI / 180.0f) - fExtendFlapAngle;
 
                 quat.Set((RwV3d *)&vecDirn, fAngle);
                 quat.Get(matrix.GetRwMatrix());
@@ -874,9 +897,10 @@ void CPlane::PreRender()
                     matrix.Update();
                     if (vecDirn.x == -1.0f)
                         matrix.GetForward().y *= fExtendFlapsMult;
-                    else if (pModelInfo->GetOriginalCompPosition(posn, 19))
+                    else if (pModelInfo->GetOriginalCompPosition(posn, PLANE_AILERON_L))
                     {
-                        posn.y += (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * 0.03f);
+                        posn.y += (1.0f - fExtendFlapsMult) *
+                                  (colModel.GetBoundBox().m_vecMax.y * PLANE_FLAPS_MOVE_FLAP_DIST);
                         matrix.SetTranslateOnly(posn);
                     }
                     matrix.UpdateRW();
@@ -898,7 +922,7 @@ void CPlane::PreRender()
                 vecDirn.Normalise();
             }
 
-            fAngle = m_fPitchControl * (-25.0f * PI / 180.0f);
+            fAngle = m_fPitchControl * (-PLANE_ELEVATOR_ANGLE * PI / 180.0f);
 
             quat.Set((RwV3d *)&vecDirn, fAngle);
             quat.Get(matrix.GetRwMatrix());
@@ -908,7 +932,7 @@ void CPlane::PreRender()
                 matrix.Attach(RwFrameGetMatrix(m_aCarNodes[PLANE_ELEVATOR_L]), false);
                 matrix.UpdateRW();
 
-                fAngle = m_fPitchControl * (25.0f * PI / 180.0f);
+                fAngle = m_fPitchControl * (PLANE_ELEVATOR_ANGLE * PI / 180.0f);
 
                 vecDirn.x = -vecDirn.x;
                 quat.Set((RwV3d *)&vecDirn, fAngle);
@@ -957,37 +981,38 @@ void CPlane::PreRender()
     {
     case 476:
         nMainGearAxis = ROT_AXIS_Y;
-        fRetractAngleL = -85.0f * PI / 180.0f;
-        fRetractAngleR = 85.0f * PI / 180.0f;
+        fRetractAngleL = -MUSTANG_UNDERCARRIGE_ANGLE;
+        fRetractAngleR = MUSTANG_UNDERCARRIGE_ANGLE;
         break;
     case 519:
     case 577:
         nMainGearAxis = ROT_AXIS_Y;
-        fRetractAngleL = -85.0f * PI / 180.0f;
-        fRetractAngleR = 85.0f * PI / 180.0f;
+        fRetractAngleL = -MUSTANG_UNDERCARRIGE_ANGLE;
+        fRetractAngleR = MUSTANG_UNDERCARRIGE_ANGLE;
         nSecondaryGearAxis = ROT_AXIS_X;
-        fSecondRetractAngleL = 130.0f * PI / 180.0f;
+        // 130 degrees: ANDROM_ or HARRIER_UNDERCARRIGE_ANGLE_F2, which (unconfirmed)
+        fSecondRetractAngleL = ANDROM_UNDERCARRIGE_ANGLE;
         break;
     case 520:
         nMainGearAxis = ROT_AXIS_X;
-        fRetractAngleL = -90.0f * PI / 180.0f;
-        fRetractAngleR = -90.0f * PI / 180.0f;
+        fRetractAngleL = HARRIER_UNDERCARRIGE_ANGLE;
+        fRetractAngleR = HARRIER_UNDERCARRIGE_ANGLE;
         nSecondaryGearAxis = ROT_AXIS_X;
-        fSecondRetractAngleL = -80.0f * PI / 180.0f;
-        fSecondRetractAngleR = 130.0f * PI / 180.0f;
+        fSecondRetractAngleL = HARRIER_UNDERCARRIGE_ANGLE_F1;
+        fSecondRetractAngleR = HARRIER_UNDERCARRIGE_ANGLE_F2;
         break;
     // 592 before 553 (476 first, 553 last): the case blocks' order sets the coalescing of the phi copies
     case 592:
         nMainGearAxis = ROT_AXIS_X;
-        fRetractAngleL = 130.0f * PI / 180.0f;
-        fRetractAngleR = 130.0f * PI / 180.0f;
+        fRetractAngleL = ANDROM_UNDERCARRIGE_ANGLE;
+        fRetractAngleR = ANDROM_UNDERCARRIGE_ANGLE;
         nSecondaryGearAxis = ROT_AXIS_X;
-        fSecondRetractAngleL = -130.0f * PI / 180.0f;
+        fSecondRetractAngleL = -ANDROM_UNDERCARRIGE_ANGLE;
         break;
     case 553:
         nMainGearAxis = ROT_AXIS_X;
-        fRetractAngleL = 75.0f * PI / 180.0f;
-        fRetractAngleR = 75.0f * PI / 180.0f;
+        fRetractAngleL = NEVADA_UNDERCARRIGE_ANGLE;
+        fRetractAngleR = NEVADA_UNDERCARRIGE_ANGLE;
         break;
     }
 
@@ -1016,8 +1041,9 @@ void CPlane::PreRender()
     {
         float fNozzleAngle = m_nSuspensionHydraulics * HALFPI / HARRIER_NOZZLE_ROTATE_LIMIT;
 
-        SetComponentRotation(m_aCarNodes[6], ROT_AXIS_X, fNozzleAngle, true);
-        SetComponentRotation(m_aCarNodes[3], ROT_AXIS_X, fNozzleAngle, true);
+        // the Harrier's nozzles are its middle-wheel frames
+        SetComponentRotation(m_aCarNodes[CAR_WHEEL_LM], ROT_AXIS_X, fNozzleAngle, true);
+        SetComponentRotation(m_aCarNodes[CAR_WHEEL_RM], ROT_AXIS_X, fNozzleAngle, true);
 
         if (m_nVehicleFlags.bEngineOn)
         {
@@ -1032,8 +1058,8 @@ void CPlane::PreRender()
                 m_heliDustRatio = 0.0f;
             }
 
-            RwMatrix *pNozzleMat1 = RwFrameGetMatrix(m_aCarNodes[6]);
-            RwMatrix *pNozzleMat2 = RwFrameGetMatrix(m_aCarNodes[3]);
+            RwMatrix *pNozzleMat1 = RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LM]);
+            RwMatrix *pNozzleMat2 = RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RM]);
 
             for (int32 i = 0; i < 4; i++)
             {
@@ -1118,8 +1144,8 @@ void CPlane::PreRender()
             pModelInfo->GetWheelPosn(0, wheelPosn, false);
             matrix.Attach(RwFrameGetMatrix(m_aCarNodes[PLANE_MISC_A]), false);
 
-            static const float SKIRT_DRAG_SHEAR_MULT = 2.0f;
-            static const float SKIRT_DRAG_SHEAR_LIMIT = 0.3f;
+            static float SKIRT_DRAG_SHEAR_MULT = 2.0f;
+            static float SKIRT_DRAG_SHEAR_LIMIT = 0.3f;
             matrix.GetUp().y = MAX(-SKIRT_DRAG_SHEAR_LIMIT,
                                    MIN(SKIRT_DRAG_SHEAR_LIMIT,
                                        SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
@@ -1127,7 +1153,7 @@ void CPlane::PreRender()
                                    MIN(SKIRT_DRAG_SHEAR_LIMIT,
                                        SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetRight())));
 
-            static const float SKIRT_LEAN_BLEND_RATE = 0.9f;
+            static float SKIRT_LEAN_BLEND_RATE = 0.9f;
             float fRate = CMaths::Pow(SKIRT_LEAN_BLEND_RATE, CTimer::GetTimeStep());
 
             float fAveFwdDiffZ = ((m_aWheelSuspensionHeights[0] - m_aWheelSuspensionHeights[1]) +
@@ -1135,7 +1161,7 @@ void CPlane::PreRender()
                                  0.5f;
             fAveFwdDiffZ /= pColData->m_pLineArray[0].m_vecStart.y - pColData->m_pLineArray[1].m_vecStart.y;
 
-            static const float SKIRT_LEAN_SHEAR_FWD_LIMIT = 0.1f;
+            static float SKIRT_LEAN_SHEAR_FWD_LIMIT = 0.1f;
             if (fAveFwdDiffZ > SKIRT_LEAN_SHEAR_FWD_LIMIT)
                 fAveFwdDiffZ = SKIRT_LEAN_SHEAR_FWD_LIMIT;
             else if (fAveFwdDiffZ < -SKIRT_LEAN_SHEAR_FWD_LIMIT)
@@ -1148,7 +1174,7 @@ void CPlane::PreRender()
                                    0.5f;
             fAveRightDiffZ /= pColData->m_pLineArray[3].m_vecStart.x - pColData->m_pLineArray[1].m_vecStart.x;
 
-            static const float SKIRT_LEAN_SHEAR_SIDE_LIMIT = 0.1f;
+            static float SKIRT_LEAN_SHEAR_SIDE_LIMIT = 0.1f;
             if (fAveRightDiffZ > SKIRT_LEAN_SHEAR_SIDE_LIMIT)
                 fAveRightDiffZ = SKIRT_LEAN_SHEAR_SIDE_LIMIT;
             else if (fAveRightDiffZ < -SKIRT_LEAN_SHEAR_SIDE_LIMIT)
@@ -1161,7 +1187,7 @@ void CPlane::PreRender()
                                0.25f;
             fAveWheelZ = 1.0f + (fAveWheelZ - wheelPosn.z) / (pModelInfo->m_wheelScale * -0.5f);
 
-            static const float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
+            static float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
             fAveWheelZ = MIN(fAveWheelZ, SKIRT_SCALE_Z_MAX_LIMIT);
 
             matrix.GetUp().z = fRate * matrix.GetUp().z + (1.0f - fRate) * fAveWheelZ;
@@ -1170,8 +1196,8 @@ void CPlane::PreRender()
         }
     }
 
-    const float PLANE_BOUNCE_PANEL_RETURN_MULT = 0.03f;
-    const float PLANE_BOUNCE_PANEL_DAMP_MULT = 0.98f;
+    static float PLANE_BOUNCE_PANEL_RETURN_MULT = 0.03f;
+    static float PLANE_BOUNCE_PANEL_DAMP_MULT = 0.98f;
     for (int i = 0; i < 3; i++)
     {
         if (BouncingPanels[i].GetCompIndex() > -1)
@@ -1301,7 +1327,8 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
         if (!CanVehicleBeDamaged(pDamageEntity, weaponType, &bIgnore))
             return;
 
-        if (weaponType == 19 || weaponType == 20 || weaponType == 21 || weaponType == 51)
+        if (weaponType == WEAPONTYPE_ROCKET || weaponType == WEAPONTYPE_ROCKET_HS ||
+            weaponType == WEAPONTYPE_FREEFALL_BOMB || weaponType == WEAPONTYPE_EXPLOSION)
         {
             fImpulse = 0.0f;
             fAffectHealthMult = 0.333f;
@@ -1314,7 +1341,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
     }
     else
     {
-        fDamageThreshhold *= CMaths::Max(m_fMass / PLANE_DAMAGE_SCALE_MASS, 1.0f);
+        fDamageThreshhold *= CMaths::Max(1.0f, m_fMass / PLANE_DAMAGE_SCALE_MASS);
         fDestroyThreshhold *= m_fMass / PLANE_DAMAGE_SCALE_MASS;
 
         pVecDamagePos = &m_vecDamagePos;
@@ -1453,27 +1480,29 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
 void CPlane::SetGearUp()
 {
     m_fLGearAngle = 1.0f;
-    m_fAirResistance = pFlyingHandling->fGearUpResMult * (pHandling->fDragCoeff * 0.5f / 1000.0f);
+    m_fAirResistance = pFlyingHandling->fGearUpResMult * (pHandling->fDragCoeff * 0.5f / GAME_AIR_RESISTANCE_MASS);
 
-    Damage.m_Wheel[0] = 2;
-    Damage.m_Wheel[1] = 2;
-    Damage.m_Wheel[2] = 2;
-    Damage.m_Wheel[3] = 2;
+    Damage.m_Wheel[0] = DT_WHEEL_MISSING;
+    Damage.m_Wheel[1] = DT_WHEEL_MISSING;
+    Damage.m_Wheel[2] = DT_WHEEL_MISSING;
+    Damage.m_Wheel[3] = DT_WHEEL_MISSING;
 }
 
 void CPlane::SetGearDown()
 {
     m_fLGearAngle = 0.0f;
-    m_fAirResistance = pHandling->fDragCoeff * 0.5f / 1000.0f;
+    m_fAirResistance = pHandling->fDragCoeff * 0.5f / GAME_AIR_RESISTANCE_MASS;
 
-    Damage.m_Wheel[0] = 0;
-    Damage.m_Wheel[1] = 0;
-    Damage.m_Wheel[2] = 0;
-    Damage.m_Wheel[3] = 0;
+    Damage.m_Wheel[0] = DT_WHEEL_INTACT;
+    Damage.m_Wheel[1] = DT_WHEEL_INTACT;
+    Damage.m_Wheel[2] = DT_WHEEL_INTACT;
+    Damage.m_Wheel[3] = DT_WHEEL_INTACT;
 }
 
 void CPlane::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample)
 {
+    static bool TEST_SLIDE_DOOR_CODE = false;  // the DWARF lists it (no location); what it switched left no code
+
     CAutomobile::OpenDoor(pPed, index, DoorID, timeRatio, bPlaySoundSample);
 }
 
@@ -1696,7 +1725,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
         case PGEN_PLANEPENDING:
             if (!CStreaming::HasModelLoaded(GenPlane_ModelIndex))
             {
-                CStreaming::RequestModel(GenPlane_ModelIndex, 8);
+                CStreaming::RequestModel(GenPlane_ModelIndex, STRFLAG_FORCE_LOAD);
             }
             else
             {
@@ -1706,7 +1735,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     float PlaneOrientation, FlightHeight;
                     FindPlaneCreationCoors(&Coors, &TargetCoors, &PlaneOrientation, &FlightHeight, false);
 
-                    CHeli *pHeli = new CHeli(GenPlane_ModelIndex, 1);
+                    CHeli *pHeli = new CHeli(GenPlane_ModelIndex, RANDOM_VEHICLE);
                     pHeli->SetPosition(Coors);
                     pHeli->SetMatrixForOrientation(PlaneOrientation);
                     CCarCtrl::JoinCarWithRoadSystem(pHeli);
@@ -1757,13 +1786,13 @@ void CPlane::DoPlaneGenerationAndRemoval()
                             pHeli->AutoPilot.bWarnTargetEntity = true;
                             pHeli->AutoPilot.bLeaveAfterAWhile = true;
                             CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pVictimPed);
-                            if (pPedGroup && pPedGroup->GetGroupCreatedBy() != 1)
+                            if (pPedGroup && pPedGroup->GetGroupCreatedBy() != CPedGroup::MISSION_GROUP)
                             {
                                 CEventDanger eventDanger(pHeli, 200.0f);
                                 eventDanger.SetResponseTaskType(CTaskTypes::TASK_GROUP_FLEE_THREAT);
                                 pPedGroup->GetGroupIntelligence()->AddEvent(eventDanger);
                             }
-                            else if (!pVictimPed->IsPlayer() && pVictimPed->GetCharCreatedBy() != 2 &&
+                            else if (!pVictimPed->IsPlayer() && pVictimPed->GetCharCreatedBy() != MISSION_CHAR &&
                                      pVictimPed->GetPedType() != PEDTYPE_COP)
                             {
                                 CEventDanger eventDanger(pHeli, 200.0f);
@@ -1782,7 +1811,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     bool bBigPlane = GenPlane_ModelIndex == 577 || GenPlane_ModelIndex == 592;
                     FindPlaneCreationCoors(&Coors, &TargetCoors, &PlaneOrientation, &FlightHeight, bBigPlane);
 
-                    CPlane *pPlane = new CPlane(GenPlane_ModelIndex, 1);
+                    CPlane *pPlane = new CPlane(GenPlane_ModelIndex, RANDOM_VEHICLE);
                     pPlane->SetPosition(Coors);
                     pPlane->m_TakeOffDirection = PlaneOrientation;
                     pPlane->SetMatrixForOrientation(PlaneOrientation);
@@ -1909,11 +1938,11 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     m_nPhysicalFlags.bRenderScorched = true;
     m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
-    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, 0x4000);
+    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
     Damage.FuckCarCompletely(false);
 
-    if (GetModelIndex() != 464)
+    if (m_nModelIndex != 464)
     {
         SetBumperDamage(FRONT_BUMPER, false);
         SetBumperDamage(REAR_BUMPER, false);
@@ -1926,14 +1955,14 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
         SetDoorDamage(REAR_LEFT_DOOR, false);
         SetDoorDamage(REAR_RIGHT_DOOR, false);
 
-        SpawnFlyingComponent(5, 1);
+        SpawnFlyingComponent(CAR_WHEEL_LF, CG_WHEEL);
 
-        if (m_aCarNodes[5])
+        if (m_aCarNodes[CAR_WHEEL_LF])
         {
             RpAtomic *pCurrentAtomic = NULL;
             RpAtomic **ppAtomicData = &pCurrentAtomic;
 
-            RwFrameForAllObjects(m_aCarNodes[5], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[CAR_WHEEL_LF], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pCurrentAtomic)
                 RpAtomicSetFlags(pCurrentAtomic, 0);
         }
@@ -1950,7 +1979,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     m_nVehicleFlags.bSirenOrAlarm = false;
     m_fxActive = false;
-    OverrideLights = 0;
+    OverrideLights = NO_CAR_LIGHT_OVERRIDE;
     m_nVehicleFlags.bEngineOn = false;
     m_nVehicleFlags.bLightsOn = false;
     m_nAutomobileFlags.bTaxiLight = false;

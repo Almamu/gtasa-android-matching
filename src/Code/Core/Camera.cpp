@@ -4061,7 +4061,11 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
         Source = posn;
         RwV3d TorsoPos;
         ((CPed *)CamTargetEntity)->GetBonePosition(TorsoPos, BONETAG_SPINE1, true);
-        CVector TempTorsoVec;
+        // FAKEMATCH: dead, but its reads leave Source.y's and .z's GEPs in this block, so CodeGenPrepare gives the +=
+        // below flat addresses, and with those the DAG combiner lays out that +='s stores as the original's (armv7). The
+        // DWARF lists the local, but which reads these were is unconfirmed: the operands, or TorsoLength assigned as
+        // well, leave no code. #2196
+        CVector TempTorsoVec = TorsoPos - Source;
         float TorsoLength;
         bool bUsingMouse = false;
 
@@ -4151,11 +4155,7 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
         Front = TargetCoors - Source;
         Front.Normalise();
-        // FAKEMATCH: both DWARFs have an inlined operator+= here (and no operator+), and the stores' rows are its lines
-        // (vector.h 131-133), but `Source += 0.4f * Front;` orders armv7's loads differently (arm64 matches either way).
-        // armv7 needs all three stores after the third fadd in the IR; no order of +='s statements with its stores in
-        // place gives the original (docs/journal/2026-11-05-0243-fakematch-2032-garage-door.md).
-        Source = Source + 0.4f * Front;
+        Source += 0.4f * Front;
 
         TheCamera.m_AlphaForPlayerAnim1rstPerson = Alpha;
         GetVectorsReadyForRW();

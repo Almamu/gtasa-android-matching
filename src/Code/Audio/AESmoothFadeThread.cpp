@@ -177,11 +177,12 @@ void CAESmoothFadeThread::SetBufferVolume(OALSource *oalSource, float volume)
 
 DWORD CAESmoothFadeThread::SmoothFadeProc(LPVOID param)
 {
-    CAESmoothFadeThread *thread = (CAESmoothFadeThread *)param;
+    // the thread's parameter is the object (the DWARF's name for it)
+    CAESmoothFadeThread *_this = (CAESmoothFadeThread *)param;
 
-    while (thread->m_bActive)
+    while (_this->m_bActive)
     {
-        thread->Service();
+        _this->Service();
         OS_ThreadSleep(1000);
     }
 

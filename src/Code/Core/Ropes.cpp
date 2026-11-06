@@ -512,6 +512,8 @@ void CRope::Update()
                     if (RopeType == ROPETYPE_CRANEDOCKS || RopeType == ROPETYPE_CRANEBUILDINGSITE ||
                         RopeType == ROPETYPE_CRANEQUARRY || RopeType == ROPETYPE_CRANELASVEGAS)
                         RopeBaseSpeed = CVector(0.0f, 0.0f, 0.0f);
+                    // relative to the rope's base, the weight may not move away from it (the rope doesn't stretch):
+                    // drop the speed's outward part, and share the change between the weight and what holds the rope
                     WeightSpeed -= RopeBaseSpeed;
                     CVector Diff = pWeightPhys->GetPosition() - aCoors[0];
                     Diff.Normalise();
@@ -522,6 +524,8 @@ void CRope::Update()
                     CVector SpeedChange = WeightSpeed - pWeightPhys->GetMoveSpeed();
                     pWeightPhys->SetMoveSpeed(pWeightPhys->GetMoveSpeed() + SpeedChange * (1.0f - RelHookWeight));
                     pConnectedTo->SetMoveSpeed(pConnectedTo->GetMoveSpeed() - RelHookWeight * SpeedChange);
+                    // a carried object turns a tenth of the way per frame towards hanging along the rope; the hook
+                    // hangs straight
                     if (m_pWinchCarriedObject)
                     {
                         CMatrix OriginalMatrix(pWeightPhys->GetMatrix());
