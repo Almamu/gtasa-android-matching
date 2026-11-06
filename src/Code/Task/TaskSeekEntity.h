@@ -233,10 +233,10 @@ public:
     virtual void Serialize()
     {
         {
-            int seekType = T::GetSeekType();
+            int seektype = T::GetSeekType();
             if (UseDataFence)
                 AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&seekType, 4);
+            CGenericGameStorage::SaveDataToWorkBuffer(&seektype, 4);
         }
         {
             int taskType = GetTaskType();
@@ -249,45 +249,45 @@ public:
             if (m_pEntity)
             {
                 {
-                    int entityType = m_pEntity->GetType();
+                    int entType = m_pEntity->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pEntity->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pEntity);
+                    int slot = GettPoolPedRef((CPed *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pEntity);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pEntity);
+                    int slot = GettPoolObjRef((CObject *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
         }
         else
@@ -383,12 +383,12 @@ bool CTaskComplexSeekEntity<T>::MakeAbortable(CPed *pPed, const int iPriority, c
         m_iMaxSeekTime = -1;
         m_seekTimer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
     }
-    const bool bMadeAbortable = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
-    if (bMadeAbortable == true)
+    bool bAbort = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    if (bAbort == true)
     {
         m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 0);
     }
-    return bMadeAbortable;
+    return bAbort;
 }
 
 // The TIRED case's `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away) and the case list's order (STAND_STILL

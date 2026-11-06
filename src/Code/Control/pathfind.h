@@ -37,6 +37,13 @@ struct CNodesSwitchedOnOrOff
 #define NUM_PATH_MAP_AREA_Y 8
 #define NUM_PATH_MAP_AREAS (NUM_PATH_MAP_AREA_X * NUM_PATH_MAP_AREA_Y)
 #define NUM_PATH_INTERIOR_AREAS 8
+// A region's side, and the half-width of the square the regions cover (names ours, not the original's (unconfirmed))
+#define PATH_MAP_AREA_SIZE 750.0f
+#define PATH_MAP_HALF_WIDTH 3000.0f
+
+// DoPathSearch's hash table of open nodes, by distance to the target modulo its size. Name ours, not the
+// original's (unconfirmed).
+#define PF_HASH_TABLE_SIZE 512
 
 // A node's DistanceToTarget while no path search has reached it (the nodes the search reaches are reset to it after).
 // Name ours, not the original's (unconfirmed).
@@ -45,6 +52,12 @@ struct CNodesSwitchedOnOrOff
 // The areas SwitchRoadsOffInArea remembers, to switch the nodes of regions loaded later. Name ours, not the
 // original's (unconfirmed).
 #define MAX_NUM_NODE_SWITCHES 64
+
+// A node given dynamic links (AddDynamicLinkBetween2Nodes) has its adjacent nodes moved to a block of spare slots
+// past its region's list; each list has room for CPathFind::MAX_NUM_DYNAMIC_LINKS such blocks. Names ours, not the
+// original's (unconfirmed).
+#define PF_DYNAMIC_LINK_BLOCK_SIZE 12
+#define PF_NUM_SPARE_ADJ_NODES (CPathFind::MAX_NUM_DYNAMIC_LINKS * PF_DYNAMIC_LINK_BLOCK_SIZE)
 
 // The two node graphs a search can use (the GraphType parameters): each region keeps its car nodes first, then its ped
 // nodes. Names ours, not the original's (unconfirmed): the DWARF has no names for them.
@@ -200,7 +213,7 @@ public:
         ANFLAG_TRAFFICLIGHT,
     };
     UInt8 ColourGroups[2];
-    CPathNode *apHashTable[512];  // DoPathSearch's open nodes, by distance to the target modulo 512
+    CPathNode *apHashTable[PF_HASH_TABLE_SIZE];  // DoPathSearch's open nodes, by distance to the target
     CPathNode *pNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
     CCarPathLink *pLinks[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
     CNodeAddress *pAdjacentNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
@@ -276,7 +289,7 @@ public:
     float FindNodeOrientationForCarPlacement(CNodeAddress CarNode);
     float FindNodeOrientationForCarPlacementFacingDestination(CNodeAddress CarNode, float DestX, float DestY,
                                                               bool bTowardsDest);
-    Int16 FindHashValue(Int32 Dist) { return Dist & 511; }
+    Int16 FindHashValue(Int32 Dist) { return Dist & (PF_HASH_TABLE_SIZE - 1); }
     void FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNodeAddress *pCurrentNode,
                                CNodeAddress *pResultNode, UInt8 Direction, UInt8 *pDirectionFound);
     UInt8 GenerateCarCreationCoors(float, float, float, float, float, float, bool, CVector *, CNodeAddress *,

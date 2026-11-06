@@ -79,6 +79,7 @@ RwBool _rwOpenGLNativeTextureGetSize(void *inSize, void *inTexture, RwInt32 unus
     return TRUE;
 }
 
+// withId isn't stored: es2TextureType stays rwID_ES2_UNC, so ClearAfterSwap is cleared on the first call
 void _rwSetES2TextureType(RwPlatformID withId)
 {
     UncompressedRead = FALSE;

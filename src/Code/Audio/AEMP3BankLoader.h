@@ -32,9 +32,9 @@ private:
 public:
     struct LoadedBankData
     {
-        UInt16 Bank;
+        UInt16 Bank;  // 0xffff: the slot holds no bank
         OSArray<SoundData> sounds;
-        UInt16 singleSound;
+        UInt16 singleSound;  // the one sound of Bank the slot holds (sounds[0]), or 0xffff for the whole bank
     };
 private:
     OSArray<CAEMP3BankLoader::LoadedBankData> bankSlots;

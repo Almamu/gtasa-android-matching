@@ -180,6 +180,8 @@ void GameInit()
     CGeneral::SetRandomSeed(RsTimer());
 }
 
+// peds.col hides a version string: every 100th byte from offset 100, each plus 23. It must start with pGta3, and what
+// follows that is the version name; anything else stops the game here
 void ValidateVersion()
 {
     char buffer[128];
@@ -585,6 +587,12 @@ RwCamera *CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer)
     RwCamera *camera;
     RwRect rect;
 
+    // never used: the DWARF has the four values, no code reads them
+    rect.x = 0;
+    rect.y = 0;
+    rect.w = width;
+    rect.h = height;
+
     camera = RwCameraCreate();
     if (camera)
     {
@@ -888,7 +896,7 @@ void cHandlingDataMgr::LoadHandlingData()
     fid = CFileMgr::OpenFile("HANDLING.CFG", "rb");
     CFileMgr::SetDir("");
 
-    int veh;
+    int veh = 0;
     char *pLine;
     tHandlingData *pHand = NULL;
     tBikeHandlingData *pBikeHand = NULL;
@@ -1717,13 +1725,11 @@ void CPopCycle::Initialise()
     u_native fid = CFileMgr::OpenFile("POPCYCLE.DAT", "rb");
     CFileMgr::SetDir("");
 
-    // the counters' names (the original's) are the other way round: Time counts the zone types and Zone the 12 times
-    // of day, the tables' first index
-    for (Time = 0; Time < POPCYCLE_ZONETYPES; Time++)
+    for (Zone = 0; Zone < POPCYCLE_ZONETYPES; Zone++)
     {
         for (TimeOfWeek = 0; TimeOfWeek < POPCYCLE_TIMESOFWEEK; TimeOfWeek++)
         {
-            for (Zone = 0; Zone < 12; Zone++)
+            for (Time = 0; Time < 12; Time++)
             {
                 while ((pLine = CFileLoader::LoadLine(fid)) && (pLine[0] == '/' || pLine[0] == '\0'))
                     ;
@@ -1741,53 +1747,53 @@ void CPopCycle::Initialise()
                        &nPercTypeGroup11, &nPercTypeGroup12, &nPercTypeGroup13, &nPercTypeGroup14, &nPercTypeGroup15,
                        &nPercTypeGroup16, &nPercTypeGroup17);
 
-                m_nMaxNumPeds[Zone][TimeOfWeek][Time] = nMaxNumPeds;
-                m_nMaxNumCars[Zone][TimeOfWeek][Time] = nMaxNumCars;
-                m_nPercDealers[Zone][TimeOfWeek][Time] = nPercDealers;
-                m_nPercGang[Zone][TimeOfWeek][Time] = nPercGang;
-                m_nPercCops[Zone][TimeOfWeek][Time] = nPercCops;
-                m_nPercOther[Zone][TimeOfWeek][Time] = nPercOther;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][0] = nPercTypeGroup0;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][1] = nPercTypeGroup1;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][2] = nPercTypeGroup2;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][3] = nPercTypeGroup3;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][4] = nPercTypeGroup4;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][5] = nPercTypeGroup5;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][6] = nPercTypeGroup6;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][7] = nPercTypeGroup7;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][8] = nPercTypeGroup8;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][9] = nPercTypeGroup9;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][10] = nPercTypeGroup10;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][11] = nPercTypeGroup11;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][12] = nPercTypeGroup12;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][13] = nPercTypeGroup13;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][14] = nPercTypeGroup14;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][15] = nPercTypeGroup15;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][16] = nPercTypeGroup16;
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][17] = nPercTypeGroup17;
+                m_nMaxNumPeds[Time][TimeOfWeek][Zone] = nMaxNumPeds;
+                m_nMaxNumCars[Time][TimeOfWeek][Zone] = nMaxNumCars;
+                m_nPercDealers[Time][TimeOfWeek][Zone] = nPercDealers;
+                m_nPercGang[Time][TimeOfWeek][Zone] = nPercGang;
+                m_nPercCops[Time][TimeOfWeek][Zone] = nPercCops;
+                m_nPercOther[Time][TimeOfWeek][Zone] = nPercOther;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][0] = nPercTypeGroup0;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][1] = nPercTypeGroup1;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][2] = nPercTypeGroup2;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][3] = nPercTypeGroup3;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][4] = nPercTypeGroup4;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][5] = nPercTypeGroup5;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][6] = nPercTypeGroup6;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][7] = nPercTypeGroup7;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][8] = nPercTypeGroup8;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][9] = nPercTypeGroup9;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][10] = nPercTypeGroup10;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][11] = nPercTypeGroup11;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][12] = nPercTypeGroup12;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][13] = nPercTypeGroup13;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][14] = nPercTypeGroup14;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][15] = nPercTypeGroup15;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][16] = nPercTypeGroup16;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][17] = nPercTypeGroup17;
                 Int32 TotalVal = 0;
                 for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
-                    TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
+                    TotalVal += m_nPercTypeGroup[Time][TimeOfWeek][Zone][C];
                 }
                 for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
-                    m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] =
-                        m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] * (100.0f / TotalVal);
+                    m_nPercTypeGroup[Time][TimeOfWeek][Zone][C] =
+                        m_nPercTypeGroup[Time][TimeOfWeek][Zone][C] * (100.0f / TotalVal);
                 }
 
                 Int32 HighestVal = 0, HighestC = 0;
                 TotalVal = 0;
                 for (Int32 C = 0; C < POPCYCLE_TYPEGROUPS; C++)
                 {
-                    TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
-                    if (m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] >= HighestVal)
+                    TotalVal += m_nPercTypeGroup[Time][TimeOfWeek][Zone][C];
+                    if (m_nPercTypeGroup[Time][TimeOfWeek][Zone][C] >= HighestVal)
                     {
-                        HighestVal = m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
+                        HighestVal = m_nPercTypeGroup[Time][TimeOfWeek][Zone][C];
                         HighestC = C;
                     }
                 }
-                m_nPercTypeGroup[Zone][TimeOfWeek][Time][HighestC] += 100 - TotalVal;
+                m_nPercTypeGroup[Time][TimeOfWeek][Zone][HighestC] += 100 - TotalVal;
             }
         }
     }
@@ -2292,12 +2298,14 @@ void CWeaponInfo::Initialise()
     LoadWeaponData();
 }
 
+// WEAPON.DAT's lines start with what they hold: 0xa3 (a Latin-1 pound sign) a melee weapon, '$' a gun at one skill level, '%' a gun animation
+// group's aim offsets and reload sounds
 void CWeaponInfo::LoadWeaponData()
 {
     eWeaponType WeaponType;
-    Int16 WeaponTypeSlot;
+    int16 WeaponTypeSlot;
     char *pLine;
-    bool bAssocWeaponModel;
+    bool bAssocWeaponModel = false;
     char aIdent[8];
     char aWeaponName[32], aFireType[32];
     float fRange1, fRange2;
@@ -2329,7 +2337,6 @@ void CWeaponInfo::LoadWeaponData()
         aFireType[0] = '\0';
         aComboName[0] = '\0';
         aAnimGroupName[0] = '\0';
-        bAssocWeaponModel = false;
 
         if (*pLine == '\xa3')
         {
@@ -2379,23 +2386,25 @@ void CWeaponInfo::LoadWeaponData()
                 switch (nSkillLevel)
                 {
                 case WEAPONSKILL_POOR:
-                    WeaponTypeSlot = WeaponType + 25;
+                    WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE - WEAPONTYPE_PISTOL;
                     break;
                 case WEAPONSKILL_STD:
                     WeaponTypeSlot = WeaponType;
                     break;
                 case WEAPONSKILL_PRO:
-                    WeaponTypeSlot = WeaponType + 36;
+                    WeaponTypeSlot =
+                        WeaponType + WEAPONTYPE_LAST_WEAPONTYPE - WEAPONTYPE_PISTOL + NUM_WEAPON_TYPES_WITH_SKILL;
                     break;
                 case WEAPONSKILL_SPECIAL:
-                    WeaponTypeSlot = WeaponType + 47;
+                    WeaponTypeSlot =
+                        WeaponType + WEAPONTYPE_LAST_WEAPONTYPE - WEAPONTYPE_PISTOL + 2 * NUM_WEAPON_TYPES_WITH_SKILL;
                     break;
                 }
             }
             else
             {
-                nSkillLevel = WEAPONSKILL_STD;
                 WeaponTypeSlot = WeaponType;
+                nSkillLevel = WEAPONSKILL_STD;
             }
 
             aWeaponInfo[WeaponTypeSlot].m_eFireType = FindWeaponFireType(aFireType);
@@ -2439,47 +2448,53 @@ void CWeaponInfo::LoadWeaponData()
                 }
             }
 
-            if (aWeaponInfo[WeaponTypeSlot].m_animGroup >= 11 && aWeaponInfo[WeaponTypeSlot].m_animGroup <= 31)
-                aWeaponInfo[WeaponTypeSlot].m_nAimOffsetIndex = aWeaponInfo[WeaponTypeSlot].m_animGroup - 11;
+            if (aWeaponInfo[WeaponTypeSlot].m_animGroup >= ANIM_ATTACK_PYTHON &&
+                aWeaponInfo[WeaponTypeSlot].m_animGroup <= ANIM_ATTACK_SPRAYCAN)
+                aWeaponInfo[WeaponTypeSlot].m_nAimOffsetIndex =
+                    aWeaponInfo[WeaponTypeSlot].m_animGroup - ANIM_ATTACK_PYTHON;
 
+            // a weapon's model takes the entry of the standard skill. The else and the reset at the loop's end, not at
+            // its start, leave the DWARF's one value for the flag: the constant 0 of its declaration
             if (nSkillLevel == WEAPONSKILL_STD && WeaponType != WEAPONTYPE_DETONATOR)
-                bAssocWeaponModel = true;
-
             {
-                float BASE_FRAME = 0.02f;
-                float fLoopLength =
-                    aWeaponInfo[WeaponTypeSlot].m_animLoopEnd - aWeaponInfo[WeaponTypeSlot].m_animLoopStart;
-                fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
-                fLoopLength -= 0.006f;
-                aWeaponInfo[WeaponTypeSlot].m_animLoopEnd = aWeaponInfo[WeaponTypeSlot].m_animLoopStart + fLoopLength;
-
-                fLoopLength = aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd - aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart;
-                fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
-                fLoopLength -= 0.006f;
-                aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd = aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart + fLoopLength;
+                bAssocWeaponModel = true;
             }
+            else
+            {
+                bAssocWeaponModel = false;
+            }
+
+            // the loops' lengths, snapped to whole frames of BASE_FRAME and then shortened a little
+            float BASE_FRAME = 0.02f;
+            float fLoopLength = aWeaponInfo[WeaponTypeSlot].m_animLoopEnd - aWeaponInfo[WeaponTypeSlot].m_animLoopStart;
+            fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
+            fLoopLength -= 0.006f;
+            aWeaponInfo[WeaponTypeSlot].m_animLoopEnd = aWeaponInfo[WeaponTypeSlot].m_animLoopStart + fLoopLength;
+
+            fLoopLength = aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd - aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart;
+            fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
+            fLoopLength -= 0.006f;
+            aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd = aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart + fLoopLength;
         }
         else if (*pLine == '%')
         {
             sscanf(pLine, "%s %s %f %f %f %f %d %d %d %d", aIdent, aAnimGroupName, &vecFireOffset.x, &vecFireOffset.z,
                    &fRange1, &fRange2, &nRSampleA, &nRSampleB, &nRSampleCrouchedA, &nRSampleCrouchedB);
+            int32 nFindAnimGroup;
+            for (nFindAnimGroup = 0; nFindAnimGroup < CAnimManager::GetNumAnimAssocDefinitions(); nFindAnimGroup++)
             {
-                int32 nFindAnimGroup;
-                for (nFindAnimGroup = 0; nFindAnimGroup < CAnimManager::GetNumAnimAssocDefinitions(); nFindAnimGroup++)
-                {
-                    if (!strcmp(aAnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)nFindAnimGroup)))
-                        break;
-                }
-                nFindAnimGroup -= 11;
-                ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromX = vecFireOffset.x;
-                ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromZ = vecFireOffset.z;
-                ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimX = fRange1;
-                ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimZ = fRange2;
-                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleA = nRSampleA;
-                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleB = nRSampleB;
-                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedA = nRSampleCrouchedA;
-                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedB = nRSampleCrouchedB;
+                if (!strcmp(aAnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)nFindAnimGroup)))
+                    break;
             }
+            nFindAnimGroup -= ANIM_ATTACK_PYTHON;
+            ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromX = vecFireOffset.x;
+            ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromZ = vecFireOffset.z;
+            ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimX = fRange1;
+            ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimZ = fRange2;
+            ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleA = nRSampleA;
+            ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleB = nRSampleB;
+            ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedA = nRSampleCrouchedA;
+            ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedB = nRSampleCrouchedB;
         }
         else
         {
@@ -2489,7 +2504,11 @@ void CWeaponInfo::LoadWeaponData()
         }
 
         if (bAssocWeaponModel && nModelId > 0)
-            ((CWeaponModelInfo *)CModelInfo::GetModelInfo(nModelId))->SetWeaponInfo(WeaponType);
+        {
+            CWeaponModelInfo *pModelInfo = (CWeaponModelInfo *)CModelInfo::GetModelInfo(nModelId);
+            pModelInfo->SetWeaponInfo(WeaponType);
+        }
+        bAssocWeaponModel = false;
     }
 
     CFileMgr::CloseFile(fid);
@@ -2518,7 +2537,7 @@ void CPopulation::LoadPedGroups()
     u_native fd;
     char line[1024];
     char modelname[256];
-    int32 end, start;
+    int32 start, end;
     int32 pedgrp, i, pedsingroup;
     CBaseModelInfo *pModelInfo;
 
@@ -2538,11 +2557,10 @@ void CPopulation::LoadPedGroups()
         }
         line[i] = '\0';
 
-        end = 0;
+        start = 0;
         pedsingroup = 0;
         for (i = 0; i < 21; i++)
         {
-            start = end;
             while (line[start] != '\0' && line[start] <= ' ')
                 start++;
 
@@ -2567,6 +2585,8 @@ void CPopulation::LoadPedGroups()
                 pedsingroup++;
             }
             bIsAGroup = true;
+
+            start = end;
         }
 
         if (bIsAGroup)

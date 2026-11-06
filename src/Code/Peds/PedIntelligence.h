@@ -711,6 +711,8 @@ public:
     // the script commands read m_iHighestPriorityEventType (private in the DWARF)
     friend class CRunningScript;
     friend class CDecisionMakerTypes;
+    // HandleEvents reads m_taskManager (private in the DWARF) with no inlined GetTaskManager
+    friend class CEventHandler;
 
 private:
     CPed *m_pPed;

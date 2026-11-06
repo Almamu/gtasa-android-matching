@@ -48,6 +48,8 @@ void CWidgetMissionTimers::Draw()
     if (m_Color.alpha == 0)
         return;
 
+    // a row for the timer and one for each of the four counters: a label on the left, and on the right the value or,
+    // for a bar counter, an empty string and a bar
     GxtChar GxtLeftRowString[5][256];
     GxtChar GxtRightRowString[5][256];
     CRGBA RowTextColor[5];
@@ -79,6 +81,7 @@ void CWidgetMissionTimers::Draw()
 
         if (pCurrCounterEntry->Counter)
         {
+            // no label without a text key (the row still counts)
             if (pCurrCounterEntry->CounterTextKey[0])
             {
                 RowTextColor[nRows] = HudColour.GetRGBA(pCurrCounterEntry->GetColourID());
@@ -92,6 +95,7 @@ void CWidgetMissionTimers::Draw()
             }
             else if (!strcasecmp(pCurrCounterEntry->CounterTextKey, "GYM1_72"))
             {
+                // the gym's weight counter: its value (in pounds) shown as that weight's text
                 int nLbs = atoi(pCurrCounterEntry->CounterString);
 
                 switch (nLbs)

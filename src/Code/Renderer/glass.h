@@ -85,5 +85,6 @@ inline bool CGlass::IsObjectGlass(CEntity *pEntity)
 
 inline bool CGlass::GlassObjectKeepsOwnModel(CEntity *pEntity)
 {
-    return ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))->GetIsArtistGlass();
+    CAtomicModelInfo *pModel = (CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+    return pModel->GetIsArtistGlass();
 }

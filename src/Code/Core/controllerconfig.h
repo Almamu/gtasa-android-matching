@@ -8,6 +8,10 @@
 class CControllerState;
 class CMouseControllerState;
 
+// the controls settings' version: older settings files are ignored (controllerconfig.h:8; also MobileMenuImpl.cpp's
+// settings file)
+const int SETTINGS_VERSION_NUM = 8;
+
 enum eWhatThePedIsDoing
 {
     NO_STATE_YET,
@@ -281,9 +285,10 @@ enum eContSetOrder
     FOURTH,
 };
 
-// the original's (controllerconfig.h:309 and :317): the order states above, and a control's four ways
-// (eControllerType)
+// the original's (controllerconfig.h:309, :310 and :317): the order states above, the joystick buttons (eJOY_BUTTONS),
+// and a control's four ways (eControllerType)
 const int NUM_OR_ORDER_STATES = 5;
+const int MAX_NO_POSSIBLE_BUTTON_RESPONSES = 17;
 const int MAX_WAYS_OF_CONTROL = 4;
 
 enum eJOY_BUTTONS
@@ -336,13 +341,13 @@ public:
     bool m_bJoyJustInitialised;
     int m_OldJoyState;
     int m_NewJoyState;
-    GxtChar m_arrControllerActionName[182][40];
-    bool m_arrJoyButtonState[2][17];
-    CControllerConfig ConfigurationForAction[182][4];
-    bool m_bStickL_X_Rgh_Lft_MovementBothDown[4];
-    bool m_bStickL_Up_Dwn_MovementBothDown[4];
-    bool m_bStickR_X_Rgh_Lft_MovementBothDown[4];
-    bool m_bStickR_Up_Dwn_MovementBothDown[4];
+    GxtChar m_arrControllerActionName[NUM_OF_CONTROLLER_ACTIONS][40];
+    bool m_arrJoyButtonState[2][MAX_NO_POSSIBLE_BUTTON_RESPONSES];
+    CControllerConfig ConfigurationForAction[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
+    bool m_bStickL_X_Rgh_Lft_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickL_Up_Dwn_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickR_X_Rgh_Lft_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickR_Up_Dwn_MovementBothDown[MAX_WAYS_OF_CONTROL];
     bool MouseFoundInitSet;
     CControllerConfigManager()
     {
