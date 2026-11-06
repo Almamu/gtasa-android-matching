@@ -216,18 +216,20 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
                 if (!CPad::GetPad(0)->DisablePlayerControls)
                 {
                     bool bCanSprint = true;
-                    if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)
+                    if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD)
                             ->IsWeaponFlagSet(WEAPONINFO_HEAVY) ||
                         (pPed->GetPedIntelligence()->GetTaskHold(false) &&
                          pPed->GetPedIntelligence()->GetTaskHold(false)->GetIsAnimPlaying()))
                         bCanSprint = false;
                     else
                     {
+                        // no sprinting where it's barred, on a no-sprint surface, or with a motion group whose sprint
+                        // is just its run
                         CAnimBlendAssocGroup *pAssocGroup = CAnimManager::GetAnimBlendAssoc(pPed->m_motionAnimGroup);
                         if (pPed->GetPlayerData()->m_bPlayerSprintDisabled ||
                             g_surfaceInfos.CantSprintOn(pPed->m_LastMaterialToHaveBeenStandingOn) ||
-                            pAssocGroup->GetAnimation(1)->GetAnimHierarchy() ==
-                                pAssocGroup->GetAnimation(2)->GetAnimHierarchy())
+                            pAssocGroup->GetAnimation(ANIM_STD_RUN)->GetAnimHierarchy() ==
+                                pAssocGroup->GetAnimation(ANIM_STD_RUNFAST)->GetAnimHierarchy())
                             bCanSprint = false;
                     }
                     if (bCanSprint && ((CPlayerPed *)pPed)->ControlButtonSprint(SPRINT_ON_FOOT) >= 1.0f)
@@ -461,6 +463,8 @@ CTask *CTaskComplexGoToPointAndStandStill::CreateSubTask(int iSubTaskType, CPed 
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         if (m_bStopExactly && m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
         {
+            // stopping exactly on the target: fDist becomes the stand-still's blend delta, from the distance still
+            // ahead and the animation's forward speed (8 when not moving forward, at most 16)
             float fDist = DotProduct(m_vTarget - pPed->GetPosition(), pPed->m_pMat->GetForward());
             if (pPed->m_extractedVelocity.y < 0.01f)
                 fDist = 8.0f;
@@ -619,10 +623,10 @@ CTask *CTaskComplexGoToPointAiming::CreateFirstSubTask(CPed *pPed)
         {
             if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING)
                 pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
-                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, 3, 3, false));
+                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, GCOMMAND_FIREBURST, 3, false));
             else
                 pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
-                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, 1, 1, false));
+                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, GCOMMAND_AIM, 1, false));
         }
         else
             pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
@@ -670,7 +674,7 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed)
         {
             if (!pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
                 pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
-                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, 1, 1, false));
+                    new CTaskSimpleUseGun(m_pAimEntity, m_vecAimPos, GCOMMAND_AIM, 1, false));
             else if (pPed->GetPedIntelligence()->GetTaskUseGun())
             {
                 if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING &&
@@ -834,6 +838,8 @@ bool CTaskComplexFollowPointRoute::MakeAbortable(CPed *pPed, const int iPriority
             gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
             break;
         }
+        // a stopped vehicle in the way of the point being walked to: widen the point's radius to the ped's distance
+        // from the vehicle, so the point counts as reached and the route goes on to the next
         if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
             CPedGeometryAnalyser::IsEntityBlockingTarget((CEntity *)pVehicle, gotoTask->GetTarget(),
                                                          gotoTask->GetTargetRadius()))
@@ -1063,6 +1069,8 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     else
     {
+        // a route walked more than once: join it at the nearest segment (or else the nearest point) rather than at
+        // its start
         if (m_iMode != TICKET_SINGLE)
         {
             int iBestProgress = -1;
@@ -1319,6 +1327,8 @@ bool CTaskComplexFollowNodeRoute::MakeAbortable(CPed *pPed, const int iPriority,
             gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
             break;
         }
+        // a stopped vehicle in the way of the point being walked to: widen the point's radius to the ped's distance
+        // from the vehicle, so the point counts as reached and the route goes on to the next
         if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
             CPedGeometryAnalyser::IsEntityBlockingTarget((CEntity *)pVehicle, gotoTask->GetTarget(),
                                                          gotoTask->GetTargetRadius()))
@@ -1664,10 +1674,12 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
     if (!CanGoStraightThere(*pPed, pPed->GetPosition(), m_vTarget,
                             pPed->GetPedIntelligence()->GetFollowNodeThresholdDistance()))
     {
-        ThePaths.ComputeRoute(1, pPed->GetPosition(), m_vTarget, m_startNode, *m_pNodeRoute);
+        ThePaths.ComputeRoute(PFGRAPH_PEDS, pPed->GetPosition(), m_vTarget, m_startNode, *m_pNodeRoute);
         m_startNode = EmptyNodeAddress;
     }
     const float dz = CMaths::Abs(pPed->GetPosition().z - m_vTarget.z);
+    // drop the node route when its first node is further from the target than the ped is (by 3 units on one level,
+    // 50 across a height change): walking straight there is shorter
     if (dz < m_fFollowNodeThresholdHeightChange && m_pNodeRoute->GetSize() > 0 && !m_bKeepNodesHeadingAwayFromTarget)
     {
         const CNodeAddress &Node = m_pNodeRoute->Get(0);
@@ -1706,6 +1718,8 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
                 m_pNodeRoute->SetSize(0);
         }
     }
+    // outside: cut the route at the first node from which the target can be walked to straight; inside an interior
+    // group: route through the interior's door when the first node is in another interior
     if (!g_interiorMan.GetPedsInteriorGroup((CPed *)pPed))
     {
         for (i = 0; i < m_pNodeRoute->GetSize(); i++)
@@ -1714,6 +1728,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
             CVector vPos;
             if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
                 ThePaths.FindNodePointer(Node)->GetCoors(vPos);
+            // original bug: an empty node or one in an unloaded region leaves vPos uninitialised, and it's used anyway
             vPos.z += 1.0f;
             if (CanGoStraightThere(*pPed, vPos, m_vTarget,
                                    pPed->GetPedIntelligence()->GetFollowNodeThresholdDistance()))
@@ -1738,7 +1753,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
                 if (!ThePaths.These2NodesAreAdjacent(Node, pInterior1->m_doorAddr))
                 {
                     m_pNodeRoute->Clear();
-                    ThePaths.ComputeRoute(1, pPed->GetPosition(), m_vTarget, pInterior1->m_doorAddr, *m_pNodeRoute);
+                    ThePaths.ComputeRoute(PFGRAPH_PEDS, pPed->GetPosition(), m_vTarget, pInterior1->m_doorAddr, *m_pNodeRoute);
                 }
             }
             else if (!pInterior1 && pInterior2)
@@ -1746,7 +1761,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
                 if (!ThePaths.These2NodesAreAdjacent(Node, pInterior2->m_doorAddr))
                 {
                     m_pNodeRoute->Clear();
-                    ThePaths.ComputeRoute(1, m_vTarget, pPed->GetPosition(), pInterior2->m_doorAddr, *m_pNodeRoute);
+                    ThePaths.ComputeRoute(PFGRAPH_PEDS, m_vTarget, pPed->GetPosition(), pInterior2->m_doorAddr, *m_pNodeRoute);
                     m_pNodeRoute->Reverse();
                 }
             }
@@ -1920,6 +1935,8 @@ CTask *CTaskComplexWander::CreateNextSubTask(CPed *pPed)
             UpdatePathNodes(pPed, m_iDir, m_LastNode, m_NextNode, m_iDir);
             if (m_NextNode == lastNode)
             {
+                // a dead end (the way on is back where it came from): stop, look at the road, scratch the head and
+                // walk back
                 CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
                 pTaskSeq->AddTask(new CTaskSimpleStandStill(500, false, false, 8.0f));
                 pTaskSeq->AddTask(new CTaskSimpleRunAnim(pPed->m_motionAnimGroup, ANIM_STD_ROADCROSS, 4.0f, false));
@@ -1949,6 +1966,7 @@ CTask *CTaskComplexWander::CreateNextSubTask(CPed *pPed)
         }
         break;
     case CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD:
+        // try the next of the eight directions
         m_iDir++;
         UpdatePathNodes(pPed, m_iDir, m_LastNode, m_NextNode, m_iDir);
         if (ValidNodes())
@@ -2043,6 +2061,8 @@ void CTaskComplexWander::ScanForBlockedNodes(CPed *pPed)
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT && !m_NextNode.IsEmpty() &&
         ScanForBlockedNode(pPed, m_NextNode))
     {
+        // the next node is blocked: stop, and when the node after it is blocked too (or leads back), scratch the head
+        // (CreateNextSubTask)
         m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
         CNodeAddress lastNode = m_LastNode;
         CNodeAddress nextNode = m_NextNode;
@@ -2099,6 +2119,8 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
         if (pNextNode->NumberAdjNodes >= 3 && CTimer::m_FrameCounter != m_lastUpdateDirFrameCount && m_bWanderSensibly)
         {
             m_lastUpdateDirFrameCount = CTimer::m_FrameCounter;
+            // at a junction, sometimes turn: a 10% chance each of turning left or right (directions are eighths, so
+            // +6 and +2 are a quarter turn either way)
             UINT8 iRand = (CTimer::m_FrameCounter * 3 + pPed->RandomSeed) % 100;
             if (iRand > 90)
                 iDir = (iDir + 6) % 8;
@@ -2106,6 +2128,7 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
                 iDir = (iDir + 2) % 8;
         }
     }
+    // take the turn only if the way it leads is less than a right angle off the current direction
     if (iDir != m_iDir)
     {
         uint8 iNewDir;
@@ -2125,7 +2148,7 @@ void CTaskComplexWander::UpdatePathNodes(const CPed *pPed, const uint8 iDir, CNo
 {
     lastNode = nextNode;
     nextNode.SetEmpty();
-    ThePaths.FindNextNodeWandering(1, pPed->GetPosition(), &lastNode, &nextNode, iDir, &iNewDir);
+    ThePaths.FindNextNodeWandering(PFGRAPH_PEDS, pPed->GetPosition(), &lastNode, &nextNode, iDir, &iNewDir);
 }
 
 bool CTaskComplexWander::ValidNodes() const
@@ -2276,6 +2299,7 @@ bool CTaskComplexAvoidOtherPedWhileWandering::NearbyPedsInSphere(const CPed &ped
     return bNearbyPedInSphere;
 }
 
+// a sphere at the accounted peds' centre that holds them all, each with its avoid radius
 void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(CColSphere &sphere, CPed **accountedPeds)
 {
     CVector vCentre(0.0f, 0.0f, 0.0f);
@@ -2311,8 +2335,8 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(const CPed &ped
 {
     CEntity **ppNearbyPeds = ped.GetPedIntelligence()->GetNearbyPeds();
     sphere.Set(ms_fPedAvoidRadius, m_pOtherPed->GetPosition(), 0, 0, 255);
-    CPed *nearbyPeds[16];
-    CPed *accountedPeds[16];
+    CPed *nearbyPeds[CEntityScanner::MAX_NUM_ENTITIES];
+    CPed *accountedPeds[CEntityScanner::MAX_NUM_ENTITIES];
     int i;
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
@@ -2322,6 +2346,8 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(const CPed &ped
         nearbyPeds[i] = pPed;
         accountedPeds[i] = NULL;
     }
+    // start with a sphere round the other ped and grow it over every nearby ped (outside the ped's own group) it
+    // touches, until it takes in no more
     accountedPeds[0] = m_pOtherPed;
     while (NearbyPedsInSphere(ped, sphere, nearbyPeds, accountedPeds))
         ComputeSphere(sphere, accountedPeds);
@@ -2608,7 +2634,7 @@ void CTaskComplexAvoidEntity::ComputeSphere(CColSphere &sphere, CEntity **accoun
 
 void CTaskComplexAvoidEntity::ComputeAvoidSphere(const CPed &ped, CColSphere &sphere)
 {
-    CEntity *accountedEntities[16];
+    CEntity *accountedEntities[CEntityScanner::MAX_NUM_ENTITIES];
     accountedEntities[0] = m_pEntity;
     int i;
     for (i = 1; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
@@ -2737,6 +2763,8 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
     return false;
 }
 
+// a gang (a group with members besides its leader) within 5 units of the node the ped walks to, on the ped's side of
+// it: the ped dislikes them and walks away
 bool CTaskComplexWanderStandard::LookForGangMembers(CPed *pPed)
 {
     if (CPedGroups::GetPedsGroup(pPed))
@@ -2818,6 +2846,7 @@ bool CTaskComplexWanderStandard::LookForSexyCars(CPed *pPed)
         if (pEntity && pPed->m_pMyVehicle != pEntity)
         {
             CVehicle *pVehicle = (CVehicle *)pEntity;
+            // an expensive car in good shape
             if (pVehicle->pHandling->nMonetaryValue > 40000 && pVehicle->m_nHealth > 500.0f)
             {
                 CVector vDiff;
@@ -3089,6 +3118,7 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed)
             if (pNearbyPed && pNearbyPed->GetPlayerData() && pNearbyPed->m_pMyVehicle &&
                 pNearbyPed->GetPlayerData()->m_pLastProstituteShagged != pPed)
             {
+                // the dearer the punter's car, the likelier (a sure thing from 50000 up)
                 int32 iRand = CGeneral::GetRandomNumberInRange(0, 50000);
                 if (pNearbyPed->m_pMyVehicle->pHandling->nMonetaryValue > (uint32)iRand)
                 {
@@ -3140,7 +3170,7 @@ CTask *CTaskComplexGoToAttractor::CreateNextSubTask(CPed *pPed)
     return NULL;
 }
 
-// Matches only once CTaskSimpleSlideToCoord's constructor (defined later in this file) is inlined: unchecked alone.
+// CTaskSimpleSlideToCoord's constructor (defined later in this file) is inlined here
 CTask *CTaskComplexGoToAttractor::CreateFirstSubTask(CPed *pPed)
 {
     // peds run to a shelter (it's raining)
@@ -3243,7 +3273,7 @@ CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
     return pNextSubTask;
 }
 
-// Differs only in the tail call's offset to CreateSubTask (same unit, docs/symptoms/branch-to-a-function-of-the-same-unit.md).
+// a target vehicle: drive it there (getting in first); else drive the car the ped is driving, or walk
 CTask *CTaskComplexGoToPointAnyMeans::CreateFirstSubTask(CPed *pPed)
 {
     if (m_pTargetVehicle)
@@ -3299,7 +3329,7 @@ CTask *CTaskComplexGoToPointAnyMeans::ControlSubTask(CPed *pPed)
     return pReturnTask;
 }
 
-// Inlines CTaskComplexFollowNodeRoute's and CTaskComplexGoToPointAndStandStill's constructors: check once they are drafted.
+// Inlines CTaskComplexFollowNodeRoute's and CTaskComplexGoToPointAndStandStill's constructors (defined in this file)
 CTask *CTaskComplexGoToPointAnyMeans::CreateSubTask(const int iTaskType, CPed *pPed) const
 {
     CTask *pSubTask = NULL;
@@ -3387,6 +3417,7 @@ CTask *CTaskComplexTurnToFaceEntityOrCoord::ControlSubTask(CPed *pPed)
         }
         else
         {
+            // the entity is gone: stop turning
             ((CTaskSimpleAchieveHeading *)m_pSubTask)
                 ->SetHeading(pPed->GetCurrentHeading(), m_fHeadingChangeRateFrac, m_fHeadingTolerance, false);
         }
@@ -3513,7 +3544,7 @@ CTask *CTaskComplexFollowPatrolRoute::CreateSubTask(const int iTaskType)
     case CTaskTypes::TASK_SIMPLE_NAMED_ANIM:
     {
         const CAnimNameDescriptor &d = m_pRoute->GetAnim(m_iProgress);
-        Int32 flags = 0x58;
+        Int32 flags = ABA_FLAG_ISFINISHAUTOREMOVE | ABA_FLAG_ISPARTIAL | ABA_FLAG_CANEXTRACTVELOCITY;
         p = new CTaskSimpleRunNamedAnim(d.GetName(), d.GetGroupName(), flags, 4.0f, -1, false, false, false, false);
         break;
     }
@@ -3522,19 +3553,20 @@ CTask *CTaskComplexFollowPatrolRoute::CreateSubTask(const int iTaskType)
         break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
     {
+        // no slowing down at the last point when the route goes on from it (back, or round again)
         float fSlowDownDistance = m_fSlowDownDistance;
         switch (m_iMode)
         {
-        case 0:
+        case CTaskComplexFollowPointRoute::TICKET_SINGLE:
             break;
-        case 1:
+        case CTaskComplexFollowPointRoute::TICKET_RETURN:
             if (0 == m_iRouteTraversals)
                 fSlowDownDistance = 0.0f;
             break;
-        case 2:
+        case CTaskComplexFollowPointRoute::TICKET_SEASON:
             fSlowDownDistance = 0.0f;
             break;
-        case 3:
+        case CTaskComplexFollowPointRoute::TICKET_LOOP:
             fSlowDownDistance = 0.0f;
             break;
         }
@@ -4105,7 +4137,7 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed)
                 {
                     m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootTime);
                     pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
-                        new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), 3, 3, false));
+                        new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), GCOMMAND_FIREBURST, 3, false));
                 }
             }
         }
