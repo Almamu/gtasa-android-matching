@@ -231,7 +231,10 @@ public:
     bool GetReturnJustDown() { return LIB_KeyboardPressed(KK_ENTER); }
     bool GetReturnJustUp() { return LIB_KeyboardState(KK_ENTER) == OSPS_ButtonReleased; }
     bool GetBackspaceJustDown() { return LIB_KeyboardPressed(KK_BACKSPACE); }
-    bool GetFunctionKeyJustDown(int FunctionKeyNumOneLess);
+    bool GetFunctionKeyJustDown(int FunctionKeyNumOneLess)
+    {
+        return LIB_KeyboardPressed((OSKeyboardKey)(KK_F1 + FunctionKeyNumOneLess));
+    }
     bool GetUpArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWUP); }
     bool GetDownArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWDOWN); }
     bool GetLeftArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWLEFT); }
