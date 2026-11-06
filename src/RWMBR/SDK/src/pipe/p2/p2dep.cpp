@@ -601,6 +601,8 @@ static void _WriteHeadNodeRqdsAndOpts2PipelineRequirements(RxPipeline *pipeline)
 
 static void _MyEnumPipelineClustersCallBack(RxClusterDefinition *clusterdef, RwUInt32 pipelineclusterindex, void *data)
 {
+    // StalacMiteAlloc hands out consecutive memory, so the clusters form an array and only the first one's address
+    // is kept
     RxPipelineCluster **array = (RxPipelineCluster **)data;
     RxPipelineCluster *pipelineCluster = (RxPipelineCluster *)StalacMiteAlloc(sizeof(RxPipelineCluster));
 
@@ -630,6 +632,7 @@ static RwUInt32 _ForAllNodesWriteClusterAllocations(RxPipeline *pipeline, RwScop
 
     miteBase = (RwUInt8 *)StalacMiteAlloc(0);
 
+    // clears the free space between the two allocation stacks, everything the allocations below take
     i = titeBase - miteBase;
 
     memset(miteBase, 0, i);
@@ -725,6 +728,9 @@ static RwUInt32 _ForAllNodesWriteClusterAllocations(RxPipeline *pipeline, RwScop
     return 0;
 }
 
+// Works out which clusters each node needs and assigns them packet slots: requirements propagate back from the last
+// node, the continuity bitfields record which outputs carry each cluster on, the scope traces join the entries that
+// share a cluster across nodes, and each trace gets a slot no node in it uses yet. Returns 0 or an E_RX_DEP_* code.
 RwUInt32 _rxChaseDependencies(RxPipeline *pipeline)
 {
     RwScopeTrace *sthead = NULL;
