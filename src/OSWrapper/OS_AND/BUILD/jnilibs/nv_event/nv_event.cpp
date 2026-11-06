@@ -1,5 +1,5 @@
 // OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
-// Uses from files earlier in the unity build: g_touchSense (TouchSenseImm.cpp), AND_KeyboardSoftClosed
+// Uses from files earlier in the unity build: TouchSense::deleteInstance (TouchSenseImm.cpp), AND_KeyboardSoftClosed
 // (ANDKeyboard.cpp), IsAndroidPaused (ANDMain.cpp), OS_ApplicationEvent.
 #include <android/log.h>
 #include <jni.h>
