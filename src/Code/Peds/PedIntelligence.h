@@ -587,7 +587,7 @@ private:
     CDecisionMakerTypes()
         : m_iNoOfDecisionMakers(0)
     {
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < MAX_NUM_DECISION_MAKER_TYPES; i++)
         {
             ScriptReferenceIndex[i] = 1;
             m_bIsActive[i] = false;

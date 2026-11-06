@@ -80,47 +80,48 @@ void CRunningScript::PlayAnimScriptCommand(Int32 CurrCommand)
 
     switch (CurrCommand)
     {
-    case 1541:
-    case 2586:
+    case COMMAND_TASK_PLAY_ANIM:
+    case COMMAND_TASK_PLAY_ANIM_SECONDARY:
         CollectParameters(6);
         bRepositionWhenFinished = FALSE;
         bInterruptable = TRUE;
         break;
-    case 2066:
+    case COMMAND_TASK_PLAY_ANIM_NON_INTERRUPTABLE:
         CollectParameters(6);
         bInterruptable = FALSE;
         bRepositionWhenFinished = FALSE;
         break;
-    case 2186:
+    case COMMAND_TASK_PLAY_ANIM_WITH_FLAGS:
         CollectParameters(8);
         bInterruptable = (ScriptParams[6] != 0);
         bRepositionWhenFinished = (ScriptParams[7] != 0);
         break;
     }
 
+    // ScriptParams: blend delta, loop, lock x, lock y, hold the last frame, time
     const float fBlendDelta = *(float *)&ScriptParams[0];
     const int iTime = ScriptParams[5];
 
-    Int32 flags = 0x10;
+    Int32 flags = ABA_FLAG_ISPARTIAL;
     if (ScriptParams[1] || (iTime > 0 && ScriptParams[4] == 0))
     {
-        flags |= 0x2;
+        flags |= ABA_FLAG_ISLOOPED;
     }
     if (ScriptParams[2])
     {
-        flags |= 0x40;
+        flags |= ABA_FLAG_CANEXTRACTVELOCITY;
     }
     if (ScriptParams[3])
     {
-        flags |= 0x80;
+        flags |= ABA_FLAG_CANEXTRACTXVELOCITY;
     }
     if (ScriptParams[4] == 0)
     {
-        flags |= 0x8;
+        flags |= ABA_FLAG_ISFINISHAUTOREMOVE;
     }
-    if (CurrCommand == 2586)
+    if (CurrCommand == COMMAND_TASK_PLAY_ANIM_SECONDARY)
     {
-        flags |= 0x400;
+        flags |= ABA_FLAG_USER3;
     }
 
     bool bRunInSequence = false;
@@ -140,9 +141,11 @@ void CRunningScript::PlayAnimScriptCommand(Int32 CurrCommand)
                                             bRunInSequence, bRepositionWhenFinished, false);
     }
 
-    if (CurrCommand == 2586)
+    if (CurrCommand == COMMAND_TASK_PLAY_ANIM_SECONDARY)
     {
-        CTask *pTaskSecond = new CTaskSimpleAffectSecondaryBehaviour(true, 4, pTask);
+        // run the anim as the ped's secondary partial anim task
+        CTask *pTaskSecond =
+            new CTaskSimpleAffectSecondaryBehaviour(true, CTaskManager::TASK_SECONDARY_PARTIAL_ANIM, pTask);
         pTask = pTaskSecond;
     }
 
@@ -381,7 +384,9 @@ void CStreamedScripts::ReadStreamedScriptData()
     pCurrentProgramCounter++;
     SizeOfLargestStreamedScript = CTheScripts::ReadInt32FromScript(pCurrentProgramCounter);
 
-    int32 num = CTheScripts::ReadInt32FromScript(pCurrentProgramCounter);
+    // the number of streamed scripts, an Int16 and two bytes of padding (the loop counts NumberOfStreamedScripts)
+    int32 num = CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
+    Pad16 = CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
 
     for (loop = 0; loop < NumberOfStreamedScripts; loop++)
     {
@@ -615,6 +620,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         pVehicle->ApplyForce(TempVec, TempCoors, true);
         return 0;
     case COMMAND_IS_INT_LVAR_EQUAL_TO_INT_VAR:
+        // the locals' names are the DWARF's, the other way round: pGlobalVar holds the LVAR operand
         pGlobalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
         pLocalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
         UpdateCompareFlag(*pLocalVar == *pGlobalVar);
@@ -1156,22 +1162,22 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CollectParameters(6);
         const float fBlendDelta = *(float *)&ScriptParams[0];
         const int iTime = ScriptParams[5];
-        Int32 flags = 0x10;
+        Int32 flags = ABA_FLAG_ISPARTIAL;
         if (ScriptParams[1] || iTime > 0)
         {
-            flags |= 0x2;
+            flags |= ABA_FLAG_ISLOOPED;
         }
         if (ScriptParams[2])
         {
-            flags |= 0x40;
+            flags |= ABA_FLAG_CANEXTRACTVELOCITY;
         }
         if (ScriptParams[3])
         {
-            flags |= 0x80;
+            flags |= ABA_FLAG_CANEXTRACTXVELOCITY;
         }
         if (ScriptParams[4] == 0)
         {
-            flags |= 0x8;
+            flags |= ABA_FLAG_ISFINISHAUTOREMOVE;
         }
         bool bRunInSequence = false;
         if (CTaskSequences::ms_iActiveSequence > -1)
@@ -1181,7 +1187,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CVector v(x, y, z);
         CTaskComplexSequence *pTask = new CTaskComplexSequence;
         pTask->AddTask(new CTaskComplexGoToPointAndStandStill(
-            4, v, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
+            PEDMOVE_WALK, v, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
             CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false));
         if (iTime > 0)
         {
@@ -1473,10 +1479,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         switch (pVehicle->GetVehicleType())
         {
-        case 3:
+        case VEHICLE_TYPE_HELI:
+            // a heli keeps its rotor speed in m_aWheelAngularVelocity[1]
             ((CAutomobile *)pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
             break;
-        case 4:
+        case VEHICLE_TYPE_PLANE:
             ((CPlane *)pVehicle)->m_fEngineSpeed = 0.18f;
             break;
         }
@@ -1504,10 +1511,10 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         ReadTextLabelFromScript(AnimGroupName, 16);
         CollectParameters(2);
         const float fBlendDelta = *(float *)&ScriptParams[0];
-        Int32 flags = 0x10;
+        Int32 flags = ABA_FLAG_ISPARTIAL;
         if (ScriptParams[1])
         {
-            flags |= 0xc0;
+            flags |= ABA_FLAG_CANEXTRACTVELOCITY | ABA_FLAG_CANEXTRACTXVELOCITY;
         }
         pTask = new CTaskSimpleDie(AnimName, AnimGroupName, flags, fBlendDelta, 1.0f);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
@@ -1551,7 +1558,6 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
     return -1;
 }
 
-// not decompiled yet
 Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
 {
     Int16 ZoneIndex;
@@ -1635,7 +1641,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         temp_float = 0.0f;
         if (pAnim)
         {
-            temp_float = pAnim->GetCurrentTime() / pAnim->GetTotalTime();
+            temp_float = pAnim->GetCurrentTime();
+            temp_float = temp_float / pAnim->GetTotalTime();
         }
         ScriptParams[0] = *(Int32 *)&temp_float;
         StoreParameters(1);
@@ -1712,19 +1719,19 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         return 0;
     case COMMAND_IS_VAR_TEXT_LABEL_EMPTY:
         pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
-        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        UpdateCompareFlag(*(Char *)pGlobalVar == '\0');
         return 0;
     case COMMAND_IS_LVAR_TEXT_LABEL_EMPTY:
         pGlobalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
-        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        UpdateCompareFlag(*(Char *)pGlobalVar == '\0');
         return 0;
     case COMMAND_IS_VAR_TEXT_LABEL16_EMPTY:
         pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
-        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        UpdateCompareFlag(*(Char *)pGlobalVar == '\0');
         return 0;
     case COMMAND_IS_LVAR_TEXT_LABEL16_EMPTY:
         pGlobalVar = GetPointerToScriptVariable(SCOPE_LOCAL);
-        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        UpdateCompareFlag(*(Char *)pGlobalVar == '\0');
         return 0;
     case COMMAND_SWITCH:
         return 0;
@@ -1788,9 +1795,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         if (pPed->m_nHealth <= 0.0f)
         {
             pPed->m_nHealth = 0.0f;
-            CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, (AssocGroupId)0, (AnimationId)15, 4.0f, 0.0f, false,
-                                               false, 0, false);
-            CEventScriptCommand event(3, pTask, false);
+            CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, (AssocGroupId)0, ANIM_STD_KO_FRONT, 4.0f, 0.0f,
+                                               false, false, 0, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
         }
         return 0;
@@ -1920,18 +1927,18 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         pEntryExit = CEntryExitManager::GetEntryExit(EntryExitID);
         if (ScriptParams[3])
         {
-            pEntryExit->flags |= 0x100;
+            pEntryExit->flags |= EEFLAG_WARP_GANG;
             if (pEntryExit->pLink)
             {
-                pEntryExit->pLink->flags |= 0x100;
+                pEntryExit->pLink->flags |= EEFLAG_WARP_GANG;
             }
         }
         else
         {
-            pEntryExit->flags &= ~0x100;
+            pEntryExit->flags &= ~EEFLAG_WARP_GANG;
             if (pEntryExit->pLink)
             {
-                pEntryExit->pLink->flags &= ~0x100;
+                pEntryExit->pLink->flags &= ~EEFLAG_WARP_GANG;
             }
         }
         return 0;
@@ -2008,6 +2015,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         return 0;
     case COMMAND_SWITCH_START:
     case COMMAND_SWITCH_CONTINUED:
+        // a script switch: SWITCH_START gives the value, the number of cases, whether there's a default and its
+        // address, then up to 7 (value, address) pairs; each SWITCH_CONTINUED up to 9 more. Once all are read, jump
+        // to the matching case's address
         if (CurrCommand == COMMAND_SWITCH_START)
         {
             CollectParameters(4);
@@ -2087,8 +2097,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         YComponent = (float)ScriptParams[4];
         ZComponent = (float)ScriptParams[5];
         TempVec = CVector(NewX, NewY, NewZ);
-        CBirds::CreateNumberOfBirds(TempVec, CVector(XComponent, YComponent, ZComponent), ScriptParams[6],
-                                    ScriptParams[7], false);
+        vecTarget = CVector(XComponent, YComponent, ZComponent);
+        CBirds::CreateNumberOfBirds(TempVec, vecTarget, ScriptParams[6], ScriptParams[7], false);
         return 0;
     case COMMAND_GET_VEHICLE_DIRT_LEVEL:
         return 0;
@@ -2248,7 +2258,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         }
         if (pVehicle->pHandling->fDragCoeff > 0.01f)
         {
-            pVehicle->m_fAirResistance = 0.5f * pVehicle->pHandling->fDragCoeff / 1000.0f;
+            pVehicle->m_fAirResistance = 0.5f * pVehicle->pHandling->fDragCoeff / GAME_AIR_RESISTANCE_MASS;
         }
         else
         {
