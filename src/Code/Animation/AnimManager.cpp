@@ -76,9 +76,10 @@ void CAnimManager::UncompressAnimation(CAnimBlendHierarchy *pAnim)
 
 void CAnimManager::RemoveFromUncompressedCache(CAnimBlendHierarchy *pAnim)
 {
-    if (pAnim->GetLinkPtr())
+    CLink<CAnimBlendHierarchy *> *pLink = pAnim->GetLinkPtr();
+    if (pLink)
     {
-        ms_animCache.Remove(pAnim->GetLinkPtr());
+        ms_animCache.Remove(pLink);
         pAnim->SetLinkPtr(NULL);
     }
 }
@@ -104,13 +105,12 @@ int32 CAnimManager::GetAnimationBlockIndex(const char *pName)
 
 AssocGroupId CAnimManager::GetFirstAssocGroup(const char *pName)
 {
-    int32 i;
-    for (i = 0; i < 118; i++)
+    for (int32 i = 0; i < ANIM_NUM_ASSOCGROUPS; i++)
     {
         if (strcasecmp(ms_aAnimAssocDefinitions[i].pBlockName, pName) == 0)
             return (AssocGroupId)i;
     }
-    return (AssocGroupId)118;
+    return ANIM_NUM_ASSOCGROUPS;  // none of the groups is in that block
 }
 
 CAnimBlendHierarchy *CAnimManager::GetAnimation(const char *pName, const CAnimBlock *pAnimBlock)
