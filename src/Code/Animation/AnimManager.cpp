@@ -705,42 +705,37 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                         pAnim->SetCompressed(true);
                 }
 
+                // The key frames are read through &GetKeyFrame(0) / &GetCompressedKeyFrame(0) (the columns: the
+                // size's iNumKeys at 1187:55 and 1205:65, ten characters apart, 'Compressed'). Both arms of the
+                // inline load m_pKeyFrames; SimplifyCFG hoists the two loads with a merged (empty) location, which
+                // gives the original's line-0 rows there, and the inline leaves no DWARF. Its folded-away 'flag' and
+                // 'i' dbg.values land between the 'cmp r0, #0' and the 'bne' of the first-node copy of case 4, so
+                // ARMConstantIslands doesn't make it a 'cbnz' (#1085)
                 switch (iType)
                 {
                 case TYPE_ROT:
                     pAnimSeq->SetNumFrames(iNumKeys, false, false, pPreAlloc);
-                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans));
+                    RwStreamRead(pStream, &pAnimSeq->GetKeyFrame(0), iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans);
                     break;
                 case TYPE_ROT_TRANS:
                     pAnimSeq->SetNumFrames(iNumKeys, true, false, pPreAlloc);
-                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrame));
+                    RwStreamRead(pStream, &pAnimSeq->GetKeyFrame(0), iNumKeys * sizeof(CAnimBlendKeyFrame));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrame);
                     break;
                 case TYPE_ROT_COMPRESSED:
                     pAnimSeq->SetNumFrames(iNumKeys, false, true, pPreAlloc);
-                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames,
+                    RwStreamRead(pStream, &pAnimSeq->GetCompressedKeyFrame(0),
                                  iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans);
                     break;
                 case TYPE_ROT_TRANS_COMPRESSED:
                     pAnimSeq->SetNumFrames(iNumKeys, true, true, pPreAlloc);
-                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CCompressedAnimBlendKeyFrame));
-                    // FAKEMATCH: no code and no DWARF trace (bFirstNode is already false here, and its location is
-                    // const 0 either way); its constant dbg.value is the last thing in the first-node (peeled) copy
-                    // of this case, which gives the original's 'cmp r0, #0; bne' instead of 'cbnz'. The original's
-                    // source of a constant dbg.value there is unknown (cleanup issue #1085)
-                    // Traced: EmitSchedule puts that DBG_VALUE between the compare and the branch, where
-                    // LiveDebugVariables re-emits it in this peeled copy (the loop copy's goes before the reload), and
-                    // ARMConstantIslands only folds a tCMPi8 #0 right before the tBcc. One at the end of all four
-                    // cases' blocks gives the same bytes (checked in IR, why cases 2 and 3 still fold: not traced):
-                    // the statement may be common to the cases, on the line with no code before each 'if'.
-                    // Unexplained rows, in all eight case copies: the m_pKeyFrames load and the iNumKeys load in the
-                    // 'if' have no location in the original, and that iNumKeys load has no dbg.value (ours has both).
-                    bFirstNode = false;
+                    RwStreamRead(pStream, &pAnimSeq->GetCompressedKeyFrame(0),
+                                 iNumKeys * sizeof(CCompressedAnimBlendKeyFrame));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrame);
                     break;
