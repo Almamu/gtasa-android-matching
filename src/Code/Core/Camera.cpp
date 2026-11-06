@@ -438,7 +438,7 @@ void CCam::Process()
                     vecNewPosEstimate.z = vecTargetPedPos.z;
 
                     vecNewTrendEstimate = fTimeScaledTrendSmooth * (vecNewPosEstimate - vecPedPosEst) /
-                                              CMaths::Max(CTimer::GetTimeStep(), 1.0f) +
+                                              CMaths::Max(1.0f, CTimer::GetTimeStep()) +
                                           (1.0f - fTimeScaledTrendSmooth) * vecPedPosTrend;
                     vecNewTrendEstimate.z = 0.0f;
                 }
@@ -573,7 +573,7 @@ void CCam::Process()
         break;
     case MODE_FOLLOWPED:
     {
-        static const bool USE_FOLLOWPED_SA_WITH_MOUSE = true;
+        static bool USE_FOLLOWPED_SA_WITH_MOUSE = true;
         if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && !USE_FOLLOWPED_SA_WITH_MOUSE)
             Process_FollowPedWithMouse(ThisCamsTarget, TargetOrientation, SpeedVar, SpeedVarDesired);
         else
@@ -985,7 +985,7 @@ bool CCam::LookBehind()
 
         if (((CVehicle *)CamTargetEntity)->GetVehicleAppearance() == APR_BIKE)
         {
-            static const float gDistanceInFront = 2.3f;
+            static float gDistanceInFront = 2.3f;
 
             Source += gDistanceInFront * Front;
 
@@ -1008,7 +1008,7 @@ bool CCam::LookBehind()
 
     if (bIsPed)
     {
-        static const float extraPedLookBackDist = 2.0f;
+        static float extraPedLookBackDist = 2.0f;
 
         Source = CVector(-CMaths::Cos(Beta), -CMaths::Sin(Beta), 0.0f);
         Source.z -= DotProduct(((CPed *)CamTargetEntity)->m_vecGroundNormal, Source);
@@ -1020,18 +1020,22 @@ bool CCam::LookBehind()
 
         CVector TempSource;
 
-        static const float gLookBackNearZModSource[3] = {0.6f, 0.0f, 0.0f};
-        static const float gLookBackNearZModTarget[3] = {0.6f, 0.6f, 0.6f};
+        static float gLookBackNearZModSource[3] = {0.6f, 0.0f, 0.0f};
+        static float gLookBackNearZModTarget[3] = {0.6f, 0.6f, 0.6f};
 
-        // gLookBackZModColModSource/Target[3] (1473-1474) and zColModSrc/Dst (1484-1485): unused, values folded away
+        // unused: the DWARF lists them without a location, so their values aren't in the binary
+        static float gLookBackZModColModSource[3];
+        static float gLookBackZModColModTarget[3];
 
-        static const float gScaleWhenLookingBackSwimming[3] = {-1.0f, -1.0f, -1.0f};
-        static const float gExtraHeightWhenLookingBackSwimming[3] = {0.0f, 1.0f, 1.0f};
+        static float gScaleWhenLookingBackSwimming[3] = {-1.0f, -1.0f, -1.0f};
+        static float gExtraHeightWhenLookingBackSwimming[3] = {0.0f, 1.0f, 1.0f};
 
         float scaleOfCollision;
         int idx = TheCamera.m_nPedZoom - 1;
         float zDeltaSrc = gLookBackNearZModSource[idx];
         float zDeltaDst = gLookBackNearZModTarget[idx];
+        float zColModSrc = gLookBackZModColModSource[idx];  // unused
+        float zColModDst = gLookBackZModColModTarget[idx];  // unused
 
         if (((CPed *)CamTargetEntity)->GetPedIntelligence()->GetTaskSwim())
         {
@@ -1372,7 +1376,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     else
         pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
 
-    int32 nAimType;
+    int nAimType;
     if (pPed->m_nPedFlags.bInVehicle)
     {
         if (pPed->m_pMyVehicle && (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
@@ -1438,7 +1442,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
                 CVector vecTestPos = pPed->GetPosition() + CVector(0.0f, 0.0f, 0.75f);
                 CVector vecOffset = CrossProduct(pPed->GetWeaponLockOnTarget()->GetPosition() - pPed->GetPosition(),
                                                  CVector(0.0f, 0.0f, 1.0f));
-                vecOffset *= 2.0f / CMaths::Max(vecOffset.Magnitude(), 0.7f);
+                vecOffset *= 2.0f / CMaths::Max(0.7f, vecOffset.Magnitude());
                 if (CWorld::GetIsLineOfSightClear(vecTestPos, vecTestPos + vecOffset, true, true, false, true, false,
                                                   true, true))
                     sAimWeaponMeleeLOSCounter = 100.0f;
@@ -1560,7 +1564,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     vecCamTargetPosZ.z = (pPed->GetPosition() + CVector(0.0f, 0.0f, 0.5f)).z + AIMWEAPON_SETTINGS[nAimType][4];
     if (FOV < 70.0f)
-        vecCamTargetPosZ.z += CMaths::Min((70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE1_ZOOM), 1.0f) * 0.1f;
+        vecCamTargetPosZ.z += CMaths::Min(1.0f, (70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE1_ZOOM)) * 0.1f;
 
     vecTargetCoords.z = vecCamTargetPosZ.z;
 
@@ -1570,17 +1574,17 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     if (!(pWeaponInfo->m_nFlags & WEAPONINFO_AIMWITHARM) && pPed->GetPlayerData()->m_pClothes->HasVisibleNewHairCut(1))
         fSide = 0.3f;
     else if (FOV < 70.0f)
-        fSide = CMaths::Min((70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE2_ZOOM), 1.0f) * 0.1f + 0.2f;
+        fSide = CMaths::Min(1.0f, (70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE2_ZOOM)) * 0.1f + 0.2f;
     else
         fSide = 0.2f;
 
-    static const bool TEST_POSITION_AIM_CAM_USING_CAM = true;
+    static bool TEST_POSITION_AIM_CAM_USING_CAM = true;
     if (TEST_POSITION_AIM_CAM_USING_CAM)
     {
         CVector vecTempRight = CrossProduct(Front, Up);
         float fSideMult2;
         fSideMult2 =
-            CMaths::ACos(CMaths::Max(CMaths::Min(DotProduct(vecTempRight, pPed->GetMatrix().GetRight()), 1.0f), 0.0f)) /
+            CMaths::ACos(CMaths::Max(0.0f, CMaths::Min(1.0f, DotProduct(vecTempRight, pPed->GetMatrix().GetRight())))) /
                 -HALFPI +
             1.0f;
         vecTargetCoords += (fSide * fSideMult2) * vecTempRight;
@@ -1609,7 +1613,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
         if (pWeaponInfo->GetWeaponFireType() == FIRETYPE_MELEE)
         {
-            static TweakFloat TWEAK_MELEE_TARGETZ = 0.75f;
+            static float TWEAK_MELEE_TARGETZ = 0.75f;
             vecTempTarget.z += MOVED_Z * TWEAK_MELEE_TARGETZ;
         }
 
@@ -1647,7 +1651,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         else if (fTargetAlpha > PI)
             fTargetAlpha -= TWOPI;
 
-        static TweakFloat AIMWEAPON_TARGET_SENS = 0.033f;
+        static float AIMWEAPON_TARGET_SENS = 0.033f;
         float fTargetRate = CTimer::GetTimeStep() * AIMWEAPON_TARGET_SENS;
 
         float fTargetDiff = fTargetAlpha - Alpha;
@@ -1734,8 +1738,8 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             StickAlphaOffset = 0.0f;
         }
 
-        static TweakFloat AIM_WEAPON_STICK_RATE_UP = 0.5f;
-        static TweakFloat AIM_WEAPON_STICK_RATE_DOWN = 0.8f;
+        static float AIM_WEAPON_STICK_RATE_UP = 0.5f;
+        static float AIM_WEAPON_STICK_RATE_DOWN = 0.8f;
         float fRate;
         if (CMaths::Abs(fStickX) < 2.0f && CMaths::Abs(fStickY) < 2.0f)
             fRate = CMaths::Pow(AIM_WEAPON_STICK_RATE_UP, CTimer::GetTimeStep());
@@ -2473,7 +2477,13 @@ void CIdleCam::GetLookAtPositionOnTarget(CEntity *pTest, CVector *pVec)
     if (pTest->GetIsTypePed())
     {
         CPed *pPed = (CPed *)pTest;
-        pVec->z += (pPed->GetPedType() == PEDTYPE_PROSTITUTE || pPed->GetPedType() == PEDTYPE_CIVFEMALE) ? 0.1f : 0.5f;
+        if (pPed->GetPedType() == PEDTYPE_PROSTITUTE || pPed->GetPedType() == PEDTYPE_CIVFEMALE)
+        {
+            static float femalePartsOffset = 0.1f;
+            pVec->z += femalePartsOffset;
+        }
+        else
+            pVec->z += 0.5f;
     }
 }
 
@@ -2706,9 +2716,9 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         {
             static float AMOUNT_OF_SPEED_TO_ADD = 0.01f;
             float fMagnitude = pPed->m_pGroundPhysical->GetMoveSpeed().Magnitude();
-            fMagnitude = CMaths::Max(fMagnitude - AMOUNT_OF_SPEED_TO_ADD, 0.0f) /
-                         CMaths::Max(fMagnitude, AMOUNT_OF_SPEED_TO_ADD);
-            m_aTargetHistoryPos[0] += CTimer::GetTimeStep() * (pPed->m_pGroundPhysical->GetMoveSpeed() * fMagnitude);
+            fMagnitude = CMaths::Max(0.0f, fMagnitude - AMOUNT_OF_SPEED_TO_ADD) /
+                         CMaths::Max(AMOUNT_OF_SPEED_TO_ADD, fMagnitude);
+            m_aTargetHistoryPos[0] += fMagnitude * pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
             m_aTargetHistoryPos[1] += fMagnitude * pPed->m_pGroundPhysical->GetMoveSpeed() * CTimer::GetTimeStep();
         }
     }
@@ -2766,9 +2776,9 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         {
             if (pPed->m_pGroundPhysical)
                 fDiffMult = CMaths::Min(
-                    fDiffMult * (pPed->GetMoveSpeed() - pPed->m_pGroundPhysical->GetMoveSpeed()).Magnitude(), 1.0f);
+                    1.0f, fDiffMult * (pPed->GetMoveSpeed() - pPed->m_pGroundPhysical->GetMoveSpeed()).Magnitude());
             else
-                fDiffMult = CMaths::Min(fDiffMult * pPed->GetMoveSpeed().Magnitude(), 1.0f);
+                fDiffMult = CMaths::Min(1.0f, fDiffMult * pPed->GetMoveSpeed().Magnitude());
         }
 
         fTargetDiff = CMaths::Max(CMaths::Min((fHeadingBeta - fTargetBeta) * fDiffMult, fDiffCap), -fDiffCap);
@@ -2781,7 +2791,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
     else if (fTargetBeta < Beta - PI)
         fTargetBeta += TWOPI;
 
-    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(CTimer::GetTimeStep(), 1.0f);
+    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(1.0f, CTimer::GetTimeStep());
 
     float fTargetAlpha = CMaths::ASin(MAX(-1.0f, MIN(1.0f, Front.z)));
     static float HEADING_TOWARD_PLAYER_FOR_ALPHA = HALFPI;
@@ -2790,7 +2800,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         pPed->GetMoveSpeed().MagnitudeSqr() > 0.002f)
     {
         float fAlphaLimit = CMaths::Abs(fHeadingBeta - fTargetBeta) - HEADING_TOWARD_PLAYER_FOR_ALPHA;
-        fAlphaLimit = CMaths::Min(fAlphaLimit * 1.2f / HEADING_TOWARD_PLAYER_FOR_ALPHA, 1.0f);
+        fAlphaLimit = CMaths::Min(1.0f, fAlphaLimit * 1.2f / HEADING_TOWARD_PLAYER_FOR_ALPHA);
         fAlphaLimit = HALFPI - fAlphaLimit * HEADING_TOWARD_PLAYER_ALPHA_MAX;
         static float HEADING_TOWARD_PLAYER_ALPHA_RATE = 0.9f;
         float fRate = CMaths::Pow(HEADING_TOWARD_PLAYER_ALPHA_RATE, CTimer::GetTimeStep());
@@ -2867,7 +2877,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         if (DotProduct(playerForward, cameraForward) > 0.3f)
         {
-            CVector lookAtPos = 5.0f * cameraForward + pPlayerPed->GetPosition();
+            CVector lookAtPos = pPlayerPed->GetPosition() + 5.0f * cameraForward;
             g_ikChainMan.LookAt("FollowPedSA", pPlayerPed, NULL, 1500, -1, (RwV3d *)&lookAtPos, false, 0.25f, 500, 3,
                                 false);
         }
@@ -3266,13 +3276,13 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     float CarLength = 2.0f * CMaths::Abs(pVehicle->GetColModel().GetBoundBoxMin().y);
 
     static float sBlendExtraPos = 0.0f;
-    static TweakFloat BLEND_EXTRA_POS_RATE = 0.02f;
+    static float BLEND_EXTRA_POS_RATE = 0.02f;
     if (pVehicle->m_pVehicleBeingTowed)
     {
         if (sBlendExtraPos < 1.0f)
             sBlendExtraPos = CMaths::Min(1.0f, sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep());
 
-        static TweakFloat TRAILER_CAMDIST_MULT = 0.5f;
+        static float TRAILER_CAMDIST_MULT = 0.5f;
         CarLength += sBlendExtraPos * TRAILER_CAMDIST_MULT *
                      (pVehicle->m_pVehicleBeingTowed->GetColModel().GetBoundBoxMax() -
                       pVehicle->m_pVehicleBeingTowed->GetColModel().GetBoundBoxMin())
@@ -3294,7 +3304,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         else if (sBlendExtraPos > 0.0f)
             sBlendExtraPos = CMaths::Max(0.0f, sBlendExtraPos - BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep());
 
-        static TweakFloat BIKE_WITH_PASSENGER_HEIGHT_ADD = 0.4f;
+        static float BIKE_WITH_PASSENGER_HEIGHT_ADD = 0.4f;
         CarHeight += sBlendExtraPos * BIKE_WITH_PASSENGER_HEIGHT_ADD;
     }
     else
@@ -3317,7 +3327,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         {
             vecTargetCoords.z += fTargetZMod;
             fCamDistance += fTargetZMod;
-            static TweakFloat TEST_CAM_ALPHA_RAISE_MULT = 0.3f;
+            static float TEST_CAM_ALPHA_RAISE_MULT = 0.3f;
             fCamAlpha += fTargetZMod * TEST_CAM_ALPHA_RAISE_MULT / fCamDistance;
         }
     }
@@ -3455,9 +3465,9 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
             float fBetaDiff = CMaths::ASin(fabsf(CMaths::Sin(Beta - (pVehicle->GetHeading() - HALFPI))));
 
-            static TweakFloat STICK_DOWN_LENGTH_ADD = 1.5f;
-            static TweakFloat STICK_DOWN_WIDTH_ADD = 1.2f;
-            static TweakFloat STICK_DOWN_DIST_LIMIT_MULT = 1.2f;
+            static float STICK_DOWN_LENGTH_ADD = 1.5f;
+            static float STICK_DOWN_WIDTH_ADD = 1.2f;
+            static float STICK_DOWN_DIST_LIMIT_MULT = 1.2f;
 
             float fVehicleDist;
             if (fBetaDiff > fCornerAngle)
@@ -3568,8 +3578,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         if (((CTaskComplexProstituteSolicit *)pVehicle->pPassengers[0]->GetPedIntelligence()->GetTaskActive())
                 ->IsInSexCamMode())
         {
-            static TweakFloat PROSTITUTE_CAM_ALPHA_ANGLE = -0.1f;
-            static TweakFloat PROSTITUTE_CAM_ALPHA_RATE = 0.0035f;
+            static float PROSTITUTE_CAM_ALPHA_ANGLE = -0.1f;
+            static float PROSTITUTE_CAM_ALPHA_RATE = 0.0035f;
             if (Alpha < fAlphaUpLimit + PROSTITUTE_CAM_ALPHA_ANGLE)
                 StickAlphaOffset = CTimer::GetTimeStep() * PROSTITUTE_CAM_ALPHA_RATE;
             else
@@ -3579,7 +3589,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     if (bFixAlphaAngle)
     {
-        static TweakFloat gStickAlphaFix = 0.05f;
+        static float gStickAlphaFix = 0.05f;
         static bool gAcquiredAlpha = false;
 
         if (gLastCamMode != MODE_CAM_ON_A_STRING)
@@ -3657,7 +3667,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         if (nWheelsOnGround > 1)
         {
-            static TweakFloat CREST_HILL_STICK_MULT = 0.075f;
+            static float CREST_HILL_STICK_MULT = 0.075f;
             StickAlphaOffset += (fTargetAlpha - Alpha) * CREST_HILL_STICK_MULT;
         }
     }
@@ -3723,8 +3733,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     static float gOldAlpha = -9999.0f;
     static float gOldBeta = -9999.0f;
-    static TweakFloat gAlphaTol = 0.0001f;
-    static TweakFloat gBetaTol = 0.0001f;
+    static float gAlphaTol = 0.0001f;
+    static float gBetaTol = 0.0001f;
 
     float dA = gOldAlpha - Alpha;
     if (CMaths::Abs(dA) < gAlphaTol)
@@ -3859,7 +3869,7 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
     else
     {
         static float timeLastWheelieWheelCam = -1.0f;
-        static const float timeMinimumForWheelieWheelCam = 3000.0f;
+        static float timeMinimumForWheelieWheelCam = 3000.0f;
 
         float time = CTimer::GetTimeInMilliseconds();
 
@@ -3935,7 +3945,7 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
                 Source.z = vecShoulderHeight.z + fBike1stPersonOffsetZ;
 
                 CVector right = CrossProduct(Front, Up);
-                static const float scaleSideVec = 1.0f;
+                static float scaleSideVec = 1.0f;
                 CVector a = Source + right;
                 CVector b = Source - right;
                 if (CWorld::GetIsLineOfSightClear(a, b, true, false, false, false, false, false, false) == false)
@@ -4879,8 +4889,8 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             StickAlphaOffset = fSensitivityY * fStickY * (FOV / 80.0f) * CTimer::GetTimeStep();
         }
 
-        static TweakFloat M16_1STPERSON_STICK_RATE_UP = 0.8f;
-        static TweakFloat M16_1STPERSON_STICK_RATE_DOWN = 0.5f;
+        static float M16_1STPERSON_STICK_RATE_UP = 0.8f;
+        static float M16_1STPERSON_STICK_RATE_DOWN = 0.5f;
 
         float fRate = M16_1STPERSON_STICK_RATE_UP;
 
@@ -5071,7 +5081,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         }
     }
 
-    static TweakFloat alphaLimHeliCam = 1.2f;
+    static float alphaLimHeliCam = 1.2f;
 
     if (Alpha < -alphaLimHeliCam)
         Alpha = -alphaLimHeliCam;
@@ -5284,17 +5294,17 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
             {
                 pPlayerPedData->m_LastHSMissileLOSTime = CTimer::GetTimeInMilliseconds() > 1;
 
-                bool bThisUsesCollision = pPlayerPed->GetUsesCollision();
-                bool bTargetUsesCollision = pTargetEntity->GetUsesCollision();
+                bool bThisUsesCollision = pPlayerPed->m_nFlags.bUsesCollision;
+                bool bTargetUsesCollision = pTargetEntity->m_nFlags.bUsesCollision;
 
-                pPlayerPed->SetUsesCollision(false);
-                pTargetEntity->SetUsesCollision(false);
+                pPlayerPed->m_nFlags.bUsesCollision = false;
+                pTargetEntity->m_nFlags.bUsesCollision = false;
 
                 bLOS = CWorld::GetIsLineOfSightClear(pPlayerPed->GetPosition(), pTargetEntity->GetPosition(), true,
                                                      true, false, true, false, true, false);
 
-                pPlayerPed->SetUsesCollision(bThisUsesCollision);
-                pTargetEntity->SetUsesCollision(bTargetUsesCollision);
+                pPlayerPed->m_nFlags.bUsesCollision = bThisUsesCollision;
+                pTargetEntity->m_nFlags.bUsesCollision = bTargetUsesCollision;
 
                 pPlayerPedData->m_bLastHSMissileLOS = bLOS;
             }
@@ -5931,9 +5941,9 @@ bool CCam::ProcessArrestCamOne()
         TempRight.Normalise();
 
         if (nUsingWhichCamera == ARRESTCAM_ALONGGROUND_LEFT || nUsingWhichCamera == ARRESTCAM_ALONGGROUND_LEFT_UP)
-            TempRight = -TempRight;
+            TempRight *= -1.0f;
 
-        if (!CWorld::TestSphereAgainstWorld(Source + TempRight * 0.5f, 0.4f, TheCamera.pTargetEntity, true, true, false,
+        if (!CWorld::TestSphereAgainstWorld(Source + 0.5f * TempRight, 0.4f, TheCamera.pTargetEntity, true, true, false,
                                             true, false, true))
         {
             bGotCameraPos = true;
@@ -5969,7 +5979,7 @@ bool CCam::ProcessArrestCamOne()
         Front.z = 0.0f;
         Front.Normalise();
 
-        if (!CWorld::TestSphereAgainstWorld(ArrestCamPos + Front * 0.5f, 0.4f, TheCamera.pTargetEntity, true, true,
+        if (!CWorld::TestSphereAgainstWorld(ArrestCamPos + 0.5f * Front, 0.4f, TheCamera.pTargetEntity, true, true,
                                             false, true, false, true))
         {
             bGotCameraPos = true;
@@ -6080,7 +6090,7 @@ void CCam::ProcessPedsDeadBaby()
         CVector vecTempTest = vecWaftPos - DeadCamPos;
         vecTempTest.Normalise();
 
-        if (!CWorld::TestSphereAgainstWorld(DeadCamPos + vecTempTest * 0.2f, 0.3f, TheCamera.pTargetEntity, true, true,
+        if (!CWorld::TestSphereAgainstWorld(DeadCamPos + 0.2f * vecTempTest, 0.3f, TheCamera.pTargetEntity, true, true,
                                             false, true, false, true))
         {
             DeadCamPos = vecWaftPos;
@@ -6258,7 +6268,7 @@ void CCam::Process_Cam_TwoPlayer()
     else if (fTargetBeta < Beta - PI)
         fTargetBeta += TWOPI;
 
-    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(CTimer::GetTimeStep(), 1.0f);
+    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(1.0f, CTimer::GetTimeStep());
 
     fDiffMult = CMaths::Pow(PEDCAM_SET[nType].fDiffBetaRate, CTimer::GetTimeStep());
     fDiffCap = PEDCAM_SET[nType].fDiffBetaCap;
@@ -6599,7 +6609,7 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI)
             fSpeedAlphaMult = TWOPLAYER_INHELIANDSHOOTING_ALPHA_SPEED_MULT;
 
-        fSpeedAlpha *= CMaths::Min((pVehicle->m_vecMoveSpeed.Magnitude() - 0.01f) * fSpeedAlphaMult, 1.0f);
+        fSpeedAlpha *= CMaths::Min(1.0f, (pVehicle->m_vecMoveSpeed.Magnitude() - 0.01f) * fSpeedAlphaMult);
 
         fTargetAlpha += fSpeedAlpha;
         float fAlphaRate = CMaths::Pow(TWOPLAYER_INCARANDSHOOTING_ALPHA_RATE, CTimer::GetTimeStep());
@@ -7032,8 +7042,8 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
 
     if (PlayerToCam.x == 0.0f && PlayerToCam.y == 0.0f)
     {
-        PlayerToCam.x = m_cameraMatrix.GetForward().x;
-        PlayerToCam.y = m_cameraMatrix.GetForward().y;
+        PlayerToCam.x = m_cameraMatrix.xy;  // the camera's forward vector (no GetForward() in the DWARF)
+        PlayerToCam.y = m_cameraMatrix.yy;
     }
     TempBeta = CGeneral::GetATanOfXY(PlayerToCam.x, PlayerToCam.y);
 
@@ -7124,7 +7134,7 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
         ColNormal.Normalise();
         CVector ColPointSphereOuter = DistOuterSphereToColPoint * CentreToCol;
 
-        if (DotProduct(-CentreToCol, ColNormal) < 0.0f)
+        if (DotProduct(ColNormal, -CentreToCol) < 0.0f)
         {
             ColNormal = -ColNormal;
         }
@@ -8793,7 +8803,7 @@ void CCamera::GetScreenRect(CRect &rect)
 
 void CCamera::DrawBordersForWideScreen()
 {
-    CRect screenRect; // unused (in the DWARF without a location)
+    CRect screenRect;  // unused (in the DWARF without a location)
 
     if (GetBlurType() == 0 || GetBlurType() == 2)
         SetMotionBlurAlpha(80);
@@ -8804,8 +8814,9 @@ void CCamera::DrawBordersForWideScreen()
     if (fBarHeight > 0.0f)
     {
         CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, fBarHeight), CRGBA(0, 0, 0, 255));
-        CSprite2d::DrawRect(CRect(0.0f, RsGlobal.screenHeight, RsGlobal.screenWidth, RsGlobal.screenHeight - fBarHeight),
-                            CRGBA(0, 0, 0, 255));
+        CSprite2d::DrawRect(
+            CRect(0.0f, RsGlobal.screenHeight, RsGlobal.screenWidth, RsGlobal.screenHeight - fBarHeight),
+            CRGBA(0, 0, 0, 255));
     }
 }
 
@@ -9095,7 +9106,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 40.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 4.5f)
+        if ((Diff.Magnitude() > 40.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 4.5f)
             return true;
         break;
     case 2:
@@ -9120,7 +9131,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             TempNearClip = MAX(TempNearClip, 0.05f);
             SetNearClipScript(TempNearClip);
         }
-        if ((Diff.Magnitude() > 29.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > 29.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
             return true;
         RwCameraSetNearClipPlane(Scene.camera, 0.15f);
         break;
@@ -9132,7 +9143,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 48.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f)
+        if (Diff.Magnitude() > 48.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
             return true;
         RwCameraSetNearClipPlane(Scene.camera, 0.15f);
         break;
@@ -9156,7 +9167,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 38.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f)
+        if (Diff.Magnitude() > 38.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
             return true;
         break;
     case 6:
@@ -9205,7 +9216,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 44.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 3.0f)
+        if ((Diff.Magnitude() > 44.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 3.0f)
             return true;
         break;
     case 16:
@@ -9231,7 +9242,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 50.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > 50.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
             return true;
         break;
     case 18:
@@ -9487,7 +9498,7 @@ void CCamera::Process()
         InterFraction = (float)TimeInInterpolation / m_uiTransitionDuration;
 
         float TempInterValue = (float)TimeInInterpolation / m_uiTransitionDurationTargetCoors;
-        TargetInterFraction = CMaths::Min(TempInterValue, 1.0f);
+        TargetInterFraction = MIN(TempInterValue, 1.0f);
 
         if (TargetInterFraction <= m_fFractionInterToStopMovingTarget)
         {
@@ -9684,8 +9695,9 @@ void CCamera::Process()
     m_cameraMatrix.tz = FinalSource.z;
 
     CurrentShakeForce = m_fCamShakeForce - (CTimer::GetTimeInMilliseconds() - m_uiCamShakeStart) * 0.00028f;
-    CurrentShakeForce = CMaths::Min(CurrentShakeForce, 2.0f);
-    CurrentShakeForce = CMaths::Max(CurrentShakeForce, 0.0f);
+    CurrentShakeForce = MIN(CurrentShakeForce, 2.0f);
+    CurrentShakeForce = MAX(CurrentShakeForce, 0.0f);
+    const float blur_delta = CurrentShakeForce;
     Random = CGeneral::GetRandomNumber();
     InterValue = CurrentShakeForce * 0.1f;
     m_cameraMatrix.tx += InterValue * ((Random & 0xF) - 7);
@@ -9694,7 +9706,7 @@ void CCamera::Process()
 
     if (InterValue > 0.0f && GetBlurType() != 1)
     {
-        int32 alpha = (int32)(CurrentShakeForce * 255.0f) + 25;
+        int32 alpha = (int32)(blur_delta * 255.0f) + 25;
         if (alpha > 150)
             alpha = 150;
         SetMotionBlurAlpha(alpha);
@@ -9798,7 +9810,7 @@ void CCamera::Process()
 
     if (bWaterFound && LocalWaterHeight >= TestPos.z - 0.6f)
     {
-        CWeather::WaterDepth = CMaths::Max(LocalWaterHeight - TestPos.z, 0.0f);
+        CWeather::WaterDepth = MAX(LocalWaterHeight - TestPos.z, 0.0f);
         if (LocalWaterHeight > TestPos.z + 0.6f)
             CWeather::UnderWaterness = 1.0f;
         else
@@ -11499,7 +11511,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
             return false;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 40.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 4.5f)
+        if ((Diff.Magnitude() > 40.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 4.5f)
             return false;
 
         SetCamPositionForFixedMode(FixedCoors, CVector(0.0f, 0.0f, 0.0f));
@@ -11536,7 +11548,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
             return false;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 29.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > 29.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
             return false;
 
         SetCamPositionForFixedMode(FixedCoors, CVector(0.0f, 0.0f, 0.0f));
@@ -11719,7 +11731,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         CVector CamDiff = FindPlayerCoors(-1) - FixedCoors;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((CamDiff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_ONE && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) ||
+        if ((CamDiff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_ONE && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
             CamDiff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_ONE)
             return false;
 
@@ -11812,7 +11824,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         CamDiff = FindPlayerCoors(-1) - FixedCoors;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((CamDiff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_THREE && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) ||
+        if ((CamDiff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_THREE && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
             CamDiff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_THREE)
             return false;
 
@@ -12235,13 +12247,13 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
             }
 
             float fCamPosZ = DotProduct(*pVecTargetCoords - pEntity->GetPosition(), pEntity->GetMatrix().GetUp());
-            fCamPosZ = CMaths::Max(fCamPosZ - DIST_LOWEST_Z, 0.2f);
+            fCamPosZ = CMaths::Max(0.2f, fCamPosZ - DIST_LOWEST_Z);
             fCamPosZ = MIN(gpCamColVars->maxCamRad, fCamPosZ);
             radius = MIN(fCamPosZ, radius);
         }
         else if (pEntity)
         {
-            CVector d = CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBox().m_vecMax -
+            CVector d = CModelInfo::GetBoundingBox(pEntity->m_nModelIndex).GetBoundBox().m_vecMax -
                         CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBox().m_vecMin;
             d *= 0.5f;
             // the smallest of the three, written out (MIN(MIN(d.x, d.y), d.z) is promoted to registers; this keeps d's
@@ -12868,7 +12880,7 @@ float GetNearestDistanceOfPedSphereToCameraNearClip(CPed *pPed)
 {
     float nearestDist = 999999.0f;
     CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex());
-    pModelInfo->AnimatePedColModelSkinnedWorld((RpClump *)pPed->GetRwObject());
+    pModelInfo->AnimatePedColModelSkinnedWorld((RpClump *)pPed->m_pRwObject);
     CColModel *pColModel = pModelInfo->GetHitColModel();
     CCollisionData *pColData = pColModel->GetCollisionData();
 
@@ -12987,7 +12999,7 @@ void CCamera::ImproveNearClip(CVehicle *pVehicle, CPed *pPed, CVector *pSource, 
 
             float nearestDist = 999999.0f;
             CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex());
-            pModelInfo->AnimatePedColModelSkinnedWorld((RpClump *)pPed->GetRwObject());
+            pModelInfo->AnimatePedColModelSkinnedWorld((RpClump *)pPed->m_pRwObject);
             CColModel *pColModel = pModelInfo->GetHitColModel();
             CCollisionData *pColData = pColModel->GetCollisionData();
 
@@ -13359,7 +13371,9 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
         gDWCineyCamEndTime = curTime + gDWCamMaxDurationMs[camId];
 
         pS->SetDefault();
+        pS->Reset();  // again: SetDefault() already ends with it
         pS->RandomiseABit();
+
         gHandShaker[0].Reset();
 
         for (int32 i = 0; i < pS->numAttemptsToFindAValidOne; i++)
@@ -13759,8 +13773,8 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
         CEntity *ppResultsLamp1[128];
         CEntity *ppResultsLamp2[128];
         CEntity *pFoundEntity[2];
-        Int16 nNum1, nNum2;
-        Int16 nNumLamp1 = 0, nNumLamp2 = 0;
+        int16 nNum1, nNum2;
+        int16 nNumLamp1 = 0, nNumLamp2 = 0;
 
         CVector vecTestLosTarget;
         CVector vecTestLosStart1, vecTestLosStart2;
@@ -13898,7 +13912,7 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
             timeout = gTimeOutDefault;
     }
 
-    float nearClip;
+    float nearClip;  // uninitialised: the original passes nothing in the nearClip slot
     Finalise_DW_CineyCams(&src, &dst, 0.0f, newFOV, nearClip, 0.0f);
     return true;
 }
@@ -14372,7 +14386,7 @@ bool CCam::Process_DW_PlaneCam3(bool bCheckValid)
     static float fwd1 = 15.0f;
     static float up1 = 5.0f;
 
-    CVector d = CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBoxMax() -
+    CVector d = CModelInfo::GetBoundingBox(pEntity->m_nModelIndex).GetBoundBoxMax() -
                 CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBoxMin();
     d *= 0.5f;
     fwd1 = d.y * 2.0f;
