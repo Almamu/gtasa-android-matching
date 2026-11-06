@@ -1619,21 +1619,24 @@ void CDecisionMakerTypes::Load()
 
     for (int i = 0; i < MAX_NUM_DECISION_MAKER_TYPES; i++)
     {
+        // the active types from 15 on are reloaded by name from the ped decision makers' list (15, not
+        // DECISION_MAKER_MISSION0's 10: why is unconfirmed)
         if (i >= 15 && m_bIsActive[i])
         {
-            int index = CTheScripts::GetUniqueScriptThingIndex(i, 7);
+            int index = CTheScripts::GetUniqueScriptThingIndex(i, SCRIPT_THING_DECISION_MAKER);
             char dmName[256];
             CDecisionMakerTypesFileLoader::GetPedDMName(i - 15, dmName);
             const int dm = CDecisionMakerTypesFileLoader::LoadDecisionMaker(dmName, m_types[i], true, i);
 
-            CTheScripts::MissionCleanUp.AddEntityToList(index, 9);
+            CTheScripts::MissionCleanUp.AddEntityToList(index, CLEANUP_DECISION_MAKER);
         }
     }
 }
 
 void CPedGroups::Save()
 {
-    CGenericGameStorage::SaveDataToWorkBuffer(ms_activeGroups, 8);
+    CGenericGameStorage::SaveDataToWorkBuffer(ms_activeGroups, sizeof(ms_activeGroups));
+    // original bug: 8 bytes, only the first 4 of the 8 groups' references (the load reads the same)
     CGenericGameStorage::SaveDataToWorkBuffer(ScriptReferenceIndex, 8);
     for (int iGroupID = 0; iGroupID < CPedGroups::MAX_NUM_GROUPS; iGroupID++)
     {
@@ -1676,7 +1679,7 @@ void CPedGroups::Save()
 
 void CPedGroups::Load()
 {
-    CGenericGameStorage::LoadDataFromWorkBuffer(ms_activeGroups, 8);
+    CGenericGameStorage::LoadDataFromWorkBuffer(ms_activeGroups, sizeof(ms_activeGroups));
     CGenericGameStorage::LoadDataFromWorkBuffer(ScriptReferenceIndex, 8);
     for (int iGroupID = 0; iGroupID < CPedGroups::MAX_NUM_GROUPS; iGroupID++)
     {
@@ -1851,6 +1854,7 @@ bool CPools::SavePedPool()
             CGenericGameStorage::SaveDataToWorkBuffer(&ModelIndex, sizeof(ModelIndex));
             CGenericGameStorage::SaveDataToWorkBuffer(&PedType, sizeof(PedType));
 
+            // a special character's model (290-299): save its name too, to stream it again on load
             if (ModelIndex >= 290 && ModelIndex <= 299)
             {
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ModelIndex);
@@ -1889,7 +1893,7 @@ bool CPools::LoadPedPool()
             CGenericGameStorage::LoadDataFromWorkBuffer(modelname, 9);
 
             CStreaming::RequestSpecialChar(ModelIndex - 290, modelname, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
-            CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, 2, missionScript);
+            CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, SCRIPT_RESOURCE_MODEL, missionScript);
         }
 
         if (ModelIndex != 0)
@@ -2345,6 +2349,8 @@ void CTheScripts::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&OnAMissionFlag, sizeof(OnAMissionFlag));
     CGenericGameStorage::SaveDataToWorkBuffer(&LastMissionPassedTime, sizeof(LastMissionPassedTime));
 
+    // the swapped buildings and the invisible entities as a code (0 none, 2 a building, 3 an object, 4 a dummy: the
+    // script's own, not ENTITY_TYPE_*) and their pool index + 1 (0 for none)
     for (loop = 0; loop < 25; loop++)
     {
         if (BuildingSwapArray[loop].pBuilding)
@@ -2448,7 +2454,7 @@ void CTheScripts::Save()
             ScriptIndex = GetScriptIndexFromPointer(pCurrActiveScript);
             if (pCurrActiveScript->IsThisAMissionScript)
             {
-                ScriptIndex |= -0x8000;
+                ScriptIndex |= 0x8000;  // the top bit marks the mission script
                 if (SaveGameStateType == eCheckpointSave)
                     IsMissionSave = true;
                 strncpy(CurrentScriptName, pCurrActiveScript->ScriptName, 8);
@@ -2464,6 +2470,7 @@ void CTheScripts::Save()
             CGenericGameStorage::SaveDataToWorkBuffer(&StreamedScriptIndex, sizeof(StreamedScriptIndex));
 
             UInt8 *baseStackSpace = ScriptSpace;
+            // the mission's code and data after the main script's 270000 bytes of ScriptSpace, 69000 in two halves
             if (pCurrActiveScript->IsThisAMissionScript)
             {
                 CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[270000], 34500);
@@ -2550,7 +2557,7 @@ void CTheScripts::Load()
     }
     CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[ScriptSpaceIndex], BytesToLoad);
 
-    // clear two bits of a script global
+    // clear bits 1 and 20 of the script global at byte 1556 (variable 389), and zero the one at 14368 (3592)
     Int32 *pGlobalVar = (Int32 *)&ScriptSpace[1556];
     Int32 nBit = 1;  // at function scope (the DWARF)
     if (*pGlobalVar & (1 << nBit))
@@ -2575,6 +2582,7 @@ void CTheScripts::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(&BuildingSwapArray[loop].NewModelIndex, sizeof(Int32));
         CGenericGameStorage::LoadDataFromWorkBuffer(&BuildingSwapArray[loop].OldModelIndex, sizeof(Int32));
 
+        // the codes CTheScripts::Save writes (2 a building; 1 isn't written)
         switch (EntType)
         {
         case 0:
@@ -2598,6 +2606,7 @@ void CTheScripts::Load()
         }
     }
 
+    // the invisible entities are read and dropped
     for (loop = 0; loop < 20; loop++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&EntType, sizeof(EntType));
@@ -2653,7 +2662,7 @@ void CTheScripts::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(&StreamedScriptIndex, sizeof(StreamedScriptIndex));
         UInt8 *baseStackSpace = ScriptSpace;
 
-        if (ScriptIndex & 0x8000)
+        if (ScriptIndex & 0x8000)  // the mission script
         {
             ScriptIndex &= 0x7FFF;
             switch (SaveGameStateType)
@@ -2850,6 +2859,7 @@ bool CPickups::Load()
 #else
         CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUps[Pickup], sizeof(CPickup));
 #endif
+        // the saved object pointer is stale: the pickup makes its object again
         if (aPickUps[Pickup].Type != CPickup::PICKUP_NONE)
         {
             if (aPickUps[Pickup].pObject)
@@ -2978,8 +2988,9 @@ bool CRadar::Save()
     CEntryExit *pEntryExit;
     bool bRestoreTheTrackingFlag;
 
-    for (loop = 0; loop < 250; loop++)
+    for (loop = 0; loop < MAX_RADAR_TRACES; loop++)
     {
+        // an entry-exit pointer is saved as its pool index + 1
         pEntryExit = NULL;
         if (ms_RadarTrace[loop].pEntryExit &&
             CEntryExitManager::GetEntryExitPool().IsValidPtr(ms_RadarTrace[loop].pEntryExit))
@@ -3020,7 +3031,8 @@ bool CRadar::Load()
     UInt16 loop;
 
     Initialise();
-    int MaxRadarBlips = 250;
+    // saves before version 4 had 175 traces
+    int MaxRadarBlips = MAX_RADAR_TRACES;
     if (CGenericGameStorage::GetCurrentSlotVersionNumber() < 4)
         MaxRadarBlips = 175;
     for (loop = 0; loop < MaxRadarBlips; loop++)
@@ -3663,7 +3675,8 @@ void CPedScriptedTaskRecord::Load()
             CGenericGameStorage::LoadDataFromWorkBuffer(&eventType, sizeof(eventType));
             if (eventType == 32)  // EVENT_SCRIPT_COMMAND, a number here: the CU has no eEventType
             {
-                // the event is a temporary, built and destroyed at once (no local in the DWARF)
+                // the event is a temporary, built and destroyed at once (no local in the DWARF): the task is read, then
+                // deleted by the event's destructor, and the record is left with no event
                 CTask *task = CTask::CreateTask();
                 CEventScriptCommand(CTaskManager::TASK_PRIORITY_PRIMARY, task, false);
             }
@@ -4251,28 +4264,28 @@ CTask *CTask::CreateTask()
         CGenericGameStorage::LoadDataFromWorkBuffer(&seekType, sizeof(seekType));
         switch (seekType)
         {
-        case 0:
+        case eCEntitySeekPosCalculator:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculator>::CreateTask();
             break;
-        case 1:
+        case eCEntitySeekPosCalculatorStandard:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>::CreateTask();
             break;
-        case 2:
+        case eCEntitySeekPosCalculatorRadiusAngleOffset:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>::CreateTask();
             break;
-        case 3:
+        case eCEntitySeekPosCalculatorXYOffset:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset>::CreateTask();
             break;
-        case 4:
+        case eCEntitySeekPosCalculatorEntitySurface:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorEntitySurface>::CreateTask();
             break;
-        case 5:
+        case eCEntitySeekPosCalculatorVehicleId:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorVehicleId>::CreateTask();
             break;
-        case 6:
+        case eCEntitySeekPosCalculatorDriving:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorDriving>::CreateTask();
             break;
-        case 7:
+        case eCEntitySeekPosCalculatorFixedPos:
             task = CTaskComplexSeekEntity<CEntitySeekPosCalculatorFixedPos>::CreateTask();
             break;
         }
