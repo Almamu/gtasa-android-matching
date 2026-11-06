@@ -129,11 +129,16 @@ C2dEffect *CBaseModelInfo::Get2dEffect(int32 i)
         }
     }
 
+    // the first effects are the model's own (from the 2d effect store), the geometry's come after them
     if (i >= num2dEffects)
+    {
         return RpGeometryGet2dEffect(pGeom, i - num2dEffects);
-
-    C2dEffect *pEff = &CModelInfo::Get2dEffectStore()[m_n2dEffects + i];
-    return pEff;
+    }
+    else
+    {
+        C2dEffect *pEff = &CModelInfo::Get2dEffectStore()[m_n2dEffects + i];
+        return pEff;
+    }
 }
 
 void CBaseModelInfo::Add2dEffect(C2dEffect *pEffect)
