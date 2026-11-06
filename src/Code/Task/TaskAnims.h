@@ -44,8 +44,8 @@ public:
     ~CAnimNameDescriptor() {}
     CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
     {
-        strcpy(m_animName, src.m_animName);
-        strcpy(m_animGroupName, src.m_animGroupName);
+        // through From, as the DWARF's inlined copies have it (TaskGoTo.cpp's CPatrolRoute users)
+        From(src);
         return *this;
     }
     bool operator==(const CAnimNameDescriptor &src) const

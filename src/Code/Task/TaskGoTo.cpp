@@ -55,7 +55,9 @@
 
 const float CTaskSimpleGoTo::ms_fTargetRadius = 0.5f;
 
-static const float g_PedIkDiffDot = cosf(PI / 8.0f);
+// the cosine of 22.5 degrees: a target further off the ped's heading than that makes it look (SetUpIK). Through
+// CMaths::Cos, not static: the line's column (63:30) and the initializers' order (this one first, so eagerly emitted)
+const float g_PedIkDiffDot = CMaths::Cos(PI / 8.0f);
 
 // The DWARF's file-scope constant (TaskGoTo.cpp:65): a vehicle slower than this (0.125 squared) counts as stopped
 const float g_VehicleAtRestSqr = 0.015625f;
@@ -1753,7 +1755,8 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
                 if (!ThePaths.These2NodesAreAdjacent(Node, pInterior1->m_doorAddr))
                 {
                     m_pNodeRoute->Clear();
-                    ThePaths.ComputeRoute(PFGRAPH_PEDS, pPed->GetPosition(), m_vTarget, pInterior1->m_doorAddr, *m_pNodeRoute);
+                    ThePaths.ComputeRoute(PFGRAPH_PEDS, pPed->GetPosition(), m_vTarget, pInterior1->m_doorAddr,
+                                          *m_pNodeRoute);
                 }
             }
             else if (!pInterior1 && pInterior2)
@@ -1761,7 +1764,8 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
                 if (!ThePaths.These2NodesAreAdjacent(Node, pInterior2->m_doorAddr))
                 {
                     m_pNodeRoute->Clear();
-                    ThePaths.ComputeRoute(PFGRAPH_PEDS, m_vTarget, pPed->GetPosition(), pInterior2->m_doorAddr, *m_pNodeRoute);
+                    ThePaths.ComputeRoute(PFGRAPH_PEDS, m_vTarget, pPed->GetPosition(), pInterior2->m_doorAddr,
+                                          *m_pNodeRoute);
                     m_pNodeRoute->Reverse();
                 }
             }
@@ -3937,10 +3941,12 @@ bool CTaskSimpleSlideToCoord::MakeAbortable(CPed *pPed, const int iPriority, con
         b = CTaskSimpleAnim::MakeAbortable(pPed, iPriority, pEvent);
         return b;
     }
-    // still sliding (no animation running): nothing to stop
+    // no animation running: the slide can stop at once
     return true;
 }
 
+// The slide moves the ped through its extracted velocity (in the ped's own frame) towards m_vPos while it turns to
+// m_fHeading; it gives up 2 seconds after starting without an animation, or half a second after the animation ends
 bool CTaskSimpleSlideToCoord::ProcessPed(CPed *pPed)
 {
     bool bFinishedAnim = true;
@@ -4021,6 +4027,7 @@ bool CTaskComplexInvestigateDisturbance::MakeAbortable(CPed *pPed, const int iPr
     return true;
 }
 
+// turn to face the disturbance, go to it (seeking the entity that made it, if any), look round, scratch the head
 CTask *CTaskComplexInvestigateDisturbance::CreateNextSubTask(CPed *pPed)
 {
     CTask *p = NULL;
@@ -4075,6 +4082,7 @@ CTask *CTaskComplexInvestigateDisturbance::CreateFirstSubTask(CPed *pPed)
 
     CVector vecToTarget = m_vTargetPos - pPed->GetPosition();
     vecToTarget.Normalise();
+    // more than 45 degrees off the ped's heading: look at it; else crouch for 5 seconds
     if (DotProduct(vecToTarget, pPed->GetMatrix().GetForward()) < 0.707f)
         g_ikChainMan.LookAt("TaskInvDisturb", pPed, NULL, 5000, -1, (RwV3d *)&m_vTargetPos, false, 0.25f, 500, 3,
                             false);
@@ -4094,7 +4102,7 @@ CTask *CTaskComplexInvestigateDisturbance::ControlSubTask(CPed *pPed)
     return m_pSubTask;
 }
 
-// == PART B2: CTaskComplexFollowNodeRouteShooting (lines 7079-7110): goes at the very end of the unit, after part D ==
+// CTaskComplexFollowNodeRouteShooting (the original's lines 7079-7110) comes last in the unit
 
 int CTaskComplexFollowNodeRouteShooting::ms_iShootTime = 6000;
 int CTaskComplexFollowNodeRouteShooting::ms_iShootRecoverTime = 1500;
