@@ -1,5 +1,6 @@
 #include <strings.h>
 #include "WeaponInfo.h"
+#include "../Core/Entity.h"
 #include "../Core/Stats.h"
 
 CWeaponInfo aWeaponInfo[80];
@@ -57,9 +58,9 @@ int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType)
 
     // The TEC9 shares the micro uzi's skill stat.
     if (WeaponType > WEAPONTYPE_M4)
-        return STAT_MICRO_UZI_SKILL;
+        return WEAPONTYPE_MICRO_UZI_SKILL;
 
-    return nWeaponIndex + STAT_PISTOL_SKILL;
+    return nWeaponIndex + WEAPONTYPE_PISTOL_SKILL;
 }
 
 eWeaponType CWeaponInfo::FindWeaponType(const char *pString)
@@ -73,9 +74,11 @@ eWeaponType CWeaponInfo::FindWeaponType(const char *pString)
     return WEAPONTYPE_UNARMED;
 }
 
+static TweakFloat HEAD_RANGE_MULT = 0.04f;
+
 float CWeaponInfo::GetTargetHeadRange()
 {
-    return m_fWeaponRange * 0.04f * (m_SkillLevel + 2);
+    return m_fWeaponRange * HEAD_RANGE_MULT * (m_SkillLevel + 2);
 }
 
 int32 CWeaponInfo::GetWeaponReloadTime()
