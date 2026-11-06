@@ -91,7 +91,7 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
         }
     }
 
-    srHeader.magic = 0x956aa659;
+    srHeader.magic = 0x956aa659;  // the Sun raster file magic, 0x59a66a95, byte-swapped
 
     tkGlobals->imageWidth = iWidth;
     tkGlobals->imageHeight = iHeight;
