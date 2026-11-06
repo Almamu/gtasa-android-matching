@@ -913,16 +913,16 @@ Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID)
             if (m_VirtuallyPlayingSoundList[i].GetBankSlotID() == BankSlotID)
             {
                 if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
-                    return 2;
+                    return AE_SOUND_PHYSICALLY_PLAYING;
                 bSoundsInBankSlot = TRUE;
             }
         }
     }
 
     if (bSoundsInBankSlot)
-        return 1;
+        return AE_SOUND_VIRTUALLY_PLAYING;
 
-    return 0;
+    return AE_SOUND_NOT_PLAYING;
 }
 
 Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity)
