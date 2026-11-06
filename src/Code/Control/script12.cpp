@@ -2374,7 +2374,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
                 CTaskSimpleHoldEntity *pTaskHold =
                     (CTaskSimpleHoldEntity *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
                 pTaskHold->DropEntity(pPed, bAtSpeed);
-                pTaskHold->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+                pTaskHold->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL);
             }
         }
     }
