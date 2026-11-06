@@ -76,7 +76,7 @@ void RLEDecompress(unsigned char *dest, unsigned int destSize, const unsigned ch
 
         if (tokenChar == token)
         {
-            unsigned int runs = source[1];
+            const unsigned int runs = source[1];
 
             for (unsigned int i = 0; i < runs; i++)
             {
@@ -311,7 +311,8 @@ TextureDatabase::~TextureDatabase()
     {
         free((void *)entries[i].name);
 
-        if (entries[i].IsAffiliate())
+        // the flag itself, not IsAffiliate(): the original inlines no accessor here (its DWARF)
+        if (entries[i].flags & TDBFLAG_AFFILIATE)
             free((void *)entries[i].matchingName);
     }
 
@@ -335,7 +336,7 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
 
     memset(&newEntry, 0, sizeof(newEntry));
     newEntry.format = F_CMPHIGH;
-    newEntry.flags = 1;
+    newEntry.flags = TDBFLAG_MIPMAPS;
     newEntry.detailTiling = 80;
 
     bool isCategory = false;
@@ -411,74 +412,74 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
             else if (ParseIntParam(optionStart, "mipmode=", &var))
             {
                 if (var)
-                    newEntry.flags |= 1;
+                    newEntry.flags |= TDBFLAG_MIPMAPS;
                 else
-                    newEntry.flags &= ~1;
+                    newEntry.flags &= ~TDBFLAG_MIPMAPS;
             }
             else if (ParseIntParam(optionStart, "hassibling=", &var))
             {
                 if (var)
-                    newEntry.flags |= 2;
+                    newEntry.flags |= TDBFLAG_HASSIBLING;
                 else
-                    newEntry.flags &= ~2;
+                    newEntry.flags &= ~TDBFLAG_HASSIBLING;
             }
             else if (ParseIntParam(optionStart, "hasbias=", &var))
             {
                 if (var)
-                    newEntry.flags |= 8;
+                    newEntry.flags |= TDBFLAG_MIPBIAS;
                 else
-                    newEntry.flags &= ~8;
+                    newEntry.flags &= ~TDBFLAG_MIPBIAS;
             }
             else if (ParseIntParam(optionStart, "camnorm=", &var))
             {
                 if (var)
-                    newEntry.flags |= 0x40;
+                    newEntry.flags |= TDBFLAG_CAMNORMALS;
                 else
-                    newEntry.flags &= ~0x40;
+                    newEntry.flags &= ~TDBFLAG_CAMNORMALS;
             }
             else if (ParseIntParam(optionStart, "forcez=", &var))
             {
                 if (var)
-                    newEntry.flags |= 0x80;
+                    newEntry.flags |= TDBFLAG_FORCEZOFF;
                 else
-                    newEntry.flags &= ~0x80;
+                    newEntry.flags &= ~TDBFLAG_FORCEZOFF;
             }
             else if (ParseIntParam(optionStart, "decalz=", &var))
             {
                 if (var)
-                    newEntry.flags |= 0x100;
+                    newEntry.flags |= TDBFLAG_DECALZ;
                 else
-                    newEntry.flags &= ~0x100;
+                    newEntry.flags &= ~TDBFLAG_DECALZ;
             }
             else if (ParseIntParam(optionStart, "noalphatest=", &var))
             {
                 if (var)
-                    newEntry.flags |= 0x200;
+                    newEntry.flags |= TDBFLAG_NOALPHATEST;
                 else
-                    newEntry.flags &= ~0x200;
+                    newEntry.flags &= ~TDBFLAG_NOALPHATEST;
             }
             else if (ParseIntParam(optionStart, "hasdetail=", &var))
             {
                 if (var)
                 {
-                    newEntry.flags |= 0x20;
+                    newEntry.flags |= TDBFLAG_HASDETAIL;
                     newEntry.detailTexture = var;
                 }
                 else
                 {
-                    newEntry.flags &= ~0x20;
+                    newEntry.flags &= ~TDBFLAG_HASDETAIL;
                 }
             }
             else if (ParseIntParam(optionStart, "isdetail=", &var))
             {
                 if (var)
                 {
-                    newEntry.flags |= 0x10;
+                    newEntry.flags |= TDBFLAG_ISDETAIL;
                     newEntry.detailTexture = var;
                 }
                 else
                 {
-                    newEntry.flags &= ~0x10;
+                    newEntry.flags &= ~TDBFLAG_ISDETAIL;
                 }
             }
             else if (ParseIntParam(optionStart, "detailtile=", &var))
@@ -488,7 +489,7 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
             }
             else if (ParseIntParam(optionStart, "alphamode=", &var))
             {
-                newEntry.alphaFormat = var;
+                newEntry.alphaFormat = (TDBAlphaFormat)var;
             }
             else if (ParseIntParam(optionStart, "streammode=", &var))
             {
@@ -505,7 +506,7 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
             }
             else if (!strncmp(optionStart, "affiliate=", 10))
             {
-                newEntry.flags |= 4;
+                newEntry.flags |= TDBFLAG_AFFILIATE;
                 newEntry.matchingName = strdup(optionStart + 10);
             }
         }
@@ -525,7 +526,7 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
         if (!streamSpecified)
             newEntry.streamMode = categories[newEntry.category].defaultStreamMode;
 
-        if (newEntry.flags & 0x10)
+        if (newEntry.flags & TDBFLAG_ISDETAIL)
             newEntry.streamMode = SM_Immediate;
 
         entries.Add(newEntry);
@@ -616,7 +617,7 @@ bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
                 newEntry.name = strdup(curEntry.name);
                 ((char *)newEntry.name)[31] = '\0';
                 newEntry.nameHash = HashString(newEntry.name);
-                newEntry.flags = 4;
+                newEntry.flags = TDBFLAG_AFFILIATE;
                 newEntry.matchingName = strdup(curEntry.IsAffiliate() ? curEntry.matchingName : curEntry.name);
 
                 entries.Add(newEntry);
@@ -789,12 +790,12 @@ bool TextureDatabase::LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<
         {
             unsigned int tocSize;
 
-            OS_FileRead(tocFile, &tocSize, 4);
+            OS_FileRead(tocFile, &tocSize, sizeof(tocSize));
 
             if (tocSize == dataSize)
             {
                 offsets.AddZeroed(entries.n());
-                OS_FileRead(tocFile, &offsets[0], entries.n() * 4);
+                OS_FileRead(tocFile, &offsets[0], entries.n() * sizeof(unsigned int));
                 OS_FileClose(tocFile);
                 offsets.Shrink();
                 return true;
@@ -819,11 +820,11 @@ bool TextureDatabase::LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<
         offsets.Add(curPosition);
         OS_FileSetPosition(filePointer, curPosition);
 
-        OSFileError err = OS_FileRead(filePointer, &curListing, 8);
+        OSFileError err = OS_FileRead(filePointer, &curListing, sizeof(TextureListing));
 
         if (err == OSFE_NoError)
         {
-            err = OS_FileRead(filePointer, &curSize, 4);
+            err = OS_FileRead(filePointer, &curSize, sizeof(curSize));
 
             if (forFormat == DF_360 || forFormat == DF_PS3)
                 curSize = __builtin_bswap32(curSize);
@@ -836,7 +837,7 @@ bool TextureDatabase::LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<
             return false;
         }
 
-        curPosition += curSize + 12;
+        curPosition += curSize + 12;  // the listing and the size before the data
     }
 
     if (createTOC)
@@ -845,15 +846,16 @@ bool TextureDatabase::LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<
 
         OS_FileOpen(OSFDA_Storage, &tocFile, tocFilename, OSFAT_Write);
 
+        // the consoles' tables are big-endian
         if (forFormat == DF_360 || forFormat == DF_PS3)
         {
-            FileWriteEndian(tocFile, (unsigned char *)&dataSize, 4, 4);
-            FileWriteEndian(tocFile, (unsigned char *)&offsets[0], entries.n() * 4, 4);
+            FileWriteEndian(tocFile, (unsigned char *)&dataSize, sizeof(dataSize), 4);
+            FileWriteEndian(tocFile, (unsigned char *)&offsets[0], entries.n() * sizeof(unsigned int), 4);
         }
         else
         {
-            OS_FileWrite(tocFile, &dataSize, 4);
-            OS_FileWrite(tocFile, &offsets[0], entries.n() * 4);
+            OS_FileWrite(tocFile, &dataSize, sizeof(dataSize));
+            OS_FileWrite(tocFile, &offsets[0], entries.n() * sizeof(unsigned int));
         }
 
         OS_FileClose(tocFile);

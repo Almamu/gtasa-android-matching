@@ -265,8 +265,8 @@ RxCluster *RxClusterSetData(RxCluster *cluster, void *data, RwInt32 stride, RwIn
 
 RxCluster *RxClusterInitializeData(RxCluster *cluster, RwUInt32 numElements, RwUInt16 stride)
 {
-    RwUInt32 size = numElements * stride;
     void *allocResult;
+    RwUInt32 size = numElements * stride;
 
     if (cluster->data != NULL && !(cluster->flags & rxCLFLAGS_EXTERNAL))
     {
@@ -289,12 +289,12 @@ RxCluster *RxClusterInitializeData(RxCluster *cluster, RwUInt32 numElements, RwU
 
 RxCluster *RxClusterResizeData(RxCluster *cluster, RwUInt32 numElements)
 {
-    RwUInt32 size = cluster->stride * numElements;
-    void *p;
+    RwUInt32 newSize = cluster->stride * numElements;
+    void *allocresult;
 
-    p = RxHeapRealloc(_rxHeapGlobal, cluster->data, size, TRUE);
+    allocresult = RxHeapRealloc(_rxHeapGlobal, cluster->data, newSize, TRUE);
 
-    cluster->data = cluster->currentData = p;
+    cluster->data = cluster->currentData = allocresult;
 
     cluster->flags |= rxCLFLAGS_CLUSTERVALID;
 
@@ -378,19 +378,25 @@ RwUInt32 RxPipelineNodeSendConfigMsg(RxPipelineNode *dest, RwUInt32 msg, RwUInt3
         return (RwUInt32)-1;
     }
 
-    if (dest->nodeDef->nodeMethods.configMsgHandler == NULL)
     {
-        return 0;
-    }
+        RxConfigMsgHandlerFn configmsghandler = dest->nodeDef->nodeMethods.configMsgHandler;
 
-    return dest->nodeDef->nodeMethods.configMsgHandler(dest, msg, intparam, ptrparam);
+        if (configmsghandler == NULL)
+        {
+            return 0;
+        }
+
+        {
+            RwUInt32 result = configmsghandler(dest, msg, intparam, ptrparam);
+
+            return result;
+        }
+    }
 }
 
 RxPipelineNode *RxPipelineNodeForAllConnectedOutputs(RxPipelineNode *node, RxPipeline *pipeline,
                                                      RxPipelineNodeOutputCallBack callbackfn, void *callbackdata)
 {
-    RxPipelineNode *result = NULL;
-
     if (node != NULL && pipeline != NULL)
     {
         if (node >= pipeline->nodes && node < &pipeline->nodes[pipeline->numNodes] && callbackfn != NULL)
@@ -410,11 +416,11 @@ RxPipelineNode *RxPipelineNodeForAllConnectedOutputs(RxPipelineNode *node, RxPip
                 }
             }
 
-            result = node;
+            return node;
         }
     }
 
-    return result;
+    return NULL;
 }
 
 void _rwPipelineCheckForTramplingOfNodePrivateSpace(RxPipeline *pipeline)
@@ -440,44 +446,68 @@ RxPipelineCluster *RxPipelineNodeGetPipelineCluster(RxPipelineNode *node, RwUInt
 
 RwUInt32 RxPipelineClusterGetCreationAttributes(RxPipelineCluster *cluster)
 {
+    RwUInt32 result;
+
     if (cluster != NULL)
     {
-        return cluster->creationAttributes;
+        result = cluster->creationAttributes;
+    }
+    else
+    {
+        result = (RwUInt32)-1;
     }
 
-    return (RwUInt32)-1;
+    return result;
 }
 
 RxPipelineCluster *RxPipelineClusterSetCreationAttributes(RxPipelineCluster *cluster, RwUInt32 creationAttributes)
 {
+    RxPipelineCluster *result;
+
     if (cluster != NULL)
     {
         cluster->creationAttributes = creationAttributes;
-        return cluster;
+        result = cluster;
+    }
+    else
+    {
+        result = NULL;
     }
 
-    return NULL;
+    return result;
 }
 
 RwUInt32 RxClusterGetAttributes(RxCluster *cluster)
 {
+    RwUInt32 result;
+
     if (cluster != NULL)
     {
-        return cluster->attributes;
+        result = cluster->attributes;
+    }
+    else
+    {
+        result = (RwUInt32)-1;
     }
 
-    return (RwUInt32)-1;
+    return result;
 }
 
 RxCluster *RxClusterSetAttributes(RxCluster *cluster, RwUInt32 attributes)
 {
+    RxCluster *result;
+
     if (cluster != NULL)
     {
         cluster->attributes = attributes;
-        return cluster;
+        result = cluster;
+    }
+    else
+    {
+        result = NULL;
     }
 
-    return NULL;
+    return result;
 }
 
 RxPipeline *RxPipelineExecute(RxPipeline *pipeline, void *data, RwBool heapReset)

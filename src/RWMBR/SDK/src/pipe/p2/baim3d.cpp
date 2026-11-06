@@ -14,6 +14,7 @@ void *RwIm3DTransform(RwIm3DVertex *pVerts, RwUInt32 numVerts, RwMatrix *ltm, Rw
 {
     RxPipeline *result;
 
+    // original bug: 65536 vertices pass, and numElements (16 bits) then holds 0
     if (numVerts > 65536)
     {
         RWERROR((E_RX_TOOMANYVERTS));

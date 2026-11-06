@@ -19,6 +19,9 @@ static void SqrtTableDestroy()
     }
 }
 
+// The square root tables (_rwSqrt, _rwInvSqrt): 4096 entries indexed by the input's low exponent bit and its top 11
+// mantissa bits, [2, 4) first (an even exponent) and [1, 2) after it. Each holds the result's bits with the exponent's
+// bias taken off, for the caller to add half the input's exponent back.
 static RwBool SqrtTableCreate()
 {
     RwUInt32 i;
@@ -40,7 +43,7 @@ static RwBool SqrtTableCreate()
 
     for (i = 0; i < 2048; i++)
     {
-        spOut.nReal = (RwReal)sqrtf(spIn.nReal);
+        spOut.nReal = (RwReal)sqrt(spIn.nReal);
         spOut.nInt -= 0x1FC00000;
         SqrtTab1to2[i].nInt = spOut.nInt;
         spIn.nInt += 0x1000;
@@ -48,7 +51,7 @@ static RwBool SqrtTableCreate()
 
     for (i = 0; i < 2048; i++)
     {
-        spOut.nReal = (RwReal)sqrtf(spIn.nReal);
+        spOut.nReal = (RwReal)sqrt(spIn.nReal);
         spOut.nInt -= 0x20000000;
         SqrtTab2to4[i].nInt = spOut.nInt;
         spIn.nInt += 0x1000;
@@ -89,7 +92,7 @@ static RwBool InvSqrtTableCreate()
 
     for (i = 0; i < 2048; i++)
     {
-        spOut.nReal = (RwReal)(1.0f / sqrtf(spIn.nReal));
+        spOut.nReal = (RwReal)(1.0f / sqrt(spIn.nReal));
         spOut.nInt -= 0x20000000;
         InvSqrtTab1to2[i].nInt = spOut.nInt;
         spIn.nInt += 0x1000;
@@ -97,7 +100,7 @@ static RwBool InvSqrtTableCreate()
 
     for (i = 0; i < 2048; i++)
     {
-        spOut.nReal = (RwReal)(1.0f / sqrtf(spIn.nReal));
+        spOut.nReal = (RwReal)(1.0f / sqrt(spIn.nReal));
         spOut.nInt -= 0x1FC00000;
         InvSqrtTab2to4[i].nInt = spOut.nInt;
         spIn.nInt += 0x1000;
@@ -379,7 +382,11 @@ RwReal RwV2dNormalize(RwV2d *out, const RwV2d *in)
 
 RwV3d *RwV3dTransformPoint(RwV3d *pointOut, const RwV3d *pointIn, const RwMatrix *matrix)
 {
-    RWVECTORGLOBAL(multPoint)(pointOut, pointIn, matrix);
+    {
+        const RwV3d *__pntsIn = pointIn;
+        const RwMatrix *__matrix = matrix;
+        RWVECTORGLOBAL(multPoint)(pointOut, __pntsIn, __matrix);
+    }
 
     return pointOut;
 }
@@ -397,14 +404,22 @@ RwV3d *RwV3dTransformPoints(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 num
 
 RwV3d *RwV3dTransformVector(RwV3d *vectorOut, const RwV3d *vectorIn, const RwMatrix *matrix)
 {
-    RWVECTORGLOBAL(multVector)(vectorOut, vectorIn, matrix);
+    {
+        const RwV3d *__vecsIn = vectorIn;
+        const RwMatrix *__matrix = matrix;
+        RWVECTORGLOBAL(multVector)(vectorOut, __vecsIn, __matrix);
+    }
 
     return vectorOut;
 }
 
 RwV3d *RwV3dTransformVectors(RwV3d *vectorsOut, const RwV3d *vectorsIn, RwInt32 numPoints, const RwMatrix *matrix)
 {
-    RWVECTORGLOBAL(multVectors)(vectorsOut, vectorsIn, numPoints, matrix);
+    {
+        const RwV3d *__vecsIn = vectorsIn;
+        const RwMatrix *__matrix = matrix;
+        RWVECTORGLOBAL(multVectors)(vectorsOut, __vecsIn, numPoints, __matrix);
+    }
 
     return vectorsOut;
 }
