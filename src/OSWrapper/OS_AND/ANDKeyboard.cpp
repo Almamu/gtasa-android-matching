@@ -9,8 +9,8 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_gamepad/war_gamepad.h"
 
-// defined in ANDGamepad.cpp (no header of it declares it)
-extern int lastGamepadType[4];
+// defined in ANDGamepad.cpp (no OS wrapper header declares it)
+bool OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType);
 
 jmethodID s_ShowKeyboard;
 jmethodID s_IsKeyboardShown;
@@ -150,19 +150,27 @@ void AND_KeyboardInitialize()
     ADDKEY(NV_KEYCODE_BACKSPACE, KK_BACKSPACE1, 26, 26);
 }
 
+// setUpper is the key event's meta state: any modifier (but -1) picks the shifted character
 unsigned int AND_KeyboardGetChar(OSKeyboardKey key, int setUpper)
 {
+    unsigned int ret = 0;
+    bool keyToUpper = false;  // never set: the DWARF keeps it as a constant 0
+
     if (setUpper != 0 && setUpper != -1)
-        return KKtoShiftedChar[key];
-    if (key == KK_BACKSPACE)
-        return KK_BACKSPACE;
-    return KKtoChar[key];
+        ret = KKtoShiftedChar[key];
+    else if (key == KK_BACKSPACE)
+        ret = KK_BACKSPACE;
+    else
+        ret = KKtoChar[key];
+    return ret;
 }
 
 void AND_KeyboardEvent(bool pressed, int keyCode, int metaState, bool forceHandle)
 {
     OSKeyboardKey key = NVtoKK[keyCode];
-    if (!forceHandle && lastGamepadType[0] == OSGT_XperiaPlay)
+    // An Xperia Play's slide-out pad sends its buttons as key events too: those are the gamepad's
+    OSGamepadType type;
+    if (!forceHandle && OS_GamepadIsConnected(0, &type) && type == OSGT_XperiaPlay)
         return;
     if (keyCode == NV_KEYCODE_CAPS_LOCK && !pressed)
     {
