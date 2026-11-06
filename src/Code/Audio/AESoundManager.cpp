@@ -904,9 +904,10 @@ CAESound *CAESoundManager::RequestNewSound(CAESound *pRequestedSound)
 
 Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID)
 {
-    Bool8 bSoundsInBankSlot = FALSE;
+    Int16 i;
+    Bool8 VirtuallyPlaying = FALSE;
 
-    for (Int16 i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
+    for (i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
     {
         if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse())
         {
@@ -914,12 +915,12 @@ Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID)
             {
                 if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
                     return AE_SOUND_PHYSICALLY_PLAYING;
-                bSoundsInBankSlot = TRUE;
+                VirtuallyPlaying = TRUE;
             }
         }
     }
 
-    if (bSoundsInBankSlot)
+    if (VirtuallyPlaying)
         return AE_SOUND_VIRTUALLY_PLAYING;
 
     return AE_SOUND_NOT_PLAYING;
@@ -927,9 +928,10 @@ Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID)
 
 Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity)
 {
-    Bool8 bSoundsOfThisEvent = FALSE;
+    Int16 i;
+    Bool8 VirtuallyPlaying = FALSE;
 
-    for (Int16 i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
+    for (i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
     {
         if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse())
         {
@@ -937,25 +939,26 @@ Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEven
                 m_VirtuallyPlayingSoundList[i].GetpAudioEntity() == pAudioEntity)
             {
                 if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
-                    return 2;
-                bSoundsOfThisEvent = TRUE;
+                    return AE_SOUND_PHYSICALLY_PLAYING;
+                VirtuallyPlaying = TRUE;
             }
         }
     }
 
-    if (bSoundsOfThisEvent)
-        return 1;
+    if (VirtuallyPlaying)
+        return AE_SOUND_VIRTUALLY_PLAYING;
 
-    return 0;
+    return AE_SOUND_NOT_PLAYING;
 }
 
 Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16 nAudioEvent,
                                                                            CAEAudioEntity *pAudioEntity,
                                                                            CPhysical *pPhysical)
 {
-    Bool8 bSoundsOfThisEvent = FALSE;
+    Int16 i;
+    Bool8 VirtuallyPlaying = FALSE;
 
-    for (Int16 i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
+    for (i = 0; i < MAX_VIRTUAL_SOUNDS; i++)
     {
         if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse())
         {
@@ -964,16 +967,16 @@ Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16
                 m_VirtuallyPlayingSoundList[i].GetpPhysicalEntity() == (CEntity *)pPhysical)
             {
                 if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
-                    return 2;
-                bSoundsOfThisEvent = TRUE;
+                    return AE_SOUND_PHYSICALLY_PLAYING;
+                VirtuallyPlaying = TRUE;
             }
         }
     }
 
-    if (bSoundsOfThisEvent)
-        return 1;
+    if (VirtuallyPlaying)
+        return AE_SOUND_VIRTUALLY_PLAYING;
 
-    return 0;
+    return AE_SOUND_NOT_PLAYING;
 }
 
 void CAESoundManager::CancelSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity)

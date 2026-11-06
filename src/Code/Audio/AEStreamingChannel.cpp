@@ -69,7 +69,7 @@ long CAEStreamingChannel::UpdatePlayTime()
         return m_lPlayTime;
     }
 
-    UInt32 bufferPos = oalSource->GetPlaybackPosition();
+    DWORD bufferPos = oalSource->GetPlaybackPosition();
     m_lPlayTime = (long)bufferPos * 500 / m_frequency;
     m_timeLastUpdate = CAEAudioUtility::GetCurrentTimeInMilliseconds();
     return m_lPlayTime > 0 ? m_lPlayTime : 0;
