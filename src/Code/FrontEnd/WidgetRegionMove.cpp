@@ -31,6 +31,7 @@ void CWidgetRegionMove::Update()
     else
         m_Color.alpha = 0;
 
+    // the nub follows the touch, held within the stick's radius (m_fTouchLimit of the widget's scaled size)
     CVector2D vecMouseToAnchor = CTouchInterface::GetTouchPosition(m_nTouchIndex) - m_vecTouchAnchorInternal;
 
     if (vecMouseToAnchor.Magnitude() > m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit)
@@ -47,10 +48,10 @@ void CWidgetRegionMove::Update()
     }
     else
     {
-        m_fRadians = atan2f(vecMouseToAnchor.y, vecMouseToAnchor.x) + 1.5707964f;
+        m_fRadians = atan2f(vecMouseToAnchor.y, vecMouseToAnchor.x) + HALFPI;
 
         if (m_fRadians < 0.0f)
-            m_fRadians += 6.2831855f;
+            m_fRadians += TWOPI;
     }
 }
 
@@ -130,6 +131,7 @@ void CWidgetRegionMove::OnInitialTouch()
     m_vecIndicatorOrigin = m_vecTouchAnchorInternal;
 }
 
+// keeps the stick's base on screen: at least its radius from the left and bottom edges
 void CWidgetRegionMove::ClampInternalTouchAnchor()
 {
     float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit;

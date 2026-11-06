@@ -22,60 +22,63 @@ void CWidgetRegionResponse::Update()
     CWidgetReplay *pWidget = (CWidgetReplay *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_REPLAY);
     pWidget->ResponseWidgetActive = m_bEnabled;
 
-    if (m_bEnabled && FindPlayerPed(-1))
+    // the rest only while the region is enabled and there's a player
+    if (!m_bEnabled || !FindPlayerPed(-1))
+        return;
+
+    static bool bWait = false;
+    static bool bTapped = false;
+
+    // a release starts a 0.33 second wait: a double tap reports at once, a single tap once the wait is over
+    m_bTapped = m_bDoubleTapped = false;
+
+    if (CTouchInterface::IsDoubleTapped(CTouchInterface::WIDGET_RESPONSE, false, 1))
     {
-        static bool bWait = false;
-        static bool bTapped = false;
+        bTapped = false;
+        m_bDoubleTapped = true;
+    }
+    else if (bWait == false && bTapped == true)
+    {
+        bTapped = false;
+        m_bTapped = true;
+    }
 
-        m_bTapped = m_bDoubleTapped = false;
+    static float fTimer = 0.0f;
 
-        if (CTouchInterface::IsDoubleTapped(CTouchInterface::WIDGET_RESPONSE, false, 1))
+    if (bWait == true)
+    {
+        fTimer += CTimer::GetTimeStepInSeconds();
+        if (fTimer > 0.33f)
         {
-            bTapped = false;
-            m_bDoubleTapped = true;
+            fTimer = 0.0f;
+            bWait = false;
         }
-        else if (bWait == false && bTapped == true)
-        {
-            bTapped = false;
-            m_bTapped = true;
-        }
+    }
 
-        static float fTimer = 0.0f;
+    if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_RESPONSE, NULL, 1) == true)
+    {
+        bWait = true;
+        bTapped = true;
+    }
 
-        if (bWait == true)
-        {
-            fTimer += CTimer::GetTimeStepInSeconds();
-            if (fTimer > 0.33f)
-            {
-                fTimer = 0.0f;
-                bWait = false;
-            }
-        }
+    // the region covers the player on screen, from head to feet
+    CVector vecPedHead(0.0f, 0.0f, 0.0f);
+    CVector vecPedFeet(0.0f, 0.0f, 0.0f);
 
-        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_RESPONSE, NULL, 1) == true)
-        {
-            bWait = true;
-            bTapped = true;
-        }
+    CVector vecScreenCoorsHead(0.0f, 0.0f, 0.0f);
+    CVector vecScreenCoorsFeet(0.0f, 0.0f, 0.0f);
 
-        CVector vecPedHead(0.0f, 0.0f, 0.0f);
-        CVector vecPedFeet(0.0f, 0.0f, 0.0f);
+    FindPlayerPed(-1)->GetHeadAndFootPositions(vecPedHead, vecPedFeet, true);
 
-        CVector vecScreenCoorsHead(0.0f, 0.0f, 0.0f);
-        CVector vecScreenCoorsFeet(0.0f, 0.0f, 0.0f);
+    if (CSprite::CalcScreenCoors(vecPedHead, &vecScreenCoorsHead, NULL, NULL, true, true) == true &&
+        CSprite::CalcScreenCoors(vecPedFeet, &vecScreenCoorsFeet, NULL, NULL, true, true) == true)
+    {
+        rect.left = vecScreenCoorsHead.x;
+        rect.bottom = vecScreenCoorsHead.y;
+        rect.right = vecScreenCoorsFeet.x;
+        rect.top = vecScreenCoorsFeet.y;
 
-        FindPlayerPed(-1)->GetHeadAndFootPositions(vecPedHead, vecPedFeet, true);
-
-        if (CSprite::CalcScreenCoors(vecPedHead, &vecScreenCoorsHead, NULL, NULL, true, true) == true &&
-            CSprite::CalcScreenCoors(vecPedFeet, &vecScreenCoorsFeet, NULL, NULL, true, true) == true)
-        {
-            rect.left = vecScreenCoorsHead.x;
-            rect.bottom = vecScreenCoorsHead.y;
-            rect.right = vecScreenCoorsFeet.x;
-            rect.top = vecScreenCoorsFeet.y;
-
-            SetScreenRect(rect);
-        }
+        SetScreenRect(rect);
     }
 }
 
