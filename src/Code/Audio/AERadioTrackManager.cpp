@@ -4,6 +4,7 @@
 #include "AudioEngine.h"
 #include "AEAudioEnvironment.h"
 #include "AEPedSpeechAudioEntity.h"
+#include "AEStreamingChannel.h"
 #include "RadioStations.h"
 #include "RadioLookup.h"
 #include "AECutsceneTrackManager.h"
@@ -58,6 +59,12 @@ enum eSpecificDJBanterTriggers
     SPECIFIC_DJ_BANTER_STARTED_CAT2,
     SPECIFIC_DJ_BANTER_STARTED_CRASH1,
     NUM_SPECIFIC_DJ_BANTER_TRIGGERS,
+};
+
+// the radio channel's streams (the hardware client's channel), from the DWARF
+enum eRadioStreams
+{
+    RADIO_STREAM_FULL,
 };
 
 enum eTalkRadioShows
@@ -262,7 +269,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
         if (m_bUseBassEnhance)
             AEAudioHardware.SetBassSetting(m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor);
         else
-            AEAudioHardware.SetBassSetting(BASS_NORMAL, m_ActiveSettings.BassFactor);
+            AEAudioHardware.SetBassSetting(BASS_EQ_NORMAL, m_ActiveSettings.BassFactor);
         AEAudioHardware.PlayTrack(m_ActiveSettings.TrackIDs[0], m_ActiveSettings.TrackIDs[1], m_ActiveSettings.PlayTime,
                                   m_ActiveSettings.TrackFlags, m_ActiveSettings.TrackTypes[0] == RADIO_TRACK_TYPE_USER,
                                   m_ActiveSettings.TrackTypes[1] == RADIO_TRACK_TYPE_USER);
@@ -576,9 +583,9 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float Bass
 
 void CAERadioTrackManager::StartRadio(tVehicleAudioSettings *pSettings)
 {
-    if (pSettings->RadioType == 3)
+    if (pSettings->RadioType == AE_RADIO_ES)
         StartRadio(RS_POLICE_BAND, pSettings->BassSetting, pSettings->BassFactor, false);
-    else if (pSettings->RadioType == 0)
+    else if (pSettings->RadioType == AE_RADIO)
     {
         if (m_bUseRadioAutoRetune && m_nLastVehicleStationID >= 0 &&
             m_nLastVehicleStationID != pSettings->RadioStation && m_nLastVehicleStationID != RS_POLICE_BAND &&
@@ -797,7 +804,7 @@ void CAERadioTrackManager::SetBassSetting(Int8 Setting, float BassFactor)
     if (m_bUseBassEnhance)
         AEAudioHardware.SetBassSetting(Setting, BassFactor);
     else
-        AEAudioHardware.SetBassSetting(BASS_NORMAL, BassFactor);
+        AEAudioHardware.SetBassSetting(BASS_EQ_NORMAL, BassFactor);
 }
 
 void CAERadioTrackManager::InitialiseRadioStationID(Int8 Station)
@@ -909,7 +916,7 @@ void CAERadioTrackManager::PlayRadioAnnouncement(UInt32 AnnouncementID)
 
 void CAERadioTrackManager::StartTrackPlayback()
 {
-    AEAudioHardware.SetChannelFlags(m_nHardwareClientHandle, 0, 0x37);
+    AEAudioHardware.SetChannelFlags(m_nHardwareClientHandle, RADIO_STREAM_FULL, 0x37);
     AEAudioHardware.StartTrackPlayback();
     UpdateRadioVolumes();
 }
@@ -996,7 +1003,7 @@ void CAERadioTrackManager::UpdateRadioVolumes()
         }
     }
 
-    AEAudioHardware.SetChannelVolume(m_nHardwareClientHandle, 0, fFinalVolume, false);
+    AEAudioHardware.SetChannelVolume(m_nHardwareClientHandle, RADIO_STREAM_FULL, fFinalVolume, false);
 }
 
 void CAERadioTrackManager::CheckForMissionStatsChanges()
@@ -1331,7 +1338,7 @@ void CAERadioTrackManager::CheckForStationRetune()
          m_ActiveSettings.StationID == RS_OFF) &&
         AudioEngine.GetCutsceneTrackStatus() == CUTSCENE_TRACK_STOPPED && IsVehicleRadioActive())
     {
-        if (CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio()->RadioType != 0)
+        if (CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio()->RadioType != AE_RADIO)
             return;
 
         if (m_nScriptRetuneStationID >= 0)
@@ -1574,7 +1581,7 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
         if (Station == RS_MP3)
         {
             QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
-            if (!FrontEndMenuManager.m_PrefsPlayMode && CAEAudioUtility::ResolveProbability(0.17f))
+            if (FrontEndMenuManager.m_PrefsPlayMode == AE_PLAY_MODE_RADIO && CAEAudioUtility::ResolveProbability(0.17f))
                 QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_ADVERT, &m_RequestedSettings);
         }
         else
@@ -1622,7 +1629,7 @@ void CAERadioTrackManager::ChooseTracksForStation(Int8 Station)
         {
             QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
             QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
-            if (!FrontEndMenuManager.m_PrefsPlayMode && CAEAudioUtility::ResolveProbability(0.17f))
+            if (FrontEndMenuManager.m_PrefsPlayMode == AE_PLAY_MODE_RADIO && CAEAudioUtility::ResolveProbability(0.17f))
                 QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_ADVERT, &m_RequestedSettings);
         }
         else if (CAEAudioUtility::ResolveProbability(0.9f))
@@ -1790,7 +1797,8 @@ void CAERadioTrackManager::CheckForTrackConcatenation()
         {
             if (m_ActiveSettings.StationID == RS_MP3)
             {
-                if (!FrontEndMenuManager.m_PrefsPlayMode && CAEAudioUtility::ResolveProbability(0.17f))
+                if (FrontEndMenuManager.m_PrefsPlayMode == AE_PLAY_MODE_RADIO &&
+                    CAEAudioUtility::ResolveProbability(0.17f))
                     QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_ADVERT, &m_ActiveSettings);
                 QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_ActiveSettings);
                 QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_ActiveSettings);
@@ -2346,7 +2354,7 @@ void CAERadioTrackManager::CheckForPause()
         return;
     }
     m_bPausedLastFrame = bPaused;
-    AEAudioHardware.SetChannelFrequencyScalingFactor(m_nHardwareClientHandle, 0, fFrequency);
+    AEAudioHardware.SetChannelFrequencyScalingFactor(m_nHardwareClientHandle, RADIO_STREAM_FULL, fFrequency);
 }
 
 Bool8 CAERadioTrackManager::IsVehicleRadioActive()
@@ -2354,7 +2362,8 @@ Bool8 CAERadioTrackManager::IsVehicleRadioActive()
     tVehicleAudioSettings *pSettings = CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio();
     if (pSettings)
     {
-        if (pSettings->RadioType == 0 || pSettings->RadioType == 2 || pSettings->RadioType == 3)
+        if (pSettings->RadioType == AE_RADIO || pSettings->RadioType == AE_RADIO_OFF ||
+            pSettings->RadioType == AE_RADIO_ES)
             return true;
     }
     return false;
