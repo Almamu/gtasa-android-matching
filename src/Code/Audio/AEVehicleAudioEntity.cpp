@@ -1230,10 +1230,10 @@ void CAEVehicleAudioEntity::Initialise(CEntity *pVehicle)
 
     switch (m_VehicleAudioSetting.RadioType)
     {
-    case 0:
+    case AE_RADIO:
         m_VehicleAudioSetting.RadioStation = CAEAudioUtility::GetRandomNumberInRange(RS_CLASSIC_HIP_HOP, RS_TALK);
         break;
-    case 2:
+    case AE_RADIO_OFF:
         m_VehicleAudioSetting.RadioStation = RS_OFF;
         break;
     }
@@ -1413,13 +1413,13 @@ void CAEVehicleAudioEntity::Terminate()
     {
         switch (m_VehicleAudioSetting.RadioType)
         {
-        case 1:
+        case AE_RADIO_NONE:
             break;
-        case 3:
+        case AE_RADIO_ES:
             AudioEngine.StopRadio(&m_VehicleAudioSetting, FALSE);
             break;
-        case 0:
-        case 2:
+        case AE_RADIO:
+        case AE_RADIO_OFF:
             AudioEngine.StopRadio(&m_VehicleAudioSetting, FALSE);
             break;
         }
@@ -3143,13 +3143,13 @@ void CAEVehicleAudioEntity::TurnOnRadioForVehicle()
 
     switch (m_VehicleAudioSetting.RadioType)
     {
-    case 1:
+    case AE_RADIO_NONE:
         break;
-    case 3:
+    case AE_RADIO_ES:
         AudioEngine.StartRadio(&m_VehicleAudioSetting);
         break;
-    case 0:
-    case 2:
+    case AE_RADIO:
+    case AE_RADIO_OFF:
         AudioEngine.StartRadio(&m_VehicleAudioSetting);
         break;
     }
@@ -3159,13 +3159,13 @@ void CAEVehicleAudioEntity::TurnOffRadioForVehicle()
 {
     switch (m_VehicleAudioSetting.RadioType)
     {
-    case 1:
+    case AE_RADIO_NONE:
         break;
-    case 3:
+    case AE_RADIO_ES:
         AudioEngine.StopRadio(&m_VehicleAudioSetting, false);
         break;
-    case 0:
-    case 2:
+    case AE_RADIO:
+    case AE_RADIO_OFF:
         AudioEngine.StopRadio(&m_VehicleAudioSetting, false);
         break;
     }
