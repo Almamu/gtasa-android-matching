@@ -2,6 +2,8 @@
 #include "balibtyp.h"
 #include "batype.h"
 
+#include <stdarg.h>
+
 #define RWERRORGLOBAL(var) (RWPLUGINOFFSET(rwErrorGlobals, RwEngineInstance, errorModule.globalsOffset)->var)
 
 static RwModuleInfo errorModule;
@@ -55,5 +57,7 @@ RwError *RwErrorGet(RwError *code)
 
 RwInt32 _rwerror(RwInt32 code, ...)
 {
+    va_list ap;  // unused: this build keeps only the code, not its arguments
+
     return code;
 }

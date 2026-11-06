@@ -29,19 +29,17 @@ static RwBool rwfexist(const RwChar *name)
 
 RwBool _rwFileSystemOpen()
 {
-    RwFileFunctions *fileFunctions = &RWSRCGLOBAL(fileFuncs);
-
-    fileFunctions->rwfexist = rwfexist;
-    fileFunctions->rwfopen = rwES2fopen;
-    fileFunctions->rwfclose = _rwES2fclose;
-    fileFunctions->rwfread = _rwES2fread;
-    fileFunctions->rwfwrite = _rwES2fwrite;
-    fileFunctions->rwfgets = _rwES2fgets;
-    fileFunctions->rwfputs = _rwES2fputs;
-    fileFunctions->rwfeof = _rwES2feof;
-    fileFunctions->rwfseek = _rwES2fseek;
-    fileFunctions->rwfflush = _rwES2fflush;
-    fileFunctions->rwftell = _rwES2ftell;
+    RWSRCGLOBAL(fileFuncs).rwfexist = rwfexist;
+    RWSRCGLOBAL(fileFuncs).rwfopen = rwES2fopen;
+    RWSRCGLOBAL(fileFuncs).rwfclose = _rwES2fclose;
+    RWSRCGLOBAL(fileFuncs).rwfread = _rwES2fread;
+    RWSRCGLOBAL(fileFuncs).rwfwrite = _rwES2fwrite;
+    RWSRCGLOBAL(fileFuncs).rwfgets = _rwES2fgets;
+    RWSRCGLOBAL(fileFuncs).rwfputs = _rwES2fputs;
+    RWSRCGLOBAL(fileFuncs).rwfeof = _rwES2feof;
+    RWSRCGLOBAL(fileFuncs).rwfseek = _rwES2fseek;
+    RWSRCGLOBAL(fileFuncs).rwfflush = _rwES2fflush;
+    RWSRCGLOBAL(fileFuncs).rwftell = _rwES2ftell;
 
     return TRUE;
 }

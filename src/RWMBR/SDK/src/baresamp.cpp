@@ -4,6 +4,7 @@
 // RenderWare's fixed point helpers (macros, not in the DWARF)
 #define rwFIXEDINTPART(f) ((f) >> 16)
 #define rwFIXEDTOREAL(f) ((RwReal)(f) * ((RwReal)(1.0 / 65536.0)))
+#define rwFIXEDONE 0x10000  // 1 in 16.16 fixed point (name ours, not the original's (unconfirmed))
 
 // ImageResampleGetSpan: rrAdd is read at the top of the loop and again after it, not before the loop and at the end of
 // the body. SimplifyCFG hoists the two reads into the loop header (hence the original's line 0 rows on those loads),
@@ -28,7 +29,7 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
     else
     {
         RwRGBAReal rrAdd;
-        RwFixed nPos = (rwFIXEDINTPART(_nStartX) << 16) + 0x10000;
+        RwFixed nPos = (rwFIXEDINTPART(_nStartX) << 16) + rwFIXEDONE;
 
         RwRGBARealFromRwRGBA(_rrpCol, rpSpan);
         nScale = rwFIXEDTOREAL(nPos - _nStartX);
@@ -40,7 +41,7 @@ static void ImageResampleGetSpan(const RwImage *_image, RwFixed _nStartX, RwFixe
             RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
             RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
             rpSpan++;
-            nPos += 0x10000;
+            nPos += rwFIXEDONE;
         }
 
         RwRGBARealFromRwRGBA(&rrAdd, rpSpan);
@@ -72,7 +73,7 @@ static void ImageResampleGetAvgPixel(const RwImage *_image, RwFixed _nXStart, Rw
         RwFixed nPos;
 
         ImageResampleGetSpan(_image, _nXStart, _nXEnd, _nYStart, _rrpCol);
-        nPos = (rwFIXEDINTPART(_nYStart) << 16) + 0x10000;
+        nPos = (rwFIXEDINTPART(_nYStart) << 16) + rwFIXEDONE;
         RwRGBARealScale(_rrpCol, _rrpCol, rwFIXEDTOREAL(nPos - _nYStart));
 
         while (rwFIXEDINTPART(nPos) != rwFIXEDINTPART(__nYEnd))
@@ -80,7 +81,7 @@ static void ImageResampleGetAvgPixel(const RwImage *_image, RwFixed _nXStart, Rw
             ImageResampleGetSpan(_image, _nXStart, _nXEnd, nPos, &rrAdd);
             RwRGBARealAdd(_rrpCol, &rrAdd, _rrpCol);
 
-            nPos += 0x10000;
+            nPos += rwFIXEDONE;
         }
 
         ImageResampleGetSpan(_image, _nXStart, _nXEnd, nPos, &rrAdd);
