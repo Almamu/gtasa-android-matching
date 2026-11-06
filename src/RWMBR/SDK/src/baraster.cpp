@@ -290,6 +290,7 @@ RwUInt8 *RwRasterLock(RwRaster *raster, RwUInt8 level, RwInt32 lockMode)
 {
     RwUInt8 *pixelPtr;
 
+    // The driver takes the mip level in the lock mode's second byte
     if (RWSRCGLOBAL(stdFunc[rwSTANDARDRASTERLOCK])(&pixelPtr, raster, (RwInt32)lockMode + (((RwInt32)level) << 8)))
     {
         return pixelPtr;

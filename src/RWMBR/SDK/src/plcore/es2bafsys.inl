@@ -25,7 +25,9 @@ static void *rwES2fopen(const RwChar *name, const RwChar *access)
 
 int _rwES2fclose(void *fptr)
 {
-    return OS_FileClose(fptr) != OSFE_NoError;
+    OSFileError ret = OS_FileClose(fptr);
+
+    return ret != OSFE_NoError;
 }
 
 size_t _rwES2fread(void *addr, size_t size, size_t count, void *fptr)
@@ -41,7 +43,9 @@ size_t _rwES2fread(void *addr, size_t size, size_t count, void *fptr)
 
 size_t _rwES2fwrite(const void *addr, size_t size, size_t count, void *fptr)
 {
-    if (OS_FileWrite(fptr, addr, size * count) != OSFE_NoError)
+    OSFileError ret = OS_FileWrite(fptr, addr, size * count);
+
+    if (ret != OSFE_NoError)
     {
         return 0;
     }
