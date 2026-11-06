@@ -1936,6 +1936,15 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
         vp.NumGears = 1;
     }
 
+    // The player's engine as a state machine. Each state checks the engine, the direction and the throttle, then
+    // starts or updates its loop and picks the next state:
+    // - idle (AE_STATE_PLAYER_ID): the idle loop, with no throttle or part throttle;
+    // - full acceleration (AE_STATE_PLAYER_AC_FULL): the acceleration loop, which plays once per audio gear;
+    //   m_AudioGear counts the gears up each time the loop ends;
+    // - cruise (AE_STATE_PLAYER_CRZ): reached when the speed stops rising in a gear below the top one on a steep hill
+    //   (or once the gears run out). Its loop builds up with m_CrzCount while the speed holds;
+    // - revving (AE_STATE_PLAYER_WHEEL_SPIN): full throttle while acceleration is inhibited (braking, the handbrake,
+    //   wheel spin, no drive wheel on the ground) or while going backwards.
     switch (m_State)
     {
     case AE_STATE_CAR_OFF:
