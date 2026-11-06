@@ -15,47 +15,47 @@ class CVehicle;
 #define NUMPICKUPMESSAGES 16
 #define NUMCOLLECTEDPICKUPS 20
 
-// Pickup types (CPickup::Type) and states (CPickup::State), from the DWARF: anonymous enums in the original's
-// pickups.h (lines 50 and 75)
-enum
-{
-    PICKUP_NONE,
-    PICKUP_IN_SHOP,
-    PICKUP_ON_STREET,
-    PICKUP_ONCE,
-    PICKUP_ONCE_TIMEOUT,
-    PICKUP_ONCE_TIMEOUT_SLOW,
-    PICKUP_COLLECTABLE1,
-    PICKUP_IN_SHOP_OUT_OF_STOCK,
-    PICKUP_MONEY,
-    PICKUP_MINE_INACTIVE,
-    PICKUP_MINE_ARMED,
-    PICKUP_NAUTICAL_MINE_INACTIVE,
-    PICKUP_NAUTICAL_MINE_ARMED,
-    PICKUP_FLOATINGPACKAGE,
-    PICKUP_FLOATINGPACKAGE_FLOATING,
-    PICKUP_ON_STREET_SLOW,
-    PICKUP_ASSET_REVENUE,
-    PICKUP_PROPERTY_LOCKED,
-    PICKUP_PROPERTY_FORSALE,
-    PICKUP_MONEY_DOESNTDISAPPEAR,
-    PICKUP_SNAPSHOT,
-    PICKUP_2P,
-    PICKUP_ONCE_FOR_MISSION
-};
-
-enum
-{
-    PUSTATE_ON,
-    PUSTATE_OFF
-};
-
 // arm64 lays CPickup out with 4-byte alignment (its DWARF: pObject at 0x04, MonetaryValue at 0x0c, 0x24 bytes), so the
 // header packs it, as phones.h does CPhone; armv7 is the same either way.
 #pragma pack(push, 4)
 class CPickup
 {
 public:
+    // Pickup types (Type) and states (State), from the DWARF: anonymous enums the original's pickups.h declares in
+    // CPickup (lines 50 and 75)
+    enum
+    {
+        PICKUP_NONE,
+        PICKUP_IN_SHOP,
+        PICKUP_ON_STREET,
+        PICKUP_ONCE,
+        PICKUP_ONCE_TIMEOUT,
+        PICKUP_ONCE_TIMEOUT_SLOW,
+        PICKUP_COLLECTABLE1,
+        PICKUP_IN_SHOP_OUT_OF_STOCK,
+        PICKUP_MONEY,
+        PICKUP_MINE_INACTIVE,
+        PICKUP_MINE_ARMED,
+        PICKUP_NAUTICAL_MINE_INACTIVE,
+        PICKUP_NAUTICAL_MINE_ARMED,
+        PICKUP_FLOATINGPACKAGE,
+        PICKUP_FLOATINGPACKAGE_FLOATING,
+        PICKUP_ON_STREET_SLOW,
+        PICKUP_ASSET_REVENUE,
+        PICKUP_PROPERTY_LOCKED,
+        PICKUP_PROPERTY_FORSALE,
+        PICKUP_MONEY_DOESNTDISAPPEAR,
+        PICKUP_SNAPSHOT,
+        PICKUP_2P,
+        PICKUP_ONCE_FOR_MISSION
+    };
+
+    enum
+    {
+        PUSTATE_ON,
+        PUSTATE_OFF
+    };
+
     float CurrentValue;
     CObject *pObject;
     Int32 MonetaryValue;
@@ -97,6 +97,33 @@ public:
     static char *FindStringForTextIndex(Int32 TextIndex);
 };
 #pragma pack(pop)
+
+// old names, kept while users move to CPickup::NAME (remove once none is left)
+#define PICKUP_NONE CPickup::PICKUP_NONE
+#define PICKUP_IN_SHOP CPickup::PICKUP_IN_SHOP
+#define PICKUP_ON_STREET CPickup::PICKUP_ON_STREET
+#define PICKUP_ONCE CPickup::PICKUP_ONCE
+#define PICKUP_ONCE_TIMEOUT CPickup::PICKUP_ONCE_TIMEOUT
+#define PICKUP_ONCE_TIMEOUT_SLOW CPickup::PICKUP_ONCE_TIMEOUT_SLOW
+#define PICKUP_COLLECTABLE1 CPickup::PICKUP_COLLECTABLE1
+#define PICKUP_IN_SHOP_OUT_OF_STOCK CPickup::PICKUP_IN_SHOP_OUT_OF_STOCK
+#define PICKUP_MONEY CPickup::PICKUP_MONEY
+#define PICKUP_MINE_INACTIVE CPickup::PICKUP_MINE_INACTIVE
+#define PICKUP_MINE_ARMED CPickup::PICKUP_MINE_ARMED
+#define PICKUP_NAUTICAL_MINE_INACTIVE CPickup::PICKUP_NAUTICAL_MINE_INACTIVE
+#define PICKUP_NAUTICAL_MINE_ARMED CPickup::PICKUP_NAUTICAL_MINE_ARMED
+#define PICKUP_FLOATINGPACKAGE CPickup::PICKUP_FLOATINGPACKAGE
+#define PICKUP_FLOATINGPACKAGE_FLOATING CPickup::PICKUP_FLOATINGPACKAGE_FLOATING
+#define PICKUP_ON_STREET_SLOW CPickup::PICKUP_ON_STREET_SLOW
+#define PICKUP_ASSET_REVENUE CPickup::PICKUP_ASSET_REVENUE
+#define PICKUP_PROPERTY_LOCKED CPickup::PICKUP_PROPERTY_LOCKED
+#define PICKUP_PROPERTY_FORSALE CPickup::PICKUP_PROPERTY_FORSALE
+#define PICKUP_MONEY_DOESNTDISAPPEAR CPickup::PICKUP_MONEY_DOESNTDISAPPEAR
+#define PICKUP_SNAPSHOT CPickup::PICKUP_SNAPSHOT
+#define PICKUP_2P CPickup::PICKUP_2P
+#define PICKUP_ONCE_FOR_MISSION CPickup::PICKUP_ONCE_FOR_MISSION
+#define PUSTATE_ON CPickup::PUSTATE_ON
+#define PUSTATE_OFF CPickup::PUSTATE_OFF
 
 struct CPickupMessage
 {

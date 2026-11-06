@@ -390,18 +390,18 @@ public:
     static void AddWeaponStreak(int32 nWeaponType);
 };
 
-// CMirrors::TypeOfMirror's values: the DWARF's anonymous enum (specialfx.h:522)
-enum
-{
-    MIRTYPE_NONE,
-    MIRTYPE_WALL,  // a mirror zone whose normal is mostly horizontal
-    MIRTYPE_FLOOR,  // a mirror zone whose normal is mostly vertical
-    MIRTYPE_SPHEREMAP,  // RenderReflections drawing the cars' reflection map
-};
-
 class CMirrors
 {
 public:
+    // TypeOfMirror's values: the DWARF's anonymous enum (specialfx.h:522)
+    enum
+    {
+        MIRTYPE_NONE,
+        MIRTYPE_WALL,  // a mirror zone whose normal is mostly horizontal
+        MIRTYPE_FLOOR,  // a mirror zone whose normal is mostly vertical
+        MIRTYPE_SPHEREMAP,  // RenderReflections drawing the cars' reflection map
+    };
+
     static RwRaster *pBuffer;
     static RwRaster *pZBuffer;
     static RwRaster *reflBuffer[2];
@@ -422,6 +422,12 @@ public:
     static void BuildCamMatrix(CMatrix *pCamMatrix, CVector Source, CVector Dest);
     static void RenderReflBuffer(bool hidden);
 };
+
+// old names, kept while users move to CMirrors::NAME (remove once none is left)
+#define MIRTYPE_NONE CMirrors::MIRTYPE_NONE
+#define MIRTYPE_WALL CMirrors::MIRTYPE_WALL
+#define MIRTYPE_FLOOR CMirrors::MIRTYPE_FLOOR
+#define MIRTYPE_SPHEREMAP CMirrors::MIRTYPE_SPHEREMAP
 
 struct CScreenDefinition
 {

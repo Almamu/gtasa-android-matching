@@ -30,22 +30,6 @@ struct CNodesSwitchedOnOrOff
     bool bCars;
 };
 
-// CPathNode::SpecialFunction
-enum
-{
-    SPECIAL_NONE,
-    SPECIAL_PARKING_PARALLEL,
-    SPECIAL_PARKING_PERPENDICULAR,
-    SPECIAL_VALET,
-    SPECIAL_NIGHTCLUB,
-    SPECIAL_DELIVERIES,
-    SPECIAL_VALET_UNLOAD,
-    SPECIAL_NIGHTCLUB_UNLOAD,
-    SPECIAL_DRIVE_THROUGH,
-    SPECIAL_DRIVE_THROUGH_WINDOW,
-    SPECIAL_DELIVERIES_UNLOAD
-};
-
 // The path map's regions: 8 x 8 regions of 750 m over the 6000 m square map (from -3000, -3000), indexed X + Y * 8,
 // then 8 slots for interiors' node lists (regions 64-71). Names ours, not the original's (unconfirmed): the DWARF
 // has no names for them.
@@ -117,6 +101,24 @@ public:
 
 class CPathNode
 {
+public:
+    // SpecialFunction's values (the DWARF's anonymous enum, pathfind.h:310)
+    enum
+    {
+        SPECIAL_NONE,
+        SPECIAL_PARKING_PARALLEL,
+        SPECIAL_PARKING_PERPENDICULAR,
+        SPECIAL_VALET,
+        SPECIAL_NIGHTCLUB,
+        SPECIAL_DELIVERIES,
+        SPECIAL_VALET_UNLOAD,
+        SPECIAL_NIGHTCLUB_UNLOAD,
+        SPECIAL_DRIVE_THROUGH,
+        SPECIAL_DRIVE_THROUGH_WINDOW,
+        SPECIAL_DELIVERIES_UNLOAD
+    };
+
+private:
     CPathNode *pNext;
     CPathNode *pPrevious;
 public:
@@ -159,6 +161,19 @@ public:
     CVector GetCoors() { return CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
     void GetCoors(CVector &v) const { v = CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
 };
+
+// old names, kept while users move to CPathNode::NAME (remove once none is left)
+#define SPECIAL_NONE CPathNode::SPECIAL_NONE
+#define SPECIAL_PARKING_PARALLEL CPathNode::SPECIAL_PARKING_PARALLEL
+#define SPECIAL_PARKING_PERPENDICULAR CPathNode::SPECIAL_PARKING_PERPENDICULAR
+#define SPECIAL_VALET CPathNode::SPECIAL_VALET
+#define SPECIAL_NIGHTCLUB CPathNode::SPECIAL_NIGHTCLUB
+#define SPECIAL_DELIVERIES CPathNode::SPECIAL_DELIVERIES
+#define SPECIAL_VALET_UNLOAD CPathNode::SPECIAL_VALET_UNLOAD
+#define SPECIAL_NIGHTCLUB_UNLOAD CPathNode::SPECIAL_NIGHTCLUB_UNLOAD
+#define SPECIAL_DRIVE_THROUGH CPathNode::SPECIAL_DRIVE_THROUGH
+#define SPECIAL_DRIVE_THROUGH_WINDOW CPathNode::SPECIAL_DRIVE_THROUGH_WINDOW
+#define SPECIAL_DELIVERIES_UNLOAD CPathNode::SPECIAL_DELIVERIES_UNLOAD
 
 class CCarPathLink
 {
