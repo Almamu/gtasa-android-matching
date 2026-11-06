@@ -69,9 +69,9 @@ class EndianPointer
     EndianBuffer buffer;
     int offset;
 public:
-    EndianPointer(EndianBuffer &buf, int off)
-        : buffer(buf),
-          offset(off)
+    EndianPointer(EndianBuffer &buffer, int offset)
+        : buffer(buffer),
+          offset(offset)
     {
     }
     EndianValue<T> operator*();

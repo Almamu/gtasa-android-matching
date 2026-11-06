@@ -167,15 +167,15 @@ public:
 extern "C" MobileMenu gMobileMenu;
 
 template <typename T>
-inline void Menu_ReadSetting(u_native fid, T *pSetting, int count)
+inline void Menu_ReadSetting(u_native handle, T *dest, int count)
 {
-    CFileMgr::ReadNoEndian(fid, pSetting, count);
+    CFileMgr::ReadNoEndian(handle, dest, count);
 }
 
 template <typename T>
-inline void Menu_WriteSetting(u_native fid, T *pSetting, int count)
+inline void Menu_WriteSetting(u_native handle, T *value, int count)
 {
-    CFileMgr::Write(fid, (char *)pSetting, sizeof(T) * count);
+    CFileMgr::Write(handle, (char *)value, sizeof(T) * count);
 }
 
 // defined in MobileMenu.cpp; that this header declares it is unconfirmed

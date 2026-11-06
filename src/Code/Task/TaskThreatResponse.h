@@ -54,17 +54,17 @@ public:
         {
             if (m_pDeadPed)
             {
-                int pedRef = GettPoolPedRef(m_pDeadPed);
+                int slot = GettPoolPedRef(m_pDeadPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int pedRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
         }
         else
@@ -112,17 +112,17 @@ public:
         {
             if (m_pAggressorPed)
             {
-                int pedRef = GettPoolPedRef(m_pAggressorPed);
+                int slot = GettPoolPedRef(m_pAggressorPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int pedRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
         }
         else
@@ -177,37 +177,37 @@ public:
         {
             if (m_pAggressorPed)
             {
-                int pedRef = GettPoolPedRef(m_pAggressorPed);
+                int slot = GettPoolPedRef(m_pAggressorPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int pedRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (m_pBackupPed)
             {
-                int pedRef = GettPoolPedRef(m_pBackupPed);
+                int slot = GettPoolPedRef(m_pBackupPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int pedRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             {
-                float fWaitDistance = m_fWaitDistance;
+                float dist = m_fWaitDistance;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&fWaitDistance, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&dist, 4);
             }
         }
         else

@@ -20,12 +20,12 @@ public:
         right = rightArg;
         top = topArg;
     }
-    CRect(const CVector2D vecCentre, float fSize)
+    CRect(const CVector2D pos, float size)
     {
-        left = vecCentre.x - fSize;
-        bottom = vecCentre.y - fSize;
-        right = vecCentre.x + fSize;
-        top = vecCentre.y + fSize;
+        left = pos.x - size;
+        bottom = pos.y - size;
+        right = pos.x + size;
+        top = pos.y + size;
     }
     CRect(const CVector2D, float, float);
 
