@@ -1065,15 +1065,15 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     OldLaneOffset = (pNewVehicle->AutoPilot.OldLane +
                                      ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-                                    5.4f;
+                                    LANE_WIDTH;
                     NewLaneOffset = (pNewVehicle->AutoPilot.NewLane +
                                      ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-                                    5.4f;
+                                    LANE_WIDTH;
 
                     if (pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
                     {
-                        OldLaneOffset += 0.27f * 5.4f;
-                        NewLaneOffset += 0.27f * 5.4f;
+                        OldLaneOffset += 0.27f * LANE_WIDTH;
+                        NewLaneOffset += 0.27f * LANE_WIDTH;
                     }
 
                     pNewVehicle->AutoPilot.SpeedFromNodes =
@@ -2096,15 +2096,15 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
 
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
         NewLaneOffset =
             (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
 
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
         {
-            OldLaneOffset += 0.27f * 5.4f;
-            NewLaneOffset += 0.27f * 5.4f;
+            OldLaneOffset += 0.27f * LANE_WIDTH;
+            NewLaneOffset += 0.27f * LANE_WIDTH;
         }
 
         {
@@ -3943,10 +3943,10 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
     {
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
         NewLaneOffset =
             (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
 
         pVehicle->AutoPilot.TimeToGetToNextLink =
             1000.0f / pVehicle->AutoPilot.ActualSpeed *
@@ -4237,10 +4237,10 @@ void CCarCtrl::PickNextNodeForPlayer(CVehicle *pVehicle)
     {
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
         NewLaneOffset =
             (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
 
         pVehicle->AutoPilot.TimeToGetToNextLink =
             1000.0f / pVehicle->AutoPilot.ActualSpeed *
@@ -4521,10 +4521,10 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
     NewLaneOffset =
         (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     return false;
 }
@@ -4642,10 +4642,10 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
     NewLaneOffset =
         (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     pVehicle->AutoPilot.TimeToGetToNextLink =
         1000.0f / pVehicle->AutoPilot.ActualSpeed *
@@ -4675,6 +4675,8 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
     return false;
 }
 
+// A mission car that doesn't load collision becomes a ghost (no collision, held at FindGhostRoadHeight) while the world's
+// collision around it isn't loaded, and a physics car again, put back on the road, once it is
 void CCarCtrl::SwitchBetweenPhysicsAndGhost(CVehicle *pVehicle)
 {
     if (!pVehicle->m_nPhysicalFlags.bDontLoadCollision || pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
@@ -4923,6 +4925,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     pVehicle->SetSteerAngle(SteerAngle);
 }
 
+// Full speed while Angle is within MaxAngle, falling linearly to MinSpeed at MinAngle and beyond
 float CCarCtrl::FindSpeedMultiplier(float Angle, float MaxAngle, float MinAngle, float MinSpeed)
 {
     float Result;
@@ -5760,15 +5763,15 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
     NewLaneOffset =
         (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
     {
-        OldLaneOffset += 0.27f * 5.4f;
-        NewLaneOffset += 0.27f * 5.4f;
+        OldLaneOffset += 0.27f * LANE_WIDTH;
+        NewLaneOffset += 0.27f * LANE_WIDTH;
     }
 
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY;
@@ -5868,7 +5871,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
 
         dX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY -
              pVehicle->GetPosition().x;
@@ -5958,7 +5961,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
     // slow down when the car isn't pointing at the link or the road bends
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     CarToFirstNode = CGeneral::GetATanOfXY(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() +
                                                OldLaneOffset * OldDirY - pVehicle->GetPosition().x,
@@ -6082,15 +6085,15 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
     NewLaneOffset =
         (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
     {
-        OldLaneOffset += 0.27f * 5.4f;
-        NewLaneOffset += 0.27f * 5.4f;
+        OldLaneOffset += 0.27f * LANE_WIDTH;
+        NewLaneOffset += 0.27f * LANE_WIDTH;
     }
 
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY;
@@ -6190,7 +6193,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            5.4f;
+            LANE_WIDTH;
 
         dX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY -
              pVehicle->GetPosition().x;
@@ -6280,7 +6283,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     // slow down when the car isn't pointing at the link or the road bends
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-        5.4f;
+        LANE_WIDTH;
 
     CarToFirstNode = CGeneral::GetATanOfXY(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() +
                                                OldLaneOffset * OldDirY - pVehicle->GetPosition().x,
@@ -6796,10 +6799,10 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
     *pBendAngle = OrientationDiff;
 
     // the outermost lanes of the first link: the one nearest the second link is where we cut the corner from
-    float CandidateA_X = Link1X + Dir1Y * (pLink1->LanesTo - 1.0f + pLink1->OneWayLaneOffset()) * 5.4f;
-    float CandidateA_Y = Link1Y - Dir1X * (pLink1->LanesTo - 1.0f + pLink1->OneWayLaneOffset()) * 5.4f;
-    float CandidateB_X = Link1X - Dir1Y * (pLink1->LanesFro - 1.0f + pLink1->OneWayLaneOffset()) * 5.4f;
-    float CandidateB_Y = Link1Y + Dir1X * (pLink1->LanesFro - 1.0f + pLink1->OneWayLaneOffset()) * 5.4f;
+    float CandidateA_X = Link1X + Dir1Y * (pLink1->LanesTo - 1.0f + pLink1->OneWayLaneOffset()) * LANE_WIDTH;
+    float CandidateA_Y = Link1Y - Dir1X * (pLink1->LanesTo - 1.0f + pLink1->OneWayLaneOffset()) * LANE_WIDTH;
+    float CandidateB_X = Link1X - Dir1Y * (pLink1->LanesFro - 1.0f + pLink1->OneWayLaneOffset()) * LANE_WIDTH;
+    float CandidateB_Y = Link1Y + Dir1X * (pLink1->LanesFro - 1.0f + pLink1->OneWayLaneOffset()) * LANE_WIDTH;
     float ClosestPoint1X, ClosestPoint1Y;
     float ClosestPoint2X, ClosestPoint2Y;
     float OutSidePointX, OutSidePointY;
@@ -6830,10 +6833,10 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
     }
 
     // the lane of the second link nearest the first link
-    CandidateA_X = Link2X + Dir2Y * (pLink2->LanesTo - 1.0f + pLink2->OneWayLaneOffset()) * 5.4f;
-    CandidateA_Y = Link2Y - Dir2X * (pLink2->LanesTo - 1.0f + pLink2->OneWayLaneOffset()) * 5.4f;
-    CandidateB_X = Link2X - Dir2Y * (pLink2->LanesFro - 1.0f + pLink2->OneWayLaneOffset()) * 5.4f;
-    CandidateB_Y = Link2Y + Dir2X * (pLink2->LanesFro - 1.0f + pLink2->OneWayLaneOffset()) * 5.4f;
+    CandidateA_X = Link2X + Dir2Y * (pLink2->LanesTo - 1.0f + pLink2->OneWayLaneOffset()) * LANE_WIDTH;
+    CandidateA_Y = Link2Y - Dir2X * (pLink2->LanesTo - 1.0f + pLink2->OneWayLaneOffset()) * LANE_WIDTH;
+    CandidateB_X = Link2X - Dir2Y * (pLink2->LanesFro - 1.0f + pLink2->OneWayLaneOffset()) * LANE_WIDTH;
+    CandidateB_Y = Link2Y + Dir2X * (pLink2->LanesFro - 1.0f + pLink2->OneWayLaneOffset()) * LANE_WIDTH;
 
     if ((CandidateA_X - Link1X) * (CandidateA_X - Link1X) + (CandidateA_Y - Link1Y) * (CandidateA_Y - Link1Y) <
         (CandidateB_X - Link1X) * (CandidateB_X - Link1X) + (CandidateB_Y - Link1Y) * (CandidateB_Y - Link1Y))
@@ -6943,6 +6946,8 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link
     }
     else
     {
+        // original bug: InvertDirLink is 1 or -1, never 0, so the first branch is always taken whichever way the car
+        // drives along the link
         if (InvertDirLink)
         {
             RoadWidthLeft = pLink->LanesFro;
@@ -6953,16 +6958,16 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link
             RoadWidthLeft = pLink->LanesTo;
             RoadWidthRight = pLink->LanesFro;
         }
-        RoadWidthLeft += pLink->Width / 86.4f;
+        RoadWidthLeft += pLink->Width / (16.0f * LANE_WIDTH);  // the link's Width (in 16ths of a metre) in lanes
     }
 
     RoadWidthLeft -= 0.3f;
     RoadWidthRight -= 0.3f;
 
-    float Point1_X = LinkCoorsX + Dir1Y * RoadWidthLeft * 5.4f;
-    float Point1_Y = LinkCoorsY - Dir1X * RoadWidthLeft * 5.4f;
-    float Point2_X = LinkCoorsX - Dir1Y * RoadWidthRight * 5.4f;
-    float Point2_Y = LinkCoorsY + Dir1X * RoadWidthRight * 5.4f;
+    float Point1_X = LinkCoorsX + Dir1Y * RoadWidthLeft * LANE_WIDTH;
+    float Point1_Y = LinkCoorsY - Dir1X * RoadWidthLeft * LANE_WIDTH;
+    float Point2_X = LinkCoorsX - Dir1Y * RoadWidthRight * LANE_WIDTH;
+    float Point2_Y = LinkCoorsY + Dir1X * RoadWidthRight * LANE_WIDTH;
 
     float Point1Orientation =
         CGeneral::GetATanOfXY(Point1_X - pVehicle->GetPosition().x, Point1_Y - pVehicle->GetPosition().y);
@@ -8687,6 +8692,7 @@ void CCarCtrl::GetAIHeliToAttackPlayer(CAutomobile *pVeh)
     pHeli->m_LowestFlightHeight = FindPlayerCoors(-1).z;
     pVeh->AutoPilot.TargetCoors = FindPlayerCoors(-1);
 
+    // Strafing runs: fly at (and past) the player, turn away once within 15 m and come back once 18 m away
     switch (pVeh->AutoPilot.Mission)
     {
     case CAutoPilot::MISSION_HELI_ATTACK_PLAYER:
@@ -8752,6 +8758,7 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh)
         FlyAIHeliInCertainDirection(pHeli, FlightDirection, Distance, true);
     }
 
+    // The target notices the heli once it's within 25 m: a car drives off fast, a wandering ped sprints
     if (pVeh->AutoPilot.bWarnTargetEntity)
     {
         float Dist = (pVeh->GetPosition() - pVeh->AutoPilot.pTargetEntity->GetPosition()).Magnitude2D();

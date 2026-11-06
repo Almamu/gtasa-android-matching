@@ -22,6 +22,10 @@ class CVehicle;
 #define PATHDIR_RIGHT 2
 #define PATHDIR_LEFT 4
 
+// The width of a lane in metres: a car's lane offset from the link's centre line is its lane (from the middle of the road)
+// times this. Name ours, not the original's (unconfirmed).
+#define LANE_WIDTH 5.4f
+
 // A random car's rating (ChooseModel's out-parameter, passed on to its occupants' CPopulation::AddPedInCar): what kind
 // of car it is and so who drives it. Names ours, not the original's (unconfirmed): the DWARF has no enum for them.
 // 0 to 11 are the ratings vehicles.ide gives the car models (the strings CFileLoader turns into
