@@ -11,5 +11,5 @@ bool CWidgetMap::IsTouched(CVector2D *pVecOut)
     if (pVecOut)
         *pVecOut = CTouchInterface::GetTouchDelta(m_nTouchIndex);
 
-    return this == GetInitialTouchWidget(m_nTouchIndex);
+    return this == m_pInitialTouchWidget[m_nTouchIndex];
 }
