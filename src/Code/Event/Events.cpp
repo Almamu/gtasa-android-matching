@@ -62,8 +62,9 @@ float CEvent::GetSoundLevel(const CEntity *pSourceEnt, const CVector &vecMicPos)
         fRange = (vecMicPos - GetSourceEntity()->GetPosition()).Magnitude();
     else
         fRange = 1000.0f;
-    fRange = CMaths::Max(fRange, 1.0f);
-    return GetLocalSoundLevel() - 10.0f * log10f(fRange * fRange) - fRange / 100.0f;
+    if (fRange < 1.0f)
+        fRange = 1.0f;
+    return GetLocalSoundLevel() - 10.0f * CMaths::Log10(fRange * fRange) - fRange / 100.0f;
 }
 
 float CEvent::CalcSoundLevelIncrement(float fOrig, float fAdd)
@@ -72,9 +73,9 @@ float CEvent::CalcSoundLevelIncrement(float fOrig, float fAdd)
         return 0.0f;
     if (fOrig == 0.0f)
         return fAdd;
-    float fOrigPower = powf(10.0f, fOrig * 0.1f);
-    float fAddPower = powf(10.0f, fAdd * 0.1f);
-    return 10.0f * log10f((fOrigPower + fAddPower) / fOrigPower);
+    // decibels: add the two levels' powers, as an increase over the original level
+    return 10.0f * CMaths::Log10((CMaths::Pow(10.0f, fOrig * 0.1f) + CMaths::Pow(10.0f, fAdd * 0.1f)) /
+                                 CMaths::Pow(10.0f, fOrig * 0.1f));
 }
 
 CInformFriendsEvent::CInformFriendsEvent()
@@ -551,7 +552,7 @@ bool CEventGunShot::AffectsPed(CPed *pPed) const
     if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle->IsPassenger(pPed) &&
         pPed->m_pMyVehicle->pDriver)
         return false;
-    if (pPed->GetPedType() == PEDTYPE_COP && FindPlayerWanted(-1)->GetWantedLevel() > 0 &&
+    if (pPed->GetPedType() == PEDTYPE_COP && FindPlayerWanted(-1)->m_WantedLevel > 0 &&
         (FindPlayerWanted(-1)->IsInPursuit((CCopPed *)pPed) ||
          FindPlayerWanted(-1)->CanCopJoinPursuit((CCopPed *)pPed)) &&
         m_pFiringEntity != FindPlayerPed(-1))
@@ -1031,15 +1032,15 @@ void CPedDamageResponseCalculator::AccountForPedDamageStats(CPed *pVictim, CPedD
     {
         if (CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER &&
             m_eWeaponUsed != WEAPONTYPE_EXPLOSION && !bStealthKill)
-            m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+            m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
     }
     else if (pVictim && pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() &&
              CPedIntelligence::AreFriends(*pVictim, *(CPed *)m_pInflictor))
-        m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+        m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
     else if (m_pInflictor && m_pInflictor->GetIsTypePed() && pVictim->GetCharCreatedBy() == MISSION_CHAR &&
              CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER &&
              m_eWeaponUsed != WEAPONTYPE_EXPLOSION)
-        m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+        m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
 }
 
 void CPedDamageResponseCalculator::AccountForPedArmour(CPed *pVictim, CPedDamageResponse &damageResponse)
@@ -1092,7 +1093,7 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
     else if (m_eWeaponUsed == WEAPONTYPE_FALL && m_bJumpedOutOfMovingCar)
     {
         damageResponse.m_bKilled = false;
-        pVictim->m_nHealth = CMaths::Max(pVictim->m_nHealth - m_fRawDamage, 5.0f);
+        pVictim->m_nHealth = MAX(pVictim->m_nHealth - m_fRawDamage, 5.0f);
         damageResponse.m_fHealthLost = fOldHealth - pVictim->m_nHealth;
         if (bTriggerPainAudio)
             pVictim->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, 0, 0, 0);
@@ -2616,7 +2617,7 @@ bool CEventAttractor::AffectsPed(CPed *pPed) const
         return false;
     if (pPed->GetPedType() == PEDTYPE_COP && GetEventType() == CEventTypes::EVENT_ATTRACTOR)
     {
-        if (FindPlayerWanted(-1)->GetWantedLevel())
+        if (FindPlayerWanted(-1)->m_WantedLevel)
             return false;
         if (m_pEffect->attr.q.m_type != QT_TRIGGER_SCRIPT)
             return false;
@@ -3845,16 +3846,24 @@ bool CEventGunShotWhizzedBy::AffectsPed(CPed *pPed) const
 {
     if (pPed->IsPlayer() || !pPed->IsAlive())
         return false;
-    CVector vDir = m_vShotTarget - m_vShotOrigin;
-    vDir.Normalise();
-    float fDot = DotProduct(pPed->GetPosition() - m_vShotOrigin, vDir);
-    if (fDot <= 0.0f)
-        return false;
-    vDir *= fDot;
-    CVector vClosest = m_vShotOrigin + vDir;
-    CVector vDiff = pPed->GetPosition() - vClosest;
-    vDiff.z = 0.0f;
-    return vDiff.MagnitudeSqr() < ms_fThresholdDist * ms_fThresholdDist;
+    // the shot's line passes close enough to the ped, ahead of where it was fired from
+    CVector w = m_vShotTarget - m_vShotOrigin;
+    w.Normalise();
+    CVector vp;
+    vp.FromSubtract(pPed->GetPosition(), m_vShotOrigin);
+    const float t = DotProduct(vp, w);
+    if (t > 0.0f)
+    {
+        CVector vClosest;
+        w *= t;
+        vClosest.FromAdd(m_vShotOrigin, w);
+        CVector vDiff;
+        vDiff.FromSubtract(pPed->GetPosition(), vClosest);
+        vDiff.z = 0.0f;
+        const float f2 = vDiff.MagnitudeSqr();
+        return f2 < ms_fThresholdDist * ms_fThresholdDist;
+    }
+    return false;
 }
 
 bool CEventSoundQuiet::AffectsPed(CPed *pPed) const
@@ -3973,7 +3982,7 @@ bool CEventAreaCodes::TakesPriorityOver(const CEvent &otherEvent) const
 {
     if (CEventHandler::IsTemporaryEvent(otherEvent))
         return true;
-    return CEvent::TakesPriorityOver(otherEvent);
+    return GetEventPriority() >= otherEvent.GetEventPriority();
 }
 
 bool CEventLeaderEntryExit::TakesPriorityOver(const CEvent &otherEvent) const
