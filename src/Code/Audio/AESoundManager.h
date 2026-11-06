@@ -11,6 +11,24 @@ class CEntity;
 class CPhysical;
 class CVector;
 
+// CAESound::m_Environment's bits, each tested by its accessor (GetFrontEnd, GetUncancellable...: the original's
+// names). The macro names are ours, not the original's (unconfirmed); macros, as the original units' DWARF has no enum
+// for them (an enum would add one). Callers pass them to CAESound::Initialise, SetEnvironment and
+// SetIndividualEnvironment.
+#define SOUND_FRONT_END 0x1
+#define SOUND_UNCANCELLABLE 0x2
+#define SOUND_REQUEST_UPDATES 0x4  // the owner's UpdateParameters is called with the sound on every update
+#define SOUND_PLAY_PHYSICALLY 0x8
+#define SOUND_UNPAUSABLE 0x10
+#define SOUND_START_PERCENTAGE 0x20  // starts at the play time Initialise gets, as a percentage of the sample
+#define SOUND_MUSIC_MASTERED 0x40
+#define SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY 0x80  // follows RegisterWithPhysicalEntity's entity, stops when it goes
+#define SOUND_UNDUCKABLE 0x100
+#define SOUND_UNCOMPRESSABLE 0x200
+#define SOUND_ROLLED_OFF 0x400
+#define SOUND_SMOOTH_DUCKING 0x800
+#define SOUND_FORCED_FRONT 0x1000
+
 class CAESound
 {
 public:
