@@ -154,7 +154,7 @@ static TweakFloat BMX_SPRINT_AI_RECOVERINGSUB = 0.01f;
 
 bool CBmx::ProcessAI(uint32 &nProcContFlags)
 {
-    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
 
     AutoPilot.SlowingDownForCar = false;
     AutoPilot.SlowingDownForPed = false;
@@ -270,6 +270,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
 
             CStats::UpdateStatsWhenCycling(m_nBikeFlags.bPlayerBoost, this);
 
+            // a bomb fitted but not yet armed (1 timed, 2 on ignition): CAutomobile's ProcessControl arms them as 4 and 5
             if (BombOnBoard == 1 || BombOnBoard == 2)
             {
                 if (CPad::GetPad(0)->UseBomb())
@@ -770,7 +771,7 @@ void CBmx::ProcessBunnyHop()
             else if (pPad->GetBunnyHopDown() == true && !pAnimHop->IsFlagSet(ABA_FLAG_ISPLAYING))
             {
                 m_fControlJump += CTimer::GetTimeStep();
-                m_fControlJump = CMaths::Min(m_fControlJump, MAX_JUMP_CONTROL);
+                m_fControlJump = MIN(m_fControlJump, MAX_JUMP_CONTROL);
 
                 pAnimHop->SetCurrentTime(m_fControlJump * MAX_CROUCH_ANIM_POS / MAX_JUMP_CONTROL);
             }
@@ -858,7 +859,13 @@ void CBmx::PreRender()
         DoBurstAndSoftGroundRatios();
 
         float ratio = 1.0f - m_fSuspensionLength[0] / m_fLineLength[0];
-        ratio = (CMaths::Min(m_aWheelRatios[1], m_aWheelRatios[0]) - ratio) / (1.0f - ratio);
+
+        // the smaller of the wheel's two line ratios, as an if/else: the original inlines no Min here, and the line
+        // table has the test on a line of its own
+        if (m_aWheelRatios[1] < m_aWheelRatios[0])
+            ratio = (m_aWheelRatios[1] - ratio) / (1.0f - ratio);
+        else
+            ratio = (m_aWheelRatios[0] - ratio) / (1.0f - ratio);
 
         float fHeight = pColData->m_pLineArray[0].m_vecStart.z;
         if (ratio > 0.0f)
@@ -867,7 +874,11 @@ void CBmx::PreRender()
         m_aWheelSuspensionHeights[0] += (fHeight - m_aWheelSuspensionHeights[0]) * 0.75f;
 
         ratio = 1.0f - m_fSuspensionLength[2] / m_fLineLength[2];
-        ratio = (CMaths::Min(m_aWheelRatios[3], m_aWheelRatios[2]) - ratio) / (1.0f - ratio);
+
+        if (m_aWheelRatios[3] < m_aWheelRatios[2])
+            ratio = (m_aWheelRatios[3] - ratio) / (1.0f - ratio);
+        else
+            ratio = (m_aWheelRatios[2] - ratio) / (1.0f - ratio);
 
         fHeight = pColData->m_pLineArray[2].m_vecStart.z;
         if (ratio > 0.0f)
@@ -929,7 +940,7 @@ void CBmx::PreRender()
 
     CMatrix matrix;
     CVector posn;
-    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
     CVector vecWheelSpeed;
     CVector vecWheelOffset;
     float fSin = CMaths::Sin(m_fSteerAngle);
@@ -980,7 +991,7 @@ void CBmx::PreRender()
         vecRotAxis.Normalise();
 
         tempQuat.Set(&vecRotAxis, -RideAnimData.m_fBarSteerAngle);
-        tempQuat.Get(tempMat.GetRwMatrix());
+        tempQuat.Get(tempMat.m_pRwMat);
         tempMat.Update();
 
         matrix.SetUnity();
