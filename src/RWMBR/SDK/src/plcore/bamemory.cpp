@@ -41,15 +41,17 @@ static RwBool _rwFreeListModuleOpen()
 
 static void _rwFreeListModuleClose()
 {
-    RwLLLink *lastLink;
-    RwLLLink *link;
+    RwFreeList *freeList;
+    RwLLLink *lastLink, *link;
 
     lastLink = rwLinkListGetTerminator(&_freeListList);
     link = rwLinkListGetFirstLLLink(&_freeListList);
 
+    // destroying a free list unlinks it, so the loop always takes the list's first
     while (link != lastLink)
     {
-        RwFreeListDestroy(rwLLLinkGetData(link, RwFreeList, link));
+        freeList = rwLLLinkGetData(link, RwFreeList, link);
+        RwFreeListDestroy(freeList);
         link = rwLinkListGetFirstLLLink(&_freeListList);
     }
 
@@ -333,10 +335,9 @@ RwFreeList *_rwFreeListFreeReal(RwFreeList *freeList, void *entry)
 
 RwInt32 RwFreeListPurge(RwFreeList *freeList)
 {
-    RwUInt32 blocksFreed = 0;
-    RwLLLink *link, *lastLink;
     RwUInt32 heapEntries;
-    RwLLLink *nextLink;
+    RwLLLink *link, *lastLink, *nextLink;
+    RwUInt32 blocksFreed = 0;
 
     heapEntries = freeList->heapSize;
     lastLink = rwLinkListGetTerminator(&freeList->blockList);
@@ -348,6 +349,7 @@ RwInt32 RwFreeListPurge(RwFreeList *freeList)
 
         rwLinkListRemoveLLLink(link);
 
+        // the last block is always kept
         if (rwLinkListEmpty(&freeList->blockList))
         {
             rwLinkListAddLLLink(&freeList->blockList, link);
