@@ -10,6 +10,10 @@
 
 RwInt32 g2dEffectPluginOffset;
 
+// the plugin's RenderWare ID: Rockstar's vendor ID (0x253F2) and plugin 0xF8; name ours, not the original's
+// (unconfirmed)
+#define rwID_2DEFFECTPLUGIN 0x253F2F8
+
 bool CScripted2dEffects::ms_activated[MAX_NUM_SCRIPTED_EFFECTS];
 UInt16 CScripted2dEffects::ScriptReferenceIndex[MAX_NUM_SCRIPTED_EFFECTS];
 int CScripted2dEffects::ms_effectSequenceTaskIDs[MAX_NUM_SCRIPTED_EFFECTS];
@@ -114,9 +118,13 @@ void CScriptedEffectPairs::AddPair(const CScriptedEffectPair &a)
 
 const CScriptedEffectPairs &CScripted2dEffects::GetEffectPairs(const C2dEffect *pEffect)
 {
-    return ms_effectPairs[GetIndex(pEffect)];
+    const int index = GetIndex(pEffect);
+
+    const CScriptedEffectPairs &effectPairs = ms_effectPairs[index];
+    return effectPairs;
 }
 
+// ms_effects' index of pEffect, or -1 if it isn't a scripted effect
 // index is a constant -1 in the DWARF: the found arm's "index = i" folds into the select that merges the two exits
 int CScripted2dEffects::GetIndex(const C2dEffect *pEffect)
 {
@@ -273,6 +281,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
 
     if (num)
     {
+        // the geometry's effects: their count, then the effects themselves (RpGeometryGet2dEffect)
         void *pBuffer = CMemoryMgr::Malloc(num * sizeof(C2dEffect) + sizeof(uint32));
         C2dEffect *pEffects = (C2dEffect *)((uint8 *)pBuffer + sizeof(uint32));
 
@@ -318,6 +327,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
                 }
                 else if (effectFileSize == sizeof(OldLightAttrFileStructure))
                 {
+                    // the old format has no light direction: it defaults to (0, 0, 100)
                     RwStreamRead(pStream, &light, sizeof(OldLightAttrFileStructure));
                     SwapEndianness((OldLightAttrFileStructure *)&light);
                     pEffects[i].attr.l.m_colour = light.m_colour;
@@ -381,12 +391,12 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
                     attrRoadsign->flags = fsRoadsign.flags;
                     attrRoadsign->m_rsAtomic = NULL;
 
-                    char *dstTextTabPtr = (char *)CMemoryMgr::Malloc(64);
+                    char *dstTextTabPtr = (char *)CMemoryMgr::Malloc(sizeof(fsRoadsign.textTabPtr));
                     attrRoadsign->textTabPtr = dstTextTabPtr;
 
                     char *srcText = fsRoadsign.textTabPtr;
                     char *dstText = dstTextTabPtr;
-                    memcpy(dstText, srcText, 64);
+                    memcpy(dstText, srcText, sizeof(fsRoadsign.textTabPtr));
                 }
                 else
                 {
@@ -396,6 +406,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
             }
             case ET_ENTRYEXIT:
             {
+                // the shorter, older format stops after cTitle: open all day, no extra flags
                 CEntryExitAttr entryexit;
                 entryexit.openTime = 0;
                 entryexit.shutTime = 24;
@@ -526,6 +537,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
             }
             }
 
+            // an effect of an unknown size is skipped and dropped from the count
             if (bFail)
             {
                 RwStreamSkip(pStream, effectFileSize);
@@ -556,15 +568,17 @@ bool C2dEffect::PluginAttach()
 {
     int plugInSize = sizeof(void *);
 
-    g2dEffectPluginOffset = RpGeometryRegisterPlugin(plugInSize, 0x253F2F8, RpGeometry2dEffectConstructor,
+    g2dEffectPluginOffset = RpGeometryRegisterPlugin(plugInSize, rwID_2DEFFECTPLUGIN, RpGeometry2dEffectConstructor,
                                                      RpGeometry2dEffectDestructor, RpGeometry2dEffectCopy);
 
-    RpGeometryRegisterPluginStream(0x253F2F8, RpGeometry2dEffectStreamRead, RpGeometry2dEffectStreamWrite,
+    RpGeometryRegisterPluginStream(rwID_2DEFFECTPLUGIN, RpGeometry2dEffectStreamRead, RpGeometry2dEffectStreamWrite,
                                    RpGeometry2dEffectStreamGetSize);
 
     return g2dEffectPluginOffset != -1;
 }
 
+// The roadsign flags' 2-bit fields: lines 1-4 (0 means 4), letters per line 2, 4, 8 or 16 (0 means 16), and the
+// palette
 uint16 C2dEffect::Roadsign_GetNumLinesFromFlags(CRoadsignAttrFlags rsFlags)
 {
     uint16 numLines;

@@ -14,7 +14,7 @@
 
 inline uint32 CARFX_GET_PASS_CFG(RpMaterial *pMAT)
 {
-    uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
+    const uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
     return passMask;
 }
 
@@ -25,7 +25,7 @@ inline void CARFX_SET_PASS_CFG(RpMaterial *pMAT, uint32 passMask)
 
 inline uint32 CBMATFX_GET_PASS_CFG(RpMaterial *pMAT)
 {
-    uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
+    const uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
     return passMask;
 }
 

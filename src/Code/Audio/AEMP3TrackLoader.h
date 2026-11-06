@@ -4,14 +4,12 @@
 #include "../../OSWrapper/OS_BASE/LIB/LIBArray.h"
 #include "../../OSWrapper/arch64define.h"
 
-// Names ours, not the original's (unconfirmed): fixed track metadata and filename capacities.
-enum
-{
-    MAX_TRACK_BEATS = 1000,
-    MAX_TRACK_STREAMS = 8,
-    STREAM_PACK_BASENAME_SIZE = 9,
-    MP3_TRACK_FILENAME_SIZE = 64,
-};
+// Names ours, not the original's (unconfirmed): fixed track metadata and filename capacities. Macros, as the
+// original's DWARF for this unit has no enum for them.
+#define MAX_TRACK_BEATS 1000
+#define MAX_TRACK_STREAMS 8
+#define STREAM_PACK_BASENAME_SIZE 9
+#define MP3_TRACK_FILENAME_SIZE 64
 
 class CAEDataStream;
 class ZIPFile;

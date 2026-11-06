@@ -4,10 +4,6 @@
 #include "Endianness.h"
 #include "dma.h"
 
-// Names ours, not the original's (unconfirmed): float stat indices from GetSkillStatIndex's weapon mapping.
-#define STAT_PISTOL_SKILL 69
-#define STAT_MICRO_UZI_SKILL 75
-
 class CBike;
 class CBmx;
 class CVehicle;
