@@ -1628,7 +1628,7 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
         return;
     }
     if (bAtGenerateEventStage == true && pPed->GetPedIntelligence()->GetTaskActive() &&
-        !pPed->GetPedIntelligence()->GetTaskActive()->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, this))
+        !pPed->GetPedIntelligence()->GetTaskActive()->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, this))
     {
         m_nAnimId = ANIM_STD_NUM;
         return;
@@ -2061,7 +2061,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
         }
     }
     if (bAtGenerateEventStage == true && pPed->GetPedIntelligence()->GetTaskActive() &&
-        !pPed->GetPedIntelligence()->GetTaskActive()->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, this))
+        !pPed->GetPedIntelligence()->GetTaskActive()->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, this))
     {
         m_nAnimGroup = ANIM_STD_PED;
         m_nAnimId = ANIM_DOOR_OPENLEFT;

@@ -447,7 +447,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                      pPed->m_pMyVehicle->m_eDoorLockState != CARLOCK_LOCKED_PLAYER_INSIDE)
             {
                 CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-                if (!pTaskActive || pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                if (!pTaskActive || pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL) == true)
                 {
                     if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
                     {
@@ -488,7 +488,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                 {
                     CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
                     if (!pTaskActive || (pTaskActive->GetTaskType() != CTaskTypes::TASK_COMPLEX_GO_PICKUP_ENTITY &&
-                                         pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
+                                         pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL) == true))
                     {
                         if (CTaskSimpleHoldEntity::m_nPutDownTimer == 0)
                         {
@@ -552,7 +552,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                 {
                                     CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
                                     if (!pTaskActive ||
-                                        pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                                        pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL) == true)
                                     {
                                         if (pPad->ExitVehicleJustDown(!pPed->m_nPedFlags.bInVehicle, pTargetVehicle,
                                                                       true, pTargetVehicle->GetPosition()) == true)
@@ -604,7 +604,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                      pTaskActive->GetTaskType() != CTaskTypes::TASK_SIMPLE_JETPACK &&
                                      pTaskActive->GetTaskType() != CTaskTypes::TASK_COMPLEX_EVASIVE_DIVE_AND_GET_UP &&
                                      pTaskActive->GetTaskType() != CTaskTypes::TASK_SIMPLE_NAMED_ANIM &&
-                                     pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
+                                     pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL) == true))
                                 {
                                     if (CWorld::Players[1].pPed && !CGameLogic::bPlayersCanBeInSeparateCars)
                                     {
