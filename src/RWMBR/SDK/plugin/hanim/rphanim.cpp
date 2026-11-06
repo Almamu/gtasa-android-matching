@@ -22,7 +22,7 @@ RpHAnimAtomicGlobalVars RpHAnimAtomicGlobals;
 static RwFrame *HAnimFramesLinkToHierarchy(RwFrame *rootFrame, void *pData)
 {
     RpHAnimHierarchy *pHierarchy = (RpHAnimHierarchy *)pData;
-    RwInt32 i;
+    int i;  // int, not RwInt32: the DWARF's type
 
     for (i = 0; i < pHierarchy->numNodes; i++)
     {
@@ -435,7 +435,7 @@ RpHAnimHierarchy *RpHAnimHierarchyCreate(RwInt32 numNodes, RwUInt32 *nodeFlags, 
 {
     RpHAnimHierarchy *pHierarchy;
     void *ptr;
-    RwInt32 node;
+    int node;  // int, not RwInt32: the DWARF's type
 
     pHierarchy = (RpHAnimHierarchy *)RwFreeListAlloc(RpHAnimAtomicGlobals.HAnimFreeList, 0);
 
@@ -701,7 +701,7 @@ RwBool RpHAnimFrameSetID(RwFrame *frame, RwInt32 id)
 
 RwInt32 RpHAnimFrameGetID(RwFrame *frame)
 {
-    RwInt32 result;
+    RwInt32 result = -1;  // the DWARF's first value for result
     RpHAnimFrameExtension *frameExt;
 
     frameExt = FRAMEEXT(frame);

@@ -531,14 +531,15 @@ void RpMTEffectDestroy(RpMTEffect *effect)
 
 RwUInt32 RpMTEffectStreamGetSize(const RpMTEffect *effect)
 {
-    RwInt32 size;
     EffectRegEntry *regEntry;
+    RwInt32 size;
 
     regEntry = &EffectRegEntries[effect->platformID];
 
-    size = rwCHUNKHEADERSIZE + sizeof(BinaryEffect);
-    size += rwCHUNKHEADERSIZE + _rwStringStreamGetSize(effect->name);
-    size += rwCHUNKHEADERSIZE + regEntry->streamGetSize(effect);
+    // the effect's three chunks: its header, its name and its platform's data
+    size = _rwStringStreamGetSize(effect->name);
+    size += rwCHUNKHEADERSIZE + sizeof(BinaryEffect) + rwCHUNKHEADERSIZE + rwCHUNKHEADERSIZE +
+            regEntry->streamGetSize(effect);
 
     return size;
 }

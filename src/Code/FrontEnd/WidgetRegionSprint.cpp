@@ -15,7 +15,7 @@ CWidgetRegionSprint::CWidgetRegionSprint(const char *pszSprite, const WidgetPosi
     m_nCornerAlpha = 0;
     SetTexture(mSpriteCorner, (char *)"CornerGradient", true);
     SetTexture(mSpriteCornerIcon, (char *)"sprint", true);
-    m_nFlags |= 8;
+    m_nFlags |= WIDGET_FLAG_INPUT_FALLS_THROUGH;
 }
 
 void CWidgetRegionSprint::Update()
