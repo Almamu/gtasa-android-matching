@@ -33,6 +33,8 @@ class CGenericGameStorage
 public:
     // inline: CloudSaves.cpp reads ms_Slots directly (GenericGameStorage.h:140)
     static int GetSlot(int32 i) { return ms_Slots[i]; }
+    // inline (GenericGameStorage.h:203): MobileMenu.cpp's SaveSelection::GetSaveName
+    static GxtChar *GetSlotFileNamePC(int slotNum) { return ms_SlotFileName[slotNum]; }
     enum eBlocks
     {
         BLOCK_SIMPLE_VARIABLES,
@@ -114,7 +116,6 @@ private:
     // not in the DWARF (friends never are): these read the private statics
     friend GxtChar *GetSavedGameDateAndTime(int SlotNumber);
     friend class C_PcSave;
-    friend class SaveSelectScreen;  // MobileMenu.cpp: SaveSelection::GetSaveName reads ms_Slots and ms_SlotFileName
     friend void Menu_ClearSlots();
     friend void Menu_PopulateSaves(bool ForceUpdate);
     static UInt32 ms_CheckSum;
