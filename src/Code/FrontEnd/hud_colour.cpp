@@ -37,7 +37,9 @@ CRGBA CHudColours::GetRGBA(uint8 colour_id)
 
 UInt32 CHudColours::GetIntColour(uint8 colour_id)
 {
-    // the original's arithmetic (0xff or'ed into each term); how its source wrote it is unknown (unconfirmed)
+    // the original's arithmetic (0xff or'ed into each term); how its source wrote it is unknown (unconfirmed).
+    // original bug: adding the terms adds three 0xffs, so the low byte is 0xfd and blue comes out 2 higher, not
+    // 0xRRGGBBff
     return ((value[colour_id].red << 24) | 0xff) + ((value[colour_id].green << 16) | 0xff) +
            ((value[colour_id].blue << 8) | 0xff);
 }
