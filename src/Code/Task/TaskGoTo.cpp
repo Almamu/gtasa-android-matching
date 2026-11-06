@@ -2074,7 +2074,8 @@ bool CTaskComplexWander::ScanForBlockedNode(const CVector &vTarget, const CEntit
 
 float CTaskComplexWander::ComputeTargetHeading(const CPed *pPed) const
 {
-    CVector vTargetPos = ThePaths.TakeWidthIntoAccountForWandering(m_NextNode, pPed->RandomSeed);
+    CVector vTargetPos;
+    ComputeTargetPos(pPed, vTargetPos, m_NextNode);
     CVector w;
     w.FromSubtract(vTargetPos, pPed->GetPosition());
     float fTargetHeading = CGeneral::GetRadianAngleBetweenPoints(w.x, w.y, 0.0f, 0.0f);
@@ -2921,7 +2922,8 @@ void CTaskComplexWanderCop::LookForCarAlarms(CPed *pPed)
     if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
         FindPlayerVehicle(-1, false)->IsAlarmActivated())
     {
-        CVector vDiff = FindPlayerVehicle(-1, false)->GetPosition() - pPed->GetPosition();
+        CVector vDiff;
+        vDiff.FromSubtract(FindPlayerVehicle(-1, false)->GetPosition(), pPed->GetPosition());
         if (vDiff.MagnitudeSqr() < ms_fCrimeDetectionRange * ms_fCrimeDetectionRange)
             FindPlayerPed(-1)->SetWantedLevelNoDrop(1);
     }
@@ -3258,7 +3260,8 @@ CTask *CTaskComplexGoToPointAnyMeans::ControlSubTask(CPed *pPed)
         else
         {
             // too far to walk: steal the nearest car
-            CVector vDiff = pPed->GetPosition() - m_vTarget;
+            CVector vDiff;
+            vDiff.FromSubtract(pPed->GetPosition(), m_vTarget);
             const float fDistSqr = vDiff.MagnitudeSqr();
             if (fDistSqr > ms_fOnFootDistance * ms_fOnFootDistance)
             {
