@@ -138,6 +138,8 @@ void CMenuManager::Initialise()
 
 void CMenuManager::LoadAllTextures()
 {
+    int32 FrontEndTxdId;
+
     if (TexturesLoaded)
         return;
 
@@ -146,13 +148,13 @@ void CMenuManager::LoadAllTextures()
     CStreaming::ImGonnaUseStreamingMemory();
     CGame::TidyUpMemory(false, true);
     CTxdStore::PushCurrentTxd();
-    int32 txdSlot = CTxdStore::FindTxdSlot("frontend1");
-    if (txdSlot == -1)
-        txdSlot = CTxdStore::AddTxdSlot("frontend1", "txd", false);
-    CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN1.TXD");
-    CTxdStore::AddRef(txdSlot);
-    CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend1");
+    if (FrontEndTxdId == -1)
+        FrontEndTxdId = CTxdStore::AddTxdSlot("frontend1", "txd", false);
+    CTxdStore::LoadTxd(FrontEndTxdId, "MODELS\\FRONTEN1.TXD");
+    CTxdStore::AddRef(FrontEndTxdId);
+    CTxdStore::SetCurrentTxd(FrontEndTxdId, NULL);
+    for (int32 Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -164,13 +166,13 @@ void CMenuManager::LoadAllTextures()
     CStreaming::ImGonnaUseStreamingMemory();
     CGame::TidyUpMemory(false, true);
     CTxdStore::PushCurrentTxd();
-    txdSlot = CTxdStore::FindTxdSlot("frontend_pc");
-    if (txdSlot == -1)
-        txdSlot = CTxdStore::AddTxdSlot("frontend_pc", "txd", false);
-    CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN_pc.TXD");
-    CTxdStore::AddRef(txdSlot);
-    CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend_pc");
+    if (FrontEndTxdId == -1)
+        FrontEndTxdId = CTxdStore::AddTxdSlot("frontend_pc", "txd", false);
+    CTxdStore::LoadTxd(FrontEndTxdId, "MODELS/FRONTEN_pc.TXD");
+    CTxdStore::AddRef(FrontEndTxdId);
+    CTxdStore::SetCurrentTxd(FrontEndTxdId, NULL);
+    for (int32 Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -181,13 +183,13 @@ void CMenuManager::LoadAllTextures()
     CStreaming::MakeSpaceFor(0x4c000);
     CStreaming::ImGonnaUseStreamingMemory();
     CTxdStore::PushCurrentTxd();
-    txdSlot = CTxdStore::FindTxdSlot("frontend2");
-    if (txdSlot == -1)
-        txdSlot = CTxdStore::AddTxdSlot("frontend2", "txd", false);
-    CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN2.TXD");
-    CTxdStore::AddRef(txdSlot);
-    CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend2");
+    if (FrontEndTxdId == -1)
+        FrontEndTxdId = CTxdStore::AddTxdSlot("frontend2", "txd", false);
+    CTxdStore::LoadTxd(FrontEndTxdId, "MODELS\\FRONTEN2.TXD");
+    CTxdStore::AddRef(FrontEndTxdId);
+    CTxdStore::SetCurrentTxd(FrontEndTxdId, NULL);
+    for (int32 Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
     {
         FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
         FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -201,24 +203,26 @@ void CMenuManager::LoadAllTextures()
 
 void CMenuManager::UnloadTextures()
 {
+    int32 FrontEndTxdId;
+
     if (!TexturesLoaded)
         return;
 
     SwapTexturesRound(false);
-    int32 txdSlot = CTxdStore::FindTxdSlot("frontend1");
-    for (int Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend1");
+    for (int32 Counter = SPRITEI_MENU_ARROW; Counter < SPRITEI_MENU_BACKGROUND2; Counter++)
         FrontEndSprites[Counter].Delete();
-    CTxdStore::RemoveTxd(txdSlot);
+    CTxdStore::RemoveTxd(FrontEndTxdId);
 
-    txdSlot = CTxdStore::FindTxdSlot("frontend_pc");
-    for (int Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend_pc");
+    for (int32 Counter = SPRITEI_MOUSE_POINTER; Counter < SPRITEI_MAX_NUM; Counter++)
         FrontEndSprites[Counter].Delete();
-    CTxdStore::RemoveTxd(txdSlot);
+    CTxdStore::RemoveTxd(FrontEndTxdId);
 
-    txdSlot = CTxdStore::FindTxdSlot("frontend2");
-    for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
+    FrontEndTxdId = CTxdStore::FindTxdSlot("frontend2");
+    for (int32 Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
         FrontEndSprites[Counter].Delete();
-    CTxdStore::RemoveTxd(txdSlot);
+    CTxdStore::RemoveTxd(FrontEndTxdId);
 
     TexturesLoaded = false;
 }
@@ -230,23 +234,25 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         return;
     TexturesSwapped = loadMap;
 
+    int32 FrontEndTxdId;
+
     if (!loadMap && CTxdStore::FindTxdSlot("frontend3"))
     {
-        int32 txdSlot = CTxdStore::FindTxdSlot("frontend3");
-        for (int Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
+        FrontEndTxdId = CTxdStore::FindTxdSlot("frontend3");
+        for (int32 Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
             FrontEndSprites[Counter].Delete();
-        CTxdStore::RemoveTxd(txdSlot);
+        CTxdStore::RemoveTxd(FrontEndTxdId);
 
         CStreaming::MakeSpaceFor(0x4c000);
         CStreaming::ImGonnaUseStreamingMemory();
         CTxdStore::PushCurrentTxd();
-        txdSlot = CTxdStore::FindTxdSlot("frontend2");
-        if (txdSlot == -1)
-            txdSlot = CTxdStore::AddTxdSlot("frontend2", "txd", false);
-        CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN2.TXD");
-        CTxdStore::AddRef(txdSlot);
-        CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
+        FrontEndTxdId = CTxdStore::FindTxdSlot("frontend2");
+        if (FrontEndTxdId == -1)
+            FrontEndTxdId = CTxdStore::AddTxdSlot("frontend2", "txd", false);
+        CTxdStore::LoadTxd(FrontEndTxdId, "MODELS/FRONTEN2.TXD");
+        CTxdStore::AddRef(FrontEndTxdId);
+        CTxdStore::SetCurrentTxd(FrontEndTxdId, NULL);
+        for (int32 Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
         {
             FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
             FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -254,21 +260,21 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
     }
     else
     {
-        int32 txdSlot = CTxdStore::FindTxdSlot("frontend2");
-        for (int Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
+        FrontEndTxdId = CTxdStore::FindTxdSlot("frontend2");
+        for (int32 Counter = SPRITEI_MENU_BACKGROUND2; Counter < SPRITEI_MENU_BACKGROUND8_A; Counter++)
             FrontEndSprites[Counter].Delete();
-        CTxdStore::RemoveTxd(txdSlot);
+        CTxdStore::RemoveTxd(FrontEndTxdId);
 
         CStreaming::MakeSpaceFor(0x6800);
         CStreaming::ImGonnaUseStreamingMemory();
         CTxdStore::PushCurrentTxd();
-        txdSlot = CTxdStore::FindTxdSlot("frontend3");
-        if (txdSlot == -1)
-            txdSlot = CTxdStore::AddTxdSlot("frontend3", "txd", false);
-        CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN3.TXD");
-        CTxdStore::AddRef(txdSlot);
-        CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
+        FrontEndTxdId = CTxdStore::FindTxdSlot("frontend3");
+        if (FrontEndTxdId == -1)
+            FrontEndTxdId = CTxdStore::AddTxdSlot("frontend3", "txd", false);
+        CTxdStore::LoadTxd(FrontEndTxdId, "MODELS/FRONTEN3.TXD");
+        CTxdStore::AddRef(FrontEndTxdId);
+        CTxdStore::SetCurrentTxd(FrontEndTxdId, NULL);
+        for (int32 Counter = SPRITEI_MENU_BACKGROUND8_A; Counter < SPRITEI_MOUSE_POINTER; Counter++)
         {
             FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
             FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
@@ -284,14 +290,14 @@ void CMenuManager::InitialiseChangedLanguageSettings(bool ReInitControls)
     {
         bFrontEnd_ReloadObrTxtGxt = false;
         CTimer::Stop();
-        char szMissionText[8];
-        TheText.GetNameOfLoadedMissionText(szMissionText);
+        Char MissionTextToReload[8];
+        TheText.GetNameOfLoadedMissionText(MissionTextToReload);
         if (CGame::bMissionPackGame)
             TheText.Load(true);
         else
             TheText.Load(false);
-        if (szMissionText[0])
-            TheText.LoadMissionText(szMissionText);
+        if (MissionTextToReload[0])
+            TheText.LoadMissionText(MissionTextToReload);
         CTimer::Update();
 
         if (m_SystemLanguage != LANGUAGE_FRENCH && m_SystemLanguage != LANGUAGE_GERMAN)
@@ -427,6 +433,7 @@ void CMenuManager::DrawBackground()
     {
         static UInt32 LastFrame = GETTIMEINMILLISECONDS();
         static bool8 GetNewTime;
+        bool ScanFinished;  // the DWARF's, never set or read
         MessageScreen("FEA_SMP", false, false);
 
         static int anim_x = 320;
@@ -588,6 +595,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 CFont::SetColor(CRGBA(50, 50, 50, 255));
         }
 
+        // m_Unknown10[0] is the entry's alignment: 1 left, 2 right, anything else centred
         switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0])
         {
         case 1:
@@ -601,21 +609,22 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             break;
         }
 
+        // an entry with no position goes below the one before it (the first one at the top of the list)
         if ((aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX == 0 &&
              aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY == 0) ||
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType == TI_MPACK)
         {
             if (OptionLoop == 0 || (OptionLoop == 1 && starting_count == 1))
             {
-                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = 320;
-                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY = 130;
+                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = MenuOptionStartingX;
+                aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY = MenuOptionStartingY;
             }
             else
             {
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX =
                     aScreens[CurrentScreen].m_aEntries[OptionLoop - 1].m_nX;
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY =
-                    aScreens[CurrentScreen].m_aEntries[OptionLoop - 1].m_nY + 30;
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop - 1].m_nY + MenuOptionTextSpace;
             }
         }
 
@@ -629,6 +638,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = 80;
                 CFont::SetOrientation(FO_LEFT);
 
+                // the entry's save slot (as ProcessMenuOptions picks it); slots 6 and 7 are the Social Club cloud's
                 int tempOptionLoop;
                 tempOptionLoop = OptionLoop == 1 ? 8 : OptionLoop - 2;
                 IsCloudSlot = tempOptionLoop == 6 || tempOptionLoop == 7;
@@ -741,28 +751,28 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case MENUOPT_LANGUAGE:
                 switch (m_PrefsLanguage)
                 {
-                case 0:
+                case LANGUAGE_ENGLISH:
                     pExtraString = TheText.Get("FEL_ENG");
                     break;
-                case 1:
+                case LANGUAGE_FRENCH:
                     pExtraString = TheText.Get("FEL_FRE");
                     break;
-                case 2:
+                case LANGUAGE_GERMAN:
                     pExtraString = TheText.Get("FEL_GER");
                     break;
-                case 3:
+                case LANGUAGE_ITALIAN:
                     pExtraString = TheText.Get("FEL_ITA");
                     break;
-                case 4:
+                case LANGUAGE_SPANISH:
                     pExtraString = TheText.Get("FEL_SPA");
                     break;
-                case 5:
+                case LANGUAGE_RUSSIAN:
                     pExtraString = TheText.Get("FEL_RUS");
                     break;
-                case 6:
+                case LANGUAGE_JAPANESE:
                     pExtraString = TheText.Get("FEL_JPN");
                     break;
-                case 7:
+                case LANGUAGE_KOREAN:
                     pExtraString = TheText.Get("FEL_KOR");
                     break;
                 }
@@ -928,7 +938,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case MENUOPT_CAM_HEIGHT:
             {
                 MobileSetting curSetting =
-                    (MobileSetting)(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction - 71);
+                    (MobileSetting)(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction - MENUOPT_VISUALS);
                 pExtraString = TheText.Get(MobileSettings::GetValueName(curSetting));
                 if (curSetting == MS_SteerType && MobileSettings::Get(MS_SteerType) == -1)
                     pExtraString = TheText.Get("FET_NOT");
@@ -1029,6 +1039,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
             }
 
+            // the sliders take 0 to 1: volumes run to 64, the draw distance from 0.875 to 1.75
             Int32 xbound = 0;
             int8 y_pos = 0;
             switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction)
@@ -1152,14 +1163,19 @@ void CMenuManager::PrintBrief()
 Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY, float StartHeight, float EndHeight, float Length,
                                   float Value, int seg_size)
 {
-    const int32 SEGMENTS_IN_SLIDER = 16;
+    int32 SEGMENTS_IN_SLIDER = 16;
     int32 SLIDER_BAR_WIDTH = seg_size;
-    Int32 xpos_value = 0;
+
+    Int32 Segment;
+    float BarX;
+    float BarHeight;
     CRGBA Colour;
-    for (Int32 Segment = 0; Segment < SEGMENTS_IN_SLIDER; Segment++)
+
+    Int32 xpos_value = 0;
+    for (Segment = 0; Segment < SEGMENTS_IN_SLIDER; Segment++)
     {
-        float BarX = Segment * Length / SEGMENTS_IN_SLIDER + ScreenX;
-        float BarHeight = (Segment * EndHeight + (SEGMENTS_IN_SLIDER - Segment) * StartHeight) / SEGMENTS_IN_SLIDER;
+        BarX = Segment * Length / SEGMENTS_IN_SLIDER + ScreenX;
+        BarHeight = (Segment * EndHeight + (SEGMENTS_IN_SLIDER - Segment) * StartHeight) / SEGMENTS_IN_SLIDER;
         if (Segment / (float)SEGMENTS_IN_SLIDER + 1.0f / (SEGMENTS_IN_SLIDER * 2) < Value)
         {
             Colour = CRGBA(172, 203, 241, 255);
@@ -1181,12 +1197,13 @@ Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY, float StartHeigh
 void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen, const char *HeadingText, const char *ErrorText)
 {
     SwitchToNewScreen(NewScreen);
+    // the message's OK entry goes back to where the load or save started
     switch (NewScreen)
     {
-    case 20:
+    case SCR_LOAD_INFO:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = SCR_GAME;
         break;
-    case 21:
+    case SCR_SAVE_INFO:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = SCR_SAVEGAMELIST;
         break;
     }
@@ -1359,18 +1376,19 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
     case MENUOPT_LANGUAGE:
         // the store in both arms: no row of its own in the original (the merged store has no location) and the
         // constants load in the original's order, where one before or after the `if` changes one or the other
+        // cycles through the first five languages; -99 is no language, so HasLanguageChanged reports a change
         if (LeftRight > 0)
         {
-            if (m_PrefsLanguage == 4)
-                m_PrefsLanguage = 0;
+            if (m_PrefsLanguage == LANGUAGE_SPANISH)
+                m_PrefsLanguage = LANGUAGE_ENGLISH;
             else
                 m_PrefsLanguage++;
             m_previousLanguage = -99;
         }
         else
         {
-            if (m_PrefsLanguage == 0)
-                m_PrefsLanguage = 4;
+            if (m_PrefsLanguage == LANGUAGE_ENGLISH)
+                m_PrefsLanguage = LANGUAGE_SPANISH;
             else
                 m_PrefsLanguage--;
             m_previousLanguage = -99;
@@ -1398,6 +1416,7 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
             aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOTCP1)
         {
+            // the slot list's first entry (option 1) is slot 8, the others slots 0 on from option 2
             gMobileMenu.SelectedSlot = CurrentOption == 1 ? 8 : CurrentOption - 2;
             switch (CurrentScreen)
             {
@@ -1475,7 +1494,7 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
     }
 }
 
-void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
+void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen)
 {
     if (newCurrentScreen == SCR_SAVEGAMELIST || newCurrentScreen == SCR_MAP)
     {
@@ -1619,6 +1638,7 @@ void CMenuManager::ProcessFileActions()
 {
     bool8 action_done = false;
 
+    // each action waits a frame (the Currently* flags), so its warning screen is drawn before the slow work starts
     switch (CurrentScreen)
     {
     case SCR_DELETE_WARNING:
