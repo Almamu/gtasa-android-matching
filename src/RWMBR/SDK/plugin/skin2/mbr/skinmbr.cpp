@@ -201,7 +201,7 @@ RwStream *_rpSkinGeometryNativeWrite(RwStream *stream, const RpGeometry *geometr
 
     size = _rpSkinGeometryNativeSize(geometry) - rwCHUNKHEADERSIZE;
 
-    if (!_rwStreamWriteVersionedChunkHeader(stream, rwID_STRUCT, size, 0x36003, 0xFFFF))
+    if (!_rwStreamWriteVersionedChunkHeader(stream, rwID_STRUCT, size, rwLIBRARYCURRENTVERSION, rwLIBRARYBUILD))
         return NULL;
 
     if (!RwStreamWriteInt32(stream, (RwInt32 *)&id, sizeof(RwPlatformID)))
@@ -228,7 +228,7 @@ RwStream *_rpSkinGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
     if (!RwStreamFindChunk(stream, rwID_STRUCT, &size, &version))
         return NULL;
 
-    if (version < 0x34000 || version > 0x36003)
+    if (version < rwLIBRARYBASEVERSION || version > rwLIBRARYCURRENTVERSION)
     {
         RWERROR((E_RW_BADVERSION));
         return NULL;
@@ -606,6 +606,7 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *res
 {
     const RpAtomic *atomic;
     const RpGeometry *geometry;
+    RwInt32 geomNumVerts;  // unused, as in the original (its DWARF lists it)
     RxOpenGLResEntryHeader *resEntryHdr;
     RxOpenGLMeshInstanceData *instanceData;
     const RpSkin *skin;

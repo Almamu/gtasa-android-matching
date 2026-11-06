@@ -13,6 +13,24 @@ class CPtrList;
 class CQuadTreeNode;
 class CVector2D;
 
+// CEntryExit::flags. Names ours, not the original's (unconfirmed): the DWARF has no names for them, and none of
+// entryexits.cpp's expressions uses an enum for them, so they stay defines
+#define EEFLAG_RUBBISH_VISIBLE 0x0001  // the destination shows CRubbish's litter
+#define EEFLAG_SKIP_WALK_IN 0x0002  // fade at once: no walk to the door under a fixed camera
+#define EEFLAG_LINK_TO_PAIR 0x0004  // linked to the enabled entry exit of the same title that lacks this flag
+#define EEFLAG_SHOP 0x0008  // arriving loads the shop named by the title
+#define EEFLAG_LEAVE_SHOP 0x0010  // arriving unloads the shop
+#define EEFLAG_CARS_ALLOWED 0x0020
+#define EEFLAG_BIKES_ALLOWED 0x0040
+#define EEFLAG_WARP_GANG 0x0100  // the player's group follows him through
+#define EEFLAG_NO_TELEPORT 0x0200  // fades and changes the area, but leaves the player where he is
+#define EEFLAG_RANDOMLY_CLOSED 0x0400  // half of them are closed all day (unless a burglary house)
+#define EEFLAG_VEHICLES_ONLY 0x0800
+#define EEFLAG_BURGLARY_HOUSE 0x1000  // only enabled while EnableBurglaryHouses(true), open all day
+#define EEFLAG_IN_USE 0x2000  // set from TransitionStarted until the transition finishes
+#define EEFLAG_ENABLED 0x4000
+#define EEFLAG_DELETE_AFTER_USE 0x8000  // deleted once its transition finishes (and on a restart)
+
 class CEntryExit
 {
 public:
@@ -55,13 +73,15 @@ public:
 
 typedef class CPool<CEntryExit, CEntryExit> CEntryExitPool;
 
-// CEntryExitManager's ms_exitEnterState
+// CEntryExitManager's ms_exitEnterState: CEntryExit::TransitionFinished steps it while mp_Active is set, and
+// CEntryExitManager::Update moves it back to EE_DOING_NOTHING once the player is out of every entry exit's area (one
+// frame of EE_JUST_ENTERED2 after EE_JUST_ENTERED), so the one he arrived in doesn't send him straight back
 enum
 {
     EE_DOING_NOTHING,
-    EE_ENTERING,
-    EE_CAMERA_FADE,
-    EE_JUST_ENTERED,
+    EE_ENTERING,  // walking to the door under a fixed camera
+    EE_CAMERA_FADE,  // fading out
+    EE_JUST_ENTERED,  // arrived
     EE_JUST_ENTERED2,
 };
 

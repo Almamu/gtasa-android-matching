@@ -288,7 +288,7 @@ public:
     float StretchX(float x);
     float StretchY(float y);
     void SmallMessageScreen(const char *pMsg);
-    void SwitchToNewScreen(Int8 newCurrentScreen);
+    void SwitchToNewScreen(int8 newCurrentScreen);
     void ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool8 EnterMenuOption);
     void CheckSliderMovement(int8 LeftRight);
     void ProcessControllerInput();
