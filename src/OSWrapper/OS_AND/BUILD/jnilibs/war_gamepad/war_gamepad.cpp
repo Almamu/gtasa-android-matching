@@ -38,19 +38,23 @@ void WarGamepadShutdown()
 
 int WarGamepad_GetGamepadType(int padId)
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_getGamepadType, padId);
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    return env->CallIntMethod(GetThiz(), s_getGamepadType, padId);
 }
 
 int WarGamepad_GetGamepadButtons(int padId)
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_getGamepadButtons, padId);
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    return env->CallIntMethod(GetThiz(), s_getGamepadButtons, padId);
 }
 
 float WarGamepad_GetGamepadAxis(int padId, int axisID)
 {
-    return NVThreadGetCurrentJNIEnv()->CallFloatMethod(GetThiz(), s_getGamepadAxis, padId, axisID);
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    return env->CallFloatMethod(GetThiz(), s_getGamepadAxis, padId, axisID);
 }
 
+// The touchpad's position: GetGamepadTrack's last argument picks the coordinate (0: x, 1: y)
 void WarGamepad_GetGamepadTrack(int padId, int trackId, int *x, int *y)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();

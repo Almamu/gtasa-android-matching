@@ -24,6 +24,10 @@ void NvFInit()
 {
 }
 
+// Where a path is looked for: with appPrefix, in the APK first (when checkAPK and not userOnly), else under the storage
+// root as <root>/<appPrefix><path>. Without one, an absolute path under /data/app (the APK itself: from then on files
+// aren't looked for in the APK, ReadApkAsZip), another absolute path under the storage root's base (the part before its
+// "/Android"), and a relative one under the storage root.
 // ReadApkAsZip is read before the first if: the original loads it (an i1 after GlobalOpt, no debug location) at the
 // start of the appPrefix branch, before its sprintf, which only an entry-block load sunk by InstCombine gives (moving
 // the load above the sprintf in our IR matches). Lines 59-61 of the original have no rows, so a statement there that

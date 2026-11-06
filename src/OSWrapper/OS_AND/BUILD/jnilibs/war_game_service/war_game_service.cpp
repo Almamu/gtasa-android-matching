@@ -388,9 +388,9 @@ void WarGameService_SubmitScore(const char *const leaderboardId, long long score
     WarGameService_EnsureInitialized();
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring idString = env->NewStringUTF(leaderboardId);
-    env->CallVoidMethod(s_warGameService, s_submitScore, idString, score);
+    jlong newScore = score;
+    env->CallVoidMethod(s_warGameService, s_submitScore, idString, newScore);
     env->DeleteLocalRef(idString);
-    //
     //
     WAR_CHECK_JNI_EXCEPTION(env)
 }
@@ -593,8 +593,8 @@ void WarGameService_SaveSnapshot(const char *const name, const char *const descr
     jstring descriptionString = env->NewStringUTF(description);
     jbyteArray buffer = env->NewByteArray(dataLength);
     env->SetByteArrayRegion(buffer, 0, dataLength, (const jbyte *)data);
-    env->CallVoidMethod(s_warGameService, s_saveSnapshot, nameString, descriptionString, buffer, (jlong)playedMS);
-    //
+    jlong jplayedMS = playedMS;
+    env->CallVoidMethod(s_warGameService, s_saveSnapshot, nameString, descriptionString, buffer, jplayedMS);
     //
     WAR_CHECK_JNI_EXCEPTION(env)
     env->DeleteLocalRef(buffer);
@@ -687,7 +687,7 @@ void WarGameService_notifyLeaderboardQuery(JNIEnv *env, jobject clazz, jint quer
     }
     delete[] strings;
     delete[] names;
-    //
+    // original bug: myScores is never released (no ReleaseFloatArrayElements)
     //
     //
     //

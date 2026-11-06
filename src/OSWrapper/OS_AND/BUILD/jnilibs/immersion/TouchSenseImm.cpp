@@ -10,8 +10,6 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
 
-// defined in nv_event.cpp (later in the unity build; nv_event.h doesn't declare it)
-
 bool UseTouchSense = true;
 TouchSense *g_touchSense;
 pthread_t g_thread;
@@ -55,7 +53,8 @@ void TouchSense::deleteInstance()
 
 void *TouchSense::threadFunc(void *t)
 {
-    ((TouchSense *)t)->run();
+    TouchSense *ts = (TouchSense *)t;
+    ts->run();
     return NULL;
 }
 
@@ -131,7 +130,8 @@ bool TouchSense::setIVTFile(const char *filename)
     if (m_ivtBytes)
         delete[] m_ivtBytes;
     m_ivtBytes = new char[size];
-    if (NvFRead(m_ivtBytes, 1, size, file) != size)
+    int rv = NvFRead(m_ivtBytes, 1, size, file);
+    if (rv != size)
     {
         __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "Failed to read IVT data from \"%s\"!", filename);
         if (m_ivtBytes)
@@ -140,7 +140,7 @@ bool TouchSense::setIVTFile(const char *filename)
         return false;
     }
     m_ivtLoaded = true;
-    return true;
+    return true;  // original bug: the file is never closed (no NvFClose, on either path)
 }
 
 bool TouchSense::playEffect(int level, int effectIndex, int delay, int priority)
@@ -158,6 +158,7 @@ bool TouchSense::playEffect(int level, int effectIndex, int delay, int priority)
     return true;
 }
 
+// The delayed IVT effect is never played: this only reports whether haptics are on
 bool TouchSense::playEffectInternal(int effectIndex, int priority)
 {
     return hapticsEnabled();
@@ -301,6 +302,9 @@ void TouchSense::run()
     if (!UseTouchSense)
         return;
     pthread_mutex_lock(&g_accessMutex);
+    // The haptics thread: it sleeps until playEffect or playBuiltinEffect signals g_cond, then waits the request's
+    // m_delayLength milliseconds (starting over whenever another signal comes first, rv == 0) and plays the delayed
+    // effect when the wait times out. A wake-up with no delayed effect (the destructor's) ends the thread.
     // The paths that only store to fields other than m_stopThread (no delayed effect left, m_delayedEffect played)
     // go back to waiting without testing it again: GVN knows it's still false there (#806)
     while (!m_stopThread)

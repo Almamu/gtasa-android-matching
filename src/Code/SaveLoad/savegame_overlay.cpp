@@ -4,6 +4,8 @@
 // other units, which call it.
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
+#include "../Audio/RadioStations.h"
+#include "../Control/commands.h"
 #include "../Audio/AudioEngine.h"
 #include "../Buildings/Building.h"
 #include "../Buildings/IplStore.h"
@@ -882,7 +884,7 @@ void CPedIntelligence::Save()
         }
     }
 
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < CEventGroup::MAX_NUM_EVENTS; i++)
     {
         CEvent *ev = m_eventGroup.GetEvent(i);
         if (ev)
@@ -891,7 +893,7 @@ void CPedIntelligence::Save()
             if (UseDataFence)
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&eventType, sizeof(eventType));
-            if (eventType == CEventTypes::EVENT_SCRIPT_COMMAND)
+            if (eventType == 32)  // EVENT_SCRIPT_COMMAND, a number here: the CU has no eEventType
             {
                 CEventScriptCommand *evScript = (CEventScriptCommand *)ev;
                 CTask *task = evScript->GetTask();
@@ -937,17 +939,17 @@ void CPedIntelligence::Load()
         }
     }
 
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < CEventGroup::MAX_NUM_EVENTS; i++)
     {
         if (UseDataFence)
             ReadDataFence();
         int eventType;
         CGenericGameStorage::LoadDataFromWorkBuffer(&eventType, sizeof(eventType));
-        if (eventType == CEventTypes::EVENT_SCRIPT_COMMAND)
+        if (eventType == 32)  // EVENT_SCRIPT_COMMAND, a number here: the CU has no eEventType
         {
             CTask *task = CTask::CreateTask();
             int IndexNo = CPools::GetPedRef(loadingPed);
-            missionScript->GivePedScriptedTask(IndexNo, task, 1483);
+            missionScript->GivePedScriptedTask(IndexNo, task, COMMAND_TASK_ENTER_CAR_AS_DRIVER);
         }
     }
 }
@@ -1593,7 +1595,7 @@ void CDecisionMakerTypes::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(m_types, sizeof(m_types));
     CGenericGameStorage::LoadDataFromWorkBuffer(m_pPedDecisionTypes, sizeof(CDecisionMakerTypes));
 
-    for (int i = 0; i < 20; i++)
+    for (int i = 0; i < MAX_NUM_DECISION_MAKER_TYPES; i++)
     {
         if (i >= 15 && m_bIsActive[i])
         {
@@ -1611,7 +1613,7 @@ void CPedGroups::Save()
 {
     CGenericGameStorage::SaveDataToWorkBuffer(ms_activeGroups, 8);
     CGenericGameStorage::SaveDataToWorkBuffer(ScriptReferenceIndex, 8);
-    for (int iGroupID = 0; iGroupID < 8; iGroupID++)
+    for (int iGroupID = 0; iGroupID < CPedGroups::MAX_NUM_GROUPS; iGroupID++)
     {
         if (ms_activeGroups[iGroupID])
         {
@@ -1636,7 +1638,7 @@ void CPedGroups::Save()
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&slot, sizeof(slot));
             }
-            for (int gi = 0; gi < 8; gi++)
+            for (int gi = 0; gi < CPedGroupMembership::MAX_NUM_MEMBERS; gi++)
             {
                 CPed *pPedThis = pg.GetGroupMembership()->GetMember(gi);
                 {
@@ -1654,7 +1656,7 @@ void CPedGroups::Load()
 {
     CGenericGameStorage::LoadDataFromWorkBuffer(ms_activeGroups, 8);
     CGenericGameStorage::LoadDataFromWorkBuffer(ScriptReferenceIndex, 8);
-    for (int iGroupID = 0; iGroupID < 8; iGroupID++)
+    for (int iGroupID = 0; iGroupID < CPedGroups::MAX_NUM_GROUPS; iGroupID++)
     {
         if (ms_activeGroups[iGroupID])
         {
@@ -1682,13 +1684,14 @@ void CPedGroups::Load()
             {
                 if (!leader->IsPlayer() || pg.GetGroupMembership()->GetLeader() == NULL)
                 {
-                    CEventScriptCommand event(3, new CTaskComplexBeInGroup(iGroupID, true), false);
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                              new CTaskComplexBeInGroup(iGroupID, true), false);
                     leader->GetPedIntelligence()->AddEvent(event, false);
                     pg.GetGroupMembership()->SetLeader(leader);
                     pg.Process();
                 }
             }
-            for (int gi = 0; gi < 8; gi++)
+            for (int gi = 0; gi < CPedGroupMembership::MAX_NUM_MEMBERS; gi++)
             {
                 int gslot;
                 if (UseDataFence)
@@ -1697,7 +1700,8 @@ void CPedGroups::Load()
                 CPed *gped = GetPoolPed(gslot);
                 if (gped && !gped->IsPlayer() && leader != gped)
                 {
-                    CEventScriptCommand event(3, new CTaskComplexBeInGroup(iGroupID, false), false);
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                              new CTaskComplexBeInGroup(iGroupID, false), false);
                     gped->GetPedIntelligence()->AddEvent(event, false);
                     pg.GetGroupMembership()->AddFollower(gped);
                     pg.Process();
@@ -2810,7 +2814,7 @@ bool CPickups::Load()
 #else
         CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUps[Pickup], sizeof(CPickup));
 #endif
-        if (aPickUps[Pickup].Type != 0)
+        if (aPickUps[Pickup].Type != CPickup::PICKUP_NONE)
         {
             if (aPickUps[Pickup].pObject)
             {
@@ -3023,7 +3027,7 @@ bool CTheCarGenerators::Save()
         }
     }
     CGenericGameStorage::SaveDataToWorkBuffer(&m_SpecialPlateHandler.m_nSpecialPlates, 4);
-    for (loop = 0; loop < 15; loop++)
+    for (loop = 0; loop < CSpecialPlateHandler::MAX_SPECIAL_PLATES; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&m_SpecialPlateHandler.m_aSpecialPlates[loop], sizeof(TSpecialPlate));
     return true;
 }
@@ -3043,7 +3047,7 @@ bool CTheCarGenerators::Load()
             CGenericGameStorage::LoadDataFromWorkBuffer(&CarGeneratorArray[slot_to_write_to], sizeof(CCarGenerator));
     }
     CGenericGameStorage::LoadDataFromWorkBuffer(&m_SpecialPlateHandler.m_nSpecialPlates, 4);
-    for (loop = 0; loop < 15; loop++)
+    for (loop = 0; loop < CSpecialPlateHandler::MAX_SPECIAL_PLATES; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_SpecialPlateHandler.m_aSpecialPlates[loop],
                                                     sizeof(TSpecialPlate));
     return true;
@@ -3120,8 +3124,9 @@ bool CPlayerInfo::Load()
 
 bool CStats::Save()
 {
-    IncrementStat(177, GetStatValue(176));
-    SetStatValue(176, 0.0f);
+    // bank the kills since the last checkpoint
+    IncrementStat(TOTAL_LEGITIMATE_KILLS, GetStatValue(KILLS_SINCE_LAST_CHECKPOINT));
+    SetStatValue(KILLS_SINCE_LAST_CHECKPOINT, 0.0f);
     CGenericGameStorage::SaveDataToWorkBuffer(StatTypesFloat, sizeof(StatTypesFloat));
     CGenericGameStorage::SaveDataToWorkBuffer(StatTypesInt, sizeof(StatTypesInt));
     CGenericGameStorage::SaveDataToWorkBuffer(PedsKilledOfThisType, sizeof(PedsKilledOfThisType));
@@ -3168,7 +3173,7 @@ bool CPedType::Save()
 
     for (loop = 0; loop < PEDTYPE_LAST_PEDTYPE; loop++)
     {
-        for (loop2 = 0; loop2 < 5; loop2++)
+        for (loop2 = 0; loop2 < MAX_NUM_ACQUAINTANCE_TYPES; loop2++)
         {
             acquaintances = ms_apPedTypes[loop].m_acquaintances.GetAcquaintances(loop2);
             CGenericGameStorage::SaveDataToWorkBuffer(&acquaintances, 4);
@@ -3184,7 +3189,7 @@ bool CPedType::Load()
 
     for (loop = 0; loop < PEDTYPE_LAST_PEDTYPE; loop++)
     {
-        for (loop2 = 0; loop2 < 5; loop2++)
+        for (loop2 = 0; loop2 < MAX_NUM_ACQUAINTANCE_TYPES; loop2++)
         {
             CGenericGameStorage::LoadDataFromWorkBuffer(&acquaintances, 4);
             ms_apPedTypes[loop].m_acquaintances.SetAcquaintances(loop2, acquaintances);
@@ -3400,7 +3405,7 @@ bool CAERadioTrackManager::Save()
 {
     int i, i2;
 
-    for (i = 0; i < 14; i++)
+    for (i = 0; i < NUM_RADIO_STATIONS; i++)
     {
         for (i2 = 0; i2 < 20; i2++)
         {
@@ -3458,7 +3463,7 @@ bool CAERadioTrackManager::Load()
 {
     int i, i2;
 
-    for (i = 0; i < 14; i++)
+    for (i = 0; i < NUM_RADIO_STATIONS; i++)
     {
         for (i2 = 0; i2 < 20; i2++)
         {
@@ -3540,7 +3545,7 @@ void COnscreenTimer::Load()
 
 void CPedScriptedTaskRecord::Save()
 {
-    for (int i = 0; i < 128; i++)
+    for (int i = 0; i < CPedScriptedTaskRecord::MAX_NUM_SCRIPTED_TASKS; i++)
     {
         if (ms_scriptedTasks[i].IsVacant())
         {
@@ -3573,7 +3578,7 @@ void CPedScriptedTaskRecord::Save()
                 if (UseDataFence)
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&eventType, sizeof(eventType));
-                if (eventType == CEventTypes::EVENT_SCRIPT_COMMAND)
+                if (eventType == 32)  // EVENT_SCRIPT_COMMAND, a number here: the CU has no eEventType
                 {
                     CEventScriptCommand *evScript = (CEventScriptCommand *)ev;
                     CTask *task = evScript->GetTask();
@@ -3594,7 +3599,7 @@ void CPedScriptedTaskRecord::Save()
 
 void CPedScriptedTaskRecord::Load()
 {
-    for (int i = 0; i < 128; i++)
+    for (int i = 0; i < CPedScriptedTaskRecord::MAX_NUM_SCRIPTED_TASKS; i++)
     {
         ms_scriptedTasks[i].Flush();
         int cmdTemp;
@@ -3619,11 +3624,11 @@ void CPedScriptedTaskRecord::Load()
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&eventType, sizeof(eventType));
-            if (eventType == CEventTypes::EVENT_SCRIPT_COMMAND)
+            if (eventType == 32)  // EVENT_SCRIPT_COMMAND, a number here: the CU has no eEventType
             {
                 // the event is a temporary, built and destroyed at once (no local in the DWARF)
                 CTask *task = CTask::CreateTask();
-                CEventScriptCommand(3, task, false);
+                CEventScriptCommand(CTaskManager::TASK_PRIORITY_PRIMARY, task, false);
             }
         }
     }
@@ -4124,7 +4129,7 @@ CTask *CTask::CreateTask()
         if (loadingPed)
         {
             int IndexNo = CPools::GetPedRef(loadingPed);
-            missionScript->GivePedScriptedTask(IndexNo, task, 1483);
+            missionScript->GivePedScriptedTask(IndexNo, task, COMMAND_TASK_ENTER_CAR_AS_DRIVER);
             return NULL;
         }
         return task;
