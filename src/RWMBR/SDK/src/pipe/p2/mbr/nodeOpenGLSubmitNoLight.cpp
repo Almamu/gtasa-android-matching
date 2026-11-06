@@ -1,5 +1,6 @@
 #include "nodeOpenGLSubmitNoLight.h"
 #include "../baim3d.h"
+#include "../bapipe.h"
 #include "../../../plcore/baerr.h"
 #include "../../../plcore/rwdbgerr.h"
 #include "../../../../gl2toes2/emuinternal.h"

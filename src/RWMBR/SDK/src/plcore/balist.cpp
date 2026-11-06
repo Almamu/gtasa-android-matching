@@ -37,69 +37,73 @@ void _rwSListEmpty(RwSList *sList)
 
 void *_rwSListGetNewEntry(RwSList *sList, RwUInt32 hint)
 {
-    void *entry;
+    void *pData;
 
     if (sList->numElementsFilled >= sList->numElementsAlloced)
     {
-        RwUInt8 *newElements;
+        RwUInt8 *cpNew;
 
-        newElements = (RwUInt8 *)RwRealloc(
-            sList->listElements, (sList->numElementsAlloced + (sList->numElementsAlloced / 4)) * sList->entrySize,
-            hint);
-        if (newElements == NULL)
+        cpNew = (RwUInt8 *)RwRealloc(sList->listElements,
+                                     (sList->numElementsAlloced + (sList->numElementsAlloced / 4)) * sList->entrySize,
+                                     hint);
+        if (cpNew == NULL)
         {
             RWERROR((E_RW_NOMEM, (sList->numElementsAlloced + (sList->numElementsAlloced / 4)) * sList->entrySize));
             return NULL;
         }
 
-        sList->listElements = newElements;
+        sList->listElements = cpNew;
         sList->numElementsAlloced += sList->numElementsAlloced / 4;
     }
 
-    entry = &sList->listElements[sList->numElementsFilled * sList->entrySize];
+    pData = &sList->listElements[sList->numElementsFilled * sList->entrySize];
     sList->numElementsFilled++;
 
-    return entry;
+    return pData;
 }
 
 void *_rwSListGetNewEntries(RwSList *sList, RwInt32 count, RwUInt32 hint)
 {
-    void *entry;
+    void *pData;
 
     if ((sList->numElementsFilled + count) >= sList->numElementsAlloced)
     {
-        RwUInt8 *newElements;
+        RwUInt8 *cpNew;
 
-        newElements = (RwUInt8 *)RwRealloc(
+        cpNew = (RwUInt8 *)RwRealloc(
             sList->listElements,
             (sList->numElementsAlloced + count + (sList->numElementsAlloced / 4)) * sList->entrySize, hint);
-        if (newElements == NULL)
+        if (cpNew == NULL)
         {
             RWERROR(
                 (E_RW_NOMEM, (sList->numElementsAlloced + count + (sList->numElementsAlloced / 4)) * sList->entrySize));
             return NULL;
         }
 
-        sList->listElements = newElements;
+        sList->listElements = cpNew;
         sList->numElementsAlloced = sList->numElementsAlloced + count + (sList->numElementsAlloced / 4);
     }
 
-    entry = &sList->listElements[sList->numElementsFilled * sList->entrySize];
+    pData = &sList->listElements[sList->numElementsFilled * sList->entrySize];
     sList->numElementsFilled += count;
 
-    return entry;
+    return pData;
 }
 
 RwBool _rwSListDestroyEntry(RwSList *sList, RwInt32 entry)
 {
-    RwInt32 count = sList->numElementsFilled - entry;
-    RwUInt8 *ptr = &sList->listElements[sList->entrySize * entry];
+    RwInt32 nAfter;
+    RwUInt8 *listElements;
 
-    while (count > 1)
+    // Move the entries after this one down by one
+    nAfter = sList->numElementsFilled - entry;
+    listElements = &sList->listElements[sList->entrySize * entry];
+
+    while (nAfter > 1)
     {
-        memcpy(ptr, ptr + sList->entrySize, sList->entrySize);
-        ptr += sList->entrySize;
-        count--;
+        memcpy(listElements, listElements + sList->entrySize, sList->entrySize);
+        listElements += sList->entrySize;
+        nAfter--;
     }
 
     sList->numElementsFilled--;
@@ -155,15 +159,15 @@ RwInt32 _rwSListGetNumEntries(const RwSList *sList)
 
 void *_rwSListToArray(RwSList *sList)
 {
-    void *array;
+    RwUInt8 *cpNew;
 
     if (sList->numElementsFilled)
     {
-        array = sList->listElements;
+        cpNew = sList->listElements;
     }
     else
     {
-        array = NULL;
+        cpNew = NULL;
 
         if (sList->listElements)
         {
@@ -174,7 +178,7 @@ void *_rwSListToArray(RwSList *sList)
 
     RwFree(sList);
 
-    return array;
+    return cpNew;
 }
 
 void *_rwSListGetEntry(RwSList *sList, RwInt32 entry)

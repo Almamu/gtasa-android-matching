@@ -80,38 +80,38 @@ RwBool RwResourcesFreeResEntry(RwResEntry *entry)
 
 void _rwResourcesPurge()
 {
-    RwLinkList *freeList = RWRESOURCESGLOBAL(res.freeEntries);
-    RwLinkList *usedList = RWRESOURCESGLOBAL(res.usedEntries);
+    RwLinkList *freeEntries = RWRESOURCESGLOBAL(res.freeEntries);
+    RwLinkList *usedEntries = RWRESOURCESGLOBAL(res.usedEntries);
 
-    if (!rwLinkListEmpty(freeList))
+    if (!rwLinkListEmpty(freeEntries))
     {
-        RwLLLink *first = freeList->link.next;
+        RwLLLink *first = freeEntries->link.next;
         RwLLLink *last;
 
-        if (rwLinkListEmpty(usedList))
+        if (rwLinkListEmpty(usedEntries))
         {
-            usedList->link.next = first;
-            first->prev = &usedList->link;
-            last = freeList->link.prev;
-            usedList->link.prev = last;
-            last->next = &usedList->link;
+            usedEntries->link.next = first;
+            first->prev = &usedEntries->link;
+            last = freeEntries->link.prev;
+            usedEntries->link.prev = last;
+            last->next = &usedEntries->link;
         }
         else
         {
-            RwLLLink *usedLast = usedList->link.prev;
+            RwLLLink *usedLast = usedEntries->link.prev;
 
             usedLast->next = first;
             first->prev = usedLast;
-            last = freeList->link.prev;
-            last->next = &usedList->link;
-            usedList->link.prev = last;
+            last = freeEntries->link.prev;
+            last->next = &usedEntries->link;
+            usedEntries->link.prev = last;
         }
 
-        rwLinkListInitialize(freeList);
+        rwLinkListInitialize(freeEntries);
     }
 
-    RWRESOURCESGLOBAL(res.usedEntries) = freeList;
-    RWRESOURCESGLOBAL(res.freeEntries) = usedList;
+    RWRESOURCESGLOBAL(res.usedEntries) = freeEntries;
+    RWRESOURCESGLOBAL(res.freeEntries) = usedEntries;
     RWRESOURCESGLOBAL(res.reusageSize) = 0;
 }
 
@@ -199,24 +199,33 @@ RwBool RwResourcesSetArenaSize(RwUInt32 size)
 
         while (res->currentSize > res->maxSize)
         {
-            RwLinkList *list = res->freeEntries;
-            RwLLLink *cur = rwLinkListGetLastLLLink(list);
+            RwLLLink *end, *cur;
 
-            if (cur != rwLinkListGetTerminator(list))
+            // Free the least recently used entry: from the free list first, else from the used one
+            end = rwLinkListGetTerminator(res->freeEntries);
+            cur = rwLinkListGetLastLLLink(res->freeEntries);
+
+            if (cur != end)
             {
-                RwResourcesFreeResEntry(rwLLLinkGetData(cur, RwResEntry, link));
+                RwResEntry *entry = rwLLLinkGetData(cur, RwResEntry, link);
+
+                RwResourcesFreeResEntry(entry);
             }
             else
             {
-                list = res->usedEntries;
-                cur = rwLinkListGetLastLLLink(list);
+                end = rwLinkListGetTerminator(res->usedEntries);
+                cur = rwLinkListGetLastLLLink(res->usedEntries);
 
-                if (cur == rwLinkListGetTerminator(list))
+                if (cur == end)
                 {
                     return FALSE;
                 }
 
-                RwResourcesFreeResEntry(rwLLLinkGetData(cur, RwResEntry, link));
+                {
+                    RwResEntry *entry = rwLLLinkGetData(cur, RwResEntry, link);
+
+                    RwResourcesFreeResEntry(entry);
+                }
             }
         }
     }
@@ -236,13 +245,16 @@ RwInt32 RwResourcesGetArenaSize()
 
 RwInt32 RwResourcesGetArenaUsage()
 {
+    RwLLLink *cur, *end;
     RwInt32 usage = RWRESOURCESGLOBAL(res.reusageSize);
-    RwLinkList *list = RWRESOURCESGLOBAL(res.usedEntries);
-    RwLLLink *cur = rwLinkListGetFirstLLLink(list);
 
-    while (cur != rwLinkListGetTerminator(list))
+    cur = rwLinkListGetFirstLLLink(RWRESOURCESGLOBAL(res.usedEntries));
+    end = rwLinkListGetTerminator(RWRESOURCESGLOBAL(res.usedEntries));
+    while (cur != end)
     {
-        usage += rwLLLinkGetData(cur, RwResEntry, link)->size;
+        RwResEntry *entry = rwLLLinkGetData(cur, RwResEntry, link);
+
+        usage += entry->size;
         cur = rwLLLinkGetNext(cur);
     }
 

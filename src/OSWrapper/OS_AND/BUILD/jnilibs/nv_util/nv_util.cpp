@@ -56,7 +56,8 @@ bool NvUtilHasLocalAppValue(const char *name)
 {
     JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
     jstring nameJava = jniEnv->NewStringUTF(name);
-    return jniEnv->CallBooleanMethod(g_globalThiz, g_hasAppLocalValue, nameJava) == JNI_TRUE;
+    jboolean hasIt = jniEnv->CallBooleanMethod(g_globalThiz, g_hasAppLocalValue, nameJava);
+    return hasIt == JNI_TRUE;
 }
 
 void NvUtilSetLocalAppValue(const char *name, const char *value)

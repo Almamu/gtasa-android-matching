@@ -16,7 +16,7 @@ COctTree::COctTree()
     red = 0;
     green = 0;
     blue = 0;
-    for (Int32 i = 0; i < NUM_CHILDREN; i++)
+    for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
         nextIndex[i] = -1;
     leaf = false;
 }
@@ -61,7 +61,7 @@ void COctTree::empty()
 
 void COctTree::RemoveChildren()
 {
-    for (Int32 i = 0; i < NUM_CHILDREN; i++)
+    for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
         {
@@ -75,7 +75,7 @@ Int32 COctTree::NoOfChildren()
 {
     Int32 no = 0;
 
-    for (Int32 i = 0; i < NUM_CHILDREN; i++)
+    for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
             no++;
@@ -93,7 +93,7 @@ void COctTree::ReduceTree()
 
     ms_level++;
 
-    for (i = 0; i < NUM_CHILDREN; i++)
+    for (i = 0; i < OCTTREE_NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
         {
@@ -124,8 +124,9 @@ void COctTree::ReduceTree()
 // Each level takes the next bit down of r, g and b (from the top) as a 3-bit child index
 bool COctTree::InsertTree(UInt8 r, UInt8 g, UInt8 b)
 {
-    Int32 branch = (((r << ms_level) >> (COLOUR_BITS - 3)) & 4) | (((g << ms_level) >> (COLOUR_BITS - 2)) & 2) |
-                   (((b << ms_level) >> (COLOUR_BITS - 1)) & 1);
+    Int32 branch = (((r << ms_level) >> (OCTTREE_COLOUR_BITS - 3)) & 4) |
+                   (((g << ms_level) >> (OCTTREE_COLOUR_BITS - 2)) & 2) |
+                   (((b << ms_level) >> (OCTTREE_COLOUR_BITS - 1)) & 1);
 
     ms_level++;
 
@@ -135,7 +136,7 @@ bool COctTree::InsertTree(UInt8 r, UInt8 g, UInt8 b)
     blue += b;
     cc++;
 
-    if (ms_level == COLOUR_BITS || leaf)
+    if (ms_level == OCTTREE_COLOUR_BITS || leaf)
     {
         ms_level = 0;
         Chop();
@@ -186,7 +187,7 @@ void COctTree::FillPalette(UInt8 *pPalette)
     }
     else
     {
-        for (Int32 i = 0; i < NUM_CHILDREN; i++)
+        for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
         {
             if (nextIndex[i] >= 0)
                 gOctTreePool.GetSlot(nextIndex[i])->FillPalette(pPalette);
@@ -200,7 +201,8 @@ int32 COctTree::FindNearestColour(UInt8 r, UInt8 g, UInt8 b)
 
     while (!pNode->leaf)
     {
-        int32 branch = ((r >> (COLOUR_BITS - 3)) & 4) | ((g >> (COLOUR_BITS - 2)) & 2) | (b >> (COLOUR_BITS - 1));
+        int32 branch = ((r >> (OCTTREE_COLOUR_BITS - 3)) & 4) | ((g >> (OCTTREE_COLOUR_BITS - 2)) & 2) |
+                       (b >> (OCTTREE_COLOUR_BITS - 1));
 
         pNode = gOctTreePool.GetSlot(pNode->nextIndex[branch]);
         r <<= 1;

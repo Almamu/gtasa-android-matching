@@ -129,7 +129,7 @@ void OS_BillingSubmitPurchaseIDs(OS_BillingPurchaseID *ids, int num)
     appUsesBilling = true;
     for (int i = 0; i < numItems; i++)
         WarBilling_AddSku(items[i].id->identifier);
-    WarBilling_InitBilling();
+    bool ret = WarBilling_InitBilling();  // not looked at
 }
 
 void OS_BillingSetKey(const char *key)
@@ -161,10 +161,8 @@ bool OS_BillingIsPurchased(const char *identifier)
 
 const char *OS_BillingPurchasePrice(const char *identifier)
 {
-    if (!appUsesBilling || appDenied)
-        return NULL;
-    ANDBillingItem *item = AND_BillingGetItem(identifier);
-    if (!item)
+    // the line table puts the three tests on one line (203:22, the first ||, and 203:25)
+    if (!appUsesBilling || appDenied || !AND_BillingGetItem(identifier))
         return NULL;
     return strdup(WarBilling_LocalizedPrice(identifier));
 }
