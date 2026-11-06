@@ -100,7 +100,10 @@ class CPedGroupDefaultTaskAllocatorFollowAnyMeans : public CPedGroupDefaultTaskA
 public:
     CPedGroupDefaultTaskAllocatorFollowAnyMeans() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 0; }  // vtable 1
+    virtual int GetType() const
+    {
+        return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_FOLLOW_ANY_MEANS;
+    }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocatorFollowLimited : public CPedGroupDefaultTaskAllocator
@@ -108,7 +111,10 @@ class CPedGroupDefaultTaskAllocatorFollowLimited : public CPedGroupDefaultTaskAl
 public:
     CPedGroupDefaultTaskAllocatorFollowLimited() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 1; }  // vtable 1
+    virtual int GetType() const
+    {
+        return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_FOLLOW_LIMITED;
+    }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocatorStandStill : public CPedGroupDefaultTaskAllocator
@@ -116,7 +122,10 @@ class CPedGroupDefaultTaskAllocatorStandStill : public CPedGroupDefaultTaskAlloc
 public:
     CPedGroupDefaultTaskAllocatorStandStill() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 2; }  // vtable 1
+    virtual int GetType() const
+    {
+        return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_STAND_STILL;
+    }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocatorChat : public CPedGroupDefaultTaskAllocator
@@ -124,7 +133,7 @@ class CPedGroupDefaultTaskAllocatorChat : public CPedGroupDefaultTaskAllocator
 public:
     CPedGroupDefaultTaskAllocatorChat() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 3; }  // vtable 1
+    virtual int GetType() const { return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_CHAT; }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocatorRandom : public CPedGroupDefaultTaskAllocator
@@ -132,7 +141,10 @@ class CPedGroupDefaultTaskAllocatorRandom : public CPedGroupDefaultTaskAllocator
 public:
     CPedGroupDefaultTaskAllocatorRandom() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 5; }  // vtable 1
+    virtual int GetType() const
+    {
+        return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_RANDOM;
+    }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocatorSitInLeaderCar : public CPedGroupDefaultTaskAllocator
@@ -140,7 +152,10 @@ class CPedGroupDefaultTaskAllocatorSitInLeaderCar : public CPedGroupDefaultTaskA
 public:
     CPedGroupDefaultTaskAllocatorSitInLeaderCar() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
-    virtual int GetType() const { return 4; }  // vtable 1
+    virtual int GetType() const
+    {
+        return CPedGroupDefaultTaskAllocatorTypes::DEFAULT_TASK_ALLOCATOR_SIT_IN_LEADER_CAR;
+    }  // vtable 1
 };
 
 class CPedGroupDefaultTaskAllocators
@@ -161,10 +176,10 @@ public:
     CPedGroup *m_pPedGroup;
     CEventGroupEvent *m_pCurrentEvent;
     CEventGroupEvent *m_pHighestPriorityEvent;
-    CPedTaskPair m_pedTaskPairs[8];
-    CPedTaskPair m_secondaryPedTaskPairs[8];
-    CPedTaskPair m_scriptCommandPedTaskPairs[8];
-    CPedTaskPair m_defaultPedTaskPairs[8];
+    CPedTaskPair m_pedTaskPairs[CPedGroupMembership::MAX_NUM_MEMBERS];
+    CPedTaskPair m_secondaryPedTaskPairs[CPedGroupMembership::MAX_NUM_MEMBERS];
+    CPedTaskPair m_scriptCommandPedTaskPairs[CPedGroupMembership::MAX_NUM_MEMBERS];
+    CPedTaskPair m_defaultPedTaskPairs[CPedGroupMembership::MAX_NUM_MEMBERS];
     const CPedGroupDefaultTaskAllocator *m_pDefaultTaskAllocator;
     CTaskAllocator *m_pPrimaryTaskAllocator;
     CTaskAllocator *m_pEventResponseTaskAllocator;
@@ -314,9 +329,9 @@ public:
     {
         MAX_NUM_GROUPS = 8,
     };
-    static bool ms_activeGroups[8];
-    static UInt16 ScriptReferenceIndex[8];
-    static CPedGroup ms_groups[8];
+    static bool ms_activeGroups[MAX_NUM_GROUPS];
+    static UInt16 ScriptReferenceIndex[MAX_NUM_GROUPS];
+    static CPedGroup ms_groups[MAX_NUM_GROUPS];
     static bool ms_bIsPlayerOnAMission;
     static int ms_iNoOfPlayerKills;
     static int32 AddGroup();
