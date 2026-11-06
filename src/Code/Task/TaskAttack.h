@@ -55,6 +55,17 @@ typedef struct
     uint16 nFlags;
 } tMeleeComboSet;
 
+// tMeleeComboSet::nFlags, read as hex from melee.dat (names ours, not the original's (unconfirmed)): the set's
+// attacks and anims, and two per-move masks (shifted left by the move)
+#define MCOMBO_FLAG_ATTACK_2 0x1  // the set has a second attack
+#define MCOMBO_FLAG_ATTACK_3 0x2  // and a third
+#define MCOMBO_FLAG_GROUND_ATTACK 0x4
+#define MCOMBO_FLAG_MOVING_ATTACK 0x8
+#define MCOMBO_FLAG_HIT_FALL 0x10  // << the move: that attack knocks the target down
+#define MCOMBO_FLAG_BLOCK 0x200  // the set has its own block anim (else UNARMED_1's)
+#define MCOMBO_FLAG_IDLE 0x400  // and its own idle
+#define MCOMBO_FLAG_NO_HIT_FALL 0x1000  // << the move (MATTACK_1-3)
+
 enum eMeleeCombo
 {
     MCOMBO_IDLE,
@@ -127,8 +138,8 @@ class CTaskSimpleFight : public CTaskSimple
     friend class CTaskSimpleUseGun;  // its ProcessPed strikes with a temporary fight task
 
 public:
-    static tMeleeComboSet m_aComboData[13];
-    static CVector m_aHitOffset[7];
+    static tMeleeComboSet m_aComboData[MCOMBO_NUM - MCOMBO_UNARMED_1];
+    static CVector m_aHitOffset[MHIT_LEVEL_NUM];
     static CColModel m_sStrikeColModel;
     static CCollisionData m_sStrikeColData;
     static CColSphere m_sStrikeSpheres[1];
@@ -180,14 +191,14 @@ public:
     bool GetHitFallFlagSet()
     {
         return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags &
-                (0x10 << m_nCurrentMove)) != 0;
+                (MCOMBO_FLAG_HIT_FALL << m_nCurrentMove)) != 0;
     }
     // the body is from its inlined copy (CEventDamage::ComputeDamageAnim)
     bool GetNoHitFallFlagSet()
     {
-        return m_nCurrentMove < 3 &&
+        return m_nCurrentMove < MATTACK_GROUND &&
                (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags &
-                (0x1000 << m_nCurrentMove)) != 0;
+                (MCOMBO_FLAG_NO_HIT_FALL << m_nCurrentMove)) != 0;
     }
     tMeleeComboSet &GetMeleeComboData();
     float GetStrikeDamage(CPed *pPed);
