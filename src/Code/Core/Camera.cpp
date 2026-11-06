@@ -4112,10 +4112,10 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
         Source = posn;
         RwV3d TorsoPos;
         ((CPed *)CamTargetEntity)->GetBonePosition(TorsoPos, BONETAG_SPINE1, true);
-        // FAKEMATCH: dead, but its reads leave Source.y's and .z's GEPs in this block, so CodeGenPrepare gives the +=
-        // below flat addresses, and with those the DAG combiner lays out that +='s stores as the original's (armv7). The
-        // DWARF lists the local, but which reads these were is unconfirmed: the operands, or TorsoLength assigned as
-        // well, leave no code. #2196
+        // Dead, but its reads leave Source.y's and .z's GEPs in this block, so CodeGenPrepare gives the += below flat
+        // addresses, and with those the DAG combiner lays out that +='s stores as the original's (armv7). The DWARF
+        // lists both locals (5102, 5103, no location). Whether TorsoLength was given TempTorsoVec.Magnitude() as well
+        // can't be read: it gives the same objects, DWARF and rows on both builds (#2196)
         CVector TempTorsoVec = TorsoPos - Source;
         float TorsoLength;
         bool bUsingMouse = false;
@@ -7781,11 +7781,12 @@ void CCamera::CamControl()
                                 }
                                 else if (pDoor2)
                                 {
-                                    // FAKEMATCH: 9709-9730 have no code in either binary, but something is here: an
-                                    // empty block lets the pre-inlining SimplifyCFG sink the z stores (armv7's frame
-                                    // then grows from 0x78 to 0xa0) and arm64's inlined GetPosition at 9732 loses its
-                                    // `this` unless this path reads the position. **Unconfirmed** in what form: a
-                                    // CVector local, a reference or one float give the same code and DWARF.
+                                    // 9709-9730 have no code in either binary, but something is here: an empty block
+                                    // lets the pre-inlining SimplifyCFG sink the z stores (armv7's frame then grows
+                                    // from 0x78 to 0xa0) and arm64's inlined GetPosition at 9732 loses its `this`
+                                    // unless this path reads the position. What read it can't be told (#2196): a
+                                    // CVector local, a reference or one float give the same objects, DWARF and rows
+                                    // on both builds
                                     pDoor2->GetPosition();
                                     DoorWeAreUnder = 2;
                                 }
