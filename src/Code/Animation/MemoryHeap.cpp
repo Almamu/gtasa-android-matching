@@ -196,6 +196,8 @@ void *CMemoryHeap::Malloc(size_t size)
 {
     HeapFreeBlockDesc *pBlock;
 
+    // sizes are rounded up to 16 bytes; up to 1024 bytes, a free block of the common sizes' lists (one list per
+    // multiple of 16, Init's 64) is taken first, the size's own or the next larger one that has a block
     if (size & 0xf)
         size = (size + 16) & ~0xf;
 
@@ -208,7 +210,7 @@ void *CMemoryHeap::Malloc(size_t size)
             if (pSmallBlock)
             {
                 RegisterMalloc(pSmallBlock);
-                return GetMemPtrFromHeapBlock(pSmallBlock);
+                return (void *)(pSmallBlock + 1);
             }
         }
     }
@@ -307,6 +309,9 @@ void CMemoryHeap::IntegrityCheck() const
     int32 i;
     int32 blockMemUsed[20];
 
+    // totals the free lists and the heap's blocks (walked forwards, then back through m_pPrevBlock); nothing checks
+    // them in this build
+
     while (pFreeBlock != &m_endFreeBlock)
     {
         freeListSize += pFreeBlock->hb.blockSize;
@@ -364,6 +369,7 @@ int32 CMemoryHeap::GetSizeOfHoles() const
     int32 size = 0;
     int32 count = 0;
 
+    // the ordered free list's last block, the largest, isn't a hole
     while ((pBlock != &m_endFreeBlock) & (pBlock->m_pNextFreeBlock != &m_endFreeBlock))
     {
         size += pBlock->hb.blockSize;
@@ -400,6 +406,8 @@ void CMemoryHeap::ParseHeap() const
 
     CTimer::Stop();
 
+    // a map of the heap in heap.txt: per block a '#' for its header, then one character per 16 bytes, the owner's
+    // id as a letter ('*' for id 0); 64 characters (1K) per line
     pBlock = (HeapBlockDesc *)m_pHeap;
     while (pBlock < m_pHeapEnd)
     {
@@ -450,12 +458,14 @@ void CMemoryHeap::RegisterFree(HeapFreeBlockDesc *pBlock)
 
 void CMemoryHeap::SetDebugInfo(void *pMem, uint32 info)
 {
-    ((HeapBlockDesc *)pMem - 1)->m_debugInfo = info;
+    HeapBlockDesc *pDesc = (HeapBlockDesc *)pMem - 1;
+    pDesc->m_debugInfo = info;
 }
 
 uint32 CMemoryHeap::GetDebugInfo(void *pMem)
 {
-    return ((HeapBlockDesc *)pMem - 1)->m_debugInfo;
+    HeapBlockDesc *pDesc = (HeapBlockDesc *)pMem - 1;
+    return pDesc->m_debugInfo;
 }
 
 void ScratchPadMemcpy(void *dest, void *src, size_t size)
@@ -483,9 +493,13 @@ char *CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc *pNewBlock, HeapBlockDesc *pO
 HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem)
 {
     HeapBlockDesc *pBlock = (HeapBlockDesc *)pMem - 1;
-    int32 totalSize = (int32)pBlock->blockSize;
+    HeapBlockDesc *pNextBlock;
     HeapFreeBlockDesc *pNewBlock;
-    HeapBlockDesc *pNextBlock = GetNextHeapBlock(pBlock);
+    int32 totalSize = (int32)pBlock->blockSize;
+
+    // the block's size once merged with its free neighbours: only worth moving if a free block elsewhere fits it
+    // without taking the whole hole
+    pNextBlock = GetNextHeapBlock(pBlock);
 
     if (!pNextBlock->isAllocated)
         totalSize += pNextBlock->blockSize + sizeof(HeapBlockDesc);
