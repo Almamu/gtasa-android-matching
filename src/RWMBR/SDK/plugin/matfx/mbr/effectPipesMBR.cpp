@@ -370,10 +370,18 @@ static void openglMatFXApplyEnvMapES2(RxOpenGLMeshInstanceData *instanceData, co
 
     if (envMapData->frame && !emu_ArraysGetShareResource())
     {
-        RwMatrix *tmpMatrix = RwMatrixCreate();
-        RwMatrix *result = RwMatrixCreate();
-        RwFrame *camFrame = RwCameraGetFrame(RwCameraGetCurrentCamera());
-        RwMatrix *camLTM = RwFrameGetLTM(camFrame);
+        RwCamera *camera;
+        RwFrame *camFrame;
+        const RwMatrix *camLTM;
+        RwMatrix *tmpMatrix;
+        RwMatrix *result;
+
+        tmpMatrix = RwMatrixCreate();
+        result = RwMatrixCreate();
+
+        camera = RwCameraGetCurrentCamera();
+        camFrame = RwCameraGetFrame(camera);
+        camLTM = RwFrameGetLTM(camFrame);
 
         *tmpMatrix = *camLTM;
         tmpMatrix->flags = 0;
@@ -389,12 +397,15 @@ static void openglMatFXApplyEnvMapES2(RxOpenGLMeshInstanceData *instanceData, co
     }
 }
 
+// Only sizes the bump map's UV buffer in this build: the per-vertex calculation the locals were for isn't compiled in
 static RwBool openglMatFXCalcBumpUVs(RxOpenGLMeshInstanceData *instanceData, const MatFXBumpMapData *bumpMapData)
 {
     static RwUInt32 lastBumpUVDataSize = 0;
     RwUInt32 numVerts;
+    RpMaterial *material;  // material and inds are unused, as in the original (its DWARF lists them)
     RwUInt8 *processedFlags;
-    RwUInt32 texCoordsOffset;
+    RwUInt16 *inds;
+    RwUInt32 texCoordsOffset = sizeof(RwV3d);
 
     numVerts = instanceData->numVertices;
 
@@ -427,11 +438,30 @@ static void openglMatFXEnvMapRenderMP(RxOpenGLMeshInstanceData *instanceData, Rw
     {
         openglMatFXApplyEnvMapES2(instanceData, envMapData);
 
+        // _rpMatFXOpenGLDefaultRender's body, spelled out (the original's line table and its matRaster local)
+        if (flags & (rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2))
         {
-            RwRaster *matRaster;
+            if (baseTexture)
+            {
+                RwRaster *matRaster;
 
-            _rpMatFXOpenGLDefaultRender(instanceData, baseTexture, flags);
+                matRaster = RwTextureGetRaster(baseTexture);
+
+                _rwOpenGLSetRenderStateNoExtras(rwRENDERSTATETEXTURERASTER, (void *)matRaster);
+
+                _rwOpenGLSetRenderState(rwRENDERSTATETEXTUREFILTER, (void *)RwTextureGetFilterMode(baseTexture));
+            }
+            else
+            {
+                _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, NULL);
+            }
         }
+        else
+        {
+            _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, NULL);
+        }
+
+        instanceData->DrawStored();
 
         emu_ResetEnvMap();
         emu_glPopMatrix();

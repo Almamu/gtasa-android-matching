@@ -129,7 +129,7 @@ public:
     }
     static float ComputeCriticalBlendTime(const int groupIndex, const int animIndex)
     {
-        GetAnimGroup(groupIndex, animIndex);
+        const int animGroup = GetAnimGroup(groupIndex, animIndex);
         return m_vehicleAnimGroups[groupIndex].ComputeCriticalBlendTime(animIndex);
     }
     static CVector ComputeAnimDoorOffsets(const int groupIndex, const int offsetType)

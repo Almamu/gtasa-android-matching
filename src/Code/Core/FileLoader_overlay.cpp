@@ -60,6 +60,11 @@ typedef struct
     int32 size;
 } ColTag;
 
+// what the collision file loaders call on a tag they copy from a buffer (unconfirmed: see the FAKEMATCH below)
+static void SwapEndianness(ColTag *tag)
+{
+}
+
 // defined in ModelInfoAccel.cpp
 extern CModelInfoAccelerator gModelInfoAccelerator;
 // defined in RenderQueue.cpp
@@ -1861,11 +1866,12 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
     {
         // FAKEMATCH (#2025): the original copies the tag with one 64-bit load (arm64 keeps it in x27 and takes the size as
         // `(tag - (24 << 32)) >> 32`), and its `tag` has no DWARF location: `&tag` escapes the first SROA and the
-        // copy only becomes an i64 load/store in InstCombine. The builtin memcpy is split by that SROA into two
-        // 32-bit loads; `(*memcpy)` is a library call until InstCombine. What the original wrote is unknown (any
-        // use of &tag that is gone after inlining, such as an empty helper, would do the same)
-        (*memcpy)(&tag, pBuffer, sizeof(ColTag));
+        // copy only becomes an i64 load/store in InstCombine; without such a use SROA splits it into two 32-bit
+        // loads. The call that takes `&tag` left nothing to read: an empty swap fits (the file loader reads the same
+        // record with ReadEndian), but its name and signature are unconfirmed
+        memcpy(&tag, pBuffer, sizeof(ColTag));
         pBuffer += sizeof(ColTag);
+        SwapEndianness(&tag);
 
         switch (*(uint32 *)tag.tag)
         {
@@ -1883,43 +1889,41 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
         }
 
         memcpy(colModelName, pBuffer, 22);
+        uint16 index16 = *(uint16 *)(pBuffer + 22);
+        index = index16;
+        pBuffer += 24;
+        size -= sizeof(ColTag) + 24;
+
+        if (index16 < 20000)
+            pModel = CModelInfo::GetModelInfo(index16);
+
+        if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
+            pModel = CModelInfo::GetModelInfo(colModelName, &index);
+
+        if (pModel)
         {
-            uint16 index16 = *(uint16 *)(pBuffer + 22);
-            index = index16;
-            pBuffer += 24;
-            size -= sizeof(ColTag) + 24;
+            CColStore::IncludeModelIndex(level, index);
 
-            if (index16 < 20000)
-                pModel = CModelInfo::GetModelInfo(index16);
-
-            if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
-                pModel = CModelInfo::GetModelInfo(colModelName, &index);
-
-            if (pModel)
+            if (pModel->DoesItOwnTheColModel())
             {
-                CColStore::IncludeModelIndex(level, index);
+                CColModel *pColModel = new CColModel;
 
-                if (pModel->DoesItOwnTheColModel())
+                switch (iCollType)
                 {
-                    CColModel *pColModel = new CColModel;
-
-                    switch (iCollType)
-                    {
-                    case 0:
-                        LoadCollisionModel(pBuffer, *pColModel, colModelName);
-                        break;
-                    case 1:
-                        LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
-                        break;
-                    case 2:
-                        LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
-                        break;
-                    }
-
-                    pColModel->SetLevel(level);
-                    pModel->SetColModel(pColModel, true);
-                    CColAccel::addCacheCol(index, *pColModel);
+                case 0:
+                    LoadCollisionModel(pBuffer, *pColModel, colModelName);
+                    break;
+                case 1:
+                    LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
+                    break;
+                case 2:
+                    LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
+                    break;
                 }
+
+                pColModel->SetLevel(level);
+                pModel->SetColModel(pColModel, true);
+                CColAccel::addCacheCol(index, *pColModel);
             }
         }
 
