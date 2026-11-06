@@ -50,390 +50,451 @@ RwTexture *gpWhiteTexture;
 bool CVehicleModelInfo::ms_lightsOn[4];
 
 static RwObjectNameIdAssocation carIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0xd052},
-    {"door_rr_dummy", 9, 0xb152},
-    {"door_lf_dummy", 10, 0xd032},
-    {"door_lr_dummy", 11, 0xb132},
-    {"bump_front_dummy", 12, 0x82},
-    {"bump_rear_dummy", 13, 0x102},
-    {"wing_rf_dummy", 14, 0x2},
-    {"wing_lf_dummy", 15, 0x2},
-    {"bonnet_dummy", 16, 0x2},
-    {"boot_dummy", 17, 0x8102},
-    {"windscreen_dummy", 18, 0xc82},
-    {"exhaust_ok", 19, 0x102},
-    {"misc_a", 20, 0x0},
-    {"misc_b", 21, 0x0},
-    {"misc_c", 22, 0x0},
-    {"misc_d", 23, 0x0},
-    {"misc_e", 24, 0x0},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},
-    {"ped_arm", 10, 0x9},
-    {"miscpos_c", 11, 0x9},
-    {"miscpos_d", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {"ug_bonnet", 0, 0x20001},
-    {"ug_bonnet_left", 1, 0x20001},
-    {"ug_bonnet_right", 2, 0x20001},
-    {"ug_bonnet_dam", 3, 0x20001},
-    {"ug_bonnet_left_dam", 4, 0x20001},
-    {"ug_bonnet_right_dam", 5, 0x20001},
-    {"ug_spoiler", 6, 0x20001},
-    {"ug_spoiler_dam", 7, 0x20001},
-    {"ug_wing_left", 8, 0x20001},
-    {"ug_wing_right", 9, 0x20001},
-    {"ug_frontbullbar", 10, 0x20001},
-    {"ug_backbullbar", 11, 0x20001},
-    {"ug_lights", 12, 0x20001},
-    {"ug_lights_dam", 13, 0x20001},
-    {"ug_roof", 14, 0x20001},
-    {"ug_nitro", 15, 0x20001},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR | VEHCOMP_TOP},
+    {"door_rr_dummy", 9,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR | VEHCOMP_TOP},
+    {"door_lf_dummy", 10,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR | VEHCOMP_TOP},
+    {"door_lr_dummy", 11,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR | VEHCOMP_TOP},
+    {"bump_front_dummy", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"bump_rear_dummy", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"wing_rf_dummy", 14, VEHCOMP_DAMAGEABLE},
+    {"wing_lf_dummy", 15, VEHCOMP_DAMAGEABLE},
+    {"bonnet_dummy", 16, VEHCOMP_DAMAGEABLE},
+    {"boot_dummy", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR | VEHCOMP_TOP},
+    {"windscreen_dummy", 18, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_WINDSCREEN},
+    {"exhaust_ok", 19, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"misc_a", 20, 0},
+    {"misc_b", 21, 0},
+    {"misc_c", 22, 0},
+    {"misc_d", 23, 0},
+    {"misc_e", 24, 0},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_arm", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_c", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_d", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"ug_bonnet", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_bonnet_left", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_bonnet_right", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_bonnet_dam", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_bonnet_left_dam", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_bonnet_right_dam", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_spoiler", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_spoiler_dam", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_wing_left", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_wing_right", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_frontbullbar", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_backbullbar", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_lights", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_lights_dam", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_roof", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {"ug_nitro", 15, VEHCOMP_NO_FRAME_ID | VEHCOMP_UPGRADE_POSN},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation truckIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0x5052},
-    {"door_rr_dummy", 9, 0x3152},
-    {"door_lf_dummy", 10, 0x5032},
-    {"door_lr_dummy", 11, 0x3132},
-    {"bump_front_dummy", 12, 0x82},
-    {"bump_rear_dummy", 13, 0x102},
-    {"wing_rf_dummy", 14, 0x2},
-    {"wing_lf_dummy", 15, 0x2},
-    {"bonnet_dummy", 16, 0x2},
-    {"boot_dummy", 17, 0x102},
-    {"windscreen_dummy", 18, 0xc82},
-    {"transmission_f", 19, 0x0},
-    {"transmission_r", 20, 0x0},
-    {"loadbay", 21, 0x2},
-    {"misc_a", 22, 0x2},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},
-    {"ped_arm", 10, 0x9},
-    {"miscpos_c", 11, 0x9},
-    {"miscpos_d", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_rr_dummy", 9,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"door_lf_dummy", 10, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_lr_dummy", 11,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"bump_front_dummy", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"bump_rear_dummy", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"wing_rf_dummy", 14, VEHCOMP_DAMAGEABLE},
+    {"wing_lf_dummy", 15, VEHCOMP_DAMAGEABLE},
+    {"bonnet_dummy", 16, VEHCOMP_DAMAGEABLE},
+    {"boot_dummy", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"windscreen_dummy", 18, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_WINDSCREEN},
+    {"transmission_f", 19, 0},
+    {"transmission_r", 20, 0},
+    {"loadbay", 21, VEHCOMP_DAMAGEABLE},
+    {"misc_a", 22, VEHCOMP_DAMAGEABLE},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_arm", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_c", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_d", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation quadIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0x5052},
-    {"door_rr_dummy", 9, 0x3152},
-    {"door_lf_dummy", 10, 0x5032},
-    {"door_lr_dummy", 11, 0x3132},
-    {"body_front_dummy", 12, 0x82},
-    {"body_rear_dummy", 13, 0x102},
-    {"suspension_rf", 14, 0x82},
-    {"suspension_lf", 15, 0x82},
-    {"rear_axle", 16, 0x102},
-    {"handlebars", 17, 0x82},
-    {"misc_a", 18, 0x2},
-    {"misc_b", 19, 0x2},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},
-    {"ped_arm", 10, 0x9},
-    {"miscpos_c", 11, 0x9},
-    {"miscpos_d", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_rr_dummy", 9,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"door_lf_dummy", 10, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_lr_dummy", 11,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"body_front_dummy", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"body_rear_dummy", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"suspension_rf", 14, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"suspension_lf", 15, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"rear_axle", 16, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"handlebars", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"misc_a", 18, VEHCOMP_DAMAGEABLE},
+    {"misc_b", 19, VEHCOMP_DAMAGEABLE},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_arm", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_c", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_d", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation heliIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0x404052},
-    {"door_rr_dummy", 9, 0x402152},
-    {"door_lf_dummy", 10, 0x404032},
-    {"door_lr_dummy", 11, 0x402132},
-    {"static_rotor", 12, 0x40402},
-    {"moving_rotor", 13, 0x40402},
-    {"static_rotor2", 14, 0x40042},
-    {"moving_rotor2", 15, 0x40442},
-    {"rudder", 16, 0x102},
-    {"elevators", 17, 0x102},
-    {"misc_a", 18, 0x2},
-    {"misc_b", 19, 0x2},
-    {"misc_c", 20, 0x2},
-    {"misc_d", 21, 0x2},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},
-    {"ped_arm", 10, 0x9},
-    {"miscpos_c", 11, 0x9},
-    {"miscpos_d", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_FRONTDOOR | VEHCOMP_DONTCULL},
+    {"door_rr_dummy", 9,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_REAR | VEHCOMP_REARDOOR | VEHCOMP_DONTCULL},
+    {"door_lf_dummy", 10, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_FRONTDOOR | VEHCOMP_DONTCULL},
+    {"door_lr_dummy", 11,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_REAR | VEHCOMP_REARDOOR | VEHCOMP_DONTCULL},
+    {"static_rotor", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_rotor", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"static_rotor2", 14, VEHCOMP_DAMAGEABLE | VEHCOMP_RIGHT | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_rotor2", 15, VEHCOMP_DAMAGEABLE | VEHCOMP_RIGHT | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"rudder", 16, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"elevators", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"misc_a", 18, VEHCOMP_DAMAGEABLE},
+    {"misc_b", 19, VEHCOMP_DAMAGEABLE},
+    {"misc_c", 20, VEHCOMP_DAMAGEABLE},
+    {"misc_d", 21, VEHCOMP_DAMAGEABLE},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_arm", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_c", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_d", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation planeIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0x400412},
-    {"door_rr_dummy", 9, 0x400412},
-    {"door_lf_dummy", 10, 0x400412},
-    {"door_lr_dummy", 11, 0x400412},
-    {"static_prop", 12, 0x40482},
-    {"moving_prop", 13, 0x40482},
-    {"static_prop2", 14, 0x40482},
-    {"moving_prop2", 15, 0x40482},
-    {"rudder", 16, 0x102},
-    {"elevator_l", 17, 0x102},
-    {"elevator_r", 18, 0x102},
-    {"aileron_l", 19, 0x2},
-    {"aileron_r", 20, 0x2},
-    {"gear_l", 21, 0x0},
-    {"gear_r", 22, 0x0},
-    {"misc_a", 23, 0x0},
-    {"misc_b", 24, 0x0},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"aileron_pos", 9, 0x9},
-    {"elevator_pos", 10, 0x9},
-    {"rudder_pos", 11, 0x9},
-    {"wingtip_pos", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_ALPHA | VEHCOMP_DONTCULL},
+    {"door_rr_dummy", 9, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_ALPHA | VEHCOMP_DONTCULL},
+    {"door_lf_dummy", 10, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_ALPHA | VEHCOMP_DONTCULL},
+    {"door_lr_dummy", 11, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_ALPHA | VEHCOMP_DONTCULL},
+    {"static_prop", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_prop", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"static_prop2", 14, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_prop2", 15, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"rudder", 16, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"elevator_l", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"elevator_r", 18, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"aileron_l", 19, VEHCOMP_DAMAGEABLE},
+    {"aileron_r", 20, VEHCOMP_DAMAGEABLE},
+    {"gear_l", 21, 0},
+    {"gear_r", 22, 0},
+    {"misc_a", 23, 0},
+    {"misc_b", 24, 0},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"aileron_pos", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"elevator_pos", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"rudder_pos", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"wingtip_pos", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation boatIds[] = {
-    {"boat_moving_hi", 1, 0x0},
-    {"boat_rudder_hi", 3, 0x0},
-    {"boat_flap_left", 4, 0x0},
-    {"boat_flap_right", 5, 0x0},
-    {"boat_rearflap_left", 6, 0x0},
-    {"boat_rearflap_right", 7, 0x0},
-    {"static_prop", 8, 0x40100},
-    {"moving_prop", 9, 0x40500},
-    {"static_prop2", 10, 0x40100},
-    {"moving_prop2", 11, 0x40500},
-    {"windscreen_hi_ok", 2, 0xc00},
-    {"ped_frontseat", 0, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"boat_moving_hi", 1, 0},
+    {"boat_rudder_hi", 3, 0},
+    {"boat_flap_left", 4, 0},
+    {"boat_flap_right", 5, 0},
+    {"boat_rearflap_left", 6, 0},
+    {"boat_rearflap_right", 7, 0},
+    {"static_prop", 8, VEHCOMP_REAR | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_prop", 9, VEHCOMP_REAR | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"static_prop2", 10, VEHCOMP_REAR | VEHCOMP_UNIQUE_MATERIALS},
+    {"moving_prop2", 11, VEHCOMP_REAR | VEHCOMP_ALPHA | VEHCOMP_UNIQUE_MATERIALS},
+    {"windscreen_hi_ok", 2, VEHCOMP_ALPHA | VEHCOMP_WINDSCREEN},
+    {"ped_frontseat", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation trainIds[] = {
-    {"door_lf_dummy", 1, 0x22},
-    {"door_rf_dummy", 2, 0x42},
-    {"wheel_rf1_dummy", 3, 0x10040},
-    {"wheel_rf2_dummy", 4, 0x44},
-    {"wheel_rf3_dummy", 5, 0x44},
-    {"wheel_rb1_dummy", 6, 0x44},
-    {"wheel_rb2_dummy", 7, 0x44},
-    {"wheel_rb3_dummy", 8, 0x44},
-    {"wheel_lf1_dummy", 9, 0x24},
-    {"wheel_lf2_dummy", 10, 0x24},
-    {"wheel_lf3_dummy", 11, 0x24},
-    {"wheel_lb1_dummy", 12, 0x24},
-    {"wheel_lb2_dummy", 13, 0x24},
-    {"wheel_lb3_dummy", 14, 0x24},
-    {"bogie_front", 15, 0x100000},
-    {"bogie_rear", 16, 0x200000},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"ped_left_entry", 9, 0x19},
-    {"ped_mid_entry", 10, 0x19},
-    {"ped_right_entry", 11, 0x19},
-    {NULL, 0, 0x0},
+    {"door_lf_dummy", 1, VEHCOMP_DAMAGEABLE | VEHCOMP_LEFT},
+    {"door_rf_dummy", 2, VEHCOMP_DAMAGEABLE | VEHCOMP_RIGHT},
+    {"wheel_rf1_dummy", 3, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rf2_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rf3_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb1_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb2_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb3_dummy", 8, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf1_dummy", 9, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lf2_dummy", 10, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lf3_dummy", 11, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb1_dummy", 12, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb2_dummy", 13, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb3_dummy", 14, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"bogie_front", 15, VEHCOMP_PARENT_CLONE},
+    {"bogie_rear", 16, VEHCOMP_CLONE},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_left_entry", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION | VEHCOMP_DOOR},
+    {"ped_mid_entry", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION | VEHCOMP_DOOR},
+    {"ped_right_entry", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION | VEHCOMP_DOOR},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation fakeHeliIds[] = {
-    {"chassis_dummy", 1, 0x2}, {"toprotor", 2, 0x400}, {"backrotor", 3, 0x400}, {"tail", 4, 0x0},
-    {"topknot", 5, 0x0},       {"skid_left", 6, 0x0},  {"skid_right", 7, 0x0},  {NULL, 0, 0x0},
+    {"chassis_dummy", 1, VEHCOMP_DAMAGEABLE},
+    {"toprotor", 2, VEHCOMP_ALPHA},
+    {"backrotor", 3, VEHCOMP_ALPHA},
+    {"tail", 4, 0},
+    {"topknot", 5, 0},
+    {"skid_left", 6, 0},
+    {"skid_right", 7, 0},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation fakePlaneIds[] = {
-    {"wheel_front_dummy", 2, 0x0}, {"wheel_rear_dummy", 3, 0x0}, {"propeller", 4, 0x480}, {"light_tailplane", 0, 0x9},
-    {"light_left", 1, 0x9},        {"light_right", 2, 0x9},      {NULL, 0, 0x0},
+    {"wheel_front_dummy", 2, 0},
+    {"wheel_rear_dummy", 3, 0},
+    {"propeller", 4, VEHCOMP_FRONT | VEHCOMP_ALPHA},
+    {"light_tailplane", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"light_left", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"light_right", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation bikeIds[] = {
-    {"chassis_dummy", 1, 0x0}, {"forks_front", 2, 0x0},  {"forks_rear", 3, 0x0},
-    {"wheel_front", 4, 0x0},   {"wheel_rear", 5, 0x0},   {"mudguard", 6, 0x0},
-    {"handlebars", 7, 0x0},    {"misc_a", 8, 0x0},       {"misc_b", 9, 0x0},
-    {"ped_frontseat", 4, 0x9}, {"ped_backseat", 5, 0x9}, {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},    {"headlights2", 2, 0x9},  {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},       {"engine", 7, 0x9},       {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},        {"bargrip", 10, 0x9},     {"miscpos_a", 11, 0x9},
-    {"miscpos_b", 12, 0x9},    {"extra1", 0, 0x601},     {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},      {"extra4", 0, 0x601},     {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},      {NULL, 0, 0x0},
+    {"chassis_dummy", 1, 0},
+    {"forks_front", 2, 0},
+    {"forks_rear", 3, 0},
+    {"wheel_front", 4, 0},
+    {"wheel_rear", 5, 0},
+    {"mudguard", 6, 0},
+    {"handlebars", 7, 0},
+    {"misc_a", 8, 0},
+    {"misc_b", 9, 0},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"bargrip", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation bmxIds[] = {
-    {"chassis_dummy", 1, 0x0}, {"forks_front", 2, 0x0},  {"forks_rear", 3, 0x0},
-    {"wheel_front", 4, 0x0},   {"wheel_rear", 5, 0x0},   {"handlebars", 6, 0x0},
-    {"chainset", 7, 0x0},      {"pedal_r", 8, 0x0},      {"pedal_l", 9, 0x0},
-    {"ped_frontseat", 4, 0x9}, {"ped_backseat", 5, 0x9}, {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},    {"headlights2", 2, 0x9},  {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},       {"engine", 7, 0x9},       {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},        {"bargrip", 10, 0x9},     {"miscpos_a", 11, 0x9},
-    {"miscpos_b", 12, 0x9},    {"extra1", 0, 0x601},     {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},      {"extra4", 0, 0x601},     {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},      {NULL, 0, 0x0},
+    {"chassis_dummy", 1, 0},
+    {"forks_front", 2, 0},
+    {"forks_rear", 3, 0},
+    {"wheel_front", 4, 0},
+    {"wheel_rear", 5, 0},
+    {"handlebars", 6, 0},
+    {"chainset", 7, 0},
+    {"pedal_r", 8, 0},
+    {"pedal_l", 9, 0},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"bargrip", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 
 static RwObjectNameIdAssocation trailerIds[] = {
-    {"chassis", 1, 0x0},
-    {"wheel_rf_dummy", 2, 0x10040},
-    {"wheel_rm_dummy", 3, 0x44},
-    {"wheel_rb_dummy", 4, 0x44},
-    {"wheel_lf_dummy", 5, 0x24},
-    {"wheel_lm_dummy", 6, 0x24},
-    {"wheel_lb_dummy", 7, 0x24},
-    {"door_rf_dummy", 8, 0x5052},
-    {"door_rr_dummy", 9, 0x3152},
-    {"door_lf_dummy", 10, 0x5032},
-    {"door_lr_dummy", 11, 0x3132},
-    {"bump_front_dummy", 12, 0x82},
-    {"bump_rear_dummy", 13, 0x102},
-    {"wing_rf_dummy", 14, 0x2},
-    {"wing_lf_dummy", 15, 0x2},
-    {"bonnet_dummy", 16, 0x2},
-    {"boot_dummy", 17, 0x102},
-    {"windscreen_dummy", 18, 0xc82},
-    {"exhaust_ok", 19, 0x102},
-    {"misc_a", 20, 0x2},
-    {"misc_b", 21, 0x2},
-    {"misc_c", 22, 0x2},
-    {"ped_frontseat", 4, 0x9},
-    {"ped_backseat", 5, 0x9},
-    {"headlights", 0, 0x9},
-    {"taillights", 1, 0x9},
-    {"headlights2", 2, 0x9},
-    {"taillights2", 3, 0x9},
-    {"exhaust", 6, 0x9},
-    {"engine", 7, 0x9},
-    {"petrolcap", 8, 0x9},
-    {"hookup", 9, 0x9},
-    {"ped_arm", 10, 0x9},
-    {"miscpos_c", 11, 0x9},
-    {"miscpos_d", 12, 0x9},
-    {"miscpos_a", 13, 0x9},
-    {"miscpos_b", 14, 0x9},
-    {"extra1", 0, 0x601},
-    {"extra2", 0, 0x601},
-    {"extra3", 0, 0x601},
-    {"extra4", 0, 0x601},
-    {"extra5", 0, 0x601},
-    {"extra6", 0, 0x601},
-    {NULL, 0, 0x0},
+    {"chassis", 1, 0},
+    {"wheel_rf_dummy", 2, VEHCOMP_RIGHT | VEHCOMP_PARENT_WHEEL},
+    {"wheel_rm_dummy", 3, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_rb_dummy", 4, VEHCOMP_WHEEL | VEHCOMP_RIGHT},
+    {"wheel_lf_dummy", 5, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lm_dummy", 6, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"wheel_lb_dummy", 7, VEHCOMP_WHEEL | VEHCOMP_LEFT},
+    {"door_rf_dummy", 8, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_rr_dummy", 9,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_RIGHT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"door_lf_dummy", 10, VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_FLAT | VEHCOMP_FRONTDOOR},
+    {"door_lr_dummy", 11,
+     VEHCOMP_DAMAGEABLE | VEHCOMP_DOOR | VEHCOMP_LEFT | VEHCOMP_REAR | VEHCOMP_FLAT | VEHCOMP_REARDOOR},
+    {"bump_front_dummy", 12, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT},
+    {"bump_rear_dummy", 13, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"wing_rf_dummy", 14, VEHCOMP_DAMAGEABLE},
+    {"wing_lf_dummy", 15, VEHCOMP_DAMAGEABLE},
+    {"bonnet_dummy", 16, VEHCOMP_DAMAGEABLE},
+    {"boot_dummy", 17, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"windscreen_dummy", 18, VEHCOMP_DAMAGEABLE | VEHCOMP_FRONT | VEHCOMP_ALPHA | VEHCOMP_WINDSCREEN},
+    {"exhaust_ok", 19, VEHCOMP_DAMAGEABLE | VEHCOMP_REAR},
+    {"misc_a", 20, VEHCOMP_DAMAGEABLE},
+    {"misc_b", 21, VEHCOMP_DAMAGEABLE},
+    {"misc_c", 22, VEHCOMP_DAMAGEABLE},
+    {"ped_frontseat", 4, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_backseat", 5, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights", 1, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"headlights2", 2, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"taillights2", 3, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"exhaust", 6, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"engine", 7, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"petrolcap", 8, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"hookup", 9, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"ped_arm", 10, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_c", 11, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_d", 12, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_a", 13, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"miscpos_b", 14, VEHCOMP_NO_FRAME_ID | VEHCOMP_POSITION},
+    {"extra1", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra2", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra3", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra4", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra5", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {"extra6", 0, VEHCOMP_NO_FRAME_ID | VEHCOMP_EXTRA | VEHCOMP_ALPHA},
+    {NULL, 0, 0},
 };
 VehicleDesc CVehicleModelInfo::ms_vehicleDescs[] = {
     {carIds},   {truckIds},    {quadIds},      {heliIds}, {planeIds}, {boatIds},
@@ -516,7 +577,8 @@ static RwTextureCallBackFind gDefaultFindCB;
 RwTexture *CVehicleModelInfo::FindTextureCB(const char *pTexname)
 {
     TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("txd"));
-    return TextureDatabaseRuntime::GetTexture(pTexname);
+    RwTexture *pTexture = TextureDatabaseRuntime::GetTexture(pTexname);
+    return pTexture;
 }
 
 void CVehicleModelInfo::UseCommonVehicleTexDicationary()
@@ -720,6 +782,8 @@ RpAtomic *CVehicleModelInfo::HideDamagedAtomicCB(RpAtomic *pAtomic, void *pData)
 
 RpAtomic *CVehicleModelInfo::HideAllComponentsAtomicCB(RpAtomic *pAtomic, void *pData)
 {
+    RwFrame *pFrame = RpAtomicGetFrame(pAtomic);  // unused
+
     if (CVisibilityPlugins::GetAtomicId(pAtomic) & (u_native)pData)
         rwObjectSetFlags(pAtomic, 0);
     else
@@ -730,7 +794,9 @@ RpAtomic *CVehicleModelInfo::HideAllComponentsAtomicCB(RpAtomic *pAtomic, void *
 
 RpMaterial *CVehicleModelInfo::HasAlphaMaterialCB(RpMaterial *pMaterial, void *pData)
 {
-    if (RpMaterialGetColor(pMaterial)->alpha != 255)
+    const RwRGBA *pColour = RpMaterialGetColor(pMaterial);
+
+    if (pColour->alpha != 255)
     {
         *(bool *)pData = true;
         return NULL;
@@ -798,8 +864,9 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_RealHeli(RpAtomic *pAtomic, voi
 RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_BigVehicle(RpAtomic *pAtomic, void *pData)
 {
     RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
+    const char *pName = GetFrameNodeName(pFrame);
 
-    if (strstr(GetFrameNodeName(pFrame), "_vlo"))
+    if (strstr(pName, "_vlo"))
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic,
                                                     CVisibilityPlugins::RenderVehicleReallyLowDetailCB_BigVehicle);
     else
@@ -861,8 +928,9 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_Heli(RpAtomic *pAtomic, void *p
 RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_Train(RpAtomic *pAtomic, void *pData)
 {
     RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
+    const char *pName = GetFrameNodeName(pFrame);
 
-    if (strstr(GetFrameNodeName(pFrame), "_vlo"))
+    if (strstr(pName, "_vlo"))
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic,
                                                     CVisibilityPlugins::RenderVehicleReallyLowDetailCB_BigVehicle);
     else
@@ -933,36 +1001,37 @@ void CVehicleModelInfo::SetVehicleComponentFlags(RwFrame *pFrame, uint32 flags)
 {
     tHandlingData *pHandling = mod_HandlingManager.GetPointer(m_handlingId);
 
-    if (flags & 0x1000)
+    if (flags & VEHCOMP_FLAT)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_FLAT);
 
-    if (flags & 0x400000)
+    if (flags & VEHCOMP_DONTCULL)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_DONTCULL);
 
-    if (flags & 0x40000)
+    if (flags & VEHCOMP_UNIQUE_MATERIALS)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_UNIQUE_MATERIALS);
 
-    if (flags & 0x80)
+    if (flags & VEHCOMP_FRONT)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_FRONT);
     else
     {
-        if ((flags & 0x100) && ((pHandling->mFlags & MF_IS_VAN) || !(flags & (0x20 | 0x40))))
+        if ((flags & VEHCOMP_REAR) && ((pHandling->mFlags & MF_IS_VAN) || !(flags & (VEHCOMP_LEFT | VEHCOMP_RIGHT))))
             RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_REAR);
-        else if (flags & 0x20)
+        else if (flags & VEHCOMP_LEFT)
             RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_LEFT);
-        else if (flags & 0x40)
+        else if (flags & VEHCOMP_RIGHT)
             RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_RIGHT);
     }
 
-    if ((flags & 0x8000) && ((pHandling->mFlags & MF_IS_HATCHBACK) || (flags & (0x2000 | 0x4000))))
+    if ((flags & VEHCOMP_TOP) &&
+        ((pHandling->mFlags & MF_IS_HATCHBACK) || (flags & (VEHCOMP_REARDOOR | VEHCOMP_FRONTDOOR))))
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_TOP);
 
-    if (flags & 0x2000)
+    if (flags & VEHCOMP_REARDOOR)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_REARDOOR);
-    else if (flags & 0x4000)
+    else if (flags & VEHCOMP_FRONTDOOR)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_FRONTDOOR);
 
-    if (flags & 0x400)
+    if (flags & VEHCOMP_ALPHA)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_ALPHA);
 }
 
@@ -981,7 +1050,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
     for (i = 0; pVehicle->pAssocArray[i].pName != NULL; i++)
     {
-        if (pVehicle->pAssocArray[i].flags & (0x8 | 0x200 | 0x20000))
+        if (pVehicle->pAssocArray[i].flags & (VEHCOMP_POSITION | VEHCOMP_EXTRA | VEHCOMP_UPGRADE_POSN))
         {
             RwObjectNameAssoc nameAssoc;
 
@@ -991,7 +1060,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
             if (nameAssoc.pObject)
             {
                 pFrame = (RwFrame *)nameAssoc.pObject;
-                if (pVehicle->pAssocArray[i].flags & 0x8)
+                if (pVehicle->pAssocArray[i].flags & VEHCOMP_POSITION)
                 {
                     pMatrix = RwFrameGetMatrix(pFrame);
 
@@ -1012,7 +1081,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
                     RwFrameDestroy((RwFrame *)nameAssoc.pObject);
                 }
-                else if (pVehicle->pAssocArray[i].flags & 0x20000)
+                else if (pVehicle->pAssocArray[i].flags & VEHCOMP_UPGRADE_POSN)
                 {
                     const int32 id = pVehicle->pAssocArray[i].hierId;
                     RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
@@ -1051,7 +1120,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
             }
         }
 
-        if (pVehicle->pAssocArray[i].flags & (0x10000 | 0x100000))
+        if (pVehicle->pAssocArray[i].flags & (VEHCOMP_PARENT_WHEEL | VEHCOMP_PARENT_CLONE))
         {
             RwObjectIdAssoc assoc;
 
@@ -1064,7 +1133,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
             {
                 if (GetFirstObject(pFrame))
                 {
-                    if (pVehicle->pAssocArray[i].flags & 0x10000)
+                    if (pVehicle->pAssocArray[i].flags & VEHCOMP_PARENT_WHEEL)
                         pParentWheelAtomic = (RpAtomic *)GetFirstObject(pFrame);
                     else
                         pParentCloneAtomic = (RpAtomic *)GetFirstObject(pFrame);
@@ -1080,7 +1149,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
     {
         RwObjectIdAssoc assoc;
 
-        if (pVehicle->pAssocArray[i].flags & (0x8 | 0x200 | 0x20000))
+        if (pVehicle->pAssocArray[i].flags & (VEHCOMP_POSITION | VEHCOMP_EXTRA | VEHCOMP_UPGRADE_POSN))
             continue;
 
         assoc.pObject = NULL;
@@ -1090,10 +1159,10 @@ void CVehicleModelInfo::PreprocessHierarchy()
         if (assoc.pObject == NULL)
             continue;
 
-        if (pVehicle->pAssocArray[i].flags & 0x10)
+        if (pVehicle->pAssocArray[i].flags & VEHCOMP_DOOR)
             m_numDoors++;
 
-        if (pVehicle->pAssocArray[i].flags & 0x2)
+        if (pVehicle->pAssocArray[i].flags & VEHCOMP_DAMAGEABLE)
         {
             RpAtomic *pAtomics[2] = {NULL, NULL};
 
@@ -1111,11 +1180,11 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
         SetVehicleComponentFlags((RwFrame *)assoc.pObject, pVehicle->pAssocArray[i].flags);
 
-        if (pVehicle->pAssocArray[i].flags & (0x4 | 0x10000))
+        if (pVehicle->pAssocArray[i].flags & (VEHCOMP_WHEEL | VEHCOMP_PARENT_WHEEL))
         {
             if (pParentWheelAtomic)
             {
-                if (pVehicle->pAssocArray[i].flags & 0x10000)
+                if (pVehicle->pAssocArray[i].flags & VEHCOMP_PARENT_WHEEL)
                 {
                     RwFrameForAllChildren((RwFrame *)assoc.pObject, CollapseFramesCB, assoc.pObject);
                     RwFrameUpdateObjects((RwFrame *)assoc.pObject);
@@ -1149,7 +1218,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
                 }
             }
         }
-        else if (pParentCloneAtomic && (pVehicle->pAssocArray[i].flags & 0x200000))
+        else if (pParentCloneAtomic && (pVehicle->pAssocArray[i].flags & VEHCOMP_CLONE))
         {
             pAtomic = RpAtomicClone(pParentCloneAtomic);
             RpAtomicSetFrame(pAtomic, (RwFrame *)assoc.pObject);
@@ -1190,15 +1259,17 @@ void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransfo
 bool CVehicleModelInfo::GetOriginalCompPosition(CVector &posn, int32 nId)
 {
     RwFrame *pFrame = CClumpModelInfo::GetFrameFromId((RpClump *)m_pRwObject, nId);
-    if (pFrame == NULL)
-        return false;
+    if (pFrame)
+    {
+        RwMatrix *pMat = RwFrameGetMatrix(pFrame);
+        posn.x = pMat->pos.x;
+        posn.y = pMat->pos.y;
+        posn.z = pMat->pos.z;
 
-    RwMatrix *pMat = RwFrameGetMatrix(pFrame);
-    posn.x = pMat->pos.x;
-    posn.y = pMat->pos.y;
-    posn.z = pMat->pos.z;
+        return true;
+    }
 
-    return true;
+    return false;
 }
 
 bool IsValidCompRule(int32 rule)
@@ -1222,10 +1293,10 @@ int32 GetListOfComponentsNotUsedByRules(uint32 mask, int32 numComps, int32 *pArr
     int32 i;
     int32 count = 0;
 
-    int32 rule = (mask >> 12) & 0xf;
-    if (rule && IsValidCompRule(rule))
+    // the first rule's extras (and any extra at all for COMPRULE_ANY) are taken
+    if (((mask >> 12) & 0xf) && IsValidCompRule((mask >> 12) & 0xf))
     {
-        if (rule == COMPRULE_ANY)
+        if (((mask >> 12) & 0xf) == COMPRULE_ANY)
             return 0;
 
         for (i = 0; i < 3; i++)
@@ -1236,8 +1307,8 @@ int32 GetListOfComponentsNotUsedByRules(uint32 mask, int32 numComps, int32 *pArr
         }
     }
 
-    rule = mask >> 28;
-    if (rule && IsValidCompRule(rule))
+    // and the second rule's
+    if ((mask >> 28) && IsValidCompRule(mask >> 28))
     {
         for (i = 0; i < 3; i++)
         {
@@ -1357,6 +1428,10 @@ bool CVehicleModelInfo::IsUpgradeAvailable(VehicleUpgradePosn upgrade)
     return m_pStructure->m_upgrades[upgrade].parentCompId >= 0;
 }
 
+// Gives a vehicle's materials their colours, lights and remap before it's rendered, storing each value it changes
+// (gStoredMaterials: the address, the value's size, 4 or 8, and the old value) for ResetEditableMaterials. The
+// modellers mark the materials by colour; matCol is the colour's red, green and blue as one little-endian word
+// (0xBBGGRR)
 RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pData)
 {
     u_native **ppData = (u_native **)pData;
@@ -1373,6 +1448,7 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
 
     if (RpMaterialGetTexture(pMat) == ms_pLightsTexture)
     {
+        // a light: which one from its colour; it's drawn white, with the lit texture while the light is on
         switch (matCol)
         {
         case 0x00afff:
@@ -1412,6 +1488,7 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
     }
     else
     {
+        // a body colour: its four marker colours pick one of the vehicle's four colours (SetVehicleColour)
         switch (matCol)
         {
         case 0x00ff3c:
@@ -1506,7 +1583,8 @@ RpMaterial *CVehicleModelInfo::GetEditableMaterialListCB(RpMaterial *pMaterial, 
 
 RpAtomic *CVehicleModelInfo::GetEditableMaterialListCB(RpAtomic *pAtomic, void *pData)
 {
-    RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), GetEditableMaterialListCB, pData);
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometryForAllMaterials(pGeom, GetEditableMaterialListCB, pData);
 
     return pAtomic;
 }
@@ -1593,20 +1671,21 @@ void CVehicleModelInfo::ChooseVehicleColour(uint8 &col1, uint8 &col2, uint8 &col
     col3 = m_possibleColours[2][m_lastColUsed];
     col4 = m_possibleColours[3][m_lastColUsed];
 
-    if (m_numPossibleColours < 2)
-        return;
-
-    CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
-    if (pPlayerVehicle && CModelInfo::GetModelInfo(pPlayerVehicle->GetModelIndex()) == this)
+    // with a choice of colours, don't give a car of the player's model the player's colours: take the next ones
+    if (m_numPossibleColours > 1)
     {
-        if (pPlayerVehicle->m_colour1 == col1 && pPlayerVehicle->m_colour2 == col2 &&
-            pPlayerVehicle->m_colour3 == col3 && pPlayerVehicle->m_colour4 == col4)
+        CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
+        if (pPlayerVehicle && CModelInfo::GetModelInfo(pPlayerVehicle->GetModelIndex()) == this)
         {
-            m_lastColUsed = (m_lastColUsed + inc) % m_numPossibleColours;
-            col1 = m_possibleColours[0][m_lastColUsed];
-            col2 = m_possibleColours[1][m_lastColUsed];
-            col3 = m_possibleColours[2][m_lastColUsed];
-            col4 = m_possibleColours[3][m_lastColUsed];
+            if (pPlayerVehicle->m_colour1 == col1 && pPlayerVehicle->m_colour2 == col2 &&
+                pPlayerVehicle->m_colour3 == col3 && pPlayerVehicle->m_colour4 == col4)
+            {
+                m_lastColUsed = (m_lastColUsed + inc) % m_numPossibleColours;
+                col1 = m_possibleColours[0][m_lastColUsed];
+                col2 = m_possibleColours[1][m_lastColUsed];
+                col3 = m_possibleColours[2][m_lastColUsed];
+                col4 = m_possibleColours[3][m_lastColUsed];
+            }
         }
     }
 }
@@ -1623,7 +1702,8 @@ int32 CVehicleModelInfo::GetNumRemaps()
 
 void CVehicleModelInfo::AddRemap(const char *textureName)
 {
-    m_remaps[GetNumRemaps()] = textureName;
+    int32 index = GetNumRemaps();
+    m_remaps[index] = textureName;
 }
 
 void CVehicleModelInfo::AddWheelUpgrade(int32 wheelClass, int32 model)
@@ -1648,10 +1728,12 @@ void CVehicleModelInfo::DeleteVehicleColourTextures()
 
 void CVehicleModelInfo::LoadEnvironmentMaps()
 {
-    int32 slot = CTxdStore::FindTxdSlot("particle");
+    char *environmentMapNames[6];  // unused
+
+    int32 particleTxdId = CTxdStore::FindTxdSlot("particle");
 
     CTxdStore::PushCurrentTxd();
-    CTxdStore::SetCurrentTxd(slot, NULL);
+    CTxdStore::SetCurrentTxd(particleTxdId, NULL);
 
     if (gpWhiteTexture == NULL)
     {
@@ -1692,6 +1774,9 @@ RpAtomic *CVehicleModelInfo::SetEnvironmentMapAtomicCB(RpAtomic *pAtomic, void *
 
 RpMaterial *CVehicleModelInfo::SetEnvironmentMapCB(RpMaterial *pMaterial, void *pData)
 {
+    float coeff;  // unused
+
+    // DisableEnvMap passes 0xffff: no effects at all
     if ((u_native)pData == 0xffff)
     {
         RpMatFXMaterialSetEffects(pMaterial, rpMATFXEFFECTNULL);
@@ -1772,12 +1857,10 @@ char *CVehicleModelInfo::GetCustomCarPlateText()
 
 void CVehicleModelInfo::SetCustomCarPlateText(char *pText)
 {
-    char *pDst = tabCustomPlateText;
-
     if (pText)
-        strncpy(pDst, pText, 8);
+        strncpy(tabCustomPlateText, pText, 8);
     else
-        pDst[0] = 0;
+        tabCustomPlateText[0] = 0;
 }
 
 int32 CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(int32 model_index)
@@ -1835,13 +1918,16 @@ int32 CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(int32 mod
     return num_of_doors - 1;
 }
 
-static void AppendMaterial(RpMaterialList *pMatList, RpMaterial *pMaterial)
+// the original's name: whatever search of the list it had before the append left no code, so every material is
+// appended
+static void AddUniqueMaterialToList(RpMaterialList *pMatList, RpMaterial *pMat)
 {
-    _rpMaterialListAppendMaterial(pMatList, pMaterial);
+    _rpMaterialListAppendMaterial(pMatList, pMat);
 }
 
 static RpAtomic *UseReducedMaterialListCB(RpAtomic *pAtomic, void *pData)
 {
+    RpMaterialList *pMatList = (RpMaterialList *)pData;
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
     RpMesh *pMesh = (RpMesh *)(pGeom->mesh + 1);
 
@@ -1849,7 +1935,8 @@ static RpAtomic *UseReducedMaterialListCB(RpAtomic *pAtomic, void *pData)
     {
         for (int32 i = 0; i < pGeom->mesh->numMeshes; i++)
         {
-            AppendMaterial((RpMaterialList *)pData, pMesh->material);
+            RpMaterial *pMat = pMesh->material;
+            AddUniqueMaterialToList(pMatList, pMat);
             pMesh++;
         }
     }
@@ -1859,8 +1946,8 @@ static RpAtomic *UseReducedMaterialListCB(RpAtomic *pAtomic, void *pData)
 
 void CVehicleModelInfo::ReduceMaterialsInVehicle()
 {
-    RpClump *pClump = GetClump();
     RpMaterialList matList;
+    RpClump *pClump = GetClump();
 
     CMemoryMgr::LockScratchPad();
     CMemoryMgr::InitScratchPad();
@@ -1869,7 +1956,7 @@ void CVehicleModelInfo::ReduceMaterialsInVehicle()
     matList.materials = (RpMaterial **)CMemoryMgr::Malloc(20 * sizeof(RpMaterial *));
     matList.numMaterials = 0;
 
-    uint32 startTime = CTimer::GetCurrentTimeInCycles();
+    uint32 time = CTimer::GetCurrentTimeInCycles();
 
     RpClumpForAllAtomics(pClump, UseReducedMaterialListCB, &matList);
     for (int32 i = 0; i < m_pStructure->m_numXtraAtomics; i++)
@@ -1879,8 +1966,10 @@ void CVehicleModelInfo::ReduceMaterialsInVehicle()
             UseReducedMaterialListCB(m_pStructure->m_pXtraAtomicLOD[i], &matList);
     }
 
-    uint32 endTime = CTimer::GetCurrentTimeInCycles();
-    uint32 cyclesPerMs = CTimer::GetCyclesPerMillisecond();
+    // timing left over from development: nothing reads it
+    time = CTimer::GetCurrentTimeInCycles() - time;
+
+    float timef = (float)time / CTimer::GetCyclesPerMillisecond();
 
     _rpMaterialListDeinitialize(&matList);
 

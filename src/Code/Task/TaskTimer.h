@@ -25,7 +25,9 @@ public:
         m_iDuration = iDuration;
         m_bIsActive = true;
     }
-    void AddTime(const int iExtraTime) { m_iDuration += iExtraTime; }
+    // despite the name, the original's restarts the timer with the new period (the DWARF has Set inlined in it, at
+    // TaskTimer.h:36, starting now: the wander tasks' ScanForStuff)
+    void AddTime(const int iExtraTime) { Set(CTimer::GetTimeInMilliseconds(), iExtraTime); }
     void Unset() { m_bIsActive = false; }
     bool IsSet() const { return m_bIsActive; }
     bool IsOutOfTime() const

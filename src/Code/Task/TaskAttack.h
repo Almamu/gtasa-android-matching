@@ -168,7 +168,10 @@ public:
     int8 GetCurrentCombo() const { return m_nComboSet; }
     int8 GetCurrentMove() const { return m_nCurrentMove; }
     int8 GetCurrentCommand() const { return m_nLastCommand; }
-    float GetAttackRange() const;
+    float GetAttackRange() const
+    {
+        return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].fGroupRange;
+    }
     // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
     AssocGroupId GetAnimGroup()
     {
@@ -331,45 +334,45 @@ public:
             if (m_pTargetEntity)
             {
                 {
-                    int entityType = m_pTargetEntity->GetType();
+                    int entType = m_pTargetEntity->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pTargetEntity->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pTargetEntity);
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pTargetEntity);
+                    int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -486,10 +489,10 @@ public:
     virtual ~CTaskSimpleGunControl();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskSimpleGunControl *pTask = new CTaskSimpleGunControl(m_pTargetEntity, &m_vecTargetPos, &m_vecMoveTarget,
-                                                                 m_nFiringTask, m_nBurstLength, m_nDuration);
-        pTask->m_bAimImmediate = m_bAimImmediate;
-        return pTask;
+        CTaskSimpleGunControl *p = new CTaskSimpleGunControl(m_pTargetEntity, &m_vecTargetPos, &m_vecMoveTarget,
+                                                             m_nFiringTask, m_nBurstLength, m_nDuration);
+        p->m_bAimImmediate = m_bAimImmediate;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_GUN_CTRL; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -511,37 +514,37 @@ public:
             if (m_pTargetEntity)
             {
                 {
-                    int entityType = m_pTargetEntity->GetType();
+                    int entType = m_pTargetEntity->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pTargetEntity->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pTargetEntity);
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -697,17 +700,17 @@ public:
         {
             if (m_pAttacker)
             {
-                int ref = GettPoolPedRef(m_pAttacker);
+                int slot = GettPoolPedRef(m_pAttacker);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int ref = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -835,11 +838,12 @@ public:
     virtual ~CTaskComplexKillPedOnFoot();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(
+        // the original copies the flags directly (no SetAimImmediate/SetWaitForPlayerToBeSafe in its DWARF)
+        CTaskComplexKillPedOnFoot *p = new CTaskComplexKillPedOnFoot(
             m_pTargetPed, m_nDuration, m_nDuckingConditions, m_nTimeToDuck, m_nPercentageDuckChance, m_nCompetence);
-        pTask->SetAimImmediate(m_bAimImmediate);
-        pTask->SetWaitForPlayerToBeSafe(m_bWaitForPlayerToBeSafe);
-        return pTask;
+        p->m_bAimImmediate = m_bAimImmediate;
+        p->m_bWaitForPlayerToBeSafe = m_bWaitForPlayerToBeSafe;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -861,10 +865,10 @@ public:
         }
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT)
         {
-            int pedRef = GettPoolPedRef(m_pTargetPed);
+            int slot = GettPoolPedRef(m_pTargetPed);
             if (UseDataFence)
                 AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
         }
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT, GetTaskType());
@@ -1010,17 +1014,17 @@ public:
         {
             if (m_pTargetVehicle)
             {
-                int vehicleRef = GettPoolVehicleRef(m_pTargetVehicle);
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&vehicleRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int vehicleRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&vehicleRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();

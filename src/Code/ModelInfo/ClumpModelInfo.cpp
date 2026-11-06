@@ -129,7 +129,9 @@ void CClumpModelInfo::SetClump(RpClump *pClump)
             return;
         }
 
-        RpAtomic *pAtomic = GETATOMICFROMCLUMP(pClump);
+        RwFrame *pFrame;  // unused
+
+        RpAtomic *pAtomic = GetFirstAtomic(pClump);
         RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
         RpGeometryGetMorphTarget(pGeom, 0)->boundingSphere.radius *= 1.2f;
 
@@ -236,16 +238,14 @@ RpAtomic *CClumpModelInfo::SetAtomicRendererCB(RpAtomic *pAtomic, void *pData)
 
 RwFrame *CClumpModelInfo::FindFrameFromNameCB(RwFrame *pFrame, void *pData)
 {
-    RwObjectNameAssoc *pAssoc = (RwObjectNameAssoc *)pData;
-
-    if (CGeneral::faststricmp(pAssoc->pName, GetFrameNodeName(pFrame)) == 0)
+    if (CGeneral::faststricmp(((RwObjectNameAssoc *)pData)->pName, GetFrameNodeName(pFrame)) == 0)
     {
-        pAssoc->pObject = (RwObject *)pFrame;
+        ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
         return NULL;
     }
 
     RwFrameForAllChildren(pFrame, FindFrameFromNameCB, pData);
-    if (pAssoc->pObject)
+    if (((RwObjectNameAssoc *)pData)->pObject)
         return NULL;
 
     return pFrame;
@@ -253,17 +253,15 @@ RwFrame *CClumpModelInfo::FindFrameFromNameCB(RwFrame *pFrame, void *pData)
 
 RwFrame *CClumpModelInfo::FindFrameFromNameWithoutIdCB(RwFrame *pFrame, void *pData)
 {
-    RwObjectNameAssoc *pAssoc = (RwObjectNameAssoc *)pData;
-
     if (CVisibilityPlugins::GetFrameHierarchyId(pFrame) == 0 &&
-        CGeneral::faststricmp(pAssoc->pName, GetFrameNodeName(pFrame)) == 0)
+        CGeneral::faststricmp(((RwObjectNameAssoc *)pData)->pName, GetFrameNodeName(pFrame)) == 0)
     {
-        pAssoc->pObject = (RwObject *)pFrame;
+        ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
         return NULL;
     }
 
     RwFrameForAllChildren(pFrame, FindFrameFromNameWithoutIdCB, pData);
-    if (pAssoc->pObject)
+    if (((RwObjectNameAssoc *)pData)->pObject)
         return NULL;
 
     return pFrame;
@@ -271,16 +269,14 @@ RwFrame *CClumpModelInfo::FindFrameFromNameWithoutIdCB(RwFrame *pFrame, void *pD
 
 RwFrame *CClumpModelInfo::FindFrameFromIdCB(RwFrame *pFrame, void *pData)
 {
-    RwObjectIdAssoc *pAssoc = (RwObjectIdAssoc *)pData;
-
-    if (pAssoc->id == CVisibilityPlugins::GetFrameHierarchyId(pFrame))
+    if (((RwObjectIdAssoc *)pData)->id == CVisibilityPlugins::GetFrameHierarchyId(pFrame))
     {
-        pAssoc->pObject = (RwObject *)pFrame;
+        ((RwObjectIdAssoc *)pData)->pObject = (RwObject *)pFrame;
         return NULL;
     }
 
     RwFrameForAllChildren(pFrame, FindFrameFromIdCB, pData);
-    if (pAssoc->pObject)
+    if (((RwObjectIdAssoc *)pData)->pObject)
         return NULL;
 
     return pFrame;
@@ -328,19 +324,21 @@ void CClumpModelInfo::FillFrameArray(RpClump *pClump, RwFrame **ppFrame)
 
 void CClumpModelInfo::SetFrameIds(RwObjectNameIdAssocation *pAssocArray)
 {
-    for (int32 i = 0; pAssocArray[i].pName != NULL; i++)
+    int32 i;
+
+    for (i = 0; pAssocArray[i].pName != NULL; i++)
     {
-        if (!(pAssocArray[i].flags & 1))
+        if (!(pAssocArray[i].flags & VEHCOMP_NO_FRAME_ID))
         {
-            RwObjectNameAssoc assoc;
+            RwObjectNameAssoc nameAssoc;
 
-            assoc.pObject = NULL;
-            assoc.pName = pAssocArray[i].pName;
+            nameAssoc.pObject = NULL;
+            nameAssoc.pName = pAssocArray[i].pName;
 
-            RwFrameForAllChildren(RpClumpGetFrame((RpClump *)m_pRwObject), FindFrameFromNameWithoutIdCB, &assoc);
+            RwFrameForAllChildren(RpClumpGetFrame((RpClump *)m_pRwObject), FindFrameFromNameWithoutIdCB, &nameAssoc);
 
-            if (assoc.pObject)
-                CVisibilityPlugins::SetFrameHierarchyId((RwFrame *)assoc.pObject, pAssocArray[i].hierId);
+            if (nameAssoc.pObject)
+                CVisibilityPlugins::SetFrameHierarchyId((RwFrame *)nameAssoc.pObject, pAssocArray[i].hierId);
         }
     }
 }

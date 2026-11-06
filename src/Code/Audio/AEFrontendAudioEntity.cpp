@@ -267,7 +267,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -297,7 +297,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -327,7 +327,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -357,7 +357,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
