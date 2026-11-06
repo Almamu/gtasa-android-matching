@@ -44,27 +44,28 @@ RwInt8 _rwMsbBit[256] = {
 
 static RwBool CorePluginAttach()
 {
-    RwInt32 status;
+    RwInt32 state = 0;
 
-    status = RwEngineRegisterPlugin(sizeof(rwErrorGlobals), rwID_ERRORMODULE, _rwErrorOpen, _rwErrorClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwVectorGlobals), rwID_VECTORMODULE, _rwVectorOpen, _rwVectorClose);
-    status |= RwEngineRegisterPlugin(0, rwID_COLORMODULE, _rwColorOpen, _rwColorClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwMatrixGlobals), rwID_MATRIXMODULE, _rwMatrixOpen, _rwMatrixClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwFrameGlobals), rwID_FRAMEMODULE, _rwFrameOpen, _rwFrameClose);
-    status |=
+    state |= RwEngineRegisterPlugin(sizeof(rwErrorGlobals), rwID_ERRORMODULE, _rwErrorOpen, _rwErrorClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwVectorGlobals), rwID_VECTORMODULE, _rwVectorOpen, _rwVectorClose);
+    state |= RwEngineRegisterPlugin(0, rwID_COLORMODULE, _rwColorOpen, _rwColorClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwMatrixGlobals), rwID_MATRIXMODULE, _rwMatrixOpen, _rwMatrixClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwFrameGlobals), rwID_FRAMEMODULE, _rwFrameOpen, _rwFrameClose);
+    state |=
         RwEngineRegisterPlugin(sizeof(rwStreamGlobals), rwID_STREAMMODULE, _rwStreamModuleOpen, _rwStreamModuleClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwCameraGlobals), rwID_CAMERAMODULE, _rwCameraOpen, _rwCameraClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwImageGlobals), rwID_IMAGEMODULE, _rwImageOpen, _rwImageClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwRasterGlobals), rwID_RASTERMODULE, _rwRasterOpen, _rwRasterClose);
-    status |= RwEngineRegisterPlugin(sizeof(rwTextureGlobals), rwID_TEXTUREMODULE, _rwTextureOpen, _rwTextureClose);
-    status |=
+    state |= RwEngineRegisterPlugin(sizeof(rwCameraGlobals), rwID_CAMERAMODULE, _rwCameraOpen, _rwCameraClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwImageGlobals), rwID_IMAGEMODULE, _rwImageOpen, _rwImageClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwRasterGlobals), rwID_RASTERMODULE, _rwRasterOpen, _rwRasterClose);
+    state |= RwEngineRegisterPlugin(sizeof(rwTextureGlobals), rwID_TEXTUREMODULE, _rwTextureOpen, _rwTextureClose);
+    state |=
         RwEngineRegisterPlugin(sizeof(rwPipeGlobals), rwID_PIPEMODULE, _rwRenderPipelineOpen, _rwRenderPipelineClose);
-    status |= _rwPipeAttach();
-    status |= RwEngineRegisterPlugin(sizeof(rwImmediGlobals), rwID_IMMEDIATEMODULE, _rwIm3DOpen, _rwIm3DClose);
-    status |=
+    state |= _rwPipeAttach();
+    state |= RwEngineRegisterPlugin(sizeof(rwImmediGlobals), rwID_IMMEDIATEMODULE, _rwIm3DOpen, _rwIm3DClose);
+    state |=
         RwEngineRegisterPlugin(sizeof(rwResourcesGlobals), rwID_RESOURCESMODULE, _rwResourcesOpen, _rwResourcesClose);
 
-    return status >= 0;
+    // each registration returns its offset, or -1 on failure: OR-ing them leaves the sign bit set if any failed
+    return state >= 0;
 }
 
 static void *MallocWrapper(RwFreeList *fl)
@@ -120,50 +121,51 @@ RwBool _rwDeviceSystemRequest(RwDevice *device, RwInt32 requestID, void *pOut, v
     RwBool result;
 
     result = device->fpSystem(requestID, pOut, pInOut, numIn);
-    if (result)
+    if (!result)
     {
-        return result;
-    }
-
-    switch (requestID)
-    {
-    case rwDEVICESYSTEMGETNUMSUBSYSTEMS:
-        *(RwInt32 *)pOut = 1;
-        return TRUE;
-
-    case rwDEVICESYSTEMGETSUBSYSTEMINFO:
-        result = (numIn == 0);
-        if (numIn == 0)
+        // requests the device doesn't handle: the defaults for a device with a single sub system
+        switch (requestID)
         {
-            rwstrcpy(((RwSubSystemInfo *)pOut)->name, "Only rendering sub system");
+        case rwDEVICESYSTEMGETNUMSUBSYSTEMS:
+            *(RwInt32 *)pOut = 1;
+            result = TRUE;
+            break;
+
+        case rwDEVICESYSTEMGETSUBSYSTEMINFO:
+            result = (numIn == 0);
+            if (result)
+            {
+                RwSubSystemInfo *subSystemInfo = (RwSubSystemInfo *)pOut;
+
+                rwstrcpy(subSystemInfo->name, "Only rendering sub system");
+            }
+            break;
+
+        case rwDEVICESYSTEMGETCURRENTSUBSYSTEM:
+            *(RwInt32 *)pOut = 0;
+            result = TRUE;
+            break;
+
+        case rwDEVICESYSTEMSETSUBSYSTEM:
+            result = (numIn == 0);
+            break;
+
+        case rwDEVICESYSTEMFINALIZESTART:
+        case rwDEVICESYSTEMINITIATESTOP:
+            result = TRUE;
+            break;
+
+        default:
+            break;
         }
-        break;
 
-    case rwDEVICESYSTEMGETCURRENTSUBSYSTEM:
-        *(RwInt32 *)pOut = 0;
-        return TRUE;
-
-    case rwDEVICESYSTEMSETSUBSYSTEM:
-        result = (numIn == 0);
-        break;
-
-    case rwDEVICESYSTEMFINALIZESTART:
-    case rwDEVICESYSTEMINITIATESTOP:
-        return TRUE;
-
-    default:
-        result = FALSE;
-        break;
+        if (!result)
+        {
+            RWERROR((E_RW_SYSTEMREQUEST, requestID));
+        }
     }
 
-    if (result)
-    {
-        return TRUE;
-    }
-
-    RWERROR((E_RW_SYSTEMREQUEST, requestID));
-
-    return FALSE;
+    return result;
 }
 
 RwUInt32 _rwGetNumEngineInstances()
@@ -197,9 +199,11 @@ RwInt32 RwEngineGetPluginOffset(RwUInt32 pluginID)
 
 RwInt32 RwEngineGetNumSubSystems()
 {
+    RwBool status;
     RwInt32 numSubSystems = 1;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETNUMSUBSYSTEMS, &numSubSystems, NULL, 0))
+    status = _rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETNUMSUBSYSTEMS, &numSubSystems, NULL, 0);
+    if (!status)
     {
         return -1;
     }
@@ -220,14 +224,15 @@ RwSubSystemInfo *RwEngineGetSubSystemInfo(RwSubSystemInfo *subSystemInfo, RwInt3
 
 RwInt32 RwEngineGetCurrentSubSystem()
 {
-    RwInt32 subSystemIndex;
+    RwInt32 subSystemNumber;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETCURRENTSUBSYSTEM, &subSystemIndex, NULL, 0))
+    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETCURRENTSUBSYSTEM, &subSystemNumber, NULL,
+                                0))
     {
         return -1;
     }
 
-    return subSystemIndex;
+    return subSystemNumber;
 }
 
 RwBool RwEngineSetSubSystem(RwInt32 subSystemIndex)
@@ -242,14 +247,14 @@ RwBool RwEngineSetSubSystem(RwInt32 subSystemIndex)
 
 RwInt32 RwEngineGetNumVideoModes()
 {
-    RwInt32 numVideoModes;
+    RwInt32 numModes;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETNUMMODES, &numVideoModes, NULL, 0))
+    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETNUMMODES, &numModes, NULL, 0))
     {
         return -1;
     }
 
-    return numVideoModes;
+    return numModes;
 }
 
 RwVideoMode *RwEngineGetVideoModeInfo(RwVideoMode *modeinfo, RwInt32 modeIndex)
@@ -264,14 +269,14 @@ RwVideoMode *RwEngineGetVideoModeInfo(RwVideoMode *modeinfo, RwInt32 modeIndex)
 
 RwInt32 RwEngineGetCurrentVideoMode()
 {
-    RwInt32 videoMode;
+    RwInt32 curMode;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETMODE, &videoMode, NULL, 0))
+    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETMODE, &curMode, NULL, 0))
     {
         return -1;
     }
 
-    return videoMode;
+    return curMode;
 }
 
 RwBool RwEngineSetVideoMode(RwInt32 modeIndex)
@@ -286,26 +291,26 @@ RwBool RwEngineSetVideoMode(RwInt32 modeIndex)
 
 RwInt32 RwEngineGetTextureMemorySize()
 {
-    RwInt32 textureMemSize;
+    RwInt32 texMem;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETTEXMEMSIZE, &textureMemSize, NULL, 0))
+    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETTEXMEMSIZE, &texMem, NULL, 0))
     {
         return -1;
     }
 
-    return textureMemSize;
+    return texMem;
 }
 
 RwInt32 RwEngineGetMaxTextureSize()
 {
-    RwInt32 maxTextureSize;
+    RwInt32 maxTexSize;
 
-    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETMAXTEXTURESIZE, &maxTextureSize, NULL, 0))
+    if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETMAXTEXTURESIZE, &maxTexSize, NULL, 0))
     {
         return -1;
     }
 
-    return maxTextureSize;
+    return maxTexSize;
 }
 
 RwBool RwEngineSetFocus(RwBool enable)
@@ -325,8 +330,8 @@ RwMetrics *RwEngineGetMetrics()
 
 RwBool RwEngineStop()
 {
-    RwDevice *device = &RWSRCGLOBAL(dOpenDevice);
     RwBool result;
+    RwDevice *const device = &RWSRCGLOBAL(dOpenDevice);
 
     _rwDeviceSystemRequest(device, rwDEVICESYSTEMINITIATESTOP, NULL, NULL, 0);
 
@@ -343,7 +348,7 @@ RwBool RwEngineStop()
 
 RwBool RwEngineStart()
 {
-    RwDevice *device = &RWSRCGLOBAL(dOpenDevice);
+    RwDevice *const device = &RWSRCGLOBAL(dOpenDevice);
 
     if (_rwDeviceSystemRequest(device, rwDEVICESYSTEMSTART, NULL, NULL, 0))
     {
@@ -366,7 +371,7 @@ RwBool RwEngineStart()
 
 RwBool RwEngineClose()
 {
-    RwBool result;
+    RwBool result = FALSE;
     RwDevice *target = &RWSRCGLOBAL(dOpenDevice);
 
     result = _rwDeviceSystemRequest(target, rwDEVICESYSTEMCLOSE, NULL, NULL, 0);
@@ -389,36 +394,37 @@ RwBool RwEngineClose()
 
 RwBool RwEngineOpen(RwEngineOpenParams *initParams)
 {
-    RwDevice *device;
-    RwBool result;
+    RwBool result = FALSE;
 
     if (!RwEngineInstance)
     {
         RwEngineInstance = &staticGlobals;
     }
 
-    if (RWSRCGLOBAL(engineStatus) != rwENGINESTATUSINITED)
+    if (RWSRCGLOBAL(engineStatus) == rwENGINESTATUSINITED)
+    {
+        if (initParams)
+        {
+            RwDevice *const device = _rwDeviceGetHandle();
+
+            result = (NULL != device);
+            if (result)
+            {
+                result = EngineOpen(device, initParams);
+                if (result)
+                {
+                    RWSRCGLOBAL(engineStatus) = rwENGINESTATUSOPENED;
+                }
+            }
+        }
+        else
+        {
+            RWERROR((E_RW_NULLP));
+        }
+    }
+    else
     {
         RWERROR((E_RW_BADENGINESTATE));
-        return FALSE;
-    }
-
-    if (!initParams)
-    {
-        RWERROR((E_RW_NULLP));
-        return FALSE;
-    }
-
-    device = _rwDeviceGetHandle();
-
-    result = (device != NULL);
-    if (result)
-    {
-        result = EngineOpen(device, initParams);
-        if (result)
-        {
-            RWSRCGLOBAL(engineStatus) = rwENGINESTATUSOPENED;
-        }
     }
 
     return result;
@@ -442,6 +448,8 @@ RwBool RwEngineTerm()
 
 RwBool RwEngineInit(const RwMemoryFunctions *memFuncs, RwUInt32 initFlags, RwUInt32 resArenaSize)
 {
+    RwBool result = FALSE;
+
     RwEngineInstance = &staticGlobals;
 
     if (initFlags & rwENGINEINITNOFREELISTS)
@@ -459,41 +467,55 @@ RwBool RwEngineInit(const RwMemoryFunctions *memFuncs, RwUInt32 initFlags, RwUIn
 
     RWSRCGLOBAL(resArenaInitSize) = resArenaSize;
 
-    if (RWSRCGLOBAL(engineStatus) != rwENGINESTATUSIDLE)
+    if (RWSRCGLOBAL(engineStatus) == rwENGINESTATUSIDLE)
     {
-        return FALSE;
-    }
-
-    if (_rwStringOpen())
-    {
-        if (_rwMemoryOpen(memFuncs))
+        // open each module in turn; on a failure, close the ones already opened, in reverse order
+        result = _rwStringOpen();
+        if (result)
         {
-            if (_rwFileSystemOpen())
+            result = _rwMemoryOpen(memFuncs);
+            if (result)
             {
-                if (_rwPluginRegistryOpen())
+                result = _rwFileSystemOpen();
+                if (result)
                 {
-                    if (CorePluginAttach())
+                    result = _rwPluginRegistryOpen();
+                    if (result)
                     {
-                        RwBool result = _rwDeviceRegisterPlugin();
-
+                        result = CorePluginAttach();
                         if (result)
                         {
-                            RWSRCGLOBAL(engineStatus) = rwENGINESTATUSINITED;
-                            return result;
+                            result = _rwDeviceRegisterPlugin();
+                            if (result)
+                            {
+                                RWSRCGLOBAL(engineStatus) = rwENGINESTATUSINITED;
+                            }
+                        }
+
+                        if (!result)
+                        {
+                            _rwPluginRegistryClose();
                         }
                     }
 
-                    _rwPluginRegistryClose();
+                    if (!result)
+                    {
+                        _rwFileSystemClose();
+                    }
                 }
 
-                _rwFileSystemClose();
+                if (!result)
+                {
+                    _rwMemoryClose();
+                }
             }
 
-            _rwMemoryClose();
+            if (!result)
+            {
+                _rwStringClose();
+            }
         }
-
-        _rwStringClose();
     }
 
-    return FALSE;
+    return result;
 }
