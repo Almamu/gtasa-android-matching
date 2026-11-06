@@ -282,11 +282,11 @@ public:
     }
     static CTask *CreateTask()
     {
-        int32 m_type;
+        int m_type;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_type, sizeof(m_type));
-        int32 m_duration;
+        int m_duration;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_duration, sizeof(m_duration));
@@ -586,46 +586,46 @@ public:
     }  // vtable 8
     static CTask *CreateTask()
     {
-        CEntity *m_pHoldEntity = NULL;
-        int entityType;
+        int entType;
+        CEntity *pTargetEntity = NULL;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&entityType, sizeof(entityType));
-        switch (entityType)
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        switch (entType)
         {
         case ENTITY_TYPE_PED:
         {
-            int pslot;
+            int slot;
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
-            m_pHoldEntity = (CEntity *)GetPoolPed(pslot);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            pTargetEntity = (CEntity *)GetPoolPed(slot);
             break;
         }
         case ENTITY_TYPE_VEHICLE:
         {
-            int vslot;
+            int slot;
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&vslot, sizeof(vslot));
-            m_pHoldEntity = (CEntity *)GetPoolVehicle(vslot);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            pTargetEntity = (CEntity *)GetPoolVehicle(slot);
             break;
         }
         case ENTITY_TYPE_OBJECT:
         {
-            int oslot;
+            int slot;
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&oslot, sizeof(oslot));
-            m_pHoldEntity = (CEntity *)GetPoolObj(oslot);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            pTargetEntity = (CEntity *)GetPoolObj(slot);
             break;
         }
         }
-        AssocGroupId m_animGroup;
+        AssocGroupId m_nAnimGroup;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&m_animGroup, sizeof(m_animGroup));
-        CTask *task = new CTaskComplexGoPickUpEntity(m_pHoldEntity, m_animGroup);
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nAnimGroup, sizeof(m_nAnimGroup));
+        CTask *task = new CTaskComplexGoPickUpEntity(pTargetEntity, m_nAnimGroup);
         return task;
     }
 };

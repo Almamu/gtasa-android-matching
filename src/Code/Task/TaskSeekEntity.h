@@ -308,12 +308,12 @@ public:
     }  // vtable 8
     static CTask *CreateTask()
     {
-        int entityType;
-        CEntity *pEntity = NULL;
+        int entType;
+        CEntity *m_pEntity = NULL;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&entityType, 4);
-        switch (entityType)
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, 4);
+        switch (entType)
         {
         case ENTITY_TYPE_PED:
         {
@@ -321,7 +321,7 @@ public:
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
-            pEntity = (CEntity *)GetPoolPed(slot);
+            m_pEntity = (CEntity *)GetPoolPed(slot);
             break;
         }
         case ENTITY_TYPE_VEHICLE:
@@ -330,7 +330,7 @@ public:
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
-            pEntity = (CEntity *)GetPoolVehicle(slot);
+            m_pEntity = (CEntity *)GetPoolVehicle(slot);
             break;
         }
         case ENTITY_TYPE_OBJECT:
@@ -339,11 +339,12 @@ public:
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
-            pEntity = (CEntity *)GetPoolObj(slot);
+            m_pEntity = (CEntity *)GetPoolObj(slot);
             break;
         }
         }
-        return new CTaskComplexSeekEntity<T>(pEntity, 50000, 1000, 1.0f, 2.0f, 2.0f, true, true);
+        CTask *task = new CTaskComplexSeekEntity<T>(m_pEntity, 50000, 1000, 1.0f, 2.0f, 2.0f, true, true);
+        return task;
     }
 protected:
     CEntity *m_pEntity;

@@ -76,15 +76,15 @@ public:
     }
     static CTask *CreateTask()
     {
-        CPed *pInjuredPed;
+        CPed *m_pInjuredPed;
         {
             int pslot;
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
-            pInjuredPed = GetPoolPed(pslot);
+            m_pInjuredPed = GetPoolPed(pslot);
         }
-        CTask *task = new CTaskSimpleGiveCPR(new CAccident(pInjuredPed));
+        CTask *task = new CTaskSimpleGiveCPR(new CAccident(m_pInjuredPed));
         return task;
     }
 private:
@@ -135,15 +135,15 @@ public:
     }
     static CTask *CreateTask()
     {
-        CPed *pInjuredPed;
+        CPed *m_pInjuredPed;
         {
             int pslot;
             if (UseDataFence)
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
-            pInjuredPed = GetPoolPed(pslot);
+            m_pInjuredPed = GetPoolPed(pslot);
         }
-        CTask *task = new CTaskComplexTreatAccident(new CAccident(pInjuredPed));
+        CTask *task = new CTaskComplexTreatAccident(new CAccident(m_pInjuredPed));
         return task;
     }
 private:
@@ -225,11 +225,11 @@ public:
     {
         CVehicle *m_pAmbulance;
         {
-            int vslot;
+            int cslot;
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&vslot, sizeof(vslot));
-            m_pAmbulance = GetPoolVehicle(vslot);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, sizeof(cslot));
+            m_pAmbulance = GetPoolVehicle(cslot);
         }
         CPed *m_pColleague;
         {
