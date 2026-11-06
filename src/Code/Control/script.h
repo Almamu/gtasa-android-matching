@@ -482,6 +482,13 @@ struct script_unique_thing_struct
     UInt16 ReferenceIndex;
 };
 
+// script_resource_struct's ResourceType: what ResourceIndex counts (names ours, not the original's (unconfirmed);
+// defines, as the units' DWARF has no enum for them)
+#define SCRIPT_RESOURCE_NONE 0  // a free slot
+#define SCRIPT_RESOURCE_ANIMATION 1  // an animation block (CStreaming::RequestAnimations)
+#define SCRIPT_RESOURCE_MODEL 2  // a model index (special characters as their model, 290 + slot)
+#define SCRIPT_RESOURCE_DECISION_MAKER 3  // a decision maker's unique script id
+
 struct script_resource_struct
 {
     Int32 ResourceIndex;
