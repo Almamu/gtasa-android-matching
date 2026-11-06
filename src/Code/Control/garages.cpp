@@ -529,6 +529,7 @@ void CGarage::Update(Int32 MyIndex)
 
                 if (FindPlayerVehicle(-1, false))
                 {
+                    // original bug: a bike is sprayable too, and this writes CAutomobile's m_BlowUpTimer into it
                     ((CAutomobile *)FindPlayerVehicle(-1, false))->m_BlowUpTimer = 0.0f;
                     FindPlayerVehicle(-1, false)->m_nVehicleFlags.bDisableParticles = true;
                 }
@@ -577,6 +578,7 @@ void CGarage::Update(Int32 MyIndex)
 
                             CStats::IncrementStat(SPRAYINGS, 1.0f);
 
+                            // upside down: turn it the right way up (the up and right vectors negated)
                             if (FindPlayerVehicle(-1, false)->GetMatrix().zz < 0.0f)
                             {
                                 FindPlayerVehicle(-1, false)->GetMatrix().xz =
@@ -793,6 +795,7 @@ void CGarage::Update(Int32 MyIndex)
                         (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
                          FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE))
                     {
+                        // GARAGE_BOMBSHOP1..3 fit bombs 1..3: timed, booby-trapped (on ignition), remote-controlled
                         FindPlayerVehicle(-1, false)->BombOnBoard = Type - 1;
                         FindPlayerVehicle(-1, false)->pBombOwner = FindPlayerPed(-1);
 
@@ -1643,7 +1646,7 @@ void CGarage::ThrowCarsNearDoorOutOfGarage(CVehicle *pException)
                         Diff.z = 0.0f;
                         Diff.Normalise();
                         pVehicle->SetMoveSpeed(pVehicle->GetMoveSpeed() + Diff * 0.02f * CTimer::GetTimeStep());
-                        ColSphere = pColData->GetNoOfSpheres();
+                        ColSphere = pColData->GetNoOfSpheres();  // pushed once: done with this vehicle's spheres
                     }
                 }
             }
@@ -2161,7 +2164,6 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars, Int32 Ma
         pVehicle = pool.GetSlot(i);
         if (pVehicle && IsPointInsideGarage(pVehicle->GetPosition()))
         {
-            // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
             {
                 if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
@@ -2203,7 +2205,6 @@ void CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar *aStoredCars,
         pVehicle = pool.GetSlot(i);
         if (pVehicle && IsPointInsideGarage(pVehicle->GetPosition()))
         {
-            // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
             {
                 if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
@@ -2382,6 +2383,7 @@ void CGarage::TidyUpGarage()
     CVehicle *pVeh;
     int32 i = pool.GetSize();
 
+    // original bug: --i never looks at slot 0 (here and in TidyUpGarageClose)
     while (--i)
     {
         pVeh = pool.GetSlot(i);
@@ -2784,6 +2786,8 @@ bool CGarages::IsPointWithinAnyGarage(CVector &Point)
     return false;
 }
 
+// aCarsInSafeHouse's row for a garage type: the hideouts in order, the three impounds after the twelfth (rows 12-14);
+// GARAGE_HIDEOUT_SEVENTEEN stores no cars
 Int32 CGarages::FindSafeHouseIndexForGarageType(Int32 GarageType)
 {
     switch (GarageType)
@@ -2894,6 +2898,7 @@ void CGarages::StoreCarInNearestImpoundingGarage(CVehicle *pVeh)
                 NumCarsInGarage++;
         }
 
+        // a full impound drops its oldest car
         if (NumCarsInGarage == 3)
         {
             for (Int32 C = 0; C < 2; C++)
