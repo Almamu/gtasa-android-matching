@@ -22,6 +22,14 @@ class CRect;
 class CVector;
 class CVehicle;
 
+// SetZoomValueCamStringScript's ZoomVal: the DWARF's anonymous enum (camera.h:48)
+enum
+{
+    SCRIPT_ZOOM_ONE,
+    SCRIPT_ZOOM_TWO,
+    SCRIPT_ZOOM_THREE,
+};
+
 // CCamera::m_fMouseAccelHorzntl's range (the mouse sensitivity slider), from the DWARF (camera.h:57 and 59)
 const float MAX_HORIZ_MOUSE_ACCEL = 0.005f;
 const float MIN_HORIZONTAL_ACCEL = 0.0003125f;
