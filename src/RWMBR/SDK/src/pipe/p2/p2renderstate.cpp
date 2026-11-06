@@ -11,7 +11,13 @@ RxRenderStateVector *RxRenderStateVectorSetDefaultRenderStateVector(RxRenderStat
         {
             *rsvp = RXPIPELINEGLOBAL(defaultRenderState);
         }
-        else if (rsvp == &RXPIPELINEGLOBAL(defaultRenderState))
+        else if (rsvp != &RXPIPELINEGLOBAL(defaultRenderState))
+        {
+            // before the engine starts, only the default vector itself can be set (_rxPipelineOpen does)
+            RWERROR((E_RW_PLUGINNOTINIT));
+            return NULL;
+        }
+        else
         {
             CRGBA OpaqueWhite(255, 255, 255, 255);
 
@@ -27,11 +33,6 @@ RxRenderStateVector *RxRenderStateVectorSetDefaultRenderStateVector(RxRenderStat
             rsvp->BorderColor = OpaqueWhite;
             rsvp->FogType = rwFOGTYPENAFOGTYPE;
             rsvp->FogColor = OpaqueWhite;
-        }
-        else
-        {
-            RWERROR((E_RW_PLUGINNOTINIT));
-            return NULL;
         }
     }
     else
@@ -68,6 +69,7 @@ RxRenderStateVector *RxRenderStateVectorCreate(RwBool current)
             {
                 if (!RxRenderStateVectorLoadDriverState(NewVector))
                 {
+                    // original bug: NewVector is still returned after this frees it
                     RxRenderStateVectorDestroy(NewVector);
                 }
             }

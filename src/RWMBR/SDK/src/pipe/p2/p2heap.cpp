@@ -306,6 +306,7 @@ static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxH
 
 static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool allowCopy)
 {
+    void *result;
     rxHeapBlockHeader *blockHdr = (rxHeapBlockHeader *)block - 1;
     RwInt32 delta;
 
@@ -315,10 +316,14 @@ static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool all
 
     if (delta > 0)
     {
-        return HeapReallocLarger(heap, block, newSize, blockHdr, delta);
+        result = HeapReallocLarger(heap, block, newSize, blockHdr, delta);
+    }
+    else
+    {
+        result = HeapReallocSmaller(heap, block, newSize, blockHdr, delta);
     }
 
-    return HeapReallocSmaller(heap, block, newSize, blockHdr, delta);
+    return result;
 }
 
 void RxHeapFree(RxHeap *heap, void *block)
