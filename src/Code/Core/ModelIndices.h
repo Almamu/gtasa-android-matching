@@ -179,7 +179,7 @@ extern UInt16 MI_IMY_GRAY_CRATE;
 void TestModelIndices();
 
 // inline (modelindices.h lines 981-984 in the DWARF)
-inline bool IsMIMagnet(uint32 MI)
+inline bool IsMIMagnet(UInt32 MI)
 {
     return MI == MI_CRANE_MAGNET || MI == MI_CRANE_HARNESS || MI == MI_MINI_MAGNET || MI == MI_WRECKING_BALL;
 }
