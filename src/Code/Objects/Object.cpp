@@ -76,7 +76,7 @@ CObject::CObject(CDummyObject *pDummy)
 {
     SetModelIndexNoCreate(pDummy->GetModelIndex());
 
-    if (pDummy->GetRwObject())
+    if (pDummy->m_pRwObject)
         AttachToRwObject(pDummy->GetRwObject(), true);
     else
         SetMatrix(pDummy->GetMatrix());
@@ -138,8 +138,8 @@ CObject::~CObject()
 
     if (GetModelIndex() == MI_TRAINCROSSING1)
     {
-        CVector Pos = m_pRelatedDummy->GetPosition();
-        ThePaths.SetLinksBridgeLights(Pos.x - 12.0f, Pos.x + 12.0f, Pos.y - 12.0f, Pos.y + 12.0f, false);
+        CVector posn = m_pRelatedDummy->GetPosition();
+        ThePaths.SetLinksBridgeLights(posn.x - 12.0f, posn.x + 12.0f, posn.y - 12.0f, posn.y + 12.0f, false);
     }
 
     if (m_pFire)
@@ -659,7 +659,7 @@ void CObject::PreRender()
         m_nObjectFlags.bScaled = false;
     }
 
-    if (GetRwObject() && RwObjectGetType(GetRwObject()) == rpCLUMP)
+    if (m_pRwObject && RwObjectGetType(GetRwObject()) == rpCLUMP)
         UpdateRpHAnim();
 }
 
@@ -1058,7 +1058,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
         return;
 
     m_fHealth -= m_pObjectInfo->m_fCollisionDamageMultiplier * fImpulse;
-    m_fHealth = CMaths::Max(m_fHealth, 0.0f);
+    m_fHealth = MAX(m_fHealth, 0.0f);
 
     if (m_nCollisionDamageEffect == D_EFFECT_NONE)
         return;
@@ -1271,7 +1271,7 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
     if (GetModelIndex() == MI_GRASSPLANT || GetModelIndex() == MI_GRASSHOUSE)
     {
         m_fHealth -= Amount;
-        m_fHealth = CMaths::Max(m_fHealth, 0.0f);
+        m_fHealth = MAX(m_fHealth, 0.0f);
 
         if (m_nCollisionDamageEffect)
         {
@@ -1298,9 +1298,9 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
                     {
                         m_nFlags.bRenderDamaged = true;
                         DeleteRwObject();
-                        CVector Pos = GetPosition();
-                        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpShadowHeliTex, &Pos, 3.0f, 0.0f, 0.0f, -3.0f,
-                                                     200, 0, 0, 0, 10.0f, 30000, 1.0f);
+                        CVector TempCoors = GetPosition();
+                        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpShadowHeliTex, &TempCoors, 3.0f, 0.0f, 0.0f,
+                                                     -3.0f, 200, 0, 0, 0, 10.0f, 30000, 1.0f);
                     }
                     break;
                 case D_EFFECT_BREAKABLE:
@@ -1508,10 +1508,10 @@ bool CObject::CanBeUsedToTakeCoverBehind()
     if (pModelInfo->AsAtomicModelInfoPtr() && pModelInfo->AsAtomicModelInfoPtr()->GetDoesNotProvideCover())
         return false;
 
-    float fHeight = CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z -
-                    CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().z;
+    float BoundingBoxHeight = CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z -
+                              CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().z;
 
-    if (fHeight < 1.25f && fHeight > 0.75f && GetMatrix().zz > 0.9f)
+    if (BoundingBoxHeight < 1.25f && BoundingBoxHeight > 0.75f && GetMatrix().zz > 0.9f)
         return true;
 
     return false;
