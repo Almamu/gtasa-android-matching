@@ -42,7 +42,7 @@ public:
     static float Abs(float f) { return fabsf(f); }
     static float Min(float v1, float v2) { return v1 < v2 ? v1 : v2; }
     static float Max(float v1, float v2) { return v1 > v2 ? v1 : v2; }
-    static float Clamp(float val, const float minval, const float maxval)
+    static float Clamp(const float val, const float minval, const float maxval)
     {
         return val < minval ? minval : (val > maxval ? maxval : val);
     }
