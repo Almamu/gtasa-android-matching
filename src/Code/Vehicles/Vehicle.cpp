@@ -1666,7 +1666,7 @@ void CVehicle::SetDriver(CPed *pPed)
         case 597:
         case 598:
         case 599:
-            CStreaming::RequestModel(349, 2);
+            CStreaming::RequestModel(349, STRFLAG_DONTDELETE);
             m_nVehicleFlags.bFreebies = true;
             break;
         case 420:  // taxi
@@ -1681,7 +1681,7 @@ void CVehicle::SetDriver(CPed *pPed)
             break;
         case 457:  // caddy
             if (!pPed->IsPlayer() || ((CPlayerPed *)pPed)->DoesPlayerWantNewWeapon(WEAPONTYPE_GOLFCLUB, true))
-                CStreaming::RequestModel(333, 2);
+                CStreaming::RequestModel(333, STRFLAG_DONTDELETE);
             break;
         case 588:  // hotdog
             CStats::IncrementStat(CALORIES, 40.0f);
@@ -2061,7 +2061,9 @@ bool CVehicle::IsSphereTouchingVehicle(float CenterX, float CenterY, float Cente
     CVector Delta;
     float RelCoor;
 
-    Delta = CVector(CenterX, CenterY, CenterZ) - GetPosition();
+    Delta.x = CenterX - GetPosition().x;
+    Delta.y = CenterY - GetPosition().y;
+    Delta.z = CenterZ - GetPosition().z;
 
     CColModel &colModel = GetColModel();
 
@@ -2302,7 +2304,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
 
     CVector vecAirSpeed(0.0f, 0.0f, 0.0f);
-    if (VehicleCreatedBy != 2)  // MISSION_VEHICLE
+    if (VehicleCreatedBy != MISSION_VEHICLE)
         vecAirSpeed -= pFlyingHandling->fWindMult * CWeather::WindDir;
 
     vecAirSpeed += m_vecMoveSpeed;
@@ -3107,12 +3109,14 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
                                 vecRotorColPos.Normalise();
                                 vecRotorColPos = *TheCamera.GetGameCamPosition() +
                                                  vecRotorColPos * ROTOR_AUDIO_IMPACT_PLAYER_POS_OFFSET;
-                                AudioEngine.ReportCollision(this, pEntity8, 64, 63, vecRotorColPos, NULL,
-                                                            ROTOR_AUDIO_IMPACT_MAG, 1.0f, false, false);
+                                AudioEngine.ReportCollision(this, pEntity8, SURFACE_TYPE_CAR_PANEL, SURFACE_TYPE_CAR,
+                                                            vecRotorColPos, NULL, ROTOR_AUDIO_IMPACT_MAG, 1.0f, false,
+                                                            false);
                             }
                             else if (GetStatus() == STATUS_PLAYER_REMOTE)
-                                AudioEngine.ReportCollision(this, pEntity8, 64, 63, vecRotorColPos, NULL,
-                                                            ROTOR_AUDIO_IMPACT_MAG_REMOTE, 1.0f, false, false);
+                                AudioEngine.ReportCollision(this, pEntity8, SURFACE_TYPE_CAR_PANEL, SURFACE_TYPE_CAR,
+                                                            vecRotorColPos, NULL, ROTOR_AUDIO_IMPACT_MAG_REMOTE, 1.0f,
+                                                            false, false);
 
                             ROTOR_LAST_COL_TIME =
                                 CTimer::GetTimeInMilliseconds() + CGeneral::GetRandomNumberInRange(150, 250);
@@ -3130,9 +3134,9 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
 
 RwObject *SetVehicleAtomicVisibilityCB(RwObject *pObject, void *data)
 {
-    if (CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & 3)
+    if (CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & VEHICLE_ATOMIC_MASK)
     {
-        if ((CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & 3) == (u_native)data)
+        if ((CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & VEHICLE_ATOMIC_MASK) == (u_native)data)
             RpAtomicSetFlags(pObject, rpATOMICRENDER);
         else
             RpAtomicSetFlags(pObject, 0);
@@ -3153,7 +3157,7 @@ void CVehicle::SetComponentVisibility(RwFrame *pFrame, uint32 flag)
     if (pFrame == NULL)
         return;
 
-    if (flag == 2)
+    if (flag == VEHICLE_ATOMIC_DAMAGED)
         m_nVehicleFlags.bIsDamaged = true;
 
     RwFrameForAllObjects(pFrame, SetVehicleAtomicVisibilityCB, (void *)flag);
@@ -3231,6 +3235,10 @@ static TweakFloat SEAPLANE_H_FWD_MULT = -0.5f;
 static TweakFloat SEAPLANE_ENDO_TIME = 300.0f;
 static TweakFloat BOAT_COLLISION_TURFORCEMULT = 0.4f;
 
+// Boats (and the Skimmer and Vortex) read some of the car handling's fields with other meanings: fTractionBias scales
+// the steering with speed, fTractionLoss is the rudder force, fTractionMultiplier the roll from thrust,
+// fSuspensionBias the sideways drag, fSuspensionLowerLimit the handbrake's drag; fBrakeDeceleration caps the vertical
+// speed a wave gives and fBrakeBias scales its drag (ApplyBoatWaterResistance: fSuspensionForce is the water's).
 void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrevVolume, bool bBoatHasHitWall,
                                   bool bBoatGrounded)
 {
@@ -3308,6 +3316,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
             float fHitForwardSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
             ApplyMoveForce(m_fMass * (fHitForwardSpeed * SEAPLANE_H_FWD_MULT) * GetMatrix().GetForward());
 
+            // the Skimmer keeps the time its nose-over ends in m_f2ndSteerAngle
             if (m_f2ndSteerAngle == 0.0f)
                 m_f2ndSteerAngle = CTimer::GetTimeInMilliseconds() + SEAPLANE_ENDO_TIME;
             else if (m_f2ndSteerAngle < CTimer::GetTimeInMilliseconds())
@@ -3547,7 +3556,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
         if (pBoat)
             pBoat->m_fxBuoyancyForce = BuoyancyForce;
         else if (GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-            ((CAutomobile *)this)->GunElevation = BuoyancyForce.Magnitude();
+            ((CAutomobile *)this)->GunElevation = BuoyancyForce.Magnitude();  // the Vortex keeps it in GunElevation
 
         fPrevVolume = fVolumeUnderWater;
     }
@@ -4040,7 +4049,7 @@ void CVehicle::AddWaterSplashParticles()
             float beta = CGeneral::GetRandomNumberInRange(0.0f, alpha);
             CVector pos = p1 + alpha * p12 + beta * p23;
             RwV3d zeroVec = {0.0f, 0.0f, 0.0f};
-            g_fx.m_fxSysSplash->AddParticle(&pos, &zeroVec, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
+            g_fx.m_fxSysSplash->AddParticle(&pos, &zeroVec, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
         }
     }
 }
@@ -4151,11 +4160,11 @@ void CVehicle::AddExhaustParticles()
                     fxMults.m_alpha = alpha * 0.5f;
                     fxMults.m_size = 0.6f;
                     g_fx.m_fxSysBubble->AddParticle(&pos1, &prtVel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision,
-                                                    0.6f, 0);
+                                                    0.6f, false);
                 }
                 else
                     g_fx.m_fxSysSmoke2->AddParticle(&pos1, &prtVel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision,
-                                                    0.6f, 0);
+                                                    0.6f, false);
 
                 if (bDoubleExhausts)
                 {
@@ -4164,11 +4173,11 @@ void CVehicle::AddExhaustParticles()
                         fxMults.m_alpha = alpha * 0.5f;
                         fxMults.m_size = 0.6f;
                         g_fx.m_fxSysBubble->AddParticle(&pos2, &prtVel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision,
-                                                        0.6f, 0);
+                                                        0.6f, false);
                     }
                     else
                         g_fx.m_fxSysSmoke2->AddParticle(&pos2, &prtVel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision,
-                                                        0.6f, 0);
+                                                        0.6f, false);
                 }
 
                 if (GetGasPedal() > fDoExtraGasCar && m_nCurrentGear < 3)
@@ -4180,11 +4189,11 @@ void CVehicle::AddExhaustParticles()
                             fxMults.m_alpha = alpha * 0.5f;
                             fxMults.m_size = 0.6f;
                             g_fx.m_fxSysBubble->AddParticle(&pos1, &prtVel, 0.0f, &fxMults, -1.0f,
-                                                            m_lightingFromCollision, 0.6f, 0);
+                                                            m_lightingFromCollision, 0.6f, false);
                         }
                         else
                             g_fx.m_fxSysSmoke2->AddParticle(&pos1, &prtVel, 0.0f, &fxMults, -1.0f,
-                                                            m_lightingFromCollision, 0.6f, 0);
+                                                            m_lightingFromCollision, 0.6f, false);
                     }
                     else if (bDoubleExhausts)
                     {
@@ -4193,11 +4202,11 @@ void CVehicle::AddExhaustParticles()
                             fxMults.m_alpha = alpha * 0.5f;
                             fxMults.m_size = 0.6f;
                             g_fx.m_fxSysBubble->AddParticle(&pos2, &prtVel, 0.0f, &fxMults, -1.0f,
-                                                            m_lightingFromCollision, 0.6f, 0);
+                                                            m_lightingFromCollision, 0.6f, false);
                         }
                         else
                             g_fx.m_fxSysSmoke2->AddParticle(&pos2, &prtVel, 0.0f, &fxMults, -1.0f,
-                                                            m_lightingFromCollision, 0.6f, 0);
+                                                            m_lightingFromCollision, 0.6f, false);
                     }
                 }
             }
@@ -4205,6 +4214,7 @@ void CVehicle::AddExhaustParticles()
     }
 }
 
+// nOptionFlags: 2 leaves skidmarks even while the wheel grips, 4 adds nothing (smoke or skidmarks) while it skids
 uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelStatus, float fSusRatio, float fSpeed,
                                          CColPoint *pColPoint, CVector *pVecPos, float fOutsideVec, int32 nWheelIndex,
                                          uint32 nSkidmarkType, bool *pBloody, uint32 nOptionFlags)
@@ -4299,7 +4309,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             vel.z = (rand() % 10000) * 0.0001f * 0.8f + 0.0f;
             fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
             fxMults.m_red = fxMults.m_green = fxMults.m_blue * 0.9f;
-            g_fx.m_fxSysSmoke2->AddParticle(pVecPos, &vel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f, 0);
+            g_fx.m_fxSysSmoke2->AddParticle(pVecPos, &vel, 0.0f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f, false);
         }
         if (nWheelStatus != DT_WHEEL_BURST)
         {
@@ -4348,7 +4358,8 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                 fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
                 fxMults.m_red = fxMults.m_green = fxMults.m_blue * 0.9f;
                 CVector pos = *pVecPos - moveVec * (1.0f - (float)i / (float)numParticles);
-                g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel, 0.3f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f, 0);
+                g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel, 0.3f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f,
+                                                false);
             }
         }
         if (nWheelStatus != DT_WHEEL_BURST)
@@ -4396,7 +4407,8 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                 fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
                 fxMults.m_red = fxMults.m_green = fxMults.m_blue * 0.9f;
                 CVector pos = *pVecPos - moveVec * (1.0f - (float)i / (float)numParticles);
-                g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel, 0.3f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f, 0);
+                g_fx.m_fxSysSmoke2->AddParticle(&pos, &vel, 0.3f, &fxMults, -1.0f, m_lightingFromCollision, 0.6f,
+                                                false);
             }
         }
         if (nWheelStatus != DT_WHEEL_BURST)
@@ -4470,16 +4482,26 @@ bool CVehicle::GetSpecialColModel()
     return false;
 }
 
-AnimationId aDriveAnimIdsLow[4] = {(AnimationId)61, (AnimationId)68, (AnimationId)69, (AnimationId)78};
-AnimationId aDriveAnimIdsBoat[4] = {(AnimationId)81, (AnimationId)82, (AnimationId)83, (AnimationId)84};
-AnimationId aDriveAnimIdsBad[4] = {(AnimationId)62, (AnimationId)70, (AnimationId)71, (AnimationId)79};
-AnimationId aDriveAnimIdsBadSlow[4] = {(AnimationId)62, (AnimationId)87, (AnimationId)88, (AnimationId)79};
-AnimationId aDriveAnimIdsStd[4] = {(AnimationId)60, (AnimationId)66, (AnimationId)67, (AnimationId)78};
-AnimationId aDriveAnimIdsStdSlow[4] = {(AnimationId)60, (AnimationId)85, (AnimationId)86, (AnimationId)78};
-AnimationId aDriveAnimIdsPro[4] = {(AnimationId)63, (AnimationId)72, (AnimationId)73, (AnimationId)80};
-AnimationId aDriveAnimIdsProSlow[4] = {(AnimationId)63, (AnimationId)89, (AnimationId)90, (AnimationId)80};
-AnimationId aDriveAnimIdsTruck[4] = {(AnimationId)91, (AnimationId)92, (AnimationId)93, (AnimationId)94};
-AnimationId aDriveAnimIdsKart[4] = {(AnimationId)95, (AnimationId)96, (AnimationId)97, (AnimationId)98};
+AnimationId aDriveAnimIdsLow[4] = {ANIM_STD_CAR_SIT_LO, ANIM_STD_CAR_DRIVE_LEFT_LO, ANIM_STD_CAR_DRIVE_RIGHT_LO,
+                                   ANIM_STD_CAR_LOOKBEHIND};
+AnimationId aDriveAnimIdsBoat[4] = {ANIM_STD_BOAT_DRIVE, ANIM_STD_BOAT_DRIVE_LEFT, ANIM_STD_BOAT_DRIVE_RIGHT,
+                                    ANIM_STD_BOAT_LOOKBEHIND};
+AnimationId aDriveAnimIdsBad[4] = {ANIM_STD_CAR_SIT_BAD, ANIM_STD_CAR_DRIVE_LEFT_BAD, ANIM_STD_CAR_DRIVE_RIGHT_BAD,
+                                   ANIM_STD_CAR_LOOKBEHIND_BAD};
+AnimationId aDriveAnimIdsBadSlow[4] = {ANIM_STD_CAR_SIT_BAD, ANIM_STD_CAR_DRIVE_LEFT_BAD_SLOW,
+                                       ANIM_STD_CAR_DRIVE_RIGHT_BAD_SLOW, ANIM_STD_CAR_LOOKBEHIND_BAD};
+AnimationId aDriveAnimIdsStd[4] = {ANIM_STD_CAR_SIT, ANIM_STD_CAR_DRIVE_LEFT, ANIM_STD_CAR_DRIVE_RIGHT,
+                                   ANIM_STD_CAR_LOOKBEHIND};
+AnimationId aDriveAnimIdsStdSlow[4] = {ANIM_STD_CAR_SIT, ANIM_STD_CAR_DRIVE_LEFT_SLOW, ANIM_STD_CAR_DRIVE_RIGHT_SLOW,
+                                       ANIM_STD_CAR_LOOKBEHIND};
+AnimationId aDriveAnimIdsPro[4] = {ANIM_STD_CAR_SIT_PRO, ANIM_STD_CAR_DRIVE_LEFT_PRO, ANIM_STD_CAR_DRIVE_RIGHT_PRO,
+                                   ANIM_STD_CAR_LOOKBEHIND_PRO};
+AnimationId aDriveAnimIdsProSlow[4] = {ANIM_STD_CAR_SIT_PRO, ANIM_STD_CAR_DRIVE_LEFT_PRO_SLOW,
+                                       ANIM_STD_CAR_DRIVE_RIGHT_PRO_SLOW, ANIM_STD_CAR_LOOKBEHIND_PRO};
+AnimationId aDriveAnimIdsTruck[4] = {ANIM_STD_CAR_SIT_TRUCK, ANIM_STD_CAR_DRIVE_LEFT_TRUCK,
+                                     ANIM_STD_CAR_DRIVE_RIGHT_TRUCK, ANIM_STD_CAR_LOOKBEHIND_TRUCK};
+AnimationId aDriveAnimIdsKart[4] = {ANIM_STD_CAR_SIT_KART, ANIM_STD_CAR_DRIVE_LEFT_KART, ANIM_STD_CAR_DRIVE_RIGHT_KART,
+                                    ANIM_STD_CAR_LOOKBEHIND_KART};
 
 void CVehicle::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
 {
@@ -4670,13 +4692,15 @@ int32 CVehicle::AddVehicleUpgrade(int32 modelId)
         {
             replacing = GetReplacementUpgrade(id);
             AddReplacementUpgrade(modelId, id);
-            if (id == 2)
+            // a replacement upgrade's id is the frame it replaces: wheels go on the front right and are copied to the
+            // other three
+            if (id == CAR_WHEEL_RF)
             {
                 CVehicleModelInfo *pVehicleModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
                 m_wheelScale = pVehicleModelInfo->m_wheelScale;
-                AddReplacementUpgrade(modelId, 5);
-                AddReplacementUpgrade(modelId, 4);
-                AddReplacementUpgrade(modelId, 7);
+                AddReplacementUpgrade(modelId, CAR_WHEEL_LF);
+                AddReplacementUpgrade(modelId, CAR_WHEEL_RR);
+                AddReplacementUpgrade(modelId, CAR_WHEEL_LR);
                 if (GetVehicleType() == VEHICLE_TYPE_CAR)
                 {
                     CAutomobile *pCar = (CAutomobile *)this;
@@ -4727,12 +4751,12 @@ void CVehicle::RemoveVehicleUpgrade(int32 modelId)
     if (pUpgradeInfo->GetIsReplacementUpgrade())
     {
         RemoveReplacementUpgrade(id);
-        if (id == 2)
+        if (id == CAR_WHEEL_RF)
         {
             m_wheelScale = 1.0f;
-            RemoveReplacementUpgrade(5);
-            RemoveReplacementUpgrade(4);
-            RemoveReplacementUpgrade(7);
+            RemoveReplacementUpgrade(CAR_WHEEL_LF);
+            RemoveReplacementUpgrade(CAR_WHEEL_RR);
+            RemoveReplacementUpgrade(CAR_WHEEL_LR);
         }
     }
     else
@@ -5099,7 +5123,7 @@ void CVehicle::AddReplacementUpgrade(int32 modelId, int32 component)
     RemoveObjectsCB(pParentFrame, &flags);
     CBaseModelInfo *pUpgradeModel = CModelInfo::GetModelInfo(modelId);
     CreateReplacementAtomic(pUpgradeModel, pParentFrame, flags, false, false);
-    if (component == 19)
+    if (component == CAR_EXHAUST)
     {
         if (pHandling->mFlags & MF_DOUBLE_EXHAUST)
         {
@@ -5111,7 +5135,7 @@ void CVehicle::AddReplacementUpgrade(int32 modelId, int32 component)
             RwMatrixUpdate(pMatrix);
         }
     }
-    else if (component == 12 || component == 13)
+    else if (component == CAR_BUMPFRONT || component == CAR_BUMPREAR)  // the number plates
     {
         CVehicleModelInfo *pVehicleModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
         CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade(
@@ -5121,7 +5145,7 @@ void CVehicle::AddReplacementUpgrade(int32 modelId, int32 component)
     {
         CreateReplacementAtomic(pUpgradeModel, pParentFrame, flags, true, false);
         if (pParentFrame)
-            SetComponentVisibility(pParentFrame, 1);
+            SetComponentVisibility(pParentFrame, VEHICLE_ATOMIC_OK);
     }
 }
 
@@ -5477,28 +5501,28 @@ void CVehicle::ProcessWeapons()
 
     switch (m_SelectedWeapon)
     {
-    case 1:
+    case SELECTEDWEAPON_GUNS:
         if (bFireGun)
         {
             FirePlaneGuns();
         }
         break;
-    case 2:
-        if (iFireOrdnance)
+    case SELECTEDWEAPON_BOMBS:
+        if (iFireOrdnance != ORDNANCE_TYPE_NONE)
         {
             PossiblyDropFreeFallBombForPlayer(iFireOrdnance, true);
         }
         break;
-    case 3:
-        if (iFireOrdnance)
+    case SELECTEDWEAPON_HSMISSILES:
+        if (iFireOrdnance != ORDNANCE_TYPE_NONE)
         {
             if (GetStatus() != STATUS_PLAYER && GetStatus() != STATUS_PLAYER_REMOTE)
             {
                 switch (AutoPilot.Mission)
                 {
-                case 35:
-                case 59:
-                case 63:
+                case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER:
+                case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE:
+                case CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER:
                     pTarget = FindPlayerVehicle(-1, false);
                     break;
                 default:
@@ -5512,8 +5536,8 @@ void CVehicle::ProcessWeapons()
             }
         }
         break;
-    case 4:
-        if (iFireOrdnance)
+    case SELECTEDWEAPON_MISSILES:
+        if (iFireOrdnance != ORDNANCE_TYPE_NONE)
         {
             FireUnguidedMissile(iFireOrdnance, true);
         }
@@ -6133,7 +6157,7 @@ void CVehicle::FirePlaneGuns()
         if (iWeaponType == WEAPONTYPE_MINIGUN)
             iWeaponType = WEAPONTYPE_M4;
 
-        AudioEngine.ReportWeaponEvent(149, iWeaponType, this);
+        AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE_PLANE, iWeaponType, this);
 
         TimeOfLastShotFired = CTimer::GetTimeInMilliseconds();
     }
@@ -6331,22 +6355,25 @@ void CVehicle::ReactToVehicleDamage(CPed *pInflictor)
         if (pPassengers[0])
         {
             if (CGeneral::GetRandomTrueFalse())
-                g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pPassengers[0], time, 5, NULL, false, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pPassengers[0], time, BONETAG_HEAD, NULL, false, 0.25f,
+                                    500, 3, false);
             else
-                g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pInflictor, time, 5, NULL, false, 0.25f, 500, 3, false);
+                g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pInflictor, time, BONETAG_HEAD, NULL, false, 0.25f, 500,
+                                    3, false);
         }
         else
-            g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pInflictor, time, 5, NULL, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("ReactToVhclDam", pDriver, pInflictor, time, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
+                                false);
     }
     time = CGeneral::GetRandomNumberInRange(2000, 5000);
     if (pPassengers[0])
     {
         if (CGeneral::GetRandomTrueFalse())
-            g_ikChainMan.LookAt("ReactToVhclDam", pPassengers[0], pDriver, time, 5, NULL, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("ReactToVhclDam", pPassengers[0], pDriver, time, BONETAG_HEAD, NULL, false, 0.25f, 500,
+                                3, false);
         else
-            g_ikChainMan.LookAt("ReactToVhclDam", pPassengers[0], pInflictor, time, 5, NULL, false, 0.25f, 500, 3,
-                                false);
+            g_ikChainMan.LookAt("ReactToVhclDam", pPassengers[0], pInflictor, time, BONETAG_HEAD, NULL, false, 0.25f,
+                                500, 3, false);
     }
 }
 
@@ -6467,7 +6494,9 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         }
 
         float lightIntensity = dotProd * 0.5f + 0.3f;
-        float lightSizeMult = dotProd;
+        // unused (the corona's size multiplier is dotProd): the DWARF lists it at function scope with no location, as
+        // it does block-scope statics that are optimised away; its initial value isn't recoverable
+        static float lightSizeMult;
         float lightSize = (dotProd * 0.4f) * (lightToCamDist / -150.0f + 1.0f);
         if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
         {
@@ -6487,7 +6516,7 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
             colB = lightIntensity * 195.0f;
         }
         CCoronas::RegisterCorona(lightFxId2, this, colR, colG, colB, 128, lightPos, lightSize,
-                                 150.0f * TheCamera.LODDistMultiplier, 1, 0, 1, 0, 0, lightSizeMult, false, 0.5f, false,
+                                 150.0f * TheCamera.LODDistMultiplier, 1, 0, 1, 0, 0, dotProd, false, 0.5f, false,
                                  15.0f, false, false);
     }
     return !forcedOff;
@@ -6691,21 +6720,21 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
 
     CVector lightToCam = TheCamera.GetPosition() - matVehicle * lightPos;
     float lightToCamDist = lightToCam.NormaliseAndMag();
-    float dotProd = DotProduct(-matVehicle.GetForward(), lightToCam);
+    float dotProd = DotProduct(lightToCam, -matVehicle.GetForward());
     u_native lightFxId = (u_native)this + lightId * 2 + isRight + 8;
     if (!forcedOff && dotProd > 0.0f &&
         !(TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON && FindPlayerVehicle(-1, false) == this))
     {
         int32 colR, colG, colB;
         float lightIntensity = dotProd * 0.5f + 0.2f;
-        float lightSizeMult;
+        static float lightSizeMult;  // unused, as in DoHeadLightEffect
         float lightSize = (dotProd * 0.2f) * (lightToCamDist / -150.0f + 1.0f);
         if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
         {
             lightIntensity = MIN(lightIntensity * 3.0f, 1.0f);
             lightSize *= 4.0f;
         }
-        lightSizeMult = CMaths::Sqrt(dotProd);
+        dotProd = CMaths::Sqrt(dotProd);
         if (m_fBrakePedal > 0.0f && !m_nVehicleFlags.bIsHandbrakeOn && pDriver)
         {
             colR = 128 * lightIntensity;
@@ -6728,7 +6757,7 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
             isLightOn = false;
         }
         CCoronas::RegisterCorona(lightFxId, this, colR, colG, colB, 128, lightPos, lightSize,
-                                 150.0f * TheCamera.LODDistMultiplier, 1, 0, 1, 0, 0, lightSizeMult, false, 0.5f, false,
+                                 150.0f * TheCamera.LODDistMultiplier, 1, 0, 1, 0, 0, dotProd, false, 0.5f, false,
                                  15.0f, false, false);
     }
     return isLightOn && !forcedOff;
@@ -6748,6 +6777,8 @@ void CVehicle::DoReverseLightEffect(int32 lightId, CMatrix &matVehicle, bool8 is
 static TweakFloat HEADLIGHT_ZR350_ANGLE = 40.0f * PI / 180.0f;
 static TweakFloat HEADLIGHT_ZR350_RATE = 0.01f;
 
+// nLightFlags (from the vehicles' PreRender): 1 the vehicle has left lights too (a pair), 4 its lights ignore damage,
+// 16 no headlights, 32 no tail lights (cars also pass 2, which nothing here reads)
 void CVehicle::DoVehicleLights(CMatrix &matVehicle, uint32 nLightFlags)
 {
     if (ms_forceVehicleLightsOff)
@@ -6883,9 +6914,10 @@ void CVehicle::DoVehicleLights(CMatrix &matVehicle, uint32 nLightFlags)
             {
                 if (m_fBrakePedal > 0.0f && !m_nVehicleFlags.bIsHandbrakeOn && pDriver)
                 {
-                    float redLight = 0.1f;
-                    float greenLight = 0.02f;
-                    float blueLight = 0.02f;
+                    // statics: the DWARF lists them at function scope with no location (folded constants)
+                    static float redLight = 0.1f;
+                    static float greenLight = 0.02f;
+                    static float blueLight = 0.02f;
                     CPointLights::AddLight(CPointLights::PLTYPE_DIRECTIONAL, lightPos, -matVehicle.GetForward(), 10.0f,
                                            redLight, greenLight, blueLight, CPointLights::FOGEFF_OFF, false, this);
                 }
@@ -6948,7 +6980,7 @@ void CVehicle::FillVehicleWithPeds(bool bBigPeds)
                 }
             }
             else
-                CStreaming::RequestModel(MI, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestModel(MI, STRFLAG_FORCE_LOAD);
         }
     }
 }

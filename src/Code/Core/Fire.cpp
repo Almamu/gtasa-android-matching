@@ -414,6 +414,9 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
                                                  : gFireManager.m_nMaxGenerationsAllowed;
 
         pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, NULL);
+
+        // the DWARF declares posFire here (line 716, no location), with no code left after it
+        CVector posFire;
     }
 
     return pNewFire;
@@ -480,17 +483,17 @@ void CFire::ProcessFire()
         }
         case ENTITY_TYPE_VEHICLE:
         {
-            CVehicle *pVehicle = (CVehicle *)m_pEntityOnFire;
-
-            if (pVehicle->m_pFire != this)
+            // no local here: the DWARF's only pVehicle is the vehicle loop's below
+            if (((CVehicle *)m_pEntityOnFire)->m_pFire != this)
             {
                 Extinguish();
                 return;
             }
 
             if (!m_bCreatedByScript)
-                pVehicle->InflictDamage(m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, CTimer::GetTimeStep() * 1.2f,
-                                        CVector(0.0f, 0.0f, 0.0f));
+                ((CVehicle *)m_pEntityOnFire)
+                    ->InflictDamage(m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, CTimer::GetTimeStep() * 1.2f,
+                                    CVector(0.0f, 0.0f, 0.0f));
 
             if (((CVehicle *)m_pEntityOnFire)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             {

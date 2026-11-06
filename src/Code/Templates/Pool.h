@@ -154,7 +154,11 @@ public:
         int32 index = (StorageType *)pT - m_aStorage;
         return index;
     }
-    int32 GetJustIndex_NoFreeAssert(T *pT) { return (StorageType *)pT - m_aStorage; }
+    int32 GetJustIndex_NoFreeAssert(T *pT)
+    {
+        int32 index = (StorageType *)pT - m_aStorage;
+        return index;
+    }
     void SetFlagsValue(Int32, UInt8);
     void StoreInMem(UInt8 **, UInt8 **);
     void CopyBackFromMem(UInt8 **, UInt8 **);

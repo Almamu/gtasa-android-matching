@@ -60,10 +60,11 @@ RwBool _rwPluginRegistryClose()
             for (i = 0; i < numRegToolkits; i++)
             {
                 RwPluginRegEntry *entry = toolkitNonFLRegList[i]->firstRegEntry;
+                RwPluginRegistry *parentReg;
 
                 if (entry)
                 {
-                    RwPluginRegistry *parentReg = entry->parentRegistry;
+                    parentReg = entry->parentRegistry;
 
                     while (entry)
                     {
@@ -211,8 +212,11 @@ RwInt32 _rwPluginRegistryAddPlugin(RwPluginRegistry *reg, RwInt32 size, RwUInt32
         entry = entry->nextRegEntry;
     }
 
+    int val;  // unused in the original too
     // plugin data is aligned to a pointer's size: 8 bytes on arm64
-    newStructSize = reg->sizeOfStruct + ((size + sizeof(void *) - 1) & ~(sizeof(void *) - 1));
+    int unatsize = sizeof(void *);
+
+    newStructSize = reg->sizeOfStruct + ((size + unatsize - 1) & ~(unatsize - 1));
     if (reg->maxSizeOfStruct && newStructSize > reg->maxSizeOfStruct)
     {
         return -1;
