@@ -19,6 +19,7 @@
 #include "../Maths/Vector.h"
 #include "../Maths/matrix.h"
 #include "../Objects/Object.h"
+#include "../Peds/PlayerPed.h"
 #include "Boat.h"
 #include "../Core/TimeCycle.h"
 #include "../Renderer/PostEffects.h"
@@ -175,7 +176,7 @@ void CWaterLevel::WaterLevelInitialise()
                        &X3, &Y3, &Z3, &flowX3, &flowY3, &Big3, &Small3, &X4, &Y4, &Z4, &flowX4, &flowY4, &Big4,
                        &Small4) == 28)
             {
-                // The first corner takes the second's flowY (a slip in the game: flowY1 is read and never used).
+                // original bug: the first corner takes the second's flowY (flowY1 is read and never used)
                 CWaterLevel::AddWaterLevelQuad(X1, Y1, CRenPar(Z1, Big1, Small1, flowX1, flowY2), X2, Y2,
                                                CRenPar(Z2, Big2, Small2, flowX2, flowY2), X3, Y3,
                                                CRenPar(Z3, Big3, Small3, flowX3, flowY3), X4, Y4,
@@ -270,7 +271,7 @@ void CWaterLevel::FixVertexOnToLine(CWaterVertex *pVertex, CWaterVertex *pLineVe
         }
     }
 
-    *pTotalChange += CMaths::Abs(OldVal1 - pVertex->m_P.m_BigWaves) + CMaths::Abs(OldVal2 - pVertex->m_P.m_SmallWaves);
+    *pTotalChange += ABS(OldVal1 - pVertex->m_P.m_BigWaves) + ABS(OldVal2 - pVertex->m_P.m_SmallWaves);
 }
 
 void CWaterLevel::FillQuadsAndTrianglesList()
@@ -1033,7 +1034,7 @@ void CWaterLevel::PreRenderWater()
 
         float MaxChange = CTimer::GetTimeStep() * 0.001f;
         float Diff = m_CurrentDesiredFlowX - m_CurrentFlowX;
-        if (CMaths::Abs(Diff) < MaxChange)
+        if (ABS(Diff) < MaxChange)
         {
             m_CurrentFlowX = m_CurrentDesiredFlowX;
         }
@@ -1047,7 +1048,7 @@ void CWaterLevel::PreRenderWater()
         }
 
         Diff = m_CurrentDesiredFlowY - m_CurrentFlowY;
-        if (CMaths::Abs(Diff) < MaxChange)
+        if (ABS(Diff) < MaxChange)
         {
             m_CurrentFlowY = m_CurrentDesiredFlowY;
         }
@@ -1398,7 +1399,7 @@ void CWaterLevel::ScanThroughBlocks()
 
 inline float FindWaveMultiplierFromDistToCam(float DistToCam)
 {
-    float Result;
+    float Result = 1.0f;  // full waves close to the camera, fading out over the last quarter of DETAILEDWATERDIST
 
     DistToCam /= DETAILEDWATERDIST;
 
@@ -1409,10 +1410,6 @@ inline float FindWaveMultiplierFromDistToCam(float DistToCam)
     else if (DistToCam > 0.75f)
     {
         Result = (1.0f - DistToCam) * 4.0f;
-    }
-    else
-    {
-        Result = 1.0f;
     }
 
     return Result;
@@ -1465,8 +1462,8 @@ void CWaterLevel::CalculateWavesForCoordinate(Int32 X, Int32 Y, float BigWavesAm
     float Shad1;
     float Shad2;
 
-    *pResultShading = CMaths::Max(DotProduct(*pNormal, CVector(0.577f, 0.577f, 0.577f)), 0.0f) * 0.65f + 0.27f;
-    *pResultHighLight = DotProduct(*pNormal, CVector(0.577f, 0.577f, 0.577f));
+    *pResultShading = CMaths::Max(DotProduct(CVector(0.577f, 0.577f, 0.577f), *pNormal), 0.0f) * 0.65f + 0.27f;
+    *pResultHighLight = DotProduct(CVector(0.577f, 0.577f, 0.577f), *pNormal);
     // The DWARF gives Val1 8.0f and Val2 5.0f: the scale and offset (where they're used is a guess)
     const float Val1 = 8.0f;
     const float Val2 = 5.0f;
@@ -2436,6 +2433,8 @@ void CWaterLevel::RenderTransparentWater()
     {
         return;
     }
+
+    bool bIgnorePosX = false, bIgnoreNegX = false, bIgnorePosY = false, bIgnoreNegY = false;  // unused (in the DWARF)
 }
 
 // DWARF line 4714, just before RenderWakeSegment.
@@ -2728,8 +2727,8 @@ bool CWaterLevel::GetGroundLevel_WS(const CVector &pos, float *groundZ, ColData 
 
 bool CWaterLevel::IsLocationOutOfWorldBounds_WS(const CVector &pos, int32 nBorderValue)
 {
-    Int32 nSectorX = CMaths::Floor(pos.x / 50.0f + 60.0f);
-    Int32 nSectorY = CMaths::Floor(pos.y / 50.0f + 60.0f);
+    const int32 nSectorX = CMaths::Floor(pos.x / 50.0f + 60.0f);
+    const int32 nSectorY = CMaths::Floor(pos.y / 50.0f + 60.0f);
 
     if (nSectorX < nBorderValue || nSectorX >= 120 - nBorderValue)
     {
@@ -2815,6 +2814,7 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
     if (posPlayer.y >= minY && posPlayer.y <= maxY)
         case2 = 1;
 
+    // the player is inside this fog volume: below its fog height and within its x and y range
     if (case2 + case1 + case3 == 3)
     {
         gbPlayerIsInsideWaterFog = true;
@@ -2985,7 +2985,7 @@ void CWaterLevel::RenderShipsOnHorizon()
 
 void CWaterLevel::HandleBeachToysStuff()
 {
-    FindPlayerPed(-1);
+    CVector PlayerPos = FindPlayerPed(-1)->GetPosition();  // unused
 
     bool bIsFirstBall;
     static CVector prevBeachBallCreatedPos;
@@ -3097,7 +3097,7 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy)
 
     pComponent->SetPosition(pos);
     pComponent->UpdateRwMatrix();
-    pComponent->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
+    pComponent->m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
     pComponent->SetTurnSpeed(CVector(0.0f, 0.0f, 0.0f));
     pComponent->ObjectCreatedBy = TEMP_OBJECT;
     pComponent->SetIsStatic(bObjectStatic);
