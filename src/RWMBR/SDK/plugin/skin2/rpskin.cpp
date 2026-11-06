@@ -300,22 +300,34 @@ static void *SkinGeometryCopy(void *dstObject, const void *srcObject, RwInt32 of
 
 static void *SkinAtomicConstructor(void *object, RwInt32 offset, RwInt32 size)
 {
-    RPSKINATOMICGETDATA(object)->hierarchy = NULL;
+    RpAtomic *atomic = (RpAtomic *)object;
+    SkinAtomicData *atomicData = RPSKINATOMICGETDATA(atomic);
+
+    atomicData->hierarchy = NULL;
 
     return object;
 }
 
 static void *SkinAtomicDestructor(void *object, RwInt32 offset, RwInt32 size)
 {
-    if (RPSKINATOMICGETDATA(object)->hierarchy)
-        RPSKINATOMICGETDATA(object)->hierarchy = NULL;
+    RpAtomic *atomic = (RpAtomic *)object;
+    SkinAtomicData *atomicData = RPSKINATOMICGETDATA(atomic);
+
+    if (atomicData->hierarchy)
+        atomicData->hierarchy = NULL;
 
     return object;
 }
 
 static void *SkinAtomicCopy(void *dstObject, const void *srcObject, RwInt32 offset, RwInt32 size)
 {
-    RPSKINATOMICGETDATA(dstObject)->hierarchy = RPSKINATOMICGETCONSTDATA(srcObject)->hierarchy;
+    const RpAtomic *srcAtomic = (const RpAtomic *)srcObject;
+    const SkinAtomicData *srcAtomicData = RPSKINATOMICGETCONSTDATA(srcAtomic);
+
+    RpAtomic *dstAtomic = (RpAtomic *)dstObject;
+    SkinAtomicData *dstAtomicData = RPSKINATOMICGETDATA(dstAtomic);
+
+    dstAtomicData->hierarchy = srcAtomicData->hierarchy;
 
     return dstObject;
 }
@@ -455,6 +467,7 @@ static RwStream *SkinGeometryRead(RwStream *stream, RwInt32 binaryLength, void *
         if (!RwStreamReadInt32(stream, (RwInt32 *)&skinInfo, sizeof(RwUInt32)))
             return NULL;
 
+        // skinInfo packs the bone, used bone and weight counts a byte each
         numBones = skinInfo & 0xFF;
         numUsedBones = (skinInfo >> 8) & 0xFF;
         maxWeights = (skinInfo >> 16) & 0xFF;
@@ -631,14 +644,18 @@ extern "C" RwBool RpSkinPluginAttach()
 
 extern "C" RpAtomic *RpSkinAtomicSetHAnimHierarchy(RpAtomic *atomic, RpHAnimHierarchy *hierarchy)
 {
-    RPSKINATOMICGETDATA(atomic)->hierarchy = hierarchy;
+    SkinAtomicData *atomicData = RPSKINATOMICGETDATA(atomic);
+
+    atomicData->hierarchy = hierarchy;
 
     return atomic;
 }
 
 extern "C" RpHAnimHierarchy *RpSkinAtomicGetHAnimHierarchy(const RpAtomic *atomic)
 {
-    return RPSKINATOMICGETCONSTDATA(atomic)->hierarchy;
+    const SkinAtomicData *atomicData = RPSKINATOMICGETCONSTDATA(atomic);
+
+    return atomicData->hierarchy;
 }
 
 extern "C" RpSkin *RpSkinGeometryGetSkin(RpGeometry *geometry)
