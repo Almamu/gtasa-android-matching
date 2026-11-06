@@ -110,12 +110,10 @@ RwBool RtQuatConvertFromMatrix(RtQuat *const qpQuat, const RwMatrix *const mpMat
 
 static RtQuat *QuatRotate(RtQuat *quat, const RwV3d *axis, RwReal angle)
 {
-    RwReal radians;
-    RwReal sin_radians;
+    // angle is in degrees; the quaternion holds half of it
+    const RwReal radians = angle * (rwPI / ((RwReal)360));
 
-    radians = angle * (rwPI / ((RwReal)360));
-
-    sin_radians = sin(radians);
+    const RwReal sin_radians = sin(radians);
 
     quat->real = cos(radians);
 

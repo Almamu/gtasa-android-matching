@@ -10,7 +10,7 @@ static int nBeatTime = -1;
 static bool bScore;
 
 CWidgetRegionRhythmSelect::CWidgetRegionRhythmSelect(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 0, 4, HID_MAPPING_UNKNOWN)
+    : CWidgetButton(pszSprite, Position, 0, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
     m_Sprite.SetTexture((char *)"cring");
     mSpriteNext.SetTexture((char *)"up");
