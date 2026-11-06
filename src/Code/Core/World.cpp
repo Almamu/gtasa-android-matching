@@ -82,6 +82,10 @@ float CWorld::fWeaponSpreadRate;
 uint32 CWorld::ms_iProcessLineNumCrossings;
 CVector CWorld::SnookerTableMax(2497.7925f, -1670.3999f, 13.19f);
 CVector CWorld::SnookerTableMin(2495.8525f, -1671.4099f, 12.9f);
+// The world's entity lists, in three grids (GetSector, GetRepeatSector, GetLodPtrList): 120x120 sectors of 50 units
+// for buildings and dummies, clamped at the edge; 16x16 repeat sectors for vehicles, peds and objects, wrapping so that
+// every 16th sector shares a list; 30x30 LOD lists of 200 units. An entity is in the list of every sector it overlaps,
+// so a search stamps what it visits with the current scan code, to look at each entity once.
 CSector CWorld::ms_aSectors[14400];
 CRepeatSector CWorld::ms_aRepeatSectors[256];
 CPtrListSingleLink CWorld::ms_aLodPtrLists[900];
@@ -215,6 +219,7 @@ void CWorld::ShutDown()
 
         if (sector.GetOverlapVehiclePtrList().GetHeadPtr())
         {
+            // original bug: these three use the sector grid's 120 for the 16x16 repeat sectors
             sprintf(gString, "Vehicle overlap list %d,%d not empty\n", i % 120, i / 120);
             sector.GetOverlapVehiclePtrList().Flush();
         }
@@ -298,6 +303,9 @@ void CWorld::Remove(CEntity *pEntity)
         ((CPhysical *)pEntity)->RemoveFromMovingList();
 }
 
+// Walks the sectors under the line until one blocks it. A line within a row or a column of sectors is a plain loop;
+// otherwise DiCo, the line's slope, gives the Y at which it leaves each column, and that column's run of Y tiles is
+// tested. ProcessLineOfSight walks the same way.
 bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEnd, bool bCheckBuildings,
                                    bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects, bool bCheckDummies,
                                    bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera)
@@ -555,6 +563,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
     return true;
 }
 
+// The nearest hit along the line: every sector is searched, as fRatio (the hit's position along the line) keeps the
+// nearest one, and colPoint and refEntityPtr are that hit's.
 bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, CColPoint &colPoint,
                                 CEntity *&refEntityPtr, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds,
                                 bool bCheckObjects, bool bCheckDummies, bool bSeeThroughStuff,
@@ -817,6 +827,8 @@ bool CWorld::ProcessLineOfSightSector(CSector &sector, CRepeatSector &rsector, c
 {
     float fRatio = fCollisionRatio;
 
+    // The line test options only apply to some lists: the weapon spread to all but the buildings, dead peds and bikers
+    // to the ped list. They're back as they were at the end.
     bool bDeadPeds = bIncludeDeadPeds;
     bool bBikers = bIncludeBikers;
     float fSpread = fWeaponSpreadRate;
@@ -890,6 +902,8 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList &list, const CColLine &line, 
     CCollisionData TempColData;
     CColSphere TempColSpheres[6];
 
+    // A list holds one kind of entity, so its head tells which. Tyres are a col model of their own, of six spheres that
+    // SetUpWheelColModel fills in for each vehicle.
     if (pNode && bIncludeCarTyres && ((CEntity *)pNode->GetPtr())->GetIsTypeVehicle())
     {
         bDoingCarTyres = true;
@@ -922,6 +936,7 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList &list, const CColLine &line, 
                 pEntity8->SetScanCode(GetCurrentScanCode());
                 fStoredRatio = fRatio;
 
+                // A ped is tested against its animated spheres; the options reach peds with their collision off
                 if (pEntity8->GetIsTypePed())
                 {
                     if (pEntity8->GetUsesCollision() || ((CPed *)pEntity8)->m_pAttachToEntity ||
@@ -937,45 +952,45 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList &list, const CColLine &line, 
                 else
                     pColModel = NULL;
 
-                if (pColModel)
+                CCollisionData *pColData = pColModel ? pColModel->GetCollisionData() : NULL;
+
+                if (pColData)
                 {
-                    CCollisionData *pColData = pColModel->GetCollisionData();
-                    if (pColData)
+                    float fConeRadius = 0.0f;
+                    // Weapon spread makes the shot a cone: the model grows by the cone's radius at the
+                    // entity's distance while the line is tested, and shrinks back after
+                    if (fWeaponSpreadRate > 0.0f)
                     {
-                        float fConeRadius = 0.0f;
-                        if (fWeaponSpreadRate > 0.0f)
-                        {
-                            fConeRadius = fWeaponSpreadRate * (pEntity8->GetPosition() - line.m_vecStart).Magnitude();
-                            pColModel->m_boxBound.m_vecMin.x -= fConeRadius;
-                            pColModel->m_boxBound.m_vecMin.y -= fConeRadius;
-                            pColModel->m_boxBound.m_vecMin.z -= fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.x += fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.y += fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.z += fConeRadius;
-                            pColModel->m_sphereBound.m_fRadius += fConeRadius;
-                            for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
-                                pColData->m_pSphereArray[i].m_fRadius += fConeRadius;
-                        }
+                        fConeRadius = fWeaponSpreadRate * (pEntity8->GetPosition() - line.m_vecStart).Magnitude();
+                        pColModel->m_boxBound.m_vecMin.x -= fConeRadius;
+                        pColModel->m_boxBound.m_vecMin.y -= fConeRadius;
+                        pColModel->m_boxBound.m_vecMin.z -= fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.x += fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.y += fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.z += fConeRadius;
+                        pColModel->m_sphereBound.m_fRadius += fConeRadius;
+                        for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
+                            pColData->m_pSphereArray[i].m_fRadius += fConeRadius;
+                    }
 
-                        if (CCollision::ProcessLineOfSight(line, pEntity8->GetMatrix(), *pColModel, colPoint, fRatio,
-                                                           bSeeThroughStuff, bShootThroughStuff) == true)
-                        {
-                            refEntityPtr = pEntity8;
-                            ms_iProcessLineNumCrossings += CCollision::ms_iProcessLineNumCrossings;
-                        }
+                    if (CCollision::ProcessLineOfSight(line, pEntity8->GetMatrix(), *pColModel, colPoint, fRatio,
+                                                       bSeeThroughStuff, bShootThroughStuff) == true)
+                    {
+                        refEntityPtr = pEntity8;
+                        ms_iProcessLineNumCrossings += CCollision::ms_iProcessLineNumCrossings;
+                    }
 
-                        if (fConeRadius > 0.0f)
-                        {
-                            pColModel->m_boxBound.m_vecMin.x += fConeRadius;
-                            pColModel->m_boxBound.m_vecMin.y += fConeRadius;
-                            pColModel->m_boxBound.m_vecMin.z += fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.x -= fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.y -= fConeRadius;
-                            pColModel->m_boxBound.m_vecMax.z -= fConeRadius;
-                            pColModel->m_sphereBound.m_fRadius -= fConeRadius;
-                            for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
-                                pColData->m_pSphereArray[i].m_fRadius -= fConeRadius;
-                        }
+                    if (fConeRadius > 0.0f)
+                    {
+                        pColModel->m_boxBound.m_vecMin.x += fConeRadius;
+                        pColModel->m_boxBound.m_vecMin.y += fConeRadius;
+                        pColModel->m_boxBound.m_vecMin.z += fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.x -= fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.y -= fConeRadius;
+                        pColModel->m_boxBound.m_vecMax.z -= fConeRadius;
+                        pColModel->m_sphereBound.m_fRadius -= fConeRadius;
+                        for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
+                            pColData->m_pSphereArray[i].m_fRadius -= fConeRadius;
                     }
                 }
 
@@ -994,6 +1009,8 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList &list, const CColLine &line, 
                         }
                         else
                         {
+                            // A tyre behind what the shot hit still counts if it's on the side the shot comes
+                            // from, and the shot comes in at least 30 degrees off the car's length
                             float fDotProdShot =
                                 DotProduct(line.m_vecEnd - line.m_vecStart, pEntity8->GetMatrix().GetRight());
                             float fDotProdHit = DotProduct(TempColPoint.GetPosition() - pEntity8->GetPosition(),
@@ -1070,49 +1087,49 @@ bool CWorld::ProcessVerticalLineSector_FillGlobeColPoints(CSector &sector, CRepe
 {
     float fRatio = 1.0f;
     bool result = false;
-    bool collided;
+    bool collided = false;
 
     if (bCheckBuildings)
     {
-        collided = ProcessVerticalLineSectorList_FillGlobeColPoints(sector.GetOverlapBuildingPtrList(), Line,
-                                                                    refEntityPtr, bSeeThroughStuff, pStoredPoly);
-        if (collided)
-            result = true;
+        result = ProcessVerticalLineSectorList_FillGlobeColPoints(sector.GetOverlapBuildingPtrList(), Line,
+                                                                  refEntityPtr, bSeeThroughStuff, pStoredPoly);
+        if (result)
+            collided = true;
     }
 
     if (bCheckVehicles)
     {
-        collided = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapVehiclePtrList(), Line,
-                                                                    refEntityPtr, bSeeThroughStuff, pStoredPoly);
-        if (collided)
-            result = true;
+        result = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapVehiclePtrList(), Line,
+                                                                  refEntityPtr, bSeeThroughStuff, pStoredPoly);
+        if (result)
+            collided = true;
     }
 
     if (bCheckPeds)
     {
-        collided = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapPedPtrList(), Line, refEntityPtr,
-                                                                    bSeeThroughStuff, pStoredPoly);
-        if (collided)
-            result = true;
+        result = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapPedPtrList(), Line, refEntityPtr,
+                                                                  bSeeThroughStuff, pStoredPoly);
+        if (result)
+            collided = true;
     }
 
     if (bCheckObjects)
     {
-        collided = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapObjectPtrList(), Line,
-                                                                    refEntityPtr, bSeeThroughStuff, pStoredPoly);
-        if (collided)
-            result = true;
+        result = ProcessVerticalLineSectorList_FillGlobeColPoints(rsector.GetOverlapObjectPtrList(), Line, refEntityPtr,
+                                                                  bSeeThroughStuff, pStoredPoly);
+        if (result)
+            collided = true;
     }
 
     if (bCheckDummies)
     {
-        collided = ProcessVerticalLineSectorList_FillGlobeColPoints(sector.GetOverlapDummyPtrList(), Line, refEntityPtr,
-                                                                    bSeeThroughStuff, pStoredPoly);
-        if (collided)
-            result = true;
+        result = ProcessVerticalLineSectorList_FillGlobeColPoints(sector.GetOverlapDummyPtrList(), Line, refEntityPtr,
+                                                                  bSeeThroughStuff, pStoredPoly);
+        if (result)
+            collided = true;
     }
 
-    return result;
+    return collided;
 }
 
 bool CWorld::ProcessVerticalLineSector(CSector &sector, CRepeatSector &rsector, const CColLine &Line,
@@ -1276,6 +1293,8 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
 
                             if (pPhysical->GetModelIndex() == MI_ATM && pExplosionOwner == FindPlayerPed(-1))
                             {
+                                // original bug: LocalStrength isn't set for this entity yet, so this is whatever the
+                                // last entity left in it, or garbage for the first
                                 ((CObject *)pPhysical)->m_fHealth -= 2.0f * LocalStrength;
                             }
 
@@ -1299,7 +1318,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                         LocalStrength = MIN(2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
                         float fForce = LocalStrength * fImpulseMagnitude * (pPhysical->m_fMass / 1400.0f);
 
-                        CVector vecForce = vecDistance / CMaths::Max(fDistance, 0.01f);
+                        CVector vecForce = vecDistance / CMaths::Max(0.01f, fDistance);
                         if (vecForce.z < 0.0f)
                             vecForce.z = 0.0f;
 
@@ -1339,6 +1358,8 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                 }
                             }
 
+                            // The force acts where a sphere around the explosion, reaching the car's origin, meets
+                            // the car's box (both in the car's axes), not at the car's centre
                             CColSphere sphere;
                             sphere.Set(fDistance, Multiply3x3(-vecDistance, pVehicle->GetMatrix()), 0, 0, 255);
                             CColBox box;
@@ -1366,14 +1387,14 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                     LocalStrength *= VEHICLE_EXPLOSION_THIS_EXPLODING_MULT;
 
                                 static float VEHICLE_EXPLOSION_STD_MASS = 3000.0f;
-                                LocalStrength = CMaths::Min(pVehicle->m_fMass / VEHICLE_EXPLOSION_STD_MASS, 1.0f) *
+                                LocalStrength = CMaths::Min(1.0f, pVehicle->m_fMass / VEHICLE_EXPLOSION_STD_MASS) *
                                                 fImpulseMagnitude * LocalStrength;
 
                                 float fDrag =
                                     DotProduct(pVehicle->GetSpeed(vecApplyPoint), vecForce) * pVehicle->m_fMass;
                                 if (fDrag > LocalStrength * 3.0f)
                                 {
-                                    LocalStrength = CMaths::Max(LocalStrength - fDrag, 0.0f);
+                                    LocalStrength = CMaths::Max(0.0f, LocalStrength - fDrag);
                                 }
 
                                 vecForce *= LocalStrength;
@@ -1427,7 +1448,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                     float fDrag = pPed->m_fMass * DotProduct(pPed->m_vecMoveSpeed, vecForce);
                                     if (fDrag > 2.0f * fForce)
                                     {
-                                        fForce = CMaths::Max(fForce - fDrag, 0.0f);
+                                        fForce = CMaths::Max(0.0f, fForce - fDrag);
                                     }
 
                                     vecForce *= fForce;
@@ -1486,7 +1507,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                 float fDrag = pPhysical->m_fMass * DotProduct(pPhysical->m_vecMoveSpeed, vecForce);
                                 if (fDrag > fForce * 4.0f)
                                 {
-                                    fForce = CMaths::Max(fForce - fDrag, 0.0f);
+                                    fForce = CMaths::Max(0.0f, fForce - fDrag);
                                 }
 
                                 vecForce *= fForce;
@@ -1495,7 +1516,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                 float fHeight = pPhysical->GetBoundRadius() * 0.5f;
                                 CVector vecOffset(0.0f, 0.0f, fHeight);
 
-                                vecForce *= CMaths::Min(pPhysical->m_fTurnMass / pPhysical->m_fMass, 1.0f);
+                                vecForce *= CMaths::Min(1.0f, pPhysical->m_fTurnMass / pPhysical->m_fMass);
                                 pPhysical->ApplyTurnForce(vecForce, vecOffset);
                             }
 
@@ -1532,6 +1553,7 @@ void CWorld::CastShadow(float xmin, float ymin, float xmax, float ymax)
 
 void CWorld::CastShadowSectorList(CPtrList &list, float xmin, float ymin, float xmax, float ymax)
 {
+    // Nothing's cast here: the walk only stamps the entities
     CPtrNode *pNode = list.GetHeadPtr();
 
     while (pNode)
@@ -1573,6 +1595,7 @@ void CWorld::Process()
     CEntity *pEntity;
     CObject *pObj;
 
+    // Out of the global event group, into every ped's and group's own events
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode)
     {
@@ -1601,9 +1624,11 @@ void CWorld::Process()
 
     GetEventGlobalGroup()->Flush(false);
 
+    // Every 64 frames
     if ((CTimer::m_FrameCounter & 63) == 0)
         CReferences::PruneAllReferencesInWorld();
 
+    // Only the cutscene's objects run, those in the world (on a sector's list)
     if (bProcessCutsceneOnly && CCutsceneMgr::IsCutsceneRunning())
     {
         CObject *pObject;
@@ -1632,6 +1657,8 @@ void CWorld::Process()
             pEntity->UpdateAnim();
     }
 
+    // A player's vehicle reads that player's pad while it's processed: PEDTYPE_PLAYER1 and 2 are 0 and 1, the HID
+    // instances
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode)
     {
@@ -1661,6 +1688,7 @@ void CWorld::Process()
         }
     }
 
+    // Again for the entities ProcessControl postponed, which it can't do this time
     bForceProcessControl = true;
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
@@ -1698,6 +1726,8 @@ void CWorld::Process()
 
     g_LoadMonitor.StartTimer(eCollision);
 
+    // Collision: a pass with torque, up to four more without for what isn't in a safe position yet, and a last one that
+    // marks those as stuck
     bNoMoreCollisionTorque = false;
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
@@ -1751,6 +1781,8 @@ void CWorld::Process()
         }
     }
 
+    // Then two passes pushing out what's still colliding. What the second can't free is stuck, and a player stuck there
+    // also slows down
     bSecondShift = false;
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
@@ -1791,7 +1823,7 @@ void CWorld::Process()
                 if (pEntity->TreatAsPlayerForCollisions())
                 {
                     CPhysical *pPhysicalTemp = (CPhysical *)pEntity;
-                    pPhysicalTemp->m_vecMoveSpeed *= CMaths::Pow(WORLD_PLAYER_SHIFT_DAMPING, CTimer::ms_fTimeStep);
+                    pPhysicalTemp->m_vecMoveSpeed *= CMaths::Pow(WORLD_PLAYER_SHIFT_DAMPING, CTimer::GetTimeStep());
                     pPhysicalTemp->ApplyMoveSpeed();
                     pPhysicalTemp->ApplyTurnSpeed();
                 }
@@ -1844,6 +1876,7 @@ void CWorld::Process()
 
     CPedGroups::Process();
 
+    // Each every 8 frames, on frames of their own
     if ((CTimer::m_FrameCounter & 7) == 1)
         RemoveFallenPeds();
     else if ((CTimer::m_FrameCounter & 7) == 5)
@@ -1877,6 +1910,7 @@ void CWorld::ProcessAttachedEntities()
 
         if (pObject && pObject->m_pAttachToEntity)
         {
+            // Out of the world while it moves, to land in the lists of the sectors it ends up in
             Remove(pObject);
 
             pObject->PositionAttachedEntity();
@@ -1907,6 +1941,7 @@ void CWorld::ProcessPedsAfterPreRender()
     }
 }
 
+// For when the scan code wraps (AdvanceCurrentScanCode), so that an old stamp can't pass for the new code
 void CWorld::ClearScanCodes()
 {
     for (int32 i = 0; i < 14400; i++)
@@ -2290,8 +2325,8 @@ void CWorld::FindObjectsKindaCollidingSectorList(CPtrList &list, const CVector &
                 Distance = Diff.Magnitude();
 
             {
-                float Temp = pEntity11->GetBoundRadius();
-                if (Distance < Temp + Range)
+                float Temp;  // unused
+                if (Distance < pEntity11->GetBoundRadius() + Range)
                 {
                     if (*pNum < MaxNum)
                     {
@@ -2462,6 +2497,7 @@ void CWorld::FindObjectsIntersectingAngledCollisionBoxSectorList(CPtrList &list,
         {
             pEntity->SetScanCode(GetCurrentScanCode());
 
+            // The entity's bounding sphere, in the box's axes
             Sphere.m_vecCentre = pEntity->GetPosition();
             Sphere.m_fRadius = pEntity->GetBoundRadius();
             Sphere.m_vecCentre -= BoxCentre;
@@ -2671,7 +2707,7 @@ float CWorld::FindGroundZForCoord(float x, float y)
     CVector TestCoors;
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    bool ReturnValue;
+    bool ReturnValue = false;
 
     TestCoors.x = x;
     TestCoors.y = y;
@@ -2691,7 +2727,7 @@ float CWorld::FindGroundZFor3DCoord(float x, float y, float z, bool *pBool, CEnt
     CVector TestCoors;
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    bool ReturnValue;
+    bool ReturnValue = false;
 
     TestCoors = CVector(x, y, z);
 
@@ -2716,12 +2752,13 @@ float CWorld::FindGroundZFor3DCoord(float x, float y, float z, bool *pBool, CEnt
     }
 }
 
+// Up from the point: the first surface above it
 float CWorld::FindRoofZFor3DCoord(float x, float y, float z, bool *pBool)
 {
     CVector TestCoors;
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    bool ReturnValue;
+    bool ReturnValue = false;
 
     TestCoors = CVector(x, y, z);
 
@@ -2742,12 +2779,13 @@ float CWorld::FindRoofZFor3DCoord(float x, float y, float z, bool *pBool)
     }
 }
 
+// Up from below the world: the lowest surface at x, y
 float CWorld::FindLowestZForCoord(float x, float y)
 {
     CVector TestCoors;
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    bool ReturnValue;
+    bool ReturnValue = false;
 
     TestCoors.x = x;
     TestCoors.y = y;
@@ -2824,14 +2862,14 @@ void CWorld::SetPedsOnFire(float CenterX, float CenterY, float CenterZ, float Ra
         if (pPed && pPed->GetPedState() != PED_DEAD && !pPed->m_nPedFlags.bInVehicle && !pPed->m_pFire &&
             !pPed->m_nPhysicalFlags.bNotDamagedByFlames)
         {
-            if (CMaths::Abs(pPed->GetPosition().z - CenterZ) < 5.0f)
+            if (ABS(pPed->GetPosition().z - CenterZ) < 5.0f)
             {
                 float RadiusMultiplier = 1.0f;
                 if (pPed == pCulprit)
                     RadiusMultiplier = 0.5f;
 
-                if (CMaths::Abs(pPed->GetPosition().x - CenterX) < Radius * RadiusMultiplier &&
-                    CMaths::Abs(pPed->GetPosition().y - CenterY) < Radius * RadiusMultiplier)
+                if (ABS(pPed->GetPosition().x - CenterX) < Radius * RadiusMultiplier &&
+                    ABS(pPed->GetPosition().y - CenterY) < Radius * RadiusMultiplier)
                 {
                     if (!pCulprit || !pPed->m_nPhysicalFlags.bOnlyDamagedByPlayer ||
                         (pCulprit->GetIsTypePed() && ((CPed *)pCulprit)->IsPlayer()))
@@ -2856,9 +2894,8 @@ void CWorld::SetPedsChoking(float CenterX, float CenterY, float CenterZ, float R
         if (pPed && pPed->GetPedState() != PED_DEAD && !pPed->m_nPedFlags.bInVehicle && !pPed->m_pFire &&
             !pPed->m_nPhysicalFlags.bNotDamagedByFlames && pPed->GetCharCreatedBy() != MISSION_CHAR)
         {
-            if (CMaths::Abs(pPed->GetPosition().z - CenterZ) < 5.0f &&
-                CMaths::Abs(pPed->GetPosition().x - CenterX) < Radius &&
-                CMaths::Abs(pPed->GetPosition().y - CenterY) < Radius)
+            if (ABS(pPed->GetPosition().z - CenterZ) < 5.0f && ABS(pPed->GetPosition().x - CenterX) < Radius &&
+                ABS(pPed->GetPosition().y - CenterY) < Radius)
             {
                 CVector teargasPos;
                 teargasPos.x = pPed->GetPosition().x - CenterX;
@@ -2882,9 +2919,8 @@ void CWorld::SetCarsOnFire(float CenterX, float CenterY, float CenterZ, float Ra
         if (pVehicle && pVehicle->GetStatus() != STATUS_WRECKED && !pVehicle->m_pFire &&
             !pVehicle->m_nPhysicalFlags.bNotDamagedByFlames)
         {
-            if (CMaths::Abs(pVehicle->GetPosition().z - CenterZ) < 5.0f &&
-                CMaths::Abs(pVehicle->GetPosition().x - CenterX) < Radius &&
-                CMaths::Abs(pVehicle->GetPosition().y - CenterY) < Radius)
+            if (ABS(pVehicle->GetPosition().z - CenterZ) < 5.0f && ABS(pVehicle->GetPosition().x - CenterX) < Radius &&
+                ABS(pVehicle->GetPosition().y - CenterY) < Radius)
             {
                 gFireManager.StartFire(pVehicle, pCulprit, 0.8f, true, 7000, 100);
             }
@@ -2907,11 +2943,13 @@ void CWorld::SetWorldOnFire(float CenterX, float CenterY, float CenterZ, float R
     }
 }
 
+// Paints the tags in reach, handing back the last one's facing in vecHitNormal: 0 if there was none, 1 if one was
+// painted, 2 if one finished this frame.
 int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal, float fRadius, bool bFadeUp)
 {
     CEntity *pFoundEntity;
     CEntity *ppResults[16];
-    int16 nAlpha, nOldAlpha;
+    int16 nOldAlpha, nAlpha;
     int16 nNum, i;
     bool bHitSomething = false, bFinishedTaggingThisFrame = false;
 
@@ -2924,6 +2962,7 @@ int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal, float fRadiu
             vecHitNormal = ppResults[i]->GetMatrix().GetForward();
 
             nOldAlpha = CTagManager::GetAlpha(ppResults[i]);
+            // original bug: nAlpha is never set when bFadeUp is false (ShotInfo.cpp, the only caller here, passes true)
             if (bFadeUp == true)
                 nAlpha = MIN(nOldAlpha + 8, 255);
 
@@ -2953,6 +2992,7 @@ void CWorld::RemoveFallenPeds()
 
         if (pPed)
         {
+            // Fell through the world: random peds go, the others are put back
             if (pPed->GetPosition().z < -100.0f)
             {
                 if (pPed->GetCharCreatedBy() == RANDOM_CHAR && !pPed->IsPlayer())
@@ -2996,6 +3036,7 @@ void CWorld::RemoveFallenCars()
 
         if (pVehicle)
         {
+            // Fell through the world: the cars that matter are put back, random and parked ones go
             if (pVehicle->GetPosition().z < -100.0f)
             {
                 if ((pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE &&
@@ -3042,6 +3083,8 @@ void CWorld::RepositionCertainDynamicObjects()
     }
 }
 
+// Drops street furniture to the ground under it, its col model's bottom on the ground. Street lights are measured
+// from their lowest col box or sphere, not their position, and buoys float.
 void CWorld::RepositionOneObject(CEntity *pEntity)
 {
     if (pEntity->GetModelIndex() == MI_PARKINGMETER || pEntity->GetModelIndex() == MI_PHONEBOOTH1 ||
@@ -3114,16 +3157,23 @@ void CWorld::RepositionOneObject(CEntity *pEntity)
 
     if (pEntity->GetModelIndex() == MI_BUOY)
     {
-        bool bOnGround;
-        float fWaterLevel = 6.0f;
-        float fGroundLevel = FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
-                                                   pEntity->GetMatrix().tz + 2.0f, &bOnGround, NULL);
+        // What picked the level isn't in this build: the ground test's results go unused and the level ends up a
+        // constant (the initial values, assignments and block are the DWARF's: its location lists, cCol's scope)
+        bool bOnGround = false;
+        float fWaterLevel = 0.0f;
+        float fGroundLevel = -100.0f;
 
-        pEntity->GetMatrix().tz = fWaterLevel -
-                                  0.5f * (CModelInfo::GetColModel(pEntity->GetModelIndex()).m_boxBound.m_vecMax.z -
-                                          CModelInfo::GetColModel(pEntity->GetModelIndex()).m_boxBound.m_vecMin.z) +
-                                  0.2f * (CModelInfo::GetColModel(pEntity->GetModelIndex()).m_boxBound.m_vecMax.z -
-                                          CModelInfo::GetColModel(pEntity->GetModelIndex()).m_boxBound.m_vecMin.z);
+        fGroundLevel = FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
+                                             pEntity->GetMatrix().tz + 2.0f, &bOnGround, NULL);
+
+        fWaterLevel = 6.0f;
+
+        {
+            CColModel &cCol = CModelInfo::GetColModel(pEntity->GetModelIndex());
+
+            pEntity->GetMatrix().tz = fWaterLevel - 0.5f * (cCol.GetBoundBoxMax().z - cCol.GetBoundBoxMin().z) +
+                                      0.2f * (cCol.GetBoundBoxMax().z - cCol.GetBoundBoxMin().z);
+        }
     }
 }
 
@@ -3132,7 +3182,7 @@ void CWorld::UseDetonator(CEntity *pUser)
     CVehiclePool &VehiclePool = CPools::GetVehiclePool();
     CVehicle *pVeh;
     Int32 i = VehiclePool.GetSize();
-    Int16 Count;
+    Int16 Count = 0;
     while (i--)
     {
         pVeh = VehiclePool.GetSlot(i);
@@ -3225,6 +3275,7 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors, floa
     CCollisionData OurColData;
     CColSphere OurColSphere;
 
+    // The sphere as a col model of one sphere at Coors, for ProcessColModels
     OurColModel.m_sphereBound.m_vecCentre.x = 0.0f;
     OurColModel.m_sphereBound.m_vecCentre.y = 0.0f;
     OurColModel.m_sphereBound.m_vecCentre.z = 0.0f;
@@ -3289,6 +3340,9 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors, floa
     return NULL;
 }
 
+// Every hit along the line goes in gaTempSphereColPoints (FilledColPointIndex counts them, up to 32), not just the
+// nearest: after a hit the entity's scan code is put back and the test runs on from just past the hit, until the line
+// ends or the entity has no more. refEntityPtr and pStoredPoly aren't used.
 bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, const CColLine &Line,
                                                               CEntity *&refEntityPtr, bool bSeeThroughStuff,
                                                               CStoredCollPoly *pStoredPoly)
@@ -3360,12 +3414,13 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
 
 static UInt32 MIs[110];
 
+// The printing is gone: all that's left keeps MIs up to date
 void CWorld::PrintCarChanges()
 {
     CVehiclePool &VehiclePool = CPools::GetVehiclePool();
     CVehicle *pVeh;
     Int32 i = VehiclePool.GetSize();
-    Int16 Count;
+    Int16 Count = 0;
     UInt32 MINow;
     while (i--)
     {
@@ -3431,6 +3486,7 @@ void CWorld::TestForBuildingsOnTopOfEachOther()
 {
 }
 
+// The comparison is compiled out: only the walk over the pairs is left
 void CWorld::TestForBuildingsOnTopOfEachOther(CPtrList &list)
 {
     CPtrNode *pNode = list.GetHeadPtr();
@@ -3454,6 +3510,7 @@ void CWorld::TestForBuildingsOnTopOfEachOther(CPtrList &list)
     }
 }
 
+// A debug check: nothing reads the counts
 void CWorld::TestForUnusedModels()
 {
     int32 modelCounts[20000];
@@ -3552,7 +3609,8 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius, Boo
         {
             bool bIsInPlayerGroup = false;
             CPedGroup *pPlayerGroup = CPedGroups::GetPedsGroup(FindPlayerPed(-1));
-            for (int i = 0; i < pVehicle->m_nMaxPassengers; i++)
+            int i;
+            for (i = 0; i < pVehicle->m_nMaxPassengers; i++)
             {
                 CPed *pPassenger = pVehicle->pPassengers[i];
                 if (pPlayerGroup && pPassenger && pPlayerGroup->GetGroupMembership()->IsFollower(pPassenger))
@@ -3562,6 +3620,7 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius, Boo
                 }
             }
 
+            // Stays: a car with the player's followers in it, or a boat the player's standing on
             if (!bIsInPlayerGroup)
             {
                 if (FindPlayerPed(-1)->m_pEntityStandingOn != pVehicle ||
@@ -3580,8 +3639,7 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius, Boo
                                 if (pVehicle->pDriver)
                                 {
                                     CPopulation::RemovePed(pVehicle->pDriver);
-                                    if (pVehicle->pDriver)
-                                        pVehicle->pDriver->CleanUpOldReference((CEntity **)&pVehicle->pDriver);
+                                    CLEAR_REFERENCE(pVehicle->pDriver);
                                     pVehicle->pDriver = NULL;
                                 }
 
@@ -3643,6 +3701,7 @@ void CWorld::ClearCarsFromArea(float MinX, float MinY, float MinZ, float MaxX, f
 
         if (pVehicle)
         {
+            // A boat the player's standing on stays
             if (FindPlayerPed(-1)->m_pEntityStandingOn != pVehicle ||
                 pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT)
             {
@@ -3656,8 +3715,7 @@ void CWorld::ClearCarsFromArea(float MinX, float MinY, float MinZ, float MaxX, f
                         if (pVehicle->pDriver)
                         {
                             CPopulation::RemovePed(pVehicle->pDriver);
-                            if (pVehicle->pDriver)
-                                pVehicle->pDriver->CleanUpOldReference((CEntity **)&pVehicle->pDriver);
+                            CLEAR_REFERENCE(pVehicle->pDriver);
                             pVehicle->pDriver = NULL;
                         }
 
@@ -3761,6 +3819,7 @@ void CWorld::ExtinguishAllCarFiresInArea(CVector Centre, float Radius)
     }
 }
 
+// Calls off the chases in an area: the sector walk reaches 10 units past it for the cops about to enter
 void CWorld::CallOffChaseForArea(float MinX, float MinY, float MaxX, float MaxY)
 {
     float BiggerMinX, BiggerMinY, BiggerMaxX, BiggerMaxY;
@@ -3798,7 +3857,7 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(CPtrList &list, float MinX, f
     CPtrNode *pNode = list.GetHeadPtr();
     CEntity *pEntity;
     CVehicle *pVehicle;
-    bool bTouching;
+    bool bTouching = false;
     Int32 ColSphere;
     CColModel *pColModel;
     CCollisionData *pColData;
@@ -3827,6 +3886,7 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(CPtrList &list, float MinX, f
                             pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_DO_DRIVEBY_CLOSE ||
                             pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY)
                         {
+                            // The cop waits for two seconds and, if touching the area, can't move further into it
                             pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
                             pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
 
@@ -3873,6 +3933,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
 
     while (pNode)
     {
+        pEntity = (CEntity *)pNode->GetPtr();
         pPed = (CPed *)pNode->GetPtr();
         pNode = pNode->GetNextPtr();
 
@@ -3888,6 +3949,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
                 if (pPed->GetPosition().x > MinX && pPed->GetPosition().x < MaxX && pPed->GetPosition().y > MinY &&
                     pPed->GetPosition().y < MaxY)
                 {
+                    // Those after the player or the player's vehicle stand still
                     CTaskComplexKillPedOnFoot *pTaskKill =
                         (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()->FindTaskActiveByType(
                             CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
@@ -3942,27 +4004,32 @@ void CWorld::StopAllLawEnforcersInTheirTracks()
     }
 }
 
+// Whether the camera passes through an object: doors never, the others as object.dat's camera column says
 bool CWorld::CameraToIgnoreThisObject(CEntity *pObject)
 {
-    CObject *ObTest = (CObject *)pObject;
+    CObject *ObTest;
+
     if (CGarages::IsModelIndexADoor(pObject->GetModelIndex()))
-        return false;
     {
-        uint8 flagCollide = ObTest->m_pObjectInfo->m_CamAvoidThis;
+        return false;
+    }
+    else
+    {
+        uint8 flagCollide = ((CObject *)pObject)->m_pObjectInfo->m_CamAvoidThis;
 
         bool bPedMode = gCurCamColVars < CAM_COL_VARS_FOLLOW_CAR_NEAR_RANGE;
 
         switch (flagCollide)
         {
-        case 0:
+        case CAMERA_DISALLOW_COLLISION:
             return true;
-        case 1:
+        case CAMERA_ALLOW_COLLISION_PED_ONLY:
             if (bPedMode)
                 return false;
             return true;
-        case 2:
+        case CAMERA_ALLOW_COLLISION:
             return false;
-        case 3:
+        case CAMERA_ALLOW_COLLISION_VEHICLE_ONLY:
             if (bPedMode)
                 return true;
             return false;
@@ -3973,7 +4040,9 @@ bool CWorld::CameraToIgnoreThisObject(CEntity *pObject)
 
 Int32 CWorld::FindPlayerSlotWithPedPointer(void *pPlayersPed)
 {
-    for (Int32 C = 0; C < 2; C++)
+    Int32 C;
+
+    for (C = 0; C < 2; C++)
     {
         if (Players[C].pPed == pPlayersPed)
             return C;
@@ -3983,7 +4052,9 @@ Int32 CWorld::FindPlayerSlotWithPedPointer(void *pPlayersPed)
 
 Int32 CWorld::FindPlayerSlotWithRemoteVehiclePointer(void *pRemote)
 {
-    for (Int32 C = 0; C < 2; C++)
+    Int32 C;
+
+    for (C = 0; C < 2; C++)
     {
         if (Players[C].pRemoteVehicle == pRemote)
             return C;
@@ -3993,14 +4064,17 @@ Int32 CWorld::FindPlayerSlotWithRemoteVehiclePointer(void *pRemote)
 
 Int32 CWorld::FindPlayerSlotWithVehiclePointer(CEntity *pVehicle)
 {
-    for (Int32 C = 0; C < 2; C++)
+    Int32 C;
+
+    for (C = 0; C < 2; C++)
     {
         if (Players[C].pPed && Players[C].pPed->m_pMyVehicle == pVehicle)
             return C;
     }
-    return 0;
+    return 0;  // the first player, not the other two's -1
 }
 
+// The nearest random car facing AimTowardsCoors
 CVehicle *CWorld::FindUnsuspectingTargetCar(CVector Coors, CVector AimTowardsCoors)
 {
     CVehicle *pCar = NULL;
@@ -4035,6 +4109,7 @@ CVehicle *CWorld::FindUnsuspectingTargetCar(CVector Coors, CVector AimTowardsCoo
     return pCar;
 }
 
+// The nearest random civilian or gang member facing AimTowardsCoors, not wandering
 CPed *CWorld::FindUnsuspectingTargetPed(CVector Coors, CVector AimTowardsCoors)
 {
     CPed *pClosestPed = NULL;

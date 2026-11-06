@@ -5699,7 +5699,7 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         SetGasPedal(0.0f);
     }
     if (GetGasPedal() < 0.0f && this->pDriver &&
-        !CGameLogic::IsPlayerAllowedToGoInThisDirection((CPlayerPed *)pDriver, -1.0f * GetMatrix().GetForward(), 0.0f))
+        !CGameLogic::IsPlayerAllowedToGoInThisDirection((CPlayerPed *)pDriver, GetMatrix().GetForward() * -1.0f, 0.0f))
     {
         SetGasPedal(0.0f);
     }
@@ -5708,31 +5708,25 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
 
     if (pHandling->hFlags & HF_HANDBRAKE_REARWHEELSTEER)
     {
-        // HB_REARSTEER_TURN_FRAC's value is inferred: the original multiplies m_fSteerAngle by -0.100000024f, which is
-        // -1.0f * (1.0f - 0.9f) folded in float
-        // (the DWARF types both as plain float). Static: the DWARF has both at the function's scope with no location,
-        // where LLVM 5 puts a block's static locals
-        static float HB_REARSTEER_TURN_FRAC = -1.0f;
+        // Both 0.9f: the original's two arms multiply by one 0.9 constant, and (1.0f-TURN) gives the 0.100000024f it
+        // subtracts (a vmul by its negation only after instruction selection). Reassociate would give an added negative
+        // product the mul's location, and the fadd/fmadd is at the '-'s column. Static: the DWARF has both at the
+        // function's scope with no location, in a static's attribute order
+        static float HB_REARSTEER_TURN_FRAC = 0.9f;
         static float HB_REARSTEER_RETURN_FRAC = 0.9f;
 
-        // FAKEMATCH: the getters are inferred from the mechanism, not seen in the DWARF (neither leaves an inlined
-        // copy, in the original or here, so the DWARF doesn't contradict them either). The original's select is
-        // select(icmp ne (flags & 32), 0), turn, return): it must form before the first instcombine inverts a one-use
-        // branch compare. GetIsHandbrakeOn() keeps the test a call result until inlining, and GetSteerAngle() reads
-        // m_fSteerAngle through CVehicle, as SetSteerAngle() stored it, so EarlyCSE forwards it and the arms can be
-        // speculated by the SimplifyCFG that runs right after inlining, before instcombine. Either one alone, the
-        // bitfield read directly, a ternary, an inverted if, "== true" or "!= 0" keep the inverted (icmp eq) select.
-        // arm64 can't tell: all four getter/direct combinations give the same arm64 code (its own difference is
-        // elsewhere, around IsPlayerAllowedToGoInThisDirection)
+        // FAKEMATCH: the two getters are inferred, not seen (both exist in the binary, GetIsHandbrakeOn() in this file,
+        // but leave no inlined copy here, in the original or in ours; every row and location matches with or without
+        // them). The original's select is select(icmp ne (flags & 32), 0), then, else), so it forms in the SimplifyCFG
+        // right after inlining, before the next instcombine inverts the branch's one-use compare. That takes
+        // GetIsHandbrakeOn(), which hides the test from the first instcombine, and GetSteerAngle(), whose load EarlyCSE
+        // forwards from SetSteerAngle()'s store: both go through CVehicle. Reading the bitfield or m_fSteerAngle
+        // directly gives the inverted select; arm64's code is the same either way
         if (GetIsHandbrakeOn())
-        {
-            Set2ndSteerAngle(Get2ndSteerAngle() * HB_REARSTEER_RETURN_FRAC +
-                             HB_REARSTEER_TURN_FRAC * (1.0f - HB_REARSTEER_RETURN_FRAC) * GetSteerAngle());
-        }
+            Set2ndSteerAngle(HB_REARSTEER_TURN_FRAC * Get2ndSteerAngle() -
+                             (1.0f - HB_REARSTEER_TURN_FRAC) * GetSteerAngle());
         else
-        {
-            Set2ndSteerAngle(Get2ndSteerAngle() * HB_REARSTEER_RETURN_FRAC);
-        }
+            Set2ndSteerAngle(HB_REARSTEER_RETURN_FRAC * Get2ndSteerAngle());
     }
 
     if (m_nVehicleFlags.bComedyControls)
@@ -5793,6 +5787,9 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         SetIsHandbrakeOn(false);
         SetGasPedal(0.0f);
     }
+
+    // Declared here in the original (line 8638, no location); nothing shows what it was set to, if anything
+    float fSteerAngle;
 }
 
 Bool8 CAutomobile::GetAllWheelsOffGround() const

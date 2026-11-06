@@ -188,6 +188,9 @@ void CTrain::SetModelIndex(uint32 index)
 {
     CVehicle::SetModelIndex(index);
 
+    // unused: the original's DWARF lists it without a location
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(index);
+
     for (int32 i = 0; i < 17; i++)
         m_aTrainNodes[i] = NULL;
     CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aTrainNodes);
@@ -431,6 +434,8 @@ void CTrain::ProcessControl()
                 float DesiredSpeed = AutoPilot.CruiseSpeed;
                 int iStopAtStationDuration = m_nTrainFlags.bHasPassengerCarriages ? 20000 : 10000;
 
+                // A stop at a station: the doors stay open for iStopAtStationDuration, close over the next 8 s, and
+                // the train stands 4 s more before it moves off; otherwise it slows down for the next station.
                 if (CTimer::GetTimeInMilliseconds() - m_StopAtStationTimer < (UInt32)iStopAtStationDuration)
                 {
                     DesiredSpeed = 0.0f;
@@ -520,6 +525,7 @@ void CTrain::ProcessControl()
                 }
             }
 
+            // Gas and Brake run 0-255 (512 for a forced stop at a crossing), scaled by 1/256
             LinearSpeed += Gas * 0.00390625f * CTimer::GetTimeStep() * 0.002f / NumWagons;
             if (Brake != 0.0f)
             {
@@ -882,16 +888,16 @@ float CTrain::GetDooorAngleOpenRatio(uint32 iDoorIndex) const
 
     switch (iDoorIndex)
     {
-    case 10:
+    case CAR_DOOR_LF:
         f = GetDooorAngleOpenRatio(FRONT_LEFT_DOOR);
         break;
-    case 8:
+    case CAR_DOOR_RF:
         f = GetDooorAngleOpenRatio(FRONT_RIGHT_DOOR);
         break;
-    case 11:
+    case CAR_DOOR_LR:
         f = GetDooorAngleOpenRatio(REAR_LEFT_DOOR);
         break;
-    case 9:
+    case CAR_DOOR_RR:
         f = GetDooorAngleOpenRatio(REAR_RIGHT_DOOR);
         break;
     default:
@@ -945,19 +951,19 @@ void CTrain::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, b
         }
     }
 
-    if (GetModelIndex() == 570)
-    {
-        matrix.SetTranslate(posn.x,
-                            Door[DoorID].RetAngleWhenClosed() +
-                                (Door[DoorID].RetAngleWhenOpen() - Door[DoorID].RetAngleWhenClosed()) * timeRatio,
-                            posn.z);
-        matrix.UpdateRW();
-    }
-    else
+    if (GetModelIndex() != 570)
     {
         orien[Door[DoorID].m_nAxis] = Door[DoorID].RetDoorAngle();
         matrix.SetRotate(orien[0], orien[1], orien[2]);
         matrix.Translate(posn);
+        matrix.UpdateRW();
+    }
+    else
+    {
+        // this model's doors slide: the door's angles are its positions along y
+        posn.y = Door[DoorID].RetAngleWhenClosed() +
+                 timeRatio * (Door[DoorID].RetAngleWhenOpen() - Door[DoorID].RetAngleWhenClosed());
+        matrix.SetTranslate(posn);
         matrix.UpdateRW();
     }
 }
@@ -1298,6 +1304,9 @@ void CTrain::DisableRandomTrains(bool bDisable)
     bDisableRandomTrains = bDisable;
 }
 
+// Each configuration's model indices, engine first, zero-terminated: the random trains on the main track take
+// configurations 0-7 in turn, San Fierro's tram tracks 8 or 9 (449, the tram); 538 is the passenger engine (with
+// 570's carriages), 537 the freight one (569's).
 static Int32 TrainConfigs[16][16] = {
     {537, 569, 569, 569, 569},
     {538, 570, 570},
@@ -1414,7 +1423,8 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 Trai
     {
         CPopulation::AddPedInCar(*ppEngine, true, -1, 0, false, false);
         if (*ppEngine && (*ppEngine)->pDriver)
-            (*ppEngine)->pDriver->GetPedIntelligence()->SetPedDecisionMakerType(6);
+            (*ppEngine)->pDriver->GetPedIntelligence()->SetPedDecisionMakerType(
+                CDecisionMakerTypes::DECISION_MAKER_PED_EMPTY);
     }
 
     bool bPassenger = false;
@@ -1655,9 +1665,12 @@ void CTrain::DoTrainGenerationAndRemoval()
                 Dist = (TrackCoors - Center).Magnitude2D();
                 if (Dist < CamFromTrackToCreateTrain)
                 {
+                    // not where the train would appear out of a tunnel in view: the track's node in a tunnel while the
+                    // player is outside any (and not well below the track)
                     if ((FindPlayerCoors(-1).z < TrackCoors.z + 6.0f) ||
-                        (CCullZones::FindTunnelAttributesForCoors(FindPlayerCoors(-1)) & 0x880) ||
-                        !(CCullZones::FindTunnelAttributesForCoors(TrackCoors) & 0x800))
+                        (CCullZones::FindTunnelAttributesForCoors(FindPlayerCoors(-1)) &
+                         (ATTRZONE_TUNNEL | ATTRZONE_TUNNELTRANSITION)) ||
+                        !(CCullZones::FindTunnelAttributesForCoors(TrackCoors) & ATTRZONE_TUNNEL))
                     {
                         GenTrain_Direction = CGeneral::GetRandomNumber() & 1;
                         Int32 PreviousNode;
@@ -1744,7 +1757,7 @@ void CTrain::DoTrainGenerationAndRemoval()
         {
             if (!CStreaming::HasModelLoaded(*pCarriages))
             {
-                CStreaming::RequestModel(*pCarriages, 8);
+                CStreaming::RequestModel(*pCarriages, STRFLAG_FORCE_LOAD);
                 bAllInMem = false;
             }
             pCarriages++;
@@ -1911,7 +1924,7 @@ bool CTrain::IsNextStationAllowed(CTrain *pTrain)
     PosOnTrack = pEngine->PositionOnTrack;
     FindNextStationPositionInDirection(pEngine->m_nTrainFlags.bDirection, PosOnTrack, &PosOnTrack, &Station);
     Level = CTheZones::GetLevelFromPosition(&aStationCoors[Station]);
-    return Level <= CStats::GetStatValue(181) + 1.0f;
+    return Level <= CStats::GetStatValue(CITIES_PASSED) + 1.0f;
 }
 
 void CTrain::SkipToNextAllowedStation(CTrain *pTrain)
@@ -1925,7 +1938,7 @@ void CTrain::SkipToNextAllowedStation(CTrain *pTrain)
         FindNextStationPositionInDirection(pEngine->m_nTrainFlags.bDirection, PosOnTrack, &PosOnTrack, &Station);
         eLevelName Level = CTheZones::GetLevelFromPosition(&aStationCoors[Station]);
         // the level converted before the call (arm64's scvtf right after GetLevelFromPosition), as in IsNextStationAllowed
-        if (Level <= CStats::GetStatValue(181) + 1.0f)
+        if (Level <= CStats::GetStatValue(CITIES_PASSED) + 1.0f)
             break;
     }
 
@@ -1967,7 +1980,7 @@ void CTrain::FindNextStationPositionInDirection(bool bDir, float PosOnTrack, flo
             Station += 6;
     }
 
-    if (ABS(PosOnTrack - StationDist[Station]) < 100.0f)
+    if (CMaths::Abs(PosOnTrack - StationDist[Station]) < 100.0f)
     {
         if (bDir)
             Station++;

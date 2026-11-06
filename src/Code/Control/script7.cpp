@@ -492,7 +492,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         ReadTextLabelFromScript(AnimBlockName, 16);
         AnimBlockIndex = CAnimManager::GetAnimationBlockIndex(AnimBlockName);
         CStreaming::RequestAnimations(AnimBlockIndex, STRFLAG_MISSION_REQUIRED);
-        CTheScripts::ScriptResourceManager.AddToResourceManager(AnimBlockIndex, 1, this);
+        CTheScripts::ScriptResourceManager.AddToResourceManager(AnimBlockIndex, SCRIPT_RESOURCE_ANIMATION, this);
         return 0;
     case 1262:  // COMMAND_HAS_ANIMATION_LOADED
         ReadTextLabelFromScript(AnimBlockName, 16);
@@ -504,7 +504,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         AnimBlockIndex = CAnimManager::GetAnimationBlockIndex(AnimBlockName);
         if (AnimBlockIndex != -1)
         {
-            if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(AnimBlockIndex, 1, this))
+            if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(AnimBlockIndex, SCRIPT_RESOURCE_ANIMATION,
+                                                                             this))
                 CStreaming::SetMissionDoesntRequireAnimations(AnimBlockIndex);
         }
         return 0;

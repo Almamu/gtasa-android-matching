@@ -4922,7 +4922,7 @@ void CPed::StopPlayingHandSignal()
         (CTaskComplexPlayHandSignalAnim *)GetPedIntelligence()->FindTaskActiveByType(
             CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM);
     if (pTask)
-        pTask->MakeAbortable(this, ABORT_PRIORITY_URGENT, NULL);
+        pTask->MakeAbortable(this, CTask::ABORT_PRIORITY_URGENT, NULL);
 }
 
 void CPed::SetPedState(const ePedState pedState)

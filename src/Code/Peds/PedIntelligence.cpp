@@ -2439,7 +2439,7 @@ void CEventScanner::ScanForEvents(CPed &ped)
             CEventOnFire event;
             CTask *pCurrentTask;
             if (!ped.IsPlayer() && (pCurrentTask = pedIntelligence.GetTaskActiveSimplest()) != NULL &&
-                !pCurrentTask->MakeAbortable(&ped, ABORT_PRIORITY_URGENT, &event))
+                !pCurrentTask->MakeAbortable(&ped, CTask::ABORT_PRIORITY_URGENT, &event))
             {
                 CWeapon::GenerateDamageEvent(&ped, ped.m_pFire->m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, 5,
                                              PED_SPHERE_CHEST, 0);
@@ -2844,7 +2844,7 @@ void CPedIntelligence::ClearTaskDuckSecondary()
 {
     if (GetTaskSecondaryDuck())
     {
-        GetTaskSecondaryDuck()->MakeAbortable(m_pPed, ABORT_PRIORITY_LEISURE, NULL);
+        GetTaskSecondaryDuck()->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_LEISURE, NULL);
 
         if (m_pPed->GetPlayerData())
             m_pPed->GetPlayerData()->m_moveBlendRatio = 0.0f;
@@ -2900,10 +2900,10 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
             CTask *pTask = m_taskManager.GetTaskSecondary(i);
             if (pTask)
             {
-                if (pTask->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                if (pTask->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, NULL) == true)
                     m_taskManager.SetTaskSecondary(NULL, i);
                 else
-                    pTask->MakeAbortable(m_pPed, ABORT_PRIORITY_LEISURE, NULL);
+                    pTask->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_LEISURE, NULL);
             }
         }
     }
