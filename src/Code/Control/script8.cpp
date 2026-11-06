@@ -445,9 +445,9 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
                 ObjUpVec.Normalise();
 
                 CurrentObjectSpeed = pObj->GetMoveSpeed();
-                CurrentObjectSpeed += TempCoors.x * ObjRightVec;
-                CurrentObjectSpeed += TempCoors.y * ObjForwardVec;
-                CurrentObjectSpeed += TempCoors.z * ObjUpVec;
+                CurrentObjectSpeed += ObjRightVec * TempCoors.x;
+                CurrentObjectSpeed += ObjForwardVec * TempCoors.y;
+                CurrentObjectSpeed += ObjUpVec * TempCoors.z;
 
                 if (pObj->m_nFlags.bIsStatic)
                 {
@@ -616,6 +616,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iStandStillTime = ScriptParams[1];
 
+        // the TASK_ commands' times: -1 asks for the task's default time, -2 for no time limit
         if (iStandStillTime == -1)
             pTask = new CTaskSimpleStandStill(CTaskSimpleStandStill::ms_iStandStillTime, false, false, 8.0f);
         else if (iStandStillTime == -2)
@@ -684,13 +685,13 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         if (iPedID != -1)
         {
             pPed = CPools::GetPedPool().GetAt(iPedID);
-            g_ikChainMan.LookAt("COMMAND_TASK_LOOK_AT_CHAR", pPed, pOtherPed, iTime, 5, NULL, false, 0.25f, 500, 6,
-                                true);
+            g_ikChainMan.LookAt("COMMAND_TASK_LOOK_AT_CHAR", pPed, pOtherPed, iTime, BONETAG_HEAD, NULL, false, 0.25f,
+                                500, 6, true);
         }
         else
         {
             RwV3d offset = {0.0f, 0.0f, 0.0f};
-            pTask = new CTaskSimpleTriggerLookAt(pOtherPed, iTime, 5, offset, true, 0.25f, 1000, 3);
+            pTask = new CTaskSimpleTriggerLookAt(pOtherPed, iTime, BONETAG_HEAD, offset, true, 0.25f, 1000, 3);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTask);
         }
         return 0;
@@ -1140,7 +1141,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
     {
         CollectParameters(1);
         const int iPedID = ScriptParams[0];
-        pTask = new CTaskComplexWanderStandard(4, CGeneral::GetRandomNumberInRange(0, 8));
+        pTask = new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
         GivePedScriptedTask(iPedID, pTask, 1502);  // COMMAND_TASK_WANDER_STANDARD
         return 0;
     }
@@ -1442,7 +1443,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         UniqueID = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_SEQUENCE_TASK);
         const int iTaskID = CTaskSequences::GetAvailableSlot(IsThisAMissionScript);
-        if (iTaskID >= 0 && iTaskID < 64)
+        if (iTaskID >= 0 && iTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CTaskSequences::ms_bIsOpened[iTaskID] = true;
             CTaskSequences::ms_taskSequence[iTaskID].Flush();
@@ -1462,7 +1463,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
     {
         CollectParameters(1);
         const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEQUENCE_TASK);
-        if (iTaskID >= 0 && iTaskID < 64)
+        if (iTaskID >= 0 && iTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CTaskSequences::ms_bIsOpened[iTaskID] = false;
             CTaskSequences::ms_iActiveSequence = -1;
@@ -1474,7 +1475,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
         const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_SEQUENCE_TASK);
-        if (iTaskID >= 0 && iTaskID < 64)
+        if (iTaskID >= 0 && iTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CTask *pTask = new CTaskComplexUseSequence(iTaskID);
             GivePedScriptedTask(iPedID, pTask, 1560);  // COMMAND_PERFORM_SEQUENCE_TASK
@@ -1505,7 +1506,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         CollectParameters(1);
         UniqueID = ScriptParams[0];
         SequenceTaskID = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_SEQUENCE_TASK);
-        if (SequenceTaskID >= 0 && SequenceTaskID < 64)
+        if (SequenceTaskID >= 0 && SequenceTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CTaskSequences::ms_bIsOpened[SequenceTaskID] = false;
             CTaskSequences::ms_taskSequence[SequenceTaskID].SetCanBeEmptied(true);
@@ -1521,7 +1522,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         ActualIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_2D_EFFECT);
         const int iAttractorID = CScripted2dEffects::AddScripted2DEffect(-1.0f);
         const int iSequenceTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[5], SCRIPT_THING_SEQUENCE_TASK);
-        if (iAttractorID >= 0 && iAttractorID < 64 && iSequenceTaskID >= 0 && iSequenceTaskID < 64)
+        if (iAttractorID >= 0 && iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS && iSequenceTaskID >= 0 &&
+            iSequenceTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CVector vPos(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
             CVector vUse;
@@ -1561,7 +1563,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         CollectParameters(1);
         UniqueID = ScriptParams[0];
         ActualIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_2D_EFFECT);
-        if (ActualIndex >= 0 && ActualIndex < 64)
+        if (ActualIndex >= 0 && ActualIndex < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS)
             CScripted2dEffects::ms_activated[ActualIndex] = false;
         if (IsThisAMissionScript)
             CTheScripts::MissionCleanUp.RemoveEntityFromList(UniqueID, CLEANUP_ATTRACTOR);
@@ -1570,7 +1572,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
     {
         CollectParameters(4);
         const int iAttractorID = CTheScripts::GetActualScriptThingIndex(ScriptParams[2], SCRIPT_THING_2D_EFFECT);
-        if (iAttractorID >= 0 && iAttractorID < 64)
+        if (iAttractorID >= 0 && iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS)
         {
             GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[0], &ScriptParams[1]);
             if (ScriptParams[0] == PEDTYPE_COP)
@@ -1593,20 +1595,20 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
             {
             case 1502:  // COMMAND_TASK_WANDER_STANDARD
                 pPed->GetPedIntelligence()->AddTaskDefault(
-                    new CTaskComplexWanderStandard(4, CGeneral::GetRandomNumberInRange(0, 8)), false);
+                    new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8)), false);
                 break;
             case 1503:  // COMMAND_TASK_WANDER_COP
                 break;
             case 1504:  // COMMAND_TASK_WANDER_CRIMINAL
                 pPed->GetPedIntelligence()->AddTaskDefault(
-                    new CTaskComplexWanderCriminal(4, CGeneral::GetRandomNumberInRange(0, 8)), false);
+                    new CTaskComplexWanderCriminal(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8)), false);
                 break;
             case 1466:  // COMMAND_TASK_STAND_STILL
                 pPed->GetPedIntelligence()->AddTaskDefault(new CTaskSimpleStandStill(0, true, false, 8.0f), false);
                 break;
             default:
                 pPed->GetPedIntelligence()->AddTaskDefault(
-                    new CTaskComplexWanderStandard(4, CGeneral::GetRandomNumberInRange(0, 8)), false);
+                    new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8)), false);
                 break;
             }
             CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, NULL);
@@ -1683,7 +1685,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(iPedID);
         const int iCommandType = ScriptParams[1];
         const int iTaskStatus = CPedScriptedTaskRecord::GetStatus(pPed, iCommandType);
-        ScriptParams[0] = iTaskStatus == -1 ? 7 : iTaskStatus;
+        // no record of the task: the status is past the last stage
+        ScriptParams[0] = iTaskStatus == -1 ? CPedScriptedTaskRecordData::MAX_NUM_STAGES : iTaskStatus;
         StoreParameters(1);
         return 0;
     }
@@ -1695,7 +1698,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         ActualIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_PED_GROUP);
         const int iGroupID = CPedGroups::AddGroup();
         CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetDefaultTaskAllocatorType(iDefaultTaskType);
-        CPedGroups::ms_groups[iGroupID].SetGroupCreatedBy(1);
+        CPedGroups::ms_groups[iGroupID].SetGroupCreatedBy(CPedGroup::MISSION_GROUP);
         ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iGroupID, SCRIPT_THING_PED_GROUP);
         StoreParameters(1);
         if (IsThisAMissionScript)
@@ -1708,7 +1711,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
         const int iPedID = ScriptParams[1];
         pPed = CPools::GetPedPool().GetAt(iPedID);
-        if (iGroupID >= 0 && iGroupID < 8)
+        if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
             if (!pPed->IsPlayer())
             {
@@ -1727,12 +1730,13 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
         const int iPedID = ScriptParams[1];
         pPed = CPools::GetPedPool().GetAt(iPedID);
-        if (iGroupID >= 0 && iGroupID < 8)
+        if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
             CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, false),
                                       false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
-            if (CPedGroups::ms_groups[iGroupID].GetGroupMembership()->CountMembersExcludingLeader() >= 7 &&
+            if (CPedGroups::ms_groups[iGroupID].GetGroupMembership()->CountMembersExcludingLeader() >=
+                    CPedGroupMembership::MAX_NUM_MEMBERS - 1 &&
                 CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader() &&
                 CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader()->IsPlayer())
             {
@@ -1818,7 +1822,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         const int UniqueID = ScriptParams[0];
         const int iGroupID = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_PED_GROUP);
         bool bRemoveFromCleanup = true;
-        if (iGroupID >= 0 && iGroupID < 8)
+        if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
             if (CPedGroups::ms_activeGroups[iGroupID] &&
                 CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader() &&
@@ -1860,7 +1864,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iTargetPedID = ScriptParams[1];
         pSecondPed = CPools::GetPedPool().GetAt(iTargetPedID);
-        pTask = new CTaskSimpleGunControl(pSecondPed, NULL, NULL, 0, 1, ScriptParams[2]);
+        pTask = new CTaskSimpleGunControl(pSecondPed, NULL, NULL, FTASK_AIM, 1, ScriptParams[2]);
         GivePedScriptedTask(iPedID, pTask, 1589);  // COMMAND_TASK_AIM_GUN_AT_CHAR
         return 0;
     }

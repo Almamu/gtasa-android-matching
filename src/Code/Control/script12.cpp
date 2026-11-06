@@ -2055,7 +2055,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
                 CTheScripts::MissionCleanUp.AddEntityToList(TempID, CLEANUP_DECISION_MAKER);
             }
         }
-        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0], 3, this);
+        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0], SCRIPT_RESOURCE_DECISION_MAKER, this);
         StoreParameters(1);
     }
         return 0;
