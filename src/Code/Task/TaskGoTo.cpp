@@ -78,6 +78,8 @@ CTaskSimpleGoTo::~CTaskSimpleGoTo()
 bool CTaskSimpleGoTo::HasCircledTarget(CPed *pPed)
 {
     CVector pos = pPed->GetPosition();
+    // m_TargetSideFlags records which sides of the target the ped has been on (1: smaller x, 2: larger x, 4: smaller
+    // y, 8: larger y); all four means it has gone round the target
     if (pPed->m_nPedFlags.bIgnoreHeightCheckOnGotoPointTask || CMaths::Abs(pos.z - m_vTarget.z) < 2.0f)
     {
         if (pos.x < m_vTarget.x)
@@ -352,8 +354,8 @@ bool CTaskSimpleAchieveHeading::ProcessPed(CPed *pPed)
     pPed->SetMoveState(PEDMOVE_STILL);
     pPed->SetMoveAnim();
     pPed->SetDesiredHeading(m_fDesiredHeading);
-    if (CMaths::Abs(CGeneral::LimitRadianAngle(CMaths::Abs(m_fDesiredHeading - pPed->GetCurrentHeading()))) <
-        m_fHeadingTolerance)
+    float fDiff = CMaths::Abs(CGeneral::LimitRadianAngle(CMaths::Abs(m_fDesiredHeading - pPed->GetCurrentHeading())));
+    if (fDiff < m_fHeadingTolerance)
     {
         pPed->SetDesiredHeading(pPed->GetCurrentHeading());
         pPed->RestoreHeadingRate();
@@ -401,8 +403,8 @@ CTask *CTaskComplexGoToPointAndStandStill::CreateNextSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        p = CreateSubTask(!pPed->m_nPedFlags.bInVehicle ? CTaskTypes::TASK_SIMPLE_GO_TO_POINT : CTaskTypes::TASK_FINISHED,
-                          pPed);
+        p = CreateSubTask(
+            !pPed->m_nPedFlags.bInVehicle ? CTaskTypes::TASK_SIMPLE_GO_TO_POINT : CTaskTypes::TASK_FINISHED, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         p = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
@@ -2612,8 +2614,8 @@ void CTaskComplexAvoidEntity::ComputeAvoidSphere(const CPed &ped, CColSphere &sp
 
 bool CTaskComplexAvoidEntity::ComputeDetourTarget(const CPed &ped, const CColSphere &sphere)
 {
-    bool must_avoid = CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, m_vStartPoint, m_vTarget,
-                                                                    m_vNewTarget, m_vDetourTarget);
+    bool must_avoid = CPedGeometryAnalyser::ComputeRouteRoundSphere(ped, sphere, m_vStartPoint, m_vTarget, m_vNewTarget,
+                                                                    m_vDetourTarget);
     return must_avoid;
 }
 
@@ -3142,10 +3144,9 @@ CTask *CTaskComplexGoToAttractor::CreateFirstSubTask(CPed *pPed)
         return new CTaskSimpleStandStill(0, false, false, 8.0f);
     }
     CTaskComplexSequence *pSeq = new CTaskComplexSequence;
-    pSeq->AddTask(new CTaskComplexGoToPointAndStandStill(moveState, m_vAttractPos,
-                                                         CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
-                                                         CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance,
-                                                         false, false));
+    pSeq->AddTask(new CTaskComplexGoToPointAndStandStill(
+        moveState, m_vAttractPos, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
+        CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false));
     pSeq->AddTask(new CTaskSimpleSlideToCoord(m_vAttractPos, m_fAttractHeading, 0.5f));
     return pSeq;
 }
@@ -3233,24 +3234,22 @@ CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
 // Differs only in the tail call's offset to CreateSubTask (same unit, docs/symptoms/branch-to-a-function-of-the-same-unit.md).
 CTask *CTaskComplexGoToPointAnyMeans::CreateFirstSubTask(CPed *pPed)
 {
-    int iSubTaskType;
     if (m_pTargetVehicle)
     {
         if (pPed->m_pMyVehicle)
         {
             if (pPed->m_nPedFlags.bInVehicle)
-                iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
             else
-                iSubTaskType = CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER;
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
         }
         else
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER;
+            return CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
     }
     else if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle->IsDriver(pPed))
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
     else
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE;
-    return CreateSubTask(iSubTaskType, pPed);
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
 }
 
 CTask *CTaskComplexGoToPointAnyMeans::ControlSubTask(CPed *pPed)
@@ -3313,8 +3312,8 @@ CTask *CTaskComplexGoToPointAnyMeans::CreateSubTask(const int iTaskType, CPed *p
         break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
         pSubTask = new CTaskComplexGoToPointAndStandStill(m_iMoveState, m_vTarget, m_fTargetRadius,
-                                                       CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false,
-                                                       false);
+                                                          CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance,
+                                                          false, false);
         break;
     }
     return pSubTask;
