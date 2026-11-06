@@ -383,10 +383,10 @@ inline void C2dEffect::Shutdown()
 
 inline void CEffectUserList::Flush()
 {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
     {
-        m_userTypes[i] = -1;
-        m_userTypesByPedType[i] = -1;
+        m_userTypes[i] = EMPTY_SLOT;
+        m_userTypesByPedType[i] = EMPTY_SLOT;
     }
     m_bUseList = false;
 }

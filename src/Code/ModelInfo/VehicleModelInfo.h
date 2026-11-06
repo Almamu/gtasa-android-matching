@@ -386,6 +386,16 @@ private:
     static RpAtomic *SetEnvMapCoeffAtomicCB(RpAtomic *pAtomic, void *pData);
     static RpMaterial *SetEnvMapCoeffCB(RpMaterial *pMaterial, void *pData);
     static RwTexture *FindTextureCB(const char *pTexname);
+
+    // ms_lightsOn's indices, from the DWARF: an anonymous enum in the original's CVehicleModelInfo
+    // (VehicleModelInfo.h:274)
+    enum
+    {
+        FRONT_LEFT_LIGHT,
+        FRONT_RIGHT_LIGHT,
+        REAR_LEFT_LIGHT,
+        REAR_RIGHT_LIGHT,
+    };
 };
 
 typedef struct

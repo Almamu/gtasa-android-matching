@@ -45,7 +45,7 @@ public:
     CClumpModelInfo() {}
     virtual void Init();  // vtable 7
     virtual void Shutdown();  // vtable 8
-    virtual CBoundingBox &GetBoundingBox() { return *m_pColModel; }  // vtable 16
+    virtual CBoundingBox &GetBoundingBox() { return GetColModel(); }  // vtable 16
     virtual uint8 GetModelType() { return MI_TYPE_CLUMP; }  // vtable 5
     virtual int32 GetRwModelType() { return rpCLUMP; }  // vtable 10
     virtual RwObject *CreateInstance();  // vtable 11

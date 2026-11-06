@@ -286,7 +286,7 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
 
     if ((CGeneral::GetRandomNumber() & 15) == 4 && !bNoWater)
     {
-        CurrentNode = ThePaths.FindNodeClosestToCoors(Center, 0 /* cars */, 50.0f, false, false, false, true, true);
+        CurrentNode = ThePaths.FindNodeClosestToCoors(Center, PFGRAPH_CARS, 50.0f, false, false, false, true, true);
         CreationDistOnScreen *= 1.5f;
     }
     else
@@ -802,7 +802,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     }
                 }
 
-                pNewVehicle = GetNewVehicleDependingOnCarModel(CarModel, 1);
+                pNewVehicle = GetNewVehicleDependingOnCarModel(CarModel, RANDOM_VEHICLE);
 
                 pNewVehicle->AutoPilot.VeryOldNode.SetEmpty();
                 pNewVehicle->AutoPilot.OldNode = FromNode;
@@ -811,7 +811,7 @@ void CCarCtrl::GenerateOneRandomCar()
                 if (CarRating == 13)
                 {
                     pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
-                    if (FindPlayerWanted(-1)->m_WantedLevel == 0)
+                    if (FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN)
                     {
                         pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 24.0f);
                         pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
@@ -1522,7 +1522,7 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
     }
     else
     {
-        pNewVehicle = GetNewVehicleDependingOnCarModel(ModelIndex, 2);
+        pNewVehicle = GetNewVehicleDependingOnCarModel(ModelIndex, MISSION_VEHICLE);
 
         if (vecPosition.z <= -100.0f)
         {
@@ -1892,6 +1892,10 @@ void CCarCtrl::RemoveCarsIfThePoolGetsFull()
     }
 }
 
+// Removes a car the player no longer needs: one that has faded out, one beyond the removal range (wide while it
+// could be seen, 45 m otherwise; an interesting car is only frozen, one on screen fades out first), a simple car
+// lying on its side, a stuck plane or heli, a car stuck in traffic for 5 seconds out of sight, and a wreck a minute
+// after it blew up. Cars in a hideout garage stay.
 void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
 {
     CVector Player, TempVec;
@@ -1927,8 +1931,8 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
         if (pVehicle->GetIsOnScreen() || TheCamera.Cams[TheCamera.ActiveCam].LookingLeft ||
             TheCamera.Cams[TheCamera.ActiveCam].LookingRight || TheCamera.Cams[TheCamera.ActiveCam].LookingBehind ||
             TheCamera.GetLookDirection() == LOOKING_BEHIND || pVehicle->GetVehicleCreatedBy() == PARKED_VEHICLE ||
-            pVehicle->GetModelIndex() == 407 || pVehicle->GetModelIndex() == 416 || pVehicle->GetIsLawEnforcer() ||
-            pVehicle->m_nVehicleFlags.bIsCarParkVehicle ||
+            pVehicle->GetModelIndex() == 407 /* fire truck */ || pVehicle->GetModelIndex() == 416 /* ambulance */ ||
+            pVehicle->GetIsLawEnforcer() || pVehicle->m_nVehicleFlags.bIsCarParkVehicle ||
             CTimer::GetTimeInMilliseconds() < pVehicle->DontUseSmallerRemovalRange ||
             pVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange)
         {
@@ -2106,6 +2110,8 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
         }
 
         {
+            // the curve's end directions, each given a small wobble (-3..4 steps of 0.009 per axis) from the car's
+            // random seed and the link, so cars on one road don't all drive the same line
             CVector DirVec1, DirVec2;
             DirVec1.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) & 7) - 3) * 0.009f;
             DirVec1.y =
@@ -2286,6 +2292,9 @@ void CCarCtrl::SlowCarOnRailsDownForTrafficAndLights(CVehicle *pVehicle)
     }
 }
 
+// the player's horn makes peds this close (squared) think they might get run over (from the DWARF: carctrl.cpp:3287)
+static const float PED_HORN_DISTANCE_SQR = 49.0f;
+
 void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, float MinX, float MinY, float MaxX,
                                             float MaxY, float *pMaxSpeed, float OriginalMaxSpeed)
 {
@@ -2376,7 +2385,7 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                         if (FindPlayerVehicle(-1, false) == pVehicle)
                         {
                             if (pVehicle->m_cHorn &&
-                                (pPed->GetPosition() - pVehicle->GetPosition()).MagnitudeSqr() < 49.0f)
+                                (pPed->GetPosition() - pVehicle->GetPosition()).MagnitudeSqr() < PED_HORN_DISTANCE_SQR)
                             {
                                 CEventPotentialGetRunOver new_event(pVehicle);
                                 pPed->GetPedIntelligence()->AddEvent(new_event, false);
@@ -3627,20 +3636,21 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
         LanesToChooseFrom = ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesFro;
     }
 
-    // the directions we can go in depend on the lane we're in
+    // the directions we can go in depend on the lane we're in: the innermost lane (0) may turn left, the outermost
+    // one right, and straight on is allowed on roads of up to two lanes, from a middle lane or when neither turn is
     AllowedDirs = 0;
     if (pVehicle->AutoPilot.NewLane == 0)
-        AllowedDirs |= 4;
+        AllowedDirs |= PATHDIR_LEFT;
     if (pVehicle->AutoPilot.NewLane == LanesToChooseFrom - 1)
-        AllowedDirs |= 2;
+        AllowedDirs |= PATHDIR_RIGHT;
     if (LanesToChooseFrom < 3 || AllowedDirs == 0)
-        AllowedDirs |= 1;
+        AllowedDirs |= PATHDIR_STRAIGHT;
 
     pVehicle->AutoPilot.VeryOldNode = pVehicle->AutoPilot.OldNode;
     pVehicle->AutoPilot.OldNode = pVehicle->AutoPilot.NewNode;
 
     if (ThisVehicleShouldTryNotToTurn(pVehicle))
-        AllowedDirs = 1;
+        AllowedDirs = PATHDIR_STRAIGHT;
 
     InitSequence(Neighbours);
 
@@ -3961,7 +3971,7 @@ void CCarCtrl::PickNextNodeForPlayer(CVehicle *pVehicle)
 
     Neighbours = ThePaths.FindNodePointer(CurrNode)->NumberAdjNodes;
 
-    AllowedDirs = 1;
+    AllowedDirs = PATHDIR_STRAIGHT;
 
     // are we coming out of a one way street?
     bComingOutOfOneWayStreet = false;
@@ -4258,14 +4268,14 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
     *pSharpTurn = false;
 
     if (OldNode.IsEmpty() || CurrentNode.IsEmpty() || NewNode.IsEmpty())
-        return 0;
+        return PATHDIR_UNKNOWN;
 
     if (!ThePaths.IsRegionLoaded(OldNode))
-        return 0;
+        return PATHDIR_UNKNOWN;
     if (!ThePaths.IsRegionLoaded(CurrentNode))
-        return 0;
+        return PATHDIR_UNKNOWN;
     if (!ThePaths.IsRegionLoaded(NewNode))
-        return 0;
+        return PATHDIR_UNKNOWN;
 
     DeltaOldX = ThePaths.FindNodePointer(CurrentNode)->GetCoors().x - ThePaths.FindNodePointer(OldNode)->GetCoors().x;
     DeltaOldY = ThePaths.FindNodePointer(CurrentNode)->GetCoors().y - ThePaths.FindNodePointer(OldNode)->GetCoors().y;
@@ -4275,14 +4285,14 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
 
     Length = CMaths::Sqrt(DeltaOldX * DeltaOldX + DeltaOldY * DeltaOldY);
     if (Length == 0.0f)
-        return 0;
+        return PATHDIR_UNKNOWN;
 
     DeltaOldX /= Length;
     DeltaOldY /= Length;
 
     Length = CMaths::Sqrt(DeltaNewX * DeltaNewX + DeltaNewY * DeltaNewY);
     if (Length == 0.0f)
-        return 0;
+        return PATHDIR_UNKNOWN;
 
     DeltaNewX /= Length;
     DeltaNewY /= Length;
@@ -4291,15 +4301,15 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
     DotProduct = DeltaOldX * DeltaNewX + DeltaOldY * DeltaNewY;
 
     if (DotProduct > 0.4f)
-        return 1;
+        return PATHDIR_STRAIGHT;
 
     if (DotProduct < -0.3f)
         *pSharpTurn = true;
 
     if (CrossProduct > 0.0f)
-        return 4;
+        return PATHDIR_LEFT;
     else
-        return 2;
+        return PATHDIR_RIGHT;
 }
 
 // The lane-change test and the clamps are in a block of their own: the line table's columns put them one level
@@ -4307,6 +4317,10 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
 // uses LanesToChooseFrom (int-promoted at the join, which the code needs: a plain block gives a uxth there and shares
 // the slow lane's LanesToChooseFrom - 1 with the MIN) and is always true for a 3-bit field, so it folds away: the
 // binary can't tell `>= 0` from `> -1`, `< 8` or `<= 7` (all give both builds' code; #808).
+// The next node towards the coordinates (the chased car's): the next step of a path search to them, or else the
+// neighbour pointing most nearly at them. In the countryside (the default and desert weather regions) the search
+// only looks for target nodes within 50 m, and gives up (true) when there's no path or it's over three times the
+// straight-line distance. Also true when the new nodes turn out invalid.
 bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY, float CarZ, CVehicle *pCarWeChase)
 {
     Int16 NeighLoop;
@@ -4330,9 +4344,9 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     else
         NodeSearchDist = 50.0f;
 
-    ThePaths.DoPathSearch(0, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode, CVector(CarX, CarY, CarZ),
-                          NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f, false, EmptyNodeAddress,
-                          pVehicle->GetModelIndex() == 539, false);  // vortex
+    ThePaths.DoPathSearch(PFGRAPH_CARS, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode,
+                          CVector(CarX, CarY, CarZ), NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f,
+                          false, EmptyNodeAddress, pVehicle->GetModelIndex() == 539, false);  // vortex
 
     if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
     {
@@ -4515,7 +4529,7 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
 
     if (pVehicle->AutoPilot.NumPathNodes < 1)
     {
-        ThePaths.DoPathSearch(0, pVehicle->GetPosition(), CurrNode, pVehicle->AutoPilot.TargetCoors,
+        ThePaths.DoPathSearch(PFGRAPH_CARS, pVehicle->GetPosition(), CurrNode, pVehicle->AutoPilot.TargetCoors,
                               pVehicle->AutoPilot.aPathNodeList, &pVehicle->AutoPilot.NumPathNodes,
                               CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
                               pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress,
@@ -5263,6 +5277,7 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             {
                 pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
             }
+            // fall through: the plane manoeuvres only time out here; the mission still steers
         default:
             SteerAICarWithPhysics_OnlyMission(pVehicle, &SteerAngle, &GasPedal, &BrakePedal, &HandBrake);
             break;
@@ -5422,6 +5437,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
             if (FindPlayerVehicle(-1, false))
             {
                 CVector Delta = pVehicle->GetPosition() - FindPlayerCoors(-1);
+                // original bug: the second product uses Delta.x where Delta.y is meant
                 if (Delta.x * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().x +
                         Delta.x * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().y >
                     0.0f)
@@ -6394,7 +6410,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
         // make sure there are enough nodes on the route
         if (pVehicle->AutoPilot.NumPathNodes < 4)
         {
-            ThePaths.DoPathSearch(0, pVehicle->GetPosition(), pVehicle->AutoPilot.NewNode,
+            ThePaths.DoPathSearch(PFGRAPH_CARS, pVehicle->GetPosition(), pVehicle->AutoPilot.NewNode,
                                   pVehicle->AutoPilot.TargetCoors, pVehicle->AutoPilot.aPathNodeList,
                                   &pVehicle->AutoPilot.NumPathNodes, CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL,
                                   999999.9f, NULL, 999999.9f, pVehicle->AutoPilot.bDontGoAgainstTraffic,
@@ -7439,6 +7455,9 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(CVehicle *pCar, CVehicle *pTargetC
 // Parallel parking in two stages: MISSION_PARK_PARALLEL drives to a point a unit past NewNode (along the link) and,
 // within 4 units of it, becomes MISSION_PARK_PARALLEL_2, which drives to NewNode itself; within 2 units of that the
 // car stops for good with its engine and lights off, and everybody in it gets out.
+// Parallel parking in two stages: MISSION_PARK_PARALLEL drives to a point 1 unit past NewNode (along the link from
+// OldNode) until the car is within 4 units of it, then MISSION_PARK_PARALLEL_2 drives to NewNode itself; within 2
+// units of it the car stops for good, and everybody in it gets out.
 void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float *pGasPedal, float *pBrakePedal,
                                       bool *pHandBrake)
 {
@@ -7836,6 +7855,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 {
     UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pPlane->RandomSeed) % 1000;
     UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pPlane->RandomSeed) % 1000;
+    // once a second (each plane at its own moment, from its random seed): pick a heading that clears the terrain
     if (TimeThingNew < TimeThingOld)
     {
         float PlaneOrientation, DesiredOrientation, FlightHeightFound;
@@ -7875,6 +7895,8 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
             AngleDiff *= 1.5f;
         }
 
+        // headings 15 degrees apart on alternate sides of the desired one, first those towards the plane's current
+        // heading (within AngleDiff), then the others: the first with the terrain below 150 m wins
         for (Int32 Pass = 0; Pass < 2; Pass++)
         {
             for (Int32 C = 1; C < 20; C++)
@@ -8067,6 +8089,9 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
     }
 }
 
+// When the target plane is within 70 m and about level with us, and we're in front of it, now and then (4 values of
+// the random byte) start a manoeuvre that FlyAIPlaneInCertainDirection carries out: straight on, a sharp turn or a
+// climb (only when well in front).
 void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
 {
     if (pPlane->AutoPilot.TempAction == TEMPACT_NONE)
@@ -9043,8 +9068,9 @@ void CCarCtrl::JoinCarWithRoadSystem(CVehicle *pVehicle)
     // Find the closest node and the one connected to it that is closest. Join the car with the road system
     // in between those two.
 
-    ClosestNode = ThePaths.FindNodeClosestToCoorsFavourDirection(
-        pVehicle->GetPosition(), 0, pVehicle->GetMatrix().GetForward().x, pVehicle->GetMatrix().GetForward().y);
+    ClosestNode = ThePaths.FindNodeClosestToCoorsFavourDirection(pVehicle->GetPosition(), PFGRAPH_CARS,
+                                                                 pVehicle->GetMatrix().GetForward().x,
+                                                                 pVehicle->GetMatrix().GetForward().y);
 
     if (ClosestNode.IsEmpty() || !ThePaths.IsRegionLoaded(ClosestNode))
     {
@@ -9062,9 +9088,14 @@ void CCarCtrl::JoinCarWithRoadSystem(CVehicle *pVehicle)
 
         if (ThePaths.IsRegionLoaded(CandidateNode))
         {
-            Distance = (ThePaths.FindNodePointer(CandidateNode)->GetCoors() -
-                        ThePaths.FindNodePointer(ClosestNode)->GetCoors())
-                           .Magnitude2D();
+            Distance = CMaths::Sqrt((ThePaths.FindNodePointer(CandidateNode)->GetCoors().x -
+                                     ThePaths.FindNodePointer(ClosestNode)->GetCoors().x) *
+                                        (ThePaths.FindNodePointer(CandidateNode)->GetCoors().x -
+                                         ThePaths.FindNodePointer(ClosestNode)->GetCoors().x) +
+                                    (ThePaths.FindNodePointer(CandidateNode)->GetCoors().y -
+                                     ThePaths.FindNodePointer(ClosestNode)->GetCoors().y) *
+                                        (ThePaths.FindNodePointer(CandidateNode)->GetCoors().y -
+                                         ThePaths.FindNodePointer(ClosestNode)->GetCoors().y));
 
             if (Distance < ClosestDistance)
             {
@@ -9114,10 +9145,10 @@ UInt8 CCarCtrl::JoinCarWithRoadSystemGotoCoors(CVehicle *pVehicle, const CVector
 {
     pVehicle->AutoPilot.TargetCoors = TargetCoors;
 
-    ThePaths.DoPathSearch(0, pVehicle->GetPosition(), EmptyNodeAddress, TargetCoors, pVehicle->AutoPilot.aPathNodeList,
-                          &pVehicle->AutoPilot.NumPathNodes, CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f,
-                          NULL, 999999.9f, pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress,
-                          pVehicle->GetModelIndex() == 539, bBoat);
+    ThePaths.DoPathSearch(
+        PFGRAPH_CARS, pVehicle->GetPosition(), EmptyNodeAddress, TargetCoors, pVehicle->AutoPilot.aPathNodeList,
+        &pVehicle->AutoPilot.NumPathNodes, CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
+        pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress, pVehicle->GetModelIndex() == 539, bBoat);
 
     ThePaths.RemoveBadStartNode(pVehicle->GetPosition(), pVehicle->AutoPilot.aPathNodeList,
                                 &pVehicle->AutoPilot.NumPathNodes);
@@ -9617,8 +9648,8 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
                 Int16 Temp;
                 float Dist;
 
-                ThePaths.DoPathSearch(0, pVeh->GetPosition(), BestNewNode, TargetCoors, NULL, &Temp, 0, &Dist,
-                                      999999.9f, NULL, 999999.9f, pVeh->AutoPilot.bDontGoAgainstTraffic,
+                ThePaths.DoPathSearch(PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors, NULL, &Temp, 0,
+                                      &Dist, 999999.9f, NULL, 999999.9f, pVeh->AutoPilot.bDontGoAgainstTraffic,
                                       pVeh->AutoPilot.OldNode, pVeh->GetModelIndex() == 539, false);
 
                 if (Dist < 90000.0f && Temp >= 2)
@@ -9627,7 +9658,7 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
                     pVeh->AutoPilot.NewNode = BestNewNode;
                     FindLinksToGoWithTheseNodes(pVeh);
 
-                    ThePaths.DoPathSearch(0, pVeh->GetPosition(), BestNewNode, TargetCoors,
+                    ThePaths.DoPathSearch(PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors,
                                           pVeh->AutoPilot.aPathNodeList, &pVeh->AutoPilot.NumPathNodes,
                                           CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
                                           pVeh->AutoPilot.bDontGoAgainstTraffic, pVeh->AutoPilot.OldNode,
@@ -9792,7 +9823,7 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
     if (CarModel < 0 || !CStreaming::HasModelLoaded(CarModel))
         return false;
 
-    pNewCopCar = GetNewVehicleDependingOnCarModel(CarModel, 1);
+    pNewCopCar = GetNewVehicleDependingOnCarModel(CarModel, RANDOM_VEHICLE);
 
     if (!pNewCopCar)
         return false;
@@ -9912,7 +9943,7 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 
     for (veh = 0; veh < numVehiclesInConvoy; veh++)
     {
-        pNewConvoyMember = GetNewVehicleDependingOnCarModel(pLeader->GetModelIndex(), 1);
+        pNewConvoyMember = GetNewVehicleDependingOnCarModel(pLeader->GetModelIndex(), RANDOM_VEHICLE);
 
         if (pNewConvoyMember)
         {

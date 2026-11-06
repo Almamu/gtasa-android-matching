@@ -263,7 +263,9 @@ void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry, void *object, const 
             }
         }
 
-        if (flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2))
+        // RenderWare's spelling, rx and rp names mixed: this unit's DWARF lists RpGeometryFlag only after this test (which
+        // half was rp's is unconfirmed)
+        if (flags & (rxGEOMETRY_TEXTURED | rpGEOMETRYTEXTURED2))
         {
             RwTexture *matTexture;
 

@@ -449,7 +449,8 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
             DrawControllerBound(69, true);
 
             if (!MenuIsAbleToQuit)
-                DisplayWarningScreenForUnboundControls = !RedefiningControls ? 1 : 2;
+                DisplayWarningScreenForUnboundControls =
+                    !RedefiningControls ? REDEFINE_ERROR_UNBOUND_FOOT : REDEFINE_ERROR_UNBOUND_VEHICLE;
         }
     }
 }
@@ -469,59 +470,59 @@ void CMenuManager::DrawControllerSetupScreen()
 {
     GxtChar *ControllerList[44];
 
-    ControllerList[0] = TheText.Get("FEC_FIR");
-    ControllerList[1] = TheText.Get("FEC_FIA");
-    ControllerList[2] = TheText.Get("FEC_NWE");
-    ControllerList[3] = TheText.Get("FEC_PWE");
+    ControllerList[CONT_FIRE] = TheText.Get("FEC_FIR");
+    ControllerList[CONT_FIRE_ALT] = TheText.Get("FEC_FIA");
+    ControllerList[CONT_NEXT_WEP] = TheText.Get("FEC_NWE");
+    ControllerList[CONT_PREV_WEP] = TheText.Get("FEC_PWE");
 
     if (RedefiningControls == REDEFINE_FOOT)
     {
-        ControllerList[4] = TheText.Get("FEC_FOR");
-        ControllerList[5] = TheText.Get("FEC_BAC");
-        ControllerList[10] = TheText.Get("FEC_COY");
+        ControllerList[CONT_FORWARD] = TheText.Get("FEC_FOR");
+        ControllerList[CONT_BACKWARD] = TheText.Get("FEC_BAC");
+        ControllerList[CONT_CONVERSATION_YES] = TheText.Get("FEC_COY");
     }
     else
     {
-        ControllerList[4] = TheText.Get("FEC_ACC");
-        ControllerList[5] = TheText.Get("FEC_BRA");
-        ControllerList[10] = TheText.Get("FEC_TSK");
+        ControllerList[CONT_FORWARD] = TheText.Get("FEC_ACC");
+        ControllerList[CONT_BACKWARD] = TheText.Get("FEC_BRA");
+        ControllerList[CONT_CONVERSATION_YES] = TheText.Get("FEC_TSK");
     }
 
-    ControllerList[6] = TheText.Get("FEC_LEF");
-    ControllerList[7] = TheText.Get("FEC_RIG");
-    ControllerList[8] = TheText.Get("FEC_PLU");
-    ControllerList[9] = TheText.Get("FEC_PLD");
-    ControllerList[11] = TheText.Get("FEC_CON");
-    ControllerList[12] = TheText.Get("FEC_GPF");
-    ControllerList[13] = TheText.Get("FEC_GPB");
-    ControllerList[14] = TheText.Get("FEC_ZIN");
-    ControllerList[15] = TheText.Get("FEC_ZOT");
-    ControllerList[16] = TheText.Get("FEC_EEX");
-    ControllerList[17] = TheText.Get("FEC_RSC");
-    ControllerList[18] = TheText.Get("FEC_RSP");
-    ControllerList[19] = TheText.Get("FEC_RTS");
-    ControllerList[20] = TheText.Get("FEC_HRN");
-    ControllerList[21] = TheText.Get("FEC_SUB");
-    ControllerList[22] = TheText.Get("FEC_CMR");
-    ControllerList[23] = TheText.Get("FEC_JMP");
-    ControllerList[24] = TheText.Get("FEC_SPN");
-    ControllerList[25] = TheText.Get("FEC_HND");
-    ControllerList[26] = TheText.Get("FEC_TAR");
-    ControllerList[27] = TheText.Get("FEC_CRO");
-    ControllerList[28] = TheText.Get("FEC_ANS");
-    ControllerList[29] = TheText.Get("FEC_PDW");
-    ControllerList[30] = TheText.Get("FEC_TFL");
-    ControllerList[31] = TheText.Get("FEC_TFR");
-    ControllerList[32] = TheText.Get("FEC_TFU");
-    ControllerList[33] = TheText.Get("FEC_TFD");
-    ControllerList[34] = TheText.Get("FEC_LBA");
-    ControllerList[35] = TheText.Get("FEC_VML");
-    ControllerList[36] = TheText.Get("FEC_LOL");
-    ControllerList[37] = TheText.Get("FEC_LOR");
-    ControllerList[39] = TheText.Get("FEC_LUD");
-    ControllerList[38] = TheText.Get("FEC_LDU");
-    ControllerList[42] = TheText.Get("FEC_CEN");
-    ControllerList[43] = NULL;
+    ControllerList[CONT_LEFT] = TheText.Get("FEC_LEF");
+    ControllerList[CONT_RIGHT] = TheText.Get("FEC_RIG");
+    ControllerList[CONT_UP] = TheText.Get("FEC_PLU");
+    ControllerList[CONT_DOWN] = TheText.Get("FEC_PLD");
+    ControllerList[CONT_CONVERSATION_NO] = TheText.Get("FEC_CON");
+    ControllerList[CONT_GROUP_CONTROL_FWD] = TheText.Get("FEC_GPF");
+    ControllerList[CONT_GROUP_CONTROL_BWD] = TheText.Get("FEC_GPB");
+    ControllerList[CONT_ZOOM_IN] = TheText.Get("FEC_ZIN");
+    ControllerList[CONT_ZOOM_OUT] = TheText.Get("FEC_ZOT");
+    ControllerList[CONT_VEHICLE_ENTER_EXIT] = TheText.Get("FEC_EEX");
+    ControllerList[CONT_CHANGE_RADIO_STATION_UP] = TheText.Get("FEC_RSC");
+    ControllerList[CONT_CHANGE_RADIO_STATION_DN] = TheText.Get("FEC_RSP");
+    ControllerList[CONT_RADIO_TRACK_SKIP] = TheText.Get("FEC_RTS");
+    ControllerList[CONT_HORN] = TheText.Get("FEC_HRN");
+    ControllerList[CONT_SUBMISSIONS] = TheText.Get("FEC_SUB");
+    ControllerList[CONT_CAMERA] = TheText.Get("FEC_CMR");
+    ControllerList[CONT_JUMPING] = TheText.Get("FEC_JMP");
+    ControllerList[CONT_SPRINT] = TheText.Get("FEC_SPN");
+    ControllerList[CONT_HANDBRAKE] = TheText.Get("FEC_HND");
+    ControllerList[CONT_TARGET] = TheText.Get("FEC_TAR");
+    ControllerList[CONT_DUCK] = TheText.Get("FEC_CRO");
+    ControllerList[CONT_ANSWER_PHONE] = TheText.Get("FEC_ANS");
+    ControllerList[CONT_WALK] = TheText.Get("FEC_PDW");
+    ControllerList[CONT_TURRETLEFT] = TheText.Get("FEC_TFL");
+    ControllerList[CONT_TURRETRIGHT] = TheText.Get("FEC_TFR");
+    ControllerList[CONT_TURRETUP] = TheText.Get("FEC_TFU");
+    ControllerList[CONT_TURRETDOWN] = TheText.Get("FEC_TFD");
+    ControllerList[CONT_LOOKBEHIND] = TheText.Get("FEC_LBA");
+    ControllerList[CONT_MOUSELOOK] = TheText.Get("FEC_VML");
+    ControllerList[CONT_LOOKLEFT] = TheText.Get("FEC_LOL");
+    ControllerList[CONT_LOOKRIGHT] = TheText.Get("FEC_LOR");
+    ControllerList[CONT_1RST_PERSON_LOOK_DN] = TheText.Get("FEC_LUD");
+    ControllerList[CONT_1RST_PERSON_LOOK_UP] = TheText.Get("FEC_LDU");
+    ControllerList[CONT_CAM_CENTRE] = TheText.Get("FEC_CEN");
+    ControllerList[NUM_OF_CLASSIC_ACTIONS] = NULL;
 
     CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetScale(StretchY(1.7f));
@@ -1862,7 +1863,8 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     case MENUOPT_TOUCH_LAYOUT:
     case MENUOPT_CAM_HEIGHT:
     {
-        MobileSetting curSetting = (MobileSetting)(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction - 71);
+        MobileSetting curSetting =
+            (MobileSetting)(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction - MENUOPT_VISUALS);
         MobileSettings::Toggle(curSetting);
         SaveSettings();
         break;

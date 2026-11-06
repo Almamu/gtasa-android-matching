@@ -12,6 +12,17 @@
 #define SEQ_KEYFRAMES_IN_BLOCK 8
 #define SEQ_HAS_BONETAG 0x10
 
+// the same bits as the DWARF names them: an anonymous enum (AnimBlendSequence.h:13). The SEQ_* macros above came
+// first; the units that use them haven't all been moved to these names yet
+enum
+{
+    ABS_FLAG_HASROTATION = 1,
+    ABS_FLAG_HASTRANSLATION,
+    ABS_FLAG_ISCOMPRESSED = 4,
+    ABS_FLAG_DOESNT_OWN_KEYMEM = 8,
+    ABS_FLAG_USE_BONE_TAG = 16,
+};
+
 class CAnimBlendSequence
 {
     friend class CAnimBlendHierarchy;

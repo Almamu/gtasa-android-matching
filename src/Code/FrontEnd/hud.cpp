@@ -47,7 +47,7 @@
 #include <string.h>
 
 Int16 CHud::m_ItemToFlash;
-CSprite2d CHud::Sprites[6];
+CSprite2d CHud::Sprites[HUD_END];
 GxtChar *CHud::m_pZoneName;
 GxtChar *CHud::m_pLastZoneName;
 GxtChar *CHud::m_ZoneToPrint;
@@ -101,7 +101,7 @@ void emu_GammaSet(unsigned char enabled);
 
 void CHud::Shutdown()
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < HUD_END; i++)
         Sprites[i].Delete();
 
     int32 slot = CTxdStore::FindTxdSlot("hud");
@@ -205,7 +205,7 @@ float CHud::GetYPosBasedOnHealth(uint8 player, float initial_pos, int8 adjuster)
 
 void CHud::SetZoneName(GxtChar *pZoneName, bool8 forced)
 {
-    if (forced || (!CGame::currArea && !m_ZoneState))
+    if (forced || (CGame::currArea == AREA_MAIN_MAP && m_ZoneState == ZONE_OFF))
         m_pZoneName = pZoneName;
 }
 
@@ -358,7 +358,8 @@ void CHud::DrawCrossHairs()
             ((WeaponType >= WEAPONTYPE_FLAMETHROWER && WeaponType <= WEAPONTYPE_MINIGUN) ||
              (WeaponType >= WEAPONTYPE_PISTOL && WeaponType <= WEAPONTYPE_COUNTRYRIFLE)))
         {
-            bExtraCrossHairMode = CameraMode != CCam::MODE_AIMWEAPON || !TheCamera.m_uiTransitionState;
+            bExtraCrossHairMode =
+                CameraMode != CCam::MODE_AIMWEAPON || TheCamera.m_uiTransitionState == CCamera::TRANS_NONE;
         }
     }
 
@@ -388,17 +389,18 @@ void CHud::DrawCrossHairs()
             float ch_pos_x = f3rdPersonAimX + ch_size_x * 0.5f - ch_size_x;
             float ch_pos_y = f3rdPersonAimY + ch_size_y * 0.5f - ch_size_y;
 
-            Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
-                            CRGBA(255, 255, 255, 255));
-            Sprites[1].Draw(
+            Sprites[HUD_STANDARD_CROSSHAIR].Draw(
+                CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                CRGBA(255, 255, 255, 255));
+            Sprites[HUD_STANDARD_CROSSHAIR].Draw(
                 CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
                 CRGBA(255, 255, 255, 255));
-            Sprites[1].Draw(
+            Sprites[HUD_STANDARD_CROSSHAIR].Draw(
                 CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
                 CRGBA(255, 255, 255, 255));
-            Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f,
-                                  ch_pos_y + ch_size_y * 0.5f),
-                            CRGBA(255, 255, 255, 255));
+            Sprites[HUD_STANDARD_CROSSHAIR].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y,
+                                                       ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                                                 CRGBA(255, 255, 255, 255));
         }
         else
         {
@@ -412,17 +414,18 @@ void CHud::DrawCrossHairs()
                 float ch_pos_x = fCenterX - ch_size_x * 0.5f;
                 float ch_pos_y = fCenterY - ch_size_y * 0.5f;
 
-                Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
-                                CRGBA(255, 255, 255, 255));
-                Sprites[1].Draw(
+                Sprites[HUD_STANDARD_CROSSHAIR].Draw(
+                    CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                    CRGBA(255, 255, 255, 255));
+                Sprites[HUD_STANDARD_CROSSHAIR].Draw(
                     CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
                     CRGBA(255, 255, 255, 255));
-                Sprites[1].Draw(
+                Sprites[HUD_STANDARD_CROSSHAIR].Draw(
                     CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
                     CRGBA(255, 255, 255, 255));
-                Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f,
-                                      ch_pos_y + ch_size_y * 0.5f),
-                                CRGBA(255, 255, 255, 255));
+                Sprites[HUD_STANDARD_CROSSHAIR].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y,
+                                                           ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                                                     CRGBA(255, 255, 255, 255));
             }
             else
             {
@@ -468,7 +471,7 @@ void CHud::DrawCrossHairs()
                         fSizey = fSizex;
                         fOffsetx = RsGlobal.screenWidth / 640.0f * 20.0f;
                         fOffsety = RsGlobal.screenHeight / 448.0f * 20.0f;
-                        pTexture = Sprites[2].mpTexture;
+                        pTexture = Sprites[HUD_ROCKET_CROSSHAIR].mpTexture;
                     }
                 }
 
@@ -569,8 +572,8 @@ void CHud::DrawRadar()
                         verts[i].y = fY + fSizeY * 1.6f * CMaths::Cos(angle + i * HALFPI);
                     }
 
-                    Sprites[4].Draw(verts[1].x, verts[1].y, verts[0].x, verts[0].y, verts[2].x, verts[2].y, verts[3].x,
-                                    verts[3].y, CRGBA(255, 255, 255, nAlpha));
+                    Sprites[HUD_AVIATION_RADAR].Draw(verts[1].x, verts[1].y, verts[0].x, verts[0].y, verts[2].x,
+                                                     verts[2].y, verts[3].x, verts[3].y, CRGBA(255, 255, 255, nAlpha));
                 }
 
                 if ((pPlayerVehicle &&
@@ -606,10 +609,14 @@ void CHud::DrawRadar()
                                         CRGBA(255, 255, 255, nAlpha));
                 }
 
-                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
-                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
-                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
-                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[HUD_RADAR_DISC].Draw(CRect(fX - fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY),
+                                             CRGBA(0, 0, 0, nAlpha));
+                Sprites[HUD_RADAR_DISC].Draw(CRect(fX + fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY),
+                                             CRGBA(0, 0, 0, nAlpha));
+                Sprites[HUD_RADAR_DISC].Draw(CRect(fX - fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY),
+                                             CRGBA(0, 0, 0, nAlpha));
+                Sprites[HUD_RADAR_DISC].Draw(CRect(fX + fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY),
+                                             CRGBA(0, 0, 0, nAlpha));
 
                 if (pWidgetRadar->GetHoldEffect())
                     pWidgetRadar->GetHoldEffect()->ExplicitRender();
@@ -624,6 +631,8 @@ void CHud::DrawAreaName()
 {
     if (m_pZoneName)
     {
+        // A new name: fade it in, or first fade out the one on screen (ZONE_FADEOUT_NEW_WAITING, which then shows
+        // m_pLastZoneName, the new one). A zone name coming up fades the vehicle name out.
         if (m_pZoneName != m_pLastZoneName)
         {
             switch (m_ZoneState)
@@ -664,6 +673,9 @@ void CHud::DrawAreaName()
 
         float ZoneTextAlpha = 255.0f;
 
+        // One second to fade in, three seconds shown (m_ZoneNameTimer only runs while the name is drawn), one second to
+        // fade out. The fades wait while the camera fades, a black screen hides the name, and a message or a big
+        // title or wasted message on screen fades it out.
         if (m_ZoneState != ZONE_OFF)
         {
             switch (m_ZoneState)
@@ -772,6 +784,8 @@ void CHud::DrawVehicleName()
     }
     else
     {
+        // the zone name's states (DrawAreaName) without its camera-fade checks; a vehicle name coming up fades the zone
+        // name out
         if (m_pVehicleName != m_pLastVehicleName)
         {
             switch (m_VehicleState)
@@ -1495,6 +1509,10 @@ void CHud::DrawAfterFade()
     DrawOddJobMessage(false);
 }
 
+// The HUD items that fade (the wanted level, health lost, the money, the weapon), each with its own state and timers
+// (ZONE_* states): a change fades the item in over a second, it stays ten seconds, then fades out. The fade out
+// starts from 3000 while alpha is worked out of 1000, so the alpha returned stays above 255 for its first two
+// seconds. ZONE_FORCE_ON keeps the item on, untimed.
 float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change)
 {
     int32 state;

@@ -4,6 +4,14 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// The DWARF's anonymous enum (birds.h:82): what a bird is doing (CBird::Activity)
+enum
+{
+    CACT_NONE,
+    CACT_FLYAWAYATRANDOM,
+    CACT_FLYTOWARDSCAM,
+};
+
 class CBird
 {
 public:
@@ -15,7 +23,7 @@ public:
     UInt32 FlapTime;
     float Scale;
     float Range;
-    UInt8 Activity;
+    UInt8 Activity;  // CACT_*
     UInt8 R;
     UInt8 G;
     UInt8 B;

@@ -14,8 +14,8 @@ bool8 RpGeometryReplaceOldMaterialWithNewMaterial(RpGeometry *pGeometry, RpMater
                                                   RpMaterial *pNewMaterial);
 
 RwTexture *CCustomCarPlateMgr::pCharsetTex;
-RwTexture *CCustomCarPlateMgr::pPlatebackTexTab[NUM_CARPLATE_DESIGNS];
-uint16 *CCustomCarPlateMgr::pPalette1555Tab[NUM_CARPLATE_DESIGNS];
+RwTexture *CCustomCarPlateMgr::pPlatebackTexTab[CARPLATEMGR_PLATEDESIGN_NUM];
+uint16 *CCustomCarPlateMgr::pPalette1555Tab[CARPLATEMGR_PLATEDESIGN_NUM];
 
 static uint8 *pLockedCharsetRaster;
 static uint8 currentCarPlateDesign;
@@ -191,7 +191,7 @@ bool8 CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade(RpClump *pClump, RpMater
 
 RpMaterial *CCustomCarPlateMgr::SetupMaterialPlatebackTexture(RpMaterial *pMaterial, uint8 plateDesign)
 {
-    if (plateDesign == CARPLATE_DESIGN_MAPREGION)
+    if (plateDesign == CARPLATE_DESIGN_DEFAULT)
         plateDesign = GetMapRegionPlateDesign();
 
     RpMaterialSetTexture(pMaterial, pPlatebackTexTab[plateDesign]);

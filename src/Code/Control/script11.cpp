@@ -349,7 +349,8 @@ int32 CStreamedScripts::FindStreamedScriptQuiet(const char *pName)
 
 int32 CStreamedScripts::FindStreamedScript(const char *pName)
 {
-    return FindStreamedScriptQuiet(pName);
+    int32 i = FindStreamedScriptQuiet(pName);
+    return i;
 }
 
 void CStreamedScripts::ReadStreamedScriptData()

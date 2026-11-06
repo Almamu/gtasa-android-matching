@@ -8,6 +8,7 @@
 #include "../Maths/Maths.h"
 #include "../Pipes/CarFXRenderer.h"
 #include "../Renderer/CustomCarPlateMgr.h"
+#include "../Renderer/HierarchyIds.h"
 #include "../Renderer/weather.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/TxdStore.h"
@@ -596,7 +597,7 @@ RwObject *CVehicleModelInfo::CreateInstance()
         if (m_vehicleType < VEHICLE_TYPE_BOAT || m_vehicleType == VEHICLE_TYPE_BIKE ||
             m_vehicleType == VEHICLE_TYPE_BMX)
         {
-            pParentFrame = CClumpModelInfo::GetFrameFromId(pClump, 1);
+            pParentFrame = CClumpModelInfo::GetFrameFromId(pClump, CAR_CHASSIS);
 
             if (pParentFrame == NULL)
                 pParentFrame = RpClumpGetFrame(pClump);
@@ -669,10 +670,10 @@ void CVehicleModelInfo::DisableEnvMap()
 
 void CVehicleModelInfo::SetEnvMapCoeff(float coeff)
 {
-    uint32 coeff1000 = CMaths::Floor(coeff * 1000.0f);
+    UInt32 intCoeff = CMaths::Floor(coeff * 1000.0f);
 
     if (m_pRwObject)
-        RpClumpForAllAtomics((RpClump *)m_pRwObject, SetEnvMapCoeffAtomicCB, (void *)coeff1000);
+        RpClumpForAllAtomics((RpClump *)m_pRwObject, SetEnvMapCoeffAtomicCB, (void *)intCoeff);
 }
 
 void CVehicleModelInfo::DeleteRwObject()
@@ -747,11 +748,11 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB(RpAtomic *pAtomic, void *pData)
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleReallyLowDetailCB);
     else
     {
-        bool bAlpha = false;
+        bool hasAlpha = false;
 
-        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &bAlpha);
+        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &hasAlpha);
 
-        if (bAlpha)
+        if (hasAlpha)
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailAlphaCB);
         else if (!strncmp(pName, "windscreen", 10))
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailAlphaCB);
@@ -777,11 +778,11 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_RealHeli(RpAtomic *pAtomic, voi
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleReallyLowDetailCB);
     else
     {
-        bool bAlpha = false;
+        bool hasAlpha = false;
 
-        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &bAlpha);
+        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &hasAlpha);
 
-        if (bAlpha)
+        if (hasAlpha)
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailAlphaCB);
         else if (!strncmp(pName, "windscreen", 10))
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailAlphaCB);
@@ -803,11 +804,11 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_BigVehicle(RpAtomic *pAtomic, v
                                                     CVisibilityPlugins::RenderVehicleReallyLowDetailCB_BigVehicle);
     else
     {
-        bool bAlpha = false;
+        bool hasAlpha = false;
 
-        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &bAlpha);
+        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &hasAlpha);
 
-        if (bAlpha)
+        if (hasAlpha)
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic,
                                                         CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_BigVehicle);
         else
@@ -824,15 +825,15 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_Boat(RpAtomic *pAtomic, void *p
 {
     RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
     const char *pName = GetFrameNodeName(pFrame);
-    bool bAlpha = false;
+    bool hasAlpha = false;
 
-    RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &bAlpha);
+    RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &hasAlpha);
 
     if (!strcmp(pName, "boat_hi"))
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailCB_Boat);
     else if (strstr(pName, "_vlo"))
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleLoDetailCB_Boat);
-    else if (bAlpha)
+    else if (hasAlpha)
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_Boat);
     else
         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderVehicleHiDetailCB_Boat);
@@ -866,11 +867,11 @@ RpAtomic *CVehicleModelInfo::SetAtomicRendererCB_Train(RpAtomic *pAtomic, void *
                                                     CVisibilityPlugins::RenderVehicleReallyLowDetailCB_BigVehicle);
     else
     {
-        bool bAlpha = false;
+        bool hasAlpha = false;
 
-        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &bAlpha);
+        RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), HasAlphaMaterialCB, &hasAlpha);
 
-        if (bAlpha)
+        if (hasAlpha)
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderTrainHiDetailAlphaCB);
         else
             CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderTrainHiDetailCB);
@@ -1129,8 +1130,8 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
                     CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderWheelAtomicCB);
 
-                    if (pVehicle->pAssocArray[i].hierId != 2 && pVehicle->pAssocArray[i].hierId != 5 &&
-                        (pHandling->mFlags & MF_DOUBLE_REAR_WHEELS))
+                    if (pVehicle->pAssocArray[i].hierId != CAR_WHEEL_RF &&
+                        pVehicle->pAssocArray[i].hierId != CAR_WHEEL_LF && (pHandling->mFlags & MF_DOUBLE_REAR_WHEELS))
                     {
                         pAtomic = RpAtomicClone(pParentWheelAtomic);
                         RwFrame *pExtraFrame = RwFrameCreate();
@@ -1159,7 +1160,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
 }
 
 // the frame ids (carIds) of wheel_lf, wheel_lb, wheel_rf and wheel_rb
-static int32 wheelIds[4] = {5, 7, 2, 4};
+static int32 wheelIds[4] = {CAR_WHEEL_LF, CAR_WHEEL_LR, CAR_WHEEL_RF, CAR_WHEEL_RR};
 
 void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransforms)
 {
@@ -1375,16 +1376,16 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
         switch (matCol)
         {
         case 0x00afff:
-            index = 0;
+            index = FRONT_LEFT_LIGHT;
             break;
         case 0xc8ff00:
-            index = 1;
+            index = FRONT_RIGHT_LIGHT;
             break;
         case 0x00ffb9:
-            index = 2;
+            index = REAR_LEFT_LIGHT;
             break;
         case 0x003cff:
-            index = 3;
+            index = REAR_RIGHT_LIGHT;
             break;
         default:
             index = -1;
@@ -1494,11 +1495,11 @@ void CVehicleModelInfo::ResetEditableMaterials(RpClump *pClump)
 
 RpMaterial *CVehicleModelInfo::GetEditableMaterialListCB(RpMaterial *pMaterial, void *pData)
 {
-    VehicleColourCBData *pCBData = (VehicleColourCBData *)pData;
-    RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+    VehicleColourCBData *pColourData = (VehicleColourCBData *)pData;
+    RwTexture *pTex = RpMaterialGetTexture(pMaterial);
 
-    if (pTexture && !rwstrcmp(RwTextureGetName(pTexture), "vehiclegrunge256"))
-        pCBData->pModelInfo->m_aDirtMaterials[pCBData->numDirt++] = pMaterial;
+    if (pTex && !rwstrcmp(RwTextureGetName(pTex), "vehiclegrunge256"))
+        pColourData->pModelInfo->m_aDirtMaterials[pColourData->numDirt++] = pMaterial;
 
     return pMaterial;
 }
@@ -1518,35 +1519,35 @@ static int32 maxNumDirt;
 
 void CVehicleModelInfo::FindEditableMaterialList()
 {
-    VehicleColourCBData data;
+    VehicleColourCBData cbData;
 
-    data.pModelInfo = this;
-    data.numMat1 = data.numMat2 = data.numMat3 = data.numMat4 = 0;
-    data.numDirt = 0;
+    cbData.pModelInfo = this;
+    cbData.numMat1 = cbData.numMat2 = cbData.numMat3 = cbData.numMat4 = 0;
+    cbData.numDirt = 0;
 
-    RpClumpForAllAtomics((RpClump *)m_pRwObject, GetEditableMaterialListCB, &data);
+    RpClumpForAllAtomics(GetClump(), GetEditableMaterialListCB, &cbData);
 
     for (int32 i = 0; i < m_pStructure->m_numXtraAtomics; i++)
     {
-        GetEditableMaterialListCB(m_pStructure->m_pXtraAtomic[i], &data);
+        GetEditableMaterialListCB(m_pStructure->m_pXtraAtomic[i], &cbData);
         if (m_pStructure->m_pXtraAtomicLOD[i])
-            GetEditableMaterialListCB(m_pStructure->m_pXtraAtomicLOD[i], &data);
+            GetEditableMaterialListCB(m_pStructure->m_pXtraAtomicLOD[i], &cbData);
     }
 
-    m_firstColour[data.numMat1] = NULL;
-    m_secondColour[data.numMat2] = NULL;
-    m_thirdColour[data.numMat3] = NULL;
-    m_fourthColour[data.numMat4] = NULL;
-    if (data.numMat1 > maxNumMat1)
-        maxNumMat1 = data.numMat1;
-    if (data.numMat2 > maxNumMat2)
-        maxNumMat2 = data.numMat2;
-    if (data.numMat3 > maxNumMat3)
-        maxNumMat3 = data.numMat3;
-    if (data.numMat4 > maxNumMat4)
-        maxNumMat4 = data.numMat4;
-    if (data.numDirt > maxNumDirt)
-        maxNumDirt = data.numDirt;
+    m_firstColour[cbData.numMat1] = NULL;
+    m_secondColour[cbData.numMat2] = NULL;
+    m_thirdColour[cbData.numMat3] = NULL;
+    m_fourthColour[cbData.numMat4] = NULL;
+    if (cbData.numMat1 > maxNumMat1)
+        maxNumMat1 = cbData.numMat1;
+    if (cbData.numMat2 > maxNumMat2)
+        maxNumMat2 = cbData.numMat2;
+    if (cbData.numMat3 > maxNumMat3)
+        maxNumMat3 = cbData.numMat3;
+    if (cbData.numMat4 > maxNumMat4)
+        maxNumMat4 = cbData.numMat4;
+    if (cbData.numDirt > maxNumDirt)
+        maxNumDirt = cbData.numDirt;
 
     m_lastCol[0] = 255;
     m_lastCol[1] = 255;
@@ -1750,7 +1751,7 @@ void CVehicleModelInfo::SetCarCustomPlate()
 {
     pCustomPlateMaterial = NULL;
     SetCustomCarPlateText(NULL);
-    SetCustomCarPlateDesign(0xff);
+    SetCustomCarPlateDesign(CARPLATE_DESIGN_DEFAULT);
 
     char plateText[9] = "DEFAULT";
     CCustomCarPlateMgr::GeneratePlateText(plateText, 8);
@@ -1858,7 +1859,7 @@ static RpAtomic *UseReducedMaterialListCB(RpAtomic *pAtomic, void *pData)
 
 void CVehicleModelInfo::ReduceMaterialsInVehicle()
 {
-    RpClump *pClump = (RpClump *)m_pRwObject;
+    RpClump *pClump = GetClump();
     RpMaterialList matList;
 
     CMemoryMgr::LockScratchPad();
@@ -1890,8 +1891,8 @@ void CVehicleModelInfo::ReduceMaterialsInVehicle()
 
 void CVehicleModelInfo::SetupLightFlags(CVehicle *pVehicle)
 {
-    ms_lightsOn[1] = pVehicle->m_bLightOnFR;
-    ms_lightsOn[0] = pVehicle->m_bLightOnFL;
-    ms_lightsOn[3] = pVehicle->m_bLightOnRR;
-    ms_lightsOn[2] = pVehicle->m_bLightOnRL;
+    ms_lightsOn[FRONT_RIGHT_LIGHT] = pVehicle->m_bLightOnFR;
+    ms_lightsOn[FRONT_LEFT_LIGHT] = pVehicle->m_bLightOnFL;
+    ms_lightsOn[REAR_RIGHT_LIGHT] = pVehicle->m_bLightOnRR;
+    ms_lightsOn[REAR_LEFT_LIGHT] = pVehicle->m_bLightOnRL;
 }

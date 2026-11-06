@@ -48,7 +48,7 @@ void CBirds::Update()
     const CVector CamPosn = TheCamera.GetPosition();
     Int32 Type, Bird;
 
-    if (CGame::currArea == 0 && NumberOfBirds < 6 && CClock::ms_nGameClockHours >= 6 &&
+    if (CGame::currArea == AREA_MAIN_MAP && NumberOfBirds < 6 && CClock::ms_nGameClockHours >= 6 &&
         CClock::ms_nGameClockHours < 22 && (CTimer::m_FrameCounter & 511) == 6)
     {
         Int32 NumBirdsToBeCreated, Random, Random2;
@@ -153,7 +153,8 @@ void CBirds::Update()
     {
         pBird = &aBirds[Bird];
 
-        if (pBird->bActive && pBird->Activity == 1 && CTimer::GetTimeInMilliseconds() > pBird->StartMovementTime)
+        if (pBird->bActive && pBird->Activity == CACT_FLYAWAYATRANDOM &&
+            CTimer::GetTimeInMilliseconds() > pBird->StartMovementTime)
         {
             if (pBird->bCircle)
             {
@@ -212,7 +213,7 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
             {
                 Int32 RandomSpeed = CGeneral::GetRandomNumber() % 31;
                 pBird->bActive = true;
-                pBird->Activity = 1;
+                pBird->Activity = CACT_FLYAWAYATRANDOM;
                 pBird->Orientation = CMaths::ATan2(FlightDir.x, FlightDir.y);
                 pBird->FlapTime = 1000 - 12 * RandomSpeed;
                 pBird->StartMovementTime = 0;
@@ -285,7 +286,7 @@ void CBirds::Render()
             CMatrix BirdMat;
             BirdMat.SetTranslate(pBird->Coors);
 
-            if (pBird->Activity == 1 || pBird->Activity == 2)
+            if (pBird->Activity == CACT_FLYAWAYATRANDOM || pBird->Activity == CACT_FLYTOWARDSCAM)
                 BirdMat.tz += 0.1f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + Bird * 100) % (pBird->FlapTime)) *
                                                  (6.28f / (pBird->FlapTime)));
 
@@ -302,7 +303,7 @@ void CBirds::Render()
                 BirdMat.yy = pBird->Scale * CMaths::Cos(DisplayOrientation);
                 BirdMat.zy = 0.0f;
 
-                if (pBird->Activity == 1 || pBird->Activity == 2)
+                if (pBird->Activity == CACT_FLYAWAYATRANDOM || pBird->Activity == CACT_FLYTOWARDSCAM)
                 {
                     static UInt32 BirdIndices[30] = {0, 3, 1, 0, 2, 3, 2, 4, 5, 2, 5, 3, 0, 1, 3,
                                                      0, 3, 2, 2, 5, 4, 2, 3, 5, 0, 6, 7, 0, 7, 6};

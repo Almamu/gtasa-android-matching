@@ -4,6 +4,7 @@
 #include "../../../os/mbr/ostypes.h"
 #include "../../../src/pipe/p2/p2core.h"
 #include "../../../src/pipe/p2/p2define.h"
+#include "../../../src/pipe/p2/p2stdcls.h"
 #include "../../../include/mbr/rpskin.h"
 #include "../../hanim/rphanim.h"
 #include "../../../rq/es2/RQES2.h"
@@ -424,13 +425,15 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             instanceData->vertexStride = sizeof(RwV3d);
 
-            if (geomFlags & rpGEOMETRYNORMALS)
+            // the vertex format tests use the pipeline's rxGEOMETRY_* names: the original unit's DWARF lists RxGeometryFlag
+            // right after RpGeometryLockMode (which of the tests did is unconfirmed)
+            if (geomFlags & rxGEOMETRY_NORMALS)
             {
                 emu_ArraysVertexAttrib(2, 3, GL_FLOAT, GL_FALSE, instanceData->vertexStride);
                 instanceData->vertexStride += sizeof(RwV3d);
             }
 
-            if (geomFlags & rpGEOMETRYPRELIT)
+            if (geomFlags & rxGEOMETRY_PRELIT)
             {
                 emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, instanceData->vertexStride);
                 instanceData->vertexStride += sizeof(RwRGBA);
