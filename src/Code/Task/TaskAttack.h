@@ -303,7 +303,7 @@ public:
     bool GetIsFiring() const { return m_nLastCommand == 2 || m_nLastCommand == 3; }
     bool GetIsAiming() const;
     // the body is from its inlined copies (CPlayerPed::ProcessWeaponSwitch); command 4 has no name in the DWARF
-    bool GetIsReloading() const { return m_nLastCommand == 4 && m_pAnim; }
+    bool GetIsReloading() const { return m_nLastCommand == GCOMMAND_RELOAD && m_pAnim; }
     bool GetIsFinished() const { return m_bIsFinished; }
     bool GetSkipAim() const { return m_bSkipAim; }
     bool IsLineOfSightBlocked() { return m_bBlockedLOS; }
