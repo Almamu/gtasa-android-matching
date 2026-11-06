@@ -310,7 +310,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         {
             float fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
-            pVehicle->AutoPilot.SetMission(MISSION_PLANE_DOG_FIGHT_PLAYER);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER);
             ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         }
         return 0;
@@ -1664,19 +1664,19 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             {
                 ModelIndex = MI_PICKUP_CAMERA;
                 CStats::IncrementStat(TOTAL_SNAPSHOTS, 1.0f);
-                PickUpType = PICKUP_SNAPSHOT;
+                PickUpType = CPickup::PICKUP_SNAPSHOT;
             }
             else if (CurrCommand == COMMAND_CREATE_HORSESHOE_PICKUP)
             {
                 ModelIndex = MI_HORSESHOE;
                 CStats::IncrementStat(TOTAL_HORSESHOES, 1.0f);
-                PickUpType = PICKUP_ONCE;
+                PickUpType = CPickup::PICKUP_ONCE;
             }
             else
             {
                 ModelIndex = MI_OYSTER;
                 CStats::IncrementStat(TOTAL_OYSTERS, 1.0f);
-                PickUpType = PICKUP_ONCE;
+                PickUpType = CPickup::PICKUP_ONCE;
             }
 
             if (NewZ <= -100.0f)

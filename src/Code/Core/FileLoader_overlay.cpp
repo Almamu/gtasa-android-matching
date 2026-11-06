@@ -1700,7 +1700,7 @@ void CFileLoader::LoadPickup(const char *pLine)
         }
 
         if (iModeID != -1)
-            CPickups::GenerateNewOne(vecSetPos, iModeID, PICKUP_ON_STREET, 0, 0, false, NULL);
+            CPickups::GenerateNewOne(vecSetPos, iModeID, CPickup::PICKUP_ON_STREET, 0, 0, false, NULL);
     }
 }
 

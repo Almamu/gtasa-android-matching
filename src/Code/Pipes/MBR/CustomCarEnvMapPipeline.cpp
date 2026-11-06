@@ -280,9 +280,9 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
     // a damaged part (VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES) with the directional light off is drawn darkened, as burnt
     bRenderBlownUpAtomic = !(flagsLightDirect & rpLIGHTLIGHTATOMICS) && bNoExtraPassesDmg;
 
-    const bool allowReflections = (!bNoExtraPasses || bNoExtraPassesDmg) &&
-                                  MobileSettings::Get(MS_CarReflections) > 0 &&
-                                  !g_realTimeShadowMan.m_updatingShadows && CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP;
+    const bool allowReflections =
+        (!bNoExtraPasses || bNoExtraPassesDmg) && MobileSettings::Get(MS_CarReflections) > 0 &&
+        !g_realTimeShadowMan.m_updatingShadows && CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP;
 
     const bool renderingShadows = g_realTimeShadowMan.m_updatingShadows;
 

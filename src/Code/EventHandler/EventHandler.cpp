@@ -329,7 +329,8 @@ void CEventHandler::HandleEvents()
     CPedIntelligence *pPedIntelligence = m_pPed->GetPedIntelligence();
     CTask *pAbortedTaskEventResponse = m_history.GetAbortedTask();
     CTask *pTaskEventResponse = pPedIntelligence->GetTaskEventResponse();
-    CTask *pTempTaskEventResponse = pPedIntelligence->GetTaskManager()->GetTask(TASK_PRIORITY_EVENT_RESPONSE_TEMP);
+    CTask *pTempTaskEventResponse =
+        pPedIntelligence->GetTaskManager()->GetTask(CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_TEMP);
     CTask *pNonTempTaskEventResponse = pPedIntelligence->GetNonTempTaskEventResponse();
     CEvent *pHighestPriorityEvent = pPedIntelligence->GetHighestPriorityEvent();
     pPedIntelligence->TickEvents();
@@ -3384,7 +3385,7 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
                 CTaskComplexSequence *pSequence = new CTaskComplexSequence();
                 pSequence->AddTask(new CTaskComplexKillPedOnFoot(pAcquaintancePed, -1, 0, 0, 0, true));
                 pSequence->AddTask(
-                    new CTaskComplexCarDriveWander(m_pPed->m_pMyVehicle, DRIVINGMODE_STOPFORCARS, 10.0f));
+                    new CTaskComplexCarDriveWander(m_pPed->m_pMyVehicle, CAutoPilot::DRIVINGMODE_STOPFORCARS, 10.0f));
                 m_pTaskEventResponse = pSequence;
             }
             else
@@ -3919,7 +3920,7 @@ void CEventHandler::ComputeScriptCommandResponse(CEvent *pEvent, CTask *pTaskAct
     CEventScriptCommand *pEventScriptCommand = (CEventScriptCommand *)pEvent;
     const int iPriority = pEventScriptCommand->GetTaskPriority();
 
-    if (iPriority == TASK_PRIORITY_PRIMARY)
+    if (iPriority == CTaskManager::TASK_PRIORITY_PRIMARY)
     {
         CTask *pTaskPrimary = m_pPed->GetPedIntelligence()->GetTaskPrimary();
         if (pTaskPrimary && !pTaskPrimary->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pEvent))

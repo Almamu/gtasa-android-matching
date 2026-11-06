@@ -1586,7 +1586,7 @@ void CWorld::Process()
         }
     }
 
-    for (int32 i = 0; i < MAX_NUM_GROUPS; i++)
+    for (int32 i = 0; i < CPedGroups::MAX_NUM_GROUPS; i++)
     {
         if (CPedGroups::ms_activeGroups[i])
         {
@@ -3820,14 +3820,14 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(CPtrList &list, float MinX, f
                 {
                     if (pVehicle->GetIsLawEnforcer())
                     {
-                        if (pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_FARAWAY ||
-                            pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE ||
-                            pVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_FARAWAY ||
-                            pVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_CLOSE ||
-                            pVehicle->AutoPilot.Mission == MISSION_DO_DRIVEBY_CLOSE ||
-                            pVehicle->AutoPilot.Mission == MISSION_DO_DRIVEBY_FARAWAY)
+                        if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_FARAWAY ||
+                            pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_CLOSE ||
+                            pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY ||
+                            pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_CLOSE ||
+                            pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_DO_DRIVEBY_CLOSE ||
+                            pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY)
                         {
-                            pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
+                            pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
                             pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
 
                             pColModel = &pVehicle->GetColModel();
@@ -3909,7 +3909,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
                             {
                                 CTaskSimpleStandStill *pTaskStandStill =
                                     new CTaskSimpleStandStill(0, true, false, 8.0f);
-                                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskStandStill, false);
+                                CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskStandStill, false);
                                 pPed->GetPedIntelligence()->AddEvent(event, false);
                             }
                         }

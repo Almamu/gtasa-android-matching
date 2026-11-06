@@ -671,8 +671,8 @@ void CExplosion::Update()
                 CCreepingFire::TryToStartFireAtCoors(RandomOffset, 0, true, false, 10.0f);
             }
             if (CTimer::m_FrameCounter & 1)
-                CPointLights::AddLight(PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 15.0f, 1.0f, 0.7f, 0.5f,
-                                       FOGEFF_OFF, true, NULL);
+                CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 15.0f, 1.0f,
+                                       0.7f, 0.5f, CPointLights::FOGEFF_OFF, true, NULL);
             break;
         case EXP_TYPE_GRENADE:
         case EXP_TYPE_ROCKET:
@@ -681,8 +681,8 @@ void CExplosion::Update()
         case EXP_TYPE_MINE:
         case EXP_TYPE_OBJECT:
             if (CTimer::m_FrameCounter & 1)
-                CPointLights::AddLight(PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 20.0f, 1.0f, 1.0f, 0.5f,
-                                       FOGEFF_OFF, true, NULL);
+                CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 20.0f, 1.0f,
+                                       1.0f, 0.5f, CPointLights::FOGEFF_OFF, true, NULL);
             if (pExplosion->m_eExplosionType == EXP_TYPE_HELI && CGeneral::GetRandomNumberInRange(0, 100) < 5 &&
                 pExplosion->m_pExplodingEntity)
                 AddExplosion(pExplosion->m_pExplodingEntity, pExplosion->m_pEntExplosionOwner, EXP_TYPE_ROCKET,

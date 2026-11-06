@@ -120,7 +120,7 @@ void CPickups::Init()
     NumMessages = 0;
     for (Int32 C = 0; C < NUMPICKUPS; C++)
     {
-        aPickUps[C].Type = PICKUP_NONE;
+        aPickUps[C].Type = CPickup::PICKUP_NONE;
         aPickUps[C].ReferenceIndex = 1;
         aPickUps[C].pObject = NULL;
     }
@@ -141,7 +141,7 @@ void CPickups::ReInit()
     NumMessages = 0;
     for (C = 0; C < NUMPICKUPS; C++)
     {
-        if (aPickUps[C].Type != PICKUP_NONE)
+        if (aPickUps[C].Type != CPickup::PICKUP_NONE)
             aPickUps[C].Remove();
     }
 
@@ -155,7 +155,7 @@ void CPickups::Update()
     Batch = CTimer::m_FrameCounter % 32;
     for (Index = Batch * NUMPICKUPS / 32; Index < (Batch + 1) * NUMPICKUPS / 32; Index++)
     {
-        if (aPickUps[Index].Type != PICKUP_NONE)
+        if (aPickUps[Index].Type != CPickup::PICKUP_NONE)
         {
             if (aPickUps[Index].IsPickUpCloseEnoughForObjects())
             {
@@ -197,14 +197,14 @@ void CPickups::Update()
     Batch = CTimer::m_FrameCounter % 6;
     for (Index = Batch * NUMPICKUPS / 6; Index < (Batch + 1) * NUMPICKUPS / 6; Index++)
     {
-        if (aPickUps[Index].Type != PICKUP_NONE && aPickUps[Index].bIsPickupNearby)
+        if (aPickUps[Index].Type != CPickup::PICKUP_NONE && aPickUps[Index].bIsPickupNearby)
         {
             if (bPlayer0CanPickUp == true &&
                 aPickUps[Index].Update(FindPlayerPed(-1), FindPlayerVehicle(-1, false), CWorld::PlayerInFocus) == true)
             {
                 AddToCollectedPickupsArray(Index);
             }
-            else if (bPlayer1CanPickUp == true && aPickUps[Index].Type != PICKUP_NONE &&
+            else if (bPlayer1CanPickUp == true && aPickUps[Index].Type != CPickup::PICKUP_NONE &&
                      aPickUps[Index].bIsPickupNearby)
             {
                 if (aPickUps[Index].Update(FindPlayerPed(1), FindPlayerVehicle(1, false), 1) == true)
@@ -220,10 +220,11 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     Int32 FreeSlot;
     bool bFoundFreeSlot = false;
 
-    if (!(Type != PICKUP_NAUTICAL_MINE_INACTIVE && Type != PICKUP_FLOATINGPACKAGE && bPingOutOfPlayer == false))
+    if (!(Type != CPickup::PICKUP_NAUTICAL_MINE_INACTIVE && Type != CPickup::PICKUP_FLOATINGPACKAGE &&
+          bPingOutOfPlayer == false))
     {
         FreeSlot = NUMPICKUPS - 1;
-        while (FreeSlot >= 0 && aPickUps[FreeSlot].Type != PICKUP_NONE)
+        while (FreeSlot >= 0 && aPickUps[FreeSlot].Type != CPickup::PICKUP_NONE)
             FreeSlot--;
         if (FreeSlot >= 0)
             bFoundFreeSlot = true;
@@ -232,7 +233,7 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     if (!bFoundFreeSlot)
     {
         FreeSlot = 0;
-        while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != PICKUP_NONE)
+        while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != CPickup::PICKUP_NONE)
             FreeSlot++;
         if (FreeSlot < NUMPICKUPS)
             bFoundFreeSlot = true;
@@ -241,14 +242,14 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     if (!bFoundFreeSlot)
     {
         FreeSlot = 0;
-        while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != PICKUP_MONEY)
+        while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != CPickup::PICKUP_MONEY)
             FreeSlot++;
 
         if (FreeSlot >= NUMPICKUPS)
         {
             FreeSlot = 0;
-            while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != PICKUP_ONCE_TIMEOUT &&
-                   aPickUps[FreeSlot].Type != PICKUP_ONCE_TIMEOUT_SLOW)
+            while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != CPickup::PICKUP_ONCE_TIMEOUT &&
+                   aPickUps[FreeSlot].Type != CPickup::PICKUP_ONCE_TIMEOUT_SLOW)
                 FreeSlot++;
         }
 
@@ -260,7 +261,7 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
         return -1;
 
     aPickUps[FreeSlot].Type = Type;
-    aPickUps[FreeSlot].State = PUSTATE_ON;
+    aPickUps[FreeSlot].State = CPickup::PUSTATE_ON;
     aPickUps[FreeSlot].MonetaryValue = ArgMonetaryValue;
     aPickUps[FreeSlot].MoneyPerDay = ArgMoneyPerDay;
     aPickUps[FreeSlot].CurrentValue = 0.0f;
@@ -268,27 +269,27 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     aPickUps[FreeSlot].bHelpMessageDisplayed = false;
     aPickUps[FreeSlot].bNoAmmo = bPingOutOfPlayer;
 
-    if (Type == PICKUP_ONCE_TIMEOUT)
+    if (Type == CPickup::PICKUP_ONCE_TIMEOUT)
     {
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 20000;
     }
-    if (Type == PICKUP_ONCE_TIMEOUT_SLOW)
+    if (Type == CPickup::PICKUP_ONCE_TIMEOUT_SLOW)
     {
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 120000;
     }
-    if (Type == PICKUP_MONEY)
+    if (Type == CPickup::PICKUP_MONEY)
     {
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 30000;
     }
-    if (Type == PICKUP_MINE_INACTIVE || Type == PICKUP_MINE_ARMED)
+    if (Type == CPickup::PICKUP_MINE_INACTIVE || Type == CPickup::PICKUP_MINE_ARMED)
     {
-        aPickUps[FreeSlot].Type = PICKUP_MINE_INACTIVE;
+        aPickUps[FreeSlot].Type = CPickup::PICKUP_MINE_INACTIVE;
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 1500;
     }
 
-    if (Type == PICKUP_NAUTICAL_MINE_INACTIVE || Type == PICKUP_NAUTICAL_MINE_ARMED)
+    if (Type == CPickup::PICKUP_NAUTICAL_MINE_INACTIVE || Type == CPickup::PICKUP_NAUTICAL_MINE_ARMED)
     {
-        aPickUps[FreeSlot].Type = PICKUP_NAUTICAL_MINE_INACTIVE;
+        aPickUps[FreeSlot].Type = CPickup::PICKUP_NAUTICAL_MINE_INACTIVE;
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 1500;
     }
 
@@ -394,7 +395,7 @@ void CPickups::DetonateMinesHitByGunShot(CVector *pStart, CVector *pEnd)
 {
     for (Int32 Index = 0; Index < NUMPICKUPS; Index++)
     {
-        if (aPickUps[Index].Type == PICKUP_NAUTICAL_MINE_ARMED)
+        if (aPickUps[Index].Type == CPickup::PICKUP_NAUTICAL_MINE_ARMED)
             aPickUps[Index].ProcessGunShot(pStart, pEnd);
     }
 }
@@ -1347,7 +1348,7 @@ CPickup *CPickups::FindPickUpForThisObject(CObject *pObj)
 {
     for (Int32 C = 0; C < NUMPICKUPS; C++)
     {
-        if (aPickUps[C].Type != PICKUP_NONE && aPickUps[C].pObject == pObj)
+        if (aPickUps[C].Type != CPickup::PICKUP_NONE && aPickUps[C].pObject == pObj)
             return &aPickUps[C];
     }
     return aPickUps;
@@ -1357,7 +1358,7 @@ void CPickups::RemoveUnnecessaryPickups(const CVector &Centre, float Radius)
 {
     for (Int32 Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
-        if (aPickUps[Pickup].Type == PICKUP_MONEY || aPickUps[Pickup].Type == PICKUP_ONCE_TIMEOUT)
+        if (aPickUps[Pickup].Type == CPickup::PICKUP_MONEY || aPickUps[Pickup].Type == CPickup::PICKUP_ONCE_TIMEOUT)
         {
             if ((aPickUps[Pickup].GetCoors() - Centre).Magnitude() < Radius)
                 aPickUps[Pickup].Remove();
@@ -1404,8 +1405,8 @@ void CPickups::CreateSomeMoney(CVector PickUpCoors, Int32 Amount)
 
         if (bOnGround)
         {
-            GenerateNewOne(PickUpCoors, MI_MONEY, PICKUP_MONEY, AmountPerPickup + (CGeneral::GetRandomNumber() & 3), 0,
-                           false, NULL);
+            GenerateNewOne(PickUpCoors, MI_MONEY, CPickup::PICKUP_MONEY,
+                           AmountPerPickup + (CGeneral::GetRandomNumber() & 3), 0, false, NULL);
         }
     }
 }
@@ -1428,7 +1429,7 @@ void CPed::CreateDeadPedWeaponPickups()
             PickUpCoors.z += 0.3f;
 
             if (!CPickups::TryToMerge_WeaponType(
-                    PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, PICKUP_ONCE_TIMEOUT,
+                    PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, CPickup::PICKUP_ONCE_TIMEOUT,
                     MIN(m_WeaponSlots[WeaponIndex].m_nAmmoTotal,
                         AmmoForWeapon_OnStreet[m_WeaponSlots[WeaponIndex].m_eWeaponType] / 2),
                     false))
@@ -1436,7 +1437,7 @@ void CPed::CreateDeadPedWeaponPickups()
                 if (!m_nPedFlags.bDeathPickupsPersist)
                 {
                     CPickups::GenerateNewOne_WeaponType(
-                        PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, PICKUP_ONCE_TIMEOUT,
+                        PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, CPickup::PICKUP_ONCE_TIMEOUT,
                         MIN(m_WeaponSlots[WeaponIndex].m_nAmmoTotal,
                             AmmoForWeapon_OnStreet[m_WeaponSlots[WeaponIndex].m_eWeaponType] / 2),
                         false, NULL);
@@ -1444,7 +1445,7 @@ void CPed::CreateDeadPedWeaponPickups()
                 else
                 {
                     CPickups::GenerateNewOne_WeaponType(
-                        PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, PICKUP_ONCE_FOR_MISSION,
+                        PickUpCoors, m_WeaponSlots[WeaponIndex].m_eWeaponType, CPickup::PICKUP_ONCE_FOR_MISSION,
                         MIN(m_WeaponSlots[WeaponIndex].m_nAmmoTotal,
                             AmmoForWeapon_OnStreet[m_WeaponSlots[WeaponIndex].m_eWeaponType] / 2),
                         false, NULL);
@@ -1583,7 +1584,7 @@ bool CPickups::GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player)
     else if (MI == 370)
     {
         CTask *pTask = new CTaskSimpleJetPack(NULL, 10.0f, 0, NULL);
-        CEventScriptCommand Event(TASK_PRIORITY_PRIMARY, pTask, false);
+        CEventScriptCommand Event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
         pPlayerPed->GetPedIntelligence()->AddEvent(Event, false);
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_INFO, 0.0f, 1.0f);
         return true;
@@ -1606,7 +1607,7 @@ void CPickups::PassTime(UInt32 MilliSeconds)
 {
     for (Int32 PickUp = 0; PickUp < NUMPICKUPS; PickUp++)
     {
-        if (aPickUps[PickUp].Type != PICKUP_NONE && aPickUps[PickUp].Type != PICKUP_ASSET_REVENUE)
+        if (aPickUps[PickUp].Type != CPickup::PICKUP_NONE && aPickUps[PickUp].Type != CPickup::PICKUP_ASSET_REVENUE)
         {
             if (aPickUps[PickUp].RegenerationTime > MilliSeconds)
                 aPickUps[PickUp].RegenerationTime -= MilliSeconds;
@@ -1722,7 +1723,7 @@ void CPickups::PictureTaken()
 
     for (Int32 Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
-        if (aPickUps[Pickup].Type == PICKUP_SNAPSHOT)
+        if (aPickUps[Pickup].Type == CPickup::PICKUP_SNAPSHOT)
         {
             Dist = (aPickUps[Pickup].GetCoors() - TheCamera.GetPosition()).Magnitude();
             if (Dist < 90.0f / TheCamera.FindCamFOV() * 20.0f)
@@ -1804,7 +1805,7 @@ void CPickups::RemovePickupObjects()
 {
     for (Int32 C = 0; C < NUMPICKUPS; C++)
     {
-        if (aPickUps[C].Type != PICKUP_NONE)
+        if (aPickUps[C].Type != CPickup::PICKUP_NONE)
         {
             if (aPickUps[C].pObject)
             {
@@ -1867,7 +1868,7 @@ void CPickups::RemovePickUpsInArea(float MinX, float MaxX, float MinY, float Max
 {
     for (Int32 C = 0; C < NUMPICKUPS; C++)
     {
-        if (aPickUps[C].Type != PICKUP_NONE)
+        if (aPickUps[C].Type != CPickup::PICKUP_NONE)
         {
             if (aPickUps[C].GetCoorsX() >= MinX && aPickUps[C].GetCoorsX() <= MaxX && aPickUps[C].GetCoorsY() >= MinY &&
                 aPickUps[C].GetCoorsY() <= MaxY && aPickUps[C].GetCoorsZ() >= MinZ && aPickUps[C].GetCoorsZ() <= MaxZ)
@@ -1882,7 +1883,7 @@ void CPickups::RemoveMissionPickUps()
 {
     for (Int32 C = 0; C < NUMPICKUPS; C++)
     {
-        if (aPickUps[C].Type == PICKUP_ONCE_FOR_MISSION)
+        if (aPickUps[C].Type == CPickup::PICKUP_ONCE_FOR_MISSION)
             aPickUps[C].Remove();
     }
 }

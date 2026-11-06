@@ -144,7 +144,8 @@ void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)
     {
         if (CurrCommand == 1802)
         {
-            pTaskSecond = new CTaskSimpleAffectSecondaryBehaviour(true, TASK_SECONDARY_PARTIAL_ANIM, pTask);
+            pTaskSecond =
+                new CTaskSimpleAffectSecondaryBehaviour(true, CTaskManager::TASK_SECONDARY_PARTIAL_ANIM, pTask);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTaskSecond);
         }
     }
@@ -747,7 +748,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(3);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
-        pVehicle->AutoPilot.SetMission(MISSION_PLANE_ATTACK_PLAYER);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_ATTACK_PLAYER);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         return 0;
     case COMMAND_PLANE_FLY_IN_DIRECTION:
@@ -757,7 +758,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         fDirection = fDirection * PI / 180.0f;
         fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
         fLowestFlightHeight = *(float *)&ScriptParams[3];
-        pVehicle->AutoPilot.SetMission(MISSION_PLANE_FLYINDIRECTION);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_FLYINDIRECTION);
         ((CPlane *)pVehicle)->m_FlightDirection = fDirection;
         ((CPlane *)pVehicle)->m_FlightDirectionAvoidingTerrain = fDirection;
         ((CPlane *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
@@ -773,7 +774,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
-        pVehicle->AutoPilot.SetMission(MISSION_PLANE_FOLLOW_ENTITY);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY);
         if (pVehicle->AutoPilot.pTargetEntity)
             pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
@@ -930,7 +931,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(3);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_ATTACK_PLAYER);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_ATTACK_PLAYER);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
         return 0;
@@ -946,7 +947,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_FOLLOW_ENTITY);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_FOLLOW_ENTITY);
         if (pVehicle->AutoPilot.pTargetEntity)
             pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
@@ -964,7 +965,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_POLICE_BEHAVIOUR);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR);
         if (pVehicle->AutoPilot.pTargetEntity)
             pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
@@ -988,7 +989,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         {
             pPed = CPools::GetPedPool().GetAt(iPedID);
             CTask *pTaskPrimary = pPed->GetPedIntelligence()->GetTaskManager()->FindTaskByType(
-                TASK_PRIORITY_PRIMARY, CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
+                CTaskManager::TASK_PRIORITY_PRIMARY, CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
             if (pTaskPrimary && pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE)
             {
                 CTaskComplexUseMobilePhone *pTaskPhone = (CTaskComplexUseMobilePhone *)pTaskPrimary;
@@ -1271,7 +1272,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         ((CAutomobile *)pVehicle)
             ->TellHeliToGoToCoors(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
                                   *(float *)&ScriptParams[4], *(float *)&ScriptParams[5]);
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_LAND);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_LAND);
         return 0;
     case COMMAND_GET_STAT_CHANGE_AMOUNT:
         return 0;
@@ -1744,7 +1745,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         temp_float = *(float *)&ScriptParams[3];
         fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_KEEP_ENTITY_IN_VIEW);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_KEEP_ENTITY_IN_VIEW);
         if (pVehicle->AutoPilot.pTargetEntity)
             pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;

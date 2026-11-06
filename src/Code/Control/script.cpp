@@ -2356,7 +2356,7 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask, int32 CurrC
         }
         else
         {
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
             if (pEvent)
             {
@@ -3356,9 +3356,9 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
         if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, CVector(NewX, NewY, NewZ), false, false))
-            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES_STRAIGHTLINE);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE);
         else
-            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES);
         pVehicle->SetStatus(STATUS_PHYSICS);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);
@@ -3368,7 +3368,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         CCarCtrl::JoinCarWithRoadSystem(pVehicle);
-        pVehicle->AutoPilot.SetMission(MISSION_CRUISE);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_CRUISE);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);
         pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
@@ -3376,7 +3376,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
     case 169:  // COMMAND_CAR_SET_IDLE
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->AutoPilot.SetMission(MISSION_NONE);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_NONE);
         return 0;
     case 170:  // COMMAND_GET_CAR_COORDINATES
         CollectParameters(1);

@@ -257,7 +257,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         {
             CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false,
                                                false, 0, false);
-            CEventScriptCommand Event(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand Event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(Event, false);
         }
         else if (pPed->IsPlayer() == true)

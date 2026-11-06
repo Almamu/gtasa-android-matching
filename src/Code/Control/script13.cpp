@@ -271,7 +271,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
 
             while (!bPickupFound && PickupIndex < NUMPICKUPS)
             {
-                if (CPickups::aPickUps[PickupIndex].Type == PICKUP_MONEY)
+                if (CPickups::aPickUps[PickupIndex].Type == CPickup::PICKUP_MONEY)
                 {
                     vecDiff = CPickups::aPickUps[PickupIndex].GetCoors() - vec;
 
@@ -413,8 +413,8 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
 
             float fRange = *(float *)&ScriptParams[6];
 
-            CPointLights::AddLight(PLTYPE_POINTLIGHT, vec, CVector(0.0f, 0.0f, 0.0f), fRange, RedFloat, GreenFloat,
-                                   BlueFloat, FOGEFF_OFF, true, NULL);
+            CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, vec, CVector(0.0f, 0.0f, 0.0f), fRange, RedFloat,
+                                   GreenFloat, BlueFloat, CPointLights::FOGEFF_OFF, true, NULL);
         }
         return 0;
     case COMMAND_ENABLE_BURGLARY_HOUSES:

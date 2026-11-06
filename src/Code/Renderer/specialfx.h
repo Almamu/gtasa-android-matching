@@ -423,12 +423,6 @@ public:
     static void RenderReflBuffer(bool hidden);
 };
 
-// old names, kept while users move to CMirrors::NAME (remove once none is left)
-#define MIRTYPE_NONE CMirrors::MIRTYPE_NONE
-#define MIRTYPE_WALL CMirrors::MIRTYPE_WALL
-#define MIRTYPE_FLOOR CMirrors::MIRTYPE_FLOOR
-#define MIRTYPE_SPHEREMAP CMirrors::MIRTYPE_SPHEREMAP
-
 struct CScreenDefinition
 {
     float x1;

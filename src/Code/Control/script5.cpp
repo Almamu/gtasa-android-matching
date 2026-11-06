@@ -2323,7 +2323,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     {
                         // send it away high over the edge of the map
                         CHeli *pHeli = (CHeli *)pPed->m_pMyVehicle;
-                        pHeli->AutoPilot.SetMission(MISSION_HELI_FLYTOCOORS);
+                        pHeli->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_FLYTOCOORS);
                         pHeli->AutoPilot.TargetCoors = CVector(10000.0f, -10000.0f, 1000.0f);
                         pHeli->m_LowestFlightHeight = pHeli->m_MinHeightAboveTerrain = 1000.0f;
                         break;
@@ -2331,7 +2331,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     case VEHICLE_TYPE_PLANE:
                     {
                         CPlane *pPlane = (CPlane *)pPed->m_pMyVehicle;
-                        pPlane->AutoPilot.SetMission(MISSION_PLANE_FLYTOCOORS);
+                        pPlane->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_FLYTOCOORS);
                         pPlane->AutoPilot.TargetCoors = CVector(10000.0f, 10000.0f, 1000.0f);
                         pPlane->m_LowestFlightHeight = pPlane->m_MinHeightAboveTerrain = 1000.0f;
                         break;
@@ -2341,7 +2341,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                             pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                         {
                             CCarCtrl::JoinCarWithRoadSystem(pPed->m_pMyVehicle);
-                            pPed->m_pMyVehicle->AutoPilot.SetMission(MISSION_CRUISE);
+                            pPed->m_pMyVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_CRUISE);
                         }
                         break;
                     }
@@ -2388,7 +2388,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                             CTaskComplexWander *pTaskWander = CTaskComplexWander::GetWanderTaskByPedType(*pPed);
                             pTaskSequence->AddTask(pTaskLeaveAnyCar);
                             pTaskSequence->AddTask(pTaskWander);
-                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskSequence, false);
+                            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskSequence, false);
                             pPed->GetPedIntelligence()->AddEvent(event, false);
                         }
                     }
@@ -2415,7 +2415,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                         if (!bAlreadyAdded)
                         {
                             CTaskComplexWander *pTaskWander = CTaskComplexWander::GetWanderTaskByPedType(*pPed);
-                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskWander, false);
+                            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskWander, false);
                             pPed->GetPedIntelligence()->AddEvent(event, false);
                         }
                     }

@@ -435,7 +435,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
 
         {
             CTaskComplexKillPedOnFoot *pTaskKill = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTaskKill, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskKill, false);
             pNewPed->GetPedIntelligence()->AddEvent(event, false);
         }
     }
@@ -721,8 +721,8 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                 CCarCtrl::JoinCarWithRoadSystem(pNewCar);
 
                 pNewCar->m_nVehicleFlags.bEngineOn = false;
-                pNewCar->AutoPilot.Mission = MISSION_NONE;
-                pNewCar->AutoPilot.TempAction = TEMPACT_NONE;
+                pNewCar->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
+                pNewCar->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 pNewCar->AutoPilot.OldLane = pNewCar->AutoPilot.NewLane = 0;
                 pNewCar->AutoPilot.CruiseSpeed = pNewCar->AutoPilot.ActualSpeed = 0;
                 pNewCar->m_nVehicleFlags.bIsLocked = false;

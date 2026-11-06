@@ -1134,8 +1134,8 @@ void cHandlingDataMgr::LoadHandlingData()
             int flags = 0;
             int specialFlags = 0;
             float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT];
-            float processDoorStartTimes[MAX_DOOR_TIMES];
-            float processDoorStopTimes[MAX_DOOR_TIMES];
+            float processDoorStartTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
+            float processDoorStopTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
 
             token = strtok(pLine, seps);
             do
@@ -1257,28 +1257,28 @@ void cHandlingDataMgr::LoadHandlingData()
                     criticalAnimTimes[CVehicleAnimGroup::FALL_OUT] = atof(token);
                     break;
                 case 27:
-                    processDoorStartTimes[DOOR_TIME_OPEN_OUTSIDE] = atof(token);
+                    processDoorStartTimes[CVehicleAnimGroup::DOOR_TIME_OPEN_OUTSIDE] = atof(token);
                     break;
                 case 28:
-                    processDoorStopTimes[DOOR_TIME_OPEN_OUTSIDE] = atof(token);
+                    processDoorStopTimes[CVehicleAnimGroup::DOOR_TIME_OPEN_OUTSIDE] = atof(token);
                     break;
                 case 29:
-                    processDoorStartTimes[DOOR_TIME_CLOSE_INSIDE] = atof(token);
+                    processDoorStartTimes[CVehicleAnimGroup::DOOR_TIME_CLOSE_INSIDE] = atof(token);
                     break;
                 case 30:
-                    processDoorStopTimes[DOOR_TIME_CLOSE_INSIDE] = atof(token);
+                    processDoorStopTimes[CVehicleAnimGroup::DOOR_TIME_CLOSE_INSIDE] = atof(token);
                     break;
                 case 31:
-                    processDoorStartTimes[DOOR_TIME_OPEN_INSIDE] = atof(token);
+                    processDoorStartTimes[CVehicleAnimGroup::DOOR_TIME_OPEN_INSIDE] = atof(token);
                     break;
                 case 32:
-                    processDoorStopTimes[DOOR_TIME_OPEN_INSIDE] = atof(token);
+                    processDoorStopTimes[CVehicleAnimGroup::DOOR_TIME_OPEN_INSIDE] = atof(token);
                     break;
                 case 33:
-                    processDoorStartTimes[DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
+                    processDoorStartTimes[CVehicleAnimGroup::DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
                     break;
                 case 34:
-                    processDoorStopTimes[DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
+                    processDoorStopTimes[CVehicleAnimGroup::DOOR_TIME_CLOSE_OUTSIDE] = atof(token);
                     break;
                 case 35:
                     specialFlags = atoi(token);

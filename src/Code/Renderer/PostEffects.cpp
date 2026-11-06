@@ -1757,7 +1757,7 @@ static float gfFogAngle;
 
 void CPostEffects::Fog()
 {
-    RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[V_CLOUD_TEXTURE_1]);
+    RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[CClouds::V_CLOUD_TEXTURE_1]);
 
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();

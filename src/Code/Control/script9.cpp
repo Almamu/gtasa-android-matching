@@ -3297,9 +3297,9 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
 
         if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, CVector(NewX, NewY, NewZ), false, false))
-            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES_STRAIGHTLINE);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE);
         else
-            pVehicle->AutoPilot.SetMission(MISSION_GOTOCOORDINATES_RACING);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_RACING);
         pVehicle->SetStatus(STATUS_PHYSICS);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);

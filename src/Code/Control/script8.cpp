@@ -210,8 +210,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
             CVector shotDir = target - origin;
             shotDir.Normalise();
 
-            CPointLights::AddLight(PLTYPE_POINTLIGHT, origin, CVector(0.0f, 0.0f, 0.0f), 5.0f, 1.0f, 0.8f, 0.0f,
-                                   FOGEFF_OFF, false, NULL);
+            CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, origin, CVector(0.0f, 0.0f, 0.0f), 5.0f, 1.0f, 0.8f,
+                                   0.0f, CPointLights::FOGEFF_OFF, false, NULL);
             g_fx.TriggerGunshot(NULL, origin, shotDir, true);
         }
         return 0;
@@ -737,7 +737,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         }
         else
         {
-            pTaskSecond = new CTaskSimpleAffectSecondaryBehaviour(true, TASK_SECONDARY_SAY, pTask);
+            pTaskSecond = new CTaskSimpleAffectSecondaryBehaviour(true, CTaskManager::TASK_SECONDARY_SAY, pTask);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTaskSecond);
         }
         return 0;
@@ -755,7 +755,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         }
         else
         {
-            pTask = new CTaskSimpleAffectSecondaryBehaviour(true, TASK_SECONDARY_PARTIAL_ANIM, pTaskSecond);
+            pTask =
+                new CTaskSimpleAffectSecondaryBehaviour(true, CTaskManager::TASK_SECONDARY_PARTIAL_ANIM, pTaskSecond);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTask);
         }
         return 0;
@@ -1183,7 +1184,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_LEFT);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_LEFT);
         return 0;
     case 1522:  // COMMAND_SET_CAR_ESCORT_CAR_RIGHT
         CollectParameters(2);
@@ -1191,7 +1192,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_RIGHT);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_RIGHT);
         return 0;
     case 1523:  // COMMAND_SET_CAR_ESCORT_CAR_REAR
         CollectParameters(2);
@@ -1199,7 +1200,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_REAR);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_REAR);
         return 0;
     case 1524:  // COMMAND_SET_CAR_ESCORT_CAR_FRONT
         CollectParameters(2);
@@ -1207,7 +1208,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
         pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.SetMission(MISSION_ESCORT_FRONT);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_FRONT);
         return 0;
     case 1525:  // COMMAND_TASK_FOLLOW_PATH_NODES_TO_COORD
     {
@@ -1609,7 +1610,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
                 break;
             }
             CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, NULL);
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
             const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
             CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(pPed, 1569, (CEventScriptCommand *)pEvent);
@@ -1711,7 +1712,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         {
             if (!pPed->IsPlayer())
             {
-                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, true), false);
+                CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                          new CTaskComplexBeInGroup(iGroupID, true), false);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
             }
             CPedGroups::ms_groups[iGroupID].GetGroupMembership()->SetLeader(pPed);
@@ -1727,7 +1729,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(iPedID);
         if (iGroupID >= 0 && iGroupID < 8)
         {
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, false), false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(iGroupID, false),
+                                      false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
             if (CPedGroups::ms_groups[iGroupID].GetGroupMembership()->CountMembersExcludingLeader() >= 7 &&
                 CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader() &&

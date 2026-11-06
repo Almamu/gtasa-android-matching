@@ -3154,7 +3154,7 @@ void CTaskSimpleJetPack::DropJetPack(CPed *pPed)
         CVector vecPickUpPos;
         CPickups::CreatePickupCoorsCloseToCoors(pPed->GetPosition().x, pPed->GetPosition().y, pPed->GetPosition().z,
                                                 &vecPickUpPos.x, &vecPickUpPos.y, &vecPickUpPos.z);
-        CPickups::GenerateNewOne(vecPickUpPos, 370, PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, true, NULL);
+        CPickups::GenerateNewOne(vecPickUpPos, 370, CPickup::PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, true, NULL);
     }
 
     MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);

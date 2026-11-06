@@ -1885,7 +1885,7 @@ CTask *CTaskComplexStealCar::CreateNextSubTask(CPed *pPed)
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE:
         if (pPed->m_nPedFlags.bInVehicle)
         {
-            pPed->m_pMyVehicle->AutoPilot.Mission = MISSION_CRUISE;
+            pPed->m_pMyVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
             pPed->m_pMyVehicle->AutoPilot.CruiseSpeed = 10;
         }
         break;
@@ -2362,7 +2362,7 @@ void CTaskComplexLeaveCar::PrepareVehicleForPedExit(CPed *pPed)
         m_bSensibleLeaveCar)
     {
         m_pTargetVehicle->AutoPilot.CruiseSpeed = 0;
-        m_pTargetVehicle->AutoPilot.Mission = MISSION_NONE;
+        m_pTargetVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
     }
     if (pPed->IsPlayer() == true && m_pTargetVehicle->pDriver == pPed)
         m_pTargetVehicle->SetStatus(9);  // no name for status 9 in Entity.h
@@ -2747,18 +2747,18 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
 {
     if (m_pTargetVehicle)
     {
-        if (m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_FARAWAY ||
-            m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE ||
-            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_FARAWAY ||
-            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_CLOSE ||
-            m_pTargetVehicle->AutoPilot.Mission == MISSION_BLOCKPLAYER_HANDBRAKESTOP)
+        if (m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_FARAWAY ||
+            m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_CLOSE ||
+            m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY ||
+            m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_CLOSE ||
+            m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
                 g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
                                     false);
         }
-        else if (m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMCAR_FARAWAY ||
-                 m_pTargetVehicle->AutoPilot.Mission == MISSION_RAMCAR_CLOSE)
+        else if (m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMCAR_FARAWAY ||
+                 m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMCAR_CLOSE)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
             {
@@ -2868,7 +2868,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             m_pTargetVehicle->CanPedLeanOut(pPed) == true)
         {
             CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, false);
-            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand eventScriptCommand(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
 
@@ -2941,7 +2941,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
         {
             bool bRhsSeat = m_pTargetVehicle->pPassengers[1] != pPed;
             CTask *pTask = new CTaskSimpleGangDriveBy(NULL, NULL, 100.0f, 100, DRIVEBY_AI_ALL_DIRN, bRhsSeat);
-            CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand eventScriptCommand(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
     }
@@ -2983,7 +2983,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
                 CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                 pSeq->AddTask(new CTaskComplexLeaveCar(m_pTargetVehicle, 0, 0, true, false));
                 pSeq->AddTask(new CTaskComplexCarDriveWander(m_pTargetVehicle, 0, 10.0f));
-                CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pSeq, false);
+                CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pSeq, false);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
             }
         }
@@ -3611,7 +3611,7 @@ void CTaskComplexCarDriveWander::SetUpCar() const
     {
         CCarCtrl::JoinCarWithRoadSystem(m_pVehicle);
         m_pVehicle->SetStatus(STATUS_PHYSICS);
-        m_pVehicle->AutoPilot.Mission = MISSION_CRUISE;
+        m_pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
         m_pVehicle->AutoPilot.CruiseSpeed = m_fCruiseSpeed;
         m_pVehicle->AutoPilot.ActualSpeed = m_pVehicle->AutoPilot.CruiseSpeed;
         m_pVehicle->AutoPilot.DrivingMode = m_iDrivingStyle;
@@ -3699,11 +3699,11 @@ CTask *CTaskComplexDriveToPoint::Drive(CPed *pPed)
     const float fDistance = vDiff.Magnitude();
     if (fDistance < m_fTargetRadius)
     {
-        m_pVehicle->AutoPilot.Mission = MISSION_NONE;
+        m_pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
         m_bAchievedTarget = true;
         return NULL;
     }
-    if (fDistance < ms_fSlowDownDistance && m_pVehicle->AutoPilot.Mission == MISSION_NONE)
+    if (fDistance < ms_fSlowDownDistance && m_pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_NONE)
     {
         m_bAchievedTarget = true;
         return NULL;
@@ -4067,7 +4067,7 @@ bool CTaskSimpleCarSetTempAction::MakeAbortable(CPed *pPed, const int iPriority,
     const bool b = CTaskSimpleCarDrive::MakeAbortable(pPed, iPriority, pEvent);
     if (b == true && m_pTargetVehicle)
     {
-        m_pTargetVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+        m_pTargetVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
         m_pTargetVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds();
     }
     return b;
@@ -4086,7 +4086,7 @@ bool CTaskSimpleCarSetTempAction::ProcessPed(CPed *pPed)
     {
         if (m_pTargetVehicle)
         {
-            m_pTargetVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+            m_pTargetVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             m_pTargetVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds();
             return true;
         }

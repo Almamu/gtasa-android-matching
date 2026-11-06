@@ -1990,7 +1990,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 void CAutomobile::TellHeliToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                       float LowestFlightHeight)
 {
-    AutoPilot.Mission = MISSION_HELI_FLYTOCOORS;
+    AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -2020,7 +2020,7 @@ void CAutomobile::ClearHeliOrientation()
 void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
                                        float LowestFlightHeight)
 {
-    AutoPilot.Mission = MISSION_PLANE_FLYTOCOORS;
+    AutoPilot.Mission = CAutoPilot::MISSION_PLANE_FLYTOCOORS;
     AutoPilot.TargetCoors.x = TargetX;
     AutoPilot.TargetCoors.y = TargetY;
     AutoPilot.TargetCoors.z = TargetZ;
@@ -2831,7 +2831,8 @@ void CAutomobile::ProcessControl()
 
     if (GetVehicleType() == VEHICLE_TYPE_HELI || GetVehicleType() == VEHICLE_TYPE_PLANE)
     {
-        if (AutoPilot.Mission == MISSION_PLANE_CRASH_AND_BURN || AutoPilot.Mission == MISSION_HELI_CRASH_AND_BURN ||
+        if (AutoPilot.Mission == CAutoPilot::MISSION_PLANE_CRASH_AND_BURN ||
+            AutoPilot.Mission == CAutoPilot::MISSION_HELI_CRASH_AND_BURN ||
             (GetStatus() == STATUS_PLAYER && m_nHealth < 250.0f && m_statusWhenEngineBlown == STATUS_SIMPLE))
         {
             if (GetStatus() != STATUS_WRECKED)
@@ -3624,8 +3625,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
         return false;
 
     if (FindPlayerVehicle(-1, false) && this != FindPlayerVehicle(-1, false) &&
-        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= MISSION_RAMPLAYER_FARAWAY &&
-        AutoPilot.Mission <= MISSION_BLOCKPLAYER_CLOSE && FindPlayerSpeed(-1).Magnitude() > 0.3f)
+        FindPlayerPed(-1)->GetWantedLevel() >= 4 && AutoPilot.Mission >= CAutoPilot::MISSION_RAMPLAYER_FARAWAY &&
+        AutoPilot.Mission <= CAutoPilot::MISSION_BLOCKPLAYER_CLOSE && FindPlayerSpeed(-1).Magnitude() > 0.3f)
     {
         nProcContFlags |= 1;
 
@@ -4826,8 +4827,9 @@ void CAutomobile::PreRender()
                 float Sinus;
                 float Cosinus;
 
-                CPointLights::AddLight(PLTYPE_POINTLIGHT, Temp + 2.0f * GetMatrix().GetUp(), CVector(0.0f, 0.0f, 0.0f),
-                                       10.0f, Red / 200.0f, Green / 200.0f, Blue / 200.0f, FOGEFF_OFF, true, NULL);
+                CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, Temp + 2.0f * GetMatrix().GetUp(),
+                                       CVector(0.0f, 0.0f, 0.0f), 10.0f, Red / 200.0f, Green / 200.0f, Blue / 200.0f,
+                                       CPointLights::FOGEFF_OFF, true, NULL);
 
                 Red1 = Red1 * CTimeCycle::GetSpriteBrightness();
                 Green1 = Green1 * CTimeCycle::GetSpriteBrightness();
@@ -4867,8 +4869,8 @@ void CAutomobile::PreRender()
                                      CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
                                      TheCamera.LODDistMultiplier * 150.0f, 1, 0, 1, 0, 0, 0.0f, false, 1.5f, false,
                                      15.0f, false, true);
-            CPointLights::AddLight(PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f, 0.1f, 0.05f,
-                                   FOGEFF_OFF, true, NULL);
+            CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f,
+                                   0.1f, 0.05f, CPointLights::FOGEFF_OFF, true, NULL);
         }
         break;
     case 438:
@@ -4880,8 +4882,8 @@ void CAutomobile::PreRender()
                                      CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
                                      TheCamera.LODDistMultiplier * 150.0f, 1, 0, 1, 0, 0, 0.0f, false, 1.5f, false,
                                      15.0f, false, true);
-            CPointLights::AddLight(PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f, 0.1f, 0.05f,
-                                   FOGEFF_OFF, true, NULL);
+            CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f,
+                                   0.1f, 0.05f, CPointLights::FOGEFF_OFF, true, NULL);
         }
         break;
     case 490:
@@ -5949,14 +5951,14 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnS
     {
         switch (AutoPilot.Mission)
         {
-        case MISSION_PLANE_FLYTOCOORS:
-        case MISSION_PLANE_ATTACK_PLAYER:
-        case MISSION_PLANE_FLYINDIRECTION:
-        case MISSION_PLANE_FOLLOW_ENTITY:
-        case MISSION_PLANE_ATTACK_PLAYER_POLICE:
-        case MISSION_PLANE_DOG_FIGHT_ENTITY:
-        case MISSION_PLANE_DOG_FIGHT_PLAYER:
-            AutoPilot.Mission = MISSION_PLANE_CRASH_AND_BURN;
+        case CAutoPilot::MISSION_PLANE_FLYTOCOORS:
+        case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER:
+        case CAutoPilot::MISSION_PLANE_FLYINDIRECTION:
+        case CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY:
+        case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE:
+        case CAutoPilot::MISSION_PLANE_DOG_FIGHT_ENTITY:
+        case CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER:
+            AutoPilot.Mission = CAutoPilot::MISSION_PLANE_CRASH_AND_BURN;
             return;
         }
     }

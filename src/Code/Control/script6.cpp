@@ -987,7 +987,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         bPickupFound = FALSE;
         for (PickupIndex = 0; PickupIndex < NUMPICKUPS; PickupIndex++)
         {
-            if (CPickups::aPickUps[PickupIndex].Type != PICKUP_NONE)
+            if (CPickups::aPickUps[PickupIndex].Type != CPickup::PICKUP_NONE)
             {
                 vecDiff = CPickups::aPickUps[PickupIndex].GetCoors() - vecFirst;
                 if (vecDiff.Magnitude() < 0.5f)
@@ -1145,8 +1145,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         }
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_REVENUE, PICKUP_ASSET_REVENUE,
-                                                   ScriptParams[3], ScriptParams[4], false, NULL);
+        ScriptParams[0] =
+            CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_REVENUE, CPickup::PICKUP_ASSET_REVENUE,
+                                     ScriptParams[3], ScriptParams[4], false, NULL);
         StoreParameters(1);
         return 0;
     case 1191:  // COMMAND_IS_CHAR_IN_ANY_BOAT

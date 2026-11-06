@@ -337,9 +337,6 @@ public:
     static void Load();
 };
 
-// old name, kept while users move to CPedGroups::MAX_NUM_GROUPS (remove once none is left)
-#define MAX_NUM_GROUPS CPedGroups::MAX_NUM_GROUPS
-
 class CPedGroupPlacer
 {
 public:

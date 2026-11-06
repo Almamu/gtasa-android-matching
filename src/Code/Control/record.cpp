@@ -103,7 +103,7 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
 
     if (bArgUseCarAI == true)
     {
-        pVehicleForPlayback[C]->AutoPilot.Mission = MISSION_FOLLOW_RECORDED_PATH;
+        pVehicleForPlayback[C]->AutoPilot.Mission = CAutoPilot::MISSION_FOLLOW_RECORDED_PATH;
         SetRecordingToPointClosestToCoors(C, pCar->GetPosition());
     }
     else
@@ -246,7 +246,7 @@ void CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle *pVeh)
     }
 
     bUseCarAI[C] = true;
-    pVeh->AutoPilot.Mission = MISSION_FOLLOW_RECORDED_PATH;
+    pVeh->AutoPilot.Mission = CAutoPilot::MISSION_FOLLOW_RECORDED_PATH;
     SetRecordingToPointClosestToCoors(C, pVeh->GetPosition());
     pVeh->m_nPhysicalFlags.bInfiniteMass = false;
     pVeh->ProcessControlCollisionCheck(false);
