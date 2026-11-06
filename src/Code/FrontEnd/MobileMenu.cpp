@@ -389,12 +389,13 @@ bool BackPressed()
 {
     if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
     {
-        CVector2D lr = ScreenToMenu(
-            CVector2D(SCREEN_WIDTH - CMaths::Max(SCREEN_WIDTH * 0.0f, 12.5f), SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f));
-        lr.x += 16.0f;
-        lr.y = CMaths::Min(lr.y + 10.0f, 480.0f);
-        CVector2D ul(lr.x - 100.0f, lr.y - 50.0f);
-        if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], ul, lr))
+        // the back button DrawBack draws in the bottom right corner, with some margin
+        float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, 12.5f), 0.0f)).x + 16.0f;
+
+        float fBottomY = MIN(ScreenToMenu(CVector2D(0.0f, SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f)).y + 10.0f, 480.0f);
+
+        if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], CVector2D(virtualX - 100.0f, fBottomY - 50.0f),
+                        CVector2D(virtualX, fBottomY)))
             return true;
     }
     if (LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonReleased)
@@ -581,13 +582,15 @@ void MenuScreen::Update(float deltaTime)
 
 float GetTitleSafeFontTop()
 {
-    CFont::SetScale(SCREEN_HEIGHT * 1.35f / 480.0f);
+    float ySize = SCREEN_HEIGHT * 1.35f / 480.0f;
+    CFont::SetScale(ySize);
+
     return ScreenToMenu(CVector2D(0.0f, SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f - CFont::GetHeight(false))).y;
 }
 
 void MenuScreen::DrawBack(bool showAcceptButton)
 {
-    float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - CMaths::Max(SCREEN_WIDTH * 0.0f, 12.5f), 0.0f)).x;
+    float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, 12.5f), 0.0f)).x;
 
     float atY = GetTitleSafeFontTop() < 440.5f ? GetTitleSafeFontTop() : 440.5f;
 
@@ -611,8 +614,8 @@ void MenuScreen::DrawBack(bool showAcceptButton)
         CVector2D vecUVul(0.0f, 0.0f);
         CVector2D vecUVlr(1.0f, 1.0f);
 
-        CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_BACK, &vecUVul, &vecUVlr);
-        if (pSprite)
+        // the sprite declared in the conditions here: the DWARF has each in a block of its own
+        if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_BACK, &vecUVul, &vecUVlr))
             DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY + 5.0f),
                        CVector2D(lr.x - 5.0f, atY + 25.0f), vecUVul, vecUVlr);
     }
@@ -684,13 +687,11 @@ void MenuScreen::DrawBack(bool showAcceptButton)
         CVector2D vecUVul(0.0f, 0.0f);
         CVector2D vecUVlr(1.0f, 1.0f);
 
-        CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MAP_ZOOM_OUT, &vecUVul, &vecUVlr);
-        if (pSprite)
+        if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MAP_ZOOM_OUT, &vecUVul, &vecUVlr))
             DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, 25.0f),
                        CVector2D(lr.x - 5.0f, 45.0f), vecUVul, vecUVlr);
 
-        pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MAP_ZOOM_IN, &vecUVul, &vecUVlr);
-        if (pSprite)
+        if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MAP_ZOOM_IN, &vecUVul, &vecUVlr))
             DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 45.0f, 25.0f),
                        CVector2D(lr.x - 25.0f, 45.0f), vecUVul, vecUVlr);
     }
@@ -719,8 +720,11 @@ void MenuScreen::PopScreen(bool immediate)
 
 void MenuScreen::DrawQuad(CVector2D ul, CVector2D lr, CRGBA *col)
 {
-    for (int i = 0; i < 4; i++)
-        col[i].alpha *= opacity;
+    // the corners spelled out, not a loop (the DWARF has no counter, the line table a line each)
+    col[0].alpha *= opacity;
+    col[1].alpha *= opacity;
+    col[2].alpha *= opacity;
+    col[3].alpha *= opacity;
     MobileMenu::DrawQuad(MenuToScreen(ul), MenuToScreen(lr), col);
 }
 
@@ -733,22 +737,33 @@ void MenuScreen::DrawQuad(CVector2D ul, CVector2D lr, CRGBA col)
 
 void MenuScreen::DrawQuad(CVector2D *coords, CRGBA *col)
 {
-    for (int i = 0; i < 4; i++)
-        col[i].alpha *= opacity;
-    for (int i = 0; i < 4; i++)
-        coords[i] = MenuToScreen(coords[i]);
+    col[0].alpha *= opacity;
+    col[1].alpha *= opacity;
+    col[2].alpha *= opacity;
+    col[3].alpha *= opacity;
+
+    coords[0] = MenuToScreen(coords[0]);
+    coords[1] = MenuToScreen(coords[1]);
+    coords[2] = MenuToScreen(coords[2]);
+    coords[3] = MenuToScreen(coords[3]);
     MobileMenu::DrawQuad(coords, col);
 }
 
 void MenuScreen::DrawSprite(RwTexture *texture, CVector2D *coords, CVector2D *uvs, CRGBA *col, bool ignoreOpacity)
 {
-    for (int i = 0; i < 4; i++)
+    if (!ignoreOpacity)
     {
-        if (!ignoreOpacity)
-            col[i].alpha *= opacity;
+        col[0].alpha *= opacity;
+        col[1].alpha *= opacity;
+        col[2].alpha *= opacity;
+        col[3].alpha *= opacity;
     }
-    for (int i = 0; i < 4; i++)
-        coords[i] = MenuToScreen(coords[i]);
+
+    coords[0] = MenuToScreen(coords[0]);
+    coords[1] = MenuToScreen(coords[1]);
+    coords[2] = MenuToScreen(coords[2]);
+    coords[3] = MenuToScreen(coords[3]);
+
     MobileMenu::DrawSprite(texture, coords, uvs, col);
 }
 
@@ -960,20 +975,21 @@ public:
         virtual ~MenuSelection() {}
         virtual void Render(SelectScreen *fromScreen, CVector2D location, CVector2D bounds, float selectAlpha)
         {
-            float y = location.y + bounds.y * 0.5f - 8.0f - selectAlpha;
+            // the text's top: centred on the row, a little higher (and taller) when selected
+            float midY = location.y + bounds.y * 0.5f - 8.0f - selectAlpha;
 
-            float width = GetTextPercent() * bounds.x;
-            fromScreen->DrawTextDirect(GetTitle(), TA_Left, 2, GetColor(), true, CVector2D(location.x, y),
-                                       CVector2D(width, selectAlpha * 2.0f + 16.0f), false, NULL);
+            const float textSizeX = bounds.x * GetTextPercent();
+            fromScreen->DrawTextDirect(GetTitle(), TA_Left, 2, GetColor(), true, CVector2D(location.x, midY),
+                                       CVector2D(textSizeX, selectAlpha * 2.0f + 16.0f), false, NULL);
         }
         virtual float GetTextPercent() { return 0.6f; }
         virtual CRGBA GetColor() { return CRGBA(255, 255, 255, 255); }
         virtual GxtChar *GetTitle()
         {
-            const char *title = tag;
+            // the Social Club item says sign out once signed in
             if (!strcmp(tag, "MOB_SCI"))
-                title = IsSCCloudAvailable() ? "MOB_SCO" : "MOB_SCI";
-            return TheText.Get(title);
+                return TheText.Get(IsSCCloudAvailable() ? "MOB_SCO" : "MOB_SCI");
+            return TheText.Get(tag);
         }
         // defined here in the original (MobileMenu.cpp:1438) but never emitted, so the body is unconfirmed; being
         // inline, it leaves the class without a key function, and every use emits its vtable as the original did
@@ -1147,38 +1163,40 @@ public:
         CRect RectScissor = GetScissorRect();
         CWidget::SetScissor(RectScissor);
 
-        float y = GetStartY() + GetScrollY();
+        float yCoord = GetStartY() + GetScrollY();
         for (int i = 0; i < items.n(); i++)
         {
-            float size = GetYSize(i);
+            float ySize = GetYSize(i);
 
             if (i == items.n() - 1 && renderLastAtBottom && i < 8)
-                y = GetEndY() - size * 1.5f;
+                yCoord = GetEndY() - ySize * 1.5f;
 
-            float alpha = 1.0f;
+            // while the text input dialog is up, only the selected item shows, pulsing
+            float fDialogAlpha = 1.0f;
 
             if (bInputDialogActive == true)
             {
-                alpha = 0.0f;
+                fDialogAlpha = 0.0f;
                 if (i == selectedItem)
-                    alpha = (CMaths::Sin(OS_TimeAccurate() * 4.0) + 1.0f) * 0.5f * 0.67f + 0.33f;
+                    fDialogAlpha = (sinf(OS_TimeAccurate() * 4.0) + 1.0f) * 0.5f * 0.67f + 0.33f;
             }
 
             if (selected[i] != 0.0f)
             {
                 CRGBA colors[4] = {
-                    CRGBA(240, 240, 240, alpha * (selected[i] * 255.0f)),
-                    CRGBA(240, 240, 240, alpha * (selected[i] * 255.0f)),
-                    CRGBA(240, 240, 240, alpha * (selected[i] * 127.0f)),
-                    CRGBA(240, 240, 240, alpha * (selected[i] * 127.0f)),
+                    CRGBA(240, 240, 240, fDialogAlpha * (selected[i] * 255.0f)),
+                    CRGBA(240, 240, 240, fDialogAlpha * (selected[i] * 255.0f)),
+                    CRGBA(240, 240, 240, fDialogAlpha * (selected[i] * 127.0f)),
+                    CRGBA(240, 240, 240, fDialogAlpha * (selected[i] * 127.0f)),
                 };
-                DrawQuad(CVector2D(GetMenuLeft() - 5.0f, y + 4.0f), CVector2D(GetMenuRight(), y + size - 4.0f), colors);
+                DrawQuad(CVector2D(GetMenuLeft() - 5.0f, yCoord + 4.0f),
+                         CVector2D(GetMenuRight(), yCoord + ySize - 4.0f), colors);
             }
 
-            items[i]->Render(this, CVector2D(GetMenuLeft(), y), CVector2D(GetMenuRight() - GetMenuLeft() - 10.0f, size),
-                             i == selectedItem ? 1.0f : 0.0f);
+            items[i]->Render(this, CVector2D(GetMenuLeft(), yCoord),
+                             CVector2D(GetMenuRight() - GetMenuLeft() - 10.0f, ySize), i == selectedItem ? 1.0f : 0.0f);
 
-            y += size;
+            yCoord += ySize;
         }
 
         CFont::RenderFontBuffer();
@@ -1215,27 +1233,30 @@ public:
         {
             MenuSelection::Render(fromScreen, location, bounds, selectAlpha);
 
-            float leftEdge = bounds.x * 0.6f;
+            float midY = location.y + bounds.y * 0.5f;
+            // the value (or slider) fills the row right of the title's 60%
+            const float textSizeX = bounds.x * 0.6f;
 
             switch (MobileSettings::GetType(forSetting))
             {
             case MST_Toggle:
                 if (MobileSettings::IsValid(forSetting))
-                    fromScreen->DrawText(
-                        MobileSettings::GetValueName(forSetting), TA_Right, 2, CRGBA(240, 240, 240, 255), true,
-                        CVector2D(location.x + leftEdge, location.y + bounds.y * 0.5f - 8.0f - selectAlpha),
-                        CVector2D(bounds.x - leftEdge, selectAlpha * 2.0f + 16.0f), false);
+                    fromScreen->DrawText(MobileSettings::GetValueName(forSetting), TA_Right, 2,
+                                         CRGBA(240, 240, 240, 255), true,
+                                         CVector2D(location.x + textSizeX, midY - 8.0f - selectAlpha),
+                                         CVector2D(bounds.x - textSizeX, selectAlpha * 2.0f + 16.0f), false);
                 break;
             case MST_Range:
             {
-                float min = MobileSettings::GetMin(forSetting);
-                float max = MobileSettings::GetMax(forSetting);
-                float value = MobileSettings::Get(forSetting);
+                float minValue = MobileSettings::GetMin(forSetting);
+                float maxValue = MobileSettings::GetMax(forSetting);
+                float curValue = MobileSettings::Get(forSetting);
 
-                CVector2D ul(location.x + leftEdge, location.y + bounds.y * 0.5f - 9.0f);
-                CVector2D lr(location.x + bounds.x, location.y + bounds.y * 0.5f + 9.0f);
+                CVector2D ul(location.x + textSizeX, midY - 9.0f);
+                CVector2D lr(location.x + bounds.x, midY + 9.0f);
 
-                fromScreen->DrawSlider(ul, lr, Clamp((value - min) / (max - min), 0.0f, 1.0f), true, 255, false);
+                fromScreen->DrawSlider(ul, lr, Clamp((curValue - minValue) / (maxValue - minValue), 0.0f, 1.0f), true,
+                                       255, false);
 
                 sliderX1 = ul.x;
                 sliderX2 = lr.x;
@@ -1246,20 +1267,22 @@ public:
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
             static bool WaitingForScreenRecordingResponse;
+            const bool isRange = MobileSettings::GetType(forSetting) == MST_Range;
+
             bool changed = false;
-
-            if (MobileSettings::GetType(forSetting) == MST_Range)
+            if (isRange)
             {
-                float dir = 0.0f;
+                // held left or right moves the value by 20 steps a second
+                float moveReq = 0.0f;
                 if (LeftHeld())
-                    dir = -1.0f;
+                    moveReq = -1.0f;
                 if (RightHeld())
-                    dir = 1.0f;
+                    moveReq = 1.0f;
 
-                if (dir != 0.0f && curMoveReq == 0.0f)
+                if (moveReq != 0.0f && curMoveReq == 0.0f)
                     PlaySelectSound();
 
-                curMoveReq += dir * deltaTime * 20.0f;
+                curMoveReq += moveReq * deltaTime * 20.0f;
 
                 while (curMoveReq > 1.0f)
                 {
@@ -1279,9 +1302,11 @@ public:
 
                 if (gMobileMenu.pointerMode)
                 {
-                    float pos = (gMobileMenu.pointerCoords[lastDevice].x - sliderX1) / (sliderX2 - sliderX1);
+                    // where the pointer is along the slider Render last drew, 0 to 1
+                    float mouseLerp = (gMobileMenu.pointerCoords[lastDevice].x - sliderX1) / (sliderX2 - sliderX1);
 
-                    if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonPressed && pos > 0.0f && pos < 1.0f)
+                    if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonPressed && mouseLerp > 0.0f &&
+                        mouseLerp < 1.0f)
                     {
                         sliding = true;
                         PlaySelectSound();
@@ -1289,31 +1314,24 @@ public:
 
                     if (sliding)
                     {
-                        switch (gMobileMenu.pointerState[lastDevice])
-                        {
-                        case OSPS_ButtonDown:
+                        mouseLerp = Clamp(mouseLerp, 0.0f, 1.0f);
+                        if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonDown)
                         {
                             int newValue = MobileSettings::GetMin(forSetting) +
-                                           (int)(Clamp(pos, 0.0f, 1.0f) * (MobileSettings::GetMax(forSetting) -
-                                                                           MobileSettings::GetMin(forSetting)));
+                                           (int)(mouseLerp * (MobileSettings::GetMax(forSetting) -
+                                                              MobileSettings::GetMin(forSetting)));
                             if (newValue != MobileSettings::Get(forSetting))
                             {
                                 MobileSettings::Set(forSetting, newValue);
                                 changed = true;
                             }
-                            break;
                         }
-                        case OSPS_ButtonReleased:
+                        else if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
                             Deselected();
-                            break;
-                        }
                     }
                 }
-                else
-                {
-                    if (sliding)
-                        sliding = false;
-                }
+                else if (sliding)
+                    sliding = false;
             }
             else
             {
@@ -1326,10 +1344,11 @@ public:
 
                 if (LeftPressed() == true)
                 {
-                    int newValue = MobileSettings::Get(forSetting) - 1;
-                    if (newValue < MobileSettings::GetMin(forSetting))
-                        newValue = MobileSettings::GetMax(forSetting);
-                    MobileSettings::Set(forSetting, newValue);
+                    // the previous value, wrapping round to the last
+                    int prevSetting = MobileSettings::Get(forSetting) - 1;
+                    if (prevSetting < MobileSettings::GetMin(forSetting))
+                        prevSetting = MobileSettings::GetMax(forSetting);
+                    MobileSettings::Set(forSetting, prevSetting);
                     PlaySelectSound();
                     changed = true;
                 }
@@ -1350,13 +1369,15 @@ public:
                     Menu_ApplyAudioSettings();
                     break;
                 case MS_HRTF:
-                    AEAudioHardware.SetHRTF(MobileSettings::Get(MS_HRTF));
+                    AEAudioHardware.SetHRTF(MobileSettings::Get(forSetting));
                     break;
                 }
             }
 
             if (WaitingForScreenRecordingResponse)
             {
+                // the screen recording permission check (iOS's ReplayKit) isn't in this build: the setting goes off
+                bool hasPremission;
                 MobileSettings::Set(MS_ReplayKit, 0);
                 WaitingForScreenRecordingResponse = false;
             }
@@ -1390,6 +1411,8 @@ public:
     };
 };
 
+// A menu with one of the eight character artworks on its left: every 10 seconds (charCountdown) the next one fades
+// in, its three panels one after another in an order panelFlip picks
 class CharSelectScreen : public SelectScreen
 {
 protected:
@@ -1413,9 +1436,10 @@ protected:
     }
     RwTexture *GetCharTex()
     {
-        char name[256];
-        sprintf(name, "menu_char%d", rand() % 8);
-        return GetTexture(name);
+        char buffer[256];
+        sprintf(buffer, "menu_char%d", rand() % 8);
+        RwTexture *ret = GetTexture(buffer);
+        return ret;
     }
 
 public:
@@ -1468,7 +1492,7 @@ public:
 
         for (int i = 0; i < 3; i++)
         {
-            float curAlpha = CMaths::Min(pieceAlphas[panelFlip][i] * 4.0f, 1.0f);
+            float curAlpha = MIN(pieceAlphas[panelFlip][i] * 4.0f, 1.0f);
             float newAlpha =
                 pieceAlphas[panelFlip][i] > 0.25f ? 1.0f - (pieceAlphas[panelFlip][i] / 0.8f - 0.25f) : 1.0f;
 
@@ -1534,10 +1558,15 @@ public:
     static void NoFunc(SelectScreen *screen, int data)
     {
         YesNoScreen *nScreen = (YesNoScreen *)screen;
-        void (*callFunc)(void *) = nScreen->noFunc;
-        PopScreen(false);
-        if (callFunc)
+        if (nScreen->noFunc)
+        {
+            // read before PopScreen, which deletes the screen
+            void (*callFunc)(void *) = nScreen->noFunc;
+            PopScreen(false);
             callFunc(NULL);
+        }
+        else
+            PopScreen(false);
     }
     static void YesFunc(SelectScreen *screen, int data)
     {
@@ -1565,15 +1594,14 @@ public:
             CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
             float virtualX =
-                ScreenToMenu(CVector2D(RsGlobal.screenWidth - CMaths::Max(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
+                ScreenToMenu(CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
             // The DWARF gives atY 456.0f (as FlowScreen::Render's); the offsets from it are a guess
             float atY = 456.0f;
             CVector2D lr = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
                                     CVector2D(virtualX - 120.0f, atY - 25.0f), CVector2D(120.0f, 27.0f), false);
             CVector2D vecUVul(0.0f, 0.0f);
             CVector2D vecUVlr(1.0f, 1.0f);
-            CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr);
-            if (pSprite)
+            if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr))
                 DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY - 20.0f),
                            CVector2D(lr.x - 5.0f, atY), vecUVul, vecUVlr);
         }
@@ -1620,11 +1648,12 @@ public:
     virtual void Render(int stackPos)
     {
         ConfirmationScreen::Render(stackPos);
-        int result = GetCloudUploadResult();
-        if (result != 0 || lastTime + 20.0 < OS_TimeAccurate())
+        // the upload's result (1 succeeded, anything else but 0 failed), or a failure after 20 seconds without one
+        long long cs_ret = GetCloudUploadResult();
+        if (cs_ret != 0 || lastTime + 20.0 < OS_TimeAccurate())
         {
             PopScreen(false);
-            if (result == 1)
+            if (cs_ret == 1)
                 PushScreen(new OkScreen("FET_SG", "FES_SSC", SaveDone, NULL), false);
             else
                 PushScreen(new OkScreen("FET_SG", "FES_SVF", SaveDone, NULL), false);
@@ -1742,6 +1771,7 @@ public:
     CRect m_RectRestoreDefaults;
     bool m_bAutoScroll;
     int m_nAdjustmentMode;
+    // the button a touch began on (0 on foot, 1 in car, 2 restore defaults, -1 none): it acts on a release over it
     int m_nInitialTouchID;
     float m_fHelpOpacityTop;
     float m_fHelpOpacityBottom;
@@ -1811,6 +1841,7 @@ public:
             AddItem(new KeyboardMappingSelection(m_MappingStructs[ndx].m_szTag, OnSelectKey, 0));
     }
 
+    // two controls that may share a key without being flagged as a conflict
     void WhitelistAdd(HIDMapping Mapping0, HIDMapping Mapping1)
     {
         int nMappingIndex0 = -1;
@@ -2073,10 +2104,11 @@ public:
             {
                 if (LIB_KeyboardState((OSKeyboardKey)ndx) == OSPS_ButtonReleased && ndx != KK_ESCAPE)
                 {
-                    RemapKey((OSKeyboardKey)ndx, (MouseButtons)-1);
+                    RemapKey((OSKeyboardKey)ndx, (MouseButtons)-1);  // -1: no mouse button
                     return;
                 }
 
+                // the three mouse buttons (checked again for every key: harmless)
                 for (int ndx = 0; ndx < 3; ndx++)
                 {
                     if (LIB_PointerGetButton(0, ndx) == OSPS_ButtonReleased)
@@ -2339,7 +2371,7 @@ public:
 
     virtual void OnBack()
     {
-        PopScreen(false);
+        MenuScreen::OnBack();
         AudioEngine.StopRadio(NULL, false);
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         Menu_ApplyAudioSettings();
@@ -2589,7 +2621,7 @@ public:
         GxtChar *GetSaveName()
         {
             if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
-                return CGenericGameStorage::ms_SlotFileName[slotNum];
+                return CGenericGameStorage::GetSlotFileNamePC(slotNum);
             if (IsCloudSlot(slotNum))
             {
                 if (IsSCCloudAvailable())
@@ -2641,8 +2673,7 @@ public:
 
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
-            if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
+            if (SelectPressed() || gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (!IsCloudSlot(slotNum) || IsSCCloudAvailable())
                 {
@@ -2713,8 +2744,7 @@ public:
 
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
-            if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
+            if (SelectPressed() || gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
@@ -2763,8 +2793,7 @@ public:
 
         virtual void HandleInput(SelectScreen *fromScreen, float deltaTime)
         {
-            if ((CHID::Implements(HID_MAPPING_MENU_ACCEPT) && CHID::IsReleased(HID_MAPPING_MENU_ACCEPT)) ||
-                gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
+            if (SelectPressed() || gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
                 if (CGenericGameStorage::GetSlot(slotNum) == SLOT_FILLED)
                 {
@@ -2787,7 +2816,7 @@ public:
     {
         askedForRetry = 0;
         SetupDataDownload();
-        SetPercentage(0);
+        curPercent = 0;
     }
 
     void SetPercentage(int with) { curPercent = with; }
@@ -2878,6 +2907,7 @@ public:
                     CMessages::PreviousBriefs[i].NumberToInsert5, CMessages::PreviousBriefs[i].NumberToInsert6,
                     gGxtString);
                 CMessages::InsertStringInString(gGxtString, CMessages::PreviousBriefs[i].pShortMessage);
+                // fade out towards the top and the bottom of the list
                 float alpha = 1.0f;
                 if (ScreenY < 100.0f)
                     alpha = ScreenY / 50.0f - 1.0f;
@@ -2942,6 +2972,7 @@ public:
         currentCategory = 0;
         AddMenuStat(eStats, 1);
         AddMenuStat((MenuStat)(currentCategory + eStatPlayer), 1);
+        // the data is the category CStats::ConstructStatLine lists
         AddItem(new ActionSelection("FES_PLA", StatsCat, 0));
         AddItem(new ActionSelection("FES_MON", StatsCat, 1));
         AddItem(new ActionSelection("FES_WEA", StatsCat, 2));
@@ -2954,14 +2985,14 @@ public:
     virtual void Update(float deltaTime)
     {
         SelectScreen::Update(deltaTime);
-        if (CHID::IsPressedPositive(HID_MAPPING_LOOK_Y))
+        if (ScrollDownHeld())
             scrollPos += deltaTime * 150.0f;
-        else if (CHID::IsPressedNegative(HID_MAPPING_LOOK_Y))
+        else if (ScrollUpHeld())
             scrollPos += deltaTime * -150.0f;
         else if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == OSPS_ButtonDown &&
                  gMobileMenu.pointerCoords[lastDevice].x > 200.0f)
         {
-            scrollPos = CMaths::Max(scrollPos, -30.0f);
+            scrollPos = MAX(scrollPos, -30.0f);
             scrollPos -= gMobileMenu.pointerCoords[lastDevice].y - lastCoords.y;
         }
         else
@@ -2979,7 +3010,7 @@ public:
         CRGBA textColor(240, 240, 240, 255);
         CRGBA statTextColor(255, 255, 255, 255);
         int nSkipped = 0;
-        float fLoopY = 50.0f - CMaths::Max(scrollPos, -30.0f) - 34.0f;
+        float fLoopY = 50.0f - MAX(scrollPos, -30.0f) - 34.0f;
         bool skipNextLine = false;
         for (int32 Line = 0; Line < LinesWithStuff; Line++)
         {
@@ -3000,7 +3031,7 @@ public:
                     ColourMult = (OnScreenY - 50.0f) * 8.0f;
                 if (OnScreenY >= 80.0f && OnScreenY <= 390.0f)
                     ColourMult = 255.0f;
-                ColourMult = CMaths::Min(ColourMult, 255.0f);
+                ColourMult = MIN(ColourMult, 255.0f);
                 textColor.alpha = ColourMult;
                 statTextColor.alpha = ColourMult;
                 DrawTextDirect(gGxtString, TA_Left, 1, textColor, true, CVector2D(210.0f, OnScreenY + 8.5f),
@@ -3188,21 +3219,26 @@ protected:
 
     virtual void SetPreviousScreen(MenuScreen *previous)
     {
+        // carry on the previous flow screen's background character (and its fade), so it doesn't change between them
         if (previous->IsFlowScreen())
         {
-            FlowScreen *prevFlow = (FlowScreen *)previous;
-            RwTexture *oldCur = curCharTex;
-            RwTexture *oldNew = newCharTex;
-            curCharTex = prevFlow->curCharTex;
-            newCharTex = prevFlow->newCharTex;
+            FlowScreen *prevF = (FlowScreen *)previous;
+
+            RwTexture *toDelete[2] = {curCharTex, newCharTex};
+            curCharTex = prevF->curCharTex;
+            newCharTex = prevF->newCharTex;
+
             if (curCharTex)
                 curCharTex->refCount++;
+
             if (newCharTex)
                 newCharTex->refCount++;
-            DestroyTexture(oldCur);
-            DestroyTexture(oldNew);
-            charCountdown = prevFlow->charCountdown;
-            panelFlip = prevFlow->panelFlip;
+
+            DestroyTexture(toDelete[0]);
+            DestroyTexture(toDelete[1]);
+
+            charCountdown = prevF->charCountdown;
+            panelFlip = prevF->panelFlip;
         }
     }
 
@@ -3266,12 +3302,14 @@ public:
             {
                 float offset = (lastMouseCoords.x - gMobileMenu.pointerCoords[lastDevice].x) * 0.007f;
                 offsetSpeed = 0.0f;
-                totalOffset += fabsf(offset);
+                totalOffset += fabs(offset);
                 curItemOffset = Clamp(curItemOffset + offset, -1.0f, items.n() + 1.0f);
                 selectedItem = (int)(curItemOffset + 0.5f);
             }
             else if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
             {
+                // a short swipe moves on to the next item that way; a quick tap on the row of items moves one (and
+                // then selects it) or two items, or selects the one in the middle
                 if (totalOffset > 0.15f && totalOffset < 0.5f)
                 {
                     if (selectedItem != (int)(curItemOffset + 0.85f))
@@ -3305,7 +3343,7 @@ public:
                     }
                 }
             }
-            else if (fabsf(offsetSpeed) < 0.003f && selectOnScroll)
+            else if (fabs(offsetSpeed) < 0.003f && selectOnScroll)
             {
                 selectOnScroll = false;
                 items[selectedItem].selected();
@@ -3348,6 +3386,7 @@ public:
         TextureDatabaseRuntime::UpdateStreaming(deltaTime, true);
     }
     virtual void GainedFocus() { curItemOffset = selectedItem; }
+    // the quad twice at two thirds of its alpha, a quarter pixel up-left and down-right: softened edges
     void DrawFeatheredQuad(CVector2D *coords, CRGBA *colors)
     {
         float halfPixelX = 640.0f / OS_ScreenGetWidth() * 0.25f;
@@ -3361,7 +3400,10 @@ public:
         CVector2D tempCoords[4] = {coords[0], coords[1], coords[2], coords[3]};
         DrawQuad(tempCoords, colors);
         for (int i = 0; i < 4; i++)
-            coords[i] += CVector2D(halfPixelX * 2.0f, halfPixelY * 2.0f);
+        {
+            coords[i].x += halfPixelX * 2.0f;
+            coords[i].y += halfPixelY * 2.0f;
+        }
         DrawQuad(coords, colors);
     }
     virtual void Render(int stackPos)
@@ -3475,22 +3517,22 @@ public:
             float itemAsFloat = relOffset + relOffset * spacing;
             float leftAngle = (itemAsFloat - 0.45f) * itemAngle;
             float rightAngle = (itemAsFloat + 0.45f) * itemAngle;
-            float absOffsetL = CMaths::Min(fabsf(relOffset - 0.4f), 2.0f);
-            float absOffsetR = CMaths::Min(fabsf(relOffset + 0.4f), 2.0f);
-            float iconAbsAmt = CMaths::Min(fabsf(relOffset), 2.0f);
+            float absOffsetL = MIN(fabs(relOffset - 0.4f), 2.0f);
+            float absOffsetR = MIN(fabs(relOffset + 0.4f), 2.0f);
+            float iconAbsAmt = MIN(fabs(relOffset), 2.0f);
             CRGBA iconColor(255, 255, 255, 254.0f - iconAbsAmt * 127.0f);
-            float angleSelectOffset = CMaths::Min(fabsf(relOffset), 1.0f) * 0.8f;
+            float angleSelectOffset = MIN(fabs(relOffset), 1.0f) * 0.8f;
             float leftAngleOuter = (itemAsFloat - (0.5f - (angleSelectOffset + 0.025f) * spacing)) * itemAngle;
             float rightAngleOuter = (itemAsFloat + (0.5f - (angleSelectOffset + 0.025f) * spacing)) * itemAngle;
 
-            CVector2D ul(sinf(leftAngle) * circleInnerRadius + circleCenter.x,
-                         cosf(leftAngle) * circleInnerRadius + circleCenter.y + absOffsetL * thickness);
-            CVector2D ur(sinf(rightAngle) * circleInnerRadius + circleCenter.x,
-                         cosf(rightAngle) * circleInnerRadius + circleCenter.y + absOffsetR * thickness);
-            CVector2D ll(sinf(leftAngleOuter) * circleOuterRadius + circleCenter.x,
-                         cosf(leftAngleOuter) * circleOuterRadius + circleCenter.y);
-            CVector2D lr(sinf(rightAngleOuter) * circleOuterRadius + circleCenter.x,
-                         cosf(rightAngleOuter) * circleOuterRadius + circleCenter.y);
+            CVector2D ul(sin(leftAngle) * circleInnerRadius + circleCenter.x,
+                         cos(leftAngle) * circleInnerRadius + circleCenter.y + absOffsetL * thickness);
+            CVector2D ur(sin(rightAngle) * circleInnerRadius + circleCenter.x,
+                         cos(rightAngle) * circleInnerRadius + circleCenter.y + absOffsetR * thickness);
+            CVector2D ll(sin(leftAngleOuter) * circleOuterRadius + circleCenter.x,
+                         cos(leftAngleOuter) * circleOuterRadius + circleCenter.y);
+            CVector2D lr(sin(rightAngleOuter) * circleOuterRadius + circleCenter.x,
+                         cos(rightAngleOuter) * circleOuterRadius + circleCenter.y);
 
             CRGBA curColorL =
                 i == selectedItem ? CRGBA(240, 240, 240, 255) : CRGBA(180, 180, 180, 254.0f - absOffsetL * 127.0f);
@@ -3564,7 +3606,8 @@ public:
 
         if (Menu_IsPlayingGame(true) || gMobileMenu.InitializedForSignOut)
         {
-            float savedOpacity = opacity;
+            // the bar fades out as the map fades in
+            float tempOpacity = opacity;
             opacity = 1.0f - mapModeOpacity;
             statsStart = ScreenToMenu(CVector2D(0.0f, 0.0f)).x;
             briefsEnd = ScreenToMenu(CVector2D(RsGlobal.screenWidth, 0.0f)).x;
@@ -3589,18 +3632,19 @@ public:
                 else if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
                 {
                     float virtualX = ScreenToMenu(CVector2D(MAX(RsGlobal.screenWidth * 0.0f, 20.0f), 0.0f)).x;
-                    float atY = MIN(GetTitleSafeFontTop(), 438.0f);
+                    float fY = MIN(GetTitleSafeFontTop(), 438.0f);
                     if (CHID::Implements(HID_MAPPING_MENU_MAP))
                     {
-                        CVector2D lr = DrawText("FEH_MAP", TA_Left, 0, CRGBA(240, 240, 240, 255), true,
-                                                CVector2D(virtualX, atY), CVector2D(120.0f, 27.0f), false);
+                        // DrawText returns the text's left and right ends: the button's sprite goes after it
+                        CVector2D vecText = DrawText("FEH_MAP", TA_Left, 0, CRGBA(240, 240, 240, 255), true,
+                                                     CVector2D(virtualX, fY), CVector2D(120.0f, 27.0f), false);
                         CVector2D vecUVul(0.0f, 0.0f);
                         CVector2D vecUVlr(1.0f, 1.0f);
                         CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_MAP, &vecUVul, &vecUVlr);
                         if (pSprite)
                             DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255),
-                                       CVector2D(lr.y + 5.0f, atY + 5.0f),
-                                       CVector2D(lr.y + 25.0f, 463.0f),  // 463: a constant in the original
+                                       CVector2D(vecText.y + 5.0f, fY + 5.0f),
+                                       CVector2D(vecText.y + 25.0f, 463.0f),  // 463: a constant in the original
                                        vecUVul, vecUVlr);
                     }
                     else
@@ -3609,7 +3653,7 @@ public:
                                  false);
                 }
             }
-            opacity = savedOpacity;
+            opacity = tempOpacity;
         }
 
         MenuScreen::Render(stackPos);
@@ -3653,7 +3697,7 @@ public:
     virtual void OnBack()
     {
         Menu_SaveSettings();
-        PopScreen(false);
+        MenuScreen::OnBack();
     }
 
     SettingsScreen()
@@ -3672,7 +3716,9 @@ class StartGameScreen : public FlowScreen
 public:
     static void OnNewGameConfirm(void *);
 
-    static void OnNewGameCheck()
+    static void OnNewGameCheck() { OnNewGame(); }
+
+    static void OnNewGame()
     {
         Menu_NewGame();
         if (Menu_IsPlayingGame(true))
@@ -3680,8 +3726,6 @@ public:
         gMobileMenu.Exit();
         gMobileMenu.CurrentGameNotResumable = false;
     }
-
-    static void OnNewGame();
 
     static void OnLoadGame()
     {
@@ -3757,6 +3801,7 @@ public:
 
     bool HasCPSave()
     {
+        // Resume continues the newer of the checkpoint save (slot 9) and the autosave (slot 8)
         if (lastSaveForResume == -1)
         {
             char fileName[260];
@@ -3804,13 +3849,13 @@ public:
         if (isPauseScreen)
             gMobileMenu.Exit();
         else
-            RsGlobal.quit = true;
+            OnExit();
     }
 
     virtual void Update(float deltaTime)
     {
         if (!isPauseScreen && LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonDown)
-            RsGlobal.quit = true;
+            OnExit();
         else
             FlowScreen::Update(deltaTime);
     }
@@ -3903,7 +3948,7 @@ void MobileMenu::Render()
         PrepareToRender();
         float startDistance = (bgCurCoords - bgStartCoords).Magnitude();
         float endDistance = (bgCurCoords - bgTargetCoords).Magnitude();
-        float blackAmt = CMaths::Min(startDistance * 35.0f, 1.0f) * CMaths::Min(endDistance * 25.0f, 1.0f);
+        float blackAmt = MIN(startDistance * 35.0f, 1.0f) * MIN(endDistance * 25.0f, 1.0f);
         DrawSprite(bgTex, CRGBA(blackAmt * 50.0f, blackAmt * 50.0f, blackAmt * 50.0f, 255), CVector2D(0.0f, 0.0f),
                    CVector2D(RsGlobal.screenWidth, RsGlobal.screenHeight), bgCurCoords, bgCurCoords + bgUVSize);
         DrawQuad(CVector2D(0.0f, 0.0f), CVector2D(RsGlobal.screenWidth, RsGlobal.screenHeight), FadeToBlack);
@@ -3929,7 +3974,7 @@ void MobileMenu::Render()
         return;
     }
 
-    if (screenStack.n() != 0 && (!isMapMode || screenStack.Last()->GetOpacity() > 0.0f))
+    if (screenStack.n() != 0 && (!isMapMode || screenStack.Last()->opacity > 0.0f))
         screenStack.Last()->Render(screenStack.n() - 1);
 
     CFont::RenderFontBuffer();
@@ -3956,6 +4001,8 @@ void MobileMenu::ClampBGCoords(CVector2D &toClamp)
         toClamp.y = 1.0f - bgUVSize.y;
 }
 
+// Shows the screen waiting for the top one to fade out: the one below the top means going back (the top is deleted),
+// any other is pushed
 void MobileMenu::ProcessPending()
 {
     if (screenStack.n() >= 2 && pendingScreen == screenStack[screenStack.n() - 2])
@@ -3981,7 +4028,7 @@ void MobileMenu::PopAllScreens()
 
 void MobileMenu::Update()
 {
-    if (!IsActive())
+    if (screenStack.n() == 0 && !pendingScreen)
     {
         if (CPad::GetPad(0)->GetEscapeJustDown() && !CCutsceneMgr::IsCutsceneRunning())
             InitForPause();
@@ -4013,6 +4060,8 @@ void MobileMenu::Update()
         } while ((bgStartCoords - bgTargetCoords).Magnitude() < 0.35f);
     }
 
+    // Pointer mode (the menu follows the pointer) starts when a pointer moves or presses, and ends on a direction
+    // key or pad press; outside it, a pointer that doesn't move reads as up
     bool mouseMoved = false;
     isMouse = OS_PointerGetType(0) == OSPD_Mouse;
     for (int i = 0; i < 4; i++)
@@ -4083,7 +4132,7 @@ void MobileMenu::Update()
         {
             MenuScreen *toFade = screenStack.Last();
             toFade->opacity -= deltaTime * 5.0f;
-            toFade->opacity = CMaths::Max(toFade->opacity, 0.0f);
+            toFade->opacity = MAX(toFade->opacity, 0.0f);
             mapModeOpacity = Clamp(mapModeOpacity + deltaTime * 5.0f, 0.0f, 1.0f);
             Menu_MapUpdate(deltaTime);
             if (CHID::IsReleased(HID_MAPPING_MENU_MAP) || CHID::IsReleasedPositive(HID_MAPPING_MENU_MAP) ||
@@ -4309,7 +4358,7 @@ void Menu_RateGame(void *data)
 void MobileMenu::InitForNag()
 {
     InitializedForSignOut = false;
-    if (OS_ServiceAppCommand("IsAmazonBuild", ""))
+    if (!AllowNagScreen())
         return;
     Load();
     AddScreen(new YesNoScreen("FEH_RTE", "SA_RATE", Menu_RateGame, NULL, NULL, false), false);
@@ -4387,10 +4436,8 @@ void MobileMenu::DrawQuad(CVector2D *coords, CRGBA *col)
 void MobileMenu::DrawSprite(RwTexture *texture, CVector2D *coords, CVector2D *uvs, CRGBA *col)
 {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(texture));
-    SetVert(0, coords[0].x, coords[0].y, uvs[0].x, uvs[0].y, col[0]);
-    SetVert(1, coords[1].x, coords[1].y, uvs[1].x, uvs[1].y, col[1]);
-    SetVert(2, coords[2].x, coords[2].y, uvs[2].x, uvs[2].y, col[2]);
-    SetVert(3, coords[3].x, coords[3].y, uvs[3].x, uvs[3].y, col[3]);
+    for (int i = 0; i < 4; i++)
+        SetVert(i, coords[i].x, coords[i].y, uvs[i].x, uvs[i].y, col[i]);
     RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, maVertices, 4);
 }
 

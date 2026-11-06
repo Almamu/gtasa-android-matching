@@ -149,7 +149,7 @@ public:
     void Load();
     void UpdateDownload(int percent, bool done);
     void Exit();
-    float GetOpacity() { return screenStack.Last()->GetOpacity(); }
+    float GetOpacity() { return screenStack.Last()->opacity; }
     bool IsActive() { return screenStack.n() != 0 || pendingScreen != NULL; }
     bool IsPauseScreenActive();
     bool IsMainMenuScreen();

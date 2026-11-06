@@ -76,6 +76,19 @@ CPed *GetPoolPed(int slot);
 CVehicle *GetPoolVehicle(int slot);
 CObject *GetPoolObj(int slot);
 
+// the seek position calculators' types, as their GetSeekType()s return them (Serialize saves it)
+enum
+{
+    eCEntitySeekPosCalculator,
+    eCEntitySeekPosCalculatorStandard,
+    eCEntitySeekPosCalculatorRadiusAngleOffset,
+    eCEntitySeekPosCalculatorXYOffset,
+    eCEntitySeekPosCalculatorEntitySurface,
+    eCEntitySeekPosCalculatorVehicleId,
+    eCEntitySeekPosCalculatorDriving,
+    eCEntitySeekPosCalculatorFixedPos,
+};
+
 class CEntitySeekPosCalculator
 {
 public:
