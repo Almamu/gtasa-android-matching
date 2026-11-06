@@ -73,6 +73,13 @@ class CEntityScanner
 {
     friend class CPedIntelligence;
 public:
+    // ScanForEntitiesInRange's iScanType: which sector list it scans (the DWARF's anonymous enum, PedIntelligence.h:87)
+    enum
+    {
+        VEHICLE_SCAN,
+        PED_SCAN,
+        OBJECT_SCAN,
+    };
     enum
     {
         MAX_NUM_ENTITIES = 16
@@ -403,9 +410,16 @@ public:
 class CDecision
 {
     friend class CDecisionMaker;
-    CTaskTypes::eTaskType m_tasks[6];
-    uint8 m_probs[6][4];
-    bool m_bools[6][2];
+public:
+    // the responses one decision chooses among (the DWARF's anonymous enum, PedIntelligence.h:894)
+    enum
+    {
+        MAX_NUM_CHOICES = 6
+    };
+private:
+    CTaskTypes::eTaskType m_tasks[MAX_NUM_CHOICES];
+    uint8 m_probs[MAX_NUM_CHOICES][4];  // per event source (CEventSource's EVENT_SOURCE_*)
+    bool m_bools[MAX_NUM_CHOICES][2];  // whether the response applies on foot, in a vehicle
 public:
     CDecision();
     CDecision(const CDecision &);
@@ -452,7 +466,15 @@ private:
 class CDecisionMaker
 {
     friend class CDecisionMakerTypes;
-    CDecision m_decisions[41];
+public:
+    // one decision per event the decision makers respond to (m_eventIndices' values; the DWARF's anonymous enum,
+    // PedIntelligence.h:1008)
+    enum
+    {
+        MAX_NUM_DECISIONS = 41
+    };
+private:
+    CDecision m_decisions[MAX_NUM_DECISIONS];
 public:
     CDecisionMaker() { SetDefault(); }
     CDecisionMaker(const CDecisionMaker &);
@@ -503,10 +525,11 @@ public:
         PLAYER_DECISION_MAKER = -2
     };
     int m_iNoOfDecisionMakers;
-    CDecisionMaker m_decisionMakers[20];
-    static bool m_bIsActive[20];
-    static UInt16 ScriptReferenceIndex[20];
-    static uint8 m_types[20];
+    CDecisionMaker m_decisionMakers[MAX_NUM_DECISION_MAKER_TYPES];
+    static bool m_bIsActive[MAX_NUM_DECISION_MAKER_TYPES];
+    static UInt16 ScriptReferenceIndex[MAX_NUM_DECISION_MAKER_TYPES];
+    static uint8 m_types[MAX_NUM_DECISION_MAKER_TYPES];
+
 private:
     int m_eventIndices[96];
     CDecisionMaker m_defaultRandomPedDecisionMaker;
@@ -602,7 +625,7 @@ inline bool CDecisionMaker::HasResponse(const int index) const
 
 inline void CDecisionMaker::SetDefault()
 {
-    for (int i = 0; i < 41; i++)
+    for (int i = 0; i < MAX_NUM_DECISIONS; i++)
     {
         m_decisions[i].SetDefault();
     }
@@ -610,7 +633,7 @@ inline void CDecisionMaker::SetDefault()
 
 inline void CDecisionMaker::From(const CDecisionMaker &src)
 {
-    for (int i = 0; i < 41; i++)
+    for (int i = 0; i < MAX_NUM_DECISIONS; i++)
     {
         m_decisions[i] = src.m_decisions[i];
     }

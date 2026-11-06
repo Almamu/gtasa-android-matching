@@ -2,6 +2,7 @@
 
 #include "../Animation/AnimManagerData.h"
 #include "../Control/Route.h"
+#include "../Control/autopilot.h"
 #include "../Core/Endianness.h"
 #include "../Core/Entity.h"
 #include "../Core/dma.h"
@@ -1742,7 +1743,7 @@ class CTaskComplexCarDriveMissionFleeScene : public CTaskComplexCarDriveMission
 public:
     // the mission (1) and driving style (2): no names in the DWARF
     CTaskComplexCarDriveMissionFleeScene(CVehicle *pVehicle)
-        : CTaskComplexCarDriveMission(pVehicle, NULL, 1, 2, 40.0f)
+        : CTaskComplexCarDriveMission(pVehicle, NULL, MISSION_CRUISE, DRIVINGMODE_AVOIDCARS, 40.0f)
     {
     }
     // every virtual is inline (weak copies in each user, EventHandler.o's kept): TaskCar.o's discarded copy of the
@@ -1795,7 +1796,8 @@ class CTaskComplexCarDriveMissionKillPed : public CTaskComplexCarDriveMission
 public:
     // the mission (54) and driving style (3): no names in the DWARF
     CTaskComplexCarDriveMissionKillPed(CVehicle *pVehicle, CEntity *pTargetPed)
-        : CTaskComplexCarDriveMission(pVehicle, pTargetPed, 54, 3, 40.0f)
+        : CTaskComplexCarDriveMission(pVehicle, pTargetPed, MISSION_KILLPED_FARAWAY, DRIVINGMODE_PLOUGHTHROUGH, 40.0f)
+
     {
     }
     virtual ~CTaskComplexCarDriveMissionKillPed() {}  // vtable 0

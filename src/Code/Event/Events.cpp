@@ -1209,6 +1209,14 @@ bool CPedDamageResponseCalculator::IsBleedingWeapon(CPed *pVictim)
     }
 }
 
+// The DWARF's tweak constants (Events.cpp:2153-2157): ComputeDamageAnim's knock-down health and the player's hit-anim
+// breaks (ms)
+static TweakFloat PEDHEALTH_KNOCKDOWN = 15.0f;
+static TweakFloat PLAYERPED_KNOCKDOWN_BASIC = 10.0f;
+static TweakFloat PLAYERPED_KNOCKDOWN_EXTRA = 10.0f;
+static TweakFloat PLAYERPED_HITBREAK_SHORT = 1500.0f;
+static TweakFloat PLAYERPED_HITBREAK_LONG = 2500.0f;
+
 CEventDamage::CEventDamage(CEntity *pInflictor, const uint32 nTime, const eWeaponType eWeaponUsed,
                            const ePedPieceTypes eHitZone, const uint8 iPedHitDir, const bool bJumpedOutOfMovingCar,
                            const bool bDamagedInVehicle)
@@ -1645,7 +1653,7 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
          pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP))
     {
         m_bFallDown = true;
-        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800))
+        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER4))
             m_nAnimId = ANIM_STD_HIT_FLOOR_FRONT;
         else
             m_nAnimId = ANIM_STD_HIT_FLOOR;
@@ -1840,7 +1848,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
     if (pPed->m_nPedFlags.bUpperBodyDamageAnimsOnly)
         bShotgun = false;
     float fMeleeStrengthMult = 1.0f;
-    float fMeleeKnockDownHealth = 15.0f;
+    float fMeleeKnockDownHealth = PEDHEALTH_KNOCKDOWN;
     float fApplyForceMult = 0.0f;
     CTaskSimpleFight *pTaskFight = NULL;
     CTaskSimpleUseGun *pTaskUseGun = NULL;
@@ -1856,7 +1864,8 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
             else
             {
                 fMeleeStrengthMult = 0.5f + 0.5f * CStats::GetFatAndMuscleModifier(STAT_MODIFIER_FIGHT_DAMAGE);
-                fMeleeKnockDownHealth = 10.0f * 0.5f + 10.0f;
+                // which of the two is halved is unconfirmed (both are 10, folded to 15)
+                fMeleeKnockDownHealth = PLAYERPED_KNOCKDOWN_EXTRA * 0.5f + PLAYERPED_KNOCKDOWN_BASIC;
             }
         }
     }
@@ -1868,7 +1877,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
          pTaskSimplest->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP))
     {
         m_bFallDown = true;
-        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800))
+        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER4))
             m_nAnimId = ANIM_STD_HIT_FLOOR_FRONT;
         else
             m_nAnimId = ANIM_STD_HIT_FLOOR;
@@ -1940,9 +1949,11 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
                     pPed->GetPedState() != PED_DRIVING)
                 {
                     if (m_eWeaponUsed == WEAPONTYPE_M4)
-                        pPed->GetPlayerData()->m_nHitAnimDelayTimer = CTimer::GetTimeInMilliseconds() + 2500.0f;
+                        pPed->GetPlayerData()->m_nHitAnimDelayTimer =
+                            CTimer::GetTimeInMilliseconds() + PLAYERPED_HITBREAK_LONG;
                     else
-                        pPed->GetPlayerData()->m_nHitAnimDelayTimer = CTimer::GetTimeInMilliseconds() + 1500.0f;
+                        pPed->GetPlayerData()->m_nHitAnimDelayTimer =
+                            CTimer::GetTimeInMilliseconds() + PLAYERPED_HITBREAK_SHORT;
                 }
                 else
                     m_nAnimId = ANIM_STD_NUM;
@@ -1960,7 +1971,8 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
                     bSkipAnim = true;
                 }
                 else
-                    pPed->GetPlayerData()->m_nHitAnimDelayTimer = CTimer::GetTimeInMilliseconds() + 2500.0f;
+                    pPed->GetPlayerData()->m_nHitAnimDelayTimer =
+                        CTimer::GetTimeInMilliseconds() + PLAYERPED_HITBREAK_LONG;
             }
             if (!bSkipAnim)
             {
@@ -2878,10 +2890,23 @@ void CEventKnockOffBike::SetPedOutCar(CPed *pPed)
     CCarEnterExit::RemoveCarSitAnim(*pPed);
 }
 
+// The DWARF's tweak constants (Events.cpp:5306-5316): the push a ped knocked off a bike gets from a fall or a ramming
+static TweakFloat FALL_FORCE_MULT = -0.3f;
+static TweakFloat FALL_FORCE_Z_MIN = 3.0f;
+static TweakFloat FALL_FORCE_Z_MAX = 5.0f;
+
+static TweakFloat RAMMED_FORCE_MULT = -0.3f;
+static TweakFloat RAMMED_FORCE_Z_MIN = 3.0f;
+static TweakFloat RAMMED_FORCE_Z_MAX = 5.0f;
+
+static TweakFloat RAMMED_FORCE_MULT_BMX = -0.2f;
+static TweakFloat RAMMED_FORCE_Z_MIN_BMX = 3.0f;
+static TweakFloat RAMMED_FORCE_Z_MAX_BMX = 6.0f;
+
 AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
 {
     AnimationId nAnim = ANIM_STD_KO_FRONT;
-    const float fColForceMult = pPed->m_fMass / m_pVehicle->m_fMass;
+    float fColForceMult = pPed->m_fMass / m_pVehicle->m_fMass;
     int8 nContactWheels = 0;
     switch (m_pVehicle->GetBaseVehicleType())
     {
@@ -2898,9 +2923,9 @@ AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
     {
     case WEAPONTYPE_FALL:
         pPed->SetMoveSpeed(m_vecColSpeed);
-        pPed->ApplyMoveForce(-0.3f * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x,
-                             -0.3f * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y,
-                             CGeneral::GetRandomNumberInRange(3.0f, 5.0f));
+        pPed->ApplyMoveForce(FALL_FORCE_MULT * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x,
+                             FALL_FORCE_MULT * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y,
+                             CGeneral::GetRandomNumberInRange(FALL_FORCE_Z_MIN, FALL_FORCE_Z_MAX));
         pPed->m_pNOCollisionVehicle = m_pVehicle;
         switch (m_nDirn)
         {
@@ -2923,11 +2948,11 @@ AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
     case WEAPONTYPE_RAMMEDBYCAR:
     {
         pPed->SetMoveSpeed(m_vecColSpeed);
-        const float fForceMult = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? -0.2f : -0.3f;
+        float fForceMult = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? RAMMED_FORCE_MULT_BMX : RAMMED_FORCE_MULT;
         pPed->ApplyMoveForce(fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x,
                              fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y, 0.0f);
-        const float fZMin = 3.0f;
-        const float fZMax = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? 6.0f : 5.0f;
+        float fZMin = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? RAMMED_FORCE_Z_MIN_BMX : RAMMED_FORCE_Z_MIN;
+        float fZMax = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? RAMMED_FORCE_Z_MAX_BMX : RAMMED_FORCE_Z_MAX;
         pPed->m_vecMoveSpeed.z += CGeneral::GetRandomNumberInRange(fZMin, fZMax) / 70.0f;
         pPed->m_pNOCollisionVehicle = m_pVehicle;
         switch (m_nDirn)
@@ -3879,9 +3904,9 @@ bool CEventAreaCodes::AffectsPed(CPed *pPed) const
         return false;
     if (!m_pTargetPed->IsAlive() || !pPed->IsAlive())
         return false;
-    if (pPed->m_pEntityStandingOn && pPed->m_pEntityStandingOn->GetAreaCode() == AREA_CODE_ALL)
+    if (pPed->m_pEntityStandingOn && pPed->m_pEntityStandingOn->GetAreaCode() == AREA_EVERYWHERE)
         return false;
-    if (m_pTargetPed->m_pEntityStandingOn && m_pTargetPed->m_pEntityStandingOn->GetAreaCode() == AREA_CODE_ALL)
+    if (m_pTargetPed->m_pEntityStandingOn && m_pTargetPed->m_pEntityStandingOn->GetAreaCode() == AREA_EVERYWHERE)
         return false;
     return true;
 }

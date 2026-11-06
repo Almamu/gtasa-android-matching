@@ -1981,11 +1981,11 @@ void CEventHandler::ComputeBuildingCollisionResponse(CEvent *pEvent, CTask *pTas
                                                                                    nTempSurface, true);
                                 if (pTempEnt)
                                 {
-                                    uint8 nHeight = 1;
+                                    uint8 nHeight = CLIMB_GRAB;
                                     if (vecTempEdge.z - m_pPed->GetPosition().z <
                                         CTaskSimpleClimb::ms_fMinForStretchGrab)
                                     {
-                                        nHeight = 2;
+                                        nHeight = CLIMB_PULLUP;
                                     }
                                     m_pTaskEventResponse = new CTaskSimpleClimb(pTempEnt, vecTempEdge, fTempHeading,
                                                                                 nTempSurface, nHeight, true);
@@ -2253,6 +2253,8 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
     CEntity *pInflictor = pEventDamage->GetInflictor();
     const eWeaponType eWeaponUsed = pEventDamage->GetWeaponUsed();
 
+    // damage done to someone else, passed on by the group or a friend (InformGroup, InformRespectedFriends): no physical
+    // response, at most a personality one
     if (!pEventDamage->m_bWitnessedFirstHand)
     {
         bool bAlreadyReacting = false;
@@ -2294,6 +2296,8 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
             ComputePersonalityResponseToDamage(pEventDamage, pInflictor);
         }
     }
+    // killed (or knocked down inside a vehicle): a die task, with its death anim, a fall over a railing for a gun kill
+    // by the player or a mission ped, and the kill registered
     else if ((pEventDamage->HasKilledPed() && pEventDamage->m_bWitnessedFirstHand) || m_pPed->m_nHealth < 1.0f ||
              (m_pPed->m_nPedFlags.bInVehicle && pEventDamage->GetFallDown()))
     {
@@ -2331,7 +2335,7 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
                 }
                 else if (((CTaskSimpleFall *)pTaskActiveSimplest)->GetIsFinished())
                 {
-                    if (RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, 0x800))
+                    if (RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, ABA_FLAG_USER4))
                     {
                         pEventDamage->SetAnimInfo(ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT, 4.0f, 1.0f);
                     }
@@ -2357,7 +2361,7 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
                 }
                 else if (!((CTaskSimpleGetUp *)pTaskActiveSimplest)->HasPedGotUp())
                 {
-                    if (RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, 0x800))
+                    if (RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, ABA_FLAG_USER4))
                     {
                         pEventDamage->SetAnimInfo(ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT, 4.0f, 1.0f);
                     }
@@ -2417,6 +2421,8 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
             RegisterKill(m_pPed, pInflictor, eWeaponUsed, bHeadShot);
         }
     }
+    // hurt by a real weapon: on foot, the physical response (stealth-killed, choking on gas, knocked down, a hit anim);
+    // then the personality response to the attacker
     else if (pInflictor && eWeaponUsed <= WEAPONTYPE_PARACHUTE)
     {
         if (!m_pPed->m_nPedFlags.bInVehicle)
@@ -2466,7 +2472,8 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
             {
                 CAnimBlendStaticAssociation *pAssoc =
                     CAnimManager::GetAnimAssociation(pEventDamage->GetAnimGroup(), pEventDamage->GetAnimId());
-                if (pAssoc->IsFlagSet(0x400))
+                // a hit anim flagged USER3 is just blended over what the ped is doing; the others play in a be-hit task
+                if (pAssoc->IsFlagSet(ABA_FLAG_USER3))
                 {
                     if (!pEventDamage->GetAnimAdded())
                     {
@@ -2523,6 +2530,7 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CT
             }
         }
     }
+    // hurt by a car or a fall (the pseudo weapons after WEAPONTYPE_PARACHUTE): knocked over, and told which car did it
     else if (pInflictor && !m_pPed->m_nPedFlags.bInVehicle)
     {
         if (pEventDamage->GetAnimId() != ANIM_STD_NUM && pEventDamage->GetAnimId() != (AnimationId)(ANIM_STD_NUM + 1) &&
@@ -3131,10 +3139,13 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
 
     if (pAcquaintancePed)
     {
+        // the response the decision maker chose becomes the task; a kill the ped shouldn't attempt
+        // (IsKillTaskAppropriate) becomes a flee instead: from the police by any means when wanted, else by car or on foot
         const int iTaskType = pPedAcquaintanceEvent->GetResponseTaskType();
         switch (iTaskType)
         {
         case CTaskTypes::TASK_SIMPLE_COWER:
+
             m_pTaskEventResponse = new CTaskSimpleCower();
             break;
         case CTaskTypes::TASK_SIMPLE_DUCK_FOREVER:
@@ -3312,7 +3323,7 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
             m_pTaskEventResponse = new CTaskComplexUseClosestFreeScriptedAttractorSprint();
             break;
         case CTaskTypes::TASK_SIMPLE_GUN_CTRL:
-            m_pTaskEventResponse = new CTaskSimpleGunControl(pAcquaintancePed, NULL, NULL, 0, 1, 10000);
+            m_pTaskEventResponse = new CTaskSimpleGunControl(pAcquaintancePed, NULL, NULL, FTASK_AIM, 1, 10000);
             break;
         case CTaskTypes::TASK_COMPLEX_SEQUENCE:
         {
@@ -3372,7 +3383,8 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
             {
                 CTaskComplexSequence *pSequence = new CTaskComplexSequence();
                 pSequence->AddTask(new CTaskComplexKillPedOnFoot(pAcquaintancePed, -1, 0, 0, 0, true));
-                pSequence->AddTask(new CTaskComplexCarDriveWander(m_pPed->m_pMyVehicle, 0, 10.0f));
+                pSequence->AddTask(
+                    new CTaskComplexCarDriveWander(m_pPed->m_pMyVehicle, DRIVINGMODE_STOPFORCARS, 10.0f));
                 m_pTaskEventResponse = pSequence;
             }
             else

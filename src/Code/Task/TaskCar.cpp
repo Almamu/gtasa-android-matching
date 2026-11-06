@@ -202,7 +202,7 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
                 fTargetBeta = -MOVEMENT_CAPS[m_nCamMovementChoice];
             fStickBeta += fTargetBeta * MOVEMENT_RATES[m_nCamMovementChoice];
 
-            const float BASE_GETIN_ALPHA = -0.17453294f;
+            float BASE_GETIN_ALPHA = -0.17453294f;  // -10 degrees
             if (fAlpha > BASE_GETIN_ALPHA)
                 fStickAlpha -= MOVEMENT_RATES[m_nCamMovementChoice] * MOVEMENT_RATES[m_nCamMovementChoice];
         }
@@ -550,7 +550,7 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed)
         case CTaskTypes::TASK_COMPLEX_GO_TO_CAR_DOOR_AND_STAND_STILL:
         {
             CTaskComplexGoToCarDoorAndStandStill *p = (CTaskComplexGoToCarDoorAndStandStill *)m_pSubTask;
-            const bool bSkipAlignAndGoOn = false;
+            bool bSkipAlignAndGoOn = false;
             if (!p->HasAchievedDoor())
             {
                 pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
@@ -1016,7 +1016,8 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask_AfterSimpleCarAlign(CPed *pPed)
                 m_pDraggedPed->GetPedIntelligence()->AddTaskPrimaryMaybeInGroup(
                     new CTaskSimpleBikeJacked(m_pTargetVehicle, nExitDoor, m_iDraggedPedDownTime, pPed, true), true);
 
-                const int iDownTimeOffset = 200;
+                int iDownTimeOffset = 200;
+
                 if (m_pDraggedPed == m_pTargetVehicle->pDriver && m_pTargetVehicle->pPassengers[0])
                 {
                     m_pTargetVehicle->pPassengers[0]->GetPedIntelligence()->AddTaskPrimaryMaybeInGroup(
@@ -3740,9 +3741,9 @@ bool CTaskComplexDriveToPoint::IsTargetBlocked(CPed *pPed) const
     if (f2 > ms_fBlockedTargetDistance * ms_fBlockedTargetDistance)
         return false;
     CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
-    if (IsTargetBlocked(pPed, pIntelligence->GetNearbyPeds(), 16))
+    if (IsTargetBlocked(pPed, pIntelligence->GetNearbyPeds(), CEntityScanner::MAX_NUM_ENTITIES))
         return true;
-    return IsTargetBlocked(pPed, pIntelligence->GetNearbyVehicles(), 16);
+    return IsTargetBlocked(pPed, pIntelligence->GetNearbyVehicles(), CEntityScanner::MAX_NUM_ENTITIES);
 }
 
 bool CTaskComplexDriveToPoint::IsTargetBlocked(CPed *pPed, CEntity **ppEntities, const int N) const
