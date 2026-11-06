@@ -1035,7 +1035,7 @@ private:
     uint8 m_bAllNodesBlocked : 1;
 public:
     static CTaskComplexWander *GetWanderTaskByPedType(const CPed &ped);
-    static CTaskComplexWander *GetWanderTaskByPedType(const int pedType);
+    static CTaskComplexWander *GetWanderTaskByPedType(const int32 pedType);
     CTaskComplexWander(const int, const UINT8, const bool, float);
     virtual ~CTaskComplexWander();  // vtable 0
     virtual CTask *Clone() const = 0;  // vtable 2
@@ -1084,10 +1084,10 @@ public:
     virtual ~CTaskComplexAvoidOtherPedWhileWandering();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexAvoidOtherPedWhileWandering *p =
-            new CTaskComplexAvoidOtherPedWhileWandering(m_pOtherPed, m_vTarget, m_iMoveState);
+        // the DWARF's p is a CTask *
+        CTask *p = new CTaskComplexAvoidOtherPedWhileWandering(m_pOtherPed, m_vTarget, m_iMoveState);
         if (m_bMovingTarget)
-            p->SetMovingTarget();
+            ((CTaskComplexAvoidOtherPedWhileWandering *)p)->SetMovingTarget();
         return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING; }  // vtable 5
@@ -1106,23 +1106,22 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING)
+        // a guard that returns (the DWARF has slot at function scope, so the saves aren't in an if's block)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING)
         {
-            {
-                int slot = GettPoolPedRef(m_pOtherPed);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING, GetTaskType());
+            return;
+        }
+        int slot = GettPoolPedRef(m_pOtherPed);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
     }  // vtable 8
     static CTask *CreateTask()
     {
@@ -1402,29 +1401,28 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS)
+        // a guard that returns (the DWARF has slot at function scope, so the saves aren't in an if's block)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS)
         {
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
-            {
-                int slot = GettPoolVehicleRef(m_pTargetVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS, GetTaskType());
+            return;
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+        int slot = GettPoolVehicleRef(m_pTargetVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
     }  // vtable 8
     static CTask *CreateTask()
     {

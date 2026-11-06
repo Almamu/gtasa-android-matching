@@ -562,13 +562,14 @@ bool CTaskComplexGoToPointUntilCollisionAndStandStill::MakeAbortable(CPed *pPed,
         case CEventTypes::EVENT_OBJECT_COLLISION:
         case CEventTypes::EVENT_BUILDING_COLLISION:
         case CEventTypes::EVENT_POTENTIAL_WALK_INTO_BUILDING:
-            m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, pEvent);
+            // a collision only softens the walk (the subtask is asked to stop at leisure); the task carries on
+            CTaskComplex::MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, pEvent);
             return false;
         default:
-            return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+            return CTaskComplex::MakeAbortable(pPed, iPriority, pEvent);
         }
     }
-    return m_pSubTask->MakeAbortable(pPed, iPriority, NULL);
+    return CTaskComplex::MakeAbortable(pPed, iPriority, pEvent);
 }
 
 const float CTaskComplexGoToPointAiming::ms_fTargetRadius = 0.5f;
@@ -985,11 +986,14 @@ CTask *CTaskComplexFollowPointRoute::CreateNextSubTask(CPed *pPed)
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT && m_iProgress + 1 == m_pRoute->GetSize() &&
         !m_bStandStillAfterMove)
         return NULL;
-    m_iProgress++;
-    int iSubTaskType = GetSubTaskType();
-    if (m_bUseBlending)
-        iSubTaskType = CalcGoToTaskType(pPed, iSubTaskType);
-    return CreateSubTask(iSubTaskType, pPed);
+    else
+    {
+        m_iProgress++;
+        int iSubTaskType = GetSubTaskType();
+        if (m_bUseBlending)
+            iSubTaskType = CalcGoToTaskType(pPed, iSubTaskType);
+        return CreateSubTask(iSubTaskType, pPed);
+    }
 }
 
 int CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
@@ -1199,16 +1203,18 @@ CTask *CTaskComplexFollowPointRoute::ControlSubTask(CPed *pPed)
     }
     if (m_bUseBlending)
     {
+        // the blend ratio: one local for the three cases (the DWARF's r)
+        float r;
         if (m_bSlowingDown && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE)
         {
-            float r = CalcBlendRatio(pPed, true);
+            r = CalcBlendRatio(pPed, true);
             if (r < 0.0f)
                 r = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
             ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
         }
         else if (m_bSpeedingUp && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE)
         {
-            float r = CalcBlendRatio(pPed, false);
+            r = CalcBlendRatio(pPed, false);
             if (r < 0.0f)
             {
                 m_bSpeedingUp = false;
@@ -1221,7 +1227,7 @@ CTask *CTaskComplexFollowPointRoute::ControlSubTask(CPed *pPed)
         }
         if (m_bWillSlowDown && !m_bSlowingDown)
         {
-            float r = CalcBlendRatio(pPed, true);
+            r = CalcBlendRatio(pPed, true);
             if (r >= 0.0f)
             {
                 m_bWillSlowDown = false;
@@ -1231,6 +1237,7 @@ CTask *CTaskComplexFollowPointRoute::ControlSubTask(CPed *pPed)
                     ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
                 else
                 {
+                    CTaskSimpleGoToPoint *gtp = (CTaskSimpleGoToPoint *)m_pSubTask;
                     CTask *gtpf = CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE, pPed);
                     ((CTaskSimpleGoToPointFine *)gtpf)->SetMoveRatio(r);
                     return gtpf;
@@ -1404,7 +1411,7 @@ int CTaskComplexFollowNodeRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
 int CTaskComplexFollowNodeRoute::GetSubTaskType(const int iProgress, const bool bLastRoutePointIsTarget,
                                                 const CPointRoute &route)
 {
-    int iSubTaskType;
+    int iSubTaskType = CTaskTypes::TASK_NONE;
     if (bLastRoutePointIsTarget)
     {
         if (iProgress == route.GetSize())
@@ -1458,18 +1465,17 @@ CTask *CTaskComplexFollowNodeRoute::CreateFirstSubTask(CPed *pPed)
         m_SpeedDecreaseAmt = 0.0f;
         m_SpeedIncreaseAmt = 0.0f;
     }
-    int iSubTask;
     if (pPed->m_nPedFlags.bInVehicle)
-        iSubTask = CTaskTypes::TASK_COMPLEX_LEAVE_CAR;
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     else
     {
         SetTarget(pPed, m_vTarget, m_fTargetRadius, m_fSlowDownDistance, m_fFollowNodeThresholdHeightChange, true);
         m_bNewTarget = false;
-        iSubTask = GetSubTaskType(m_iProgress, m_bLastRoutePointIsTarget, *m_pPointRoute);
+        int iSubTask = GetSubTaskType(m_iProgress, m_bLastRoutePointIsTarget, *m_pPointRoute);
         if (m_bUseBlending)
             iSubTask = CalcGoToTaskType(pPed, iSubTask);
+        return CreateSubTask(iSubTask, pPed);
     }
-    return CreateSubTask(iSubTask, pPed);
 }
 
 CTask *CTaskComplexFollowNodeRoute::CreateNextSubTask(CPed *pPed)
@@ -1532,26 +1538,25 @@ CTask *CTaskComplexFollowNodeRoute::ControlSubTask(CPed *pPed)
         return CreateFirstSubTask(pPed);
     if (m_timer.IsOutOfTime() && m_pSubTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_STAND_STILL)
     {
+        // out of time: stop and put the ped at the target
         if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-        {
-            CTask *pSubTask = new CTaskSimpleStandStill(0, false, false, 8.0f);
-            pPed->Teleport(m_vTarget, false);
-            return pSubTask;
-        }
+            return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
         return m_pSubTask;
     }
     if (m_bUseBlending)
     {
+        // the blend ratio: one local for the three cases (the DWARF's r)
+        float r;
         if (m_bSlowingDown && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE)
         {
-            float r = CalcBlendRatio(pPed, true);
+            r = CalcBlendRatio(pPed, true);
             if (r < 0.0f)
                 r = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
             ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
         }
         else if (m_bSpeedingUp && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE)
         {
-            float r = CalcBlendRatio(pPed, false);
+            r = CalcBlendRatio(pPed, false);
             if (r < 0.0f)
             {
                 m_bSpeedingUp = false;
@@ -1565,7 +1570,7 @@ CTask *CTaskComplexFollowNodeRoute::ControlSubTask(CPed *pPed)
         if (m_bWillSlowDown && !m_bSlowingDown &&
             m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL)
         {
-            float r = CalcBlendRatio(pPed, true);
+            r = CalcBlendRatio(pPed, true);
             if (r >= 0.0f)
             {
                 m_bWillSlowDown = false;
@@ -1774,9 +1779,9 @@ void CTaskComplexFollowNodeRoute::ComputeRoute()
     for (i = 0; i < N; i++)
     {
         const CNodeAddress p = m_pNodeRoute->Get(i);
+        CVector v;
         if (ThePaths.IsRegionLoaded(p))
         {
-            CVector v;
             ThePaths.FindNodePointer(p)->GetCoors(v);
             m_pPointRoute->Add(v);
         }
@@ -1813,7 +1818,7 @@ CTaskComplexWander *CTaskComplexWander::GetWanderTaskByPedType(const CPed &ped)
     return pTaskWander;
 }
 
-CTaskComplexWander *CTaskComplexWander::GetWanderTaskByPedType(const int pedType)
+CTaskComplexWander *CTaskComplexWander::GetWanderTaskByPedType(const int32 pedType)
 {
     CTaskComplexWander *pTaskWander;
     switch (pedType)
@@ -2051,7 +2056,7 @@ void CTaskComplexWander::ScanForBlockedNodes(CPed *pPed)
 bool CTaskComplexWander::ScanForBlockedNode(CPed *pPed, const CNodeAddress &nextNode) const
 {
     CVector vTarget;
-    vTarget = ThePaths.TakeWidthIntoAccountForWandering(nextNode, pPed->RandomSeed);
+    ComputeTargetPos(pPed, vTarget, nextNode);
     CVector vDiff;
     vDiff.FromSubtract(vTarget, pPed->GetPosition());
     vDiff.z = 0.0f;
@@ -2395,7 +2400,7 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed)
     if (pPed->GetPedIntelligence()->GetStaticCounter() > CPedIntelligence::ms_iStaticCounterStuckCount)
     {
         QuitIK(pPed);
-        return new CTaskSimpleStandStill(CGeneral::GetRandomNumberInRange(500, 2500), false, false, 8.0f);
+        return new CTaskSimpleStandStill(CGeneral::GetRandomNumberInRange(0, 2000) + 500, false, false, 8.0f);
     }
     const float zDiff = CMaths::Abs(pPed->GetPosition().z - m_pOtherPed->GetPosition().z);
     if (zDiff > 3.0f)
@@ -2409,7 +2414,7 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed)
     vDiff.z = 0.0f;
     const float fDiffSqr = vDiff.MagnitudeSqr();
     const CTask *pOtherPedTaskActiveSimplest = m_pOtherPed->GetPedIntelligence()->GetTaskActiveSimplest();
-    if (pOtherPedTaskActiveSimplest && m_DontQuitYetTimer.IsSet() && m_DontQuitYetTimer.IsOutOfTime() &&
+    if (pOtherPedTaskActiveSimplest && m_DontQuitYetTimer.IsOutOfTime() &&
         CTask::IsGoToTask(pOtherPedTaskActiveSimplest))
     {
         const float fDot = DotProduct(pPed->GetMatrix().GetForward(), m_pOtherPed->GetMatrix().GetForward());
@@ -2419,8 +2424,8 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed)
             CVector vOtherPedVel = m_pOtherPed->m_vecMoveSpeed * 50.0f;
             vPedVel.z = 0.0f;
             vOtherPedVel.z = 0.0f;
-            const float fSmallVelAmountSqr = 0.5f * 0.5f;
-            const float fTooCloseToQuitDistSqr = 1.0f;
+            static const float fSmallVelAmountSqr = 0.5f * 0.5f;
+            static const float fTooCloseToQuitDistSqr = 1.0f;
             const float fPedVelSqr = vPedVel.MagnitudeSqr();
             const float fOtherPedVelSqr = vOtherPedVel.MagnitudeSqr();
             if (fDiffSqr > fTooCloseToQuitDistSqr && fOtherPedVelSqr + fSmallVelAmountSqr >= fPedVelSqr)
@@ -2440,7 +2445,7 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed)
         pPed->m_nPedFlags.bIgnoreHeightCheckOnGotoPointTask = false;
         return NULL;
     }
-    if (m_Timer.IsSet() && m_Timer.IsOutOfTime())
+    if (m_Timer.IsOutOfTime())
     {
         m_Timer.Set(CTimer::GetTimeInMilliseconds(), ms_iPeriod);
         if (m_bMovingTarget)
@@ -2741,7 +2746,8 @@ bool CTaskComplexWanderStandard::LookForGangMembers(CPed *pPed)
     const CVector &vPedPos = pPed->GetPosition();
     CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
     const int N = 16;
-    for (int i = 0; i < N; i++)
+    int i;
+    for (i = 0; i < N; i++)
     {
         CEntity *pEntity = ppEntitiesInRange[i];
         if (pEntity)
@@ -2805,7 +2811,8 @@ bool CTaskComplexWanderStandard::LookForSexyCars(CPed *pPed)
     const CVector &vPedPos = pPed->GetPosition();
     CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
     const int N = 16;
-    for (int i = 0; i < N; i++)
+    int i;
+    for (i = 0; i < N; i++)
     {
         CEntity *pEntity = ppEntitiesInRange[i];
         if (pEntity && pPed->m_pMyVehicle != pEntity)
@@ -2851,18 +2858,19 @@ bool CTaskComplexWanderCop::ShouldPursuePlayer(CPed *pPed) const
     return false;
 }
 
+// the original's line table: the not-a-cop test first, then an else-if chain (the conditions at column 10)
 CTask *CTaskComplexWanderCop::CreateFirstSubTask(CPed *pPed)
 {
-    if (pPed->GetPedType() == PEDTYPE_COP)
-    {
-        if (((CCopPed *)pPed)->m_bRoadBlockCop)
-            return new CTaskSimpleStandStill(100000, true, false, 8.0f);
-        if (ShouldPursuePlayer(pPed))
-            return new CTaskComplexPolicePursuit;
-        if (m_pTaskToPerform)
-            return m_pTaskToPerform->Clone();
-    }
-    return CTaskComplexWander::CreateFirstSubTask(pPed);
+    if (pPed->GetPedType() != PEDTYPE_COP)
+        return CTaskComplexWander::CreateFirstSubTask(pPed);
+    else if (((CCopPed *)pPed)->m_bRoadBlockCop)
+        return new CTaskSimpleStandStill(100000, true, false, 8.0f);
+    else if (ShouldPursuePlayer(pPed))
+        return new CTaskComplexPolicePursuit;
+    else if (m_pTaskToPerform)
+        return m_pTaskToPerform->Clone();
+    else
+        return CTaskComplexWander::CreateFirstSubTask(pPed);
 }
 
 CTask *CTaskComplexWanderCop::CreateNextSubTask(CPed *pPed)
@@ -2891,9 +2899,9 @@ CTask *CTaskComplexWanderCop::CreateNextSubTask(CPed *pPed)
 
 CTask *CTaskComplexWanderCop::ControlSubTask(CPed *pPed)
 {
+    CTask *pReturnTask = m_pSubTask;
     if (pPed->GetPedType() == PEDTYPE_COP)
     {
-        CTask *pReturnTask = m_pSubTask;
         if (ShouldPursuePlayer(pPed))
         {
             if (!m_pursuitWaitTimer.IsSet() || m_pursuitWaitTimer.IsOutOfTime())
@@ -2952,7 +2960,8 @@ bool CTaskComplexWanderCop::LookForCriminals(CPed *pPed)
     const CVector &vPedPos = pPed->GetPosition();
     CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
     const int N = 16;
-    for (int i = 0; i < N; i++)
+    int i;
+    for (i = 0; i < N; i++)
     {
         CEntity *pEntity = ppEntitiesInRange[i];
         if (pEntity)
@@ -3063,17 +3072,20 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed)
         m_iTimeToNextScanForPunters = CTimer::GetTimeInMilliseconds() + ms_iPunterScanFreq;
         CPedIntelligence *pPedAI = pPed->GetPedIntelligence();
         int i;
+        CEntity *pEntity;
+        CPed *pNearbyPed;
+        // no punters while a cop is about
         for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
-            CEntity *pEntity = pPedAI->GetNearbyPeds()[i];
-            CPed *pNearbyPed = (CPed *)pEntity;
+            pEntity = pPedAI->GetNearbyPeds()[i];
+            pNearbyPed = (CPed *)pEntity;
             if (pNearbyPed && pNearbyPed->GetPedType() == PEDTYPE_COP)
                 return;
         }
         for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
-            CEntity *pEntity = pPedAI->GetNearbyPeds()[i];
-            CPed *pNearbyPed = (CPed *)pEntity;
+            pEntity = pPedAI->GetNearbyPeds()[i];
+            pNearbyPed = (CPed *)pEntity;
             if (pNearbyPed && pNearbyPed->GetPlayerData() && pNearbyPed->m_pMyVehicle &&
                 pNearbyPed->GetPlayerData()->m_pLastProstituteShagged != pPed)
             {
@@ -3460,28 +3472,31 @@ int CTaskComplexFollowPatrolRoute::GetSubTaskType()
     }
     else if (m_iProgress == m_pRoute->GetSize())
     {
-        const int iRouteTraversals = m_iRouteTraversals++;
+        m_iRouteTraversals++;
+        // m_iMode: CTaskComplexFollowPointRoute's TICKET_* modes (the same four behaviours as its GetSubTaskType)
         switch (m_iMode)
         {
-        case 0:
+        case CTaskComplexFollowPointRoute::TICKET_SINGLE:
             iSubTaskType = CTaskTypes::TASK_FINISHED;
             break;
-        case 1:
-            if (iRouteTraversals != 0)
+        case CTaskComplexFollowPointRoute::TICKET_RETURN:
+            if (1 == m_iRouteTraversals)
+            {
+                m_pRoute->Reverse();
+                m_iProgress = 0;
+                iSubTaskType = GetSubTaskType();
+            }
+            else
             {
                 iSubTaskType = CTaskTypes::TASK_FINISHED;
-                break;
             }
+            break;
+        case CTaskComplexFollowPointRoute::TICKET_SEASON:
             m_pRoute->Reverse();
             m_iProgress = 0;
             iSubTaskType = GetSubTaskType();
             break;
-        case 2:
-            m_pRoute->Reverse();
-            m_iProgress = 0;
-            iSubTaskType = GetSubTaskType();
-            break;
-        case 3:
+        case CTaskComplexFollowPointRoute::TICKET_LOOP:
             m_iProgress = 0;
             iSubTaskType = GetSubTaskType();
             break;
@@ -3762,17 +3777,20 @@ CTask *CTaskComplexGotoDoorAndOpen::CreateNextSubTask(CPed *pPed)
     CTask *pTask = NULL;
     if (CTaskTypes::TASK_SIMPLE_GO_TO_POINT == m_pSubTask->GetTaskType())
     {
-        if (!m_bOpenedDoor)
+        if (m_bOpenedDoor)
         {
+            // through the door: done (the player's controls stay off for this frame)
+            if (pPed->IsPlayer())
+                CPad::GetPad(0)->DisableControlsPedCode();
+        }
+        else
+        {
+            // at the door: push it open (the open-door animation as a partial one) and walk through
             if (!pPed->GetPedIntelligence()->GetTaskSecondaryPartialAnim())
                 pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
                     new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_OPENDOOR, 8.0f, false));
             pTask = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target2, 0.2f, false, false);
             m_bOpenedDoor = true;
-        }
-        else if (pPed->IsPlayer())
-        {
-            CPad::GetPad(0)->DisableControlsPedCode();
         }
     }
     return pTask;
@@ -3880,8 +3898,14 @@ CTaskSimpleSlideToCoord::~CTaskSimpleSlideToCoord()
 
 bool CTaskSimpleSlideToCoord::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
+    // the DWARF's b (a constant false: the call is a tail call, so its result never lands in b)
+    bool b = false;
     if (m_bRunningAnim)
-        return CTaskSimpleAnim::MakeAbortable(pPed, iPriority, pEvent);
+    {
+        b = CTaskSimpleAnim::MakeAbortable(pPed, iPriority, pEvent);
+        return b;
+    }
+    // still sliding (no animation running): nothing to stop
     return true;
 }
 
