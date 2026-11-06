@@ -2599,8 +2599,8 @@ void CPedGroup::Teleport(const CVector &vNewPos)
             pFollower->PositionAnyPedOutOfCollision();
             if (pFollower->GetPedIntelligence()->GetTaskEventResponse())
             {
-                pFollower->GetPedIntelligence()->GetTaskEventResponse()->MakeAbortable(pFollower,
-                                                                                       ABORT_PRIORITY_LEISURE, NULL);
+                pFollower->GetPedIntelligence()->GetTaskEventResponse()->MakeAbortable(
+                    pFollower, CTask::ABORT_PRIORITY_LEISURE, NULL);
             }
         }
     }

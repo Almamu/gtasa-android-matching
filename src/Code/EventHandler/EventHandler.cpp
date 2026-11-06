@@ -288,7 +288,7 @@ void CEventHandler::SetEventResponseTask(const CEvent &event) const
     {
         if (pPedIntelligence->GetTaskSecondaryAttack())
         {
-            pPedIntelligence->GetTaskSecondaryAttack()->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, NULL);
+            pPedIntelligence->GetTaskSecondaryAttack()->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, NULL);
         }
         pPedIntelligence->AddTaskSecondaryAttack(m_pTaskSecondaryAim);
     }
@@ -397,7 +397,7 @@ void CEventHandler::HandleEvents()
             bool bReadyForNewTask = true;
             CTask *pTaskActive = pPedIntelligence->GetTaskActive();
             if (pTaskActive &&
-                pTaskActive->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pHighestPriorityEvent) == false)
+                pTaskActive->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, pHighestPriorityEvent) == false)
             {
                 bReadyForNewTask = false;
             }
@@ -450,7 +450,7 @@ void CEventHandler::HandleEvents()
                 else
                 {
                     pHighestPriorityEvent->UnTick();
-                    pTaskActive->MakeAbortable(m_pPed, ABORT_PRIORITY_LEISURE, pHighestPriorityEvent);
+                    pTaskActive->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_LEISURE, pHighestPriorityEvent);
                     m_history.RecordAbortedTask(pTaskEventResponse);
                 }
             }
@@ -3923,9 +3923,9 @@ void CEventHandler::ComputeScriptCommandResponse(CEvent *pEvent, CTask *pTaskAct
     if (iPriority == CTaskManager::TASK_PRIORITY_PRIMARY)
     {
         CTask *pTaskPrimary = m_pPed->GetPedIntelligence()->GetTaskPrimary();
-        if (pTaskPrimary && !pTaskPrimary->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pEvent))
+        if (pTaskPrimary && !pTaskPrimary->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, pEvent))
         {
-            pTaskPrimary->MakeAbortable(m_pPed, ABORT_PRIORITY_LEISURE, pEvent);
+            pTaskPrimary->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_LEISURE, pEvent);
             CEventScriptCommand *pClonedEvent =
                 (CEventScriptCommand *)m_pPed->GetPedIntelligence()->AddEvent(*pEvent, false);
             CPedScriptedTaskRecordData *pTaskRecordData =
@@ -3951,9 +3951,9 @@ void CEventHandler::ComputeScriptCommandResponse(CEvent *pEvent, CTask *pTaskAct
     else
     {
         CTask *pTaskDefault = m_pPed->GetPedIntelligence()->GetTaskDefault();
-        if (pTaskDefault && !pTaskDefault->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pEvent))
+        if (pTaskDefault && !pTaskDefault->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, pEvent))
         {
-            pTaskDefault->MakeAbortable(m_pPed, ABORT_PRIORITY_LEISURE, pEvent);
+            pTaskDefault->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_LEISURE, pEvent);
             CEventScriptCommand *pClonedEvent =
                 (CEventScriptCommand *)m_pPed->GetPedIntelligence()->AddEvent(*pEvent, false);
             CPedScriptedTaskRecordData *pTaskRecordData =
