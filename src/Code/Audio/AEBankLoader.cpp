@@ -34,7 +34,7 @@ Bool8 CAEBankLoader::Initialise()
 
 Bool8 CAEBankLoader::LoadBankSlotFile()
 {
-    DWORD dwBytesRead = 0, dwFileSize = 0;
+    DWORD dwFileSize = 0, dwBytesRead = 0;
 
     u_native hFile = CFileMgr::OpenFile("AUDIO\\CONFIG\\BANKSLOT.DAT", "rb");
 
@@ -71,7 +71,7 @@ Bool8 CAEBankLoader::LoadBankSlotFile()
 
 Bool8 CAEBankLoader::LoadBankLookupFile()
 {
-    DWORD dwBytesRead, dwFileSize;
+    DWORD dwFileSize = 0, dwBytesRead = 0;
     u_native hFile = CFileMgr::OpenFile("AUDIO\\CONFIG\\BANKLKUP.DAT", "rb");
 
     if (hFile == 0)
@@ -105,7 +105,7 @@ Bool8 CAEBankLoader::LoadBankLookupFile()
 
 Bool8 CAEBankLoader::LoadSFXPakLookupFile()
 {
-    DWORD dwBytesRead, dwFileSize;
+    DWORD dwFileSize = 0, dwBytesRead = 0;
 
     u_native hFile = CFileMgr::OpenFile("AUDIO\\CONFIG\\PAKFILES.DAT", "rb");
 

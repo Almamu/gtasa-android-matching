@@ -4,6 +4,9 @@
 #include "../Maths/Rect.h"
 #include "../Renderer/color.h"
 
+// the size of CWidgetListShop::m_FileEntry (ShopUVs.dat's items); name ours, not the original's (unconfirmed)
+#define MAX_SHOP_FILE_ENTRIES 800
+
 struct SFileEntry
 {
     char m_szItemName[32];
@@ -35,7 +38,7 @@ struct SFileEntry
 
 class CWidgetListShop : public CWidgetList
 {
-    static SFileEntry m_FileEntry[800];
+    static SFileEntry m_FileEntry[MAX_SHOP_FILE_ENTRIES];
     char m_szTitle[256];
     bool m_bShowThumbs;
 

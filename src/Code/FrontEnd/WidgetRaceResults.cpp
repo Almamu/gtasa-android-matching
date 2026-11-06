@@ -8,7 +8,7 @@
 CWidgetRaceResults::CWidgetRaceResults(const char *pszSprite, const WidgetPosition &Position)
     : CWidget(pszSprite, Position, WIDGET_FLAG_ENABLED_IN_CUTSCENE, HID_MAPPING_UNKNOWN)
 {
-    strcpy(m_szTitle, "WTF");
+    strcpy(m_szTitle, "WTF");  // a placeholder text key: nothing sets another title
 }
 
 void CWidgetRaceResults::Update()
@@ -22,6 +22,8 @@ void CWidgetRaceResults::Draw()
     if (m_Color.alpha == 0)
         return;
 
+    // the rows the script filled (SetWidgetInfo2), from the top: a label, and a value shown as cash (m_nColor 1), a
+    // time in minutes and seconds (m_nIntegerValue1 1) or a number
     int nDataCells = 0;
     for (int ndx = 0; ndx < 5; ndx++)
     {

@@ -33,6 +33,12 @@ enum
     HUD_END,
 };
 
+// CHud::m_ItemToFlash's items: names ours, not the original's (unconfirmed; the DWARF has none)
+#define HUD_FLASH_ARMOUR 3
+#define HUD_FLASH_HEALTH 4
+#define HUD_FLASH_RADAR 8
+#define HUD_FLASH_BREATH 10
+
 class CHud
 {
 public:
@@ -59,9 +65,7 @@ public:
     static bool8 bDrawingVitalStats;
     static bool m_Wants_To_Draw_Hud;
     static bool m_Wants_To_Draw_3dMarkers;
-    // the HUD item a script makes flash, -1 for none: 3 armour, 4 health, 8 the radar, 10 breath (no names in the
-    // DWARF)
-    static Int16 m_ItemToFlash;
+    static Int16 m_ItemToFlash;  // the HUD item a script makes flash (HUD_FLASH_*), -1 for none
     static GxtChar *m_pVehicleName;
     static GxtChar *m_pLastVehicleName;
     static Int32 m_VehicleNameTimer;

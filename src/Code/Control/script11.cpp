@@ -434,7 +434,7 @@ CRunningScript *CStreamedScripts::StartNewStreamedScript(int32 StreamedScriptInd
 
     if (pStartOfStreamedScript == NULL && IsMissionSave)
     {
-        CStreaming::RequestScript(StreamedScriptIndex, 0xc);
+        CStreaming::RequestScript(StreamedScriptIndex, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
         CStreaming::LoadAllRequestedModels(false);
         pStartOfStreamedScript = GetPointerToStreamedScriptMemory(StreamedScriptIndex);
     }
@@ -1134,7 +1134,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
 
         {
-            LatestCmpFlagResult = (pVehicle->hFlagsLocal >> 17) & 1;
+            LatestCmpFlagResult = (pVehicle->hFlagsLocal & HF_HYDRAULICS_INSTALLED) != 0;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
@@ -1894,7 +1894,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         pPed->SetAreaCode(ScriptParams[1]);
-        if (ScriptParams[1] == 0)
+        // back outside: the ped no longer came in through an entry exit
+        if (ScriptParams[1] == AREA_MAIN_MAP)
         {
             pPed->m_pLastEntryExit = NULL;
             if (pPed->IsPlayer())
@@ -2227,7 +2228,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         }
         else
         {
-            pPed->GetBonePosition(TempCoors, 1, false);
+            pPed->GetBonePosition(TempCoors, BONETAG_PELVIS, false);
         }
         ScriptParams[0] = *(Int32 *)&TempCoors.x;
         ScriptParams[1] = *(Int32 *)&TempCoors.y;

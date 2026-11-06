@@ -68,6 +68,7 @@ void CCutsceneMgr::LoadCutsceneData(const char *pName)
 
 static bool bEverythingRemoved;
 static int32 gNumPlayerWeapons;
+// the player's weapons and ammo, one per weapon slot (13; the slot enum isn't in this unit's CU), kept while a cutscene runs
 static eWeaponType gPlayerWeapons[13];
 static int32 gPlayerAmmo[13];
 

@@ -135,6 +135,7 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY, floa
 {
     UInt32 Index = 0;
 
+    // as in AddScriptEffectSystem, no found test: a full array writes past its end
     while ((ScriptSearchLightArray[Index].bUsed) && (Index < 8))
     {
         Index++;
@@ -629,6 +630,7 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ, float
     CVector vecSource, vecPointAt;
     UInt8 red, green, blue, alpha;
 
+    // as in AddScriptEffectSystem, no found test: a full array writes past its end
     while ((ScriptCheckpointArray[Index].bUsed) && (Index < 20))
     {
         Index++;
@@ -641,6 +643,7 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ, float
     vecSource = CVector(NewX, NewY, NewZ);
     vecPointAt = CVector(PointAtX, PointAtY, PointAtZ);
 
+    // types 0-2 are tubes, 3-8 tori (drawn more transparent)
     switch (CheckpointType)
     {
     case 0:
@@ -745,7 +748,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         const int iEffectID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_2D_EFFECT);
 
         LatestCmpFlagResult = FALSE;
-        if ((iEffectID >= 0) && (iEffectID < 64))
+        if ((iEffectID >= 0) && (iEffectID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS))
         {
             const C2dEffect &effect = CScripted2dEffects::ms_effects[iEffectID];
 
@@ -769,7 +772,9 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         const int iSequenceTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_SEQUENCE_TASK);
         const int iRepeatMode = ScriptParams[1];
 
-        if ((iSequenceTaskID >= 0) && (iSequenceTaskID < 64))
+        // original bug (unconfirmed): checks the script's sequence but sets the repeat mode of the one open for
+        // adding tasks (ms_iActiveSequence)
+        if ((iSequenceTaskID >= 0) && (iSequenceTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS))
         {
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].SetRepeatMode(iRepeatMode);
         }
@@ -782,8 +787,10 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(iPedID);
 
         int iProgress = -1;
-        const int iStage = CPedScriptedTaskRecord::GetStatus(pPed, 1560);
-        if (iStage)
+        const int iStage = CPedScriptedTaskRecord::GetStatus(pPed, COMMAND_PERFORM_SEQUENCE_TASK);
+        // past the event stage, the ped's primary task is the sequence; original bug (unconfirmed): a ped with no
+        // record (-1) passes too, and its primary task is read as a sequence unchecked
+        if (iStage != CPedScriptedTaskRecordData::EVENT_STAGE)
         {
             CTask *pTask = pPed->GetPedIntelligence()->GetTaskPrimary();
 
@@ -843,6 +850,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         CollectParameters(4);
 
+        // the return variable's old effect, peeked at (without moving past it) and dropped; the other
+        // CREATE_FX_SYSTEM commands do the same
         FXSystemIndex = CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(),
                                                                SCRIPT_THING_EFFECT_SYSTEM);
 
@@ -982,6 +991,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         const int iObjectID = ScriptParams[1];
         int iLookTime = ScriptParams[2];
 
+        // -1: the default 20 seconds, -2: for good
         if (iLookTime == -1)
         {
             iLookTime = 20000;
@@ -1061,6 +1071,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         }
         else
         {
+            // no such pickup: a z of -100, the scripts' "no position"
             coordVec.x = 0.0f;
             coordVec.y = 0.0f;
             coordVec.z = -100.0f;
@@ -1079,7 +1090,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         const int iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(UniqueID, SCRIPT_THING_DECISION_MAKER);
 
-        if ((iDecisionMakerIndex >= 0) && (iDecisionMakerIndex < 20))
+        if ((iDecisionMakerIndex >= 0) && (iDecisionMakerIndex < CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES))
         {
             if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(UniqueID, SCRIPT_RESOURCE_DECISION_MAKER,
                                                                              this))
@@ -1145,7 +1156,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         if (-1 != iPedID)
         {
             pPed = CPools::GetPedPool().GetAt(iPedID);
-            if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->m_nFlags & WEAPONINFO_THROW)
+            if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD)->m_nFlags &
+                WEAPONINFO_THROW)
             {
                 pTask = new CTaskSimpleThrowControl(NULL, &TempCoors);
             }
@@ -1710,7 +1722,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         {
             const int iAttractorID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_2D_EFFECT);
 
-            if ((iAttractorID >= 0) && (iAttractorID < 64))
+            if ((iAttractorID >= 0) && (iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS))
             {
                 const int iPedType = ScriptParams[1];
                 CScripted2dEffects::ms_userLists[iAttractorID].AddUserByType(iPedType);
@@ -1760,6 +1772,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         TempVec.x = *(float *)&ScriptParams[5] * PI / 180.0f;
         TempVec.y = *(float *)&ScriptParams[6] * PI / 180.0f;
         TempVec.z = *(float *)&ScriptParams[7] * PI / 180.0f;
+        // an x offset of -1000: attach where the car already is (no offset or rotation)
         if (TempCoors.x <= -999.9f)
         {
             pSecondVehicle->AttachEntityToEntity(pVehicle, (CVector *)NULL, (RtQuat *)NULL);
@@ -2117,6 +2130,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         CEntitySeekPosCalculatorRadiusAngleOffset seekPosCalculator(fSeekRadius, fSeekAngle);
         ((TTaskComplexSeekEntityRadiusAngleOffset *)pTask)->SetEntitySeekPosCalculator(seekPosCalculator);
 
+        // the move state a SET_NEXT_DESIRED_MOVE_STATE chose for this task, then back to running for the next one
         ((TTaskComplexSeekEntityRadiusAngleOffset *)pTask)->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
         CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
 
@@ -2209,7 +2223,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_PED_GROUP);
 
-        if ((iGroupID >= 0) && (iGroupID < 8))
+        if ((iGroupID >= 0) && (iGroupID < CPedGroups::MAX_NUM_GROUPS))
         {
             int iDecisionMakerIndex;
             if (ScriptParams[1] != -1)
@@ -2595,10 +2609,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         pPedGroup = CPedGroups::GetPedsGroup(pPed);
         if (pPedGroup)
         {
-            if (pPedGroup->GetGroupMembership()->IsLeader(pPed))
-            {
-            }
-            else
+            // a leader stays
+            if (!pPedGroup->GetGroupMembership()->IsLeader(pPed))
             {
                 pPedGroup->GetGroupMembership()->RemoveMember(pPed);
                 pPedGroup->Process();
@@ -3123,6 +3135,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
 
+        // the script counts the nodes from 1
         ResultNode = ThePaths.FindNthNodeClosestToCoors(CVector(NewX, NewY, NewZ), 0, 999999.9f, false, true,
                                                         ScriptParams[3] - 1, false, false, NULL);
         {

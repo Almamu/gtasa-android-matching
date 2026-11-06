@@ -491,7 +491,7 @@ int CAEMP3BankLoader::GetLoopOffset(UInt16 SoundID, Int16 BankSlotID)
     if (!m_bInitialised)
         return -1;
 
-    const SoundData &sound = bankSlots[BankSlotID].sounds[bankSlots[BankSlotID].singleSound == SoundID ? 0 : SoundID];
+    SoundData &sound = bankSlots[BankSlotID].sounds[bankSlots[BankSlotID].singleSound == SoundID ? 0 : SoundID];
 
     if (sound.info.LoopStartOffset <= 0)
         return sound.info.LoopStartOffset;

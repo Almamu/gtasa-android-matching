@@ -37,7 +37,7 @@ void CAEAudioChannel::SetVolume(float fVolume)
 {
     if (oalSource && m_fVol != fVolume)
     {
-        if (IsBufferPlaying() && CMaths::Abs(fVolume - m_fVol) > 60.0f)
+        if (IsBufferPlaying() && ABS(fVolume - m_fVol) > 60.0f)
         {
             if (m_fVol < fVolume)
             {
@@ -80,24 +80,30 @@ Bool8 CAEAudioChannel::IsBufferPlaying()
 
 UInt32 CAEAudioChannel::GetCurrentPlaybackPosition()
 {
-    if (oalSource)
-        return oalSource->GetPlaybackPosition();
+    UInt32 dwPlaybackPos = 0;
 
-    return 0;
+    if (oalSource)
+        dwPlaybackPos = oalSource->GetPlaybackPosition();
+
+    return dwPlaybackPos;
 }
 
 Int16 CAEAudioChannel::ConvertFromBytesToMS(UInt32 dwBytes)
 {
-    return CAEAudioUtility::ConvertFromBytesToMS(dwBytes, m_originalFrequency, 1);
+    Int32 ReturnVal = CAEAudioUtility::ConvertFromBytesToMS(dwBytes, m_originalFrequency, 1);
+    return ReturnVal;
 }
 
 Int32 CAEAudioChannel::ConvertFromMsToBytes(UInt32 dwMs)
 {
+    Int32 ReturnVal = -1;  // never set (the DWARF: const -1)
     return CAEAudioUtility::ConvertFromMSToBytes(dwMs, m_originalFrequency, 1);
 }
 
 void CAEAudioChannel::SetFrequencyScalingFactor(float fScalingFactor)
 {
+    UInt32 frequency;
+
     if (fScalingFactor == 0.0f)
     {
         if (oalSource && !m_bPaused)
@@ -113,7 +119,8 @@ void CAEAudioChannel::SetFrequencyScalingFactor(float fScalingFactor)
     }
     else
     {
-        SetFrequency(m_originalFrequency * fScalingFactor);
+        frequency = m_originalFrequency * fScalingFactor;
+        SetFrequency(frequency);
 
         if (m_bPaused)
         {

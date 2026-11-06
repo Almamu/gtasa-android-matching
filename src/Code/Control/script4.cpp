@@ -202,6 +202,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[5];
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
+        // peeks at the return variable's old pickup without moving past it, and drops it: the old pickup stays
         PickupIndex = CPickups::GetActualPickupIndex(CollectNextParameterWithoutIncreasingPC());
         PickupIndex = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), ModelIndex, ScriptParams[1], ScriptParams[2],
                                                0, false, NULL);
@@ -776,6 +777,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         CollectParameters(4);
+        // the script numbers the big-message rows (styles) from 1
         CMessages::AddBigMessageWithNumber(pString, ScriptParams[2], ScriptParams[3] - 1, ScriptParams[0],
                                            ScriptParams[1], -1, -1, -1, -1);
         return 0;
@@ -784,6 +786,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         return 0;
     case 886:  // COMMAND_CREATE_RANDOM_CHAR
         CollectParameters(3);
+        // up to five tries for a civilian whose model is loaded (the cop type only starts the loop), else model 7
         Tries = 0;
         NewPedType = PEDTYPE_COP;
         while ((NewPedType != PEDTYPE_CIVMALE) && (NewPedType != PEDTYPE_CIVFEMALE) && (Tries < 5))
@@ -830,6 +833,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
+        // the script's velocity is per second, the move speed per 50 fps frame
         pObj->SetMoveSpeed(NewX / 50.0f, NewY / 50.0f, NewZ / 50.0f);
         return 0;
     case 898:  // COMMAND_SET_OBJECT_COLLISION
@@ -944,6 +948,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
+        // per second to per 50 fps frame, as in COMMAND_SET_OBJECT_VELOCITY
         CurrentObjectSpeed.x += NewX / 50.0f;
         CurrentObjectSpeed.y += NewY / 50.0f;
         CurrentObjectSpeed.z += NewZ / 50.0f;
@@ -964,6 +969,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             MaxY = CentreY + Height;
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].eWindowType =
                 WINDOW_SPRITE_NO_ROTATION;
+            // the script numbers its sprite slots (ScriptSprites) from 1
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].ScriptSpriteIndex =
                 ScriptParams[0] - 1;
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].ScriptRectMinX = MinX;
@@ -1003,6 +1009,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     case 911:  // COMMAND_LOAD_SPRITE
         CollectParameters(1);
         ReadTextLabelFromScript(FileName, 15);
+        // the texture's name in lower case
         for (CharLoop = 0; CharLoop < 15; CharLoop++)
         {
             if (FileName[CharLoop] >= 'A' && FileName[CharLoop] <= 'Z')
@@ -1067,6 +1074,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 916:  // COMMAND_PLAY_MISSION_PASSED_TUNE
         CollectParameters(1);
+        // the script's tunes 1 and 2 are beat tracks 11 and 12
         if (ScriptParams[0] == 1 || ScriptParams[0] == 2)
         {
             AudioEngine.PreloadBeatTrack(ScriptParams[0] + 10);
@@ -1143,6 +1151,8 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
+        // the marker's id is the script's and the command's address, so each DRAW_SPHERE of a script keeps its own
+        // marker from frame to frame
         C3dMarkers::PlaceMarkerSet((u_native)this + (u_native)PCPointer, MARKER3D_CYLINDER2, TempCoors,
                                    *(float *)&ScriptParams[3], COLMISSIONMARKER.red, COLMISSIONMARKER.green,
                                    COLMISSIONMARKER.blue, 228, 2048, 0.1f, 0);
@@ -1171,6 +1181,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             !strcmp(ScriptName, "stunt") || !strcmp(ScriptName, "ram_2p") || !strcmp(ScriptName, "bike_2p") ||
             !strcmp(ScriptName, "cars_2p") || !strcmp(ScriptName, "heli_2p") || !strcmp(ScriptName, "peds_2p"))
             IsOddJob = 1;
+        // a story mission (not an odd job) saves as it starts, for the mobile version's mission retry
         if (IsThisAMissionScript && !bIsThisAStreamedScript && CTheScripts::IsPlayerOnAMission() && !IsOddJob)
         {
             missionReplaySetting = 1;
@@ -1334,6 +1345,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
         Radius = *(float *)&ScriptParams[3];
+        // the return variable's old sphere, peeked at and dropped as in COMMAND_CREATE_PICKUP_WITH_AMMO
         SphereIndex =
             CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_SPHERE);
         ScriptParams[0] = CTheScripts::AddScriptSphere((u_native)this + (u_native)PCPointer, TempCoors, Radius);
@@ -1500,10 +1512,12 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 975:  // COMMAND_LOAD_MISSION_AUDIO
         CollectParameters(2);
+        // the script numbers the mission audio slots from 1
         AudioEngine.PreloadMissionAudio(ScriptParams[0] - 1, ScriptParams[1]);
         return 0;
     case 976:  // COMMAND_HAS_MISSION_AUDIO_LOADED
         CollectParameters(1);
+        // loading status 1: loaded (or nothing to load)
         if (AudioEngine.GetMissionAudioLoadingStatus(ScriptParams[0] - 1) == 1)
             LatestCmpFlagResult = TRUE;
         else
@@ -1595,6 +1609,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     case 988:  // COMMAND_ADD_BLIP_FOR_PICKUP
         CollectParameters(1);
         ActualIndex = CPickups::GetActualPickupIndex(ScriptParams[0]);
+        // the return variable's old blip, peeked at and dropped as in COMMAND_CREATE_PICKUP_WITH_AMMO
         BlipIndex = CRadar::GetActualBlipArrayIndex(CollectNextParameterWithoutIncreasingPC());
         BlipIndex = CRadar::SetEntityBlip(BLIPTYPE_PICKUP, ScriptParams[0], 6, BLIPDISPLAY_BOTH, ScriptName);
         CRadar::ChangeBlipScale(BlipIndex, 3);
@@ -1632,6 +1647,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 997:  // COMMAND_PRINT_HELP
         ReadTextLabelFromScript(TextLabel, 8);
+        // the mobile version's hook: HELP_42 isn't shown, it switches the pad's steering mode instead
         if (strcmp("HELP_42", TextLabel) == 0)
         {
             CPad::GetPad(0)->bSetSteeringMode = TRUE;
@@ -1648,6 +1664,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 998:  // COMMAND_CLEAR_HELP
     {
+        // the mobile version's hooks: strap3 never clears help, and heist9 keeps HM9_49/HM9_49X while they're queued
         if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
         {
             return 0;
@@ -1883,6 +1900,7 @@ void CTheScripts::AddToBuildingSwapArray(CBuilding *pBildng, Int32 OldModIndx, I
     Bool8 Found;
     UInt16 loop;
 
+    // swaps of buildings from a streamed IPL aren't recorded for undoing; the array has 25 entries
     if (pBildng->GetIplIndex() != 0)
         return;
 
@@ -1934,6 +1952,8 @@ void CTheScripts::AddToInvisibilitySwapArray(CEntity *pEnt, bool bVisible)
     Bool8 Found;
     UInt16 loop;
 
+    // entities from a streamed IPL aren't recorded; the array has 20 entries, and an entity made visible again just
+    // leaves it
     if (pEnt->GetIplIndex() != 0)
         return;
 

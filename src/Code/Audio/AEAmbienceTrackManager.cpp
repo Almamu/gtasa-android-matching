@@ -431,7 +431,7 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
         }
         else
         {
-            m_fAmbienceVolume = CMaths::Min(m_fAmbienceVolume + 1.0f, fMaxAudioZoneVolume);
+            m_fAmbienceVolume = MIN(m_fAmbienceVolume + 1.0f, fMaxAudioZoneVolume);
         }
     }
     else
@@ -472,22 +472,22 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
             }
             else if (fWaterAmbienceVolume > m_fAmbienceVolume)
             {
-                m_fAmbienceVolume = CMaths::Min(m_fAmbienceVolume + 1.0f, fWaterAmbienceVolume);
+                m_fAmbienceVolume = MIN(m_fAmbienceVolume + 1.0f, fWaterAmbienceVolume);
             }
             else if (fWaterAmbienceVolume < m_fAmbienceVolume)
             {
-                m_fAmbienceVolume = CMaths::Max(m_fAmbienceVolume - 1.0f, fWaterAmbienceVolume);
+                m_fAmbienceVolume = MAX(m_fAmbienceVolume - 1.0f, fWaterAmbienceVolume);
             }
 
             if (fWaterAmbienceFrequencyScalingFactor > m_fAmbienceFrequencyScalingFactor)
             {
                 m_fAmbienceFrequencyScalingFactor =
-                    CMaths::Min(m_fAmbienceFrequencyScalingFactor + 0.25f, fWaterAmbienceFrequencyScalingFactor);
+                    MIN(m_fAmbienceFrequencyScalingFactor + 0.25f, fWaterAmbienceFrequencyScalingFactor);
             }
             else if (fWaterAmbienceFrequencyScalingFactor < m_fAmbienceFrequencyScalingFactor)
             {
                 m_fAmbienceFrequencyScalingFactor =
-                    CMaths::Max(m_fAmbienceFrequencyScalingFactor - 0.25f, fWaterAmbienceFrequencyScalingFactor);
+                    MAX(m_fAmbienceFrequencyScalingFactor - 0.25f, fWaterAmbienceFrequencyScalingFactor);
             }
         }
         else if (CGameLogic::LaRiotsActiveHere() && CGame::currArea == AREA_MAIN_MAP)
@@ -508,7 +508,7 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
             }
             else
             {
-                m_fAmbienceVolume = CMaths::Min(m_fAmbienceVolume + 1.0f, -12.0f);
+                m_fAmbienceVolume = MIN(m_fAmbienceVolume + 1.0f, -12.0f);
             }
         }
         else if (IsAmbienceTrackActive())
