@@ -267,32 +267,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pEntity->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pEntity->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pEntity->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pEntity->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else
@@ -378,14 +372,14 @@ CTaskComplexSeekEntity<T>::~CTaskComplexSeekEntity()
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::Clone() const
 {
-    CTaskComplexSeekEntity<T> *p =
-        new CTaskComplexSeekEntity<T>(m_pEntity, m_iMaxSeekTime, m_iPeriod, m_fTargetRadius, m_fSlowDownDistance,
-                                      m_fFollowNodeThresholdHeightChange, m_bPlayTiredAnim);
-    p->SetEntitySeekPosCalculator(m_entitySeekPosCalculator);
-    p->m_iMoveState = m_iMoveState;
-    p->SetTrackingEntity(m_bTrackingEntity);
-    p->SetGoToPointDistance(m_fGoToPointDistance);
-    p->SetMaximumMoveState(m_iMoveState);
+    // the DWARF types p as a CTask * and the line table's columns fit a cast on each line
+    CTask *p = new CTaskComplexSeekEntity<T>(m_pEntity, m_iMaxSeekTime, m_iPeriod, m_fTargetRadius, m_fSlowDownDistance,
+                                             m_fFollowNodeThresholdHeightChange, m_bPlayTiredAnim);
+    ((CTaskComplexSeekEntity<T> *)p)->m_entitySeekPosCalculator = m_entitySeekPosCalculator;
+    ((CTaskComplexSeekEntity<T> *)p)->m_iMoveState = m_iMoveState;
+    ((CTaskComplexSeekEntity<T> *)p)->SetTrackingEntity(m_bTrackingEntity);
+    ((CTaskComplexSeekEntity<T> *)p)->SetGoToPointDistance(m_fGoToPointDistance);
+    ((CTaskComplexSeekEntity<T> *)p)->SetMaximumMoveState(m_iMoveState);
     return p;
 }
 
@@ -608,7 +602,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
                 pReturnTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         }
-        else if (m_seekTimer.IsOutOfTime())
+        else if (m_seekTimer.IsSet() && m_seekTimer.IsOutOfTime())
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {

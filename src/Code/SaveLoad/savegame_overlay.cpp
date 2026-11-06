@@ -177,15 +177,19 @@ CPed *GetPoolPed(int slot)
 int GettPoolObjRef(CObject *obj)
 {
     if (obj)
-        return CPools::GetObjectRef(obj);
+    {
+        int slot = CPools::GetObjectRef(obj);
+        return slot;
+    }
     return -1;
 }
 
 CObject *GetPoolObj(int slot)
 {
-    if (slot != -1)
-        return CPools::GetObject(slot);
-    return NULL;
+    if (slot == -1)
+        return NULL;
+    CObject *obj = CPools::GetObject(slot);
+    return obj;
 }
 
 extern "C" int8 gbCineyCamMessageDisplayed;
@@ -200,6 +204,7 @@ void CSimpleVariablesSaveStructure::Construct()
     else
         AsciiToGxtChar("ITBEG", MissionName);
 
+    // "..." (the apostrophe is cut off again), to end a name that's too long for the save slot's line
     char Dots[5] = "...'";
     GxtChar GxtCharDots[6];
     int MissionNameLength;
@@ -211,6 +216,7 @@ void CSimpleVariablesSaveStructure::Construct()
     MissionNameLength = GxtCharStrlen(m_MissionName);
     m_MissionName[MissionNameLength] = 0;
 
+    // more than 22 characters: keep 18 and the dots, ending at 21 (23 is always a terminator)
     if (MissionNameLength > 22)
     {
         TextCopy(&m_MissionName[18], GxtCharDots);
@@ -308,6 +314,7 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum)
     CCheat::m_bHasPlayerCheated = m_bHasPlayerCheated;
     CTimer::m_snTimeInMilliseconds = m_TimeInMilliseconds;
 
+    // within about 1.8 hours of the 32-bit millisecond counter wrapping (after about 49.7 days): start again at 1
     if (CTimer::m_snTimeInMilliseconds > 4140000000u)
     {
         CClock::ms_nLastClockTick = 1;
@@ -362,6 +369,16 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum)
     CPIndex = m_CPIndex;
 }
 
+// CObjectSaveStructure::m_FlagsNeededByScripts: the physical flags scripts set on an object, one bit each (names
+// ours, not the original's (unconfirmed); defines, as the unit's DWARF has no enum for them)
+#define OBJSAVE_INFINITE_MASS 1
+#define OBJSAVE_COORS_FROZEN_BY_SCRIPT 2
+#define OBJSAVE_NOT_DAMAGED_BY_BULLETS 4
+#define OBJSAVE_NOT_DAMAGED_BY_FLAMES 8
+#define OBJSAVE_NOT_DAMAGED_BY_COLLISIONS 16
+#define OBJSAVE_NOT_DAMAGED_BY_MELEE 32
+#define OBJSAVE_IGNORES_EXPLOSIONS 64
+
 void CObjectSaveStructure::Construct(CObject *pObject)
 {
     m_CompressedMatrix.CompressFromFullMatrix(pObject->GetMatrix());
@@ -383,37 +400,37 @@ void CObjectSaveStructure::Construct(CObject *pObject)
 
     if (pObject->m_nPhysicalFlags.bInfiniteMass)
     {
-        m_FlagsNeededByScripts |= 1;
+        m_FlagsNeededByScripts |= OBJSAVE_INFINITE_MASS;
     }
 
     if (pObject->m_nPhysicalFlags.bCoorsFrozenByScript)
     {
-        m_FlagsNeededByScripts |= 2;
+        m_FlagsNeededByScripts |= OBJSAVE_COORS_FROZEN_BY_SCRIPT;
     }
 
     if (pObject->m_nPhysicalFlags.bNotDamagedByBullets)
     {
-        m_FlagsNeededByScripts |= 4;
+        m_FlagsNeededByScripts |= OBJSAVE_NOT_DAMAGED_BY_BULLETS;
     }
 
     if (pObject->m_nPhysicalFlags.bNotDamagedByFlames)
     {
-        m_FlagsNeededByScripts |= 8;
+        m_FlagsNeededByScripts |= OBJSAVE_NOT_DAMAGED_BY_FLAMES;
     }
 
     if (pObject->m_nPhysicalFlags.bNotDamagedByCollisions)
     {
-        m_FlagsNeededByScripts |= 16;
+        m_FlagsNeededByScripts |= OBJSAVE_NOT_DAMAGED_BY_COLLISIONS;
     }
 
     if (pObject->m_nPhysicalFlags.bNotDamagedByMelee)
     {
-        m_FlagsNeededByScripts |= 32;
+        m_FlagsNeededByScripts |= OBJSAVE_NOT_DAMAGED_BY_MELEE;
     }
 
     if (pObject->m_nPhysicalFlags.bIgnoresExplosions)
     {
-        m_FlagsNeededByScripts |= 64;
+        m_FlagsNeededByScripts |= OBJSAVE_IGNORES_EXPLOSIONS;
     }
 }
 
@@ -433,7 +450,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
     pObject->m_nStoredCollisionDamageEffect = m_StoredCollisionDamageEffect;
     pObject->StreamedScriptBrainToLoad = StreamedScriptBrainToLoad;
 
-    if (m_FlagsNeededByScripts & 1)
+    if (m_FlagsNeededByScripts & OBJSAVE_INFINITE_MASS)
     {
         pObject->m_nPhysicalFlags.bInfiniteMass = true;
     }
@@ -442,7 +459,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bInfiniteMass = false;
     }
 
-    if (m_FlagsNeededByScripts & 2)
+    if (m_FlagsNeededByScripts & OBJSAVE_COORS_FROZEN_BY_SCRIPT)
     {
         pObject->m_nPhysicalFlags.bCoorsFrozenByScript = true;
     }
@@ -451,7 +468,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bCoorsFrozenByScript = false;
     }
 
-    if (m_FlagsNeededByScripts & 4)
+    if (m_FlagsNeededByScripts & OBJSAVE_NOT_DAMAGED_BY_BULLETS)
     {
         pObject->m_nPhysicalFlags.bNotDamagedByBullets = true;
     }
@@ -460,7 +477,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bNotDamagedByBullets = false;
     }
 
-    if (m_FlagsNeededByScripts & 8)
+    if (m_FlagsNeededByScripts & OBJSAVE_NOT_DAMAGED_BY_FLAMES)
     {
         pObject->m_nPhysicalFlags.bNotDamagedByFlames = true;
     }
@@ -469,7 +486,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bNotDamagedByFlames = false;
     }
 
-    if (m_FlagsNeededByScripts & 16)
+    if (m_FlagsNeededByScripts & OBJSAVE_NOT_DAMAGED_BY_COLLISIONS)
     {
         pObject->m_nPhysicalFlags.bNotDamagedByCollisions = true;
     }
@@ -478,7 +495,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bNotDamagedByCollisions = false;
     }
 
-    if (m_FlagsNeededByScripts & 32)
+    if (m_FlagsNeededByScripts & OBJSAVE_NOT_DAMAGED_BY_MELEE)
     {
         pObject->m_nPhysicalFlags.bNotDamagedByMelee = true;
     }
@@ -487,7 +504,7 @@ void CObjectSaveStructure::Extract(CObject *pObject)
         pObject->m_nPhysicalFlags.bNotDamagedByMelee = false;
     }
 
-    if (m_FlagsNeededByScripts & 64)
+    if (m_FlagsNeededByScripts & OBJSAVE_IGNORES_EXPLOSIONS)
     {
         pObject->m_nPhysicalFlags.bIgnoresExplosions = true;
     }
@@ -554,16 +571,16 @@ void CPedSaveStructure::Extract(CPed *pPed)
         CWeaponSaveStructure *pWeapon = &m_WeaponSlots[i];
         if (pWeapon->m_eWeaponType != WEAPONTYPE_UNARMED)
         {
-            int32 modelId = CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, 1)->GetModelId();
+            int32 modelId = CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, WEAPONSKILL_STD)->GetModelId();
             if (modelId != -1)
             {
-                CStreaming::RequestModel(modelId, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestModel(modelId, STRFLAG_FORCE_LOAD);
                 CStreaming::LoadAllRequestedModels(false);
             }
-            modelId = CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, 1)->GetModelId2();
+            modelId = CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, WEAPONSKILL_STD)->GetModelId2();
             if (modelId != -1)
             {
-                CStreaming::RequestModel(modelId, STREAMING_KEEP_IN_MEMORY);
+                CStreaming::RequestModel(modelId, STRFLAG_FORCE_LOAD);
                 CStreaming::LoadAllRequestedModels(false);
             }
             pPed->GiveWeapon(pWeapon->m_eWeaponType, pWeapon->m_nAmmoTotal, false);
@@ -995,11 +1012,12 @@ bool CStreaming::Save()
 {
     uint8 flags;
 
-    for (int32 i = 0; i < 26316; i++)
+    // each resource's streaming flags if it's loaded, else 0xff
+    for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
     {
         flags = 0xff;
 
-        if (ms_aInfoForModel[i].GetStatus() == STREAMING_LOADED)
+        if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED)
             flags = ms_aInfoForModel[i].GetFlags();
         CGenericGameStorage::SaveDataToWorkBuffer(&flags, sizeof(flags));
     }
@@ -1010,11 +1028,11 @@ bool CStreaming::Load()
 {
     uint8 flags;
 
-    for (int32 i = 0; i < 26316; i++)
+    for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
 
-        if (ms_aInfoForModel[i].GetStatus() == STREAMING_LOADED && flags != 0xff)
+        if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED && flags != 0xff)
             ms_aInfoForModel[i].SetFlag(flags);
     }
     return true;
@@ -1036,7 +1054,6 @@ bool CPools::SaveVehiclePool()
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
         pVehicle = GetVehiclePool().GetSlot(SlotNo);
-        // 2: MISSION_VEHICLE
         if (pVehicle && (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE ||
                          (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave))
         {
@@ -1171,7 +1188,7 @@ bool CPools::LoadVehiclePool()
         CGenericGameStorage::LoadDataFromWorkBuffer(&PoolIndex, sizeof(PoolIndex));
         CGenericGameStorage::LoadDataFromWorkBuffer(&ModelIndex, sizeof(ModelIndex));
 
-        CStreaming::RequestModel(ModelIndex, STREAMING_KEEP_IN_MEMORY);
+        CStreaming::RequestModel(ModelIndex, STRFLAG_FORCE_LOAD);
         CStreaming::LoadAllRequestedModels(false);
 
         unsigned int driverInCar = CWorld::Players[0].pPed->m_nPedFlags.bInVehicle;
@@ -1180,36 +1197,36 @@ bool CPools::LoadVehiclePool()
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(ModelIndex))->GetVehicleClass())
         {
         case VEHICLE_TYPE_BOAT:
-            pNewVehicle = new (PoolIndex) CBoat(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CBoat(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_TRAIN:
-            pNewVehicle = new (PoolIndex) CTrain(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CTrain(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_BIKE:
-            pNewVehicle = new (PoolIndex) CBike(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CBike(ModelIndex, RANDOM_VEHICLE);
             ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_BMX:
-            pNewVehicle = new (PoolIndex) CBmx(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CBmx(ModelIndex, RANDOM_VEHICLE);
             ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_MONSTERTRUCK:
-            pNewVehicle = new (PoolIndex) CMonsterTruck(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CMonsterTruck(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_QUADBIKE:
-            pNewVehicle = new (PoolIndex) CQuadBike(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CQuadBike(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_HELI:
-            pNewVehicle = new (PoolIndex) CHeli(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CHeli(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_PLANE:
-            pNewVehicle = new (PoolIndex) CPlane(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CPlane(ModelIndex, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_TRAILER:
-            pNewVehicle = new (PoolIndex) CTrailer(ModelIndex, 1);
+            pNewVehicle = new (PoolIndex) CTrailer(ModelIndex, RANDOM_VEHICLE);
             break;
         default:
-            pNewVehicle = new (PoolIndex) CAutomobile(ModelIndex, 1, true);
+            pNewVehicle = new (PoolIndex) CAutomobile(ModelIndex, RANDOM_VEHICLE, true);
             break;
         }
 
@@ -1281,8 +1298,7 @@ bool CPools::LoadVehiclePool()
     {
         CWorld::Players[0].pRemoteVehicle = veh;
         if (FindPlayerVehicle(-1, false))
-            // 9: Entity.h's (re3) names put STATUS_PLAYER_DISABLED there, but this is the player's remote vehicle;
-            // the names of 8 and 9 look swapped (unconfirmed)
+            // the vehicle the player sits in while driving the remote-controlled one
             FindPlayerVehicle(-1, false)->SetStatus(STATUS_PLAYER_DISABLED);
     }
 
@@ -1377,6 +1393,7 @@ bool CPools::SaveObjectPool()
     return true;
 }
 
+// Mission objects at these positions may share them with another object (LoadObjectPool's isDup)
 static CVector dupPos[23] = {
     CVector(-2080.441f, 256.015f, 66.869f),     CVector(-2080.441f, 256.007f, 99.408f),
     CVector(-1582.4269f, 89.073135f, 26.9332f), CVector(-1582.4269f, 89.073135f, 26.9332f),
@@ -1448,6 +1465,8 @@ bool CPools::LoadObjectPool()
             }
         }
 
+        // an object at an earlier one's position replaces it (the earlier one is removed at the end), unless it's at
+        // one of dupPos or is model 3077 or 3085
         if (NumOfObjectsLoaded == 0)
         {
             // the increment is its own statement (the store's '=' is at column 37 in the arm64 line table; the two
@@ -1700,14 +1719,17 @@ void CPedGroups::Load()
                 if (UseDataFence)
                     ReadDataFence();
                 CGenericGameStorage::LoadDataFromWorkBuffer(&gslot, sizeof(gslot));
-                CPed *gped = GetPoolPed(gslot);
-                if (gped && !gped->IsPlayer() && leader != gped)
+                // the DWARF has gped in a block of its own inside the loop's, starting at GetPoolPed's code
+                if (CPed *gped = GetPoolPed(gslot))
                 {
-                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
-                                              new CTaskComplexBeInGroup(iGroupID, false), false);
-                    gped->GetPedIntelligence()->AddEvent(event, false);
-                    pg.GetGroupMembership()->AddFollower(gped);
-                    pg.Process();
+                    if (!gped->IsPlayer() && leader != gped)
+                    {
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                                  new CTaskComplexBeInGroup(iGroupID, false), false);
+                        gped->GetPedIntelligence()->AddEvent(event, false);
+                        pg.GetGroupMembership()->AddFollower(gped);
+                        pg.Process();
+                    }
                 }
             }
         }
@@ -1866,14 +1888,13 @@ bool CPools::LoadPedPool()
             char modelname[9];
             CGenericGameStorage::LoadDataFromWorkBuffer(modelname, 9);
 
-            CStreaming::RequestSpecialChar(ModelIndex - 290, modelname,
-                                           STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+            CStreaming::RequestSpecialChar(ModelIndex - 290, modelname, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
             CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, 2, missionScript);
         }
 
         if (ModelIndex != 0)
         {
-            CStreaming::RequestModel(ModelIndex, STREAMING_PRIORITY_REQUEST);
+            CStreaming::RequestModel(ModelIndex, STRFLAG_PRIORITY_LOAD);
             CStreaming::LoadAllRequestedModels(true);
         }
 
@@ -2170,13 +2191,12 @@ extern "C" char anytimeMissionScript[8];
 
 void CScriptResourceManager::Save()
 {
-    UInt16 number_of_used_slots, loop;
+    UInt16 loop = 0, number_of_used_slots = 0;
     UInt16 ScriptIndex;
 
-    number_of_used_slots = 0;
     for (loop = 0; loop < 75; loop++)
     {
-        if (ScriptResources[loop].ResourceType != 0)
+        if (ScriptResources[loop].ResourceType != SCRIPT_RESOURCE_NONE)
         {
             if ((!ScriptResources[loop].pUsedBy->bIsThisAStreamedScript &&
                  ScriptResources[loop].pUsedBy->ScriptBrainType == -1) ||
@@ -2191,7 +2211,7 @@ void CScriptResourceManager::Save()
     {
         for (loop = 0; loop < 75; loop++)
         {
-            if (ScriptResources[loop].ResourceType != 0)
+            if (ScriptResources[loop].ResourceType != SCRIPT_RESOURCE_NONE)
             {
                 if ((!ScriptResources[loop].pUsedBy->bIsThisAStreamedScript &&
                      ScriptResources[loop].pUsedBy->ScriptBrainType == -1) ||
@@ -2203,8 +2223,9 @@ void CScriptResourceManager::Save()
                     CGenericGameStorage::SaveDataToWorkBuffer(&ScriptResources[loop].ResourceIndex, 4);
                     CGenericGameStorage::SaveDataToWorkBuffer(&ScriptResources[loop].ResourceType, 2);
 
-                    if (ScriptResources[loop].ResourceType == 2)
+                    if (ScriptResources[loop].ResourceType == SCRIPT_RESOURCE_MODEL)
                     {
+                        // a special character's model (290-299): save its name too, to stream it again on load
                         if (ScriptResources[loop].ResourceIndex >= 290 && ScriptResources[loop].ResourceIndex <= 299)
                         {
                             CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ScriptResources[loop].ResourceIndex);
@@ -2237,20 +2258,22 @@ void CScriptResourceManager::Load()
 
         switch (ScriptResources[array_entry].ResourceType)
         {
-        case 1:
-            CStreaming::RequestAnimations(ScriptResources[array_entry].ResourceIndex, 4);
+        case SCRIPT_RESOURCE_ANIMATION:
+            CStreaming::RequestAnimations(ScriptResources[array_entry].ResourceIndex, STRFLAG_MISSION_REQUIRED);
             break;
-        case 2:
+        case SCRIPT_RESOURCE_MODEL:
             if (ScriptResources[array_entry].ResourceIndex >= 290 && ScriptResources[array_entry].ResourceIndex <= 299)
             {
                 char ModelFilename[64] = {0};
                 int len;
                 CGenericGameStorage::LoadDataFromWorkBuffer(&len, sizeof(len));
                 CGenericGameStorage::LoadDataFromWorkBuffer(ModelFilename, len);
-                CStreaming::RequestSpecialChar(ScriptResources[array_entry].ResourceIndex - 290, ModelFilename, 12);
+                CStreaming::RequestSpecialChar(ScriptResources[array_entry].ResourceIndex - 290, ModelFilename,
+                                               STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
             }
             else
-                CStreaming::RequestModel(ScriptResources[array_entry].ResourceIndex, 12);
+                CStreaming::RequestModel(ScriptResources[array_entry].ResourceIndex,
+                                         STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
             break;
         }
     }
@@ -3140,7 +3163,7 @@ bool CStats::Save()
     // bank the kills since the last checkpoint
     IncrementStat(TOTAL_LEGITIMATE_KILLS, GetStatValue(KILLS_SINCE_LAST_CHECKPOINT));
     SetStatValue(KILLS_SINCE_LAST_CHECKPOINT, 0.0f);
-    CGenericGameStorage::SaveDataToWorkBuffer(StatTypesFloat, sizeof(StatTypesFloat));
+    CGenericGameStorage::SaveDataToWorkBuffer(StatTypesFloat, MAX_FLOAT_STATS * sizeof(float));
     CGenericGameStorage::SaveDataToWorkBuffer(StatTypesInt, sizeof(StatTypesInt));
     CGenericGameStorage::SaveDataToWorkBuffer(PedsKilledOfThisType, sizeof(PedsKilledOfThisType));
     CGenericGameStorage::SaveDataToWorkBuffer(LastMissionPassedName, sizeof(LastMissionPassedName));
@@ -3154,7 +3177,7 @@ bool CStats::Save()
 
 bool CStats::Load()
 {
-    CGenericGameStorage::LoadDataFromWorkBuffer(StatTypesFloat, sizeof(StatTypesFloat));
+    CGenericGameStorage::LoadDataFromWorkBuffer(StatTypesFloat, MAX_FLOAT_STATS * sizeof(float));
     CGenericGameStorage::LoadDataFromWorkBuffer(StatTypesInt, sizeof(StatTypesInt));
     CGenericGameStorage::LoadDataFromWorkBuffer(PedsKilledOfThisType, sizeof(PedsKilledOfThisType));
     CGenericGameStorage::LoadDataFromWorkBuffer(LastMissionPassedName, sizeof(LastMissionPassedName));

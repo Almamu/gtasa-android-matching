@@ -223,14 +223,12 @@ public:
     }
     static CTask *CreateTask()
     {
-        CVehicle *m_pAmbulance;
-        {
-            int cslot;
-            if (UseDataFence)
-                ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, sizeof(cslot));
-            m_pAmbulance = GetPoolVehicle(cslot);
-        }
+        // the DWARF has cslot at function scope and pslot in a block of its own
+        int cslot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, sizeof(cslot));
+        CVehicle *m_pAmbulance = GetPoolVehicle(cslot);
         CPed *m_pColleague;
         {
             int pslot;
