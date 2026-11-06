@@ -84,7 +84,7 @@ public:
 private:
     void From(const CAcquaintance &src)
     {
-        for (int32 i = 0; i < MAX_NUM_ACQUAINTANCE_TYPES; i++)
+        for (int i = 0; i < MAX_NUM_ACQUAINTANCE_TYPES; i++)
             m_nAcquaintances[i] = src.m_nAcquaintances[i];
     }
 };
