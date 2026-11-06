@@ -17,3 +17,10 @@ and the `vdiv` at 5574:16, the mass's load at 19, fit `fDriveForce = pHandling->
 `fDriveForce /= m_fMassMultiplier;` at three tabs. The static is only declared, and both builds match without the
 `FakeRefUse` stand-in (#2066). A `vdiv` or `vmul` on the column of a statement's operator, with its operand three
 columns later, is a compound assignment.
+
+**The DIE itself says which it is:** a static's attributes come in a global's order (`DW_AT_name`, `DW_AT_type`,
+`DW_AT_decl_file`, `DW_AT_decl_line`), an automatic local's in a local's (`DW_AT_name`, `DW_AT_decl_file`,
+`DW_AT_decl_line`, `DW_AT_type`), and `llvm-dwarfdump --name=X` shows it even when the global is gone and neither has
+a location. `CMenuManager::DrawBackground`'s `backgroundToDraw` is a static with no symbol: the optimiser deleted it
+(#1106). `tools/graft.py` hides a wrong storage class, so compare with the raw `build/cc/` object. A static with no
+guard variable in `.symtab` had a constant initialiser.
