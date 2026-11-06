@@ -268,17 +268,20 @@ public:
         }
         return false;
     }
-    void AddUserByType(int iPedTypeID)
+    void AddUserByType(const int iPedTypeID)
     {
         m_bUseList = true;
-        for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
+        int i = 0;
+        bool bFoundSlot = false;
+        while (i < MAX_NUM_USER_TYPES && !bFoundSlot)
         {
             if (m_userTypes[i] == EMPTY_SLOT)
             {
                 m_userTypes[i] = SLOT_IS_PEDTYPE;
                 m_userTypesByPedType[i] = iPedTypeID;
-                return;
+                bFoundSlot = true;
             }
+            i++;
         }
     }
     bool IsUserType(const int iPedType)
@@ -404,8 +407,9 @@ extern RwInt32 g2dEffectPluginOffset;
 
 inline uint32 RpGeometryGetNum2dEffects(RpGeometry *pGeom)
 {
-    uint32 *pData = *RWPLUGINOFFSET(uint32 *, pGeom, g2dEffectPluginOffset);
-    return pData ? *pData : 0;
+    if (*RWPLUGINOFFSET(uint32 *, pGeom, g2dEffectPluginOffset))
+        return **RWPLUGINOFFSET(uint32 *, pGeom, g2dEffectPluginOffset);
+    return 0;
 }
 
 inline C2dEffect *RpGeometryGet2dEffect(RpGeometry *pGeom, uint32 index)

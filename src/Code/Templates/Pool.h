@@ -87,7 +87,7 @@ public:
     }
     void Empty()
     {
-        for (int32 C = 0; C < m_nSize; C++)
+        for (Int32 C = 0; C < m_nSize; C++)
         {
             SetIsFree(C, true);
             SetReference(C, 0);

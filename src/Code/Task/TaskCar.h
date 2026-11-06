@@ -174,7 +174,7 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetSeat, 4);
             {
-                bool fall = m_bCarryOnAfterFallingOff;
+                uint8 fall = m_bCarryOnAfterFallingOff;
                 if (UseDataFence)
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&fall, 1);
@@ -545,17 +545,17 @@ public:
             }
             if (m_pWaitForPed)
             {
-                int pedRef = GettPoolPedRef(m_pWaitForPed);
+                int slot = GettPoolPedRef(m_pWaitForPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int pedRef = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();

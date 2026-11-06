@@ -908,8 +908,8 @@ CTaskComplexSeekEntityAnyMeans<T>::~CTaskComplexSeekEntityAnyMeans()
 template <typename T>
 CTask *CTaskComplexSeekEntityAnyMeans<T>::Clone() const
 {
-    CTaskComplexSeekEntityAnyMeans<T> *p = new CTaskComplexSeekEntityAnyMeans<T>(m_pEntity);
-    p->SetEntitySeekPosCalculator(m_entitySeekPosCalculator);
+    CTask *p = new CTaskComplexSeekEntityAnyMeans<T>(m_pEntity);
+    ((CTaskComplexSeekEntityAnyMeans<T> *)p)->m_entitySeekPosCalculator = m_entitySeekPosCalculator;
     return p;
 }
 
@@ -924,9 +924,14 @@ CTask *CTaskComplexSeekEntityAnyMeans<T>::CreateFirstSubTask(CPed *pPed)
 {
     CVector vTarget;
     ComputeSeekPos(pPed, vTarget);
+    CVehicle *pTargetVehicle = NULL;
+    const float fCruiseSpeed = 30.0f;
+    const int iMode = 0;
+    const int iDesiredCarModel = -1;
     const float fTargetRadius = m_fTargetRadius;
     m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
-    return new CTaskComplexDriveToPoint(NULL, vTarget, 30.0f, 0, -1, fTargetRadius, 0);
+    return new CTaskComplexDriveToPoint(pTargetVehicle, vTarget, fCruiseSpeed, iMode, iDesiredCarModel, fTargetRadius,
+                                        0);
 }
 
 template <typename T>
