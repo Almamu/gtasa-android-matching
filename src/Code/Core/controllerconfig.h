@@ -336,13 +336,13 @@ public:
     bool m_bJoyJustInitialised;
     int m_OldJoyState;
     int m_NewJoyState;
-    GxtChar m_arrControllerActionName[182][40];
+    GxtChar m_arrControllerActionName[NUM_OF_CONTROLLER_ACTIONS][40];
     bool m_arrJoyButtonState[2][17];
-    CControllerConfig ConfigurationForAction[182][4];
-    bool m_bStickL_X_Rgh_Lft_MovementBothDown[4];
-    bool m_bStickL_Up_Dwn_MovementBothDown[4];
-    bool m_bStickR_X_Rgh_Lft_MovementBothDown[4];
-    bool m_bStickR_Up_Dwn_MovementBothDown[4];
+    CControllerConfig ConfigurationForAction[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
+    bool m_bStickL_X_Rgh_Lft_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickL_Up_Dwn_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickR_X_Rgh_Lft_MovementBothDown[MAX_WAYS_OF_CONTROL];
+    bool m_bStickR_Up_Dwn_MovementBothDown[MAX_WAYS_OF_CONTROL];
     bool MouseFoundInitSet;
     CControllerConfigManager()
     {
