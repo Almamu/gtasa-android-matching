@@ -72,26 +72,32 @@ RQTextureFormat GetRQFormatForRaster(RwRaster *raster)
     }
 }
 
+// Its only call (in _rwOpenGLRasterLock, inlined) passes allocatePixels TRUE and allocatePalette FALSE, so the
+// palette half (format and requiredPalSize, lines the original has before the pixels) left no code and isn't known
 static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster, RwBool allocatePixels, RwBool allocatePalette)
 {
-    RwInt32 requiredPalSize;
+    RwRasterFormat format = (RwRasterFormat)RwRasterGetFormat(raster);
+    RwInt32 requiredPalSize = 0;
 
-    if (raster->cpPixels == NULL)
+    if (allocatePixels)
     {
-        if ((raster->cType & rwRASTERTYPEMASK) == rwRASTERTYPENORMAL)
-        {
-            raster->cpPixels = (RwUInt8 *)RwDriverMalloc(_rwOpenGLNextPowerOf2(raster->width) * 4 *
-                                                         _rwOpenGLNextPowerOf2(raster->height));
-        }
-        else
-        {
-            raster->cpPixels = (RwUInt8 *)RwDriverMalloc(raster->stride * raster->height);
-        }
-
         if (raster->cpPixels == NULL)
         {
-            RWERROR((E_RW_NOMEM, raster->stride * raster->height));
-            return FALSE;
+            if ((raster->cType & rwRASTERTYPEMASK) == rwRASTERTYPENORMAL)
+            {
+                raster->cpPixels = (RwUInt8 *)RwDriverMalloc(_rwOpenGLNextPowerOf2(raster->width) * 4 *
+                                                             _rwOpenGLNextPowerOf2(raster->height));
+            }
+            else
+            {
+                raster->cpPixels = (RwUInt8 *)RwDriverMalloc(raster->stride * raster->height);
+            }
+
+            if (raster->cpPixels == NULL)
+            {
+                RWERROR((E_RW_NOMEM, raster->stride * raster->height));
+                return FALSE;
+            }
         }
     }
 
@@ -132,8 +138,15 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in)
     RwV3d *up;
     RwReal nearClip = camera->nearPlane;
     RwReal farClip = camera->farPlane;
+    // fogDistance, invMat, cop and the cached fog range are unused: the DWARF lists them with no location (the fog
+    // setup was compiled out)
+    RwReal fogDistance;
     GLfloat m[4][4] = {
         {1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}};
+    RwMatrix invMat;
+    RwV3d cop;
+    static RwReal cachedFogStart;
+    static RwReal cachedFogEnd;
 
     oldTarget = RQRenderTarget::GetSelectedTarget();
 
@@ -229,6 +242,9 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in)
 
 RwBool _rwOpenGLCameraEndUpdate(void *out, void *cameraIn, RwInt32 in)
 {
+    RwCamera *camera = (RwCamera *)cameraIn;
+    RwRaster *camRaster;  // unused (no location in the DWARF)
+
     dgGGlobals.curCamera = NULL;
 
     RQRenderTarget::Select(oldTarget, false);
@@ -509,6 +525,11 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
         if ((rasterParent->cpPixels != NULL) && (raster->cpPixels != NULL))
         {
             RwInt32 winHeight = _rwOpenGLGetEngineWindowHeight();
+            // unused, as is winHeight's value: the DWARF lists them with no location (the write-back of the pixels
+            // to the frame buffer was compiled out)
+            RwInt32 starty;
+            RwInt32 endy;
+            RwUInt8 *srcPixels;
             _rwGlRasterExt *rasParentExt = RASTEREXTFROMRASTER(rasterParent);
 
             emu_glViewport(0, 0, rasterParent->width, rasterParent->height);
@@ -827,9 +848,9 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags)
     rasExt->tex = NULL;
     rasExt->dxtFormat = 0;
     rasExt->cube = 0;
-    rasExt->addressModeU = (RwTextureAddressMode)0;
-    rasExt->addressModeV = (RwTextureAddressMode)0;
-    rasExt->filterMode = (RwTextureFilterMode)0;
+    rasExt->addressModeU = rwTEXTUREADDRESSNATEXTUREADDRESS;
+    rasExt->addressModeV = rwTEXTUREADDRESSNATEXTUREADDRESS;
+    rasExt->filterMode = rwFILTERNAFILTERMODE;
     rasExt->lockRefCount = 0;
 
     if ((raster->width != 0) && (raster->height != 0))
@@ -946,7 +967,10 @@ RwBool _rwOpenGLRasterDestroy(void *inOut, void *ras, RwInt32 flags)
 
 RwBool _rwOpenGLTextureSetRaster(void *inOut, void *ras, RwInt32 flags)
 {
-    ((RwTexture *)inOut)->raster = (RwRaster *)ras;
+    RwTexture *tex = (RwTexture *)inOut;
+    RwRaster *rpRas = (RwRaster *)ras;
+
+    tex->raster = rpRas;
 
     return TRUE;
 }

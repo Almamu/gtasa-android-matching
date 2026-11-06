@@ -1,5 +1,5 @@
-// The blip colour indices (8 for coord blips, 1 for entity blips; GetRadarTraceColour) and the model ids (539, 553)
-// are literals, since the DWARF has no enum for them.
+// The model ids are literals (539 the Vortex hovercraft, which the radar doesn't treat as a plane; 553 the Nevada);
+// the blip colour indices are our BLIP_COLOUR_* defines (Radar.h), the DWARF has no enum for them.
 // DrawCoordBlip passes false as GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0
 // there, so it can't read bFriendly). Three shapes rest on indirect evidence: the empty cases in Draw3dMarkers, the
 // toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their comments).
@@ -45,7 +45,7 @@
 #include "../../RWMBR/SDK/src/texdb/batexdb.h"
 #include <stdio.h>
 
-RwTexture *gRadarTextures[144];
+RwTexture *gRadarTextures[RADAR_NUM_TILES * RADAR_NUM_TILES];
 CSprite2d circleTex;
 
 Int16 CRadar::MapLegendList[250];
@@ -153,7 +153,8 @@ void CRadar::Initialise()
 
     m_radarRange = 350.0f;
 
-    for (i = 0; i < 144; i++)
+    // a leftover: the tiles' names are built and dropped (RequestMapSection loads each tile when it's needed)
+    for (i = 0; i < RADAR_NUM_TILES * RADAR_NUM_TILES; i++)
     {
         char name[16];
         sprintf(name, "radar%02d", i);
@@ -277,7 +278,7 @@ void CRadar::DrawMap()
         }
     }
 
-    if (CGame::currArea == 0 && FindPlayerPed(-1)->GetAreaCode() == 0)
+    if (CGame::currArea == AREA_MAIN_MAP && FindPlayerPed(-1)->GetAreaCode() == AREA_MAIN_MAP)
         DrawRadarMap();
 }
 
@@ -334,6 +335,9 @@ void CRadar::DrawBlips(float circleSize)
         DrawRadarSprite(RADAR_SPRITE_NORTH, screenPt.x, screenPt.y, nWidgetAlpha);
     }
 
+    // two passes, Order the blips' bDrawSpriteBlip: their sprites first, then the traces (arrows). Each pass draws in
+    // three layers c: contacts' sprites, searchlights and airstrips only in the last (on top), the other coord blips
+    // in the first two and entity blips in all three (so they're drawn more than once); the waypoint last of all
     bool8 Order = true;
     do
     {
@@ -415,7 +419,7 @@ void CRadar::DrawBlips(float circleSize)
                     if (ms_RadarTrace[nTrace].nBlipSprite == RADAR_SPRITE_WAYPOINT &&
                         (CGame::currArea == AREA_MAIN_MAP || gMobileMenu.IsActive()))
                     {
-                        if (DisplayThisBlip(41, Order))
+                        if (DisplayThisBlip(RADAR_SPRITE_WAYPOINT, Order))
                             DrawCoordBlip(nTrace, Order, nWidgetAlpha, circleSize);
                     }
                     break;
@@ -445,7 +449,7 @@ void CRadar::DrawBlips(float circleSize)
                     FindPlayerVehicle(Player, false)->GetVehicleType() != VEHICLE_TYPE_PLANE ||
                     FindPlayerVehicle(Player, false)->GetModelIndex() == 539)
                 {
-                    // the original passes 0 here, not Player
+                    // original bug: every player's arrow is drawn at player 0's position (0 here, not Player)
                     CVector PlayerCoors = FindPlayerCentreOfWorldForMap(0);
                     TransformRealWorldPointToRadarSpace(radarPt, CVector2D(PlayerCoors));
                     LimitRadarPoint(radarPt);
@@ -511,7 +515,7 @@ void CRadar::DrawCoordBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetAl
         if (CTheScripts::RadarZoomValue)
             AlphaMult = 255.0f;
         if (!p_RadarTrace->bBlipFade)
-            BlipAlpha = BlipColour;
+            BlipAlpha = BlipColour;  // the colour's own alpha (its low byte)
 
         CVector2D screenPt;
         TransformRadarPointToScreenSpace(screenPt, radarPt);
@@ -597,7 +601,8 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
         pEntity = CPools::GetObjectPool().GetAt(ms_RadarTrace[BlipIndex].PoolIndex);
         break;
     case BLIPTYPE_SEARCHLIGHT:
-        ActualSearchlightIndex = CTheScripts::GetActualScriptThingIndex(ms_RadarTrace[BlipIndex].PoolIndex, 2);
+        ActualSearchlightIndex =
+            CTheScripts::GetActualScriptThingIndex(ms_RadarTrace[BlipIndex].PoolIndex, SCRIPT_THING_SEARCHLIGHT);
         if (ActualSearchlightIndex > -1)
             pSearchLight = &CTheScripts::ScriptSearchLightArray[ActualSearchlightIndex];
         break;
@@ -1299,7 +1304,7 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColou
     if (Index < MAX_RADAR_TRACES)
     {
         ms_RadarTrace[Index].BlipType = BlpType;
-        ms_RadarTrace[Index].nColour = 8;
+        ms_RadarTrace[Index].nColour = BLIP_COLOUR_DESTINATION;
         ms_RadarTrace[Index].bBright = true;
         ms_RadarTrace[Index].bTrackingBlip = true;
         ms_RadarTrace[Index].bShortRange = false;
@@ -1342,8 +1347,10 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
     if (Index < MAX_RADAR_TRACES)
     {
         ms_RadarTrace[Index].BlipType = BlpType;
-        // the colour argument is ignored: cars and peds get colour 7, everything else 1
-        ms_RadarTrace[Index].nColour = (BlpType == BLIPTYPE_CAR || BlpType == BLIPTYPE_CHAR) ? 7 : 1;
+        // the colour argument is ignored (SetCoordBlip's too): cars and peds get the threat colour (red, or blue when
+        // friendly), everything else green
+        ms_RadarTrace[Index].nColour =
+            (BlpType == BLIPTYPE_CAR || BlpType == BLIPTYPE_CHAR) ? BLIP_COLOUR_THREAT : BLIP_COLOUR_GREEN;
         ms_RadarTrace[Index].bBright = true;
         ms_RadarTrace[Index].bTrackingBlip = true;
         ms_RadarTrace[Index].bShortRange = false;
@@ -1410,6 +1417,7 @@ void CRadar::ChangeBlipColour(int32 nIndex, UInt32 nNewColour)
 
 bool8 CRadar::HasThisBlipBeenRevealed(int32 nIndex)
 {
+    // a short-range blip shows on the map once its zone is unlocked, or everywhere once 80 zones are revealed
     if (gMobileMenu.DisplayingMap && ms_RadarTrace[nIndex].bShortRange)
     {
         if (CTheZones::ZonesRevealed >= 80 || CTheZones::GetCurrentZoneLockedOrUnlocked(
@@ -1420,23 +1428,24 @@ bool8 CRadar::HasThisBlipBeenRevealed(int32 nIndex)
     return true;
 }
 
+// Whether a blip sprite (nIndex) shows: all of them outside, only these inside an interior. force is unused
 bool8 CRadar::DisplayThisBlip(int32 nIndex, int8 force)
 {
-    if (CGame::currArea == 0 && FindPlayerPed(-1)->GetAreaCode() == 0)
+    if (CGame::currArea == AREA_MAIN_MAP && FindPlayerPed(-1)->GetAreaCode() == AREA_MAIN_MAP)
         return true;
 
     switch (nIndex)
     {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 25:
-    case 36:
-    case 41:
-    case 44:
-    case 52:
+    case RADAR_SPRITE_NONE:
+    case RADAR_SPRITE_BORDER:
+    case RADAR_SPRITE_CENTRE:
+    case RADAR_SPRITE_MAP_HERE:
+    case RADAR_SPRITE_NORTH:
+    case RADAR_SPRITE_MAFIA:
+    case RADAR_SPRITE_SCHOOL:
+    case RADAR_SPRITE_WAYPOINT:
+    case RADAR_SPRITE_TRIADS_CASINO:
+    case RADAR_SPRITE_CASH:
         return true;
     default:
         return false;
@@ -1448,7 +1457,7 @@ void CRadar::ChangeBlipBrightness(int32 nIndex, int32 OnOrOff)
     int32 ActualIndex = GetActualBlipArrayIndex(nIndex);
     if (ActualIndex != -1)
     {
-        if (OnOrOff == 1)
+        if (OnOrOff == 1)  // 1 dims the blip
             ms_RadarTrace[ActualIndex].bBright = false;
         else
             ms_RadarTrace[ActualIndex].bBright = true;
@@ -1670,32 +1679,32 @@ void CRadar::ShowRadarMarker(CVector vecTargetPos, UInt32 nColour, float fScale)
                                    nColour);
 }
 
-// A blip's colour: indices 0-8 pick a HUD colour (the dim one unless bBrightness, 7 red or blue by bFriend); any
-// other value already is an RGBA colour
+// A blip's colour: indices 0-8 pick a HUD colour (the dim one unless bBrightness, the threat colour red or blue by
+// bFriend; 5 and 6 repeat red and blue); any other value already is an RGBA colour
 UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness, bool8 bFriend)
 {
     switch (nColourIndex)
     {
-    case 0:
+    case BLIP_COLOUR_RED:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKRED : HUD_COLOUR_RED);
-    case 1:
+    case BLIP_COLOUR_GREEN:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKGREEN : HUD_COLOUR_GREEN);
-    case 2:
+    case BLIP_COLOUR_BLUE:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKBLUE_RADAR : HUD_COLOUR_LIGHTBLUE);
-    case 3:
+    case BLIP_COLOUR_WHITE:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_GREY : HUD_COLOUR_WHITE);
-    case 4:
+    case BLIP_COLOUR_YELLOW:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_YELLOW : HUD_COLOUR_LIGHTYELLOW);
     case 5:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKRED : HUD_COLOUR_RED);
     case 6:
         return HudColour.GetIntColour(!bBrightness ? HUD_COLOUR_DARKBLUE_RADAR : HUD_COLOUR_LIGHTBLUE);
-    case 7:
+    case BLIP_COLOUR_THREAT:
         if (!bFriend)
             return HudColour.GetIntColour(HUD_COLOUR_RED);
         else
             return HudColour.GetIntColour(HUD_COLOUR_DARKBLUE_RADAR);
-    case 8:
+    case BLIP_COLOUR_DESTINATION:
         return HudColour.GetIntColour(HUD_COLOUR_LIGHTYELLOW);
     default:
         return nColourIndex;
@@ -1768,7 +1777,7 @@ void CRadar::DrawRadarSprite(UInt16 SpriteID, float fXPos, float fYPos, UInt8 Al
     }
 
     CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar && DisplayThisBlip(SpriteID, -99))
+    if (pWidgetRadar && DisplayThisBlip(SpriteID, -99))  // -99: DisplayThisBlip ignores force
     {
         float fScale = pWidgetRadar->GetScreenRect().Width() * 0.1f;
         RadarBlipSprites[SpriteID].Draw(CRect(fXPos - fScale, fYPos - fScale, fXPos + fScale, fYPos + fScale),
@@ -1818,6 +1827,8 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos)
     MapLegendCounter++;
 }
 
+// The radar map is RADAR_NUM_TILES x RADAR_NUM_TILES tiles of 500 units covering -3000 to 3000 on both axes; tile
+// row 0 is the north edge (row 11 - y counted from the south). m_radarRect covers the 3 x 3 tiles around (x, y)
 void CRadar::SetupRadarRect(int32 x, int32 y)
 {
     int32 tx, ty;
@@ -1861,7 +1872,7 @@ void CRadar::RequestMapSection(int32 x, int32 y)
 {
     if (!ClipRadarTileCoords(x, y))
     {
-        int32 tex = x + y * 12;
+        int32 tex = x + y * RADAR_NUM_TILES;
         if (gRadarTextures[tex] == NULL)
         {
             TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("gta3"));
@@ -1877,7 +1888,7 @@ void CRadar::RemoveMapSection(int32 x, int32 y)
 {
     if (x >= 0 && x <= 11 && y >= 0 && y <= 11)
     {
-        int32 tex = x + y * 12;
+        int32 tex = x + y * RADAR_NUM_TILES;
         if (gRadarTextures[tex])
         {
             RwTextureDestroy(gRadarTextures[tex]);
@@ -1888,16 +1899,17 @@ void CRadar::RemoveMapSection(int32 x, int32 y)
 
 void CRadar::RemoveRadarSections()
 {
-    for (int32 i = 0; i < 12; i++)
-        for (int32 j = 0; j < 12; j++)
+    for (int32 i = 0; i < RADAR_NUM_TILES; i++)
+        for (int32 j = 0; j < RADAR_NUM_TILES; j++)
             RemoveMapSection(i, j);
 }
 
 void CRadar::StreamRadarSections(int32 x, int32 y)
 {
-    for (int32 i = 0; i < 12; i++)
+    // keeps the 3 x 3 tiles around (x, y) loaded and frees the others
+    for (int32 i = 0; i < RADAR_NUM_TILES; i++)
     {
-        for (int32 j = 0; j < 12; j++)
+        for (int32 j = 0; j < RADAR_NUM_TILES; j++)
         {
             if (i < x - 1 || i > x + 1 || j < y - 1 || j > y + 1)
                 RemoveMapSection(i, j);
@@ -2092,7 +2104,7 @@ void CRadar::DrawRadarSection(int32 x, int32 y, int nWidgetAlpha)
     RwTexture *pTexture = NULL;
     if (!bOffMap && !CTheScripts::bPlayerIsOffTheMap)
     {
-        int32 tex = x + y * 12;
+        int32 tex = x + y * RADAR_NUM_TILES;
         pTexture = gRadarTextures[tex];
         if (pTexture == NULL)
             return;
@@ -2146,7 +2158,7 @@ void CRadar::DrawRadarSectionMap(int32 x, int32 y, CRect Pos, float opacity)
     Int32 yTemp = y;
     if (!ClipRadarTileCoords(xTemp, yTemp))
     {
-        tex = x + y * 12;
+        tex = x + y * RADAR_NUM_TILES;
         pTexture = gRadarTextures[tex];
         if (pTexture)
         {

@@ -83,9 +83,9 @@ public:
     static int CreateRopeForSwatPed(const CVector &Coors);
     // inline: no out-of-line copy in the original (CPlayerPed::ProcessControl inlines it, Ropes.h:108)
     static bool IsPlayerControllingACrane() { return PlayerControlsCrane != CONTROL_NONE; }
-    static void GetPlayerToControlDockCrane() { PlayerControlsCrane = 1; }
-    static void GetPlayerToControlBuildingSiteCrane() { PlayerControlsCrane = 2; }
-    static void GetPlayerToControlQuarryCrane() { PlayerControlsCrane = 4; }
-    static void GetPlayerToControlLasVegasCrane() { PlayerControlsCrane = 3; }
-    static void GetPlayerToNotControlAnyCranes() { PlayerControlsCrane = 0; }
+    static void GetPlayerToControlDockCrane() { PlayerControlsCrane = CONTROL_DOCKCRANE; }
+    static void GetPlayerToControlBuildingSiteCrane() { PlayerControlsCrane = CONTROL_BUILDINGSITECRANE; }
+    static void GetPlayerToControlQuarryCrane() { PlayerControlsCrane = CONTROL_QUARRYCRANE; }
+    static void GetPlayerToControlLasVegasCrane() { PlayerControlsCrane = CONTROL_LASVEGASCRANE; }
+    static void GetPlayerToNotControlAnyCranes() { PlayerControlsCrane = CONTROL_NONE; }
 };

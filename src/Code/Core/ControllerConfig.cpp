@@ -97,7 +97,7 @@ bool CControllerConfigManager::LoadSettings(int FileHandle)
         }
     }
 
-    if (FileIsValid && SettingsVersionNumber >= 8)
+    if (FileIsValid && SettingsVersionNumber >= SETTINGS_VERSION_NUM)
     {
         int ControllerAction;
         int CheckControllerAction = 0;
@@ -2313,10 +2313,10 @@ void CControllerConfigManager::UpdateJoyButtonState(int PadID)
 {
     int Button;
 
-    for (Button = 0; Button < 17; Button++)
+    for (Button = 0; Button < MAX_NO_POSSIBLE_BUTTON_RESPONSES; Button++)
         m_arrJoyButtonState[PadID][Button] = false;
 
-    for (int ButtonNo = 0; ButtonNo < 17; ButtonNo++)
+    for (int ButtonNo = 0; ButtonNo < MAX_NO_POSSIBLE_BUTTON_RESPONSES; ButtonNo++)
         m_arrJoyButtonState[PadID][ButtonNo] = (m_NewJoyState >> ButtonNo) & 1;
 }
 
@@ -2368,7 +2368,7 @@ void CControllerConfigManager::ResetSettingOrder(e_ControllerAction Action)
     bool FoundMatch = false;
     bool FoundLower = false;
 
-    for (OrderToSet = FIRST; OrderToSet <= FOURTH; OrderToSet++)
+    for (OrderToSet = FIRST; OrderToSet < NUM_OR_ORDER_STATES; OrderToSet++)
     {
         FoundMatch = false;
         for (ArrayIn = KEYBOARD; ArrayIn <= JOY_STICK; ArrayIn++)

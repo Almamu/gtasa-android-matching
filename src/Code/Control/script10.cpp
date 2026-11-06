@@ -43,6 +43,8 @@
 #include "../Objects/ObjectData.h"
 #include "../Renderer/glass.h"
 #include "../Task/TaskAttack.h"
+#include "../Event/EventSources.h"
+#include "../Animation/AnimBlendAssociation.h"
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
@@ -119,9 +121,9 @@ void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)
     Int32 flags;
     CollectParameters(1);
     if (ScriptParams[0])
-        flags = 16;
+        flags = ABA_FLAG_ISPARTIAL;
     else
-        flags = 24;
+        flags = ABA_FLAG_ISPARTIAL | ABA_FLAG_ISFINISHAUTOREMOVE;
 
     if (bUseBlankId == true)
         pTask = new CTaskSimpleHoldEntity(pObj, &TempVec, nBone, nOrientateFlags, nAnimId, ANIM_STD_PED, false);
@@ -429,7 +431,7 @@ void CScriptsForBrains::StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIn
     }
     else
     {
-        CStreaming::RequestScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex, 4);
+        CStreaming::RequestScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex, STRFLAG_MISSION_REQUIRED);
 
         switch (BrainType)
         {
@@ -505,7 +507,7 @@ void CScriptsForBrains::RequestAttractorScriptBrainWithThisName(const Char *pScr
         return;
 
     if (!CStreaming::HasScriptLoaded(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex))
-        CStreaming::RequestScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex, 16);
+        CStreaming::RequestScript(ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex, STRFLAG_PRIORITY_LOAD);
 
     CTheScripts::StreamedScripts.SetNumUsersOfStreamedScript(
         ScriptBrainArray[ScriptBrainIndex].StreamedScriptIndex,
@@ -709,11 +711,12 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         const int iTaskType = ScriptParams[2];
-        float probs[4];
-        probs[2] = *(float *)&ScriptParams[3];
-        probs[3] = *(float *)&ScriptParams[4];
-        probs[1] = *(float *)&ScriptParams[5];
-        probs[0] = *(float *)&ScriptParams[6];
+        // the response's chance per event source, in the script's order: friend, threat, player, undefined
+        float probs[CEventSource::MAX_NUM_EVENT_SOURCES];
+        probs[CEventSource::EVENT_SOURCE_FRIEND] = *(float *)&ScriptParams[3];
+        probs[CEventSource::EVENT_SOURCE_THREAT] = *(float *)&ScriptParams[4];
+        probs[CEventSource::EVENT_SOURCE_PLAYER] = *(float *)&ScriptParams[5];
+        probs[CEventSource::EVENT_SOURCE_UNDEFINED] = *(float *)&ScriptParams[6];
         int bools[2];
         bools[0] = ScriptParams[8];
         bools[1] = ScriptParams[7];
@@ -819,10 +822,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         }
         if (!bAlreadydoingDriveBy)
         {
-            CTaskSimpleGangDriveBy *pDriveBy = new CTaskSimpleGangDriveBy(pTargetEntity, &TempVec, fAbortRange,
-                                                                          iFrequencyPercentage, DrivebyStyle, bSeatRHS);
-            pDriveBy->SetFromScriptCommand(true);
-            GivePedScriptedTask(iPedID, pDriveBy, COMMAND_TASK_DRIVE_BY);
+            pTask = new CTaskSimpleGangDriveBy(pTargetEntity, &TempVec, fAbortRange, iFrequencyPercentage, DrivebyStyle,
+                                               bSeatRHS);
+            ((CTaskSimpleGangDriveBy *)pTask)->SetFromScriptCommand(true);
+            GivePedScriptedTask(iPedID, pTask, COMMAND_TASK_DRIVE_BY);
         }
         return 0;
     }
@@ -920,7 +923,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             if (!pObj->GetIsStatic())
                 pObj->RemoveFromMovingList();
             pObj->m_nFlags.bIsStatic = true;
-            pObj->m_nPhysicalFlags.bIgnoresExplosions = true;
+            pObj->SetIgnoresExplosions(true);
             pObj->m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
             pObj->m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
             pObj->m_nObjectFlags.bHasBeenShattered = true;
@@ -988,8 +991,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         else
         {
             pPed = CPools::GetPedPool().GetAt(iPedID);
-            CTask *pTaskPrimary = pPed->GetPedIntelligence()->GetTaskManager()->FindTaskByType(
-                CTaskManager::TASK_PRIORITY_PRIMARY, CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
+            CTask *pTaskPrimary =
+                pPed->GetPedIntelligence()->FindTaskPrimaryByType(CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
             if (pTaskPrimary && pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE)
             {
                 CTaskComplexUseMobilePhone *pTaskPhone = (CTaskComplexUseMobilePhone *)pTaskPrimary;
@@ -1089,10 +1092,11 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case COMMAND_IS_PS2_KEYBOARD_KEY_PRESSED:
         CollectParameters(1);
         LatestCmpFlagResult = false;
+        // the mobile version's script bypass cheat holds key 83 down for five seconds
         if (ScriptParams[0] == 83 && CCheat::m_nLastScriptBypasstime &&
             CTimer::GetTimeInMilliseconds() - CCheat::m_nLastScriptBypasstime < 5000)
             LatestCmpFlagResult = true;
-        if (PS2Keyboard.GetKeyDown(ScriptParams[0], 1, "Used in script"))
+        if (PS2Keyboard.GetKeyDown(ScriptParams[0], KEYBOARD_MODE_LEVELS, "Used in script"))
             LatestCmpFlagResult = true;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
@@ -1102,7 +1106,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (ScriptParams[0] == 83 && CCheat::m_nLastScriptBypasstime &&
             CTimer::GetTimeInMilliseconds() - CCheat::m_nLastScriptBypasstime < 5000)
             LatestCmpFlagResult = true;
-        if (PS2Keyboard.GetKeyJustDown(ScriptParams[0], 1, "Used in script"))
+        if (PS2Keyboard.GetKeyJustDown(ScriptParams[0], KEYBOARD_MODE_LEVELS, "Used in script"))
             LatestCmpFlagResult = true;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
@@ -1322,11 +1326,12 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         const int iEventType = ScriptParams[1];
         const int iTaskType = ScriptParams[2];
-        float probs[4];
-        probs[2] = *(float *)&ScriptParams[3];
-        probs[3] = *(float *)&ScriptParams[4];
-        probs[1] = *(float *)&ScriptParams[5];
-        probs[0] = *(float *)&ScriptParams[6];
+        // the response's chance per event source, in the script's order: friend, threat, player, undefined
+        float probs[CEventSource::MAX_NUM_EVENT_SOURCES];
+        probs[CEventSource::EVENT_SOURCE_FRIEND] = *(float *)&ScriptParams[3];
+        probs[CEventSource::EVENT_SOURCE_THREAT] = *(float *)&ScriptParams[4];
+        probs[CEventSource::EVENT_SOURCE_PLAYER] = *(float *)&ScriptParams[5];
+        probs[CEventSource::EVENT_SOURCE_UNDEFINED] = *(float *)&ScriptParams[6];
         int bools[2];
         bools[0] = ScriptParams[8];
         bools[1] = ScriptParams[7];
@@ -1367,7 +1372,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
         ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_2D_EFFECT);
-        if (ActualIndex >= 0 && ActualIndex < 64)
+        if (ActualIndex >= 0 && ActualIndex < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS)
         {
             pTask = new CTaskComplexUseEffect(&CScripted2dEffects::ms_effects[ActualIndex], NULL);
             GivePedScriptedTask(iPedID, pTask, COMMAND_TASK_USE_ATTRACTOR);
@@ -1381,7 +1386,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         const int iOtherPedID = ScriptParams[1];
         const int iTime = ScriptParams[2];
         pPed = CPools::GetPedPool().GetAt(iOtherPedID);
-        pTask = new CTaskSimpleGunControl(pPed, NULL, NULL, 3, 1, iTime);
+        pTask = new CTaskSimpleGunControl(pPed, NULL, NULL, FTASK_FIRE_RANDOM_BURSTS, 1, iTime);
         GivePedScriptedTask(iPedID, pTask, COMMAND_TASK_SHOOT_AT_CHAR);
         return 0;
     }
@@ -1463,10 +1468,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CAnimBlendHierarchy *pAnimHierarchy = CAnimManager::GetAnimation(AnimName, pAnimBlock);
         Int32 Flags = 0;
         if (ScriptParams[1])
-            Flags |= 2;
+            Flags |= ABA_FLAG_ISLOOPED;
         if (ScriptParams[2] == 0)
-            Flags |= 8;
-        if (pObj->m_pRwObject)
+            Flags |= ABA_FLAG_ISFINISHAUTOREMOVE;
+        if (pObj->GetRwObject())
         {
             if (!RpAnimBlendClumpIsInitialized((RpClump *)pObj->m_pRwObject))
                 RpAnimBlendClumpInit((RpClump *)pObj->m_pRwObject);
@@ -1946,7 +1951,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_SEQUENCE_TASK);
         const int iProgress1 = ScriptParams[2];
         const int iProgress2 = ScriptParams[3];
-        if (iTaskID >= 0 && iTaskID < 64)
+        if (iTaskID >= 0 && iTaskID < CTaskSequences::MAX_NUM_SEQUENCE_TASKS)
         {
             CTaskComplexUseSequence *pTask = new CTaskComplexUseSequence(iTaskID);
             pTask->SetProgress(iProgress1, iProgress2);
@@ -1983,8 +1988,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
 
         int iProgress1 = -1;
         int iProgress2 = -1;
-        const int iStage = CPedScriptedTaskRecord::GetStatus(pPed, 1560);
-        if (iStage)
+        const int iStage = CPedScriptedTaskRecord::GetStatus(pPed, COMMAND_PERFORM_SEQUENCE_TASK);
+        // as in COMMAND_GET_SEQUENCE_PROGRESS (script9), with its original bug: a ped with no record (-1) passes too
+        if (iStage != CPedScriptedTaskRecordData::EVENT_STAGE)
         {
             CTask *pTask = pPed->GetPedIntelligence()->GetTaskPrimary();
 

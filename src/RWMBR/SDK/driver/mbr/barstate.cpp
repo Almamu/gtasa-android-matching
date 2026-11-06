@@ -170,10 +170,11 @@ inline void HandleDetailTexture(RwRaster *raster)
     {
         if (raster->dbEntry->HasDetailTexture())
         {
-            emu_TextureSetDetailTexture(
-                RASTEREXTFROMRASTER(TextureDatabaseRuntime::detailTextures[raster->dbEntry->detailTexture - 1]->raster)
-                    ->tex,
-                raster->dbEntry->detailTiling);
+            // detailTexture counts from 1 (0: none)
+            RwTexture *detailTex = TextureDatabaseRuntime::detailTextures[raster->dbEntry->detailTexture - 1];
+            _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(detailTex->raster);
+
+            emu_TextureSetDetailTexture(rasExt->tex, raster->dbEntry->detailTiling);
 
             textureDetail = 1;
         }
@@ -406,6 +407,8 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
             if (RenderState.fogOn && AllowDistanceFog() == true)
             {
+                // red, green, blue: the fog colour state keeps the 0xAARRGGBB long, whose low byte (the RwRGBA's
+                // blue) is red
                 emu_DistanceFogSetEnabled(1);
                 emu_DistanceFogSetup(dgGGlobals.curCamera->fogPlane, dgGGlobals.curCamera->farPlane,
                                      RenderState.fogColor.blue / 255.0f, RenderState.fogColor.green / 255.0f,
@@ -599,6 +602,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
             if (rasExt->tex->HasMips() && rasExt->filterMode != filter)
             {
+                // indexed by RwTextureFilterMode
                 static RQMipMode filters[7] = {MM_None,          MM_None,         MM_None,        MM_NearestLinear,
                                                MM_NearestLinear, MM_LinearLinear, MM_LinearLinear};
                 RwRasterFormat format =
@@ -741,6 +745,7 @@ void _rwOpenGLSetInitialRenderState()
     RenderState.texAddressModeU = (RwTextureAddressMode *)RwDriverMalloc(sizeof(RwTextureAddressMode));
     RenderState.texAddressModeV = (RwTextureAddressMode *)RwDriverMalloc(sizeof(RwTextureAddressMode));
 
+    // one texture unit (_rwOpenGLSetActiveTextureUnit always selects unit 0)
     for (idx = 0; idx < 1; idx++)
     {
         RenderState.texRaster[idx] = NULL;
@@ -783,6 +788,7 @@ void _rwOpenGLSetInitialRenderState()
 
         emu_glLightModelfv(GL_LIGHT_MODEL_AMBIENT, zerocol);
 
+        // the emulator's eight lights
         for (i = 0; i < 8; i++)
         {
             emu_glLightfv(GL_LIGHT0 + i, GL_AMBIENT, zerocol);

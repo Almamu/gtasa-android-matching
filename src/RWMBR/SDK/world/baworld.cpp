@@ -108,15 +108,15 @@ static RpWorldSector *WorldSectorRender(RpWorldSector *sector, void *pData)
 static RpWorld *WorldBuildMeshAtomicSector(RpWorld *world, RpBuildMesh *buildMesh, RpWorldSector *worldSector,
                                            RpMaterial **matBase)
 {
-    RwInt32 i;
     RpMeshHeader *mesh;
+    RwInt32 i;
 
     for (i = 0; i < worldSector->numPolygons; i++)
     {
-        RpMaterial *material = matBase[worldSector->polygons[i].matIndex];
+        RpPolygon *poly = &worldSector->polygons[i];
+        RpMaterial *material = matBase[poly->matIndex];
 
-        _rpBuildMeshAddTriangle(buildMesh, material, worldSector->polygons[i].vertIndex[0],
-                                worldSector->polygons[i].vertIndex[1], worldSector->polygons[i].vertIndex[2]);
+        _rpBuildMeshAddTriangle(buildMesh, material, poly->vertIndex[0], poly->vertIndex[1], poly->vertIndex[2]);
     }
 
     // rpWORLDTRISTRIP and rpMESHHEADERTRISTRIP are both 1, so this compiles to the flag test alone; the original
@@ -521,9 +521,9 @@ void _rpWorldUnregisterWorld(RpWorld *world)
 
 RpWorld *RpWorldLock(RpWorld *world)
 {
+    RpSector *sector;
     RpSector *sectorStack[rpWORLDMAXBSPDEPTH];
     RwInt32 stack;
-    RpSector *sector;
 
     sector = world->rootSector;
     stack = 0;
@@ -641,7 +641,9 @@ RpWorld *RpWorldSectorGetWorld(const RpWorldSector *sector)
 
 RpWorld *RpWorldRender(RpWorld *world)
 {
-    RwCameraForAllSectorsInFrustum((RwCamera *)RWSRCGLOBAL(curCamera), WorldSectorRender, world);
+    RwCamera *camera = (RwCamera *)RWSRCGLOBAL(curCamera);
+
+    RwCameraForAllSectorsInFrustum(camera, WorldSectorRender, world);
 
     return world;
 }
@@ -818,12 +820,14 @@ RpWorld *RpWorldForAllClumps(RpWorld *world, RpClumpCallBack fpCallBack, void *p
 
 RpWorld *RpWorldForAllMaterials(RpWorld *world, RpMaterialCallBack fpCallBack, void *pData)
 {
-    RwInt32 i;
     RwInt32 numMaterials = world->matList.numMaterials;
+    RwInt32 i;
 
     for (i = 0; i < numMaterials; i++)
     {
-        if (!fpCallBack(world->matList.materials[i], pData))
+        RpMaterial *material = world->matList.materials[i];
+
+        if (!fpCallBack(material, pData))
         {
             break;
         }
@@ -875,9 +879,9 @@ RpWorld *RpWorldForAllLights(RpWorld *world, RpLightCallBack fpCallBack, void *p
 
 RpWorld *RpWorldForAllWorldSectors(RpWorld *world, RpWorldSectorCallBack fpCallBack, void *pData)
 {
+    RpSector *spSect;
     RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RwInt32 nStack;
-    RpSector *spSect;
 
     spSect = world->rootSector;
     nStack = 0;
@@ -908,33 +912,55 @@ RpWorld *RpWorldForAllWorldSectors(RpWorld *world, RpWorldSectorCallBack fpCallB
 RwInt32 RpWorldRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
                               RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
 {
-    return _rwPluginRegistryAddPlugin(&worldTKList, size, pluginID, constructCB, destructCB, copyCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlugin(&worldTKList, size, pluginID, constructCB, destructCB, copyCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
                                     RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB)
 {
-    return _rwPluginRegistryAddPluginStream(&worldTKList, pluginID, readCB, writeCB, getSizeCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPluginStream(&worldTKList, pluginID, readCB, writeCB, getSizeCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB)
 {
-    return _rwPluginRegistryAddPlgnStrmlwysCB(&worldTKList, pluginID, alwaysCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmlwysCB(&worldTKList, pluginID, alwaysCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSetStreamRightsCallBack(RwUInt32 pluginID, RwPluginDataChunkRightsCallBack rightsCB)
 {
-    return _rwPluginRegistryAddPlgnStrmRightsCB(&worldTKList, pluginID, rightsCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmRightsCB(&worldTKList, pluginID, rightsCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldGetPluginOffset(RwUInt32 pluginID)
 {
-    return _rwPluginRegistryGetPluginOffset(&worldTKList, pluginID);
+    RwInt32 offset;
+
+    offset = _rwPluginRegistryGetPluginOffset(&worldTKList, pluginID);
+
+    return offset;
 }
 
 RwBool RpWorldValidatePlugins(RpWorld *world)
 {
-    return TRUE;
+    RwBool valid = TRUE;
+
+    return valid;
 }
 
 RwBool RpWorldPluginAttach()
