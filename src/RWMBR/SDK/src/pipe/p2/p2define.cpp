@@ -716,9 +716,9 @@ RxPipeline *RxPipelineNodeRequestCluster(RxPipeline *pipeline, RxPipelineNode *n
 {
     if (pipeline != NULL && pipeline->locked && node != NULL && node->nodeDef != NULL && clusterDef != NULL)
     {
-        RwUInt32 i;
-        RxNodeDefinition *nodespec;
         RxIoSpec *iospec = &node->nodeDef->io;
+        RxNodeDefinition *nodespec;
+        RwUInt32 i;
 
         for (i = 0; i < iospec->numClustersOfInterest; i++)
         {
@@ -1389,7 +1389,7 @@ RxPipeline *RxLockedPipeAddPath(RxPipeline *pipeline, RwUInt32 *out, RxPipelineN
     if (pipeline != NULL && pipeline->locked && out != NULL && *out == (RwUInt32)-1 && in != NULL &&
         in->nodeDef != NULL)
     {
-        RwUInt32 nodeIndex = PipelineNode2Index(pipeline, in);
+        const RwUInt32 nodeIndex = PipelineNode2Index(pipeline, in);
 
         if (nodeIndex != (RwUInt32)-1)
         {

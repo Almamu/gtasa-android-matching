@@ -102,6 +102,8 @@ RxPipelineNode *_rxEmbeddedPacketBetweenNodes(RxPipeline *pipeline, RxPipelineNo
                 RxPacket *packet = pipeline->embeddedPacket;
                 RwUInt32 outputMask = 1 << whichOutput;
 
+                // slotsContinue[0] is every slot's mask ANDed (p2dep), slot n's mask is slotsContinue[n + 1]: unless
+                // this output carries every cluster on, reset the ones it doesn't
                 if (!(packet->slotsContinue[0] & outputMask))
                 {
                     RwUInt32 n = packet->numClusters;
