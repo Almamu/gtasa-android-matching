@@ -6,6 +6,7 @@
 #include "MobileSettings.h"
 #include "../Audio/AEAudioUtility.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/RadioStations.h"
 #include "../Core/Camera.h"
 #include "../Core/Debug.h"
 #include "../Core/Game.h"
@@ -28,6 +29,7 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+#include "../../OSWrapper/OS_BASE/OS/OSLanguage.h"
 #include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
 
 // defined in the GL ES emulation (gl2toes2/EmuRenderTarget.cpp)
@@ -83,7 +85,7 @@ CMenuManager::CMenuManager()
     SetDefaultPreferences(SCR_DISPLAY_ADVANCED);
     SetDefaultPreferences(SCR_CONTROLLER_CONFIG_PC);
     pControlEdit = NULL;
-    OS_Language = 0;
+    OS_Language = OSLC_English_US;
     m_PrefsLastUserTrackID = 0;
     ListSelection = 0;
     m_MainMenu = true;
@@ -96,7 +98,7 @@ CMenuManager::CMenuManager()
     bPauseWhenInWidescreen = false;
     SetDefaultPreferences(SCR_AUDIO);
     SetDefaultPreferences(SCR_DISPLAY);
-    m_PrefsRadioStation = CAEAudioUtility::GetRandomNumberInRange(1, 13);
+    m_PrefsRadioStation = CAEAudioUtility::GetRandomNumberInRange(RS_CLASSIC_HIP_HOP, RS_OFF);
     m_KeyPressedCode = -1;
     bFrontEnd_ReloadObrTxtGxt = false;
     m_PrefsLanguage = LANGUAGE_ENGLISH;
@@ -417,7 +419,7 @@ void CMenuManager::DrawBackground()
         if (GETTIMEINMILLISECONDS() - LastFrame > 7000 ||
             (CPad::GetPad(0)->GetEscapeJustDown() == true && GETTIMEINMILLISECONDS() - LastFrame > 1000))
         {
-            DisplayWarningScreenForUnboundControls = false;
+            DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_OK;
             GetNewTime = true;
         }
     }
@@ -475,8 +477,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             CFont::SetFontStyle(FO_FONT_STYLE_BANK);
             CFont::SetScale(StretchY(2.1f));
             CFont::SetEdge(1);
-            CFont::SetColor(HudColour.GetRGBA(3));
-            CFont::SetDropColor(HudColour.GetRGBA(6));
+            CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
+            CFont::SetDropColor(HudColour.GetRGBA(HUD_COLOUR_BLACK));
             CFont::PrintString(StretchX(40.0f), StretchY(28.0f), TheText.Get(aScreens[CurrentScreen].m_szTitle));
         }
     }
@@ -507,10 +509,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         case SCR_SAVEGAMEPROCEED:
             switch (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot))
             {
-            case 0:
+            case SLOT_FILLED:
                 pMainString = TheText.Get("FESZ_QO");
                 break;
-            case 2:
+            case SLOT_CORRUPTED:
                 pMainString = TheText.Get("FESZ_QC");
                 break;
             default:
@@ -635,7 +637,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     if (NewSCCloudSaveAvailable(tempOptionLoop - 6) == true)
                         PcSaveHelper.PopulateSlotInfo();
                 }
-                if (CGenericGameStorage::GetSlot(tempOptionLoop) == 0)
+                if (CGenericGameStorage::GetSlot(tempOptionLoop) == SLOT_FILLED)
                 {
                     static GxtChar pEmpty[1];
                     if (CurrentScreen == SCR_SAVEGAMELIST && !IsSCCloudAvailable() &&
@@ -650,7 +652,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     }
                     pExtraString = GetSavedGameDateAndTime(tempOptionLoop);
                 }
-                else if (CGenericGameStorage::GetSlot(tempOptionLoop) == 2)
+                else if (CGenericGameStorage::GetSlot(tempOptionLoop) == SLOT_CORRUPTED)
                     pMainString = TheText.Get("FESZ_CS");
 
                 if (pMainString == NULL || !pMainString[0])
@@ -1093,8 +1095,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 break;
             case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
                 y_pos = 125;
-                xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
-                                       StretchX(100.0f), CCamera::m_fMouseAccelHorzntl / 0.005f, StretchX(3.0f));
+                xbound =
+                    DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f), StretchX(100.0f),
+                                  CCamera::m_fMouseAccelHorzntl / MAX_HORIZ_MOUSE_ACCEL, StretchX(3.0f));
                 if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
@@ -1123,13 +1126,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
 void CMenuManager::PrintRadioStationList()
 {
-    for (uint8 c = 1; c < 13; c++)
+    for (uint8 c = RS_CLASSIC_HIP_HOP; c < RS_OFF; c++)
     {
         if (c != m_PrefsRadioStation)
             FrontEndSprites[c].Draw(StretchX(47 * c - 3), StretchY(300.0f), StretchX(35.0f), StretchY(35.0f),
                                     CRGBA(255, 255, 255, 30));
     }
-    if (m_PrefsRadioStation > 0 && m_PrefsRadioStation < 13)
+    if (m_PrefsRadioStation > RS_POLICE_BAND && m_PrefsRadioStation < RS_OFF)
         FrontEndSprites[m_PrefsRadioStation].Draw(StretchX(47 * m_PrefsRadioStation - 15), StretchY(290.0f),
                                                   StretchX(60.0f), StretchY(60.0f), CRGBA(255, 255, 255, 255));
 }
@@ -1399,12 +1402,12 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
             switch (CurrentScreen)
             {
             case SCR_LOADGAME:
-                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1 &&
-                    CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 2)
+                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != SLOT_FREE &&
+                    CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != SLOT_CORRUPTED)
                     SwitchToNewScreen(SCR_SURETOLOAD);
                 break;
             case SCR_DELETEGAME:
-                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1)
+                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != SLOT_FREE)
                     SwitchToNewScreen(SCR_SURETODELETE);
                 break;
             }
@@ -1464,9 +1467,9 @@ void CMenuManager::CheckSliderMovement(int8 LeftRight)
         SaveSettings();
         break;
     case MENUOPT_SLIDER_MS_SPD_HORIZONTAL:
-        CCamera::m_fMouseAccelHorzntl += LeftRight * 0.005f / 15.0f;
-        CCamera::m_fMouseAccelHorzntl = MAX(CCamera::m_fMouseAccelHorzntl, 0.0003125f);
-        CCamera::m_fMouseAccelHorzntl = MIN(CCamera::m_fMouseAccelHorzntl, 0.005f);
+        CCamera::m_fMouseAccelHorzntl += LeftRight * MAX_HORIZ_MOUSE_ACCEL / 15.0f;
+        CCamera::m_fMouseAccelHorzntl = MAX(CCamera::m_fMouseAccelHorzntl, MIN_HORIZONTAL_ACCEL);
+        CCamera::m_fMouseAccelHorzntl = MIN(CCamera::m_fMouseAccelHorzntl, MAX_HORIZ_MOUSE_ACCEL);
         SaveSettings();
         break;
     }
@@ -1483,7 +1486,7 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
     }
 
     PreviousScreen = CurrentScreen;
-    DisplayWarningScreenForUnboundControls = false;
+    DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_OK;
     ResetHelperText();
     if (CurrentScreen == SCR_DISPLAY)
     {
@@ -1581,10 +1584,10 @@ void CMenuManager::ScrollRadioStations(Int8 direction)
     if (m_PrefsRadioStation && !AudioEngine.IsCutsceneTrackActive())
     {
         m_PrefsRadioStation += direction;
-        if (m_PrefsRadioStation < 1)
-            m_PrefsRadioStation = 13;
-        if (m_PrefsRadioStation > 13)
-            m_PrefsRadioStation = 1;
+        if (m_PrefsRadioStation < RS_CLASSIC_HIP_HOP)
+            m_PrefsRadioStation = RS_OFF;
+        if (m_PrefsRadioStation > RS_OFF)
+            m_PrefsRadioStation = RS_CLASSIC_HIP_HOP;
         SaveSettings();
     }
 }
@@ -1659,7 +1662,8 @@ void CMenuManager::ProcessFileActions()
                 SaveSucessFull = PcSaveHelper.SaveSlot(gMobileMenu.SelectedSlot, SaveGameFromMenu);
                 PcSaveHelper.PopulateSlotInfo();
             }
-            if (SaveSucessFull == 0 && (found_pack || CGame::bMissionPackGame == 0))
+            // the line table's columns (this && at 43, the || at 58) fit NO_ERR_SUCCESS here, not 0
+            if (SaveSucessFull == NO_ERR_SUCCESS && (found_pack || CGame::bMissionPackGame == 0))
                 SwitchToNewScreen(SCR_SAVE_SUCCESS);
             // The pack test first and `!found_pack` put FES_NIM's aScreens entry first in the literal pool;
             // `found_pack == false && ...` swaps them unless bMissionPackGame is spelt `!= 0`. The original's `&&` is
@@ -1699,8 +1703,8 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault)
 {
     switch (ScreenToDefault)
     {
-    case 3:
-        m_PrefsAudioOutputMode = 1;
+    case SCR_AUDIO:
+        m_PrefsAudioOutputMode = AE_OUTPUT_MODE_STEREO;
         m_PrefsSfxVolume = 64;
         m_PrefsMusicVolume = 64;
         m_PrefsUseBass = true;
@@ -1712,8 +1716,8 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault)
         AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
         AudioEngine.SetRadioAutoRetuneOnOff(FrontEndMenuManager.m_PrefsAutoRetune);
         break;
-    case 4:
-    case 27:
+    case SCR_DISPLAY:
+    case SCR_DISPLAY_ADVANCED:
         g_fx.SetFxQuality(FX_QUALITY_HIGH);
         m_PrefsLOD = 1.25f;
         CRenderer::SetLodDistanceScale(m_PrefsLOD);
@@ -1730,7 +1734,7 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault)
         m_PrefsShowSubtitles = true;
         m_PrefsMobileEffects = 2;
         break;
-    case 37:
+    case SCR_CONTROLLER_CONFIG_PC:
         m_ControlMethod = 2;
         MousePointerStateHelper.SetUpAndDownInverted(false);
         CVehicle::m_bEnableMouseSteering = false;
@@ -1842,7 +1846,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float width, char *Header,
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetOrientation(align);
         CFont::SetScale(StretchY(1.0f));
-        CFont::SetColor(HudColour.GetRGBA(3));
+        CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
         CFont::SetDropShadowPosition(2);
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));
         CFont::PrintString(x, RsGlobal.screenHeight / 448.0f * 15.0f + y, TheText.Get(Body));
@@ -1877,7 +1881,7 @@ void CMenuManager::SmallMessageScreen(const char *pMsg)
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 430.0f);
     CFont::SetOrientation(FO_CENTRE);
-    CFont::SetColor(HudColour.GetRGBA(5));
+    CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_WHITE));
     CFont::SetDropShadowPosition(0);
     CFont::SetScale(StretchY(1.0f));
     DrawWindow(CRect(StretchX(95.0f), StretchY(125.0f), RsGlobal.screenWidth - StretchX(95.0f),
