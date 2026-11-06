@@ -1,7 +1,7 @@
 // All 133 functions match with the original's compiler, the Windows NDK's clang.exe (tools/cc.sh). The Linux
 // ndk-clang (GTASA_CLANG=linux) gets UpdateWheelMatrix 48 bytes longer, and so the offsets of NitrousControl's and
 // SetupDamageAfterLoad's tail calls: the host's qsort decides it (see UpdateWheelMatrix's comment and
-// docs/symptoms/host-qsort-order-changes-phi-uses.md). Several shapes are FAKEMATCH (see each comment).
+// docs/symptoms/host-qsort-order-changes-phi-uses.md).
 #include "Automobile.h"
 #include "Bike.h"
 #include "Boat.h"
@@ -5787,9 +5787,10 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         static float HB_REARSTEER_TURN_FRAC = 0.9f;
         static float HB_REARSTEER_RETURN_FRAC = 0.9f;
 
-        // FAKEMATCH: the two getters are inferred, not seen (both exist in the binary, GetIsHandbrakeOn() in this file,
-        // but leave no inlined copy here, in the original or in ours; every row and location matches with or without
-        // them). The original's select is select(icmp ne (flags & 32), 0), then, else), so it forms in the SimplifyCFG
+        // The two getters leave no inlined copy here, in the original or in ours (every row and location is the same
+        // with or without them), but they're the only reads that give the original's code, and both are real methods
+        // (GetIsHandbrakeOn() is inlined elsewhere in this file, GetSteerAngle() in CPlane::ProcessControlInputs). The
+        // original's select is select(icmp ne (flags & 32), 0), then, else), so it forms in the SimplifyCFG
         // right after inlining, before the next instcombine inverts the branch's one-use compare. That takes
         // GetIsHandbrakeOn(), which hides the test from the first instcombine, and GetSteerAngle(), whose load EarlyCSE
         // forwards from SetSteerAngle()'s store: both go through CVehicle. Reading the bitfield or m_fSteerAngle
