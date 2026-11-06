@@ -79,139 +79,141 @@ void ProcSurfaceInfo_c::Exit()
 EntityItem_c *ProcSurfaceInfo_c::AddObject(CVector pos, CVector normal, uint8 lighting)
 {
     EntityItem_c *pEntityItem = g_procObjMan.GetEntityFromPool();
-    if (pEntityItem == NULL)
-        return NULL;
-
-    if (m_alignObj && normal.z < 0.95f)
+    if (pEntityItem)
     {
-        if (g_procObjMan.m_numAllocatedMatrices >= 200)
+        if (m_alignObj && normal.z < 0.95f)
         {
-            CDebug::DebugLog("Cannot create procedural object aligned to surface - no matrices left\n");
-            return NULL;
-        }
-    }
-
-    bool8 isDynamic = CModelInfo::GetModelInfo(m_modelIndex)->IsDynamic();
-    if (isDynamic)
-    {
-        if (CObject::nNoTempObjects >= 150)
-            return NULL;
-
-        CPools::GetObjectPool().SetCanDealWithNoMemory(true);
-        pEntityItem->pData = new CObject(m_modelIndex, false);
-        if (pEntityItem->pData == NULL)
-        {
-            CPools::GetObjectPool().SetCanDealWithNoMemory(false);
-            return NULL;
-        }
-
-        ((CObject *)pEntityItem->pData)->ObjectCreatedBy = GAME_OBJECT;
-        ((CObject *)pEntityItem->pData)->SetMoveSpeed(0.0f, 0.0f, 0.0f);
-        CPools::GetObjectPool().SetCanDealWithNoMemory(false);
-
-        CObject::nNoTempObjects++;
-    }
-    else
-    {
-        CPools::GetBuildingPool().SetCanDealWithNoMemory(true);
-        pEntityItem->pData = new CBuilding;
-        if (pEntityItem->pData == NULL)
-        {
-            CPools::GetBuildingPool().SetCanDealWithNoMemory(false);
-            return NULL;
-        }
-
-        pEntityItem->pData->SetModelIndexNoCreate(m_modelIndex);
-        CPools::GetBuildingPool().SetCanDealWithNoMemory(false);
-    }
-
-    if (g_surfaceInfos.IsWater(m_surfaceId))
-        pEntityItem->pData->m_nFlags.bUnderwater = true;
-
-    pEntityItem->pData->m_nFlags.bIsProcObject = true;
-
-    float scale = CGeneral::GetRandomNumberInRange(m_minScale, m_maxScale);
-    float scaleZ = CGeneral::GetRandomNumberInRange(m_minScaleZ, m_maxScaleZ);
-    float zRot = CGeneral::GetRandomNumberInRange(m_minRot, m_maxRot);
-    float zOff = CGeneral::GetRandomNumberInRange(m_zOffMin, m_zOffMax);
-
-    CVector bbMin = CModelInfo::GetBoundingBox(m_modelIndex).GetBoundBoxMin();
-
-    if (m_alignObj && normal.z < 0.95f)
-    {
-        CMatrix objMat;
-
-        CVector xVec;
-        xVec.x = CMaths::Cos(zRot);
-        xVec.y = CMaths::Sin(zRot);
-        xVec.z = 0.0f;
-
-        CVector yAxis = CrossProduct(normal, xVec);
-        yAxis.Normalise();
-        CVector xAxis = CrossProduct(yAxis, normal);
-        xAxis.Normalise();
-
-        pos = pos + normal * (zOff - bbMin.z);
-
-        objMat.xx = xAxis.x;
-        objMat.yx = xAxis.y;
-        objMat.zx = xAxis.z;
-
-        objMat.xy = yAxis.x;
-        objMat.yy = yAxis.y;
-        objMat.zy = yAxis.z;
-
-        objMat.xz = normal.x;
-        objMat.yz = normal.y;
-        objMat.zz = normal.z;
-
-        objMat.tx = pos.x;
-        objMat.ty = pos.y;
-        objMat.tz = pos.z;
-
-        pEntityItem->pData->AllocateStaticMatrix();
-        pEntityItem->pData->SetMatrix(objMat);
-
-        pEntityItem->m_allocatedMatrix = true;
-        g_procObjMan.m_numAllocatedMatrices++;
-    }
-    else
-    {
-        pos.z = pos.z - bbMin.z + zOff;
-
-        pEntityItem->pData->SetPosition(pos);
-        pEntityItem->pData->SetOrientation(0.0f, 0.0f, zRot);
-
-        pEntityItem->m_allocatedMatrix = false;
-    }
-
-    pEntityItem->pData->SetAreaCode(CGame::currArea);
-    pEntityItem->pData->SetIsStatic(true);
-    pEntityItem->pData->CreateRwObject();
-    pEntityItem->pData->UpdateRwMatrix();
-    pEntityItem->pData->UpdateRwFrame();
-
-    CWorld::Add(pEntityItem->pData);
-    m_entityList.AddItem(pEntityItem);
-
-    if (isDynamic == false)
-    {
-        if (scale != 1.0f || scaleZ != 1.0f)
-        {
-            RwMatrix *pRwMatrix = pEntityItem->pData->GetRwMatrix();
-            if (pRwMatrix)
+            if (g_procObjMan.m_numAllocatedMatrices >= 200)
             {
-                CMatrix objMat(pRwMatrix, false);
-                float zOffset = bbMin.z * scaleZ - bbMin.z;
-                objMat.Scale(scale, scale, scaleZ);
-                objMat.Translate(0.0f, 0.0f, -zOffset);
-                objMat.UpdateRW();
-                pEntityItem->pData->UpdateRwFrame();
+                CDebug::DebugLog("Cannot create procedural object aligned to surface - no matrices left\n");
+                return NULL;
             }
         }
+
+        bool8 isDynamic = CModelInfo::GetModelInfo(m_modelIndex)->IsDynamic();
+        if (isDynamic)
+        {
+            if (CObject::nNoTempObjects >= 150)
+                return NULL;
+
+            CPools::GetObjectPool().SetCanDealWithNoMemory(true);
+            pEntityItem->pData = new CObject(m_modelIndex, false);
+            if (pEntityItem->pData == NULL)
+            {
+                CPools::GetObjectPool().SetCanDealWithNoMemory(false);
+                return NULL;
+            }
+
+            ((CObject *)pEntityItem->pData)->ObjectCreatedBy = GAME_OBJECT;
+            ((CObject *)pEntityItem->pData)->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+            CPools::GetObjectPool().SetCanDealWithNoMemory(false);
+
+            CObject::nNoTempObjects++;
+        }
+        else
+        {
+            CPools::GetBuildingPool().SetCanDealWithNoMemory(true);
+            pEntityItem->pData = new CBuilding;
+            if (pEntityItem->pData == NULL)
+            {
+                CPools::GetBuildingPool().SetCanDealWithNoMemory(false);
+                return NULL;
+            }
+
+            pEntityItem->pData->SetModelIndexNoCreate(m_modelIndex);
+            CPools::GetBuildingPool().SetCanDealWithNoMemory(false);
+        }
+
+        if (g_surfaceInfos.IsWater(m_surfaceId))
+            pEntityItem->pData->m_nFlags.bUnderwater = true;
+
+        pEntityItem->pData->m_nFlags.bIsProcObject = true;
+
+        float scale = CGeneral::GetRandomNumberInRange(m_minScale, m_maxScale);
+        float scaleZ = CGeneral::GetRandomNumberInRange(m_minScaleZ, m_maxScaleZ);
+        float zRot = CGeneral::GetRandomNumberInRange(m_minRot, m_maxRot);
+        float zOff = CGeneral::GetRandomNumberInRange(m_zOffMin, m_zOffMax);
+
+        CVector bbMin = CModelInfo::GetBoundingBox(m_modelIndex).GetBoundBoxMin();
+
+        if (m_alignObj && normal.z < 0.95f)
+        {
+            CMatrix objMat;
+
+            CVector xVec;
+            xVec.x = CMaths::Cos(zRot);
+            xVec.y = CMaths::Sin(zRot);
+            xVec.z = 0.0f;
+
+            CVector yAxis = CrossProduct(normal, xVec);
+            yAxis.Normalise();
+            CVector xAxis = CrossProduct(yAxis, normal);
+            xAxis.Normalise();
+
+            pos = pos + normal * (zOff - bbMin.z);
+
+            objMat.xx = xAxis.x;
+            objMat.yx = xAxis.y;
+            objMat.zx = xAxis.z;
+
+            objMat.xy = yAxis.x;
+            objMat.yy = yAxis.y;
+            objMat.zy = yAxis.z;
+
+            objMat.xz = normal.x;
+            objMat.yz = normal.y;
+            objMat.zz = normal.z;
+
+            objMat.tx = pos.x;
+            objMat.ty = pos.y;
+            objMat.tz = pos.z;
+
+            pEntityItem->pData->AllocateStaticMatrix();
+            pEntityItem->pData->SetMatrix(objMat);
+
+            pEntityItem->m_allocatedMatrix = true;
+            g_procObjMan.m_numAllocatedMatrices++;
+        }
+        else
+        {
+            pos.z = pos.z - bbMin.z + zOff;
+
+            pEntityItem->pData->SetPosition(pos);
+            pEntityItem->pData->SetOrientation(0.0f, 0.0f, zRot);
+
+            pEntityItem->m_allocatedMatrix = false;
+        }
+
+        pEntityItem->pData->SetAreaCode(CGame::currArea);
+        pEntityItem->pData->SetIsStatic(true);
+        pEntityItem->pData->CreateRwObject();
+        pEntityItem->pData->UpdateRwMatrix();
+        pEntityItem->pData->UpdateRwFrame();
+
+        CWorld::Add(pEntityItem->pData);
+        m_entityList.AddItem(pEntityItem);
+
+        if (isDynamic == false)
+        {
+            if (scale != 1.0f || scaleZ != 1.0f)
+            {
+                RwMatrix *pRwMatrix = pEntityItem->pData->GetRwMatrix();
+                if (pRwMatrix)
+                {
+                    CMatrix objMat(pEntityItem->pData->GetRwMatrix(), false);
+                    float zOffset = bbMin.z * scaleZ - bbMin.z;
+                    objMat.Scale(scale, scale, scaleZ);
+                    objMat.Translate(0.0f, 0.0f, -zOffset);
+                    objMat.UpdateRW();
+                    pEntityItem->pData->UpdateRwFrame();
+                }
+            }
+        }
+
+        return pEntityItem;
     }
 
-    return pEntityItem;
+    return NULL;
 }
 
 bool8 ProcSurfaceInfo_c::IsPtInTriangle2D(float x, float y, CVector v1, CVector v2, CVector v3, CVector normal,
@@ -247,14 +249,14 @@ int32 ProcSurfaceInfo_c::AddObjects(CPlantLocTri *pLocTri)
 
     if (m_useGrid)
     {
-        float minX =
-            CMaths::Min((pLocTri->m_V1.x < pLocTri->m_V2.x ? pLocTri->m_V1.x : pLocTri->m_V2.x), pLocTri->m_V3.x);
-        float minY =
-            CMaths::Min((pLocTri->m_V1.y < pLocTri->m_V2.y ? pLocTri->m_V1.y : pLocTri->m_V2.y), pLocTri->m_V3.y);
-        float maxX =
-            CMaths::Max((pLocTri->m_V1.x > pLocTri->m_V2.x ? pLocTri->m_V1.x : pLocTri->m_V2.x), pLocTri->m_V3.x);
-        float maxY =
-            CMaths::Max((pLocTri->m_V1.y > pLocTri->m_V2.y ? pLocTri->m_V1.y : pLocTri->m_V2.y), pLocTri->m_V3.y);
+        float minX = MIN(pLocTri->m_V1.x, pLocTri->m_V2.x);
+        minX = MIN(minX, pLocTri->m_V3.x);
+        float minY = MIN(pLocTri->m_V1.y, pLocTri->m_V2.y);
+        minY = MIN(minY, pLocTri->m_V3.y);
+        float maxX = MAX(pLocTri->m_V1.x, pLocTri->m_V2.x);
+        maxX = MAX(maxX, pLocTri->m_V3.x);
+        float maxY = MAX(pLocTri->m_V1.y, pLocTri->m_V2.y);
+        maxY = MAX(maxY, pLocTri->m_V3.y);
 
         int startX = m_spacing * (int)(minX / m_spacing);
         int endX = m_spacing * ((int)(maxX / m_spacing) + 1);
@@ -386,7 +388,7 @@ void ProcObjectMan_c::ProcessTriangleRemoved(CPlantLocTri *pLocTri)
 
                 if (pEntityItem->pLocTri == pLocTri)
                 {
-                    if (pEntityItem->pData->GetType() == ENTITY_TYPE_OBJECT)
+                    if (pEntityItem->pData->GetIsTypeObject())
                         CObject::nNoTempObjects--;
 
                     m_procSurfaceInfos[i].m_entityList.RemoveItem(pEntityItem);

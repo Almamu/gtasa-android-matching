@@ -182,7 +182,7 @@ public:
         CGenericGameStorage::LoadDataFromWorkBuffer(m_animGroupName, sizeof(m_animGroupName));
         if (UseDataFence)
             ReadDataFence();
-        int32 m_flags;
+        int m_flags;
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_flags, sizeof(m_flags));
         if (UseDataFence)
             ReadDataFence();

@@ -139,9 +139,9 @@ void OSArray<Type>::RemoveUnordered(unsigned int index)
 template <typename Type>
 Type OSArray<Type>::Pop()
 {
-    Type item = dataPtr[numEntries - 1];
+    Type ret = dataPtr[numEntries - 1];
     numEntries--;
-    return item;
+    return ret;
 }
 
 template <typename Type>

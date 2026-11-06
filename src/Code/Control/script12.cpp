@@ -35,6 +35,7 @@
 #include "../Peds/PopCycle.h"
 #include "../Peds/copped.h"
 #include "../Peds/population.h"
+#include "../Renderer/2DEffect.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/specialfx.h"
@@ -212,7 +213,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
                     if (pPed->GetCharCreatedBy() == RANDOM_CHAR && !pPed->m_nFlags.bRemoveFromWorld &&
                         !pPed->m_nPedFlags.bFadeOut && !IsPedDead(pPed))
                     {
-                        if (((CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex()))->GetFlag(0))
+                        if (((CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex()))
+                                ->GetFlag(PED_MINFO_FLAG_BUYSDRUGS))
                         {
                             if (CPedGroups::GetPedsGroup(pPed) == NULL)
                             {
@@ -279,8 +281,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
             C2dEffect *pNearestEffect = NULL;
             CEntity *pNearestEntity = NULL;
 
-            CAttractorScanner::GetClosestAttractorOfType(vPos, fRadius, ModelIndex, 5, ScriptBrainName, true,
-                                                         pEffectToAvoid, pNearestEffect, pNearestEntity);
+            CAttractorScanner::GetClosestAttractorOfType(vPos, fRadius, ModelIndex, QT_TRIGGER_SCRIPT, ScriptBrainName,
+                                                         true, pEffectToAvoid, pNearestEffect, pNearestEntity);
             LatestCmpFlagResult = FALSE;
             if (pNearestEffect)
             {
@@ -363,7 +365,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
     case COMMAND_STREAM_SCRIPT:
         CollectParameters(1);
         ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
-        CStreaming::RequestScript(ScriptParams[0], 4);
+        CStreaming::RequestScript(ScriptParams[0], STRFLAG_MISSION_REQUIRED);
         return 0;
     case COMMAND_STREAM_SCRIPT_INTERNAL:
         return 0;
@@ -392,7 +394,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
             }
 
             pPed->SetAreaCode(pSpawnEE->areacode);
-            if (pSpawnEE->areacode == 0)
+            if (pSpawnEE->areacode == AREA_MAIN_MAP)
                 pPed->m_pLastEntryExit = NULL;
             else
                 pPed->m_pLastEntryExit = pEntryExit;
@@ -1006,7 +1008,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         LatestCmpFlagResult = FALSE;
         if (pObject)
         {
-            if (ScriptParams[1] == 56 || ScriptParams[1] == 57)
+            if (ScriptParams[1] == WEAPONTYPE_ANYMELEE || ScriptParams[1] == WEAPONTYPE_ANYWEAPON)
                 LatestCmpFlagResult = CDarkel::CheckDamagedWeaponType(pObject->LastDamagedWeaponType, ScriptParams[1]);
             else if (pObject->LastDamagedWeaponType == ScriptParams[1])
                 LatestCmpFlagResult = TRUE;
@@ -1182,8 +1184,8 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             C2dEffect *pNearestEffect = NULL;
             CEntity *pNearestEntity = NULL;
 
-            CAttractorScanner::GetClosestAttractorOfType(TempVec, fRadius, ModelIndex, 5, ScriptBrainName, false, NULL,
-                                                         pNearestEffect, pNearestEntity);
+            CAttractorScanner::GetClosestAttractorOfType(TempVec, fRadius, ModelIndex, QT_TRIGGER_SCRIPT,
+                                                         ScriptBrainName, false, NULL, pNearestEffect, pNearestEntity);
             ScriptParams[0] = -1;
             if (pNearestEffect)
             {
@@ -1846,7 +1848,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         ((CTaskComplexFacial *)pPed->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
-            ->SetRequest(7, ScriptParams[1], -1, 0);
+            ->SetRequest(CTaskSimpleFacial::FACIAL_TALKING, ScriptParams[1], -1, 0);
         return 0;
     case COMMAND_STOP_CHAR_FACIAL_TALK:
         CollectParameters(1);
@@ -1875,58 +1877,58 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         switch (ScriptParams[1])
         {
         case 0:
-            ModelIndex = pVehicle->GetUpgrade(0);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_BONNET);
             break;
         case 1:
-            ModelIndex = pVehicle->GetUpgrade(1);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_BONNET_LEFT);
             if (ModelIndex == -1)
-                ModelIndex = pVehicle->GetUpgrade(2);
+                ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_BONNET_RIGHT);
             break;
         case 2:
-            ModelIndex = pVehicle->GetUpgrade(6);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_SPOILER);
             break;
         case 3:
-            ModelIndex = pVehicle->GetUpgrade(8);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_WING_LEFT);
             if (ModelIndex == -1)
-                ModelIndex = pVehicle->GetUpgrade(9);
+                ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_WING_RIGHT);
             break;
         case 4:
-            ModelIndex = pVehicle->GetUpgrade(10);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_FRONTBULLBAR);
             break;
         case 5:
-            ModelIndex = pVehicle->GetUpgrade(11);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_BACKBULLBAR);
             break;
         case 6:
-            ModelIndex = pVehicle->GetUpgrade(12);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_FRONTLIGHTS);
             break;
         case 7:
-            ModelIndex = pVehicle->GetUpgrade(14);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_ROOF);
             break;
         case 8:
-            ModelIndex = pVehicle->GetUpgrade(15);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_NITRO);
             break;
         case 9:
-            ModelIndex = pVehicle->GetUpgrade(16);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_HYDRAULICS);
             break;
         case 10:
-            ModelIndex = pVehicle->GetUpgrade(17);
+            ModelIndex = pVehicle->GetUpgrade(VEH_UPGRADE_STEREO);
             break;
         case 11:
             break;
         case 12:
-            ModelIndex = pVehicle->GetReplacementUpgrade(2);
+            ModelIndex = pVehicle->GetReplacementUpgrade(CAR_WHEEL_RF);
             break;
         case 13:
-            ModelIndex = pVehicle->GetReplacementUpgrade(19);
+            ModelIndex = pVehicle->GetReplacementUpgrade(CAR_EXHAUST);
             break;
         case 14:
-            ModelIndex = pVehicle->GetReplacementUpgrade(12);
+            ModelIndex = pVehicle->GetReplacementUpgrade(CAR_BUMPFRONT);
             break;
         case 15:
-            ModelIndex = pVehicle->GetReplacementUpgrade(13);
+            ModelIndex = pVehicle->GetReplacementUpgrade(CAR_BUMPREAR);
             break;
         case 16:
-            ModelIndex = pVehicle->GetReplacementUpgrade(20);
+            ModelIndex = pVehicle->GetReplacementUpgrade(CAR_MISC_A);
             break;
         }
         ScriptParams[0] = ModelIndex;
@@ -2467,7 +2469,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         return 0;
     case COMMAND_SET_PLAYER_IN_CAR_CAMERA_MODE:
         CollectParameters(1);
-        if (ScriptParams[0] != 4)
+        if (ScriptParams[0] != ZOOM_FOUR)
         {
             TheCamera.m_nCarZoom = ScriptParams[0];
         }
@@ -2478,7 +2480,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         LatestCmpFlagResult = FALSE;
         if (pPed->m_nPedFlags.bInVehicle)
         {
-            if (pPed->m_pMyVehicle->GetBaseVehicleType() == 6)
+            if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
                 LatestCmpFlagResult = TRUE;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
