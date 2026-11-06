@@ -294,11 +294,9 @@ const float CTaskSimpleAchieveHeading::ms_fHeadingTolerance = 0.2f;
 CTaskSimpleAchieveHeading::CTaskSimpleAchieveHeading(const float fDesiredHeading, const float fHeadingChangeRateFrac,
                                                      const float fHeadingTolerance)
     : CTaskSimple(),
-      m_fDesiredHeading(fDesiredHeading),
-      m_fHeadingChangeRateFrac(fHeadingChangeRateFrac),
-      m_fHeadingTolerance(fHeadingTolerance)
+      m_bDoingIK(false)
 {
-    m_bDoingIK = false;
+    SetHeading(fDesiredHeading, fHeadingChangeRateFrac, fHeadingTolerance, true);
 }
 
 CTaskSimpleAchieveHeading::~CTaskSimpleAchieveHeading()
@@ -398,19 +396,22 @@ CTaskComplexGoToPointAndStandStill::~CTaskComplexGoToPointAndStandStill()
 
 CTask *CTaskComplexGoToPointAndStandStill::CreateNextSubTask(CPed *pPed)
 {
+    CTask *p = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        return CreateSubTask(
-            !pPed->m_nPedFlags.bInVehicle ? CTaskTypes::TASK_SIMPLE_GO_TO_POINT : CTaskTypes::TASK_FINISHED, pPed);
+        p = CreateSubTask(!pPed->m_nPedFlags.bInVehicle ? CTaskTypes::TASK_SIMPLE_GO_TO_POINT : CTaskTypes::TASK_FINISHED,
+                          pPed);
+        break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        p = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        break;
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
         m_bWasSuccessful = ((CTaskSimpleGoToPoint *)m_pSubTask)->WasTaskSuccessful();
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
-    default:
-        return NULL;
+        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+        break;
     }
+    return p;
 }
 
 void CTaskComplexGoToPointAndStandStill::SelectMoveState(CTaskSimpleGoToPoint *pGoToPoint, CPed *pPed,
@@ -493,11 +494,11 @@ CTask *CTaskComplexGoToPointAndStandStill::ControlSubTask(CPed *pPed)
     }
     else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
     {
-        CTaskSimpleGoToPoint *pGoToPoint = (CTaskSimpleGoToPoint *)m_pSubTask;
+        CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
         if (m_iMoveState == PEDMOVE_RUN)
-            SelectMoveState(pGoToPoint, pPed, m_fSlowDownDistance, 100000000.0f);
+            SelectMoveState(p, pPed, m_fSlowDownDistance, 100000000.0f);
         else if (m_iMoveState == PEDMOVE_SPRINT)
-            SelectMoveState(pGoToPoint, pPed, m_fSlowDownDistance, 10.0f);
+            SelectMoveState(p, pPed, m_fSlowDownDistance, 10.0f);
     }
     return m_pSubTask;
 }
@@ -720,17 +721,20 @@ CTaskComplexGoToPointAndStandStillAndAchieveHeading::~CTaskComplexGoToPointAndSt
 
 CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::CreateNextSubTask(CPed *pPed)
 {
+    CTask *p = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL);
+        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL);
+        break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING);
+        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING);
+        break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
-        return CreateSubTask(CTaskTypes::TASK_FINISHED);
-    default:
-        return NULL;
+        p = CreateSubTask(CTaskTypes::TASK_FINISHED);
+        break;
     }
+    return p;
 }
 
 CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::CreateFirstSubTask(CPed *pPed)
@@ -741,17 +745,20 @@ CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::CreateFirstSubTask(C
 
 CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::CreateSubTask(int iSubTaskType)
 {
+    CTask *pSubTask = NULL;
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-        return new CTaskSimpleGoToPoint(m_iMoveState, m_vTarget, m_fTargetRadius, false, false);
+        pSubTask = new CTaskSimpleGoToPoint(m_iMoveState, m_vTarget, m_fTargetRadius, false, false);
+        break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        return new CTaskSimpleStandStill(0, false, false, 8.0f);
+        pSubTask = new CTaskSimpleStandStill(0, false, false, 8.0f);
+        break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
-        return new CTaskSimpleAchieveHeading(m_fDesiredHeading, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
-    default:
-        return NULL;
+        pSubTask = new CTaskSimpleAchieveHeading(m_fDesiredHeading, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+        break;
     }
+    return pSubTask;
 }
 
 CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::ControlSubTask(CPed *pPed)
@@ -759,7 +766,10 @@ CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::ControlSubTask(CPed 
     if (m_bNewTarget)
         return CreateFirstSubTask(pPed);
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
-        ((CTaskSimpleGoToPoint *)m_pSubTask)->SetMoveState(m_iMoveState);
+    {
+        CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
+        p->SetMoveState(m_iMoveState);
+    }
     return m_pSubTask;
 }
 
