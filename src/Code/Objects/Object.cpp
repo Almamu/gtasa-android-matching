@@ -119,7 +119,7 @@ CObject::~CObject()
 
     if (m_nObjectFlags.bReferencedCollision)
     {
-        CColModel &colModel = CModelInfo::GetModelInfo(m_nModelIndex)->GetColModel();
+        CColModel &colModel = CModelInfo::GetColModel(m_nModelIndex);
         CColStore::RemoveRef(colModel.GetLevel());
     }
 
@@ -235,15 +235,15 @@ void CObject::Init()
     {
         CObjectData::SetObjectData(m_nModelIndex, *this);
 
-        CColModel &colModel = CModelInfo::GetModelInfo(m_nModelIndex)->GetColModel();
+        CColModel &colModel = CModelInfo::GetColModel(m_nModelIndex);
         if (colModel.m_hasCollisionVolumes)
         {
             CColStore::AddRef(colModel.GetLevel());
             m_nObjectFlags.bReferencedCollision = true;
         }
 
-        CAtomicModelInfo *pAtomicModelInfo = CModelInfo::GetModelInfo(m_nModelIndex)->AsAtomicModelInfoPtr();
-        if (pAtomicModelInfo && pAtomicModelInfo->GetIsAnyTree() && !m_nPhysicalFlags.bInfiniteMass)
+        CAtomicModelInfo *pAtomicModel = CModelInfo::GetModelInfo(m_nModelIndex)->AsAtomicModelInfoPtr();
+        if (pAtomicModel && pAtomicModel->GetIsAnyTree() && !m_nPhysicalFlags.bInfiniteMass)
         {
             m_vecCOM.z =
                 (colModel.GetBoundBoxMax().z - colModel.GetBoundBoxMin().z) * 0.2f + colModel.GetBoundBoxMin().z;
@@ -256,9 +256,9 @@ void CObject::Init()
 
     if (m_nPhysicalFlags.bDoorPhysics)
     {
-        CColModel &colModel = GetColModel();
-        if (colModel.m_pColData)
-            colModel.m_pColData->m_nNoOfSpheres = 0;
+        CCollisionData *pColData = GetColModel().GetCollisionData();
+        if (pColData)
+            pColData->m_nNoOfSpheres = 0;
     }
 
     m_fHealth = 1000.0f;
@@ -297,7 +297,7 @@ void CObject::Init()
         m_nObjectFlags.bLampPostCollision = false;
     }
 
-    SetAreaCode(13);
+    m_areaCode = AREA_EVERYWHERE;
     m_nObjectFlags.bCanBeTargettedByPlayer = false;
     // m_remapTxdName is line 451 (armv7's line table) and m_pRemapTexture 456: arm64 then stores both with one stp
     // before m_pControlListNode
@@ -307,7 +307,7 @@ void CObject::Init()
     m_pRemapTexture = NULL;
 
     m_pControlListNode = NULL;
-    if (m_nModelIndex == MI_SAMSITE || m_nModelIndex == MI_SAMSITE2 || m_nModelIndex == MI_TRAINCROSSING ||
+    if (GetModelIndex() == MI_SAMSITE || m_nModelIndex == MI_SAMSITE2 || m_nModelIndex == MI_TRAINCROSSING ||
         m_nModelIndex == MI_TRAINCROSSING1 || m_nModelIndex == MI_MAGNOCRANE || m_nModelIndex == MI_CRANETROLLEY ||
         m_nModelIndex == MI_QUARRYCRANE_ARM || CGarages::IsModelIndexADoor(m_nModelIndex) == true)
     {
@@ -443,7 +443,7 @@ void CObject::ProcessControl()
         m_vecMoveSpeed *= fPow;
         m_vecTurnSpeed *= fPow;
     }
-    else if (GetModelIndex() != MI_BUOY)
+    else if (m_nModelIndex != MI_BUOY)
     {
         m_nPhysicalFlags.bForceFullWaterCheck = false;
     }
@@ -467,7 +467,7 @@ void CObject::ProcessControl()
 
     if (GetModelIndex() == MI_RCBOMB)
     {
-        ApplyTurnForce(m_vecMoveSpeed * (m_fTurnMass * BOMB_TAIL_FORCEMULT), -GetMatrix().GetForward());
+        ApplyTurnForce(m_fTurnMass * BOMB_TAIL_FORCEMULT * m_vecMoveSpeed, -GetMatrix().GetForward());
         m_vecMoveSpeed *=
             CMaths::Pow(m_vecMoveSpeed.MagnitudeSqr() * -BOMB_TAIL_DAMPMULT + 1.0f, CTimer::GetTimeStep());
     }
@@ -475,12 +475,13 @@ void CObject::ProcessControl()
     if (m_nFlags.bIsBIGBuilding)
         SetIsInSafePosition(true);
 
+    float DOOR_PHYSICS_SPRING_ANGLE_LIMIT = 0.3f;
+    float DOOR_PHYSICS_SPRING_ROT_SPEED_LIMIT = 0.02f;
+    float DOOR_PHYSICS_SPRING_ROT_FORCE = 0.002f;
+
+    // a swinging door springs back towards its original angle
     if (m_nPhysicalFlags.bDoorPhysics && m_fOriginalAngle > -1000.0f)
     {
-        float DOOR_PHYSICS_SPRING_ANGLE_LIMIT = 0.3f;
-        float DOOR_PHYSICS_SPRING_ROT_SPEED_LIMIT = 0.02f;
-        float DOOR_PHYSICS_SPRING_ROT_FORCE = 0.002f;
-
         float fSwingSpring = GetHeading();
         if (fSwingSpring > m_fOriginalAngle + PI)
             fSwingSpring -= TWOPI;
@@ -1025,24 +1026,25 @@ void CObject::ProcessTrainCrossingBehaviour()
         }
     }
 
-    if (GetModelIndex() != MI_TRAINCROSSING1)
+    if (GetModelIndex() == MI_TRAINCROSSING1)
+        return;
+
+    // the barrier lowers while a train is near and rises again after
+    float Angle = CMaths::ACos(GetMatrix().zz);
+
+    // MAX and MIN: arm64's line table has each branch on one line, at the macro's column (1530:11, 1534:11)
+    if (m_nObjectFlags.bTrainNearby)
     {
-        float Angle = CMaths::ACos(GetMatrix().zz);
-
-        // MAX and MIN: arm64's line table has each branch on one line, at the macro's column (1530:11, 1534:11)
-        if (m_nObjectFlags.bTrainNearby)
-        {
-            Angle = MAX(Angle - CTimer::GetTimeStep() * 0.005f, 0.0f);
-        }
-        else
-        {
-            Angle = MIN(Angle + CTimer::GetTimeStep() * 0.005f, 1.3508849f);
-        }
-
-        SetMatrixForTrainCrossing(&GetMatrix(), Angle);
-        UpdateRwMatrix();
-        UpdateRwFrame();
+        Angle = MAX(Angle - CTimer::GetTimeStep() * 0.005f, 0.0f);
     }
+    else
+    {
+        Angle = MIN(Angle + CTimer::GetTimeStep() * 0.005f, 1.3508849f);
+    }
+
+    SetMatrixForTrainCrossing(&GetMatrix(), Angle);
+    UpdateRwMatrix();
+    UpdateRwFrame();
 }
 
 void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, CEntity *pEntityResponsible,
@@ -1385,54 +1387,67 @@ void CObject::TryToFreeUpTempObjects(int32 num)
 
 void CObject::DeleteAllTempObjects()
 {
-    CObjectPool &pool = CPools::GetObjectPool();
-    int32 size = pool.GetSize();
+    CObject *pObj;
+    CObjectPool &pObjPool = CPools::GetObjectPool();
+    int32 nPoolSize = pObjPool.GetSize();
 
-    for (int32 i = 0; i < size; i++)
+    for (int32 i = 0; i < nPoolSize; i++)
     {
-        CObject *pObject = pool.GetSlot(i);
-        if (pObject && pObject->ObjectCreatedBy == TEMP_OBJECT)
+        pObj = pObjPool.GetSlot(i);
+        if (pObj)
         {
-            CWorld::Remove(pObject);
-            delete pObject;
+            if (pObj->ObjectCreatedBy == TEMP_OBJECT)
+            {
+                CWorld::Remove(pObj);
+                delete pObj;
+            }
         }
     }
 }
 
 void CObject::DeleteAllMissionObjects()
 {
-    CObjectPool &pool = CPools::GetObjectPool();
-    int32 size = pool.GetSize();
+    CObject *pObj;
+    CObjectPool &pObjPool = CPools::GetObjectPool();
+    int32 nPoolSize = pObjPool.GetSize();
 
-    for (int32 i = 0; i < size; i++)
+    for (int32 i = 0; i < nPoolSize; i++)
     {
-        CObject *pObject = pool.GetSlot(i);
-        if (pObject && (pObject->ObjectCreatedBy == MISSION_OBJECT || pObject->ObjectCreatedBy == MISSION_BRAIN_OBJECT))
+        pObj = pObjPool.GetSlot(i);
+        if (pObj)
         {
-            CWorld::Remove(pObject);
-            delete pObject;
+            if (pObj->ObjectCreatedBy == MISSION_OBJECT || pObj->ObjectCreatedBy == MISSION_BRAIN_OBJECT)
+            {
+                CWorld::Remove(pObj);
+                delete pObj;
+            }
         }
     }
 }
 
 void CObject::DeleteAllTempObjectsInArea(CVector Centre, float Radius)
 {
-    CObjectPool &pool = CPools::GetObjectPool();
-    int32 size = pool.GetSize();
+    CObject *pObj;
+    CObjectPool &pObjPool = CPools::GetObjectPool();
+    int32 nPoolSize = pObjPool.GetSize();
+    float DistSqr;
 
-    for (int32 i = 0; i < size; i++)
+    for (int32 i = 0; i < nPoolSize; i++)
     {
-        CObject *pObject = pool.GetSlot(i);
-        if (pObject && pObject->ObjectCreatedBy == TEMP_OBJECT)
+        pObj = pObjPool.GetSlot(i);
+        if (pObj)
         {
-            CVector pos = pObject->GetPosition();
-            float fDistSqr = (Centre.x - pos.x) * (Centre.x - pos.x) + (Centre.y - pos.y) * (Centre.y - pos.y) +
-                             (Centre.z - pos.z) * (Centre.z - pos.z);
-
-            if (fDistSqr < Radius * Radius)
+            if (pObj->ObjectCreatedBy == TEMP_OBJECT)
             {
-                CWorld::Remove(pObject);
-                delete pObject;
+                DistSqr = (Centre.x - pObj->GetPosition().x) * (Centre.x - pObj->GetPosition().x) +
+                          (Centre.y - pObj->GetPosition().y) * (Centre.y - pObj->GetPosition().y) +
+                          (Centre.z - pObj->GetPosition().z) * (Centre.z - pObj->GetPosition().z);
+
+                if (DistSqr < Radius * Radius)
+                {
+                    CWorld::Remove(pObj);
+                    delete pObj;
+                }
             }
         }
     }
@@ -1538,9 +1553,12 @@ void CObject::LockDoor()
     ResetDoorAngle();
 }
 
+bool IsObjectPointerValid_NotInWorld(CObject *pObject);
+
+// valid: a live object in the pool, and in the world (in a sector's list) unless it's a big building
 bool IsObjectPointerValid(CObject *pObject)
 {
-    if (!CPools::GetObjectPool().IsValidPtr(pObject))
+    if (!IsObjectPointerValid_NotInWorld(pObject))
         return false;
 
     if (pObject->m_nFlags.bIsBIGBuilding)
