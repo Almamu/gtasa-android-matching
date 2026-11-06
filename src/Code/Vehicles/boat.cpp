@@ -12,6 +12,7 @@
 #include "../Core/World.h"
 #include "../Maths/Maths.h"
 #include <stdio.h>
+#include <string.h>
 #include "../Core/player.h"
 #include "../Effects/fxSystem.h"
 #include "../ModelInfo/ClumpModelInfo.h"
@@ -27,6 +28,9 @@
 #include "Planes.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Weapons/explosion.h"
+
+// Beyond this distance from the player an abandoned or wrecked boat stops dead
+static const float SECOND_LOD_DISTANCE = 150.0f;
 
 float CBoat::MAX_WAKE_LENGTH = 50.0f;
 float CBoat::MIN_WAKE_INTERVAL = 2.0f;
@@ -83,7 +87,7 @@ CBoat::CBoat(int nModelIndex, UInt8 CreatedBy)
     m_fBuoyancyConstant = pHandling->fBuoyancyConstant;
 
     if (pHandling->fDragCoeff > 0.01f)
-        m_fAirResistance = pHandling->fDragCoeff * 0.5f / 1000.0f;
+        m_fAirResistance = pHandling->fDragCoeff * 0.5f / GAME_AIR_RESISTANCE_MASS;
     else
         m_fAirResistance = pHandling->fDragCoeff;
 
@@ -156,14 +160,17 @@ void CBoat::SetModelIndex(uint32 index)
 
 void CBoat::SetupModelNodes()
 {
-    for (int32 i = 0; i < 12; i++)
+    CVehicleModelInfo *pModelInfo;  // unused (the DWARF lists it, without a location)
+
+    for (int32 i = 0; i < MAX_BOAT_NODES; i++)
         m_aBoatNodes[i] = NULL;
     CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aBoatNodes);
 }
 
 void CBoat::GetComponentWorldPosition(int32 component, CVector &posn)
 {
-    posn = RwFrameGetLTM(m_aBoatNodes[component])->pos;
+    RwMatrix *pMatrix = RwFrameGetLTM(m_aBoatNodes[component]);
+    posn = pMatrix->pos;
 }
 
 bool CBoat::IsComponentPresent(int32 component) const
@@ -222,11 +229,12 @@ void CBoat::PreRender()
         fRotationDirn = -1.0f;
     }
 
+    // Model 484's door (BoatDoor) is the frame in the left flap's slot
     if (GetModelIndex() == 484)
     {
-        if (m_aBoatNodes[4])
+        if (m_aBoatNodes[BOAT_FLAP_LEFT])
         {
-            matrix.Attach(RwFrameGetMatrix(m_aBoatNodes[4]), false);
+            matrix.Attach(RwFrameGetMatrix(m_aBoatNodes[BOAT_FLAP_LEFT]), false);
             posn = matrix.GetTranslate();
 
             float orien[3] = {0.0f, 0.0f, 0.0f};
@@ -288,12 +296,12 @@ void CBoat::PreRender()
         {
             if (!m_nPhysicalFlags.bIsInWater)
             {
-                if (m_fxSysProp[i]->GetPlayStatus() == 0)
+                if (m_fxSysProp[i]->GetPlayStatus() == FX_PLAYING)
                     m_fxSysProp[i]->Stop();
             }
             else
             {
-                if (m_fxSysProp[i]->GetPlayStatus() == 1)
+                if (m_fxSysProp[i]->GetPlayStatus() == FX_STOPPED)
                     m_fxSysProp[i]->Play();
 
                 propPos = RwFrameGetLTM(m_aBoatNodes[i * 2 + BOAT_STATIC_PROP])->pos;
@@ -336,7 +344,7 @@ void CBoat::Render()
     RwIm3DVertexSetRGBA(&KeepWaterOutVertices[1], 255, 255, 255, 255);
     RwIm3DVertexSetRGBA(&KeepWaterOutVertices[2], 255, 255, 255, 255);
     RwIm3DVertexSetRGBA(&KeepWaterOutVertices[3], 255, 255, 255, 255);
-    switch (GetModelIndex())
+    switch (m_nModelIndex)
     {
     case 452:
         RwIm3DVertexSetPos(&KeepWaterOutVertices[0], -1.15f, 3.61f, 1.03f);
@@ -424,7 +432,7 @@ void CBoat::Render()
     }
 
     bool bDoSecondPoly = false;  // unused
-    if (GetModelIndex() == 472)
+    if (m_nModelIndex == 472)
     {
         RwIm3DVertexSetPos(&KeepWaterOutVertices[0], -1.087f, 0.831f, 0.381f);
         RwIm3DVertexSetPos(&KeepWaterOutVertices[1], 1.087f, 0.831f, 0.381f);
@@ -457,6 +465,8 @@ void CBoat::Render()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 }
 
+static TweakFloat BOAT_STEER_SMOOTH_RATE = 0.2f;
+
 void CBoat::ProcessControlInputs(uint8 CtrlNum)
 {
     if (CtrlNum < 3)
@@ -477,11 +487,12 @@ void CBoat::ProcessControlInputs(uint8 CtrlNum)
         m_fGasPedal = -0.3f * m_fBrakePedal;
     }
 
-    fSteer += (-CPad::GetPad(CtrlNum)->GetSteeringLeftRight() / 128.0f - fSteer) * 0.2f * CTimer::GetTimeStep();
+    fSteer += (-CPad::GetPad(CtrlNum)->GetSteeringLeftRight() / 128.0f - fSteer) * BOAT_STEER_SMOOTH_RATE *
+              CTimer::GetTimeStep();
 
     fSteer += GetNewSteeringAmt();
 
-    fSteer = CMaths::Max(CMaths::Min(fSteer, 1.0f), -1.0f);
+    fSteer = CMaths::Max(-1.0f, CMaths::Min(1.0f, fSteer));
 
     SetSteerAngle(fSteer * (pHandling->fSteeringLock * PI / 180.0f));
 }
@@ -491,7 +502,7 @@ void CBoat::DebugCode()
     if (FindPlayerVehicle(-1, false) == this && !CPad::GetPad(nPadNum)->GetStart() &&
         CPad::GetPad(0)->DPadLeftJustDown())
     {
-        CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+        CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
         uint16 nHandlingIndex = pModelInfo->GetHandlingId();
         pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
         SetupModelNodes();
@@ -550,6 +561,7 @@ void CBoat::ProcessControl()
         m_nBoatFlags.bLockedToXY = false;
         fLockedHeading = -9999.99f;
 
+        // the player peds' types (PEDTYPE_PLAYER1/2) are their pads' numbers
         if (pDriver)
             ProcessControlInputs(pDriver->m_nPedType);
 
@@ -588,7 +600,7 @@ void CBoat::ProcessControl()
         SetIsHandbrakeOn(false);
 
         CVector vecTemp = GetPosition() - FindPlayerCentreOfWorld_NoSniperShift(0);
-        if (vecTemp.Magnitude() > 150.0f)
+        if (vecTemp.Magnitude() > SECOND_LOD_DISTANCE)
         {
             m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
             m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
@@ -658,19 +670,25 @@ void CBoat::ProcessControl()
 
     if (m_nHealth <= 460.0f && GetStatus() != STATUS_WRECKED)
     {
-        if (CMaths::Abs(GetPosition().x - TheCamera.GetPosition().x) < 200.0f &&
-            CMaths::Abs(GetPosition().y - TheCamera.GetPosition().y) < 200.0f)
+        if (ABS(GetPosition().x - TheCamera.GetPosition().x) < 200.0f &&
+            ABS(GetPosition().y - TheCamera.GetPosition().y) < 200.0f)
         {
             float fSpeedSqr;
             CVector DamagePosition;
             CVector vecParticleSpeed;
 
-            if (GetModelIndex() == 452)
+            switch (m_nModelIndex)
+            {
+            case 452:
                 DamagePosition = CVector(0.4f, -2.4f, 1.8f);
-            else if (GetModelIndex() == 453)
+                break;
+            case 453:
                 DamagePosition = CVector(2.0f, -1.0f, 1.5f);
-            else
+                break;
+            default:
                 DamagePosition = CVector(-1.5f, -0.5f, 2.2f);
+                break;
+            }
 
             if (m_nHealth < 250.0f)
             {
@@ -799,7 +817,7 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     SetStatus(STATUS_WRECKED);
     m_nPhysicalFlags.bRenderScorched = true;
 
-    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, 0x4000);
+    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
     m_nHealth = 0.0f;
     DelayedExplosion = 0;
@@ -960,8 +978,7 @@ void CBoat::FillBoatList()
 {
     int16 nBoats = 0;
 
-    for (int32 i = 0; i < 4; i++)
-        apFrameWakeGeneratingBoats[i] = NULL;
+    memset(apFrameWakeGeneratingBoats, 0, sizeof(apFrameWakeGeneratingBoats));
 
     float fBoatCamDistSqr, fBoatOffsetX, fBoatOffsetY, fBoatCamDotProd;
     float fCamX = TheCamera.GetPosition().x;
