@@ -14,8 +14,20 @@ public:
     const CEventScriptCommand *m_pEvent;
     const CTask *m_pTask;
     CPed *m_pPed;
-    // where the task is (CPedScriptedTaskRecord::Process): 0 its event is still queued, 1 it's the active task, 2 it's
-    // waiting in another primary slot, 3 none (a free record), 4 a group's task, 5 a scripted brain's task, 6 secondary
+    // where the task is (CPedScriptedTaskRecord::Process): its event is still queued, it's the active task, it's
+    // waiting in another primary slot, none (a free record), a group's task, a scripted brain's task, secondary
+    // (the DWARF's anonymous enum, PedTaskRecord.h:16)
+    enum
+    {
+        EVENT_STAGE,
+        ACTIVE_TASK_STAGE,
+        DORMANT_TASK_STAGE,
+        VACANT_STAGE,
+        GROUP_TASK_STAGE,
+        ATTRACTOR_SCRIPT_TASK_STAGE,
+        SECONDARY_TASK_STAGE,
+        MAX_NUM_STAGES,
+    };
     int m_iStage;
     CPedScriptedTaskRecordData();
     // inline: the array's destructor call compiles to nothing and there's no out-of-line copy

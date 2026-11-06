@@ -47,13 +47,13 @@ public:
     int32 GetFreeIndex();
     int32 GetNoOfUsedSpaces()
     {
-        int32 count = 0;
+        int32 nNoOfUsedSpaces = 0;
         for (int32 i = 0; i < m_nSize; i++)
         {
             if (!GetIsFree(i))
-                count++;
+                nNoOfUsedSpaces++;
         }
-        return count;
+        return nNoOfUsedSpaces;
     }
     // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
     int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
@@ -147,7 +147,11 @@ public:
         int32 index = (StorageType *)pT - m_aStorage;
         return (index << 8) | m_aFlags[index];
     }
-    int32 GetJustIndex(T *pT) { return (StorageType *)pT - m_aStorage; }
+    int32 GetJustIndex(T *pT)
+    {
+        int32 index = (StorageType *)pT - m_aStorage;
+        return index;
+    }
     int32 GetJustIndex_NoFreeAssert(T *pT) { return (StorageType *)pT - m_aStorage; }
     void SetFlagsValue(Int32, UInt8);
     void StoreInMem(UInt8 **, UInt8 **);

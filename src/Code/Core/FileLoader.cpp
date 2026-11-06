@@ -43,6 +43,11 @@ typedef struct
     int32 size;
 } ColTag;
 
+// what the collision file loaders call on a tag they copy from a buffer (unconfirmed: see the FAKEMATCH below)
+static void SwapEndianness(ColTag *tag)
+{
+}
+
 typedef struct
 {
     float radius;
@@ -376,11 +381,12 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
     {
         // FAKEMATCH (#2025): the original copies the tag with one 64-bit load (arm64 keeps it in x27 and takes the size as
         // `(tag - (24 << 32)) >> 32`), and its `tag` has no DWARF location: `&tag` escapes the first SROA and the
-        // copy only becomes an i64 load/store in InstCombine. The builtin memcpy is split by that SROA into two
-        // 32-bit loads; `(*memcpy)` is a library call until InstCombine. What the original wrote is unknown (any
-        // use of &tag that is gone after inlining, such as an empty helper, would do the same)
-        (*memcpy)(&tag, pBuffer, sizeof(ColTag));
+        // copy only becomes an i64 load/store in InstCombine; without such a use SROA splits it into two 32-bit
+        // loads. The call that takes `&tag` left nothing to read: an empty swap fits (the file loader reads the same
+        // record with ReadEndian), but its name and signature are unconfirmed
+        memcpy(&tag, pBuffer, sizeof(ColTag));
         pBuffer += sizeof(ColTag);
+        SwapEndianness(&tag);
 
         switch (*(uint32 *)tag.tag)
         {
@@ -402,50 +408,48 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 
         // after the tag: the model's name (22 bytes) and its index (a uint16), 24 bytes the tag's size counts
         memcpy(colModelName, pBuffer, 22);
+        uint16 index16 = *(uint16 *)(pBuffer + 22);
+        pBuffer += 24;
+        size -= sizeof(ColTag) + 24;
+
+        if (index16 < NUM_MODEL_INFOS)
+            pModel = CModelInfo::GetModelInfo(index16);
+
+        if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
+            pModel =
+                CModelInfo::GetModelInfo(colModelName, CColStore::GetFirstModel(level), CColStore::GetLastModel(level));
+
+        if (pModel && pModel->DoesItOwnTheColModel())
         {
-            uint16 index16 = *(uint16 *)(pBuffer + 22);
-            pBuffer += 24;
-            size -= sizeof(ColTag) + 24;
-
-            if (index16 < NUM_MODEL_INFOS)
-                pModel = CModelInfo::GetModelInfo(index16);
-
-            if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
-                pModel = CModelInfo::GetModelInfo(colModelName, CColStore::GetFirstModel(level),
-                                                  CColStore::GetLastModel(level));
-
-            if (pModel && pModel->DoesItOwnTheColModel())
+            CColModel *pColModel;
+            if (!pModel->HasColModel())
             {
-                CColModel *pColModel;
-                if (!pModel->HasColModel())
-                {
-                    pColModel = new CColModel;
-                    pModel->SetColModel(pColModel, true);
-                }
-                else
-                    pColModel = &pModel->GetColModel();
-
-                switch (iCollType)
-                {
-                case COLLTYPE1:
-                    LoadCollisionModel(pBuffer, *pColModel, colModelName);
-                    break;
-                case COLLTYPE2:
-                    LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
-                    break;
-                case COLLTYPE3:
-                    LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
-                    break;
-                case COLLTYPE4:
-                    LoadCollisionModelVer4(pBuffer, tag.size - 24, *pColModel, colModelName);
-                    break;
-                }
-
-                pColModel->SetLevel(level);
-
-                if (pModel->GetModelType() == MI_TYPE_ATOMIC)
-                    CPlantMgr::SetPlantFriendlyFlagInAtomicMI((CAtomicModelInfo *)pModel);
+                pColModel = new CColModel;
+                pModel->SetColModel(pColModel, true);
             }
+            else
+                pColModel = &pModel->GetColModel();
+
+            switch (iCollType)
+            {
+            case COLLTYPE1:
+                LoadCollisionModel(pBuffer, *pColModel, colModelName);
+                break;
+            case COLLTYPE2:
+                LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
+                break;
+            case COLLTYPE3:
+                LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
+                break;
+            case COLLTYPE4:
+                LoadCollisionModelVer4(pBuffer, tag.size - 24, *pColModel, colModelName);
+                break;
+            }
+
+            pColModel->SetLevel(level);
+
+            if (pModel->GetModelType() == MI_TYPE_ATOMIC)
+                CPlantMgr::SetPlantFriendlyFlagInAtomicMI((CAtomicModelInfo *)pModel);
         }
 
         pBuffer += tag.size - 24;

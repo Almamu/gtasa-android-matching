@@ -486,6 +486,14 @@ class CCamera : public CPlaceable
     friend class CTimeCycle;
 
 public:
+    // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 453), m_vecFrustumNormals' planes
+    enum
+    {
+        FRUSTUM_LEFT,
+        FRUSTUM_RIGHT,
+        FRUSTUM_BOTTOM,
+        FRUSTUM_TOP,
+    };
     // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 455), TakeControl's CamSwitchStyle
     enum
     {
@@ -920,13 +928,17 @@ public:
             return false;
         if (vecCentre.y - radius > CDraw::GetFarClipZ())
             return false;
-        if (vecCentre.x * m_vecFrustumNormals[0].x + vecCentre.y * m_vecFrustumNormals[0].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[FRUSTUM_LEFT].x + vecCentre.y * m_vecFrustumNormals[FRUSTUM_LEFT].y >
+            radius)
             return false;
-        if (vecCentre.x * m_vecFrustumNormals[1].x + vecCentre.y * m_vecFrustumNormals[1].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[FRUSTUM_RIGHT].x + vecCentre.y * m_vecFrustumNormals[FRUSTUM_RIGHT].y >
+            radius)
             return false;
-        if (vecCentre.y * m_vecFrustumNormals[2].y + vecCentre.z * m_vecFrustumNormals[2].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[FRUSTUM_BOTTOM].y + vecCentre.z * m_vecFrustumNormals[FRUSTUM_BOTTOM].z >
+            radius)
             return false;
-        if (vecCentre.y * m_vecFrustumNormals[3].y + vecCentre.z * m_vecFrustumNormals[3].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[FRUSTUM_TOP].y + vecCentre.z * m_vecFrustumNormals[FRUSTUM_TOP].z >
+            radius)
             return false;
         return true;
     }
