@@ -74,7 +74,8 @@ public:
     float GetLodDistance() { return m_lodDistance * TheCamera.LODDistMultiplier; }
     float GetLodDistanceUnscaled() { return m_lodDistance; }
     void SetLodDistance(float dist) { m_lodDistance = dist; }
-    bool IsVisibleFromDistance(float dist) { return GetLodDistance() > dist; }
+    // the original's body scales m_lodDistance itself (no GetLodDistance inlined in its one user)
+    bool IsVisibleFromDistance(float dist) { return m_lodDistance * TheCamera.LODDistMultiplier > dist; }
     void SetAlpha(uint8 alpha) { m_alpha = alpha; }
     uint8 GetAlpha() { return m_alpha; }
     void IncreaseAlpha()

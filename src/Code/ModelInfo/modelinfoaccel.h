@@ -5,6 +5,12 @@
 
 class CBaseModelInfo;
 
+// the model indices the accelerator's file holds: name ours, not the original's (unconfirmed)
+#define NUM_MODEL_INFO_IDS 20550
+
+// Speeds up the model lookups by name while the game's data loads: the first run records each lookup's model index,
+// in order, to a file (EndOfLoadPhase); later runs read them back and only check each one's hash key
+// (CModelInfo::GetModelInfoFast)
 class CModelInfoAccelerator
 {
     uint16 *m_pArrayModelInfoIds;

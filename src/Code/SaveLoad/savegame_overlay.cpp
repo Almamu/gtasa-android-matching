@@ -1031,7 +1031,7 @@ bool CPools::SaveVehiclePool()
     bool PassengerFound;
     int PassengerNumber;
 
-    NoOfSlots = GetVehiclePool().GetSize();
+    NoOfSlots = ms_pVehiclePool->GetSize();
 
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
@@ -1059,7 +1059,7 @@ bool CPools::SaveVehiclePool()
 
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
-        pVehicle = GetVehiclePool().GetSlot(SlotNo);
+        pVehicle = ms_pVehiclePool->GetSlot(SlotNo);
         if (pVehicle && (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE ||
                          (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave))
         {
@@ -1339,7 +1339,7 @@ bool CPools::SaveObjectPool()
     int32 ModelIndex;
     CObject *pObject;
 
-    UInt32 NoOfSlots = GetObjectPool().GetSize();
+    UInt32 NoOfSlots = ms_pObjectPool->GetSize();
 
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
@@ -1360,7 +1360,7 @@ bool CPools::SaveObjectPool()
 
     for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++)
     {
-        pObject = GetObjectPool().GetSlot(SlotNo);
+        pObject = ms_pObjectPool->GetSlot(SlotNo);
         if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT)
         {
             PoolIndex = GetObjectRef(pObject);
@@ -1402,7 +1402,9 @@ bool CPools::LoadObjectPool()
 
     if (UseDataFence)
         ReadDataFence();
-    CGenericGameStorage::LoadDataFromWorkBuffer(&NumOfObjectsToLoad, sizeof(NumOfObjectsToLoad));
+    // original bug (harmless): the count and, below, the pool and model indices are integers read through float
+    // pointers (LoadDataFromWorkBuffer<float> in the DWARF); the bytes are copied as they are
+    CGenericGameStorage::LoadDataFromWorkBuffer((float *)&NumOfObjectsToLoad, sizeof(NumOfObjectsToLoad));
     if (NumOfObjectsToLoad == 0)
     {
         CGenericGameStorage::SetStorageFailed(true);
@@ -1423,12 +1425,12 @@ bool CPools::LoadObjectPool()
     {
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&PoolIndex, sizeof(PoolIndex));
+        CGenericGameStorage::LoadDataFromWorkBuffer((float *)&PoolIndex, sizeof(PoolIndex));
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&ModelIndex, sizeof(ModelIndex));
+        CGenericGameStorage::LoadDataFromWorkBuffer((float *)&ModelIndex, sizeof(ModelIndex));
 
-        if ((pNewObject = GetObjectPool().GetSlot(PoolIndex >> 8)) != NULL)
+        if ((pNewObject = ms_pObjectPool->GetSlot(PoolIndex >> 8)) != NULL)
         {
             CPopulation::ConvertToDummyObject(pNewObject);
         }
@@ -1564,14 +1566,15 @@ bool CPools::Load()
     bool ret = LoadObjectPool();
     if (IsMissionSave)
     {
-        // the DWARF says these two loads are LoadDataFromWorkBuffer<float> (a cast in the original?)
+        // original bug (harmless): two bools read through float pointers (LoadDataFromWorkBuffer<float> in the
+        // DWARF); only sizeof(bool) bytes are copied
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&CPopulation::m_bDontCreateRandomGangMembers,
+        CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CPopulation::m_bDontCreateRandomGangMembers,
                                                     sizeof(CPopulation::m_bDontCreateRandomGangMembers));
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&CPopulation::m_bOnlyCreateRandomGangMembers,
+        CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CPopulation::m_bOnlyCreateRandomGangMembers,
                                                     sizeof(CPopulation::m_bOnlyCreateRandomGangMembers));
 
         CTheScripts::LoadAfter();
@@ -2504,6 +2507,7 @@ void CTheScripts::Load()
     Int32 TempInt32;
     CRunningScript *pNewScript;
     CRunningScript *pTempNext, *pTempPrevious;
+    uint8 TempBuffer[8];  // unused: the DWARF lists it (line 2784)
     UInt32 StackPointer;
     UInt16 ScriptIndex;
     Int32 ScriptSpaceIndex, BytesToLoad;
@@ -2525,14 +2529,12 @@ void CTheScripts::Load()
 
     // clear two bits of a script global
     Int32 *pGlobalVar = (Int32 *)&ScriptSpace[1556];
-    {
-        Int32 nBit = 1;
-        if (*pGlobalVar & (1 << nBit))
-            *pGlobalVar &= ~(1 << nBit);
-        nBit = 20;
-        if (*pGlobalVar & (1 << nBit))
-            *pGlobalVar &= ~(1 << nBit);
-    }
+    Int32 nBit = 1;  // at function scope (the DWARF)
+    if (*pGlobalVar & (1 << nBit))
+        *pGlobalVar &= ~(1 << nBit);
+    nBit = 20;
+    if (*pGlobalVar & (1 << nBit))
+        *pGlobalVar &= ~(1 << nBit);
 
     *(Int32 *)&ScriptSpace[14368] = 0;
 
@@ -2665,10 +2667,14 @@ void CTheScripts::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(pNewScript, sizeof(CRunningScript));
 #endif
 
+        // SkipStackPointer, DoMissionRetry and SetToBaseAddress are never used: the DWARF lists them as constant false
+        // (lines 3080, 3086 and 3106), what is left of code the original switched off
+        bool SkipStackPointer = false;
         if (pNewScript->IsThisAMissionScript)
         {
             pNewScript->BaseAddressOfThisScript = &ScriptSpace[270000];
             missionScript = pNewScript;
+            bool DoMissionRetry = false;
             strncpy(CurrentScriptName, pNewScript->ScriptName, 8);
             LoadMissionArea = true;
         }
@@ -2678,6 +2684,7 @@ void CTheScripts::Load()
 
         CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer, sizeof(StackPointer));
         pNewScript->PCPointer = baseStackSpace + StackPointer;
+        bool SetToBaseAddress = false;
         for (loop2 = 0; loop2 < 8; loop2++)
         {
             CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer, sizeof(StackPointer));
@@ -2709,7 +2716,9 @@ void CTheScripts::Load()
 
 void CTheScripts::DoScriptSetupAfterPoolsHaveLoaded()
 {
-    for (UInt32 loop = 0; loop < 10; loop++)
+    UInt32 loop;
+
+    for (loop = 0; loop < 10; loop++)
     {
         if (ScriptConnectLodsObjects[loop].Object1ID != -1 && ScriptConnectLodsObjects[loop].Object2ID != -1)
         {
@@ -2725,12 +2734,14 @@ void CTheScripts::DoScriptSetupAfterPoolsHaveLoaded()
 
 bool CGameLogic::Save()
 {
+    Int32 C;
+
     CGenericGameStorage::SaveDataToWorkBuffer(&NumAfterDeathStartPoints, 4);
     CGenericGameStorage::SaveDataToWorkBuffer(&bPenaltyForDeathApplies, 1);
     CGenericGameStorage::SaveDataToWorkBuffer(&bPenaltyForArrestApplies, 1);
     CGenericGameStorage::SaveDataToWorkBuffer(&GameState, 1);
     CGenericGameStorage::SaveDataToWorkBuffer(&TimeOfLastEvent, 4);
-    for (Int32 C = 0; C < NumAfterDeathStartPoints; C++)
+    for (C = 0; C < NumAfterDeathStartPoints; C++)
     {
         CGenericGameStorage::SaveDataToWorkBuffer(&AfterDeathStartPoints[C], sizeof(CVector));
         CGenericGameStorage::SaveDataToWorkBuffer(&AfterDeathStartPointOrientations[C], 4);
@@ -2740,12 +2751,14 @@ bool CGameLogic::Save()
 
 bool CGameLogic::Load()
 {
+    Int32 C;
+
     CGenericGameStorage::LoadDataFromWorkBuffer(&NumAfterDeathStartPoints, 4);
     CGenericGameStorage::LoadDataFromWorkBuffer(&bPenaltyForDeathApplies, 1);
     CGenericGameStorage::LoadDataFromWorkBuffer(&bPenaltyForArrestApplies, 1);
     CGenericGameStorage::LoadDataFromWorkBuffer(&GameState, 1);
     CGenericGameStorage::LoadDataFromWorkBuffer(&TimeOfLastEvent, 4);
-    for (Int32 C = 0; C < NumAfterDeathStartPoints; C++)
+    for (C = 0; C < NumAfterDeathStartPoints; C++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&AfterDeathStartPoints[C], sizeof(CVector));
         CGenericGameStorage::LoadDataFromWorkBuffer(&AfterDeathStartPointOrientations[C], 4);
@@ -2950,7 +2963,7 @@ bool CRadar::Save()
         {
             pEntryExit = ms_RadarTrace[loop].pEntryExit;
             ms_RadarTrace[loop].pEntryExit =
-                (CEntryExit *)(CEntryExitManager::GetEntryExitPool().GetJustIndex(pEntryExit) + 1);
+                (CEntryExit *)(CEntryExitManager::GetEntryExitPool().GetJustIndex_NoFreeAssert(pEntryExit) + 1);
         }
         bRestoreTheTrackingFlag = false;
         if (!IsMissionSave && ms_RadarTrace[loop].BlipType != BLIPTYPE_COORDS &&
@@ -2985,7 +2998,7 @@ bool CRadar::Load()
 
     Initialise();
     int MaxRadarBlips = 250;
-    if (CGenericGameStorage::m_currentSlotVersionNumber < 4)
+    if (CGenericGameStorage::GetCurrentSlotVersionNumber() < 4)
         MaxRadarBlips = 175;
     for (loop = 0; loop < MaxRadarBlips; loop++)
     {
@@ -3307,8 +3320,9 @@ bool CGangWars::Load()
 
 bool CStuntJumpManager::Save()
 {
-    // the DWARF has an int32 numJumps (line 4162) that left no code: the count is copied from the global after
-    // the template's malloc
+    // numJumps is never used (the DWARF's constant 0, line 4162): the count is copied from the global after the
+    // template's malloc
+    int32 numJumps = 0;
     CGenericGameStorage::SaveDataToWorkBuffer(&m_iNumJumps, 4);
 
     for (int32 i = 0; i < 256; i++)
@@ -3700,29 +3714,32 @@ void LoadBriefs()
                 ReadDataFence();
             CGenericGameStorage::LoadDataFromWorkBuffer(CMessages::PreviousBriefs[i].TextLabel, len);
             CMessages::PreviousBriefs[i].pMessage = TheText.Get(CMessages::PreviousBriefs[i].TextLabel);
+            // original bug (harmless): the numbers are Int32 (SaveBriefs writes them as int), but the original reads
+            // them through float pointers (LoadDataFromWorkBuffer<float> six times in the DWARF); the bytes are copied
+            // as they are, so the values survive
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert));
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert2,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert2,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert2));
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert3,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert3,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert3));
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert4,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert4,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert4));
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert5,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert5,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert5));
             if (UseDataFence)
                 ReadDataFence();
-            CGenericGameStorage::LoadDataFromWorkBuffer(&CMessages::PreviousBriefs[i].NumberToInsert6,
+            CGenericGameStorage::LoadDataFromWorkBuffer((float *)&CMessages::PreviousBriefs[i].NumberToInsert6,
                                                         sizeof(CMessages::PreviousBriefs[i].NumberToInsert6));
         }
         else

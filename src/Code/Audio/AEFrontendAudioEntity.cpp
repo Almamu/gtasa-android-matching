@@ -58,12 +58,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_STARTL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_STARTR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -74,12 +76,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_INFOL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_INFOR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -89,12 +93,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_SELECTL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_SELECTR, this, vRight,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -104,12 +110,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_BACKL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_BACKR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -119,12 +127,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_HIGHLIGHTL, this, vLeft,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x111b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_HIGHLIGHTR, this, vRight,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x111b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -134,7 +144,8 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_VOLTEST, this, vFront,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x11b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -144,12 +155,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_ERRORL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_MENU, SND_GENRL_FRONTEND_MENU_ERRORR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -166,12 +179,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_WEAPONL, this, vLeft,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_WEAPONR, this, vRight,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
             }
         }
@@ -188,12 +203,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_MONEYL, this, vLeft,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_MONEYR, this, vRight,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
             }
         }
@@ -213,12 +230,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             }
             newSound.Initialise(SND_BANK_SLOT_WEAPON_GEN, SND_GENRL_WEAPONS_SPRAY_PAINT, this, vLeft, fEventVolume,
                                 1.0f, fFrequencyScalingFactorL, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(0x110f);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_PLAY_PHYSICALLY | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_CAR_RESPRAY);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_WEAPON_GEN, SND_GENRL_WEAPONS_SPRAY_PAINT, this, vRight, fEventVolume,
                                 1.0f, fFrequencyScalingFactorR, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(0x110f);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_PLAY_PHYSICALLY | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_CAR_RESPRAY);
             AESoundManager.RequestNewSound(&newSound);
             m_nResprayStartTimeMs = CTimer::GetTimeInMilliseconds();
@@ -234,11 +253,13 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 m_LastPickupEventFrame = CTimer::m_FrameCounter;
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_WEAPONL, this, vLeft,
                                     fEventVolume, 1.0f, 0.841f, 1.0f, 0, 0, 0.0f, 0);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_WEAPONR, this, vRight,
                                     fEventVolume, 1.0f, 0.841f, 1.0f, 0, 0, 0.0f, 0);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
             }
         }
@@ -248,7 +269,8 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
         {
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_BUYCARMOD, this, vFront,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(0x11b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE);
             newSound.SetFrequencyVariance(0.0588f);
             AESoundManager.RequestNewSound(&newSound);
         }
@@ -267,7 +289,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -282,7 +304,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                     newSound.Initialise(SND_BANK_SLOT_BULLET_PASS, CAEAudioUtility::GetRandomNumberInRange(0, 2), this,
                                         vLeftRear, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                     newSound.SetFrequencyVariance(0.03125f);
-                    newSound.SetEnvironment(7);
+                    newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
                     newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_LEFT_REAR);
                     AESoundManager.RequestNewSound(&newSound);
                     m_BulletPassCount++;
@@ -297,7 +319,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -312,7 +334,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                     newSound.Initialise(SND_BANK_SLOT_BULLET_PASS, CAEAudioUtility::GetRandomNumberInRange(0, 2), this,
                                         vLeftFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                     newSound.SetFrequencyVariance(0.03125f);
-                    newSound.SetEnvironment(7);
+                    newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
                     newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_LEFT_FRONT);
                     AESoundManager.RequestNewSound(&newSound);
                     m_BulletPassCount++;
@@ -327,7 +349,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -342,7 +364,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                     newSound.Initialise(SND_BANK_SLOT_BULLET_PASS, CAEAudioUtility::GetRandomNumberInRange(0, 2), this,
                                         vRightRear, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                     newSound.SetFrequencyVariance(0.03125f);
-                    newSound.SetEnvironment(7);
+                    newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
                     newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_RIGHT_REAR);
                     AESoundManager.RequestNewSound(&newSound);
                     m_BulletPassCount++;
@@ -357,7 +379,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             {
                 if (m_BulletPassCount > 10)
                 {
-                    if (!AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS))
+                    if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_BULLET_PASS) == AE_SOUND_NOT_PLAYING)
                     {
                         m_BulletPassBank++;
                         if (m_BulletPassBank > SND_BANK_GENRL_BULLET_PASS_4)
@@ -372,7 +394,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                     newSound.Initialise(SND_BANK_SLOT_BULLET_PASS, CAEAudioUtility::GetRandomNumberInRange(0, 2), this,
                                         vRightFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                     newSound.SetFrequencyVariance(0.03125f);
-                    newSound.SetEnvironment(7);
+                    newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
                     newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_RIGHT_FRONT);
                     AESoundManager.RequestNewSound(&newSound);
                     m_BulletPassCount++;
@@ -388,7 +410,8 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_AMPFIX, this, vFront,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x11f);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                        SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE | SOUND_UNDUCKABLE);
                 m_pWakeupAmplifierSound = AESoundManager.RequestNewSound(&newSound);
                 m_bWakeupAmplifierEventTriggered = m_pWakeupAmplifierSound != NULL;
             }
@@ -402,13 +425,15 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_TIMERL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x110f);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_PLAY_PHYSICALLY | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_TIMERR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x110f);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_PLAY_PHYSICALLY | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
             newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT);
             AESoundManager.RequestNewSound(&newSound);
         }
@@ -459,7 +484,8 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
         {
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_RADIOCLICK, this, vFront,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(0x11b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -468,7 +494,8 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
         {
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_RADIOCLICK, this, vFront,
                                 fEventVolume, 1.0f, 0.8909f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(0x11b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -480,7 +507,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_DRYAK47, this, vFront,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(3);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -490,7 +517,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_DRYUZI, this, vFront, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(3);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -505,12 +532,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_PARTMISSIONL, this, vLeft,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x151b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_PARTMISSIONR, this, vRight,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x151b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
                 AESoundManager.RequestNewSound(&newSound);
             }
         }
@@ -521,12 +550,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_321L, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_321R, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -536,12 +567,14 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_GOL, this, vLeft, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
             newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_GOR, this, vRight, fEventVolume,
                                 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
             newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY | SOUND_UNPAUSABLE |
+                                    SOUND_UNDUCKABLE | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT);
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
@@ -553,7 +586,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_GOR, this, vFront,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x101);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNDUCKABLE);
                 newSound.SetAudioEvent(AUDIO_EVENT_MISSILE_LOCK);
                 AESoundManager.RequestNewSound(&newSound);
             }
@@ -568,7 +601,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_SCANNER_NOISE_LOOP, this,
                                     vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x103);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_UNDUCKABLE);
                 newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_START);
                 AESoundManager.RequestNewSound(&newSound);
             }
@@ -585,7 +618,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_SCANNER_CLICK, this, vFront,
                                     fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x103);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_UNDUCKABLE);
                 newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_CLICK);
                 AESoundManager.RequestNewSound(&newSound);
             }
@@ -602,13 +635,15 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 newSound.Initialise(SND_BANK_SLOT_COLLISIONS, m_nLoadingTrackIndex * 2, this, vLeft, fEventVolume, 1.0f,
                                     1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_LOADING_TUNE_START);
                 AESoundManager.RequestNewSound(&newSound);
                 newSound.Initialise(SND_BANK_SLOT_WEAPON_GEN, m_nLoadingTrackIndex * 2 + 1, this, vRight, fEventVolume,
                                     1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
+                newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_PLAY_PHYSICALLY |
+                                        SOUND_UNPAUSABLE | SOUND_UNDUCKABLE | SOUND_FORCED_FRONT);
                 newSound.SetAudioEvent(AUDIO_EVENT_FRONTEND_LOADING_TUNE_START);
                 AESoundManager.RequestNewSound(&newSound);
             }

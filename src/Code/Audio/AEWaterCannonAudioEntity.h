@@ -15,6 +15,17 @@ typedef struct
     CAESound *SoundPtr;
 } tWaterCannonSound;
 
+// the water cannon's sounds (m_WaterCannonSounds' index): from the DWARF, an anonymous enum
+// (AEWaterCannonAudioEntity.h:26)
+enum
+{
+    AE_WATER_CANNON_SQUIRT_1,
+    AE_WATER_CANNON_SQUIRT_2,
+    AE_WATER_CANNON_SPLASH_1,
+    AE_WATER_CANNON_SPLASH_2,
+    AE_WATER_CANNON_MAX,
+};
+
 class CAEWaterCannonAudioEntity : public CAEAudioEntity
 {
     Bool8 m_bInitialised;

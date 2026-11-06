@@ -67,18 +67,18 @@ CFireManager::~CFireManager()
 
 void CFireManager::Init()
 {
-    for (int32 i = 0; i < 60; i++)
-        m_Fires[i].Initialise();
+    for (int32 FireNum = 0; FireNum < 60; FireNum++)
+        m_Fires[FireNum].Initialise();
 
     m_nMaxGenerationsAllowed = 999999;
 }
 
 void CFireManager::Shutdown()
 {
-    for (int32 i = 0; i < 60; i++)
+    for (int32 FireNum = 0; FireNum < 60; FireNum++)
     {
-        m_Fires[i].m_bCreatedByScript = false;
-        m_Fires[i].Extinguish();
+        m_Fires[FireNum].m_bCreatedByScript = false;
+        m_Fires[FireNum].Extinguish();
     }
 }
 
@@ -110,15 +110,16 @@ CFire *CFireManager::GetNextFreeFire(Bool8 bCanOverwriteAnExistingFire)
 
 UInt16 CFireManager::GetNumOfNonScriptFires()
 {
-    UInt16 numFires = 0;
+    UInt16 loop;
+    UInt16 TotalNonScriptFires = 0;
 
-    for (int32 i = 0; i < 60; i++)
+    for (loop = 0; loop < 60; loop++)
     {
-        if (m_Fires[i].m_bActive && !m_Fires[i].m_bCreatedByScript)
-            numFires++;
+        if (m_Fires[loop].m_bActive && !m_Fires[loop].m_bCreatedByScript)
+            TotalNonScriptFires++;
     }
 
-    return numFires;
+    return TotalNonScriptFires;
 }
 
 void CFireManager::Update()
@@ -160,7 +161,9 @@ void CFireManager::Update()
                     }
                     else
                     {
-                        StartFire(Coors, CGeneral::GetRandomNumberInRange(0.5f, 1.0f), false, NULL, 30000, 5, false);
+                        // the DWARF's range is 0.5-2.5 (the inlined call's constant min and max); the compiled call
+                        // never stores the size argument, so either range gives these bytes
+                        StartFire(Coors, CGeneral::GetRandomNumberInRange(0.5f, 2.5f), false, NULL, 30000, 5, false);
                     }
                 }
             }
@@ -236,8 +239,9 @@ CFire *CFireManager::FindNearestFire(const CVector &vSearchPosition, const bool 
 {
     float fMinDistSquared = FLT_MAX;
     CFire *pNearestFire = NULL;
+    int i;
 
-    for (int i = 0; i < 60; i++)
+    for (i = 0; i < 60; i++)
     {
         CFire &fire = m_Fires[i];
 
@@ -316,9 +320,8 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
     CVehicle *pBurningVehicle;
     CObject *pBurningObject;
 
-    switch (pBurningEntity->GetType())
+    if (pBurningEntity->GetIsTypePed())
     {
-    case ENTITY_TYPE_PED:
         pBurningPed = (CPed *)pBurningEntity;
         if (pBurningPed->m_pFire)
             return NULL;
@@ -326,8 +329,9 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
             return NULL;
         if (pBurningPed->m_nPhysicalFlags.bNotDamagedByFlames)
             return NULL;
-        break;
-    case ENTITY_TYPE_VEHICLE:
+    }
+    else if (pBurningEntity->GetIsTypeVehicle())
+    {
         pBurningVehicle = (CVehicle *)pBurningEntity;
         if (pBurningVehicle->m_pFire)
             return NULL;
@@ -336,20 +340,19 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
             return NULL;
         if (pBurningVehicle->m_nPhysicalFlags.bNotDamagedByFlames)
             return NULL;
-        break;
-    case ENTITY_TYPE_OBJECT:
+    }
+    else if (pBurningEntity->GetIsTypeObject())
+    {
         pBurningObject = (CObject *)pBurningEntity;
         if (pBurningObject->m_pFire)
             return NULL;
-        break;
     }
 
     pNewFire = GetNextFreeFire(false);
     if (pNewFire)
     {
-        switch (pBurningEntity->GetType())
+        if (pBurningEntity->GetIsTypePed())
         {
-        case ENTITY_TYPE_PED:
             pBurningPed = (CPed *)pBurningEntity;
             pBurningPed->m_pFire = pNewFire;
             if (pBurningPed == FindPlayerPed(-1))
@@ -363,21 +366,18 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
                 else
                     CCrime::ReportCrime(CRIME_PED_SET_ON_FIRE, pBurningPed, (CPed *)pStartedFireEntity);
             }
-            break;
-        case ENTITY_TYPE_VEHICLE:
+        }
+        else if (pBurningEntity->GetIsTypeVehicle())
         {
             CVehicle *pVehicle = (CVehicle *)pBurningEntity;
             pVehicle->m_pFire = pNewFire;
             if (pStartedFireEntity)
                 CCrime::ReportCrime(CRIME_CAR_SET_ON_FIRE, pVehicle, (CPed *)pStartedFireEntity);
-            break;
         }
-        case ENTITY_TYPE_OBJECT:
+        else if (pBurningEntity->GetIsTypeObject())
         {
             CObject *pObject = (CObject *)pBurningEntity;
             pObject->m_pFire = pNewFire;
-            break;
-        }
         }
 
         CVector vecLocation = pBurningEntity->GetPosition();
@@ -414,6 +414,9 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
                                                  : gFireManager.m_nMaxGenerationsAllowed;
 
         pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, NULL);
+
+        // the DWARF declares posFire here (line 716, no location), with no code left after it
+        CVector posFire;
     }
 
     return pNewFire;
@@ -480,17 +483,17 @@ void CFire::ProcessFire()
         }
         case ENTITY_TYPE_VEHICLE:
         {
-            CVehicle *pVehicle = (CVehicle *)m_pEntityOnFire;
-
-            if (pVehicle->m_pFire != this)
+            // no local here: the DWARF's only pVehicle is the vehicle loop's below
+            if (((CVehicle *)m_pEntityOnFire)->m_pFire != this)
             {
                 Extinguish();
                 return;
             }
 
             if (!m_bCreatedByScript)
-                pVehicle->InflictDamage(m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, CTimer::GetTimeStep() * 1.2f,
-                                        CVector(0.0f, 0.0f, 0.0f));
+                ((CVehicle *)m_pEntityOnFire)
+                    ->InflictDamage(m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, CTimer::GetTimeStep() * 1.2f,
+                                    CVector(0.0f, 0.0f, 0.0f));
 
             if (((CVehicle *)m_pEntityOnFire)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             {
@@ -625,7 +628,7 @@ void CFire::ProcessFire()
          (TheCamera.GetPosition() - m_vLocation).Magnitude2D() < m_RemovalDist) ||
         m_bCreatedByScript)
     {
-        Int16 Brightness = (CGeneral::GetRandomNumber() & 15) + 64;
+        int16 Brightness = (CGeneral::GetRandomNumber() & 15) + 64;
 
         // The original's line 1028 loads m_vLocation.z at column 15 (the `=` of this copy at depth 2), and the DWARF
         // lists ShadowCoors with no location: the shadow these coordinates were for is gone. arm64 keeps that z load
@@ -633,8 +636,8 @@ void CFire::ProcessFire()
         ShadowCoors = m_vLocation;
         ShadowCoors.z += 0.5f;
 
-        CPointLights::AddLight(0, m_vLocation, CVector(0.0f, 0.0f, 0.0f), 8.0f, Brightness / 512.0f,
-                               Brightness / 512.0f, 0.0f, 0, false, NULL);
+        CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, m_vLocation, CVector(0.0f, 0.0f, 0.0f), 8.0f,
+                               Brightness / 512.0f, Brightness / 512.0f, 0.0f, CPointLights::FOGEFF_OFF, false, NULL);
     }
     else
     {
@@ -657,11 +660,19 @@ void CFire::CreateFxSysForStrength(RwV3d *vecPosition, RwMatrix *parentMat)
         m_fxSysPtr = NULL;
     }
 
-    char *pFxName = m_Strength <= 2.0f ? (char *)"fire_med" : (char *)"fire_large";
+    // three calls in the original (lines 1068-1078), merged into one by the compiler
     if (m_Strength <= 1.0f)
-        pFxName = (char *)"fire";
-
-    m_fxSysPtr = g_fxMan.CreateFxSystem(pFxName, vecPosition, parentMat, true);
+    {
+        m_fxSysPtr = g_fxMan.CreateFxSystem((char *)"fire", vecPosition, parentMat, true);
+    }
+    else if (m_Strength <= 2.0f)
+    {
+        m_fxSysPtr = g_fxMan.CreateFxSystem((char *)"fire_med", vecPosition, parentMat, true);
+    }
+    else
+    {
+        m_fxSysPtr = g_fxMan.CreateFxSystem((char *)"fire_large", vecPosition, parentMat, true);
+    }
 
     if (m_fxSysPtr)
         m_fxSysPtr->Play();
@@ -888,20 +899,20 @@ void CFireManager::RemoveScriptFire(Int16 FireNum)
 
 void CFireManager::RemoveAllScriptFires()
 {
-    for (int32 i = 0; i < 60; i++)
+    for (int32 FireNum = 0; FireNum < 60; FireNum++)
     {
-        if (m_Fires[i].m_bCreatedByScript)
+        if (m_Fires[FireNum].m_bCreatedByScript)
         {
-            m_Fires[i].m_bCreatedByScript = false;
-            m_Fires[i].Extinguish();
+            m_Fires[FireNum].m_bCreatedByScript = false;
+            m_Fires[FireNum].Extinguish();
         }
     }
 }
 
 void CFireManager::ClearAllScriptFireFlags()
 {
-    for (int32 i = 0; i < 60; i++)
-        m_Fires[i].m_bCreatedByScript = false;
+    for (int32 FireNum = 0; FireNum < 60; FireNum++)
+        m_Fires[FireNum].m_bCreatedByScript = false;
 }
 
 void CFireManager::SetScriptFireAudio(Int16 FireNum, bool bAudioFlag)
@@ -938,7 +949,7 @@ int32 CFireManager::GetNumFiresInRange(CVector *pos, float range)
 
 int32 CFireManager::GetNumFiresInArea(float MinX, float MinY, float MinZ, float MaxX, float MaxY, float MaxZ)
 {
-    int32 numFires = 0;
+    int numFiresInRange = 0;
 
     for (int32 i = 0; i < 60; i++)
     {
@@ -949,23 +960,25 @@ int32 CFireManager::GetNumFiresInArea(float MinX, float MinY, float MinZ, float 
                 if (m_Fires[i].m_vLocation.y >= MinY && m_Fires[i].m_vLocation.y <= MaxY)
                 {
                     if (m_Fires[i].m_vLocation.z >= MinZ && m_Fires[i].m_vLocation.z <= MaxZ)
-                        numFires++;
+                        numFiresInRange++;
                 }
             }
         }
     }
 
-    return numFires;
+    return numFiresInRange;
 }
 
 UInt8 CCreepingFire::m_aFireStatus[CRFIRE_GRIDSIZE][CRFIRE_GRIDSIZE];
 
 void CCreepingFire::SetReadyToBurn()
 {
-    for (Int32 X = 0; X < CRFIRE_GRIDSIZE; X++)
+    Int32 i, ii;
+
+    for (i = 0; i < CRFIRE_GRIDSIZE; i++)
     {
-        for (Int32 Y = 0; Y < CRFIRE_GRIDSIZE; Y++)
-            m_aFireStatus[X][Y] = 0;
+        for (ii = 0; ii < CRFIRE_GRIDSIZE; ii++)
+            m_aFireStatus[i][ii] = CRFRSTAT_READY;
     }
 }
 
@@ -977,16 +990,17 @@ void CCreepingFire::Update()
     X = CTimer::m_FrameCounter & (CRFIRE_GRIDSIZE - 1);
     Y = (CTimer::m_FrameCounter >> 5) & (CRFIRE_GRIDSIZE - 1);
 
+    // a burnt cell cools down one step a visit (the grid is swept every 1024 frames) until it can burn again
     switch (m_aFireStatus[X][Y])
     {
-    case 4:
-        m_aFireStatus[X][Y] = 0;
+    case CRFRSTAT_BURNT1:
+        m_aFireStatus[X][Y] = CRFRSTAT_READY;
         break;
-    case 5:
-        m_aFireStatus[X][Y] = 4;
+    case CRFRSTAT_BURNT2:
+        m_aFireStatus[X][Y] = CRFRSTAT_BURNT1;
         break;
-    case 6:
-        m_aFireStatus[X][Y] = 5;
+    case CRFRSTAT_BURNT3:
+        m_aFireStatus[X][Y] = CRFRSTAT_BURNT2;
         break;
     }
 }
@@ -999,7 +1013,7 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGener
     Int32 X = (Int32)NewFireCoors.x & (CRFIRE_GRIDSIZE - 1);
     Int32 Y = (Int32)NewFireCoors.y & (CRFIRE_GRIDSIZE - 1);
 
-    if (m_aFireStatus[X][Y] == 0 && gFireManager.PlentyFiresAvailable())
+    if (m_aFireStatus[X][Y] == CRFRSTAT_READY && gFireManager.PlentyFiresAvailable())
     {
         CColPoint TestColPoint;
         CEntity *TestEntity;
@@ -1008,7 +1022,7 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGener
         if (CWorld::ProcessVerticalLine(TestCoors, NewFireCoors.z - MaxDownDist, TestColPoint, TestEntity, true, false,
                                         false, false, false, false, NULL))
         {
-            m_aFireStatus[X][Y] = 6;
+            m_aFireStatus[X][Y] = CRFRSTAT_BURNT3;
 
             TestCoors.z = TestColPoint.GetPosition().z;
 

@@ -29,8 +29,9 @@ void LoadBriefs();
 class CGenericGameStorage
 {
     static int m_currentSlotVersionNumber;
-    friend class CRadar;  // not in the DWARF (friends never are): CRadar::Load reads m_currentSlotVersionNumber
 public:
+    // inline: CRadar::Load calls it (GenericGameStorage.h:148)
+    static int GetCurrentSlotVersionNumber() { return m_currentSlotVersionNumber; }
     // inline: CloudSaves.cpp reads ms_Slots directly (GenericGameStorage.h:140)
     static int GetSlot(int32 i) { return ms_Slots[i]; }
     // inline (GenericGameStorage.h:203): MobileMenu.cpp's SaveSelection::GetSaveName

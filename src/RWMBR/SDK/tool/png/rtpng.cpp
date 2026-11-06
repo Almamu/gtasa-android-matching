@@ -503,7 +503,9 @@ RwImage *RtPNGImageRead(const RwChar *imageName)
                 rowPointers = NULL;
             }
             else
-                // FAKEMATCH: the null on this edge and the single RwStreamClose are confirmed, this spelling isn't
+                // A null stored on this edge, not the failed test's `image`: armv7 needs the phi's constant (without
+                // it, `image` stays in a register across RwStreamClose), and line 835 is the only line free for it.
+                // How it was spelled (`NULL`, `(RwImage *)NULL`, braces) changes nothing (#2196)
                 image = NULL;
 
             RwStreamClose(unqualified_stream, NULL);

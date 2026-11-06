@@ -74,6 +74,8 @@ RwBool _rwStreamReadChunkHeader(RwStream *stream, RwUInt32 *type, RwUInt32 *leng
     {
         *length = mark.length;
     }
+    // older streams store a plain version number (its top half clear) and no build number; newer ones pack both
+    // (RWLIBRARYIDPACK)
     if (!(mark.libraryID & 0xffff0000))
     {
         if (version)

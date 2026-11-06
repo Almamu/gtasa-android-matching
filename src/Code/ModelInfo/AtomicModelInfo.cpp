@@ -75,7 +75,7 @@ void CAtomicModelInfo::DeleteRwObject()
 
 RpAtomic *CAtomicModelInfo::GetAtomicFromDistance(float dist)
 {
-    if (GetLodDistance() > dist)
+    if (IsVisibleFromDistance(dist))
         return (RpAtomic *)m_pRwObject;
 
     return NULL;
@@ -165,6 +165,7 @@ void CAtomicModelInfo::SetupVehicleUpgradeFlags(const char *pName)
 CTimeInfo *CTimeInfo::FindOtherTimeModel(const char *pName)
 {
     char otherName[24];
+    bool isNightTimeObj = false;  // unused
     char *pIdentifier;
     int32 i;
     CBaseModelInfo *pModelInfo;

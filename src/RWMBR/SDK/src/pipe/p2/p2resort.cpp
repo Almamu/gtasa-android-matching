@@ -66,6 +66,8 @@ struct tagStackEntry
 // do-whiles (their branches carry the closing braces' columns: 149:13, 176:9, 182:5); the bit is shifted in the if's
 // condition (153:17 and 153:34). The original's columns are one level shallower from the savel/saver block on, but
 // the DWARF's block for them leaves out the pop (its ranges match this layout).
+// A radix exchange sort: each partition is split on one key bit, from the highest down, with an explicit stack of
+// deferred partitions; partitions of fewer than 6 elements are left for the insertion sort that follows.
 static void _repartition(RwUInt8 *l, RwUInt8 *r, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
                          RwUInt32 partitioningBit)
 {
