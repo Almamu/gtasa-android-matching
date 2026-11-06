@@ -173,9 +173,9 @@ RwUInt32 RwStreamRead(RwStream *stream, void *buffer, RwUInt32 length)
     case rwSTREAMFILENAME:
     {
         void *fp = stream->Type.file.fpFile;
-        RwUInt32 bytesRead = RwFread(buffer, 1, length, fp);
+        RwUInt32 nBytesRead = RwFread(buffer, 1, length, fp);
 
-        if (bytesRead != length)
+        if (nBytesRead != length)
         {
             if (RwFeof(fp))
             {
@@ -186,7 +186,7 @@ RwUInt32 RwStreamRead(RwStream *stream, void *buffer, RwUInt32 length)
                 RWERROR((E_RW_READ));
             }
 
-            return bytesRead;
+            return nBytesRead;
         }
 
         return length;

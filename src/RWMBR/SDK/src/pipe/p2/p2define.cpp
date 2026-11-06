@@ -48,6 +48,8 @@
 #include <stdarg.h>
 #include <string.h>
 
+// The unlock's scratch memory: one block used from both ends, stalactites growing down from its top and stalagmites
+// up from its bottom; an allocation fails when the two would meet.
 static P2MemoryLimits gMemoryLimits;
 
 void *StalacTiteAlloc(RwUInt32 size)
@@ -238,6 +240,7 @@ static RwUInt32 CalcNodesOutputsCompactedMemSize(RxPipeline *pipeline)
     size = pipeline->numNodes * sizeof(RxPipelineNode);
     for (i = 0; i < pipeline->numNodes; i++)
     {
+        // original bug: every pass adds the first node's output count, not node i's
         size += pipeline->nodes->numOutputs * sizeof(RwUInt32);
     }
 
@@ -431,6 +434,7 @@ static RwBool _NodeCreate(RxPipeline *pipeline, RxPipelineNode *node, RxNodeDefi
         RWERROR((E_RX_NODETOOMANYCLUSTERSOFINTEREST));
     }
 
+    // original bug: tests the new node's output count against the node limit, not pipeline->numNodes
     if (n >= RXPIPELINEGLOBAL(maxNodesPerPipe))
     {
         RWERROR((E_RX_PIPELINETOOMANYNODES));
@@ -514,6 +518,9 @@ static void PipelineTallyInputs(RxPipeline *pipeline)
     }
 }
 
+// Places node nodeIndex at the next slot of the sorted order (data->nodesArraySlot), swapping it with the node there
+// and renumbering the outputs that point at either, then visits each of its outputs whose inputs have all been
+// visited: a depth-first topological sort that reorders the nodes in place.
 static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
 {
     RxPipelineNode *curNode;
@@ -875,6 +882,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                 return NULL;
             }
 
+            // Move the nodes' top-sort data to the end of the block, then pack their outputs right after the nodes
             outputs = (RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)];
             topSortData = (RxPipelineNodeTopSortData *)&outputs[RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS];
             topSortData += pipeline->numNodes - 1;
@@ -911,6 +919,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                 totalOutputs += pipeline->nodes[i].numOutputs;
             }
 
+            // The dependency chase's stalagmites (the data the unlocked pipeline keeps) start at &outputs[totalOutputs],
+            // past the old outputs' slots rather than after the packed outputs (newOutputs): the final block keeps the
+            // space between unused. Its stalactites (scratch) grow down from below the moved top-sort data.
             gMemoryLimits.StalacMiteBase = (RwUInt8 *)&outputs[totalOutputs];
             gMemoryLimits.StalacTiteBase = (RwUInt8 *)topSortData;
 
@@ -931,6 +942,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                 pipeline->nodes[i].topSortData = NULL;
             }
 
+            // Initialise the nodes, last to first: a definition's nodeInit runs when its first pipeline unlocks
+            // (InputPipesCnt counts the unlocked pipelines using it), then the node's pipelineNodeInit. On a failure,
+            // doneNodes counts the nodes after this one, which the clean-up below terminates again.
             for (i = pipeline->numNodes - 1; i >= 0; i--)
             {
                 RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
@@ -1030,6 +1044,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
     return NULL;
 
 failed:
+    // The pipeline stays locked: give its nodes their locked layout back
     LockPipelineExpandData(pipeline, pipeline);
 
     return NULL;
@@ -1073,6 +1088,7 @@ RxPipeline *RxPipelineLock(RxPipeline *pipeline)
 
         pipeline->locked = TRUE;
 
+        // Terminate the nodes, undoing RxLockedPipeUnlock's initialisation
         if (pipeline->nodes != NULL)
         {
             RwUInt32 n;
@@ -1171,6 +1187,7 @@ RxPipelineNode *RxPipelineFindNodeByName(RxPipeline *pipeline, const RwChar *nam
                 {
                     if (nodeIndex != NULL)
                     {
+                        // original bug: n counts the nodes left (numNodes for the first one), not the node's index
                         *nodeIndex = n;
                     }
 
@@ -1310,6 +1327,7 @@ RxPipeline *RxLockedPipeReplaceNode(RxPipeline *pipeline, RxPipelineNode *node, 
             memcpy(newNode->outputs, node->outputs, commonOuts * sizeof(RwUInt32));
         }
 
+        // original bug: clears the old node's surplus outputs, not newNode's (_NodeCreate already set those to -1)
         if (newNode->numOutputs > commonOuts)
         {
             memset(&node->outputs[commonOuts], 0xFF, (newNode->numOutputs - commonOuts) * sizeof(RwUInt32));
@@ -1537,6 +1555,7 @@ RxPipeline *RxPipelineInsertDebugNode(RxPipeline *pipeline, RxPipelineNode *befo
         lpipe = RxPipelineLock(pipeline);
         if (lpipe != NULL)
         {
+            // original bug: a failed RxLockedPipeAddFragment leaves lpipe NULL, and it's used regardless
             lpipe = RxLockedPipeAddFragment(lpipe, &debugNum, debugNodeDef, NULL);
 
             debugNode = &(lpipe->nodes[debugNum]);

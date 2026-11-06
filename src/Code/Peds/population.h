@@ -36,6 +36,16 @@ enum
     POP_WORLD_ZONES,
 };
 
+// The DWARF's anonymous enum (population.h:62): a ped model's race (CPopulation::FindPedRaceFromName)
+enum
+{
+    RACE_UNKNOWN,
+    RACE_BLACK,
+    RACE_WHITE,
+    RACE_ORIENTAL,
+    RACE_HISPANIC,
+};
+
 class CLoadedCarGroup
 {
 public:

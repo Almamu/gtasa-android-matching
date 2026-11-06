@@ -63,21 +63,21 @@ RwBool _rwPluginRegistryClose()
 
                 if (entry)
                 {
-                    RwPluginRegistry *reg = entry->parentRegistry;
+                    RwPluginRegistry *parentReg = entry->parentRegistry;
 
                     while (entry)
                     {
-                        RwPluginRegEntry *next = entry->nextRegEntry;
+                        RwPluginRegEntry *nextEntry = entry->nextRegEntry;
 
                         RwFreeListFree(NULL, entry);
-                        entry = next;
+                        entry = nextEntry;
                     }
 
-                    if (reg && reg->firstRegEntry)
+                    if (parentReg && parentReg->firstRegEntry)
                     {
-                        reg->sizeOfStruct = reg->origSizeOfStruct;
-                        reg->firstRegEntry = NULL;
-                        reg->lastRegEntry = NULL;
+                        parentReg->sizeOfStruct = parentReg->origSizeOfStruct;
+                        parentReg->firstRegEntry = NULL;
+                        parentReg->lastRegEntry = NULL;
                     }
                 }
             }
@@ -150,8 +150,7 @@ RwInt32 _rwPluginRegistryAddPlugin(RwPluginRegistry *reg, RwInt32 size, RwUInt32
                                    RwPluginObjectCopy copyCB)
 {
     RwPluginRegEntry *entry;
-    RwPluginRegEntry *newEntry;
-    RwInt32 newSize;
+    RwInt32 newStructSize;
 
     if (!toolkitRegEntries)
     {
@@ -178,24 +177,24 @@ RwInt32 _rwPluginRegistryAddPlugin(RwPluginRegistry *reg, RwInt32 size, RwUInt32
 
         if (numRegToolkits == i)
         {
-            RwPluginRegistry **newList;
+            RwPluginRegistry **newRegistryList;
             RwUInt32 j = 0;
 
-            newList = (RwPluginRegistry **)RwMalloc(sizeof(RwPluginRegistry *) * (numRegToolkits + 1), 0);
+            newRegistryList = (RwPluginRegistry **)RwMalloc(sizeof(RwPluginRegistry *) * (numRegToolkits + 1), 0);
 
             if (toolkitNonFLRegList)
             {
                 for (j = 0; j < numRegToolkits; j++)
                 {
-                    newList[j] = toolkitNonFLRegList[j];
+                    newRegistryList[j] = toolkitNonFLRegList[j];
                 }
 
                 RwFree(toolkitNonFLRegList);
                 toolkitNonFLRegList = NULL;
             }
 
-            newList[j] = reg;
-            toolkitNonFLRegList = newList;
+            newRegistryList[j] = reg;
+            toolkitNonFLRegList = newRegistryList;
             numRegToolkits++;
         }
     }
@@ -213,49 +212,49 @@ RwInt32 _rwPluginRegistryAddPlugin(RwPluginRegistry *reg, RwInt32 size, RwUInt32
     }
 
     // plugin data is aligned to a pointer's size: 8 bytes on arm64
-    newSize = reg->sizeOfStruct + ((size + sizeof(void *) - 1) & ~(sizeof(void *) - 1));
-    if (reg->maxSizeOfStruct && newSize > reg->maxSizeOfStruct)
+    newStructSize = reg->sizeOfStruct + ((size + sizeof(void *) - 1) & ~(sizeof(void *) - 1));
+    if (reg->maxSizeOfStruct && newStructSize > reg->maxSizeOfStruct)
     {
         return -1;
     }
 
-    newEntry = (RwPluginRegEntry *)RwFreeListAlloc(toolkitRegEntries, 0);
-    if (!newEntry)
+    entry = (RwPluginRegEntry *)RwFreeListAlloc(toolkitRegEntries, 0);
+    if (!entry)
     {
         return -1;
     }
 
-    newEntry->offset = reg->sizeOfStruct;
-    reg->sizeOfStruct = newSize;
+    entry->offset = reg->sizeOfStruct;
+    reg->sizeOfStruct = newStructSize;
 
-    newEntry->size = size;
-    newEntry->pluginID = pluginID;
-    newEntry->readCB = NULL;
-    newEntry->writeCB = NULL;
-    newEntry->getSizeCB = NULL;
-    newEntry->alwaysCB = NULL;
-    newEntry->rightsCB = NULL;
-    newEntry->constructCB = constructCB ? constructCB : PluginDefaultConstructor;
-    newEntry->destructCB = destructCB ? destructCB : PluginDefaultDestructor;
-    newEntry->copyCB = copyCB ? copyCB : PluginDefaultCopy;
-    newEntry->errStrCB = NULL;
-    newEntry->nextRegEntry = NULL;
-    newEntry->prevRegEntry = NULL;
-    newEntry->parentRegistry = reg;
+    entry->size = size;
+    entry->pluginID = pluginID;
+    entry->readCB = NULL;
+    entry->writeCB = NULL;
+    entry->getSizeCB = NULL;
+    entry->alwaysCB = NULL;
+    entry->rightsCB = NULL;
+    entry->constructCB = constructCB ? constructCB : PluginDefaultConstructor;
+    entry->destructCB = destructCB ? destructCB : PluginDefaultDestructor;
+    entry->copyCB = copyCB ? copyCB : PluginDefaultCopy;
+    entry->errStrCB = NULL;
+    entry->nextRegEntry = NULL;
+    entry->prevRegEntry = NULL;
+    entry->parentRegistry = reg;
 
     if (reg->firstRegEntry)
     {
-        reg->lastRegEntry->nextRegEntry = newEntry;
-        newEntry->prevRegEntry = reg->lastRegEntry;
+        reg->lastRegEntry->nextRegEntry = entry;
+        entry->prevRegEntry = reg->lastRegEntry;
     }
     else
     {
-        reg->firstRegEntry = newEntry;
+        reg->firstRegEntry = entry;
     }
 
-    reg->lastRegEntry = newEntry;
+    reg->lastRegEntry = entry;
 
-    return newEntry->offset;
+    return entry->offset;
 }
 
 const RwPluginRegistry *_rwPluginRegistryInitObject(const RwPluginRegistry *reg, void *object)
@@ -289,7 +288,11 @@ const RwPluginRegistry *_rwPluginRegistryDeInitObject(const RwPluginRegistry *re
 
     while (entry)
     {
-        entry->destructCB(object, entry->offset, entry->size);
+        const RwPluginObjectDestructor destructCB = entry->destructCB;
+        const RwInt32 offsetInObject = entry->offset;
+        const RwInt32 sizeInObject = entry->size;
+
+        destructCB(object, offsetInObject, sizeInObject);
         entry = entry->prevRegEntry;
     }
 

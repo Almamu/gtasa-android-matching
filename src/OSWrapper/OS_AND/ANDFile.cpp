@@ -315,16 +315,17 @@ void OS_FileSubHandle(OSFile file, int offset, int length)
 
 OSFileError OS_FileClose(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (!aFile)
+    // The OS wrapper's close, write, size, position, state and flush cast the handle at each use, as the original
+    // does: their DWARF has no local for it (the line table's columns put each member access after a cast)
+    if (!file)
         return OSFE_FileNotFound;
-    if (aFile->fileAsync)
-        aFile->AsyncFlush();
-    if (aFile->writeFileHandle)
-        fclose(aFile->writeFileHandle);
-    else if (aFile->readFileHandle)
-        NvFClose(aFile->readFileHandle);
-    delete aFile;
+    if (((AndroidFile *)file)->fileAsync)
+        ((AndroidFile *)file)->AsyncFlush();
+    if (((AndroidFile *)file)->writeFileHandle)
+        fclose(((AndroidFile *)file)->writeFileHandle);
+    else if (((AndroidFile *)file)->readFileHandle)
+        NvFClose(((AndroidFile *)file)->readFileHandle);
+    delete (AndroidFile *)file;
     return OSFE_NoError;
 }
 
@@ -365,9 +366,8 @@ OSFileError OS_FileRead(OSFile file, void *buffer, int numBytes)
 
 OSFileError OS_FileWrite(OSFile file, const void *buffer, int numBytes)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    int ret = fwrite(buffer, 1, numBytes, aFile->writeFileHandle);
-    aFile->justCreated = false;
+    int ret = fwrite(buffer, 1, numBytes, ((AndroidFile *)file)->writeFileHandle);
+    ((AndroidFile *)file)->justCreated = false;
     return ret == numBytes ? OSFE_NoError : OSFE_UnknownError;
 }
 
@@ -379,24 +379,26 @@ OSFileError OS_FileDelete(OSFileDataArea area, const char *filename)
 
 int OS_FileSize(OSFile file)
 {
-    AndroidFile *tFile = (AndroidFile *)file;
-    if (tFile->writeFileHandle)
+    if (((AndroidFile *)file)->writeFileHandle)
     {
-        if (tFile->justCreated)
+        if (((AndroidFile *)file)->justCreated)
             return 0;
-        int curPos = ftell(tFile->writeFileHandle);
-        fseek(tFile->writeFileHandle, 0, SEEK_END);
-        int size = ftell(tFile->writeFileHandle);
-        fseek(tFile->writeFileHandle, curPos, SEEK_SET);
+        int curPos = ftell(((AndroidFile *)file)->writeFileHandle);
+        fseek(((AndroidFile *)file)->writeFileHandle, 0, SEEK_END);
+        int size = ftell(((AndroidFile *)file)->writeFileHandle);
+        fseek(((AndroidFile *)file)->writeFileHandle, curPos, SEEK_SET);
         return size;
     }
-    if (!tFile->readFileHandle)
-        return -1;
-    if (tFile->fileAsync)
-        return tFile->SizeAsync();
-    if (tFile->subLength >= 0)
-        return tFile->subLength;
-    return NvFSize(tFile->readFileHandle);
+    else if (((AndroidFile *)file)->readFileHandle)
+    {
+        if (((AndroidFile *)file)->fileAsync)
+            return ((AndroidFile *)file)->SizeAsync();
+        AndroidFile *tFile = (AndroidFile *)file;
+        if (tFile->subLength >= 0)
+            return tFile->subLength;
+        return NvFSize(tFile->readFileHandle);
+    }
+    return -1;
 }
 
 OSFileError OS_FileSetPosition(OSFile file, int position)
@@ -422,28 +424,29 @@ OSFileError OS_FileSetPosition(OSFile file, int position)
 
 int OS_FileGetPosition(OSFile file)
 {
-    AndroidFile *tFile = (AndroidFile *)file;
-    if (tFile->writeFileHandle)
-        return ftell(tFile->writeFileHandle);
-    int pos = NvFTell(tFile->readFileHandle);
-    if (tFile->subLength >= 0)
-        pos -= tFile->subOffset;
-    return pos;
+    if (((AndroidFile *)file)->writeFileHandle)
+        return ftell(((AndroidFile *)file)->writeFileHandle);
+    else
+    {
+        int pos = NvFTell(((AndroidFile *)file)->readFileHandle);
+        AndroidFile *tFile = (AndroidFile *)file;
+        if (tFile->subLength >= 0)
+            pos -= tFile->subOffset;
+        return pos;
+    }
 }
 
 OSFileError OS_FileGetState(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (!aFile->fileAsync)
+    if (!((AndroidFile *)file)->fileAsync)
         return OSFE_NoError;
-    return aFile->AsyncState();
+    return ((AndroidFile *)file)->AsyncState();
 }
 
 OSFileError OS_FileFlush(OSFile file)
 {
-    AndroidFile *aFile = (AndroidFile *)file;
-    if (aFile->fileAsync)
-        return aFile->AsyncFlush();
+    if (((AndroidFile *)file)->fileAsync)
+        return ((AndroidFile *)file)->AsyncFlush();
     return OSFE_NoError;
 }
 
@@ -459,22 +462,26 @@ void OS_FileSetNoBackup(const char *filename)
 
 OSDate OS_FileGetDate(OSFileDataArea area, const char *filename)
 {
-    struct stat attrib;
-    int err;
+    // strSize and basepathLen are the DWARF's, unused (their strlen calls merge with the malloc's: an int sum passed to
+    // malloc would be sign-extended on arm64, where the original adds the size_t lengths)
+    int strSize = strlen(filename) + strlen(BasePath);
+    int basepathLen = strlen(BasePath);
     char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
     if (area == OSFDA_User)
     {
         sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
         strcat(newPath, filename);
-        err = stat(newPath, &attrib);
-        free(newPath);
     }
     else
     {
         strcpy(newPath, BasePath);
         strcat(newPath, filename);
-        err = stat(newPath, &attrib);  // original bug: newPath leaks
     }
+    // one stat call (631) and the free's test on the next line (632:26: "free" after the if's condition)
+    struct stat attrib;
+    int err = stat(newPath, &attrib);
+    if (area == OSFDA_User)
+        free(newPath);  // original bug: the other areas' newPath leaks
     if (err == 0)
         return attrib.st_mtime;
     return 0;

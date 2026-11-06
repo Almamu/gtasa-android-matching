@@ -22,27 +22,25 @@ struct __rwMark
 // RwCorePluginID enum, so the cases may have been numbers in the original too)
 static RwBool ChunkIsComplex(RwChunkHeaderInfo *chunkHeaderInfo)
 {
-    RwBool result;
+    RwBool result = FALSE;
 
+    // The chunks that contain other chunks
     switch (chunkHeaderInfo->type)
     {
-    case 0x05:
-    case 0x06:
-    case 0x07:
-    case 0x08:
-    case 0x09:
-    case 0x0a:
-    case 0x0b:
-    case 0x0e:
-    case 0x0f:
-    case 0x10:
-    case 0x12:
-    case 0x14:
-    case 0x1a:
+    case rwID_CAMERA:
+    case rwID_TEXTURE:
+    case rwID_MATERIAL:
+    case rwID_MATLIST:
+    case rwID_ATOMICSECT:
+    case rwID_PLANESECT:
+    case rwID_WORLD:
+    case rwID_FRAMELIST:
+    case rwID_GEOMETRY:
+    case rwID_CLUMP:
+    case rwID_LIGHT:
+    case rwID_ATOMIC:
+    case rwID_GEOMETRYLIST:
         result = TRUE;
-        break;
-    default:
-        result = FALSE;
         break;
     }
 
@@ -189,11 +187,15 @@ void *RwMemNative16(void *mem, RwUInt32 size)
 
 void *RwMemRealToFloat32(void *mem, RwUInt32 size)
 {
+    RwUInt32 *memInt = (RwUInt32 *)mem;  // nothing to convert: RwReal is a 32-bit float here
+
     return mem;
 }
 
 void *RwMemFloat32ToReal(void *mem, RwUInt32 size)
 {
+    RwUInt32 *memInt = (RwUInt32 *)mem;  // nothing to convert: RwReal is a 32-bit float here
+
     return mem;
 }
 
