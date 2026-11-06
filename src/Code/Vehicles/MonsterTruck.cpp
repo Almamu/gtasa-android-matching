@@ -100,7 +100,7 @@ void CMonsterTruck::SetupSuspensionLines()
     for (i = 0; i < 4; i++)
     {
         m_aWheelSuspensionHeights[i] = pModelInfo->m_wheelScale * 0.5f - m_fHeightAboveRoad;
-        m_aWheelRatios[i] = 1.0f;
+        m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
     }
 
     if (m_fHeightAboveRoad - m_fWheelRadius < colModel.GetBoundBox().m_vecMin.z)
@@ -128,7 +128,7 @@ void CMonsterTruck::ProcessControl()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             m_aWheelRatios[i] = m_fSuspensionLength[i] - m_aWheelSuspensionHeights[i];
             m_aWheelRatios[i] /= m_fSuspensionLength[i] - m_fLineLength[i];
@@ -139,7 +139,7 @@ void CMonsterTruck::ProcessControl()
         }
         else
         {
-            m_aWheelRatios[i] = 1.0f;
+            m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
         }
     }
 
@@ -163,14 +163,14 @@ void CMonsterTruck::ProcessControlCollisionCheck(bool bDoMovement)
 
     for (int i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             m_aWheelRatios[i] = m_fSuspensionLength[i] - m_aWheelSuspensionHeights[i];
             m_aWheelRatios[i] /= m_fSuspensionLength[i] - m_fLineLength[i];
         }
         else
         {
-            m_aWheelRatios[i] = 1.0f;
+            m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
         }
     }
 }
@@ -186,7 +186,7 @@ void CMonsterTruck::ExtendSuspension()
         else if (m_aWheelSuspensionHeights[i] > m_fSuspensionLength[i])
             m_aWheelSuspensionHeights[i] = m_fSuspensionLength[i];
 
-        m_aWheelRatios[i] = 1.0f;
+        m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
     }
 }
 
@@ -203,7 +203,7 @@ void CMonsterTruck::ProcessSuspension()
     {
         aWheelDirections[i] = -1.0f * GetMatrix().GetUp();
 
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
             aWheelOffsets[i] = m_aWheelColPoints[i].GetPosition() - GetPosition();
         else
             aWheelOffsets[i] = CVector(0.0f, 0.0f, 0.0f);
@@ -211,7 +211,7 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             float fSusBias = pHandling->fSuspensionBias;
 
@@ -234,7 +234,7 @@ void CMonsterTruck::ProcessSuspension()
             aWheelSpeeds[i] -= m_aGroundPhysicalPtrs[i]->GetSpeed(m_aGroundOffsets[i]);
         }
 
-        if (m_aWheelRatios[i] < 1.0f && m_aWheelColPoints[i].GetNormal().z > 0.35f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT && m_aWheelColPoints[i].GetNormal().z > 0.35f)
         {
             aWheelDirections[i] = -m_aWheelColPoints[i].GetNormal();
         }
@@ -242,7 +242,7 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             ApplySpringDampening(pHandling->fSuspensionDamping, aWheelSpringForces[i], aWheelDirections[i],
                                  aWheelOffsets[i], aWheelSpeeds[i]);
@@ -251,7 +251,8 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f && m_aGroundPhysicalPtrs[i] && m_aGroundPhysicalPtrs[i]->GetIsTypeVehicle())
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT && m_aGroundPhysicalPtrs[i] &&
+            m_aGroundPhysicalPtrs[i]->GetIsTypeVehicle())
         {
             static float MONSTER_TRUCK_WHEEL_DAMAGE_MULT = 0.05f;
             static float MONSTER_TRUCK_WHEEL_FORCE_MULT = -0.05f;
