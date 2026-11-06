@@ -556,7 +556,8 @@ void CAEAudioHardware::GetBeatInfo(tBeatInfo *pComplexBeatInfo)
 
     if (PlayTimeMs < 0 || pTrackBeatInfo[0].Time < 0)
     {
-        if (PlayTimeMs != -7)
+        // a paused track keeps the last frame's beat window
+        if (PlayTimeMs != STREAM_STATUS_PAUSED)
         {
             gBeatInfo.bBeatInfoPresent = false;
             memset(gBeatInfo.BeatWindow, 0, sizeof(gBeatInfo.BeatWindow));
@@ -566,7 +567,7 @@ void CAEAudioHardware::GetBeatInfo(tBeatInfo *pComplexBeatInfo)
     {
         LastBeatIndex = gBeatInfo.BeatNumber;
         if (LastBeatIndex >= 0)
-            PlayTimeMs = CMaths::Max(PlayTimeMs - 50, 0.0f);
+            PlayTimeMs = CMaths::Max(0.0f, PlayTimeMs - 50);
 
         gBeatInfo.bBeatInfoPresent = true;
         gBeatInfo.BeatTypeThisFrame = 0;
@@ -639,7 +640,7 @@ void CAEAudioHardware::SetBassSetting(Int8 bassSetting, float fScalingFactor)
 
 void CAEAudioHardware::DisableBassEq()
 {
-    m_pStreamingChannel->SetBassEQ(0, 0.0f);
+    m_pStreamingChannel->SetBassEQ(BASS_EQ_NORMAL, 0.0f);
 }
 
 void CAEAudioHardware::EnableBassEq()
