@@ -134,13 +134,20 @@ public:
     void SetSoundReference(tSoundReference sr) { m_SoundReference = sr; }
 };
 
+// CAESoundManager::AreSoundsPlayingInBankSlot's result: from the DWARF, an anonymous enum (AESoundManager.h:50)
+enum
+{
+    AE_SOUND_NOT_PLAYING,
+    AE_SOUND_VIRTUALLY_PLAYING,
+    AE_SOUND_PHYSICALLY_PLAYING,
+};
+
+// Name ours, not the original's (unconfirmed): capacity of the virtual-sound arrays and allocation ceiling. A macro:
+// the original units' DWARF has no enum for it
+#define MAX_VIRTUAL_SOUNDS 300
+
 class CAESoundManager
 {
-    // Name ours, not the original's (unconfirmed): capacity of the virtual-sound arrays and allocation ceiling.
-    enum
-    {
-        MAX_VIRTUAL_SOUNDS = 300
-    };
     UInt16 m_AllocatedPhysicalChannels;
     Int16 m_AudioHardwareHandle;
     CAESound m_VirtuallyPlayingSoundList[MAX_VIRTUAL_SOUNDS];

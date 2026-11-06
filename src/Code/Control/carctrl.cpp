@@ -1183,7 +1183,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     }
 
                     pNewVehicle->SetPosition(SetCoors);
-                    pNewVehicle->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+                    pNewVehicle->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
 
                     RelSpeed = ResultSpeed / 60.0f - PlayerSpeed;
                     RelCoors = Result - PlayerPos;
@@ -1479,7 +1479,7 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
 
     if (CModelInfo::IsBoatModel(ModelIndex))
     {
-        pNewBoat = new CBoat(ModelIndex, 2);
+        pNewBoat = new CBoat(ModelIndex, MISSION_VEHICLE);
 
         if (vecPosition.z <= -100.0f)
         {
@@ -2564,6 +2564,8 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
 // ChangeInDist holds each axis's speed across its edges and CrossVal the time each edge is crossed: the location lists
 // put CrossVal wherever MinValN/MaxValN are computed and ChangeInDist in both speeds' registers. MaxValN keeps its default
 // 1 unless the far edge is crossed sooner (no constant location for it in the clamp's block).
+// The fraction of the next step (his speed relative to ours) at which his front corners first enter our box, 1 when
+// they don't
 float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs, float HisSpeedX, float HisSpeedY,
                                                  CVector *pOurFront, CVector *pHisFront)
 {
@@ -2747,6 +2749,7 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
     return ReturnVal;
 }
 
+// The fraction of the next step at which one of his four corners first crosses our front bumper, 1 when none does
 float CCarCtrl::TestCollisionBetween2MovingRects_OnlyFrontBumper(CVehicle *pHis, CVehicle *pOurs, float HisSpeedX,
                                                                  float HisSpeedY, CVector *pOurFront,
                                                                  CVector *pHisFront)
@@ -6023,6 +6026,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
         if (Dist < 8.0f)
         {
+            // original bug: this projects the car's position, not its offset from TargetCoors, on its heading, so the
+            // test depends on where on the map the car is
             float Forward = DotProduct(pVehicle->GetPosition(), pVehicle->GetMatrix().GetForward());
 
             if (ABS(Forward) / Dist < 0.2f)
@@ -6345,6 +6350,8 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
         if (Dist < 8.0f)
         {
+            // original bug: this projects the car's position, not its offset from TargetCoors, on its heading, so the
+            // test depends on where on the map the car is
             float Forward = DotProduct(pVehicle->GetPosition(), pVehicle->GetMatrix().GetForward());
 
             if (ABS(Forward) / Dist < 0.2f)
@@ -6850,7 +6857,8 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
         ClosestPoint2Y = CandidateB_Y;
     }
 
-    // where the two lanes cross is the point to aim for
+    // where the two lanes cross is the point to aim for (the corner itself when the links are about parallel)
+    // original bug: the y test lacks its `< 0.1f`, so it holds whenever the y directions differ at all
     if (ABS(Dir1X - Dir2X) < 0.1f && ABS(Dir1Y - Dir2Y))
     {
         pInPoint->x = ClosestPoint1X;
@@ -6886,6 +6894,7 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
     return true;
 }
 
+// How much of the link's own position to aim at: 0.5 within 5 m of it, rising to 1 at 15 m
 float CCarCtrl::FindPercDependingOnDistToLink(CVehicle *pVehicle, CLinkAddress Link)
 {
     CCarPathLink *pLink = ThePaths.FindLinkPointer(Link);
@@ -6901,6 +6910,7 @@ float CCarCtrl::FindPercDependingOnDistToLink(CVehicle *pVehicle, CLinkAddress L
         return 1.0f;
 }
 
+// Where the line through Center1 along Dir1 crosses the one through Center2 along Dir2 (Center1 when they're parallel)
 void CCarCtrl::FindIntersection2Lines(float Center1X, float Center1Y, float Dir1X, float Dir1Y, float Center2X,
                                       float Center2Y, float Dir2X, float Dir2Y, float *pResultX, float *pResultY)
 {
@@ -7038,6 +7048,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle, fl
     float NextDist =
         (pVehicle->GetPosition() - CVector((pVehState + 1)->CoorsX, (pVehState + 1)->CoorsY, (pVehState + 1)->CoorsZ))
             .Magnitude();
+    // move on through the recording past the frames within 10 m and those the next frame is closer than; the end of
+    // the recording stops the car
     while (Dist < 10.0f || NextDist < Dist)
     {
         CVehicleRecording::PlaybackIndex[Recording] += sizeof(CVehicleStateEachFrame);
@@ -7051,6 +7063,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle, fl
             pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
             return;
         }
+        // original bug: this pVehState (the DWARF's, in the loop's block) hides the one above, which keeps the frame the
+        // car started at: the steering and speed below follow that frame, not the one the loop moved on to
         CVehicleStateEachFrame *pVehState =
             (CVehicleStateEachFrame *)&CVehicleRecording::pPlaybackBuffer[Recording]
                                                                          [CVehicleRecording::PlaybackIndex[Recording]];
@@ -7314,6 +7328,8 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(CVehicle *pVehicle,
     }
 }
 
+// Stay in the player's way without steering: drive forward or back to where, along our heading, the player will cross
+// our side line
 void CCarCtrl::SteerAICarBlockingPlayerForwardAndBack(CVehicle *pCar, float *pSteerAngle, float *pGas, float *pBrake,
                                                       bool *pHandBrake)
 {
@@ -7479,9 +7495,6 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(CVehicle *pCar, CVehicle *pTargetC
     *pSteerAngle = AngleDiff;
 }
 
-// Parallel parking in two stages: MISSION_PARK_PARALLEL drives to a point a unit past NewNode (along the link) and,
-// within 4 units of it, becomes MISSION_PARK_PARALLEL_2, which drives to NewNode itself; within 2 units of that the
-// car stops for good with its engine and lights off, and everybody in it gets out.
 // Parallel parking in two stages: MISSION_PARK_PARALLEL drives to a point 1 unit past NewNode (along the link from
 // OldNode) until the car is within 4 units of it, then MISSION_PARK_PARALLEL_2 drives to NewNode itself; within 2
 // units of it the car stops for good, and everybody in it gets out.
@@ -7658,6 +7671,7 @@ void CCarCtrl::SteerAIBoatWithPhysicsHeadingForTarget(CVehicle *pBoat, float Tar
 
     SpeedDiff = pBoat->AutoPilot.CruiseSpeed - Speed;
 
+    // too fast: throttle back into reverse, and steer the other way, as a boat going backwards does
     if (SpeedDiff <= 0.0f)
     {
         if (SpeedDiff < -5.0f)
@@ -7750,8 +7764,9 @@ void CCarCtrl::SteerAIBoatWithPhysicsAttackingPlayer(CVehicle *pVehicle, float *
     *pSteerAngle = AngleDiff;
     *pHandBrake = false;
 
-    if (pVehicle->GetModelIndex() == 430)
+    if (pVehicle->GetModelIndex() == 430)  // predator
     {
+        // original bug (most likely): no ABS on AngleDiff, so the guns also fire whenever the player is to the right
         if (TargetDist < 40.0f && AngleDiff < 0.15f)
         {
             pVehicle->FireFixedMachineGuns();
@@ -7766,6 +7781,8 @@ void CCarCtrl::SteerAIBoatWithPhysicsCirclingPlayer(CVehicle *pVehicle, float *p
     float BoatDirX, BoatDirY, Length, Speed, SpeedDiff, Ratio;
     CVector SpeedVector;
 
+    // head for a point beside the player, square to the line from the boat to the player: 12 m on one side or 26 m on
+    // the other, by the boat's random seed
     CVector VecTo = FindPlayerCoors(-1) - pVehicle->GetPosition();
     VecTo.z = 0.0f;
     VecTo.Normalise();
@@ -7869,6 +7886,7 @@ float FindFlightHeight(CPlane *pPlane, float Orientation)
         {
             if (C == 0)
             {
+                // something above even the climbing ray: no height clears it
                 return 100000.0f;
             }
             HighestHeight = MAX(HighestHeight, Result);
@@ -8275,6 +8293,8 @@ void CCarCtrl::GetAIPlaneToDoDogFight(CAutomobile *pVeh)
 
     CVector AimForCoors = pTargetPhys->GetPosition() + pTargetPhys->m_vecMoveSpeed * 50.0f;
 
+    // Diversion 1: breaking off, to a random point up to 300 m from the target and 50 m above it (TargetCoors) until
+    // within 50 m of it; one frame in 1024 starts one
     if (pVeh->AutoPilot.Diversion == 1)
     {
         pPlane->m_FlightDirection = CGeneral::GetATanOfXY(pVeh->AutoPilot.TargetCoors.x - pVeh->GetPosition().x,
@@ -8379,6 +8399,7 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
 {
     bool bNewsHeliIsClose = false;
 
+    // a news heli hovering within reach of its target flies sideways (circles it), lower than usual
     if (pHeli->AutoPilot.Mission == CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR &&
         pHeli->AutoPilot.TargetReachedDist > Distance && pHeli->m_vecMoveSpeed.Magnitude2D() < 0.01f)
     {
@@ -8386,6 +8407,9 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
         bNewsHeliIsClose = true;
     }
 
+    // twice a second (each heli at its own moment, from its random seed): the height to fly at, from a line down and
+    // ahead of where we'll be, then a look straight ahead; with something in the way, stop flying forward and roll
+    // toward the side with more room
     UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pHeli->RandomSeed) % 500;
     UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pHeli->RandomSeed) % 500;
     if (TimeThingNew < TimeThingOld)
@@ -8490,6 +8514,9 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
     }
 
     float HeliOrientation = CGeneral::GetATanOfXY(pHeli->GetMatrix().GetForward().x, pHeli->GetMatrix().GetForward().y);
+    // The DWARF has an inlined GetMoveSpeed on PredictedHeight's line (11142) whose only code is the address of
+    // m_vecMoveSpeed that FutureCoors (11181) reuses. GetMoveSpeed() here (with or without FutureCoors's) folds that
+    // address into the loads and costs 4 bytes, so the record stays unexplained.
     float PredictedHeight = pHeli->GetPosition().z + pHeli->m_vecMoveSpeed.z * 100.0f;
     float HeightDiff = pHeli->m_DesiredHeight - PredictedHeight;
 
@@ -8853,6 +8880,7 @@ void CCarCtrl::SteerAIHeliToLand(CAutomobile *pVeh)
 
     FlyAIHeliInCertainDirection(pHeli, FlightDirection, Distance, true);
 
+    // hovering over the spot: come down, and cut the controls once a wheel touches the ground
     if (Distance < 10.0f && pVeh->m_vecMoveSpeed.Magnitude2D() < 0.05f)
     {
         pHeli->m_MinHeightAboveTerrain = 0.0f;
@@ -8938,6 +8966,7 @@ void CCarCtrl::SteerAIHeliToKeepEntityInView(CAutomobile *pVeh)
     }
 }
 
+// Four times a second, a rocket from alternate sides at a target within 80 m and 7 m of the line straight ahead
 void CCarCtrl::FireHeliRocketsAtTarget(CAutomobile *pVeh, CEntity *pTarget)
 {
     if (pVeh->m_SelectedWeapon == SELECTEDWEAPON_NONE || pVeh->m_SelectedWeapon == SELECTEDWEAPON_MISSILES)
@@ -9410,9 +9439,10 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVecto
         Tries++;
     }
 
+    // original bug: a place found on the fifth try is dropped (Tries is 5 then too)
     if (Tries < 5)
     {
-        pNewCar = new CAutomobile(ModelIndex, 1, true);
+        pNewCar = new CAutomobile(ModelIndex, RANDOM_VEHICLE, true);
 
         pNewCar->SetPosition(SetCoors);
 
@@ -9519,6 +9549,7 @@ bool CCarCtrl::ScriptGenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector 
     return false;
 }
 
+// AddOrSub 0 counts the car in, anything else counts it out
 void CCarCtrl::UpdateCarCount(CVehicle *pVeh, UInt8 AddOrSub)
 {
     if (AddOrSub == 0)
@@ -9714,6 +9745,8 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
     }
 }
 
+// The two ends of the link nearest the car (from the nodes within 150 m), heights counting three times and links that
+// point away from the car's heading further away; BestOldNode stays empty when there's none
 void CCarCtrl::FindNodesThisCarIsNearestTo(CVehicle *pVeh, CNodeAddress &BestOldNode, CNodeAddress &BestNewNode)
 {
     float ClosestDist = 99999.9f;
@@ -9726,6 +9759,7 @@ void CCarCtrl::FindNodesThisCarIsNearestTo(CVehicle *pVeh, CNodeAddress &BestOld
     float CoorsWithinRegionX = pVeh->GetPosition().x - ThePaths.FindXCoorsForRegion(CenterRegionX);
     float CoorsWithinRegionY = pVeh->GetPosition().y - ThePaths.FindYCoorsForRegion(CenterRegionY);
 
+    // and the neighbouring regions when the car is within 200 m of their side (a region is 750 m across)
     Int32 RegionMinX = CenterRegionX;
     Int32 RegionMaxX = CenterRegionX;
     Int32 RegionMinY = CenterRegionY;
@@ -9752,16 +9786,16 @@ void CCarCtrl::FindNodesThisCarIsNearestTo(CVehicle *pVeh, CNodeAddress &BestOld
         RegionMinX = 0;
     if (RegionMinY < 0)
         RegionMinY = 0;
-    if (RegionMaxX > 7)
-        RegionMaxX = 7;
-    if (RegionMaxY > 7)
-        RegionMaxY = 7;
+    if (RegionMaxX > NUM_PATH_MAP_AREA_X - 1)
+        RegionMaxX = NUM_PATH_MAP_AREA_X - 1;
+    if (RegionMaxY > NUM_PATH_MAP_AREA_Y - 1)
+        RegionMaxY = NUM_PATH_MAP_AREA_Y - 1;
 
     for (Int32 RegionX = RegionMinX; RegionX <= RegionMaxX; RegionX++)
     {
         for (Int32 RegionY = RegionMinY; RegionY <= RegionMaxY; RegionY++)
         {
-            Int32 Region = RegionX + RegionY * 8;
+            Int32 Region = RegionX + RegionY * NUM_PATH_MAP_AREA_X;
 
             if (ThePaths.pNodes[Region])
             {
@@ -9935,8 +9969,8 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
                 pLeader->pPassengers[i]->m_nPedFlags.bWantedByPolice = true;
         }
 
-        pNewCopCar->pDriver->GetPedIntelligence()->AddTaskDefault(new CTaskComplexCarDriveWander(pNewCopCar, 0, 10.0f),
-                                                                  false);
+        pNewCopCar->pDriver->GetPedIntelligence()->AddTaskDefault(
+            new CTaskComplexCarDriveWander(pNewCopCar, CAutoPilot::DRIVINGMODE_STOPFORCARS, 10.0f), false);
 
         CEventAcquaintancePedHate eventHate(pLeader->pDriver);
         eventHate.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
@@ -10001,6 +10035,8 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
                     ClosestZ = TestColPoint.GetPosition().z;
             }
 
+            // original bug: ClosestZ is never above its 1.0e9f start (GenerateOneRandomCar tests `== 1.0e9f`), so a car
+            // with no ground under it isn't deleted but put 1.0e9f up
             if (ClosestZ > 1.0e9f)
             {
                 delete pNewConvoyMember;
@@ -10043,7 +10079,8 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
                     SetUpDriverAndPassengersForVehicle(pNewConvoyMember, CarRating, 0, true, false, 99);
 
                     pNewConvoyMember->pDriver->GetPedIntelligence()->AddTaskDefault(
-                        new CTaskComplexCarDriveWander(pNewConvoyMember, 0, 10.0f), false);
+                        new CTaskComplexCarDriveWander(pNewConvoyMember, CAutoPilot::DRIVINGMODE_STOPFORCARS, 10.0f),
+                        false);
 
                     // Follow the car in front
                     pNewConvoyMember->AutoPilot.CruiseSpeed = pLeader->AutoPilot.CruiseSpeed;
@@ -10106,6 +10143,8 @@ bool CCarCtrl::IsPoliceVehicleInPursuit(Int32 Range)
     return false;
 }
 
+// The cruise speed multiplier for the path node's speed (its 2-bit Speed: 0, 1 or 2, 1 the normal one; -1 for the
+// drive-throughs, PickNextNodeAccordingStrategy)
 float CCarCtrl::FindSpeedMultiplierWithSpeedFromNodes(Int8 SpeedFromNodes)
 {
     float ReturnVal;

@@ -235,7 +235,7 @@ void CSimpleTransform::UpdateRwMatrix(RwMatrix *pMatrix) const
 
 void CSimpleTransform::UpdateMatrix(CMatrix *pMatrix) const
 {
-    pMatrix->SetTranslate(m_translate.x, m_translate.y, m_translate.z);
+    pMatrix->SetTranslate(m_translate);
     pMatrix->SetRotateZOnly(m_heading);
 }
 
@@ -251,8 +251,7 @@ void CSimpleTransform::Invert(const CSimpleTransform &orig)
 
 CPlaceable::CPlaceable()
 {
-    m_transform.SetTranslate(0.0f, 0.0f, 0.0f);
-    m_transform.SetHeading(0.0f);
+    // m_transform's own constructor zeroes the position and heading
     m_pMat = NULL;
 }
 
@@ -272,6 +271,7 @@ void CPlaceable::SetMatrix(const CMatrix &mat)
 {
     if (!m_pMat)
     {
+        // an upright matrix (no pitch or roll) fits the simple transform: no matrix needed
         if (mat.zz == 1.0f)
         {
             m_transform = CSimpleTransform(mat);
@@ -354,6 +354,7 @@ void CPlaceable::AllocateStaticMatrix()
     CMatrixLink *pLink = gMatrixList.AddToList2();
     if (!pLink)
     {
+        // the pool is full: take the matrix of list 1's last (oldest) entry
         pLink = gMatrixList.m_lastLink1.GetPrevious();
         pLink->pPlaceable->RemoveMatrix();
         pLink = gMatrixList.AddToList2();
@@ -374,6 +375,7 @@ void CPlaceable::AllocateMatrix()
     CMatrixLink *pLink = gMatrixList.AddToList1();
     if (!pLink)
     {
+        // the pool is full: take the matrix of list 1's last (oldest) entry
         pLink = gMatrixList.m_lastLink1.GetPrevious();
         pLink->pPlaceable->RemoveMatrix();
         pLink = gMatrixList.AddToList1();
@@ -383,9 +385,12 @@ void CPlaceable::AllocateMatrix()
     m_pMat->SetUnity();
 }
 
+// m_pMat points at a CMatrixLink's matrix, its first member: the casts get the link back
 void CPlaceable::FreeStaticMatrix()
 {
-    gMatrixList.MoveToList1((CMatrixLink *)m_pMat);
+    CMatrixLink *pLink = (CMatrixLink *)m_pMat;
+
+    gMatrixList.MoveToList1(pLink);
 }
 
 void CPlaceable::RemoveMatrix()

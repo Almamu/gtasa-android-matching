@@ -47,5 +47,9 @@ RwBool RwIm2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *vertices, R
 RwBool RwIm2DRenderIndexedPrimitive(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices,
                                     RwImVertexIndex *indices, RwInt32 numIndices)
 {
-    return RWSRCGLOBAL(dOpenDevice).fpIm2DRenderIndexedPrimitive(primType, vertices, numVertices, indices, numIndices);
+    RwBool result;  // unused (no location in the DWARF)
+    RwIm2DRenderIndexedPrimitiveFunction fpIm2DRenderIndexedPrimitive =
+        RWSRCGLOBAL(dOpenDevice).fpIm2DRenderIndexedPrimitive;
+
+    return fpIm2DRenderIndexedPrimitive(primType, vertices, numVertices, indices, numIndices);
 }

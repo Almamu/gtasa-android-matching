@@ -78,8 +78,20 @@ public:
         CRFIRE_GRIDSIZE = 32,
     };
 
-    // per cell (world x and y wrapped to the grid): 0 free, 6 when a fire starts there, then 5 and 4 as Update
-    // passes, back to 0
+    // a cell's state, the DWARF's anonymous enum (Fire.h:150)
+    enum
+    {
+        CRFRSTAT_READY,
+        CRFRSTAT_ALMOSTBURNING1,
+        CRFRSTAT_ALMOSTBURNING2,
+        CRFRSTAT_ALMOSTBURNING3,
+        CRFRSTAT_BURNT1,
+        CRFRSTAT_BURNT2,
+        CRFRSTAT_BURNT3,
+    };
+
+    // per cell (world x and y wrapped to the grid): CRFRSTAT_READY, CRFRSTAT_BURNT3 when a fire starts there, then
+    // BURNT2 and BURNT1 as Update passes, back to READY (the ALMOSTBURNING states are never used)
     static UInt8 m_aFireStatus[CRFIRE_GRIDSIZE][CRFIRE_GRIDSIZE];
     static void SetReadyToBurn();
     static void Update();

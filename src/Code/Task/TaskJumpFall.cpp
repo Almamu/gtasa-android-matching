@@ -1256,6 +1256,8 @@ CTask *CTaskComplexFallToDeath::CreateFirstSubTask(CPed *pPed)
     pPed->SetIsStanding(false);
     pPed->ApplyMoveForce(linear_force);
 
+    // the direction CalcFall chose for the fall (0 forward, 1 left, 2 back, 3 right, relative to the ped); the
+    // high-impact anim is the one for a hit from the opposite side
     switch (m_NudgeDir)
     {
     case 0:
@@ -1272,7 +1274,11 @@ CTask *CTaskComplexFallToDeath::CreateFirstSubTask(CPed *pPed)
         break;
     }
 
-    if ((uint32)m_KnockedBackAnimID <= 3)
+    // original bug: this tests the anim ID against the nudge directions' range (0..3), but the switch sets it to an
+    // ANIM_STD_HIGHIMPACT_* ID (24..27) or leaves it -1, so the knocked-back anim is never blended (the compiler drops
+    // the call from the switch's paths). The range check is the original's (the line table puts the compare at its
+    // `&&`'s column)
+    if (m_KnockedBackAnimID >= 0 && m_KnockedBackAnimID <= 3)
     {
         CAnimBlendAssociation *pKnockedBackAnim =
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, m_KnockedBackAnimID, 1000.0f);
@@ -1299,13 +1305,9 @@ CTask *CTaskComplexFallToDeath::CreateNextSubTask(CPed *pPed)
         }
         break;
     case CTaskTypes::TASK_SIMPLE_LAND:
-        if (!m_bReadyToDie && ABS(pPed->m_vecMoveSpeed.z) >= 0.01f &&
-            (!pPed->m_pEntityStandingOn || pPed->m_pEntityStandingOn->GetType() == ENTITY_TYPE_BUILDING))
-        {
-            m_bReadyToDie = true;
-            pNextSubTask = new CTaskSimpleInAir(false, true, false);
-        }
-        else
+        // the original tests for dying first (the line table has this branch's code before the in-air one)
+        if (m_bReadyToDie || ABS(pPed->m_vecMoveSpeed.z) < 0.01f ||
+            (pPed->m_pEntityStandingOn && pPed->m_pEntityStandingOn->GetType() != ENTITY_TYPE_BUILDING))
         {
             if (!m_bLandedWithImpact)
             {
@@ -1322,6 +1324,11 @@ CTask *CTaskComplexFallToDeath::CreateNextSubTask(CPed *pPed)
             }
             pPed->GetPedIntelligence()->ClearTasks(false, true);
             pNextSubTask = new CTaskSimpleDead(CTimer::GetTimeInMilliseconds(), false);
+        }
+        else
+        {
+            m_bReadyToDie = true;
+            pNextSubTask = new CTaskSimpleInAir(false, true, false);
         }
         break;
     }
@@ -1883,7 +1890,7 @@ CTaskSimpleClimb::CTaskSimpleClimb(CEntity *pClimbEnt, const CVector &vecTarget,
       m_pClimbEnt(pClimbEnt),
       m_pAnim(NULL)
 {
-    CWidgetHelpText::ConditionSatisfied(0x400);
+    CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_CLIMB);
 
     if (m_pClimbEnt)
         m_pClimbEnt->RegisterReference(&m_pClimbEnt);
@@ -2618,6 +2625,8 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                             return pEntity;
                         }
 
+                        // the piece types are the climb col model's sphere indices (CreateColModel): 0..3 straight up
+                        // above the ped, then columns of six (4..9, 10..15, 16..21) further forward, each top to bottom
                         float fChangeInForwardPos = DotProduct(CWorld::m_aTempColPts[0].GetPosition() - vecTargetPos,
                                                                pPed->GetMatrix().GetForward());
                         if (CWorld::m_aTempColPts[0].GetPieceTypeA() != 0 &&
@@ -2706,7 +2715,7 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                             case 10:
                                 if (pEntity->GetIsTypeVehicle() && nNoOfSpheres > -1)
                                     pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
-                                return (CEntity *)1;
+                                return (CEntity *)1;  // something is in the way: a sentinel, not an entity
                             }
                         }
                     }
@@ -3504,18 +3513,12 @@ CTask *CTaskComplexStuckInAir::CreateSubTask(const int iSubTaskType, CPed *pPed)
     return pSubTask;
 }
 
+// the cases in the original's order (the line table): stand still, jump, then the fall and the flee
 CTask *CTaskComplexStuckInAir::CreateNextSubTask(CPed *pPed)
 {
     CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
-    case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
-    case CTaskTypes::TASK_COMPLEX_FLEE_POINT:
-        if (pPed->GetPedIntelligence()->IsPedStuckInAir())
-            pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
-        else
-            pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-        break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         if (pPed->GetPedIntelligence()->IsPedStuckInAir())
         {
@@ -3534,6 +3537,13 @@ CTask *CTaskComplexStuckInAir::CreateNextSubTask(CPed *pPed)
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         else
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FLEE_POINT, pPed);
+        break;
+    case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
+    case CTaskTypes::TASK_COMPLEX_FLEE_POINT:
+        if (pPed->GetPedIntelligence()->IsPedStuckInAir())
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+        else
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     }
     return pNextSubTask;
