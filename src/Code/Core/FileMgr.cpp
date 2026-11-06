@@ -212,32 +212,36 @@ bool CFileMgr::ReadLine(u_native id, char *pLine, int32 maxLen)
     }
     else if (err != OSFE_NoError)
         return false;
-
-    char *curChar = pLine;
-    int curPos = 0;
-    int carriageReturns = 0;
-
-    while (*curChar != '\n' && curPos < maxLen)
-    {
-        if (*curChar == '\r')
-        {
-            memmove(curChar, curChar + 1, maxLen - curPos - 1);
-            maxLen--;
-            carriageReturns++;
-        }
-        else
-        {
-            curPos++;
-            curChar++;  // its own line after curPos's (column 11 at line 566)
-        }
-    }
-
-    if (pLine[curPos] != '\n')
-        pLine[maxLen] = '\0';
     else
     {
-        pLine[curPos] = '\0';
-        OS_FileSetPosition((OSFile)id, curFilePos + curPos + carriageReturns + 1);
+        // a whole buffer was read: cut it at the first newline (dropping carriage returns) and seek back to just
+        // after it
+        char *curChar = pLine;
+        int curPos = 0;
+        int carriageReturns = 0;
+
+        while (*curChar != '\n' && curPos < maxLen)
+        {
+            if (*curChar == '\r')
+            {
+                memmove(curChar, curChar + 1, maxLen - curPos - 1);
+                maxLen--;
+                carriageReturns++;
+            }
+            else
+            {
+                curPos++;
+                curChar++;  // its own line after curPos's (column 11 at line 566)
+            }
+        }
+
+        if (pLine[curPos] != '\n')
+            pLine[maxLen] = '\0';
+        else
+        {
+            pLine[curPos] = '\0';
+            OS_FileSetPosition((OSFile)id, curFilePos + curPos + carriageReturns + 1);
+        }
     }
 
     return true;
@@ -245,7 +249,8 @@ bool CFileMgr::ReadLine(u_native id, char *pLine, int32 maxLen)
 
 int32 CFileMgr::CloseFile(u_native id)
 {
-    return OS_FileClose((OSFile)id) != OSFE_NoError;
+    OSFileError err = OS_FileClose((OSFile)id);
+    return err != OSFE_NoError;
 }
 
 int32 CFileMgr::GetTotalSize(u_native id)
@@ -278,6 +283,8 @@ int32 CFileMgr::GetCdError()
 
 const char *CFileMgr::GetCdErrorString(int32 err)
 {
+    const char *cdErrors[9];  // DWARF: unused, its contents unknown (a leftover of the PS2's CD error strings?)
+
     return NULL;
 }
 
