@@ -22,6 +22,14 @@ class CRect;
 class CVector;
 class CVehicle;
 
+// SetZoomValueCamStringScript's ZoomVal: the DWARF's anonymous enum (camera.h:48)
+enum
+{
+    SCRIPT_ZOOM_ONE,
+    SCRIPT_ZOOM_TWO,
+    SCRIPT_ZOOM_THREE,
+};
+
 // CCamera::m_fMouseAccelHorzntl's range (the mouse sensitivity slider), from the DWARF (camera.h:57 and 59)
 const float MAX_HORIZ_MOUSE_ACCEL = 0.005f;
 const float MIN_HORIZONTAL_ACCEL = 0.0003125f;
@@ -906,19 +914,19 @@ public:
     // which the original needed to inline this into IsSphereVisible(posn, radius) twice
     inline bool IsSphereVisible(const CVector &posn, float radius, const CMatrix *pMat)
     {
-        CVector centre(posn.x, posn.y, posn.z);
-        RwV3dTransformPoints(&centre, &centre, 1, (const RwMatrix *)pMat);
-        if (centre.y + radius < CDraw::GetNearClipZ())
+        CVector vecCentre(posn.x, posn.y, posn.z);
+        RwV3dTransformPoints(&vecCentre, &vecCentre, 1, (const RwMatrix *)pMat);
+        if (vecCentre.y + radius < CDraw::GetNearClipZ())
             return false;
-        if (centre.y - radius > CDraw::GetFarClipZ())
+        if (vecCentre.y - radius > CDraw::GetFarClipZ())
             return false;
-        if (centre.x * m_vecFrustumNormals[0].x + centre.y * m_vecFrustumNormals[0].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[0].x + vecCentre.y * m_vecFrustumNormals[0].y > radius)
             return false;
-        if (centre.x * m_vecFrustumNormals[1].x + centre.y * m_vecFrustumNormals[1].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[1].x + vecCentre.y * m_vecFrustumNormals[1].y > radius)
             return false;
-        if (centre.y * m_vecFrustumNormals[2].y + centre.z * m_vecFrustumNormals[2].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[2].y + vecCentre.z * m_vecFrustumNormals[2].z > radius)
             return false;
-        if (centre.y * m_vecFrustumNormals[3].y + centre.z * m_vecFrustumNormals[3].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[3].y + vecCentre.z * m_vecFrustumNormals[3].z > radius)
             return false;
         return true;
     }
@@ -926,10 +934,10 @@ public:
     {
         if (m_sphereMapRadius != 0.0f)
             return (posn - GetPosition()).MagnitudeSqr() < radius * radius + m_sphereMapRadius;
-        if (IsSphereVisible(posn, radius, &m_matInverse))
+        if (IsSphereVisible(posn, radius, &GetInverseMatrix()))
             return true;
         if (m_bMirrorActive)
-            return IsSphereVisible(posn, radius, &m_matMirrorInverse);
+            return IsSphereVisible(posn, radius, &GetMirrorInverseMatrix());
         return false;
     }
     bool IsSphereVisible2d(const CVector &, float, const CMatrix *);
