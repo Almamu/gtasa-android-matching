@@ -72,8 +72,8 @@
 
 static const UInt32 AE_DOUBLE_HIT_DELAYS_MS[3] = {300, 400, 500};
 
-tMeleeComboSet CTaskSimpleFight::m_aComboData[13];
-CVector CTaskSimpleFight::m_aHitOffset[7];
+tMeleeComboSet CTaskSimpleFight::m_aComboData[MCOMBO_NUM - MCOMBO_UNARMED_1];
+CVector CTaskSimpleFight::m_aHitOffset[MHIT_LEVEL_NUM];
 CColModel CTaskSimpleFight::m_sStrikeColModel;
 CCollisionData CTaskSimpleFight::m_sStrikeColData;
 CColSphere CTaskSimpleFight::m_sStrikeSpheres[1];
@@ -293,7 +293,8 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
                 if (m_nNextCommand >= MCOMMAND_ATTACK_1 && m_nNextCommand <= MCOMMAND_ATTACK_4)
                     m_nNextCommand = MCOMMAND_IDLE;
 
-                if (currentCombo.aHitLevel[m_nCurrentMove] != 7)
+                // MHIT_LEVEL_NUM: a move that doesn't strike
+                if (currentCombo.aHitLevel[m_nCurrentMove] != MHIT_LEVEL_NUM)
                 {
                     CVector vec = pPed->GetMatrix() * m_aHitOffset[currentCombo.aHitLevel[m_nCurrentMove]];
                     if (m_nCurrentMove == MATTACK_MOVING)
@@ -457,12 +458,12 @@ void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
                                                m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
                                                (AnimationId)(ANIM_MELEE_ATTACK_1 + m_nCurrentMove), 8.0f);
         m_pAnim->SetFinishCallback(FinishMeleeAnimCB, this);
-        if (m_nCurrentMove == 3 && m_pAnim->GetCurrentTime() != 0.0f)
+        if (m_nCurrentMove == MATTACK_GROUND && m_pAnim->GetCurrentTime() != 0.0f)
             m_pAnim->SetCurrentTime(m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].aGroundLoopStart);
         if (pPed->GetPlayerData())
         {
             m_pAnim->SetSpeed(CStats::GetFatAndMuscleModifier(STAT_MODIFIER_FIGHT_SPEED));
-            if (m_nCurrentMove <= 3)
+            if (m_nCurrentMove <= MATTACK_GROUND)
                 pPed->SetMoveState(PEDMOVE_STILL);
         }
         break;
@@ -508,6 +509,8 @@ void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
         {
             m_nContinueStrike = 0;
             m_nComboSet = MCOMBO_MOVE;
+            // m_nCurrentMove indexes the step anims here: 0 forward, 1 left, 2 back, 3 right (ANIM_STD_MELEE_FWD + n).
+            // A right shuffle gets 2, the back step (original bug, probably: right would be 3)
             if (m_nNextCommand == MCOMMAND_SHUFFLE_FWD)
             {
                 m_nCurrentMove = 0;
@@ -548,7 +551,7 @@ void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
     case MCOMMAND_BLOCK:
         m_nCurrentMove = 0;
         m_nContinueStrike = 0;
-        if (!(m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags & 0x200))
+        if (!(m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags & MCOMBO_FLAG_BLOCK))
             m_nComboSet = MCOMBO_UNARMED_1;
         m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
                                                m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
@@ -631,14 +634,14 @@ int8 CTaskSimpleFight::GetAvailableComboSet(CPed *pPed, int8 nNextCommand)
         (nNextCommand < MCOMMAND_ATTACK_1 || nNextCommand > MCOMMAND_ATTACK_4))
         return MCOMBO_IDLE;
 
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
     int8 nComboSet = pWeaponInfo->GetMeleeCombo();
     if (nNextCommand == MCOMMAND_ATTACK_2)
         nComboSet = pPed->m_nExtraMeleeCombo;
     if (nNextCommand != MCOMMAND_ATTACK_2 && nComboSet == MCOMBO_UNARMED_1 &&
         (nNextCommand == MCOMMAND_BLOCK || nNextCommand == MCOMMAND_IDLE))
         nComboSet = pPed->m_nExtraMeleeCombo;
-    if (nNextCommand == MCOMMAND_IDLE && !(m_aComboData[nComboSet - MCOMBO_UNARMED_1].nFlags & 0x400))
+    if (nNextCommand == MCOMMAND_IDLE && !(m_aComboData[nComboSet - MCOMBO_UNARMED_1].nFlags & MCOMBO_FLAG_IDLE))
         return MCOMBO_UNARMED_1;
     if (m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup != ANIM_MELEE_UNARMED_1)
     {
@@ -762,7 +765,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
         return NULL;
     }
 
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
     tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
     int32 nStrikeDamage = GetStrikeDamage(pPed);
     // Inferred: the DWARF's vecStrikePos (line 982) has no location, but the callers store vecDelta before the call,
@@ -782,20 +785,21 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
         case WEAPONTYPE_UNARMED:
             CHaptics::PlayEffect(2, 6);
             break;
-        case 1:
-        case 2:
-        case 3:
-        case 4:
-        case 5:
-        case 6:
-        case 7:
-        case 8:
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-        case 14:
-        case 15:
+        // the other melee weapons (not the chainsaw)
+        case WEAPONTYPE_BRASSKNUCKLE:
+        case WEAPONTYPE_GOLFCLUB:
+        case WEAPONTYPE_NIGHTSTICK:
+        case WEAPONTYPE_KNIFE:
+        case WEAPONTYPE_BASEBALLBAT:
+        case WEAPONTYPE_SHOVEL:
+        case WEAPONTYPE_POOL_CUE:
+        case WEAPONTYPE_KATANA:
+        case WEAPONTYPE_DILDO1:
+        case WEAPONTYPE_DILDO2:
+        case WEAPONTYPE_VIBE1:
+        case WEAPONTYPE_VIBE2:
+        case WEAPONTYPE_FLOWERS:
+        case WEAPONTYPE_CANE:
             CHaptics::PlayEffect(2, 9);
             break;
         }
@@ -804,6 +808,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
         pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_CUTTING);
 
+    // nDirn: the side hit, 0 the front (then 1 left, 2 back, 3 right)
     if (nDirn == 0)
     {
         if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
@@ -985,7 +990,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
     uint8 nColPieceType = 0;
     uint8 nSwingMissed = true;
     float fBoundCentreDist = 0.0f, fSphereDist = 0.0f;
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
     tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
 
     CMatrix matTestPoint;
@@ -1031,7 +1036,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
             continue;
 
         fSphereDist = currentCombo.aRadius[m_nCurrentMove] + pCloseEntity->GetBoundRadius();
-        if (pHitPed && currentCombo.aHitLevel[m_nCurrentMove] > 3)
+        if (pHitPed && currentCombo.aHitLevel[m_nCurrentMove] > MHIT_LEVEL_BEHIND)  // the long-range levels
             fSphereDist += currentCombo.aRadius[m_nCurrentMove] * 0.5f;
 
         if ((pHitPed && (pHitPed->GetUsesCollision() || pHitPed->IsAlive() == false ||
@@ -1063,7 +1068,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
                             fSphereDist *= fSphereDist;
                             if (fTempDist < fSphereDist)
                             {
-                                nColPieceType = 3;
+                                nColPieceType = PED_SPHERE_CHEST;
                                 CPed *pTempPed = FightHitPed(pPed, pHitPed, vec, vecDelta, nColPieceType);
                                 if (pTempPed)
                                     pConnectWithPed = pTempPed;
@@ -1072,7 +1077,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
                                 break;
                             }
                         }
-                        if (!nHit && currentCombo.aHitLevel[m_nCurrentMove] > 3)
+                        if (!nHit && currentCombo.aHitLevel[m_nCurrentMove] > MHIT_LEVEL_BEHIND)
                         {
                             vec += pPed->GetMatrix().GetForward() * 1.5f * currentCombo.aRadius[m_nCurrentMove];
                             nCountLoops++;
@@ -1171,9 +1176,9 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
         {
             pPed->SetMoveState(PEDMOVE_STILL);
             int16 nMaxMove = 0;
-            if (nCurrentComboFlags & 2)
+            if (nCurrentComboFlags & MCOMBO_FLAG_ATTACK_3)
                 nMaxMove = MATTACK_3;
-            else if (nCurrentComboFlags & 1)
+            else if (nCurrentComboFlags & MCOMBO_FLAG_ATTACK_2)
                 nMaxMove = MATTACK_2;
             // Lines 1554-1564: the `||` test's columns (12, 30, 45, 48, 66: `>` CHAIN_COUNT_LIMIT) and the next-move
             // block before the chain block (1558: m_nCurrentMove at column 19; 1559: the test at 8, nMaxMove at 22,
@@ -1205,7 +1210,7 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
             if (pPed->GetMoveState() >= PEDMOVE_JOG)
             {
                 nChosenMove = MATTACK_MOVING;
-                if (!(nCurrentComboFlags & 8))
+                if (!(nCurrentComboFlags & MCOMBO_FLAG_MOVING_ATTACK))
                     m_nComboSet = MCOMBO_UNARMED_1;
             }
             else if (FindTargetOnGround(pPed) == true)
@@ -1214,7 +1219,7 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
                     nChosenMove = -1;
                 else
                 {
-                    if (nCurrentComboFlags & 4)
+                    if (nCurrentComboFlags & MCOMBO_FLAG_GROUND_ATTACK)
                     {
                         if (m_pTargetEntity && m_pTargetEntity->GetIsTypePed() &&
                             ((CPed *)m_pTargetEntity)->m_nPedFlags.bIsDucking)
@@ -1288,22 +1293,23 @@ int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
     if (m_nComboSet >= MCOMBO_UNARMED_2 && m_nComboSet <= MCOMBO_UNARMED_4)
         nCurrentComboFlags &= pPed->m_nExtraMeleeComboFlags;
     float fRandAttack = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
-    if (fRandAttack > 0.8f && (nCurrentComboFlags & 2))
+    if (fRandAttack > 0.8f && (nCurrentComboFlags & MCOMBO_FLAG_ATTACK_3))
     {
-        if ((nCurrentComboFlags & 0x40) && m_pTargetEntity && m_pTargetEntity->GetIsTypePed() &&
-            ((CPed *)m_pTargetEntity)->GetPlayerData() && ((CPlayerPed *)m_pTargetEntity)->GetWantedLevel() > 0 &&
-            ((CPed *)m_pTargetEntity)->m_nHealth > 20.0f)
+        // an attack 3 that knocks down isn't used on a wanted player with health left
+        if ((nCurrentComboFlags & (MCOMBO_FLAG_HIT_FALL << MATTACK_3)) && m_pTargetEntity &&
+            m_pTargetEntity->GetIsTypePed() && ((CPed *)m_pTargetEntity)->GetPlayerData() &&
+            ((CPlayerPed *)m_pTargetEntity)->GetWantedLevel() > 0 && ((CPed *)m_pTargetEntity)->m_nHealth > 20.0f)
         {
-            if (fRandAttack > 0.5f && (nCurrentComboFlags & 1))
+            if (fRandAttack > 0.5f && (nCurrentComboFlags & MCOMBO_FLAG_ATTACK_2))
                 return MATTACK_2;
             return MATTACK_1;
         }
         else
             return MATTACK_3;
     }
-    else if ((nCurrentComboFlags & 4) && FindTargetOnGround(pPed))
+    else if ((nCurrentComboFlags & MCOMBO_FLAG_GROUND_ATTACK) && FindTargetOnGround(pPed))
         return MATTACK_GROUND;
-    if (fRandAttack > 0.5f && (nCurrentComboFlags & 1))
+    if (fRandAttack > 0.5f && (nCurrentComboFlags & MCOMBO_FLAG_ATTACK_2))
         return MATTACK_2;
     return MATTACK_1;
 }
@@ -1314,7 +1320,8 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed)
         return false;
 
     CVector vecTorsoPos(0.0f, 0.0f, 0.0f);
-    float fGroundRangeFwd = m_aHitOffset[2].y + m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].aRadius[3];
+    float fGroundRangeFwd =
+        m_aHitOffset[MHIT_LEVEL_GROUND].y + m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].aRadius[MATTACK_GROUND];
     float fGroundRangeSide = fGroundRangeFwd + 0.2f;
     fGroundRangeFwd += 0.4f;
 
@@ -1322,7 +1329,7 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed)
     {
         if (m_pTargetEntity->GetIsTypePed())
         {
-            ((CPed *)m_pTargetEntity)->GetBonePosition((RwV3d &)vecTorsoPos, 3, false);
+            ((CPed *)m_pTargetEntity)->GetBonePosition((RwV3d &)vecTorsoPos, BONETAG_SPINE1, false);
 
             bool bPedOnGround = false;
             if (((CPed *)m_pTargetEntity)->IsAlive() == false || vecTorsoPos.z < pPed->GetPosition().z - 0.2f)
@@ -1371,7 +1378,7 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed)
             if (pTestPed == NULL)
                 continue;
 
-            pTestPed->GetBonePosition((RwV3d &)vecTorsoPos, 3, false);
+            pTestPed->GetBonePosition((RwV3d &)vecTorsoPos, BONETAG_SPINE1, false);
             if (pTestPed->GetPedState() == PED_DEAD || vecTorsoPos.z < pPed->GetPosition().z - 0.2f)
             {
                 vecDelta = pTestPed->GetPosition() - pPed->GetPosition();
@@ -1518,7 +1525,7 @@ bool CTaskSimpleFightingControl::ProcessPed(CPed *pPed)
         return true;
     float fShootRate = pPed->m_nShootRate;
     if (pPed->GetCharCreatedBy() != MISSION_CHAR && pPed->GetPedType() != PEDTYPE_COP && fShootRate == 40.0f)
-        fShootRate = pPed->m_pPedStats->m_nStatFlags;
+        fShootRate = pPed->m_pPedStats->m_nStatFlags;  // the stat type's flags word, read as a rate
     pPed->GiveWeaponAtStartOfFight();
     CTaskSimpleFight *pTaskFight;
     eMeleeCommand nCommand = MCOMMAND_IDLE;
@@ -2055,7 +2062,7 @@ bool CTaskSimpleUseGun::ProcessPed(CPed *pPed)
             {
                 if (m_pTargetEntity->GetIsTypePed())
                 {
-                    ((CPed *)m_pTargetEntity)->GetBonePosition((RwV3d &)vecTempTarget, 3, false);
+                    ((CPed *)m_pTargetEntity)->GetBonePosition((RwV3d &)vecTempTarget, BONETAG_SPINE1, false);
                     if (((CPed *)m_pTargetEntity)->m_nHealth <= 0.0f)
                         targetDead = true;
                 }
@@ -2206,15 +2213,16 @@ bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt)
     int i = 0;
     if (pTargetEnt && pTargetEnt->GetIsTypePed())
     {
+        // only the given target: one pass of the loop
         pTestPed = (CPed *)pTargetEnt;
-        i = 15;
+        i = CEntityScanner::MAX_NUM_ENTITIES - 1;
     }
 
     CTaskSimpleUseGun *pTaskUseGun = pPed->GetPedIntelligence()->GetTaskUseGun();
     if (pTaskUseGun && pTaskUseGun->GetCurrentCommand() == GCOMMAND_PISTOLWHIP)
         return false;
 
-    for (; i < 16; i++)
+    for (; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         if (pTestPed == NULL)
             pTestPed = (CPed *)ppClosePeds[i];
@@ -2227,12 +2235,13 @@ bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt)
                 (!pTestPed->m_nPedFlags.bFallenDown ||
                  pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP))
             {
-                CVector vecDiff = pTestPed->GetPosition() - pPed->GetPosition();
-                float fFwd = DotProduct(vecDiff, pPed->m_pMat->GetForward());
-                if (fFwd > 0.0f && vecDiff.Magnitude2D() < USE_GUN_REQ_PISTOL_WHIP_RANGE)
+                // the target must be in front (fFwd) and within the whip's range and angle
+                float fFwd = DotProduct(pTestPed->GetPosition() - pPed->GetPosition(), pPed->m_pMat->GetForward());
+                if (fFwd > 0.0f &&
+                    (pTestPed->GetPosition() - pPed->GetPosition()).Magnitude2D() < USE_GUN_REQ_PISTOL_WHIP_RANGE)
                 {
-                    float fRight = CMaths::Abs(DotProduct(vecDiff, pPed->m_pMat->GetRight())) / fFwd;
-                    if (fRight < USE_GUN_REQ_PISTOL_WHIP_ANGLE_TAN)
+                    float fRight = DotProduct(pTestPed->GetPosition() - pPed->GetPosition(), pPed->m_pMat->GetRight());
+                    if (CMaths::Abs(fRight) / fFwd < USE_GUN_REQ_PISTOL_WHIP_ANGLE_TAN)
                         return true;
                 }
             }
@@ -2242,8 +2251,6 @@ bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt)
     return false;
 }
 
-// Same size, doesn't match: the original lays out the AIM/FIRE case after the jump table and the NONE/END case
-// after the AIM case's early-return block; ours puts the END case first (case order doesn't change it: permuter)
 void CTaskSimpleUseGun::StartAnim(CPed *pPed)
 {
     CTaskSimpleDuck *pDuck = NULL;
@@ -2640,11 +2647,10 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
     else
         pPed->GetWeapon()->Fire(pPed, &vecShotPos, &vecBarrelPos, m_pTargetEntity, NULL, NULL);
 
-    if (pPed->GetWeapon()->GetWeaponState() == WEAPONSTATE_FIRING)
-    {
-        uint16 nDuration = 250;
-        pPed->DoGunFlash(nDuration, bLHand);
-    }
+    if (pPed->GetWeapon()->GetWeaponState() != WEAPONSTATE_FIRING)
+        return;
+    uint16 nDuration = 250;
+    pPed->DoGunFlash(nDuration, bLHand);
 }
 
 float ARM_IK_AIM_RATE = 0.5f;
@@ -2703,7 +2709,7 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                     if (pPed->IsPlayer() == true)
                         offsetBoneTag = pPed->GetPlayerData()->m_nTargetBone;
                     else
-                        offsetBoneTag = 3;
+                        offsetBoneTag = BONETAG_SPINE1;
                 }
                 if (!m_lookIkInUse && m_pAnim->GetBlendAmount() > 0.98f)
                 {
@@ -2771,11 +2777,11 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                                         250, 3, false);
                     m_lookIkInUse = true;
                 }
-                g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, pPed, 22, &offset, armIKAimRate, armIKBlendTime,
-                                      100.0f);
+                g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, pPed, BONETAG_R_UPPERARM, &offset, armIKAimRate,
+                                      armIKBlendTime, 100.0f);
                 if ((m_pWeaponInfo->m_nFlags & WEAPONINFO_TWIN_PISTOL) && !pPed->m_nPedFlags.bLeftArmBlocked)
-                    g_ikChainMan.PointArm("CTaskSimpleUseGun", 1, pPed, pPed, 22, &offset, armIKAimRate, armIKBlendTime,
-                                          100.0f);
+                    g_ikChainMan.PointArm("CTaskSimpleUseGun", 1, pPed, pPed, BONETAG_R_UPPERARM, &offset, armIKAimRate,
+                                          armIKBlendTime, 100.0f);
             }
             m_armIkInUse = true;
         }
@@ -2935,7 +2941,7 @@ bool CTaskSimpleGunControl::ProcessPed(CPed *pPed)
         case FTASK_FIRE_RANDOM_BURSTS:
             if (CTimer::GetTimeInMilliseconds() >= m_nNextAttackTime)
             {
-                m_nNextAttackTime = 0xffffffff;
+                m_nNextAttackTime = 0xffffffff;  // a burst is on: the next one is timed once it ends
                 m_nBurstLength = pWeaponInfo->GetWeaponAmmo();
                 if (m_nBurstLength > 1 && pPed->m_nShootRate < 100)
                 {
@@ -3149,8 +3155,7 @@ bool CTaskSimpleThrowProjectile::ProcessPed(CPed *pPed)
 
                 CVector vec = pWeaponInfo->GetWeaponFireOffset();
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
-                // ped frame 6: no name in the DWARF
-                int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[6]->boneTag);
+                int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[PED_HANDR]->boneTag);
                 RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + nBone;
                 RwV3dTransformPoints(&vec, &vec, 1, pMatrix);
 
@@ -3333,7 +3338,7 @@ void CTaskSimpleBeKickedOnGround::StartAnim(CPed *pPed)
     int iCurrentAnimId;
     if (CLocalisation::KickingWhenDown())
     {
-        iCurrentAnimId = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800) == NULL
+        iCurrentAnimId = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER4) == NULL
                              ? ANIM_STD_HIT_FLOOR
                              : ANIM_STD_HIT_FLOOR_FRONT;
         m_pAnim =
@@ -3341,11 +3346,12 @@ void CTaskSimpleBeKickedOnGround::StartAnim(CPed *pPed)
         m_pAnim->SetCurrentTime(0.0f);
         m_pAnim->SetFlag(ABA_FLAG_ISPLAYING);
         m_pAnim->ClearFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
+        // the head's position is computed and not used
         if (CLocalisation::KickingWhenDown())
         {
             CVector vec(0.0f, 0.0f, 0.0f);
             RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
-            int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[2]->boneTag);
+            int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[PED_HEAD]->boneTag);
             RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
             RwV3dTransformPoints(&vec, &vec, 1, pMatrix);
         }
@@ -3961,6 +3967,34 @@ CTask *CTaskComplexKillPedOnFoot::CreateNextSubTask(CPed *pPed)
     {
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED:
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
+    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+    {
+        CPlayerPed *pPlayerPed;
+        float fDistanceToTarget;
+        if (m_pTargetPed->IsPlayer() == true)
+            pPlayerPed = (CPlayerPed *)m_pTargetPed;
+        else
+            pPlayerPed = NULL;
+        if (pPed->m_nPedFlags.bInVehicle)
+            return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, pPed);
+        fDistanceToTarget = (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude();
+        if (m_pTargetPed &&
+            (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
+                                           m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
+                                           fDistanceToTarget < 5.0f) &&
+            pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
+            (pPed->GetPedType() == PEDTYPE_COP || CPedType::IsGangType(pPed->GetPedType())) &&
+            pPed->GetCharCreatedBy() != MISSION_CHAR)
+        {
+            pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
+            pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
+            pPed->SetMoveState(PEDMOVE_STILL);
+        }
+        return CreateSubTask(pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee()
+                                 ? CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE
+                                 : CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED,
+                             pPed);
+    }
     case CTaskTypes::TASK_COMPLEX_DESTROY_CAR:
         return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
     case CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR:
@@ -3989,28 +4023,6 @@ CTask *CTaskComplexKillPedOnFoot::CreateNextSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-    {
-        CPlayerPed *pPlayerPed = m_pTargetPed->IsPlayer() == true ? (CPlayerPed *)m_pTargetPed : NULL;
-        if (pPed->m_nPedFlags.bInVehicle)
-            return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, pPed);
-        float fDistanceToTarget = (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude();
-        if (m_pTargetPed &&
-            (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
-                                           m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
-                                           fDistanceToTarget < 5.0f) &&
-            pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
-            (pPed->GetPedType() == PEDTYPE_COP || CPedType::IsGangType(pPed->GetPedType())) &&
-            pPed->GetCharCreatedBy() != MISSION_CHAR)
-        {
-            pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
-            pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
-            pPed->SetMoveState(PEDMOVE_STILL);
-        }
-        return CreateSubTask(pPed->GetWeapon()->IsTypeMelee() ? CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE
-                                                              : CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED,
-                             pPed);
-    }
     case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE:
     case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED:
         return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
@@ -4061,7 +4073,7 @@ CTask *CTaskComplexKillPedOnFoot::CreateFirstSubTask(CPed *pPed)
                 !m_pTargetPed->m_pMyVehicle->CanPedOpenLocks(pPed))
                 pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, pPed);
             else if (m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
-                     pPed->GetWeapon()->IsTypeMelee() != true)
+                     pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee() != true)
                 pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, pPed);
             else if (m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
                 pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, pPed);
@@ -4076,7 +4088,7 @@ CTask *CTaskComplexKillPedOnFoot::CreateFirstSubTask(CPed *pPed)
                     pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, pPed);
             }
         }
-        else if (pPed->GetWeapon()->IsTypeMelee() == true)
+        else if (pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee() == true)
             pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE, pPed);
         else
             pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED, pPed);
@@ -4180,7 +4192,6 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
         }
         else
         {
-            bool bSwitch = true;
             if (!m_bTargetKilled)
             {
                 if (m_pTargetPed->m_nHealth <= 0.0f)
@@ -4203,7 +4214,6 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                            FindPlayerWanted(-1)->m_nChanceOnRoadBlock == 0)) &&
                          m_pSubTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_PAUSE)
                 {
-                    bSwitch = false;
                     if (m_bWaitForPlayerToBeSafe)
                     {
                         newTaskType = CTaskTypes::TASK_SIMPLE_PAUSE;
@@ -4214,10 +4224,35 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                         newTaskType = CTaskTypes::TASK_SIMPLE_PAUSE;
                 }
             }
-            if (bSwitch)
+            // the switch only picks a new subtask when the target isn't making everybody back off (that sets a pause)
+            if (newTaskType == CTaskTypes::TASK_NONE)
             {
                 switch (m_pSubTask->GetTaskType())
                 {
+                case CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR:
+                    if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
+                        (m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) ||
+                         m_pTargetPed->m_pMyVehicle->IsPassenger(m_pTargetPed) == true))
+                    {
+                        CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(m_pTargetPed->m_pMyVehicle->m_vecMoveSpeed);
+                        if (vec2DCarSpeed.Magnitude() > 0.1f)
+                            newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
+                        else if (m_RoomToLeaveCarTimer.IsOutOfTime() && m_pTargetPed->m_pMyVehicle &&
+                                 (m_pTargetPed->m_pMyVehicle->IsPassenger(m_pTargetPed) ||
+                                  m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) == true))
+                        {
+                            m_bRoomToDragPedOutOfCar = CCarEnterExit::IsRoomForPedToLeaveCar(
+                                *m_pTargetPed->m_pMyVehicle,
+                                CCarEnterExit::ComputeTargetDoorToExit(*m_pTargetPed->m_pMyVehicle, *m_pTargetPed),
+                                NULL);
+                            if (!m_bRoomToDragPedOutOfCar)
+                            {
+                                newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
+                            }
+                            m_RoomToLeaveCarTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iCheckRoomToLeaveCarFreq);
+                        }
+                    }
+                    break;
                 case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE:
                     ((CTaskComplexKillPedOnFootMelee *)m_pSubTask)->SetShotFiredByPlayerFlag(m_bShotFiredByPlayerFlag);
                     if (pPed->GetWeapon()->IsTypeMelee() == true)
@@ -4231,38 +4266,16 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                                  !pPed->m_nPedFlags.bStayInSamePlace &&
                                  m_pTargetPed->m_pMyVehicle->CanPedOpenLocks(pPed))
                         {
-                            CVehicle *pVehicle = m_pTargetPed->m_pMyVehicle;
                             m_bRoomToDragPedOutOfCar = CCarEnterExit::IsRoomForPedToLeaveCar(
-                                *pVehicle, CCarEnterExit::ComputeTargetDoorToExit(*pVehicle, *m_pTargetPed), NULL);
+                                *m_pTargetPed->m_pMyVehicle,
+                                CCarEnterExit::ComputeTargetDoorToExit(*m_pTargetPed->m_pMyVehicle, *m_pTargetPed),
+                                NULL);
                             newTaskType = m_bRoomToDragPedOutOfCar ? CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR
                                                                    : CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
                         }
                     }
                     else
                         newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED;
-                    break;
-                case CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR:
-                    if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
-                        (m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) ||
-                         m_pTargetPed->m_pMyVehicle->IsPassenger(m_pTargetPed) == true))
-                    {
-                        CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(m_pTargetPed->m_pMyVehicle->m_vecMoveSpeed);
-                        if (vec2DCarSpeed.Magnitude() > 0.1f)
-                            newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
-                        else if (m_RoomToLeaveCarTimer.IsOutOfTime() && m_pTargetPed->m_pMyVehicle &&
-                                 (m_pTargetPed->m_pMyVehicle->IsPassenger(m_pTargetPed) ||
-                                  m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) == true))
-                        {
-                            CVehicle *pVehicle = m_pTargetPed->m_pMyVehicle;
-                            m_bRoomToDragPedOutOfCar = CCarEnterExit::IsRoomForPedToLeaveCar(
-                                *pVehicle, CCarEnterExit::ComputeTargetDoorToExit(*pVehicle, *m_pTargetPed), NULL);
-                            if (!m_bRoomToDragPedOutOfCar)
-                            {
-                                newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
-                            }
-                            m_RoomToLeaveCarTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iCheckRoomToLeaveCarFreq);
-                        }
-                    }
                     break;
                 case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED:
                     ((CTaskComplexKillPedOnFootArmed *)m_pSubTask)->SetShotFiredByPlayerFlag(m_bShotFiredByPlayerFlag);
@@ -4273,7 +4286,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                         int i;
                         for (i = 0; i < 13; i++)
                         {
-                            if (pPed->m_WeaponSlots[i].GetWeaponAmmoTotal() > 0)
+                            if (pPed->m_WeaponSlots[i].m_nAmmoTotal > 0)
                             {
                                 pPed->SetCurrentWeapon(i);
                                 break;
@@ -4289,22 +4302,21 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                         (m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) ||
                          m_pTargetPed->m_pMyVehicle->IsPassenger(m_pTargetPed) == true))
                     {
-                        CVehicle *pVehicle = m_pTargetPed->m_pMyVehicle;
-                        if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
-                            pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+                        CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(m_pTargetPed->m_pMyVehicle->m_vecMoveSpeed);
+                        if (m_pTargetPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
+                            m_pTargetPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
                             newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
                         else
                         {
-                            CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(pVehicle->m_vecMoveSpeed);
-                            if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT &&
-                                pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE &&
+                            if (m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT &&
+                                m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE &&
                                 !pPed->m_nPedFlags.bStayInSamePlace && vec2DCarSpeed.Magnitude() <= 0.1f &&
-                                pVehicle->CanPedOpenLocks(pPed))
+                                m_pTargetPed->m_pMyVehicle->CanPedOpenLocks(pPed))
                             {
-                                CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
                                 m_bRoomToDragPedOutOfCar = CCarEnterExit::IsRoomForPedToLeaveCar(
-                                    *pTargetVehicle,
-                                    CCarEnterExit::ComputeTargetDoorToExit(*pTargetVehicle, *m_pTargetPed), NULL);
+                                    *m_pTargetPed->m_pMyVehicle,
+                                    CCarEnterExit::ComputeTargetDoorToExit(*m_pTargetPed->m_pMyVehicle, *m_pTargetPed),
+                                    NULL);
                                 newTaskType = m_bRoomToDragPedOutOfCar ? CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR
                                                                        : CTaskTypes::TASK_COMPLEX_DESTROY_CAR;
                             }
@@ -4313,7 +4325,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                     break;
                 case CTaskTypes::TASK_COMPLEX_DESTROY_CAR:
                     if (!m_pTargetPed->m_nPedFlags.bInVehicle)
-                        newTaskType = pPed->GetWeapon()->IsTypeMelee()
+                        newTaskType = pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee()
                                           ? CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE
                                           : CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_ARMED;
                     else if (m_pTargetPed->m_pMyVehicle &&
@@ -4321,24 +4333,24 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                         newTaskType = CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED;
                     else if (!m_pTargetPed->m_nPedFlags.bDontDragMeOutCar)
                     {
-                        CVehicle *pVehicle = m_pTargetPed->m_pMyVehicle;
-                        CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(pVehicle->m_vecMoveSpeed);
-                        if (pVehicle->GetVehicleType() != VEHICLE_TYPE_HELI &&
-                            pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE &&
-                            pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT &&
-                            pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
+                        CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(m_pTargetPed->m_pMyVehicle->m_vecMoveSpeed);
+                        if (m_pTargetPed->m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_HELI &&
+                            m_pTargetPed->m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE &&
+                            m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT &&
+                            m_pTargetPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
                         {
                             if (!pPed->m_nPedFlags.bStayInSamePlace && vec2DCarSpeed.Magnitude() <= 0.1f &&
-                                pVehicle->CanPedOpenLocks(pPed))
+                                m_pTargetPed->m_pMyVehicle->CanPedOpenLocks(pPed))
                             {
                                 if (m_bRoomToDragPedOutOfCar)
                                     newTaskType = CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR;
                                 else if (m_RoomToLeaveCarTimer.IsOutOfTime())
                                 {
-                                    CVehicle *pTargetVehicle = m_pTargetPed->m_pMyVehicle;
                                     m_bRoomToDragPedOutOfCar = CCarEnterExit::IsRoomForPedToLeaveCar(
-                                        *pTargetVehicle,
-                                        CCarEnterExit::ComputeTargetDoorToExit(*pTargetVehicle, *m_pTargetPed), NULL);
+                                        *m_pTargetPed->m_pMyVehicle,
+                                        CCarEnterExit::ComputeTargetDoorToExit(*m_pTargetPed->m_pMyVehicle,
+                                                                               *m_pTargetPed),
+                                        NULL);
                                     if (m_bRoomToDragPedOutOfCar)
                                     {
                                         newTaskType = CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR;
@@ -4431,9 +4443,10 @@ CTask *CTaskComplexKillPedOnFootStealth::ControlSubTask(CPed *pPed)
             m_vecLastPositionSeen = m_pTargetPed->GetPosition();
         }
     }
+    int iTimeLapsed;
     if (m_iCantSeePedStartTime != -1)
     {
-        int iTimeLapsed = CTimer::GetTimeInMilliseconds() - m_iCantSeePedStartTime;
+        iTimeLapsed = CTimer::GetTimeInMilliseconds() - m_iCantSeePedStartTime;
         if (iTimeLapsed > 5000)
         {
             pPed->Say(CONTEXT_GLOBAL_STEALTH_NOTHING_THERE, 0, 1.0f, false, false, false);
@@ -4549,7 +4562,7 @@ void CTaskComplexKillPedOnFootMelee::CalculateSearchPositionAndRanges(CPed *pPed
     if (pPed->GetPedIntelligence()->GetTaskFighting())
         m_fArriveRange = ((CTaskSimpleFight *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack())->GetRange();
     else
-        m_fArriveRange = CTaskSimpleFight::m_aComboData[0].fGroupRange;
+        m_fArriveRange = CTaskSimpleFight::m_aComboData[MCOMBO_UNARMED_1 - MCOMBO_UNARMED_1].fGroupRange;
     if (m_pTargetPed)
         m_vecTargetPos = m_pTargetPed->GetPosition();
 }
@@ -4560,7 +4573,7 @@ CTask *CTaskComplexKillPedOnFootMelee::CreateFirstSubTask(CPed *pPed)
     CPlayerPed *pPlayerPed;
     g_InterestingEvents.Add(CInterestingEvents::EFistFight, pPed);
     m_bNewTarget = false;
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
     if (m_pTargetPed == NULL)
         return NULL;
     CalculateSearchPositionAndRanges(pPed);
@@ -4751,6 +4764,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateFirstSubTask(CPed *pPed)
         }
     }
     float WeaponRange = pWeaponInfo->GetTargetRange();
+    // CurrentDist is squared: within half the weapon's range
     if (CurrentDist <= WeaponRange * (WeaponRange * 0.25f) && LineOfSightClearForAttack(pPed))
         pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
     else if (pPed->m_nPedFlags.bStayInSamePlace || pPed->m_nPedFlags.bKindaStayInSamePlace)
@@ -4937,7 +4951,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                             p = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
                         else if ((CGeneral::GetRandomNumber() & 3) == 0)
                         {
-                            m_StrafeDirection = CGeneral::GetRandomTrueFalse();
+                            m_StrafeDirection = CGeneral::GetRandomTrueFalse();  // STRAFEDIR_LEFT or _RIGHT
                             m_nStrafeTimer = CTimer::GetTimeInMilliseconds() + 2000;
                             m_bStrafeBack = false;
                         }
@@ -5010,6 +5024,8 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
     return p;
 }
 
+// Whether pPed is within 2 m of the line from its player leader to his lock-on target, on the target's side of the
+// leader and within 10 m of him
 bool CTaskComplexKillPedOnFootArmed::IsPedInLeaderFiringLine(CPed *pPed) const
 {
     CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
@@ -5333,11 +5349,11 @@ bool CTaskComplexKillPedOnFootArmed::LineOfSightClearForAttack(CPed *pPed)
     {
         CVector vecGunPos(0.1f, 0.0f, 0.0f);
         if (!pPed->m_nPedFlags.bIsDucking)
-            pPed->GetTransformedBonePosition(vecGunPos, 5, false);
+            pPed->GetTransformedBonePosition(vecGunPos, BONETAG_HEAD, false);
         else
             vecGunPos = pPed->GetPosition() + CVector(0.0f, 0.0f, 0.25f);
         CVector vecTargetPos(0.1f, 0.0f, 0.0f);
-        m_pTargetPed->GetTransformedBonePosition(vecTargetPos, 5, false);
+        m_pTargetPed->GetTransformedBonePosition(vecTargetPos, BONETAG_HEAD, false);
         bool bTargetPedInVehicle = false;
         bool bColl = false;
         if (m_pTargetPed && m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle)
@@ -5522,7 +5538,8 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
             m_nRequiredAnimGroup = ANIM_GANG_DRIVEBY;
         }
         if (!pPed->IsPlayer() && pPed->m_pWeaponClump == NULL)
-            pPed->AddWeaponModel(CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->GetModelId());
+            pPed->AddWeaponModel(
+                CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD)->GetModelId());
     }
     if (pPed->IsPlayer() == true)
         PlayerTarget(pPed);
@@ -5563,7 +5580,7 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         if (m_pAnim->GetAnimId() == m_nRequiredAnim && m_pAnim->GetCurrentTime() > ANIM_LOOP_END &&
             m_pAnim->GetCurrentTime() - m_pAnim->GetTimeStep() <= ANIM_LOOP_END)
         {
-            if (pPed->GetWeapon()->GetWeaponState() == WEAPONSTATE_RELOADING && m_nNextCommand <= 2)
+            if (pPed->GetWeapon()->GetWeaponState() == WEAPONSTATE_RELOADING && m_nNextCommand <= GCOMMAND_FIRE)
             {
                 m_nNextCommand = GCOMMAND_FIRE;
                 m_nAttackTimer = 2000;
@@ -5602,7 +5619,7 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         m_nAttackTimer -= CTimer::GetTimeElapsedInMilliseconds();
     if (pPed->IsPlayer() == true)
     {
-        if (m_nNextCommand <= 3)
+        if (m_nNextCommand <= GCOMMAND_FIREBURST)
         {
             m_nAttackTimer = 0;
             CPad *pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer();
@@ -5735,9 +5752,11 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
             nChooseLR = 1;
         if (fAngleToTarget < 5.0f * (PI / 12.0f) && fAngleToTarget > -5.0f * (PI / 12.0f))
             nChooseFB = -1;
+        // original bug: no angle is both, so nChooseFB is never 1 (behind)
         else if (fAngleToTarget > 7.0f * (PI / 12.0f) && fAngleToTarget < -7.0f * (PI / 12.0f))
             nChooseFB = 1;
     }
+    // fire directions (and nChooseSide's quarters): 0 forward, 1 left, 2 back, 3 right
     int8 nChosenFireDirection = -1;
     switch (m_nDrivebyStyle)
     {
@@ -5888,7 +5907,7 @@ bool CTaskSimpleGangDriveBy::ManageAnim(CPed *pPed)
         if (m_pAnim == NULL || (m_pAnim->GetAnimId() != m_nRequiredAnim &&
                                 (m_nNextCommand == GCOMMAND_AIM || m_nNextCommand == GCOMMAND_FIRE ||
                                  m_nNextCommand == GCOMMAND_FIREBURST) &&
-                                m_nLastCommand < 4))
+                                m_nLastCommand < GCOMMAND_RELOAD))
         {
             bool bStraightToStart = false;
             if (m_pAnim)
@@ -5933,7 +5952,7 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
 {
     CVector vec = m_pWeaponInfo->GetWeaponFireOffset();
     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
-    int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[6]->boneTag);
+    int32 nBone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[PED_HANDR]->boneTag);
     RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + nBone;
     RwV3dTransformPoints((RwV3d *)&vec, (RwV3d *)&vec, 1, pMatrix);
     CColModel &colModel = CModelInfo::GetColModel(pPed->m_pMyVehicle->GetModelIndex());
@@ -6173,8 +6192,9 @@ CTask *CTaskComplexDestroyCar::CreateNextSubTask(CPed *pPed)
                           NULL);
         break;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        p = CreateSubTask(pPed->GetWeapon()->IsTypeMelee() ? CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE
-                                                           : CTaskTypes::TASK_COMPLEX_DESTROY_CAR_ARMED,
+        p = CreateSubTask(pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee()
+                              ? CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE
+                              : CTaskTypes::TASK_COMPLEX_DESTROY_CAR_ARMED,
                           NULL);
         break;
     case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
@@ -6204,7 +6224,7 @@ CTask *CTaskComplexDestroyCar::CreateFirstSubTask(CPed *pPed)
     }
     else
     {
-        if (pPed->GetWeapon()->IsTypeMelee() == true)
+        if (pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee() == true)
         {
             pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE, NULL);
         }
@@ -6671,7 +6691,7 @@ CTask *CTaskComplexRoadRage::CreateFirstSubTask(CPed *pPed)
     CTask *pFirstSubTask = NULL;
     if (m_pTargetPed && pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle && m_pTargetPed->GetPedType() != PEDTYPE_COP)
     {
-        if (pPed->GetPedType() >= PEDTYPE_GANG1 && pPed->GetPedType() <= PEDTYPE_GANG10)
+        if (pPed->m_nPedType >= PEDTYPE_GANG1 && pPed->m_nPedType <= PEDTYPE_GANG10)
         {
             pPed->GiveDelayedWeapon(WEAPONTYPE_PISTOL, 2000);
             pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
@@ -6717,7 +6737,7 @@ CTask *CTaskComplexRoadRage::CreateNextSubTask(CPed *pPed)
         break;
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
         if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
-            pPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_UNARMED)
+            pPed->GetWeapon()->m_eWeaponType != WEAPONTYPE_UNARMED)
             pNewSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, pPed);
         else
             pNewSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT, pPed);
@@ -7071,29 +7091,32 @@ bool CTaskSimpleStealthKill::ProcessPed(CPed *pPed)
         if (!m_bAttacker)
             pPed->SetPedState(PED_DIE_BY_STEALTH);
         ManageAnim(pPed);
-        if (m_pAnim == NULL && m_bAnimAdded)
-            return false;
     }
-    pPed->m_ik.SetFlag(PEDIK_SLOPE_PITCH);
-    CVector vecDelta = m_pOtherPed->GetPosition() - pPed->GetPosition();
-    if (m_bAttacker)
-    {
-        // the attacker closes in to STEALTH_KILL_RANGE_OFFSET from the victim
-        float fDist = vecDelta.Magnitude() - STEALTH_KILL_RANGE_OFFSET;
-        if (CMaths::Abs(fDist) > STEALTH_KILL_RANGE_ERROR)
-        {
-            fDist = MIN(fDist, CTimer::GetTimeStep() * STEALTH_KILL_RANGE_MOVERATE);
-            pPed->m_extractedVelocity.x = 0.0f;
-            pPed->m_extractedVelocity.y = fDist;
-        }
-    }
+    if (m_pAnim == NULL && m_bAnimAdded)
+        return false;
     else
     {
-        if (m_pAnim && m_pAnim->GetAnimId() != ANIM_STEALTH_HIT_PART1)
-            return false;
-        vecDelta *= -1.0f;
+        pPed->m_ik.SetFlag(PEDIK_SLOPE_PITCH);
+        CVector vecDelta = m_pOtherPed->GetPosition() - pPed->GetPosition();
+        if (m_bAttacker)
+        {
+            // the attacker closes in to STEALTH_KILL_RANGE_OFFSET from the victim
+            float fDist = vecDelta.Magnitude() - STEALTH_KILL_RANGE_OFFSET;
+            if (CMaths::Abs(fDist) > STEALTH_KILL_RANGE_ERROR)
+            {
+                fDist = MIN(fDist, CTimer::GetTimeStep() * STEALTH_KILL_RANGE_MOVERATE);
+                pPed->m_extractedVelocity.x = 0.0f;
+                pPed->m_extractedVelocity.y = fDist;
+            }
+        }
+        else
+        {
+            if (m_pAnim && m_pAnim->GetAnimId() != ANIM_STEALTH_HIT_PART1)
+                return false;
+            vecDelta *= -1.0f;
+        }
+        pPed->m_fDesiredHeading = CMaths::ATan2(-vecDelta.x, vecDelta.y);
     }
-    pPed->m_fDesiredHeading = CMaths::ATan2(-vecDelta.x, vecDelta.y);
     return false;
 }
 
@@ -7183,10 +7206,12 @@ CTask *CTaskComplexKillPedFromBoat::ControlSubTask(CPed *pPed)
             if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle)
             {
                 if (m_pTargetPed->m_pMyVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.VehicleAudioType == AE_BOAT)
-                    AudioEngine.SayPedless(52, 173, pPed, 0, 1.0f, false, false, false);
+                    AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED, CONTEXT_GLOBAL_POLICE_BOAT, pPed, 0, 1.0f, false,
+                                           false, false);
             }
             else if (m_pTargetPed->m_nPhysicalFlags.bIsInWater)
-                AudioEngine.SayPedless(52, 175, pPed, 0, 1.0f, false, false, false);
+                AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED, CONTEXT_GLOBAL_POLICE_OVERBOARD, pPed, 0, 1.0f, false,
+                                       false, false);
         }
         if (pPed->GetPedType() == PEDTYPE_COP && m_pTargetPed && m_pTargetPed->IsPlayer() == true &&
             FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN &&
@@ -7339,6 +7364,7 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::ControlSubTask(CPed *pPed)
     {
         if (m_pCoverPed)
             m_pCoverPed->CleanUpOldReference((CEntity **)&m_pCoverPed);
+        // original bug: the new cover ped is the target (GetTargetPed), not GetCoverPed(pPed)
         m_pCoverPed = GetTargetPed();
         if (m_pCoverPed)
             m_pCoverPed->RegisterReference((CEntity **)&m_pCoverPed);

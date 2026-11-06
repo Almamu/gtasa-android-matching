@@ -93,6 +93,9 @@ public:
     CPatrolRoute()
         : m_iRouteSize(0)
     {
+        // the default constructors' clears are dead stores after these (no code of theirs is left)
+        for (int i = 0; i < MAX_NUM_ROUTE_ELEMENTS; i++)
+            m_anims[i].Clear();
     }
     ~CPatrolRoute() {}
     CPatrolRoute &operator=(const CPatrolRoute &src)
