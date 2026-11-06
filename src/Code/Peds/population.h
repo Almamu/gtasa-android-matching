@@ -18,12 +18,7 @@ class CVehicle;
 // inline: no out-of-line copy; CPed::Render inlines it. The body is from that copy
 inline float GetDriverViewMult()
 {
-    float fMult = 1.0f;
-    if (MobileSettings::Get(MS_Visuals) == 1)
-        fMult = 0.83f;
-    if (MobileSettings::Get(MS_Visuals) == 0)
-        fMult = 0.65f;
-    return fMult;
+    return MobileSettings::Get(MS_Visuals) == 0 ? 0.65f : MobileSettings::Get(MS_Visuals) == 1 ? 0.83f : 1.0f;
 }
 
 // The DWARF's anonymous enum (population.h:44): the world zones CPopulation's ped groups have models for

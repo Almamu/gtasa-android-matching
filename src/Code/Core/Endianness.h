@@ -54,7 +54,8 @@ public:
     template <typename T>
     T Get(size_t offset)
     {
-        return *(T *)(data + offset);
+        T result = *(T *)(data + offset);
+        return result;
     }
     unsigned char Get(size_t);
     template <typename T>
@@ -85,5 +86,6 @@ public:
 template <typename T>
 inline EndianPointer<T> EndianBuffer::GetPointer(int offset)
 {
-    return EndianPointer<T>(*this, offset);
+    EndianPointer<T> result(*this, offset);
+    return result;
 }

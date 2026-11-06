@@ -61,12 +61,14 @@ public:
     virtual ~CTaskSimpleHoldEntity();
     virtual CTask *Clone() const
     {
+        CTaskSimpleHoldEntity *pClone;
         if (m_pAnimHierarchy)
-            return new CTaskSimpleHoldEntity(m_pHoldEntity, &m_vecAttachOffset, m_nBoneId, m_nOrientateFlags,
-                                             m_pAnimBlock, m_pAnimHierarchy, m_nAnimFlags);
+            pClone = new CTaskSimpleHoldEntity(m_pHoldEntity, &m_vecAttachOffset, m_nBoneId, m_nOrientateFlags,
+                                               m_pAnimBlock, m_pAnimHierarchy, m_nAnimFlags);
         else
-            return new CTaskSimpleHoldEntity(m_pHoldEntity, &m_vecAttachOffset, m_nBoneId, m_nOrientateFlags, m_nAnimId,
-                                             m_nAnimGroup, false);
+            pClone = new CTaskSimpleHoldEntity(m_pHoldEntity, &m_vecAttachOffset, m_nBoneId, m_nOrientateFlags,
+                                               m_nAnimId, m_nAnimGroup, false);
+        return pClone;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_HOLD_ENTITY; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);

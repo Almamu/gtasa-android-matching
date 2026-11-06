@@ -830,7 +830,7 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_OffsetVector, 12);
             {
-                bool mcol = m_bIsHeadOnCollision;
+                uint8 mcol = m_bIsHeadOnCollision;
                 if (UseDataFence)
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&mcol, 1);

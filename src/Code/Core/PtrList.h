@@ -114,7 +114,8 @@ inline void CPtrNodeSingleLink::Remove(CPtrListSingleLink &list)
         list.m_pHead = m_pNext;
     else
     {
-        for (CPtrNode *pPrev = list.m_pHead; pPrev; pPrev = pPrev->m_pNext)
+        for (CPtrNodeSingleLink *pPrev = (CPtrNodeSingleLink *)list.m_pHead; pPrev;
+             pPrev = (CPtrNodeSingleLink *)pPrev->m_pNext)
         {
             if (pPrev->m_pNext == this)
             {
@@ -162,8 +163,9 @@ inline void CPtrListSingleLink::Remove(void *pPtr)
     {
         if (pNode->GetPtr() == pPtr)
         {
-            pNode->Remove(*this, pPrev);
-            delete pNode;
+            CPtrNodeSingleLink *pOldNode = pNode;
+            pOldNode->Remove(*this, pPrev);
+            delete pOldNode;
             return;
         }
         pPrev = pNode;
@@ -178,8 +180,9 @@ inline void CPtrListDoubleLink::Remove(void *pPtr)
     {
         if (pNode->GetPtr() == pPtr)
         {
-            pNode->Remove(*this);
-            delete pNode;
+            CPtrNodeDoubleLink *pOldNode = pNode;
+            pOldNode->Remove(*this);
+            delete pOldNode;
             return;
         }
         pNode = (CPtrNodeDoubleLink *)pNode->m_pNext;

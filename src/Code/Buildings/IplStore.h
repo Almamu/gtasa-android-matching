@@ -42,7 +42,11 @@ public:
     static int32 AddIplSlot(const char *pName);
     static void RemoveIplSlot(int32 index);
     static bool IsValidSlot(int32 index) { return ms_pPool->GetSlot(index) != NULL; }
-    static bool IsIgnored(int32 index) { return ms_pPool->GetSlot(index)->ignore; }
+    static bool IsIgnored(int32 index)
+    {
+        IplDef *pIplDef = ms_pPool->GetSlot(index);
+        return pIplDef->ignore;
+    }
     static void SetIsInterior(int32 index, bool bInterior);
     static const char *GetIplName(int32 index);
     static int32 FindIplSlot(const char *pName);

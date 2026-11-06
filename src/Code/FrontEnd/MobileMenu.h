@@ -167,13 +167,13 @@ public:
 extern "C" MobileMenu gMobileMenu;
 
 template <typename T>
-inline void Menu_ReadSetting(u_native handle, T *dest, int count)
+inline void Menu_ReadSetting(u_native handle, T *dest, int32 count)
 {
     CFileMgr::ReadNoEndian(handle, dest, count);
 }
 
 template <typename T>
-inline void Menu_WriteSetting(u_native handle, T *value, int count)
+inline void Menu_WriteSetting(u_native handle, T *value, int32 count)
 {
     CFileMgr::Write(handle, (char *)value, sizeof(T) * count);
 }

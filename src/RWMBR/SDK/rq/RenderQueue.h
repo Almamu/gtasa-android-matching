@@ -177,7 +177,10 @@ template <typename T>
 inline T RQ_PopFromQueueAligned(char *&data)
 {
     data = (char *)(((u_native)data + RQ_ALIGN_MASK) & ~RQ_ALIGN_MASK);
-    return RQ_PopFromQueue<T>(data);
+    T ret;
+    memcpy(&ret, data, sizeof(T));
+    data += sizeof(T);
+    return ret;
 }
 
 template <typename T>

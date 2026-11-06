@@ -41,7 +41,14 @@ struct SArray
     void Remove(unsigned int, unsigned int);
     void RemoveUnordered(unsigned int);
     Type Pop();
-    void Clear() { numEntries = 0; }
+    void Clear()
+    {
+        // the loop is the original's (its counter is in the DWARF, SArray.h:134); its body is unconfirmed: the
+        // elements' destructors, which are all trivial here, so it leaves no code
+        for (unsigned int i = 0; i < numEntries; i++)
+            dataPtr[i].~Type();
+        numEntries = 0;
+    }
     void Dealloc()
     {
         Clear();

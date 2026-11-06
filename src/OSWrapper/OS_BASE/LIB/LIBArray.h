@@ -125,6 +125,10 @@ void OSArray<Type>::Remove(unsigned int index)
 template <typename Type>
 void OSArray<Type>::Remove(unsigned int index, unsigned int count)
 {
+    // the loop is the original's (its counter is in the DWARF, LIBArray.h:114); its body is unconfirmed: the removed
+    // elements' destructors, which are trivial for every OSArray here, so it leaves no code
+    for (unsigned int i = 0; i < count; i++)
+        dataPtr[index + i].~Type();
     memmove(&dataPtr[index], &dataPtr[index + count], (numEntries - index - count) * sizeof(Type));
     numEntries -= count;
 }

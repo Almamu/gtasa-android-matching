@@ -101,10 +101,12 @@ public:
     }
     RQVector Apply(RQVector with)
     {
-        return RQVector(with.x * f11 + with.y * f12 + with.z * f13 + with.w * f14,
-                        with.x * f21 + with.y * f22 + with.z * f23 + with.w * f24,
-                        with.x * f31 + with.y * f32 + with.z * f33 + with.w * f34,
-                        with.x * f41 + with.y * f42 + with.z * f43 + with.w * f44);
+        RQVector ret;
+        ret.x = with.x * f11 + with.y * f12 + with.z * f13 + with.w * f14;
+        ret.y = with.x * f21 + with.y * f22 + with.z * f23 + with.w * f24;
+        ret.z = with.x * f31 + with.y * f32 + with.z * f33 + with.w * f34;
+        ret.w = with.x * f41 + with.y * f42 + with.z * f43 + with.w * f44;
+        return ret;
     }
     RQMatrix &operator=(const RQMatrix &other)
     {
@@ -118,28 +120,22 @@ public:
             memcpy(arr, other.arr, sizeof(arr));
         else
         {
-            float new11 = other.f11 * f11 + other.f21 * f12 + other.f31 * f13 + other.f41 * f14;
-            float new21 = other.f11 * f21 + other.f21 * f22 + other.f31 * f23 + other.f41 * f24;
-            float new31 = other.f11 * f31 + other.f21 * f32 + other.f31 * f33 + other.f41 * f34;
-            float new41 = other.f11 * f41 + other.f21 * f42 + other.f31 * f43 + other.f41 * f44;
-
-            float new12 = other.f12 * f11 + other.f22 * f12 + other.f32 * f13 + other.f42 * f14;
-            float new22 = other.f12 * f21 + other.f22 * f22 + other.f32 * f23 + other.f42 * f24;
-            float new32 = other.f12 * f31 + other.f22 * f32 + other.f32 * f33 + other.f42 * f34;
-            float new42 = other.f12 * f41 + other.f22 * f42 + other.f32 * f43 + other.f42 * f44;
-
-            float new13 = other.f13 * f11 + other.f23 * f12 + other.f33 * f13 + other.f43 * f14;
-            float new23 = other.f13 * f21 + other.f23 * f22 + other.f33 * f23 + other.f43 * f24;
-            float new33 = other.f13 * f31 + other.f23 * f32 + other.f33 * f33 + other.f43 * f34;
-            float new43 = other.f13 * f41 + other.f23 * f42 + other.f33 * f43 + other.f43 * f44;
-
-            float new14 = other.f14 * f11 + other.f24 * f12 + other.f34 * f13 + other.f44 * f14;
-            float new24 = other.f14 * f21 + other.f24 * f22 + other.f34 * f23 + other.f44 * f24;
-            float new34 = other.f14 * f31 + other.f24 * f32 + other.f34 * f33 + other.f44 * f34;
-            float new44 = other.f14 * f41 + other.f24 * f42 + other.f34 * f43 + other.f44 * f44;
-
-            Set(new11, new21, new31, new41, new12, new22, new32, new42, new13, new23, new33, new43, new14, new24, new34,
-                new44);
+            Set(other.f11 * f11 + other.f21 * f12 + other.f31 * f13 + other.f41 * f14,
+                other.f11 * f21 + other.f21 * f22 + other.f31 * f23 + other.f41 * f24,
+                other.f11 * f31 + other.f21 * f32 + other.f31 * f33 + other.f41 * f34,
+                other.f11 * f41 + other.f21 * f42 + other.f31 * f43 + other.f41 * f44,
+                other.f12 * f11 + other.f22 * f12 + other.f32 * f13 + other.f42 * f14,
+                other.f12 * f21 + other.f22 * f22 + other.f32 * f23 + other.f42 * f24,
+                other.f12 * f31 + other.f22 * f32 + other.f32 * f33 + other.f42 * f34,
+                other.f12 * f41 + other.f22 * f42 + other.f32 * f43 + other.f42 * f44,
+                other.f13 * f11 + other.f23 * f12 + other.f33 * f13 + other.f43 * f14,
+                other.f13 * f21 + other.f23 * f22 + other.f33 * f23 + other.f43 * f24,
+                other.f13 * f31 + other.f23 * f32 + other.f33 * f33 + other.f43 * f34,
+                other.f13 * f41 + other.f23 * f42 + other.f33 * f43 + other.f43 * f44,
+                other.f14 * f11 + other.f24 * f12 + other.f34 * f13 + other.f44 * f14,
+                other.f14 * f21 + other.f24 * f22 + other.f34 * f23 + other.f44 * f24,
+                other.f14 * f31 + other.f24 * f32 + other.f34 * f33 + other.f44 * f34,
+                other.f14 * f41 + other.f24 * f42 + other.f34 * f43 + other.f44 * f44);
         }
         dirty = true;
         return *this;

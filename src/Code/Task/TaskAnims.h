@@ -1006,7 +1006,7 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_useFatHands, 1);
             {
-                bool bhold = m_bHoldLastFrame;
+                int8 bhold = m_bHoldLastFrame;
                 if (UseDataFence)
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&bhold, 1);
