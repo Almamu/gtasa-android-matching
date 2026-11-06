@@ -154,6 +154,10 @@ chunk.
   `int32` and a pointer have different widths there).
 - A shape the line table or DWARF backs stays even if another reads better; FAKEMATCH code belongs to its `cleanup`
   issue, magic numbers to the `naming` issue. Bugs in the original stay, marked `// original bug: ...`.
+- Header inlines' own parameter and local names and types: `tools/inlinecmp.py lib/armeabi-v7a/libGTASA.so
+  [--header Task/]` lists, over the whole build, the header-declared functions whose names or types differ from the
+  original's (their abstract DIEs, which no single unit's `tools/dwcmp.py` compares). A rename there changes the
+  DWARF of every unit that inlines the function: check a sample of them with `tools/dwcmp.py -a --types`.
 
 ## CI
 
