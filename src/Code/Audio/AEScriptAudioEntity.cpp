@@ -2,10 +2,13 @@
 #include "PC/GameAudioEvents.h"
 #include "PC/SoundBankSlots.h"
 #include "PC/SoundBanks.h"
+#include "PC/Sounds.h"
+#include "PC/ScriptAudioEvents.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESoundManager.h"
 #include "AEAmbienceTrackManager.h"
+#include "AudioTracks.h"
 #include "AEVehicleAudioEntity.h"
 #include "AudioEngine.h"
 #include "../Core/Physical.h"
@@ -39,46 +42,47 @@ void CAEScriptAudioEntity::ClearMissionAudio(UInt8 Slot)
 
 void CAEScriptAudioEntity::Service()
 {
-    CVector vPosition(-1000.0f, -1000.0f, -1000.0f);
+    CVector vNull(-1000.0f, -1000.0f, -1000.0f);
 
-    if (m_pCrane && !AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(1019, this))
-        PlayResidentSoundEvent(40, 44, 0, 1019, vPosition, m_pCrane, 0.0f, 1.0f, 0, 2.5f);
+    if (m_pCrane && !AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(SOUND_CRANE_ENTER, this))
+        PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P, SND_GENRL_CRANE_P_CRANE_ENGINE,
+                               SOUND_CRANE_ENTER, vNull, m_pCrane, 0.0f, 1.0f, 0, 2.5f);
 }
 
 void CAEScriptAudioEntity::PlayResidentSoundEvent(Int16 BankSlotID, Int16 BankID, Int16 SoundID, UInt16 Event,
                                                   CVector &vPosition, CPhysical *pPhysical, float fVolumeOffsetdB,
                                                   float fFrequencyScaling, Int16 StartPercentage, float fRolloff)
 {
+    Bool8 bFrontend;
+    float fEventVolume;
     CVector vSoundPosition;
-    Bool16 bFrontEnd;
 
     if (!AEAudioHardware.IsSoundBankLoaded(BankID, BankSlotID))
         return;
 
-    float fVolume = m_pAudioEventVolumes[Event] + fVolumeOffsetdB;
+    fEventVolume = m_pAudioEventVolumes[Event] + fVolumeOffsetdB;
 
     if (pPhysical)
     {
         vSoundPosition = pPhysical->GetPosition();
-        bFrontEnd = false;
+        bFrontend = false;
     }
-    else if ((vPosition.x == -1000.0f && vPosition.y == -1000.0f && vPosition.z == -1000.0f) ||
-             (vPosition.x == 0.0f && vPosition.y == 0.0f && vPosition.z == 0.0f))
+    else if (vPosition == CVector(-1000.0f, -1000.0f, -1000.0f) || vPosition == CVector(0.0f, 0.0f, 0.0f))
     {
         vSoundPosition = CVector(0.0f, 1.0f, 0.0f);
-        bFrontEnd = true;
+        bFrontend = true;
     }
     else
     {
         vSoundPosition = vPosition;
-        bFrontEnd = false;
+        bFrontend = false;
     }
 
-    ScratchSound.Initialise(BankSlotID, SoundID, this, vSoundPosition, fVolume, fRolloff, fFrequencyScaling, 1.0f, 0, 0,
-                            0.0f, 0);
+    ScratchSound.Initialise(BankSlotID, SoundID, this, vSoundPosition, fEventVolume, fRolloff, fFrequencyScaling, 1.0f,
+                            0, 0, 0.0f, 0);
     ScratchSound.SetPlayTime(StartPercentage);
     ScratchSound.SetEnvironment(38);
-    ScratchSound.SetIndividualEnvironment(1, bFrontEnd);
+    ScratchSound.SetIndividualEnvironment(1, bFrontend);
 
     if (pPhysical)
     {
@@ -122,16 +126,16 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 
             switch (pSound->GetAudioEvent())
             {
-            case 1042:
-            case 1167:
-            case 1177:
+            case SOUND_DUAL_THRUST:
+            case SOUND_BEE_BUZZ:
+            case SOUND_TEMPEST_SHIELD_GLOW:
                 if (CurrentTimeMs > m_nLastMiniGameLoopTriggerTimeMs + 300)
                 {
                     pSound->StopSoundAndForget();
                     m_nLastMiniGameLoopTriggerTimeMs = 0;
                 }
                 break;
-            case 1086:
+            case SOUND_ROULETTE_SPIN:
                 if (CurrentTimeMs > m_nLastMiniGameLoopTriggerTimeMs + 4500)
                 {
                     fOldEmittedVolume = pSound->GetEmittedVolume();
@@ -145,23 +149,28 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 
                     fOldFrequencyScaling = pSound->GetRelativeFrequency();
                     if (fOldFrequencyScaling > 0.0f)
-                        pSound->SetRelativeFrequency(CMaths::Max(fOldFrequencyScaling - 0.001f, 0.0f));
+                        pSound->SetRelativeFrequency(MAX(fOldFrequencyScaling - 0.001f, 0.0f));
                 }
 
                 if (CurrentTimeMs > m_nLastMiniGameLoopTriggerTimeMs + 4800 && !m_bMiniGameOneShotTriggered)
                 {
-                    PlayMissionBankSound(1160, vNull, NULL, CAEAudioUtility::GetRandomNumberInRange(1, 3), 3, false,
-                                         0.0f, 2.0f, 1.0f);
+                    PlayMissionBankSound(
+                        SOUND_ROULETTE_BALL_BOUNCING, vNull, NULL,
+                        CAEAudioUtility::GetRandomNumberInRange(SND_SCRIPT_ROULETTE__ROULETTE_BALL_BOUNCE1,
+                                                                SND_SCRIPT_ROULETTE__ROULETTE_BALL_BOUNCE3),
+                        3, false, 0.0f, 2.0f, 1.0f);
                     m_bMiniGameOneShotTriggered = true;
                 }
                 break;
-            case 104:
+            case AUDIO_EVENT_CRANE_WINCH_MOVE:
                 if (CurrentTimeMs > m_nLastMiniGameLoopTriggerTimeMs + 300)
                 {
                     pSound->StopSoundAndForget();
                     m_nLastMiniGameLoopTriggerTimeMs = 0;
-                    PlayResidentSoundEvent(40, 44, 2, 1021, *pSound->GetpPosition(),
-                                           (CPhysical *)pSound->GetpPhysicalEntity(), -12.0f, 1.0f, 0, 2.5f);
+                    PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P,
+                                           SND_GENRL_CRANE_P_CRANE_LIMIT, SOUND_CRANE_MOVE_STOP,
+                                           *pSound->GetpPosition(), (CPhysical *)pSound->GetpPhysicalEntity(), -12.0f,
+                                           1.0f, 0, 2.5f);
                 }
                 else
                 {
@@ -169,37 +178,37 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
                     pSound->SetRelativeFrequency(m_fCraneFrequencyScaling);
                 }
                 break;
-            case 1113:
-                fEventVolume = m_pAudioEventVolumes[1113];
+            case SOUND_GYM_BIKE_START:
+                fEventVolume = m_pAudioEventVolumes[SOUND_GYM_BIKE_START];
                 if (m_fMissionSoundEnvelopePhase == 1.0f)
                 {
                     if (pSound->GetEmittedVolume() < fEventVolume)
-                        pSound->SetEmittedVolume(CMaths::Min(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
+                        pSound->SetEmittedVolume(MIN(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
                 }
                 else if (m_fMissionSoundEnvelopePhase == 2.0f)
                 {
                     if (pSound->GetEmittedVolume() > fEventVolume - 18.0f)
-                        pSound->SetEmittedVolume(CMaths::Max(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
+                        pSound->SetEmittedVolume(MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
                     else
                         pSound->StopSoundAndForget();
                 }
                 break;
-            case 1118:
-                fEventVolume = m_pAudioEventVolumes[1118];
+            case SOUND_GYM_RUNNING_MACHINE_START:
+                fEventVolume = m_pAudioEventVolumes[SOUND_GYM_RUNNING_MACHINE_START];
                 if (m_fMissionSoundEnvelopePhase == 1.0f)
                 {
                     if (pSound->GetEmittedVolume() < fEventVolume)
-                        pSound->SetEmittedVolume(CMaths::Min(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
+                        pSound->SetEmittedVolume(MIN(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
                 }
                 else if (m_fMissionSoundEnvelopePhase == 2.0f)
                 {
                     if (pSound->GetEmittedVolume() > fEventVolume - 18.0f)
-                        pSound->SetEmittedVolume(CMaths::Max(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
+                        pSound->SetEmittedVolume(MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
                     else
                         pSound->StopSoundAndForget();
                 }
                 break;
-            case 1147:
+            case SOUND_SWEETS_HORN:
                 if (CurrentTimeMs > m_nLastMiniGameLoopTriggerTimeMs + 500)
                 {
                     pSound->StopSoundAndForget();
@@ -219,6 +228,7 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
     float fEventVolume;
     CVector vSoundPosition;
 
+    // mission slots 0 and 1 hold the scripts' dialogue (PlayLoadedMissionAudio), 2 and 3 the sound banks played here
     if (Slot != 2 && Slot != 3)
         return;
 
@@ -302,16 +312,24 @@ Bool8 CAEScriptAudioEntity::IsMissionAudioSampleFinished(UInt8 Slot)
 
 UInt8 CAEScriptAudioEntity::GetMissionAudioLoadingStatus(UInt8 Slot)
 {
-    if (Slot < 4 && m_MissionSlotSettings[Slot].BankID >= 0)
+    // an unused slot, or one with nothing loaded into it, reports 1 (what PlayLoadedMissionAudio waits for); the
+    // DWARF has this local with the constant value 1, and the line table nests the bank test in the slot test
+    UInt8 LoadingStatus = 1;
+
+    if (Slot < 4)
     {
-        if (m_MissionSlotSettings[Slot].SoundID >= 0)
-            return AEAudioHardware.GetSoundLoadingStatus(
-                m_MissionSlotSettings[Slot].BankID, m_MissionSlotSettings[Slot].SoundID, Slot + SND_BANK_SLOT_MISSION1);
-        return AEAudioHardware.GetSoundBankLoadingStatus(m_MissionSlotSettings[Slot].BankID,
-                                                         Slot + SND_BANK_SLOT_MISSION1);
+        if (m_MissionSlotSettings[Slot].BankID >= 0)
+        {
+            if (m_MissionSlotSettings[Slot].SoundID >= 0)
+                return AEAudioHardware.GetSoundLoadingStatus(m_MissionSlotSettings[Slot].BankID,
+                                                             m_MissionSlotSettings[Slot].SoundID,
+                                                             Slot + SND_BANK_SLOT_MISSION1);
+            return AEAudioHardware.GetSoundBankLoadingStatus(m_MissionSlotSettings[Slot].BankID,
+                                                             Slot + SND_BANK_SLOT_MISSION1);
+        }
     }
 
-    return 1;
+    return LoadingStatus;
 }
 
 void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
@@ -324,6 +342,7 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
     if (Slot < 4 && m_MissionSlotSettings[Slot].BankID >= 0 && m_MissionSlotSettings[Slot].SoundID >= 0 &&
         GetMissionAudioLoadingStatus(Slot) == 1)
     {
+        // a sample the script loaded with no audio event of its own: silent
         if (m_MissionSlotSettings[Slot].AudioEvent == 0xffff)
         {
             fEventVolume = -100.0f;
@@ -335,6 +354,7 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
 
             if (Slot < 2)
             {
+                // -128 in the event volume table: the event has no volume of its own, so the dialogue plays at 6 dB
                 if (m_pAudioEventVolumes[m_MissionSlotSettings[Slot].AudioEvent] == -128)
                     fEventVolume = 6.0f;
                 bDialogue = true;
@@ -414,198 +434,240 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
 
     switch (Event)
     {
-    case 1000:
+    case SOUND_DISABLE_HELI_AUDIO:
         CAEVehicleAudioEntity::DisableHelicoptors();
         break;
-    case 1001:
+    case SOUND_ENABLE_HELI_AUDIO:
         CAEVehicleAudioEntity::EnableHelicoptors();
         break;
-    case 1042:
-        PlayMissionBankSound(1042, vPosition, pPhysical, 0, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_THRUST:
+        PlayMissionBankSound(SOUND_DUAL_THRUST, vPosition, pPhysical, SND_SCRIPT_DUALITY_THRUST, 3, true, 0.0f, 2.0f,
+                             1.0f);
         m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         break;
-    case 1043:
-        PlayMissionBankSound(1043, vPosition, pPhysical, 2, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_EXPLOSION_SHORT:
+        PlayMissionBankSound(SOUND_DUAL_EXPLOSION_SHORT, vPosition, pPhysical, SND_SCRIPT_DUALITY_EXPLODE_SHORT, 3,
+                             true, 0.0f, 2.0f, 1.0f);
         break;
-    case 1044:
-        PlayMissionBankSound(1044, vPosition, pPhysical, 1, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_EXPLOSION_LONG:
+        PlayMissionBankSound(SOUND_DUAL_EXPLOSION_LONG, vPosition, pPhysical, SND_SCRIPT_DUALITY_EXPLODE_LONG, 3, true,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1045:
-        PlayMissionBankSound(1045, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_MENU_SELECT:
+        PlayMissionBankSound(SOUND_DUAL_MENU_SELECT, vPosition, pPhysical, SND_SCRIPT_DUALITY_MENU_SELECT, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1046:
-        PlayMissionBankSound(1046, vPosition, pPhysical, 4, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_MENU_DESELECT:
+        PlayMissionBankSound(SOUND_DUAL_MENU_DESELECT, vPosition, pPhysical, SND_SCRIPT_DUALITY_MENU_DESELECT, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1047:
-        PlayMissionBankSound(1047, vPosition, pPhysical, 3, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_GAME_OVER:
+        PlayMissionBankSound(SOUND_DUAL_GAME_OVER, vPosition, pPhysical, SND_SCRIPT_DUALITY_GAME_OVER, 3, true, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1048:
-        PlayMissionBankSound(1048, vPosition, pPhysical, 7, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_PICKUP_LIGHT:
+        PlayMissionBankSound(SOUND_DUAL_PICKUP_LIGHT, vPosition, pPhysical, SND_SCRIPT_DUALITY_PICKUP_LIGHT, 3, true,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1049:
-        PlayMissionBankSound(1049, vPosition, pPhysical, 6, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_PICKUP_DARK:
+        PlayMissionBankSound(SOUND_DUAL_PICKUP_DARK, vPosition, pPhysical, SND_SCRIPT_DUALITY_PICKUP_DARK, 3, true,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1050:
-        PlayMissionBankSound(1050, vPosition, pPhysical, 9, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_TOUCH_DARK:
+        PlayMissionBankSound(SOUND_DUAL_TOUCH_DARK, vPosition, pPhysical, SND_SCRIPT_DUALITY_TOUCH_DARK, 3, true, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1051:
-        PlayMissionBankSound(1051, vPosition, pPhysical, 10, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_TOUCH_LIGHT:
+        PlayMissionBankSound(SOUND_DUAL_TOUCH_LIGHT, vPosition, pPhysical, SND_SCRIPT_DUALITY_TOUCH_LIGHT, 3, true,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1041:
-        PlayMissionBankSound(1041, vPosition, pPhysical, 8, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_DUAL_SHOOT:
+        PlayMissionBankSound(SOUND_DUAL_SHOOT, vPosition, pPhysical, SND_SCRIPT_DUALITY_SHOOT, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1068:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(150);
+    case SOUND_DUAL_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_DUALITY);
         break;
-    case 1069:
+    case SOUND_DUAL_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1059:
-        PlayMissionBankSound(1059, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_PLAYER_FIRE:
+        PlayMissionBankSound(SOUND_GOGO_PLAYER_FIRE, vPosition, pPhysical, SND_SCRIPT_GOGO__PLAYERFIRE, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1060:
-        PlayMissionBankSound(1060, vPosition, pPhysical, 2, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_ENEMY_FIRE:
+        PlayMissionBankSound(SOUND_GOGO_ENEMY_FIRE, vPosition, pPhysical, SND_SCRIPT_GOGO__ENEMYFIRE, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1061:
-        PlayMissionBankSound(1061, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_EXPLOSION:
+        PlayMissionBankSound(SOUND_GOGO_EXPLOSION, vPosition, pPhysical, SND_SCRIPT_GOGO__EXPLODE, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1064:
-        PlayMissionBankSound(1064, vPosition, pPhysical, 6, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_SELECT:
+        PlayMissionBankSound(SOUND_GOGO_SELECT, vPosition, pPhysical, SND_SCRIPT_GOGO__SELECT, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1065:
-        PlayMissionBankSound(1065, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_ACCEPT:
+        PlayMissionBankSound(SOUND_GOGO_ACCEPT, vPosition, pPhysical, SND_SCRIPT_GOGO__ACCEPT, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1066:
-        PlayMissionBankSound(1066, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_DECLINE:
+        PlayMissionBankSound(SOUND_GOGO_DECLINE, vPosition, pPhysical, SND_SCRIPT_GOGO__DECLINE, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1067:
-        PlayMissionBankSound(1067, vPosition, pPhysical, 4, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_GOGO_GAME_OVER:
+        PlayMissionBankSound(SOUND_GOGO_GAME_OVER, vPosition, pPhysical, SND_SCRIPT_GOGO__GAMEOVER, 3, true, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1062:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(153);
+    case SOUND_GOGO_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_GOGO);
         break;
-    case 1063:
+    case SOUND_GOGO_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1120:
-        PlayMissionBankSound(1120, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_BET_ZERO:
+        PlayMissionBankSound(SOUND_OTB_BET_ZERO, vPosition, pPhysical, SND_SCRIPT_OTB__BET_ZERO, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1121:
-        PlayMissionBankSound(1121, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_INCREASE_BET:
+        PlayMissionBankSound(SOUND_OTB_INCREASE_BET, vPosition, pPhysical, SND_SCRIPT_OTB__INCREASE_BET, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1122:
-        PlayMissionBankSound(1122, vPosition, pPhysical, 2, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_LOSE:
+        PlayMissionBankSound(SOUND_OTB_LOSE, vPosition, pPhysical, SND_SCRIPT_OTB__LOSE, 3, true, 0.0f, 2.0f, 1.0f);
         break;
-    case 1123:
-        PlayMissionBankSound(1123, vPosition, pPhysical, 4, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_PLACE_BET:
+        PlayMissionBankSound(SOUND_OTB_PLACE_BET, vPosition, pPhysical, SND_SCRIPT_OTB__PLACEBET, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1124:
-        PlayMissionBankSound(1124, vPosition, pPhysical, 5, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_WIN:
+        PlayMissionBankSound(SOUND_OTB_WIN, vPosition, pPhysical, SND_SCRIPT_OTB__WIN, 3, true, 0.0f, 2.0f, 1.0f);
         break;
-    case 1158:
-        PlayMissionBankSound(1158, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_OTB_NO_CASH:
+        PlayMissionBankSound(SOUND_OTB_NO_CASH, vPosition, pPhysical, SND_SCRIPT_OTB__NO_CASH, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1142:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(160);
+    case SOUND_OTB_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_OTB_GAME);
         break;
-    case 1143:
+    case SOUND_OTB_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1070:
-        PlayMissionBankSound(1070, vPosition, pPhysical, 6, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_ZAP:
+        PlayMissionBankSound(SOUND_BEE_ZAP, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_ZAP, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1071:
-        PlayMissionBankSound(1071, vPosition, pPhysical, 4, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_PICKUP:
+        PlayMissionBankSound(SOUND_BEE_PICKUP, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_PICKUP, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1072:
-        PlayMissionBankSound(1072, vPosition, pPhysical, 2, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_DROP:
+        PlayMissionBankSound(SOUND_BEE_DROP, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_DROP, 3, false, 0.0f, 2.0f,
+                             1.0f);
         break;
-    case 1073:
-        PlayMissionBankSound(1073, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_SELECT:
+        PlayMissionBankSound(SOUND_BEE_SELECT, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_SELECT, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1074:
-        PlayMissionBankSound(1074, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_ACCEPT:
+        PlayMissionBankSound(SOUND_BEE_ACCEPT, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_ACCEPT, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1075:
-        PlayMissionBankSound(1075, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 0.79f);
+    case SOUND_BEE_DECLINE:
+        PlayMissionBankSound(SOUND_BEE_DECLINE, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_ACCEPT, 3, false, 0.0f,
+                             2.0f, 0.79f);
         break;
-    case 1078:
-        PlayMissionBankSound(1078, vPosition, pPhysical, 3, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_GAME_OVER:
+        PlayMissionBankSound(SOUND_BEE_GAME_OVER, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_GAMEOVER, 3, true, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1167:
-        PlayMissionBankSound(1167, vPosition, pPhysical, 0, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_BEE_BUZZ:
+        PlayMissionBankSound(SOUND_BEE_BUZZ, vPosition, pPhysical, SND_SCRIPT_BEE_BB_GONE_BUZZ, 3, true, 0.0f, 2.0f,
+                             1.0f);
         m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         break;
-    case 1076:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(141);
+    case SOUND_BEE_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_BEE);
         break;
-    case 1077:
+    case SOUND_BEE_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1170:
-        PlayMissionBankSound(1170, vPosition, pPhysical, 6, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_PLAYER_SHOOT:
+        PlayMissionBankSound(SOUND_TEMPEST_PLAYER_SHOOT, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_PLAYERSHOOT,
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1171:
-        PlayMissionBankSound(1171, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_ENEMY_SHOOT:
+        PlayMissionBankSound(SOUND_TEMPEST_ENEMY_SHOOT, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_ENEMYSHOOT, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1172:
-        PlayMissionBankSound(1172, vPosition, pPhysical, 2, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_EXPLOSION:
+        PlayMissionBankSound(SOUND_TEMPEST_EXPLOSION, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_EXPLOSION, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1173:
-        PlayMissionBankSound(1173, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 0.67f);
+    case SOUND_TEMPEST_PICKUP1:
+        PlayMissionBankSound(SOUND_TEMPEST_PICKUP1, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_PICKUP, 3, false,
+                             0.0f, 2.0f, 0.67f);
         break;
-    case 1174:
-        PlayMissionBankSound(1174, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 0.79f);
+    case SOUND_TEMPEST_PICKUP2:
+        PlayMissionBankSound(SOUND_TEMPEST_PICKUP2, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_PICKUP, 3, false,
+                             0.0f, 2.0f, 0.79f);
         break;
-    case 1175:
-        PlayMissionBankSound(1175, vPosition, pPhysical, 5, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_PICKUP3:
+        PlayMissionBankSound(SOUND_TEMPEST_PICKUP3, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_PICKUP, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1176:
-        PlayMissionBankSound(1176, vPosition, pPhysical, 8, 3, true, 0.0f, 2.0f, 0.38f);
+    case SOUND_TEMPEST_WARP:
+        PlayMissionBankSound(SOUND_TEMPEST_WARP, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_WARP, 3, true, 0.0f,
+                             2.0f, 0.38f);
         break;
-    case 1177:
-        PlayMissionBankSound(1177, vPosition, pPhysical, 0, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_SHIELD_GLOW:
+        PlayMissionBankSound(SOUND_TEMPEST_SHIELD_GLOW, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_SHIELD_LOOP,
+                             3, true, 0.0f, 2.0f, 1.0f);
         m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         break;
-    case 1178:
-        PlayMissionBankSound(1178, vPosition, pPhysical, 3, 3, true, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_GAME_OVER:
+        PlayMissionBankSound(SOUND_TEMPEST_GAME_OVER, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_GAMEOVER, 3,
+                             true, 0.0f, 2.0f, 1.0f);
         break;
-    case 1179:
-        PlayMissionBankSound(1179, vPosition, pPhysical, 4, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_HIGHLIGHT:
+        PlayMissionBankSound(SOUND_TEMPEST_HIGHLIGHT, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_HIGHLIGHT, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1180:
-        PlayMissionBankSound(1180, vPosition, pPhysical, 7, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_TEMPEST_SELECT:
+        PlayMissionBankSound(SOUND_TEMPEST_SELECT, vPosition, pPhysical, SND_SCRIPT_TEMPEST__TEMPEST_SELECT, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1181:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(172);
+    case SOUND_TEMPEST_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_TEMPEST);
         break;
-    case 1182:
+    case SOUND_TEMPEST_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1035:
-    case 1153:
+    case SOUND_SHUTTER_DOOR_START:
+    case SOUND_GARAGE_DOOR_START:
         if (pPhysical)
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pPhysical->GetPosition(), 0.0f, 1.0f);
         else
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, 0.0f, 1.0f);
         break;
-    case 1036:
-    case 1154:
-    case 1166:
+    case SOUND_SHUTTER_DOOR_STOP:
+    case SOUND_GARAGE_DOOR_STOP:
+    case SOUND_SHUTTER_DOOR_SLOW_STOP:
         if (pPhysical)
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED, pPhysical->GetPosition(), 0.0f, 1.0f);
         else
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED, vPosition, 0.0f, 1.0f);
         break;
-    case 1157:
+    case SOUND_MINITANK_FIRE:
         if (pPhysical)
             AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_M4, pPhysical);
         break;
-    case 1132:
+    case SOUND_CAMERA_SHOT:
         if (pPhysical)
             AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_CAMERA, pPhysical);
         else
-            PlayResidentSoundEvent(5, 143, 45, 1132, vPosition, NULL, 0.0f, 1.0f, 0, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_CAMERA,
+                                   SOUND_CAMERA_SHOT, vPosition, NULL, 0.0f, 1.0f, 0, 1.0f);
         break;
     // Two events the switch ignores (they go to the default in the original's jump table): SimplifyCFG drops the
     // labels, moving the last two cases (1150 and 1190) into their slots, which gives the original's literal pool
@@ -615,425 +677,531 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1037:
     case 1038:
         break;
-    case 1159:
+    case SOUND_EXPLOSION:
         if (pPhysical)
             m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, pPhysical->GetPosition(), 0.0f);
         else
             m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, vPosition, 0.0f);
         break;
-    case 1145:
-        PlayResidentSoundEvent(2, 39, 19, 1145, vPosition, pPhysical, 0.0f, 1.0f, 65, 1.0f);
+    case SOUND_RESTAURANT_TRAY_COLLISION:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLBENCH1,
+                               SOUND_RESTAURANT_TRAY_COLLISION, vPosition, pPhysical, 0.0f, 1.0f, 65, 1.0f);
         break;
-    case 1100:
+    case SOUND_MESH_GATE_OPEN_START:
         if (m_nMeshGateTriggerCount == 0)
-            PlayResidentSoundEvent(2, 39, 70, 1100, vPosition, pPhysical, 0.0f, 1.0f, 62, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+                                   SND_GENRL_COLLISIONS_WIRE_FENCE2, SOUND_MESH_GATE_OPEN_START, vPosition, pPhysical,
+                                   0.0f, 1.0f, 62, 1.0f);
         else
-            PlayResidentSoundEvent(2, 39, 69, 1100, vPosition, pPhysical, 0.0f, 1.0f, 63, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+                                   SND_GENRL_COLLISIONS_WIRE_FENCE1, SOUND_MESH_GATE_OPEN_START, vPosition, pPhysical,
+                                   0.0f, 1.0f, 63, 1.0f);
         m_nMeshGateTriggerCount = (m_nMeshGateTriggerCount + 1) % 2;
         break;
-    case 1101:
+    case SOUND_MESH_GATE_OPEN_STOP:
         if (m_nMeshGateTriggerCount == 0)
-            PlayResidentSoundEvent(2, 39, 70, 1101, vPosition, pPhysical, 0.0f, 1.0f, 25, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+                                   SND_GENRL_COLLISIONS_WIRE_FENCE2, SOUND_MESH_GATE_OPEN_STOP, vPosition, pPhysical,
+                                   0.0f, 1.0f, 25, 1.0f);
         else
-            PlayResidentSoundEvent(2, 39, 69, 1101, vPosition, pPhysical, 0.0f, 0.94f, 33, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+                                   SND_GENRL_COLLISIONS_WIRE_FENCE1, SOUND_MESH_GATE_OPEN_STOP, vPosition, pPhysical,
+                                   0.0f, 0.94f, 33, 1.0f);
         m_nMeshGateTriggerCount = (m_nMeshGateTriggerCount + 1) % 2;
         break;
-    case 1131:
-        PlayResidentSoundEvent(2, 39, 33, 1131, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(2, 39, 50, 1131, vPosition, pPhysical, 0.0f, 0.79f, 22, 1.0f);
+    case SOUND_AMMUNATION_GUN_COLLISION:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLSOLIDWOOD,
+                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_GRENADE,
+                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 0.79f, 22, 1.0f);
         break;
-    case 1135:
-        PlayResidentSoundEvent(5, 143, 34, 1135, vPosition, pPhysical, 5.0f, 1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(5, 143, 40, 1135, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+    case SOUND_BASEBALL_BAT_HIT_PED:
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BASEBALL_BAT,
+                               SOUND_BASEBALL_BAT_HIT_PED, vPosition, pPhysical, 5.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BOX_FACE1,
+                               SOUND_BASEBALL_BAT_HIT_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
-    case 1136:
-        PlayResidentSoundEvent(5, 143, 82, 1136, vPosition, pPhysical, -3.0f, 1.0f, 0, 1.0f);
+    case SOUND_STAMP_PED:
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_STOMP1,
+                               SOUND_STAMP_PED, vPosition, pPhysical, -3.0f, 1.0f, 0, 1.0f);
         break;
-    case 1009:
-    case 1148:
-        PlayResidentSoundEvent(2, 39, CAEAudioUtility::GetRandomNumberInRange(20, 28), Event, vPosition, pPhysical,
-                               0.0f, 1.0f, 0, 1.0f);
+    case SOUND_BONNET_DENT:
+    case SOUND_MAGNET_VEHICLE_COLLISION:
+        PlayResidentSoundEvent(
+            SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+            CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_COLLISIONS_COLCAR01, SND_GENRL_COLLISIONS_COLCAR12),
+            Event, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
-    case 1189:
+    case SOUND_PED_DEATH_CRUNCH:
         if (CLocalisation::Blood() && pPhysical && pPhysical->GetIsTypePed())
             ((CPed *)pPhysical)->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPhysical, 0, 0, 0);
         break;
-    case 1129:
+    case SOUND_VERTICAL_BIRD_LIFT_STOP:
         if (pPhysical)
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(1128, this, pPhysical);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_VERTICAL_BIRD_LIFT_START, this,
+                                                                                  pPhysical);
         else
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1128, this);
-        PlayMissionBankSound(1129, vPosition, pPhysical, 3, 2, false, 0.0f, 2.0f, 1.0f);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_VERTICAL_BIRD_LIFT_START, this);
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_STOP, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_STOP,
+                             2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1130:
-        PlayResidentSoundEvent(5, 143, 58, 1130, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(5, 143, 40, 1130, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+    case SOUND_PUNCH_PED:
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_KNUCKLE,
+                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BOX_FACE1,
+                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
-    case 1161:
-        PlayMissionBankSound(1161, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_VERTICAL_BIRD_ALARM_START:
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_ALARM_START, vPosition, pPhysical,
+                             SND_SCRIPT_VERTICAL_BIRD__SECURITY_ALARM, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1162:
+    case SOUND_VERTICAL_BIRD_ALARM_STOP:
         if (pPhysical)
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(1161, this, pPhysical);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_VERTICAL_BIRD_ALARM_START, this,
+                                                                                  pPhysical);
         else
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1161, this);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_VERTICAL_BIRD_ALARM_START, this);
         break;
-    case 1087:
-        PlayMissionBankSound(1087, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BANDIT_INSERT_COIN:
+        PlayMissionBankSound(SOUND_BANDIT_INSERT_COIN, vPosition, pPhysical, SND_SCRIPT_BANDIT__INSERT_COIN, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1089:
-        PlayMissionBankSound(1089, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BANDIT_WHEEL_START:
+        PlayMissionBankSound(SOUND_BANDIT_WHEEL_START, vPosition, pPhysical, SND_SCRIPT_BANDIT__BANDIT_WHEEL_START, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1088:
+    case SOUND_BANDIT_WHEEL_STOP:
         if (pPhysical)
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(1089, this, pPhysical);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_BANDIT_WHEEL_START, this,
+                                                                                  pPhysical);
         else
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1089, this);
-        PlayMissionBankSound(1088, vPosition, pPhysical, 2, 3, false, 0.0f, 2.0f, 1.0f);
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_BANDIT_WHEEL_START, this);
+        PlayMissionBankSound(SOUND_BANDIT_WHEEL_STOP, vPosition, pPhysical, SND_SCRIPT_BANDIT__BANDIT_WHEEL_STOP, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1090:
-        PlayMissionBankSound(1090, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BANDIT_PAYOUT:
+        PlayMissionBankSound(SOUND_BANDIT_PAYOUT, vPosition, pPhysical, SND_SCRIPT_BANDIT__BANDIT_PAYOUT, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1083:
-        AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+    case SOUND_ROULETTE_ADD_CASH:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
         break;
-    case 1084:
-        AudioEngine.ReportFrontendAudioEvent(2, 0.0f, 1.0f);
+    case SOUND_ROULETTE_REMOVE_CASH:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f, 1.0f);
         break;
-    case 1085:
-        AudioEngine.ReportFrontendAudioEvent(4, 0.0f, 1.0f);
+    case SOUND_ROULETTE_NO_CASH:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f, 1.0f);
         break;
-    case 1086:
-        PlayMissionBankSound(1086, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_ROULETTE_SPIN:
+        PlayMissionBankSound(SOUND_ROULETTE_SPIN, vPosition, pPhysical, SND_SCRIPT_ROULETTE__ROULETTE_SPIN, 3, false,
+                             0.0f, 2.0f, 1.0f);
         m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         m_bMiniGameOneShotTriggered = false;
         break;
-    case 1014:
-        PlayMissionBankSound(1014, vPosition, pPhysical, 10, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_POOL_HIT_WHITE:
+        PlayMissionBankSound(SOUND_POOL_HIT_WHITE, vPosition, pPhysical, SND_SCRIPT_POOL_MINIGAME__POOL_HIT_WHITE, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1016:
-        PlayMissionBankSound(1016, vPosition, pPhysical, 8, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_POOL_HIT_CUSHION:
+        PlayMissionBankSound(SOUND_POOL_HIT_CUSHION, vPosition, pPhysical, SND_SCRIPT_POOL_MINIGAME__POOL_HIT_CUSHION_1,
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1017:
-        PlayMissionBankSound(1017, vPosition, pPhysical, CAEAudioUtility::GetRandomNumberInRange(3, 5), 3, false, 0.0f,
-                             2.0f, 1.0f);
+    case SOUND_POOL_BALL_POT:
+        PlayMissionBankSound(SOUND_POOL_BALL_POT, vPosition, pPhysical,
+                             CAEAudioUtility::GetRandomNumberInRange(SND_SCRIPT_POOL_MINIGAME__POOL_BALL_POT_1,
+                                                                     SND_SCRIPT_POOL_MINIGAME__POOL_BALL_POT_3),
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1018:
-        PlayMissionBankSound(1018, vPosition, pPhysical, 7, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_POOL_CHALK_CUE:
+        PlayMissionBankSound(SOUND_POOL_CHALK_CUE, vPosition, pPhysical, SND_SCRIPT_POOL_MINIGAME__POOL_CHALK_CUE, 3,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1109:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1108, this);
-        PlayMissionBankSound(1109, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_CARGO_PLANE_DOOR_STOP:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_CARGO_PLANE_DOOR_START, this);
+        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_STOP, vPosition, pPhysical,
+                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_STOP, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1010:
-        PlayMissionBankSound(1010, vPosition, pPhysical, CAEAudioUtility::GetRandomNumberInRange(0, 2), 3, false, 0.0f,
-                             2.0f, 1.0f);
+    case SOUND_BASKETBALL_BOUNCE:
+        PlayMissionBankSound(SOUND_BASKETBALL_BOUNCE, vPosition, pPhysical,
+                             CAEAudioUtility::GetRandomNumberInRange(SND_SCRIPT_BASKETBALL__BASKETBALL_BOUNCE_1,
+                                                                     SND_SCRIPT_BASKETBALL__BASKETBALL_BOUNCE_3),
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1011:
-        PlayMissionBankSound(1011, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BASKETBALL_HIT_HOOP:
+        PlayMissionBankSound(SOUND_BASKETBALL_HIT_HOOP, vPosition, pPhysical,
+                             SND_SCRIPT_BASKETBALL__BASKETBALL_HIT_HOOP, 3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1012:
-        if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(1012, this))
-            PlayMissionBankSound(1012, vPosition, pPhysical, 4, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_BASKETBALL_SCORE:
+        if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(SOUND_BASKETBALL_SCORE, this))
+            PlayMissionBankSound(SOUND_BASKETBALL_SCORE, vPosition, pPhysical, SND_SCRIPT_BASKETBALL__BASKETBALL_SCORE,
+                                 3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1007:
-        PlayMissionBankSound(1007, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+    // sound 0 is the blast door loop in both SCRIPT_BLACK_PROJECT and SCRIPT_UNCLE_SAM: which bank's name the
+    // original wrote is unknown, so it stays a number
+    case SOUND_BLAST_DOOR_SLIDE_START:
+        PlayMissionBankSound(SOUND_BLAST_DOOR_SLIDE_START, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1008:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1007, this);
+    case SOUND_BLAST_DOOR_SLIDE_STOP:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_BLAST_DOOR_SLIDE_START, this);
         break;
-    case 1005:
-        PlayMissionBankSound(1005, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_CLAXON_START:
+        PlayMissionBankSound(SOUND_CLAXON_START, vPosition, pPhysical, SND_SCRIPT_BLACK_PROJECT__CLAXON_LOOP, 2, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1006:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1005, this);
+    case SOUND_CLAXON_STOP:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_CLAXON_START, this);
         break;
-    case 1105:
-        PlayMissionBankSound(1105, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_HEAVY_DOOR_START:
+        PlayMissionBankSound(SOUND_HEAVY_DOOR_START, vPosition, pPhysical, SND_SCRIPT_BLACK_PROJECT__HEAVY_DOOR, 2,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1107:
+    case SOUND_SHOOT_CONTROLS:
         if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_BLACK_PROJECT, SND_BANK_SLOT_MISSION3))
-            PlayMissionBankSound(1107, vPosition, pPhysical, 3, 2, false, 0.0f, 2.0f, 1.0f);
+            PlayMissionBankSound(SOUND_SHOOT_CONTROLS, vPosition, pPhysical, SND_SCRIPT_BLACK_PROJECT__SHOOT_CONTROLS,
+                                 2, false, 0.0f, 2.0f, 1.0f);
         else if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_UNCLE_SAM, SND_BANK_SLOT_MISSION3))
-            PlayMissionBankSound(1107, vPosition, pPhysical, 4, 2, false, 0.0f, 2.0f, 1.0f);
+            PlayMissionBankSound(SOUND_SHOOT_CONTROLS, vPosition, pPhysical, SND_SCRIPT_UNCLE_SAM__SHOOT_CONTROLS2, 2,
+                                 false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1108:
-        PlayMissionBankSound(1108, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(1108, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_CARGO_PLANE_DOOR_START:
+        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
+                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_START, 2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
+                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_LOOP, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1039:
-        PlayResidentSoundEvent(5, 143, 65, 1039, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+    case SOUND_PARACHUTE_OPEN:
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_PARACHUTE_OPEN,
+                               SOUND_PARACHUTE_OPEN, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
-    case 1164:
+    case SOUND_AIR_HORN:
         vSoundPosition = CVector(-1.0f, 0.0f, 0.0f);
-        PlayMissionBankSound(1164, vSoundPosition, NULL, 0, 3, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_AIR_HORN, vSoundPosition, NULL, SND_SCRIPT_AIR_HORN__AIR_HORN_L, 3, false, 0.0f,
+                             2.0f, 1.0f);
         vSoundPosition = CVector(1.0f, 0.0f, 0.0f);
-        PlayMissionBankSound(1164, vSoundPosition, NULL, 1, 3, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_AIR_HORN, vSoundPosition, NULL, SND_SCRIPT_AIR_HORN__AIR_HORN_R, 3, false, 0.0f,
+                             2.0f, 1.0f);
         break;
-    case 1165:
+    case SOUND_SHUTTER_DOOR_SLOW_START:
         if (pPhysical)
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pPhysical->GetPosition(), 0.0f, 0.79f);
         else
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, 0.0f, 0.79f);
         break;
-    case 1163:
-        PlayResidentSoundEvent(41, 0, 0, 1163, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+    case SOUND_PED_COLLAPSE:
+        PlayResidentSoundEvent(SND_BANK_SLOT_FOOTSTEPS_GENERIC, SND_BANK_FEET_GENERIC,
+                               SND_FEET_GENERIC_COLLAPSE_AFTER_FALL, SOUND_PED_COLLAPSE, vPosition, pPhysical, 0.0f,
+                               1.0f, 0, 1.0f);
         break;
-    case 1095:
-        PlayResidentSoundEvent(2, 39, 65, 1095, vPosition, pPhysical, 0.0f, 1.0f, 16, 1.0f);
+    case SOUND_BIKE_PACKER_CLUNK:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_SOLID_METAL,
+                               SOUND_BIKE_PACKER_CLUNK, vPosition, pPhysical, 0.0f, 1.0f, 16, 1.0f);
         break;
-    case 1019:
+    case SOUND_CRANE_ENTER:
         if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_CRANE_P, SND_BANK_SLOT_PLAYER_ENGINE_P))
         {
-            if (AESoundManager.AreSoundsPlayingInBankSlot(40))
-                AESoundManager.CancelSoundsInBankSlot(40, false);
+            if (AESoundManager.AreSoundsPlayingInBankSlot(SND_BANK_SLOT_PLAYER_ENGINE_P))
+                AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_PLAYER_ENGINE_P, false);
             AEAudioHardware.LoadSoundBank(SND_BANK_GENRL_CRANE_P, SND_BANK_SLOT_PLAYER_ENGINE_P);
         }
         m_pCrane = pPhysical;
         m_bInACrane = true;
         break;
-    case 1022:
+    case SOUND_CRANE_EXIT:
         if (m_bInACrane)
         {
-            AESoundManager.CancelSoundsInBankSlot(40, true);
-            PlayResidentSoundEvent(40, 44, 3, 1022, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
+            AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_PLAYER_ENGINE_P, true);
+            PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P, SND_GENRL_CRANE_P_CRANE_OFF,
+                                   SOUND_CRANE_EXIT, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
             m_pCrane = NULL;
             m_bInACrane = false;
         }
         break;
-    case 1020:
-        if (m_bInACrane && !AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(1020, this, pPhysical))
-            PlayResidentSoundEvent(40, 44, 1, 1020, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
+    case SOUND_CRANE_MOVE_START:
+        if (m_bInACrane && !AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_CRANE_MOVE_START,
+                                                                                               this, pPhysical))
+            PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P, SND_GENRL_CRANE_P_LIFT_LOOP,
+                                   SOUND_CRANE_MOVE_START, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
         break;
-    case 1021:
+    case SOUND_CRANE_MOVE_STOP:
         if (m_bInACrane)
         {
             if (pPhysical)
-                AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(1020, this, pPhysical);
+                AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_CRANE_MOVE_START, this,
+                                                                                      pPhysical);
             else
-                AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1020, this);
-            PlayResidentSoundEvent(40, 44, 2, 1021, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
+                AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_CRANE_MOVE_START, this);
+            PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P, SND_GENRL_CRANE_P_CRANE_LIMIT,
+                                   SOUND_CRANE_MOVE_STOP, vPosition, pPhysical, 0.0f, 1.0f, 0, 2.5f);
         }
         break;
-    case 104:
+    case AUDIO_EVENT_CRANE_WINCH_MOVE:
         if (m_bInACrane)
         {
-            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(104, this, pPhysical))
-                PlayResidentSoundEvent(40, 44, 1, 104, vPosition, pPhysical, fVolumeOffsetdB, fFrequencyScaling, 0,
-                                       2.5f);
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(AUDIO_EVENT_CRANE_WINCH_MOVE, this,
+                                                                                    pPhysical))
+                PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P,
+                                       SND_GENRL_CRANE_P_LIFT_LOOP, AUDIO_EVENT_CRANE_WINCH_MOVE, vPosition, pPhysical,
+                                       fVolumeOffsetdB, fFrequencyScaling, 0, 2.5f);
             m_fCraneVolume = m_pAudioEventVolumes[Event] + fVolumeOffsetdB;
             m_fCraneFrequencyScaling = fFrequencyScaling;
             m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         }
         break;
-    case 1027:
-        PlayResidentSoundEvent(2, 39, 19, 1027, vPosition, pPhysical, 0.0f, 1.0f, 70, 1.0f);
+    case SOUND_WHEEL_OF_FORTUNE_CLACKER:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLBENCH1,
+                               SOUND_WHEEL_OF_FORTUNE_CLACKER, vPosition, pPhysical, 0.0f, 1.0f, 70, 1.0f);
         break;
-    case 1113:
-        PlayMissionBankSound(1113, vPosition, pPhysical, 0, 3, true, -18.0f, 2.0f, 1.0f);
+    case SOUND_GYM_BIKE_START:
+        PlayMissionBankSound(SOUND_GYM_BIKE_START, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_BIKE_LOOP, 3, true, -18.0f,
+                             2.0f, 1.0f);
         m_fMissionSoundEnvelopePhase = 1.0f;
         break;
-    case 1115:
-        PlayMissionBankSound(1115, vPosition, pPhysical, 2, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GYM_BOXING_BELL:
+        PlayMissionBankSound(SOUND_GYM_BOXING_BELL, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_BOXING_BELL, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1116:
-        PlayMissionBankSound(1116, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GYM_INCREASE_DIFFICULTY:
+        PlayMissionBankSound(SOUND_GYM_INCREASE_DIFFICULTY, vPosition, pPhysical,
+                             SND_SCRIPT_GYM__GYM_INCREASE_DIFFICULTY, 3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1117:
-        PlayMissionBankSound(1117, vPosition, pPhysical, 7, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_GYM_REST_WEIGHTS:
+        PlayMissionBankSound(SOUND_GYM_REST_WEIGHTS, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_REST_WEIGHTS, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1118:
-        PlayMissionBankSound(1118, vPosition, pPhysical, 1, 3, true, -18.0f, 2.0f, 1.0f);
+    case SOUND_GYM_RUNNING_MACHINE_START:
+        PlayMissionBankSound(SOUND_GYM_RUNNING_MACHINE_START, vPosition, pPhysical,
+                             SND_SCRIPT_GYM__RUNNING_MACHINE_LOOP, 3, true, -18.0f, 2.0f, 1.0f);
         m_fMissionSoundEnvelopePhase = 1.0f;
         break;
-    case 1028:
+    case SOUND_KEYPAD_BEEP:
         if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_KEYPAD, SND_BANK_SLOT_MISSION3))
-            PlayMissionBankSound(1028, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+            PlayMissionBankSound(SOUND_KEYPAD_BEEP, vPosition, pPhysical, SND_SCRIPT_KEYPAD__KEYPAD_BEEP, 2, false,
+                                 0.0f, 2.0f, 1.0f);
         else if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_UNCLE_SAM, SND_BANK_SLOT_MISSION3))
-            PlayMissionBankSound(1028, vPosition, pPhysical, 3, 2, false, 0.0f, 2.0f, 1.0f);
+            PlayMissionBankSound(SOUND_KEYPAD_BEEP, vPosition, pPhysical, SND_SCRIPT_UNCLE_SAM__KEYPAD_BEEP2, 2, false,
+                                 0.0f, 2.0f, 1.0f);
         break;
-    case 1030:
-        PlayMissionBankSound(1030, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1029:
-        PlayMissionBankSound(1029, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1140:
-        PlayResidentSoundEvent(2, 39, CAEAudioUtility::GetRandomNumberInRange(20, 28), 1140, vPosition, pPhysical, 0.0f,
-                               1.0f, 0, 1.0f);
-        break;
-    case 1141:
-        PlayResidentSoundEvent(2, 39, CAEAudioUtility::GetRandomNumberInRange(20, 28), 1141, vPosition, pPhysical, 0.0f,
-                               1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(2, 39, 65, 1141, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
-        break;
-    case 1102:
-        PlayMissionBankSound(1102, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1103:
-        PlayMissionBankSound(1103, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1002:
-        PlayResidentSoundEvent(2, 39, 64, 1002, vPosition, pPhysical, 0.0f, 0.79f, 35, 1.0f);
-        break;
-    case 1125:
-        PlayMissionBankSound(1125, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1104:
-        PlayMissionBankSound(1104, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1155:
-        PlayMissionBankSound(1155, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1156:
-        PlayMissionBankSound(1156, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1126:
-        PlayMissionBankSound(1126, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(1126, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1127:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1126, this);
-        PlayMissionBankSound(1127, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1128:
-        PlayMissionBankSound(1128, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(1128, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1032:
-        PlayMissionBankSound(1032, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1033:
-        PlayMissionBankSound(1033, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case 1034:
-        if (pPhysical)
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(1033, this, pPhysical);
-        else
-            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1033, this);
-        break;
-    case 1031:
-        PlayMissionBankSound(1031, vPosition, pPhysical, CAEAudioUtility::GetRandomNumberInRange(2, 6), 3, false, 0.0f,
+    case SOUND_KEYPAD_FAIL:
+        PlayMissionBankSound(SOUND_KEYPAD_FAIL, vPosition, pPhysical, SND_SCRIPT_KEYPAD__KEYPAD_FAIL, 2, false, 0.0f,
                              2.0f, 1.0f);
         break;
-    case 1147:
-        if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(1147, this))
+    case SOUND_KEYPAD_PASS:
+        PlayMissionBankSound(SOUND_KEYPAD_PASS, vPosition, pPhysical, SND_SCRIPT_KEYPAD__KEYPAD_PASS, 2, false, 0.0f,
+                             2.0f, 1.0f);
+        break;
+    case SOUND_CAR_SMASH_CAR:
+        PlayResidentSoundEvent(
+            SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+            CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_COLLISIONS_COLCAR01, SND_GENRL_COLLISIONS_COLCAR12),
+            SOUND_CAR_SMASH_CAR, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        break;
+    case SOUND_CAR_SMASH_GATE:
+        PlayResidentSoundEvent(
+            SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS,
+            CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_COLLISIONS_COLCAR01, SND_GENRL_COLLISIONS_COLCAR12),
+            SOUND_CAR_SMASH_GATE, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_SOLID_METAL,
+                               SOUND_CAR_SMASH_GATE, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        break;
+    case SOUND_OGLOC_DOORBELL:
+        PlayMissionBankSound(SOUND_OGLOC_DOORBELL, vPosition, pPhysical, SND_SCRIPT_OGLOC__OGLOC_DOORBELL, 2, false,
+                             0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_OGLOC_WINDOW_RATTLE_BANG:
+        PlayMissionBankSound(SOUND_OGLOC_WINDOW_RATTLE_BANG, vPosition, pPhysical,
+                             SND_SCRIPT_OGLOC__OGLOC_WINDOW_RATTLE_BANG, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_CEILING_VENT_LAND:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_SIGN_B,
+                               SOUND_CEILING_VENT_LAND, vPosition, pPhysical, 0.0f, 0.79f, 35, 1.0f);
+        break;
+    case SOUND_STINGER_FIRE:
+        PlayMissionBankSound(SOUND_STINGER_FIRE, vPosition, pPhysical, SND_SCRIPT_STINGER__STINGER_FIRE, 2, false, 0.0f,
+                             2.0f, 1.0f);
+        break;
+    case SOUND_STINGER_RELOAD:
+        PlayMissionBankSound(SOUND_STINGER_RELOAD, vPosition, pPhysical, SND_SCRIPT_STINGER__STINGER_RELOAD, 2, false,
+                             0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_CAT2_SECURITY_ALARM:
+        PlayMissionBankSound(SOUND_CAT2_SECURITY_ALARM, vPosition, pPhysical, SND_SCRIPT_CAT2_BANK__CAT2_SECURITY_ALARM,
+                             2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_CAT2_WOODEN_DOOR_BREACH:
+        PlayMissionBankSound(SOUND_CAT2_WOODEN_DOOR_BREACH, vPosition, pPhysical,
+                             SND_SCRIPT_CAT2_BANK__CAT2_WOODEN_DOOR_BREACH, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    // the heavy gate's bank has no enum in this unit's DWARF: the original wrote these sound IDs as numbers
+    case SOUND_HEAVY_GATE_START:
+        PlayMissionBankSound(SOUND_HEAVY_GATE_START, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_HEAVY_GATE_START, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_HEAVY_GATE_STOP:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_HEAVY_GATE_START, this);
+        PlayMissionBankSound(SOUND_HEAVY_GATE_STOP, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_VERTICAL_BIRD_LIFT_START:
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_START,
+                             2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_LOOP,
+                             2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_SHOOTING_RANGE_TARGET_DROP:
+        PlayMissionBankSound(SOUND_SHOOTING_RANGE_TARGET_DROP, vPosition, pPhysical,
+                             SND_SCRIPT_SHOOTING_RANGE__SHOOTING_RANGE_TARGET_DROP, 3, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_SHOOTING_RANGE_TARGET_MOVE_START:
+        PlayMissionBankSound(SOUND_SHOOTING_RANGE_TARGET_MOVE_START, vPosition, pPhysical,
+                             SND_SCRIPT_SHOOTING_RANGE__SHOOTING_RANGE_TARGET_MOVE_LOOP, 3, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_SHOOTING_RANGE_TARGET_MOVE_STOP:
+        if (pPhysical)
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(
+                SOUND_SHOOTING_RANGE_TARGET_MOVE_START, this, pPhysical);
+        else
+            AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_SHOOTING_RANGE_TARGET_MOVE_START, this);
+        break;
+    case SOUND_SHOOTING_RANGE_TARGET_SHATTER:
+        PlayMissionBankSound(
+            SOUND_SHOOTING_RANGE_TARGET_SHATTER, vPosition, pPhysical,
+            CAEAudioUtility::GetRandomNumberInRange(SND_SCRIPT_SHOOTING_RANGE__SHOOTING_RANGE_TARGET_SHATTER_1,
+                                                    SND_SCRIPT_SHOOTING_RANGE__SHOOTING_RANGE_TARGET_SHATTER_5),
+            3, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case SOUND_SWEETS_HORN:
+        if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(SOUND_SWEETS_HORN, this))
         {
-            PlayResidentSoundEvent(17, 74, 7, 1147, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+            PlayResidentSoundEvent(SND_BANK_SLOT_HORN_AND_SIREN, SND_BANK_GENRL_HORN, SND_GENRL_HORN_HORNPICKUP,
+                                   SOUND_SWEETS_HORN, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
             m_nLastMiniGameLoopTriggerTimeMs = CTimer::GetTimeInMilliseconds();
         }
         break;
-    case 1110:
-        PlayMissionBankSound(1110, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_DA_NANG_CONTAINER_OPEN:
+        PlayMissionBankSound(SOUND_DA_NANG_CONTAINER_OPEN, vPosition, pPhysical,
+                             SND_SCRIPT_DA_NANG__DA_NANG_CONTAINER_OPEN, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1111:
-        PlayMissionBankSound(1111, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_DA_NANG_HEAVY_DOOR_OPEN:
+        PlayMissionBankSound(SOUND_DA_NANG_HEAVY_DOOR_OPEN, vPosition, pPhysical,
+                             SND_SCRIPT_DA_NANG__DA_NANG_HEAVY_DOOR_OPEN, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1080:
-        PlayMissionBankSound(1080, vPosition, pPhysical, 1, 2, true, 0.0f, 3.0f, 1.0f);
+    case SOUND_FREEZER_CLOSE:
+        PlayMissionBankSound(SOUND_FREEZER_CLOSE, vPosition, pPhysical, SND_SCRIPT_MEAT_BUSINESS__FREEZER_CLOSE, 2,
+                             true, 0.0f, 3.0f, 1.0f);
         break;
-    case 1079:
-        PlayMissionBankSound(1079, vPosition, pPhysical, 2, 2, true, 0.0f, 3.0f, 1.0f);
+    case SOUND_FREEZER_OPEN:
+        PlayMissionBankSound(SOUND_FREEZER_OPEN, vPosition, pPhysical, SND_SCRIPT_MEAT_BUSINESS__FREEZER_OPEN, 2, true,
+                             0.0f, 3.0f, 1.0f);
         break;
-    case 1081:
-        PlayMissionBankSound(1081, vPosition, pPhysical, 3, 2, true, 0.0f, 3.0f, 1.0f);
-        PlayMissionBankSound(1081, vPosition, pPhysical, 0, 2, false, 0.0f, 3.0f, 1.0f);
+    case SOUND_MEAT_TRACK_START:
+        PlayMissionBankSound(SOUND_MEAT_TRACK_START, vPosition, pPhysical, SND_SCRIPT_MEAT_BUSINESS__MEAT_TRACK_START,
+                             2, true, 0.0f, 3.0f, 1.0f);
+        PlayMissionBankSound(SOUND_MEAT_TRACK_START, vPosition, pPhysical, SND_SCRIPT_MEAT_BUSINESS__MEAT_TRACK_LOOP, 2,
+                             false, 0.0f, 3.0f, 1.0f);
         break;
-    case 1082:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1081, this);
-        PlayMissionBankSound(1082, vPosition, pPhysical, 4, 2, true, 0.0f, 3.0f, 1.0f);
+    case SOUND_MEAT_TRACK_STOP:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_MEAT_TRACK_START, this);
+        PlayMissionBankSound(SOUND_MEAT_TRACK_STOP, vPosition, pPhysical, SND_SCRIPT_MEAT_BUSINESS__MEAT_TRACK_STOP, 2,
+                             true, 0.0f, 3.0f, 1.0f);
         break;
-    case 1026:
-        PlayMissionBankSound(1026, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_VIDEO_POKER_BUTTON:
+        PlayMissionBankSound(SOUND_VIDEO_POKER_BUTTON, vPosition, pPhysical, SND_SCRIPT_VIDEO_POKER__VIDEO_POKER_BUTTON,
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1025:
-        PlayMissionBankSound(1025, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_VIDEO_POKER_PAYOUT:
+        PlayMissionBankSound(SOUND_VIDEO_POKER_PAYOUT, vPosition, pPhysical, SND_SCRIPT_VIDEO_POKER__VIDEO_POKER_PAYOUT,
+                             3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1151:
-        PlayMissionBankSound(1151, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_MECHANIC_SLIDE_OUT:
+        PlayMissionBankSound(SOUND_MECHANIC_SLIDE_OUT, vPosition, pPhysical, SND_SCRIPT_MECHANIC__MECHANIC_SLIDE_OUT, 2,
+                             false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1152:
-        PlayMissionBankSound(1152, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_MECHANIC_ATTACH_CAR_BOMB:
+        PlayMissionBankSound(SOUND_MECHANIC_ATTACH_CAR_BOMB, vPosition, pPhysical,
+                             SND_SCRIPT_MECHANIC__MECHANIC_ATTACH_CAR_BOMB, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1144:
+    case SOUND_PED_HIT_WATER_SPLASH:
         if (pPhysical)
             AudioEngine.ReportWaterSplash(pPhysical, -6.0f, false);
         else
             AudioEngine.ReportWaterSplash(vPosition, -6.0f);
         break;
-    case 1168:
-        PlayMissionBankSound(1168, vPosition, pPhysical, 0, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_RESTAURANT_CJ_EAT:
+        PlayMissionBankSound(SOUND_RESTAURANT_CJ_EAT, vPosition, pPhysical, SND_SCRIPT_RESTAURANT__CJ_EAT, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1169:
-        PlayMissionBankSound(1169, vPosition, pPhysical, 1, 3, false, 0.0f, 2.0f, 1.0f);
+    case SOUND_RESTAURANT_CJ_PUKE:
+        PlayMissionBankSound(SOUND_RESTAURANT_CJ_PUKE, vPosition, pPhysical, SND_SCRIPT_RESTAURANT__CJ_PUKE, 3, false,
+                             0.0f, 2.0f, 1.0f);
         break;
-    case 1097:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(145);
+    case SOUND_AWARD_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_BOAT_AWARD);
         break;
-    case 1098:
+    case SOUND_AWARD_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1183:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(149);
+    case SOUND_DRIVING_AWARD_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_DRIVING_AWARD);
         break;
-    case 1184:
+    case SOUND_DRIVING_AWARD_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1185:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(142);
+    case SOUND_BIKE_AWARD_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_BIKE_AWARD);
         break;
-    case 1186:
+    case SOUND_BIKE_AWARD_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1187:
-        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(161);
+    case SOUND_PILOT_AWARD_TRACK_START:
+        AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(AUDIO_TRACK_AMBIENCE_PLANE_AWARD);
         break;
-    case 1188:
+    case SOUND_PILOT_AWARD_TRACK_STOP:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
-    case 1138:
-        AudioEngine.ReportFrontendAudioEvent(43, 0.0f, 1.0f);
+    case SOUND_CHECKPOINT_GREEN:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
         break;
-    case 1137:
-        AudioEngine.ReportFrontendAudioEvent(43, 0.0f, 1.12f);
+    case SOUND_CHECKPOINT_AMBER:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.12f);
         break;
-    case 1139:
-        AudioEngine.ReportFrontendAudioEvent(43, 0.0f, 1.26f);
+    case SOUND_CHECKPOINT_RED:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.26f);
         break;
-    case 1052:
-    case 1054:
-        AudioEngine.ReportFrontendAudioEvent(40, 0.0f, 1.0f);
+    case SOUND_AMMUNATION_BUY_WEAPON:
+    case SOUND_SHOP_BUY:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PURCHASE_WEAPON, 0.0f, 1.0f);
         break;
-    case 1053:
-    case 1055:
-        AudioEngine.ReportFrontendAudioEvent(14, 0.0f, 1.0f);
+    case SOUND_AMMUNATION_BUY_WEAPON_DENIED:
+    case SOUND_SHOP_BUY_DENIED:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_CAR_NO_CASH, 0.0f, 1.0f);
         break;
-    case 1133:
-        AudioEngine.ReportFrontendAudioEvent(46, 0.0f, 1.0f);
+    case SOUND_BUY_CAR_MOD:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BUY_CAR_MOD, 0.0f, 1.0f);
         break;
-    case 1134:
-        AudioEngine.ReportFrontendAudioEvent(16, 0.0f, 1.0f);
+    case SOUND_BUY_CAR_RESPRAY:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_CAR_RESPRAY, 0.0f, 1.0f);
         break;
-    case 1056:
-        AudioEngine.ReportFrontendAudioEvent(44, 0.0f, 1.0f);
+    case SOUND_RACE_321:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RACE_321, 0.0f, 1.0f);
         break;
-    case 1057:
-        AudioEngine.ReportFrontendAudioEvent(45, 0.0f, 1.0f);
+    case SOUND_RACE_GO:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RACE_GO, 0.0f, 1.0f);
         break;
-    case 1058:
-    case 1149:
-        AudioEngine.ReportFrontendAudioEvent(43, 0.0f, 1.0f);
+    case SOUND_PART_MISSION_COMPLETE:
+    case SOUND_PROPERTY_PURCHASED:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
         break;
-    case 1114:
-    case 1119:
+    case SOUND_GYM_BIKE_STOP:
+    case SOUND_GYM_RUNNING_MACHINE_STOP:
         m_fMissionSoundEnvelopePhase = 2.0f;
         break;
-    case 1150:
-        AudioEngine.ReportFrontendAudioEvent(7, 0.0f, 1.0f);
+    case SOUND_PICKUP_STANDARD:
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_MONEY, 0.0f, 1.0f);
         break;
-    case 1190:
-        PlayResidentSoundEvent(5, 143, CAEAudioUtility::GetRandomNumberInRange(78, 80), 1190, vPosition, pPhysical,
-                               0.0f, 1.0f, 0, 1.0f);
+    case SOUND_SPANK:
+        PlayResidentSoundEvent(
+            SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS,
+            CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_WEAPONS_SMACK_1, SND_GENRL_WEAPONS_SMACK_3), SOUND_SPANK,
+            vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
     }
 }

@@ -18,46 +18,52 @@ void LogTestMatrix(const char *format, const char *file, int line)
 
 void TestMatrix(RwMatrix *pTempMatrix)
 {
-    if (pTempMatrix == NULL)
-        return;
-
-    if (pTempMatrix->right.x < -70000.0f || pTempMatrix->right.x > 70000.0f || pTempMatrix->right.y < -70000.0f ||
-        pTempMatrix->right.y > 70000.0f || pTempMatrix->right.z < -70000.0f || pTempMatrix->right.z > 70000.0f ||
-        pTempMatrix->up.x < -70000.0f || pTempMatrix->up.x > 70000.0f || pTempMatrix->up.y < -70000.0f ||
-        pTempMatrix->up.y > 70000.0f || pTempMatrix->up.z < -70000.0f || pTempMatrix->up.z > 70000.0f ||
-        pTempMatrix->at.x < -70000.0f || pTempMatrix->at.x > 70000.0f || pTempMatrix->at.y < -70000.0f ||
-        pTempMatrix->at.y > 70000.0f || pTempMatrix->at.z < -70000.0f || pTempMatrix->at.z > 70000.0f ||
-        pTempMatrix->pos.x < -70000.0f || pTempMatrix->pos.x > 70000.0f || pTempMatrix->pos.y < -70000.0f ||
-        pTempMatrix->pos.y > 70000.0f || pTempMatrix->pos.z < -70000.0f || pTempMatrix->pos.z > 70000.0f)
+    // Nothing returns early: every `bx lr` is on the function's last line (119:47). The range test's block falls into
+    // the zero tests (jump threading removes that path later), so its GEPs don't dominate them. That leaves each
+    // row's store addresses in its own `if` as nested GEPs (the base plus 16, then 4), the only form that keeps
+    // `x` out of arm64's merged `y`/`z` store and gives armv7 its constants' order.
+    if (NULL != pTempMatrix)
     {
-        LogTestMatrix("Matrix out of range %s %d", __FILE__, __LINE__);
-        RwMatrixSetIdentityMacro(pTempMatrix);
-        return;
-    }
+        if (pTempMatrix->right.x < -70000.0f || pTempMatrix->right.x > 70000.0f || pTempMatrix->right.y < -70000.0f ||
+            pTempMatrix->right.y > 70000.0f || pTempMatrix->right.z < -70000.0f || pTempMatrix->right.z > 70000.0f ||
+            pTempMatrix->up.x < -70000.0f || pTempMatrix->up.x > 70000.0f || pTempMatrix->up.y < -70000.0f ||
+            pTempMatrix->up.y > 70000.0f || pTempMatrix->up.z < -70000.0f || pTempMatrix->up.z > 70000.0f ||
+            pTempMatrix->at.x < -70000.0f || pTempMatrix->at.x > 70000.0f || pTempMatrix->at.y < -70000.0f ||
+            pTempMatrix->at.y > 70000.0f || pTempMatrix->at.z < -70000.0f || pTempMatrix->at.z > 70000.0f ||
+            pTempMatrix->pos.x < -70000.0f || pTempMatrix->pos.x > 70000.0f || pTempMatrix->pos.y < -70000.0f ||
+            pTempMatrix->pos.y > 70000.0f || pTempMatrix->pos.z < -70000.0f || pTempMatrix->pos.z > 70000.0f)
+        {
+            LogTestMatrix("Matrix out of range %s %d", __FILE__, __LINE__);
+            RwMatrixSetIdentityMacro(pTempMatrix);
+        }
 
-    if (pTempMatrix->right.x == 0.0f && pTempMatrix->right.y == 0.0f && pTempMatrix->right.z == 0.0f)
-    {
-        pTempMatrix->right.x = 1.0f;
-        pTempMatrix->right.y = 0.0f;
-        pTempMatrix->right.z = 0.0f;
-    }
+        // FAKEMATCH: `&` stands in for `&&` (#2034). The stores' addresses have to end up in the `if`'s block, and
+        // with `&&` the `y` test's address is left in its own block, which stops the tests folding into one `and`.
+        // The line table has `&&`: the first test's row is at the first `&&` (72:50, 89:47, 106:47), with one row
+        // name before it. A statement before each test that uses `y` and `z` also matches, so the real source
+        // may be that (nothing shows which); those columns are also 15 past this spelling.
+        if ((pTempMatrix->right.x == 0.0f) & (pTempMatrix->right.y == 0.0f) & (pTempMatrix->right.z == 0.0f))
+        {
+            pTempMatrix->right.x = 1.0f;
+            pTempMatrix->right.y = 0.0f;
+            pTempMatrix->right.z = 0.0f;
+        }
 
-    if (pTempMatrix->up.x == 0.0f && pTempMatrix->up.y == 0.0f && pTempMatrix->up.z == 0.0f)
-    {
-        // FAKEMATCH: the original's IR stores x as an i32 0 and then z before y (both builds need that order; arm64
-        // needs the i32 store, or it merges x with y instead of y with z). The line table says x, y, z, one statement
-        // a line; the source that gives this IR is unknown (#2034).
-        *(RwUInt32 *)&pTempMatrix->up.x = 0;
-        pTempMatrix->up.z = 0.0f;
-        pTempMatrix->up.y = 1.0f;
-    }
+        // FAKEMATCH: as for right (#2034).
+        if ((pTempMatrix->up.x == 0.0f) & (pTempMatrix->up.y == 0.0f) & (pTempMatrix->up.z == 0.0f))
+        {
+            pTempMatrix->up.x = 0.0f;
+            pTempMatrix->up.y = 1.0f;
+            pTempMatrix->up.z = 0.0f;
+        }
 
-    if (pTempMatrix->at.x == 0.0f && pTempMatrix->at.y == 0.0f && pTempMatrix->at.z == 0.0f)
-    {
-        // FAKEMATCH: as for up (#2034).
-        *(RwUInt32 *)&pTempMatrix->at.x = 0;
-        pTempMatrix->at.z = 1.0f;
-        pTempMatrix->at.y = 0.0f;
+        // FAKEMATCH: as for right (#2034).
+        if ((pTempMatrix->at.x == 0.0f) & (pTempMatrix->at.y == 0.0f) & (pTempMatrix->at.z == 0.0f))
+        {
+            pTempMatrix->at.x = 0.0f;
+            pTempMatrix->at.y = 0.0f;
+            pTempMatrix->at.z = 1.0f;
+        }
     }
 }
 
