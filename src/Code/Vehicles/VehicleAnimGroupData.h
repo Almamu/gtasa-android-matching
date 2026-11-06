@@ -6,29 +6,6 @@
 
 #include <string.h>
 
-// the door times' indices (anonymous in the DWARF, VehicleAnimGroupData.h:32)
-enum
-{
-    DOOR_TIME_OPEN_OUTSIDE,
-    DOOR_TIME_CLOSE_INSIDE,
-    DOOR_TIME_OPEN_INSIDE,
-    DOOR_TIME_CLOSE_OUTSIDE,
-    MAX_DOOR_TIMES,
-};
-
-// the door offsets' indices (anonymous in the DWARF, VehicleAnimGroupData.h:41)
-enum
-{
-    ANIM_OFFSET_GET_IN_FRONT_DOOR,
-    ANIM_OFFSET_GET_IN_REAR_DOOR,
-    ANIM_OFFSET_GET_IN_WINDOW,
-    ANIM_OFFSET_GET_OUT_FRONT_DOOR,
-    ANIM_OFFSET_GET_OUT_REAR_DOOR,
-    ANIM_OFFSET_JACKED_LHS,
-    ANIM_OFFSET_JACKED_RHS,
-    MAX_ANIM_OFFSETS,
-};
-
 class CVehicleAnimGroup
 {
 public:
@@ -41,6 +18,29 @@ public:
         JACKED_OUT,
         FALL_OUT,
         MAX_INOUT,
+    };
+
+    // the door times' indices (anonymous in the DWARF, VehicleAnimGroupData.h:32)
+    enum
+    {
+        DOOR_TIME_OPEN_OUTSIDE,
+        DOOR_TIME_CLOSE_INSIDE,
+        DOOR_TIME_OPEN_INSIDE,
+        DOOR_TIME_CLOSE_OUTSIDE,
+        MAX_DOOR_TIMES,
+    };
+
+    // the door offsets' indices (anonymous in the DWARF, VehicleAnimGroupData.h:41)
+    enum
+    {
+        ANIM_OFFSET_GET_IN_FRONT_DOOR,
+        ANIM_OFFSET_GET_IN_REAR_DOOR,
+        ANIM_OFFSET_GET_IN_WINDOW,
+        ANIM_OFFSET_GET_OUT_FRONT_DOOR,
+        ANIM_OFFSET_GET_OUT_REAR_DOOR,
+        ANIM_OFFSET_JACKED_LHS,
+        ANIM_OFFSET_JACKED_RHS,
+        MAX_ANIM_OFFSETS,
     };
 
 private:
@@ -117,6 +117,21 @@ public:
     // the body is from its inlined copy (CTaskSimpleCarDrive::ProcessArmBopping)
     bool UseTruckDriveAnims() const { return (m_specialFlags & 0x8) != 0; }
 };
+
+// old names, kept while users move to CVehicleAnimGroup::NAME (remove once none is left)
+#define DOOR_TIME_OPEN_OUTSIDE CVehicleAnimGroup::DOOR_TIME_OPEN_OUTSIDE
+#define DOOR_TIME_CLOSE_INSIDE CVehicleAnimGroup::DOOR_TIME_CLOSE_INSIDE
+#define DOOR_TIME_OPEN_INSIDE CVehicleAnimGroup::DOOR_TIME_OPEN_INSIDE
+#define DOOR_TIME_CLOSE_OUTSIDE CVehicleAnimGroup::DOOR_TIME_CLOSE_OUTSIDE
+#define MAX_DOOR_TIMES CVehicleAnimGroup::MAX_DOOR_TIMES
+#define ANIM_OFFSET_GET_IN_FRONT_DOOR CVehicleAnimGroup::ANIM_OFFSET_GET_IN_FRONT_DOOR
+#define ANIM_OFFSET_GET_IN_REAR_DOOR CVehicleAnimGroup::ANIM_OFFSET_GET_IN_REAR_DOOR
+#define ANIM_OFFSET_GET_IN_WINDOW CVehicleAnimGroup::ANIM_OFFSET_GET_IN_WINDOW
+#define ANIM_OFFSET_GET_OUT_FRONT_DOOR CVehicleAnimGroup::ANIM_OFFSET_GET_OUT_FRONT_DOOR
+#define ANIM_OFFSET_GET_OUT_REAR_DOOR CVehicleAnimGroup::ANIM_OFFSET_GET_OUT_REAR_DOOR
+#define ANIM_OFFSET_JACKED_LHS CVehicleAnimGroup::ANIM_OFFSET_JACKED_LHS
+#define ANIM_OFFSET_JACKED_RHS CVehicleAnimGroup::ANIM_OFFSET_JACKED_RHS
+#define MAX_ANIM_OFFSETS CVehicleAnimGroup::MAX_ANIM_OFFSETS
 
 class CVehicleAnimGroupData
 {

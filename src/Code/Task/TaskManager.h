@@ -6,30 +6,33 @@ class CEvent;
 class CPed;
 class CTask;
 
-// the primary task slots: the DWARF's anonymous enum of TaskManager.h (line 33)
-enum
-{
-    TASK_PRIORITY_PHYSICAL_RESPONSE = 0,
-    TASK_PRIORITY_EVENT_RESPONSE_TEMP,
-    TASK_PRIORITY_EVENT_RESPONSE_NONTEMP,
-    TASK_PRIORITY_PRIMARY,
-    TASK_PRIORITY_DEFAULT,
-    TASK_PRIORITY_MAX
-};
-
-enum
-{
-    TASK_SECONDARY_ATTACK = 0,
-    TASK_SECONDARY_DUCK,
-    TASK_SECONDARY_SAY,
-    TASK_SECONDARY_FACIAL_COMPLEX,
-    TASK_SECONDARY_PARTIAL_ANIM,
-    TASK_SECONDARY_IK,
-    TASK_SECONDARY_MAX
-};
-
 class CTaskManager
 {
+public:
+    // the primary task slots: the DWARF's anonymous enum of TaskManager.h (line 33)
+    enum
+    {
+        TASK_PRIORITY_PHYSICAL_RESPONSE = 0,
+        TASK_PRIORITY_EVENT_RESPONSE_TEMP,
+        TASK_PRIORITY_EVENT_RESPONSE_NONTEMP,
+        TASK_PRIORITY_PRIMARY,
+        TASK_PRIORITY_DEFAULT,
+        TASK_PRIORITY_MAX
+    };
+
+    // the secondary task slots: the DWARF's anonymous enum of TaskManager.h (line 45)
+    enum
+    {
+        TASK_SECONDARY_ATTACK = 0,
+        TASK_SECONDARY_DUCK,
+        TASK_SECONDARY_SAY,
+        TASK_SECONDARY_FACIAL_COMPLEX,
+        TASK_SECONDARY_PARTIAL_ANIM,
+        TASK_SECONDARY_IK,
+        TASK_SECONDARY_MAX
+    };
+
+private:
     CTask *m_tasks[TASK_PRIORITY_MAX];
     CTask *m_tasksSecondary[TASK_SECONDARY_MAX];
     CPed *m_pPed;
@@ -62,3 +65,18 @@ private:
     static void CountTasks(CTask *, int &, SArray<CTask *> &);
     static void CountEvents(CTask *, int &);
 };
+
+// old names, kept while users move to CTaskManager::NAME (remove once none is left)
+#define TASK_PRIORITY_PHYSICAL_RESPONSE CTaskManager::TASK_PRIORITY_PHYSICAL_RESPONSE
+#define TASK_PRIORITY_EVENT_RESPONSE_TEMP CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_TEMP
+#define TASK_PRIORITY_EVENT_RESPONSE_NONTEMP CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_NONTEMP
+#define TASK_PRIORITY_PRIMARY CTaskManager::TASK_PRIORITY_PRIMARY
+#define TASK_PRIORITY_DEFAULT CTaskManager::TASK_PRIORITY_DEFAULT
+#define TASK_PRIORITY_MAX CTaskManager::TASK_PRIORITY_MAX
+#define TASK_SECONDARY_ATTACK CTaskManager::TASK_SECONDARY_ATTACK
+#define TASK_SECONDARY_DUCK CTaskManager::TASK_SECONDARY_DUCK
+#define TASK_SECONDARY_SAY CTaskManager::TASK_SECONDARY_SAY
+#define TASK_SECONDARY_FACIAL_COMPLEX CTaskManager::TASK_SECONDARY_FACIAL_COMPLEX
+#define TASK_SECONDARY_PARTIAL_ANIM CTaskManager::TASK_SECONDARY_PARTIAL_ANIM
+#define TASK_SECONDARY_IK CTaskManager::TASK_SECONDARY_IK
+#define TASK_SECONDARY_MAX CTaskManager::TASK_SECONDARY_MAX

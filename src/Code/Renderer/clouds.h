@@ -11,13 +11,6 @@
 extern RwTexture *gpCloudTex[2];
 extern RwTexture *gpMoonMask;
 
-// The DWARF's (anonymous, in the original's clouds.h at line 68)
-enum
-{
-    V_CLOUD_TEXTURE_1,
-    V_CLOUD_TEXTURES_TOTAL
-};
-
 // Names ours, not the original's (unconfirmed)
 #define NUM_VOLUMETRIC_CLOUDS 180
 #define NUM_VOLUMETRIC_CLOUD_VERTICES 18  // three crossed quads, two triangles (six vertices) each
@@ -27,6 +20,13 @@ enum
 class CClouds
 {
 public:
+    // The DWARF's (anonymous, in the original's clouds.h at line 68)
+    enum
+    {
+        V_CLOUD_TEXTURE_1,
+        V_CLOUD_TEXTURES_TOTAL
+    };
+
     static float CloudRotation;
     static UInt32 IndividualRotation;
     static CRGBA ms_colourTop;
@@ -94,3 +94,7 @@ public:
     static void MovingFog_Update();
     static void MovingFogRender();
 };
+
+// old names, kept while users move to CClouds::NAME (remove once none is left)
+#define V_CLOUD_TEXTURE_1 CClouds::V_CLOUD_TEXTURE_1
+#define V_CLOUD_TEXTURES_TOTAL CClouds::V_CLOUD_TEXTURES_TOTAL
