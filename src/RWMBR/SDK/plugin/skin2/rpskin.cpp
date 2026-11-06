@@ -72,6 +72,7 @@ static void SkinFindMaxWeights(RpSkin *skin, RwMatrixWeights *matrixWeights, RwU
     {
         RwUInt32 j;
 
+        // a vertex's four weights are tested by their bits; the first zero one ends its list
         for (j = skin->vertexMaps.maxWeights; j < 4; j++)
         {
             if (!((RwUInt32 *)&matrixWeights[i])[j])
@@ -104,6 +105,7 @@ static void SkinFindNumUsedBones(RpSkin *skin, RwUInt32 *indices, RwMatrixWeight
                 RwUInt32 index;
                 RwBool newBone;
 
+                // a vertex's matrix index packs its four bone indices a byte each
                 index = indices[i] >> (j * 8);
                 newBone = TRUE;
 
@@ -340,6 +342,7 @@ static RwBool SkinAtomicAlways(void *object, RwInt32 offset, RwInt32 size)
     atomic = (RpAtomic *)object;
     type = rpSKINTYPEGENERIC;
 
+    // matfx's atomic data starts with its enabled flag (RpMatFXAtomicQueryEffects, read through the plugin offset)
     if (MatfxPluginIsAttached())
     {
         if (*((RwUInt8 *)atomic + RpAtomicGetPluginOffset(rwID_MATERIALEFFECTSPLUGIN)))
@@ -382,7 +385,7 @@ static RwInt32 SkinGeometrySize(const void *object, RwInt32 offset, RwInt32 byte
     {
         RwUInt32 numVertices;
 
-        numVertices = geometry->numVertices;
+        numVertices = RpGeometryGetNumVertices(geometry);
 
         size = sizeof(RwUInt32) + skin->boneData.numUsedBones + sizeof(RwUInt32) * numVertices +
                sizeof(RwMatrixWeights) * numVertices + sizeof(RwMatrix) * skin->boneData.numBones;
@@ -414,7 +417,7 @@ static RwStream *SkinGeometryWrite(RwStream *stream, RwInt32 binaryLength, const
         }
         else
         {
-            numVertices = geometry->numVertices;
+            numVertices = RpGeometryGetNumVertices(geometry);
 
             skinInfo = ((RwUInt8)skin->vertexMaps.maxWeights << 16) | ((RwUInt8)skin->boneData.numUsedBones << 8) |
                        (RwUInt8)skin->boneData.numBones;
@@ -471,8 +474,10 @@ static RwStream *SkinGeometryRead(RwStream *stream, RwInt32 binaryLength, void *
         numBones = skinInfo & 0xFF;
         numUsedBones = (skinInfo >> 8) & 0xFF;
         maxWeights = (skinInfo >> 16) & 0xFF;
-        numVertices = geometry->numVertices;
+        numVertices = RpGeometryGetNumVertices(geometry);
 
+        // a zero maxWeights marks the older layout: no used-bone list, each bone's matrix after a word to skip, and the
+        // weight and used-bone counts worked out after reading
         if (maxWeights)
         {
             skin = SkinCreate(numVertices, numBones, numUsedBones, maxWeights, NULL, NULL, NULL);
@@ -555,6 +560,7 @@ static RwStream *SkinAtomicRead(RwStream *stream, RwInt32 binaryLength, void *ob
     geometry = RpAtomicGetGeometry(atomic);
     skin = RpSkinGeometryGetSkin(geometry);
 
+    // older files keep the skin in the atomic's extension: read it into the geometry when that has none
     if (skin == NULL)
     {
         RwUInt32 numBones;
@@ -564,7 +570,7 @@ static RwStream *SkinAtomicRead(RwStream *stream, RwInt32 binaryLength, void *ob
         if (!RwStreamReadInt32(stream, (RwInt32 *)&numBones, sizeof(RwInt32)))
             return NULL;
 
-        numVertices = geometry->numVertices;
+        numVertices = RpGeometryGetNumVertices(geometry);
 
         skin = SkinCreate(numVertices, numBones, numBones, 4, NULL, NULL, NULL);
 
@@ -752,6 +758,7 @@ extern "C" RpSkinType RpSkinAtomicGetType(RpAtomic *atomic)
     pipeline = atomic->pipeline;
     type = rpNASKINTYPE;
 
+    // the skin pipelines keep their RpSkinType in pluginData
     if (pipeline->pluginId == rwID_SKINPLUGIN)
         type = (RpSkinType)pipeline->pluginData;
 
