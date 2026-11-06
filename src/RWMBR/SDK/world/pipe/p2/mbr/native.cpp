@@ -5,6 +5,7 @@
 #include "../../../../plugin/skin2/skin.h"
 #include "../../../../rq/RQBuffer.h"
 #include "../../../../rq/RQEnums.h"
+#include "../../../../rq/RenderQueue.h"
 #include "../../../../src/plcore/bastream.h"
 #include "../../../baworld.h"
 #include "../../../../src/plcore/babinary.h"
@@ -12,14 +13,14 @@
 // defined in CustomBuildingDNPipeline.cpp
 RwRGBA *GetExtraColorPtr(RpGeometry *pGeom);
 
-static bool WriteInt(RwStream *stream, unsigned int val)
+inline bool WriteInt(RwStream *stream, unsigned int val)
 {
     return RwStreamWriteInt32(stream, (const RwInt32 *)&val, sizeof(val)) != NULL;
 }
 
-static unsigned int ReadInt(RwStream *stream)
+inline unsigned int ReadInt(RwStream *stream)
 {
-    unsigned int val;
+    RwUInt32 val;
 
     RwStreamReadInt32(stream, (RwInt32 *)&val, sizeof(val));
     return val;
@@ -94,8 +95,8 @@ bool _rpGeometryNeedsPreciseSkin(const RpGeometry *geometry, RpSkin *skin)
     if (skin4Weights)
     {
         const RwMatrixWeights *boneWeights = RpSkinGetVertexBoneWeights(RpSkinGeometryGetSkin((RpGeometry *)geometry));
-        float largestWeight = 0.0f;
         unsigned int numVertices = geometry->numVertices;
+        float largestWeight = 0.0f;
 
         while (numVertices--)
         {
@@ -113,7 +114,7 @@ RwInt8 _rpGeometryNativeCompressNormal(float val)
 {
     if (val < 0.0f)
     {
-        int newVal = (int)(val * 128.0f + 0.5f);
+        RwInt32 newVal = (RwInt32)(val * 128.0f + 0.5f);
 
         if (newVal < -128)
         {
@@ -123,7 +124,7 @@ RwInt8 _rpGeometryNativeCompressNormal(float val)
     }
     else
     {
-        int newVal = (int)(val * 127.0f + 0.5f);
+        RwInt32 newVal = (RwInt32)(val * 127.0f + 0.5f);
 
         if (newVal > 127)
         {
@@ -210,14 +211,12 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
         // itself: the streams registered above point at its arrays
         for (unsigned int i = 0; i < (unsigned int)geometry->numVertices; i++)
         {
-            geometry->preLitLum[i].red = geometry->preLitLum[i].red + 18 < 255 ? geometry->preLitLum[i].red + 18 : 255;
-            geometry->preLitLum[i].green =
-                geometry->preLitLum[i].green + 18 < 255 ? geometry->preLitLum[i].green + 18 : 255;
-            geometry->preLitLum[i].blue =
-                geometry->preLitLum[i].blue + 18 < 255 ? geometry->preLitLum[i].blue + 18 : 255;
-            extraColor[i].red = extraColor[i].red + 18 < 255 ? extraColor[i].red + 18 : 255;
-            extraColor[i].green = extraColor[i].green + 18 < 255 ? extraColor[i].green + 18 : 255;
-            extraColor[i].blue = extraColor[i].blue + 18 < 255 ? extraColor[i].blue + 18 : 255;
+            geometry->preLitLum[i].red = RQMin(geometry->preLitLum[i].red + 18, 255);
+            geometry->preLitLum[i].green = RQMin(geometry->preLitLum[i].green + 18, 255);
+            geometry->preLitLum[i].blue = RQMin(geometry->preLitLum[i].blue + 18, 255);
+            extraColor[i].red = RQMin(extraColor[i].red + 18, 255);
+            extraColor[i].green = RQMin(extraColor[i].green + 18, 255);
+            extraColor[i].blue = RQMin(extraColor[i].blue + 18, 255);
         }
     }
 
@@ -517,31 +516,31 @@ RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
     // their four bone indices. original bug: the second prelight set (rpGEOMETRYPRELIT2), which the write adds as a
     // stream too, isn't counted, and every texture coordinate set is where the write only keeps the first
     RwUInt32 size = geometry->numVertices * sizeof(RwV3d);
-    int numStreams = 1;
+    unsigned int numAttributes = 1;
 
     if (geometry->numTexCoordSets > 0)
     {
         size +=
             (geometry->numTexCoordSets << (_rpGeometryNeedsPrecideUVs(geometry, 0) ? 3 : 2)) * geometry->numVertices;
-        numStreams = 2;
+        numAttributes = 2;
     }
 
     if (geometry->flags & rpGEOMETRYNORMALS)
     {
-        numStreams++;
+        numAttributes++;
         size += geometry->numVertices * 4;
     }
 
     if (geometry->flags & rpGEOMETRYPRELIT)
     {
-        numStreams++;
+        numAttributes++;
         size += geometry->numVertices * 4;
     }
 
     RpSkin *skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
     if (skin)
     {
-        numStreams += 2;
+        numAttributes += 2;
         if (_rpGeometryNeedsPreciseSkin(geometry, skin))
         {
             size += geometry->numVertices * 12;
@@ -552,12 +551,15 @@ RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
         }
     }
 
-    return size + numStreams * _rpGeometryStreamBuilder::GetStreamInfoSize() + sizeof(unsigned int);
+    return size + numAttributes * _rpGeometryStreamBuilder::GetStreamInfoSize() + sizeof(unsigned int);
 }
 
+// The two world sector stubs keep only their world lookup (the DWARF lists world with no location); the
+// RpWorldFlag, RpWorldRenderOrder and RxGeometryFlag enums the original's unit has were probably used in what was
+// cut from them
 RwStream *_rpWorldSectorNativeWrite(RwStream *stream, const RpWorldSector *sector)
 {
-    RpWorldSectorGetWorld(sector);
+    RpWorld *world = RpWorldSectorGetWorld(sector);
 
     return stream;
 }
@@ -569,7 +571,8 @@ RpWorldSector *_rpWorldSectorNativeRead(RwStream *stream, RpWorldSector *sector)
 
 RwInt32 _rpWorldSectorNativeSize(const RpWorldSector *sector)
 {
-    RpWorldSectorGetWorld(sector);
+    RwUInt32 size = 0;
+    RpWorld *world = RpWorldSectorGetWorld(sector);
 
-    return 0;
+    return size;
 }
