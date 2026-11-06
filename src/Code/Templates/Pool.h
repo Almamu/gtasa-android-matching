@@ -95,15 +95,15 @@ public:
     }
     T *New()
     {
-        bool bReachedTop = false;
+        bool wrap = false;
         do
         {
             if (++m_nFreeIndex == m_nSize)
             {
                 m_nFreeIndex = 0;
-                if (bReachedTop)
+                if (wrap)
                     return NULL;
-                bReachedTop = true;
+                wrap = true;
             }
         } while (!GetIsFree(m_nFreeIndex));
         SetIsFree(m_nFreeIndex, false);
@@ -147,7 +147,11 @@ public:
         int32 index = (StorageType *)pT - m_aStorage;
         return (index << 8) | m_aFlags[index];
     }
-    int32 GetJustIndex(T *pT) { return (StorageType *)pT - m_aStorage; }
+    int32 GetJustIndex(T *pT)
+    {
+        int32 index = (StorageType *)pT - m_aStorage;
+        return index;
+    }
     int32 GetJustIndex_NoFreeAssert(T *pT) { return (StorageType *)pT - m_aStorage; }
     void SetFlagsValue(Int32, UInt8);
     void StoreInMem(UInt8 **, UInt8 **);
