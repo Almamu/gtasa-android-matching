@@ -53,7 +53,11 @@ public:
         return strcmp(m_animName, src.m_animName) == 0 && strcmp(m_animGroupName, src.m_animGroupName) == 0;
     }
     bool operator!=(const CAnimNameDescriptor &src) const { return !(*this == src); }
-    void Clear();
+    void Clear()
+    {
+        m_animName[0] = 0;
+        m_animGroupName[0] = 0;
+    }
     bool IsEmpty() const { return m_animName[0] == 0; }
     const char *GetName() const { return m_animName; }
     const char *GetGroupName() const { return m_animGroupName; }
@@ -192,12 +196,15 @@ public:
             ReadDataFence();
         int m_iTime;
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_iTime, sizeof(m_iTime));
-        CTask *task = NULL;
         CAnimBlock *pAnimBlock = CAnimManager::GetAnimationBlock(m_animGroupName);
         if (pAnimBlock && pAnimBlock->m_loaded)
-            task = new CTaskSimpleRunNamedAnim(m_animName, m_animGroupName, m_flags, m_fBlendDelta, -1, false, false,
-                                               false, false);
-        return task;
+        {
+            // the saved m_iTime isn't used: the task is recreated with no time limit (-1)
+            CTask *task = new CTaskSimpleRunNamedAnim(m_animName, m_animGroupName, m_flags, m_fBlendDelta, -1, false,
+                                                      false, false, false);
+            return task;
+        }
+        return NULL;
     }
 protected:
     void StartAnim(CPed *pPed);
