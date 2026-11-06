@@ -142,6 +142,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename)
             pFilename = pLine + 4;
             if (strcmp(pFilename, "MODELS\\GTA_INT.IMG"))
             {
+                // the models' archives are read from TEXDB instead: "MODELS\X.IMG" becomes "TEXDB\X.IMG"
                 if (!strncmp(pFilename, "MODELS", 6))
                 {
                     pFilename++;
@@ -155,7 +156,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename)
         }
         else if (!strncmp("COLFILE", pLine, 7))
         {
-            pFilename = pLine + 10;
+            pFilename = pLine + 10;  // past "COLFILE n ": the level number is ignored
             LoadingScreenLoadingFile(pFilename);
             LoadCollisionFile(pFilename, LEVEL_GENERIC);
         }
@@ -196,7 +197,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename)
                 LoadingScreenLoadingFile("Collision");
                 CColStore::LoadAllBoundingBoxes();
 
-                for (int32 i = 0; i < 20000; i++)
+                for (int32 i = 0; i < NUM_MODEL_INFOS; i++)
                 {
                     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(i);
                     if (pModelInfo)
@@ -286,6 +287,8 @@ RpAtomic *CFileLoader::FindRelatedModelInfoCB(RpAtomic *pAtomic, void *data)
         }
         else
             pAtomicModel->SetAtomic(pAtomic);
+
+        RpGeometry *pGeom;  // unused: the DWARF declares it here, with no location
 
         RpClumpRemoveAtomic(pClump, pAtomic);
         pNewFrame = RwFrameCreate();
@@ -450,6 +453,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
                     else if (pathType == LOADING_WATER_PATH)
                         LoadCarPathNode(pLine, pathId, pathNode, true);
                     pathNode++;
+                    // a path is its header line and 12 node lines
                     if (pathNode == 12)
                         pathNode = -1;
                 }
@@ -556,7 +560,7 @@ void CFileLoader::ReloadPaths(const char *pFilename)
 
 void SetBaseModelInfoFlags(CBaseModelInfo *pModelInfo, uint32 flags)
 {
-    pModelInfo->SetDrawLast(flags & 0xc);
+    pModelInfo->SetDrawLast(flags & 0xc);  // 4 draws last; 8, additive, draws last too
     pModelInfo->SetDrawAdditive(flags & 8);
     pModelInfo->SetDontWriteZBuffer(flags & 0x40);
     pModelInfo->SetDontCastShadowsOn(flags & 0x80);
@@ -617,7 +621,7 @@ int32 CFileLoader::LoadObject(const char *pLine)
     }
 
     CAtomicModelInfo *pModelInfo;
-    if (flags & 0x1000)
+    if (flags & 0x1000)  // a damageable object: a second atomic for its damaged state
         pModelInfo = CModelInfo::AddDamageAtomicModel(modelIndex);
     else
         pModelInfo = CModelInfo::AddAtomicModel(modelIndex);
@@ -685,7 +689,7 @@ int32 CFileLoader::LoadTimeObject(const char *pLine)
 
 int32 CFileLoader::LoadWeaponObject(const char *pLine)
 {
-    volatile int32 index;
+    volatile int32 index;  // volatile in the DWARF too (each use reloads it from the stack)
     char name[21];
     char txdName[21];
     char animFileName[16];
@@ -786,6 +790,8 @@ int32 CFileLoader::LoadVehicleObject(const char *pLine)
     CTxdStore::SetParentTxdSlot(pModel->GetTexDictionary(), vehicleTxdSlot);
     pModel->SetAnimFile(animFileName);
 
+    // underscores in the game name become spaces; the pointer moves before the test, so the first character is never
+    // checked (harmless with the game's names)
     pChar = gameName;
     while (*pChar++)
     {
@@ -948,7 +954,7 @@ int32 CFileLoader::LoadPedObject(const char *pLine)
 
 int32 CFileLoader::LoadPathHeader(const char *pLine, int32 &type)
 {
-    char *PathName[21];
+    char *PathName[21];  // the DWARF's type: an array of pointers, used as the name's (large enough) buffer
     int32 nPathIndex;
 
     sscanf(pLine, "%d %d %s", &type, &nPathIndex, PathName);
@@ -1056,6 +1062,7 @@ void CFileLoader::Load2dEffect(const char *pLine)
         pEffect->attr.rs.rotZ = rsRotZ;
         pEffect->attr.rs.flags = flags32;
 
+        // the sign's four lines, 16 characters each, in one table
         char *textTabPtr = (char *)CMemoryMgr::Malloc(64);
         pEffect->attr.rs.textTabPtr = textTabPtr;
         char *dstText1 = textTabPtr;
@@ -1478,21 +1485,23 @@ void CFileLoader::LoadEntryExit(const char *pLine)
 
     CEntryExit *pEE = CEntryExitManager::GetEntryExit(index);
 
-    if (flags & 0x1)
-        pEE->SetFlag(0x1);
-    if (flags & 0x2)
-        pEE->SetFlag(0x2);
-    if (flags & 0x4)
-        pEE->SetFlag(0x4);
-    if (flags & 0x8)
-        pEE->SetFlag(0x8);
-    if (flags & 0x10)
-        pEE->SetFlag(0x10);
-    if (flags & 0x20)
-        pEE->SetFlag(0x20);
-    if (flags & 0x40)
-        pEE->SetFlag(0x40);
-    if (flags & 0x80)
+    // AddOne has stored the flags already: setting the low byte's bits again changes nothing
+
+    if (flags & EEFLAG_RUBBISH_VISIBLE)
+        pEE->SetFlag(EEFLAG_RUBBISH_VISIBLE);
+    if (flags & EEFLAG_SKIP_WALK_IN)
+        pEE->SetFlag(EEFLAG_SKIP_WALK_IN);
+    if (flags & EEFLAG_LINK_TO_PAIR)
+        pEE->SetFlag(EEFLAG_LINK_TO_PAIR);
+    if (flags & EEFLAG_SHOP)
+        pEE->SetFlag(EEFLAG_SHOP);
+    if (flags & EEFLAG_LEAVE_SHOP)
+        pEE->SetFlag(EEFLAG_LEAVE_SHOP);
+    if (flags & EEFLAG_CARS_ALLOWED)
+        pEE->SetFlag(EEFLAG_CARS_ALLOWED);
+    if (flags & EEFLAG_BIKES_ALLOWED)
+        pEE->SetFlag(EEFLAG_BIKES_ALLOWED);
+    if (flags & 0x80)  // a bit nothing else tests
         pEE->SetFlag(0x80);
 }
 
@@ -1566,166 +1575,166 @@ void CFileLoader::LoadPickup(const char *pLine)
     float x, y, z;
     int32 type;
 
-    if (sscanf(pLine, "%d %f %f %f", &type, &x, &y, &z) == 4)
+    if (sscanf(pLine, "%d %f %f %f", &type, &x, &y, &z) != 4)
+        return;
+
+    CVector vecSetPos(x, y, z);
+    int32 iModeID = -1;
+
+    // unconfirmed: the original's first case goes to the default (its lookup table's holes hold the last case's
+    // 371: SimplifyCFG removes that case and moves the last one into its slot); its value is a guess
+    switch (type)
     {
-        CVector vecSetPos(x, y, z);
-        int32 iModeID = -1;
-
-        // unconfirmed: the original's first case goes to the default (its lookup table's holes hold the last case's
-        // 371: SimplifyCFG removes that case and moves the last one into its slot); its value is a guess
-        switch (type)
-        {
-        case 0:
-            break;
-        case 4:
-            iModeID = 331;
-            break;
-        case 5:
-            iModeID = 334;
-            break;
-        case 6:
-            iModeID = 335;
-            break;
-        case 9:
-            iModeID = 333;
-            break;
-        case 10:
-            iModeID = 336;
-            break;
-        case 11:
-            iModeID = 337;
-            break;
-        case 12:
-            iModeID = 338;
-            break;
-        case 13:
-            iModeID = 339;
-            break;
-        case 14:
-            iModeID = 341;
-            break;
-        case 15:
-            iModeID = 344;
-            break;
-        case 16:
-            iModeID = 342;
-            break;
-        case 17:
-            iModeID = 363;
-            break;
-        case 18:
-            iModeID = 346;
-            break;
-        case 19:
-            iModeID = 347;
-            break;
-        case 20:
-            iModeID = 348;
-            break;
-        case 21:
-            iModeID = 349;
-            break;
-        case 22:
-            iModeID = 351;
-            break;
-        case 23:
-            iModeID = 372;
-            break;
-        case 24:
-            iModeID = 352;
-            break;
-        case 25:
-            iModeID = 353;
-            break;
-        case 26:
-            iModeID = 355;
-            break;
-        case 27:
-            iModeID = 356;
-            break;
-        case 28:
-            iModeID = 357;
-            break;
-        case 29:
-            iModeID = 358;
-            break;
-        case 31:
-            iModeID = 361;
-            break;
-        case 32:
-            iModeID = 362;
-            break;
-        case 33:
-            iModeID = 321;
-            break;
-        case 34:
-            iModeID = 322;
-            break;
-        case 35:
-            iModeID = 323;
-            break;
-        case 36:
-            iModeID = 324;
-            break;
-        case 37:
-            iModeID = 325;
-            break;
-        case 38:
-            iModeID = 326;
-            break;
-        case 39:
-            iModeID = 327;
-            break;
-        case 40:
-            iModeID = 328;
-            break;
-        case 41:
-            iModeID = 330;
-            break;
-        case 43:
-            iModeID = 343;
-            break;
-        case 44:
-            iModeID = 362;
-            break;
-        case 45:
-            iModeID = 351;
-            break;
-        case 46:
-            iModeID = 359;
-            break;
-        case 47:
-            iModeID = 360;
-            break;
-        case 48:
-            iModeID = 364;
-            break;
-        case 49:
-            iModeID = 365;
-            break;
-        case 50:
-            iModeID = 366;
-            break;
-        case 51:
-            iModeID = 367;
-            break;
-        case 52:
-            iModeID = 368;
-            break;
-        case 53:
-            iModeID = 369;
-            break;
-        case 54:
-            iModeID = 370;
-            break;
-        case 55:
-            iModeID = 371;
-            break;
-        }
-
-        if (iModeID != -1)
-            CPickups::GenerateNewOne(vecSetPos, iModeID, CPickup::PICKUP_ON_STREET, 0, 0, false, NULL);
+    case 0:
+        break;
+    case 4:
+        iModeID = 331;
+        break;
+    case 5:
+        iModeID = 334;
+        break;
+    case 6:
+        iModeID = 335;
+        break;
+    case 9:
+        iModeID = 333;
+        break;
+    case 10:
+        iModeID = 336;
+        break;
+    case 11:
+        iModeID = 337;
+        break;
+    case 12:
+        iModeID = 338;
+        break;
+    case 13:
+        iModeID = 339;
+        break;
+    case 14:
+        iModeID = 341;
+        break;
+    case 15:
+        iModeID = 344;
+        break;
+    case 16:
+        iModeID = 342;
+        break;
+    case 17:
+        iModeID = 363;
+        break;
+    case 18:
+        iModeID = 346;
+        break;
+    case 19:
+        iModeID = 347;
+        break;
+    case 20:
+        iModeID = 348;
+        break;
+    case 21:
+        iModeID = 349;
+        break;
+    case 22:
+        iModeID = 351;
+        break;
+    case 23:
+        iModeID = 372;
+        break;
+    case 24:
+        iModeID = 352;
+        break;
+    case 25:
+        iModeID = 353;
+        break;
+    case 26:
+        iModeID = 355;
+        break;
+    case 27:
+        iModeID = 356;
+        break;
+    case 28:
+        iModeID = 357;
+        break;
+    case 29:
+        iModeID = 358;
+        break;
+    case 31:
+        iModeID = 361;
+        break;
+    case 32:
+        iModeID = 362;
+        break;
+    case 33:
+        iModeID = 321;
+        break;
+    case 34:
+        iModeID = 322;
+        break;
+    case 35:
+        iModeID = 323;
+        break;
+    case 36:
+        iModeID = 324;
+        break;
+    case 37:
+        iModeID = 325;
+        break;
+    case 38:
+        iModeID = 326;
+        break;
+    case 39:
+        iModeID = 327;
+        break;
+    case 40:
+        iModeID = 328;
+        break;
+    case 41:
+        iModeID = 330;
+        break;
+    case 43:
+        iModeID = 343;
+        break;
+    case 44:
+        iModeID = 362;
+        break;
+    case 45:
+        iModeID = 351;
+        break;
+    case 46:
+        iModeID = 359;
+        break;
+    case 47:
+        iModeID = 360;
+        break;
+    case 48:
+        iModeID = 364;
+        break;
+    case 49:
+        iModeID = 365;
+        break;
+    case 50:
+        iModeID = 366;
+        break;
+    case 51:
+        iModeID = 367;
+        break;
+    case 52:
+        iModeID = 368;
+        break;
+    case 53:
+        iModeID = 369;
+        break;
+    case 54:
+        iModeID = 370;
+        break;
+    case 55:
+        iModeID = 371;
+        break;
     }
+
+    if (iModeID != -1)
+        CPickups::GenerateNewOne(vecSetPos, iModeID, CPickup::PICKUP_ON_STREET, 0, 0, false, NULL);
 }
 
 void CFileLoader::LoadZone(const char *pLine)
@@ -1922,7 +1931,7 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
         pBuffer += 24;
         size -= sizeof(ColTag) + 24;
 
-        if (index16 < 20000)
+        if (index16 < NUM_MODEL_INFOS)
             pModel = CModelInfo::GetModelInfo(index16);
 
         if (pModel == NULL || pModel->GetHashKey() != CKeyGen::GetUppercaseKey(colModelName))
@@ -1968,6 +1977,7 @@ static void AddBuildingInstancesToWorld(uint32 extra)
     CEntity *pEntity;
     CEntity *pLod;
 
+    // an instance's LOD index counts this file's instances
     for (i = 0; i < gNumLoadedBuildings; i++)
     {
         pEntity = gpLoadedBuildings[i];
@@ -1980,6 +1990,7 @@ static void AddBuildingInstancesToWorld(uint32 extra)
             pEntity->SetLod(NULL);
     }
 
+    // extra: the related IPLs' instances SetupRelatedIpls put after this file's
     for (i = 0; i < gNumLoadedBuildings + extra; i++)
     {
         if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings)
@@ -1999,6 +2010,7 @@ static void AddBuildingInstancesToWorld(uint32 extra)
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
                 CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(pLod->GetModelIndex());
 
+                // a LOD standing for one building takes on its water flag and its collision
                 if (pLod->GetNumLodChildren() == 1)
                 {
                     if (pEntity->m_nFlags.bUnderwater)
@@ -2054,6 +2066,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
     ms_aObjectInfo[0].m_nCollisionSpecial = OB_COL_DEFAULT;
     ms_aObjectInfo[0].m_CamAvoidThis = CAMERA_ALLOW_COLLISION;
 
+    // presets 1-4: the default with the camera's collision disallowed, a fence, both, and OB_COL_GRENADE
     ms_aObjectInfo[1] = ms_aObjectInfo[0];
     ms_aObjectInfo[1].m_CamAvoidThis = CAMERA_DISALLOW_COLLISION;
 
@@ -2148,6 +2161,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
             }
             else
             {
+                // share an earlier entry with the same data, or keep this one as a new entry
                 bFound = false;
                 // The columns put the while (3574:32 is its `&&`) at four tabs and the if at five; `bFound = true;`
                 // sits at 3600, before SetDynamicIndex(loop) (3601): only then does the DWARF's constant 1 for bFound
@@ -2202,7 +2216,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
     CFileMgr::CloseFile(fid);
 }
 
-void ScaleLODDistance(uint16 index)
+void ScaleLODDistance(UInt16 index)
 {
     CBaseModelInfo *info = CModelInfo::GetModelInfo(index);
     if (info)
@@ -2397,29 +2411,30 @@ void CStreaming::Init2()
 {
     int32 i;
 
-    for (i = 0; i < 26316; i++)
+    for (i = 0; i < NUM_RESOURCE_IDS; i++)
         ms_aInfoForModel[i].Init();
 
     CStreamingInfo::SetArrayBase(ms_aInfoForModel);
 
-    ms_pStartLoadedList = &ms_aInfoForModel[26312];
-    ms_pEndLoadedList = &ms_aInfoForModel[26313];
-    ms_pStartRequestedList = &ms_aInfoForModel[26314];
-    ms_pEndRequestedList = &ms_aInfoForModel[26315];
+    ms_pStartLoadedList = &ms_aInfoForModel[RESOURCE_ID_LISTS + 0];
+    ms_pEndLoadedList = &ms_aInfoForModel[RESOURCE_ID_LISTS + 1];
+    ms_pStartRequestedList = &ms_aInfoForModel[RESOURCE_ID_LISTS + 2];
+    ms_pEndRequestedList = &ms_aInfoForModel[RESOURCE_ID_LISTS + 3];
 
-    ms_pStartLoadedList->m_nextIndex = 26313;
+    ms_pStartLoadedList->m_nextIndex = RESOURCE_ID_LISTS + 1;
     ms_pStartLoadedList->m_prevIndex = -1;
     ms_pEndLoadedList->m_nextIndex = -1;
-    ms_pEndLoadedList->m_prevIndex = 26312;
+    ms_pEndLoadedList->m_prevIndex = RESOURCE_ID_LISTS;
 
-    ms_pStartRequestedList->m_nextIndex = 26315;
+    ms_pStartRequestedList->m_nextIndex = RESOURCE_ID_LISTS + 3;
     ms_pStartRequestedList->m_prevIndex = -1;
     ms_pEndRequestedList->m_nextIndex = -1;
-    ms_pEndRequestedList->m_prevIndex = 26314;
+    ms_pEndRequestedList->m_prevIndex = RESOURCE_ID_LISTS + 2;
 
     ms_oldSectorX = 0;
     ms_oldSectorY = 0;
 
+    // the models CModelInfo::Initialise adds itself (MODELID_CAR_DOOR to MODELID_BODYPART_2) are always loaded
     ms_aInfoForModel[374].SetStatus(STRINFO_LOADED);
     ms_aInfoForModel[375].SetStatus(STRINFO_LOADED);
     ms_aInfoForModel[376].SetStatus(STRINFO_LOADED);
@@ -2447,7 +2462,8 @@ void CStreaming::Init2()
         ms_channel[1].currentLoading[i] = -1;
     }
 
-    for (i = 0; i < 20000; i++)
+    // what's already loaded (the level's model and texture files) stays loaded
+    for (i = 0; i < NUM_MODEL_INFOS; i++)
     {
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(i);
         if (pModelInfo && pModelInfo->GetRwObject())
@@ -2463,10 +2479,10 @@ void CStreaming::Init2()
         }
     }
 
-    for (i = 0; i < 5000; i++)
+    for (i = 0; i < TXDSTORE_SIZE; i++)
     {
         if (CTxdStore::IsValidSlot(i) && CTxdStore::GetTxd(i))
-            ms_aInfoForModel[i + 20000].SetStatus(STRINFO_LOADED);
+            ms_aInfoForModel[i + RESOURCE_ID_TXD].SetStatus(STRINFO_LOADED);
     }
 
     ms_vehiclesLoaded.Clear();
@@ -2493,6 +2509,7 @@ void CStreaming::Init2()
     if (ms_streamingBufferSize & 1)
         ms_streamingBufferSize++;
 
+    // two buffers (one per channel) of half the largest file's sectors each, rounded up to even; sectors are 2048 bytes
     ms_pStreamingBuffer[0] = (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * 2048, 2048);
     ms_streamingBufferSize /= 2;
     ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * 2048;
@@ -2522,6 +2539,8 @@ void CStreaming::LoadCdDirectory()
     for (i = 1; i < 6; i++)
         ms_imageOffsets[i] = -1;
 
+    // original bug: the name is read before the bound is tested, so with all eight images in use it reads past
+    // ms_files
     i = 0;
     while (ms_files[i].m_name[0] != '\0' && i < 8)
     {
@@ -2580,6 +2599,8 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
         info.name[23] = '\0';
         pDot = strchr(info.name, '.');
 
+        // not a name with an extension in its first 21 characters: skipped (the negated form is the original's
+        // shape: `pDot == NULL || ... >= 21` gives other code)
         if (!(pDot != NULL && pDot - info.name < 21))
         {
             info.name[23] = '\0';
@@ -2594,7 +2615,7 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
             gModelInfoAccelerator.GetEntry(&pModelInfo, &index, info.name);
             if (pModelInfo == NULL)
             {
-                info.posn |= imgIndex << 24;
+                info.posn |= imgIndex << 24;  // the image's index in the position's top byte
                 ms_pExtraObjectsDir->AddItem(info);
                 prevModel = -1;
                 continue;
@@ -2605,38 +2626,38 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
             index = CTxdStore::FindTxdSlot(info.name);
             if (index == -1)
                 index = CTxdStore::AddTxdSlot(info.name, pDirName, false);
-            index += 20000;
+            index += RESOURCE_ID_TXD;
         }
         else if (!strncasecmp(pDot + 1, "COL", 3))
         {
             index = CColStore::FindColSlot(info.name);
             if (index == -1)
                 index = CColStore::AddColSlot(info.name);
-            index += 25000;
+            index += RESOURCE_ID_COL;
         }
         else if (!strncasecmp(pDot + 1, "IPL", 3))
         {
             index = CIplStore::FindIplSlot(info.name);
             if (index == -1)
                 index = CIplStore::AddIplSlot(info.name);
-            index += 25255;
+            index += RESOURCE_ID_IPL;
         }
         else if (!strncasecmp(pDot + 1, "DAT", 3))
         {
-            sscanf(&info.name[5], "%d", &index);
-            index += 25511;
+            sscanf(&info.name[5], "%d", &index);  // the path region's number, after "nodes"
+            index += RESOURCE_ID_DAT;
         }
         else if (!strncasecmp(pDot + 1, "IFP", 3))
         {
-            index = CAnimManager::RegisterAnimBlock(info.name) + 25575;
+            index = CAnimManager::RegisterAnimBlock(info.name) + RESOURCE_ID_IFP;
         }
         else if (!strncasecmp(pDot + 1, "RRR", 3))
         {
-            index = CVehicleRecording::RegisterRecordingFile(info.name) + 25755;
+            index = CVehicleRecording::RegisterRecordingFile(info.name) + RESOURCE_ID_RRR;
         }
         else if (!strncasecmp(pDot + 1, "SCM", 3))
         {
-            index = CTheScripts::StreamedScripts.RegisterScript(info.name) + 26230;
+            index = CTheScripts::StreamedScripts.RegisterScript(info.name) + RESOURCE_ID_SCM;
         }
         else
         {
@@ -2727,8 +2748,9 @@ RwTexture *CreateCarColourTexture(uint8 r, uint8 g, uint8 b)
     RwImage *pImage = RwImageCreate(2, 2, 32);
     int32 w, h, d, f;
     uint8 *pPixels = (uint8 *)CMemoryMgr::Malloc(16);
+    int32 i;
 
-    for (int32 i = 0; i < 4; i++)
+    for (i = 0; i < 4; i++)
     {
         pPixels[i * 4 + 0] = r;
         pPixels[i * 4 + 1] = g;
@@ -2812,6 +2834,7 @@ void CVehicleModelInfo::LoadVehicleUpgrades()
                         ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
                     }
 
+                    // every vehicle in the list can also take the hydraulics and the stereo
                     CAtomicModelInfo *pUpgradeInfo = (CAtomicModelInfo *)CModelInfo::GetModelInfo("hydralics", &index);
                     pUpgradeInfo->SetupVehicleUpgradeFlags("hydralics");
                     ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
@@ -2918,6 +2941,8 @@ void CVehicleModelInfo::LoadVehicleColours()
             ms_vehicleColourTable[colNum].blue = b;
             ms_vehicleColourTable[colNum].alpha = 255;
 
+            // finds the colour's comment (its name), but nothing uses it. original bug: a line without a '#' runs past
+            // its end
             for (i = lineStart; line[i] != '#'; i++)
                 ;
 
@@ -2932,7 +2957,7 @@ void CVehicleModelInfo::LoadVehicleColours()
 
             pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, NULL);
 
-            num = num - 1;
+            num = num - 1;  // the values after the name, two colours per variation
             pModelInfo->m_numPossibleColours = num / 2;
 
             for (i = 0; i < pModelInfo->m_numPossibleColours; i++)
@@ -2956,7 +2981,7 @@ void CVehicleModelInfo::LoadVehicleColours()
 
             pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, NULL);
 
-            num = num - 1;
+            num = num - 1;  // the values after the name, four colours per variation
             pModelInfo->m_numPossibleColours = num / 4;
 
             for (i = 0; i < pModelInfo->m_numPossibleColours; i++)
