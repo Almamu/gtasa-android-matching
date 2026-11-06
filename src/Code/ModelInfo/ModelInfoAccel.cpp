@@ -33,8 +33,8 @@ bool CModelInfoAccelerator::GetModelInfoIdFile()
 
     if (fd)
     {
-        // the DWARF has sizeRead (41100) and an unused readSize; the count passed is 20550
-        int32 sizeRead = 20550 * sizeof(uint16);
+        // the DWARF has sizeRead (41100) and an unused readSize; the count passed is NUM_MODEL_INFO_IDS
+        int32 sizeRead = NUM_MODEL_INFO_IDS * sizeof(uint16);
         int32 readSize = CFileMgr::ReadEndian(fd, m_pArrayModelInfoIds, sizeRead / sizeof(uint16));
 
         CFileMgr::CloseFile(fd);
@@ -52,7 +52,7 @@ void CModelInfoAccelerator::EndOfLoadPhase()
         if (fd)
         {
             // the DWARF has sizeWrite (41100) and an unused writeSize
-            int32 sizeWrite = 20550 * sizeof(uint16);
+            int32 sizeWrite = NUM_MODEL_INFO_IDS * sizeof(uint16);
             int32 writeSize = CFileMgr::Write(fd, (char *)m_pArrayModelInfoIds, sizeWrite);
 
             CFileMgr::CloseFile(fd);
@@ -77,9 +77,9 @@ uint16 CModelInfoAccelerator::GetNextModelInfoId()
 
 void CModelInfoAccelerator::AllocModelInfoIds()
 {
-    m_pArrayModelInfoIds = new uint16[20550];
+    m_pArrayModelInfoIds = new uint16[NUM_MODEL_INFO_IDS];
 
-    memset(m_pArrayModelInfoIds, 0, 20550 * sizeof(uint16));
+    memset(m_pArrayModelInfoIds, 0, NUM_MODEL_INFO_IDS * sizeof(uint16));
 }
 
 void CModelInfoAccelerator::FreeModelInfoIds()
@@ -101,7 +101,7 @@ void CModelInfoAccelerator::GetEntry(CBaseModelInfo **ppModelInfo, int32 *pIndex
         if (*ppModelInfo)
             AddModelInfoId(*pIndex);
         else
-            AddModelInfoId(-1);
+            AddModelInfoId(-1);  // not found: GetModelInfoFast finds nothing for it either
     }
 }
 

@@ -11,6 +11,7 @@
 #include "../ModelInfo/PedModelInfo.h"
 #include "../ModelInfo/TimeModelInfo.h"
 #include "../Peds/PedType.h"
+#include "../Peds/PopCycle.h"
 #include "../Peds/population.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
 #include "../Animation/AnimManager.h"
@@ -357,6 +358,12 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
     int32 currentMlo = 0;
     int32 pathNode = -1, pathId;
     int32 pathType;
+    enum PathTypeEnum
+    {
+        LOADING_PED_PATH,
+        LOADING_CAR_PATH,
+        LOADING_WATER_PATH,
+    };
     int32 maxIndex = -1;
     int32 minIndex = 0x7ffffff;
     int32 index;
@@ -436,11 +443,11 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
                 }
                 else
                 {
-                    if (pathType == 0)
+                    if (pathType == LOADING_PED_PATH)
                         LoadPedPathNode(pLine, pathId, pathNode);
-                    else if (pathType == 1)
+                    else if (pathType == LOADING_CAR_PATH)
                         LoadCarPathNode(pLine, pathId, pathNode, false);
-                    else if (pathType == 2)
+                    else if (pathType == LOADING_WATER_PATH)
                         LoadCarPathNode(pLine, pathId, pathNode, true);
                     pathNode++;
                     if (pathNode == 12)
@@ -482,6 +489,12 @@ void CFileLoader::ReloadPaths(const char *pFilename)
     int32 currentMlo = 0;
     int32 pathNode = -1, pathId;
     int32 pathType;
+    enum PathTypeEnum
+    {
+        LOADING_PED_PATH,
+        LOADING_CAR_PATH,
+        LOADING_WATER_PATH,
+    };
 
     u_native id = CFileMgr::OpenFile(pFilename, "r");
 
@@ -516,11 +529,11 @@ void CFileLoader::ReloadPaths(const char *pFilename)
                     }
                     else
                     {
-                        if (pathType == 0)
+                        if (pathType == LOADING_PED_PATH)
                             LoadPedPathNode(pLine, pathId, pathNode);
-                        else if (pathType == 1)
+                        else if (pathType == LOADING_CAR_PATH)
                             LoadCarPathNode(pLine, pathId, pathNode, false);
-                        else if (pathType == 2)
+                        else if (pathType == LOADING_WATER_PATH)
                             LoadCarPathNode(pLine, pathId, pathNode, true);
                         pathNode++;
                         if (pathNode == 12)
@@ -1290,6 +1303,12 @@ void CFileLoader::LoadScene(const char *pFilename)
     IPLLoadingStatus status = LOADING_NOTHING;
     int32 pathNode = -1;
     int32 pathType;
+    enum PathTypeEnum
+    {
+        LOADING_PED_PATH,
+        LOADING_CAR_PATH,
+        LOADING_WATER_PATH,
+    };
     CEntity *pEntity;
     u_native id;
 
@@ -1375,11 +1394,11 @@ void CFileLoader::LoadScene(const char *pFilename)
                     }
                     else
                     {
-                        if (pathType == 0)
+                        if (pathType == LOADING_PED_PATH)
                             LoadPedPathNode(pLine, -1, pathNode);
-                        else if (pathType == 1)
+                        else if (pathType == LOADING_CAR_PATH)
                             LoadCarPathNode(pLine, -1, pathNode, false);
-                        else if (pathType == 2)
+                        else if (pathType == LOADING_WATER_PATH)
                             LoadCarPathNode(pLine, -1, pathNode, true);
                         pathNode++;
                         if (pathNode == 12)
@@ -1787,6 +1806,15 @@ void CFileLoader::LoadAudioZone(const char *pLine)
     }
 }
 
+// iCollType below: the version of a collision file's record, from its tag. The DWARF's anonymous enum declared in
+// this file (FileLoader_overlay.cpp:3060); FileLoader.cpp has its own, with a COLLTYPE4
+enum
+{
+    COLLTYPE1,
+    COLLTYPE2,
+    COLLTYPE3,
+};
+
 void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level)
 {
     static uint8 tempBuffer[32768];
@@ -1803,13 +1831,13 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level)
         switch (*(uint32 *)tag.tag)
         {
         case 0x4c4c4f43:  // "COLL"
-            iCollType = 0;
+            iCollType = COLLTYPE1;
             break;
         case 0x324c4f43:  // "COL2"
-            iCollType = 1;
+            iCollType = COLLTYPE2;
             break;
         case 0x334c4f43:  // "COL3"
-            iCollType = 2;
+            iCollType = COLLTYPE3;
             break;
         }
 
@@ -1835,13 +1863,13 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level)
 
                 switch (iCollType)
                 {
-                case 0:
+                case COLLTYPE1:
                     LoadCollisionModel(tempBuffer, *pColModel, colModelName);
                     break;
-                case 1:
+                case COLLTYPE2:
                     LoadCollisionModelVer2(tempBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
-                case 2:
+                case COLLTYPE3:
                     LoadCollisionModelVer3(tempBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
                 }
@@ -1876,13 +1904,13 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
         switch (*(uint32 *)tag.tag)
         {
         case 0x4c4c4f43:  // "COLL"
-            iCollType = 0;
+            iCollType = COLLTYPE1;
             break;
         case 0x324c4f43:  // "COL2"
-            iCollType = 1;
+            iCollType = COLLTYPE2;
             break;
         case 0x334c4f43:  // "COL3"
-            iCollType = 2;
+            iCollType = COLLTYPE3;
             break;
         default:
             return true;
@@ -1910,13 +1938,13 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
 
                 switch (iCollType)
                 {
-                case 0:
+                case COLLTYPE1:
                     LoadCollisionModel(pBuffer, *pColModel, colModelName);
                     break;
-                case 1:
+                case COLLTYPE2:
                     LoadCollisionModelVer2(pBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
-                case 2:
+                case COLLTYPE3:
                     LoadCollisionModelVer3(pBuffer, tag.size - 24, *pColModel, colModelName);
                     break;
                 }
@@ -2023,21 +2051,21 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
     ms_aObjectInfo[0].m_fUprootLimit = 0.0f;
     ms_aObjectInfo[0].m_fCollisionDamageMultiplier = 1.0f;
     ms_aObjectInfo[0].m_nCollisionDamageEffect = 0;
-    ms_aObjectInfo[0].m_nCollisionSpecial = 0;
+    ms_aObjectInfo[0].m_nCollisionSpecial = OB_COL_DEFAULT;
     ms_aObjectInfo[0].m_CamAvoidThis = CAMERA_ALLOW_COLLISION;
 
     ms_aObjectInfo[1] = ms_aObjectInfo[0];
     ms_aObjectInfo[1].m_CamAvoidThis = CAMERA_DISALLOW_COLLISION;
 
     ms_aObjectInfo[2] = ms_aObjectInfo[0];
-    ms_aObjectInfo[2].m_nCollisionSpecial = 4;
+    ms_aObjectInfo[2].m_nCollisionSpecial = OB_COL_FENCE;
 
     ms_aObjectInfo[3] = ms_aObjectInfo[0];
-    ms_aObjectInfo[3].m_nCollisionSpecial = 4;
+    ms_aObjectInfo[3].m_nCollisionSpecial = OB_COL_FENCE;
     ms_aObjectInfo[3].m_CamAvoidThis = CAMERA_DISALLOW_COLLISION;
 
     ms_aObjectInfo[4] = ms_aObjectInfo[0];
-    ms_aObjectInfo[4].m_nCollisionSpecial = 5;
+    ms_aObjectInfo[4].m_nCollisionSpecial = OB_COL_GRENADE;
 
     u_native fid;
     char *pLine;
@@ -2425,10 +2453,10 @@ void CStreaming::Init2()
         if (pModelInfo && pModelInfo->GetRwObject())
         {
             CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
-            // The original stores a plain 2: its SetFlag ORs into a known zero. Line 4178, between the virtual call
+            // The original stores a plain STRFLAG_DONTDELETE (2): its SetFlag ORs into a known zero. Line 4178, between the virtual call
             // (4177) and SetFlag (4179), left no code (a dead store).
             ms_aInfoForModel[i].ClearFlags();
-            ms_aInfoForModel[i].SetFlag(2);
+            ms_aInfoForModel[i].SetFlag(STRFLAG_DONTDELETE);
             ms_aInfoForModel[i].SetStatus(STRINFO_LOADED);
             if (pAtomicModelInfo)
                 pAtomicModelInfo->SetAlpha(255);
@@ -2447,7 +2475,7 @@ void CStreaming::Init2()
     for (i = 0; i < 8; i++)
         ms_pedsLoaded[i] = -1;
 
-    for (i = 0; i < 18; i++)
+    for (i = 0; i < POPCYCLE_TYPEGROUPS; i++)
         ms_NextPedToLoadFromGroup[i] = 0;
 
     ms_pExtraObjectsDir = new CDirectory(550);
@@ -2960,15 +2988,15 @@ Int32 CPopulation::FindPedRaceFromName(char *NameString)
         switch (CharToInspect)
         {
         case 'B':
-            return 1;
+            return RACE_BLACK;
         case 'W':
-            return 2;
+            return RACE_WHITE;
         case 'I':
         case 'O':
-            return 3;
+            return RACE_ORIENTAL;
         case 'H':
-            return 4;
+            return RACE_HISPANIC;
         }
     }
-    return 0;
+    return RACE_UNKNOWN;
 }

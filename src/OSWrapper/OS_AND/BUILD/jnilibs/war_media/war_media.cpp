@@ -8,6 +8,7 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_gamepad/war_gamepad.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.h"
 #include "OSWrapper/OS_BASE/OS/OSEvent.h"
+#include "OSWrapper/OS_BASE/OS/OSSystem.h"
 
 extern bool AND_AppInitialized;
 
@@ -200,12 +201,14 @@ char *AND_FileGetArchiveName(OSFileArchive type)
     return buffer;
 }
 
+// PlayMovieInWindow's arguments: the file, the window (x, y, width, height), the volume, the movie's offset and length
+// in the file (0 for a whole file), looping and whether it plays in a window. skippable isn't used here.
 void AND_PlayMovie(const char *filename, bool skippable, bool looping, float volume)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring file = env->NewStringUTF(filename);
-    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, file, 0, 0, windowSize[0], windowSize[1], volume, 0, 0, looping,
-                        false);
+    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, file, 0, 0, OS_ScreenGetWidth(), OS_ScreenGetHeight(), volume,
+                        0, 0, looping, false);
     env->DeleteLocalRef(file);
 }
 
@@ -213,8 +216,8 @@ void AND_PlayMovie(const char *filename, bool skippable, bool looping, int offse
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring file = env->NewStringUTF(filename);
-    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, file, 0, 0, windowSize[0], windowSize[1], volume, offset,
-                        length, looping, false);
+    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, file, 0, 0, OS_ScreenGetWidth(), OS_ScreenGetHeight(), volume,
+                        offset, length, looping, false);
     env->CallVoidMethod(GetThiz(), s_MovieIsSkippable, skippable);
     env->DeleteLocalRef(file);
 }
@@ -395,9 +398,14 @@ bool OS_ServiceAppCommandInt(const char *cmd, int args)
 void OS_SystemMemoryStats(int *AvailableMemory, int *TotalMemory, int *LowThreashhold)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    int available = env->CallIntMethod(GetThiz(), s_getAvailableMemory);
+    // The original makes this call whether or not AvailableMemory is given (before the test), yet its line table puts
+    // the test, the store and the call on one line (461:5, :39 and :46, as line 463's if does) and the DWARF has no
+    // local for the value: an else making the same call, which SimplifyCFG hoists above the test, gives all three
+    // (unconfirmed)
     if (AvailableMemory)
-        *AvailableMemory = available;
+        *AvailableMemory = env->CallIntMethod(GetThiz(), s_getAvailableMemory);
+    else
+        env->CallIntMethod(GetThiz(), s_getAvailableMemory);
     if (TotalMemory)
         *TotalMemory = env->CallIntMethod(GetThiz(), s_getTotalMemory);
     if (LowThreashhold)

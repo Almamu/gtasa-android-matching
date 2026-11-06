@@ -89,13 +89,17 @@ void CTheScripts::InitialiseSpecialAnimGroup(UInt16 ArrayIndex)
 
 void CTheScripts::InitialiseSpecialAnimGroupsAttachedToCharModels()
 {
-    for (UInt16 loop = 0; loop < 8; loop++)
+    UInt16 loop;
+
+    for (loop = 0; loop < 8; loop++)
         InitialiseSpecialAnimGroup(loop);
 }
 
 void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(Int32 modelId, Char *pAnimGroupName)
 {
-    int32 free_index = -1, loop;
+    // two declarations: as one (`int32 free_index = -1, loop;`) the DWARF lists loop first
+    int32 free_index = -1;
+    int32 loop;
 
     for (loop = 0; loop < 8; loop++)
     {
@@ -244,7 +248,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         return 0;
     case COMMAND_GET_PED_TYPE:
         CollectParameters(1);
-        ScriptParams[0] = CPools::GetPedPool().GetAt(ScriptParams[0])->GetPedType();
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        ScriptParams[0] = pPed->GetPedType();
         StoreParameters(1);
         return 0;
     case COMMAND_TASK_USE_CLOSEST_MAP_ATTRACTOR:
@@ -276,7 +281,10 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
             if (ModelIndex == 0)
                 ModelIndex = -1;
             else if (ModelIndex < 0)
-                ModelIndex = CTheScripts::UsedObjectArray[-ModelIndex].Index;
+            {
+                ArrayIndex = -ModelIndex;
+                ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+            }
 
             C2dEffect *pNearestEffect = NULL;
             CEntity *pNearestEntity = NULL;
@@ -403,6 +411,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
             {
                 CEntryExitManager::ClearEntryExitStack();
                 CEntryExitManager::AddEntryExitToStack(pEntryExit);
+                // extracol holds the extra colour plus one, 0 for none
                 if (pSpawnEE->extracol)
                     CTimeCycle::StartExtraColour(pSpawnEE->extracol - 1, false);
                 else
@@ -456,8 +465,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         {
             int32 nInt = ScriptParams[0];
             int32 nBit = ScriptParams[1];
-            Bool bResult = (nInt & (1 << nBit)) != 0;
-            UpdateCompareFlag(bResult);
+            Bool bResult = nInt & (1 << nBit);
+            UpdateCompareFlag(bResult != 0);
         }
         return 0;
     case COMMAND_SET_GLOBAL_VAR_BIT_CONST:
@@ -833,9 +842,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         return 0;
     case COMMAND_GET_VEHICLE_CLASS:
         CollectParameters(1);
-        ScriptParams[0] = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                               CPools::GetVehiclePool().GetAt(ScriptParams[0])->GetModelIndex()))
-                              ->GetVehicleList();
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        ScriptParams[0] = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList();
         StoreParameters(1);
         return 0;
     case COMMAND_CLEAR_CONVERSATION_FOR_CHAR:
@@ -951,13 +959,12 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
     return -1;
 }
 
-// Same size, in config/nonmatching.csv: 2361 stores the rotation's x after its y (the two vstr to sp+0x24/0x28); the
-// rest matches. The DWARF puts TempVec at sp+0x24 and gives CentreVec no location, but the original's code keeps one
-// vector at sp+0x18 in every case that uses one (sharing the slot with 2332's pNearestEffect): 2361's position, the
-// vectors 2376 and 2384 build, and 2396's particle position (its velocity is at sp+0x24). Those are CentreVec, so
-// TempVec is declared first. 2361's multiply and divide share one column in the line table (a DEGTORAD-like macro),
-// which changes nothing; nor does any order of the three rotation statements, or copying the position as
-// `*(CVector *)&ScriptParams[2]` (8 bytes long).
+// The DWARF puts TempVec at sp+0x24 and gives CentreVec no location, but the original's code keeps one vector at sp+0x18
+// in every case that uses one (sharing the slot with 2332's pNearestEffect): 2361's position, the vectors 2376 and 2384
+// build, and 2396's particle position (its velocity is at sp+0x24). Those are CentreVec, so TempVec is declared first.
+// 2361 (ATTACH_CAR_TO_OBJECT) stores its position member by member: assigned as one CVector, the rotation's x is stored
+// after its y (journal 2026-11-02-2030-script12-attach-rotation-match.md). Its multiply and divide share one column in
+// the line table (a DEGTORAD-like macro), which changes nothing.
 Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
 {
     Bool8 LatestCmpFlagResult;
@@ -1460,7 +1467,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
                 CRGBA(0, 0, 0, 190);
             strcpy(CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].pTitle, pTitle);
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].pMessage[0] = 0;
-            CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].nAlignment = 1;
+            CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].nAlignment = FO_LEFT;
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].nSwirl = nSwirl;
 
             CTheScripts::NumberOfIntroRectanglesThisFrame++;
@@ -1730,7 +1737,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             const uint32 nStatus = ScriptParams[2];
             const float fAngleRatio = ScriptParams[3];
 
-            if (iDoor <= 5)
+            if (iDoor <= REAR_RIGHT_DOOR)
             {
                 if (fAngleRatio >= 0.0f)
                     ((CAutomobile *)pVehicle)->Door[iDoor].Open(fAngleRatio);
@@ -1750,7 +1757,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         {
             const eDoors iDoor = (eDoors)ScriptParams[1];
-            if (iDoor < 6)
+            if (iDoor < MAX_DOORS)
                 *(float *)&ScriptParams[0] = ((CAutomobile *)pVehicle)->Door[iDoor].RetDoorAngle();
             else
                 *(float *)&ScriptParams[0] = ((CAutomobile *)pVehicle)->ChassisDoor.RetDoorAngle();
@@ -1823,6 +1830,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         Bool bBorder = ScriptParams[5];
         int32 orientation = ScriptParams[6];
         NewX = NewX * (RsGlobal.screenWidth / 640.0f);
+        // scaled by the screen's height here, by its width in CREATE_MENU
         column_size = column_size * (RsGlobal.screenHeight / 448.0f);
         NewY = NewY * (RsGlobal.screenHeight / 448.0f);
         ScriptParams[0] = CMenuSystem::CreateNewMenu(MENU_TYPE_GRID, pTitle, NewX, NewY, column_size, num_columns,
@@ -1974,6 +1982,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     {
         CollectParameters(1);
         int32 ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
+        // gFireManager's 60 fires
         if (ActualIndex >= 0 && ActualIndex < 60)
             LatestCmpFlagResult = TRUE;
         else
@@ -1995,6 +2004,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         else
         {
             ModelIndex = pVehicle->GetModelIndex();
+            // FIRETRUK, FIRELA, AMBULAN
             if (ModelIndex == 407 || ModelIndex == 544 || ModelIndex == 416)
                 LatestCmpFlagResult = TRUE;
         }
@@ -2032,14 +2042,10 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     case COMMAND_COPY_SHARED_CHAR_DECISION_MAKER:
     {
         CollectParameters(1);
-        int iDecisionMakerIndex;
+        int iDecisionMakerIndex = -1;
         if (ScriptParams[0] != -1)
         {
             iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
-        }
-        else
-        {
-            iDecisionMakerIndex = -1;
         }
         TempID = CollectNextParameterWithoutIncreasingPC();
         if (CTheScripts::GetActualScriptThingIndex(TempID, SCRIPT_THING_DECISION_MAKER) != -1)
@@ -2214,8 +2220,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         return 0;
     case COMMAND_SET_GUNSHOT_SENSE_RANGE_FOR_RIOT2:
         CollectParameters(1);
-        temp_float = *(float *)&ScriptParams[0];
-        CEventGunShot::ms_fGunShotSenseRangeForRiot2 = temp_float;
+        CEventGunShot::ms_fGunShotSenseRangeForRiot2 = *(float *)&ScriptParams[0];
         return 0;
     case COMMAND_STRING_CAT16:
     case COMMAND_STRING_CAT8:
@@ -2433,7 +2438,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         {
             if (pPed->m_nPedFlags.bRemoveHead)
             {
-                if (pPed->m_nLimbRemoveIndex == 2)
+                if (pPed->m_nLimbRemoveIndex == PED_HEAD)
                     LatestCmpFlagResult = TRUE;
             }
         }
@@ -2683,6 +2688,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
             pVehicle = CPools::GetVehiclePool().GetSlot(i);
             if (pVehicle)
             {
+                // any law enforcement vehicle but the PREDATOR boat
                 if (pVehicle->IsLawEnforcementVehicle() && pVehicle->GetModelIndex() != 430)
                 {
                     VehiclePos = pVehicle->GetPosition();
