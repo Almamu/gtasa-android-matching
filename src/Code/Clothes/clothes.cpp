@@ -303,7 +303,7 @@ void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay)
 
     CTask *pTask = pPlayer->GetPedIntelligence()->GetTaskSecondaryIK();
     if (pTask)
-        pTask->MakeAbortable(pPlayer, ABORT_PRIORITY_IMMEDIATE, NULL);
+        pTask->MakeAbortable(pPlayer, CTask::ABORT_PRIORITY_IMMEDIATE, NULL);
 
     pPlayer->DeleteRwObject();
     CWorld::Remove(pPlayer);

@@ -303,28 +303,25 @@ RxPipeline *RwIm3DGetRenderPipeline(RwPrimitiveType primType)
 
 RxPipeline *RwIm3DSetTransformPipeline(RxPipeline *pipeline)
 {
-    // FAKEMATCH (#484): the DWARF has no local here; through the macro, the store's address is only computed after
-    // the branch (12 bytes more). The line table fits RenderWare's if/else with a store in each arm (the store and
-    // the address have no row: merged locations), but at -O0 the `pipeline` arm starts with the load of its
-    // parameter (the right-hand side comes first), so SimplifyCFG can't hoist the common address and sinks it with
-    // the stores instead; forms that keep the stores apart (`pipeline = X = P` in the other arm, a return in each
-    // arm) let it hoist the address later, but InstCombine has made the other arm's copy an i32 store by then, so the
-    // stores stay apart and the return's loads come after them. The original's hoisted loads have no row of their own
-    // (ours carry this local's line), and its frontend IR must have had each arm's address computation before the
-    // stored value: moving the `pipeline` arm's parameter load after it, or using the compare's load, gives the
-    // original exactly (64 bytes, location-less hoist). arm64 also needs the single address (#484). Also ruled out
-    // (76 bytes): `X = pipeline ? pipeline : P;` and `X = pipeline ?: P;` straight into the global, `(void)&X, X =
-    // pipeline;` in the arm; `X = pipeline;` then `if (pipeline == NULL)`/`if ((X = pipeline) == NULL) X = P;` are 88.
-    // A memcpy of the parameter in the `pipeline` arm (its address first) is 64 bytes with the original's select
-    // and single store, but the return's GOT loads stay after the store, and arm64 doesn't match.
-    rwImmediGlobals *globals = RWPLUGINOFFSET(rwImmediGlobals, RwEngineInstance, _rwIm3DModule.globalsOffset);
-
     if (pipeline == NULL)
     {
-        pipeline = globals->platformIm3DTransformPipeline;
-    }
+        // FAKEMATCH (#484): a read with no code, standing in for a statement neither binary can show. The original's
+        // store address is computed once before the branch, with no row of its own (a SimplifyCFG hoist from both
+        // arms), but at -O0 the `pipeline` arm starts `load pipeline, E, offset, address`, and a plain `X = P` arm
+        // doesn't. This read gives this arm the same start, so the first SimplifyCFG hoists up to the address; EarlyCSE
+        // gives both stores that one pointer, and InstCombine merges them (the row-less store), which only works with
+        // this arm order: it visits the else arm first, before the platform load below becomes an i32. The operands
+        // must be in this order (`X != pipeline` starts with `E`) and the read must come before the store. An empty
+        // `if (pipeline != X) { }`, `pipeline == X` and `__builtin_assume` give the same code. `pipeline` itself isn't
+        // assigned: its location list ends at the platform load, and `pipeline = X = P` lengthens it.
+        (void)(pipeline != RWIM3DGLOBAL(im3DTransformPipeline));
 
-    globals->im3DTransformPipeline = pipeline;
+        RWIM3DGLOBAL(im3DTransformPipeline) = RWIM3DGLOBAL(platformIm3DTransformPipeline);
+    }
+    else
+    {
+        RWIM3DGLOBAL(im3DTransformPipeline) = pipeline;
+    }
 
     return RWIM3DGLOBAL(im3DTransformPipeline);
 }
