@@ -61,13 +61,18 @@ public:
     }
     const CVector &Get(const int i) const { return m_routePoints[i]; }
     int GetSize() const { return m_iRouteSize; }
+    // the DWARF's shape (as CPatrolRoute's): i0 and i1 at function scope, a non-const a in the loop's block
     void Reverse()
     {
-        for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
+        int i0 = 0;
+        int i1 = m_iRouteSize - 1;
+        while (i0 < i1)
         {
-            const CVector a = m_routePoints[i0];
+            CVector a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
             m_routePoints[i1] = a;
+            i0++;
+            i1--;
         }
     }
     void Remove(const int index)
@@ -194,13 +199,18 @@ public:
         if (iSize <= MAX_NUM_ROUTE_ELEMENTS)
             m_iRouteSize = iSize;
     }
+    // the DWARF's shape (as CPatrolRoute's): i0 and i1 at function scope, a non-const a in the loop's block
     void Reverse()
     {
-        for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
+        int i0 = 0;
+        int i1 = m_iRouteSize - 1;
+        while (i0 < i1)
         {
-            const CNodeAddress a = m_routePoints[i0];
+            CNodeAddress a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
             m_routePoints[i1] = a;
+            i0++;
+            i1--;
         }
     }
 };
