@@ -144,10 +144,10 @@ public:
         int i1 = m_iRouteSize - 1;
         while (i0 < i1)
         {
-            const CVector a = m_routePoints[i0];
+            CVector a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
             m_routePoints[i1] = a;
-            const CAnimNameDescriptor b = m_anims[i0];
+            CAnimNameDescriptor b = m_anims[i0];
             m_anims[i0] = m_anims[i1];
             m_anims[i1] = b;
             i0++;

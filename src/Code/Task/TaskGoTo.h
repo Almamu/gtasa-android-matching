@@ -899,11 +899,11 @@ public:
     virtual ~CTaskComplexFollowNodeRoute();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexFollowNodeRoute *pClone = new CTaskComplexFollowNodeRoute(
+        CTaskComplexFollowNodeRoute *p = new CTaskComplexFollowNodeRoute(
             m_iMoveState, m_vTarget, m_fTargetRadius, m_fSlowDownDistance, m_fFollowNodeThresholdHeightChange,
             m_bKeepNodesHeadingAwayFromTarget, m_iTime, m_bUseBlending);
-        pClone->SetStartNode(m_startNode);
-        return pClone;
+        p->SetStartNode(m_startNode);
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -1096,11 +1096,11 @@ public:
     virtual ~CTaskComplexAvoidOtherPedWhileWandering();  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexAvoidOtherPedWhileWandering *pClone =
+        CTaskComplexAvoidOtherPedWhileWandering *p =
             new CTaskComplexAvoidOtherPedWhileWandering(m_pOtherPed, m_vTarget, m_iMoveState);
         if (m_bMovingTarget)
-            pClone->SetMovingTarget();
-        return pClone;
+            p->SetMovingTarget();
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -1825,11 +1825,11 @@ public:
     }  // vtable 0
     virtual CTask *Clone() const
     {
-        CTaskComplexFollowNodeRouteShooting *pClone = new CTaskComplexFollowNodeRouteShooting(
+        CTaskComplexFollowNodeRouteShooting *p = new CTaskComplexFollowNodeRouteShooting(
             m_iMoveState, m_vTarget, m_pTargetPed, m_fTargetRadius, m_fSlowDownDistance,
             m_fFollowNodeThresholdHeightChange, m_bKeepNodesHeadingAwayFromTarget, m_iTime);
-        pClone->SetStartNode(m_startNode);
-        return pClone;
+        p->SetStartNode(m_startNode);
+        return p;
     }  // vtable 2
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE_SHOOTING; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
