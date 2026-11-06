@@ -25,6 +25,7 @@ void CAudioZones::Init()
 
 void CAudioZones::Update(bool bForceUpdate, CVector TestCoors)
 {
+    // the active zones are found again when forced, once every 16 frames, or after a move of 20 m or more
     if (!bForceUpdate && (CTimer::m_FrameCounter & 15) != 6 && (TestCoors - LastUpdateCoors).Magnitude() < 20.0f)
         return;
 
