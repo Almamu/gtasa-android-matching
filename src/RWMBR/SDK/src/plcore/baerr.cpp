@@ -28,6 +28,7 @@ void *_rwErrorClose(void *instance, RwInt32 offset, RwInt32 size)
 
 RwError *RwErrorSet(RwError *code)
 {
+    // only the first error is kept, until RwErrorGet clears it; negative codes are the core's (plugin ID 0)
     if (RWERRORGLOBAL(errorCode.pluginID) == 0 && RWERRORGLOBAL(errorCode.errorCode) == E_RW_NOERROR)
     {
         if (code->errorCode < 0)

@@ -102,15 +102,12 @@ int _rwES2feof(void *fptr)
 
 int _rwES2fseek(void *fptr, long int offset, int origin)
 {
-    RwUInt32 moveOrigin;
+    RwUInt32 moveOrigin = 0;
 
+    // original bug: SEEK_END seeks from the start, as SEEK_SET does
     if (origin == SEEK_CUR)
     {
         moveOrigin = OS_FileGetPosition(fptr);
-    }
-    else
-    {
-        moveOrigin = 0;
     }
 
     lastError = OS_FileSetPosition(fptr, moveOrigin + offset);

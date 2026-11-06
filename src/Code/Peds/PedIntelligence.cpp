@@ -168,15 +168,16 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 }
             }
             else
-                // FAKEMATCH: the original's `else m_nStuck = 1;` (cleanup #1127). BranchFolder::TryTailMergeBlocks (its
-                // first run, before block placement) gives the stores' common strh tail to the m_nStuck == 0 test's
-                // IR-order layout predecessor; with the natural else that is the m_nStuck = 2 block, which then isn't
-                // tail-duplicated into SetOrientation's matrix path (4 bytes short). IR edit: moving the = 1 block right
-                // before the test's block gives the original's bytes, and also dropping its store's !dbg gives the
-                // original's line-0 movs #1. So the original's store was merged from copies on different lines
-                // (getMergedLocation gives none) into a block inserted before the join, as SimplifyCFG's
-                // SinkThenElseCodeToEnd does (.sink.split). The test's ldrh has no location either: unexplained.
-                goto stuck1;
+                // FAKEMATCH: nSolution as a flag applied after the else-if is our reading (cleanup #1127). What the
+                // bytes need: the m_nStuck = 1 block after the m_nStuck = 2 one in IR order, so that
+                // BranchFolder::TryTailMergeBlocks (first run, before block placement) doesn't give the stores' common
+                // strh tail to the = 2 block and that block is still tail-duplicated into SetOrientation's matrix path.
+                // `else m_nStuck = PED_STUCK_STAND_FOR_JUMP;` here is 4 bytes short on both builds. The flag gives that
+                // order, matches armv7 and arm64, and uses the local the DWARF lists at line 87 (unused otherwise); the
+                // DWARF still has it `const 0`, as the original's does (the 1 leaves no location; `m_nStuck = nSolution` would keep one). Left: the original's
+                // movs #1 has no row (a store merged from two lines, or a branch with no location before it), and ours,
+                // like every form tried, carries the store's line
+                nSolution = 1;
         }
         else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
                  pPed->m_aCollisionRecordPtrs[0]->GetIsTypeBuilding() &&
@@ -241,11 +242,8 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 
             m_nStuck = PED_STUCK_JUMP_FALLOFF_SIDE;
         }
-        if (0)
-        {
-        stuck1:
-            m_nStuck = 1;
-        }
+        if (nSolution == 1)
+            m_nStuck = PED_STUCK_STAND_FOR_JUMP;
     }
 
     if (m_nStuck != PED_NOT_STUCK)

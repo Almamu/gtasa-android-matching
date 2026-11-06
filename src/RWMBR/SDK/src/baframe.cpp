@@ -79,7 +79,6 @@ static void rwSetHierarchyRoot(RwFrame *frame, RwFrame *root)
 static RwFrame *rwFrameCloneRecurse(RwFrame *oldFrame, RwFrame *newRoot)
 {
     RwFrame *newFrame;
-    RwFrame *child;
 
     newFrame = (RwFrame *)RwFreeListAlloc(RWFRAMEGLOBAL(frames), 0);
     if (!newFrame)
@@ -107,24 +106,29 @@ static RwFrame *rwFrameCloneRecurse(RwFrame *oldFrame, RwFrame *newRoot)
 
     newFrame->root = newRoot;
 
+    // the old frame's root points at its clone while the hierarchy is cloned (_rwFramePurgeClone restores it)
     oldFrame->root = newFrame;
 
-    child = oldFrame->child;
-    while (child)
     {
-        RwFrame *newChild = rwFrameCloneRecurse(child, newRoot);
+        RwFrame *child;
 
-        if (!newChild)
+        child = oldFrame->child;
+        while (child)
         {
-            RwFrameDestroyHierarchy(newFrame);
-            return NULL;
+            RwFrame *newChild = rwFrameCloneRecurse(child, newRoot);
+
+            if (!newChild)
+            {
+                RwFrameDestroyHierarchy(newFrame);
+                return NULL;
+            }
+
+            newChild->next = newFrame->child;
+            newFrame->child = newChild;
+            rwObjectSetParent(newChild, newFrame);
+
+            child = child->next;
         }
-
-        newChild->next = newFrame->child;
-        newFrame->child = newChild;
-        rwObjectSetParent(newChild, newFrame);
-
-        child = child->next;
     }
 
     _rwPluginRegistryInitObject(&frameTKList, newFrame);
@@ -135,18 +139,18 @@ static RwFrame *rwFrameCloneRecurse(RwFrame *oldFrame, RwFrame *newRoot)
 
 RwFrame *_rwFrameCloneAndLinkClones(RwFrame *root)
 {
-    RwFrame *newRoot;
+    RwFrame *newFrame;
 
-    newRoot = rwFrameCloneRecurse(root, NULL);
+    newFrame = rwFrameCloneRecurse(root, NULL);
 
-    if (newRoot)
+    if (newFrame)
     {
-        rwObjectSetPrivateFlags(newRoot, rwObjectGetPrivateFlags(newRoot) &
-                                             ~(rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ));
-        RwFrameUpdateObjects(newRoot);
+        rwObjectSetPrivateFlags(newFrame, rwObjectGetPrivateFlags(newFrame) &
+                                              ~(rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ));
+        RwFrameUpdateObjects(newFrame);
     }
 
-    return newRoot;
+    return newFrame;
 }
 
 RwFrame *_rwFramePurgeClone(RwFrame *root)
@@ -168,20 +172,23 @@ RwFrame *_rwFramePurgeClone(RwFrame *root)
 
 RwFrame *RwFrameCloneHierarchy(RwFrame *root)
 {
-    RwFrame *newRoot;
+    RwFrame *newFrame;
 
-    newRoot = _rwFrameCloneAndLinkClones(root);
+    newFrame = _rwFrameCloneAndLinkClones(root);
 
     _rwFramePurgeClone(root);
 
-    return newRoot;
+    return newFrame;
 }
 
 RwBool RwFrameDirty(const RwFrame *frame)
 {
-    const RwFrame *root = RwFrameGetRootMacro(frame);
+    RwBool ret;
 
-    return rwObjectTestPrivateFlags(root, rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ);
+    ret = rwObjectTestPrivateFlags(RwFrameGetRootMacro(frame),
+                                   rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ);
+
+    return ret;
 }
 
 void _rwFrameInit(RwFrame *frame)
@@ -226,11 +233,12 @@ RwBool RwFrameInit(RwFrame *frame)
 
 void _rwFrameDeInit(RwFrame *frame)
 {
-    RwFrame *child;
+    RwFrame *parent, *child;
 
     _rwPluginRegistryDeInitObject(&frameTKList, frame);
 
-    if (RwFrameGetParent(frame))
+    parent = RwFrameGetParent(frame);
+    if (parent)
     {
         RwFrameRemoveChild(frame);
     }
@@ -289,11 +297,11 @@ static void rwFrameDestroyRecurse(RwFrame *frame)
 
         while (child)
         {
-            RwFrame *next = child->next;
+            RwFrame *nextChild = child->next;
 
             rwFrameDestroyRecurse(child);
 
-            child = next;
+            child = nextChild;
         }
 
         rwFrameDestroyRecurseDestroyLeaf(frame);
@@ -398,20 +406,21 @@ RwFrame *RwFrameRemoveChild(RwFrame *child)
 
 RwFrame *RwFrameForAllChildren(RwFrame *frame, RwFrameCallBack callBack, void *data)
 {
-    RwFrame *curFrame;
+    RwFrame *childFrame;
 
-    curFrame = frame->child;
+    childFrame = frame->child;
 
-    while (curFrame)
+    while (childFrame)
     {
-        RwFrame *next = curFrame->next;
+        // the callback may destroy or move the child, so its sibling is read first
+        RwFrame *nextChildFrame = childFrame->next;
 
-        if (!callBack(curFrame, data))
+        if (!callBack(childFrame, data))
         {
             return frame;
         }
 
-        curFrame = next;
+        childFrame = nextChildFrame;
     }
 
     return frame;
@@ -419,18 +428,17 @@ RwFrame *RwFrameForAllChildren(RwFrame *frame, RwFrameCallBack callBack, void *d
 
 RwInt32 RwFrameCount(RwFrame *frame)
 {
-    RwInt32 count = 1;
-    RwFrame *curFrame;
+    RwInt32 numFrames = 1;
 
-    curFrame = frame->child;
+    frame = frame->child;
 
-    while (curFrame)
+    while (frame)
     {
-        count += RwFrameCount(curFrame);
-        curFrame = curFrame->next;
+        numFrames += RwFrameCount(frame);
+        frame = frame->next;
     }
 
-    return count;
+    return numFrames;
 }
 
 RwFrame *RwFrameTranslate(RwFrame *frame, const RwV3d *translation, RwOpCombineType combineOp)
@@ -513,19 +521,24 @@ RwFrame *RwFrameForAllObjects(RwFrame *frame, RwObjectCallBack callBack, void *d
 
 RwBool RwFrameSetStaticPluginsSize(RwInt32 size)
 {
+    RwBool ret;
+
+    // plugin data stays 4-byte aligned
     size = (size + 3) & ~3;
 
-    return _rwPluginRegistrySetStaticPluginsSize(&frameTKList, size);
+    ret = _rwPluginRegistrySetStaticPluginsSize(&frameTKList, size);
+
+    return ret;
 }
 
 RwInt32 RwFrameRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
                               RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
 {
-    RwInt32 plug;
+    RwInt32 ret;
 
-    plug = _rwPluginRegistryAddPlugin(&frameTKList, size, pluginID, constructCB, destructCB, copyCB);
+    ret = _rwPluginRegistryAddPlugin(&frameTKList, size, pluginID, constructCB, destructCB, copyCB);
 
-    return plug;
+    return ret;
 }
 
 RwInt32 RwFrameGetPluginOffset(RwUInt32 pluginID)
