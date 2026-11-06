@@ -100,6 +100,12 @@ enum VehiclePartPosn
     BIKE_MAX_POSNS,
 };
 
+// CVehicleModelInfo::m_flags' bits (GetFlag/SetFlag)
+enum
+{
+    VEHICLE_MODINFO_FLAGS_STREAM_OUT_QUICKLY,  // streamed out again soon after a car of it is created
+};
+
 // CVehicleModelInfo::m_compRules: two rules, one per 16 bits, each with up to three extras' numbers in its low
 // nibbles (15: none) and its kind in the top nibble (0: no rule). Names ours, not the original's (unconfirmed);
 // defines, as VehicleModelInfo.cpp's DWARF has no enum for them
