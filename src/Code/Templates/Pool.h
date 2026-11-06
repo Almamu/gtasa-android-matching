@@ -47,13 +47,13 @@ public:
     int32 GetFreeIndex();
     int32 GetNoOfUsedSpaces()
     {
-        int32 count = 0;
+        int32 nNoOfUsedSpaces = 0;
         for (int32 i = 0; i < m_nSize; i++)
         {
             if (!GetIsFree(i))
-                count++;
+                nNoOfUsedSpaces++;
         }
-        return count;
+        return nNoOfUsedSpaces;
     }
     // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
     int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
@@ -95,15 +95,15 @@ public:
     }
     T *New()
     {
-        bool bReachedTop = false;
+        bool wrap = false;
         do
         {
             if (++m_nFreeIndex == m_nSize)
             {
                 m_nFreeIndex = 0;
-                if (bReachedTop)
+                if (wrap)
                     return NULL;
-                bReachedTop = true;
+                wrap = true;
             }
         } while (!GetIsFree(m_nFreeIndex));
         SetIsFree(m_nFreeIndex, false);

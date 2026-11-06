@@ -84,8 +84,7 @@ void CGarages::Init()
     CarsCollected = 0;
     BankVansCollected = 0;
     PoliceCarsCollected = 0;
-    for (Int32 i = 0; i < 4; i++)
-        CarTypesCollected[i] = 0;
+    CarTypesCollected[0] = CarTypesCollected[1] = CarTypesCollected[2] = CarTypesCollected[3] = 0;
     CrushedCarId = -1;
     LastTimeHelpMessage = 0;
     LastGaragePlayerWasIn = -1;
@@ -104,7 +103,7 @@ void CGarages::Shutdown()
 {
     NumGarages = 0;
 
-    for (Int32 i = 0; i < 50; i++)
+    for (int i = 0; i < 50; i++)
     {
         aGarages[i].m_DoorAudioEntity.Reset();
     }
@@ -156,8 +155,8 @@ void CGarages::Update()
             GarageToBeTidied = 0;
         if (aGarages[GarageToBeTidied].Type != CGarage::GARAGE_NONE)
         {
-            if (CMaths::Abs(TheCamera.GetPosition().x - aGarages[GarageToBeTidied].MinX) > 40.0f ||
-                CMaths::Abs(TheCamera.GetPosition().y - aGarages[GarageToBeTidied].MinY) > 40.0f)
+            if (ABS(TheCamera.GetPosition().x - aGarages[GarageToBeTidied].MinX) > 40.0f ||
+                ABS(TheCamera.GetPosition().y - aGarages[GarageToBeTidied].MinY) > 40.0f)
             {
                 aGarages[GarageToBeTidied].TidyUpGarage();
             }
@@ -220,7 +219,7 @@ Int16 CGarages::AddOne(float BaseX, float BaseY, float BaseZ, float Point1X, flo
 
 void CGarage::InitDoorsAtStart()
 {
-    SetState(GSTATE_CLOSED);
+    State = GSTATE_CLOSED;
     TimeOfNextEvent = 0;
 
     Flags.bDeActivated = false;
@@ -270,7 +269,7 @@ void CGarage::InitDoorsAtStart()
     case GARAGE_CLOSE_WHEN_EMPTY:
     case GARAGE_HIDEOUT_SEVENTEEN:
     case GARAGE_HIDEOUT_EIGHTEEN:
-        SetState(GSTATE_CLOSED);
+        State = GSTATE_CLOSED;
         Openness = 0.0f;
         break;
     case GARAGE_BOMBSHOP1:
@@ -351,7 +350,9 @@ Int16 CGarages::FindGarageIndex(char *pName)
 
 void CGarages::ChangeGarageType(Int16 NumGarage, UInt8 NewType, UInt32 ModelIndexToBeCollected)
 {
-    aGarages[NumGarage].Type = NewType;
+    CGarage *pGarage = &aGarages[NumGarage];
+
+    pGarage->Type = NewType;
 
     switch (NewType)
     {
@@ -359,17 +360,17 @@ void CGarages::ChangeGarageType(Int16 NumGarage, UInt8 NewType, UInt32 ModelInde
     case CGarage::GARAGE_BOMBSHOP2:
     case CGarage::GARAGE_BOMBSHOP3:
     case CGarage::GARAGE_RESPRAY:
-        if (aGarages[NumGarage].GetState() == CGarage::GSTATE_CLOSED)
+        if (pGarage->GetState() == CGarage::GSTATE_CLOSED)
         {
-            aGarages[NumGarage].SetState(CGarage::GSTATE_OPEN);
-            aGarages[NumGarage].Openness = 1.0f;
+            pGarage->SetState(CGarage::GSTATE_OPEN);
+            pGarage->Openness = 1.0f;
         }
         break;
     case CGarage::GARAGE_CLOSE_WHEN_EMPTY:
         break;
     default:
-        aGarages[NumGarage].SetState(CGarage::GSTATE_CLOSED);
-        aGarages[NumGarage].Openness = 0.0f;
+        pGarage->SetState(CGarage::GSTATE_CLOSED);
+        pGarage->Openness = 0.0f;
         break;
     }
 }
@@ -382,7 +383,7 @@ void CGarage::Update(Int32 MyIndex)
 
     if (Type != GARAGE_CRUSHER)
     {
-        if (GetState() < GSTATE_CRUSHING)
+        if (State < GSTATE_CRUSHING)
         {
             if (FindPlayerPed(-1))
             {
@@ -440,7 +441,7 @@ void CGarage::Update(Int32 MyIndex)
 
     if (Flags.bRotatyDoor)
     {
-        if (GetState() == GSTATE_OPEN || (GetState() == GSTATE_OPENING && Openness > 0.4f))
+        if (State == GSTATE_OPEN || (GetState() == GSTATE_OPENING && Openness > 0.4f))
         {
             Flags.bShouldDoorsHaveCollision = false;
         }
@@ -455,7 +456,7 @@ void CGarage::Update(Int32 MyIndex)
     case GARAGE_RESPRAY:
         if (FindPlayerCoors(-1).z < 950.0f)
         {
-            switch (GetState())
+            switch (State)
             {
             case GSTATE_OPEN:
                 if (CGarages::NoResprays)
@@ -528,6 +529,7 @@ void CGarage::Update(Int32 MyIndex)
 
                 if (FindPlayerVehicle(-1, false))
                 {
+                    // original bug: a bike is sprayable too, and this writes CAutomobile's m_BlowUpTimer into it
                     ((CAutomobile *)FindPlayerVehicle(-1, false))->m_BlowUpTimer = 0.0f;
                     FindPlayerVehicle(-1, false)->m_nVehicleFlags.bDisableParticles = true;
                 }
@@ -561,7 +563,7 @@ void CGarage::Update(Int32 MyIndex)
                                 bChargeMoney = true;
 
                             FindPlayerVehicle(-1, false)->m_nHealth =
-                                CMaths::Max(FindPlayerVehicle(-1, false)->m_nHealth, 1000.0f);
+                                CMaths::Max(1000.0f, FindPlayerVehicle(-1, false)->m_nHealth);
 
                             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                             {
@@ -576,6 +578,7 @@ void CGarage::Update(Int32 MyIndex)
 
                             CStats::IncrementStat(SPRAYINGS, 1.0f);
 
+                            // upside down: turn it the right way up (the up and right vectors negated)
                             if (FindPlayerVehicle(-1, false)->GetMatrix().zz < 0.0f)
                             {
                                 FindPlayerVehicle(-1, false)->GetMatrix().xz =
@@ -655,8 +658,7 @@ void CGarage::Update(Int32 MyIndex)
                                 CWorld::Players[CWorld::PlayerInFocus].Score =
                                     MAX(0, CWorld::Players[CWorld::PlayerInFocus].Score - 100);
                             }
-                            CStats::IncrementStat(
-                                16, 100.0f);  // the float stat SPRAYING_BUDGET (the DWARF's float stats enum)
+                            CStats::IncrementStat(SPRAYING_BUDGET, 100.0f);
 
                             if (bPlayerWasWanted)
                             {
@@ -715,7 +717,7 @@ void CGarage::Update(Int32 MyIndex)
     case GARAGE_BOMBSHOP1:
     case GARAGE_BOMBSHOP2:
     case GARAGE_BOMBSHOP3:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             if (IsStaticPlayerCarEntirelyInside() && FindPlayerVehicle(-1, false) &&
@@ -793,6 +795,7 @@ void CGarage::Update(Int32 MyIndex)
                         (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
                          FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE))
                     {
+                        // GARAGE_BOMBSHOP1..3 fit bombs 1..3: timed, booby-trapped (on ignition), remote-controlled
                         FindPlayerVehicle(-1, false)->BombOnBoard = Type - 1;
                         FindPlayerVehicle(-1, false)->pBombOwner = FindPlayerPed(-1);
 
@@ -844,7 +847,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_MISSION:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr =
@@ -938,7 +941,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_FORCARTOCOMEOUTOF:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             if (IsGarageEmpty())
@@ -965,7 +968,7 @@ void CGarage::Update(Int32 MyIndex)
 
     case GARAGE_MISSION_KEEPCAR:
     case GARAGE_MISSION_KEEPCAR_REMAINCLOSED:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr =
@@ -1045,7 +1048,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_FOR_SCRIPT_TO_OPEN:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPENING:
             if (SlideDoorOpen())
@@ -1055,7 +1058,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_FOR_SCRIPT_TO_OPEN_AND_CLOSE:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_CLOSING:
             if (SlideDoorClosed())
@@ -1086,7 +1089,7 @@ void CGarage::Update(Int32 MyIndex)
     case GARAGE_HIDEOUT_SIXTEEN:
     case GARAGE_HIDEOUT_SEVENTEEN:
     case GARAGE_HIDEOUT_EIGHTEEN:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr = CalcDistToGarageRectangleSquared(FindPlayerCoors(-1).x, FindPlayerCoors(-1).y);
@@ -1202,7 +1205,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_KEEPS_OPENING_FOR_SPECIFIC_CAR:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr =
@@ -1240,7 +1243,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_FOR_SCRIPT_TO_OPEN_CLOSE_FOR_SPECIFIED_CAR:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             if (pCarToCollect)
@@ -1280,7 +1283,7 @@ void CGarage::Update(Int32 MyIndex)
             DistanceSqr = CalcDistToGarageRectangleSquared(FindPlayerCoors(-1).x, FindPlayerCoors(-1).y);
             bInHeightRange = FindPlayerCoors(-1).z < CeilingZ - 2.0f && FindPlayerCoors(-1).z > BaseZ;
 
-            if (!bInHeightRange || DistanceSqr > 65.0f * 65.0f || GetState() == GSTATE_CLOSING)
+            if (!bInHeightRange || DistanceSqr > 65.0f * 65.0f || State == GSTATE_CLOSING)
             {
                 SetState(GSTATE_CLOSED);
                 StoreAndRemoveCarsForThisImpoundingGarage(
@@ -1307,7 +1310,7 @@ void CGarage::Update(Int32 MyIndex)
     case GARAGE_OPEN_FOR_LOW_RIDERS:
     case GARAGE_OPEN_FOR_STREET_RACERS:
     case GARAGE_OPEN_FOR_NORMAL_CARS:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr =
@@ -1355,7 +1358,7 @@ void CGarage::Update(Int32 MyIndex)
         break;
 
     case GARAGE_CLOSE_WHEN_EMPTY:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_OPEN:
             DistanceSqr =
@@ -1393,7 +1396,7 @@ bool CGarage::RightModTypeForThisGarage(CVehicle *pVeh)
         return false;
 
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(pVeh->GetModelIndex());
-    Int32 nHandlingIndex = pModelInfo->GetHandlingId();
+    int32 nHandlingIndex = pModelInfo->GetHandlingId();
     tHandlingData *pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
 
     switch (Type)
@@ -1643,7 +1646,7 @@ void CGarage::ThrowCarsNearDoorOutOfGarage(CVehicle *pException)
                         Diff.z = 0.0f;
                         Diff.Normalise();
                         pVehicle->SetMoveSpeed(pVehicle->GetMoveSpeed() + Diff * 0.02f * CTimer::GetTimeStep());
-                        ColSphere = pColData->GetNoOfSpheres();
+                        ColSphere = pColData->GetNoOfSpheres();  // pushed once: done with this vehicle's spheres
                     }
                 }
             }
@@ -1879,24 +1882,30 @@ bool CGarages::HasCarBeenDroppedOffYet(Int16 NumGarage)
 
 void CGarages::DeActivateGarage(Int16 NumGarage)
 {
-    aGarages[NumGarage].Flags.bDeActivated = true;
+    CGarage *pGarage = &aGarages[NumGarage];
+
+    pGarage->Flags.bDeActivated = true;
 }
 
 void CGarages::ActivateGarage(Int16 NumGarage)
 {
-    aGarages[NumGarage].Flags.bDeActivated = false;
+    CGarage *pGarage = &aGarages[NumGarage];
 
-    if (aGarages[NumGarage].Type == CGarage::GARAGE_FORCARTOCOMEOUTOF)
+    pGarage->Flags.bDeActivated = false;
+
+    if (pGarage->Type == CGarage::GARAGE_FORCARTOCOMEOUTOF)
     {
-        if (aGarages[NumGarage].GetState() == CGarage::GSTATE_CLOSED)
-            aGarages[NumGarage].SetState(CGarage::GSTATE_OPENING);
+        if (pGarage->GetState() == CGarage::GSTATE_CLOSED)
+            pGarage->SetState(CGarage::GSTATE_OPENING);
     }
 }
 
 bool CGarages::IsGarageOpen(Int16 NumGarage)
 {
-    if (aGarages[NumGarage].GetState() == CGarage::GSTATE_OPEN ||
-        aGarages[NumGarage].GetState() == CGarage::GSTATE_OPENEDWAITINGTOBEREACTIVATED)
+    CGarage *pGarage = &aGarages[NumGarage];
+
+    if (pGarage->GetState() == CGarage::GSTATE_OPEN ||
+        pGarage->GetState() == CGarage::GSTATE_OPENEDWAITINGTOBEREACTIVATED)
     {
         return true;
     }
@@ -1905,7 +1914,9 @@ bool CGarages::IsGarageOpen(Int16 NumGarage)
 
 bool CGarages::IsGarageClosed(Int16 NumGarage)
 {
-    if (aGarages[NumGarage].GetState() == CGarage::GSTATE_CLOSED)
+    CGarage *pGarage = &aGarages[NumGarage];
+
+    if (pGarage->GetState() == CGarage::GSTATE_CLOSED)
     {
         return true;
     }
@@ -2153,7 +2164,6 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars, Int32 Ma
         pVehicle = pool.GetSlot(i);
         if (pVehicle && IsPointInsideGarage(pVehicle->GetPosition()))
         {
-            // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
             {
                 if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
@@ -2195,7 +2205,6 @@ void CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar *aStoredCars,
         pVehicle = pool.GetSlot(i);
         if (pVehicle && IsPointInsideGarage(pVehicle->GetPosition()))
         {
-            // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
             {
                 if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
@@ -2352,7 +2361,7 @@ bool CGarages::CameraShouldBeOutside()
 void CGarages::GivePlayerDetonator()
 {
     CPlayerPed *pPlayerPed = FindPlayerPed(-1);
-    Int32 slot = CWeaponInfo::GetWeaponInfo(WEAPONTYPE_DETONATOR, 1)->m_nWeaponSlot;
+    int32 slot = CWeaponInfo::GetWeaponInfo(WEAPONTYPE_DETONATOR, 1)->m_nWeaponSlot;
 
     pPlayerPed->GiveWeapon(WEAPONTYPE_DETONATOR, 1, true);
     pPlayerPed->m_WeaponSlots[slot].m_eState = WEAPONSTATE_READY;
@@ -2364,7 +2373,7 @@ void CGarages::GivePlayerDetonator()
 
 float CGarages::FindDoorHeightForMI(UInt32 MI)
 {
-    return CModelInfo::GetModelInfo(MI)->GetColModel().GetBoundBox().m_vecMax.z -
+    return CModelInfo::GetColModel(MI).GetBoundBox().m_vecMax.z -
            CModelInfo::GetModelInfo(MI)->GetColModel().GetBoundBox().m_vecMin.z - 0.1f;
 }
 
@@ -2374,6 +2383,7 @@ void CGarage::TidyUpGarage()
     CVehicle *pVeh;
     int32 i = pool.GetSize();
 
+    // original bug: --i never looks at slot 0 (here and in TidyUpGarageClose)
     while (--i)
     {
         pVeh = pool.GetSlot(i);
@@ -2467,7 +2477,7 @@ void CGarage::PlayerArrestedOrDied()
     case GARAGE_BOMBSHOP3:
     case GARAGE_RESPRAY:
     case GARAGE_CRUSHER:
-        switch (GetState())
+        switch (State)
         {
         case GSTATE_CLOSED:
         case GSTATE_CLOSING:
@@ -2776,6 +2786,8 @@ bool CGarages::IsPointWithinAnyGarage(CVector &Point)
     return false;
 }
 
+// aCarsInSafeHouse's row for a garage type: the hideouts in order, the three impounds after the twelfth (rows 12-14);
+// GARAGE_HIDEOUT_SEVENTEEN stores no cars
 Int32 CGarages::FindSafeHouseIndexForGarageType(Int32 GarageType)
 {
     switch (GarageType)
@@ -2886,6 +2898,7 @@ void CGarages::StoreCarInNearestImpoundingGarage(CVehicle *pVeh)
                 NumCarsInGarage++;
         }
 
+        // a full impound drops its oldest car
         if (NumCarsInGarage == 3)
         {
             for (Int32 C = 0; C < 2; C++)

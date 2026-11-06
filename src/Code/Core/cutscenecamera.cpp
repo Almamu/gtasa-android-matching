@@ -7,6 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The floats per point of a spline (the DWARF's constants, cutscenecamera.cpp:14-15). A vector path's point is its time,
+// its position and the Bezier control points before and after it; a float path's point is its time, its value and the
+// control values before and after it. Each path starts with its number of points.
+const int NO_OF_ELEMENTS_IN_VECTOR_PATH = 10;
+const int NO_OF_ELEMENTS_IN_FLOAT_PATH = 4;
+
 // m_arrPathArray's splines, the DWARF's anonymous enum (cutscenecamera.cpp:17): the field of view, the roll (up),
 // the camera's position and the point it looks at
 enum
@@ -60,9 +66,9 @@ void CCamera::LoadPathSplines(u_native fid)
                 // line 0, the call the else's line 70), and the sunk store is what makes the original reload
                 // m_arr_PathData below; numTokens has no location in the DWARF
                 if (loading == 0 || loading == 1)
-                    m_arrPathArray[loading].m_arr_PathData = new float[num * 4 + 1];
+                    m_arrPathArray[loading].m_arr_PathData = new float[NO_OF_ELEMENTS_IN_FLOAT_PATH * num + 1];
                 else
-                    m_arrPathArray[loading].m_arr_PathData = new float[num * 10 + 1];
+                    m_arrPathArray[loading].m_arr_PathData = new float[NO_OF_ELEMENTS_IN_VECTOR_PATH * num + 1];
 
                 m_arrPathArray[loading].m_arr_PathData[0] = num;
                 pData = &m_arrPathArray[loading].m_arr_PathData[1];
@@ -95,30 +101,30 @@ void FindSplinePathPositionVector(CVector *pResult, float *pPath, float Timer, U
     UInt32 PointsInPath = pPath[0];
     CVector VectorDiff;
 
-    float TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - 10]) * 1000.0f;
-    float TotalFinishTime = pPath[PointsInPath * 10 - 9] * 1000.0f;
+    float TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - NO_OF_ELEMENTS_IN_VECTOR_PATH]) * 1000.0f;
+    float TotalFinishTime = pPath[PointsInPath * NO_OF_ELEMENTS_IN_VECTOR_PATH - 9] * 1000.0f;
 
     if (Timer < TotalFinishTime)
     {
         bool NotAtEnd = true;
-        if ((ArrayMarker - 1) / 10 > PointsInPath)
+        if ((ArrayMarker - 1) / NO_OF_ELEMENTS_IN_VECTOR_PATH > PointsInPath)
         {
             NotAtEnd = false;
-            ArrayMarker = PointsInPath * 10 - 9;
+            ArrayMarker = PointsInPath * NO_OF_ELEMENTS_IN_VECTOR_PATH - 9;
         }
 
         if (NotAtEnd)
         {
             if (TimeBetClosestPoints <= MAX_CUTJUMP_TIME)
             {
-                ArrayMarker += 10;
-                if ((ArrayMarker - 1) / 10 > PointsInPath)
-                    ArrayMarker = PointsInPath * 10 - 9;
+                ArrayMarker += NO_OF_ELEMENTS_IN_VECTOR_PATH;
+                if ((ArrayMarker - 1) / NO_OF_ELEMENTS_IN_VECTOR_PATH > PointsInPath)
+                    ArrayMarker = PointsInPath * NO_OF_ELEMENTS_IN_VECTOR_PATH - 9;
             }
         }
     }
 
-    PsuedoTime = pPath[ArrayMarker - 10] * 1000.0f;
+    PsuedoTime = pPath[ArrayMarker - NO_OF_ELEMENTS_IN_VECTOR_PATH] * 1000.0f;
     TimerFraction = (Timer - PsuedoTime) / TimeBetClosestPoints;
     if (TimerFraction > 1.0f)
         TimerFraction = 1.0f;
@@ -181,31 +187,31 @@ void FindSplinePathPositionFloat(float *pResult, float *pPath, float Timer, UInt
     UInt32 PointsInPath = pPath[0];
     CVector VectorDiff;
 
-    float TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - 4]) * 1000.0f;
-    float TotalFinishTime = pPath[PointsInPath * 4 - 3] * 1000.0f;
+    float TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - NO_OF_ELEMENTS_IN_FLOAT_PATH]) * 1000.0f;
+    float TotalFinishTime = pPath[PointsInPath * NO_OF_ELEMENTS_IN_FLOAT_PATH - 3] * 1000.0f;
 
     if (Timer < TotalFinishTime)
     {
         bool NotAtEnd = true;
-        if ((ArrayMarker - 1) / 4 > PointsInPath)
+        if ((ArrayMarker - 1) / NO_OF_ELEMENTS_IN_FLOAT_PATH > PointsInPath)
         {
             NotAtEnd = false;
-            ArrayMarker = PointsInPath * 4 - 3;
+            ArrayMarker = PointsInPath * NO_OF_ELEMENTS_IN_FLOAT_PATH - 3;
         }
 
         if (NotAtEnd)
         {
             if (TimeBetClosestPoints <= MAX_CUTJUMP_TIME)
             {
-                ArrayMarker += 4;
-                if ((ArrayMarker - 1) / 4 > PointsInPath)
-                    ArrayMarker = PointsInPath * 4 - 3;
+                ArrayMarker += NO_OF_ELEMENTS_IN_FLOAT_PATH;
+                if ((ArrayMarker - 1) / NO_OF_ELEMENTS_IN_FLOAT_PATH > PointsInPath)
+                    ArrayMarker = PointsInPath * NO_OF_ELEMENTS_IN_FLOAT_PATH - 3;
             }
         }
     }
 
-    TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - 4]) * 1000.0f;
-    PsuedoTime = pPath[ArrayMarker - 4] * 1000.0f;
+    TimeBetClosestPoints = (pPath[ArrayMarker] - pPath[ArrayMarker - NO_OF_ELEMENTS_IN_FLOAT_PATH]) * 1000.0f;
+    PsuedoTime = pPath[ArrayMarker - NO_OF_ELEMENTS_IN_FLOAT_PATH] * 1000.0f;
     TimerFraction = (Timer - PsuedoTime) / TimeBetClosestPoints;
     TimerFraction = MIN(TimerFraction, 1.0f);
     TimerFraction = MAX(TimerFraction, 0.0f);
@@ -257,10 +263,12 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         {
             m_fTimeElapsedFloat = 0.0f;
             NoOfPoints = TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[0];
-            // an unsigned index (arm64's uxtw): the original's operand after the * is about 29 characters long (the line
-            // table's columns), an unsigned named constant (unconfirmed)
+            // the last point's time. An unsigned index (arm64's uxtw): the original's operand after the * is about 29
+            // characters long (the line table's columns), as NO_OF_ELEMENTS_IN_VECTOR_PATH is, but that constant is a
+            // signed int in the DWARF, which gives a signed index (unconfirmed)
             m_uiFinishTime = TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[NoOfPoints * 10u - 9] * 1000.0f;
             TheCamera.m_bStartingSpline = true;
+            // each marker starts at the second point's time: the segment from the first point to the second
             ArrayMarkerSource = 11;
             ArrayMarkerFront = 11;
             ArrayMarkerUp = 5;
@@ -283,7 +291,7 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
                        1000.0f <=
                    Timer)
             {
-                ArrayMarkerSource += 10;
+                ArrayMarkerSource += NO_OF_ELEMENTS_IN_VECTOR_PATH;
             }
             FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData, Timer,
                                          ArrayMarkerSource);
@@ -293,7 +301,7 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
                        1000.0f <=
                    Timer)
             {
-                ArrayMarkerFront += 10;
+                ArrayMarkerFront += NO_OF_ELEMENTS_IN_VECTOR_PATH;
             }
             FindSplinePathPositionVector(&Front, TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData, Timer,
                                          ArrayMarkerFront);
@@ -303,7 +311,7 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
                        1000.0f <=
                    Timer)
             {
-                ArrayMarkerUp += 4;
+                ArrayMarkerUp += NO_OF_ELEMENTS_IN_FLOAT_PATH;
             }
             FindSplinePathPositionFloat(&RollValue, TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData, Timer,
                                         ArrayMarkerUp);
@@ -317,7 +325,7 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
                        1000.0f <=
                    Timer)
             {
-                ArrayMarkerFOV += 4;
+                ArrayMarkerFOV += NO_OF_ELEMENTS_IN_FLOAT_PATH;
             }
             FindSplinePathPositionFloat(&PsuedoFOV, TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData, Timer,
                                         ArrayMarkerFOV);
@@ -331,10 +339,14 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         }
         else if (Timer >= m_uiFinishTime)
         {
-            ArrayMarkerSource = (int)TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[0] * 10 - 9;
-            ArrayMarkerFront = (int)TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData[0] * 10 - 9;
-            ArrayMarkerUp = (int)TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData[0] * 4 - 3;
-            ArrayMarkerFOV = (int)TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[0] * 4 - 3;
+            ArrayMarkerSource =
+                (int)TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData[0] * NO_OF_ELEMENTS_IN_VECTOR_PATH - 9;
+            ArrayMarkerFront =
+                (int)TheCamera.m_arrPathArray[SPLINE_FRONT].m_arr_PathData[0] * NO_OF_ELEMENTS_IN_VECTOR_PATH - 9;
+            ArrayMarkerUp =
+                (int)TheCamera.m_arrPathArray[SPLINE_UP].m_arr_PathData[0] * NO_OF_ELEMENTS_IN_FLOAT_PATH - 3;
+            ArrayMarkerFOV =
+                (int)TheCamera.m_arrPathArray[SPLINE_FOV].m_arr_PathData[0] * NO_OF_ELEMENTS_IN_FLOAT_PATH - 3;
 
             FindSplinePathPositionVector(&Source, TheCamera.m_arrPathArray[SPLINE_SOURCE].m_arr_PathData, Timer,
                                          ArrayMarkerSource);

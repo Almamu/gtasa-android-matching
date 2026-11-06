@@ -651,7 +651,7 @@ void RenderScene(bool setCamPos)
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
         RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
 
-        if (CMirrors::TypeOfMirror == 0)
+        if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE)
         {
             CMovingThings::Render_BeforeClouds();
             CClouds::Render();
@@ -718,7 +718,7 @@ void RenderScene(bool setCamPos)
 
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
 
-        if (CMirrors::TypeOfMirror == 0)
+        if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE)
         {
             CClouds::RenderBottomFromHeight();
             CWeather::RenderRainStreaks();
@@ -968,6 +968,7 @@ void Idle(void *param, bool firstFrame)
         if (!pumpHack)
             RenderEffects();
 
+        // blur types (SetMotionBlur's Type): 0 none, 1 the green-tinted filter, 2 the underwater colour
         if ((TheCamera.GetBlurType() == 0 || TheCamera.GetBlurType() == 2) &&
             TheCamera.m_ScreenReductionPercentage > 0.0f)
             TheCamera.SetMotionBlurAlpha(150);
