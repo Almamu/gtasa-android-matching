@@ -12,3 +12,8 @@ at the top of a loop, where it shares a block with code. In `CWeaponInfo::LoadWe
 false;` with `if (...) { true } else { false }` and the reset as the loop's last statement, in place of a reset at the
 top. The `else` matters: `if (a && b) x = true;` alone can't fold (`b`'s branch reaches the merge with both values), so
 SimplifyCFG hoists the `dbg.value`.
+
+The same goes for a local assigned from another variable, which never keeps a location here: `CRenderer::ScanSectorList`'s
+`bPriorityEntity` is `const=0` with `if (!occluded) bPriorityEntity = bPrioritySector;`, where `if (a && b) x = true;`
+gives the same `and` but `=0 =1`. And the position in the block counts: `ProcessLodRenderLists`' `bAction` has no location
+with `bAction = true` after the block's stores, `const=1` with it before them (why is **unconfirmed**).

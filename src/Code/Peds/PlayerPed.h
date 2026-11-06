@@ -92,7 +92,8 @@ public:
     void AnnoyPlayerPed(bool bUsingVees);
     void ClearAdrenaline();
     void SetNearbyPedsToInteractWithPlayer();
-    void CollectBusFare();
+    // the body is from its inlined copy (CTaskComplexWaitForBus::CreateNextSubTask)
+    void CollectBusFare() { m_pPlayerData->m_busFaresCollected += 5; }
     UInt32 GetCollectedBusFare();
     void ResetCollectedBusFare();
     void SetPlayerMoveBlendRatio(CVector *pvecTarget);

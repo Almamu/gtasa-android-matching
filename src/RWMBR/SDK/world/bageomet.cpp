@@ -207,6 +207,8 @@ RwInt32 RpGeometryAddMorphTargets(RpGeometry *geometry, RwInt32 mtcount)
 
     bytes = mtsize * (geometry->numMorphTargets + mtcount);
 
+    // The morph targets and their vertex arrays share one block, the array first: growing it moves the vertex data
+    // up (copied from the end) to make room for the new entries
     if (geometry->morphTarget)
     {
         RwUInt8 *src, *dst;
@@ -707,7 +709,9 @@ RwInt32 RpGeometryGetPluginOffset(RwUInt32 pluginID)
 
 RwBool RpGeometryValidatePlugins(const RpGeometry *geometry)
 {
-    return TRUE;
+    RwBool valid = TRUE;
+
+    return valid;
 }
 
 static RwInt32 GeometryStreamGetSizeActual(const RpGeometry *geometry)

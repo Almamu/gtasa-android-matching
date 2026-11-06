@@ -176,41 +176,47 @@ static void rwD3D8ConvL8ToR8G8B8A8(RwRGBA *pixOut, RwUInt32 pixIn)
 
 RwBool _rwD3D8PixelToRGB(void *rgbOut, void *pixel, RwInt32 format)
 {
+    RwRGBA *rgba = (RwRGBA *)rgbOut;
+
+    // a palettised pixel is already its palette entry's colour
     if (format & rwRASTERFORMATPAL8)
     {
-        *(RwUInt32 *)rgbOut = *(RwUInt32 *)pixel;
+        *rgba = *(RwRGBA *)pixel;
         return TRUE;
     }
 
     switch (format & rwRASTERFORMATPIXELFORMATMASK)
     {
+    case rwRASTERFORMATDEFAULT:
+        // the default format is 8888 (the DWARF has this call inlined, its code merged with the 8888 case's)
+        return _rwD3D8PixelToRGB(rgbOut, pixel, rwRASTERFORMAT8888);
+
     case rwRASTERFORMAT555:
-        rwD3D8ConvR5G5B5ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvR5G5B5ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     case rwRASTERFORMAT1555:
-        rwD3D8ConvA1R5G5B5ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvA1R5G5B5ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     case rwRASTERFORMAT565:
-        rwD3D8ConvR5G6B5ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvR5G6B5ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     case rwRASTERFORMAT4444:
-        rwD3D8ConvA4R4G4B4ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvA4R4G4B4ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     case rwRASTERFORMATLUM8:
-        rwD3D8ConvL8ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt8 *)pixel);
+        rwD3D8ConvL8ToR8G8B8A8(rgba, *(RwUInt8 *)pixel);
         break;
 
-    case rwRASTERFORMATDEFAULT:
     case rwRASTERFORMAT8888:
-        rwD3D8ConvA8R8G8B8ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvA8R8G8B8ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     case rwRASTERFORMAT888:
-        rwD3D8ConvX8R8G8B8ToR8G8B8A8((RwRGBA *)rgbOut, *(RwUInt32 *)pixel);
+        rwD3D8ConvX8R8G8B8ToR8G8B8A8(rgba, *(RwUInt32 *)pixel);
         break;
 
     default:
@@ -227,7 +233,6 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
     _rwD3D8NativeTexture nativeTexture;
     _rwD3D8NativeRaster nativeRaster;
     RwRaster *raster;
-    RwTexture *texture;
 
     nativeTexture.id = rwID_PCD3D8;
 
@@ -287,6 +292,8 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
                 return FALSE;
             }
 
+            // more data than the raster holds: read it aside, and keep it only when it's 32-bit BGRX pixels for a
+            // 24-bit raster, converted to RGB
             if ((RwInt32)size > (raster->depth * raster->height * raster->width) / 8)
             {
                 RwUInt8 *garbageMem;
@@ -476,7 +483,7 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
         }
     }
 
-    texture = RwTextureCreate(raster);
+    RwTexture *texture = RwTextureCreate(raster);
     if (texture == NULL)
     {
         RwRasterDestroy(raster);

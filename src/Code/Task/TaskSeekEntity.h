@@ -62,13 +62,26 @@ CPed *GetPoolPed(int slot);
 CVehicle *GetPoolVehicle(int slot);
 CObject *GetPoolObj(int slot);
 
+// the seek position calculators' types, as their GetSeekType()s return them (Serialize saves it)
+enum
+{
+    eCEntitySeekPosCalculator,
+    eCEntitySeekPosCalculatorStandard,
+    eCEntitySeekPosCalculatorRadiusAngleOffset,
+    eCEntitySeekPosCalculatorXYOffset,
+    eCEntitySeekPosCalculatorEntitySurface,
+    eCEntitySeekPosCalculatorVehicleId,
+    eCEntitySeekPosCalculatorDriving,
+    eCEntitySeekPosCalculatorFixedPos,
+};
+
 class CEntitySeekPosCalculator
 {
 public:
     CEntitySeekPosCalculator() {}
     ~CEntitySeekPosCalculator() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const {}  // vtable 0
-    static int GetSeekType() { return 0; }
+    static int GetSeekType() { return eCEntitySeekPosCalculator; }
 };
 
 class CEntitySeekPosCalculatorStandard : public CEntitySeekPosCalculator
@@ -80,7 +93,7 @@ public:
     {
         vSeekPos = entity.GetPosition();
     }  // vtable 0
-    static int GetSeekType() { return 1; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorStandard; }
 };
 
 class CEntitySeekPosCalculatorRadiusAngleOffset : public CEntitySeekPosCalculator
@@ -101,7 +114,7 @@ public:
     }
     ~CEntitySeekPosCalculatorRadiusAngleOffset() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 2; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorRadiusAngleOffset; }
 };
 
 class CEntitySeekPosCalculatorXYOffset : public CEntitySeekPosCalculator
@@ -119,7 +132,7 @@ public:
     ~CEntitySeekPosCalculatorXYOffset() {}
     void SetOffset(CVector offset) { m_vOffset = offset; }
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 3; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorXYOffset; }
 };
 
 class CEntitySeekPosCalculatorEntitySurface : public CEntitySeekPosCalculator
@@ -128,7 +141,7 @@ public:
     CEntitySeekPosCalculatorEntitySurface() {}
     ~CEntitySeekPosCalculatorEntitySurface() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 4; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorEntitySurface; }
 };
 
 class CEntitySeekPosCalculatorVehicleId : public CEntitySeekPosCalculator
@@ -142,7 +155,7 @@ public:
     CEntitySeekPosCalculatorVehicleId(int32);
     ~CEntitySeekPosCalculatorVehicleId() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 5; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorVehicleId; }
 };
 
 class CEntitySeekPosCalculatorDriving : public CEntitySeekPosCalculator
@@ -155,7 +168,7 @@ public:
     }
     ~CEntitySeekPosCalculatorDriving() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 6; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorDriving; }
 };
 
 class CEntitySeekPosCalculatorFixedPos : public CEntitySeekPosCalculator
@@ -172,7 +185,7 @@ public:
     }
     ~CEntitySeekPosCalculatorFixedPos() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType() { return 7; }
+    static int GetSeekType() { return eCEntitySeekPosCalculatorFixedPos; }
 };
 
 template <typename T>
@@ -233,10 +246,10 @@ public:
     virtual void Serialize()
     {
         {
-            int seekType = T::GetSeekType();
+            int seektype = T::GetSeekType();
             if (UseDataFence)
                 AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&seekType, 4);
+            CGenericGameStorage::SaveDataToWorkBuffer(&seektype, 4);
         }
         {
             int taskType = GetTaskType();
@@ -249,45 +262,45 @@ public:
             if (m_pEntity)
             {
                 {
-                    int entityType = m_pEntity->GetType();
+                    int entType = m_pEntity->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pEntity->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pEntity);
+                    int slot = GettPoolPedRef((CPed *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pEntity);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pEntity);
+                    int slot = GettPoolObjRef((CObject *)m_pEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
         }
         else
@@ -383,12 +396,12 @@ bool CTaskComplexSeekEntity<T>::MakeAbortable(CPed *pPed, const int iPriority, c
         m_iMaxSeekTime = -1;
         m_seekTimer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
     }
-    const bool bMadeAbortable = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
-    if (bMadeAbortable == true)
+    bool bAbort = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    if (bAbort == true)
     {
         m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 0);
     }
-    return bMadeAbortable;
+    return bAbort;
 }
 
 // The TIRED case's `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away) and the case list's order (STAND_STILL

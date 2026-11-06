@@ -1,4 +1,5 @@
 #include "AEAudioUtility.h"
+#include "PC/SoundBanks.h"
 #include "../Core/General.h"
 #include "../Core/Physical.h"
 #include "../Core/World.h"
@@ -7,8 +8,24 @@
 #include "../Peds/PlayerPed.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
-int gScriptBanksLookup[30] = {352, 310, 296, 291, 242, 291, 222, 209, 291, 167, 163, 160, 265, 304, 158,
-                              291, 291, 292, 171, 198, 226, 293, 319, 345, 351, 266, 183, 153, 298, 339};
+// the bank each script bank event (SOUND_BANK_VIDEO_POKER = 1800 on, ScriptAudioEvents.h) loads
+int gScriptBanksLookup[30] = {
+    SND_BANK_SCRIPT_VIDEO_POKER,   SND_BANK_SCRIPT_SHOOTING_RANGE,
+    SND_BANK_SCRIPT_POOL_MINIGAME, SND_BANK_SCRIPT_NULL,
+    SND_BANK_SCRIPT_KEYPAD,        SND_BANK_SCRIPT_NULL,
+    SND_BANK_SCRIPT_GOGO,          SND_BANK_SCRIPT_DUALITY,
+    SND_BANK_SCRIPT_NULL,          SND_BANK_SCRIPT_BLACK_PROJECT,
+    SND_BANK_SCRIPT_BEE,           SND_BANK_SCRIPT_BASKETBALL,
+    SND_BANK_SCRIPT_MEAT_BUSINESS, SND_BANK_SCRIPT_ROULETTE,
+    SND_BANK_SCRIPT_BANDIT,        SND_BANK_SCRIPT_NULL,
+    SND_BANK_SCRIPT_NULL,          SND_BANK_SCRIPT_OGLOC,
+    SND_BANK_SCRIPT_CARGO_PLANE,   SND_BANK_SCRIPT_DA_NANG,
+    SND_BANK_SCRIPT_GYM,           SND_BANK_SCRIPT_OTB,
+    SND_BANK_SCRIPT_STINGER,       SND_BANK_SCRIPT_UNCLE_SAM,
+    SND_BANK_SCRIPT_VERTICAL_BIRD, SND_BANK_SCRIPT_MECHANIC,
+    SND_BANK_SCRIPT_CAT2_BANK,     SND_BANK_SCRIPT_AIR_HORN,
+    SND_BANK_SCRIPT_RESTAURANT,    SND_BANK_SCRIPT_TEMPEST,
+};
 
 float CAEAudioUtility::m_sfLogLookup[50][2];
 
@@ -33,17 +50,20 @@ Bool8 CAEAudioUtility::ResolveProbability(float Probability)
 Bool8 CAEAudioUtility::GetBankAndSoundFromScriptSlotAudioEvent(tAudioEvent *pScriptSlotAudioEvent, int *pBankID,
                                                                int *pSoundID, int Slot)
 {
+    // script events below 1800 aren't bank or sound requests
     if (*pScriptSlotAudioEvent < 1800)
         return false;
 
+    // 1800-1999: load a whole bank (SOUND_BANK_*, ScriptAudioEvents.h)
     if (*pScriptSlotAudioEvent < 2000)
     {
         *pBankID = gScriptBanksLookup[*pScriptSlotAudioEvent - 1800];
         *pSoundID = -1;
     }
+    // 0xffff: no bank; the slot gets SCRIPT_NULL's sound 0 or 2
     else if (*pScriptSlotAudioEvent == 0xffff)
     {
-        *pBankID = 291;
+        *pBankID = SND_BANK_SCRIPT_NULL;
 
         switch (Slot)
         {
@@ -58,9 +78,10 @@ Bool8 CAEAudioUtility::GetBankAndSoundFromScriptSlotAudioEvent(tAudioEvent *pScr
             break;
         }
     }
+    // 2000 on: one sound, 200 events per script bank from the first one, SCRIPT_SCANNER_AREAS
     else
     {
-        *pBankID = (int)CMaths::Floor((*pScriptSlotAudioEvent - 2000) / 200.0f) + 147;
+        *pBankID = (int)CMaths::Floor((*pScriptSlotAudioEvent - 2000) / 200.0f) + SND_BANK_SCRIPT_SCANNER_AREAS;
         *pSoundID = (*pScriptSlotAudioEvent - 2000) % 200;
     }
 

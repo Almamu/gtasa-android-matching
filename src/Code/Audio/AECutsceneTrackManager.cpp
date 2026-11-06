@@ -1,10 +1,17 @@
 #include "AECutsceneTrackManager.h"
 #include "AEAudioHardware.h"
+#include "AEStreamingChannel.h"
 #include "../Core/Timer.h"
 #include "../../OSWrapper/OS_BASE/OS/OSThread.h"
 
 // defined in AudioEngine.cpp
 void SetPostLoadingTimer(int Time);
+
+// from the DWARF (AECutsceneTrackManager.cpp:24): the cutscene track's one channel
+enum eCutsceneStreams
+{
+    CUTSCENE_STREAM,
+};
 
 Int16 gBeatTrackLookup[14] = {180, 175, 178, 179, 178, 175, 175, 175, 175, 176, 184, 183, 182, 181};
 
@@ -27,7 +34,7 @@ void CAECutsceneTrackManager::Service(int TrackPlayTime)
         m_nCutsceneStatus = CUTSCENE_WAITING_TO_PLAY;
         break;
     case CUTSCENE_WAITING_TO_PLAY:
-        if (m_ActiveSettings.PlayTime == -2)
+        if (m_ActiveSettings.PlayTime == STREAM_STATUS_READY)
             m_nCutsceneStatus = CUTSCENE_READY_TO_PLAY;
         break;
     case CUTSCENE_READY_TO_PLAY:
@@ -43,7 +50,7 @@ void CAECutsceneTrackManager::Service(int TrackPlayTime)
         m_nCutsceneStatus = CUTSCENE_WAITING_TO_STOP;
         break;
     case CUTSCENE_STOPPING_SILENCED:
-        AEAudioHardware.StopSound(m_nHardwareClientHandle, 0);
+        AEAudioHardware.StopSound(m_nHardwareClientHandle, CUTSCENE_STREAM);
         m_nCutsceneStatus = CUTSCENE_STOPPING_CHANNELS_STOPPED;
         break;
     case CUTSCENE_STOPPING_CHANNELS_STOPPED:
@@ -53,18 +60,19 @@ void CAECutsceneTrackManager::Service(int TrackPlayTime)
     case CUTSCENE_WAITING_TO_STOP:
         switch (m_ActiveSettings.PlayTime)
         {
-        case -6:
+        case STREAM_STATUS_STOPPED:
             m_nCutsceneStatus = CUTSCENE_STOPPED;
             break;
-        case -7:
-        case -2:
+        // the stream is still paused or prepared, so the stop hasn't taken yet: send it again
+        case STREAM_STATUS_PAUSED:
+        case STREAM_STATUS_READY:
             AEAudioHardware.StopTrack();
             break;
         }
         break;
     case CUTSCENE_PLAYING:
         CheckForPause();
-        if (m_ActiveSettings.PlayTime == -6)
+        if (m_ActiveSettings.PlayTime == STREAM_STATUS_STOPPED)
             m_nCutsceneStatus = CUTSCENE_STOPPED;
         break;
     }
@@ -163,8 +171,8 @@ void CAECutsceneTrackManager::PauseTrack(Bool8 On)
 void CAECutsceneTrackManager::StartTrackPlayback()
 {
     AEAudioHardware.DisableBassEq();
-    AEAudioHardware.SetChannelFlags(m_nHardwareClientHandle, 0, 0x27);
-    AEAudioHardware.SetChannelVolume(m_nHardwareClientHandle, 0, -3.0f, false);
+    AEAudioHardware.SetChannelFlags(m_nHardwareClientHandle, CUTSCENE_STREAM, 0x27);
+    AEAudioHardware.SetChannelVolume(m_nHardwareClientHandle, CUTSCENE_STREAM, -3.0f, false);
     AEAudioHardware.StartTrackPlayback();
 }
 
@@ -177,5 +185,5 @@ void CAECutsceneTrackManager::CheckForPause()
     else
         fFrequencyScalingFactor = 1.0f;
 
-    AEAudioHardware.SetChannelFrequencyScalingFactor(m_nHardwareClientHandle, 0, fFrequencyScalingFactor);
+    AEAudioHardware.SetChannelFrequencyScalingFactor(m_nHardwareClientHandle, CUTSCENE_STREAM, fFrequencyScalingFactor);
 }
