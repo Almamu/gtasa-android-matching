@@ -3705,8 +3705,6 @@ CTask *CTaskComplexGotoDoorAndOpen::Clone() const
 
 CTask *CTaskComplexGotoDoorAndOpen::CreateFirstSubTask(CPed *pPed)
 {
-    CTask *pSubTask = NULL;
-
     if (pPed->IsPlayer())
     {
         CPad::GetPad(0)->DisableControlsPedCode();
@@ -3724,7 +3722,8 @@ CTask *CTaskComplexGotoDoorAndOpen::CreateFirstSubTask(CPed *pPed)
         CVector right = m_pDoor->GetMatrix().GetRight();
         CVector forward = m_pDoor->GetMatrix().GetForward();
         bool bGoingIn = DotProduct(forward, posn - pPed->GetPosition()) > 0.0f;
-        CVector vec = posn + right * 0.75f;
+        CVector vec = posn;
+        vec += right * 0.75f;
         if (bGoingIn)
         {
             m_target1 = vec + forward * -0.5f;
@@ -3747,15 +3746,16 @@ CTask *CTaskComplexGotoDoorAndOpen::CreateFirstSubTask(CPed *pPed)
         if (pSprint)
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_WALK, 1000.0f);
 
-        pSubTask = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target1, 0.35f, false, false);
+        CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target1, 0.35f, false, false);
+        return p;
     }
     else if (!m_bDoor)
     {
         m_bOpenedDoor = true;
-        pSubTask = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target2, 0.5f, false, false);
+        CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target2, 0.5f, false, false);
+        return p;
     }
-
-    return pSubTask;
+    return NULL;
 }
 
 CTask *CTaskComplexGotoDoorAndOpen::CreateNextSubTask(CPed *pPed)
@@ -3795,9 +3795,11 @@ CTask *CTaskComplexGotoDoorAndOpen::ControlSubTask(CPed *pPed)
 
 CTask *CTaskComplexUseEntryExit::CreateFirstSubTask(CPed *pPed)
 {
-    CVector vCentre;
-    m_pEE->GetCentre(vCentre);
-    return new CTaskSimpleGoToPoint(PEDMOVE_RUN, vCentre, 0.5f, false, false);
+    CVector eeCentre;
+    m_pEE->rect.GetCentre(eeCentre.x, eeCentre.y);
+    eeCentre.z = m_pEE->pz;
+    CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_RUN, eeCentre, 0.5f, false, false);
+    return p;
 }
 
 CTask *CTaskComplexUseEntryExit::CreateNextSubTask(CPed *pPed)
@@ -4044,14 +4046,18 @@ int CTaskComplexFollowNodeRouteShooting::ms_iShootRecoverTime = 1500;
 
 CTask *CTaskComplexFollowNodeRouteShooting::CreateNextSubTask(CPed *pPed)
 {
-    CTask *pSubTask = CTaskComplexFollowNodeRoute::CreateNextSubTask(pPed);
-    if (!pSubTask)
+    CTask *pNextSubTask = CTaskComplexFollowNodeRoute::CreateNextSubTask(pPed);
+    if (!pNextSubTask)
     {
-        CTask *pTask = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
-        if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
-            pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+        // the route is done: stop shooting
+        CTask *p = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
+        if (p && p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
+        {
+            CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+            pTaskUseGun->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+        }
     }
-    return pSubTask;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexFollowNodeRouteShooting::CreateFirstSubTask(CPed *pPed)
@@ -4064,30 +4070,35 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed)
 {
     if (m_pTargetPed)
     {
-        CTaskSimpleUseGun *pUseGun = (CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
-        if (pUseGun)
+        // shoot at the target in bursts: fire for ms_iShootTime, then rest for ms_iShootRecoverTime
+        CTask *p = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
+        if (!p)
         {
-            if (pUseGun->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
+            if (m_gunTimer.IsOutOfTime())
             {
-                if (m_gunTimer.IsOutOfTime())
+                CWeaponInfo *pWeaponInfo =
+                    CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
+                if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
                 {
-                    if (pUseGun->GetCurrentCommand() == GCOMMAND_FIREBURST)
-                    {
-                        m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootRecoverTime);
-                        pUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_END_LEISURE);
-                    }
+                    m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootTime);
+                    pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
+                        new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), 3, 3, false));
                 }
-                else
-                    pUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_FIREBURST);
             }
         }
-        else if (m_gunTimer.IsOutOfTime() &&
-                 CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->m_eWeaponType, pPed->GetWeaponSkill())
-                     ->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
+        else if (p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
         {
-            m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootTime);
-            pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
-                new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), 3, 3, false));
+            CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+            if (m_gunTimer.IsOutOfTime())
+            {
+                if (pTaskUseGun->GetCurrentCommand() == GCOMMAND_FIREBURST)
+                {
+                    m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootRecoverTime);
+                    pTaskUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_END_LEISURE);
+                }
+            }
+            else
+                pTaskUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_FIREBURST);
         }
     }
     return CTaskComplexFollowNodeRoute::ControlSubTask(pPed);
