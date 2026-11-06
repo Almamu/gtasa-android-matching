@@ -19,6 +19,7 @@ void CWidgetRegionArcadeStick::Draw()
     if (m_Color.alpha == 0)
         return;
 
+    // the knob's cell in the sprite's 3 x 3 grid, by where the touch has moved from its anchor (1, 1 the centre)
     m_nCellX = m_nCellY = 1;
 
     if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true && this == m_pInitialTouchWidget[m_nTouchIndex])
@@ -50,6 +51,7 @@ void CWidgetRegionArcadeStick::GetWidgetValue2(float *pfValue0, float *pfValue1)
     *pfValue1 = m_nCellY;
 }
 
+// the knob's colour
 void CWidgetRegionArcadeStick::SetWidgetValue(float fValue)
 {
     if (fValue == 0.0f)

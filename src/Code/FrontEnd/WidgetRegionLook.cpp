@@ -54,6 +54,7 @@ void CWidgetRegionLook::Update()
     if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
         m_fTapHoldTime = 0.0f;
 
+    // holding the region (where nothing above cancels the hold) looks back until the touch ends
     if (m_fTapHoldTime > 0.5f)
         m_bLookBack = true;
     else if (this != GetInitialTouchWidget(m_nTouchIndex))
@@ -109,6 +110,7 @@ void CWidgetRegionLook::OnInitialTouch()
 
     m_bDisableLookBack = false;
 
+    // no looking back for a touch that starts near an enabled button (closer to its centre than its width)
     if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true)
     {
         for (int ndx = 0; ndx < CTouchInterface::NUM_WIDGETS; ndx++)
@@ -131,6 +133,7 @@ void CWidgetRegionLook::OnInitialTouch()
     }
 }
 
+// a tap (a touch released where it started) targets what's under it, with a weapon that can aim
 void CWidgetRegionLook::OnReleasedTouch()
 {
     if (fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) <
@@ -140,7 +143,8 @@ void CWidgetRegionLook::OnReleasedTouch()
         CPlayerPed *pPlayerPed = FindPlayerPed(-1);
         if (pPlayerPed)
         {
-            CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1);
+            CWeaponInfo *pWeaponInfo =
+                CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
 
             if ((pWeaponInfo->m_nFlags & WEAPONINFO_CANAIM) &&
                 (pPlayerPed->GetPedState() == PED_AIMGUN || pPlayerPed->GetPedState() == PED_IDLE))

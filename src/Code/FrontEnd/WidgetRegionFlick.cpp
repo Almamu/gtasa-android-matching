@@ -19,17 +19,18 @@ void CWidgetRegionFlick::Update()
 
     if (CWidget::IsTouched(NULL) == true)
     {
+        // a flick of the touch sideways steers fully that way until the touch ends
         if (m_nSteerAmount == 0)
         {
-            CVector2D vecTouch = CTouchInterface::GetTouchPosition(m_nTouchIndex);
+            CVector2D vTouch = CTouchInterface::GetTouchPosition(m_nTouchIndex);
 
-            if (vecTouch.x > GetTouchAnchor(m_nTouchIndex).x + RsGlobal.screenWidth * 0.004883f)
+            if (vTouch.x > GetTouchAnchor(m_nTouchIndex).x + RsGlobal.screenWidth * 0.004883f)
             {
                 bDrawRight = true;
                 bDrawLeft = false;
                 m_nSteerAmount = 128;
             }
-            else if (vecTouch.x < GetTouchAnchor(m_nTouchIndex).x - RsGlobal.screenWidth * 0.004883f)
+            else if (vTouch.x < GetTouchAnchor(m_nTouchIndex).x - RsGlobal.screenWidth * 0.004883f)
             {
                 bDrawLeft = true;
                 bDrawRight = false;
@@ -90,7 +91,7 @@ bool CWidgetRegionFlick::IsTouched(CVector2D *pVecOut)
         }
     }
 
-    bool bTouched = CWidget::IsTouched(NULL);
+    bool bReturn = CWidget::IsTouched(NULL);
 
     if (pVecOut)
     {
@@ -98,5 +99,5 @@ bool CWidgetRegionFlick::IsTouched(CVector2D *pVecOut)
         pVecOut->y = 0.0f;
     }
 
-    return bTouched;
+    return bReturn;
 }
