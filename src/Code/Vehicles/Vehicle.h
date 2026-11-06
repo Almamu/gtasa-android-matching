@@ -473,10 +473,8 @@ public:
     virtual bool CanPedStepOutCar(bool bIgnoreSpeedCheck) const;  // vtable 58
     virtual bool CanPedJumpOutCar(CPed *pPed) const;  // vtable 59
     bool IsSphereTouchingVehicle(float CenterX, float CenterY, float CenterZ, float Radius);
-    bool IsAlarmActivated() const
-    {
-        return CarAlarmState != 0 && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED;
-    }
+    // one line, as the original's (Vehicle.h:638 has the definition and the GetStatus call)
+    bool IsAlarmActivated() const { return CarAlarmState && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED; }
     void ProcessCarAlarm();
     void DoFixedMachineGuns();
     bool IsVehicleNormal() const;
