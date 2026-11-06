@@ -111,6 +111,9 @@ const RtGlyphRow *_rtCharsetAtariFontGet(RtCharsetDesc *desc, RwInt32 *rasSize)
     desc->width_internal = desc->width + 1;
     desc->height_internal = desc->height + 1;
 
+    // The raster's layout: 14 by 7 glyphs of 9 by 15 pixels in a 128-pixel square. The original works these out
+    // (its DWARF has size = 16 first and no values for tilewidth and tileheight: a computation the compiler folded
+    // away); this spells the results
     count = sizeof(charSetBits) / sizeof(charSetBits[0]);
     tilewidth = 14;
     tileheight = 7;
@@ -131,8 +134,8 @@ static const RtGlyphRow *CharsetGlyphSet(const RtGlyphRow *charBitsIn, RtCharset
     RtGlyphRow charPixels;
     RwUInt8 *target;
     RwInt32 i;
-    const RwInt32 height_internal = desc->height_internal;
-    const RwInt32 width_internal = desc->width_internal;
+    RwInt32 height_internal = desc->height_internal;
+    RwInt32 width_internal = desc->width_internal;
 
     for (i = 0; i < height_internal; i++)
     {
@@ -182,9 +185,9 @@ RtCharset *RtCharsetGetDesc(RtCharset *charset, RtCharsetDesc *desc)
 {
     if (charset && desc)
     {
-        RwInt32 rasSize;
+        RwInt32 i;
 
-        _rtCharsetAtariFontGet(desc, &rasSize);
+        _rtCharsetAtariFontGet(desc, &i);
         return charset;
     }
 
