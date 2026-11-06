@@ -191,9 +191,11 @@ void LIB_GameServiceUnlockAchievement(const char *const id)
 
 bool LIB_GameServiceIsAchievementUnlocked(const char *const id)
 {
+    bool result = false;
     OS_MutexObtain(gameServiceMutex);
     ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
-    bool result = achievement ? achievement->unlockState : false;
+    if (achievement)
+        result = achievement->unlockState;
     OS_MutexRelease(gameServiceMutex);
     return result;
 }
@@ -216,18 +218,22 @@ void LIB_GameServiceIncrementAchievement(const char *const id, int numSteps)
 
 int LIB_GameServiceGetAchievementCurrentSteps(const char *const id)
 {
+    int result = -1;
     OS_MutexObtain(gameServiceMutex);
     ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
-    int result = achievement ? achievement->currentSteps : -1;
+    if (achievement)
+        result = achievement->currentSteps;
     OS_MutexRelease(gameServiceMutex);
     return result;
 }
 
 int LIB_GameServiceGetAchievementTotalSteps(const char *const id)
 {
+    int result = -1;
     OS_MutexObtain(gameServiceMutex);
     ANDAchievementItem *achievement = AND_GameServiceGetAchievement(id);
-    int result = achievement ? achievement->totalSteps : -1;
+    if (achievement)
+        result = achievement->totalSteps;
     OS_MutexRelease(gameServiceMutex);
     return result;
 }
@@ -428,6 +434,7 @@ bool LIB_LeaderboardQueryFinished(int queryId, LeaderboardQuerySt *&lbQuery)
                     lbQuery->names[lbi] = strdup(queries[i]->names[lbi]);
                 }
             }
+            // original bug: the query taken off the list (its scores, and the names strdup'ed into it) is never freed
             queries.Remove(i);
             ret = true;
             break;

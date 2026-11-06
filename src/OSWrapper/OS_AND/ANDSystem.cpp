@@ -7,8 +7,6 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_syscaps/nv_syscaps.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.h"
 
-// defined in war_media.cpp (later in the unity build; war_media.h doesn't declare them)
-
 OSDeviceChip deviceChip = OSDC_UnknownAndroid;
 OSDeviceForm deviceForm = OSDF_Phone;
 OSDefinedDevice definedDevice = OSDD_UndefinedAndroid;
@@ -27,12 +25,12 @@ void AND_SystemInitialize()
         deviceChip = OSDC_Tegra3;
 
     int val = AND_DeviceType();
-    deviceForm = (OSDeviceForm)(val & 1);
+    deviceForm = (OSDeviceForm)(val & 1);  // bit 0: OSDF_Phone if set, else OSDF_Tablet
 
     const char *manufacturer = OS_SystemGetBuildinfo(0);
     const char *product = OS_SystemGetBuildinfo(1);
     const char *model = OS_SystemGetBuildinfo(2);
-    const char *hardware = OS_SystemGetBuildinfo(3);
+    const char *hardware = OS_SystemGetBuildinfo(3);  // "UNKNOWN": OS_SystemGetBuildinfo takes 0 to 2
 
     if (strcasecmp(manufacturer, "Amazon") == 0 && strlen(model) > 2)
     {
