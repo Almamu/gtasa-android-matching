@@ -4,6 +4,8 @@
 #include "AEAudioUtility.h"
 #include "AESoundManager.h"
 #include "AEVehicleAudioEntity.h"
+#include "PC/GameAudioEvents.h"
+#include "PC/SoundBankSlots.h"
 #include "PC/GenSpeech.h"
 #include "PC/EmgSpeech.h"
 #include "PC/PlySpeech.h"
@@ -100,7 +102,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     if (TheCamera.m_WideScreenOn && !IsGlobalContextImportantForWidescreen(GlobalSpeechContext))
         return -1;
 
-    if (CGameLogic::GameState == 2)
+    if (CGameLogic::GameState == CGameLogic::GAMESTATE_ARREST)
         return -1;
 
     if (GlobalSpeechContext == 45 &&
@@ -218,7 +220,7 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
 {
     Int16 FreeSlot;
 
-    if (AudioEvent == 53 && b_Initialised)
+    if (AudioEvent == AUDIO_EVENT_SCRIPT_SPEECH_PED && b_Initialised)
     {
         if (s_bAllSpeechDisabled)
             return;
@@ -256,10 +258,9 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
         m_bFrontEnd = bFrontEnd;
         m_bForceAudible = bForceAudible;
 
-        CPed *pPed = (CPed *)m_pGameEntity;
-        if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
+        if (((CPed *)m_pGameEntity)->m_pMyVehicle && ((CPed *)m_pGameEntity)->m_nPedFlags.bInVehicle)
         {
-            if (pPed->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
+            if (((CPed *)m_pGameEntity)->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
                 m_bFrontEnd = true;
         }
 
@@ -280,7 +281,9 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
 
 void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
-    CMatrix Matrix;
+    // unused, as in the original
+    CVector RelativePositionNoOrientation;
+    CMatrix CameraMatrix;
 
     if (PlayTime == -1)
     {
@@ -323,8 +326,7 @@ void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
     {
         s_PedSpeechSlots[m_PedSpeechSlotID].SetInUse(5);
 
-        CPed *pPed = (CPed *)m_pGameEntity;
-        if (pPed->m_nPedFlags.bRemoveHead && pPed->m_nLimbRemoveIndex == 2)
+        if (((CPed *)m_pGameEntity)->m_nPedFlags.bRemoveHead && ((CPed *)m_pGameEntity)->m_nLimbRemoveIndex == 2)
         {
             pSound->StopSound();
         }
@@ -344,7 +346,7 @@ void CAEPedSpeechAudioEntity::Service()
         if (s_PedSpeechSlots[i].GetInUse() == 1)
         {
             if (AEAudioHardware.IsSoundLoaded(s_PedSpeechSlots[i].GetBankID(), s_PedSpeechSlots[i].GetSoundID(),
-                                              i + 20))
+                                              i + SND_BANK_SLOT_SPEECH1))
                 s_PedSpeechSlots[i].SetInUse(2);
         }
 
@@ -382,7 +384,7 @@ void CAEPedSpeechAudioEntity::Reset()
 
 Bool8 CAEPedSpeechAudioEntity::ReservePedConversationSpeechSlots()
 {
-    Int16 i;
+    int16 i;
     Int16 FirstFreeSlot = -1, SecondFreeSlot = -1;
 
     for (i = 0; i < 5; i++)
@@ -415,7 +417,7 @@ Bool8 CAEPedSpeechAudioEntity::ReservePlayerConversationSpeechSlot()
 {
     Int16 FreeSlot = -1;
 
-    for (Int16 i = 0; i < 5; i++)
+    for (int16 i = 0; i < 5; i++)
     {
         if (s_PedSpeechSlots[i].GetInUse() == 0)
         {
@@ -472,6 +474,8 @@ Bool8 CAEPedSpeechAudioEntity::RequestPlayerConversation(CPed *pPed)
 
 void CAEPedSpeechAudioEntity::ReleasePlayerConversation()
 {
+    Int16 i = 0;  // unused, as in the original
+
     if (!s_bPlayerConversationHappening)
         return;
 
@@ -563,6 +567,8 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
 
 void CAEPedSpeechAudioEntity::ReleasePedConversation()
 {
+    Int16 i = 0;  // unused, as in the original
+
     if (!s_bPedConversationHappening)
         return;
 
@@ -798,7 +804,7 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
         CPedGroupMembership *pMembership =
             CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership();
         bGangBanging = false;
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
         {
             CPed *pMember = pMembership->GetMember(i);
             if (pMember)
@@ -1081,26 +1087,27 @@ Bool8 CAEPedSpeechAudioEntity::CanPedSayGlobalContext(Int16 GlobalContext)
     if (!b_Initialised)
         return false;
 
-    Int16 SpecificContext = GetSpecificSpeechContext(GlobalContext, m_PedType);
-    if (SpecificContext < 0)
+    Int16 BankID;  // unused, as in the original
+    Int16 PedTypeSpecificSpeechContext = GetSpecificSpeechContext(GlobalContext, m_PedType);
+    if (PedTypeSpecificSpeechContext < 0)
         return false;
 
     switch (m_PedType)
     {
     case PED_TYPE_GEN:
-        if (gGenSpeechLookup[SpecificContext][m_VoiceID][0] == 255)
+        if (gGenSpeechLookup[PedTypeSpecificSpeechContext][m_VoiceID][0] == 255)
             return false;
         break;
     case PED_TYPE_EMG:
-        if (gEmgSpeechLookup[SpecificContext][m_VoiceID][0] == -1)
+        if (gEmgSpeechLookup[PedTypeSpecificSpeechContext][m_VoiceID][0] == -1)
             return false;
         break;
     case PED_TYPE_PLAYER:
-        if (gPlySpeechLookup[SpecificContext][m_VoiceID][0] == -1)
+        if (gPlySpeechLookup[PedTypeSpecificSpeechContext][m_VoiceID][0] == -1)
             return false;
         break;
     case PED_TYPE_GANG:
-        if (gGngSpeechLookup[SpecificContext][m_VoiceID][0] == -1)
+        if (gGngSpeechLookup[PedTypeSpecificSpeechContext][m_VoiceID][0] == -1)
             return false;
         break;
     default:
@@ -1214,6 +1221,7 @@ Bool8 CAEPedSpeechAudioEntity::GetVoiceAndTypeForSpecialPed(uint32 HashKey)
 Bool8 CAEPedSpeechAudioEntity::GetSexFromModel(Int32 iModel)
 {
     CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
+    Int16 nOrigPedType;  // unused, as in the original
 
     if (pModelInfo->GetAudioPedType() < 0 || pModelInfo->GetAudioPedType() > PED_TYPE_SPECIAL)
         return false;
@@ -1290,6 +1298,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
     Int16 Try;
     Int16 PedTypeSpecificSpeechContext;
     Int16 PainVoice;
+    Int16 BankID;  // unused, as in the original
     Int16 MoodToUse, VoiceToUse;
 
     if (GlobalSpeechContext < 0 || GlobalSpeechContext >= 360)
@@ -1592,32 +1601,32 @@ Int16 CAEPedSpeechAudioEntity::GetNextMoodToUse(Int16 LastMood)
 
 Int16 CAEPedSpeechAudioEntity::GetVoiceForMood(Int16 Mood)
 {
-    Int16 Voice = CAEAudioUtility::GetRandomNumberInRange(0, 1);
+    Int16 nOffset = CAEAudioUtility::GetRandomNumberInRange(0, 1);
 
     switch (Mood)
     {
     case 0:
-        return Voice;
+        return nOffset;
     case 1:
-        return Voice + 2;
+        return nOffset + 2;
     case 2:
-        return Voice + 4;
+        return nOffset + 4;
     case 3:
-        return Voice + 6;
+        return nOffset + 6;
     case 4:
-        return Voice + 8;
+        return nOffset + 8;
     case 5:
-        return Voice + 10;
+        return nOffset + 10;
     case 6:
-        return Voice + 12;
+        return nOffset + 12;
     case 7:
-        return Voice + 14;
+        return nOffset + 14;
     case 8:
-        return Voice + 16;
+        return nOffset + 16;
     case 9:
-        return Voice + 18;
+        return nOffset + 18;
     default:
-        return Voice + 10;
+        return nOffset + 10;
     }
 }
 
@@ -1646,7 +1655,7 @@ void CAEPedSpeechAudioEntity::LoadAndPlaySpeech(UInt32 StartTimeDelay)
 {
     if (s_PedSpeechSlots[m_PedSpeechSlotID].GetInUse() == 0 || s_PedSpeechSlots[m_PedSpeechSlotID].GetInUse() == 4)
     {
-        AEAudioHardware.LoadSound(m_BankID, m_SoundID, m_PedSpeechSlotID + 20);
+        AEAudioHardware.LoadSound(m_BankID, m_SoundID, m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1);
         s_PedSpeechSlots[m_PedSpeechSlotID].SetInUse(1);
         s_PedSpeechSlots[m_PedSpeechSlotID].SetBankID(m_BankID);
         s_PedSpeechSlots[m_PedSpeechSlotID].SetSoundID(m_SoundID);
@@ -1671,13 +1680,14 @@ void CAEPedSpeechAudioEntity::PlayLoadedSound()
 
     if (m_bFrontEnd)
     {
-        newSound.Initialise(m_PedSpeechSlotID + 20, m_SoundID, this, vFront, 3.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+        newSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, vFront, 3.0f, 1.0f, 1.0f, 1.0f,
+                            0, 0, 0.0f, 0);
         newSound.SetEnvironment(0x307);
     }
     else
     {
-        newSound.Initialise(m_PedSpeechSlotID + 20, m_SoundID, this, Position, m_fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0,
-                            0.0f, 0);
+        newSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, Position, m_fEventVolume, 1.0f,
+                            1.0f, 1.0f, 0, 0, 0.0f, 0);
         newSound.SetEnvironment(6);
         if (CAEVehicleAudioEntity::s_pPlayerAttachedForRadio)
             newSound.SetRollOffFactor(3.0f);
@@ -1784,18 +1794,19 @@ Int16 CAEPedSpeechAudioEntity::CanWePlayScriptedSpeech()
 
 Int16 CAEPedSpeechAudioEntity::GetNumSlotsPlayingContext(Int16 GlobalSpeechContext)
 {
-    Int16 NumSlots = 0;
+    Int16 i;
+    Int16 count = 0;
 
-    for (Int16 i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         if (s_PedSpeechSlots[i].GetInUse())
         {
             if (s_PedSpeechSlots[i].GetGlobalSpeechContext() == GlobalSpeechContext)
-                NumSlots++;
+                count++;
         }
     }
 
-    return NumSlots;
+    return count;
 }
 
 UInt32 CAEPedSpeechAudioEntity::GetNextPlayTime(Int16 GlobalSpeechContext)
@@ -1895,7 +1906,7 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
     if (TheCamera.m_WideScreenOn && !IsGlobalContextImportantForWidescreen(GlobalSpeechContext))
         return -1;
 
-    if (CGameLogic::GameState == 2)
+    if (CGameLogic::GameState == CGameLogic::GAMESTATE_ARREST)
         return -1;
 
     if (!CAEAudioUtility::ResolveProbability(Probability) || AudioEvent != 52)
@@ -1960,7 +1971,9 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
 
 void CAEPedlessSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
-    CMatrix Matrix;
+    // unused, as in the original
+    CVector RelativePositionNoOrientation;
+    CMatrix CameraMatrix;
 
     if (PlayTime == -1)
     {
@@ -2052,6 +2065,8 @@ void CAEPedlessSpeechAudioEntity::Terminate()
 
 void CAEPedlessSpeechAudioEntity::PlayLoadedSound()
 {
+    CVector vFront;  // unused, as in the original
+
     if (!m_pEntityAttachedTo)
     {
         StopCurrentSpeech();
@@ -2062,14 +2077,14 @@ void CAEPedlessSpeechAudioEntity::PlayLoadedSound()
 
     if (m_bFrontEnd)
     {
-        ScratchSound.Initialise(m_PedSpeechSlotID + 20, m_SoundID, this, CVector(0.0f, 1.0f, 0.0f), 3.0f, 1.0f, 1.0f,
-                                1.0f, 0, 0, 0.0f, 0);
+        ScratchSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, CVector(0.0f, 1.0f, 0.0f),
+                                3.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
         ScratchSound.SetEnvironment(0x387);
     }
     else
     {
-        ScratchSound.Initialise(m_PedSpeechSlotID + 20, m_SoundID, this, Position, 12.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f,
-                                0);
+        ScratchSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, Position, 12.0f, 1.0f, 1.0f,
+                                1.0f, 0, 0, 0.0f, 0);
         ScratchSound.SetRollOffFactor(3.5f);
         ScratchSound.SetEnvironment(0x86);
     }
