@@ -14,6 +14,7 @@
 #include "../Control/cheat.h"
 #include "../Control/script.h"
 #include "../Core/Camera.h"
+#include "../Core/controllerconfig.h"
 #include "../Core/Game.h"
 #include "../Core/Pad.h"
 #include "../Core/Renderer.h"
@@ -42,7 +43,6 @@ void SaveTelemetry();
 extern "C" char TopLineEmptyFile[27];
 void emu_ShaderListCompile(unsigned int *buffer, unsigned int count);
 
-static const int SETTINGS_VERSION_NUM = 8;
 bool AreSavesDirty = true;
 
 void MobileMenu::InitGameVars()

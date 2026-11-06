@@ -92,7 +92,7 @@ bool CControllerConfigManager::LoadSettings(int FileHandle)
         }
     }
 
-    if (FileIsValid && SettingsVersionNumber >= 8)
+    if (FileIsValid && SettingsVersionNumber >= SETTINGS_VERSION_NUM)
     {
         int ControllerAction;
         int CheckControllerAction = 0;
@@ -109,6 +109,8 @@ bool CControllerConfigManager::LoadSettings(int FileHandle)
             }
         }
 
+        // the file checks out (each record's action number in order): back to the first record, past the version
+        // number, to read the settings
         CFileMgr::Seek(FileHandle, 4, 0);
         ControlsManager.MakeControllerActionsBlank();
 
@@ -116,7 +118,7 @@ bool CControllerConfigManager::LoadSettings(int FileHandle)
         {
             for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
             {
-                CFileMgr::Seek(FileHandle, 4, 1);
+                CFileMgr::Seek(FileHandle, 4, 1);  // past the record's action number
                 CFileMgr::ReadEndian(FileHandle, &ControlsManager.ConfigurationForAction[ControllerAction][ControlNum],
                                      1);
             }
@@ -247,10 +249,11 @@ void CControllerConfigManager::InitDefaultControlConfiguration()
     SetControllerKeyAssociatedWithAction(PED_CYCLE_TARGET_LEFT, '[', KEYBOARD);
     SetControllerKeyAssociatedWithAction(PED_CYCLE_TARGET_RIGHT, ']', KEYBOARD);
 
-    for (int Action = widget_camera; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
-        SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, rsF8, KEYBOARD);
+    for (int ndx = widget_camera; ndx < NUM_OF_CONTROLLER_ACTIONS; ndx++)
+        SetControllerKeyAssociatedWithAction((e_ControllerAction)ndx, rsF8, KEYBOARD);
 
-    for (int ControllerType = 0; ControllerType < 4; ControllerType++)
+    int ControllerType;
+    for (ControllerType = 0; ControllerType < MAX_WAYS_OF_CONTROL; ControllerType++)
     {
         m_bStickL_X_Rgh_Lft_MovementBothDown[ControllerType] = false;
         m_bStickL_Up_Dwn_MovementBothDown[ControllerType] = false;
@@ -297,6 +300,7 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(UInt32 NumButtons)
     if (NumButtons > 16)
         NumButtons = 16;
 
+    // both switches' cases fall through: a pad with N buttons gets the bindings of buttons N down to 1
     if (AllValidWinJoys.JoyStickNum[0].wVendorID == 0x3427 && AllValidWinJoys.JoyStickNum[0].wProductID == 0x1190)
     {
         switch (NumButtons)
@@ -1490,12 +1494,13 @@ void CControllerConfigManager::AffectPadFromMouse()
 
 void CControllerConfigManager::ClearSimButtonPressCheckers()
 {
-    for (int ControllerType = 0; ControllerType < 4; ControllerType++)
+    int ArrToEnter;
+    for (ArrToEnter = 0; ArrToEnter < MAX_WAYS_OF_CONTROL; ArrToEnter++)
     {
-        m_bStickL_X_Rgh_Lft_MovementBothDown[ControllerType] = false;
-        m_bStickL_Up_Dwn_MovementBothDown[ControllerType] = false;
-        m_bStickR_X_Rgh_Lft_MovementBothDown[ControllerType] = false;
-        m_bStickR_Up_Dwn_MovementBothDown[ControllerType] = false;
+        m_bStickL_X_Rgh_Lft_MovementBothDown[ArrToEnter] = false;
+        m_bStickL_Up_Dwn_MovementBothDown[ArrToEnter] = false;
+        m_bStickR_X_Rgh_Lft_MovementBothDown[ArrToEnter] = false;
+        m_bStickR_Up_Dwn_MovementBothDown[ArrToEnter] = false;
     }
 }
 
@@ -2006,23 +2011,25 @@ GxtChar *CControllerConfigManager::GetControllerSettingTextWithOrderNumber(e_Con
 
 GxtChar *CControllerConfigManager::GetFirstKeyboardControllerText(e_ControllerAction Action)
 {
-    eControllerType ControllerType;
+    int ControllerTypes;
 
     ResetSettingOrder(Action);
-    if (ConfigurationForAction[Action][KEYBOARD].m_uiSetOrder != NO_ORDER_SET)
-        ControllerType = KEYBOARD;
-    else if (ConfigurationForAction[Action][OPTIONAL_EXTRA_KEY].m_uiSetOrder != NO_ORDER_SET)
-        ControllerType = OPTIONAL_EXTRA_KEY;
-    else
-        return NULL;
-    return GetControllerSettingTextKeyBoard(Action, ControllerType);
+
+    // the keyboard's two ways of control: the first one that has a key set
+    for (ControllerTypes = KEYBOARD; ControllerTypes <= OPTIONAL_EXTRA_KEY; ControllerTypes++)
+    {
+        if (ConfigurationForAction[Action][ControllerTypes].m_uiSetOrder != NO_ORDER_SET)
+            return GetControllerSettingTextKeyBoard(Action, (eControllerType)ControllerTypes);
+    }
+
+    return NULL;
 }
 
 GxtChar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAction Action,
                                                                     eControllerType ArrayToEnter)
 {
     static GxtChar ActionText[50];
-    UInt8 AsciiText[5];
+    unsigned char AsciiText[5];
 
     int i;
 
@@ -2268,10 +2275,11 @@ Int32 CControllerConfigManager::GetControllerKeyAssociatedWithAction(e_Controlle
 
 void CControllerConfigManager::UpdateJoyButtonState(int PadID)
 {
-    for (int ButtonNo = 0; ButtonNo < 17; ButtonNo++)
-        m_arrJoyButtonState[PadID][ButtonNo] = false;
+    int Button;
+    for (Button = 0; Button < MAX_NO_POSSIBLE_BUTTON_RESPONSES; Button++)
+        m_arrJoyButtonState[PadID][Button] = false;
 
-    for (int ButtonNo = 0; ButtonNo < 17; ButtonNo++)
+    for (int ButtonNo = 0; ButtonNo < MAX_NO_POSSIBLE_BUTTON_RESPONSES; ButtonNo++)
         m_arrJoyButtonState[PadID][ButtonNo] = (m_NewJoyState >> ButtonNo) & 1;
 }
 
@@ -2320,7 +2328,7 @@ void CControllerConfigManager::ResetSettingOrder(e_ControllerAction Action)
     bool FoundMatch;
     bool FoundLower;
 
-    for (OrderToSet = FIRST; OrderToSet <= FOURTH; OrderToSet++)
+    for (OrderToSet = FIRST; OrderToSet < NUM_OR_ORDER_STATES; OrderToSet++)
     {
         FoundMatch = false;
         for (ArrayIn = KEYBOARD; ArrayIn <= JOY_STICK; ArrayIn++)
