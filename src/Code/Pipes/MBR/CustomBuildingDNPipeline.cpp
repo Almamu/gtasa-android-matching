@@ -45,6 +45,7 @@ RwBool CCustomBuildingDNPipeline::m_bCameraChange;
 RxPipeline *CCustomBuildingDNPipeline::ObjPipeline;
 RwBool CCustomBuildingDNPipeline::m_bDeviceSupportsVS11;
 
+// false while SetEnvMapTexture's texture matrix is pushed (ResetEnvMap pops it); SetReflMap pushes none
 static bool doPop;
 
 CCustomBuildingDNPipeline::CCustomBuildingDNPipeline()
@@ -174,6 +175,7 @@ RwBool CCustomBuildingDNPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMes
                     curOffset += 2 * sizeof(RwRGBA);
                 }
 
+                // a texture coordinate set is two shorts (4 bytes) compressed, or two floats (8)
                 curOffset += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
 
                 instanceData->vertexStride = curOffset;
@@ -196,6 +198,8 @@ RwBool CCustomBuildingDNPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMes
             emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
                              instanceData->vertexStride);
 
+            // the vertex attributes: 0 the position, 2 the normal, 3 and 6 the day and night prelit colours, 1 the
+            // texture coordinates
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             curOffset = sizeof(RwV3d);
 
@@ -243,6 +247,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *o
 
     RwUInt16 numMeshes;
 
+    // the shader blends the day and night colours by the day/night balance
     emu_SetSecondVertexColor(TRUE, m_fDNBalanceParam);
 
     resEntryHeader = (RxOpenGLResEntryHeader *)(repEntry + 1);
@@ -529,6 +534,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream 
     }
     else
     {
+        // no night colours: skip the rest of the chunk
         if (len > 4)
         {
             while (len != 4)
@@ -552,13 +558,15 @@ RwRGBA *GetExtraColorPtr(RpGeometry *pGeom)
     return DNGEOMEXTENSION(pGeom)->m_pNightColTable;
 }
 
+// the material's MatFX environment map texture (its second pass's)
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
 {
-    RwTexture *envTexture = NULL;
+    if (!pMaterial)
+        return NULL;
 
-    if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
+    rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
+    RwTexture *envTexture = pMaterialData->data[rpSECONDPASS].data.envMap.texture;
     return envTexture;
 }
 

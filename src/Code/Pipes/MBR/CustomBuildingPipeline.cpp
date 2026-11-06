@@ -209,13 +209,15 @@ RxPipeline *CCustomBuildingPipeline::CreateCustomObjPipe()
     return NULL;
 }
 
+// the material's MatFX environment map texture (its second pass's)
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
 {
-    RwTexture *envTexture = NULL;
+    if (!pMaterial)
+        return NULL;
 
-    if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
+    rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
+    RwTexture *envTexture = pMaterialData->data[rpSECONDPASS].data.envMap.texture;
     return envTexture;
 }
 

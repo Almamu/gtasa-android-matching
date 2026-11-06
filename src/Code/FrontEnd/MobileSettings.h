@@ -6,14 +6,14 @@
 
 enum MobileSetting
 {
-    MS_Visuals,
+    MS_Visuals,  // 0-3: the visual quality levels MOB_VS0..MOB_VS3, higher draws more effects
     MS_Resolution,
     MS_DrawDistance,
     MS_SteerType,
-    MS_Traffic,
-    MS_Shadows,
+    MS_Traffic,  // 0-2: FEG_CLA, FEG_LIG (half the car density), FEG_HEA
+    MS_Shadows,  // 0: off (FEM_OFF), 1: FEG_CLA, 2: MOB_SHA (drawn through the shadow render target)
     MS_Targeting,
-    MS_CarReflections,
+    MS_CarReflections,  // 0: off (FEM_OFF), 1-3: CRF_LV1..CRF_LV3
     MS_Accelerometer,
     MS_TouchLayout,
     MS_CamHeight,

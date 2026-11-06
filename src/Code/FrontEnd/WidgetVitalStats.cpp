@@ -43,7 +43,8 @@ void CWidgetVitalStats::Draw()
 
     const char *pszStrings[6] = {"STAT068", "STAT022", "STAT023", "STAT021", "STAT025", "STAT225"};
 
-    // the first five are float stats (no names in the DWARF); the second becomes the vehicle's skill in a vehicle
+    // the rows' float stats; in a vehicle the second shows its driving skill instead of stamina, and the sixth row
+    // (shown only when swimming or holding a gun) the breath or the current weapon's skill
     int nStats[6] = {RESPECT_TOTAL, STAMINA, BODY_MUSCLE, FAT, SEX_APPEAL, UNDERWATER_BREATH_STAMINA};
 
     if (FindPlayerVehicle(-1, false))
@@ -147,6 +148,7 @@ void CWidgetVitalStats::Draw()
 
     for (int ndx = 0; ndx < nItemsToDraw; ndx++)
     {
+        // the stats run to 1000; the bar takes a percentage
         float fBarChartValue = CStats::GetStatValue(nStats[ndx]) / 1000.0f * 100.0f;
 
         if (ndx == 5 && !strcasecmp(pszStrings[ndx], "CURWSKL"))

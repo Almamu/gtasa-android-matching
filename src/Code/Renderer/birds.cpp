@@ -22,20 +22,21 @@
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 
-CBird CBirds::aBirds[6];
+CBird CBirds::aBirds[MAX_NUM_BIRDS];
 Int32 CBirds::NumberOfBirds;
 bool CBirds::bHasBirdBeenShot;
 CVector CBirds::BirdShotAt;
 
-static const float BirdOffsetInFlockX[6] = {0.0f, -1.0f, 2.0f, -3.0f, 1.0f, -2.0f};
-static const float BirdOffsetInFlockY[6] = {0.0f, -1.0f, -2.0f, 1.0f, 1.0f, -2.0f};
-static const float BirdOffsetInFlockZ[6] = {0.0f, 0.5f, 1.0f, 0.7f, 2.0f, 1.2f};
+// each bird's offset from the flock's creation point, by its place in the flock
+static const float BirdOffsetInFlockX[MAX_NUM_BIRDS] = {0.0f, -1.0f, 2.0f, -3.0f, 1.0f, -2.0f};
+static const float BirdOffsetInFlockY[MAX_NUM_BIRDS] = {0.0f, -1.0f, -2.0f, 1.0f, 1.0f, -2.0f};
+static const float BirdOffsetInFlockZ[MAX_NUM_BIRDS] = {0.0f, 0.5f, 1.0f, 0.7f, 2.0f, 1.2f};
 
 void CBirds::Init()
 {
     Int32 C;
 
-    for (C = 0; C < 6; C++)
+    for (C = 0; C < MAX_NUM_BIRDS; C++)
         aBirds[C].bActive = false;
 
     NumberOfBirds = 0;
@@ -48,14 +49,15 @@ void CBirds::Update()
     const CVector CamPosn = TheCamera.GetPosition();
     Int32 Type, Bird;
 
-    if (CGame::currArea == AREA_MAIN_MAP && NumberOfBirds < 6 && CClock::ms_nGameClockHours >= 6 &&
+    // a new flock at most once every 512 frames, outside interiors and between 6:00 and 22:00
+    if (CGame::currArea == AREA_MAIN_MAP && NumberOfBirds < MAX_NUM_BIRDS && CClock::ms_nGameClockHours >= 6 &&
         CClock::ms_nGameClockHours < 22 && (CTimer::m_FrameCounter & 511) == 6)
     {
         Int32 NumBirdsToBeCreated, Random, Random2;
         float Range, HeightOffset, Angle;
         CVector FlightDir;
 
-        NumBirdsToBeCreated = CGeneral::GetRandomNumberInRange(0, 6 - NumberOfBirds) + 1;
+        NumBirdsToBeCreated = CGeneral::GetRandomNumberInRange(0, MAX_NUM_BIRDS - NumberOfBirds) + 1;
 
         if (TheCamera.DistanceToWater < 30.0f)
         {
@@ -64,6 +66,7 @@ void CBirds::Update()
         else if (CWeather::WeatherRegion == WEATHERREGION_DESERT)
         {
             Type = VULTURE;
+            // no more than three vultures in the sky
             NumBirdsToBeCreated = MIN(NumBirdsToBeCreated, 3 - NumberOfBirds);
         }
         else
@@ -98,10 +101,11 @@ void CBirds::Update()
             {
                 if (CGeneral::GetRandomNumber() & 1)
                 {
-                    Angle = (CGeneral::GetRandomNumber() & 255) * 0.024531251f;
+                    Angle = (CGeneral::GetRandomNumber() & 255) * 0.024531251f;  // 6.28 / 256: any direction
                 }
                 else
                 {
+                    // ahead of the camera, within half a radian either side
                     CVector CamForward = TheCamera.GetMatrix().GetForward();
                     CamForward.z = 0.0f;
                     if (CamForward.x == 0.0f)
@@ -133,7 +137,8 @@ void CBirds::Update()
         }
     }
 
-    Int32 TestBird = CTimer::m_FrameCounter % 6;
+    // one bird a frame is removed once it's out of its range of the camera
+    Int32 TestBird = CTimer::m_FrameCounter % MAX_NUM_BIRDS;
     if (aBirds[TestBird].bActive)
     {
         if ((aBirds[TestBird].Coors.x - CamPosn.x) * (aBirds[TestBird].Coors.x - CamPosn.x) +
@@ -149,7 +154,7 @@ void CBirds::Update()
     CVector CandidateCoors, DesiredSpeed;
     float SpeedChange;
 
-    for (Bird = 0; Bird < 6; Bird++)
+    for (Bird = 0; Bird < MAX_NUM_BIRDS; Bird++)
     {
         pBird = &aBirds[Bird];
 
@@ -158,6 +163,7 @@ void CBirds::Update()
         {
             if (pBird->bCircle)
             {
+                // a circling bird (some vultures) turns its desired heading a little every frame
                 float Rotation = CTimer::GetTimeStep() * 0.002f;
                 float OldSpeedX = pBird->DesiredSpeed.x;
                 float OldSpeedY = pBird->DesiredSpeed.y;
@@ -196,10 +202,10 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
     for (Int32 NumBird = 0; NumBird < NumBirdsToBeCreated; NumBird++)
     {
         FreeSlot = 0;
-        while (FreeSlot < 6 && aBirds[FreeSlot].bActive)
+        while (FreeSlot < MAX_NUM_BIRDS && aBirds[FreeSlot].bActive)
             FreeSlot++;
 
-        if (FreeSlot < 6)
+        if (FreeSlot < MAX_NUM_BIRDS)
         {
             CBird *pBird = &aBirds[FreeSlot];
             pBird->Coors = CreationCoors;
@@ -207,6 +213,8 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
             CVector FlightDir = TargetCoors - CreationCoors;
             FlightDir.Normalise();
             TargetCoors = FlightDir * Range * 2.4f + pBird->Coors;
+
+            // with bLineTest, a bird whose flight path is blocked isn't created
 
             if (!bLineTest || CWorld::GetIsLineOfSightClear(pBird->Coors, TargetCoors, true, false, false, false, false,
                                                             false, false))
@@ -244,6 +252,7 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
                     pBird->WingB = 10;
                     pBird->Scale = CGeneral::GetRandomNumberInRange(2.0f, 2.5f);
                     pBird->FlapTime = 1500 - 12 * RandomSpeed;
+                    // about half the vultures glide (one flap every 1000 seconds), and about half circle
                     if (CGeneral::GetRandomNumber() & 4)
                         pBird->FlapTime = 1000000;
                     if (CGeneral::GetRandomNumber() & 8)
@@ -277,7 +286,7 @@ void CBirds::Render()
     TempBufferIndicesStored = 0;
     TempBufferVerticesStored = 0;
 
-    for (Bird = 0; Bird < 6; Bird++)
+    for (Bird = 0; Bird < MAX_NUM_BIRDS; Bird++)
     {
         CBird *pBird = &aBirds[Bird];
 
@@ -286,6 +295,7 @@ void CBirds::Render()
             CMatrix BirdMat;
             BirdMat.SetTranslate(pBird->Coors);
 
+            // flying birds bob up and down once a flap
             if (pBird->Activity == CACT_FLYAWAYATRANDOM || pBird->Activity == CACT_FLYTOWARDSCAM)
                 BirdMat.tz += 0.1f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + Bird * 100) % (pBird->FlapTime)) *
                                                  (6.28f / (pBird->FlapTime)));
@@ -305,6 +315,8 @@ void CBirds::Render()
 
                 if (pBird->Activity == CACT_FLYAWAYATRANDOM || pBird->Activity == CACT_FLYTOWARDSCAM)
                 {
+                    // each bird is two mirrored halves of 8 vertices (body and wing, Vertex 0-7 below) and 10
+                    // triangles each: 16 vertices and 60 indices
                     static UInt32 BirdIndices[30] = {0, 3, 1, 0, 2, 3, 2, 4, 5, 2, 5, 3, 0, 1, 3,
                                                      0, 3, 2, 2, 5, 4, 2, 3, 5, 0, 6, 7, 0, 7, 6};
 
@@ -318,6 +330,7 @@ void CBirds::Render()
 
                     Scale = 0.5f;
 
+                    // the wing's two segments flap a sixth of a flap apart, and birds bigger than scale 1 flap less far
                     float Angle1 = -CMaths::Sin(
                         (((CTimer::GetTimeInMilliseconds() + Bird * 100) + (pBird->FlapTime / 6)) % (pBird->FlapTime)) *
                         (6.28f / (pBird->FlapTime)));
@@ -340,6 +353,7 @@ void CBirds::Render()
                     float Dist = Diff.Magnitude();
                     UInt32 Opaqueness = 255;
 
+                    // fades out over the last 30% of the bird's range
                     if (Dist > pBird->Range * 0.7f)
                         Opaqueness =
                             255.0f * CMaths::Max(0.0f, 1.0f + (Dist - pBird->Range * 0.7f) / (pBird->Range * -0.3f));
@@ -395,6 +409,7 @@ void CBirds::Render()
                         RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex], UCoors[Vertex]);
                         RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex], VCoors[Vertex]);
 
+                        // the other half: mirrored and a little darker
                         VtxCoorsOrg.x = -VtxCoorsOrg.x;
                         VtxCoors = BirdMat * VtxCoorsOrg;
                         VertR *= 0.8f;
@@ -434,7 +449,7 @@ void CBirds::Shutdown()
 {
     Int32 Bird;
 
-    for (Bird = 0; Bird < 6; Bird++)
+    for (Bird = 0; Bird < MAX_NUM_BIRDS; Bird++)
     {
         if (aBirds[Bird].bActive)
             aBirds[Bird].bActive = false;
@@ -447,7 +462,7 @@ void CBirds::HandleGunShot(const CVector *pShotStart, const CVector *pShotEnd)
 {
     Int32 Bird;
 
-    for (Bird = 0; Bird < 6; Bird++)
+    for (Bird = 0; Bird < MAX_NUM_BIRDS; Bird++)
     {
         if (aBirds[Bird].bActive)
         {

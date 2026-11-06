@@ -281,6 +281,11 @@ enum eContSetOrder
     FOURTH,
 };
 
+// the original's (controllerconfig.h:309 and :317): the order states above, and a control's four ways
+// (eControllerType)
+const int NUM_OR_ORDER_STATES = 5;
+const int MAX_WAYS_OF_CONTROL = 4;
+
 enum eJOY_BUTTONS
 {
     NO_JOYBUTTONS,
