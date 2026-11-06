@@ -58,10 +58,14 @@ void CheckForPump()
 
 RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forEntry) const
 {
-    unsigned int flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT888;
+    // the pixel format is chosen after the alpha and format tests: this unit's DWARF meets RwRasterFormat only after
+    // TDBAlphaFormat and TDBFormat (the line table has the test on its own line, with no code from the declaration)
+    unsigned int flags = rwRASTERTYPETEXTURE;
 
     if (forEntry.alphaFormat != AF_None || forEntry.format == F_RUNTIME)
-        flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT8888;
+        flags |= rwRASTERFORMAT8888;
+    else
+        flags |= rwRASTERFORMAT888;
 
     if (forEntry.flags & 1)
         flags |= rwRASTERFORMATMIPMAP;

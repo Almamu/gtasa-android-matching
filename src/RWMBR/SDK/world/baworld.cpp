@@ -55,7 +55,8 @@ static void WorldSectorRenderAtomics(RpWorldSector *worldSector)
             {
                 const RwSphere *atomicBoundingSphere = RpAtomicGetWorldBoundingSphere(atomic);
 
-                if (RwCameraFrustumTestSphere((RwCamera *)RWSRCGLOBAL(curCamera), atomicBoundingSphere))
+                if (RwCameraFrustumTestSphere((RwCamera *)RWSRCGLOBAL(curCamera), atomicBoundingSphere) !=
+                    rwSPHEREOUTSIDE)
                 {
                     RpAtomicRender(atomic);
                 }
@@ -80,7 +81,8 @@ static void WorldSectorRenderAtomics(RpWorldSector *worldSector)
             {
                 const RwSphere *atomicBoundingSphere = RpAtomicGetWorldBoundingSphere(atomic);
 
-                if (RwCameraFrustumTestSphere((RwCamera *)RWSRCGLOBAL(curCamera), atomicBoundingSphere))
+                if (RwCameraFrustumTestSphere((RwCamera *)RWSRCGLOBAL(curCamera), atomicBoundingSphere) !=
+                    rwSPHEREOUTSIDE)
                 {
                     RpAtomicRender(atomic);
                 }
@@ -117,7 +119,9 @@ static RpWorld *WorldBuildMeshAtomicSector(RpWorld *world, RpBuildMesh *buildMes
                                 worldSector->polygons[i].vertIndex[1], worldSector->polygons[i].vertIndex[2]);
     }
 
-    mesh = _rpMeshOptimise(buildMesh, RpWorldGetFlags(world) & rpWORLDTRISTRIP);
+    // rpWORLDTRISTRIP and rpMESHHEADERTRISTRIP are both 1, so this compiles to the flag test alone; the original
+    // names the mesh flag (RpMeshHeaderFlags is in its unit's DWARF here)
+    mesh = _rpMeshOptimise(buildMesh, (RpWorldGetFlags(world) & rpWORLDTRISTRIP) ? rpMESHHEADERTRISTRIP : 0);
     if (!mesh)
     {
         return NULL;
