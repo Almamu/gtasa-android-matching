@@ -140,7 +140,6 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump)
     CAnimBlendClumpData *pAnimBlendClump;
     RpAtomic *pAtomic;
     RpSkin *pSkin;
-    int32 numBones;
     RpHAnimHierarchy *pHierarchy;
     AnimBlendFrameData *pFrameDataArray;
 
@@ -151,7 +150,7 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump)
     pAtomic = GETATOMICFROMCLUMP(pClump);
     pSkin = GETSKINFROMATOMIC(pAtomic);
 
-    numBones = RpSkinGetNumBones(pSkin);
+    const int32 numBones = RpSkinGetNumBones(pSkin);
 
     pAnimBlendClump->SetNumberOfBones(numBones);
 
@@ -164,7 +163,7 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump)
 
     for (int32 i = 0; i < numBones; i++)
     {
-        int32 boneTag = pHierarchy->pNodeInfo[i].nodeID;
+        const int32 boneTag = pHierarchy->pNodeInfo[i].nodeID;
         {
             RpHAnimBlendInterpFrame *pStdKeyFrame =
                 (RpHAnimBlendInterpFrame *)((RwUInt8 *)&pHierarchy->currentAnim[1] +
@@ -234,7 +233,7 @@ void RpAnimBlendClumpInit(RpClump *pClump)
 
 bool RpAnimBlendClumpIsInitialized(RpClump *pClump)
 {
-    return *RPANIMBLENDCLUMPDATA(pClump) && (*RPANIMBLENDCLUMPDATA(pClump))->GetNumberOfFrames() != 0;
+    return *RPANIMBLENDCLUMPDATA(pClump) && (*RPANIMBLENDCLUMPDATA(pClump))->GetNumberOfBones() != 0;
 }
 
 CAnimBlendAssociation *RpAnimBlendClumpAddAssociation(RpClump *pClump, CAnimBlendAssociation *pAssociation,
@@ -347,7 +346,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(RpClump *pClump, CAnim
     ListLink *pList = &pAnimBlendClump->m_list;
     while ((pList = pList->pNext) != NULL)
     {
-        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL))
         {
             if (ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() > HighestVal)
             {
@@ -385,7 +384,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation(RpClump *pClump
     {
         // the condition's columns (the compare at 656:8, the macro at 656:9, the '||' at 656:85) put a '!' right
         // before the first macro; an if (A && B) around the update gives the same code
-        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL) ||
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL) ||
             ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() <= HighestVal)
             continue;
         pHighestAnim = ANIMBLENDASSOC_FROM_LINK(pList);
@@ -404,7 +403,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump, Int
     ListLink *pList = &pAnimBlendClump->m_list;
     while ((pList = pList->pNext) != NULL)
     {
-        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL))
         {
             if (Counter++ == N)
                 return ANIMBLENDASSOC_FROM_LINK(pList);
@@ -423,7 +422,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClu
     ListLink *pList = &pAnimBlendClump->m_list;
     while ((pList = pList->pNext) != NULL)
     {
-        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
+        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL))
         {
             if (Counter++ == N)
                 return ANIMBLENDASSOC_FROM_LINK(pList);
@@ -479,7 +478,7 @@ void RpAnimBlendClumpPauseAllAnimations(RpClump *pClump)
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
 
     for (ListLink *pList = pAnimBlendClump->m_list.pNext; pList; pList = pList->pNext)
-        ANIMBLENDASSOC_FROM_LINK(pList)->ClearFlag(ASSOC_RUNNING);
+        ANIMBLENDASSOC_FROM_LINK(pList)->ClearFlag(ABA_FLAG_ISPLAYING);
 }
 
 void RpAnimBlendClumpUnPauseAllAnimations(RpClump *pClump)
@@ -487,7 +486,7 @@ void RpAnimBlendClumpUnPauseAllAnimations(RpClump *pClump)
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
 
     for (ListLink *pList = pAnimBlendClump->m_list.pNext; pList; pList = pList->pNext)
-        ANIMBLENDASSOC_FROM_LINK(pList)->SetFlag(ASSOC_RUNNING);
+        ANIMBLENDASSOC_FROM_LINK(pList)->SetFlag(ABA_FLAG_ISPLAYING);
 }
 
 int32 RpAnimBlendClumpGetNumAssociations(RpClump *pClump)
@@ -509,7 +508,7 @@ int32 RpAnimBlendClumpGetNumPartialAssociations(RpClump *pClump)
 
     for (ListLink *pList = pAnimBlendClump->m_list.pNext; pList; pList = pList->pNext)
     {
-        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
+        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL))
             count++;
     }
 
@@ -523,7 +522,7 @@ int32 RpAnimBlendClumpGetNumNonPartialAssociations(RpClump *pClump)
 
     for (ListLink *pList = pAnimBlendClump->m_list.pNext; pList; pList = pList->pNext)
     {
-        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL))
             count++;
     }
 
