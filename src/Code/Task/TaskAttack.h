@@ -299,11 +299,14 @@ public:
     CEntity *GetTargetEntity() const;
     CWeaponInfo *GetWeaponInfo() { return m_pWeaponInfo; }
     int8 GetCurrentCommand() const { return m_nLastCommand; }
-    bool GetDoneFiring() const { return m_bFiredGun && m_nLastCommand != 2 && m_nLastCommand != 3; }
-    bool GetIsFiring() const { return m_nLastCommand == 2 || m_nLastCommand == 3; }
+    bool GetDoneFiring() const
+    {
+        return m_bFiredGun && m_nLastCommand != GCOMMAND_FIRE && m_nLastCommand != GCOMMAND_FIREBURST;
+    }
+    bool GetIsFiring() const { return m_nLastCommand == GCOMMAND_FIRE || m_nLastCommand == GCOMMAND_FIREBURST; }
     bool GetIsAiming() const;
-    // the body is from its inlined copies (CPlayerPed::ProcessWeaponSwitch); command 4 has no name in the DWARF
-    bool GetIsReloading() const { return m_nLastCommand == 4 && m_pAnim; }
+    // the body is from its inlined copies (CPlayerPed::ProcessWeaponSwitch)
+    bool GetIsReloading() const { return m_nLastCommand == GCOMMAND_RELOAD && m_pAnim; }
     bool GetIsFinished() const { return m_bIsFinished; }
     bool GetSkipAim() const { return m_bSkipAim; }
     bool IsLineOfSightBlocked() { return m_bBlockedLOS; }
