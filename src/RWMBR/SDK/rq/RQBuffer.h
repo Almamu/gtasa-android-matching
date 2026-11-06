@@ -26,13 +26,13 @@ struct RQVertexBufferDescription
 {
     RQVertexAttributeDescription attributes[VAT_MAX];
     // the bodies are from their users (emu_glEndInternal)
-    void SetAttribute(RQVertexAttributeType type, unsigned int count, RQVertexAttributeFormat format, bool normalized,
+    void SetAttribute(RQVertexAttributeType type, unsigned int count, RQVertexAttributeFormat format, bool norm,
                       unsigned int stride, unsigned int offset)
     {
         attributes[type].enabled = true;
         attributes[type].count = count;
         attributes[type].format = format;
-        attributes[type].normalized = normalized;
+        attributes[type].normalized = norm;
         attributes[type].stride = stride;
         attributes[type].offset = offset;
     }
@@ -67,8 +67,8 @@ public:
 
 protected:
     RQIndexBufferFormat format;
-    RQIndexBuffer(RQIndexBufferFormat f)
-        : format(f)
+    RQIndexBuffer(RQIndexBufferFormat withFormat)
+        : format(withFormat)
     {
     }
     virtual ~RQIndexBuffer() {}

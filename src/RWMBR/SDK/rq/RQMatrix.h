@@ -55,25 +55,26 @@ public:
         f44 = 1.0f;
         dirty = true;
     }
-    RQMatrix(float m11, float m21, float m31, float m41, float m12, float m22, float m32, float m42, float m13,
-             float m23, float m33, float m43, float m14, float m24, float m34, float m44)
+    RQMatrix(float with11, float with21, float with31, float with41, float with12, float with22, float with32,
+             float with42, float with13, float with23, float with33, float with43, float with14, float with24,
+             float with34, float with44)
     {
-        f11 = m11;
-        f21 = m21;
-        f31 = m31;
-        f41 = m41;
-        f12 = m12;
-        f22 = m22;
-        f32 = m32;
-        f42 = m42;
-        f13 = m13;
-        f23 = m23;
-        f33 = m33;
-        f43 = m43;
-        f14 = m14;
-        f24 = m24;
-        f34 = m34;
-        f44 = m44;
+        f11 = with11;
+        f21 = with21;
+        f31 = with31;
+        f41 = with41;
+        f12 = with12;
+        f22 = with22;
+        f32 = with32;
+        f42 = with42;
+        f13 = with13;
+        f23 = with23;
+        f33 = with33;
+        f43 = with43;
+        f14 = with14;
+        f24 = with24;
+        f34 = with34;
+        f44 = with44;
         dirty = true;
     }
     RQMatrix(double with11, double with21, double with31, double with41, double with12, double with22, double with32,

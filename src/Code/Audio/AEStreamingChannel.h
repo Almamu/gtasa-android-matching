@@ -16,6 +16,13 @@ class CAEStreamingDecoder;
 #define STREAM_STATUS_STOPPING (-5)  // Stop's fade-out, STREAM_STATUS_STOPPED when the source stops
 #define STREAM_STATUS_STOPPED (-6)
 #define STREAM_STATUS_PAUSED (-7)  // Pause, a zero frequency scale, a stream switch
+// CAEStreamThread::GetTrackPlayTime's: the thread's last track failed to load (or there's no streaming channel)
+#define STREAM_STATUS_NO_TRACK (-8)
+
+// Names ours, not the original's (unconfirmed)
+#define STREAM_BUFFER_SIZE 0x24000  // the bytes in each buffer queued on the OpenAL source
+#define MAX_QUEUED_STREAM_BUFFERS 7  // Service tops the source's queue up to this many
+#define STREAM_FLAG_LOOP 0x1  // in the track flags PrepareStream and Play take: the only bit this code tests
 
 enum BassEQMode
 {
@@ -36,7 +43,7 @@ class CAEStreamingChannel : public CAEAudioChannel
     char m_lastWrittenSlot;
     char numBuffered;
     void *m_pReadBuffer;
-    char m_ReadBuffer[147456];
+    char m_ReadBuffer[STREAM_BUFFER_SIZE];
     CAEStreamingDecoder *m_pCurrentStream;
     CAEStreamingDecoder *m_pNextStream;
     int m_trackStatus;

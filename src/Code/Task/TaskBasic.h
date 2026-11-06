@@ -1507,16 +1507,16 @@ public:
     // the body is from its inlined copy (CGroupEventHandler::ComputeResponseLeaderEnteredCar)
     bool IsEmpty() const { return m_tasks[0] == NULL; }
     const CTask *GetTask(const int i) { return m_tasks[i]; }
-    void SetCanBeEmptied(const bool bCanBeEmptied)
+    void SetCanBeEmptied(const bool b)
     {
-        if (bCanBeEmptied && 0 == m_iRefCount)
+        if (b && 0 == m_iRefCount)
         {
             m_bCanBeEmptied = false;
             Flush();
         }
         else
         {
-            m_bCanBeEmptied = bCanBeEmptied;
+            m_bCanBeEmptied = b;
         }
     }
     void Register() { m_iRefCount++; }

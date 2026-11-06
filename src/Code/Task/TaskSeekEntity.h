@@ -908,9 +908,9 @@ CTaskComplexSeekEntityAnyMeans<T>::~CTaskComplexSeekEntityAnyMeans()
 template <typename T>
 CTask *CTaskComplexSeekEntityAnyMeans<T>::Clone() const
 {
-    CTaskComplexSeekEntityAnyMeans<T> *pClone = new CTaskComplexSeekEntityAnyMeans<T>(m_pEntity);
-    pClone->SetEntitySeekPosCalculator(m_entitySeekPosCalculator);
-    return pClone;
+    CTaskComplexSeekEntityAnyMeans<T> *p = new CTaskComplexSeekEntityAnyMeans<T>(m_pEntity);
+    p->SetEntitySeekPosCalculator(m_entitySeekPosCalculator);
+    return p;
 }
 
 template <typename T>
@@ -922,11 +922,11 @@ CTask *CTaskComplexSeekEntityAnyMeans<T>::CreateNextSubTask(CPed *pPed)
 template <typename T>
 CTask *CTaskComplexSeekEntityAnyMeans<T>::CreateFirstSubTask(CPed *pPed)
 {
-    CVector vSeekPos;
-    ComputeSeekPos(pPed, vSeekPos);
+    CVector vTarget;
+    ComputeSeekPos(pPed, vTarget);
     const float fTargetRadius = m_fTargetRadius;
     m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
-    return new CTaskComplexDriveToPoint(NULL, vSeekPos, 30.0f, 0, -1, fTargetRadius, 0);
+    return new CTaskComplexDriveToPoint(NULL, vTarget, 30.0f, 0, -1, fTargetRadius, 0);
 }
 
 template <typename T>
@@ -940,10 +940,10 @@ CTask *CTaskComplexSeekEntityAnyMeans<T>::ControlSubTask(CPed *pPed)
     if (m_scanTimer.IsOutOfTime())
     {
         m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
-        CTaskComplexDriveToPoint *pTask = (CTaskComplexDriveToPoint *)m_pSubTask;
-        CVector vSeekPos;
-        ComputeSeekPos(pPed, vSeekPos);
-        pTask->SetTarget(vSeekPos);
+        CTaskComplexDriveToPoint *p = (CTaskComplexDriveToPoint *)m_pSubTask;
+        CVector vTarget;
+        ComputeSeekPos(pPed, vTarget);
+        p->SetTarget(vTarget);
     }
 
     return m_pSubTask;
@@ -1007,45 +1007,45 @@ public:
             if (m_pTargetEntity)
             {
                 {
-                    int entityType = m_pTargetEntity->GetType();
+                    int entType = m_pTargetEntity->GetType();
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
                 switch (m_pTargetEntity->GetType())
                 {
                 case ENTITY_TYPE_PED:
                 {
-                    int ref = GettPoolPedRef((CPed *)m_pTargetEntity);
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_VEHICLE:
                 {
-                    int ref = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 case ENTITY_TYPE_OBJECT:
                 {
-                    int ref = GettPoolObjRef((CObject *)m_pTargetEntity);
+                    int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
                     break;
                 }
                 }
             }
             else
             {
-                int entityType = ENTITY_TYPE_NOTHING;
+                int entType = ENTITY_TYPE_NOTHING;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
             if (UseDataFence)
                 AddDataFence();

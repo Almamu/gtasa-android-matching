@@ -34,12 +34,12 @@ public:
           w(1.0f)
     {
     }
-    RQVector(float X, float Y, float Z, float W)
+    RQVector(float withX, float withY, float withZ, float withW)
     {
-        x = X;
-        y = Y;
-        z = Z;
-        w = W;
+        x = withX;
+        y = withY;
+        z = withZ;
+        w = withW;
     }
     RQVector operator*(float value) { return RQVector(x * value, y * value, z * value, w * value); }
     bool operator==(const RQVector &) const;

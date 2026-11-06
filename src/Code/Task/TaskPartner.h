@@ -143,10 +143,10 @@ public:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_PARTNER_CHAT)
         {
             {
-                int pedRef = GettPoolPedRef(m_pPartner);
+                int slot = GettPoolPedRef(m_pPartner);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();

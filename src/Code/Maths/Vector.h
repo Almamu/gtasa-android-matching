@@ -9,11 +9,11 @@ class CVector : public RwV3d
 {
 public:
     CVector() {}
-    CVector(float X, float Y, float Z)
+    CVector(float x, float y, float z)
     {
-        x = X;
-        y = Y;
-        z = Z;
+        this->x = x;
+        this->y = y;
+        this->z = z;
     }
     CVector(const RwV3d &v)
         : RwV3d(v)

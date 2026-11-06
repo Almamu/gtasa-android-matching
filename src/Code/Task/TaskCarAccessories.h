@@ -446,12 +446,12 @@ public:
     virtual ~CTaskSimpleCarSetPedInAsPassenger();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskSimpleCarSetPedInAsPassenger *pTask =
+        CTaskSimpleCarSetPedInAsPassenger *p =
             new CTaskSimpleCarSetPedInAsPassenger(m_pTargetVehicle, m_iTargetDoor, m_pUtility);
-        pTask->m_bWarpingInToCar = m_bWarpingInToCar;
-        pTask->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
-        pTask->m_nNumGettingInToClear = m_nNumGettingInToClear;
-        return pTask;
+        p->m_bWarpingInToCar = m_bWarpingInToCar;
+        p->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
+        p->m_nNumGettingInToClear = m_nNumGettingInToClear;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_SET_PED_IN_AS_PASSENGER; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return false; }  // vtable 7
@@ -478,11 +478,11 @@ public:
     virtual ~CTaskSimpleCarSetPedInAsDriver();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskSimpleCarSetPedInAsDriver *pTask = new CTaskSimpleCarSetPedInAsDriver(m_pTargetVehicle, m_pUtility);
-        pTask->m_bWarpingInToCar = m_bWarpingInToCar;
-        pTask->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
-        pTask->m_nNumGettingInToClear = m_nNumGettingInToClear;
-        return pTask;
+        CTaskSimpleCarSetPedInAsDriver *p = new CTaskSimpleCarSetPedInAsDriver(m_pTargetVehicle, m_pUtility);
+        p->m_bWarpingInToCar = m_bWarpingInToCar;
+        p->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
+        p->m_nNumGettingInToClear = m_nNumGettingInToClear;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_SET_PED_IN_AS_DRIVER; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return false; }  // vtable 7
@@ -570,14 +570,13 @@ public:
     virtual ~CTaskSimpleCarSetPedOut();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
-        CTaskSimpleCarSetPedOut *pTask =
-            new CTaskSimpleCarSetPedOut(m_pTargetVehicle, m_iTargetDoor, m_bSwitchOffEngine);
-        pTask->m_bWarpingOutOfCar = m_bWarpingOutOfCar;
-        pTask->m_bFallingOutOfCar = m_bFallingOutOfCar;
-        pTask->m_bKnockedOffBike = m_bKnockedOffBike;
-        pTask->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
-        pTask->m_nNumGettingInToClear = m_nNumGettingInToClear;
-        return pTask;
+        CTaskSimpleCarSetPedOut *p = new CTaskSimpleCarSetPedOut(m_pTargetVehicle, m_iTargetDoor, m_bSwitchOffEngine);
+        p->m_bWarpingOutOfCar = m_bWarpingOutOfCar;
+        p->m_bFallingOutOfCar = m_bFallingOutOfCar;
+        p->m_bKnockedOffBike = m_bKnockedOffBike;
+        p->m_nDoorFlagsToClear = m_nDoorFlagsToClear;
+        p->m_nNumGettingInToClear = m_nNumGettingInToClear;
+        return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_SET_PED_OUT; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return false; }  // vtable 7

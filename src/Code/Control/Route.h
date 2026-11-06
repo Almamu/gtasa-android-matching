@@ -21,18 +21,18 @@ public:
         : m_iRouteSize(0)
     {
     }
-    CPointRoute(const CPointRoute &route) { From(route); }
-    CPointRoute &operator=(const CPointRoute &route)
+    CPointRoute(const CPointRoute &src) { From(src); }
+    CPointRoute &operator=(const CPointRoute &src)
     {
-        From(route);
+        From(src);
         return *this;
     }
     // the body is a guess from the code its users left: only the used points are copied
-    void From(const CPointRoute &route)
+    void From(const CPointRoute &src)
     {
-        m_iRouteSize = route.m_iRouteSize;
+        m_iRouteSize = src.m_iRouteSize;
         for (int i = 0; i < m_iRouteSize; i++)
-            m_routePoints[i] = route.m_routePoints[i];
+            m_routePoints[i] = src.m_routePoints[i];
     }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
@@ -61,13 +61,18 @@ public:
     }
     const CVector &Get(const int i) const { return m_routePoints[i]; }
     int GetSize() const { return m_iRouteSize; }
+    // the DWARF's shape (as CPatrolRoute's): i0 and i1 at function scope, a non-const a in the loop's block
     void Reverse()
     {
-        for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
+        int i0 = 0;
+        int i1 = m_iRouteSize - 1;
+        while (i0 < i1)
         {
-            const CVector v = m_routePoints[i0];
+            CVector a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
-            m_routePoints[i1] = v;
+            m_routePoints[i1] = a;
+            i0++;
+            i1--;
         }
     }
     void Remove(const int index)
@@ -177,11 +182,11 @@ public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     void Clear() { m_iRouteSize = 0; }
-    bool Add(const CNodeAddress &node)
+    bool Add(const CNodeAddress &routeElement)
     {
         if (m_iRouteSize < MAX_NUM_ROUTE_ELEMENTS)
         {
-            m_routePoints[m_iRouteSize] = node;
+            m_routePoints[m_iRouteSize] = routeElement;
             m_iRouteSize++;
             return true;
         }
@@ -194,13 +199,18 @@ public:
         if (iSize <= MAX_NUM_ROUTE_ELEMENTS)
             m_iRouteSize = iSize;
     }
+    // the DWARF's shape (as CPatrolRoute's): i0 and i1 at function scope, a non-const a in the loop's block
     void Reverse()
     {
-        for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
+        int i0 = 0;
+        int i1 = m_iRouteSize - 1;
+        while (i0 < i1)
         {
-            const CNodeAddress n = m_routePoints[i0];
+            CNodeAddress a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
-            m_routePoints[i1] = n;
+            m_routePoints[i1] = a;
+            i0++;
+            i1--;
         }
     }
 };

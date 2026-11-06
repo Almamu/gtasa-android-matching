@@ -34,18 +34,18 @@ public:
         m_animName[0] = 0;
         m_animGroupName[0] = 0;
     }
-    CAnimNameDescriptor(const char *pAnimName, const char *pAnimGroupName)
+    CAnimNameDescriptor(const char *pAnimName, const char *pGroupName)
     {
         strcpy(m_animName, pAnimName);
-        strcpy(m_animGroupName, pAnimGroupName);
+        strcpy(m_animGroupName, pGroupName);
     }
     CAnimNameDescriptor(const CAnimNameDescriptor &src) { From(src); }
     // inline: the original has no out-of-line copy and script10.cpp's users call none
     ~CAnimNameDescriptor() {}
     CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
     {
-        strcpy(m_animName, src.m_animName);
-        strcpy(m_animGroupName, src.m_animGroupName);
+        // through From, as the DWARF's inlined copies have it (TaskGoTo.cpp's CPatrolRoute users)
+        From(src);
         return *this;
     }
     bool operator==(const CAnimNameDescriptor &src) const
@@ -1006,10 +1006,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_useFatHands, 1);
             {
-                bool tmp = m_bHoldLastFrame;
+                bool bhold = m_bHoldLastFrame;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&bhold, 1);
             }
         }
         else
