@@ -36,11 +36,14 @@ static RwObjectHasFrame *LightSync(RwObjectHasFrame *type)
 
 RpLight *RpLightSetRadius(RpLight *light, RwReal radius)
 {
+    RwFrame *frame;
+
     light->radius = radius;
 
-    if (RpLightGetFrame(light))
+    frame = RpLightGetFrame(light);
+    if (frame)
     {
-        RwFrameUpdateObjects(RpLightGetFrame(light));
+        RwFrameUpdateObjects(frame);
     }
 
     return light;
