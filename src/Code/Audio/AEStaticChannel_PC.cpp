@@ -42,7 +42,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
                                      Int16 loopStartOffset, UInt16 SampleRate)
 {
     void *buf;
-    UInt32 offset, minSize;
+    UInt32 offset = 0, minSize;
 
     if (!numBytes || !SampleRate)
         return false;
@@ -70,11 +70,12 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
     if (loopStartOffset != -1)
     {
         m_bLooping = true;
-        m_dwLoopStart = loopStartOffset * 2;
+        m_dwLoopStart = loopStartOffset * 2;  // the offset counts 16-bit samples
         m_dwLoopEnd = numBytes;
 
         if (loopStartOffset)
         {
+            // the buffer holds whole copies of the loop, at least the sound's length or 24000 bytes of them
             m_dwLoopLength = numBytes - m_dwLoopStart;
             minSize = numBytes > 24000 ? numBytes : 24000;
             m_dwLoopSlots = minSize / m_dwLoopLength + 1;

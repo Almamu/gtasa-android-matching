@@ -5,6 +5,7 @@
 #include "AESmoothFadeThread.h"
 #include "AEStreamingDecoder.h"
 #include "OALManagement.h"
+#include "../MSVC PC files/msvc_pch_emu.h"
 
 // Member initialisers, as the line table shows (the stores sit on lines 96-108, the body's `{` on 111): they're stored
 // in declaration order whatever the list's order, which is what both builds' store order needs. The list's order
@@ -63,13 +64,19 @@ long CAEStreamingChannel::GetLength()
 
 long CAEStreamingChannel::UpdatePlayTime()
 {
+    // unused: the DWARF declares them (lines 150-152) with no location
+    float lastWrittenMs, readBufSizeMs, streamTime;
+    float lastWrittenPos, bufStartTime, bufCurTime;
+    char playSlot, lastSlot;
+
     if (m_trackStatus != STREAM_STATUS_STARTING && m_trackStatus != STREAM_STATUS_PLAYING)
     {
         m_lPlayTime = m_trackStatus;
         return m_lPlayTime;
     }
 
-    UInt32 bufferPos = oalSource->GetPlaybackPosition();
+    // the position is in bytes of 16-bit mono samples: half as many samples, times 1000 ms over the sample rate
+    DWORD bufferPos = oalSource->GetPlaybackPosition();
     m_lPlayTime = (long)bufferPos * 500 / m_frequency;
     m_timeLastUpdate = CAEAudioUtility::GetCurrentTimeInMilliseconds();
     return m_lPlayTime > 0 ? m_lPlayTime : 0;
@@ -77,9 +84,14 @@ long CAEStreamingChannel::UpdatePlayTime()
 
 long CAEStreamingChannel::GetPlayTime()
 {
+    long ret;
+
     if (m_trackStatus == STREAM_STATUS_STARTING || m_trackStatus == STREAM_STATUS_PLAYING)
-        return UpdatePlayTime();
-    return m_trackStatus;
+        ret = UpdatePlayTime();
+    else
+        ret = m_trackStatus;
+
+    return ret;
 }
 
 int CAEStreamingChannel::GetActiveTrackID()
@@ -111,6 +123,8 @@ void CAEStreamingChannel::Stop(bool bUpdateState)
 
 bool CAEStreamingChannel::Initialise()
 {
+    bool ret = false;
+
     SetOriginalFrequency(22050);
     m_pReadBuffer = m_ReadBuffer;
     m_bLooping = false;
@@ -118,19 +132,21 @@ bool CAEStreamingChannel::Initialise()
     oalSource = new OALSource();
     oalSource->SetStream();
 
-    return false;
+    return ret;
 }
 
 void CAEStreamingChannel::InitialiseSilence()
 {
 }
 
-static void *writeBuf = malloc(0x90000);
+static void *writeBuf = malloc(0x90000);  // four buffers' worth; PrepareStream fills only the first
 
 int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream, Int8 SoundFlags, bool bNeedStop)
 {
     if (stream == NULL || oalSource == NULL)
         return -1;
+
+    unsigned int writeBufSize = STREAM_BUFFER_SIZE, read;
 
     if (bNeedStop == true)
     {
@@ -150,20 +166,25 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream, Int8 SoundFl
     }
     m_pCurrentStream = stream;
 
-    m_bLoopTrack = SoundFlags & 1;
+    m_bLoopTrack = SoundFlags & STREAM_FLAG_LOOP;
 
-    m_isSmallStream = stream->GetDataSize() < 0x12000;
+    unsigned int dataSize;  // unused: the DWARF declares it with no location
 
-    // the DWARF declares writeBufSize (0x24000) and read on one line; which sizes below use writeBufSize is a guess
-    unsigned int writeBufSize = 0x24000, read = FillBuffer(writeBuf, writeBufSize);
+    m_isSmallStream = stream->GetDataSize() < 0x12000;  // less than half a buffer
+
+    // which sizes below use writeBufSize is a guess
+    read = FillBuffer(writeBuf, writeBufSize);
     if (read != writeBufSize)
         memset((char *)writeBuf + read, 0, writeBufSize - read);
 
     m_bNeedToFinish = false;
 
-    OALBuffer *pBuffer = new OALBuffer(writeBuf, writeBufSize, m_pCurrentStream->GetSampleRate(), 1);
-    oalSource->QueueBuffer(pBuffer);
-    pBuffer->Release();
+    // newBuffer is in a lexical block of its own in the DWARF; what opened it is unconfirmed
+    {
+        OALBuffer *newBuffer = new OALBuffer(writeBuf, writeBufSize, m_pCurrentStream->GetSampleRate(), 1);
+        oalSource->QueueBuffer(newBuffer);
+        newBuffer->Release();
+    }
 
     if (m_trackStatus != STREAM_STATUS_PAUSED && m_trackStatus != STREAM_STATUS_PLAYING &&
         m_trackStatus != STREAM_STATUS_STARTING)
@@ -191,7 +212,7 @@ void CAEStreamingChannel::Play(Int16 StartOffsetMs, Int8 SoundFlags, float freqF
 
         if (m_trackStatus != STREAM_STATUS_PAUSED)
         {
-            m_bLoopTrack = SoundFlags & 1;
+            m_bLoopTrack = SoundFlags & STREAM_FLAG_LOOP;
 
             if (m_trackStatus == STREAM_STATUS_STOPPING)
             {
@@ -306,6 +327,16 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
 
 void CAEStreamingChannel::Service()
 {
+    // The DWARF's locals (lines 995-1001). writeBufSize and writeBuf have no location: unused. currentSlot has none
+    // either, though the slot it holds is computed (a char's debug value lost to type promotion, unconfirmed).
+    // shouldCopy is never read: its location list is 1 until the stream that must finish, then 0
+    DWORD currentPos = 0, writeBufSize;
+    char currentSlot;
+    unsigned long read = 0;
+    void *writeBuf;
+    bool shouldCopy = true;
+    CAEStreamingDecoder *tempStream;
+
     UpdateStatus();
 
     if (oalSource && oalSource->GetState(true) == AL_PLAYING)
@@ -316,6 +347,7 @@ void CAEStreamingChannel::Service()
                 m_trackStatus = STREAM_STATUS_PLAYING;
             else if (m_trackStatus == STREAM_STATUS_STOPPING)
             {
+                // Stop's fade-out has had its frames: stop the source
                 if (m_lStoppingFrameCount++ >= 6)
                     oalSource->Stop();
             }
@@ -346,24 +378,26 @@ void CAEStreamingChannel::Service()
         if (m_pCurrentStream->GetSampleRate() != m_originalFrequency)
             SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
-        UInt32 dwPos = oalSource->GetPlaybackPosition();
-        UInt32 slot = dwPos / 0x24000;
+        currentPos = oalSource->GetPlaybackPosition();
+        // the queued buffer the source plays from: when it changes, the one before it has been played out
+        currentSlot = currentPos / STREAM_BUFFER_SIZE;
 
-        if (numBuffered != 7)
+        if (numBuffered != MAX_QUEUED_STREAM_BUFFERS)
         {
-            unsigned long dwBytes = FillBuffer(m_pReadBuffer, 0x24000);
+            read = FillBuffer(m_pReadBuffer, STREAM_BUFFER_SIZE);
             m_lastWrittenSlot = m_lastSlot;
-            if (dwBytes != 0x24000)
-                memset((char *)m_pReadBuffer + dwBytes, 0, 0x24000 - dwBytes);
+            if (read != STREAM_BUFFER_SIZE)
+                memset((char *)m_pReadBuffer + read, 0, STREAM_BUFFER_SIZE - read);
 
-            OALBuffer *pBuffer = new OALBuffer(m_pReadBuffer, 0x24000, m_pCurrentStream->GetSampleRate(), 1);
-            oalSource->QueueBuffer(pBuffer);
-            pBuffer->Release();
+            OALBuffer *newBuffer =
+                new OALBuffer(m_pReadBuffer, STREAM_BUFFER_SIZE, m_pCurrentStream->GetSampleRate(), 1);
+            oalSource->QueueBuffer(newBuffer);
+            newBuffer->Release();
 
             numBuffered++;
         }
 
-        if (m_lastSlot != (char)slot)
+        if (m_lastSlot != currentSlot)
         {
             if (m_trackStatus == STREAM_STATUS_STARVED)
             {
@@ -383,11 +417,11 @@ void CAEStreamingChannel::Service()
             }
             else if (m_bNeedSwitch)
             {
-                CAEStreamingDecoder *pNextStream = m_pNextStream;
+                tempStream = m_pNextStream;
                 m_pNextStream = NULL;
                 m_trackStatus = STREAM_STATUS_PAUSED;
                 Stop(false);
-                PrepareStream(pNextStream, 0, false);
+                PrepareStream(tempStream, 0, false);
                 Play(0, 0, 1.0f);
                 return;
             }
@@ -395,12 +429,13 @@ void CAEStreamingChannel::Service()
                 numBuffered--;
             else
             {
+                shouldCopy = false;
                 if (oalSource->GetState(true) != AL_PLAYING)
                     m_trackStatus = STREAM_STATUS_STARVED;
                 return;
             }
 
-            m_lastSlot = slot;
+            m_lastSlot = currentSlot;
         }
     }
 }
