@@ -166,6 +166,7 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
                     curOffset += sizeof(RwRGBA);
                 }
 
+                // a texture coordinate set is two shorts (4 bytes) compressed, or two floats (8)
                 curOffset += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
 
                 instanceData->vertexStride = curOffset;
@@ -188,6 +189,7 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
             emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
                              instanceData->vertexStride);
 
+            // the vertex attributes: 0 the position, 2 the normal, 3 the prelit colour, 1 the texture coordinates
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             curOffset = sizeof(RwV3d);
 
@@ -226,6 +228,8 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
     return TRUE;
 }
 
+// The env map's offset follows the vehicle across the map: the fraction of its position within a sector 50 times the
+// material's translation scale wide, negated
 static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMaterialData *pEnvMatData, RwV2d *outVec)
 {
     const float WIDTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclX() * 50.0f;
@@ -304,6 +308,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             oldDiff = instanceData->material->surfaceProps.diffuse;
             oldAmb = instanceData->material->surfaceProps.ambient;
 
+            // an eighth of its colour, no diffuse or ambient light; restored after the mesh is drawn
             matColor->red = matColor->red >> 3;
             matColor->green = matColor->green >> 3;
             matColor->blue = matColor->blue >> 3;
@@ -401,6 +406,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
                 if (carLodLerp > 0.0f)
                     shininess *= 1.0f - carLodLerp > 0.0f ? 1.0f - carLodLerp : 0.0f;
 
+                // the higher reflection settings reflect the scene (the mirror buffer), the lower the material's env
+                // map texture
                 if (MobileSettings::Get(MS_CarReflections) > 1)
                 {
                     if (vertexAlphaEnabled)
@@ -552,13 +559,15 @@ void CCustomCarEnvMapPipeline::DestroyPipe()
     }
 }
 
+// the material's MatFX environment map texture (its second pass's)
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
 {
-    RwTexture *envTexture = NULL;
+    if (!pMaterial)
+        return NULL;
 
-    if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
+    rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
+    RwTexture *envTexture = pMaterialData->data[rpSECONDPASS].data.envMap.texture;
     return envTexture;
 }
 
@@ -775,6 +784,8 @@ void CCustomCarEnvMapPipeline::SetCustomEnvMapPipeMaterialDataDefaults(CustomEnv
     pData->nCurrentRenderFrame = 0;
 }
 
+// Materials with the default settings share fakeEnvMapPipeMatData: one about to change gets its own copy from the pool
+// first (and keeps the shared one if the pool is full)
 CustomEnvMapPipeMaterialData *
 CCustomCarEnvMapPipeline::DuplicateCustomEnvMapPipeMaterialData(CustomEnvMapPipeMaterialData **ppData)
 {
@@ -793,7 +804,8 @@ CCustomCarEnvMapPipeline::DuplicateCustomEnvMapPipeMaterialData(CustomEnvMapPipe
 
 void *CCustomCarEnvMapPipeline::pluginEnvMatConstructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
-    *(CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject) = &fakeEnvMapPipeMatData;
+    CustomEnvMapPipeMaterialData **ppData = (CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject);
+    *ppData = &fakeEnvMapPipeMatData;
     return object;
 }
 
@@ -832,6 +844,7 @@ void *CCustomCarEnvMapPipeline::pluginEnvMatCopyConstructorCB(void *dstObject, c
             }
         }
 
+        // original bug: sizeInObject is the plugin's slot, a pointer, so only the data's first 4 bytes are copied
         memcpy(pDstData, pSrcData, sizeInObject);
     }
 
@@ -948,17 +961,19 @@ CustomEnvMapPipeAtomicData *CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(
 
 void *CCustomCarEnvMapPipeline::pluginEnvAtmConstructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
-    *(CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject) = NULL;
+    CustomEnvMapPipeAtomicData **ppData = (CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject);
+    *ppData = NULL;
     return object;
 }
 
 void *CCustomCarEnvMapPipeline::pluginEnvAtmDestructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
     CustomEnvMapPipeAtomicData **ppData = (CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject);
+    CustomEnvMapPipeAtomicData *pData = *ppData;
 
-    if (*ppData)
+    if (pData)
     {
-        m_gEnvMapPipeAtmDataPool->Delete(*ppData);
+        m_gEnvMapPipeAtmDataPool->Delete(pData);
         *ppData = NULL;
     }
 
@@ -968,16 +983,20 @@ void *CCustomCarEnvMapPipeline::pluginEnvAtmDestructorCB(void *object, RwInt32 o
 void *CCustomCarEnvMapPipeline::pluginEnvAtmCopyConstructorCB(void *dstObject, const void *srcObject,
                                                               RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
-    CustomEnvMapPipeAtomicData *pSrcData = *(CustomEnvMapPipeAtomicData **)((uint8 *)srcObject + offsetInObject);
+    CustomEnvMapPipeAtomicData **ppSrcData = (CustomEnvMapPipeAtomicData **)((uint8 *)srcObject + offsetInObject);
     CustomEnvMapPipeAtomicData **ppDstData = (CustomEnvMapPipeAtomicData **)((uint8 *)dstObject + offsetInObject);
+
+    CustomEnvMapPipeAtomicData *pSrcData = *ppSrcData;
+    CustomEnvMapPipeAtomicData *pDstData = *ppDstData;
 
     if (pSrcData)
     {
-        if (!*ppDstData)
-            *ppDstData = m_gEnvMapPipeAtmDataPool->New();
+        if (!pDstData)
+            *ppDstData = pDstData = m_gEnvMapPipeAtmDataPool->New();
 
-        if (*ppDstData)
-            memcpy(*ppDstData, pSrcData, sizeInObject);
+        // original bug: sizeInObject is the plugin's slot, a pointer, so only the data's first 4 bytes are copied
+        if (pDstData)
+            memcpy(pDstData, pSrcData, sizeInObject);
     }
 
     return dstObject;
@@ -985,7 +1004,8 @@ void *CCustomCarEnvMapPipeline::pluginEnvAtmCopyConstructorCB(void *dstObject, c
 
 void *CCustomCarEnvMapPipeline::pluginSpecMatConstructorCB(void *object, int offsetInObject, int sizeInObject)
 {
-    *SPECMAPPIPEDATAPTRPTR(object) = NULL;
+    CustomSpecMapPipeMaterialData **ppExtData = SPECMAPPIPEDATAPTRPTR(object);
+    *ppExtData = NULL;
     return object;
 }
 
@@ -1075,7 +1095,7 @@ RwStream *CCustomCarEnvMapPipeline::pluginSpecMatStreamWriteCB(RwStream *pStream
     {
         diskData.fSpecularity = pExtData->fSpecularity;
         if (pExtData->pSpecularTexture)
-            strncpy(diskData.cName, pExtData->pSpecularTexture->name, 24);
+            strncpy(diskData.cName, pExtData->pSpecularTexture->name, sizeof(diskData.cName));
     }
 
     RwStreamWrite(pStream, &diskData, len);
@@ -1087,6 +1107,8 @@ RwInt32 CCustomCarEnvMapPipeline::pluginSpecMatStreamGetSizeCB(const void *pData
 {
     if (ms_specularMapPluginOffset == -1)
         return -1;
+
+    CustomSpecMapPipeMaterialData *pExtData = *SPECMAPPIPEDATAPTRPTR(pData);  // unused, as in the original
 
     return sizeof(CustomSpecMapPipeMaterialDiskData);
 }

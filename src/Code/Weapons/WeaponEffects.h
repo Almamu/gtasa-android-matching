@@ -7,9 +7,13 @@
 
 class CVector;
 
-// Names ours, not the original's (unconfirmed), from the standard and flight lock-on render paths.
-#define CROSSHAIR_STANDARD 0
-#define CROSSHAIR_FLIGHT_LOCK_ON 1
+// from the DWARF (Weapons/WeaponEffects.h:23): CWeaponEffects::m_type, the crosshair's kind (on foot, or a
+// flying vehicle's lock-on)
+enum
+{
+    TARGET_STANDARD,
+    TARGET_FLIGHT,
+};
 
 class CWeaponEffects
 {

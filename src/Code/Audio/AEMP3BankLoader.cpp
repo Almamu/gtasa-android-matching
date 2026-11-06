@@ -3,6 +3,7 @@
 #include "AEMP3Decoder.h"
 #include "AEWaveDecoder.h"
 #include "OALManagement.h"
+#include "PC/SoundBanks.h"
 #include "../Core/fileMgr.h"
 #include "../../OSWrapper/OS_BASE/LIB/LIBArray.h"
 #include "../../OSWrapper/OS_BASE/LIB/LIBZipFile.h"
@@ -38,24 +39,25 @@ struct LoadTask
     int soundId;
     int intoSlotId;
 
+    // The bank's index within its pack (the Bank_%03d directory): each pack starts at its first bank's ID.
     int GetBankOffset()
     {
-        if (bankId >= 690)
-            return bankId - 690;
-        if (bankId >= 638)
-            return bankId - 638;
-        if (bankId >= 429)
-            return bankId - 429;
-        if (bankId >= 411)
-            return bankId - 411;
-        if (bankId >= 365)
-            return bankId - 365;
-        if (bankId >= 147)
-            return bankId - 147;
-        if (bankId >= 144)
-            return bankId - 144;
-        if (bankId >= 7)
-            return bankId - 7;
+        if (bankId >= SND_BANK_SPC_PA_AG)
+            return bankId - SND_BANK_SPC_PA_AG;
+        if (bankId >= SND_BANK_SPC_NA_BALLAS1)
+            return bankId - SND_BANK_SPC_NA_BALLAS1;
+        if (bankId >= SND_BANK_SPC_GA_BBDYG1)
+            return bankId - SND_BANK_SPC_GA_BBDYG1;
+        if (bankId >= SND_BANK_SPC_FA_BARBARA)
+            return bankId - SND_BANK_SPC_FA_BARBARA;
+        if (bankId >= SND_BANK_SPC_EA_ARMY1)
+            return bankId - SND_BANK_SPC_EA_ARMY1;
+        if (bankId >= SND_BANK_SCRIPT_SCANNER_AREAS)
+            return bankId - SND_BANK_SCRIPT_SCANNER_AREAS;
+        if (bankId >= SND_BANK_PAIN_A_CARL)
+            return bankId - SND_BANK_PAIN_A_CARL;
+        if (bankId >= SND_BANK_GENRL_90S_D)
+            return bankId - SND_BANK_GENRL_90S_D;
         return bankId;
     }
 

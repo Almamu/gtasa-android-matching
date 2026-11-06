@@ -20,6 +20,7 @@ CMBlur::~CMBlur()
     MotionBlurClose();
 }
 
+// The Android build compiles motion blur out: these keep their signatures and do nothing
 void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect)
 {
 }
@@ -42,8 +43,11 @@ void CMBlur::MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_B
 {
 }
 
+// MotionBlurOpen's rect is unused, as in the original (its DWARF lists it)
 RwBool CMBlur::MotionBlurOpen(RwCamera *camera)
 {
+    RwRect rect;
+
     return TRUE;
 }
 
@@ -52,6 +56,7 @@ RwBool CMBlur::MotionBlurClose()
     return TRUE;
 }
 
+// value is clamped to [0, 1]
 void CMBlur::SetDrunkBlur(float value)
 {
     if (value > 1.0f)
