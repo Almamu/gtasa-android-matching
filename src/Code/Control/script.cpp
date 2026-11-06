@@ -219,7 +219,7 @@ void CMissionCleanup::Init()
 
     for (loop = 0; loop < 75; loop++)
     {
-        cleanup_entities[loop].Type = 0;
+        cleanup_entities[loop].Type = CLEANUP_UNUSED;
         cleanup_entities[loop].Id = 0;
     }
 }
@@ -231,7 +231,7 @@ cleanup_entity_struct *CMissionCleanup::FindFree()
 
     while (Index < 75)
     {
-        if (Curr->Type == 0)
+        if (Curr->Type == CLEANUP_UNUSED)
         {
             return Curr;
         }
@@ -399,7 +399,7 @@ void CMissionCleanup::RemoveEntityFromList(Int32 Id, UInt8 Type)
                 break;
             }
             Curr->Id = 0;
-            Curr->Type = 0;
+            Curr->Type = CLEANUP_UNUSED;
             Count--;
         }
     }
@@ -415,9 +415,6 @@ void CMissionCleanup::Process()
     CPlayerInfo *pPlayer;
     Int32 PlayersGroup;
     Int32 ActualIndex;
-    CTask *pTaskPrimary;
-    const char *pShopName;
-    int pedtype;
 
     DoFadeScrewUpCheck();
 
@@ -570,7 +567,7 @@ void CMissionCleanup::Process()
     CPad::GetPad(0)->bDisablePlayerDisplayVitalStats = false;
     pPlayer->bCanDoDriveBy = true;
 
-    pTaskPrimary =
+    CTask *pTaskPrimary =
         pPlayer->pPed->GetPedIntelligence()->FindTaskPrimaryByType(CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE);
     if (pTaskPrimary && pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE)
     {
@@ -598,6 +595,9 @@ void CMissionCleanup::Process()
 
     CTheScripts::UpsideDownCars.Init();
     CTheScripts::StuckCars.Init();
+
+    // unused: the original's DWARF declares it here (left from removed code)
+    const char *pShopName;
 
     CStats::bShowUpdateStats = true;
 
@@ -711,6 +711,7 @@ void CMissionCleanup::Process()
         Curr++;
     }
 
+    int pedtype;
     for (pedtype = PEDTYPE_PLAYER1; pedtype < PEDTYPE_MISSION1; pedtype++)
     {
         for (int otherpedtype = PEDTYPE_MISSION1; otherpedtype < PEDTYPE_LAST_PEDTYPE; otherpedtype++)
@@ -744,9 +745,13 @@ void CUpsideDownCarCheck::Init()
 
 Bool8 CUpsideDownCarCheck::IsCarUpsideDown(Int32 CarToCheckID)
 {
-    return IsCarUpsideDown(CPools::GetVehiclePool().GetAt(CarToCheckID));
+    CVehicle *pVehicleToCheck = CPools::GetVehiclePool().GetAt(CarToCheckID);
+
+    return IsCarUpsideDown(pVehicleToCheck);
 }
 
+// upside down: tilted past ~73 degrees with fewer than four wheels on the ground, or past 90 degrees, and settled
+// enough that a ped could step out
 Bool8 CUpsideDownCarCheck::IsCarUpsideDown(const CVehicle *pVehicleToCheck)
 {
     uint32 nNumWheelsOnGround = 0;
@@ -800,6 +805,7 @@ Bool8 CUpsideDownCarCheck::AreAnyCarsUpsideDown()
     {
         if (Cars[loop].CarID >= 0)
         {
+            // upside down for more than two seconds
             if (Cars[loop].UpsideDownTimer > 2000)
                 return true;
         }
@@ -969,6 +975,8 @@ void CStuckCarCheck::Process()
                         {
                             if (!TheCamera.IsSphereVisible(pVehicle->GetBoundCentre(), pVehicle->GetBoundRadius()))
                             {
+                                // a negative node count warps the car to a node of the route it's on; otherwise
+                                // the closest car nodes are tried in turn, up to that many
                                 if (Cars[loop].NumberOfNodesToCheck < 0)
                                 {
                                     CNodeAddress OldNode, NewNode;
@@ -1127,6 +1135,8 @@ Int32 *CRunningScript::GetPointerToLocalVariable(UInt32 VarIndex)
     }
 }
 
+// SizeOfEachElement counts 4-byte variables: 1 for an integer or float, 2 for an 8-character text label, 4 for a
+// 16-character one
 Int32 *CRunningScript::GetPointerToLocalArrayElement(UInt32 BaseAddress, UInt16 ElementNumber, UInt8 SizeOfEachElement)
 {
     UInt32 VarIndex = BaseAddress + SizeOfEachElement * ElementNumber;
@@ -1256,9 +1266,10 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
             {
                 pStringToFill[CharLoop] = CTheScripts::ReadInt8FromScript(PCPointer);
             }
+            // skip the label's characters that don't fit
             for (; CharLoop < 16; CharLoop++)
             {
-                CTheScripts::ReadInt8FromScript(PCPointer);
+                PCPointer++;
             }
         }
         else
@@ -1297,14 +1308,13 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill, UInt8 MaxStrin
 
 bool CRunningScript::CanAllowMissionReplay()
 {
-    bool bAllow = false;
-
+    // never offer a replay of desert5
     if (strcmp(ScriptName, "desert5") != 0)
     {
-        bAllow = !AllowMissionReplay && missionReplaySetting;
+        return !AllowMissionReplay && missionReplaySetting;
     }
 
-    return bAllow;
+    return false;
 }
 
 void CRunningScript::CollectParameters(Int16 Number)
@@ -1361,6 +1371,8 @@ Int32 CRunningScript::CollectNextParameterWithoutIncreasingPC()
     Int8 ArgType;
     UInt16 VarIndex;
     Int32 ArgValue = -1;
+    Int16 ArgValue16;
+    Int8 ArgValue8;
     UInt16 ArrayBaseAddress;
     Int32 ArrayIndex;
     Int32 *pLocalVariable;
@@ -1383,10 +1395,12 @@ Int32 CRunningScript::CollectNextParameterWithoutIncreasingPC()
         ArgValue = *pLocalVariable;
         break;
     case ARGLIST_VALUE8:
-        ArgValue = CTheScripts::ReadInt8FromScript(PCPointer);
+        ArgValue8 = CTheScripts::ReadInt8FromScript(PCPointer);
+        ArgValue = ArgValue8;
         break;
     case ARGLIST_VALUE16:
-        ArgValue = CTheScripts::ReadInt16FromScript(PCPointer);
+        ArgValue16 = CTheScripts::ReadInt16FromScript(PCPointer);
+        ArgValue = ArgValue16;
         break;
     case ARGLIST_GLOBAL_ARRAY:
         ReadArrayInformation(false, &ArrayBaseAddress, &ArrayIndex);
@@ -2171,6 +2185,8 @@ void CTheScripts::Process()
     if (FailCurrentMission)
         FailCurrentMission--;
 
+    // reset the text and rectangles the scripts draw: every frame while USE_TEXT_COMMANDS is on (2), once after it's
+    // switched off (1)
     if (UseTextCommands)
     {
         for (loop = 0; loop < 96; loop++)
@@ -2244,10 +2260,11 @@ void CTheScripts::Process()
         if (!RestoredHealth)
         {
             RestoredHealth = true;
+            CPlayerInfo *pPlayer;
             CPlayerPed *pPlayerPed = FindPlayerPed(-1);
             if (pPlayerPed)
             {
-                CPlayerInfo *pPlayer = pPlayerPed->GetPlayerInfoForThisPlayerPed();
+                pPlayer = pPlayerPed->GetPlayerInfoForThisPlayerPed();
                 if (pPlayer)
                     pPlayerPed->m_nHealth = pPlayer->MaxHealth;
             }
@@ -2256,6 +2273,7 @@ void CTheScripts::Process()
         return;
     }
 
+    // the last two locals are the script's timers (TIMERA, TIMERB), counting up in milliseconds
     LocalVariablesForCurrentMission[40] += TimeStep;
     LocalVariablesForCurrentMission[41] += TimeStep;
 
@@ -2302,6 +2320,7 @@ void CTheScripts::StartTestScript()
 
 Bool8 CTheScripts::IsPlayerOnAMission()
 {
+    // OnAMissionFlag is the address of the global the main script declared as its mission flag (DECLARE_MISSION_FLAG)
     if (OnAMissionFlag && *(Int32 *)&ScriptSpace[OnAMissionFlag] == 1)
         return TRUE;
 
@@ -2316,6 +2335,7 @@ Bool8 CRunningScript::IsPedDead(CPed *pPed)
     return FALSE;
 }
 
+// an iPedID of -1 adds the task to the sequence being built (OPEN_SEQUENCE_TASK) instead
 void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask, int32 CurrCommand)
 {
     if (iPedID != -1)
@@ -2372,6 +2392,8 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask, int32 CurrC
     }
 }
 
+// a negative address is an offset into this script's own code (a mission or streamed script, loaded apart from the
+// main script); a positive one is an address in ScriptSpace
 void CRunningScript::UpdatePC(Int32 NewPCValue)
 {
     if (NewPCValue < 0)
@@ -2396,6 +2418,8 @@ Bool8 CRunningScript::Process()
     if (IsThisAMissionScript)
         DoDeatharrestCheck();
 
+    // FAIL_CURRENT_MISSION (its 2 is counted down to 1 by CTheScripts::Process): unwind to the mission's outermost
+    // gosub and return from it
     if (ThisMustBeTheOnlyMissionRunning && CTheScripts::FailCurrentMission == 1)
     {
         if (StackDepth > 1)
@@ -2442,11 +2466,14 @@ Int8 CRunningScript::ProcessOneCommand()
 
     CTheScripts::CommandsExecuted++;
     CurrentCommand = CTheScripts::ReadInt16FromScript(PCPointer);
+    // each handler returns 0 to go on with the next command, 1 to stop running this script until the next frame (a
+    // WAIT, the script ending) and -1 for a command it doesn't handle
     // the command word's top bit negates the condition it tests (UpdateCompareFlag inverts its result)
     NotForLatestExpression = (CurrentCommand & 0x8000) ? TRUE : FALSE;
     CurrentCommand &= 0x7FFF;
 
     ScriptFunction fn;
+    // the last commands, 2700 to 2704, are handled with 2600 to 2699
     if (CurrentCommand >= 2700)
         fn = &CRunningScript::ProcessCommands2600To2699;
     else
@@ -2803,6 +2830,8 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand)
         RemoveScriptFromList(&CTheScripts::pActiveScripts);
         AddScriptToList(&CTheScripts::pIdleScripts);
         ShutdownThisScript();
+        // a mission (not catalin) ending with the player alive and free saves the game for the mobile version's
+        // mission retry; a mission skip from the cheat menu (cheat.cpp) asks for the mission cleanup here
         if (ThisMustBeTheOnlyMissionRunning && strcmp(ScriptName, "catalin"))
         {
             CPlayerInfo &pi = CWorld::Players[CWorld::PlayerInFocus];
@@ -2861,8 +2890,9 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += CWorld::Players[PlayerIndex].pPed->GetDistanceFromCentreOfMassToBaseOfModel();
         CWorld::Players[PlayerIndex].pPed->SetPosition(NewX, NewY, NewZ);
-        TempCoors = CVector(NewX, NewY, NewZ);
-        CTheScripts::ClearSpaceForMissionEntity(TempCoors, CWorld::Players[PlayerIndex].pPed);
+        // the original builds the vector in the call (CVector's constructor inlined on its line); TempCoors stays
+        // declared and unused, as in its DWARF
+        CTheScripts::ClearSpaceForMissionEntity(CVector(NewX, NewY, NewZ), CWorld::Players[PlayerIndex].pPed);
         CPlayerPed::ReactivatePlayerPed(PlayerIndex);
         ScriptParams[0] = PlayerIndex;
         StoreParameters(1);
@@ -3207,6 +3237,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
         return 0;
     case 152:  // COMMAND_GENERATE_RANDOM_FLOAT
         pGlobalVar = GetPointerToScriptVariable(SCOPE_DONTMATTER);
+        // three numbers are drawn and thrown away first
         CGeneral::GetRandomNumber();
         CGeneral::GetRandomNumber();
         CGeneral::GetRandomNumber();
@@ -3289,6 +3320,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             LatestCmpFlagResult = pPed->IsWithinArea(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
                                                      *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]) != FALSE;
         UpdateCompareFlag(LatestCmpFlagResult);
+        // the last parameter highlights the area; this script's address plus the command's identifies it
         if (ScriptParams[5])
             CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
                                                 *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
@@ -3453,6 +3485,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand)
             if (CanAllowMissionReplay())
                 AllowMissionReplay = 2;
         }
+        // failure messages other than M_FAIL that also offer the mission retry (see CTheScripts::Process)
         if (!strcmp(ScriptName, "mtbiker") && !strcmp(TextLabel, "RACES_8"))
             AllowMissionReplay = 2;
         CollectParameters(2);
@@ -3543,6 +3576,8 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
     switch (CurrCommand)
     {
     case 214:  // COMMAND_AND_OR
+        // 0: a single condition follows; 1-8: two to nine conditions, all of which must hold; 21-28: two to nine, any
+        // of which must hold. CmpFlag starts at the identity of the operation
         CollectParameters(1);
         AndOrState = ScriptParams[0];
         if (AndOrState == 0)
@@ -3642,7 +3677,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
             pVehicle = pPed->m_pMyVehicle;
         else
             pVehicle = NULL;
-        if (pVehicle && pVehicle->GetModelIndex() == ScriptParams[1])
+        if (pVehicle && pVehicle->m_nModelIndex == ScriptParams[1])
             LatestCmpFlagResult = TRUE;
         else
             LatestCmpFlagResult = FALSE;
