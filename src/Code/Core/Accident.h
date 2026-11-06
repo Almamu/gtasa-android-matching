@@ -14,8 +14,8 @@ public:
     CAccident() = default;
     // inline: CTaskComplexTreatAccident::CreateTask and CTaskSimpleGiveCPR::CreateTask (savegame_overlay.cpp) inline
     // it into new CAccident(pPed)
-    CAccident(CPed *pPed)
-        : m_pInjuredPed(pPed),
+    CAccident(CPed *pInjuredPed)
+        : m_pInjuredPed(pInjuredPed),
           m_bBeingDealtWith(false),
           m_bHealed(false)
     {

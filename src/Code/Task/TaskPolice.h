@@ -98,8 +98,8 @@ public:
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_BE_COP; }  // vtable 5
     virtual CTask *Clone() const
     {
-        CTask *pTask = m_pTaskToPerform ? m_pTaskToPerform->Clone() : NULL;
-        return new CTaskComplexBeCop(m_iMoveState, m_iDir, pTask);
+        CTask *pClone = m_pTaskToPerform ? m_pTaskToPerform->Clone() : NULL;
+        return new CTaskComplexBeCop(m_iMoveState, m_iDir, pClone);
     }  // vtable 2
 };
 

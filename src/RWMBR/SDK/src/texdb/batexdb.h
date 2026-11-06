@@ -116,16 +116,16 @@ struct TDBArray
         return numEntries - numToAdd;
     }
 
-    void AddArray(const T *items, unsigned int numToAdd)
+    void AddArray(const T *Items, unsigned int num)
     {
-        if (!numToAdd)
+        if (!num)
             return;
 
-        if (numAlloced < numEntries + numToAdd)
-            Realloc(numEntries + numToAdd, true);
+        if (numAlloced < numEntries + num)
+            Realloc(numEntries + num, true);
 
-        memmove(&dataPtr[numEntries], items, numToAdd * sizeof(T));
-        numEntries += numToAdd;
+        memmove(&dataPtr[numEntries], Items, num * sizeof(T));
+        numEntries += num;
     }
 
     unsigned int Insert(const T &Item, unsigned int index)

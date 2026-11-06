@@ -62,26 +62,26 @@ public:
         memset(&m_flags, 0, 30 * sizeof(int));
     }
     ~CVehicleAnimGroup() {}
-    CVehicleAnimGroup &operator=(const CVehicleAnimGroup &other)
+    CVehicleAnimGroup &operator=(const CVehicleAnimGroup &src)
     {
-        From(other);
+        From(src);
         return *this;
     }
-    void From(const CVehicleAnimGroup &other)
+    void From(const CVehicleAnimGroup &src)
     {
         int i;
-        m_firstGroup = other.m_firstGroup;
-        m_secondGroup = other.m_secondGroup;
-        m_flags = other.m_flags;
-        m_specialFlags = other.m_specialFlags;
+        m_firstGroup = src.m_firstGroup;
+        m_secondGroup = src.m_secondGroup;
+        m_flags = src.m_flags;
+        m_specialFlags = src.m_specialFlags;
         for (i = 0; i < 5; i++)
-            m_criticalBlendTimes[i] = other.m_criticalBlendTimes[i];
+            m_criticalBlendTimes[i] = src.m_criticalBlendTimes[i];
         // one loop for both door-time arrays: the original's copies are on consecutive lines (98, 99), and arm64's
         // LoadHandlingData interleaves their stores
         for (i = 0; i < 4; i++)
         {
-            m_processDoorStartTimes[i] = other.m_processDoorStartTimes[i];
-            m_processDoorStopTimes[i] = other.m_processDoorStopTimes[i];
+            m_processDoorStartTimes[i] = src.m_processDoorStartTimes[i];
+            m_processDoorStopTimes[i] = src.m_processDoorStopTimes[i];
         }
     }
     int GetGroup(const int index);
@@ -122,7 +122,7 @@ class CVehicleAnimGroupData
 {
 public:
     static CVehicleAnimGroup m_vehicleAnimGroups[30];
-    static void Set(const int groupIndex, const CVehicleAnimGroup &group) { m_vehicleAnimGroups[groupIndex] = group; }
+    static void Set(const int groupIndex, const CVehicleAnimGroup &a) { m_vehicleAnimGroups[groupIndex] = a; }
     static int GetAnimGroup(const int groupIndex, const int animIndex)
     {
         return m_vehicleAnimGroups[groupIndex].GetGroup(animIndex);

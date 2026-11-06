@@ -174,10 +174,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetSeat, 4);
             {
-                bool b = m_bCarryOnAfterFallingOff;
+                bool fall = m_bCarryOnAfterFallingOff;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+                CGenericGameStorage::SaveDataToWorkBuffer(&fall, 1);
             }
         }
         else
@@ -1002,9 +1002,9 @@ class CTaskComplexLeaveAnyCar : public CTaskComplex
     bool m_bSensibleLeaveCar;
     bool m_bForcePedOut;
 public:
-    CTaskComplexLeaveAnyCar(const int iDelayTime, const bool bSensibleLeaveCar, const bool bForcePedOut)
+    CTaskComplexLeaveAnyCar(const int iDelayTime, const bool bLeaveSensibly, const bool bForcePedOut)
         : m_iDelayTime(iDelayTime),
-          m_bSensibleLeaveCar(bSensibleLeaveCar),
+          m_bSensibleLeaveCar(bLeaveSensibly),
           m_bForcePedOut(bForcePedOut)
     {
     }
@@ -1358,12 +1358,12 @@ public:
     }
     static CTask *CreateTask()
     {
-        int cslot;
+        int slot;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, 4);
-        CVehicle *m_pTargetVehicle = GetPoolVehicle(cslot);
-        CTask *task = new CTaskSimpleCarDrive(m_pTargetVehicle, NULL, false);
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+        CVehicle *veh = GetPoolVehicle(slot);
+        CTask *task = new CTaskSimpleCarDrive(veh, NULL, false);
         return task;
     }
     void StartAnimDoorCloseRolling(const CPed *pPed);
@@ -1955,10 +1955,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
             {
-                float f = m_fCruiseSpeed;
+                float tmp = m_fCruiseSpeed;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&f, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
             }
             if (UseDataFence)
                 AddDataFence();
@@ -1967,10 +1967,10 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
             {
-                float f = m_fTargetRadius;
+                float tmp = m_fTargetRadius;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&f, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
             }
             if (UseDataFence)
                 AddDataFence();
