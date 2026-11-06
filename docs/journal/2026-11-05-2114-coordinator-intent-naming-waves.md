@@ -53,3 +53,7 @@ issues, one area each, after the last arm64 rows went (`config/nonmatching-arm64
   `Streaming.h`'s status enum (#2195, #2213), Camera.cpp's tweak floats, and moving `CAutoPilot`/`CPickup`/
   `CTaskManager`/`CPointLights` enums into the classes the original nests them in.
 - `tools/cuenums.py` over the whole tree (once #2220 merges) as the naming work list.
+
+**Corrected (2026-11-06):** #1962's remaining workaround wasn't EarlyCSE's: see
+`docs/journal/2026-11-06-0247-fakematch-1962-float-casts.md`, and
+`docs/symptoms/explicit-float-cast-of-a-narrow-int.md` for the symptom named above.

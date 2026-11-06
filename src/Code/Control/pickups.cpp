@@ -524,7 +524,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                 }
                 case PICKUP_FLOATINGPACKAGE:
                     pObject->m_vecMoveSpeed.z -= 0.01f * CTimer::GetTimeStep();
-                    pObject->SetPosition(pObject->GetPosition() + CTimer::GetTimeStep() * pObject->m_vecMoveSpeed);
+                    pObject->SetPosition(pObject->GetPosition() + pObject->m_vecMoveSpeed * CTimer::GetTimeStep());
                     pObject->UpdateRwMatrix();
                     pObject->UpdateRwFrame();
 
@@ -702,7 +702,8 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                          pPlayerPed->m_nArmour > CWorld::Players[PlayerNum].MaxArmour - 0.2f) ||
                         (ModelIndex == MI_PICKUP_HEALTH &&
                          pPlayerPed->m_nHealth > CWorld::Players[PlayerNum].MaxHealth - 0.2f) ||
-                        (ModelIndex == MI_PICKUP_BRIBE && FindPlayerPed(0)->GetWantedLevel() == 0) ||
+                        (ModelIndex == MI_PICKUP_BRIBE &&
+                         FindPlayerPed(0)->GetPlayerWanted()->m_WantedLevel == WANTED_CLEAN) ||
                         (ModelIndex == MI_PICKUP_KILLFRENZY &&
                          (CTheScripts::IsPlayerOnAMission() || CDarkel::FrenzyOnGoing() ||
                           !CLocalisation::KillFrenzy())) ||
@@ -1002,7 +1003,8 @@ bool CPickup::PickUpShouldBeInvisible()
 
     if (CGameLogic::IsCoopGameGoingOn() == true)
     {
-        if (CWeapon::CanBeUsedFor2Player(CPickups::WeaponForModel(MI)) != true)
+        eWeaponType weaponType = CPickups::WeaponForModel(MI);
+        if (CWeapon::CanBeUsedFor2Player(weaponType) != true)
             return true;
     }
 
@@ -1026,8 +1028,9 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
 
             if (CClock::GetGameClockHours() < 5 || CPostEffects::IsVisionFXActive() == true)
             {
-                Int32 Colour = CGeneral::GetRandomNumberInRange(0, 50) + 100;
+                Int32 Colour = CGeneral::GetRandomNumberInRange(100, 150);
                 float Size = (CMaths::Sin((CTimer::GetTimeInMilliseconds() & 8191) * (6.28f / 8192.0f)) + 1.7f) * 3.7f;
+                // original bug: the corona's ID is the address of the local pPickUp, not of the pickup
                 CCoronas::RegisterCorona((UInt32)(u_native)&pPickUp + 29, NULL, Colour, Colour * 0.7f, Colour * 0.7f,
                                          255, pEntity->GetPosition(), Size, 100.0f, CCoronas::CORONATYPE_HEADLIGHT,
                                          CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, 0,
@@ -1156,7 +1159,7 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
             }
         }
 
-        CColModel *pColModel = &CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetColModel();
+        CColModel *pColModel = &CModelInfo::GetColModel(pEntity->GetModelIndex());
         float SizeX = pColModel->GetBoundBox().m_vecMax.x - pColModel->GetBoundBox().m_vecMin.x;
         float SizeY = pColModel->GetBoundBox().m_vecMax.y - pColModel->GetBoundBox().m_vecMin.y;
         float SizeZ = pColModel->GetBoundBox().m_vecMax.z - pColModel->GetBoundBox().m_vecMin.z;
@@ -1228,9 +1231,12 @@ void CPickups::DoCollectableEffects(CEntity *pEntity)
 
 void CPickups::DoMoneyEffects(CEntity *pEntity)
 {
-    float a = (CTimer::GetTimeInMilliseconds() & 2047) * (6.26f / 2048.0f);
-    float ca = CMaths::Cos(a);
-    float sa = CMaths::Sin(a);
+    CVector Coors;
+    float a, ca, sa;
+
+    a = (CTimer::GetTimeInMilliseconds() & 2047) * (6.26f / 2048.0f);
+    ca = CMaths::Cos(a);
+    sa = CMaths::Sin(a);
 
     pEntity->GetMatrix().GetRight().x = ca;
     pEntity->GetMatrix().GetRight().y = sa;
@@ -1368,11 +1374,12 @@ void CPickups::RemoveUnnecessaryPickups(const CVector &Centre, float Radius)
 
 void CPed::CreateDeadPedMoney()
 {
+    CVector PickUpCoors;
+
     if (!CLocalisation::StealFromDeadPed())
         return;
 
-    Int32 PedType = GetPedType();
-    if (PedType == PEDTYPE_COP || PedType == PEDTYPE_MEDIC || PedType == PEDTYPE_FIRE)
+    if (GetPedType() == PEDTYPE_COP || GetPedType() == PEDTYPE_MEDIC || GetPedType() == PEDTYPE_FIRE)
         return;
 
     if (CharCreatedBy == MISSION_CHAR && !m_nPedFlags.bMoneyHasBeenGivenByScript)
@@ -1383,21 +1390,23 @@ void CPed::CreateDeadPedMoney()
 
     if (m_MoneyCarried >= 10)
     {
-        CPickups::CreateSomeMoney(GetPosition(), m_MoneyCarried);
+        PickUpCoors = GetPosition();
+        CPickups::CreateSomeMoney(PickUpCoors, m_MoneyCarried);
         m_MoneyCarried = 0;
     }
 }
 
 void CPickups::CreateSomeMoney(CVector PickUpCoors, Int32 Amount)
 {
-    Int32 Number = Amount / 20 + 1;
+    Int32 Number, i;
+    bool bOnGround;
+
+    Number = Amount / 20 + 1;
     Number = MIN(Number, 7);
-    Int32 AmountPerPickup = Amount / Number;
+    Amount /= Number;  // each pickup's share
 
-    for (Int32 i = 0; i < Number; i++)
+    for (i = 0; i < Number; i++)
     {
-        bool bOnGround;
-
         PickUpCoors.x += CMaths::Sin((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * 1.5f;
         PickUpCoors.y += CMaths::Cos((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * 1.5f;
         PickUpCoors.z =
@@ -1405,8 +1414,8 @@ void CPickups::CreateSomeMoney(CVector PickUpCoors, Int32 Amount)
 
         if (bOnGround)
         {
-            GenerateNewOne(PickUpCoors, MI_MONEY, CPickup::PICKUP_MONEY,
-                           AmountPerPickup + (CGeneral::GetRandomNumber() & 3), 0, false, NULL);
+            GenerateNewOne(PickUpCoors, MI_MONEY, CPickup::PICKUP_MONEY, Amount + (CGeneral::GetRandomNumber() & 3), 0,
+                           false, NULL);
         }
     }
 }
@@ -1584,8 +1593,8 @@ bool CPickups::GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player)
     else if (MI == 370)
     {
         CTask *pTask = new CTaskSimpleJetPack(NULL, 10.0f, 0, NULL);
-        CEventScriptCommand Event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
-        pPlayerPed->GetPedIntelligence()->AddEvent(Event, false);
+        CEventScriptCommand cEvent(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
+        pPlayerPed->GetPedIntelligence()->AddEvent(cEvent, false);
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_INFO, 0.0f, 1.0f);
         return true;
     }
@@ -1621,11 +1630,16 @@ void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex)
 {
     *ppObject = NULL;
 
+    int16 MI2 = -1;
+
     if (CCutsceneMgr::IsCutsceneLoaded())
         return;
 
     if (CModelInfo::GetModelInfo(MI)->GetModelType() == MI_TYPE_WEAPON)
-        CWeaponInfo::GetWeaponInfo((eWeaponType)((CWeaponModelInfo *)CModelInfo::GetModelInfo(MI))->GetWeaponInfo(), 1);
+    {
+        CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
+            (eWeaponType)((CWeaponModelInfo *)CModelInfo::GetModelInfo(MI))->GetWeaponInfo(), 1);
+    }
 
     if (ForcedObjectIndex >= 0)
     {
@@ -1679,7 +1693,7 @@ void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex)
 
 void CPickups::AddToCollectedPickupsArray(int32 ArrayIndex)
 {
-    int32 UniqueIndex = GetUniquePickupIndex(ArrayIndex);
+    Int32 UniqueIndex = ArrayIndex | (aPickUps[ArrayIndex].ReferenceIndex << 16);
     aPickUpsCollected[CollectedPickUpIndex] = UniqueIndex;
     CollectedPickUpIndex++;
     if (CollectedPickUpIndex >= NUMCOLLECTEDPICKUPS)

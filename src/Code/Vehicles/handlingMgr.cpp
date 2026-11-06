@@ -5,7 +5,7 @@
 bool G_bRenderDebug;
 cHandlingDataMgr mod_HandlingManager;
 const char *HandlingFilename = "HANDLING.CFG";
-char VehicleNames[210][14] = {
+char VehicleNames[VT_MAX][MAX_KEYWORD_LENGTH] = {
     "LANDSTAL", "BRAVURA",  "BUFFALO",  "LINERUN",   "PEREN",     "SENTINEL",  "DUMPER",    "FIRETRUK", "TRASH",
     "STRETCH",  "MANANA",   "INFERNUS", "VOODOO",    "PONY",      "MULE",      "CHEETAH",   "AMBULAN",  "MOONBEAM",
     "ESPERANT", "TAXI",     "WASHING",  "BOBCAT",    "MRWHOOP",   "BFINJECT",  "PREMIER",   "ENFORCER", "SECURICA",
@@ -70,9 +70,9 @@ int32 cHandlingDataMgr::GetHandlingId(const char *pName)
 {
     int32 i;
 
-    for (i = 0; i < 210; i++)
+    for (i = 0; i < VT_MAX; i++)
     {
-        if (!strncmp(pName, VehicleNames[i], 14))
+        if (!strncmp(pName, VehicleNames[i], MAX_KEYWORD_LENGTH))
             break;
     }
 
@@ -81,9 +81,9 @@ int32 cHandlingDataMgr::GetHandlingId(const char *pName)
 
 void cHandlingDataMgr::ConvertDataToWorldUnits(tHandlingData *pHand)
 {
-    pHand->Transmission.m_fEngineAcceleration /= 0.0004f;
-    pHand->Transmission.m_fMaxVelocity /= 0.00555556f;
-    pHand->fBrakeDeceleration /= 0.0004f;
+    pHand->Transmission.m_fEngineAcceleration /= GAME_ACCELERATION_CONST;
+    pHand->Transmission.m_fMaxVelocity /= GAME_VELOCITY_CONST;
+    pHand->fBrakeDeceleration /= GAME_ACCELERATION_CONST;
 
     if (pHand->Transmission.m_nDriveType == '4')
         pHand->Transmission.m_fEngineAcceleration /= 0.25f;
@@ -95,9 +95,9 @@ void cHandlingDataMgr::ConvertDataToWorldUnits(tHandlingData *pHand)
 
 void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData *pHand)
 {
-    pHand->Transmission.m_fEngineAcceleration *= 0.0004f;
-    pHand->Transmission.m_fMaxVelocity *= 0.00555556f;
-    pHand->fBrakeDeceleration *= 0.0004f;
+    pHand->Transmission.m_fEngineAcceleration *= GAME_ACCELERATION_CONST;
+    pHand->Transmission.m_fMaxVelocity *= GAME_VELOCITY_CONST;
+    pHand->fBrakeDeceleration *= GAME_ACCELERATION_CONST;
 
     pHand->fOneOverMass = 1.0f / pHand->fMass;
 
@@ -119,7 +119,7 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData *pHand)
         if (pHand->fDragCoeff < 0.01f)
             fDrag = -fSpeed * (1.0f / (pHand->fDragCoeff * fSpeed * fSpeed + 1.0f) - 1.0f);
         else
-            fDrag = fSpeed * fSpeed * (0.5f * pHand->fDragCoeff / 1000.0f);
+            fDrag = fSpeed * fSpeed * (0.5f * pHand->fDragCoeff / GAME_AIR_RESISTANCE_MASS);
     }
 
     if (pHand->nVehicleID == VT_RCBANDIT)

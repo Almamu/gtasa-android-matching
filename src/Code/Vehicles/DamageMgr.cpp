@@ -4,6 +4,8 @@
 
 extern const float DAMAGE_THESHOLD;
 const float DAMAGE_THESHOLD = 150.0f;
+// in the original's DWARF (DamageMgr.cpp:19), referenced only from code that left nothing (no 220 in this unit)
+static const float DAMAGE_ENGINE_THRESHOLD = 220.0f;
 
 float G_aComponentDamage[7] = {2.5f, 1.25f, 3.2f, 1.4f, 2.5f, 2.8f, 0.5f};
 
@@ -269,7 +271,7 @@ bool CDamageManager::ProgressWheelDamage(uint8 ComponentNumber)
 
 bool CDamageManager::ProgressAeroplaneDamage(uint8 ComponentNumber)
 {
-    if (GetAeroplaneCompStatus(ComponentNumber) == 2)
+    if (GetAeroplaneCompStatus(ComponentNumber) == DT_PLANE_MISSING)
         return false;
 
     SetAeroplaneCompStatus(ComponentNumber, GetAeroplaneCompStatus(ComponentNumber) + 1);

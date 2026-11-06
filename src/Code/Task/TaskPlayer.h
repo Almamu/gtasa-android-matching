@@ -153,17 +153,17 @@ public:
         {
             if (m_pTargetPed)
             {
-                int ref = GettPoolPedRef(m_pTargetPed);
+                int slot = GettPoolPedRef(m_pTargetPed);
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             else
             {
-                int ref = -1;
+                int slot = -1;
                 if (UseDataFence)
                     AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
             }
             if (UseDataFence)
                 AddDataFence();

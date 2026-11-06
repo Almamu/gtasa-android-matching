@@ -56,7 +56,7 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
     pNewCar->RegisterReference((CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
     TheCamera.TakeControl(pNewCar, CCam::MODE_CAM_ON_A_STRING, CCamera::TRANS_INTERPOLATION, 1);
-    TheCamera.SetZoomValueCamStringScript(1);
+    TheCamera.SetZoomValueCamStringScript(SCRIPT_ZOOM_TWO);
 }
 
 void CRemote::TakeRemoteControlledCarFromPlayer(bool bCreateExplosion)
@@ -119,5 +119,5 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
     else
         TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, CCamera::TRANS_INTERPOLATION, 1);
 
-    TheCamera.SetZoomValueCamStringScript(1);
+    TheCamera.SetZoomValueCamStringScript(SCRIPT_ZOOM_TWO);
 }

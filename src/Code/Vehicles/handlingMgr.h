@@ -5,7 +5,9 @@
 #include "../Maths/Vector.h"
 #include "Transmission.h"
 
-// handlingMgr.h:35-44 in the DWARF (Automobile.cpp uses them)
+// handlingMgr.h:27-44 in the DWARF (Automobile.cpp and handlingMgr.cpp use them)
+static const uint8 MAX_KEYWORD_LENGTH = 14;  // a handling.cfg vehicle name's size (VehicleNames' rows)
+static const float GAME_ACCELERATION_CONST = 0.0004f;  // handling.cfg's accelerations to game units
 static const float G_fGravity = 0.0039999997f;
 static const float GAME_VELOCITY_CONST = 0.00555556f;
 static const float GAME_AIR_RESISTANCE_MASS = 1000.0f;

@@ -586,7 +586,8 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                         {
                             CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
                             pTaskSeq->AddTask(new CTaskComplexEnterCarAsDriver(pVehicle));
-                            pTaskSeq->AddTask(new CTaskSimpleGangDriveBy(FindPlayerPed(-1), NULL, 50.0f, 50, 8, false));
+                            pTaskSeq->AddTask(new CTaskSimpleGangDriveBy(FindPlayerPed(-1), NULL, 50.0f, 50,
+                                                                         DRIVEBY_AI_ALL_DIRN, false));
                             CEventScriptCommand eventScriptCommand(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskSeq,
                                                                    false);
                             pVehicle->pDriver->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
