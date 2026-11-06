@@ -29,6 +29,10 @@ notes.
   lines), it reports the same callee as missing at one line and extra at another, as in KillPedOnFootMelee's
   CreateSubTask copies. A comment line added inside a function can also produce a new `calls-moved`. Keep added
   comments outside function bodies, or on the same line as the code.
+  **Corrected (2026-11-06-1032):** in KillPedOnFootMelee's ControlSubTask/CreateNextSubTask and
+  DestroyCarMelee::CreateNextSubTask these weren't line-offset artefacts but real shape differences: the callee's case
+  order, `if (!bStayInSamePlace)` arms the other way round, and a manually inlined `CreateSubTask(TASK_FINISHED)`
+  (`2026-11-06-1032-taskattack-closing.md`).
 
 **Next** (#1633): read the rest of the unit: KillPedOnFootArmed::ControlSubTask's tail, CreateSubTask and
 LineOfSightClearForAttack, the gang drive-by (Serialize to FireGun), DestroyCar/DestroyCarArmed/DestroyCarMelee,
