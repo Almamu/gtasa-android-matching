@@ -130,7 +130,7 @@ void CDarkel::DrawMessages()
             if (TimeExpired >= 3000)
             {
                 if (TimeExpired < 11000 && pStartMessage)
-                    CMessages::AddBigMessage(pStartMessage, 3000, 0);
+                    CMessages::AddBigMessage(pStartMessage, 3000, BIG_MESSAGE_COMPLETE);
             }
         }
         else
@@ -139,7 +139,7 @@ void CDarkel::DrawMessages()
             if (TimeExpired < 8000)
             {
                 if (pStartMessage)
-                    CMessages::AddBigMessage(pStartMessage, 3000, 0);
+                    CMessages::AddBigMessage(pStartMessage, 3000, BIG_MESSAGE_COMPLETE);
             }
         }
 
@@ -205,7 +205,7 @@ void CDarkel::DrawMessages()
             TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
             if (TimeExpired < 5000)
             {
-                CMessages::AddBigMessage(TheText.Get("KILLPA"), 3000, 0);
+                CMessages::AddBigMessage(TheText.Get("KILLPA"), 3000, BIG_MESSAGE_COMPLETE);
             }
         }
         break;
@@ -255,7 +255,7 @@ void CDarkel::RegisterKillByPlayer(const CPed *pKilledPed, eWeaponType WeaponUse
     {
     case PEDTYPE_COP:
     case PEDTYPE_DEALER:
-        CStats::IncrementStat(68, 1.5f);
+        CStats::IncrementStat(RESPECT, 1.5f);
         break;
     case PEDTYPE_GANG1:
     case PEDTYPE_GANG3:
@@ -266,19 +266,18 @@ void CDarkel::RegisterKillByPlayer(const CPed *pKilledPed, eWeaponType WeaponUse
     case PEDTYPE_GANG8:
     case PEDTYPE_GANG9:
     case PEDTYPE_GANG10:
-        CStats::IncrementStat(68, 0.75f);
+        CStats::IncrementStat(RESPECT, 0.75f);
         CStats::IncrementStat(NUMBER_ENEMY_GANG_MEMBERS_KILLED, 1.0f);
         break;
     case PEDTYPE_GANG2:
-        CStats::DecrementStat(68, 5.0f);
+        CStats::DecrementStat(RESPECT, 5.0f);
         CStats::IncrementStat(NUMBER_FRIENDLY_GANG_MEMBERS_KILLED, 1.0f);
 
         if (CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(
                 pKilledPed) == true)
         {
             CStats::IncrementStat(RECRUITED_GANG_MEMBERS_KILLED, 1.0f);
-            CStats::DisplayScriptStatUpdateMessage(false, 336,
-                                                   1.0f);  // the gang size (Stats.cpp), the DWARF's PASSED_SCRASH1
+            CStats::DisplayScriptStatUpdateMessage(false, GANG_MEMBER_COUNT, 1.0f);
         }
         break;
     }
@@ -494,10 +493,9 @@ void CDarkel::RegisterKillNotByPlayer(const CPed *pKilledPed, eWeaponType Weapon
         CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(
             pKilledPed) == true)
     {
-        CStats::DecrementStat(68, 2.0f);
+        CStats::DecrementStat(RESPECT, 2.0f);
         CStats::IncrementStat(RECRUITED_GANG_MEMBERS_KILLED, 1.0f);
-        CStats::DisplayScriptStatUpdateMessage(false, 336,
-                                               1.0f);  // the gang size (Stats.cpp), the DWARF's PASSED_SCRASH1
+        CStats::DisplayScriptStatUpdateMessage(false, GANG_MEMBER_COUNT, 1.0f);
     }
 
     CStats::IncrementStat(PEOPLE_KILLED_BY_OTHERS, 1.0f);

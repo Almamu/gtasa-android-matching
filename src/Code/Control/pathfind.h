@@ -46,6 +46,27 @@ enum
     SPECIAL_DELIVERIES_UNLOAD
 };
 
+// The path map's regions: 8 x 8 regions of 750 m over the 6000 m square map (from -3000, -3000), indexed X + Y * 8,
+// then 8 slots for interiors' node lists (regions 64-71). Names ours, not the original's (unconfirmed): the DWARF
+// has no names for them.
+#define NUM_PATH_MAP_AREA_X 8
+#define NUM_PATH_MAP_AREA_Y 8
+#define NUM_PATH_MAP_AREAS (NUM_PATH_MAP_AREA_X * NUM_PATH_MAP_AREA_Y)
+#define NUM_PATH_INTERIOR_AREAS 8
+
+// A node's DistanceToTarget while no path search has reached it (the nodes the search reaches are reset to it after).
+// Name ours, not the original's (unconfirmed).
+#define PF_DISTANCE_UNREACHED 0x7ffe
+
+// The areas SwitchRoadsOffInArea remembers, to switch the nodes of regions loaded later. Name ours, not the
+// original's (unconfirmed).
+#define MAX_NUM_NODE_SWITCHES 64
+
+// The two node graphs a search can use (the GraphType parameters): each region keeps its car nodes first, then its ped
+// nodes. Names ours, not the original's (unconfirmed): the DWARF has no names for them.
+#define PFGRAPH_CARS 0
+#define PFGRAPH_PEDS 1
+
 #define EMPTY_NODE_REGION 0xffff
 #define EMPTY_LINK_ADDRESS 0xffff
 
@@ -177,30 +198,30 @@ public:
         ANFLAG_TRAFFICLIGHT,
     };
     UInt8 ColourGroups[2];
-    CPathNode *apHashTable[512];
-    CPathNode *pNodes[72];
-    CCarPathLink *pLinks[72];
-    CNodeAddress *pAdjacentNodes[72];
-    UInt8 *pAdjacentNodesDist[72];
-    UInt8 *pAdjacentNodesFlags[72];
-    CLinkAddress *pAdjacentLinks[72];
-    CTempPathNode *pTNodes[72];
-    Int32 NumNodes[72];
-    Int32 NumNodesCarNodes[72];
-    Int32 NumNodesPedNodes[72];
-    Int32 NumCarPathLinks[72];
-    Int32 NumAdjNodesOnList[72];
+    CPathNode *apHashTable[512];  // DoPathSearch's open nodes, by distance to the target modulo 512
+    CPathNode *pNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    CCarPathLink *pLinks[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    CNodeAddress *pAdjacentNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    UInt8 *pAdjacentNodesDist[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    UInt8 *pAdjacentNodesFlags[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    CLinkAddress *pAdjacentLinks[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    CTempPathNode *pTNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    Int32 NumNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    Int32 NumNodesCarNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    Int32 NumNodesPedNodes[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    Int32 NumCarPathLinks[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
+    Int32 NumAdjNodesOnList[NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS];
     // the adjacent-node slots a region can have added at run time (OldAdjNodeIndex/NewAdjNodeIndex)
     enum
     {
         MAX_NUM_DYNAMIC_LINKS = 16,
     };
-    Int32 OldAdjNodeIndex[64][MAX_NUM_DYNAMIC_LINKS];
-    Int32 NewAdjNodeIndex[64][MAX_NUM_DYNAMIC_LINKS];
+    Int32 OldAdjNodeIndex[NUM_PATH_MAP_AREAS][MAX_NUM_DYNAMIC_LINKS];
+    Int32 NewAdjNodeIndex[NUM_PATH_MAP_AREAS][MAX_NUM_DYNAMIC_LINKS];
     Int32 NodesOnListDuringPathfinding;
-    UInt32 InteriorID[8];
+    UInt32 InteriorID[NUM_PATH_INTERIOR_AREAS];
     Int32 NumNodeSwitches;
-    CNodesSwitchedOnOrOff NodeSwitches[64];
+    CNodesSwitchedOnOrOff NodeSwitches[MAX_NUM_NODE_SWITCHES];
     bool bActiveRequestForRegions;
     float RequestMinX;
     float RequestMaxX;
