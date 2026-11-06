@@ -61,10 +61,10 @@ CObject::CObject()
     ObjectCreatedBy = UNUSED_OBJECT;
 }
 
-CObject::CObject(int32 nModelIndex, bool bCreateRW)
+CObject::CObject(int32 nModelIndex, bool CreateRWObject)
 {
     m_pRelatedDummy = NULL;
-    if (bCreateRW == true)
+    if (CreateRWObject == true)
         SetModelIndex(nModelIndex);
     else
         SetModelIndexNoCreate(nModelIndex);
@@ -199,7 +199,7 @@ void CObject::Init()
 
     m_pObjectInfo = &CObjectData::ms_aObjectInfo[0];
     m_nCollisionDamageEffect = D_EFFECT_NONE;
-    m_nStoredCollisionDamageEffect = 0;
+    m_nStoredCollisionDamageEffect = D_EFFECT_NONE;
 
     ObjectCreatedBy = RANDOM_OBJECT;
 
@@ -317,6 +317,7 @@ void CObject::Init()
     m_burnTimer = 0;
     m_fScale = 1.0f;
 
+    // day 8, night 4 (CColTriangle::CalculateLighting's nibbles, of 15) until GetLightingFromCollisionBelow
     m_storedCollisionLighting = 0x48;
 
     StreamedScriptBrainToLoad = -1;
@@ -382,8 +383,8 @@ void CObject::ProcessControl()
             CVehicle *pCar = (CVehicle *)GetDamageEntity();
             m_nNoOfStaticFrames = 0;
             CVector vecOffset = GetPosition() - pCar->GetPosition();
-            CVector vecSpeed = pCar->GetSpeed(vecOffset);
-            if ((vecSpeed - m_vecMoveSpeed).MagnitudeSqr() < OBJECT_AUTO_ATTACH_SPEED &&
+            CVector vecSpeed = pCar->GetSpeed(vecOffset) - m_vecMoveSpeed;
+            if (vecSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_SPEED &&
                 m_vecTurnSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_ROTSPEED)
             {
                 AttachEntityToEntity(pCar, (CVector *)NULL, (RtQuat *)NULL);
@@ -394,7 +395,9 @@ void CObject::ProcessControl()
 
     m_nObjectFlags.bLandedOnMovingCol = false;
 
-    if (!GetIsStatic() && !GetIsStuck() && !m_nPhysicalFlags.bDoorPhysics && !m_nPhysicalFlags.bHangingPhysics &&
+    // GetIsStuck first: the original's DWARF gives the flags load to the inlined GetIsStuck, and its line table puts
+    // the first `&&` at column 20 (`if (!GetIsStuck() &&`)
+    if (!GetIsStuck() && !GetIsStatic() && !m_nPhysicalFlags.bDoorPhysics && !m_nPhysicalFlags.bHangingPhysics &&
         !m_nPhysicalFlags.bPoolBallPhysics)
     {
         m_vecAverageMoveSpeed = (m_vecAverageMoveSpeed + m_vecMoveSpeed) / 2.0f;
@@ -452,6 +455,7 @@ void CObject::ProcessControl()
     {
         if (m_nObjectFlags.bHasExploded && m_nFlags.bIsVisible)
         {
+            // an exploded object vanishes at random, one chance in 32 a frame
             if ((CGeneral::GetRandomNumber() & 31) == 10)
             {
                 m_nPhysicalFlags.bIgnoresExplosions = true;
@@ -475,9 +479,11 @@ void CObject::ProcessControl()
     if (m_nFlags.bIsBIGBuilding)
         SetIsInSafePosition(true);
 
-    float DOOR_PHYSICS_SPRING_ANGLE_LIMIT = 0.3f;
-    float DOOR_PHYSICS_SPRING_ROT_SPEED_LIMIT = 0.02f;
-    float DOOR_PHYSICS_SPRING_ROT_FORCE = 0.002f;
+    // statics, as the DWARF shows (a variable at function scope with no location: the compiler folded them away),
+    // like PreRender's scale and SpecialEntityCalcCollisionSteps' TEST_STEALABLE_SPEED_LIMIT_MULT
+    static float DOOR_PHYSICS_SPRING_ANGLE_LIMIT = 0.3f;
+    static float DOOR_PHYSICS_SPRING_ROT_SPEED_LIMIT = 0.02f;
+    static float DOOR_PHYSICS_SPRING_ROT_FORCE = 0.002f;
 
     // a swinging door springs back towards its original angle
     if (m_nPhysicalFlags.bDoorPhysics && m_fOriginalAngle > -1000.0f)
@@ -537,6 +543,8 @@ void CObject::ProcessControlLogic()
         Int32 RopeIndex = CRopes::FindRope((u_native)this), RopeType;
         CVector RopeOffset(0.0f, 0.0f, 0.0f);
 
+        // the winch height (a fraction of the rope) fixes the rope at that node of its 32, and the part of a segment
+        // left over moves the rope's base
         if (RopeIndex >= 0)
         {
             RopeZOffset =
@@ -623,7 +631,7 @@ void CObject::PreRender()
     if ((m_nModelIndex == 1265 || m_nModelIndex == 1230) &&
         (TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
     {
-        float scale = 0.6f;
+        static float scale = 0.6f;
         CVector Temp = GetPosition();
         CShadows::StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &Temp, scale, 0.0f, 0.0f, -scale,
                                           CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
@@ -750,6 +758,7 @@ void CObject::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingSh
                     objCol.GetBoundBoxMax().z < 1.0f)
                 {
                     CMatrix matInv;
+                    // original bug: max - min is the box's size, not its centre ((max + min) / 2)
                     CVector vecCentre = objCol.GetBoundBoxMax() - objCol.GetBoundBoxMin();
                     vecCentre = GetMatrix() * vecCentre;
                     if (vecCentre.z < pPhysical->GetPosition().z)
@@ -792,97 +801,102 @@ void CObject::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingSh
 
 uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed)
 {
-    uint8 nNumChecks;
+    uint8 nNumChecks = 1;
     float fStepDistSqr, fStepDist;
 
     if (m_nPhysicalFlags.bPoolBallPhysics || m_pObjectInfo->m_nCollisionSpecial == OB_COL_GRENADE)
     {
-        // the speed first, then the time steps: arm64's columns put the two multiplications 22 apart (1276:52,
-        // 1276:74), and the radius is squared by a plain `*` (1276:117)
-        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
-        if (fStepDistSqr < GetBoundRadius() * GetBoundRadius())
-            return 1;
-
-        return CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / GetBoundRadius());
+        if ((fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep()) <
+            GetBoundRadius() * GetBoundRadius())
+            nNumChecks = 1;
+        else
+            nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / GetBoundRadius());
     }
     else if (m_nPhysicalFlags.bDoorPhysics)
     {
-        float fMaxDim = GetColModel().GetBoundBoxMax().x > GetColModel().GetBoundBoxMax().y
-                            ? GetColModel().GetBoundBoxMax().x
-                            : GetColModel().GetBoundBoxMax().y;
-        float fMinDim = GetColModel().GetBoundBoxMin().x < GetColModel().GetBoundBoxMin().y
-                            ? GetColModel().GetBoundBoxMin().x
-                            : GetColModel().GetBoundBoxMin().y;
-        if (fMaxDim < -fMinDim)
-            fMaxDim = fMinDim;
+        // fStepDist and fStepDistSqr hold the door's furthest extents from its hinge here (the DWARF has no other
+        // locals in this branch; the line table's columns put `fStepDist = MAX(` and `fStepDistSqr = MIN(` on the
+        // original's lines 1284 and 1285)
+        fStepDist = MAX(GetColModel().GetBoundBoxMax().x, GetColModel().GetBoundBoxMax().y);
+        fStepDistSqr = MIN(GetColModel().GetBoundBoxMin().x, GetColModel().GetBoundBoxMin().y);
+        if (fStepDist < -fStepDistSqr)
+            fStepDist = fStepDistSqr;
 
-        fStepDist = CMaths::Abs(m_vecTurnSpeed.z * fMaxDim);
-        if (fStepDist > 0.1f)
-            return CMaths::Ceil(fStepDist / 0.1f);
-
-        return 1;
+        if ((fStepDist = CMaths::Abs(m_vecTurnSpeed.z * fStepDist)) > 0.1f)
+            nNumChecks = CMaths::Ceil(fStepDist / 0.1f);
     }
     else if (m_nPhysicalFlags.bHangingPhysics)
     {
         CVector vecSpeed = Multiply3x3(GetMatrix(), GetColModel().GetBoundBoxMin());
         vecSpeed = GetSpeed(vecSpeed);
-        fStepDistSqr = vecSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
-        if (fStepDistSqr < 0.0225f)
-            return 1;
-
-        return CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.15f);
+        if ((fStepDistSqr = vecSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep()) < 0.0225f)
+            nNumChecks = 1;
+        else
+            nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.15f);
     }
     else if (ObjectCreatedBy == TEMP_OBJECT && !m_nObjectFlags.bIsStealable)
     {
-        return 1;
-    }
-    else if (m_pObjectInfo->m_nCollisionSpecial == OB_COL_LPOST)
-    {
-        CColModel &LampCol = CModelInfo::GetColModel(GetModelIndex());
-        CVector vecTemp(0.0f, 0.0f, 0.0f);
-        CVector vecTemp2 = vecTemp;
-        vecTemp.z = LampCol.GetBoundBoxMax().z;
-        vecTemp2.z = LampCol.GetBoundBoxMin().z;
-        vecTemp = Multiply3x3(GetMatrix(), vecTemp);
-        vecTemp2 = Multiply3x3(GetMatrix(), vecTemp2);
-        vecTemp = GetSpeed(vecTemp);
-        vecTemp2 = GetSpeed(vecTemp2);
-
-        fStepDistSqr = (vecTemp.MagnitudeSqr() > vecTemp2.MagnitudeSqr() ? vecTemp : vecTemp2).MagnitudeSqr() *
-                       CTimer::GetTimeStep() * CTimer::GetTimeStep();
-        if (fStepDistSqr < 0.09f)
-            return 1;
-
-        nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
-        return nNumChecks;
-    }
-    else if (m_nObjectFlags.bIsStealable || m_pObjectInfo->m_nCollisionSpecial == OB_COL_FENCE ||
-             m_pObjectInfo->m_nCollisionSpecial == OB_COL_SMALLBOX)
-    {
-        CColModel &col = GetColModel();
-        float fMinDimension = col.GetBoundBoxMax().x - col.GetBoundBoxMin().x;
-        fMinDimension = CMaths::Min(col.GetBoundBoxMax().y - col.GetBoundBoxMin().y, fMinDimension);
-        fMinDimension = CMaths::Min(col.GetBoundBoxMax().z - col.GetBoundBoxMin().z, fMinDimension);
-
-        float TEST_STEALABLE_SPEED_LIMIT_MULT = 0.5f;
-        fStepDist = fMinDimension * TEST_STEALABLE_SPEED_LIMIT_MULT;
-
-        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
-        if (fStepDistSqr < CMaths::Sqr(fStepDist))
-            return 1;
-
-        float fNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / fStepDist);
-        return CMaths::Min(fNumChecks, 255.0f);
+        nNumChecks = 1;
     }
     else
     {
-        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
-        if (fStepDistSqr < 0.09f)
-            return 1;
+        // always 0 in the original's DWARF: whatever read it left no code
+        uint8 nFastLamp = 0;
+        if (m_pObjectInfo->m_nCollisionSpecial == OB_COL_LPOST)
+        {
+            // the faster-moving of the lamp post's top and bottom sets the step
+            CColModel &LampCol = CModelInfo::GetColModel(GetModelIndex());
+            CVector vecTemp(0.0f, 0.0f, 0.0f);
+            CVector vecTemp2 = vecTemp;
+            vecTemp.z = LampCol.GetBoundBoxMax().z;
+            vecTemp2.z = LampCol.GetBoundBoxMin().z;
+            vecTemp = Multiply3x3(GetMatrix(), vecTemp);
+            vecTemp2 = Multiply3x3(GetMatrix(), vecTemp2);
+            vecTemp = GetSpeed(vecTemp);
+            vecTemp2 = GetSpeed(vecTemp2);
+            fStepDistSqr =
+                MAX(vecTemp.MagnitudeSqr(), vecTemp2.MagnitudeSqr()) * CTimer::GetTimeStep() * CTimer::GetTimeStep();
+            if (fStepDistSqr < 0.09f)
+                nNumChecks = 1;
+            else
+                nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
+        }
+        else if (m_nObjectFlags.bIsStealable || m_pObjectInfo->m_nCollisionSpecial == OB_COL_FENCE ||
+                 m_pObjectInfo->m_nCollisionSpecial == OB_COL_SMALLBOX)
+        {
+            // steps no longer than half the object's smallest dimension
+            CColModel &col = GetColModel();
+            float fMinDimension = col.GetBoundBoxMax().x - col.GetBoundBoxMin().x;
+            if (col.GetBoundBoxMax().y - col.GetBoundBoxMin().y < fMinDimension)
+                fMinDimension = col.GetBoundBoxMax().y - col.GetBoundBoxMin().y;
+            if (col.GetBoundBoxMax().z - col.GetBoundBoxMin().z < fMinDimension)
+                fMinDimension = col.GetBoundBoxMax().z - col.GetBoundBoxMin().z;
 
-        nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
-        return nNumChecks;
+            static float TEST_STEALABLE_SPEED_LIMIT_MULT = 0.5f;
+            fMinDimension *= TEST_STEALABLE_SPEED_LIMIT_MULT;
+
+            if ((fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep()) <
+                fMinDimension * fMinDimension)
+            {
+                nNumChecks = 1;
+            }
+            else
+            {
+                float fNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / fMinDimension);
+                nNumChecks = CMaths::Min(fNumChecks, 255.0f);
+            }
+        }
+        else
+        {
+            fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
+            if (fStepDistSqr < 0.09f)
+                nNumChecks = 1;
+            else
+                nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
+        }
     }
+
+    return nNumChecks;
 }
 
 void CObject::SetIsStatic(bool bIsStatic)
@@ -972,6 +986,7 @@ void CObject::ProcessSamSiteBehaviour()
     if (pPotentialTarget)
     {
         float Dist = (GetPosition() - pPotentialTarget->GetPosition()).Magnitude2D();
+        // in range and aimed: fires once every 4 seconds
         if (Dist < 120.0f && ABS(DeltaRot) < 0.1f &&
             CTimer::GetTimeInMilliseconds() / 4000 != CTimer::GetPreviousTimeInMilliseconds() / 4000)
         {
@@ -998,6 +1013,7 @@ void CObject::SetMatrixForTrainCrossing(CMatrix *pMatr, float Angle)
 
 void CObject::ProcessTrainCrossingBehaviour()
 {
+    // looks for trains on alternate runs of 16 frames, staggered by each object's random seed
     if (!((CTimer::m_FrameCounter + RandomSeed) & 16))
     {
         CTrain *pTrain = CTrain::FindNearestTrain(GetPosition(), true);
@@ -1188,6 +1204,8 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
             return;
     }
 
+    // the object's effect: m_fxMode 1 plays it on a hard enough hit that didn't break it, 2 when it breaks, 3 on
+    // any damage
     if (m_pObjectInfo->m_fxMode != 0 &&
         (m_pObjectInfo->m_fxMode == 3 || (fxSystemHitType == 0 && m_pObjectInfo->m_fxMode == 1 && fImpulse > 30.0f) ||
          (fxSystemHitType == 1 && m_pObjectInfo->m_fxMode == 2)))
@@ -1376,11 +1394,14 @@ void CObject::TryToFreeUpTempObjects(int32 num)
     {
         i--;
         pObj = pObjPool.GetSlot(i);
-        if (pObj && pObj->ObjectCreatedBy == TEMP_OBJECT && pObj->IsVisible() == false)
+        if (pObj)
         {
-            CWorld::Remove(pObj);
-            delete pObj;
-            num--;
+            if (pObj->ObjectCreatedBy == TEMP_OBJECT && !pObj->IsVisible())
+            {
+                CWorld::Remove(pObj);
+                delete pObj;
+                num--;
+            }
         }
     }
 }
