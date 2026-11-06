@@ -55,7 +55,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
     case 311:  // COMMAND_IS_CAR_MODEL
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        UpdateCompareFlag(ScriptParams[1] == pVehicle->GetModelIndex());
+        UpdateCompareFlag(ScriptParams[1] == pVehicle->m_nModelIndex);
         return 0;
     case 331:  // COMMAND_CREATE_CAR_GENERATOR
     {
@@ -180,6 +180,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         return 0;
     case 353:  // COMMAND_ADD_BLIP_FOR_CAR_OLD
         CollectParameters(3);
+        // the blip's old index is looked up but not used (also in the other ADD_BLIP commands)
         BlipIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
         ScriptParams[0] = CRadar::SetEntityBlip(BLIPTYPE_CAR, ScriptParams[0], ScriptParams[1],
@@ -222,7 +223,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
     case 362:  // COMMAND_DO_FADE
         CollectParameters(2);
         TheCamera.Fade(ScriptParams[0] / 1000.0f, ScriptParams[1]);
-        if (ScriptParams[1] == 1)
+        if (ScriptParams[1] == CCamera::FADE_IN)
         {
             if (IsThisAMissionScript)
                 CTheScripts::bScriptHasFadedOut = false;
@@ -589,9 +590,9 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand)
         if (ScriptParams[1] == 0)
         {
             if (pPed->IsPlayer())
-                pPed->GetPlayerData()->m_nChosenWeapon = 0;
+                pPed->GetPlayerData()->m_nChosenWeapon = WEAPONSLOT_TYPE_UNARMED;
             else
-                pPed->SetCurrentWeapon(0);
+                pPed->SetCurrentWeapon(WEAPONSLOT_TYPE_UNARMED);
         }
         else
         {
@@ -711,6 +712,7 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand)
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
         CollectParameters(3);
+        // the script numbers the big message styles from 1
         CMessages::AddBigMessageWithNumber(pString, ScriptParams[1], ScriptParams[2] - 1, ScriptParams[0], -1, -1, -1,
                                            -1, -1);
         return 0;

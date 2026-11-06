@@ -362,15 +362,18 @@ void CMenuManager::DrawBackground()
     if (!TexturesLoaded)
         return;
 
-    // FAKEMATCH: the original's lines 731-772 leave no code but declare backgroundToDraw (uint8, line 737) and
-    // BackGroundBox (CRect, line 741), both without a location, and its function order has StretchX before StretchY
-    // and PrintMap before DrawStandardMenus (clang places a function where it is first referenced). This dead code
-    // stands in for what the original computed and threw away, referencing them in that order.
-    // Traced: a function's place in the module (and .text) is fixed when GetOrCreateLLVMFunction first creates it,
-    // at its first reference, even for an external one defined later; EmitIfStmt drops a constant-false `if` body
-    // without labels, so the original's references weren't under `if (0)`: they reached the IR and the optimiser
-    // removed them (arm64 has the same order). Nothing left in the binary says what they computed (#1106).
-    uint8 backgroundToDraw = CurrentScreen;
+    static uint8 backgroundToDraw;
+
+    // FAKEMATCH: the original's lines 738-772 leave no code but declare BackGroundBox (CRect, line 741, no location),
+    // and its function order has StretchX before StretchY and PrintMap before DrawStandardMenus (clang places a
+    // function where it is first referenced). This dead code stands in for what the original computed and threw away,
+    // referencing them in that order. backgroundToDraw above is confirmed as a static: its DIE has a global's attribute
+    // order and no guard variable exists, so its initialiser was constant, and the optimiser deleted it. A static both
+    // stored non-constant and read survives, so the original's block at most only wrote it or only read it, the latter
+    // a branch GlobalOpt folds: either reaches the IR, which `if (0)` doesn't, as EmitIfStmt drops a constant-false
+    // body without labels. Locals in a block of that dead code leave no DIE, so the DWARF can't show its shape.
+    // PrintMap's reference could equally be a `case SCR_MAP: PrintMap();` falling into `default:` on line 815, which
+    // leaves no code either (both builds match). Nothing left in the binary tells these apart (#1106).
     CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(640.0f), StretchY(448.0f));
     PrintMap();
 
@@ -433,18 +436,18 @@ void CMenuManager::DrawBackground()
     {
         static UInt32 LastFrame = GETTIMEINMILLISECONDS();
         static bool8 GetNewTime;
-        bool ScanFinished;  // the DWARF's, never set or read
+        bool ScanFinished;
         MessageScreen("FEA_SMP", false, false);
 
         static int anim_x = 320;
-        static int dir;
+        static int dir = -1;
         if (CTimer::m_FrameCounter & 4)
         {
-            anim_x -= dir ? 1 : -1;
+            anim_x -= dir;
             if (anim_x >= 370)
-                dir = true;
+                dir = 1;
             else if (anim_x <= 270)
-                dir = false;
+                dir = -1;
         }
         CSprite2d::DrawRect(CRect(StretchX(270.0f), StretchY(245.0f), StretchX(375.0f), StretchY(250.0f)),
                             CRGBA(50, 50, 50, 255));
