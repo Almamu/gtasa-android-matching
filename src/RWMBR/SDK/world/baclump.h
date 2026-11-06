@@ -309,7 +309,6 @@ RwBool RpAtomicInstance(RpAtomic *atomic);
 
 // RenderWare's macro form (no inlined copy in the DWARF)
 #define RpAtomicGetGeometry(_atomic) ((_atomic)->geometry)
-#define rpINTERPOLATORDIRTYSPHERE 0x02
 void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
 #define RpAtomicGetBoundingSphere(_atomic) \
     ((((_atomic)->interpolator.flags & rpINTERPOLATORDIRTYSPHERE) ? _rpAtomicResyncInterpolatedSphere(_atomic), \

@@ -496,7 +496,10 @@ RpGeometry *RpGeometryUnlock(RpGeometry *geometry)
                                         triangle->vertIndex[2]);
             }
 
-            newMesh = _rpMeshOptimise(buildMesh, RpGeometryGetFlags(geometry) & rpGEOMETRYTRISTRIP);
+            // rpGEOMETRYTRISTRIP and rpMESHHEADERTRISTRIP are both 1, so this compiles to the flag test alone; the
+            // original names the mesh flag (RpMeshHeaderFlags is in its unit's DWARF here)
+            newMesh = _rpMeshOptimise(buildMesh,
+                                      (RpGeometryGetFlags(geometry) & rpGEOMETRYTRISTRIP) ? rpMESHHEADERTRISTRIP : 0);
             if (!newMesh)
             {
                 _rpBuildMeshDestroy(buildMesh);

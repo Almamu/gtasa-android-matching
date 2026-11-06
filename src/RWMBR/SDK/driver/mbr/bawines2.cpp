@@ -54,6 +54,10 @@ static RwBool OpenGLLoadExtensions()
 
 static void *_rwGLRasterContextCtor(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
+    // unused: the DWARF lists rasExt with no location, and the function is a bare return (the line table puts it
+    // nine lines further down, so the extension's initialisation was compiled out)
+    _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(object);
+
     return object;
 }
 
@@ -151,7 +155,8 @@ RwBool _rwOpenGLSystem(RwInt32 request, void *pOut, void *pInOut, RwInt32 nIn)
         return TRUE;
 
     case rwDEVICESYSTEMGETID:
-        *(RwUInt16 *)pOut = rwID_PCOGL;
+        // rwID_PCOGL, spelled as a number: this unit's DWARF only meets RwPlatformID later, in OpenGLLoadExtensions
+        *(RwUInt16 *)pOut = 2;
         return TRUE;
 
     default:

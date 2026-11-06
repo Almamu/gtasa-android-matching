@@ -483,9 +483,11 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
         return FALSE;
     }
 
-    RwTextureSetFilterMode(texture, nativeTexture.filterAndAddress & rwTEXTUREFILTERMODEMASK);
-    RwTextureSetAddressingU(texture, (nativeTexture.filterAndAddress & rwTEXTUREADDRESSINGUMASK) >> 8);
-    RwTextureSetAddressingV(texture, (nativeTexture.filterAndAddress & rwTEXTUREADDRESSINGVMASK) >> 12);
+    RwTextureSetFilterMode(texture, (RwTextureFilterMode)(nativeTexture.filterAndAddress & rwTEXTUREFILTERMODEMASK));
+    RwTextureSetAddressingU(texture,
+                            (RwTextureAddressMode)((nativeTexture.filterAndAddress & rwTEXTUREADDRESSINGUMASK) >> 8));
+    RwTextureSetAddressingV(texture,
+                            (RwTextureAddressMode)((nativeTexture.filterAndAddress & rwTEXTUREADDRESSINGVMASK) >> 12));
 
     RwTextureSetName(texture, nativeTexture.name);
     RwTextureSetMaskName(texture, nativeTexture.mask);

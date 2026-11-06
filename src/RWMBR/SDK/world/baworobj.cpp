@@ -1293,7 +1293,7 @@ RwCamera *RwCameraForAllClumpsInFrustum(RwCamera *camera, void *data)
                 if (clump && clump->renderFrame != renderFrame)
                 {
                     sphere = RpAtomicGetWorldBoundingSphere(tie->apAtom);
-                    if (RwCameraFrustumTestSphere(camera, sphere))
+                    if (RwCameraFrustumTestSphere(camera, sphere) != rwSPHEREOUTSIDE)
                     {
                         clump->renderFrame = renderFrame;
                         if (!clump->callback(clump, data))
@@ -1324,7 +1324,7 @@ RwCamera *RwCameraForAllClumpsInFrustum(RwCamera *camera, void *data)
                 if (clump->renderFrame != renderFrame)
                 {
                     sphere = RpAtomicGetWorldBoundingSphere(tie->apAtom);
-                    if (RwCameraFrustumTestSphere(camera, sphere))
+                    if (RwCameraFrustumTestSphere(camera, sphere) != rwSPHEREOUTSIDE)
                     {
                         clump->renderFrame = renderFrame;
                         if (!clump->callback(clump, data))
