@@ -15,6 +15,7 @@ RwSList *_rwSListCreate(RwInt32 size, RwUInt32 hint)
         return NULL;
     }
 
+    // room for 20 entries to start with; the list grows by a quarter when it fills up
     sList->numElementsFilled = 0;
     sList->numElementsAlloced = 20;
     sList->entrySize = size;
