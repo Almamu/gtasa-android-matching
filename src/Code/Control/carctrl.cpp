@@ -583,7 +583,7 @@ void CCarCtrl::GenerateOneRandomCar()
          CTimer::GetTimeInMilliseconds() > LastTimeLawEnforcerCreated + 8000))
     {
         CarModel = ChoosePoliceCarModel(false);
-        CarRating = 13;  // cops
+        CarRating = CARRATING_COPS;
     }
     else
     {
@@ -591,7 +591,7 @@ void CCarCtrl::GenerateOneRandomCar()
         if (CarModel == -1)
             return;
 
-        if (CarRating == 24 || CarRating == 13)
+        if (CarRating == CARRATING_POLICEBOAT || CarRating == CARRATING_COPS)
         {
             if (FindPlayerWanted(-1)->GetWantedLevel() > WANTED_CLEAN)
                 return;
@@ -601,7 +601,7 @@ void CCarCtrl::GenerateOneRandomCar()
     if (CGameLogic::LaRiotsActiveHere() == true && !gbLARiots_NoPoliceCars && (CGeneral::GetRandomNumber() & 127) < 55)
     {
         CarModel = ChoosePoliceCarModel(false);
-        CarRating = 13;
+        CarRating = CARRATING_COPS;
     }
 
     if (TheCamera.GetMatrix().GetForward().z < -0.9f)
@@ -706,10 +706,10 @@ void CCarCtrl::GenerateOneRandomCar()
         }
     }
 
-    if (GenerateCarCreationCoors2(PlayerPos, DirX, DirY, RequiredDotProduct, bRequiredInside,
-                                  TheCamera.GenerationDistMultiplier * 160.0f, 38.0f, &Result, &FromNode, &ToNode,
-                                  &Fraction,
-                                  !(CarRating == 13 && FindPlayerWanted(-1)->GetWantedLevel() > WANTED_CLEAN), false))
+    if (GenerateCarCreationCoors2(
+            PlayerPos, DirX, DirY, RequiredDotProduct, bRequiredInside, TheCamera.GenerationDistMultiplier * 160.0f,
+            38.0f, &Result, &FromNode, &ToNode, &Fraction,
+            !(CarRating == CARRATING_COPS && FindPlayerWanted(-1)->GetWantedLevel() > WANTED_CLEAN), false))
     {
         bool bIsBoat = false;
         UInt32 Density;
@@ -722,9 +722,9 @@ void CCarCtrl::GenerateOneRandomCar()
         {
             if (ThePaths.FindNodePointer(FromNode)->WaterNode)
             {
-                if (CarRating == 13)
+                if (CarRating == CARRATING_COPS)
                 {
-                    CarRating = 24;  // police boat
+                    CarRating = CARRATING_POLICEBOAT;
                     if (CStreaming::HasModelLoaded(430))  // MI_PREDATOR
                     {
                         CarModel = 430;
@@ -782,149 +782,146 @@ void CCarCtrl::GenerateOneRandomCar()
                 if (TempLanesOurWay < 2 && (CarModel == 431 || CarModel == 437))  // MI_BUS, MI_COACH
                     return;
 
-                if (TempLanesOurWay == 0)
-                    return;
-
-                if (CPopCycle::m_pCurrZone)
+                if (TempLanesOurWay != 0)
                 {
-                    CZoneInfo *pZoneInfo = CTheZones::GetZoneInfo(&Result, NULL);
-                    Int32 ZoneType = pZoneInfo->ZonePopulationType;
-                    switch (ZoneType)
+                    if (CPopCycle::m_pCurrZone)
                     {
-                    case 17:
-                    case 18:
-                    case 19:
-                        // only create the car in the zone type we're in
-                        if (CPopCycle::m_nCurrentZoneType != ZoneType)
-                            return;
-                        bNoPoliceChasing = true;
-                        break;
+                        CZoneInfo *pZoneInfo = CTheZones::GetZoneInfo(&Result, NULL);
+                        Int32 ZoneType = pZoneInfo->ZonePopulationType;
+                        switch (ZoneType)
+                        {
+                        case 17:
+                        case 18:
+                        case 19:
+                            // only create the car in the zone type we're in
+                            if (CPopCycle::m_nCurrentZoneType != ZoneType)
+                                return;
+                            bNoPoliceChasing = true;
+                            break;
+                        }
                     }
-                }
 
-                pNewVehicle = GetNewVehicleDependingOnCarModel(CarModel, RANDOM_VEHICLE);
+                    pNewVehicle = GetNewVehicleDependingOnCarModel(CarModel, RANDOM_VEHICLE);
 
-                pNewVehicle->AutoPilot.VeryOldNode.SetEmpty();
-                pNewVehicle->AutoPilot.OldNode = FromNode;
-                pNewVehicle->AutoPilot.NewNode = ToNode;
+                    pNewVehicle->AutoPilot.VeryOldNode.SetEmpty();
+                    pNewVehicle->AutoPilot.OldNode = FromNode;
+                    pNewVehicle->AutoPilot.NewNode = ToNode;
 
-                if (CarRating == 13)
-                {
-                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
-                    if (FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN)
+                    if (CarRating == CARRATING_COPS)
                     {
-                        pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 24.0f);
-                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
-                        pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
+                        pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+                        if (FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN)
+                        {
+                            pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 24.0f);
+                            pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+                            pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
+                        }
+                        else
+                        {
+                            pNewVehicle->AutoPilot.CruiseSpeed = CCarAI::FindPoliceCarSpeedForWantedLevel(pNewVehicle);
+
+                            if (pNewVehicle->GetVehicleAppearance() == APR_BIKE)
+                            {
+                                pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceBikeMissionForWantedLevel();
+                            }
+                            else
+                            {
+                                pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceCarMissionForWantedLevel();
+                            }
+                            pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                        }
+
+                        if (CarModel == 490)  // MI_FBIRANCH
+                        {
+                            pNewVehicle->m_colour1 = pNewVehicle->m_colour2 = 0;
+                        }
+                        pNewVehicle->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
+                    }
+                    else if (CarRating == CARRATING_POLICEBOAT)
+                    {
+                        pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+                        pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(14.0f, 18.0f);
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                        pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceBoatMissionForWantedLevel();
+                        pNewVehicle->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
                     }
                     else
                     {
-                        pNewVehicle->AutoPilot.CruiseSpeed = CCarAI::FindPoliceCarSpeedForWantedLevel(pNewVehicle);
-
-                        if (pNewVehicle->GetVehicleAppearance() == APR_BIKE)
+                        pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(13.0f, 21.0f);
+                        switch (CarRating)
                         {
-                            pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceBikeMissionForWantedLevel();
+                        case CARRATING_EXECUTIVE:
+                            pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 27.0f);
+                            break;
+                        case CARRATING_POORFAMILY:
+                            pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(10.0f, 15.0f);
+                            break;
                         }
-                        else
+
+                        Length = CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMax.y -
+                                 CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMin.y;
+                        if (Length > 10.0f || CarRating == CARRATING_BIG)
                         {
-                            pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceCarMissionForWantedLevel();
+                            pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.CruiseSpeed * 3 / 4;
                         }
-                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
-                    }
 
-                    if (CarModel == 490)  // MI_FBIRANCH
-                    {
-                        pNewVehicle->m_colour1 = pNewVehicle->m_colour2 = 0;
-                    }
-                    pNewVehicle->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
-                }
-                else if (CarRating == 24)
-                {
-                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
-                    pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(14.0f, 18.0f);
-                    pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
-                    pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceBoatMissionForWantedLevel();
-                    pNewVehicle->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
-                }
-                else
-                {
-                    pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(13.0f, 21.0f);
-                    switch (CarRating)
-                    {
-                    case 3:
-                        pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 27.0f);
-                        break;
-                    case 1:
-                        pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(10.0f, 15.0f);
-                        break;
-                    }
-
-                    Length = CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMax.y -
-                             CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMin.y;
-                    if (Length > 10.0f || CarRating == 5)
-                    {
-                        pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.CruiseSpeed * 3 / 4;
-                    }
-
-                    if (bIsBoat)
-                    {
-                        if (pNewVehicle->GetModelIndex() == 446 || pNewVehicle->GetModelIndex() == 493 ||
-                            pNewVehicle->GetModelIndex() == 452)  // MI_SQUALO, MI_JETMAX, MI_SPEEDER
+                        if (bIsBoat)
                         {
-                            pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(25.0f, 35.0f);
+                            if (pNewVehicle->GetModelIndex() == 446 || pNewVehicle->GetModelIndex() == 493 ||
+                                pNewVehicle->GetModelIndex() == 452)  // MI_SQUALO, MI_JETMAX, MI_SPEEDER
+                            {
+                                pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(25.0f, 35.0f);
+                            }
+                            else
+                            {
+                                pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(15.0f, 24.0f);
+                            }
                         }
-                        else
+
+                        pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+                        pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
+                    }
+
+                    if (pNewVehicle->GetModelIndex() == 423)  // MI_MRWHOOP
+                    {
+                        pNewVehicle->m_nVehicleFlags.bSirenOrAlarm = true;
+                    }
+
+                    pNewVehicle->AutoPilot.NewLink = TempNewLink;
+
+                    pNewVehicle->AutoPilot.NewLane = pNewVehicle->AutoPilot.OldLane =
+                        CGeneral::GetRandomNumber() % TempLanesOurWay;
+
+                    if (CGameLogic::LaRiotsActiveHere())
+                    {
+                        FractionMadDrivers = 80;
+                    }
+                    else
+                    {
+                        switch (pNewVehicle->GetVehicleAppearance())
                         {
-                            pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(15.0f, 24.0f);
+                        case APR_BIKE:
+                            FractionMadDrivers = 50;
+                            break;
+                        case APR_BOAT:
+                            FractionMadDrivers = 10;
+                            break;
+                        default:
+                            FractionMadDrivers = 200;
+                            break;
                         }
                     }
 
-                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
-                    pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
-                    pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
-                }
-
-                if (pNewVehicle->GetModelIndex() == 423)  // MI_MRWHOOP
-                {
-                    pNewVehicle->m_nVehicleFlags.bSirenOrAlarm = true;
-                }
-
-                pNewVehicle->AutoPilot.NewLink = TempNewLink;
-
-                pNewVehicle->AutoPilot.NewLane = pNewVehicle->AutoPilot.OldLane =
-                    CGeneral::GetRandomNumber() % TempLanesOurWay;
-
-                if (CGameLogic::LaRiotsActiveHere())
-                {
-                    FractionMadDrivers = 80;
-                }
-                else
-                {
-                    switch (pNewVehicle->GetVehicleAppearance())
+                    if (!bIsBoat && CarRating != CARRATING_COPS && !bNoPoliceChasing)
                     {
-                    case APR_BIKE:
-                        FractionMadDrivers = 50;
-                        break;
-                    case APR_BOAT:
-                        FractionMadDrivers = 10;
-                        break;
-                    default:
-                        FractionMadDrivers = 200;
-                        break;
+                        if (CGeneral::GetRandomNumberInRange(0, FractionMadDrivers) == 0 ||
+                            CCheat::IsCheatActive(CCheat::MADDRIVERS_CHEAT))
+                        {
+                            bMadDriver = true;
+                            Fraction = 1.0f;
+                        }
                     }
-                }
-
-                if (!bIsBoat && CarRating != 13 && !bNoPoliceChasing)
-                {
-                    if (CGeneral::GetRandomNumberInRange(0, FractionMadDrivers) == 0 ||
-                        CCheat::IsCheatActive(CCheat::MADDRIVERS_CHEAT))
-                    {
-                        bMadDriver = true;
-                        Fraction = 1.0f;
-                    }
-                }
-
-                {
                     float MinDistAwayFromNode =
                         (CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMax.y -
                          CModelInfo::GetColModel(pNewVehicle->GetModelIndex()).GetBoundBox().m_vecMin.y) *
@@ -1193,13 +1190,13 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     switch (CarRating)
                     {
-                    case 13:
+                    case CARRATING_COPS:
                         if (pNewVehicle->AutoPilot.Mission == CAutoPilot::MISSION_CRUISE)
                             pNewVehicle->SetStatus(STATUS_SIMPLE);
                         else
                             pNewVehicle->SetStatus(STATUS_PHYSICS);
                         break;
-                    case 24:
+                    case CARRATING_POLICEBOAT:
                         pNewVehicle->SetStatus(STATUS_PHYSICS);
                         break;
                     default:
@@ -1286,7 +1283,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         pNewVehicle->m_nHealth = CGeneral::GetRandomNumber() % 1000;
                     }
 
-                    if (CarRating == 13)
+                    if (CarRating == CARRATING_COPS)
                     {
                         LastTimeLawEnforcerCreated = CTimer::GetTimeInMilliseconds();
                     }
@@ -1301,27 +1298,27 @@ void CCarCtrl::GenerateOneRandomCar()
                     {
                         switch (CarRating)
                         {
-                        case 0:
-                        case 4:
-                        case 5:
-                        case 6:
-                        case 13:
+                        case CARRATING_NORMAL:
+                        case CARRATING_WORKER:
+                        case CARRATING_BIG:
+                        case CARRATING_TAXI:
+                        case CARRATING_COPS:
                             if (CGeneral::GetRandomNumberInRange(0, 20) == 0)
                             {
                                 ((CAutomobile *)pNewVehicle)->SetRandomDamage(false);
                             }
                             break;
-                        case 1:
-                        case 14:
-                        case 15:
-                        case 16:
-                        case 17:
-                        case 18:
-                        case 19:
-                        case 20:
-                        case 21:
-                        case 22:
-                        case 23:
+                        case CARRATING_POORFAMILY:
+                        case CARRATING_GANG1:
+                        case CARRATING_GANG1 + 1:
+                        case CARRATING_GANG1 + 2:
+                        case CARRATING_GANG1 + 3:
+                        case CARRATING_GANG1 + 4:
+                        case CARRATING_GANG1 + 5:
+                        case CARRATING_GANG1 + 6:
+                        case CARRATING_GANG1 + 7:
+                        case CARRATING_GANG1 + 8:
+                        case CARRATING_GANG10:
                             if (CGeneral::GetRandomNumberInRange(0, 8) == 0)
                             {
                                 ((CAutomobile *)pNewVehicle)->SetRandomDamage(true);
@@ -1340,7 +1337,8 @@ void CCarCtrl::GenerateOneRandomCar()
                     {
                         bool bPoliceChaseCreated = false;
 
-                        if (!bIsBoat && CarRating != 13 && FindPlayerPed(-1)->GetWantedLevel() == WANTED_CLEAN &&
+                        if (!bIsBoat && CarRating != CARRATING_COPS &&
+                            FindPlayerPed(-1)->GetWantedLevel() == WANTED_CLEAN &&
                             !((!CCheat::IsCheatActive(CCheat::MADDRIVERS_CHEAT) &&
                                TimeNextMadDriverChaseCreated > 0.0f) ||
                               bNoPoliceChasing))
@@ -1388,7 +1386,7 @@ void CCarCtrl::GenerateOneRandomCar()
                                     pNewVehicle->m_nVehicleFlags.bMadDriver = true;
                                 }
                             }
-                            else if (CarRating == 24 || CarRating == 13)
+                            else if (CarRating == CARRATING_POLICEBOAT || CarRating == CARRATING_COPS)
                             {
                                 CCarAI::AddPoliceCarOccupants(pNewVehicle, false);
                             }
@@ -1401,7 +1399,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         }
                     }
 
-                    if (CarRating == 24 || CarRating == 13)
+                    if (CarRating == CARRATING_POLICEBOAT || CarRating == CARRATING_COPS)
                     {
                         pNewVehicle->ChangeLawEnforcerState(true);
                     }
@@ -1420,8 +1418,7 @@ void CCarCtrl::SetUpDriverAndPassengersForVehicle(CVehicle *pNewVehicle, Int32 C
 {
     pNewVehicle->SetUpDriver(CarRating, bMustBeMale, bCriminal);
 
-    // 14 to 23: the gangs' car ratings
-    if (CarRating >= 14 && CarRating <= 23)
+    if (CarRating >= CARRATING_GANG1 && CarRating <= CARRATING_GANG10)
     {
         if (CGeneral::GetRandomTrueFalse())
         {
@@ -1463,7 +1460,7 @@ void CCarCtrl::SetUpDriverAndPassengersForVehicle(CVehicle *pNewVehicle, Int32 C
         {
             pNewPassenger->UpdateStatEnteringVehicle();
 
-            if (CarRating >= 14 && CarRating <= 23)
+            if (CarRating >= CARRATING_GANG1 && CarRating <= CARRATING_GANG10)
             {
                 if (CGeneral::GetRandomTrueFalse())
                 {
@@ -1650,7 +1647,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
 
 // The line table's columns give the conditions' shapes: the random number is compared first, with the population
 // counts cast with float(...) (`/` and `&&`/`||` columns), the cops' test is negated around the return (its
-// `*CarRating = 13` is one tab deeper) and the gang branch falls out of the if chain to the final `return -1` (no line
+// `*CarRating = CARRATING_COPS` is one tab deeper) and the gang branch falls out of the if chain to the final `return -1` (no line
 // for a return after its retry loop): that leaves the cleanup-destination switch the original keeps in the retry loop.
 int32 CCarCtrl::ChooseModel(int32 *CarRating)
 {
@@ -1676,7 +1673,7 @@ int32 CCarCtrl::ChooseModel(int32 *CarRating)
     if (Random < float(CPopCycle::m_NumDealers_Cars) / Total && !CCheat::IsCheatActive(CCheat::GANGLAND_CHEAT))
     {
         // The dealers' cars
-        *CarRating = 25;
+        *CarRating = CARRATING_DEALERS;
         MI = CPopulation::GetCarGroupCar(28, 0);
         if (CStreaming::HasModelLoaded(MI))
             return MI;
@@ -1715,7 +1712,7 @@ int32 CCarCtrl::ChooseModel(int32 *CarRating)
             Gang = CGeneral::GetRandomNumberInRange(0, 9);
         }
 
-        *CarRating = Gang + 14;
+        *CarRating = Gang + CARRATING_GANG1;
 
         if (CPopulation::PickGangCar(Gang) < 0)
         {
@@ -1745,13 +1742,13 @@ int32 CCarCtrl::ChooseModel(int32 *CarRating)
         // The cops' cars
         if (!CGangWars::GangWarFightingGoingOn() && !CPopulation::m_bDontCreateRandomCops)
         {
-            *CarRating = 13;
+            *CarRating = CARRATING_COPS;
             return ChoosePoliceCarModel(false);
         }
     }
     else
     {
-        *CarRating = 0;
+        *CarRating = CARRATING_NORMAL;
 
         if (CTheScripts::ForceRandomCarModel != -1)
         {
@@ -2308,6 +2305,8 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
     float fBrakingMinDist = VelFront * 50.0f * 4.0f;
     float fWarnPedMinDist = CMaths::Abs(VelFront) * 50.0f;
 
+    // Peds get out of the way (a potential-run-over event) of the player's car, aircraft, trains, physics cars and cars
+    // that don't stop for peds
     bool bShouldBeAvoided =
         FindPlayerVehicle(-1, false) == pVehicle || pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_HELI ||
         pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_PLANE || pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN ||
@@ -2393,6 +2392,7 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                             }
                         }
 
+                        // the ped is on the side the car is moving towards
                         if (bShouldBeAvoided && VelFront != 0.0f &&
                             (DotFront < 0.0f ? -1 : 1) == (VelFront < 0.0f ? -1 : 1))
                         {
@@ -2482,78 +2482,79 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
     DotPr = (pEntity->GetPosition().x - pVehicle->GetPosition().x) * OurFront.x +
             (pEntity->GetPosition().y - pVehicle->GetPosition().y) * OurFront.y;
 
-    if (DotPr >= 0.0f)
+    // Only cars ahead of us matter
+    if (DotPr < 0.0f)
+        return;
+
+    OurFront.z = 0.0f;
+    HisCarDX = ((CPhysical *)pEntity)->m_vecMoveSpeed.x * 60.0f;
+    HisCarDY = ((CPhysical *)pEntity)->m_vecMoveSpeed.y * 60.0f;
+
+    OurCarDX = OurFront.x * OriginalMaxSpeed;
+    OurCarDY = OurFront.y * OriginalMaxSpeed;
+
+    HisFront = CVector(pEntity->GetMatrix().GetForward().x, pEntity->GetMatrix().GetForward().y, 0.0f);
+    Length = CMaths::Sqrt(HisFront.x * HisFront.x + HisFront.y * HisFront.y);
+    if (Length != 0.0f)
     {
-        OurFront.z = 0.0f;
-        HisCarDX = ((CPhysical *)pEntity)->m_vecMoveSpeed.x * 60.0f;
-        HisCarDY = ((CPhysical *)pEntity)->m_vecMoveSpeed.y * 60.0f;
+        HisFront.x /= Length;
+        HisFront.y /= Length;
+    }
+    else
+    {
+        HisFront.x = 1.0f;
+    }
 
-        OurCarDX = OurFront.x * OriginalMaxSpeed;
-        OurCarDY = OurFront.y * OriginalMaxSpeed;
+    float DeltaSpeedX = HisCarDX - OurCarDX;
+    float DeltaSpeedY = HisCarDY - OurCarDY;
 
-        HisFront = CVector(pEntity->GetMatrix().GetForward().x, pEntity->GetMatrix().GetForward().y, 0.0f);
-        Length = CMaths::Sqrt(HisFront.x * HisFront.x + HisFront.y * HisFront.y);
-        if (Length != 0.0f)
+    CollisionT = TestCollisionBetween2MovingRects_OnlyFrontBumper((CVehicle *)pEntity, pVehicle, DeltaSpeedX,
+                                                                  DeltaSpeedY, &OurFront, &HisFront);
+    CollisionT2 = TestCollisionBetween2MovingRects(pVehicle, (CVehicle *)pEntity, -DeltaSpeedX, -DeltaSpeedY, &HisFront,
+                                                   &OurFront);
+    CollisionT = MIN(CollisionT, CollisionT2);
+
+    if (CollisionT >= 0.0f && CollisionT < 1.5f)
+    {
+        pVehicle->AutoPilot.SlowingDownForCar = true;
+        pVehicle->AutoPilot.pObstructingEntity = pEntity;
+        pEntity->RegisterReference(&pVehicle->AutoPilot.pObstructingEntity);
+
+        if (CollisionT < 1.0f / OriginalMaxSpeed)
         {
-            HisFront.x /= Length;
-            HisFront.y /= Length;
+            *pMaxSpeed = 0.0f;
+        }
+        else if (CollisionT < 3.0f / OriginalMaxSpeed)
+        {
+            *pMaxSpeed = MIN(*pMaxSpeed, 1.0f);
         }
         else
         {
-            HisFront.x = 1.0f;
+            CollisionT = MAX((CollisionT - 0.2f) * (1.0f / 1.3f), 0.0f);
+            *pMaxSpeed = MIN(*pMaxSpeed, CollisionT * OriginalMaxSpeed);
         }
+    }
 
-        float DeltaSpeedX = HisCarDX - OurCarDX;
-        float DeltaSpeedY = HisCarDY - OurCarDY;
-
-        CollisionT = TestCollisionBetween2MovingRects_OnlyFrontBumper((CVehicle *)pEntity, pVehicle, DeltaSpeedX,
-                                                                      DeltaSpeedY, &OurFront, &HisFront);
-        CollisionT2 = TestCollisionBetween2MovingRects(pVehicle, (CVehicle *)pEntity, -DeltaSpeedX, -DeltaSpeedY,
-                                                       &HisFront, &OurFront);
-        CollisionT = MIN(CollisionT, CollisionT2);
-
-        if (CollisionT >= 0.0f && CollisionT < 1.5f)
+    if (CollisionT >= 0.0f && CollisionT < 0.5f)
+    {
+        if (pEntity->GetIsTypeVehicle())
         {
-            pVehicle->AutoPilot.SlowingDownForCar = true;
-            pVehicle->AutoPilot.pObstructingEntity = pEntity;
-            pEntity->RegisterReference(&pVehicle->AutoPilot.pObstructingEntity);
+            if (CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > 15000 &&
+                CTimer::GetTimeInMilliseconds() - ((CVehicle *)pEntity)->AutoPilot.LastTimeMoving > 15000)
+            {
+                DotPr = pVehicle->GetMatrix().GetForward().x * pEntity->GetMatrix().GetForward().x +
+                        pVehicle->GetMatrix().GetForward().y * pEntity->GetMatrix().GetForward().y;
 
-            if (CollisionT < 1.0f / OriginalMaxSpeed)
-            {
-                *pMaxSpeed = 0.0f;
-            }
-            else if (CollisionT < 3.0f / OriginalMaxSpeed)
-            {
-                *pMaxSpeed = MIN(*pMaxSpeed, 1.0f);
-            }
-            else
-            {
-                CollisionT = MAX((CollisionT - 0.2f) * (1.0f / 1.3f), 0.0f);
-                *pMaxSpeed = MIN(*pMaxSpeed, CollisionT * OriginalMaxSpeed);
-            }
-        }
-
-        if (CollisionT >= 0.0f && CollisionT < 0.5f)
-        {
-            if (pEntity->GetIsTypeVehicle())
-            {
-                if (CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > 15000 &&
-                    CTimer::GetTimeInMilliseconds() - ((CVehicle *)pEntity)->AutoPilot.LastTimeMoving > 15000)
+                if (FindPlayerVehicle(-1, false) != pEntity && DotPr < -0.5f && pVehicle < pEntity)
                 {
-                    DotPr = pVehicle->GetMatrix().GetForward().x * pEntity->GetMatrix().GetForward().x +
-                            pVehicle->GetMatrix().GetForward().y * pEntity->GetMatrix().GetForward().y;
+                    *pMaxSpeed = MAX(*pMaxSpeed, OriginalMaxSpeed * 0.2f);
 
-                    if (FindPlayerVehicle(-1, false) != pEntity && DotPr < -0.5f && pVehicle < pEntity)
+                    if (pVehicle->GetStatus() == STATUS_SIMPLE)
                     {
-                        *pMaxSpeed = MAX(*pMaxSpeed, OriginalMaxSpeed * 0.2f);
-
-                        if (pVehicle->GetStatus() == STATUS_SIMPLE)
-                        {
-                            SwitchVehicleToRealPhysics(pVehicle);
-                        }
-                        pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
-                        pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 1000;
+                        SwitchVehicleToRealPhysics(pVehicle);
                     }
+                    pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                    pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 1000;
                 }
             }
         }
@@ -2906,6 +2907,8 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle *pVehicle, CPhysical *pE
 
     CWorld::AdvanceCurrentScanCode();
 
+    // Each obstacle in the way pushes the free angles to the left and right of the wanted direction outwards; repeat
+    // until a whole pass moves neither
     LeftAngleOld = RightAngleOld = -9999.9f;
     while (LeftAngleOld != LeftAngle || RightAngleOld != RightAngle)
     {
@@ -2932,6 +2935,8 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle *pVehicle, CPhysical *pE
         }
     }
 
+    // Take whichever free angle is nearer the car's heading halfway to the wanted direction (the right one when they're
+    // about as near), or that heading if both are more than 90 degrees off
     OrientationDiff = CarOrientation - Direction;
     while (OrientationDiff < -PI)
         OrientationDiff += TWOPI;
@@ -3014,6 +3019,8 @@ bool TestForThisAngle(float Angle, CVector *pLine1Start, CVector *pLine1Delta, C
     float OurSpeedX = CMaths::Cos(Angle) * OurMoveSpeed;
     float OurSpeedY = CMaths::Sin(Angle) * OurMoveSpeed;
 
+    // Sweep the other car's two sides along the relative speed (100 frames ahead) and test our two sides against the
+    // edges of each swept rectangle
     float SpeedX_Combined = OtherCarMoveSpeedX - OurSpeedX;
     float SpeedY_Combined = OtherCarMoveSpeedY - OurSpeedY;
 
@@ -3122,9 +3129,12 @@ inline void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle, flo
     float DiffX = pOtherCar->GetPosition().x - pVehicle->GetPosition().x;
     float DiffY = pOtherCar->GetPosition().y - pVehicle->GetPosition().y;
 
+    // Only cars ahead of us matter
     if (DiffX * pVehicle->GetMatrix().xy + DiffY * pVehicle->GetMatrix().yy < 0.0f)
         return;
 
+    // Our front or back edge (Line1) and right or left side (Line2), whichever faces the other car, and the other car's
+    // edges facing us, each grown by 0.2 m
     CVector Line1Start, Line2Start, Line1Delta, Line2Delta;
     float DotProd1 = DiffX * pVehicle->GetMatrix().xy + DiffY * pVehicle->GetMatrix().yy;
     float DotProd2 = DiffX * pVehicle->GetMatrix().xx + DiffY * pVehicle->GetMatrix().yx;
@@ -3213,6 +3223,7 @@ inline void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle, flo
     OurMoveSpeed = CMaths::Sqrt(pVehicle->m_vecMoveSpeed.x * pVehicle->m_vecMoveSpeed.x +
                                 pVehicle->m_vecMoveSpeed.y * pVehicle->m_vecMoveSpeed.y);
 
+    // Turn each free angle outwards 6 degrees at a time (at most 8 times) until we'd miss the other car
     Int32 Tests;
     Tests = 0;
     while (Tests < 8 &&
@@ -3292,6 +3303,7 @@ inline void CCarCtrl::WeaveForPed(CEntity *pEntity, CVehicle *pVehicle, float *p
 
     ProjectedSize = CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x * 2.4f + 0.8f;
 
+    // the angle (roughly, in radians) the ped blocks at this distance: push the free angles out of it
     BlockedRange = ProjectedSize / Distance;
 
     AngleDiff = Orientation - *pLeftAngle;
@@ -3356,6 +3368,7 @@ inline void CCarCtrl::WeaveForObject(CEntity *pEntity, CVehicle *pVehicle, float
     CVector CenterPoint;
     CVector CollPoint;
 
+    // Cars only weave round traffic lights, street lights and trees: where each one's pole stands in its model
     if (pEntity->GetModelIndex() == MI_TRAFFICLIGHTS)
     {
         CenterPoint.x = 2.957f;
@@ -3501,7 +3514,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
     pCandidateNode = ThePaths.FindNodePointer(CandidateNode);
     if (pOldNode->WaterNode != pCandidateNode->WaterNode)
     {
-        if (pVehicle->GetModelIndex() != 539)
+        if (pVehicle->GetModelIndex() != 539)  // MI_VORTEX, the hovercraft, crosses between land and water
             return false;
     }
 
@@ -3512,7 +3525,8 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
             return false;
         if (pVehicle->pDriver && pVehicle->pDriver->GetCharCreatedBy() == MISSION_CHAR)
             return false;
-        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() == 5)
+        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() ==
+            CARRATING_BIG)
             return false;
 
         if (!bGoingAgainstTraffic)
@@ -3525,7 +3539,8 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
 
         if (pVehicle->IsLawEnforcementVehicle())
             return false;
-        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() == 5)
+        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() ==
+            CARRATING_BIG)
             return false;
         if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_CRIMINAL)
             return false;
@@ -3553,7 +3568,8 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
 
         if (pVehicle->IsLawEnforcementVehicle())
             return false;
-        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() == 5)
+        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))->GetVehicleList() ==
+            CARRATING_BIG)
             return false;
         if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_CRIMINAL)
             return false;
@@ -8863,57 +8879,55 @@ void CCarCtrl::SteerAIHeliToKeepEntityInView(CAutomobile *pVeh)
     if (Distance > pVeh->AutoPilot.HooverDistFromTarget * 2.0f)
     {
         SteerAIHeliToFollowEntity(pVeh);
+        return;
+    }
+
+    float DesiredOrientation = FlightDirection + HALFPI;
+    float HeliOrientation = CGeneral::GetATanOfXY(pVeh->GetMatrix().GetForward().x, pVeh->GetMatrix().GetForward().y);
+
+    float OrientationDiff = DesiredOrientation - HeliOrientation;
+
+    while (OrientationDiff > PI)
+        OrientationDiff -= TWOPI;
+    while (OrientationDiff < -PI)
+        OrientationDiff += TWOPI;
+    pHeli->m_fYawControl = -OrientationDiff;
+    pHeli->m_fYawControl = MAX(-1.0f, MIN(pHeli->m_fYawControl, 1.0f));
+
+    pHeli->m_LowestFlightHeight = pVeh->AutoPilot.pTargetEntity->GetPosition().z + 15.0f;
+    pVeh->AutoPilot.TargetCoors = pVeh->AutoPilot.pTargetEntity->GetPosition();
+
+    pHeli->m_DesiredHeight = pHeli->m_LowestFlightHeight;
+    float PredictedHeight = pVeh->GetPosition().z + pVeh->m_vecMoveSpeed.z * 100.0f;
+    float HeightDiff = pHeli->m_DesiredHeight - PredictedHeight;
+
+    pHeli->m_fThrottleControl = HeightDiff / (HeightDiff > 0.0f ? 10.0f : 5.0f) + 0.3f;
+
+    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * 0.002f;
+
+    float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;  // unused (no location in the DWARF)
+
+    pHeli->m_fThrottleControl = MAX(0.0f, MIN(pHeli->m_fThrottleControl, 1.0f));
+
+    if (Distance < pVeh->AutoPilot.HooverDistFromTarget * 0.5f)
+    {
+        pHeli->m_fRollControl = 0.5f;
+    }
+    else if (Distance > pVeh->AutoPilot.HooverDistFromTarget)
+    {
+        pHeli->m_fRollControl = -0.5f;
     }
     else
     {
-        float DesiredOrientation = FlightDirection + HALFPI;
-        float HeliOrientation =
-            CGeneral::GetATanOfXY(pVeh->GetMatrix().GetForward().x, pVeh->GetMatrix().GetForward().y);
+        float SideSpeed = DotProduct(pVeh->m_vecMoveSpeed, pVeh->GetMatrix().GetRight());
+        pHeli->m_fRollControl = SideSpeed;
+    }
 
-        float OrientationDiff = DesiredOrientation - HeliOrientation;
-
-        while (OrientationDiff > PI)
-            OrientationDiff -= TWOPI;
-        while (OrientationDiff < -PI)
-            OrientationDiff += TWOPI;
-        pHeli->m_fYawControl = -OrientationDiff;
-        pHeli->m_fYawControl = MAX(-1.0f, MIN(pHeli->m_fYawControl, 1.0f));
-
-        pHeli->m_LowestFlightHeight = pVeh->AutoPilot.pTargetEntity->GetPosition().z + 15.0f;
-        pVeh->AutoPilot.TargetCoors = pVeh->AutoPilot.pTargetEntity->GetPosition();
-
-        pHeli->m_DesiredHeight = pHeli->m_LowestFlightHeight;
-        float PredictedHeight = pVeh->GetPosition().z + pVeh->m_vecMoveSpeed.z * 100.0f;
-        float HeightDiff = pHeli->m_DesiredHeight - PredictedHeight;
-
-        pHeli->m_fThrottleControl = HeightDiff / (HeightDiff > 0.0f ? 10.0f : 5.0f) + 0.3f;
-
-        pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * 0.002f;
-
-        float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;  // unused (no location in the DWARF)
-
-        pHeli->m_fThrottleControl = MAX(0.0f, MIN(pHeli->m_fThrottleControl, 1.0f));
-
-        if (Distance < pVeh->AutoPilot.HooverDistFromTarget * 0.5f)
-        {
-            pHeli->m_fRollControl = 0.5f;
-        }
-        else if (Distance > pVeh->AutoPilot.HooverDistFromTarget)
-        {
-            pHeli->m_fRollControl = -0.5f;
-        }
-        else
-        {
-            float SideSpeed = DotProduct(pVeh->m_vecMoveSpeed, pVeh->GetMatrix().GetRight());
-            pHeli->m_fRollControl = SideSpeed;
-        }
-
-        pHeli->m_fPitchControl = 0.0f;
-        if (Distance < pVeh->AutoPilot.HooverDistFromTarget * 1.5f)
-        {
-            float ForwardSpeed = DotProduct(pVeh->m_vecMoveSpeed, pVeh->GetMatrix().GetForward());
-            pHeli->m_fPitchControl = ForwardSpeed;
-        }
+    pHeli->m_fPitchControl = 0.0f;
+    if (Distance < pVeh->AutoPilot.HooverDistFromTarget * 1.5f)
+    {
+        float ForwardSpeed = DotProduct(pVeh->m_vecMoveSpeed, pVeh->GetMatrix().GetForward());
+        pHeli->m_fPitchControl = ForwardSpeed;
     }
 }
 
@@ -8987,7 +9001,9 @@ void CCarCtrl::RegisterVehicleOfInterest(CVehicle *pVeh)
 
 UInt8 CCarCtrl::IsThisVehicleInteresting(CVehicle *pVeh)
 {
-    for (Int16 C = 0; C < 2; C++)
+    Int16 C;
+
+    for (C = 0; C < 2; C++)
     {
         if (apCarsToKeep[C] == pVeh)
             return true;
@@ -9008,7 +9024,9 @@ void CCarCtrl::RemoveFromInterestingVehicleList(CVehicle *pVeh)
 
 void CCarCtrl::ClearInterestingVehicleList()
 {
-    for (Int16 C = 0; C < 2; C++)
+    Int16 C;
+
+    for (C = 0; C < 2; C++)
     {
         apCarsToKeep[C] = NULL;
     }
@@ -9475,9 +9493,11 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVecto
 
 bool CCarCtrl::ScriptGenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector TargetCoors)
 {
+    CAutomobile *pNewCar;
+
     if (CStreaming::HasModelLoaded(ModelIndex))
     {
-        CAutomobile *pNewCar = GenerateOneEmergencyServicesCar(ModelIndex, TargetCoors);
+        pNewCar = GenerateOneEmergencyServicesCar(ModelIndex, TargetCoors);
 
         if (pNewCar)
         {
@@ -9824,7 +9844,7 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
     float boundRadius;
 
     // Gang cars get chased less often
-    if (!(CarRating >= 14 && CarRating <= 23) && CPopCycle::m_NumGangs_Cars != 0.0f &&
+    if (!(CarRating >= CARRATING_GANG1 && CarRating <= CARRATING_GANG10) && CPopCycle::m_NumGangs_Cars != 0.0f &&
         CGeneral::GetRandomNumberInRange(0, 4) != 0)
         return false;
 
@@ -9870,60 +9890,60 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
     else
         CWorld::FindObjectsKindaColliding(copPos, boundRadius, true, &Num, 2, NULL, false, true, true, false, false);
 
-    if (Num)
+    if (Num == 0)
     {
-        delete pNewCopCar;
-        return false;
+        // The leader becomes a mad driver
+        pLeader->SetStatus(STATUS_PHYSICS);
+        pLeader->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+        pLeader->AutoPilot.CruiseSpeed += 10;
+        pLeader->m_nVehicleFlags.bMadDriver = true;
+
+        pLeader->SetMoveSpeed(pLeader->GetForward() * pLeader->AutoPilot.CruiseSpeed * 0.02f);
+
+        SetUpDriverAndPassengersForVehicle(pLeader, CarRating, 2, true, true, 99);
+
+        pNewCopCar->GetMatrix() = pLeader->GetMatrix();
+        pNewCopCar->SetPosition(copPos);
+        pNewCopCar->SetMoveSpeed(pLeader->m_vecMoveSpeed);
+        pNewCopCar->SetStatus(STATUS_PHYSICS);
+
+        pNewCopCar->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
+        pNewCopCar->ChangeLawEnforcerState(true);
+
+        CWorld::Add(pNewCopCar);
+
+        if (pNewCopCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+            ((CBike *)pNewCopCar)->PlaceOnRoadProperly();
+        else
+            ((CAutomobile *)pNewCopCar)->PlaceOnRoadProperly();
+
+        CCarAI::AddPoliceCarOccupants(pNewCopCar, true);
+
+        // The cops are after the leader and his passengers
+        pLeader->pDriver->m_nPedFlags.bWantedByPolice = true;
+
+        for (int32 i = 0; i < pLeader->m_nMaxPassengers; i++)
+        {
+            if (pLeader->pPassengers[i])
+                pLeader->pPassengers[i]->m_nPedFlags.bWantedByPolice = true;
+        }
+
+        pNewCopCar->pDriver->GetPedIntelligence()->AddTaskDefault(new CTaskComplexCarDriveWander(pNewCopCar, 0, 10.0f),
+                                                                  false);
+
+        CEventAcquaintancePedHate eventHate(pLeader->pDriver);
+        eventHate.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
+
+        pNewCopCar->pDriver->GetPedIntelligence()->AddEvent(eventHate, false);
+
+        pNewCopCar->ExtendedRemovalRange = 255;
+        pNewCopCar->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
+
+        return true;
     }
 
-    // The leader becomes a mad driver
-    pLeader->SetStatus(STATUS_PHYSICS);
-    pLeader->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
-    pLeader->AutoPilot.CruiseSpeed += 10;
-    pLeader->m_nVehicleFlags.bMadDriver = true;
-
-    pLeader->SetMoveSpeed(pLeader->GetForward() * pLeader->AutoPilot.CruiseSpeed * 0.02f);
-
-    SetUpDriverAndPassengersForVehicle(pLeader, CarRating, 2, true, true, 99);
-
-    pNewCopCar->GetMatrix() = pLeader->GetMatrix();
-    pNewCopCar->SetPosition(copPos);
-    pNewCopCar->SetMoveSpeed(pLeader->m_vecMoveSpeed);
-    pNewCopCar->SetStatus(STATUS_PHYSICS);
-
-    pNewCopCar->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
-    pNewCopCar->ChangeLawEnforcerState(true);
-
-    CWorld::Add(pNewCopCar);
-
-    if (pNewCopCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-        ((CBike *)pNewCopCar)->PlaceOnRoadProperly();
-    else
-        ((CAutomobile *)pNewCopCar)->PlaceOnRoadProperly();
-
-    CCarAI::AddPoliceCarOccupants(pNewCopCar, true);
-
-    // The cops are after the leader and his passengers
-    pLeader->pDriver->m_nPedFlags.bWantedByPolice = true;
-
-    for (int32 i = 0; i < pLeader->m_nMaxPassengers; i++)
-    {
-        if (pLeader->pPassengers[i])
-            pLeader->pPassengers[i]->m_nPedFlags.bWantedByPolice = true;
-    }
-
-    pNewCopCar->pDriver->GetPedIntelligence()->AddTaskDefault(new CTaskComplexCarDriveWander(pNewCopCar, 0, 10.0f),
-                                                              false);
-
-    CEventAcquaintancePedHate eventHate(pLeader->pDriver);
-    eventHate.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
-
-    pNewCopCar->pDriver->GetPedIntelligence()->AddEvent(eventHate, false);
-
-    pNewCopCar->ExtendedRemovalRange = 255;
-    pNewCopCar->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
-
-    return true;
+    delete pNewCopCar;
+    return false;
 }
 
 // `pLeader->GetMatrix()` (not `*pLeader->m_pMat`): the inline's `this` (pLeader, an argument) has no use left in its
