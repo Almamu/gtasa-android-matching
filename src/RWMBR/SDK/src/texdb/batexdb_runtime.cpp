@@ -67,13 +67,13 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
     else
         flags |= rwRASTERFORMAT888;
 
-    if (forEntry.flags & 1)
+    if (forEntry.flags & TDBFLAG_MIPMAPS)
         flags |= rwRASTERFORMATMIPMAP;
 
     RwRaster *raster = RwRasterCreate(forEntry.width, forEntry.height, 32, flags);
     _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
 
-    rasExt->dxtFormat = forEntry.alphaFormat != AF_None ? 5 : 1;
+    rasExt->dxtFormat = forEntry.alphaFormat != AF_None ? 5 : 1;  // DXT5 with alpha, else DXT1
     rasExt->alpha = forEntry.alphaFormat != AF_None;
     rasExt->cube = 0;
 
@@ -143,17 +143,16 @@ RwTexture *TextureDatabaseEntry::LoadInstance(const TextureListingContainer &con
     if (HasDetailTexture())
         raster->privateFlags |= rwRASTERDETAILTEXTURE;
 
-    // the entry's camnorm=, forcez=, decalz= and noalphatest= options
-    if (flags & 0x40)
+    if (flags & TDBFLAG_CAMNORMALS)
         raster->privateFlags |= rwRASTERCAMERANORMALS;
 
-    if (flags & 0x80)
+    if (flags & TDBFLAG_FORCEZOFF)
         raster->privateFlags |= rwRASTERFORCEZOFF;
 
-    if (flags & 0x100)
+    if (flags & TDBFLAG_DECALZ)
         raster->privateFlags |= rwRASTERDECALZ;
 
-    if (flags & 0x200)
+    if (flags & TDBFLAG_NOALPHATEST)
         raster->privateFlags |= rwRASTERNOALPHATEST;
 
     return instance;
@@ -271,7 +270,7 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
         TextureListingContainer cont;
 
         OS_FileSetPosition(streamFile, fullDataOffsets[entryIndex]);
-        OS_FileRead(streamFile, &cont.listing, 8);
+        OS_FileRead(streamFile, &cont.listing, sizeof(TextureListing));
 
         cont.dataSize = cont.listing.GetTotalSize();
         cont.ownsData = true;
@@ -279,8 +278,8 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
         unsigned int size = 0;
         unsigned int rleToken = 0;
 
-        OS_FileRead(streamFile, &size, 4);
-        OS_FileRead(streamFile, &rleToken, 4);
+        OS_FileRead(streamFile, &size, sizeof(size));
+        OS_FileRead(streamFile, &rleToken, sizeof(rleToken));
 
         if (!rleToken)
         {
@@ -308,6 +307,8 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
             free(srcData);
         }
 
+        // low-memory devices drop the top mip, except for a category with on-foot priority 10 and runtime-format
+        // entries
         if (cont.listing.hasMipChain && RQHasCap(RQC_LowMemory) && cont.listing.width > 4 &&
             categories[entries[entryIndex].category].onFootPriority != 10 && entries[entryIndex].format != F_RUNTIME)
         {
@@ -426,6 +427,8 @@ unsigned int TextureDatabaseRuntime::UpdateTextureStreaming(unsigned int toStrea
     unsigned int texelCount = 0;
     TDBArray<unsigned int> *workArray;
 
+    // UpdateStreaming's classes, in its order: priority-streamed entries, those rendered while streaming in, those
+    // not rendered yet (newest first)
     switch (priorityClass)
     {
     case 0:
@@ -442,12 +445,12 @@ unsigned int TextureDatabaseRuntime::UpdateTextureStreaming(unsigned int toStrea
         break;
     }
 
-    bool flushing = toStream == GetMaxStorage();
+    const bool flushing = toStream == GetMaxStorage();
     unsigned int startTime = OS_TimeMS();
 
     while (workArray->n())
     {
-        int index;
+        int index = -1;
 
         if (priorityClass == 2)
         {
@@ -511,10 +514,10 @@ void TextureDatabaseRuntime::MarkTexturesAsUnrendered()
 
 void TextureDatabaseRuntime::SetAsRendered(unsigned int index)
 {
-    int found = unrenderedStreamingQueue.Find(index);
+    int queueIndex = unrenderedStreamingQueue.Find(index);
 
-    if (found >= 0)
-        unrenderedStreamingQueue.RemoveUnordered(found);
+    if (queueIndex >= 0)
+        unrenderedStreamingQueue.RemoveUnordered(queueIndex);
 
     renderedStreamingQueue.Add(index);
 }
@@ -538,16 +541,16 @@ void TextureDatabaseRuntime::CancelDeletion(unsigned int index)
 
 void TextureDatabaseRuntime::Register(TextureDatabaseRuntime *toRegister)
 {
-    if (!IsRegistered(toRegister))
+    if (registered.Find(toRegister) == -1)
         registered.Add(toRegister);
 }
 
 void TextureDatabaseRuntime::Unregister(TextureDatabaseRuntime *toUnregister)
 {
-    int index = registered.Find(toUnregister);
+    int result = registered.Find(toUnregister);
 
-    if (index != -1)
-        registered.Remove(index);
+    if (result != -1)
+        registered.Remove(result);
 }
 
 RwTexture *TextureDatabaseRuntime::GetTexture(const char *name)
@@ -555,10 +558,14 @@ RwTexture *TextureDatabaseRuntime::GetTexture(const char *name)
     if (!registered.n())
         return NULL;
 
+    // a constant false (its DWARF): it and the block below, its declaration 28 lines before the block's in the
+    // original, look like a texture dump this build leaves out
     bool dumpTextures = false;
 
     {
         bool hasSibling = false;
+        // the original declares foundDatabase first (its DWARF's lines), but in that order (initialised or not)
+        // the registers come out swapped
         int foundIndex = -1;
         int foundDatabase = -1;
 
@@ -660,7 +667,10 @@ struct EntryIndex
 
     static int sort(const void *a, const void *b)
     {
-        return ((const EntryIndex *)a)->hash - ((const EntryIndex *)b)->hash;
+        const EntryIndex *A = (const EntryIndex *)a;
+        const EntryIndex *B = (const EntryIndex *)b;
+
+        return A->hash - B->hash;
     }
 };
 
@@ -783,16 +793,16 @@ void TextureDatabaseRuntime::ReloadEntries()
                 if (entries[i].HasDetailTexture())
                     inst->privateFlags |= rwRASTERDETAILTEXTURE;
 
-                if (entries[i].flags & 0x40)
+                if (entries[i].flags & TDBFLAG_CAMNORMALS)
                     inst->privateFlags |= rwRASTERCAMERANORMALS;
 
-                if (entries[i].flags & 0x80)
+                if (entries[i].flags & TDBFLAG_FORCEZOFF)
                     inst->privateFlags |= rwRASTERFORCEZOFF;
 
-                if (entries[i].flags & 0x100)
+                if (entries[i].flags & TDBFLAG_DECALZ)
                     inst->privateFlags |= rwRASTERDECALZ;
 
-                if (entries[i].flags & 0x200)
+                if (entries[i].flags & TDBFLAG_NOALPHATEST)
                     inst->privateFlags |= rwRASTERNOALPHATEST;
             }
         }
@@ -831,7 +841,7 @@ TextureDatabaseRuntime *TextureDatabaseRuntime::Load(const char *withName, bool 
 {
     for (unsigned int i = 0; i < loaded.n(); i++)
     {
-        if (!strcmp(loaded[i]->GetName(), withName))
+        if (!strcmp(loaded[i]->name, withName))
             return loaded[i];
     }
 
@@ -850,7 +860,7 @@ TextureDatabaseRuntime *TextureDatabaseRuntime::Load(const char *withName, bool 
         loadedDB->loadedFormat = forcedFormat;
 
     if (!loadedDB->LoadEntries(true, false))
-        return NULL;
+        return NULL;  // original bug: leaks loadedDB
 
     {
         bool ret = loadedDB->LoadThumbs(loadedDB->loadedFormat, true);
@@ -889,7 +899,7 @@ void TextureDatabaseRuntime::Unload()
 {
     for (unsigned int i = 0; i < entries.n(); i++)
     {
-        if (!entries[i].IsAffiliate() && entries[i].instance)
+        if (!(entries[i].flags & TDBFLAG_AFFILIATE) && entries[i].instance)
             RwTextureDestroy(entries[i].instance);
     }
 }
