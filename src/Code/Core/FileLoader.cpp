@@ -84,7 +84,7 @@ static int32 gpRelatedModelInfoIndex;
 char *CFileLoader::LoadLine(u_native fid)
 {
     int32 linePosn;
-    char *pLineStart;
+    char *pLineStart = ms_line;
 
     if (!CFileMgr::ReadLine(fid, ms_line, 512))
         return NULL;
@@ -97,8 +97,9 @@ char *CFileLoader::LoadLine(u_native fid)
             ms_line[linePosn] = ' ';
     }
 
-    for (pLineStart = ms_line; *pLineStart <= ' ' && *pLineStart != '\0'; pLineStart++)
-        ;
+    // skip the leading blanks (the line table's columns fit a while loop)
+    while (*pLineStart <= ' ' && *pLineStart != '\0')
+        pLineStart++;
 
     return pLineStart;
 }
@@ -127,8 +128,9 @@ char *CFileLoader::LoadLine(uint8 **ppData, int32 &size)
     *ppData = pData;
     *pLineStart = '\0';
 
-    for (pLineStart = (char *)PC_Scratch; *pLineStart <= ' ' && *pLineStart != '\0'; pLineStart++)
-        ;
+    pLineStart = (char *)PC_Scratch;
+    while (*pLineStart <= ' ' && *pLineStart != '\0')
+        pLineStart++;
 
     return pLineStart;
 }
@@ -150,6 +152,10 @@ RpClump *CFileLoader::LoadAtomicFile2Return(const char *pFilename)
 
 void GetNameAndDamage(const char *pName, char *pObjName, bool &bIsDamageModel)
 {
+    // the DWARF has pChar (pName's value throughout) and pExtension (never set): neither is used by the code that's
+    // left, which ends at line 261 of the original's 287
+    const char *pChar = pName;
+    const char *pExtension;
     int32 len = strlen(pName);
 
     if (pName[len - 4] == '_' && pName[len - 3] == 'd' && pName[len - 2] == 'a' && pName[len - 1] == 'm')
@@ -199,6 +205,9 @@ RpAtomic *CFileLoader::SetRelatedModelInfoCB(RpAtomic *pAtomic, void *data)
     RpAtomicSetFrame(pAtomic, pNewFrame);
 
     CVisibilityPlugins::SetModelInfoIndex(pAtomic, gpRelatedModelInfoIndex);
+
+    // the DWARF declares pGeom here (no location), with no code left between this and the return
+    RpGeometry *pGeom;
 
     return pAtomic;
 }
@@ -308,6 +317,7 @@ bool CFileLoader::LoadClumpFile(RwStream *pStream, uint32 index)
 
         pModelInfo->SetClump(pClump);
 
+        // model 508, the Journey in vehicles.ide (model ids stay numbers for now)
         if (index == 508)
             ((CVehicleModelInfo *)pModelInfo)->SetNumberOfDoors(2);
     }
@@ -461,13 +471,14 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level)
 
 void CFileLoader::LoadBoundingBox(uint8 *p, CBoundingBox &boundingBox)
 {
-    boundingBox.SetBoundRadius(*(float *)p);
+    // the line table's columns fit GetBoundSphere()/GetBoundBox() and a member, not the SetBound* inlines
+    boundingBox.GetBoundSphere().m_fRadius = *(float *)p;
     p += sizeof(float);
-    boundingBox.SetBoundOffset(*(CVector *)p);
+    boundingBox.GetBoundSphere().m_vecCentre = *(CVector *)p;
     p += sizeof(CVector);
-    boundingBox.SetBoundBoxMin(*(CVector *)p);
+    boundingBox.GetBoundBox().m_vecMin = *(CVector *)p;
     p += sizeof(CVector);
-    boundingBox.SetBoundBoxMax(*(CVector *)p);
+    boundingBox.GetBoundBox().m_vecMax = *(CVector *)p;
 }
 
 static uint32 GetNumOfShadTriangleVerts(const CCollisionData &cCol)
@@ -709,6 +720,8 @@ void CFileLoader::LoadCollisionModelVer3(uint8 *pData, uint32 size, CColModel &c
     if (size == 0)
         return;
 
+    // our object has no DWARF for pAllocedData: it's declared after the #line above, and clang 5 drops a local whose
+    // scope is another file's (a DILexicalBlockFile). The original declares it here too (line 1155, after val)
     uint8 *pAllocedData = (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData));
     colModel.m_pColData = (CCollisionData *)pAllocedData;
     // the file's pointers are offsets from the record's size field, 28 bytes before CColModelFile: the size, the
@@ -898,13 +911,14 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel, const char *
     int32 numDodgyTris = 0;  // unused
     int32 numDodgyTris2 = 0;  // unused
 
-    colModel.SetBoundRadius(*(float *)p);
+    // as in LoadBoundingBox
+    colModel.GetBoundSphere().m_fRadius = *(float *)p;
     p += sizeof(float);
-    colModel.SetBoundOffset(*(CVector *)p);
+    colModel.GetBoundSphere().m_vecCentre = *(CVector *)p;
     p += sizeof(CVector);
-    colModel.SetBoundBoxMin(*(CVector *)p);
+    colModel.GetBoundBox().m_vecMin = *(CVector *)p;
     p += sizeof(CVector);
-    colModel.SetBoundBoxMax(*(CVector *)p);
+    colModel.GetBoundBox().m_vecMax = *(CVector *)p;
     p += sizeof(CVector);
 
     CCollisionData *pColData = new CCollisionData;
@@ -937,7 +951,7 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel, const char *
     if (pColData->m_nNoOfLines > 0)
     {
         for (i = 0; i < pColData->m_nNoOfLines; i++)
-            p += 24;
+            p += 2 * sizeof(CVector);
     }
     else
     {
@@ -1033,6 +1047,7 @@ CEntity *CFileLoader::LoadObjectInstance(const char *pLine)
     return LoadObjectInstance(&objectInstance, name);
 }
 
+// m_flagVal's bit 0 is high_priority, bit 1 ignore_population_limit (CreateCarGenerator's parameters)
 void CFileLoader::LoadCarGenerator(CFileCarGenerator *pFileCarGen, int32 level)
 {
     Int32 indexNew = CTheCarGenerators::CreateCarGenerator(
@@ -1141,6 +1156,7 @@ CEntity *CFileLoader::LoadObjectInstance(CFileObjectInstance *pObject, const cha
     return pEntity;
 }
 
+// compressed vectors are fixed point: positions in 1/128ths, normals in 1/4096ths
 CollisionVector *TranslationCollisionVectorFixup(CompressedVector *v, int num)
 {
     CollisionVector *ret = (CollisionVector *)malloc(num * sizeof(CollisionVector));
