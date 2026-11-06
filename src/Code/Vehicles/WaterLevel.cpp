@@ -1249,7 +1249,8 @@ void CWaterLevel::RenderWater()
 
     Int32 Mode;
 
-    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
+    // rwTEXTUREADDRESSWRAP: the original's compile unit has no RwTextureAddressMode, so it wrote the number
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)1);
 
     float Sh1;
 
@@ -1417,6 +1418,12 @@ inline float FindWaveMultiplierFromDistToCam(float DistToCam)
     return Result;
 }
 
+// The DWARF's file-scope constants (WaterLevel.cpp:1729-1731, before MultX in the original): the weights of the big
+// wave and the two small ones in the wave height
+const float BigWavesMult = 2.0f;
+const float SmallWavesMult1 = 1.0f;
+const float SmallWavesMult2 = 0.5f;
+
 static const float MultX[8] = {1.0f, 0.85f, 0.73f, 0.77f, 0.75f, 0.8f, 0.73f, 0.8f};
 static const float MultY[8] = {0.75f, 0.9f, 0.95f, 0.82f, 0.7f, 0.75f, 0.9f, 1.0f};
 
@@ -1437,20 +1444,20 @@ void CWaterLevel::CalculateWavesForCoordinate(Int32 X, Int32 Y, float BigWavesAm
 
     ArgToSinus = ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 5000) * (TWOPI / 5000.0f) +
                  X * (TWOPI / 64.0f) + Y * (TWOPI / 64.0f);
-    *pResultHeight += Mult * 2.0f * BigWavesAmpl * CMaths::SinTabel(ArgToSinus);
-    CalculatedCos = Mult * 2.0f * BigWavesAmpl * (TWOPI / 64.0f) * CMaths::CosTabel(ArgToSinus);
+    *pResultHeight += Mult * BigWavesMult * BigWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    CalculatedCos = Mult * BigWavesMult * BigWavesAmpl * (TWOPI / 64.0f) * CMaths::CosTabel(ArgToSinus);
     *pNormal = CVector(-CalculatedCos, -CalculatedCos, 1.0f);
 
     ArgToSinus = ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 3500) * (TWOPI / 3500.0f) +
                  X * (TWOPI / 26.0f) + Y * (TWOPI / 52.0f);
-    *pResultHeight += Mult * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
-    CalculatedCos = Mult * SmallWavesAmpl * (TWOPI / 26.0f) * CMaths::CosTabel(ArgToSinus);
+    *pResultHeight += Mult * SmallWavesMult1 * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    CalculatedCos = Mult * SmallWavesMult1 * SmallWavesAmpl * (TWOPI / 26.0f) * CMaths::CosTabel(ArgToSinus);
     *pNormal += CVector(CalculatedCos, CalculatedCos, 0.0f);
 
     ArgToSinus =
         ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 3000) * (TWOPI / 3000.0f) + Y * (TWOPI / 20.0f);
-    *pResultHeight += Mult * 0.5f * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
-    CalculatedCos = Mult * 0.5f * SmallWavesAmpl * (TWOPI / 20.0f) * CMaths::CosTabel(ArgToSinus);
+    *pResultHeight += Mult * SmallWavesMult2 * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    CalculatedCos = Mult * SmallWavesMult2 * SmallWavesAmpl * (TWOPI / 20.0f) * CMaths::CosTabel(ArgToSinus);
     *pNormal += CVector(CalculatedCos, 0.0f, 0.0f);
 
     pNormal->Normalise();
@@ -1482,15 +1489,15 @@ void CWaterLevel::CalculateWavesOnlyForCoordinate(Int32 X, Int32 Y, float BigWav
 
     ArgToSinus = ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 5000) * (TWOPI / 5000.0f) +
                  X * (TWOPI / 64.0f) + Y * (TWOPI / 64.0f);
-    *pResultHeight += Mult * 2.0f * BigWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    *pResultHeight += Mult * BigWavesMult * BigWavesAmpl * CMaths::SinTabel(ArgToSinus);
 
     ArgToSinus = ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 3500) * (TWOPI / 3500.0f) +
                  X * (TWOPI / 26.0f) + Y * (TWOPI / 52.0f);
-    *pResultHeight += Mult * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    *pResultHeight += Mult * SmallWavesMult1 * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
 
     ArgToSinus =
         ((CTimer::GetTimeInMilliseconds() - m_nWaterTimeOffset) % 3000) * (TWOPI / 3000.0f) + Y * (TWOPI / 20.0f);
-    *pResultHeight += Mult * 0.5f * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
+    *pResultHeight += Mult * SmallWavesMult2 * SmallWavesAmpl * CMaths::SinTabel(ArgToSinus);
 }
 
 void CWaterLevel::RenderHighDetailWaterTriangle(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2, Int32 Y2, CRenPar P2,

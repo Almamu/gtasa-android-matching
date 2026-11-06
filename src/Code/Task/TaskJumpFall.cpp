@@ -265,7 +265,8 @@ bool CTaskSimpleGetUp::StartAnim(CPed *pPed)
         pPed->m_pNOCollisionVehicle = NULL;
     }
 
-    CAnimBlendAssociation *pFallAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800);
+    CAnimBlendAssociation *pFallAnim =
+        RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER4);
     if (pFallAnim)
         m_pAnim =
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_GET_UP_FRONT, 1000.0f);
@@ -1677,8 +1678,8 @@ void CTaskSimpleJump::Launch(CPed *pPed)
         const CVector vecRgt = pPed->GetMatrix().GetRight();
         vec.z += -0.1f;
         vec += vecFwd * 0.2f;
-        CShadows::AddPermanentShadow(1, gpBloodPoolTex, &vec, vecFwd.x * 0.26f, vecFwd.y * 0.26f, vecRgt.x * 0.14f,
-                                     vecRgt.y * 0.14f, 255, 255, 0, 0, 4.0f, 3000, 1.0f);
+        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &vec, vecFwd.x * 0.26f, vecFwd.y * 0.26f,
+                                     vecRgt.x * 0.14f, vecRgt.y * 0.14f, 255, 255, 0, 0, 4.0f, 3000, 1.0f);
 
         vec = CVector(0.0f, 0.0f, 0.0f);
         pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
@@ -1688,8 +1689,8 @@ void CTaskSimpleJump::Launch(CPed *pPed)
 
         vec.z += -0.1f;
         vec += vecFwd * 0.2f;
-        CShadows::AddPermanentShadow(1, gpBloodPoolTex, &vec, vecFwd.x * 0.26f, vecFwd.y * 0.26f, vecRgt.x * 0.14f,
-                                     vecRgt.y * 0.14f, 255, 255, 0, 0, 4.0f, 3000, 1.0f);
+        CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &vec, vecFwd.x * 0.26f, vecFwd.y * 0.26f,
+                                     vecRgt.x * 0.14f, vecRgt.y * 0.14f, 255, 255, 0, 0, 4.0f, 3000, 1.0f);
 
         if (pPed->m_nTimeOfDeath > 40)
             pPed->m_nTimeOfDeath -= 40;
@@ -2085,8 +2086,8 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
         pPed->m_nPedFlags.bIsInTheAir = false;
         pPed->m_nPedFlags.bIsLanding = false;
 
-        const float CLIMB_VAULT_FALL_SPEED_Y = 0.02f;
-        const float CLIMB_VAULT_FALL_SPEED_Z = -0.05f;
+        float CLIMB_VAULT_FALL_SPEED_Y = 0.02f;
+        float CLIMB_VAULT_FALL_SPEED_Z = -0.05f;
         if (m_nHeightForPos == CLIMB_FINISHED_V)
         {
             pPed->m_vecMoveSpeed = CLIMB_VAULT_FALL_SPEED_Y * pPed->GetMatrix().GetForward() +
@@ -3302,9 +3303,9 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
         else if (fHeadingRotate < m_fOldHeading - PI)
             fHeadingRotate += TWOPI;
 
-        const float JETPACK_STATIC_NOZZLE_HEADING_LIMIT = 0.2f;
-        const float JETPACK_STATIC_NOZZLE_HEADING_MULT = 10.0f;
-        const float JETPACK_STATIC_NOZZLE_ROTATE_PERIOD = 500.0f;
+        float JETPACK_STATIC_NOZZLE_HEADING_LIMIT = 0.2f;
+        float JETPACK_STATIC_NOZZLE_HEADING_MULT = 10.0f;
+        float JETPACK_STATIC_NOZZLE_ROTATE_PERIOD = 500.0f;
 
         fHeadingRotate -= m_fOldHeading;
         if (fHeadingRotate > JETPACK_STATIC_NOZZLE_HEADING_LIMIT)
