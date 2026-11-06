@@ -296,6 +296,13 @@ public:
 class CScriptedEffectPair
 {
 public:
+    // m_iPartnerUseMode1/2 (the DWARF's anonymous enum, 2DEffect.h:678): after the pair's tasks, whether the ped
+    // waits for another partner
+    enum
+    {
+        MODE_USE_PARTNER_ONCE,
+        MODE_LOOK_FOR_ANOTHER_PARTNER,
+    };
     int m_iEffect1;
     int m_iWaitingTask1;
     int m_iPartnerTask1;
