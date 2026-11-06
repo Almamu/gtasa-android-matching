@@ -329,67 +329,66 @@ void CEntity::CreateRwObject()
     else
         m_pRwObject = pModel->CreateInstance();
 
-    if (m_pRwObject)
+    if (!m_pRwObject)
+        return;
+
+    if (GetIsTypeBuilding())
+        gBuildings++;
+
+    if (HasFullTransform())
+        m_pMat->UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
+    else
+        m_transform.UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
+
+    switch (RwObjectGetType(m_pRwObject))
     {
-        if (GetIsTypeBuilding())
-            gBuildings++;
-
-        if (HasFullTransform())
-            m_pMat->UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
-        else
-            m_transform.UpdateRwMatrix(RwFrameGetMatrix((RwFrame *)rwObjectGetParent(m_pRwObject)));
-
-        switch (RwObjectGetType(m_pRwObject))
+    case rpATOMIC:
+        if (CTagManager::IsTag(this))
+            CTagManager::ResetAlpha(this);
+        break;
+    case rpCLUMP:
+        if (((CClumpModelInfo *)pModel)->GetIsAnimated())
         {
-        case rpATOMIC:
-            if (CTagManager::IsTag(this))
-                CTagManager::ResetAlpha(this);
-            break;
-        case rpCLUMP:
-            if (((CClumpModelInfo *)pModel)->GetIsAnimated())
+            if (GetIsTypeObject())
             {
-                if (GetIsTypeObject())
-                {
-                    if (!((CPhysical *)this)->m_pMovingListNode)
-                        ((CPhysical *)this)->AddToMovingList();
-                    SetIsStatic(false);
-                }
-                else
-                {
-                    CPtrNodeDoubleLink *pMovingListNode = new CPtrNodeDoubleLink(this);
-                    pMovingListNode->Add(CWorld::ms_listMovingEntityPtrs);
-                }
+                if (!((CPhysical *)this)->m_pMovingListNode)
+                    ((CPhysical *)this)->AddToMovingList();
+                SetIsStatic(false);
+            }
+            else
+            {
+                CPtrNodeDoubleLink *pMovingListNode = new CPtrNodeDoubleLink(this);
+                pMovingListNode->Add(CWorld::ms_listMovingEntityPtrs);
+            }
 
-                if (m_pLod && m_pLod->m_pRwObject && RwObjectGetType(m_pLod->m_pRwObject) == rpCLUMP)
+            if (m_pLod && m_pLod->m_pRwObject && RwObjectGetType(m_pLod->m_pRwObject) == rpCLUMP)
+            {
+                CAnimBlendAssociation *pLodAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pLod->m_pRwObject);
+                if (pLodAnim)
                 {
-                    CAnimBlendAssociation *pLodAnim =
-                        RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pLod->m_pRwObject);
-                    if (pLodAnim)
-                    {
-                        CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject);
-                        if (pAnim)
-                            pAnim->SetCurrentTime(pLodAnim->GetCurrentTime());
-                    }
+                    CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject);
+                    if (pAnim)
+                        pAnim->SetCurrentTime(pLodAnim->GetCurrentTime());
                 }
             }
-            break;
         }
-
-        pModel->AddRef();
-
-        m_pLastRenderedLink = CStreaming::AddEntity(this);
-
-        CreateEffects();
-
-        RpAtomic *pAtomic;
-        if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-            pAtomic = (RpAtomic *)m_pRwObject;
-        else
-            pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);
-
-        if (!CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic))
-            m_nFlags.bLightObject = true;
+        break;
     }
+
+    pModel->AddRef();
+
+    m_pLastRenderedLink = CStreaming::AddEntity(this);
+
+    CreateEffects();
+
+    RpAtomic *pAtomic;
+    if (RwObjectGetType(m_pRwObject) == rpATOMIC)
+        pAtomic = (RpAtomic *)m_pRwObject;
+    else
+        pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);
+
+    if (!CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic))
+        m_nFlags.bLightObject = true;
 }
 
 void CEntity::AttachToRwObject(RwObject *pObj, bool bUpdateMatrix)
@@ -1177,58 +1176,61 @@ void CEntity::SetupBigBuilding()
 
 void CEntity::ModifyMatrixForTreeInWind()
 {
-    if (CTimer::m_UserPause || CTimer::m_CodePause)
-        return;
-
-    RwMatrix *pRwMatrix = GetRwMatrix();
-    if (!pRwMatrix)
-        return;
-
-    if (CWeather::Wind < 0.5f)
+    if (!CTimer::m_UserPause && !CTimer::m_CodePause)
     {
-        if (CWeather::Wind < 0.2f)
-            pRwMatrix->at.x =
-                CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) * 0.005f;
+        RwMatrix *pRwMatrix = GetRwMatrix();
+        if (!pRwMatrix)
+            return;
+
+        if (CWeather::Wind < 0.5f)
+        {
+            if (CWeather::Wind < 0.2f)
+                pRwMatrix->at.x =
+                    CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) *
+                    0.005f;
+            else
+                pRwMatrix->at.x =
+                    CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) *
+                    0.008f;
+        }
         else
-            pRwMatrix->at.x =
-                CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)this) & 4095) * (6.28f / 4096.0f)) * 0.008f;
+        {
+            uint32 TabelEntry65536 = ((CTimer::GetTimeInMilliseconds() << 3) + RandomSeed) & 0xFFFF;
+            uint32 TabelEntry16 = TabelEntry65536 >> 12;
+
+            float Inter = (TabelEntry65536 & 4095) / 4096.0f;
+            float WindValue =
+                1.0f + (1.0f - Inter) * WindTabel[TabelEntry16] + Inter * WindTabel[(TabelEntry16 + 1) & 15];
+
+            pRwMatrix->at.x = WindValue * 0.015f * CWeather::Wind;
+        }
+
+        if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))->GetIsPalmTree())
+            pRwMatrix->at.x += CWeather::Wind * 0.03f;
+
+        pRwMatrix->at.y = pRwMatrix->at.x;
+
+        pRwMatrix->at.x *= CWeather::WindDir.x;
+        pRwMatrix->at.y *= CWeather::WindDir.y;
+
+        CWindModifiers::FindWindModifier(GetPosition(), &pRwMatrix->at.x, &pRwMatrix->at.y);
+
+        UpdateRwFrame();
     }
-    else
-    {
-        uint32 TabelEntry65536 = ((CTimer::GetTimeInMilliseconds() << 3) + RandomSeed) & 0xFFFF;
-        uint32 TabelEntry16 = TabelEntry65536 >> 12;
-
-        float Inter = (TabelEntry65536 & 4095) / 4096.0f;
-        float WindValue = 1.0f + (1.0f - Inter) * WindTabel[TabelEntry16] + Inter * WindTabel[(TabelEntry16 + 1) & 15];
-
-        pRwMatrix->at.x = WindValue * 0.015f * CWeather::Wind;
-    }
-
-    if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))->GetIsPalmTree())
-        pRwMatrix->at.x += CWeather::Wind * 0.03f;
-
-    pRwMatrix->at.y = pRwMatrix->at.x;
-
-    pRwMatrix->at.x *= CWeather::WindDir.x;
-    pRwMatrix->at.y *= CWeather::WindDir.y;
-
-    CWindModifiers::FindWindModifier(GetPosition(), &pRwMatrix->at.x, &pRwMatrix->at.y);
-
-    UpdateRwFrame();
 }
 
 void CEntity::ModifyMatrixForCrane()
 {
-    if (CTimer::m_UserPause || CTimer::m_CodePause)
-        return;
-
-    RwMatrix *pRwMatrix = GetRwMatrix();
-    if (pRwMatrix)
+    if (!CTimer::m_UserPause && !CTimer::m_CodePause)
     {
-        CMatrix CraneMat(GetRwMatrix(), false);
-        CraneMat.SetRotateZOnly((CTimer::GetTimeInMilliseconds() & 1023) * 0.0061328127f);
-        CraneMat.UpdateRW();
-        UpdateRwFrame();
+        RwMatrix *pRwMatrix = GetRwMatrix();
+        if (pRwMatrix)
+        {
+            CMatrix CraneMat(GetRwMatrix(), false);
+            CraneMat.SetRotateZOnly((CTimer::GetTimeInMilliseconds() & 1023) * 0.0061328127f);
+            CraneMat.UpdateRW();
+            UpdateRwFrame();
+        }
     }
 }
 
@@ -1239,43 +1241,43 @@ void CEntity::ModifyMatrixForBannerInWind()
     UInt16 TabelEntry65536, TabelEntry32;
     UInt16 OffsetVal;
 
-    if (CTimer::m_UserPause || CTimer::m_CodePause)
-        return;
+    if (!CTimer::m_UserPause && !CTimer::m_CodePause)
+    {
+        OffsetVal = GetPosition().x + GetPosition().y;
+        TabelEntry65536 = (OffsetVal << 10) + (CTimer::GetTimeInMilliseconds() << 4);
+        TabelEntry32 = TabelEntry65536 >> 11;
+        Inter = (TabelEntry65536 & 2047) / 2048.0f;
+        WindValue = BannerWindTabel[TabelEntry32] * (1.0f - Inter) + BannerWindTabel[(TabelEntry32 + 1) & 31] * Inter;
 
-    OffsetVal = GetPosition().x + GetPosition().y;
-    TabelEntry65536 = (OffsetVal << 10) + (CTimer::GetTimeInMilliseconds() << 4);
-    TabelEntry32 = TabelEntry65536 >> 11;
-    Inter = (TabelEntry65536 & 2047) / 2048.0f;
-    WindValue = BannerWindTabel[TabelEntry32] * (1.0f - Inter) + BannerWindTabel[(TabelEntry32 + 1) & 31] * Inter;
+        if (CWeather::Wind < 0.1f)
+            WindAmplitude = 0.2f;
+        else if (CWeather::Wind < 0.8f)
+            WindAmplitude = 0.43f;
+        else
+            WindAmplitude = 0.66f;
 
-    if (CWeather::Wind < 0.1f)
-        WindAmplitude = 0.2f;
-    else if (CWeather::Wind < 0.8f)
-        WindAmplitude = 0.43f;
-    else
-        WindAmplitude = 0.66f;
+        ZMult = WindAmplitude * WindValue;
 
-    ZMult = WindAmplitude * WindValue;
+        WindValue = CMaths::Sqrt(1.0f - ZMult * ZMult);
 
-    WindValue = CMaths::Sqrt(1.0f - ZMult * ZMult);
+        CVector TempRight = CrossProduct(GetMatrix().GetForward(), GetMatrix().GetUp());
+        TempRight.z = 0.0f;
+        TempRight.Normalise();
+        CVector TempUp = TempRight * ZMult;
+        TempUp.z = WindValue;
+        TempRight = CrossProduct(GetMatrix().GetForward(), TempUp);
 
-    CVector TempRight = CrossProduct(GetMatrix().GetForward(), GetMatrix().GetUp());
-    TempRight.z = 0.0f;
-    TempRight.Normalise();
-    CVector TempUp = TempRight * ZMult;
-    TempUp.z = WindValue;
-    TempRight = CrossProduct(GetMatrix().GetForward(), TempUp);
+        GetMatrix().xx = TempRight.x;
+        GetMatrix().yx = TempRight.y;
+        GetMatrix().zx = TempRight.z;
 
-    GetMatrix().xx = TempRight.x;
-    GetMatrix().yx = TempRight.y;
-    GetMatrix().zx = TempRight.z;
+        GetMatrix().xz = TempUp.x;
+        GetMatrix().yz = TempUp.y;
+        GetMatrix().zz = TempUp.z;
 
-    GetMatrix().xz = TempUp.x;
-    GetMatrix().yz = TempUp.y;
-    GetMatrix().zz = TempUp.z;
-
-    UpdateRwMatrix();
-    UpdateRwFrame();
+        UpdateRwMatrix();
+        UpdateRwFrame();
+    }
 }
 
 void CEntity::PreRenderForGlassWindow()
