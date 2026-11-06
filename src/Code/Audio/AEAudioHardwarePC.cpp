@@ -369,17 +369,15 @@ void CAEAudioHardware::RescaleChannelVolumes()
         else if ((m_nRequestedChannelSoundFlagsList[Channel] & 0x40) && m_pPhysicalAudioChannels[Channel] &&
                  m_pPhysicalAudioChannels[Channel]->GetPlayTime() > -1)
         {
-            // the cast's operand is parenthesised: the sign extension the divisor uses carries the truncation's column,
-            // the `(` just before m_pPhysicalAudioChannels (1099:27, the name at 28)
+            // the cast's operand is parenthesised: the truncation carries that `(`'s column, 1099:27
             SoundLengthMs = (Int16)(m_pPhysicalAudioChannels[Channel]->GetLength());
-            // FAKEMATCH (#1962): a dead read of SoundLengthMs as an int, standing for the original's statement on the
-            // empty lines 1100-1101 (most likely an assertion whose release form still evaluates its condition, as
-            // for #731's m_DummySlot). The pre-inline EarlyCSE keeps its `sext i16 to i32` while the compare still
-            // uses it and gives it to the division, so both originals sign-extend before GetPlayTime is called
-            (void)(SoundLengthMs > 0);
+            // both explicit (float)s: the rows put each cast's operand at column 12 of its line, after a `(float)` from
+            // column 5, and the divisor's has to be explicit: an implicit conversion promotes to int first, and that
+            // `sext` sits at the division and folds into shifts, so both originals' early sign extension (a `sitofp
+            // i16` of the truncation, with its row 1099:27) is lost
             fCompressionContribution = m_fLinearChannelVolumeList[Channel] *
-                                       (SoundLengthMs - m_pPhysicalAudioChannels[Channel]->GetPlayTime()) /
-                                       SoundLengthMs;
+                                       (float)(SoundLengthMs - m_pPhysicalAudioChannels[Channel]->GetPlayTime()) /
+                                       (float)SoundLengthMs;
             if (fCompressionContribution < 0.0f)
                 fCompressionContribution = 0.0f;
             else if (fCompressionContribution > m_fLinearChannelVolumeList[Channel])
