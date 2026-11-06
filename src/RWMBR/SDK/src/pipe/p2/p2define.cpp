@@ -1,4 +1,4 @@
-// RxLockedPipeUnlock matches (with a FAKEMATCH in its block sizes, see there). Its shape follows the line table's
+// RxLockedPipeUnlock matches (with a FAKEMATCH at its start, see there). Its shape follows the line table's
 // columns: the parameter checks are one `pipeline && pipeline->locked` test (the body is two levels in, line 1707's
 // numNodes test one), the locals are declared inside the numNodes block (their DWARF block starts after that test),
 // the errors come after the body (1995 and 1999), and the failures after the second ReallocAndFixupSuperBlock (1873)
@@ -811,6 +811,25 @@ void *RxPipelineNodeGetInitData(RxPipelineNode *node)
 
 RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 {
+    // FAKEMATCH (#1298): a stand-in for code the release build compiled out. The original's line table has no rows
+    // between the opening brace (1638) and the parameter test (1704), and its mem2reg needs one more alloca that
+    // isn't promoted on the quick path, created before totalOutputs's: with it, totalOutputs stays at the end of the
+    // alloca list and the outputs-compaction loop's phis come out as i, outputs, newOutputs, totalOutputs, which gives
+    // the original's r4/r6 there (docs/decompiling.md §4.9, tools/m2rorder.py --search). A local in a block that ends
+    // up with no code leaves no DWARF (its lexical scope has no instructions), so this matches both builds with the
+    // original's DWARF exactly; unlockEndBlockSize's earlier '= 0' did the same but left a constant 0 in its location
+    // list. Any such code-less local (a loop, two stores) declared before totalOutputs gives the same code and DWARF
+    // on armv7 and arm64, so the binary can't say what the original had here (a validation loop whose body was
+    // asserts, say)
+    if (pipeline != NULL)
+    {
+        RwUInt32 n;
+
+        for (n = 0; n < pipeline->numNodes; n++)
+        {
+        }
+    }
+
     if (pipeline != NULL && pipeline->locked)
     {
         if (pipeline->numNodes != 0)
@@ -819,7 +838,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             RxPipelineNodeTopSortData *topSortData;
             RwUInt32 numUniqueClusters;
             RwUInt32 unlockStartBlockSize;
-            RwUInt32 unlockEndBlockSize = 0;
+            RwUInt32 unlockEndBlockSize;
             RwUInt32 topSortBlockSize;
             RwUInt32 depChaseBlockSize;
             RwUInt32 totalOutputs;
@@ -837,16 +856,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             numUniqueClusters = PipelineCalcNumUniqueClusters(pipeline);
 
-            // FAKEMATCH (#1298): unlockEndBlockSize's `= 0` above. These statements agree with the DWARF's location
-            // lists (topSortBlockSize is maxNodes * 180 in r11, depChaseBlockSize starts as maxNodes * 12 in r4 and
-            // accumulates the rest, unlockEndBlockSize only holds the final realloc size), but without the initialiser
-            // unlockEndBlockSize has a single store, so mem2reg promotes it on its quick path; that moves totalOutputs
-            // into its slot of the alloca list and changes the outputs-compaction loop's phi order (i, outputs,
-            // newOutputs, totalOutputs in the original), which swaps i and the offset (r4/r6) there
-            // (docs/decompiling.md §4.9, tools/m2rorder.py). The initialiser takes it off the quick path but leaves a
-            // constant 0 in its location list that the original lacks (numUniqueClusters = 0 or topSortBlockSize = 0
-            // work the same way, with the same kind of trace). arm64 can't judge it: its code is the same with and
-            // without the initialiser. The two numNodes * numUniqueClusters terms stay apart so that the multiply has
+            // These statements agree with the DWARF's location lists (topSortBlockSize is maxNodes * 180 in r11,
+            // depChaseBlockSize starts as maxNodes * 12 in r4 and accumulates the rest, unlockEndBlockSize only holds
+            // the final realloc size). The two numNodes * numUniqueClusters terms stay apart so that the multiply has
             // two users before Reassociate, which factors them and shares it with the inlined
             // CalcUnlockPersistentMemSize on arm64.
             depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
