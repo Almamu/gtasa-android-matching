@@ -30,6 +30,14 @@ enum
     SCRIPT_ZOOM_THREE,
 };
 
+// CCamera::GetFadingDirection's results: the DWARF's anonymous enum (camera.h:52)
+enum
+{
+    FADING_OUT,
+    FADING_IN,
+    NOT_FADING,
+};
+
 // CCamera::m_fMouseAccelHorzntl's range (the mouse sensitivity slider), from the DWARF (camera.h:57 and 59)
 const float MAX_HORIZ_MOUSE_ACCEL = 0.005f;
 const float MIN_HORIZONTAL_ACCEL = 0.0003125f;

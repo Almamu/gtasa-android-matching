@@ -1,7 +1,5 @@
-// Every function of the unit matches but two, in config/nonmatching.csv (the build takes those from the original;
-// each keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
-// - ApplyCollision(CEntity*) and ApplyCollisionAlt: scheduling of the ReportCollision calls' argument set-up, and in
-//   ApplyCollisionAlt the S16/S18 swap and the lost debug values of nMaybeDoLessBouncyCollision (see their notes).
+// CPhysical: the physics base of vehicles, peds and objects (move/turn speeds, collision response, friction,
+// attaching to another entity). Every function matches on both builds.
 // Shapes found from the binary that a reviewer may want to know about:
 // - ProcessCollisionSectorList's entity test reads the flag first, `pEntity->GetUsesCollision() && pEntity != this
 //   && ...` (4264:35 is the `&&` after a 26-character first term). Loaded before the pointer test, the flag folds
@@ -194,7 +192,7 @@ void CPhysical::Add()
             CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
 
             CPtrListDoubleLink *pList;
-            switch (GetType())
+            switch (m_info.nType)
             {
             case ENTITY_TYPE_VEHICLE:
                 pList = &rsector.GetOverlapVehiclePtrList();
@@ -266,7 +264,7 @@ void CPhysical::RemoveAndAdd()
         {
             CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
 
-            switch (GetType())
+            switch (m_info.nType)
             {
             case ENTITY_TYPE_VEHICLE:
                 pList = &rsector.GetOverlapVehiclePtrList();
@@ -294,7 +292,8 @@ void CPhysical::RemoveAndAdd()
             }
             else if (pList)
             {
-                pNode = pList->Add(this);
+                pNode = new CPtrNodeDoubleLink(this);
+                pNode->Add(*pList);
                 pInfoNode = new CEntryInfoNode(&rsector, pList, pNode);
                 pInfoNode->Add(m_listEntryInfo);
             }
@@ -354,6 +353,9 @@ void CPhysical::SetDamagedPieceRecord(float fImpulseMagnitude, CEntity *pEntity,
             ((CObject *)pEntity)->m_nObjectFlags.bLandedOnMovingCol = true;
     }
 
+    // Pool balls reuse LastDamagedWeaponType to tell the pool script what they touched first since it last reset it
+    // to -1 (through the object-damaged-by-weapon command): the cue ball (DROWNING) or a cushion (FALL, in
+    // ApplySpeed); anything touched after that leaves RUNOVERBYCAR.
     if (m_nPhysicalFlags.bPoolBallPhysics && pEntity->GetModelIndex() == MI_POOL_CUE_BALL && GetIsTypeObject())
         ((CObject *)this)->LastDamagedWeaponType =
             ((CObject *)this)->LastDamagedWeaponType == -1 ? WEAPONTYPE_DROWNING : WEAPONTYPE_RUNOVERBYCAR;
@@ -602,6 +604,7 @@ void CPhysical::ApplySpeed()
 
                 if (GetIsTypeObject())
                 {
+                    // the cushion as the ball's first touch for the pool script (see SetDamagedPieceRecord)
                     AudioEngine.ReportMissionAudioEvent(SOUND_POOL_HIT_CUSHION, (CObject *)this);
                     ((CObject *)this)->LastDamagedWeaponType =
                         ((CObject *)this)->LastDamagedWeaponType == -1 ? WEAPONTYPE_FALL : WEAPONTYPE_RUNOVERBYCAR;
@@ -611,8 +614,8 @@ void CPhysical::ApplySpeed()
     }
     else if (m_nPhysicalFlags.bDoorPhysics && GetIsTypeObject() && ((CObject *)this)->m_fOriginalAngle > -1000.0f)
     {
-        static const float DOOR_LIMIT_ANGLE = 1.88495576f;
-        static const float DOOR_LIMIT_BOUNCE_MULT = -0.2f;
+        static float DOOR_LIMIT_ANGLE = 1.88495576f;
+        static float DOOR_LIMIT_BOUNCE_MULT = -0.2f;
 
         float fOriginalHeading = ((CObject *)this)->m_fOriginalAngle;
         float fAfterHeading;
@@ -687,17 +690,14 @@ void CPhysical::ApplyGravity()
 {
     if (m_nPhysicalFlags.bDoGravity && !m_nPhysicalFlags.bDoorPhysics)
     {
-        if (!m_nPhysicalFlags.bHangingPhysics)
-        {
-            if (GetUsesCollision())
-                m_vecMoveSpeed.z -= CTimer::GetTimeStep() * 0.008f;
-        }
-        else
+        if (m_nPhysicalFlags.bHangingPhysics)
         {
             CVector vecGrav(0.0f, 0.0f, CTimer::GetTimeStep() * -0.008f * m_fMass);
             CVector vecPos = Multiply3x3(GetMatrix(), m_vecCOM);
             ApplyForce(vecGrav, vecPos, true);
         }
+        else if (GetUsesCollision())
+            m_vecMoveSpeed.z -= CTimer::GetTimeStep() * 0.008f;
     }
 }
 
@@ -829,10 +829,10 @@ void CPhysical::ProcessControl()
 {
     if (!GetIsTypePed())
         m_nPhysicalFlags.bIsInWater = false;
-    SetHasHitWall(false);
     SetHasContacted(false);
     m_nFlags.bIsInSafePosition = false;
     m_nFlags.bWasPostponed = false;
+    SetHasHitWall(false);
 
     if (m_info.nStatus != STATUS_SIMPLE)
     {
@@ -854,10 +854,10 @@ void CPhysical::SkipPhysics()
 {
     if (!GetIsTypePed() && m_info.nType != ENTITY_TYPE_VEHICLE)
         m_nPhysicalFlags.bIsInWater = false;
-    SetHasHitWall(false);
     SetHasContacted(false);
     m_nFlags.bIsInSafePosition = false;
     m_nFlags.bWasPostponed = false;
+    SetHasHitWall(false);
 
     if (m_info.nStatus != STATUS_SIMPLE)
     {
@@ -1057,8 +1057,8 @@ void CPhysical::ProcessCollision()
 
         if (CheckCollision())
         {
-            if (GetIsTypePed() && m_vecMoveSpeed.z == 0.0f && ((CPed *)this)->GetIsStanding() &&
-                !((CPed *)this)->GetWasStanding())
+            if (GetIsTypePed() && m_vecMoveSpeed.z == 0.0f && !((CPed *)this)->GetWasStanding() &&
+                ((CPed *)this)->m_nPedFlags.bIsStanding)
                 matOld.GetTranslate().z = GetMatrix().GetTranslate().z;
             GetMatrix() = matOld;
             CTimer::SetTimeStep(fTimeOld);
@@ -1066,8 +1066,8 @@ void CPhysical::ProcessCollision()
             return;
         }
 
-        if (GetIsTypePed() && m_vecMoveSpeed.z == 0.0f && ((CPed *)this)->GetIsStanding() &&
-            !((CPed *)this)->GetWasStanding())
+        if (GetIsTypePed() && m_vecMoveSpeed.z == 0.0f && !((CPed *)this)->GetWasStanding() &&
+            ((CPed *)this)->m_nPedFlags.bIsStanding)
             matOld.GetTranslate().z = GetMatrix().GetTranslate().z;
 
         GetMatrix() = matOld;
@@ -1103,7 +1103,7 @@ void CPhysical::ProcessCollision()
         m_vecTurnSpeed.y == 0.0f && m_vecTurnSpeed.z == 0.0f && !m_nPhysicalFlags.bTrainForceCol &&
         GetStatus() != STATUS_PLAYER &&
         !(GetIsTypeVehicle() && ((CVehicle *)this)->m_nVehicleFlags.bRestingOnPhysical) &&
-        !(GetIsTypePed() && (((CPed *)this)->IsPlayer() || !((CPed *)this)->GetIsStanding() ||
+        !(GetIsTypePed() && (((CPed *)this)->IsPlayer() || !((CPed *)this)->m_nPedFlags.bIsStanding ||
                              ((CPed *)this)->m_nPedFlags.bTestForBlockedPositions)))
     {
         if (GetIsTypePed())
@@ -1140,20 +1140,19 @@ bool CPhysical::CheckCollision()
 
     if (GetIsTypePed())
     {
-        CPed *pPed = (CPed *)this;
         if (!m_pAttachToEntity && !m_nPhysicalFlags.bSkipLineCol && !m_nPhysicalFlags.bHalfSpeedCollision &&
             !m_nPhysicalFlags.bForceHitReturnFalse)
         {
-            pPed->m_pGroundPhysical = NULL;
-            if (pPed->GetIsStanding())
+            ((CPed *)this)->m_pGroundPhysical = NULL;
+            if (((CPed *)this)->GetIsStanding())
             {
-                pPed->m_nPedFlags.bIsStanding = false;
-                pPed->SetWasStanding(true);
+                ((CPed *)this)->m_nPedFlags.bIsStanding = false;
+                ((CPed *)this)->SetWasStanding(true);
             }
         }
 
-        if (pPed->IsPlayer() && pPed->GetPedIntelligence()->GetTaskClimb() &&
-            pPed->GetPedIntelligence()->GetTaskClimb()->GetSkipLegCollision())
+        if (((CPed *)this)->IsPlayer() && ((CPed *)this)->GetPedIntelligence()->GetTaskClimb() &&
+            ((CPed *)this)->GetPedIntelligence()->GetTaskClimb()->GetSkipLegCollision())
             m_nPhysicalFlags.bSkipLineCol = true;
     }
 
@@ -1319,6 +1318,7 @@ void CPhysical::AddCollisionRecord(CEntity *pEntity)
     m_nPhysicalFlags.bCollidedThisFrame = true;
     m_LastCollisionTime = CTimer::GetTimeInMilliseconds();
 
+    // a car crash sets off an armed car alarm (0xffff: armed, not sounding) for 15 seconds
     if (GetType() == ENTITY_TYPE_VEHICLE && pEntity->GetType() == ENTITY_TYPE_VEHICLE)
     {
         if (((CVehicle *)this)->CarAlarmState == 0xffff)
@@ -1636,7 +1636,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
 
                         if (!m_nPhysicalFlags.bInfiniteMass && pObject->m_pObjectInfo->m_fUprootLimit > 200.0f)
                         {
-                            static const float TEST_HIT_TREE_FORCE_MULT = 0.2f;
+                            static float TEST_HIT_TREE_FORCE_MULT = 0.2f;
                             ApplyForce(TEST_HIT_TREE_FORCE_MULT * colPoint.GetNormal() * fImpulseMagnitudeA, vecOffsetA,
                                        true);
                         }
@@ -1678,7 +1678,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             Vcog = Vb;
         else if (((CPed *)this)->m_nPedFlags.bPushOtherPeds)
         {
-            static const float PED_PUSH_PED_MULT = 4.0f;
+            static float PED_PUSH_PED_MULT = 4.0f;
             Vcog = (PED_PUSH_PED_MULT * Ma * Va + Mb * Vb) / (PED_PUSH_PED_MULT * Ma + Mb);
             bForceSecondPedResponse = true;
         }
@@ -2176,6 +2176,8 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
 
 bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude)
 {
+    // no `return`: a ped gets the hard collision and the soft one below as well (perhaps an original slip; the
+    // CPhysical overload returns for peds)
     if (m_nPhysicalFlags.bPedPhysics)
         ApplyCollision(pEntity, colPoint, fImpulseMagnitude);
 
@@ -2695,6 +2697,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
 
             if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
             {
+                // UnsetIsInSafePosition() spelled out: the original neither calls nor inlines it here
                 if (pPhysical->GetIsInSafePosition())
                 {
                     pPhysical->m_vecMoveSpeed *= -1.0f;
@@ -2819,9 +2822,9 @@ bool CPhysical::ApplySpringDampeningOld(float fDampeningScalar, float fSpringFor
     float fMagnitudeLimit = m_fTurnMass / (m_fMass * (2.0f * (vecOffset.MagnitudeSqr() + 1.0f)));
     fMagnitudeLimit = MIN(fMagnitudeLimit, 1.0f);
 
-    float fCheckMagnitude = fImpulseMagnitude / (trueSpeed * m_fMass);
-    if (CMaths::Abs(fCheckMagnitude) > fMagnitudeLimit)
-        fImpulseMagnitude = fImpulseMagnitude * fMagnitudeLimit / CMaths::Abs(fCheckMagnitude);
+    float fCheckMagnitude = ABS(fImpulseMagnitude / (trueSpeed * m_fMass));
+    if (fCheckMagnitude > fMagnitudeLimit)
+        fImpulseMagnitude = fImpulseMagnitude * fMagnitudeLimit / fCheckMagnitude;
 
     CVector vecForce = vecDirection * fImpulseMagnitude;
     ApplyForce(vecForce, vecOffset, true);
@@ -3631,6 +3634,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                    &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RUNOVERBYCAR);
                             else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= D_EFFECT_SMASH_COMPLETELY)
                             {
+                                // a car on top of the object smashes it. Here and below, vecCentre is the bounding
+                                // box's size (max - min), not its centre (an original slip, unconfirmed)
                                 CMatrix matInv;
                                 CVector vecCentre =
                                     CModelInfo::GetModelInfo(pEntity->m_nModelIndex)
@@ -3658,6 +3663,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 ((CObject *)this)
                                     ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
                                                    &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RUNOVERBYCAR);
+                            // original bug: pPhysical is the vehicle here (this is the object), read as a CObject
                             else if (((CObject *)pPhysical)->m_nCollisionDamageEffect >= D_EFFECT_SMASH_COMPLETELY)
                             {
                                 CMatrix matInv;
@@ -3835,7 +3841,7 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
             }
         }
 
-        pList++;
+        pList++;  // dead: the switch above sets pList again for the next list
     }
 
     if (nNumNormals > 0)
@@ -3844,8 +3850,8 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
         if (fMagnitudeOfAverage > 1.0f)
             vecAveNormal /= fMagnitudeOfAverage;
 
-        static const float SHIFT_DEPTH_MULT = 1.5f;
-        static const float SHIFT_DOWN_DEPTH_MULT = 0.75f;
+        static float SHIFT_DEPTH_MULT = 1.5f;
+        static float SHIFT_DOWN_DEPTH_MULT = 0.75f;
 
         if (vecAveNormal.z < -0.5f)
             vecShiftIncrement = vecAveNormal * fDeepestCol * SHIFT_DOWN_DEPTH_MULT;
@@ -3857,7 +3863,7 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
         CVector vec = GetPosition() + vecShiftIncrement;
         SetPosition(vec);
 
-        static const float TEST_ADD_SPEED_IN_DIRN_SHIFT = 0.008f;
+        static float TEST_ADD_SPEED_IN_DIRN_SHIFT = 0.008f;
         if (GetIsTypeVehicle())
         {
             if (vecAveNormal.z < 0.0f)
@@ -3907,6 +3913,8 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
             CEntity *pEntity = (CEntity *)pNode->GetPtr();
             pNode = pNode->GetNextPtr();
 
+            // a lamp post that's already been knocked over (leaning more than ~49 degrees) is skipped (an empty `if`
+            // before the test: a `continue` instead changes the block layout)
             if (pEntity->GetIsTypeObject() && ((CObject *)pEntity)->m_nObjectFlags.bLampPostCollision &&
                 pEntity->GetMatrix().GetUp().z < 0.66f)
             {
@@ -4044,7 +4052,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 int32 CPhysical::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     int32 nNoOfCollisions =
-        CCollision::ProcessColModels(GetMatrix(), CModelInfo::GetColModel(GetModelIndex()), pEntity->GetMatrix(),
+        CCollision::ProcessColModels(GetMatrix(), CModelInfo::GetColModel(m_nModelIndex), pEntity->GetMatrix(),
                                      pEntity->GetColModel(), aColPoints, NULL, NULL, false);
     if (nNoOfCollisions > 0)
     {
@@ -4447,7 +4455,7 @@ void CPhysical::PositionAttachedEntity()
         if (vecDelta.MagnitudeSqr() > 4.0f)
             vecDelta *= 2.0f / vecDelta.Magnitude();
 
-        CVector vecNewVel = vecDelta / CMaths::Max(CTimer::GetTimeStep(), 1.0f);
+        CVector vecNewVel = vecDelta / CMaths::Max(1.0f, CTimer::GetTimeStep());
         vecDelta = vecNewVel - m_vecMoveSpeed;
         SetMoveSpeed(vecNewVel);
 
@@ -4456,15 +4464,15 @@ void CPhysical::PositionAttachedEntity()
         CVector vecPos = Multiply3x3(GetMatrix(), m_vecCOM);
         ApplyForce(vecDelta, vecPos, true);
 
-        if (m_pAttachToEntity->GetIsTypeObject() || m_pAttachToEntity->GetIsTypeVehicle())
+        if (m_pAttachToEntity->GetIsTypeVehicle() || m_pAttachToEntity->GetIsTypeObject())
         {
             if (m_pAttachToEntity->GetUsesCollision() &&
                 !((CPhysical *)m_pAttachToEntity)->m_nPhysicalFlags.bInfiniteMass)
                 ((CPhysical *)m_pAttachToEntity)
                     ->ApplyForce(-vecDelta, vecPos + GetPosition() - m_pAttachToEntity->GetPosition(), true);
 
-            static const float HANGING_ATTACH_APPLY_TURNSPEED_MULT = 0.00001f;
-            static const float HANGING_ATTACH_APPLY_TURNSPEED_CAP = 0.5f;
+            static float HANGING_ATTACH_APPLY_TURNSPEED_MULT = 0.00001f;
+            static float HANGING_ATTACH_APPLY_TURNSPEED_CAP = 0.5f;
             float fHeadingDiff = m_pAttachToEntity->GetHeading() - GetHeading();
 
             if (fHeadingDiff > PI)
@@ -4480,7 +4488,7 @@ void CPhysical::PositionAttachedEntity()
             m_vecTurnSpeed.z += fHeadingDiff * m_fMass * HANGING_ATTACH_APPLY_TURNSPEED_MULT;
         }
     }
-    else if (m_pAttachToEntity->GetIsTypeObject() || m_pAttachToEntity->GetIsTypeVehicle())
+    else if (m_pAttachToEntity->GetIsTypeVehicle() || m_pAttachToEntity->GetIsTypeObject())
     {
         m_vecMoveSpeed = ((CPhysical *)m_pAttachToEntity)->GetSpeed(GetPosition() - m_pAttachToEntity->GetPosition());
         m_vecTurnSpeed = ((CPhysical *)m_pAttachToEntity)->m_vecTurnSpeed;
