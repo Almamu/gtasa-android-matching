@@ -34,6 +34,9 @@ public:
     bool bCircle;
 };
 
+// the bird slots (CBirds::aBirds); name ours, not the original's (unconfirmed)
+#define MAX_NUM_BIRDS 6
+
 class CBirds
 {
 public:
@@ -47,7 +50,7 @@ public:
     static Int32 NumberOfBirds;
     static bool bHasBirdBeenShot;
     static CVector BirdShotAt;
-    static CBird aBirds[6];
+    static CBird aBirds[MAX_NUM_BIRDS];
     static void Init();
     static void Update();
     static void CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int32 NumBirdsToBeCreated, Int32 Type,
