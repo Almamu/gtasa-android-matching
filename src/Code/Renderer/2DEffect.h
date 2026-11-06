@@ -256,8 +256,9 @@ public:
     CEffectUserList() { Flush(); }
     ~CEffectUserList() {}
     void Flush();
-    bool IsUserModel(int iModelIndex)
+    bool IsUserModel(const int iModelIndex)
     {
+        bool b;  // in the DWARF with no location: what it held left no trace
         if (!m_bUseList)
             return true;
         for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
@@ -280,8 +281,9 @@ public:
             }
         }
     }
-    bool IsUserType(int iPedType)
+    bool IsUserType(const int iPedType)
     {
+        bool b;  // as in IsUserModel
         for (int i = 0; i < MAX_NUM_USER_TYPES; i++)
         {
             if (m_userTypes[i] == SLOT_IS_PEDTYPE && m_userTypesByPedType[i] == iPedType)

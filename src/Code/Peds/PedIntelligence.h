@@ -632,7 +632,8 @@ inline void CDecisionMaker::AddEventResponse(const int index, const int iTaskTyp
 
 inline bool CDecisionMaker::HasResponse(const int index) const
 {
-    return m_decisions[index].HasResponse();
+    const CDecision &decision = m_decisions[index];
+    return decision.HasResponse();
 }
 
 inline void CDecisionMaker::SetDefault()
@@ -826,10 +827,10 @@ public:
     CTask *FindTaskActiveByType(const int iType) const { return m_taskManager.FindActiveTaskByType(iType); }
     CTask *FindTaskEventResponseByType(const int iType) const
     {
-        CTask *pTask = m_taskManager.FindTaskByType(CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_TEMP, iType);
-        if (!pTask)
-            pTask = m_taskManager.FindTaskByType(CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, iType);
-        return pTask;
+        CTask *p = m_taskManager.FindTaskByType(CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_TEMP, iType);
+        if (!p)
+            p = m_taskManager.FindTaskByType(CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, iType);
+        return p;
     }
     CTask *FindTaskPrimaryByType(const int iType) const
     {
