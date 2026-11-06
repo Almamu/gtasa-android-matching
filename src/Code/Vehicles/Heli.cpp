@@ -1,6 +1,7 @@
 #include "Heli.h"
 #include "../Audio/PC/GameAudioEvents.h"
 #include "WaterLevel.h"
+#include "component.h"
 #include "../Animation/AnimManager.h"
 #include "../Audio/AEVehicleAudioEntity.h"
 #include "../Collision/Collision.h"
@@ -58,9 +59,11 @@ bool CHeli::bHeliControlsCheat;
 CVector CAutomobile::vecHunterGunPos(0.0f, 4.8f, -1.3f);
 bool CHeli::bPoliceHelisAllowed = true;
 
-CHeli::CHeli(int MI, UInt8 CreatedBy)
-    : CAutomobile(MI, CreatedBy, true)
+CHeli::CHeli(int nModelIndex, UInt8 CreatedBy)
+    : CAutomobile(nModelIndex, CreatedBy, true)
 {
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);  // unused
+
     m_vehicleType = VEHICLE_TYPE_HELI;
 
     m_fYawControl = m_fPitchControl = m_fRollControl = m_fThrottleControl = 0.0f;
@@ -75,7 +78,7 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
 
     m_nPhysicalFlags.bFlyer = true;
 
-    if (MI == 425)
+    if (nModelIndex == 425)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
@@ -83,13 +86,13 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
 
     m_nSwatOnBoard = 4;
 
-    for (int32 i = 0; i < 4; i++)
-        m_SwatRopeActive[i] = false;
+    for (Int32 C = 0; C < 4; C++)
+        m_SwatRopeActive[C] = false;
 
     m_LastSearchLightSample = CTimer::GetTimeInMilliseconds();
 
-    for (int32 i = 0; i < 6; i++)
-        m_OldSearchLightX[i] = m_OldSearchLightY[i] = 0.0f;
+    for (int32 C = 0; C < 6; C++)
+        m_OldSearchLightX[C] = m_OldSearchLightY[C] = 0.0f;
 
     m_LastTimeSearchLightWasTooFarAwayToShoot = 0;
     m_nNextTalkTimer = CTimer::GetTimeInMilliseconds();
@@ -112,7 +115,7 @@ CHeli::~CHeli()
 {
     if (m_GunflashFxPtrs)
     {
-        for (int32 i = 0; i < GetPlaneNumGuns(); i++)
+        for (int i = 0; i < GetPlaneNumGuns(); i++)
         {
             if (m_GunflashFxPtrs[i])
             {
@@ -247,9 +250,12 @@ void CHeli::ProcessControl()
                 m_LastTimeSearchLightWasTooFarAwayToShoot = CTimer::GetTimeInMilliseconds();
                 m_LastTimeGunFired = CTimer::GetTimeInMilliseconds();
             }
-            else if (CTimer::GetTimeInMilliseconds() > m_nNextTalkTimer)
+            else
             {
-                m_nNextTalkTimer = CTimer::GetTimeInMilliseconds() + 4500 + (CGeneral::GetRandomNumber() & 4095);
+                UInt32 timer = CTimer::GetTimeInMilliseconds();
+
+                if (timer > m_nNextTalkTimer)
+                    m_nNextTalkTimer = timer + 4500 + (CGeneral::GetRandomNumber() & 4095);
             }
 
             // the police heli opens fire once the light has held the player long enough, sooner at higher wanted
@@ -323,7 +329,10 @@ void CHeli::ProcessControl()
 
                         AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_M4, this);
 
-                        if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.15f)
+                        // one burst in seven or so is followed by a longer pause (the static's use here is
+                        // unconfirmed: the DWARF lists it on the line before this test, whose only float is 0.15)
+                        static float TWEAK_HELI_FIRE_PAUSE = 0.15f;
+                        if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < TWEAK_HELI_FIRE_PAUSE)
                             m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 400;
                         else
                             m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 150;
@@ -429,8 +438,8 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum)
         m_fRollControl = -m_fRollControl;
     }
 
-    m_fPitchControl = CMaths::Max(CMaths::Min(m_fPitchControl, 1.0f), -1.0f);
-    m_fRollControl = CMaths::Max(CMaths::Min(m_fRollControl, 1.0f), -1.0f);
+    m_fPitchControl = CMaths::Max(-1.0f, CMaths::Min(1.0f, m_fPitchControl));
+    m_fRollControl = CMaths::Max(-1.0f, CMaths::Min(1.0f, m_fRollControl));
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
     {
@@ -457,29 +466,18 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum)
             m_fYawControl = 1.0f;
     }
 
+    // the horn button hovers: pitch and roll steer against the heli's drift (clamped to +-2)
     if (pPad->GetHorn(true) == true && GetMatrix().GetUp().z > 0.0f)
     {
         m_fYawControl = 0.0f;
 
         CVector vecTemp = CrossProduct(CVector(0.0f, 0.0f, 1.0f), GetMatrix().GetRight());
         vecTemp.Normalise();
-        m_fPitchControl = (((DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fPitchStabilise) > 2.0f
-                                ? 2.0f
-                                : (DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fPitchStabilise)) < -2.0f
-                               ? -2.0f
-                               : ((DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fPitchStabilise) > 2.0f
-                                      ? 2.0f
-                                      : (DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fPitchStabilise)));
+        m_fPitchControl = MAX(-2.0f, MIN(2.0f, DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fPitchStabilise));
 
         vecTemp = CrossProduct(GetMatrix().GetForward(), CVector(0.0f, 0.0f, 1.0f));
         vecTemp.Normalise();
-        m_fRollControl = (((DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise) > 2.0f
-                               ? 2.0f
-                               : (DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise)) < -2.0f
-                              ? -2.0f
-                              : ((DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise) > 2.0f
-                                     ? 2.0f
-                                     : (DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise)));
+        m_fRollControl = MAX(-2.0f, MIN(2.0f, DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise));
     }
 
     SetSteerAngle(0.0f);
@@ -499,6 +497,7 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum)
         }
     }
 
+    // badly damaged: it sinks and spins
     if (m_nHealth < 250.0f)
     {
         m_fThrottleControl = -0.1f;
@@ -539,15 +538,15 @@ void CHeli::ProcessFlyingCarStuff()
             }
         }
 
-        if (m_aWheelAngularVelocity[1] > 0.15f * 0.1f && m_aCarNodes[12])
+        if (m_aWheelAngularVelocity[1] > 0.15f * 0.1f && m_aCarNodes[HELI_STATIC_ROTOR])
         {
             float fRotorRadius;
             CMatrix matRotor;
-            matRotor.Attach(RwFrameGetMatrix(m_aCarNodes[12]), false);
+            matRotor.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_STATIC_ROTOR]), false);
 
             RpAtomic *pRotorAtomic = NULL;
             RpAtomic **ppAtomicData = &pRotorAtomic;
-            RwFrameForAllObjects(m_aCarNodes[12], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[HELI_STATIC_ROTOR], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
             {
                 fRotorRadius = RpAtomicGetBoundingSphere(pRotorAtomic)->radius;
@@ -571,10 +570,10 @@ void CHeli::ProcessFlyingCarStuff()
 
             if ((GetStatus() == STATUS_PHYSICS || GetStatus() == STATUS_PLAYER) &&
                 m_aWheelAngularVelocity[1] > 0.15f * 0.05f)
-                CWindModifiers::RegisterOne(GetPosition(), WINDMODIFIER_HELI,
-                                            CMaths::Min(m_aWheelAngularVelocity[1] / 0.15f, 1.0f));
+                CWindModifiers::RegisterOne(GetPosition(), CWindModifier::HELI,
+                                            CMaths::Min(1.0f, m_aWheelAngularVelocity[1] / 0.15f));
             else if (GetStatus() == STATUS_SIMPLE)
-                CWindModifiers::RegisterOne(GetPosition(), WINDMODIFIER_HELI, 1.0f);
+                CWindModifiers::RegisterOne(GetPosition(), CWindModifier::HELI, 1.0f);
         }
 
         if (GetModelIndex() != 465 && GetModelIndex() != 501 && m_aWheelAngularVelocity[1] < 0.154f &&
@@ -600,7 +599,7 @@ void CHeli::ProcessFlyingCarStuff()
             bDoRotorWooop = true;
     }
 
-    if (bDoRotorWooop && m_aCarNodes[12])
+    if (bDoRotorWooop && m_aCarNodes[HELI_STATIC_ROTOR])
     {
         float fMag;
         CVector vecCameraOffset = TheCamera.GetPosition() - GetPosition();
@@ -608,13 +607,13 @@ void CHeli::ProcessFlyingCarStuff()
         if (vecCameraOffset.MagnitudeSqr() < 400.0f && CMaths::Abs(PropRotate - m_aWheelPitchAngles[1]) > 0.5235988f)
         {
             CMatrix rotorMat, tempMat;
-            rotorMat.Attach(RwFrameGetMatrix(m_aCarNodes[12]), false);
+            rotorMat.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_STATIC_ROTOR]), false);
 
             CVector vecRotorRight = rotorMat.GetRight();
             vecRotorRight = Multiply3x3(GetMatrix(), vecRotorRight);
 
             fMag = CMaths::Sqrt(vecCameraOffset.MagnitudeSqr());
-            vecCameraOffset /= CMaths::Max(fMag, 0.01f);
+            vecCameraOffset /= MAX(fMag, 0.01f);
 
             if (CMaths::Abs(DotProduct(vecCameraOffset, vecRotorRight)) > 0.95f)
             {
@@ -666,10 +665,10 @@ void CHeli::PreRender()
     }
 
     int nWheelOptions = 1;
-    UpdateWheelMatrix(4, nWheelOptions);
-    UpdateWheelMatrix(7, nWheelOptions);
-    UpdateWheelMatrix(2, nWheelOptions);
-    UpdateWheelMatrix(5, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_RR, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_LR, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_RF, nWheelOptions);
+    UpdateWheelMatrix(CAR_WHEEL_LF, nWheelOptions);
 
     if (GetModelIndex() != 465 && GetModelIndex() != 501)
     {
@@ -689,36 +688,36 @@ void CHeli::PreRender()
     while (m_fRearRotorAngle > 2.0f * PI)
         m_fRearRotorAngle -= 2.0f * PI;
 
-    if (m_aCarNodes[12])
+    if (m_aCarNodes[HELI_STATIC_ROTOR])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[12]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_STATIC_ROTOR]), false);
         posn = matrix.GetTranslate();
         matrix.SetRotateZ(m_fMainRotorAngle);
         matrix.Translate(posn);
         matrix.UpdateRW();
     }
 
-    if (m_aCarNodes[13])
+    if (m_aCarNodes[HELI_MOVING_ROTOR])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[13]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_MOVING_ROTOR]), false);
         posn = matrix.GetTranslate();
         matrix.SetRotateZ(m_fMainRotorAngle);
         matrix.Translate(posn);
         matrix.UpdateRW();
     }
 
-    if (m_aCarNodes[14])
+    if (m_aCarNodes[HELI_STATIC_ROTOR2])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[14]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_STATIC_ROTOR2]), false);
         posn = matrix.GetTranslate();
         matrix.SetRotateX(m_fRearRotorAngle);
         matrix.Translate(posn);
         matrix.UpdateRW();
     }
 
-    if (m_aCarNodes[15])
+    if (m_aCarNodes[HELI_MOVING_ROTOR2])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[15]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_MOVING_ROTOR2]), false);
         posn = matrix.GetTranslate();
         matrix.SetRotateX(m_fRearRotorAngle);
         matrix.Translate(posn);
@@ -732,45 +731,45 @@ void CHeli::Render()
 {
     gVehicleDistanceFromCamera *= 0.6f;
 
-    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
     DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 3000;
 
     pModelInfo->SetVehicleColour(m_colour1, m_colour2, m_colour3, m_colour4);
 
-    const int ROTOR_MOVING_MAX_ALPHA = 255;
+    static int ROTOR_MOVING_MAX_ALPHA = 255;
 
     {
         int32 alpha1 = ROTOR_MOVING_MAX_ALPHA, alpha2 = 0;
         RpAtomic *pRotorAtomic = NULL;
         RpAtomic **ppAtomicData = &pRotorAtomic;
 
-        if (m_aCarNodes[12])
+        if (m_aCarNodes[HELI_STATIC_ROTOR])
         {
-            RwFrameForAllObjects(m_aCarNodes[12], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[HELI_STATIC_ROTOR], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, alpha1);
         }
 
         pRotorAtomic = NULL;
-        if (m_aCarNodes[14])
+        if (m_aCarNodes[HELI_STATIC_ROTOR2])
         {
-            RwFrameForAllObjects(m_aCarNodes[14], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[HELI_STATIC_ROTOR2], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, alpha1);
         }
 
         pRotorAtomic = NULL;
-        if (m_aCarNodes[13])
+        if (m_aCarNodes[HELI_MOVING_ROTOR])
         {
-            RwFrameForAllObjects(m_aCarNodes[13], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[HELI_MOVING_ROTOR], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, alpha2);
         }
 
         pRotorAtomic = NULL;
-        if (m_aCarNodes[15])
+        if (m_aCarNodes[HELI_MOVING_ROTOR2])
         {
-            RwFrameForAllObjects(m_aCarNodes[15], GetCurrentAtomicObjectCB, ppAtomicData);
+            RwFrameForAllObjects(m_aCarNodes[HELI_MOVING_ROTOR2], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, alpha2);
         }
@@ -984,7 +983,7 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
         lightToCam.Normalise();
 
         float dotBrightness = DotProduct(targetVec, lightToCam);
-        dotBrightness = CMaths::Max(dotBrightness, 0.0f);
+        dotBrightness = MAX(dotBrightness, 0.0f);
         dotBrightness = dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness;
 
         CVector coronaSpot = position + lightToCam * 15.0f;
@@ -1056,7 +1055,7 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
             dotProd = ABS(dotProd);
             dotProd = dotProd * dotProd;
 
-            maxAlphaMult = CMaths::Max(dotProd, maxAlphaMult);
+            maxAlphaMult = MAX(dotProd, maxAlphaMult);
 
             vertexAlphas[TempBufferVerticesStored] = alphaTop;
             vertexAlphaMults[TempBufferVerticesStored] = dotProd;
@@ -1123,13 +1122,12 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
 
                 if (distToCam <= 25.0f)
                 {
-                    float intensity = 1.0f - distToCam * 0.04f;
-                    intensity *= brightness;
-                    intensity *= 0.5f;
+                    brightness *= 1.0f - distToCam * 0.04f;
+                    brightness *= 0.5f;
                     CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &shadowPos, forward.x,
-                                                      forward.y, side.x, side.y, (Int16)(intensity * 128.0f),
-                                                      (UInt8)(intensity * 200.0f), (UInt8)(intensity * 200.0f),
-                                                      (UInt8)(intensity * 255.0f), 15.0f, true, 1.0f, NULL, false);
+                                                      forward.y, side.x, side.y, (Int16)(brightness * 128.0f),
+                                                      (UInt8)(brightness * 200.0f), (UInt8)(brightness * 200.0f),
+                                                      (UInt8)(brightness * 255.0f), 15.0f, true, 1.0f, NULL, false);
                 }
             }
         }
@@ -1213,7 +1211,10 @@ bool CHeli::TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors)
     float DistZ, LineDist;
     bool bRetVal = false;
 
-    if ((*pEndCoors - *pStartCoors).z < (*pEndCoors - *pStartCoors).Magnitude() * 0.5f)
+    // only a shot climbing at less than 30 degrees can reach a heli
+    LineDist = (*pEndCoors - *pStartCoors).Magnitude();
+    DistZ = pEndCoors->z - pStartCoors->z;
+    if (DistZ < LineDist * 0.5f)
     {
         for (int32 C = 0; C < 2; C++)
         {
@@ -1294,7 +1295,7 @@ bool CHeli::SendDownSwat()
 
     float TempZ = CWorld::FindGroundZFor3DCoord(vecHeliPosition.x, vecHeliPosition.y, vecHeliPosition.z, NULL, NULL);
 
-    if (CMaths::Abs(TargetPedCoors.z - TempZ) < 2.5f)
+    if (ABS(TargetPedCoors.z - TempZ) < 2.5f)
     {
         float WaterZ;
 
@@ -1381,7 +1382,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     m_nPhysicalFlags.bRenderScorched = true;
     m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
-    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, 0x4000);
+    CVisibilityPlugins::SetClumpForAllAtomicsFlag((RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
     Damage.FuckCarCompletely(false);
 
@@ -1398,12 +1399,12 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
         SetDoorDamage(REAR_LEFT_DOOR, false);
         SetDoorDamage(REAR_RIGHT_DOOR, false);
 
-        SpawnFlyingComponent(5, 1);
+        SpawnFlyingComponent(CAR_WHEEL_LF, CG_WHEEL);
 
         RpAtomic *pCurrentAtomic = NULL;
         RpAtomic **ppAtomicData = &pCurrentAtomic;
 
-        RwFrameForAllObjects(m_aCarNodes[5], GetCurrentAtomicObjectCB, ppAtomicData);
+        RwFrameForAllObjects(m_aCarNodes[CAR_WHEEL_LF], GetCurrentAtomicObjectCB, ppAtomicData);
         if (pCurrentAtomic)
             RpAtomicSetFlags(pCurrentAtomic, 0);
     }
@@ -1414,10 +1415,12 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     TheCamera.CamShake(0.4f, GetPosition().x, GetPosition().y, GetPosition().z);
 
+    CVector Temp;  // unused (the DWARF lists it, with no location)
+
     KillPedsInVehicle();
 
     m_nVehicleFlags.bEngineOn = false;
-    OverrideLights = 0;
+    OverrideLights = NO_CAR_LIGHT_OVERRIDE;
     m_nVehicleFlags.bLightsOn = false;
     m_nVehicleFlags.bSirenOrAlarm = false;
     m_nAutomobileFlags.bTaxiLight = false;

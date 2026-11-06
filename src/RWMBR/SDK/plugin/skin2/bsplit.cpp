@@ -30,6 +30,7 @@ extern "C" RpSkin *_rpSkinSplitDataCreate(RpSkin *skin, RwUInt32 boneLimit, RwUI
 
     _rpSkinSplitDataDestroy(skin);
 
+    // one buffer: the matrix remap indices, then two bytes per mesh (the RLE counts) and two per RLE entry
     size = sizeof(RwUInt8) * (numMatrices + numMeshes * 2 + numRLE * 2);
     skinSplitData->matrixRemapIndices = (RwUInt8 *)RwMalloc(size, 0);
     if (skinSplitData->matrixRemapIndices == NULL)
@@ -115,7 +116,7 @@ RwStream *_rpSkinSplitDataStreamRead(RwStream *stream, RpSkin *skin)
         streamSize = skin->boneData.numBones + (skinSplitData->numMeshes + skinSplitData->numRLE) * 2;
         if (!RwStreamRead(stream, skinSplitData->matrixRemapIndices, streamSize))
         {
-            // the original frees the split data's address, not its buffer
+            // original bug: frees the split data's address (inside the skin), not its buffer
             RwFree(skinSplitData);
             return NULL;
         }

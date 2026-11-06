@@ -67,7 +67,7 @@ public:
 
 inline CAnimBlendKeyFrame &CAnimBlendSequence::GetKeyFrame(int32 i)
 {
-    if (IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
+    if (IsFlagSet(ABS_FLAG_HASTRANSLATION))
         return *(CAnimBlendKeyFrame *)(m_pKeyFrames + i * sizeof(CAnimBlendKeyFrame));
     else
         return *(CAnimBlendKeyFrame *)(m_pKeyFrames + i * sizeof(CAnimBlendKeyFrameNoTrans));
@@ -75,7 +75,7 @@ inline CAnimBlendKeyFrame &CAnimBlendSequence::GetKeyFrame(int32 i)
 
 inline CCompressedAnimBlendKeyFrame &CAnimBlendSequence::GetCompressedKeyFrame(int32 i)
 {
-    if (IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
+    if (IsFlagSet(ABS_FLAG_HASTRANSLATION))
         return *(CCompressedAnimBlendKeyFrame *)(m_pKeyFrames + i * sizeof(CCompressedAnimBlendKeyFrame));
     else
         return *(CCompressedAnimBlendKeyFrame *)(m_pKeyFrames + i * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
