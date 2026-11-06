@@ -71,22 +71,22 @@ RwBool CCustomBuildingRenderer::IsCBPCPipelineAttached(RpAtomic *pAtomic)
 
 void CCustomBuildingRenderer::UpdateDayNightBalanceParam()
 {
-    float minutes = CClock::GetMinutesSinceMidnight();
-    float balance;
+    float fBDN = 0.0f;
+    const float minutes = CClock::GetMinutesSinceMidnight();
 
     // 1 is night and 0 day: night until 6:00, fading to day by 7:00, day until 20:00, fading to night by 21:00
     if (minutes < 360.0f)
-        balance = 1.0f;
+        fBDN = 1.0f;
     else if (minutes < 420.0f)
-        balance = (420.0f - minutes) / 60.0f;
+        fBDN = (420.0f - minutes) / 60.0f;
     else if (minutes < 1200.0f)
-        balance = 0.0f;
+        fBDN = 0.0f;
     else if (minutes < 1260.0f)
-        balance = 1.0f - (1260.0f - minutes) / 60.0f;
+        fBDN = 1.0f - (1260.0f - minutes) / 60.0f;
     else
-        balance = 1.0f;
+        fBDN = 1.0f;
 
-    SetDayNightBalanceParam(balance);
+    SetDayNightBalanceParam(fBDN);
 }
 
 void CCustomBuildingRenderer::Update()

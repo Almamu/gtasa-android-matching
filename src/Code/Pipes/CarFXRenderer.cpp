@@ -63,24 +63,25 @@ RpClump *CCarFXRenderer::CustomCarPipeClumpSetup(RpClump *pClump)
 
 RpAtomic *CCarFXRenderer::SetCustomFXAtomicRenderPipelinesVMICB(RpAtomic *pAtomic, void *pData)
 {
-    CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(pAtomic);
+    CustomCarPipeAtomicSetup(pAtomic);
 
     return pAtomic;
 }
 
 RwBool CCarFXRenderer::IsCCPCPipelineAttached(RpAtomic *pAtomic)
 {
-    return GetPipelineID(pAtomic) == CUSTOM_CAR_ENVMAP_PIPE_ID;
+    uint32 pipeID = GetPipelineID(pAtomic);
+    return pipeID == CUSTOM_CAR_ENVMAP_PIPE_ID;
 }
 
 void CCarFXRenderer::SetFxEnvMapLightMult(float m)
 {
-    CCustomCarEnvMapPipeline::m_EnvMapLightingMult = m;
+    CCustomCarEnvMapPipeline::SetEnvMapLightingMult(m);
 }
 
 float CCarFXRenderer::GetFxEnvMapLightMult()
 {
-    return CCustomCarEnvMapPipeline::m_EnvMapLightingMult;
+    return CCustomCarEnvMapPipeline::GetEnvMapLightingMult();
 }
 
 RwBool CCarFXRenderer::InitialiseDirtTexture()
@@ -106,7 +107,7 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
         RwRaster *pDirtRaster = RwTextureGetRaster(ms_aDirtTextures[i]);
         RwUInt8 *pPixelData = RwRasterLock(pDirtRaster, 0, rwRASTERLOCKREADWRITE);
 
-        UInt32 pixelIndex;
+        UInt32 pixelIndex = 0;
         float scale, invScale;
 
         // texture i fades the grunge from white (i = 0, clean) towards the full texture: each colour is i/16 of
@@ -134,6 +135,7 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
     return TRUE;
 }
 
+// pData is the dirt level: the index of the dirt texture to use
 RpMaterial *CCarFXRenderer::MaterialRemapDirtCB(RpMaterial *pMaterial, void *pData)
 {
     UInt32 dirtLevel = (UInt32)(u_native)pData;
@@ -147,13 +149,15 @@ RpMaterial *CCarFXRenderer::MaterialRemapDirtCB(RpMaterial *pMaterial, void *pDa
 
 RpAtomic *CCarFXRenderer::AtomicRemapDirtCB(RpAtomic *pAtomic, void *pData)
 {
-    RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), MaterialRemapDirtCB, pData);
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometryForAllMaterials(pGeom, MaterialRemapDirtCB, pData);
 
     return pAtomic;
 }
 
 void CCarFXRenderer::RemapDirt(CVehicleModelInfo *pModelInfo, UInt32 dirtLevel)
 {
+    // every slot of the model's dirt materials (m_aDirtMaterials)
     for (int32 i = 0; i < 64; i++)
     {
         RpMaterial *pMaterial = pModelInfo->GetDirtMaterial(i);
