@@ -47,12 +47,14 @@ void CWidgetRegionHydraulics::Update()
 {
     CWidgetRegion::Update();
 
-    CVehicle *pVeh = FindPlayerVehicle(-1, false);
-    if (pVeh)
+    if (CVehicle *pVeh = FindPlayerVehicle(-1, false))
     {
         bool bReverseHydraulics = false;
         bool bUsesHydraulicRegion = false;
 
+        // a car with hydraulics, or a vehicle whose special controls use this region (model ids: 520 the Hydra, 530
+        // the forklift, 592 the Andromada; reversed, 406 the dumper, 443 the packer, 486 the dozer, 525 the tow truck
+        // and 531 the tractor)
         if (pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED)
         {
             bUsesHydraulicRegion = true;
@@ -82,6 +84,7 @@ void CWidgetRegionHydraulics::Update()
 
         if (bUsesHydraulicRegion)
         {
+            // a tap on the lock (a touch that starts and ends on it) toggles m_bLocked, which keeps the last state
             if (CTouchInterface::IsTouchDown(0) == true)
             {
                 bFirstTouchIsDown = true;
@@ -107,6 +110,10 @@ void CWidgetRegionHydraulics::Update()
                     m_bLocked = !m_bLocked;
                 bSecondTouchIsDown = false;
             }
+
+            // unused: the DWARF lists both here (lines 113-114) with no location and no value
+            float fScreenCenterX;
+            float fScreenCenterY;
 
             if (IsTouched(NULL) == true)
             {
@@ -137,6 +144,7 @@ void CWidgetRegionHydraulics::Update()
                     m_fDeltaX = TouchPosition.x - OldTouchPosition.x;
                     m_fDeltaY = TouchPosition.y - OldTouchPosition.y;
 
+                    // a drag of more than 10 pixels picks the side or corner (m_eHydraulicState)
                     CVector2D Direction(0.0f, 0.0f);
 
                     if (fabsf(m_fDeltaX) > 10.0f)

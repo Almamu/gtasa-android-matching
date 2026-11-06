@@ -215,7 +215,7 @@ protected:
 
         if (newSize != numAlloced)
         {
-            unsigned int mallocSize = newSize * sizeof(T);
+            const unsigned int mallocSize = newSize * sizeof(T);
             T *newPtr = (T *)malloc(mallocSize);
 
             if (dataPtr)
@@ -276,6 +276,19 @@ struct TextureCategory
 };
 #pragma pack(pop)
 
+// TextureDatabaseEntry::flags, the entry's options from its list line (LoadEntry's option names in the comments).
+// Names ours, not the original's (unconfirmed): the DWARF has none, and only the accessors below name a few.
+#define TDBFLAG_MIPMAPS 0x1  // mipmode=
+#define TDBFLAG_HASSIBLING 0x2  // hassibling=
+#define TDBFLAG_AFFILIATE 0x4  // affiliate=: matchingName names the entry this one shares its texture with
+#define TDBFLAG_MIPBIAS 0x8  // hasbias=
+#define TDBFLAG_ISDETAIL 0x10  // isdetail=: detailTexture is its 1-based slot in detailTextures
+#define TDBFLAG_HASDETAIL 0x20  // hasdetail=: detailTexture is the detail texture's slot
+#define TDBFLAG_CAMNORMALS 0x40  // camnorm=
+#define TDBFLAG_FORCEZOFF 0x80  // forcez=: z test off
+#define TDBFLAG_DECALZ 0x100  // decalz=
+#define TDBFLAG_NOALPHATEST 0x200  // noalphatest=
+
 // packed: the DWARF puts width at 0xf and the instance at 0x13
 #pragma pack(push, 1)
 struct TextureDatabaseEntry
@@ -286,11 +299,7 @@ struct TextureDatabaseEntry
     unsigned short alphaFormat : 4;
     unsigned short streamMode : 4;
     unsigned short status : 4;
-    // the entry's options (LoadEntry; no names in the DWARF): 1 mipmaps (mipmode=), 2 has siblings, 4 an affiliate,
-    // 8 a mip bias (hasbias=), 0x10 is a detail texture (isdetail=), 0x20 has one (hasdetail=), then the raster flags:
-    // 0x40 camera normals (camnorm=), 0x80 z test off (forcez=), 0x100 decal z (decalz=), 0x200 no alpha test
-    // (noalphatest=)
-    unsigned short flags;
+    unsigned short flags;  // TDBFLAG_*
     unsigned char category;
     unsigned char detailTexture;
     unsigned char detailTiling;
@@ -315,13 +324,13 @@ struct TextureDatabaseEntry
     RwTexture *LoadInstance(const TextureListingContainer &container);
     RwTexture *LoadPNG(const char *filename);
     void SetMatching(TextureDatabase *, const TextureDatabaseEntry &);
-    bool IsAffiliate() const { return (flags & 4) != 0; }
-    bool HasSiblings() const { return (flags & 2) != 0; }
+    bool IsAffiliate() const { return (flags & TDBFLAG_AFFILIATE) != 0; }
+    bool HasSiblings() const { return (flags & TDBFLAG_HASSIBLING) != 0; }
     bool HasCameraNormals() const;
     bool HasForceZOff() const;
-    bool HasMipBias() const { return (flags & 8) != 0; }
-    unsigned int HasDetailTexture() const { return (flags & 0x20) ? detailTexture : 0; }
-    unsigned int IsDetailTexture() const { return (flags & 0x10) ? detailTexture : 0; }
+    bool HasMipBias() const { return (flags & TDBFLAG_MIPBIAS) != 0; }
+    unsigned int HasDetailTexture() const { return (flags & TDBFLAG_HASDETAIL) ? detailTexture : 0; }
+    unsigned int IsDetailTexture() const { return (flags & TDBFLAG_ISDETAIL) ? detailTexture : 0; }
     bool IsDecalZ() const;
     bool IsNoAlphaTest() const;
     unsigned int Delete();

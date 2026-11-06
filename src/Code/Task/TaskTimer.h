@@ -76,11 +76,13 @@ public:
     void SetPeriod(const int iPeriod) { m_iPeriod = iPeriod; }
     bool Tick()
     {
-        bool bTicked = m_iCount == 0;
+        bool bReturnValue = false;
+        if (m_iCount == 0)
+            bReturnValue = true;
         m_iCount++;
         if (m_iCount > m_iPeriod)
             m_iCount = 0;
-        return bTicked;
+        return bReturnValue;
     }
     int GetPeriod() { return m_iPeriod; }
     void SetCount(int c) { m_iCount = c; }

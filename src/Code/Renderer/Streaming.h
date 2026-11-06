@@ -21,6 +21,11 @@ class CVector;
 #define RESOURCE_ID_IFP 25575
 #define RESOURCE_ID_RRR 25755
 #define RESOURCE_ID_SCM 26230
+// after the scripts come the loaded and requested lists' head and tail entries (names ours, not the original's
+// (unconfirmed))
+#define RESOURCE_ID_LISTS 26312
+#define NUM_RESOURCE_IDS 26316
+#define NUM_STREAMED_SCRIPTS (RESOURCE_ID_LISTS - RESOURCE_ID_SCM)
 
 // CStreamingInfo::m_status (an anonymous enum, streaming.h:89)
 enum
@@ -284,10 +289,10 @@ private:
     static bool PlayerIsFlyingFast();
     static void StreamVehiclesAndPeds_Always(const CVector &posn);
     static void StreamVehiclesAndPeds();
-    static bool AddToLoadedVehiclesList(int32 MI);
+    static bool AddToLoadedVehiclesList(Int32 MI);
     static void RemoveFromLoadedVehiclesList(int32);
     static bool ms_disableStreaming;
-    static CStreamingInfo ms_aInfoForModel[26316];
+    static CStreamingInfo ms_aInfoForModel[NUM_RESOURCE_IDS];
     static uint32 ms_imageOffsets[6];
     static uint32 ms_imageSizes[6];
     static uint32 ms_interiorImageOffsets[2];

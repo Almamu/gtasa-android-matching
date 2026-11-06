@@ -39,6 +39,8 @@ float CWidgetRegion::StretchY(float y)
     }
 }
 
+// rect drawn as a nine-slice frame of the sprite (its thirds): fixed corners of fCornerSize (at most half the rect),
+// stretched edges and middle
 void CWidgetRegion::DrawFrame(float fCornerSize, CRect rect, float fAlpha)
 {
     CRGBA color(255, 255, 255, fAlpha);
@@ -48,11 +50,12 @@ void CWidgetRegion::DrawFrame(float fCornerSize, CRect rect, float fAlpha)
     float halfWidth = rect.Width() * 0.5f;
     float halfHeight = rect.Height() * 0.5f;
 
+    // unused
     bool skipMiddleWidth = cornerSize > halfWidth;
     bool skipMiddleHeight = cornerSize > halfHeight;
 
-    float widthSize = CMaths::Min(halfWidth, cornerSize);
-    float heightSize = CMaths::Min(halfHeight, cornerSize);
+    float widthSize = MIN(halfWidth, cornerSize);
+    float heightSize = MIN(halfHeight, cornerSize);
 
     CRect TopLeft;
     TopLeft.left = rect.left;

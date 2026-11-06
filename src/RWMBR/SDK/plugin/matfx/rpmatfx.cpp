@@ -372,6 +372,7 @@ RwStream *_rpMatFXStreamReadTexture(RwStream *stream, RwTexture **texture)
 
         *texture = RwTextureStreamRead(stream);
 
+        // a texture that isn't found (or whose mask couldn't be read) isn't an error: the effect goes on without it
         if (*texture == NULL)
         {
             RwErrorGet(&err);
@@ -843,6 +844,7 @@ static void GenBumpedTextureName(RwChar *bumpedTexName, const RwTexture *baseTex
         oldName[0] = oldName[1] = maskTexture->name;
     }
 
+    // the bumped texture's name interleaves the two names' characters
     newPtr = bumpedTexName;
 
     for (i = 0; i < rwTEXTUREBASENAMELENGTH - 2;)
@@ -1179,8 +1181,9 @@ RpMaterial *RpMatFXMaterialSetBumpMapTexture(RpMaterial *material, RwTexture *bu
         RwTextureAddRef(bumpTexture);
 
         bumpRaster = RwTextureGetRaster(bumpTexture);
-        baseTexture = material->texture;
+        baseTexture = RpMaterialGetTexture(material);
 
+        // a zero-width raster is a placeholder (dummy) texture: no bumped texture is made for it
         dummyTextures = (RwRasterGetWidth(bumpRaster) == 0);
 
         if (baseTexture && !dummyTextures)
@@ -1235,7 +1238,8 @@ RpMaterial *RpMatFXMaterialSetBumpMapTexture(RpMaterial *material, RwTexture *bu
         RwTexture *baseTexture;
         RwRaster *raster;
 
-        baseTexture = material->texture;
+        // original bug: unlike above, the material's texture isn't checked, so a material without one crashes here
+        baseTexture = RpMaterialGetTexture(material);
         raster = RwTextureGetRaster(baseTexture);
         bumpMapData->invBumpWidth = 1.0f / (RwReal)RwRasterGetWidth(raster);
     }
@@ -1258,6 +1262,7 @@ RpMaterial *RpMatFXMaterialSetBumpMapCoefficient(RpMaterial *material, RwReal co
     MatFXBumpMapData *bumpMapData;
 
     bumpMapData = &MatFXGetData(material, rpMATFXEFFECTBUMPMAP)->bumpMap;
+    // kept negated: the getter and the stream writer negate it back
     bumpMapData->coef = -coef;
 
     return material;
