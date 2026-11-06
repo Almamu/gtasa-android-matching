@@ -106,13 +106,14 @@ void CWidgetPlayerInfo::Draw()
 
     m_fSwipeLeftTime = CMaths::Max(m_fSwipeLeftTime - m_fElapsedTime, 0.0f);
 
+    // the swipe arrows are red when the player can't switch weapons now (unarmed, aiming, on a jetpack...)
     bool bRed = true;
     bool bArmed = false;
 
     CPlayerPed *pPlayer = FindPlayerPed(-1);
     if (pPlayer)
     {
-        for (int32 i = 0; i < 13; i++)
+        for (int32 i = 0; i < 13; i++)  // every weapon slot (CPed::m_WeaponSlots)
         {
             if (pPlayer->m_WeaponSlots[i].m_eWeaponType != WEAPONTYPE_UNARMED)
             {
@@ -264,7 +265,7 @@ void CWidgetPlayerInfo::DrawWeaponIcon(CPed *pPlayerPed, CRect RectWeapon, float
 {
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
 
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1);
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
 
     if (pWeaponInfo->m_modelId > 0)
     {
@@ -307,23 +308,26 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
 {
     Int32 nAmmo = pPlayerPed->GetWeapon()->m_nAmmoTotal;
 
-    if (CMaths::Min(nAmmo - pPlayerPed->GetWeapon()->GetWeaponAmmoInClip(), 9999.0f) == 9999.0f ||
+    // no count for infinite ammo (9999 or more), in a frenzy, or for weapons without ammo
+    if (CMaths::Min(9999.0f, nAmmo - pPlayerPed->GetWeapon()->GetWeaponAmmoInClip()) == 9999.0f ||
         CDarkel::FrenzyOnGoing() || pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_UNARMED ||
         pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_DETONATOR ||
         (pPlayerPed->GetWeapon()->m_eWeaponType >= WEAPONTYPE_DILDO1 &&
          pPlayerPed->GetWeapon()->m_eWeaponType < WEAPONTYPE_GRENADE) ||
         pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_PARACHUTE ||
-        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->GetWeaponFireType() == FIRETYPE_USE ||
+        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD)->GetWeaponFireType() ==
+            FIRETYPE_USE ||
         // slots 0 and 1, unarmed and melee: a number in the original, whose unit has no eWeaponSlot
-        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->m_nWeaponSlot < 2)
+        CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->m_eWeaponType, WEAPONSKILL_STD)->m_nWeaponSlot < 2)
         return;
 
     int32 nClipSize =
         CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), pPlayerPed->GetWeaponSkill())->m_nAmmo;
 
+    // "spare-clip" for weapons with a real clip (the flamethrower's in tenths), else the total
     if (nClipSize > 1 && nClipSize < 1000)
     {
-        if (pPlayerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_FLAMETHROWER)
+        if (pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_FLAMETHROWER)
             sprintf(gString, "%d-%d", (nAmmo - pPlayerPed->GetWeapon()->GetWeaponAmmoInClip()) / 10,
                     pPlayerPed->GetWeapon()->GetWeaponAmmoInClip() / 10);
         else
@@ -365,9 +369,10 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
 
 void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
 {
-    if (CHud::m_ItemToFlash == 4 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if (CHud::m_ItemToFlash == HUD_FLASH_HEALTH && CTimer::GetTimeInMilliseconds() % 350 <= 150)
         return;
 
+    // flashing (hidden for 150 ms of every 350) when the script flashes it or the health is low
     if ((int32)CWorld::Players[Player].pPed->m_nHealth < 10 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
         return;
 
@@ -384,7 +389,7 @@ void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
 
 void CWidgetPlayerInfo::RenderBreathBar(Int32 Player, float fTop)
 {
-    if (CHud::m_ItemToFlash == 10 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if (CHud::m_ItemToFlash == HUD_FLASH_BREATH && CTimer::GetTimeInMilliseconds() % 350 <= 150)
         return;
 
     {
@@ -400,8 +405,9 @@ void CWidgetPlayerInfo::RenderBreathBar(Int32 Player, float fTop)
 
 void CWidgetPlayerInfo::RenderArmorBar(Int32 Player, float fTop)
 {
-    if ((CHud::m_ItemToFlash != 3 || CTimer::GetTimeInMilliseconds() % 350 > 150) &&
-        (CHud::m_ItemToFlash == 3 || CWorld::Players[Player].pPed->m_nArmour > 1.0f))
+    // shown while the player has armour, or while the script flashes it
+    if ((CHud::m_ItemToFlash != HUD_FLASH_ARMOUR || CTimer::GetTimeInMilliseconds() % 350 > 150) &&
+        (CHud::m_ItemToFlash == HUD_FLASH_ARMOUR || CWorld::Players[Player].pPed->m_nArmour > 1.0f))
     {
         uint16 nArmorBarSize =
             m_RectScreen.Width() * CMaths::Min(CWorld::Players[Player].MaxArmour / 150.0f, 1.0f) * 0.55f;
@@ -421,6 +427,7 @@ void CWidgetPlayerInfo::DrawWanted()
     int nWantedLevel = FindPlayerWanted(-1)->m_WantedLevel;
     int nWantedParole = FindPlayerWanted(-1)->m_WantedLevelBeforeParole;
 
+    // the stars are hidden for the frame the wanted level changes in
     if (m_LastWanted != nWantedLevel)
     {
         m_LastWanted = nWantedLevel;
@@ -437,7 +444,7 @@ void CWidgetPlayerInfo::DrawWanted()
         char TempString[20];
         GxtChar GxtTempString[20];
 
-        strcpy(TempString, "]");
+        strcpy(TempString, "]");  // the font's star
         AsciiToGxtChar(TempString, GxtTempString);
 
         float fTextX = m_RectScreen.right;
@@ -446,7 +453,9 @@ void CWidgetPlayerInfo::DrawWanted()
         if (CDraw::GetAspectRatio() > 1.9)
             WantedStartY -= 30.0f;
 
-        for (Int32 ndxStar = 0; ndxStar < 6; ndxStar++)
+        // right to left: the wanted level's stars in yellow (flashing for 2 seconds after a change), the stars the
+        // level drops back to after parole in a flashing dim yellow, and the rest as black outlines
+        for (Int32 ndxStar = 0; ndxStar < WANTED_LEVEL6; ndxStar++)
         {
             CFont::SetEdge(1);
             CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
@@ -462,8 +471,9 @@ void CWidgetPlayerInfo::DrawWanted()
             }
             else if (nWantedParole > ndxStar && CTimer::GetTimeInMilliseconds() % 350 > 150)
             {
-                CFont::SetColor(CRGBA(HudColour.value[7].red * 0.8f, HudColour.value[7].green * 0.8f,
-                                      HudColour.value[7].blue * 0.8f, m_Color.alpha));
+                CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_YELLOW].red * 0.8f,
+                                      HudColour.value[HUD_COLOUR_YELLOW].green * 0.8f,
+                                      HudColour.value[HUD_COLOUR_YELLOW].blue * 0.8f, m_Color.alpha));
                 CFont::PrintString(fTextX, WantedStartY, GxtTempString);
                 CFont::RenderFontBuffer();
             }

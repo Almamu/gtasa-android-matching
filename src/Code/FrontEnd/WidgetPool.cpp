@@ -20,6 +20,8 @@ void CWidgetPool::Draw()
     if (m_Color.alpha == 0)
         return;
 
+    // the cells the script filled (SetWidgetInfo2): a label and an optional text, both text keys ("DUMMY" for none);
+    // a cell without text shows its label centred
     int nDataCells = 0;
     for (int ndx = 0; ndx < 2; ndx++)
     {

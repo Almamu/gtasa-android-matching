@@ -29,6 +29,7 @@ void CWidgetRacing::Draw()
     if (m_Color.alpha == 0)
         return;
 
+    // position, lap (only in a race with laps) and time
     int nCells;
     if (m_nMaxLaps)
         nCells = 3;

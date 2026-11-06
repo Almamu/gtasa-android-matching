@@ -82,6 +82,20 @@ enum
 
 #define MAX_RADAR_TRACES 250  // CRadar::ms_RadarTrace's size; name ours, not the original's (unconfirmed)
 
+// the radar map's tiles per side (gRadarTextures holds RADAR_NUM_TILES * RADAR_NUM_TILES); name ours, not the
+// original's (unconfirmed)
+#define RADAR_NUM_TILES 12
+
+// sRadarTrace::nColour's indices (CRadar::GetRadarTraceColour; 5 and 6 repeat red and blue): names ours, not the
+// original's (unconfirmed). Any other value is an RGBA colour
+#define BLIP_COLOUR_RED 0
+#define BLIP_COLOUR_GREEN 1
+#define BLIP_COLOUR_BLUE 2
+#define BLIP_COLOUR_WHITE 3
+#define BLIP_COLOUR_YELLOW 4
+#define BLIP_COLOUR_THREAT 7  // red, or blue for a friendly blip
+#define BLIP_COLOUR_DESTINATION 8
+
 // ShowRadarTraceWithHeight's blip shapes: where the blip is against the player
 enum
 {
