@@ -410,7 +410,7 @@ public:
     virtual void DoBurstAndSoftGroundRatios() {}  // vtable 53
     virtual float GetHeightAboveRoad() const
     {
-        return -CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().z;
+        return -CModelInfo::GetColModel(m_nModelIndex).GetBoundBoxMin().z;
     }  // vtable 54
     virtual void PlayCarHorn() {}  // vtable 55
     virtual int GetNumContactWheels() { return 4; }  // vtable 56
