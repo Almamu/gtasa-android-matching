@@ -4742,10 +4742,11 @@ void CAutomobile::PreRender()
             // SirenCoorsL is the one at +x: the order of the products below fixes which is which
             switch (GetModelIndex())
             {
-            // FAKEMATCH: an empty label the switch drops (SimplifyCFG's removeCase moves its last case, 427, into this
-            // slot): on arm64 the original's float constants have 407's 3.2 before 427's -0.55, in instruction
-            // selection's order. The value and its place among the cases are unknowable: the line table has no rows in
-            // the cases on either build, and any slot before 407 gives the same code.
+            // One more case than the outer switch lets through, first in the list: SimplifyCFG's removeCase moves the
+            // last case, 427, into its slot, so on arm64 407's 3.2 comes before 427's -0.55 in .rodata.cst4, as in the
+            // original. clang.exe confirms the slot: the label before 599, 407, 416 or 427 (or none) gives another
+            // order. Its value and body can't be read (#2196): 0, 400 and 9999, an empty case, one with its own
+            // body, or a first label of 596's group give the same objects and DWARF on both builds. 400 is ours
             case 400:
                 break;
             case 596:
