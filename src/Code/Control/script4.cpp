@@ -1401,30 +1401,30 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(RandomModel))->GetVehicleClass())
                 {
                 case VEHICLE_TYPE_MONSTERTRUCK:
-                    pNewVehicle = new CMonsterTruck(RandomModel, 1);
+                    pNewVehicle = new CMonsterTruck(RandomModel, RANDOM_VEHICLE);
                     break;
                 case VEHICLE_TYPE_QUADBIKE:
-                    pNewVehicle = new CQuadBike(RandomModel, 1);
+                    pNewVehicle = new CQuadBike(RandomModel, RANDOM_VEHICLE);
                     break;
                 case VEHICLE_TYPE_HELI:
-                    pNewVehicle = new CHeli(RandomModel, 1);
+                    pNewVehicle = new CHeli(RandomModel, RANDOM_VEHICLE);
                     break;
                 case VEHICLE_TYPE_PLANE:
-                    pNewVehicle = new CPlane(RandomModel, 1);
+                    pNewVehicle = new CPlane(RandomModel, RANDOM_VEHICLE);
                     break;
                 case VEHICLE_TYPE_BIKE:
-                    pNewVehicle = new CBike(RandomModel, 1);
+                    pNewVehicle = new CBike(RandomModel, RANDOM_VEHICLE);
                     ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
                     break;
                 case VEHICLE_TYPE_BMX:
-                    pNewVehicle = new CBmx(RandomModel, 1);
+                    pNewVehicle = new CBmx(RandomModel, RANDOM_VEHICLE);
                     ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
                     break;
                 case VEHICLE_TYPE_TRAILER:
-                    pNewVehicle = new CTrailer(RandomModel, 1);
+                    pNewVehicle = new CTrailer(RandomModel, RANDOM_VEHICLE);
                     break;
                 default:
-                    pNewVehicle = new CAutomobile(RandomModel, 1, true);
+                    pNewVehicle = new CAutomobile(RandomModel, RANDOM_VEHICLE, true);
                     break;
                 }
                 NewX = *(float *)&ScriptParams[0];
@@ -1690,6 +1690,9 @@ int32 CTheScripts::GetUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse)
     return UniqueId;
 }
 
+// A script thing's unique id is its slot's reference count in the high 16 bits and the slot in the low 16 (see
+// GetActualScriptThingIndex). Each new id bumps the count, wrapping from 0xFFFE back to 1, so an id kept from the
+// slot's previous user no longer matches.
 int32 CTheScripts::GetNewUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse)
 {
     int32 UniqueId = -1;
