@@ -10,6 +10,7 @@
 #include "../../../src/bacamera.h"
 #include "../../../src/pipe/p2/p2core.h"
 #include "../../../src/pipe/p2/p2define.h"
+#include "../../../src/pipe/p2/p2stdcls.h"
 #include "../../../src/plcore/balibtyp.h"
 #include "../../../world/baclump.h"
 #include "../../../world/basector.h"
@@ -173,7 +174,8 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
                 _rwOpenGLColorMaterialEnabled = FALSE;
             }
 
-            if (!(flags & rpGEOMETRYPRELIT))
+            // rx's name, as in RenderWare's other render callbacks: this unit's DWARF has RxGeometryFlag here, not RpGeometryFlag
+            if (!(flags & rxGEOMETRY_PRELIT))
             {
                 emu_glColor4fv(_rwOpenGLOpaqueBlack);
             }

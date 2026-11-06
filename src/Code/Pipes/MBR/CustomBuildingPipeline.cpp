@@ -135,7 +135,9 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *obj
             }
         }
 
-        if (flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2))
+        // RenderWare's spelling, rx and rp names mixed: this unit's DWARF lists RpGeometryFlag only after this test (which
+        // half was rp's is unconfirmed)
+        if (flags & (rxGEOMETRY_TEXTURED | rpGEOMETRYTEXTURED2))
         {
             RwTexture *matTexture;
 
@@ -212,7 +214,7 @@ static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
     RwTexture *envTexture = NULL;
 
     if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[0].data.envMap.texture;
+        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
 
     return envTexture;
 }

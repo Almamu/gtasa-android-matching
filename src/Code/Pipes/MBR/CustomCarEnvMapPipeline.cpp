@@ -154,12 +154,14 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
             {
                 curOffset = sizeof(RwV3d);
 
-                if (geomFlags & rpGEOMETRYNORMALS)
+                // the vertex format tests use the pipeline's rxGEOMETRY_* names: the original unit's DWARF lists RxGeometryFlag
+                // right after RpGeometryLockMode (which of the tests did is unconfirmed)
+                if (geomFlags & rxGEOMETRY_NORMALS)
                 {
                     curOffset += sizeof(RwV3d);
                 }
 
-                if (geomFlags & rpGEOMETRYPRELIT)
+                if (geomFlags & rxGEOMETRY_PRELIT)
                 {
                     curOffset += sizeof(RwRGBA);
                 }
@@ -189,13 +191,13 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
             emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
             curOffset = sizeof(RwV3d);
 
-            if (geomFlags & rpGEOMETRYNORMALS)
+            if (geomFlags & rxGEOMETRY_NORMALS)
             {
                 emu_ArraysVertexAttrib(2, 3, GL_FLOAT, GL_FALSE, curOffset);
                 curOffset += sizeof(RwV3d);
             }
 
-            if (geomFlags & rpGEOMETRYPRELIT)
+            if (geomFlags & rxGEOMETRY_PRELIT)
             {
                 emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, curOffset);
                 curOffset += sizeof(RwRGBA);
@@ -423,7 +425,9 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             instanceData->material->surfaceProps.ambient = oldAmb;
         }
 
-        if (flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2))
+        // RenderWare's spelling, rx and rp names mixed: this unit's DWARF lists RpGeometryFlag only after this test (which
+        // half was rp's is unconfirmed)
+        if (flags & (rxGEOMETRY_TEXTURED | rpGEOMETRYTEXTURED2))
         {
             RwTexture *matTexture;
 
@@ -553,7 +557,7 @@ static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
     RwTexture *envTexture = NULL;
 
     if (pMaterial)
-        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[0].data.envMap.texture;
+        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[rpSECONDPASS].data.envMap.texture;
 
     return envTexture;
 }

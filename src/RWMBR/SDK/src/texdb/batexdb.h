@@ -254,6 +254,9 @@ struct TextureListingContainer
     bool ownsData;  // 0x10
 
     ~TextureListingContainer();
+    // the tool side's: no definition in the original
+    static TextureListingContainer *Create(unsigned int, const TDBArray<RwImage *> &, unsigned short, bool, void *);
+    void Write(OSFile, bool, bool);
     RwRaster *CreateRaster(const TextureDatabaseEntry &forEntry) const;
 };
 #pragma pack(pop)
@@ -268,6 +271,8 @@ struct TextureCategory
     unsigned int fastCarPriority;  // 0xc
     unsigned short defaultFormat;  // 0x10
     unsigned short defaultStreamMode;  // 0x12
+
+    void WriteListEntry(unsigned int, OSFile);  // the tool side's: no definition in the original
 };
 #pragma pack(pop)
 
@@ -297,8 +302,9 @@ struct TextureDatabaseEntry
         const char *matchingName;
     };
 
-    // the tool-side functions the DWARF declares (not in this library): only declared, as in the original, whose
-    // units get TextureDatabaseFormat's enumerators from them
+    // every method the original declares, in its order (its DWARF): the ones without a body are tool-side or
+    // unused, with no definition or caller in this library, and only give the units that include this header the
+    // DWARF the original's have (TextureDatabaseFormat's enumerators among it)
     void CalculateAlphaFormat(RwImage *);
     unsigned short GetThumbFormat(TextureDatabaseFormat) const;
     unsigned short GetDataFormat(TextureDatabaseFormat) const;
@@ -308,13 +314,19 @@ struct TextureDatabaseEntry
     RwTexture *GetInstance() const { return instance; }
     RwTexture *LoadInstance(const TextureListingContainer &container);
     RwTexture *LoadPNG(const char *filename);
+    void SetMatching(TextureDatabase *, const TextureDatabaseEntry &);
     bool IsAffiliate() const { return (flags & 4) != 0; }
     bool HasSiblings() const { return (flags & 2) != 0; }
+    bool HasCameraNormals() const;
+    bool HasForceZOff() const;
     bool HasMipBias() const { return (flags & 8) != 0; }
     unsigned int HasDetailTexture() const { return (flags & 0x20) ? detailTexture : 0; }
     unsigned int IsDetailTexture() const { return (flags & 0x10) ? detailTexture : 0; }
+    bool IsDecalZ() const;
+    bool IsNoAlphaTest() const;
     unsigned int Delete();
     bool operator==(const TextureDatabaseEntry &other) const;
+    bool operator!=(const TextureDatabaseEntry &) const;
 };
 #pragma pack(pop)
 
@@ -327,18 +339,18 @@ struct TextureDatabase
     TDBArray<void *> toFree;  // 0x68
     TextureDatabaseFormat loadedFormat;  // 0x74
 
+    // in the original's order (its DWARF); GetEntry has no definition or caller in the original
     TextureDatabase(const char *withName) { name = strdup(withName); }
     virtual ~TextureDatabase();  // vtable 0
-
-    const char *GetName() const { return name; }
-    int GetEntryIndex(const TextureDatabaseEntry *entry) { return entries.FindPointer(entry); }
-
     bool LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<unsigned int> &offsets, OSFile &filePointer,
                          bool createTOC);
+    int GetEntry(const char *);
+    const char *GetName() const { return name; }
     void LoadEntry(char *line, bool hashName);
     bool LoadEntries(bool hashNames, bool fromBackup);
     bool LoadDataFile(const char *filename, TDBArray<TextureListingContainer> &intoArray);
     bool LoadThumbs(TextureDatabaseFormat forFormat, bool setEntries);
+    int GetEntryIndex(const TextureDatabaseEntry *entry) { return entries.FindPointer(entry); }
     void GetPNGFilename(char *pngBuffer, const char *entryName);
 };
 
