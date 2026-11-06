@@ -3230,7 +3230,7 @@ bool CTaskSimpleThrowControl::MakeAbortable(CPed *pPed, const int iPriority, con
     if (pPed->GetPedIntelligence()->GetTaskThrow())
         return pPed->GetPedIntelligence()
             ->GetTaskManager()
-            ->GetTaskSecondary(TASK_SECONDARY_ATTACK)
+            ->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK)
             ->MakeAbortable(pPed, iPriority, pEvent);
     return true;
 }

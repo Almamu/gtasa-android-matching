@@ -63,14 +63,3 @@ public:
     static void RenderSmogEffect();
     static bool ProcessVerticalLineUsingCache(CVector Coors, float *pResult);
 };
-
-// old names, kept while users move to CPointLights::NAME (remove once none is left)
-#define PLTYPE_POINTLIGHT CPointLights::PLTYPE_POINTLIGHT
-#define PLTYPE_DIRECTIONAL CPointLights::PLTYPE_DIRECTIONAL
-#define PLTYPE_ANTILIGHT CPointLights::PLTYPE_ANTILIGHT
-#define PLTYPE_ONLYFOGEFFECT_ALWAYS CPointLights::PLTYPE_ONLYFOGEFFECT_ALWAYS
-#define PLTYPE_ONLYFOGEFFECT CPointLights::PLTYPE_ONLYFOGEFFECT
-#define PLTYPE_SMOG CPointLights::PLTYPE_SMOG
-#define FOGEFF_OFF CPointLights::FOGEFF_OFF
-#define FOGEFF_ON CPointLights::FOGEFF_ON
-#define FOGEFF_ALWAYS CPointLights::FOGEFF_ALWAYS

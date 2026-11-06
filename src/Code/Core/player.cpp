@@ -590,10 +590,10 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
 
                                 bool bFlameThrowerActive =
                                     pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_FLAMETHROWER &&
-                                    pPed->GetPedIntelligence()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+                                    pPed->GetPedIntelligence()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
                                 bool bMinigunActive =
                                     pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_MINIGUN &&
-                                    pPed->GetPedIntelligence()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+                                    pPed->GetPedIntelligence()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
                                 bool bJetPackActive = pPed->GetPedIntelligence()->GetTaskJetPack() != NULL;
 
                                 if (!pTaskActive ||

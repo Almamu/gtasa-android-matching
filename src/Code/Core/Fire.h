@@ -87,8 +87,5 @@ public:
                                       bool bCreatedByScript, float MaxDownDist);
 };
 
-// old name, kept while users move to CCreepingFire::CRFIRE_GRIDSIZE (remove once none is left)
-#define CRFIRE_GRIDSIZE CCreepingFire::CRFIRE_GRIDSIZE
-
 // defined in Fire.cpp
 extern CFireManager gFireManager;

@@ -810,12 +810,12 @@ void CCarCtrl::GenerateOneRandomCar()
 
                 if (CarRating == 13)
                 {
-                    pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                     if (FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN)
                     {
                         pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(18.0f, 24.0f);
-                        pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
-                        pNewVehicle->AutoPilot.Mission = MISSION_CRUISE;
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+                        pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                     }
                     else
                     {
@@ -829,7 +829,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         {
                             pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceCarMissionForWantedLevel();
                         }
-                        pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     }
 
                     if (CarModel == 490)  // MI_FBIRANCH
@@ -840,9 +840,9 @@ void CCarCtrl::GenerateOneRandomCar()
                 }
                 else if (CarRating == 24)
                 {
-                    pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                     pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(14.0f, 18.0f);
-                    pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                    pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     pNewVehicle->AutoPilot.Mission = CCarAI::FindPoliceBoatMissionForWantedLevel();
                     pNewVehicle->m_nVehicleFlags.bCreatedAsPoliceVehicle = true;
                 }
@@ -879,9 +879,9 @@ void CCarCtrl::GenerateOneRandomCar()
                         }
                     }
 
-                    pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
-                    pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
-                    pNewVehicle->AutoPilot.Mission = MISSION_CRUISE;
+                    pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+                    pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+                    pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                 }
 
                 if (pNewVehicle->GetModelIndex() == 423)  // MI_MRWHOOP
@@ -1194,7 +1194,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     switch (CarRating)
                     {
                     case 13:
-                        if (pNewVehicle->AutoPilot.Mission == MISSION_CRUISE)
+                        if (pNewVehicle->AutoPilot.Mission == CAutoPilot::MISSION_CRUISE)
                             pNewVehicle->SetStatus(STATUS_SIMPLE);
                         else
                             pNewVehicle->SetStatus(STATUS_PHYSICS);
@@ -1294,7 +1294,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     if (pNewVehicle->GetModelIndex() == 457)  // MI_CADDY
                     {
                         pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
-                        pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     }
 
                     if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -1331,10 +1331,10 @@ void CCarCtrl::GenerateOneRandomCar()
                     }
 
                     if (pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE &&
-                        pNewVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS)
+                        pNewVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS)
                     {
                         pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
-                        pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS;
+                        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS;
                     }
 
                     {
@@ -1373,7 +1373,7 @@ void CCarCtrl::GenerateOneRandomCar()
                                     SetUpDriverAndPassengersForVehicle(pNewVehicle, CarRating, 1, true, false, 99);
 
                                     pNewVehicle->SetStatus(STATUS_PHYSICS);  // lines 1798-1800
-                                    pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                                    pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                                     pNewVehicle->AutoPilot.CruiseSpeed += 10;
 
                                     pNewVehicle->SetMoveSpeed(pNewVehicle->GetForward() *
@@ -1499,8 +1499,8 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
         pNewBoat->m_nVehicleFlags.bIsLocked = true;
         pNewBoat->m_nVehicleFlags.bEngineOn = false;
         JoinCarWithRoadSystem(pNewBoat);
-        pNewBoat->AutoPilot.Mission = MISSION_NONE;
-        pNewBoat->AutoPilot.TempAction = TEMPACT_NONE;
+        pNewBoat->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
+        pNewBoat->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
         pNewBoat->AutoPilot.CruiseSpeed = pNewBoat->AutoPilot.ActualSpeed = 20;
 
         if (bAddToMissionCleanup)
@@ -1559,10 +1559,10 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
         pNewVehicle->m_nVehicleFlags.bIsLocked = true;
         JoinCarWithRoadSystem(pNewVehicle);
 
-        pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
-        pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
+        pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+        pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
         pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.ActualSpeed = 13;
-        pNewVehicle->AutoPilot.Mission = MISSION_NONE;
+        pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
         pNewVehicle->AutoPilot.OldLane = pNewVehicle->AutoPilot.NewLane = 0;
 
         pNewVehicle->m_nVehicleFlags.bEngineOn = false;
@@ -1645,7 +1645,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
 
         JoinCarWithRoadAccordingToMission(pVehicle);
     }
-    pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+    pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
 }
 
 // The line table's columns give the conditions' shapes: the random number is compared first, with the population
@@ -1950,7 +1950,8 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
 
         VehicleBoxDeleteSize *= CMaths::Max(pVehicle->ExtendedRemovalRange, 170.0f) / 170.0f;
 
-        if (Dist > VehicleBoxDeleteSize && pVehicle->AutoPilot.Mission != MISSION_PLANE_ATTACK_PLAYER_POLICE)
+        if (Dist > VehicleBoxDeleteSize &&
+            pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE)
         {
             TempVec = pVehicle->GetPosition();
             if (!CGarages::IsPointWithinHideOutGarage(TempVec))
@@ -1999,11 +2000,11 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
 
     if (pVehicle->GetVehicleType() != VEHICLE_TYPE_HELI && pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
     {
-        if (pVehicle->AutoPilot.TempAction != TEMPACT_STUCKINTRAFFIC &&
+        if (pVehicle->AutoPilot.TempAction != CAutoPilot::TEMPACT_STUCKINTRAFFIC &&
             (pVehicle->GetStatus() == STATUS_SIMPLE ||
              (pVehicle->GetStatus() == STATUS_PHYSICS &&
-              (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS ||
-               pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS_IGNORELIGHTS))) &&
+              (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS ||
+               pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS))) &&
             CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > 5000 &&
             !pVehicle->DontUseSmallerRemovalRange &&
             CTimer::GetTimeInMilliseconds() > pVehicle->DontUseSmallerRemovalRange && !pVehicle->GetIsOnScreen() &&
@@ -2050,21 +2051,21 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
 
     switch (pVehicle->AutoPilot.TempAction)
     {
-    case TEMPACT_WAIT:
-    case TEMPACT_BRAKE:
+    case CAutoPilot::TEMPACT_WAIT:
+    case CAutoPilot::TEMPACT_BRAKE:
         pVehicle->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
         pVehicle->AutoPilot.ModifySpeed(0.0f);
 
         if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
         {
-            pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+            pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             // two statements (lines 3007 and 3008, NotStuck first; arm64 keeps the order). `LastTimeMoving =
             // LastTimeNotStuck` gives the same code
             pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
             pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
         }
         break;
-    case TEMPACT_STUCKINTRAFFIC:
+    case CAutoPilot::TEMPACT_STUCKINTRAFFIC:
         pVehicle->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
         pVehicle->AutoPilot.ModifySpeed(0.0f);
         break;
@@ -2157,9 +2158,9 @@ float CCarCtrl::FindMaximumSpeedForThisCarInTraffic(CVehicle *pVehicle)
     Int32 nLeft, nTop, nRight, nBottom;
     Int32 LoopX, LoopY;
 
-    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_PLOUGHTHROUGH ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_OBEYLIGHTS)
+    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS)
     {
         return pVehicle->AutoPilot.CruiseSpeed * pVehicle->AutoPilot.SpeedMultiplier;
     }
@@ -2183,7 +2184,7 @@ float CCarCtrl::FindMaximumSpeedForThisCarInTraffic(CVehicle *pVehicle)
         {
             CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
 
-            if (pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+            if (pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
             {
                 SlowCarDownForCarsSectorList(rsector.GetOverlapVehiclePtrList(), pVehicle, MinX, MinY, MaxX, MaxY,
                                              &MaxSpeed,
@@ -2199,8 +2200,8 @@ float CCarCtrl::FindMaximumSpeedForThisCarInTraffic(CVehicle *pVehicle)
 
     pVehicle->m_nVehicleFlags.bWarnedPeds = true;
 
-    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS_IGNORELIGHTS)
+    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS)
     {
         return MaxSpeed;
     }
@@ -2310,8 +2311,8 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
     bool bShouldBeAvoided =
         FindPlayerVehicle(-1, false) == pVehicle || pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_HELI ||
         pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_PLANE || pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN ||
-        (pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS &&
-         pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_STOPFORCARS) ||
+        (pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS &&
+         pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_STOPFORCARS) ||
         pVehicle->GetStatus() == STATUS_PHYSICS;
 
     CPtrNode *pNode = list.GetHeadPtr();
@@ -2342,10 +2343,10 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                     Delta = centre - pVehicle->GetPosition();
                     DotFront = DotProduct(Delta, pVehicle->GetMatrix().GetForward());
 
-                    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS ||
-                        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_SLOWDOWNFORCARS ||
-                        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_STOPFORCARS_IGNORELIGHTS ||
-                        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+                    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS ||
+                        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS ||
+                        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS ||
+                        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
                     {
                         if (pEntity != FindPlayerPed(-1) ||
                             CWorld::Players[CWorld::PlayerInFocus].GetLastTargetVehicle() != pVehicle)
@@ -2365,12 +2366,12 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
 
                                     if (DotFront - CarFrontSize < 4.0f)
                                     {
-                                        pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
+                                        pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
                                         pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
                                     }
                                     if (DotFront - CarFrontSize < 2.5f)
                                     {
-                                        pVehicle->AutoPilot.TempAction = TEMPACT_BRAKE;
+                                        pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_BRAKE;
                                         pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
                                     }
                                 }
@@ -2550,7 +2551,7 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
                         {
                             SwitchVehicleToRealPhysics(pVehicle);
                         }
-                        pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                        pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                         pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 1000;
                     }
                 }
@@ -2918,7 +2919,7 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle *pVehicle, CPhysical *pE
                 CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
                 WeaveThroughCarsSectorList(rsector.GetOverlapVehiclePtrList(), pVehicle, pException, MinX, MinY, MaxX,
                                            MaxY, &LeftAngle, &RightAngle);
-                if (pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+                if (pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
                 {
                     WeaveThroughPedsSectorList(rsector.GetOverlapPedPtrList(), pVehicle, pException, MinX, MinY, MaxX,
                                                MaxY, &LeftAngle, &RightAngle);
@@ -3096,23 +3097,24 @@ inline void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle, flo
 {
     CVehicle *pOtherCar;
 
-    if (pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE && FindPlayerVehicle(-1, false) == pEntity)
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_CLOSE && FindPlayerVehicle(-1, false) == pEntity)
         return;
-    if (pVehicle->AutoPilot.Mission == MISSION_RAMCAR_CLOSE && pVehicle->AutoPilot.pTargetEntity == pEntity)
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMCAR_CLOSE && pVehicle->AutoPilot.pTargetEntity == pEntity)
         return;
-    if (pVehicle->AutoPilot.Mission == MISSION_FOLLOWCAR_CLOSE &&
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_FOLLOWCAR_CLOSE &&
         (pVehicle->AutoPilot.pTargetEntity == pEntity ||
          (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->m_nVehicleFlags.bPartOfConvoy)))
         return;
-    if (pVehicle->AutoPilot.Mission == MISSION_KILLPED_CLOSE && pEntity->GetIsTypePed() &&
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_KILLPED_CLOSE && pEntity->GetIsTypePed() &&
         ((CPed *)pEntity)->m_nPedFlags.bInVehicle &&
         ((CPed *)pEntity)->m_pMyVehicle == pVehicle->AutoPilot.pTargetEntity)
         return;
 
     pOtherCar = (CVehicle *)pEntity;
 
-    if (pOtherCar->AutoPilot.Mission >= MISSION_PROTECTION_REAR &&
-        pOtherCar->AutoPilot.Mission <= MISSION_ESCORT_FRONT && pOtherCar->AutoPilot.pTargetEntity == pVehicle)
+    if (pOtherCar->AutoPilot.Mission >= CAutoPilot::MISSION_PROTECTION_REAR &&
+        pOtherCar->AutoPilot.Mission <= CAutoPilot::MISSION_ESCORT_FRONT &&
+        pOtherCar->AutoPilot.pTargetEntity == pVehicle)
     {
         return;
     }
@@ -3272,9 +3274,10 @@ inline void CCarCtrl::WeaveForPed(CEntity *pEntity, CVehicle *pVehicle, float *p
     float AngleDiff;
     float ProjectedSize;
 
-    if (pVehicle->AutoPilot.Mission == MISSION_RAMPLAYER_CLOSE && FindPlayerPed(-1) == pEntity)
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMPLAYER_CLOSE && FindPlayerPed(-1) == pEntity)
         return;
-    if (pVehicle->AutoPilot.Mission == MISSION_KILLPED_CLOSE && pVehicle->AutoPilot.pTargetEntity == pEntity)
+    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_KILLPED_CLOSE &&
+        pVehicle->AutoPilot.pTargetEntity == pEntity)
         return;
 
     DiffX = pEntity->GetPosition().x - pVehicle->GetPosition().x;
@@ -3441,34 +3444,34 @@ bool CCarCtrl::PickNextNodeAccordingStrategy(CVehicle *pVehicle)
     pVehicle->AutoPilot.SpeedFromNodes = ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->Speed;
     switch (ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->SpecialFunction)
     {
-    case SPECIAL_DRIVE_THROUGH:
-    case SPECIAL_DRIVE_THROUGH_WINDOW:
+    case CPathNode::SPECIAL_DRIVE_THROUGH:
+    case CPathNode::SPECIAL_DRIVE_THROUGH_WINDOW:
         pVehicle->AutoPilot.SpeedFromNodes = -1;
         break;
     }
 
     switch (pVehicle->AutoPilot.Mission)
     {
-    case MISSION_RAMPLAYER_FARAWAY:
-    case MISSION_BLOCKPLAYER_FARAWAY:
-    case MISSION_APPROACHPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
         return PickNextNodeToChaseCar(pVehicle, FindPlayerCoors(-1).x, FindPlayerCoors(-1).y, FindPlayerCoors(-1).z,
                                       FindPlayerVehicle(-1, false));
-    case MISSION_RAMCAR_FARAWAY:
-    case MISSION_BLOCKCAR_FARAWAY:
-    case MISSION_FOLLOWCAR_FARAWAY:
-    case MISSION_KILLPED_FARAWAY:
-    case MISSION_DO_DRIVEBY_FARAWAY:
-    case MISSION_ESCORT_LEFT_FARAWAY:
-    case MISSION_ESCORT_RIGHT_FARAWAY:
-    case MISSION_ESCORT_REAR_FARAWAY:
-    case MISSION_ESCORT_FRONT_FARAWAY:
+    case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+    case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+    case CAutoPilot::MISSION_KILLPED_FARAWAY:
+    case CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_RIGHT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_REAR_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_FRONT_FARAWAY:
         return PickNextNodeToChaseCar(pVehicle, pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().z,
                                       (CVehicle *)pVehicle->AutoPilot.pTargetEntity);
-    case MISSION_GOTOCOORDINATES:
-    case MISSION_GOTOCOORDINATES_ACCURATE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
         return PickNextNodeToFollowPath(pVehicle);
     default:
         PickNextNodeRandomly(pVehicle);
@@ -3504,7 +3507,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
 
     switch (pCandidateNode->SpecialFunction)
     {
-    case SPECIAL_PARKING_PARALLEL:
+    case CPathNode::SPECIAL_PARKING_PARALLEL:
         if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
             return false;
         if (pVehicle->pDriver && pVehicle->pDriver->GetCharCreatedBy() == MISSION_CHAR)
@@ -3536,7 +3539,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
             return false;
         return true;
 
-    case SPECIAL_PARKING_PERPENDICULAR:
+    case CPathNode::SPECIAL_PARKING_PERPENDICULAR:
         if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
             return false;
         if (pVehicle->pDriver && pVehicle->pDriver->GetCharCreatedBy() == MISSION_CHAR)
@@ -3564,8 +3567,8 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
             return false;
         return true;
 
-    case SPECIAL_DRIVE_THROUGH:
-    case SPECIAL_DRIVE_THROUGH_WINDOW:
+    case CPathNode::SPECIAL_DRIVE_THROUGH:
+    case CPathNode::SPECIAL_DRIVE_THROUGH_WINDOW:
         if (bGoingAgainstTraffic)
             return false;
         if (CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().z > 1.5f ||
@@ -3576,8 +3579,8 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
         }
         break;
 
-    case SPECIAL_DELIVERIES:
-    case SPECIAL_DELIVERIES_UNLOAD:
+    case CPathNode::SPECIAL_DELIVERIES:
+    case CPathNode::SPECIAL_DELIVERIES_UNLOAD:
         if (bGoingAgainstTraffic)
             return false;
         if (CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().z < 2.0f)
@@ -3585,8 +3588,9 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
         break;
     }
 
-    if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE && pVehicle->AutoPilot.Mission == MISSION_CRUISE &&
-        pCandidateNode->DontWanderHere && !pOldNode->DontWanderHere)
+    if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE &&
+        pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_CRUISE && pCandidateNode->DontWanderHere &&
+        !pOldNode->DontWanderHere)
     {
         return false;
     }
@@ -3819,18 +3823,18 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
 
     switch (ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->SpecialFunction)
     {
-    case SPECIAL_PARKING_PARALLEL:
+    case CPathNode::SPECIAL_PARKING_PARALLEL:
         SwitchVehicleToRealPhysics(pVehicle);
-        pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
-        pVehicle->AutoPilot.Mission = MISSION_PARK_PARALLEL;
+        pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+        pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_PARK_PARALLEL;
         break;
-    case SPECIAL_PARKING_PERPENDICULAR:
+    case CPathNode::SPECIAL_PARKING_PERPENDICULAR:
         SwitchVehicleToRealPhysics(pVehicle);
-        pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
-        pVehicle->AutoPilot.Mission = MISSION_PARK_PERPENDICULAR;
+        pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
+        pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_PARK_PERPENDICULAR;
         break;
-    case SPECIAL_DELIVERIES_UNLOAD:
-        pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
+    case CPathNode::SPECIAL_DELIVERIES_UNLOAD:
+        pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
         pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 10000;
         if (pVehicle->GetStatus() == STATUS_SIMPLE)
         {
@@ -3839,12 +3843,13 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
         break;
     }
 
-    if (ThePaths.FindNodePointer(pVehicle->AutoPilot.OldNode)->SpecialFunction == SPECIAL_DRIVE_THROUGH_WINDOW)
+    if (ThePaths.FindNodePointer(pVehicle->AutoPilot.OldNode)->SpecialFunction ==
+        CPathNode::SPECIAL_DRIVE_THROUGH_WINDOW)
     {
         // stop at the drive through window (not mission cars)
         if (pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
         {
-            pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
+            pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
             pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4500;
             if (pVehicle->GetStatus() == STATUS_SIMPLE)
             {
@@ -4471,14 +4476,14 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
                      ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) >
             16.0f * 16.0f)
         {
-            if (pVehicle->AutoPilot.Mission != MISSION_RAMPLAYER_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_BLOCKPLAYER_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_RAMCAR_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_BLOCKCAR_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_APPROACHPLAYER_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_FOLLOWCAR_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_KILLPED_FARAWAY &&
-                pVehicle->AutoPilot.Mission != MISSION_DO_DRIVEBY_FARAWAY)
+            if (pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_RAMPLAYER_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_RAMCAR_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_BLOCKCAR_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_FOLLOWCAR_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_KILLPED_FARAWAY &&
+                pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY)
             {
                 pVehicle->AutoPilot.LaneChangeCounter--;
                 if (pVehicle->AutoPilot.LaneChangeCounter == 0)
@@ -4644,10 +4649,10 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
     if (ThePaths.IsRegionLoaded(pVehicle->AutoPilot.NewNode))
     {
         CPathNode *pNode = ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode);
-        if (pNode->SpecialFunction == SPECIAL_PARKING_PERPENDICULAR)
+        if (pNode->SpecialFunction == CPathNode::SPECIAL_PARKING_PERPENDICULAR)
         {
             SwitchVehicleToRealPhysics(pVehicle);
-            pVehicle->AutoPilot.Mission = MISSION_PARK_PERPENDICULAR;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_PARK_PERPENDICULAR;
         }
     }
 
@@ -4924,63 +4929,63 @@ void CCarCtrl::JoinCarWithRoadAccordingToMission(CVehicle *pVehicle)
 {
     switch (pVehicle->AutoPilot.Mission)
     {
-    case MISSION_NONE:
-    case MISSION_CRUISE:
-    case MISSION_WAITFORDELETION:
-    case MISSION_EMERGENCYVEHICLE_STOP:
-    case MISSION_STOP_FOREVER:
-    case MISSION_FOLLOW_RECORDED_PATH:
-    case MISSION_PARK_PERPENDICULAR:
-    case MISSION_PARK_PARALLEL:
-    case MISSION_PARK_PERPENDICULAR_2:
-    case MISSION_PARK_PARALLEL_2:
+    case CAutoPilot::MISSION_NONE:
+    case CAutoPilot::MISSION_CRUISE:
+    case CAutoPilot::MISSION_WAITFORDELETION:
+    case CAutoPilot::MISSION_EMERGENCYVEHICLE_STOP:
+    case CAutoPilot::MISSION_STOP_FOREVER:
+    case CAutoPilot::MISSION_FOLLOW_RECORDED_PATH:
+    case CAutoPilot::MISSION_PARK_PERPENDICULAR:
+    case CAutoPilot::MISSION_PARK_PARALLEL:
+    case CAutoPilot::MISSION_PARK_PERPENDICULAR_2:
+    case CAutoPilot::MISSION_PARK_PARALLEL_2:
         CCarCtrl::JoinCarWithRoadSystem(pVehicle);
         break;
-    case MISSION_RAMPLAYER_FARAWAY:
-    case MISSION_RAMPLAYER_CLOSE:
-    case MISSION_BLOCKPLAYER_FARAWAY:
-    case MISSION_BLOCKPLAYER_CLOSE:
-    case MISSION_BLOCKPLAYER_HANDBRAKESTOP:
-    case MISSION_BOAT_ATTACKPLAYER:
-    case MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
-    case MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2:
-    case MISSION_BLOCKPLAYER_FORWARDANDBACK:
-    case MISSION_APPROACHPLAYER_FARAWAY:
-    case MISSION_APPROACHPLAYER_CLOSE:
-    case MISSION_BOAT_CIRCLEPLAYER:
+    case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_RAMPLAYER_CLOSE:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKPLAYER_CLOSE:
+    case CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP:
+    case CAutoPilot::MISSION_BOAT_ATTACKPLAYER:
+    case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
+    case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK:
+    case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_APPROACHPLAYER_CLOSE:
+    case CAutoPilot::MISSION_BOAT_CIRCLEPLAYER:
         CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, FindPlayerCoors(-1), false,
                                                  pVehicle->GetVehicleType() == VEHICLE_TYPE_BOAT);
         break;
-    case MISSION_GOTOCOORDINATES:
-    case MISSION_GOTOCOORDINATES_STRAIGHTLINE:
-    case MISSION_GOTOCOORDINATES_ACCURATE:
-    case MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
-    case MISSION_GOTOCOORDINATES_ASTHECROWSWIMS:
-    case MISSION_GOTOCOORDINATES_RACING:
+    case CAutoPilot::MISSION_GOTOCOORDINATES:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_ASTHECROWSWIMS:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_RACING:
         CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, pVehicle->AutoPilot.TargetCoors, false,
                                                  pVehicle->GetVehicleType() == VEHICLE_TYPE_BOAT);
         break;
-    case MISSION_RAMCAR_FARAWAY:
-    case MISSION_RAMCAR_CLOSE:
-    case MISSION_BLOCKCAR_FARAWAY:
-    case MISSION_BLOCKCAR_CLOSE:
-    case MISSION_BLOCKCAR_HANDBRAKESTOP:
-    case MISSION_PROTECTION_REAR:
-    case MISSION_PROTECTION_FRONT:
-    case MISSION_ESCORT_LEFT:
-    case MISSION_ESCORT_RIGHT:
-    case MISSION_ESCORT_REAR:
-    case MISSION_ESCORT_FRONT:
-    case MISSION_FOLLOWCAR_FARAWAY:
-    case MISSION_FOLLOWCAR_CLOSE:
-    case MISSION_KILLPED_FARAWAY:
-    case MISSION_KILLPED_CLOSE:
-    case MISSION_DO_DRIVEBY_CLOSE:
-    case MISSION_DO_DRIVEBY_FARAWAY:
-    case MISSION_ESCORT_LEFT_FARAWAY:
-    case MISSION_ESCORT_RIGHT_FARAWAY:
-    case MISSION_ESCORT_REAR_FARAWAY:
-    case MISSION_ESCORT_FRONT_FARAWAY:
+    case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+    case CAutoPilot::MISSION_RAMCAR_CLOSE:
+    case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKCAR_CLOSE:
+    case CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP:
+    case CAutoPilot::MISSION_PROTECTION_REAR:
+    case CAutoPilot::MISSION_PROTECTION_FRONT:
+    case CAutoPilot::MISSION_ESCORT_LEFT:
+    case CAutoPilot::MISSION_ESCORT_RIGHT:
+    case CAutoPilot::MISSION_ESCORT_REAR:
+    case CAutoPilot::MISSION_ESCORT_FRONT:
+    case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+    case CAutoPilot::MISSION_FOLLOWCAR_CLOSE:
+    case CAutoPilot::MISSION_KILLPED_FARAWAY:
+    case CAutoPilot::MISSION_KILLPED_CLOSE:
+    case CAutoPilot::MISSION_DO_DRIVEBY_CLOSE:
+    case CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_RIGHT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_REAR_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_FRONT_FARAWAY:
         if (pVehicle->AutoPilot.pTargetEntity)
             CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, pVehicle->AutoPilot.pTargetEntity->GetPosition(), false,
                                                      pVehicle->GetVehicleType() == VEHICLE_TYPE_BOAT);
@@ -5002,28 +5007,28 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
     // missions that need a target entity drop it when the entity is gone
     switch (pVehicle->AutoPilot.Mission)
     {
-    case MISSION_RAMCAR_FARAWAY:
-    case MISSION_RAMCAR_CLOSE:
-    case MISSION_BLOCKCAR_FARAWAY:
-    case MISSION_BLOCKCAR_CLOSE:
-    case MISSION_BLOCKCAR_HANDBRAKESTOP:
-    case MISSION_PROTECTION_REAR:
-    case MISSION_PROTECTION_FRONT:
-    case MISSION_ESCORT_LEFT:
-    case MISSION_ESCORT_RIGHT:
-    case MISSION_ESCORT_REAR:
-    case MISSION_ESCORT_FRONT:
-    case MISSION_PLANE_FOLLOW_ENTITY:
-    case MISSION_FOLLOWCAR_FARAWAY:
-    case MISSION_FOLLOWCAR_CLOSE:
-    case MISSION_KILLPED_FARAWAY:
-    case MISSION_KILLPED_CLOSE:
+    case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+    case CAutoPilot::MISSION_RAMCAR_CLOSE:
+    case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKCAR_CLOSE:
+    case CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP:
+    case CAutoPilot::MISSION_PROTECTION_REAR:
+    case CAutoPilot::MISSION_PROTECTION_FRONT:
+    case CAutoPilot::MISSION_ESCORT_LEFT:
+    case CAutoPilot::MISSION_ESCORT_RIGHT:
+    case CAutoPilot::MISSION_ESCORT_REAR:
+    case CAutoPilot::MISSION_ESCORT_FRONT:
+    case CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY:
+    case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+    case CAutoPilot::MISSION_FOLLOWCAR_CLOSE:
+    case CAutoPilot::MISSION_KILLPED_FARAWAY:
+    case CAutoPilot::MISSION_KILLPED_CLOSE:
         if (pVehicle->AutoPilot.pTargetEntity == NULL)
-            pVehicle->AutoPilot.Mission = MISSION_NONE;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
         break;
-    case MISSION_HELI_FOLLOW_ENTITY:
+    case CAutoPilot::MISSION_HELI_FOLLOW_ENTITY:
         if (pVehicle->AutoPilot.pTargetEntity == NULL)
-            pVehicle->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
         break;
     }
 
@@ -5045,10 +5050,10 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
     }
     else
     {
-        if (pVehicle->AutoPilot.bCarHasToReverseFirst && pVehicle->AutoPilot.Mission != MISSION_NONE &&
-            pVehicle->AutoPilot.Mission != MISSION_STOP_FOREVER)
+        if (pVehicle->AutoPilot.bCarHasToReverseFirst && pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_NONE &&
+            pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_STOP_FOREVER)
         {
-            pVehicle->AutoPilot.TempAction = TEMPACT_REVERSE_STRAIGHT;
+            pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_REVERSE_STRAIGHT;
             pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
             pVehicle->AutoPilot.bCarHasToReverseFirst = false;
 
@@ -5061,31 +5066,31 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
 
         switch (pVehicle->AutoPilot.TempAction)
         {
-        case TEMPACT_WAIT:
+        case CAutoPilot::TEMPACT_WAIT:
             HandBrake = false;
             SteerAngle = GasPedal = 0.0f;
             BrakePedal = 0.2f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 // Two statements (lines 6824/6825 and 6835/6836, the `=`s at columns 43 and 41): the stores in this order.
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
                 pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
             }
             break;
-        case TEMPACT_BRAKE:
+        case CAutoPilot::TEMPACT_BRAKE:
             HandBrake = false;
             SteerAngle = GasPedal = 0.0f;
             BrakePedal = 1.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 // Two statements (lines 6824/6825 and 6835/6836, the `=`s at columns 43 and 41): the stores in this order.
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
                 pVehicle->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
             }
             break;
-        case TEMPACT_REVERSE:
+        case CAutoPilot::TEMPACT_REVERSE:
             SteerAICarWithPhysics_OnlyMission(pVehicle, &SteerAngle, &GasPedal, &BrakePedal, &HandBrake);
             HandBrake = false;
             SteerAngle = -SteerAngle;
@@ -5103,100 +5108,100 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             }
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
             }
             break;
-        case TEMPACT_REVERSE_LEFT:
+        case CAutoPilot::TEMPACT_REVERSE_LEFT:
             GasPedal = -0.75f;
             BrakePedal = 0.0f;
             HandBrake = false;
             SteerAngle = FindMaxSteerAngle(pVehicle);
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
             }
             break;
-        case TEMPACT_REVERSE_RIGHT:
+        case CAutoPilot::TEMPACT_REVERSE_RIGHT:
             GasPedal = -0.75f;
             BrakePedal = 0.0f;
             HandBrake = false;
             SteerAngle = -FindMaxSteerAngle(pVehicle);
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
             }
             break;
-        case TEMPACT_HANDBRAKETURNLEFT:
+        case CAutoPilot::TEMPACT_HANDBRAKETURNLEFT:
             HandBrake = true;
             SteerAngle = 1.0f;
             GasPedal = 0.0f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_HANDBRAKETURNRIGHT:
+        case CAutoPilot::TEMPACT_HANDBRAKETURNRIGHT:
             HandBrake = true;
             SteerAngle = -1.0f;
             GasPedal = 0.0f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_HANDBRAKESTRAIGHT:
+        case CAutoPilot::TEMPACT_HANDBRAKESTRAIGHT:
             HandBrake = true;
             SteerAngle = 0.0f;
             GasPedal = 0.0f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_TURNLEFT:
+        case CAutoPilot::TEMPACT_TURNLEFT:
             HandBrake = false;
             SteerAngle = 1.0f;
             GasPedal = 1.0f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_TURNRIGHT:
+        case CAutoPilot::TEMPACT_TURNRIGHT:
             HandBrake = false;
             SteerAngle = -1.0f;
             GasPedal = 1.0f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_GOFORWARD:
+        case CAutoPilot::TEMPACT_GOFORWARD:
             HandBrake = false;
             SteerAngle = 0.0f;
             GasPedal = 0.5f;
             BrakePedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_SWIRVELEFT:
-        case TEMPACT_SWIRVERIGHT:
-        case TEMPACT_SWIRVELEFT_STOP:
-        case TEMPACT_SWIRVERIGHT_STOP:
+        case CAutoPilot::TEMPACT_SWIRVELEFT:
+        case CAutoPilot::TEMPACT_SWIRVERIGHT:
+        case CAutoPilot::TEMPACT_SWIRVELEFT_STOP:
+        case CAutoPilot::TEMPACT_SWIRVERIGHT_STOP:
             HandBrake = false;
             SteerAngle = -0.25f;
-            if (pVehicle->AutoPilot.TempAction == TEMPACT_SWIRVERIGHT ||
-                pVehicle->AutoPilot.TempAction == TEMPACT_SWIRVERIGHT_STOP)
+            if (pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_SWIRVERIGHT ||
+                pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_SWIRVERIGHT_STOP)
                 SteerAngle = 0.25f;
             GasPedal = 0.0f;
             BrakePedal = 0.001f;
@@ -5206,19 +5211,19 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             }
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                if (pVehicle->AutoPilot.TempAction == TEMPACT_SWIRVELEFT_STOP ||
-                    pVehicle->AutoPilot.TempAction == TEMPACT_SWIRVERIGHT_STOP)
+                if (pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_SWIRVELEFT_STOP ||
+                    pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_SWIRVERIGHT_STOP)
                 {
-                    pVehicle->AutoPilot.TempAction = TEMPACT_WAIT;
+                    pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
                     pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
                 }
                 else
                 {
-                    pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                    pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 }
             }
             break;
-        case TEMPACT_HEADON_COLLISION:
+        case CAutoPilot::TEMPACT_HEADON_COLLISION:
             HandBrake = false;
             GasPedal = 0.0f;
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
@@ -5233,10 +5238,10 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
 
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_REVERSE_STRAIGHT:
+        case CAutoPilot::TEMPACT_REVERSE_STRAIGHT:
             HandBrake = false;
             SteerAngle = 0.0f;
 
@@ -5252,10 +5257,10 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
             }
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_BOOST_USE_STEERING_ANGLE:
+        case CAutoPilot::TEMPACT_BOOST_USE_STEERING_ANGLE:
             HandBrake = false;
             SteerAngle = pVehicle->GetSteerAngle();
             GasPedal = 1.0f;
@@ -5266,16 +5271,16 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
 
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             break;
-        case TEMPACT_PLANE_FLY_UP:
-        case TEMPACT_PLANE_FLY_STRAIGHT:
-        case TEMPACT_PLANE_SHARP_LEFT:
-        case TEMPACT_PLANE_SHARP_RIGHT:
+        case CAutoPilot::TEMPACT_PLANE_FLY_UP:
+        case CAutoPilot::TEMPACT_PLANE_FLY_STRAIGHT:
+        case CAutoPilot::TEMPACT_PLANE_SHARP_LEFT:
+        case CAutoPilot::TEMPACT_PLANE_SHARP_RIGHT:
             if (CTimer::GetTimeInMilliseconds() > pVehicle->AutoPilot.TempActionFinish)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             // fall through: the plane manoeuvres only time out here; the mission still steers
         default:
@@ -5301,7 +5306,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
 {
     switch (pVehicle->AutoPilot.Mission)
     {
-    case MISSION_RAMPLAYER_CLOSE:
+    case CAutoPilot::MISSION_RAMPLAYER_CLOSE:
     {
         CVector RamCoors = FindPlayerCoors(-1);
         if (FindPlayerVehicle(-1, false))
@@ -5340,13 +5345,13 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
                 if (CMaths::Sqrt((pVehicle->GetPosition().x - RamCoors.x) * (pVehicle->GetPosition().x - RamCoors.x) +
                                  (pVehicle->GetPosition().y - RamCoors.y) * (pVehicle->GetPosition().y - RamCoors.y)) <
                         DistCheck &&
-                    pVehicle->AutoPilot.TempAction == TEMPACT_NONE)
+                    pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_NONE)
                 {
                     // close enough: swerve into it
                     if (pVehicle->RandomSeed & 2)
-                        pVehicle->AutoPilot.TempAction = TEMPACT_TURNLEFT;
+                        pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_TURNLEFT;
                     else
-                        pVehicle->AutoPilot.TempAction = TEMPACT_TURNRIGHT;
+                        pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_TURNRIGHT;
                     pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 250;
                 }
             }
@@ -5378,14 +5383,14 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
                                               pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
     }
     break;
-    case MISSION_RAMCAR_CLOSE:
-    case MISSION_KILLPED_CLOSE:
+    case CAutoPilot::MISSION_RAMCAR_CLOSE:
+    case CAutoPilot::MISSION_KILLPED_CLOSE:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, (CPhysical *)pVehicle->AutoPilot.pTargetEntity,
                                               pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                               pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
                                               pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_FOLLOWCAR_CLOSE:
+    case CAutoPilot::MISSION_FOLLOWCAR_CLOSE:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, (CPhysical *)pVehicle->AutoPilot.pTargetEntity,
                                               pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                               pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
@@ -5421,7 +5426,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
             }
         }
         break;
-    case MISSION_APPROACHPLAYER_CLOSE:
+    case CAutoPilot::MISSION_APPROACHPLAYER_CLOSE:
     {
         float Dist = (FindPlayerCoors(-1) - pVehicle->GetPosition()).Magnitude();
         if (Dist < 10.0f)
@@ -5461,12 +5466,12 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
         }
     }
     break;
-    case MISSION_BLOCKPLAYER_CLOSE:
+    case CAutoPilot::MISSION_BLOCKPLAYER_CLOSE:
         SteerAICarWithPhysicsTryingToBlockTarget(pVehicle, FindPlayerEntity(-1), FindPlayerCoors(-1).x,
                                                  FindPlayerCoors(-1).y, FindPlayerSpeed(-1).x, FindPlayerSpeed(-1).y,
                                                  pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_BLOCKCAR_CLOSE:
+    case CAutoPilot::MISSION_BLOCKCAR_CLOSE:
         SteerAICarWithPhysicsTryingToBlockTarget(pVehicle, pVehicle->AutoPilot.pTargetEntity,
                                                  pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                  pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
@@ -5474,12 +5479,12 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
                                                  ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)->GetMoveSpeed().y,
                                                  pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_BLOCKPLAYER_HANDBRAKESTOP:
+    case CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP:
         SteerAICarWithPhysicsTryingToBlockTarget_Stop(pVehicle, FindPlayerCoors(-1).x, FindPlayerCoors(-1).y,
                                                       FindPlayerSpeed(-1).x, FindPlayerSpeed(-1).y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_BLOCKCAR_HANDBRAKESTOP:
+    case CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP:
         SteerAICarWithPhysicsTryingToBlockTarget_Stop(
             pVehicle, pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
             pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
@@ -5489,158 +5494,158 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
         break;
     // case 0 apart from 10 and 11, and 9, 13 and 24 as three bodies: the block layout (by jump table weight) and the
     // two ldr of 9/13/24's shared block (not one ldrd) need it
-    case MISSION_NONE:
+    case CAutoPilot::MISSION_NONE:
         *pSteerAngle = 0.0f;
         *pGasPedal = 0.0f;
         *pHandBrake = true;
         *pBrakePedal = 0.5f;
         break;
-    case MISSION_EMERGENCYVEHICLE_STOP:
-    case MISSION_STOP_FOREVER:
+    case CAutoPilot::MISSION_EMERGENCYVEHICLE_STOP:
+    case CAutoPilot::MISSION_STOP_FOREVER:
         *pSteerAngle = 0.0f;
         *pGasPedal = 0.0f;
         *pHandBrake = true;
         *pBrakePedal = 0.5f;
         break;
-    case MISSION_GOTOCOORDINATES_STRAIGHTLINE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                               pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal,
                                               pHandBrake);
         break;
-    case MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                               pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal,
                                               pHandBrake);
         break;
-    case MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
+    case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                               pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal,
                                               pHandBrake);
         break;
-    case MISSION_CRUISE:
-    case MISSION_RAMPLAYER_FARAWAY:
-    case MISSION_BLOCKPLAYER_FARAWAY:
-    case MISSION_GOTOCOORDINATES:
-    case MISSION_GOTOCOORDINATES_ACCURATE:
-    case MISSION_RAMCAR_FARAWAY:
-    case MISSION_BLOCKCAR_FARAWAY:
-    case MISSION_APPROACHPLAYER_FARAWAY:
-    case MISSION_FOLLOWCAR_FARAWAY:
-    case MISSION_KILLPED_FARAWAY:
-    case MISSION_DO_DRIVEBY_FARAWAY:
-    case MISSION_ESCORT_LEFT_FARAWAY:
-    case MISSION_ESCORT_RIGHT_FARAWAY:
-    case MISSION_ESCORT_REAR_FARAWAY:
-    case MISSION_ESCORT_FRONT_FARAWAY:
+    case CAutoPilot::MISSION_CRUISE:
+    case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_GOTOCOORDINATES:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
+    case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+    case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+    case CAutoPilot::MISSION_KILLPED_FARAWAY:
+    case CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_RIGHT_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_REAR_FARAWAY:
+    case CAutoPilot::MISSION_ESCORT_FRONT_FARAWAY:
         SteerAICarWithPhysicsFollowPath(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_GOTOCOORDINATES_RACING:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_RACING:
         SteerAICarWithPhysicsFollowPath_Racing(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_FOLLOW_RECORDED_PATH:
+    case CAutoPilot::MISSION_FOLLOW_RECORDED_PATH:
         SteerAICarWithPhysicsFollowPreRecordedPath(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_HELI_FLYTOCOORS:
+    case CAutoPilot::MISSION_HELI_FLYTOCOORS:
         SteerAIHeliTowardsTargetCoors((CAutomobile *)pVehicle);
         break;
-    case MISSION_PLANE_FLYTOCOORS:
+    case CAutoPilot::MISSION_PLANE_FLYTOCOORS:
         SteerAIPlaneTowardsTargetCoors((CAutomobile *)pVehicle);
         break;
-    case MISSION_GOTOCOORDINATES_ASTHECROWSWIMS:
+    case CAutoPilot::MISSION_GOTOCOORDINATES_ASTHECROWSWIMS:
         SteerAIBoatWithPhysicsHeadingForTarget(pVehicle, pVehicle->AutoPilot.TargetCoors.x,
                                                pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal);
         *pHandBrake = false;
         break;
-    case MISSION_BOAT_ATTACKPLAYER:
+    case CAutoPilot::MISSION_BOAT_ATTACKPLAYER:
         SteerAIBoatWithPhysicsAttackingPlayer(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_BOAT_CIRCLEPLAYER:
+    case CAutoPilot::MISSION_BOAT_CIRCLEPLAYER:
         SteerAIBoatWithPhysicsCirclingPlayer(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2:
+    case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2:
         SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, FindPlayerCoors(-1).x, FindPlayerCoors(-1).y, pSteerAngle,
                                               pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_BLOCKPLAYER_FORWARDANDBACK:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK:
         SteerAICarBlockingPlayerForwardAndBack(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_ESCORT_REAR:
+    case CAutoPilot::MISSION_ESCORT_REAR:
         SteerAICarTowardsPointInEscort(
             pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity, 0.0f,
             -(CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y +
               CModelInfo::GetColModel(pVehicle->AutoPilot.pTargetEntity->GetModelIndex()).GetBoundBoxMax().y + 7.0f),
             pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_ESCORT_FRONT:
+    case CAutoPilot::MISSION_ESCORT_FRONT:
         SteerAICarTowardsPointInEscort(
             pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity, 0.0f,
             CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y +
                 CModelInfo::GetColModel(pVehicle->AutoPilot.pTargetEntity->GetModelIndex()).GetBoundBoxMax().y + 7.0f,
             pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_ESCORT_LEFT:
+    case CAutoPilot::MISSION_ESCORT_LEFT:
         SteerAICarTowardsPointInEscort(
             pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity,
             -(CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x +
               CModelInfo::GetColModel(pVehicle->AutoPilot.pTargetEntity->GetModelIndex()).GetBoundBoxMax().x + 2.0f),
             0.0f, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_ESCORT_RIGHT:
+    case CAutoPilot::MISSION_ESCORT_RIGHT:
         SteerAICarTowardsPointInEscort(
             pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity,
             CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x +
                 CModelInfo::GetColModel(pVehicle->AutoPilot.pTargetEntity->GetModelIndex()).GetBoundBoxMax().x + 2.0f,
             0.0f, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_PLANE_ATTACK_PLAYER:
-    case MISSION_PLANE_ATTACK_PLAYER_POLICE:
+    case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER:
+    case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE:
         GetAIPlaneToAttackPlayer((CAutomobile *)pVehicle);
         break;
-    case MISSION_PLANE_FLYINDIRECTION:
+    case CAutoPilot::MISSION_PLANE_FLYINDIRECTION:
         GetAIPlaneToFlyInDirection((CAutomobile *)pVehicle);
         break;
-    case MISSION_PLANE_FOLLOW_ENTITY:
+    case CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY:
         SteerAIPlaneToFollowEntity((CAutomobile *)pVehicle);
         break;
-    case MISSION_PLANE_CRASH_AND_BURN:
+    case CAutoPilot::MISSION_PLANE_CRASH_AND_BURN:
         SteerAIPlaneToCrashAndBurn((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_CRASH_AND_BURN:
+    case CAutoPilot::MISSION_HELI_CRASH_AND_BURN:
         SteerAIHeliToCrashAndBurn((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_ATTACK_PLAYER:
-    case MISSION_HELI_ATTACK_PLAYER_FLY_AWAY:
+    case CAutoPilot::MISSION_HELI_ATTACK_PLAYER:
+    case CAutoPilot::MISSION_HELI_ATTACK_PLAYER_FLY_AWAY:
         GetAIHeliToAttackPlayer((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_FLYINDIRECTION:
+    case CAutoPilot::MISSION_HELI_FLYINDIRECTION:
         GetAIHeliToFlyInDirection((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_FOLLOW_ENTITY:
-    case MISSION_HELI_NEWS_BEHAVIOUR:
+    case CAutoPilot::MISSION_HELI_FOLLOW_ENTITY:
+    case CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR:
         SteerAIHeliToFollowEntity((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_POLICE_BEHAVIOUR:
+    case CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR:
         SteerAIHeliAsPoliceHeli((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_FLY_AWAY_FROM_PLAYER:
+    case CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER:
         SteerAIHeliFlyingAwayFromPlayer((CAutomobile *)pVehicle);
         break;
-    case MISSION_PARK_PERPENDICULAR:
-    case MISSION_PARK_PERPENDICULAR_2:
+    case CAutoPilot::MISSION_PARK_PERPENDICULAR:
+    case CAutoPilot::MISSION_PARK_PERPENDICULAR_2:
         SteerAICarParkPerpendicular(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_PARK_PARALLEL:
-    case MISSION_PARK_PARALLEL_2:
+    case CAutoPilot::MISSION_PARK_PARALLEL:
+    case CAutoPilot::MISSION_PARK_PARALLEL_2:
         SteerAICarParkParallel(pVehicle, pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
         break;
-    case MISSION_HELI_LAND:
-    case MISSION_HELI_LAND_TOUCHING_DOWN:
+    case CAutoPilot::MISSION_HELI_LAND:
+    case CAutoPilot::MISSION_HELI_LAND_TOUCHING_DOWN:
         SteerAIHeliToLand((CAutomobile *)pVehicle);
         break;
-    case MISSION_HELI_KEEP_ENTITY_IN_VIEW:
+    case CAutoPilot::MISSION_HELI_KEEP_ENTITY_IN_VIEW:
         SteerAIHeliToKeepEntityInView((CAutomobile *)pVehicle);
         break;
-    case MISSION_DO_DRIVEBY_CLOSE:
+    case CAutoPilot::MISSION_DO_DRIVEBY_CLOSE:
         if (pVehicle->AutoPilot.pTargetEntity)
         {
             // circle the target entity
@@ -5655,10 +5660,10 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle, float *pSte
                                                   pBrakePedal, pHandBrake);
         }
         break;
-    case MISSION_PLANE_DOG_FIGHT_ENTITY:
+    case CAutoPilot::MISSION_PLANE_DOG_FIGHT_ENTITY:
         GetAIPlaneToDoDogFight((CAutomobile *)pVehicle);
         break;
-    case MISSION_PLANE_DOG_FIGHT_PLAYER:
+    case CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER:
         GetAIPlaneToDoDogFightAgainstPlayer((CAutomobile *)pVehicle);
         break;
     }
@@ -5777,56 +5782,56 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
             // mission becomes its close version, which heads straight for the target
             switch (pVehicle->AutoPilot.Mission)
             {
-            case MISSION_GOTOCOORDINATES:
-                pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE;
+            case CAutoPilot::MISSION_GOTOCOORDINATES:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                                       pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
                                                       pBrakePedal, pHandBrake);
                 return;
-            case MISSION_GOTOCOORDINATES_ACCURATE:
-                pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
+            case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                                       pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
                                                       pBrakePedal, pHandBrake);
                 return;
-            case MISSION_BLOCKPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_BLOCKPLAYER_CLOSE;
+            case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_APPROACHPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_APPROACHPLAYER_CLOSE;
+            case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_APPROACHPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_RAMPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_RAMPLAYER_CLOSE;
+            case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_RAMCAR_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_RAMCAR_CLOSE;
+            case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMCAR_CLOSE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_BLOCKCAR_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_CLOSE;
+            case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_CLOSE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_ESCORT_LEFT_FARAWAY:
-            case MISSION_ESCORT_RIGHT_FARAWAY:
-            case MISSION_ESCORT_REAR_FARAWAY:
-            case MISSION_ESCORT_FRONT_FARAWAY:
-                pVehicle->AutoPilot.Mission =
-                    pVehicle->AutoPilot.Mission - (MISSION_ESCORT_LEFT_FARAWAY - MISSION_ESCORT_LEFT);
+            case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_RIGHT_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_REAR_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_FRONT_FARAWAY:
+                pVehicle->AutoPilot.Mission = pVehicle->AutoPilot.Mission - (CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY -
+                                                                             CAutoPilot::MISSION_ESCORT_LEFT);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
@@ -5881,9 +5886,9 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
         CGeneral::GetATanOfXY(Target.x - pVehicle->GetPosition().x, Target.y - pVehicle->GetPosition().y);
     CarOrientation = CGeneral::GetATanOfXY(CarDirX, CarDirY);
 
-    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
     {
         TargetOrientation = FindAngleToWeaveThroughTraffic(pVehicle, NULL, TargetOrientation, CarOrientation, 1.0f);
     }
@@ -5903,10 +5908,10 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
     switch (pVehicle->AutoPilot.DrivingMode)
     {
-    case DRIVINGMODE_STOPFORCARS:
-    case DRIVINGMODE_SLOWDOWNFORCARS:
-    case DRIVINGMODE_STOPFORCARS_IGNORELIGHTS:
-    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS:
+    case CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
         SpeedMultiplierTraffic = FindMaximumSpeedForThisCarInTraffic(pVehicle) / pVehicle->AutoPilot.CruiseSpeed;
         break;
     default:
@@ -5916,10 +5921,10 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
     switch (pVehicle->AutoPilot.DrivingMode)
     {
-    case DRIVINGMODE_STOPFORCARS:
-    case DRIVINGMODE_SLOWDOWNFORCARS:
-    case DRIVINGMODE_AVOIDCARS_OBEYLIGHTS:
-    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS:
+    case CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
         if (CTrafficLights::ShouldCarStopForLight(pVehicle, false))
         {
             CCarAI::CarHasReasonToStop(pVehicle);
@@ -5991,9 +5996,9 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
     *pHandBrake = false;
 
     // a car heading for its target coordinates that has arrived sideways turns around
-    if ((pVehicle->AutoPilot.Mission == MISSION_GOTOCOORDINATES ||
-         pVehicle->AutoPilot.Mission == MISSION_GOTOCOORDINATES_ACCURATE) &&
-        pVehicle->AutoPilot.TempAction == TEMPACT_NONE)
+    if ((pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_GOTOCOORDINATES ||
+         pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE) &&
+        pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_NONE)
     {
         float Dist = (pVehicle->GetPosition() - pVehicle->AutoPilot.TargetCoors).Magnitude();
 
@@ -6003,7 +6008,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
             if (ABS(Forward) / Dist < 0.2f)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_REVERSE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_REVERSE;
                 pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
             }
         }
@@ -6099,56 +6104,56 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
             // mission becomes its close version, which heads straight for the target
             switch (pVehicle->AutoPilot.Mission)
             {
-            case MISSION_GOTOCOORDINATES:
-                pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE;
+            case CAutoPilot::MISSION_GOTOCOORDINATES:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                                       pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
                                                       pBrakePedal, pHandBrake);
                 return;
-            case MISSION_GOTOCOORDINATES_ACCURATE:
-                pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
+            case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                                       pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
                                                       pBrakePedal, pHandBrake);
                 return;
-            case MISSION_BLOCKPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_BLOCKPLAYER_CLOSE;
+            case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_APPROACHPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_APPROACHPLAYER_CLOSE;
+            case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_APPROACHPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_RAMPLAYER_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_RAMPLAYER_CLOSE;
+            case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
                 TargetCoors = FindPlayerCoors(-1);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_RAMCAR_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_RAMCAR_CLOSE;
+            case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMCAR_CLOSE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_BLOCKCAR_FARAWAY:
-                pVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_CLOSE;
+            case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_CLOSE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
                                                       pGasPedal, pBrakePedal, pHandBrake);
                 return;
-            case MISSION_ESCORT_LEFT_FARAWAY:
-            case MISSION_ESCORT_RIGHT_FARAWAY:
-            case MISSION_ESCORT_REAR_FARAWAY:
-            case MISSION_ESCORT_FRONT_FARAWAY:
-                pVehicle->AutoPilot.Mission =
-                    pVehicle->AutoPilot.Mission - (MISSION_ESCORT_LEFT_FARAWAY - MISSION_ESCORT_LEFT);
+            case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_RIGHT_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_REAR_FARAWAY:
+            case CAutoPilot::MISSION_ESCORT_FRONT_FARAWAY:
+                pVehicle->AutoPilot.Mission = pVehicle->AutoPilot.Mission - (CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY -
+                                                                             CAutoPilot::MISSION_ESCORT_LEFT);
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
                                                       pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
@@ -6203,9 +6208,9 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
         CGeneral::GetATanOfXY(Target.x - pVehicle->GetPosition().x, Target.y - pVehicle->GetPosition().y);
     CarOrientation = CGeneral::GetATanOfXY(CarDirX, CarDirY);
 
-    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
     {
         TargetOrientation = FindAngleToWeaveThroughTraffic(pVehicle, NULL, TargetOrientation, CarOrientation, 1.0f);
     }
@@ -6225,10 +6230,10 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
     switch (pVehicle->AutoPilot.DrivingMode)
     {
-    case DRIVINGMODE_STOPFORCARS:
-    case DRIVINGMODE_SLOWDOWNFORCARS:
-    case DRIVINGMODE_STOPFORCARS_IGNORELIGHTS:
-    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS:
+    case CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
         SpeedMultiplierTraffic = FindMaximumSpeedForThisCarInTraffic(pVehicle) / pVehicle->AutoPilot.CruiseSpeed;
         break;
     default:
@@ -6238,10 +6243,10 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
     switch (pVehicle->AutoPilot.DrivingMode)
     {
-    case DRIVINGMODE_STOPFORCARS:
-    case DRIVINGMODE_SLOWDOWNFORCARS:
-    case DRIVINGMODE_AVOIDCARS_OBEYLIGHTS:
-    case DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_STOPFORCARS:
+    case CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS:
+    case CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS:
         if (CTrafficLights::ShouldCarStopForLight(pVehicle, false))
         {
             CCarAI::CarHasReasonToStop(pVehicle);
@@ -6313,9 +6318,9 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     *pHandBrake = false;
 
     // a car heading for its target coordinates that has arrived sideways turns around
-    if ((pVehicle->AutoPilot.Mission == MISSION_GOTOCOORDINATES ||
-         pVehicle->AutoPilot.Mission == MISSION_GOTOCOORDINATES_ACCURATE) &&
-        pVehicle->AutoPilot.TempAction == TEMPACT_NONE)
+    if ((pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_GOTOCOORDINATES ||
+         pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE) &&
+        pVehicle->AutoPilot.TempAction == CAutoPilot::TEMPACT_NONE)
     {
         float Dist = (pVehicle->GetPosition() - pVehicle->AutoPilot.TargetCoors).Magnitude();
 
@@ -6325,7 +6330,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
             if (ABS(Forward) / Dist < 0.2f)
             {
-                pVehicle->AutoPilot.TempAction = TEMPACT_REVERSE;
+                pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_REVERSE;
                 pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 2000;
             }
         }
@@ -6428,7 +6433,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
             }
             if (pVehicle->AutoPilot.NumPathNodes < 1)
             {
-                pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE;
+                pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
                 SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
                                                       pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
                                                       pBrakePedal, pHandBrake);
@@ -6983,7 +6988,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle, fl
     {
         *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
         *pHandBrake = false;
-        pVehicle->AutoPilot.Mission = MISSION_STOP_FOREVER;
+        pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
         return;
     }
 
@@ -6991,7 +6996,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle, fl
     {
         *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
         *pHandBrake = false;
-        pVehicle->AutoPilot.Mission = MISSION_STOP_FOREVER;
+        pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
         return;
     }
 
@@ -7021,7 +7026,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle, fl
             pVehicle->AutoPilot.RecordingNumber = -1;
             *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
             *pHandBrake = false;
-            pVehicle->AutoPilot.Mission = MISSION_STOP_FOREVER;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
             return;
         }
         CVehicleStateEachFrame *pVehState =
@@ -7115,9 +7120,9 @@ void CCarCtrl::SteerAICarWithPhysicsHeadingForTarget(CVehicle *pVehicle, CPhysic
     TargetOrientation = CGeneral::GetATanOfXY(TargetX - pVehicle->GetPosition().x, TargetY - pVehicle->GetPosition().y);
     CarOrientation = CGeneral::GetATanOfXY(CarDirX, CarDirY);
 
-    if (pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
-        pVehicle->AutoPilot.DrivingMode == DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+    if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_OBEYLIGHTS ||
+        pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
     {
         TargetOrientation =
             FindAngleToWeaveThroughTraffic(pVehicle, pException, TargetOrientation, CarOrientation, 1.0f);
@@ -7197,7 +7202,7 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget(CVehicle *pVehicle, CEnt
     float RealTargetX = TargetX + TargetVelX * 60.0f;
     float RealTargetY = TargetY + TargetVelY * 60.0f;
 
-    pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+    pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
     SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, RealTargetX, RealTargetY, pSteerAngle, pGasPedal, pBrakePedal,
                                           pHandBrake);
 
@@ -7206,10 +7211,10 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget(CVehicle *pVehicle, CEnt
 
     if (SqrDistToTarget < 5.0f * 5.0f)
     {
-        if (pVehicle->AutoPilot.Mission == MISSION_BLOCKCAR_CLOSE)
-            pVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_HANDBRAKESTOP;
+        if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKCAR_CLOSE)
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP;
         else
-            pVehicle->AutoPilot.Mission = MISSION_BLOCKPLAYER_HANDBRAKESTOP;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP;
     }
 }
 
@@ -7228,12 +7233,12 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(CVehicle *pVehicle,
               (pVehicle->GetPosition().y - TargetY) * (pVehicle->GetPosition().y - TargetY);
     if (DistSqr > 10.0f * 10.0f)
     {
-        if (pVehicle->AutoPilot.Mission == MISSION_BLOCKCAR_HANDBRAKESTOP)
-            pVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_CLOSE;
+        if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP)
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_CLOSE;
         else
-            pVehicle->AutoPilot.Mission = MISSION_BLOCKPLAYER_CLOSE;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_CLOSE;
     }
-    else if (pVehicle->AutoPilot.Mission == MISSION_BLOCKCAR_HANDBRAKESTOP)
+    else if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP)
     {
         CTask *pActiveTask = NULL;
 
@@ -7255,7 +7260,7 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(CVehicle *pVehicle,
                     {
                         CCarAI::TellOccupantsToLeaveCar(pVehicle);
                         pVehicle->AutoPilot.CruiseSpeed = 0;
-                        pVehicle->AutoPilot.Mission = MISSION_NONE;
+                        pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
                     }
                 }
             }
@@ -7282,7 +7287,7 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(CVehicle *pVehicle,
         {
             CCarAI::TellOccupantsToLeaveCar(pVehicle);
             pVehicle->AutoPilot.CruiseSpeed = 0;
-            pVehicle->AutoPilot.Mission = MISSION_NONE;
+            pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
         }
     }
 }
@@ -7466,7 +7471,7 @@ void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float 
 
     if (!ThePaths.IsRegionLoaded(pCar->AutoPilot.NewNode) || !ThePaths.IsRegionLoaded(pCar->AutoPilot.OldNode))
     {
-        pCar->AutoPilot.Mission = MISSION_STOP_FOREVER;
+        pCar->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
         *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
         return;
     }
@@ -7474,7 +7479,7 @@ void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float 
     CPathNode *pPathNodeNew = ThePaths.FindNodePointer(pCar->AutoPilot.NewNode);
     CPathNode *pPathNodeOld = ThePaths.FindNodePointer(pCar->AutoPilot.OldNode);
 
-    if (pCar->AutoPilot.Mission == MISSION_PARK_PARALLEL)
+    if (pCar->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PARALLEL)
     {
         CVector TempVec = pPathNodeNew->GetCoors() - pPathNodeOld->GetCoors();
         TempVec.Normalise();
@@ -7492,18 +7497,18 @@ void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle, float 
 
     Distance = (TargetCoors - pCar->GetPosition()).Magnitude2D();
 
-    if (pCar->AutoPilot.Mission == MISSION_PARK_PARALLEL)
+    if (pCar->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PARALLEL)
     {
         if (Distance < 4.0f)
         {
-            pCar->AutoPilot.Mission = MISSION_PARK_PARALLEL_2;
+            pCar->AutoPilot.Mission = CAutoPilot::MISSION_PARK_PARALLEL_2;
         }
     }
     else
     {
         if (Distance < 2.0f)
         {
-            pCar->AutoPilot.Mission = MISSION_STOP_FOREVER;
+            pCar->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
             pCar->m_nVehicleFlags.bEngineOn = false;
             pCar->m_nVehicleFlags.bLightsOn = false;
             if (pCar->pDriver)
@@ -7532,7 +7537,7 @@ void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle, f
 
     if (!ThePaths.IsRegionLoaded(pCar->AutoPilot.NewNode) || !ThePaths.IsRegionLoaded(pCar->AutoPilot.OldNode))
     {
-        pCar->AutoPilot.Mission = MISSION_STOP_FOREVER;
+        pCar->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
         *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
         return;
     }
@@ -7540,7 +7545,7 @@ void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle, f
     CPathNode *pPathNodeNew = ThePaths.FindNodePointer(pCar->AutoPilot.NewNode);
     CPathNode *pPathNodeOld = ThePaths.FindNodePointer(pCar->AutoPilot.OldNode);
 
-    if (pCar->AutoPilot.Mission == MISSION_PARK_PERPENDICULAR)
+    if (pCar->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PERPENDICULAR)
     {
         CVector CoorsNew = CVector(pPathNodeNew->GetCoors().x, pPathNodeNew->GetCoors().y, 0.0f);
         CVector CoorsOld = CVector(pPathNodeOld->GetCoors().x, pPathNodeOld->GetCoors().y, 0.0f);
@@ -7550,12 +7555,12 @@ void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle, f
 
         if (DistToLine < 6.0f)
         {
-            pCar->AutoPilot.Mission = MISSION_PARK_PERPENDICULAR_2;
+            pCar->AutoPilot.Mission = CAutoPilot::MISSION_PARK_PERPENDICULAR_2;
         }
     }
 
     CVector TargetCoors;
-    if (pCar->AutoPilot.Mission == MISSION_PARK_PERPENDICULAR)
+    if (pCar->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PERPENDICULAR)
     {
         TargetCoors = pPathNodeOld->GetCoors();
     }
@@ -7573,7 +7578,7 @@ void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle, f
 
     if (Distance < 2.0f)
     {
-        pCar->AutoPilot.Mission = MISSION_STOP_FOREVER;
+        pCar->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
         pCar->AutoPilot.bCarHasToReverseFirst = true;
         pCar->m_nVehicleFlags.bEngineOn = false;
         pCar->m_nVehicleFlags.bLightsOn = false;
@@ -7866,13 +7871,13 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 
         switch (pPlane->AutoPilot.TempAction)
         {
-        case TEMPACT_PLANE_FLY_STRAIGHT:
+        case CAutoPilot::TEMPACT_PLANE_FLY_STRAIGHT:
             DesiredOrientation = PlaneOrientation;
             break;
-        case TEMPACT_PLANE_SHARP_LEFT:
+        case CAutoPilot::TEMPACT_PLANE_SHARP_LEFT:
             DesiredOrientation = PlaneOrientation - 2.0f;
             break;
-        case TEMPACT_PLANE_SHARP_RIGHT:
+        case CAutoPilot::TEMPACT_PLANE_SHARP_RIGHT:
             DesiredOrientation = PlaneOrientation + 2.0f;
             break;
         }
@@ -8080,12 +8085,12 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 
     pPlane->m_fThrottleControl = pPlane->m_fScriptThrottleControl;
 
-    if (pPlane->AutoPilot.TempAction == TEMPACT_PLANE_FLY_UP)
+    if (pPlane->AutoPilot.TempAction == CAutoPilot::TEMPACT_PLANE_FLY_UP)
     {
         pPlane->m_fPitchControl = 1.0f;
 
         if (Speed < 20.0f)
-            pPlane->AutoPilot.TempAction = TEMPACT_NONE;
+            pPlane->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
     }
 }
 
@@ -8094,7 +8099,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 // climb (only when well in front).
 void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
 {
-    if (pPlane->AutoPilot.TempAction == TEMPACT_NONE)
+    if (pPlane->AutoPilot.TempAction == CAutoPilot::TEMPACT_NONE)
     {
         CVector Diff = pPlane->GetPosition() - pTargetPlane->GetPosition();
         float Dist = Diff.Magnitude();
@@ -8110,7 +8115,7 @@ void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
                 case 12:
                     if (DotPr > 0.0f)
                     {
-                        pPlane->AutoPilot.TempAction = TEMPACT_PLANE_FLY_STRAIGHT;
+                        pPlane->AutoPilot.TempAction = CAutoPilot::TEMPACT_PLANE_FLY_STRAIGHT;
                         pPlane->AutoPilot.TempActionFinish =
                             CTimer::GetTimeInMilliseconds() + 1500 + (CGeneral::GetRandomNumber() & 1023);
                     }
@@ -8118,7 +8123,7 @@ void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
                 case 13:
                     if (DotPr > 0.0f)
                     {
-                        pPlane->AutoPilot.TempAction = TEMPACT_PLANE_SHARP_LEFT;
+                        pPlane->AutoPilot.TempAction = CAutoPilot::TEMPACT_PLANE_SHARP_LEFT;
                         pPlane->AutoPilot.TempActionFinish =
                             CTimer::GetTimeInMilliseconds() + 700 + (CGeneral::GetRandomNumber() & 511);
                     }
@@ -8126,7 +8131,7 @@ void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
                 case 14:
                     if (DotPr > 0.0f)
                     {
-                        pPlane->AutoPilot.TempAction = TEMPACT_PLANE_SHARP_RIGHT;
+                        pPlane->AutoPilot.TempAction = CAutoPilot::TEMPACT_PLANE_SHARP_RIGHT;
                         pPlane->AutoPilot.TempActionFinish =
                             CTimer::GetTimeInMilliseconds() + 700 + (CGeneral::GetRandomNumber() & 511);
                     }
@@ -8134,7 +8139,7 @@ void CCarCtrl::TriggerDogFightMoves(CVehicle *pPlane, CVehicle *pTargetPlane)
                 case 15:
                     if (DotPr > 0.7f)
                     {
-                        pPlane->AutoPilot.TempAction = TEMPACT_PLANE_FLY_UP;
+                        pPlane->AutoPilot.TempAction = CAutoPilot::TEMPACT_PLANE_FLY_UP;
                         pPlane->AutoPilot.TempActionFinish =
                             CTimer::GetTimeInMilliseconds() + 3000 + (CGeneral::GetRandomNumber() & 2047);
                     }
@@ -8350,8 +8355,8 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
 {
     bool bNewsHeliIsClose = false;
 
-    if (pHeli->AutoPilot.Mission == MISSION_HELI_NEWS_BEHAVIOUR && pHeli->AutoPilot.TargetReachedDist > Distance &&
-        pHeli->m_vecMoveSpeed.Magnitude2D() < 0.01f)
+    if (pHeli->AutoPilot.Mission == CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR &&
+        pHeli->AutoPilot.TargetReachedDist > Distance && pHeli->m_vecMoveSpeed.Magnitude2D() < 0.01f)
     {
         Orientation += HALFPI;
         bNewsHeliIsClose = true;
@@ -8454,7 +8459,7 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
         }
     }
 
-    if (pHeli->AutoPilot.Mission == MISSION_HELI_LAND_TOUCHING_DOWN)
+    if (pHeli->AutoPilot.Mission == CAutoPilot::MISSION_HELI_LAND_TOUCHING_DOWN)
     {
         pHeli->m_bStopFlyingForAWhile = false;
         pHeli->m_fRollControl = 0.0f;
@@ -8665,17 +8670,17 @@ void CCarCtrl::GetAIHeliToAttackPlayer(CAutomobile *pVeh)
 
     switch (pVeh->AutoPilot.Mission)
     {
-    case MISSION_HELI_ATTACK_PLAYER:
+    case CAutoPilot::MISSION_HELI_ATTACK_PLAYER:
         if (Distance < 15.0f)
         {
-            pVeh->AutoPilot.Mission = MISSION_HELI_ATTACK_PLAYER_FLY_AWAY;
+            pVeh->AutoPilot.Mission = CAutoPilot::MISSION_HELI_ATTACK_PLAYER_FLY_AWAY;
         }
         Distance += 50.0f;
         break;
-    case MISSION_HELI_ATTACK_PLAYER_FLY_AWAY:
+    case CAutoPilot::MISSION_HELI_ATTACK_PLAYER_FLY_AWAY:
         if (Distance > 18.0f)
         {
-            pVeh->AutoPilot.Mission = MISSION_HELI_ATTACK_PLAYER;
+            pVeh->AutoPilot.Mission = CAutoPilot::MISSION_HELI_ATTACK_PLAYER;
         }
         FlightDirection += PI;
         break;
@@ -8740,9 +8745,9 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh)
                 if (pTargetVeh->GetStatus() == STATUS_SIMPLE || pTargetVeh->GetStatus() == STATUS_PHYSICS)
                 {
                     // the line table's order (arm64 keeps it)
-                    pTargetVeh->AutoPilot.Mission = MISSION_CRUISE;
+                    pTargetVeh->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                     pTargetVeh->AutoPilot.CruiseSpeed = 100;
-                    pTargetVeh->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                    pTargetVeh->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     pTargetVeh->SetStatus(STATUS_PHYSICS);
                 }
             }
@@ -8765,12 +8770,12 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh)
     if (pVeh->AutoPilot.bLeaveAfterAWhile && CTimer::GetTimeInMilliseconds() > pVeh->m_TimeOfCreation + 50000)
     {
         pVeh->AutoPilot.bLeaveAfterAWhile = false;
-        pVeh->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+        pVeh->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
     }
 
-    if (pVeh->AutoPilot.Mission == MISSION_HELI_NEWS_BEHAVIOUR && pVeh->m_nHealth < 300.0f)
+    if (pVeh->AutoPilot.Mission == CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR && pVeh->m_nHealth < 300.0f)
     {
-        pVeh->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+        pVeh->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
     }
 }
 
@@ -8794,7 +8799,7 @@ void CCarCtrl::SteerAIHeliAsPoliceHeli(CAutomobile *pVeh)
 
     if (pVeh->m_nHealth < 230.0f)
     {
-        pVeh->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+        pVeh->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
     }
 }
 
@@ -9042,7 +9047,7 @@ void CCarCtrl::SwitchVehicleToRealPhysics(CVehicle *pVeh)
 {
     pVeh->SetStatus(STATUS_PHYSICS);
 
-    pVeh->AutoPilot.TempAction = TEMPACT_NONE;
+    pVeh->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
 
     pVeh->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds() + 2000;
     pVeh->AutoPilot.LastTimeMoving = CTimer::GetTimeInMilliseconds();
@@ -9473,9 +9478,9 @@ bool CCarCtrl::ScriptGenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector 
         {
             pNewCar->AutoPilot.TargetCoors = TargetCoors;
             if (JoinCarWithRoadSystemGotoCoors(pNewCar, TargetCoors, false, false))
-                pNewCar->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE;
+                pNewCar->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
             else
-                pNewCar->AutoPilot.Mission = MISSION_GOTOCOORDINATES;
+                pNewCar->AutoPilot.Mission = CAutoPilot::MISSION_GOTOCOORDINATES;
             return true;
         }
     }
@@ -9593,15 +9598,15 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
 
     switch (pVeh->AutoPilot.Mission)
     {
-    case MISSION_RAMPLAYER_FARAWAY:
-    case MISSION_BLOCKPLAYER_FARAWAY:
-    case MISSION_GOTOCOORDINATES:
-    case MISSION_RAMCAR_FARAWAY:
-    case MISSION_BLOCKCAR_FARAWAY:
-    case MISSION_APPROACHPLAYER_FARAWAY:
-    case MISSION_FOLLOWCAR_FARAWAY:
-    case MISSION_KILLPED_FARAWAY:
-    case MISSION_DO_DRIVEBY_FARAWAY:
+    case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_GOTOCOORDINATES:
+    case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+    case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+    case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+    case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+    case CAutoPilot::MISSION_KILLPED_FARAWAY:
+    case CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY:
     {
         CNodeAddress BestOldNode, BestNewNode;
 
@@ -9628,19 +9633,19 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
 
                 switch (pVeh->AutoPilot.Mission)
                 {
-                case MISSION_RAMPLAYER_FARAWAY:
-                case MISSION_BLOCKPLAYER_FARAWAY:
-                case MISSION_APPROACHPLAYER_FARAWAY:
+                case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+                case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+                case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
                     TargetCoors = FindPlayerCoors(-1);
                     break;
-                case MISSION_GOTOCOORDINATES:
+                case CAutoPilot::MISSION_GOTOCOORDINATES:
                     TargetCoors = pVeh->AutoPilot.TargetCoors;
                     break;
-                case MISSION_RAMCAR_FARAWAY:
-                case MISSION_BLOCKCAR_FARAWAY:
-                case MISSION_FOLLOWCAR_FARAWAY:
-                case MISSION_KILLPED_FARAWAY:
-                case MISSION_DO_DRIVEBY_FARAWAY:
+                case CAutoPilot::MISSION_RAMCAR_FARAWAY:
+                case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
+                case CAutoPilot::MISSION_FOLLOWCAR_FARAWAY:
+                case CAutoPilot::MISSION_KILLPED_FARAWAY:
+                case CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY:
                     TargetCoors = pVeh->AutoPilot.pTargetEntity->GetPosition();
                     break;
                 }
@@ -9790,10 +9795,10 @@ bool CCarCtrl::IsAnyoneParking()
         pVehicle = pool.GetSlot(i);
         if (pVehicle)
         {
-            if (pVehicle->AutoPilot.Mission == MISSION_PARK_PERPENDICULAR ||
-                pVehicle->AutoPilot.Mission == MISSION_PARK_PARALLEL ||
-                pVehicle->AutoPilot.Mission == MISSION_PARK_PERPENDICULAR_2 ||
-                pVehicle->AutoPilot.Mission == MISSION_PARK_PARALLEL_2)
+            if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PERPENDICULAR ||
+                pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PARALLEL ||
+                pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PERPENDICULAR_2 ||
+                pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_PARK_PARALLEL_2)
             {
                 return true;
             }
@@ -9868,7 +9873,7 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
 
     // The leader becomes a mad driver
     pLeader->SetStatus(STATUS_PHYSICS);
-    pLeader->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+    pLeader->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
     pLeader->AutoPilot.CruiseSpeed += 10;
     pLeader->m_nVehicleFlags.bMadDriver = true;
 
@@ -9984,7 +9989,7 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
                     if (!bManagedToCreateConvoy)
                     {
                         pLeader->SetStatus(STATUS_PHYSICS);
-                        pLeader->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                        pLeader->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
 
                         // Get the leader going
                         pLeader->SetMoveSpeed(pLeader->GetForward() * pLeader->AutoPilot.CruiseSpeed * 0.02f);
@@ -10046,20 +10051,20 @@ bool CCarCtrl::IsPoliceVehicleInPursuit(Int32 Range)
         {
             switch (pVehicle->AutoPilot.Mission)
             {
-            case MISSION_RAMPLAYER_FARAWAY:
-            case MISSION_RAMPLAYER_CLOSE:
-            case MISSION_BLOCKPLAYER_FARAWAY:
-            case MISSION_BLOCKPLAYER_CLOSE:
-            case MISSION_BLOCKPLAYER_HANDBRAKESTOP:
-            case MISSION_BOAT_ATTACKPLAYER:
-            case MISSION_HELI_ATTACK_PLAYER:
-            case MISSION_BLOCKPLAYER_FORWARDANDBACK:
-            case MISSION_PLANE_ATTACK_PLAYER:
-            case MISSION_HELI_POLICE_BEHAVIOUR:
-            case MISSION_APPROACHPLAYER_FARAWAY:
-            case MISSION_APPROACHPLAYER_CLOSE:
-            case MISSION_PLANE_ATTACK_PLAYER_POLICE:
-            case MISSION_BOAT_CIRCLEPLAYER:
+            case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
+            case CAutoPilot::MISSION_RAMPLAYER_CLOSE:
+            case CAutoPilot::MISSION_BLOCKPLAYER_FARAWAY:
+            case CAutoPilot::MISSION_BLOCKPLAYER_CLOSE:
+            case CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP:
+            case CAutoPilot::MISSION_BOAT_ATTACKPLAYER:
+            case CAutoPilot::MISSION_HELI_ATTACK_PLAYER:
+            case CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK:
+            case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER:
+            case CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR:
+            case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
+            case CAutoPilot::MISSION_APPROACHPLAYER_CLOSE:
+            case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE:
+            case CAutoPilot::MISSION_BOAT_CIRCLEPLAYER:
                 if ((FindPlayerCoors(-1) - pVehicle->GetPosition()).Magnitude() <= Range)
                     return true;
                 break;

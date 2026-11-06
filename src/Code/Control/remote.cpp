@@ -36,10 +36,10 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
 
     CCarCtrl::JoinCarWithRoadSystem(pNewCar);
 
-    pNewCar->AutoPilot.TempAction = TEMPACT_NONE;
-    pNewCar->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
+    pNewCar->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+    pNewCar->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
     pNewCar->AutoPilot.CruiseSpeed = pNewCar->AutoPilot.ActualSpeed = 9;
-    pNewCar->AutoPilot.Mission = MISSION_NONE;
+    pNewCar->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
 
     pNewCar->AutoPilot.OldLane = pNewCar->AutoPilot.NewLane = 0;
 
@@ -93,10 +93,10 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
     pVehicle->SetStatus(STATUS_PLAYER_REMOTE);
     pVehicle->m_nVehicleFlags.bIsLocked = true;
 
-    pVehicle->AutoPilot.TempAction = TEMPACT_NONE;
-    pVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
+    pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+    pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
     pVehicle->AutoPilot.CruiseSpeed = pVehicle->AutoPilot.ActualSpeed = 9;
-    pVehicle->AutoPilot.Mission = MISSION_NONE;
+    pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
 
     pVehicle->AutoPilot.OldLane = pVehicle->AutoPilot.NewLane = 0;
 

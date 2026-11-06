@@ -585,7 +585,7 @@ CTaskComplexFleeShooting::~CTaskComplexFleeShooting()
 
 bool CTaskComplexFleeShooting::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
-    CTask *p = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+    CTask *p = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
     if (p && p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
     {
         CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
@@ -607,7 +607,7 @@ CTask *CTaskComplexFleeShooting::CreateFirstSubTask(CPed *pPed)
 
 CTask *CTaskComplexFleeShooting::ControlSubTask(CPed *pPed)
 {
-    CTask *p = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+    CTask *p = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
     if (p)
     {
         m_iMoveState = PEDMOVE_RUN;

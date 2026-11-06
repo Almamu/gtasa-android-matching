@@ -345,8 +345,8 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                         int32 groupId = CPedGroups::GetGroupId(m_pPedGroup);
                         if (m_pPedGroup->GetGroupMembership()->CountMembersExcludingLeader() < 7)
                         {
-                            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
-                                                      false);
+                            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                                      new CTaskComplexBeInGroup(groupId, false), false);
                             pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                             m_pPedGroup->GetGroupMembership()->AddFollower(pOtherPed);
                             m_pPedGroup->Process();
@@ -2631,7 +2631,7 @@ CTask *CTaskComplexPassObject::ControlSubTask(CPed *pPed)
                 CVector offset(0.0f, 0.0f, 0.0f);
                 pPed->GetPedIntelligence()->AddTaskSecondary(
                     new CTaskSimpleHoldEntity(pEntity, &offset, 6, 16, ANIM_STD_NUM, ANIM_STD_PED, true),
-                    TASK_SECONDARY_PARTIAL_ANIM);
+                    CTaskManager::TASK_SECONDARY_PARTIAL_ANIM);
             }
         }
         AbortIK(pPed);

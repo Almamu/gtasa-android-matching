@@ -815,8 +815,8 @@ CTaskComplexKillCriminal::~CTaskComplexKillCriminal()
             m_pCopPed->m_pMyVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange = false;
             if (m_pCopPed->m_pMyVehicle->pDriver == m_pCopPed)
             {
-                m_pCopPed->m_pMyVehicle->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
-                m_pCopPed->m_pMyVehicle->AutoPilot.Mission = MISSION_CRUISE;
+                m_pCopPed->m_pMyVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                m_pCopPed->m_pMyVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                 m_pCopPed->m_pMyVehicle->AutoPilot.CruiseSpeed = 10;
                 if (m_pCopPed->m_pMyVehicle->GetStatus() != STATUS_SIMPLE)
                     CCarCtrl::JoinCarWithRoadSystem(m_pCopPed->m_pMyVehicle);
@@ -1379,8 +1379,8 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
                     else
                     {
                         float stopDist = pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ? 5.0f : 16.0f;
-                        if ((pPed->m_pMyVehicle->AutoPilot.Mission != MISSION_KILLPED_FARAWAY &&
-                             pPed->m_pMyVehicle->AutoPilot.Mission != MISSION_KILLPED_CLOSE) ||
+                        if ((pPed->m_pMyVehicle->AutoPilot.Mission != CAutoPilot::MISSION_KILLPED_FARAWAY &&
+                             pPed->m_pMyVehicle->AutoPilot.Mission != CAutoPilot::MISSION_KILLPED_CLOSE) ||
                             DistToTarget < stopDist)
                             newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT;
                     }

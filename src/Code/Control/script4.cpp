@@ -1439,9 +1439,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 pNewVehicle->m_nVehicleFlags.bIsLocked = false;
                 pNewVehicle->m_nVehicleFlags.bIsCarParkVehicle = true;
                 CCarCtrl::JoinCarWithRoadSystem(pNewVehicle);
-                pNewVehicle->AutoPilot.SetMission(MISSION_NONE);
-                pNewVehicle->AutoPilot.TempAction = TEMPACT_NONE;
-                pNewVehicle->AutoPilot.DrivingMode = DRIVINGMODE_STOPFORCARS;
+                pNewVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_NONE);
+                pNewVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
+                pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
                 pNewVehicle->AutoPilot.ActualSpeed = 9.0f;
                 pNewVehicle->AutoPilot.CruiseSpeed = 9;
                 pNewVehicle->AutoPilot.OldLane = 0;

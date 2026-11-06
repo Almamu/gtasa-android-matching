@@ -1601,7 +1601,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                                 pVehicle = VehPool.GetSlot(i);
                                 if (pVehicle)
                                 {
-                                    if (pVehicle->AutoPilot.Mission == MISSION_PLANE_ATTACK_PLAYER_POLICE)
+                                    if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE)
                                         NumPolicePlanes++;
                                 }
                             }
@@ -1715,7 +1715,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
 
                     CWorld::Add(pHeli);
 
-                    pHeli->AutoPilot.Mission = MISSION_HELI_FLYINDIRECTION;
+                    pHeli->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLYINDIRECTION;
                     pHeli->m_FlightDirection = PlaneOrientation;
                     pHeli->m_LowestFlightHeight = FlightHeight;
                     pHeli->m_MinHeightAboveTerrain = FlightHeight;
@@ -1736,7 +1736,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                             CWorld::FindUnsuspectingTargetCar(pHeli->GetPosition(), FindPlayerCoors(-1));
                         if (pVictimCar)
                         {
-                            pHeli->AutoPilot.Mission = MISSION_HELI_FOLLOW_ENTITY;
+                            pHeli->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FOLLOW_ENTITY;
                             pHeli->AutoPilot.pTargetEntity = pVictimCar;
                             pVictimCar->RegisterReference(&pHeli->AutoPilot.pTargetEntity);
                             pHeli->m_nHeliFlags.bUseSearchLightOnTarget = true;
@@ -1750,7 +1750,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                         CPed *pVictimPed = CWorld::FindUnsuspectingTargetPed(pHeli->GetPosition(), FindPlayerCoors(-1));
                         if (pVictimPed)
                         {
-                            pHeli->AutoPilot.Mission = MISSION_HELI_FOLLOW_ENTITY;
+                            pHeli->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FOLLOW_ENTITY;
                             pHeli->AutoPilot.pTargetEntity = pVictimPed;
                             pVictimPed->RegisterReference(&pHeli->AutoPilot.pTargetEntity);
                             pHeli->m_nHeliFlags.bUseSearchLightOnTarget = true;
@@ -1791,7 +1791,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
 
                     CWorld::Add(pPlane);
 
-                    pPlane->AutoPilot.Mission = MISSION_PLANE_FLYINDIRECTION;
+                    pPlane->AutoPilot.Mission = CAutoPilot::MISSION_PLANE_FLYINDIRECTION;
                     pPlane->m_FlightDirection = PlaneOrientation;
                     pPlane->m_FlightDirectionAvoidingTerrain = PlaneOrientation;
                     pPlane->m_LowestFlightHeight = FlightHeight;
@@ -1813,7 +1813,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
 
                     if (GenPlane_ModelIndex == 520)
                     {
-                        pPlane->AutoPilot.Mission = MISSION_PLANE_ATTACK_PLAYER_POLICE;
+                        pPlane->AutoPilot.Mission = CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE;
                         pPlane->m_nSuspensionHydraulics = 0;
                     }
                     pPlane->SetGearUp();
@@ -1872,9 +1872,9 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (GetStatus() != STATUS_PLAYER)
     {
-        if (AutoPilot.Mission != MISSION_PLANE_CRASH_AND_BURN && GetModelIndex() != 464)
+        if (AutoPilot.Mission != CAutoPilot::MISSION_PLANE_CRASH_AND_BURN && GetModelIndex() != 464)
         {
-            AutoPilot.Mission = MISSION_PLANE_CRASH_AND_BURN;
+            AutoPilot.Mission = CAutoPilot::MISSION_PLANE_CRASH_AND_BURN;
             m_nHealth = 0.0f;
             return;
         }

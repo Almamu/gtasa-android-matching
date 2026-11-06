@@ -1301,7 +1301,7 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos, CVehicle *pVeh
     CPed *pPed = AddPed(PEDTYPE_CIVMALE, iOccupation, CVector(vPedPos.x, vPedPos.y, z), false);
     CTask *pTask =
         new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, (AnimationId)15, 4.0f, 0.0f, false, false, 0, false);
-    CEventScriptCommand event(TASK_PRIORITY_DEFAULT, pTask, false);
+    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_DEFAULT, pTask, false);
     pPed->GetPedIntelligence()->AddEvent(event, false);
     pPed->m_MoneyCarried = 0;
     pPed->m_nPedFlags.bDeadPedInFrontOfCar = true;
@@ -1824,7 +1824,7 @@ void CPopulation::CreateWaitingCoppers(CVector SpawnCoors, float SpawnOrientatio
                         CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pTargetPed, -1, 0, 0, 0, 2);
                         pTask->SetAimImmediate(true);
                         pTask->SetWaitForPlayerToBeSafe(true);
-                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         pPed->GetPedIntelligence()->AddEvent(event, false);
                         pPed->GetPedIntelligence()->Process();
                         NumberCopPeds--;

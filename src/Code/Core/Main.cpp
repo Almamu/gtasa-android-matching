@@ -661,22 +661,22 @@ void RenderScene(bool setCamPos)
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
         RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
 
-        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
+        if (CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP)
             CCarFXRenderer::PreRenderUpdate();
 
         CRenderer::RenderRoads();
 
-        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
+        if (CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP)
             CCoronas::RenderReflections();
 
         CRenderer::RenderEverythingBarRoads();
 
-        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
+        if (CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP)
         {
             CRenderer::RenderFadingInUnderwaterEntities();
         }
 
-        if (bUnderWater || CMirrors::TypeOfMirror == MIRTYPE_SPHEREMAP)
+        if (bUnderWater || CMirrors::TypeOfMirror == CMirrors::MIRTYPE_SPHEREMAP)
         {
         }
         else
@@ -686,7 +686,7 @@ void RenderScene(bool setCamPos)
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
         }
 
-        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP || MobileSettings::Get(MS_CarReflections) == 3)
+        if (CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP || MobileSettings::Get(MS_CarReflections) == 3)
             CRenderer::RenderFadingInEntities();
 
         g_breakMan.Render(false);
@@ -713,7 +713,7 @@ void RenderScene(bool setCamPos)
 
         g_breakMan.Render(true);
 
-        if (CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
+        if (CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP)
             CPlantMgr::Render();
 
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
@@ -727,7 +727,7 @@ void RenderScene(bool setCamPos)
                 CCoronas::RenderSunReflection();
         }
 
-        if (bUnderWater && CMirrors::TypeOfMirror != MIRTYPE_SPHEREMAP)
+        if (bUnderWater && CMirrors::TypeOfMirror != CMirrors::MIRTYPE_SPHEREMAP)
         {
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
             CWaterLevel::RenderWater();

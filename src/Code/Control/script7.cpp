@@ -750,8 +750,8 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         pString = TheText.Get(TextLabel);
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        PickupIndex = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY, PICKUP_PROPERTY_LOCKED, 0,
-                                               0, false, TextLabel);
+        PickupIndex = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY,
+                                               CPickup::PICKUP_PROPERTY_LOCKED, 0, 0, false, TextLabel);
         ScriptParams[0] = PickupIndex;
         StoreParameters(1);
         return 0;
@@ -766,8 +766,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         pString = TheText.Get(TextLabel);
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
-        ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY_FORSALE,
-                                                   PICKUP_PROPERTY_FORSALE, ScriptParams[3], 0, false, TextLabel);
+        ScriptParams[0] =
+            CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_PICKUP_PROPERTY_FORSALE,
+                                     CPickup::PICKUP_PROPERTY_FORSALE, ScriptParams[3], 0, false, TextLabel);
         StoreParameters(1);
         return 0;
     case 1305:  // COMMAND_FREEZE_CAR_POSITION
@@ -1090,7 +1091,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
     case 1380:  // COMMAND_MAKE_HELI_COME_CRASHING_DOWN
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->AutoPilot.SetMission(MISSION_HELI_CRASH_AND_BURN);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_CRASH_AND_BURN);
         return 0;
     case 1381:  // COMMAND_ADD_EXPLOSION_NO_SOUND
         CollectParameters(4);

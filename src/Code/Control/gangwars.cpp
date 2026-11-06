@@ -592,7 +592,7 @@ void CGangWars::TellGangMembersTo(Int32 ToDoWhat)
                 {
                     CPed *pTargetPed = FindPlayerPed(-1);
                     CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pTargetPed, -1, 0, 0, 0, 2);
-                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                     pPed->GetPedIntelligence()->AddEvent(event, false);
                 }
                 else if (ToDoWhat == 1)
@@ -601,13 +601,13 @@ void CGangWars::TellGangMembersTo(Int32 ToDoWhat)
                     {
                         CTaskComplexCarDriveWander *pTask =
                             new CTaskComplexCarDriveWander(pPed->m_pMyVehicle, 0, 10.0f);
-                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                     else if (pPed->m_nPedFlags.bInVehicle)
                     {
                         CTaskSimpleCarDrive *pTask = new CTaskSimpleCarDrive(pPed->m_pMyVehicle, NULL, false);
-                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                     else
@@ -615,7 +615,7 @@ void CGangWars::TellGangMembersTo(Int32 ToDoWhat)
                         CTaskComplexWander *pTask =
                             new CTaskComplexWanderGang(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8), 5000, true,
                                                        CTaskComplexWander::ms_fTargetRadius);
-                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
                 }
@@ -806,7 +806,7 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
                     pPed->SetCharCreatedBy(MISSION_CHAR);
                     CWorld::Add(pPed);
                     CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 2);
-                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                     pPed->GetPedIntelligence()->AddEvent(event, false);
 
                     if (CGeneral::GetRandomNumberInRange(-0.3f, 1.3f) > Difficulty)
@@ -884,10 +884,10 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
 
                 CCarCtrl::JoinCarWithRoadSystemGotoCoors(pDriveByCar, FindPlayerCoors(-1), false, false);
                 pDriveByCar->m_nVehicleFlags.bPartOfAttackWave = true;
-                pDriveByCar->AutoPilot.Mission = MISSION_DO_DRIVEBY_FARAWAY;
+                pDriveByCar->AutoPilot.Mission = CAutoPilot::MISSION_DO_DRIVEBY_FARAWAY;
                 pDriveByCar->AutoPilot.CruiseSpeed = 10;
                 pDriveByCar->AutoPilot.pTargetEntity = FindPlayerPed(-1);
-                pDriveByCar->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
+                pDriveByCar->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                 pDriveByCar->SetStatus(STATUS_PHYSICS);
                 pDriveByCar->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
                 pDriveByCar->AutoPilot.AISwitchToStraightLineDistance = 30;
@@ -906,7 +906,7 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
 
                         CTask *pTask =
                             new CTaskSimpleGangDriveBy(FindPlayerPed(-1), NULL, 100.0f, 50, 8, (Passenger & 1) == 0);
-                        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+                        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         CEvent *pEvent = &event;
                         pDriveByCar->pPassengers[Passenger]->GetPedIntelligence()->AddEvent(*pEvent, false);
                     }
@@ -975,7 +975,7 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity)
             pPed->SetCharCreatedBy(MISSION_CHAR);
             CWorld::Add(pPed);
             CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 2);
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
             pPed->SetShootingAccuracy(90.0f - Difficulty * 60.0f);
 
@@ -1105,7 +1105,7 @@ Int32 CGangWars::ReleasePedsInAttackWave(bool bKillAllBlips, const bool bMakePed
                 if (bMakePedsWanderAway == true)
                 {
                     CTask *pTaskWander = CTaskComplexWander::GetWanderTaskByPedType(*pPed);
-                    CEventScriptCommand eventWander(TASK_PRIORITY_PRIMARY, pTaskWander, false);
+                    CEventScriptCommand eventWander(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskWander, false);
                     pPed->GetPedIntelligence()->AddEvent(eventWander, false);
 
                     pPed->m_acquaintances = CPedType::GetPedTypeAcquaintances(pPed->GetPedType());

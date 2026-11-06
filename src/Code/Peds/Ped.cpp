@@ -4821,7 +4821,7 @@ CEntity *CPed::GiveObjectToPedToHold(int32 modelIndex, bool8 dropCurrentObj)
         CVector offset(0.0f, 0.0f, 0.0f);
         GetPedIntelligence()->AddTaskSecondary(
             new CTaskSimpleHoldEntity(pEntity, &offset, 6, 16, ANIM_STD_NUM, ANIM_STD_PED, true),
-            TASK_SECONDARY_PARTIAL_ANIM);
+            CTaskManager::TASK_SECONDARY_PARTIAL_ANIM);
 
         return pEntity;
     }

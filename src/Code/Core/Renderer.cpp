@@ -960,7 +960,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
             if (pEntity->GetRwObject() == NULL)
                 return ENTITY_INVISIBLE;
             if (!pEntity->m_nFlags.bIsVisible &&
-                !(CMirrors::TypeOfMirror != MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
+                !(CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
                 return ENTITY_INVISIBLE;
             if (!pEntity->IsInCurrentArea() && pEntity->GetIsTypeVehicle())
                 return ENTITY_INVISIBLE;
@@ -996,7 +996,8 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
     {
         if (pEntity->GetRwObject() == NULL)
             return ENTITY_INVISIBLE;
-        if (!pEntity->m_nFlags.bIsVisible && !(CMirrors::TypeOfMirror != MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
+        if (!pEntity->m_nFlags.bIsVisible &&
+            !(CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE && pEntity->GetModelIndex() == 0))
             return ENTITY_INVISIBLE;
         if (!pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
             return ENTITY_OFFSCREEN;

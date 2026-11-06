@@ -91,8 +91,8 @@ void CSetPiece::Update()
                 else
                     pCar1->AutoPilot.CruiseSpeed = 4;
                 pCar1->AutoPilot.ActualSpeed = pCar1->AutoPilot.CruiseSpeed;
-                pCar1->AutoPilot.DrivingMode = DRIVINGMODE_SLOWDOWNFORCARS;
-                pCar1->AutoPilot.Mission = MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1;
+                pCar1->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS;
+                pCar1->AutoPilot.Mission = CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1;
                 pCar1->AutoPilot.TargetCoors = CVector(GetHelperPoint1X(), GetHelperPoint1Y(), 0.0f);
                 pCar1->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 25000;
                 CCarAI::AddPoliceCarOccupants(pCar1, false);
@@ -104,8 +104,8 @@ void CSetPiece::Update()
                 else
                     pCar2->AutoPilot.CruiseSpeed = 4;
                 pCar2->AutoPilot.ActualSpeed = pCar2->AutoPilot.CruiseSpeed;
-                pCar2->AutoPilot.DrivingMode = DRIVINGMODE_SLOWDOWNFORCARS;
-                pCar2->AutoPilot.Mission = MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1;
+                pCar2->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_SLOWDOWNFORCARS;
+                pCar2->AutoPilot.Mission = CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1;
                 pCar2->AutoPilot.TargetCoors = CVector(GetHelperPoint2X(), GetHelperPoint2Y(), 0.0f);
                 pCar2->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 25000;
                 CCarAI::AddPoliceCarOccupants(pCar2, false);
@@ -128,9 +128,9 @@ void CSetPiece::Update()
 
                     pCar1->SetStatus(STATUS_PHYSICS);
                     pCar1->AutoPilot.CruiseSpeed = 16;
-                    pCar1->AutoPilot.DrivingMode = DRIVINGMODE_PLOUGHTHROUGH;
-                    pCar1->AutoPilot.Mission = MISSION_BLOCKPLAYER_FORWARDANDBACK;
-                    pCar1->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                    pCar1->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH;
+                    pCar1->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK;
+                    pCar1->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                     pCar1->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                     pCar1->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                     pCar1->m_vecMoveSpeed = pCar1->GetMatrix().GetForward() * (2.0f / 3.0f);
@@ -155,9 +155,9 @@ void CSetPiece::Update()
 
                     pCar1->SetStatus(STATUS_PHYSICS);
                     pCar1->AutoPilot.CruiseSpeed = 16;
-                    pCar1->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
-                    pCar1->AutoPilot.Mission = MISSION_RAMPLAYER_CLOSE;
-                    pCar1->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                    pCar1->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                    pCar1->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
+                    pCar1->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                     pCar1->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                     pCar1->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                     pCar1->m_vecMoveSpeed = pCar1->GetMatrix().GetForward() * (2.0f / 3.0f);
@@ -248,9 +248,9 @@ void CSetPiece::Update()
                     {
                         pCar1->SetStatus(STATUS_PHYSICS);
                         pCar1->AutoPilot.CruiseSpeed = 16;
-                        pCar1->AutoPilot.DrivingMode = DRIVINGMODE_PLOUGHTHROUGH;
-                        pCar1->AutoPilot.Mission = MISSION_BLOCKPLAYER_FORWARDANDBACK;
-                        pCar1->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                        pCar1->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH;
+                        pCar1->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK;
+                        pCar1->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                         pCar1->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                         pCar1->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                         pCar1->m_vecMoveSpeed = pCar1->GetMatrix().GetForward() * (2.0f / 3.0f);
@@ -270,9 +270,9 @@ void CSetPiece::Update()
 
                     pCar2->SetStatus(STATUS_PHYSICS);
                     pCar2->AutoPilot.CruiseSpeed = 16;
-                    pCar2->AutoPilot.DrivingMode = DRIVINGMODE_PLOUGHTHROUGH;
-                    pCar2->AutoPilot.Mission = MISSION_BLOCKPLAYER_FORWARDANDBACK;
-                    pCar2->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                    pCar2->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH;
+                    pCar2->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK;
+                    pCar2->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                     pCar2->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                     pCar2->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                     pCar2->m_vecMoveSpeed = pCar2->GetMatrix().GetForward() * (2.0f / 3.0f);
@@ -296,9 +296,9 @@ void CSetPiece::Update()
                     {
                         pCar1->SetStatus(STATUS_PHYSICS);
                         pCar1->AutoPilot.CruiseSpeed = 16;
-                        pCar1->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
-                        pCar1->AutoPilot.Mission = MISSION_RAMPLAYER_CLOSE;
-                        pCar1->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                        pCar1->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                        pCar1->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
+                        pCar1->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                         pCar1->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                         pCar1->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                         pCar1->m_vecMoveSpeed = pCar1->GetMatrix().GetForward() * (2.0f / 3.0f);
@@ -318,9 +318,9 @@ void CSetPiece::Update()
 
                     pCar2->SetStatus(STATUS_PHYSICS);
                     pCar2->AutoPilot.CruiseSpeed = 16;
-                    pCar2->AutoPilot.DrivingMode = DRIVINGMODE_AVOIDCARS;
-                    pCar2->AutoPilot.Mission = MISSION_RAMPLAYER_CLOSE;
-                    pCar2->AutoPilot.TempAction = TEMPACT_GOFORWARD;
+                    pCar2->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
+                    pCar2->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
+                    pCar2->AutoPilot.TempAction = CAutoPilot::TEMPACT_GOFORWARD;
                     pCar2->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 100;
                     pCar2->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
                     pCar2->m_vecMoveSpeed = pCar2->GetMatrix().GetForward() * (2.0f / 3.0f);

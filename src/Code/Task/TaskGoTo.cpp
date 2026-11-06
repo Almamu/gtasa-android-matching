@@ -97,7 +97,7 @@ void CTaskSimpleGoTo::SetUpIK(CPed *pPed)
 {
     CPad *pPad = CPad::GetPad(0);
     if (pPed->GetIsOnScreen() == true && !m_bDoingIK && !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_IK))
+        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_IK))
     {
         if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
             return;
@@ -325,7 +325,7 @@ void CTaskSimpleAchieveHeading::SetUpIK(CPed *pPed)
     if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
         return;
     if (pPed->GetIsOnScreen() == true && !m_bDoingIK && !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_IK))
+        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_IK))
     {
         if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
                           m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
@@ -2322,7 +2322,7 @@ void CTaskComplexAvoidOtherPedWhileWandering::SetUpIK(CPed *pPed)
     CPad *pPad = CPad::GetPad(0);
     if ((pPed != FindPlayerPed(-1) || pPad->DisablePlayerControls) && pPed->GetIsOnScreen() && !m_bDoingIK &&
         !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_IK) &&
+        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_IK) &&
         (!m_pParent || (m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING &&
                         m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_ENTITY)))
     {
@@ -2465,7 +2465,7 @@ void CTaskComplexAvoidEntity::SetUpIK(CPed *pPed)
     CPad *pPad = CPad::GetPad(0);
     if ((pPed != FindPlayerPed(-1) || pPad->DisablePlayerControls) && pPed->GetIsOnScreen() && !m_bDoingIK &&
         !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_IK) &&
+        !pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_IK) &&
         (!m_pParent || (m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING &&
                         m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_ENTITY)))
     {
@@ -3708,7 +3708,8 @@ CTask *CTaskComplexGotoDoorAndOpen::CreateNextSubTask(CPed *pPed)
     {
         if (!m_bOpenedDoor)
         {
-            if (!pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM))
+            if (!pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(
+                    CTaskManager::TASK_SECONDARY_PARTIAL_ANIM))
                 pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
                     new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_OPENDOOR, 8.0f, false));
             pSubTask = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target2, 0.2f, false, false);
@@ -3990,7 +3991,8 @@ CTask *CTaskComplexFollowNodeRouteShooting::CreateNextSubTask(CPed *pPed)
     CTask *pSubTask = CTaskComplexFollowNodeRoute::CreateNextSubTask(pPed);
     if (!pSubTask)
     {
-        CTask *pTask = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+        CTask *pTask =
+            pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
         if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
             pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
     }
@@ -4008,7 +4010,8 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed)
     if (m_pTargetPed)
     {
         CTaskSimpleUseGun *pUseGun =
-            (CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+            (CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(
+                CTaskManager::TASK_SECONDARY_ATTACK);
         if (pUseGun)
         {
             if (pUseGun->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)

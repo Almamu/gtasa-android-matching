@@ -532,7 +532,7 @@ bool CTaskSimpleHoldEntity::ProcessPed(CPed *pPed)
             {
                 CTask *pTask = new CTaskSimplePutDownEntity();
                 CTaskSimpleHoldEntity::m_nPutDownTimer = 2000;
-                CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
+                CEventScriptCommand cEvent(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                 pPed->GetPedIntelligence()->AddEvent(cEvent, false);
             }
             break;

@@ -94,7 +94,3 @@ public:
     static void MovingFog_Update();
     static void MovingFogRender();
 };
-
-// old names, kept while users move to CClouds::NAME (remove once none is left)
-#define V_CLOUD_TEXTURE_1 CClouds::V_CLOUD_TEXTURE_1
-#define V_CLOUD_TEXTURES_TOTAL CClouds::V_CLOUD_TEXTURES_TOTAL

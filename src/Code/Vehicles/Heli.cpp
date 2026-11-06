@@ -156,7 +156,7 @@ void CHeli::ProcessControl()
     {
         CPhysical *pSearchLightTarget;
 
-        if (AutoPilot.Mission == MISSION_HELI_POLICE_BEHAVIOUR &&
+        if (AutoPilot.Mission == CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR &&
             !(FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI ||
                                                FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE)))
         {
@@ -164,7 +164,7 @@ void CHeli::ProcessControl()
             bDoSearchLight = true;
             bFireSearchLightGun = true;
         }
-        else if (AutoPilot.Mission == MISSION_HELI_FOLLOW_ENTITY && AutoPilot.pTargetEntity &&
+        else if (AutoPilot.Mission == CAutoPilot::MISSION_HELI_FOLLOW_ENTITY && AutoPilot.pTargetEntity &&
                  m_nHeliFlags.bUseSearchLightOnTarget)
         {
             pSearchLightTarget = (CPhysical *)AutoPilot.pTargetEntity;
@@ -343,7 +343,7 @@ void CHeli::ProcessControl()
         m_LightBrightness = 0.0f;
     }
 
-    if (AutoPilot.Mission == MISSION_HELI_POLICE_BEHAVIOUR)
+    if (AutoPilot.Mission == CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR)
     {
         if (m_nSwatOnBoard)
         {
@@ -894,10 +894,10 @@ void CHeli::UpdateHelis()
         {
             if (pHelis[C]->m_nPhysicalFlags.bRenderScorched || pHelis[C]->m_nVehicleFlags.bIsDrowning)
             {
-                pHelis[C]->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+                pHelis[C]->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
                 pHelis[C] = NULL;
             }
-            else if (pHelis[C]->AutoPilot.Mission == MISSION_HELI_FLY_AWAY_FROM_PLAYER &&
+            else if (pHelis[C]->AutoPilot.Mission == CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER &&
                      CMaths::Abs((FindPlayerCoors(-1) - pHelis[C]->GetPosition()).Magnitude()) > 170.0f)
             {
                 CWorld::Remove(pHelis[C]);
@@ -913,7 +913,7 @@ void CHeli::UpdateHelis()
     Allowed = ReqNumHelis;
     for (int32 C = 0; C < 2; C++)
     {
-        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != MISSION_HELI_FLY_AWAY_FROM_PLAYER)
+        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER)
         {
             if (Allowed > 0)
             {
@@ -921,7 +921,7 @@ void CHeli::UpdateHelis()
             }
             else
             {
-                pHelis[C]->AutoPilot.Mission = MISSION_HELI_FLY_AWAY_FROM_PLAYER;
+                pHelis[C]->AutoPilot.Mission = CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER;
                 pHelis[C]->m_LowestFlightHeight = pHelis[C]->m_MinHeightAboveTerrain = 100.0f;
             }
         }
@@ -1178,13 +1178,13 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
 
     if (bNewsHeli)
     {
-        pNewHeli->AutoPilot.Mission = MISSION_HELI_NEWS_BEHAVIOUR;
+        pNewHeli->AutoPilot.Mission = CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR;
         pNewHeli->AutoPilot.pTargetEntity = FindPlayerPed(-1);
         pNewHeli->AutoPilot.CruiseSpeed = 35;
     }
     else
     {
-        pNewHeli->AutoPilot.Mission = MISSION_HELI_POLICE_BEHAVIOUR;
+        pNewHeli->AutoPilot.Mission = CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR;
         pNewHeli->AutoPilot.CruiseSpeed = 70;
     }
 
@@ -1349,10 +1349,10 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     if (!m_nVehicleFlags.bCanBeDamaged)
         return;
 
-    if (GetStatus() != STATUS_PLAYER && AutoPilot.Mission != MISSION_HELI_CRASH_AND_BURN && GetModelIndex() != 465 &&
-        GetModelIndex() != 501)
+    if (GetStatus() != STATUS_PLAYER && AutoPilot.Mission != CAutoPilot::MISSION_HELI_CRASH_AND_BURN &&
+        GetModelIndex() != 465 && GetModelIndex() != 501)
     {
-        AutoPilot.Mission = MISSION_HELI_CRASH_AND_BURN;
+        AutoPilot.Mission = CAutoPilot::MISSION_HELI_CRASH_AND_BURN;
         m_nHealth = 0.0f;
         return;
     }

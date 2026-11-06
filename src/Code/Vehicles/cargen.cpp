@@ -327,7 +327,7 @@ void CCarGenerator::DoInternalProcessing()
                     pNewVehicle->SetVehicleCreatedBy(RANDOM_VEHICLE, false);
 
                     pNewVehicle->AutoPilot.CruiseSpeed = 7;
-                    pNewVehicle->AutoPilot.Mission = MISSION_CRUISE;
+                    pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                     pNewVehicle->SetStatus(STATUS_PHYSICS);
                     pNewVehicle->AutoPilot.OldNode = NearestNode;
                     pNewVehicle->AutoPilot.NewNode = OtherNode;

@@ -1743,7 +1743,8 @@ class CTaskComplexCarDriveMissionFleeScene : public CTaskComplexCarDriveMission
 public:
     // the mission (1) and driving style (2): no names in the DWARF
     CTaskComplexCarDriveMissionFleeScene(CVehicle *pVehicle)
-        : CTaskComplexCarDriveMission(pVehicle, NULL, MISSION_CRUISE, DRIVINGMODE_AVOIDCARS, 40.0f)
+        : CTaskComplexCarDriveMission(pVehicle, NULL, CAutoPilot::MISSION_CRUISE, CAutoPilot::DRIVINGMODE_AVOIDCARS,
+                                      40.0f)
     {
     }
     // every virtual is inline (weak copies in each user, EventHandler.o's kept): TaskCar.o's discarded copy of the
@@ -1796,7 +1797,8 @@ class CTaskComplexCarDriveMissionKillPed : public CTaskComplexCarDriveMission
 public:
     // the mission (54) and driving style (3): no names in the DWARF
     CTaskComplexCarDriveMissionKillPed(CVehicle *pVehicle, CEntity *pTargetPed)
-        : CTaskComplexCarDriveMission(pVehicle, pTargetPed, MISSION_KILLPED_FARAWAY, DRIVINGMODE_PLOUGHTHROUGH, 40.0f)
+        : CTaskComplexCarDriveMission(pVehicle, pTargetPed, CAutoPilot::MISSION_KILLPED_FARAWAY,
+                                      CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH, 40.0f)
 
     {
     }

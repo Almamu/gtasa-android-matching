@@ -2678,17 +2678,17 @@ bool CPedIntelligence::IsRespondingToEvent(const int iEventType) const
 
 void CPedIntelligence::AddTaskPhysResponse(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIORITY_PHYSICAL_RESPONSE, bForce);
+    m_taskManager.SetTask(pTask, CTaskManager::TASK_PRIORITY_PHYSICAL_RESPONSE, bForce);
 }
 
 void CPedIntelligence::AddTaskEventResponseTemp(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIORITY_EVENT_RESPONSE_TEMP, bForce);
+    m_taskManager.SetTask(pTask, CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_TEMP, bForce);
 }
 
 void CPedIntelligence::AddTaskEventResponseNonTemp(CTask *pTask, const bool bForce)
 {
-    m_taskManager.SetTask(pTask, TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, bForce);
+    m_taskManager.SetTask(pTask, CTaskManager::TASK_PRIORITY_EVENT_RESPONSE_NONTEMP, bForce);
 }
 
 void CPedIntelligence::AddTaskPrimaryMaybeInGroup(CTask *pTask, const bool bAcceptWhenDead)
@@ -2701,7 +2701,7 @@ void CPedIntelligence::AddTaskPrimaryMaybeInGroup(CTask *pTask, const bool bAcce
     }
     else
     {
-        CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, bAcceptWhenDead);
+        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, bAcceptWhenDead);
         AddEvent(event, false);
     }
 }
@@ -2719,36 +2719,39 @@ CTask *CPedIntelligence::FindTaskByType(const int iType) const
 CTaskSimpleFight *CPedIntelligence::GetTaskFighting() const
 {
     CTaskSimpleFight *pTask = NULL;
-    if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
-        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() == CTaskTypes::TASK_SIMPLE_FIGHT)
-        pTask = (CTaskSimpleFight *)m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK);
+    if (m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK) &&
+        m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK)->GetTaskType() ==
+            CTaskTypes::TASK_SIMPLE_FIGHT)
+        pTask = (CTaskSimpleFight *)m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
     return pTask;
 }
 
 CTaskSimpleUseGun *CPedIntelligence::GetTaskUseGun() const
 {
     CTaskSimpleUseGun *pTask = NULL;
-    if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
-        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
-        pTask = (CTaskSimpleUseGun *)m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK);
+    if (m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK) &&
+        m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK)->GetTaskType() ==
+            CTaskTypes::TASK_SIMPLE_USE_GUN)
+        pTask = (CTaskSimpleUseGun *)m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
     return pTask;
 }
 
 CTaskSimpleThrowProjectile *CPedIntelligence::GetTaskThrow() const
 {
     CTaskSimpleThrowProjectile *pTask = NULL;
-    if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
-        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() == CTaskTypes::TASK_SIMPLE_THROW)
-        pTask = (CTaskSimpleThrowProjectile *)m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK);
+    if (m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK) &&
+        m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK)->GetTaskType() ==
+            CTaskTypes::TASK_SIMPLE_THROW)
+        pTask = (CTaskSimpleThrowProjectile *)m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_ATTACK);
     return pTask;
 }
 
 CTaskSimpleHoldEntity *CPedIntelligence::GetTaskHold(const bool bOnlyReturnSecondaryTask) const
 {
-    if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM) &&
-        m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM)->GetTaskType() ==
+    if (m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_PARTIAL_ANIM) &&
+        m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_PARTIAL_ANIM)->GetTaskType() ==
             CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
-        return (CTaskSimpleHoldEntity *)m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM);
+        return (CTaskSimpleHoldEntity *)m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_PARTIAL_ANIM);
     if (!bOnlyReturnSecondaryTask)
     {
         CTask *pTask = m_taskManager.GetSimplestActiveTask();
@@ -2769,9 +2772,10 @@ CTaskSimpleSwim *CPedIntelligence::GetTaskSwim() const
 
 CTaskSimpleDuck *CPedIntelligence::GetTaskDuck(bool bSecondaryVersionOnly) const
 {
-    if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK) &&
-        m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK)->GetTaskType() == CTaskTypes::TASK_SIMPLE_DUCK)
-        return (CTaskSimpleDuck *)m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK);
+    if (m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_DUCK) &&
+        m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_DUCK)->GetTaskType() ==
+            CTaskTypes::TASK_SIMPLE_DUCK)
+        return (CTaskSimpleDuck *)m_taskManager.GetTaskSecondary(CTaskManager::TASK_SECONDARY_DUCK);
     if (!bSecondaryVersionOnly)
     {
         CTask *pTask = m_taskManager.GetSimplestActiveTask();
@@ -2862,13 +2866,13 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
             {
                 if (GetTaskDefault()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
                 {
-                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY,
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
                                               new CTaskSimpleCarDriveTimed(m_pPed->m_pMyVehicle, 0), false);
                     AddEvent(event, false);
                 }
                 else
                 {
-                    CEventScriptCommand event(TASK_PRIORITY_PRIMARY,
+                    CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
                                               new CTaskSimpleCarDrive(m_pPed->m_pMyVehicle, NULL, false), false);
                     AddEvent(event, false);
                 }
@@ -2876,7 +2880,8 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
         }
         else if (!m_eventGroup.HasScriptCommandOfTaskType(CTaskTypes::TASK_SIMPLE_STAND_STILL))
         {
-            CEventScriptCommand event(TASK_PRIORITY_PRIMARY, new CTaskSimpleStandStill(0, false, false, 8.0f), false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY,
+                                      new CTaskSimpleStandStill(0, false, false, 8.0f), false);
             AddEvent(event, false);
         }
 
@@ -2887,9 +2892,9 @@ void CPedIntelligence::ClearTasks(const bool bClearMainTask, const bool bClearSe
 
     if (bClearSecondaryTask == true)
     {
-        for (int i = 0; i < TASK_SECONDARY_MAX; i++)
+        for (int i = 0; i < CTaskManager::TASK_SECONDARY_MAX; i++)
         {
-            if (i == TASK_SECONDARY_FACIAL_COMPLEX)
+            if (i == CTaskManager::TASK_SECONDARY_FACIAL_COMPLEX)
                 continue;
 
             CTask *pTask = m_taskManager.GetTaskSecondary(i);
@@ -3056,7 +3061,7 @@ void CPedIntelligence::ProcessAfterProcCol()
         bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
         if (!bDidPositioning)
         {
-            pSimplestTask = m_taskManager.GetSimplestTask(TASK_PRIORITY_DEFAULT);
+            pSimplestTask = m_taskManager.GetSimplestTask(CTaskManager::TASK_PRIORITY_DEFAULT);
             if (pSimplestTask && pSimplestTask->IsSimpleTask() == true)
                 bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
         }
@@ -3724,8 +3729,8 @@ void CInterestingEvents::ScanForNearbyEntities()
                     bool bMadDriver = false;
                     if (pVehicle->pDriver)
                     {
-                        if (pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_STOPFORCARS &&
-                            pVehicle->AutoPilot.DrivingMode != DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
+                        if (pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_STOPFORCARS &&
+                            pVehicle->AutoPilot.DrivingMode != CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS)
                             bMadDriver = true;
                     }
 

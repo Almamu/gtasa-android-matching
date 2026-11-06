@@ -1651,16 +1651,16 @@ bool CPathFind::ThisNodeWillLeadIntoADeadEnd(CPathNode *pToNode, CPathNode *pFro
                 {
                     switch (pCandidate->SpecialFunction)
                     {
-                    case SPECIAL_PARKING_PARALLEL:
-                    case SPECIAL_PARKING_PERPENDICULAR:
-                    case SPECIAL_VALET:
-                    case SPECIAL_NIGHTCLUB:
-                    case SPECIAL_DELIVERIES:
-                    case SPECIAL_VALET_UNLOAD:
-                    case SPECIAL_NIGHTCLUB_UNLOAD:
-                    case SPECIAL_DRIVE_THROUGH:
-                    case SPECIAL_DRIVE_THROUGH_WINDOW:
-                    case SPECIAL_DELIVERIES_UNLOAD:
+                    case CPathNode::SPECIAL_PARKING_PARALLEL:
+                    case CPathNode::SPECIAL_PARKING_PERPENDICULAR:
+                    case CPathNode::SPECIAL_VALET:
+                    case CPathNode::SPECIAL_NIGHTCLUB:
+                    case CPathNode::SPECIAL_DELIVERIES:
+                    case CPathNode::SPECIAL_VALET_UNLOAD:
+                    case CPathNode::SPECIAL_NIGHTCLUB_UNLOAD:
+                    case CPathNode::SPECIAL_DRIVE_THROUGH:
+                    case CPathNode::SPECIAL_DRIVE_THROUGH_WINDOW:
+                    case CPathNode::SPECIAL_DELIVERIES_UNLOAD:
                         break;
                     default:
                         if (pSuccessFullCandidate)
@@ -1893,7 +1893,8 @@ Int32 CPathFind::CountNeighboursToBeSwitchedOff(CPathNode *pNode)
 
 bool CPathFind::ThisNodeHasToBeSwitchedOff(CPathNode *pNode)
 {
-    if (pNode->SpecialFunction == SPECIAL_PARKING_PARALLEL || pNode->SpecialFunction == SPECIAL_PARKING_PERPENDICULAR)
+    if (pNode->SpecialFunction == CPathNode::SPECIAL_PARKING_PARALLEL ||
+        pNode->SpecialFunction == CPathNode::SPECIAL_PARKING_PERPENDICULAR)
         return false;
     return true;
 }
@@ -2594,7 +2595,7 @@ void CPathFind::CompleteNewInterior(CNodeAddress *pNearestExteriorNode)
 
         pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].Speed = 0;
         pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].Density = 15;
-        pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].SpecialFunction = SPECIAL_NONE;
+        pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].SpecialFunction = CPathNode::SPECIAL_NONE;
         pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].DistanceToTarget = PF_DISTANCE_UNREACHED;
     }
 
@@ -2875,7 +2876,7 @@ CVector CPathFind::FindParkingNodeInArea(float MinX, float MaxX, float MinY, flo
 
                 if (pNode->GetCoors().x > MinX && pNode->GetCoors().x < MaxX && pNode->GetCoors().y > MinY &&
                     pNode->GetCoors().y < MaxY && pNode->GetCoors().z > MinZ && pNode->GetCoors().z < MaxZ &&
-                    pNode->SpecialFunction == SPECIAL_PARKING_PERPENDICULAR)
+                    pNode->SpecialFunction == CPathNode::SPECIAL_PARKING_PERPENDICULAR)
                 {
                     if (Index == 0)
                     {
