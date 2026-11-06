@@ -255,10 +255,11 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1] == 0)
         {
+            // no health left: the ped is told to die through a script command event
             CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false,
                                                false, 0, false);
-            CEventScriptCommand Event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
-            pPed->GetPedIntelligence()->AddEvent(Event, false);
+            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
+            pPed->GetPedIntelligence()->AddEvent(event, false);
         }
         else if (pPed->IsPlayer() == true)
         {
@@ -268,6 +269,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         else
         {
             pPed->m_nHealth = ScriptParams[1];
+            // a ped still on the default maximum takes the new health as its maximum
             if (pPed->m_nMaxHealth == 100.0f)
                 pPed->m_nMaxHealth = pPed->m_nHealth;
         }
@@ -375,15 +377,16 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         return 0;
     case 572:  // COMMAND_LOAD_SPECIAL_CHARACTER
         CollectParameters(1);
-        ScriptParams[0]--;
+        ScriptParams[0]--;  // the script numbers the special character slots from 1
         ReadTextLabelFromScript(ModelFilename, 8);
         for (CharLoop = 0; CharLoop < 8; CharLoop++)
         {
             if (ModelFilename[CharLoop] >= 'A' && ModelFilename[CharLoop] <= 'Z')
                 ModelFilename[CharLoop] += 'a' - 'A';
         }
-        CStreaming::RequestSpecialChar(ScriptParams[0], ModelFilename, 12);
-        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0] + 290, 2, this);
+        CStreaming::RequestSpecialChar(ScriptParams[0], ModelFilename, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
+        // special characters are models 290 onwards
+        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0] + 290, SCRIPT_RESOURCE_MODEL, this);
         return 0;
     case 573:  // COMMAND_HAS_SPECIAL_CHARACTER_LOADED
         CollectParameters(1);
@@ -406,20 +409,24 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
             CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]));
         return 0;
     case 581:  // COMMAND_SET_ANIM_GROUP_FOR_CHAR
+    {
+        Char AnimGroupName[16];
+
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
-        ReadTextLabelFromScript(ModelFilename, 16);
+        ReadTextLabelFromScript(AnimGroupName, 16);
         loop = 0;
         bFound = false;
         while (loop < CAnimManager::GetNumAnimAssocDefinitions() && !bFound)
         {
-            if (!strcasecmp(ModelFilename, CAnimManager::GetAnimGroupName((AssocGroupId)loop)))
+            if (!strcasecmp(AnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)loop)))
                 bFound = true;
             else
                 loop++;
         }
         pPed->m_motionAnimGroup = (AssocGroupId)loop;
         return 0;
+    }
     case 583:  // COMMAND_REQUEST_MODEL
         CollectParameters(1);
         ModelIndex = ScriptParams[0];
@@ -428,8 +435,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
             ArrayIndex = -ModelIndex;
             ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
-        CStreaming::RequestModel(ModelIndex, 12);
-        CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, 2, this);
+        CStreaming::RequestModel(ModelIndex, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
+        CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, SCRIPT_RESOURCE_MODEL, this);
         return 0;
     case 584:  // COMMAND_HAS_MODEL_LOADED
         CollectParameters(1);
@@ -449,7 +456,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
             ArrayIndex = -ModelIndex;
             ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
-        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ModelIndex, 2, this))
+        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ModelIndex, SCRIPT_RESOURCE_MODEL, this))
             CStreaming::SetMissionDoesntRequireModel(ModelIndex);
         return 0;
     case 591:  // COMMAND_DRAW_CORONA
@@ -464,7 +471,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         UniqueID += (u_native)this + (u_native)PCPointer;
         CCoronas::RegisterCorona(UniqueID, NULL, ScriptParams[6], ScriptParams[7], ScriptParams[8], 255,
                                  CVector(NewX, NewY, NewZ), *(float *)&ScriptParams[3], 450.0f, ScriptParams[4],
-                                 ScriptParams[5], 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                                 ScriptParams[5], CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF, 0, 0.0f, false,
+                                 1.5f, false, 15.0f, false, false);
         return 0;
     case 592:  // COMMAND_DRAW_LIGHT
         return 0;
@@ -511,7 +519,8 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
     case 662:  // COMMAND_UNLOAD_SPECIAL_CHARACTER
         CollectParameters(1);
         ScriptParams[0]--;
-        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ScriptParams[0] + 290, 2, this))
+        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ScriptParams[0] + 290, SCRIPT_RESOURCE_MODEL,
+                                                                         this))
             CStreaming::SetMissionDoesntRequireSpecialChar(ScriptParams[0]);
         return 0;
     case 663:  // COMMAND_RESET_NUM_OF_MODELS_KILLED_BY_PLAYER
@@ -746,8 +755,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[2];
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
-        ResultNode =
-            ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), 1, 999999.9f, true, false, false, false, false);
+        ResultNode = ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), PFGRAPH_PEDS, 999999.9f, true, false,
+                                                     false, false, false);
         if (ResultNode.IsEmpty())
         {
             ScriptParams[0] = 0;
@@ -774,12 +783,13 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[2];
         if (NewZ <= -100.0f)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
-        ResultNode =
-            ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), 0, 999999.9f, false, true, false, false, false);
+        ResultNode = ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), PFGRAPH_CARS, 999999.9f, false, true,
+                                                     false, false, false);
         bool bSuccess;
         CVector Temp = ThePaths.FindNodeCoorsForScript(ResultNode, &bSuccess);
         if (bSuccess)
         {
+            // the coordinates' bits copied as integers: the arm64 build stores them from integer registers
             ScriptParams[0] = *(Int32 *)&Temp.x;
             ScriptParams[1] = *(Int32 *)&Temp.y;
             ScriptParams[2] = *(Int32 *)&Temp.z;
@@ -806,9 +816,9 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
         if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, CVector(NewX, NewY, NewZ), false, false))
-            pVehicle->AutoPilot.SetMission(13);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE);
         else
-            pVehicle->AutoPilot.SetMission(12);
+            pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE);
         pVehicle->SetStatus(STATUS_PHYSICS);
         pVehicle->SetEngineOn(true);
         pVehicle->AutoPilot.CruiseSpeed = MAX(pVehicle->AutoPilot.CruiseSpeed, 1);
@@ -873,7 +883,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         if (NewZ <= -100.0f)
             CWaterLevel::GetWaterLevel(NewX, NewY, NewZ, &WaterHeight, true, NULL);
         NewZ = WaterHeight;
-        pVehicle->AutoPilot.SetMission(14);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_ASTHECROWSWIMS);
         pVehicle->AutoPilot.TargetCoors.x = NewX;
         pVehicle->AutoPilot.TargetCoors.y = NewY;
         pVehicle->AutoPilot.TargetCoors.z = NewZ;
@@ -885,7 +895,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
     case 724:  // COMMAND_BOAT_STOP
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->AutoPilot.SetMission(0);
+        pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_NONE);
         pVehicle->SetStatus(STATUS_PHYSICS);
         pVehicle->m_nVehicleFlags.bEngineOn = false;
         pVehicle->AutoPilot.CruiseSpeed = 0;
@@ -1002,10 +1012,11 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
         if (ScriptParams[4])
             ScriptParams[0] =
-                CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_MONEY, 19, ScriptParams[3], 0, false, NULL);
+                CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_MONEY, CPickup::PICKUP_MONEY_DOESNTDISAPPEAR,
+                                         ScriptParams[3], 0, false, NULL);
         else
-            ScriptParams[0] =
-                CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_MONEY, 8, ScriptParams[3], 0, false, NULL);
+            ScriptParams[0] = CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), MI_MONEY, CPickup::PICKUP_MONEY,
+                                                       ScriptParams[3], 0, false, NULL);
         StoreParameters(1);
         return 0;
     case 738:  // COMMAND_SET_CHAR_ACCURACY
@@ -1016,6 +1027,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
     case 739:  // COMMAND_GET_CAR_SPEED
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        // the move speed is per step of 1/50 s: metres per second
         *(float *)&ScriptParams[0] = pVehicle->GetMoveSpeed().Magnitude() * 50.0f;
         StoreParameters(1);
         return 0;
@@ -1195,8 +1207,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             Menu_ShowNag();
         if (!strcmp(MissionName, "BCESAR4"))
         {
-            CStreaming::RequestModel(477, 8);
-            CStreaming::RequestVehicleUpgrade(1025, 8);
+            CStreaming::RequestModel(477, STRFLAG_FORCE_LOAD);
+            CStreaming::RequestVehicleUpgrade(1025, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
             CVehicle *pVehicle = CCarCtrl::CreateCarForScript(477, CVector(-538.0f, -178.0f, 78.2f), false);
             pVehicle->m_colour1 = 0;

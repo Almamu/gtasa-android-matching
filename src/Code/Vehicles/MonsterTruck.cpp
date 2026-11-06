@@ -33,7 +33,7 @@ CMonsterTruck::~CMonsterTruck()
 
 void CMonsterTruck::SetupSuspensionLines()
 {
-    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
     CColModel &colModel = pModelInfo->GetColModel();
     CCollisionData *pColData = colModel.GetCollisionData();
     int16 i;
@@ -100,15 +100,15 @@ void CMonsterTruck::SetupSuspensionLines()
     for (i = 0; i < 4; i++)
     {
         m_aWheelSuspensionHeights[i] = pModelInfo->m_wheelScale * 0.5f - m_fHeightAboveRoad;
-        m_aWheelRatios[i] = 1.0f;
+        m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
     }
 
     if (m_fHeightAboveRoad - m_fWheelRadius < colModel.GetBoundBox().m_vecMin.z)
         colModel.GetBoundBox().m_vecMin.z = m_fHeightAboveRoad - m_fWheelRadius;
 
     float fMaxDist = MAX(colModel.GetBoundBox().m_vecMin.Magnitude(), colModel.GetBoundBox().m_vecMax.Magnitude());
-    if (colModel.GetBoundRadius() < fMaxDist)
-        colModel.SetBoundRadius(fMaxDist);
+    if (colModel.GetBoundSphere().m_fRadius < fMaxDist)
+        colModel.GetBoundSphere().m_fRadius = fMaxDist;
 }
 
 void CMonsterTruck::ResetSuspension()
@@ -128,18 +128,18 @@ void CMonsterTruck::ProcessControl()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             m_aWheelRatios[i] = m_fSuspensionLength[i] - m_aWheelSuspensionHeights[i];
             m_aWheelRatios[i] /= m_fSuspensionLength[i] - m_fLineLength[i];
 
-            static const bool MONSTER_TRUCK_CAP_RATIOS = true;
+            static bool MONSTER_TRUCK_CAP_RATIOS = true;
             if (MONSTER_TRUCK_CAP_RATIOS && m_aWheelRatios[i] < 0.0f)
                 m_aWheelRatios[i] = 0.0f;
         }
         else
         {
-            m_aWheelRatios[i] = 1.0f;
+            m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
         }
     }
 
@@ -163,21 +163,21 @@ void CMonsterTruck::ProcessControlCollisionCheck(bool bDoMovement)
 
     for (int i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             m_aWheelRatios[i] = m_fSuspensionLength[i] - m_aWheelSuspensionHeights[i];
             m_aWheelRatios[i] /= m_fSuspensionLength[i] - m_fLineLength[i];
         }
         else
         {
-            m_aWheelRatios[i] = 1.0f;
+            m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
         }
     }
 }
 
 void CMonsterTruck::ExtendSuspension()
 {
-    for (int32 i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++)
     {
         m_aWheelSuspensionHeights[i] -= fWheelExtensionRate * m_fWheelRadius * CTimer::GetTimeStep();
 
@@ -186,7 +186,7 @@ void CMonsterTruck::ExtendSuspension()
         else if (m_aWheelSuspensionHeights[i] > m_fSuspensionLength[i])
             m_aWheelSuspensionHeights[i] = m_fSuspensionLength[i];
 
-        m_aWheelRatios[i] = 1.0f;
+        m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
     }
 }
 
@@ -203,7 +203,7 @@ void CMonsterTruck::ProcessSuspension()
     {
         aWheelDirections[i] = -1.0f * GetMatrix().GetUp();
 
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
             aWheelOffsets[i] = m_aWheelColPoints[i].GetPosition() - GetPosition();
         else
             aWheelOffsets[i] = CVector(0.0f, 0.0f, 0.0f);
@@ -211,10 +211,11 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             float fSusBias = pHandling->fSuspensionBias;
 
+            // the rear wheels (1 and 3) take the rest of the bias
             if (i == 1 || i == 3)
                 fSusBias = 1.0f - fSusBias;
 
@@ -233,7 +234,7 @@ void CMonsterTruck::ProcessSuspension()
             aWheelSpeeds[i] -= m_aGroundPhysicalPtrs[i]->GetSpeed(m_aGroundOffsets[i]);
         }
 
-        if (m_aWheelRatios[i] < 1.0f && m_aWheelColPoints[i].GetNormal().z > 0.35f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT && m_aWheelColPoints[i].GetNormal().z > 0.35f)
         {
             aWheelDirections[i] = -m_aWheelColPoints[i].GetNormal();
         }
@@ -241,7 +242,7 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f)
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         {
             ApplySpringDampening(pHandling->fSuspensionDamping, aWheelSpringForces[i], aWheelDirections[i],
                                  aWheelOffsets[i], aWheelSpeeds[i]);
@@ -250,10 +251,11 @@ void CMonsterTruck::ProcessSuspension()
 
     for (i = 0; i < 4; i++)
     {
-        if (m_aWheelRatios[i] < 1.0f && m_aGroundPhysicalPtrs[i] && m_aGroundPhysicalPtrs[i]->GetIsTypeVehicle())
+        if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT && m_aGroundPhysicalPtrs[i] &&
+            m_aGroundPhysicalPtrs[i]->GetIsTypeVehicle())
         {
-            static const float MONSTER_TRUCK_WHEEL_DAMAGE_MULT = 0.05f;
-            static const float MONSTER_TRUCK_WHEEL_FORCE_MULT = -0.05f;
+            static float MONSTER_TRUCK_WHEEL_DAMAGE_MULT = 0.05f;
+            static float MONSTER_TRUCK_WHEEL_FORCE_MULT = -0.05f;
 
             if (m_aWheelRatios[i] < 0.5f)
             {
@@ -291,20 +293,23 @@ void CMonsterTruck::PreRender()
 
     CAutomobile::PreRender();
 
-    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
 
     CMatrix matrix;
     CVector wheelPosn, posn;
 
     pModelInfo->GetWheelPosn(0, posn, false);
-    SetTransmissionRotation(m_aCarNodes[19], m_aWheelSuspensionHeights[0], m_aWheelSuspensionHeights[2], posn, true);
+    SetTransmissionRotation(m_aCarNodes[TRUCK_TRANSMISSION_F], m_aWheelSuspensionHeights[0],
+                            m_aWheelSuspensionHeights[2], posn, true);
 
     pModelInfo->GetWheelPosn(1, posn, false);
-    SetTransmissionRotation(m_aCarNodes[20], m_aWheelSuspensionHeights[1], m_aWheelSuspensionHeights[3], posn, false);
+    SetTransmissionRotation(m_aCarNodes[TRUCK_TRANSMISSION_R], m_aWheelSuspensionHeights[1],
+                            m_aWheelSuspensionHeights[3], posn, false);
 
-    if (GetModelIndex() == 406 && m_aCarNodes[22])
+    if (GetModelIndex() == 406 && m_aCarNodes[TRUCK_MISC_A])
     {
-        SetComponentRotation(m_aCarNodes[22], 0, DUMPER_COL_ANGLEMULT * m_nSuspensionHydraulics, true);
+        SetComponentRotation(m_aCarNodes[TRUCK_MISC_A], ROT_AXIS_X, DUMPER_COL_ANGLEMULT * m_nSuspensionHydraulics,
+                             true);
     }
 }
 

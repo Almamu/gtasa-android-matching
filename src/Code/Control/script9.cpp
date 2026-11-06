@@ -1081,7 +1081,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
 
         if ((iDecisionMakerIndex >= 0) && (iDecisionMakerIndex < 20))
         {
-            if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(UniqueID, 3, this))
+            if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(UniqueID, SCRIPT_RESOURCE_DECISION_MAKER,
+                                                                             this))
             {
                 CDecisionMakerTypesFileLoader::UnloadDecisionMaker(iDecisionMakerIndex);
             }

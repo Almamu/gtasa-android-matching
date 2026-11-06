@@ -5,8 +5,9 @@
 
 class CEvent;
 class CPed;
-// MakeAbortable's priorities: not in the DWARF (defines?); URGENT = 1 from the code (CEventDamage::ComputeDeathAnim),
-// the names and the others from re3, unconfirmed
+// MakeAbortable's priorities. The DWARF has these names as an anonymous enum in CTask (Task.h line 195), values
+// 0-2 in this order; they stay defines here until every user (~30 units, outside CTask's classes too) can say
+// CTask::ABORT_PRIORITY_*
 #define ABORT_PRIORITY_LEISURE 0
 #define ABORT_PRIORITY_URGENT 1
 #define ABORT_PRIORITY_IMMEDIATE 2

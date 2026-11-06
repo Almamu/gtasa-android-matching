@@ -727,29 +727,44 @@ typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculatorFixedPos> TTaskComp
 
 class CFollowLeaderOffSets
 {
-    CVector2D m_offsets[8];
-    CVector2D m_movingOffsets[8];
+public:
+    // From the DWARF: an anonymous enum in the original's CFollowLeaderOffSets (TaskSeekEntity.h line 829)
+    enum
+    {
+        LEFT_FRONT,
+        CENTRE_FRONT,
+        RIGHT_FRONT,
+        LEFT_CENTRE,
+        RIGHT_CENTRE,
+        LEFT_REAR,
+        CENTRE_REAR,
+        RIGHT_REAR,
+        MAX_NUM_OFFSETS,
+    };
+private:
+    CVector2D m_offsets[MAX_NUM_OFFSETS];
+    CVector2D m_movingOffsets[MAX_NUM_OFFSETS];
     float m_fScale;
 public:
     const CVector2D &GetOffSet(const int x, const int y) const
     {
-        int index = 0;
+        int index = LEFT_FRONT;
         switch (x)
         {
         case -1:
             switch (y)
             {
             case -1:
-                index = 5;
+                index = LEFT_REAR;
                 break;
             case 0:
-                index = 3;
+                index = LEFT_CENTRE;
                 break;
             case 1:
-                index = 0;
+                index = LEFT_FRONT;
                 break;
             default:
-                index = 0;
+                index = LEFT_FRONT;
                 break;
             }
             break;
@@ -757,13 +772,13 @@ public:
             switch (y)
             {
             case -1:
-                index = 6;
+                index = CENTRE_REAR;
                 break;
             case 1:
-                index = 1;
+                index = CENTRE_FRONT;
                 break;
             default:
-                index = 0;
+                index = LEFT_FRONT;
                 break;
             }
             break;
@@ -771,21 +786,21 @@ public:
             switch (y)
             {
             case -1:
-                index = 7;
+                index = RIGHT_REAR;
                 break;
             case 0:
-                index = 4;
+                index = RIGHT_CENTRE;
                 break;
             case 1:
-                index = 2;
+                index = RIGHT_FRONT;
                 break;
             default:
-                index = 0;
+                index = LEFT_FRONT;
                 break;
             }
             break;
         default:
-            index = 0;
+            index = LEFT_FRONT;
             break;
         }
         return GetOffSet(index);

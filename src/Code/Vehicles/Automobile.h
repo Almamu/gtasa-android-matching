@@ -160,6 +160,7 @@ public:
     // vtable 35
     virtual float GetDooorAngleOpenRatio(uint32 iDoorIndex) const
     {
+        float f = 0.0f;
         switch (iDoorIndex)
         {
         case CAR_DOOR_RF:
@@ -171,12 +172,12 @@ public:
         case CAR_DOOR_LR:
             return GetDooorAngleOpenRatio(REAR_LEFT_DOOR);
         }
-        return 0.0f;
+        return f;
     }
     // vtable 36
     virtual bool IsDoorReady(uint32 iDoorIndex) const
     {
-        bool bResult = false;
+        bool b = false;
         switch (iDoorIndex)
         {
         case CAR_DOOR_RF:
@@ -188,14 +189,15 @@ public:
         case CAR_DOOR_LR:
             return IsDoorReady(REAR_LEFT_DOOR);
         case CAR_WINDSCREEN:
-            bResult = true;
+            b = true;
             break;
         }
-        return bResult;
+        return b;
     }
     // vtable 37
     virtual bool IsDoorFullyOpen(uint32 iDoorIndex) const
     {
+        bool b = false;
         switch (iDoorIndex)
         {
         case CAR_DOOR_RF:
@@ -207,11 +209,12 @@ public:
         case CAR_DOOR_LR:
             return IsDoorFullyOpen(REAR_LEFT_DOOR);
         }
-        return false;
+        return b;
     }
     // vtable 38
     virtual bool IsDoorClosed(uint32 iDoorIndex) const
     {
+        bool b = false;
         switch (iDoorIndex)
         {
         case CAR_DOOR_RF:
@@ -223,12 +226,12 @@ public:
         case CAR_DOOR_LR:
             return IsDoorClosed(REAR_LEFT_DOOR);
         }
-        return false;
+        return b;
     }
     // vtable 39
     virtual bool IsDoorMissing(uint32 iDoorIndex) const
     {
-        bool bResult = false;
+        bool b = false;
         switch (iDoorIndex)
         {
         case CAR_DOOR_RF:
@@ -240,10 +243,10 @@ public:
         case CAR_DOOR_LR:
             return IsDoorMissing(REAR_LEFT_DOOR);
         case CAR_WINDSCREEN:
-            bResult = true;
+            b = true;
             break;
         }
-        return bResult;
+        return b;
     }
     virtual bool IsOpenTopCar() const;  // vtable 40
     virtual void RemoveRefsToVehicle(CEntity *pEntity);  // vtable 41
