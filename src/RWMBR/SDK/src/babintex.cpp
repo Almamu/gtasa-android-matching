@@ -11,6 +11,8 @@ typedef struct _rwStreamTexture rwStreamTexture;
 
 struct _rwStreamTexture
 {
+    // bits 0-7: the RwTextureFilterMode; 8-11 and 12-15: the U and V RwTextureAddressMode; 16-23: the
+    // RwTextureStreamFlags
     RwUInt32 filterAndAddress;
 };
 
@@ -82,7 +84,7 @@ const RwChar *_rwStringStreamWrite(const RwChar *string, RwStream *stream)
 
 static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32 length)
 {
-    RwChar multiByteString[64];
+    char multiByteString[64];
     RwChar *baseString;
 
     if (!nativeString)
@@ -106,6 +108,7 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
 
         if (RwStreamRead(stream, multiByteString, bytesToRead) != bytesToRead)
         {
+            // original bug: a string allocated above leaks here (UnicodeStringStreamRead frees it)
             return NULL;
         }
 
@@ -124,7 +127,7 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
 
 static RwChar *UnicodeStringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32 length)
 {
-    RwUInt16 uniCodeString[64];
+    unsigned short uniCodeString[64];
     RwBool mallocced = FALSE;
     RwChar *baseString;
 
@@ -304,6 +307,7 @@ RwTexture *RwTextureStreamRead(RwStream *stream)
         RwTextureStreamFlags flags;
 
         memset(&texFiltAddr, 0, sizeof(texFiltAddr));
+        // original bug: reads the whole chunk into texFiltAddr, past its end if the chunk is bigger
         if (RwStreamRead(stream, &texFiltAddr, size) != size)
         {
             return NULL;
@@ -315,6 +319,7 @@ RwTexture *RwTextureStreamRead(RwStream *stream)
         addressingU = (RwTextureAddressMode)((texFiltAddr.filterAndAddress >> 8) & 0x0F);
         addressingV = (RwTextureAddressMode)((texFiltAddr.filterAndAddress >> 12) & 0x0F);
 
+        // older streams only stored one addressing mode, for both directions
         if (addressingV == rwTEXTUREADDRESSNATEXTUREADDRESS)
         {
             addressingV = addressingU;
@@ -368,6 +373,7 @@ RwTexture *RwTextureStreamRead(RwStream *stream)
             return NULL;
         }
 
+        // only a texture just created takes the stream's filtering and addressing; one already loaded keeps its own
         if (texture->refCount == 1)
         {
             texture->filterAddressing =
@@ -514,6 +520,8 @@ const RwTexDictionary *RwTexDictionaryStreamWrite(const RwTexDictionary *texDict
         return NULL;
     }
 
+    // original bug: deviceId is never set, and countTexturesInDictionary counts in the 32-bit word that holds both
+    // fields, so the stream gets whatever the stack held there
     binTexDict.numTextures = 0;
     RwTexDictionaryForAllTextures(texDict, countTexturesInDictionary, &binTexDict);
 
@@ -563,6 +571,7 @@ RwTexDictionary *RwTexDictionaryStreamRead(RwStream *stream)
         rwStreamTexDictionary binTexDict;
 
         memset(&binTexDict, 0, sizeof(binTexDict));
+        // original bug: reads the whole chunk into binTexDict, past its end if the chunk is bigger
         if (RwStreamRead(stream, &binTexDict, size) != size)
         {
             return NULL;

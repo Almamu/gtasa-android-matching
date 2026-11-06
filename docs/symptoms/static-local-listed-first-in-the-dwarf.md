@@ -24,3 +24,8 @@ columns later, is a compound assignment.
 a location. `CMenuManager::DrawBackground`'s `backgroundToDraw` is a static with no symbol: the optimiser deleted it
 (#1106). `tools/graft.py` hides a wrong storage class, so compare with the raw `build/cc/` object. A static with no
 guard variable in `.symtab` had a constant initialiser.
+
+**Its scope is always the function:** a static declared in a nested block still has the function as its DWARF
+scope, so `tools/dwcmp.py --scopes` reports a plain local there as `scope!` against `depth 0 (function)` with no
+location. `CObject::SpecialEntityCalcCollisionSteps`' `TEST_STEALABLE_SPEED_LIMIT_MULT` and `PreRender`'s `scale`
+were `static float` in their blocks (#1614).

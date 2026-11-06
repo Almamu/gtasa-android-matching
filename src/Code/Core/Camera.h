@@ -223,6 +223,16 @@ public:
         MODE_DW_PLANECAM3,
         MODE_AIMWEAPON_ATTACHED,
     };
+    // CQueuedMode's zoom limits (CCamera::ClearPlayerWeaponMode's MinZoom and MaxZoom): two anonymous enums in the
+    // DWARF (Camera.h:170 and 171)
+    enum
+    {
+        PED_MAX_ZOOM_IN = -1,
+    };
+    enum
+    {
+        PED_MAX_ZOOM_OUT = 1,
+    };
     bool bBelowMinDist;
     bool bBehindPlayerDesired;
     bool m_bCamLookingAtVector;

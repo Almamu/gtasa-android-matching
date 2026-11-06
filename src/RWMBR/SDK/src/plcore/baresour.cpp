@@ -80,29 +80,33 @@ RwBool RwResourcesFreeResEntry(RwResEntry *entry)
 
 void _rwResourcesPurge()
 {
-    RwLinkList *freeEntries = RWRESOURCESGLOBAL(res.freeEntries);
-    RwLinkList *usedEntries = RWRESOURCESGLOBAL(res.usedEntries);
+    RwLinkList *freeEntries, *usedEntries;
 
+    freeEntries = RWRESOURCESGLOBAL(res.freeEntries);
+    usedEntries = RWRESOURCESGLOBAL(res.usedEntries);
+
+    // move the free entries to the end of the used list, then swap the lists: everything ends up free again
     if (!rwLinkListEmpty(freeEntries))
     {
-        RwLLLink *first = freeEntries->link.next;
-        RwLLLink *last;
-
         if (rwLinkListEmpty(usedEntries))
         {
-            usedEntries->link.next = first;
-            first->prev = &usedEntries->link;
-            last = freeEntries->link.prev;
-            usedEntries->link.prev = last;
-            last->next = &usedEntries->link;
+            usedEntries->link.next = freeEntries->link.next;
+            usedEntries->link.next->prev = &usedEntries->link;
+            usedEntries->link.prev = freeEntries->link.prev;
+            usedEntries->link.prev->next = &usedEntries->link;
         }
         else
         {
-            RwLLLink *usedLast = usedEntries->link.prev;
+            RwLLLink *first, *last;
 
-            usedLast->next = first;
-            first->prev = usedLast;
+            last = usedEntries->link.prev;
+            first = freeEntries->link.next;
+
+            last->next = first;
+            first->prev = last;
+
             last = freeEntries->link.prev;
+
             last->next = &usedEntries->link;
             usedEntries->link.prev = last;
         }
@@ -191,9 +195,11 @@ RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwIn
 
 RwBool RwResourcesSetArenaSize(RwUInt32 size)
 {
+    rwResources *res;
+
     if (resourcesModule.numInstances)
     {
-        rwResources *res = &RWRESOURCESGLOBAL(res);
+        res = &RWRESOURCESGLOBAL(res);
 
         res->maxSize = size;
 
@@ -201,7 +207,7 @@ RwBool RwResourcesSetArenaSize(RwUInt32 size)
         {
             RwLLLink *end, *cur;
 
-            // Free the least recently used entry: from the free list first, else from the used one
+            // free the least recently used entry: from the free list first, else from the used one
             end = rwLinkListGetTerminator(res->freeEntries);
             cur = rwLinkListGetLastLLLink(res->freeEntries);
 
@@ -229,7 +235,6 @@ RwBool RwResourcesSetArenaSize(RwUInt32 size)
             }
         }
     }
-
     else
     {
         RWSRCGLOBAL(resArenaInitSize) = size;

@@ -33,14 +33,14 @@ RwInt32 RwFrameSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlway
 
 static RwBool rwFrameListMakeBreadthFirst(RwFrame ***frameListPos, RwFrame *frame)
 {
-    while (frame)
+    if (frame)
     {
         **frameListPos = frame;
         (*frameListPos)++;
 
         rwFrameListMakeBreadthFirst(frameListPos, frame->next);
 
-        frame = frame->child;
+        rwFrameListMakeBreadthFirst(frameListPos, frame->child);
     }
 
     return TRUE;
@@ -101,15 +101,16 @@ static RwUInt32 FrameListStreamGetSizeActual(const rwFrameList *frameList)
 {
     RwUInt32 size;
 
-    size = sizeof(rwStreamFrameList) + frameList->numFrames * sizeof(rwStreamFrame);
+    size = sizeof(rwStreamFrameList);
+    size += frameList->numFrames * sizeof(rwStreamFrame);
 
     return size;
 }
 
 RwUInt32 _rwFrameListStreamGetSize(const rwFrameList *frameList)
 {
-    RwInt32 i;
     RwUInt32 size;
+    RwInt32 i;
 
     size = FrameListStreamGetSizeActual(frameList) + rwCHUNKHEADERSIZE;
 

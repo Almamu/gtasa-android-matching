@@ -14,7 +14,7 @@
 #define RwMatrixMultiplyMacro(_dst, _src1, _src2) \
     { \
         const RwInt32 matrixIn1Flags = rwMatrixGetFlags(_src1), matrixIn2Flags = rwMatrixGetFlags(_src2), \
-                      identityOptimization = 0; \
+                      identityOptimization = matrixIn1Flags & matrixIn2Flags & rwMATRIXINTERNALIDENTITY; \
         { \
             const RwInt32 matrixFlags = matrixIn2Flags & matrixIn1Flags; \
             RWMATRIXGLOBAL(multMatrix)((_dst), (_src1), (_src2)); \
@@ -92,9 +92,9 @@ static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src)
     }
     else
     {
-        const RwReal dotUA = (RwReal)fabs(RwV3dDotProduct(&up, &at));
-        const RwReal dotRA = (RwReal)fabs(RwV3dDotProduct(&right, &at));
-        const RwReal dotRU = (RwReal)fabs(RwV3dDotProduct(&right, &up));
+        const RwReal dotUA = fabsf(RwV3dDotProduct(&up, &at));
+        const RwReal dotRA = fabsf(RwV3dDotProduct(&right, &at));
+        const RwReal dotRU = fabsf(RwV3dDotProduct(&right, &up));
 
         if (dotUA < dotRA)
         {
@@ -390,7 +390,10 @@ RwReal _rwMatrixIdentityError(const RwMatrix *matrix)
     const RwV3d *my = &matrix->up;
     const RwV3d *mz = &matrix->at;
     const RwV3d *mw = &matrix->pos;
-    RwReal error_x, error_y, error_z, error_w;
+    RwReal error_x;
+    RwReal error_y;
+    RwReal error_z;
+    RwReal error_w;
 
     error_x = mx->x - ((RwReal)1);
     error_x = error_x * error_x + mx->y * mx->y + mx->z * mx->z;
@@ -466,7 +469,7 @@ RwBool RwEngineGetMatrixTolerances(RwMatrixTolerance *const tolerance)
 
 RwBool RwEngineSetMatrixTolerances(const RwMatrixTolerance *const tolerance)
 {
-    RwBool result = TRUE;
+    const RwBool result = TRUE;
     RwMatrixTolerance *const dest = &RWMATRIXGLOBAL(tolerance);
 
     *dest = *tolerance;
@@ -562,11 +565,11 @@ RwMatrix *RwMatrixRotateOneMinusCosineSine(RwMatrix *matrix, const RwV3d *unitAx
         RwMatrixCopy(matrix, &mRotate);
         break;
     case rwCOMBINEPRECONCAT:
-        RwMatrixMultiplyMacro(&mLocal, &mRotate, matrix);
+        RwMatrixMultiply(&mLocal, &mRotate, matrix);
         RwMatrixCopy(matrix, &mLocal);
         break;
     case rwCOMBINEPOSTCONCAT:
-        RwMatrixMultiplyMacro(&mLocal, matrix, &mRotate);
+        RwMatrixMultiply(&mLocal, matrix, &mRotate);
         RwMatrixCopy(matrix, &mLocal);
         break;
     default:
@@ -714,7 +717,7 @@ RwMatrix *RwMatrixTransform(RwMatrix *matrix, const RwMatrix *transform, RwOpCom
     {
         RwMatrix mTmp;
 
-        RwMatrixMultiplyMacro(&mTmp, transform, matrix);
+        RwMatrixMultiply(&mTmp, transform, matrix);
         RwMatrixCopy(matrix, &mTmp);
         break;
     }
@@ -722,7 +725,7 @@ RwMatrix *RwMatrixTransform(RwMatrix *matrix, const RwMatrix *transform, RwOpCom
     {
         RwMatrix mTmp;
 
-        RwMatrixMultiplyMacro(&mTmp, matrix, transform);
+        RwMatrixMultiply(&mTmp, matrix, transform);
         RwMatrixCopy(matrix, &mTmp);
         break;
     }

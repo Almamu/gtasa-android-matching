@@ -45,8 +45,17 @@ public:
     static bool LoadCol(int32 index, uint8 *pBuffer, int32 size);
     static void RemoveCol(int32 index);
     static void IncludeModelIndex(int32 index, int32 modelIndex);
-    static int32 GetFirstModel(int32 index) { return ms_pColPool->GetSlot(index)->firstModel; }
-    static int32 GetLastModel(int32 index) { return ms_pColPool->GetSlot(index)->lastModel; }
+    static int32 GetFirstModel(int32 index)
+    {
+        ColDef *pColDef = ms_pColPool->GetSlot(index);
+        return pColDef->firstModel;
+    }
+
+    static int32 GetLastModel(int32 index)
+    {
+        ColDef *pColDef = ms_pColPool->GetSlot(index);
+        return pColDef->lastModel;
+    }
     static CRect &GetBoundingBox(int32 index);
     static void SetCollisionRequired(const CVector &posn, int32 areaCode);
     static void LoadCollision(CVector posn, bool bLoadScene);

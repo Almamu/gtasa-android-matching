@@ -44,10 +44,11 @@ static RwCamera *CameraUpdateZShiftScale(RwCamera *camera)
     }
 
     {
-        RwReal zOutWid, zDelta, zScale, zShift;
+        RwReal zScale, zShift;
         RwSplitBits zInWid;
-
-        zDelta = (zOutSup - zOutInf) * 0.0001f;
+        RwReal zOutWid;
+        // keep the depth range a little inside the device's near and far screen Z
+        const RwReal zDelta = (zOutSup - zOutInf) * 0.0001f;
 
         zOutSup -= zDelta;
         zOutInf += zDelta;
@@ -88,7 +89,7 @@ static RwCamera *CameraUpdateZShiftScale(RwCamera *camera)
 
 static void CameraBuildPerspClipPlanes(RwCamera *camera)
 {
-    const RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
+    RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
     RwInt32 i;
     RwV3d vRight, vUp;
     RwV3d vTmp, vCOP, vTmp2;
@@ -203,8 +204,9 @@ static void CameraBuildParallelClipPlanes(RwCamera *camera)
 {
     RwReal farPlane, nearPlane;
     RwReal width, height;
-    const RwMatrix *cameraLTM;
+    RwMatrix *cameraLTM;
     RwReal offsetx, offsety;
+    RwReal offset;
     RwV3d vTmp, vTmp2;
     RwReal recip;
     RwV3d *frustumVerts;
@@ -225,30 +227,22 @@ static void CameraBuildParallelClipPlanes(RwCamera *camera)
     frustumVerts[0].z = frustumVerts[1].z = frustumVerts[2].z = frustumVerts[3].z = nearPlane;
     frustumVerts[4].z = frustumVerts[5].z = frustumVerts[6].z = frustumVerts[7].z = farPlane;
 
-    {
-        RwReal xOff = offsetx * (1.0f - nearPlane);
+    // the view offset shears the box: none at the camera's plane (z = 1), more the further a plane is from it
+    offset = offsetx * (1.0f - nearPlane);
+    frustumVerts[0].x = frustumVerts[3].x = width + offset;
+    frustumVerts[1].x = frustumVerts[2].x = offset - width;
 
-        frustumVerts[0].x = frustumVerts[3].x = width + xOff;
-        frustumVerts[1].x = frustumVerts[2].x = xOff - width;
-    }
-    {
-        RwReal xOff = offsetx * (1.0f - farPlane);
+    offset = offsetx * (1.0f - farPlane);
+    frustumVerts[4].x = frustumVerts[7].x = width + offset;
+    frustumVerts[5].x = frustumVerts[6].x = offset - width;
 
-        frustumVerts[4].x = frustumVerts[7].x = width + xOff;
-        frustumVerts[5].x = frustumVerts[6].x = xOff - width;
-    }
-    {
-        RwReal yOff = (1.0f - nearPlane) * offsety;
+    offset = (1.0f - nearPlane) * offsety;
+    frustumVerts[0].y = frustumVerts[1].y = height + offset;
+    frustumVerts[2].y = frustumVerts[3].y = offset - height;
 
-        frustumVerts[0].y = frustumVerts[1].y = height + yOff;
-        frustumVerts[2].y = frustumVerts[3].y = yOff - height;
-    }
-    {
-        RwReal yOff = (1.0f - farPlane) * offsety;
-
-        frustumVerts[4].y = frustumVerts[5].y = height + yOff;
-        frustumVerts[6].y = frustumVerts[7].y = yOff - height;
-    }
+    offset = (1.0f - farPlane) * offsety;
+    frustumVerts[4].y = frustumVerts[5].y = height + offset;
+    frustumVerts[6].y = frustumVerts[7].y = offset - height;
 
     RwV3dTransformPoints(frustumVerts, frustumVerts, 8, cameraLTM);
 
@@ -419,7 +413,11 @@ void *_rwCameraOpen(void *instance, RwInt32 offset, RwInt32 size)
 
 RwCamera *RwCameraEndUpdate(RwCamera *camera)
 {
-    return camera->endUpdate(camera);
+    RwCamera *result;
+
+    result = camera->endUpdate(camera);
+
+    return result;
 }
 
 RwCamera *RwCameraBeginUpdate(RwCamera *camera)
@@ -638,7 +636,8 @@ RwCamera *RwCameraCreate()
     camera->frameBuffer = NULL;
     camera->zBuffer = NULL;
 
-    RwCameraSetProjection(camera, rwPERSPECTIVE);
+    camera->projectionType = rwPERSPECTIVE;
+    CameraUpdateZShiftScale(camera);
 
     camera->viewMatrix.flags = 0;
 

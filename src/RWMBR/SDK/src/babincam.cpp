@@ -96,6 +96,8 @@ RwCamera *RwCameraStreamRead(RwStream *stream)
     if ((version >= rwLIBRARYBASEVERSION) && (version <= rwLIBRARYCURRENTVERSION))
     {
         memset(&cam, 0, sizeof(cam));
+        // original bug: reads the whole chunk into cam, past its end if the chunk is bigger than rwStreamCamera
+        // (RwCameraChunkInfoRead reads sizeof and skips the rest)
         if (RwStreamRead(stream, &cam, size) != size)
         {
             return NULL;
