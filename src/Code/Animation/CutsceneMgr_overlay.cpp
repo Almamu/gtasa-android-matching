@@ -96,7 +96,10 @@ float CCutsceneMgr::m_fPrevCarDensity;
 static bool g_bCutSceneFinishing;
 static bool bCameraAvailable;
 
-static const AudioTrackNameIdAssoc musicNameIdAssoc[] = {
+// how long before the cutscene camera's spline ends Update_overlay starts the fade out (ms)
+const int32 g_iPreFadeOutTime = 1000;
+
+static AudioTrackNameIdAssoc musicNameIdAssoc[] = {
     {"BCESAR2", 626}, {"BCESAR4", 627}, {"BCESA4W", 628}, {"BCESAR5", 629}, {"BCESA5W", 630}, {"BCRAS1", 631},
     {"BCRAS2", 632},  {"BHILL1", 633},  {"BHILL2", 634},  {"BHILL3a", 635}, {"BHILL3b", 636}, {"BHILL3c", 637},
     {"BHILL5a", 638}, {"BHILL5b", 639}, {"CAS_1a", 640},  {"CAS_1b", 642},  {"CAS_2", 643},   {"CAS_3", 644},
@@ -127,7 +130,7 @@ static const AudioTrackNameIdAssoc musicNameIdAssoc[] = {
 
 Int16 FindCutsceneAudioTrackId(const char *pName)
 {
-    const AudioTrackNameIdAssoc *pAssoc = musicNameIdAssoc;
+    AudioTrackNameIdAssoc *pAssoc = musicNameIdAssoc;
 
     while (pAssoc->pName)
     {
@@ -152,6 +155,17 @@ const char *GetNextLine(const char *p_cSource, char *p_cTarget, uint32 uMax)
 
     return p_cSource;
 }
+
+// ms_iModelIndex's markers while LoadCutsceneData_preload reads the object list: the player ("csplay"), a model to
+// look up or stream as a special model, or a repeat of the previous object (another animation for it); each becomes
+// the object's model index
+enum
+{
+    SPECIAL_UKNOWN,
+    SPECIAL_CHAR,
+    SPECIAL_MODEL,
+    SPECIAL_REPEAT,
+};
 
 void CCutsceneMgr::LoadCutsceneData_preload()
 {
@@ -227,6 +241,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
         return;
     }
 
+    // the directory gives the file's position and size in 2048-byte sectors
     posn *= 2048;
     size *= 2048;
 
@@ -240,38 +255,52 @@ void CCutsceneMgr::LoadCutsceneData_preload()
 
     p_cTempCurr = p_cTempData;
 
+    // the section of the .CUT file being read: a section name line starts one, "end" closes it
+    enum
+    {
+        LS_NOTHING,
+        LS_INFO,
+        LS_MODEL,
+        LS_TEXT,
+        LS_UNCOMPRESSED,
+        LS_ATTACH,
+        LS_REMOVE,
+        LS_PEFFECT,
+        LS_EXTRACOL,
+    };
+
     bool bFoundExtraCol = false;
-    uint32 loadState = 0;
+    uint32 loadState = LS_NOTHING;
 
     while ((p_cTempCurr = GetNextLine(p_cTempCurr, cTempLine, 1024)) != NULL)
     {
         if (CGeneral::faststrcmp(cTempLine, "end") == 0)
         {
-            loadState = 0;
+            loadState = LS_NOTHING;
         }
         else
         {
             switch (loadState)
             {
-            case 0:
+            case LS_NOTHING:
                 if (CGeneral::faststrcmp(cTempLine, "info") == 0)
-                    loadState = 1;
+                    loadState = LS_INFO;
                 if (CGeneral::faststrcmp(cTempLine, "model") == 0)
-                    loadState = 2;
+                    loadState = LS_MODEL;
                 if (CGeneral::faststrcmp(cTempLine, "text") == 0)
-                    loadState = 3;
+                    loadState = LS_TEXT;
                 if (CGeneral::faststrcmp(cTempLine, "uncompress") == 0)
-                    loadState = 4;
+                    loadState = LS_UNCOMPRESSED;
                 if (CGeneral::faststrcmp(cTempLine, "attach") == 0)
-                    loadState = 5;
+                    loadState = LS_ATTACH;
                 if (CGeneral::faststrcmp(cTempLine, "remove") == 0)
-                    loadState = 6;
+                    loadState = LS_REMOVE;
                 if (CGeneral::faststrcmp(cTempLine, "peffect") == 0)
-                    loadState = 7;
+                    loadState = LS_PEFFECT;
                 if (CGeneral::faststrcmp(cTempLine, "extracol") == 0)
-                    loadState = 8;
+                    loadState = LS_EXTRACOL;
                 break;
-            case 8:
+            case LS_EXTRACOL:
                 if (bFoundExtraCol == false)
                 {
                     int32 iExtraCol;
@@ -285,7 +314,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                     }
                 }
                 break;
-            case 1:
+            case LS_INFO:
                 if (CGeneral::faststrncmp(cTempLine, "offset", 6) == 0)
                 {
                     float fX, fY, fZ;
@@ -310,7 +339,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                     CStreaming::SetLoadVehiclesInLoadScene(true);
                 }
                 break;
-            case 2:
+            case LS_MODEL:
             {
                 uint32 type;
                 char cName[32];
@@ -340,14 +369,14 @@ void CCutsceneMgr::LoadCutsceneData_preload()
 
                     if (bFirst)
                     {
-                        ms_iModelIndex[ms_numLoadObjectNames] = 2;
+                        ms_iModelIndex[ms_numLoadObjectNames] = SPECIAL_MODEL;
                         ms_bRepeatObject[ms_numLoadObjectNames] = false;
                         bFirst = false;
                     }
                     else
                     {
                         ms_bRepeatObject[ms_numLoadObjectNames] = true;
-                        ms_iModelIndex[ms_numLoadObjectNames] = 3;
+                        ms_iModelIndex[ms_numLoadObjectNames] = SPECIAL_REPEAT;
                     }
 
                     ms_numLoadObjectNames++;
@@ -356,7 +385,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 }
                 break;
             }
-            case 3:
+            case LS_TEXT:
             {
                 uint32 begin, length;
                 char cName[8];
@@ -380,13 +409,13 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 ms_numTextOutput++;
                 break;
             }
-            case 4:
+            case LS_UNCOMPRESSED:
             {
                 char *p_cToken = strtok(cTempLine, " ,");
                 LoadAnimationUncompressed(p_cToken);
                 break;
             }
-            case 5:
+            case LS_ATTACH:
             {
                 uint32 parent, child, boneid;
 
@@ -398,7 +427,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 ms_numAttachObjectToBones++;
                 break;
             }
-            case 6:
+            case LS_REMOVE:
             {
                 char cObjectName[32];
                 float fXPos, fYPos, fZPos;
@@ -412,7 +441,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 ms_iNumHiddenEntities++;
                 break;
             }
-            case 7:
+            case LS_PEFFECT:
             {
                 char cEffectName[32];
                 char cItemAttach[32];
@@ -480,7 +509,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     {
         strcpy(ms_cLoadObjectName[ms_numLoadObjectNames], ms_cAppendObjectName[i]);
         strcpy(ms_cLoadAnimName[ms_numLoadObjectNames], ms_cAppendAnimName[i]);
-        ms_iModelIndex[ms_numLoadObjectNames] = 2;
+        ms_iModelIndex[ms_numLoadObjectNames] = SPECIAL_MODEL;
 
         ms_numLoadObjectNames++;
     }
@@ -500,12 +529,12 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     {
         if (strcasecmp(ms_cLoadObjectName[i], "csplay") == 0)
         {
-            ms_iModelIndex[i] = 1;
+            ms_iModelIndex[i] = SPECIAL_CHAR;
         }
         else
             switch (ms_iModelIndex[i])
             {
-            case 2:
+            case SPECIAL_MODEL:
             {
                 int32 index;
                 if (CModelInfo::GetModelInfo(ms_cLoadObjectName[i], &index))
@@ -527,7 +556,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 }
                 break;
             }
-            case 3:
+            case SPECIAL_REPEAT:
                 ms_iModelIndex[i] = ms_iModelIndex[i - 1];
                 break;
             }
@@ -541,7 +570,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
 void CCutsceneMgr::HideRequestedObjects()
 {
     int32 iIndex;
-    Int16 iNumFound;
+    int16 iNumFound;
     CEntity *pFoundEnties[32];
     int32 iNumToRemove = ms_iNumHiddenEntities;
 
@@ -575,7 +604,7 @@ void CCutsceneMgr::LoadCutsceneData_postload()
     RwStream *pStream;
     u_native fid;
 
-    CMessages::ClearThisBigPrintNow(0);
+    CMessages::ClearThisBigPrintNow(BIG_MESSAGE_COMPLETE);
 
     CPopulation::PedDensityMultiplier = 0.0f;
     CCarCtrl::CarDensityMultiplier = 0.0f;
@@ -846,7 +875,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay()
 
     for (int32 i = 0; i < ms_numLoadObjectNames; i++)
     {
-        if (!CTheScripts::ScriptResourceManager.HasResourceBeenRequested(ms_iModelIndex[i], 2))
+        if (!CTheScripts::ScriptResourceManager.HasResourceBeenRequested(ms_iModelIndex[i], SCRIPT_RESOURCE_MODEL))
             CStreaming::SetMissionDoesntRequireModel(ms_iModelIndex[i]);
     }
 
@@ -927,12 +956,10 @@ CObject *CCutsceneMgr::AddCutsceneHead(CObject *pPed, int32 headId)
 
 void CCutsceneMgr::SetCutsceneAnim(const char *pName, CObject *pObject)
 {
-    CAnimBlendStaticAssociation *pAssoc;
-    CAnimBlendAssociation *pAnim;
-    RpClump *pClump = (RpClump *)pObject->GetRwObject();
+    RpClump *pClump = (RpClump *)pObject->m_pRwObject;
     CAnimBlendClumpData *pAnimBlendClump;
 
-    pAssoc = ms_cutsceneAssociations.GetAnimation(pName);
+    CAnimBlendStaticAssociation *pAssoc = ms_cutsceneAssociations.GetAnimation(pName);
     if (pAssoc == NULL)
         return;
 
@@ -941,13 +968,13 @@ void CCutsceneMgr::SetCutsceneAnim(const char *pName, CObject *pObject)
 
     CStreaming::ImGonnaUseStreamingMemory();
 
-    pAnim = ms_cutsceneAssociations.CopyAnimation(pName);
+    CAnimBlendAssociation *pAnim = ms_cutsceneAssociations.CopyAnimation(pName);
 
     CStreaming::IHaveUsedStreamingMemory();
 
     pAnim->SetCurrentTime(0.0f);
-    pAnim->SetFlag(ASSOC_HAS_TRANSLATION);
-    pAnim->ClearFlag(ASSOC_RUNNING);
+    pAnim->SetFlag(ABA_FLAG_CANEXTRACTVELOCITY);
+    pAnim->ClearFlag(ABA_FLAG_ISPLAYING);
 
     pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
     AddListLink(pAnimBlendClump->GetList(), pAnim->GetList());
@@ -959,7 +986,7 @@ void CCutsceneMgr::SetCutsceneAnim(const char *pName, CObject *pObject)
 void CCutsceneMgr::SetCutsceneAnimToLoop(const char *pName)
 {
     CAnimBlendStaticAssociation *pAnim = ms_cutsceneAssociations.GetAnimation(pName);
-    pAnim->SetFlag(ASSOC_REPEAT);
+    pAnim->SetFlag(ABA_FLAG_ISLOOPED);
 }
 
 void CCutsceneMgr::SetHeadAnim(const char *pName, CObject *pObject)
@@ -983,7 +1010,8 @@ void CCutsceneMgr::AttachObjectToFrame(CObject *pObject, CEntity *pParent, const
 
 void CCutsceneMgr::AttachObjectToParent(CObject *pObject, CEntity *pParent)
 {
-    ((CCutsceneObject *)pObject)->AttachToFrame(RpClumpGetFrame((RpClump *)pParent->GetRwObject()));
+    RpClump *pClump = (RpClump *)pParent->GetRwObject();
+    ((CCutsceneObject *)pObject)->AttachToFrame(RpClumpGetFrame(pClump));
 }
 
 void CCutsceneMgr::StartCutscene()
@@ -993,7 +1021,7 @@ void CCutsceneMgr::StartCutscene()
     if (bCameraAvailable)
     {
         TheCamera.SetCamCutSceneOffSet(ms_cutsceneOffset);
-        TheCamera.TakeControlWithSpline(2);
+        TheCamera.TakeControlWithSpline(CCamera::TRANS_JUMP_CUT);
         TheCamera.SetWideScreenOn();
         CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
         CPlantMgr::PreUpdateOnceForNewCameraPos(TheCamera.GetPosition());
@@ -1009,15 +1037,16 @@ void CCutsceneMgr::SetupCutsceneToStart()
 
     while (numObjs--)
     {
-        pAssoc = RpAnimBlendClumpGetFirstAssociation((RpClump *)ms_pCutsceneObjects[numObjs]->GetRwObject());
+        pAssoc = RpAnimBlendClumpGetFirstAssociation((RpClump *)ms_pCutsceneObjects[numObjs]->m_pRwObject);
         if (pAssoc)
         {
             if (((CCutsceneObject *)ms_pCutsceneObjects[numObjs])->IsAttachedToMatrix())
-                pAssoc->ClearFlag(ASSOC_HAS_TRANSLATION);
+                pAssoc->ClearFlag(ABA_FLAG_CANEXTRACTVELOCITY);
             else
             {
                 CAnimBlendHierarchy *pAnim = pAssoc->GetAnimHierarchy();
                 CAnimBlendSequence *pSeq = pAnim->GetAnimSequence(0);
+                int32 numKeys = pSeq->GetNumKeyFrames();  // unused
                 CVector posn;
 
                 if (pAnim->IsUncompressed() == false)
@@ -1025,12 +1054,11 @@ void CCutsceneMgr::SetupCutsceneToStart()
                 else
                     posn = pSeq->GetKeyFrame(0).m_vecTranslation;
 
+                ms_pCutsceneObjects[numObjs]->SetPosition(ms_cutsceneOffset + posn);
                 CVector vecSet = posn + ms_cutsceneOffset;
-                ms_pCutsceneObjects[numObjs]->SetPosition(vecSet);
-                CVector vecInitial = posn + ms_cutsceneOffset;
-                ((CCutsceneObject *)ms_pCutsceneObjects[numObjs])->SetInitialPos(vecInitial);
+                ((CCutsceneObject *)ms_pCutsceneObjects[numObjs])->SetInitialPos(vecSet);
             }
-            pAssoc->SetFlag(ASSOC_RUNNING);
+            pAssoc->SetFlag(ABA_FLAG_ISPLAYING);
         }
         else
         {
@@ -1137,7 +1165,7 @@ void CCutsceneMgr::Update_overlay()
             }
         }
 
-        for (i = 0; i < ms_numCutsceneObjs; i++)
+        for (int32 i = 0; i < ms_numCutsceneObjs; i++)
         {
             CObject *pObject = ms_pCutsceneObjects[i];
             int32 modelIndex = pObject->GetModelIndex();
@@ -1153,10 +1181,10 @@ void CCutsceneMgr::Update_overlay()
             {
                 uint32 uiFinishTime = TheCamera.GetCutSceneFinishTime();
 
-                if (uTimeMilli + 1000 > uiFinishTime && !g_bCutSceneFinishing)
+                if (uTimeMilli + g_iPreFadeOutTime > uiFinishTime && !g_bCutSceneFinishing)
                 {
                     g_bCutSceneFinishing = true;
-                    TheCamera.Fade(1.0f, 0);
+                    TheCamera.Fade(1.0f, CCamera::FADE_OUT);
                 }
 
                 if (IsCutsceneSkipButtonBeingPressed() == true)
@@ -1168,7 +1196,7 @@ void CCutsceneMgr::Update_overlay()
 
 void CCutsceneMgr::SkipCutscene()
 {
-    CHud::m_BigMessage[1][0] = 0;
+    CHud::m_BigMessage[BIG_MESSAGE_TITLE][0] = 0;
     ms_wasCutsceneSkipped = true;
     FinishCutscene();
 }
