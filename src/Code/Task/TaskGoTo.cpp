@@ -96,25 +96,31 @@ bool CTaskSimpleGoTo::HasCircledTarget(CPed *pPed)
 void CTaskSimpleGoTo::SetUpIK(CPed *pPed)
 {
     CPad *pPad = CPad::GetPad(0);
-    if (pPed->GetIsOnScreen() == true && !m_bDoingIK && !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskSecondaryIK())
+    if (!pPed->GetIsOnScreen() || m_bDoingIK || g_ikChainMan.GetLookAtEntity(pPed) ||
+        pPed->GetPedIntelligence()->GetTaskSecondaryIK())
+        return;
+    if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
+        return;
+    if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
+                      m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
+        return;
+    CVector vecToTarget = m_vTarget - pPed->GetPosition();
+    float distToTargetSqr = vecToTarget.MagnitudeSqr();
+    if (distToTargetSqr > 9.0f)
     {
-        if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
-            return;
-        if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
-                          m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
-            return;
-        CVector vDiff = m_vTarget - pPed->GetPosition();
-        if (vDiff.MagnitudeSqr() > 9.0f)
+        vecToTarget.Normalise();
+        CMatrix &mat = pPed->GetMatrix();
+        float dot = DotProduct(vecToTarget, mat.GetForward());
+        if (dot < g_PedIkDiffDot)
         {
-            vDiff.Normalise();
-            if (DotProduct(vDiff, pPed->m_pMat->GetForward()) < g_PedIkDiffDot)
-            {
-                CVector vLookAt = vDiff * 2.0f + CVector(m_vTarget.x, m_vTarget.y, pPed->GetPosition().z);
-                vLookAt.z += 0.61f;
-                g_ikChainMan.LookAt("TaskGoTo", pPed, NULL, 5000, -1, &vLookAt, false, 0.25f, 500, 3, false);
-                m_bDoingIK = true;
-            }
+            // look 2 units past the target, at the ped's head height
+            CVector lookAtPos = m_vTarget;
+            lookAtPos.z = pPed->GetPosition().z;
+            lookAtPos += vecToTarget * 2.0f;
+            lookAtPos.z += 0.61f;
+            RwV3d offsetPos = lookAtPos;
+            g_ikChainMan.LookAt("TaskGoTo", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            m_bDoingIK = true;
         }
     }
 }
@@ -324,18 +330,18 @@ void CTaskSimpleAchieveHeading::SetUpIK(CPed *pPed)
     CPad *pPad = CPad::GetPad(0);
     if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
         return;
-    if (pPed->GetIsOnScreen() == true && !m_bDoingIK && !g_ikChainMan.GetLookAtEntity(pPed) &&
-        !pPed->GetPedIntelligence()->GetTaskSecondaryIK())
-    {
-        if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
-                          m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
-            return;
-        const CVector &vPos = pPed->GetPosition();
-        CVector vLookAt(vPos.x + 2.0f * CMaths::Sin(m_fDesiredHeading), vPos.y + 2.0f * CMaths::Cos(m_fDesiredHeading),
-                        vPos.z + 0.61f);
-        g_ikChainMan.LookAt("TaskAchvHeading", pPed, NULL, 5000, -1, &vLookAt, false, 0.25f, 500, 3, false);
-        m_bDoingIK = true;
-    }
+    if (!pPed->GetIsOnScreen() || m_bDoingIK || g_ikChainMan.GetLookAtEntity(pPed) ||
+        pPed->GetPedIntelligence()->GetTaskSecondaryIK())
+        return;
+    if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
+                      m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
+        return;
+    // look 2 units ahead along the heading to achieve, at head height
+    CVector lookAtPos(pPed->GetPosition().x + 2.0f * CMaths::Sin(m_fDesiredHeading),
+                      pPed->GetPosition().y + 2.0f * CMaths::Cos(m_fDesiredHeading), pPed->GetPosition().z + 0.61f);
+    RwV3d offsetPos = lookAtPos;
+    g_ikChainMan.LookAt("TaskAchvHeading", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+    m_bDoingIK = true;
 }
 
 bool CTaskSimpleAchieveHeading::ProcessPed(CPed *pPed)
@@ -2320,22 +2326,31 @@ bool CTaskComplexAvoidOtherPedWhileWandering::ComputeDetourTarget(const CPed &pe
 void CTaskComplexAvoidOtherPedWhileWandering::SetUpIK(CPed *pPed)
 {
     CPad *pPad = CPad::GetPad(0);
-    if ((pPed != FindPlayerPed(-1) || pPad->DisablePlayerControls) && pPed->GetIsOnScreen() && !m_bDoingIK &&
-        !g_ikChainMan.GetLookAtEntity(pPed) && !pPed->GetPedIntelligence()->GetTaskSecondaryIK() &&
-        (!m_pParent || (m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING &&
-                        m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_ENTITY)))
+    if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
+        return;
+    if (!pPed->GetIsOnScreen() || m_bDoingIK || g_ikChainMan.GetLookAtEntity(pPed) ||
+        pPed->GetPedIntelligence()->GetTaskSecondaryIK())
+        return;
+    if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
+                      m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
+        return;
+    CVector vecToTarget = m_vTarget - pPed->GetPosition();
+    float distToTargetSqr = vecToTarget.MagnitudeSqr();
+    if (distToTargetSqr > 9.0f)
     {
-        CVector vDir = m_vTarget - pPed->GetPosition();
-        if (vDir.MagnitudeSqr() > 3.0f * 3.0f)
+        vecToTarget.Normalise();
+        CMatrix &mat = pPed->GetMatrix();
+        float dot = DotProduct(vecToTarget, mat.GetForward());
+        if (dot < g_PedIkDiffDot)
         {
-            vDir.Normalise();
-            if (DotProduct(vDir, pPed->GetMatrix().GetForward()) < g_PedIkDiffDot)
-            {
-                CVector vLookPos = vDir * 2.0f + CVector(m_vTarget.x, m_vTarget.y, pPed->GetPosition().z);
-                vLookPos.z += 0.61f;
-                g_ikChainMan.LookAt("TaskAvoidOthPed", pPed, NULL, 5000, -1, &vLookPos, false, 0.25f, 500, 3, false);
-                m_bDoingIK = true;
-            }
+            // look 2 units past the target, at the ped's head height
+            CVector lookAtPos = m_vTarget;
+            lookAtPos.z = pPed->GetPosition().z;
+            lookAtPos += vecToTarget * 2.0f;
+            lookAtPos.z += 0.61f;
+            RwV3d offsetPos = lookAtPos;
+            g_ikChainMan.LookAt("TaskAvoidOthPed", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            m_bDoingIK = true;
         }
     }
 }
@@ -2462,22 +2477,31 @@ CTaskComplexAvoidEntity::~CTaskComplexAvoidEntity()
 void CTaskComplexAvoidEntity::SetUpIK(CPed *pPed)
 {
     CPad *pPad = CPad::GetPad(0);
-    if ((pPed != FindPlayerPed(-1) || pPad->DisablePlayerControls) && pPed->GetIsOnScreen() && !m_bDoingIK &&
-        !g_ikChainMan.GetLookAtEntity(pPed) && !pPed->GetPedIntelligence()->GetTaskSecondaryIK() &&
-        (!m_pParent || (m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING &&
-                        m_pParent->GetTaskType() != CTaskTypes::TASK_COMPLEX_AVOID_ENTITY)))
+    if (FindPlayerPed(-1) == pPed && !pPad->DisablePlayerControls)
+        return;
+    if (!pPed->GetIsOnScreen() || m_bDoingIK || g_ikChainMan.GetLookAtEntity(pPed) ||
+        pPed->GetPedIntelligence()->GetTaskSecondaryIK())
+        return;
+    if (m_pParent && (m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING ||
+                      m_pParent->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_ENTITY))
+        return;
+    CVector vecToTarget = m_vTarget - pPed->GetPosition();
+    float distToTargetSqr = vecToTarget.MagnitudeSqr();
+    if (distToTargetSqr > 9.0f)
     {
-        CVector vDir = m_vTarget - pPed->GetPosition();
-        if (vDir.MagnitudeSqr() > 3.0f * 3.0f)
+        vecToTarget.Normalise();
+        CMatrix &mat = pPed->GetMatrix();
+        float dot = DotProduct(vecToTarget, mat.GetForward());
+        if (dot < g_PedIkDiffDot)
         {
-            vDir.Normalise();
-            if (DotProduct(vDir, pPed->GetMatrix().GetForward()) < g_PedIkDiffDot)
-            {
-                CVector vLookPos = vDir * 2.0f + CVector(m_vTarget.x, m_vTarget.y, pPed->GetPosition().z);
-                vLookPos.z += 0.61f;
-                g_ikChainMan.LookAt("TaskAvoidEntity", pPed, NULL, 5000, -1, &vLookPos, false, 0.25f, 500, 3, false);
-                m_bDoingIK = true;
-            }
+            // look 2 units past the target, at the ped's head height
+            CVector lookAtPos = m_vTarget;
+            lookAtPos.z = pPed->GetPosition().z;
+            lookAtPos += vecToTarget * 2.0f;
+            lookAtPos.z += 0.61f;
+            RwV3d offsetPos = lookAtPos;
+            g_ikChainMan.LookAt("TaskAvoidEntity", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            m_bDoingIK = true;
         }
     }
 }
