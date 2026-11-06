@@ -1,8 +1,8 @@
 // Render and MobileRender clamp the two post-effect colours (PE_CLAMP below), then clamp each field again to 0..255
 // (2711-2716, MobileRender 3222-3227): the second clamp leaves only a store of the first one's register. That needs
 // its right-hand side to stay a branch until GVN forwards the first clamp's value and DSE has run (so the first clamp's
-// stores survive), and to fold away afterwards: PE_CLAMP with peid() around every use of x does exactly that, and
-// plain spellings don't (docs/symptoms/re-store-of-a-just-stored-value-dies-before-gvn.md).
+// stores survive), and to fold away afterwards: the nested MIN in PE_CLAMP does exactly that, and the plain
+// MAX(MIN(x, hi), lo) doesn't (docs/symptoms/nested-min-keeps-a-clamp-a-branch.md).
 // Radiosity: the first vertex pair is set up in both arms of the strip-mode if/else (the hoisted stores have no line in
 // the original), the debug colours are an if/else (sunk stores, no line), and the strip-mode block is a separate
 // `if (renderPasses > 0 && m_bRadiosityStripCopyMode)` after the renderPasses block (the && at column 23), whose loop
@@ -44,22 +44,14 @@
 
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
-// FAKEMATCH: the original clamps are MAX(MIN(x, hi), lo) with the MIN in the condition kept as a branch until after
-// inlining (then jump-threaded), and the re-clamps of a field's own value (Render 2711-2716) keep their branches until
-// GVN; peid() is an invented identity inline around every use of x that reproduces exactly that code (the DWARF can't
-// tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown:
-// every operand order of MAX(MIN()) and MIN(MAX()), and the nested-ternary clamps, miss on armv7 and arm64, and so
-// does peid() around the MIN instead of x. Cleanup: #956.
-// Traced (round 5): what peid() supplies is an unknown call (not yet known readnone) between the loads of the escaped
-// col's fields, until the CGSCC inliner: the pre-inliner EarlyCSE can't CSE a field load across a may-write call, so
-// each use of x keeps its own load and the module InstCombine can't merge the MIN compares. Opaque bounds don't do it
-// (peid(hi), peid(lo), both: 3856/3860/3676 bytes); `multiplier * peid(col.red)` with peid(col.red) in the re-clamps
-// matches, and so does peid(multiplier) in the first group, but the re-clamps (x = col.red) need it on the field.
-static inline float peid(float v)
-{
-    return v;
-}
-#define PE_CLAMP(x, lo, hi) MAX(MIN(peid(x), hi), lo)
+// FAKEMATCH: the redundant inner MIN is the one form that matches (armv7 and arm64, both functions, without any invented
+// function), but neither its macro nor why it's there is confirmed. Without it the first SimplifyCFG makes the outer
+// MIN's two-entry phi a select, so jump threading never sees it as a branch; with it that phi has three predecessors and
+// stays one, and the re-clamps of a field's own value (Render 2711-2716) keep their branches until GVN. Spelled
+// otherwise it misses: MIN(hi, MIN(x, hi)), MIN(MIN(hi, x), hi), MAX(lo, ...), the nest in only one of the two clamp
+// groups, MAX(MAX(MIN(x, hi), lo), lo). The original's macro may well be a clamp around a MIN, CLAMP(MIN(x, 255.0f), ...).
+// Cleanup: #956.
+#define PE_CLAMP(x, lo, hi) MAX(MIN(MIN(x, hi), hi), lo)
 
 // defined in Globals.cpp
 extern float gfLaRiotsLightMult;
