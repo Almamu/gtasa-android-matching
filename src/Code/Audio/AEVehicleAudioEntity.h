@@ -39,6 +39,16 @@ enum
     AE_VEHICLE_AUDIO_TYPE_GENERIC
 };
 
+// tVehicleAudioSettings::RadioType: from the DWARF, an anonymous enum (AEVehicleAudioEntity.h:39)
+enum
+{
+    AE_RADIO,
+    AE_RADIO_NONE,
+    AE_RADIO_OFF,
+    AE_RADIO_ES,
+    AE_RADIO_TAXI,
+};
+
 typedef struct
 {
     Int8 VehicleAudioType;

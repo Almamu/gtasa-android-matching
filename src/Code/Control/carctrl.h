@@ -22,6 +22,32 @@ class CVehicle;
 #define PATHDIR_RIGHT 2
 #define PATHDIR_LEFT 4
 
+// The width of a lane in metres: a car's lane offset from the link's centre line is its lane (from the middle of the road)
+// times this. Name ours, not the original's (unconfirmed).
+#define LANE_WIDTH 5.4f
+
+// A random car's rating (ChooseModel's out-parameter, passed on to its occupants' CPopulation::AddPedInCar): what kind
+// of car it is and so who drives it. Names ours, not the original's (unconfirmed): the DWARF has no enum for them.
+// 0 to 11 are the ratings vehicles.ide gives the car models (the strings CFileLoader turns into
+// CVehicleModelInfo::GetVehicleList()'s values); 13 to 23 are the cops' and the gangs' ped types plus 7 (AddPedInCar).
+#define CARRATING_NORMAL 0
+#define CARRATING_POORFAMILY 1
+#define CARRATING_RICHFAMILY 2
+#define CARRATING_EXECUTIVE 3
+#define CARRATING_WORKER 4
+#define CARRATING_BIG 5
+#define CARRATING_TAXI 6
+#define CARRATING_MOPED 7
+#define CARRATING_MOTORBIKE 8
+#define CARRATING_LEISUREBOAT 9
+#define CARRATING_WORKERBOAT 10
+#define CARRATING_BICYCLE 11
+#define CARRATING_COPS 13
+#define CARRATING_GANG1 14  // the ten gangs' cars: CARRATING_GANG1 + gang
+#define CARRATING_GANG10 23
+#define CARRATING_POLICEBOAT 24  // a cop car made on water
+#define CARRATING_DEALERS 25
+
 class CCarCtrl
 {
 public:

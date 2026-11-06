@@ -43,6 +43,7 @@ static RpAtomic *ForceVehiclePipeOnAtomicCB(RpAtomic *pAtomic, void *data)
     return pAtomic;
 }
 
+// the cutscene vehicles in the list get the vehicle pipeline on all their atomics
 static void FixCutsceneVehiclePipe(int32 index, RpClump *pClump)
 {
     static bool bWantedCsVehiclesHashTabInitialized = false;
@@ -58,9 +59,10 @@ static void FixCutsceneVehiclePipe(int32 index, RpClump *pClump)
             WantedCsVehiclesHashTab[i] = CKeyGen::GetUppercaseKey(aWantedCsVehicles[i]);
     }
 
+    CClumpModelInfo *pClumpMI = (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
     for (int32 i = 0; i < 6; i++)
     {
-        if (CModelInfo::GetModelInfo(index)->GetHashKey() == WantedCsVehiclesHashTab[i])
+        if (pClumpMI->GetHashKey() == WantedCsVehiclesHashTab[i])
         {
             RpClumpForAllAtomics(pClump, ForceVehiclePipeOnAtomicCB, NULL);
             return;
@@ -86,6 +88,9 @@ void CCutsceneObject::SetModelIndex(uint32 index)
 
 void CCutsceneObject::ProcessControl()
 {
+    // attached (the union, as IsAttachedToMatrix tests it: a frame, or a bone of m_pObj when that's set; original
+    // quirk: bone 0 reads as not attached) objects follow the frame or bone; one attached to a bone waits a turn
+    // (postponed) so its parent is processed first
     if (m_pFrame && m_pObj && !GetWasPostponed())
     {
         SetWasPostponed(true);

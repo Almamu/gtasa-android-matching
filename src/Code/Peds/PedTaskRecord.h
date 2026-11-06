@@ -45,7 +45,12 @@ public:
 class CPedScriptedTaskRecord
 {
 public:
-    static CPedScriptedTaskRecordData ms_scriptedTasks[128];
+    // the DWARF's anonymous enum (PedTaskRecord.h:62)
+    enum
+    {
+        MAX_NUM_SCRIPTED_TASKS = 128
+    };
+    static CPedScriptedTaskRecordData ms_scriptedTasks[MAX_NUM_SCRIPTED_TASKS];
     static int GetVacantSlot();
     static void Process();
     static int GetStatus(const CPed *pPed, const int iCommandType);

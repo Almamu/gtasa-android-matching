@@ -677,7 +677,7 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_iTimeOfDeath, sizeof(m_iTimeOfDeath));
-        bool8 m_bHasDrowned;
+        uint8 m_bHasDrowned;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_bHasDrowned, sizeof(m_bHasDrowned));
@@ -1598,10 +1598,10 @@ public:
     }
     static CTask *CreateTask()
     {
-        int pedRef;
+        int slot;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&pedRef, sizeof(pedRef));
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
         int m_iGroupID;
         if (UseDataFence)
             ReadDataFence();
@@ -1969,11 +1969,11 @@ public:
     }
     static CTask *CreateTask()
     {
-        int pslot;
+        int slot;
         if (UseDataFence)
             ReadDataFence();
-        CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
-        CEntity *m_pEntity = (CEntity *)GetPoolPed(pslot);
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+        CPed *ped = GetPoolPed(slot);
         int32 m_time;
         if (UseDataFence)
             ReadDataFence();
@@ -2006,7 +2006,7 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_priority, sizeof(m_priority));
-        CTask *task = new CTaskSimpleTriggerLookAt(m_pEntity, m_time, m_offsetBoneTag, m_offsetPos, m_useTorso, m_speed,
+        CTask *task = new CTaskSimpleTriggerLookAt(ped, m_time, m_offsetBoneTag, m_offsetPos, m_useTorso, m_speed,
                                                    m_blendTime, m_priority);
         return task;
     }
