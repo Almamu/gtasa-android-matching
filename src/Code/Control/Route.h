@@ -21,18 +21,18 @@ public:
         : m_iRouteSize(0)
     {
     }
-    CPointRoute(const CPointRoute &route) { From(route); }
-    CPointRoute &operator=(const CPointRoute &route)
+    CPointRoute(const CPointRoute &src) { From(src); }
+    CPointRoute &operator=(const CPointRoute &src)
     {
-        From(route);
+        From(src);
         return *this;
     }
     // the body is a guess from the code its users left: only the used points are copied
-    void From(const CPointRoute &route)
+    void From(const CPointRoute &src)
     {
-        m_iRouteSize = route.m_iRouteSize;
+        m_iRouteSize = src.m_iRouteSize;
         for (int i = 0; i < m_iRouteSize; i++)
-            m_routePoints[i] = route.m_routePoints[i];
+            m_routePoints[i] = src.m_routePoints[i];
     }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
@@ -65,9 +65,9 @@ public:
     {
         for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
         {
-            const CVector v = m_routePoints[i0];
+            const CVector a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
-            m_routePoints[i1] = v;
+            m_routePoints[i1] = a;
         }
     }
     void Remove(const int index)
@@ -177,11 +177,11 @@ public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     void Clear() { m_iRouteSize = 0; }
-    bool Add(const CNodeAddress &node)
+    bool Add(const CNodeAddress &routeElement)
     {
         if (m_iRouteSize < MAX_NUM_ROUTE_ELEMENTS)
         {
-            m_routePoints[m_iRouteSize] = node;
+            m_routePoints[m_iRouteSize] = routeElement;
             m_iRouteSize++;
             return true;
         }
@@ -198,9 +198,9 @@ public:
     {
         for (int i0 = 0, i1 = m_iRouteSize - 1; i0 < i1; i0++, i1--)
         {
-            const CNodeAddress n = m_routePoints[i0];
+            const CNodeAddress a = m_routePoints[i0];
             m_routePoints[i0] = m_routePoints[i1];
-            m_routePoints[i1] = n;
+            m_routePoints[i1] = a;
         }
     }
 };

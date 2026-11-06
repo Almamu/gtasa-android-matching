@@ -114,11 +114,11 @@ inline void CPtrNodeSingleLink::Remove(CPtrListSingleLink &list)
         list.m_pHead = m_pNext;
     else
     {
-        for (CPtrNode *pNode = list.m_pHead; pNode; pNode = pNode->m_pNext)
+        for (CPtrNode *pPrev = list.m_pHead; pPrev; pPrev = pPrev->m_pNext)
         {
-            if (pNode->m_pNext == this)
+            if (pPrev->m_pNext == this)
             {
-                pNode->m_pNext = m_pNext;
+                pPrev->m_pNext = m_pNext;
                 break;
             }
         }

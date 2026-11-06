@@ -10,10 +10,10 @@ public:
     float y;
 
     CVector2D() {}
-    CVector2D(float X, float Y)
+    CVector2D(float x, float y)
     {
-        x = X;
-        y = Y;
+        this->x = x;
+        this->y = y;
     }
     CVector2D(const CVector &v)
     {
