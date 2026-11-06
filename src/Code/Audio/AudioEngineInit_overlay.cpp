@@ -157,7 +157,7 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
 
     m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(RS_CLASSIC_HIP_HOP, RS_OFF);
     m_RequestedSettings.BassSetting = BASS_NORMAL;
-    m_RequestedSettings.TrackFlags = 2;
+    m_RequestedSettings.TrackFlags = 2;  // not looped (STREAM_FLAG_LOOP); bit 1 isn't tested by the streaming code
     for (i2 = 0; i2 < 5; i2++)
     {
         m_RequestedSettings.MusicTrackIndices[i2] = -1;
@@ -250,7 +250,7 @@ Bool8 CAEAmbienceTrackManager::Initialise(int HardwareClientHandle)
     m_nAmbienceStatus = AMBIENCE_STOPPED;
     m_fAmbienceVolume = -100.0f;
     m_fAmbienceFrequencyScalingFactor = 1.0f;
-    m_RequestedSettings.TrackFlags = 3;
+    m_RequestedSettings.TrackFlags = 3;  // looped (STREAM_FLAG_LOOP), and bit 1 as the radio's
     m_RequestedSettings.TrackID = -1;
     m_RequestedSettings.PlayingTrackID = -1;
     return true;

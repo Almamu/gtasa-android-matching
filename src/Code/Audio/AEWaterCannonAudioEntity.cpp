@@ -17,7 +17,9 @@ void CAEWaterCannonAudioEntity::Initialise(CWaterCannon *pWaterCannon)
 
 void CAEWaterCannonAudioEntity::Terminate()
 {
-    for (Int16 i = 0; i < AE_WATER_CANNON_MAX; i++)
+    Int16 i;
+
+    for (i = 0; i < AE_WATER_CANNON_MAX; i++)
         UpdateGenericWaterCannonSound(false, i, -1, -1, 1.0f, -100.0f, m_vSplashPosition, 1.0f);
 }
 
@@ -27,9 +29,11 @@ void CAEWaterCannonAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &v
 
 void CAEWaterCannonAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
+    Int16 i;
+
     if (PlayTime == -1)
     {
-        for (Int16 i = 0; i < AE_WATER_CANNON_MAX; i++)
+        for (i = 0; i < AE_WATER_CANNON_MAX; i++)
         {
             if (m_WaterCannonSounds[i].SoundPtr == pSound)
                 m_WaterCannonSounds[i].SoundPtr = NULL;
@@ -39,7 +43,7 @@ void CAEWaterCannonAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTim
 
 void CAEWaterCannonAudioEntity::Service()
 {
-    Bool8 bSquirt;
+    Bool8 bSquirt = FALSE;
     CWaterCannon *pWaterCannon = (CWaterCannon *)m_pGameEntity;
 
     if (!m_bInitialised)
@@ -50,7 +54,9 @@ void CAEWaterCannonAudioEntity::Service()
     if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
         return;
 
-    bSquirt = pWaterCannon->aPointsUsed[pWaterCannon->PointClosestToOrigin] && pWaterCannon->ID;
+    // squirting while the cannon has an ID and its point nearest the origin is in use
+    if (pWaterCannon->aPointsUsed[pWaterCannon->PointClosestToOrigin] && pWaterCannon->ID)
+        bSquirt = TRUE;
 
     UpdateGenericWaterCannonSound(bSquirt, AE_WATER_CANNON_SQUIRT_1, SND_BANK_SLOT_FRONTEND_GAME,
                                   SND_GENRL_FRONTEND_GAME_CITY_NOISE_L, 1.78f, 6.0f,
@@ -90,7 +96,7 @@ void CAEWaterCannonAudioEntity::UpdateGenericWaterCannonSound(Bool8 bPlaying, In
             ScratchSound.SetEmittedVolume(fVolume);
             ScratchSound.SetRollOffFactor(fRollOff);
             ScratchSound.SetRelativeFrequency(fFrequency);
-            ScratchSound.SetEnvironment(4);
+            ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
             m_WaterCannonSounds[SoundType].SoundPtr = AESoundManager.RequestNewSound(&ScratchSound);
         }
         else

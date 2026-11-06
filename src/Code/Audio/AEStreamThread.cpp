@@ -105,6 +105,8 @@ unsigned int CAEStreamThread::MainLoop(void *pData)
 
     OS_SemaphoreWait(_this->m_sem);
 
+    bool wasForeground = true, Foreground = true, wasPlaying = false;  // unused: the DWARF declares them on one line
+
     while (_this->m_bActive)
     {
         lastTime = CAEAudioUtility::GetCurrentTimeInMilliseconds();
@@ -269,7 +271,7 @@ long int CAEStreamThread::GetTrackPlayTime()
 {
     if (!m_bInvalidTrack && m_pStreamingChannel)
         return m_pStreamingChannel->GetPlayTime();
-    return -8;
+    return STREAM_STATUS_NO_TRACK;
 }
 
 int CAEStreamThread::GetTrackLengthMs()
