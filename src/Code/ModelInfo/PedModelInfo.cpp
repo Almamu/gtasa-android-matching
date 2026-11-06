@@ -80,17 +80,15 @@ RpAtomic *CountAtomicsCB(RpAtomic *pAtomic, void *pData)
 
 RwFrame *FindPedFrameFromNameCB(RwFrame *pFrame, void *pData)
 {
-    RwObjectNameAssoc *pAssoc = (RwObjectNameAssoc *)pData;
-
-    if (CGeneral::faststricmp(pAssoc->pName + 1, GetFrameNodeName(pFrame) + 1) == 0)
+    if (CGeneral::faststricmp(((RwObjectNameAssoc *)pData)->pName + 1, GetFrameNodeName(pFrame) + 1) == 0)
     {
-        pAssoc->pObject = (RwObject *)pFrame;
+        ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
         return NULL;
     }
 
     RwFrameForAllChildren(pFrame, FindPedFrameFromNameCB, pData);
 
-    return pAssoc->pObject == NULL ? pFrame : NULL;
+    return ((RwObjectNameAssoc *)pData)->pObject == NULL ? pFrame : NULL;
 }
 
 void CPedModelInfo::AddXtraAtomics(RpClump *pClump)
@@ -101,11 +99,11 @@ void CPedModelInfo::SetFaceTexture(RwTexture *pTexture)
 {
 }
 
-RwObject *FindHeadRadiusCB(RwObject *pObject, void *pData)
+RwObject *FindHeadRadiusCB(RwObject *object, void *data)
 {
-    RpAtomic *pAtomic = (RpAtomic *)pObject;
+    float *pFloat = (float *)data;
 
-    *(float *)pData = RpAtomicGetBoundingSphere(pAtomic)->radius;
+    *pFloat = RpAtomicGetBoundingSphere((RpAtomic *)object)->radius;
 
     return NULL;
 }
@@ -127,7 +125,7 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
 
     RwMatrixInvert(pInvertMatrix, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
 
-    pColSpheres = pColModel->GetCollisionData()->m_pSphereArray;
+    pColSpheres = pColModel->m_pColData->m_pSphereArray;
 
     for (int32 i = 0; i < NUM_PED_COL_SPHERES; i++)
     {
