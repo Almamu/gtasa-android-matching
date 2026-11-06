@@ -365,7 +365,7 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
                   MenuNumber[id]->y_pos +
                       RsGlobal.screenHeight / 448.0f * 16.0f * MenuNumber[id]->TotalItemsInThisMenu +
                       RsGlobal.screenHeight / 448.0f * adjust_value),
-            MenuNumber[id]->MainHeader, colour_fade, CRGBA(0, 0, 0, 190), false, true);
+            MenuNumber[id]->MainHeader, colour_fade, CRGBA(0, 0, 0, 190), SWIRLS_NONE, true);
     }
 
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
@@ -424,36 +424,36 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
                 if (MenuNumber[id]->InputEnabled)
                 {
                     if (count == MenuNumber[id]->CurrentSelectedItem && MenuNumber[id]->ItemActive[count])
-                        CFont::SetColor(CRGBA(HudColour.value[3].red - colour_fade,
-                                              HudColour.value[3].green - colour_fade,
-                                              HudColour.value[3].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_LIGHTBLUE].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_LIGHTBLUE].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_LIGHTBLUE].blue - colour_fade, 255));
                     else if (MenuNumber[id]->ItemHighlight[count])
-                        CFont::SetColor(CRGBA(HudColour.value[1].red - colour_fade,
-                                              HudColour.value[1].green - colour_fade,
-                                              HudColour.value[1].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_GREEN].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREEN].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREEN].blue - colour_fade, 255));
                     else if (MenuNumber[id]->ItemActive[count])
-                        CFont::SetColor(CRGBA(HudColour.value[13].red - colour_fade,
-                                              HudColour.value[13].green - colour_fade,
-                                              HudColour.value[13].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].blue - colour_fade, 255));
                     else
-                        CFont::SetColor(CRGBA(HudColour.value[9].red - colour_fade,
-                                              HudColour.value[9].green - colour_fade,
-                                              HudColour.value[9].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_GREY].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREY].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREY].blue - colour_fade, 255));
                 }
                 else
                 {
                     if (MenuNumber[id]->ItemHighlight[count])
-                        CFont::SetColor(CRGBA(HudColour.value[1].red - colour_fade,
-                                              HudColour.value[1].green - colour_fade,
-                                              HudColour.value[1].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_GREEN].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREEN].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_GREEN].blue - colour_fade, 255));
                     else if (MenuNumber[id]->ItemActive[count])
-                        CFont::SetColor(CRGBA(HudColour.value[3].red - colour_fade,
-                                              HudColour.value[3].green - colour_fade,
-                                              HudColour.value[3].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_LIGHTBLUE].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_LIGHTBLUE].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_LIGHTBLUE].blue - colour_fade, 255));
                     else
-                        CFont::SetColor(CRGBA(HudColour.value[13].red - colour_fade,
-                                              HudColour.value[13].green - colour_fade,
-                                              HudColour.value[13].blue - colour_fade, 255));
+                        CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].red - colour_fade,
+                                              HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].green - colour_fade,
+                                              HudColour.value[HUD_COLOUR_DARKBLUE_FRONTEND].blue - colour_fade, 255));
                 }
 
                 if (MenuNumber[id]->Item[Column][count][0])

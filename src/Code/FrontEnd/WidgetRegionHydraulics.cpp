@@ -53,7 +53,7 @@ void CWidgetRegionHydraulics::Update()
         bool bReverseHydraulics = false;
         bool bUsesHydraulicRegion = false;
 
-        if (pVeh->hFlagsLocal & 0x20000)
+        if (pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED)
         {
             bUsesHydraulicRegion = true;
         }

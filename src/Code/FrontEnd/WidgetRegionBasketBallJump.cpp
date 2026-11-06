@@ -5,7 +5,7 @@ CWidgetRegionBasketBallJump::CWidgetRegionBasketBallJump(const char *pszSprite, 
     : CWidgetRegion(pszSprite, Position, 0, HID_MAPPING_UNKNOWN)
 {
     m_bTouched = false;
-    m_nFlags |= 4;
+    m_nFlags |= WIDGET_FLAG_ENABLED_IN_CUTSCENE;
 }
 
 void CWidgetRegionBasketBallJump::Update()

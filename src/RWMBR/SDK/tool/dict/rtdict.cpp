@@ -74,12 +74,13 @@ RtDict *RtDictSchemaCreateDict(RtDictSchema *schema)
 
 RtDictSchema *RtDictSchemaAddDict(RtDictSchema *schema, RtDict *dict)
 {
-    RtDict **newEntry = (RtDict **)_rwSListGetNewEntry(schema->dictionaries, schema->dictChunkType | rtDICTSLISTHINT);
+    RtDict **placeInSchemaDictList =
+        (RtDict **)_rwSListGetNewEntry(schema->dictionaries, schema->dictChunkType | rtDICTSLISTHINT);
 
-    if (newEntry == NULL)
+    if (placeInSchemaDictList == NULL)
         return NULL;
 
-    *newEntry = dict;
+    *placeInSchemaDictList = dict;
     return schema;
 }
 
@@ -92,8 +93,9 @@ RtDictSchema *RtDictSchemaRemoveDict(RtDictSchema *schema, RtDict *dict)
     {
         if (*current == dict)
         {
-            RwSList *dictionaries = schema->dictionaries;
-            *current = *(RtDict **)_rwSListGetEntry(dictionaries, _rwSListGetNumEntries(dictionaries) - 1);
+            // the last dictionary takes the removed one's place
+            *current =
+                *(RtDict **)_rwSListGetEntry(schema->dictionaries, _rwSListGetNumEntries(schema->dictionaries) - 1);
             _rwSListDestroyEndEntries(schema->dictionaries, 1);
             return schema;
         }
@@ -150,10 +152,7 @@ RwBool _rtDictDestruct(RtDict *dict)
 
 RtDictEntryType RtDictAddEntry(RtDict *dict, RtDictEntryType entry)
 {
-    RtDictEntryType *newEntry =
-        (RtDictEntryType *)_rwSListGetNewEntry(dict->entries, dict->schema->dictChunkType | rtDICTSLISTHINT);
-
-    *newEntry = entry;
+    *(RtDictEntryType *)_rwSListGetNewEntry(dict->entries, dict->schema->dictChunkType | rtDICTSLISTHINT) = entry;
     dict->schema->addRefCB(entry);
 
     return (RtDictEntryType)dict;
@@ -208,12 +207,11 @@ RtDict *RtDictRemoveEntry(RtDict *dict, RtDictEntryType entry)
         RtDictEntryType *dictEntry = (RtDictEntryType *)iter.cur;
         if (*dictEntry == entry)
         {
-            RwSList *entries;
-
             dict->schema->destroyCB(entry);
 
-            entries = dict->entries;
-            *dictEntry = _rwSListGetEntry(entries, _rwSListGetNumEntries(entries));
+            // original bug: meant to move the last entry into the removed one's place (as RtDictSchemaRemoveDict
+            // does), this stores the address of the slot one past the last instead
+            *dictEntry = _rwSListGetEntry(dict->entries, _rwSListGetNumEntries(dict->entries));
             _rwSListDestroyEndEntries(dict->entries, 1);
             return dict;
         }
