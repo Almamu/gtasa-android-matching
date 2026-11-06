@@ -72,9 +72,11 @@ static void FrameSyncHierarchy(RwFrame *frame)
         }
 
         {
-            RwLLLink *current = rwLinkListGetFirstLLLink(&frame->objectList);
+            RwLLLink *current, *end;
 
-            while (current != rwLinkListGetTerminator(&frame->objectList))
+            current = rwLinkListGetFirstLLLink(&frame->objectList);
+            end = rwLinkListGetTerminator(&frame->objectList);
+            while (current != end)
             {
                 RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
 
@@ -88,9 +90,11 @@ static void FrameSyncHierarchy(RwFrame *frame)
     else
     {
         {
-            RwLLLink *current = rwLinkListGetFirstLLLink(&frame->objectList);
+            RwLLLink *current, *end;
 
-            while (current != rwLinkListGetTerminator(&frame->objectList))
+            current = rwLinkListGetFirstLLLink(&frame->objectList);
+            end = rwLinkListGetTerminator(&frame->objectList);
+            while (current != end)
             {
                 RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
 

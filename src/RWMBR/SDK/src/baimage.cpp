@@ -28,6 +28,7 @@ void RwImageSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPreall
     _rwImageFreeListPreallocBlocks = numBlocksToPrealloc;
 }
 
+// original bug: blockSize is dropped; the image formats' free list uses the images' block size (_rwImageOpen)
 void RwImageFormatSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc)
 {
     _rwImageFormatFreeListPreallocBlocks = numBlocksToPrealloc;
@@ -109,10 +110,10 @@ void *_rwImageClose(void *instance, RwInt32 offset, RwInt32 size)
 
     while (RWIMAGEGLOBAL(imageFormats))
     {
-        rwImageFormat *format = RWIMAGEGLOBAL(imageFormats);
+        rwImageFormat *formatToDestroy = RWIMAGEGLOBAL(imageFormats);
 
-        RWIMAGEGLOBAL(imageFormats) = format->nextFormat;
-        RwFreeListFree(RWIMAGEGLOBAL(imageFormatFreeList), format);
+        RWIMAGEGLOBAL(imageFormats) = formatToDestroy->nextFormat;
+        RwFreeListFree(RWIMAGEGLOBAL(imageFormatFreeList), formatToDestroy);
     }
 
     if (RWIMAGEGLOBAL(imageFormatFreeList))
@@ -162,13 +163,13 @@ static RwUInt8 *ImageGetScratchMem(RwInt32 size)
 
 void _rwImageGammaUnCorrectArrayOfRGBA(RwRGBA *rgbaOut, RwRGBA *rgbaIn, RwInt32 numEls)
 {
-    const RwUInt8 *invGammaTab = RWIMAGEGLOBAL(invGammaTable);
+    RwUInt8 *gammaTab = RWIMAGEGLOBAL(invGammaTable);
 
     while (numEls--)
     {
-        rgbaOut->red = invGammaTab[rgbaIn->red];
-        rgbaOut->green = invGammaTab[rgbaIn->green];
-        rgbaOut->blue = invGammaTab[rgbaIn->blue];
+        rgbaOut->red = gammaTab[rgbaIn->red];
+        rgbaOut->green = gammaTab[rgbaIn->green];
+        rgbaOut->blue = gammaTab[rgbaIn->blue];
         rgbaOut->alpha = rgbaIn->alpha;
 
         rgbaIn++;
@@ -178,7 +179,7 @@ void _rwImageGammaUnCorrectArrayOfRGBA(RwRGBA *rgbaOut, RwRGBA *rgbaIn, RwInt32 
 
 void _rwImageGammaCorrectArrayOfRGBA(RwRGBA *rgbaOut, RwRGBA *rgbaIn, RwInt32 numEls)
 {
-    const RwUInt8 *gammaTab = RWIMAGEGLOBAL(gammaTable);
+    RwUInt8 *gammaTab = RWIMAGEGLOBAL(gammaTable);
 
     while (numEls--)
     {
@@ -231,6 +232,7 @@ RwBool RwImageDestroy(RwImage *image)
 RwImage *RwImageAllocatePixels(RwImage *image)
 {
     RwUInt32 imageDepth = image->depth;
+    RwBool imagePalette;
     RwUInt32 paletteSize;
     RwUInt32 pixelsSize;
     RwUInt32 totalSize;
@@ -545,6 +547,7 @@ RwChar *RwImageGetPath()
     return RWIMAGEGLOBAL(imagePath);
 }
 
+// original bug: not a swap; the caller gets the current path and size, and the globals are written back unchanged
 void _rwImageSwapPath(RwChar **path, RwInt32 *size)
 {
     *path = RWIMAGEGLOBAL(imagePath);
@@ -582,6 +585,7 @@ static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 ex
         RwChar *nextPathElement;
         RwInt32 pathElementLength;
 
+        // searched twice (a leftover; both calls are in the original)
         nextPathElement = rwstrchr(pathElement, ';');
         nextPathElement = rwstrchr(pathElement, ';');
         if (nextPathElement)
@@ -619,12 +623,12 @@ static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 ex
 
 static RwChar *ImageAttempRead(RwChar *pathname, void *data)
 {
-    imageReadData *ird = (imageReadData *)data;
+    imageReadData *imageData = (imageReadData *)data;
 
     if (RwFexist(pathname))
     {
-        ird->image = ird->readImage(pathname);
-        if (ird->image)
+        imageData->image = imageData->readImage(pathname);
+        if (imageData->image)
         {
             return NULL;
         }
@@ -712,7 +716,7 @@ static RwChar *ImageDetermineExtender(RwChar *pathname, void *data)
 
 const RwChar *RwImageFindFileType(const RwChar *imageName)
 {
-    const RwChar *extender = NULL;
+    RwChar *extender = NULL;
 
     ImagePathForAllFullNames(imageName, 20, ImageDetermineExtender, &extender);
 
@@ -782,7 +786,7 @@ RwBool RwImageRegisterImageFormat(const RwChar *extension, RwImageCallBackRead i
 
 RwImage *RwImageWrite(RwImage *image, const RwChar *imageName)
 {
-    const RwChar *extender;
+    RwChar *extender;
 
     extender = rwstrrchr(imageName, '.');
     if (extender)
@@ -849,16 +853,18 @@ RwImage *RwImageReadMaskedImage(const RwChar *imageName, const RwChar *maskName)
 
 RwUInt32 RwRGBAToPixel(RwRGBA *rgbIn, RwInt32 rasterFormat)
 {
-    RwUInt32 pixelValue;
+    RwUInt32 nPixel;
 
-    RWSRCGLOBAL(stdFunc[rwSTANDARDRGBTOPIXEL])(&pixelValue, rgbIn, rasterFormat);
+    RWSRCGLOBAL(stdFunc[rwSTANDARDRGBTOPIXEL])(&nPixel, rgbIn, rasterFormat);
 
-    return pixelValue;
+    return nPixel;
 }
 
 RwRGBA *RwRGBASetFromPixel(RwRGBA *rgbOut, RwUInt32 pixelValue, RwInt32 rasterFormat)
 {
-    RWSRCGLOBAL(stdFunc[rwSTANDARDPIXELTORGB])(rgbOut, &pixelValue, rasterFormat);
+    RwUInt32 nInPixel = pixelValue;
+
+    RWSRCGLOBAL(stdFunc[rwSTANDARDPIXELTORGB])(rgbOut, &nInPixel, rasterFormat);
 
     return rgbOut;
 }
@@ -907,6 +913,8 @@ static RwBool ImageConvertDepth(RwImage *ipDestin, const RwImage *ipSource)
     cpSrc = ipSource->cpPixels;
     cpDst = ipDestin->cpPixels;
 
+    // The source's depth in the high byte, the destination's in the low one: 0x408 copies 4-bit indices into an 8-bit
+    // image (both keep one index per byte), 0x420 and 0x820 expand palettised pixels to 32-bit colours
     switchKey = (ipSource->depth << 8) | ipDestin->depth;
 
     switch (switchKey)
@@ -1020,6 +1028,7 @@ RwImage *RwImageStreamRead(RwStream *stream)
     RwStreamRead(stream, &imageDesc, sizeof(imageDesc));
     RwMemNative32(&imageDesc, sizeof(imageDesc));
 
+    // original bug: neither the image nor its pixels are checked before use
     image = RwImageCreate(imageDesc.width, imageDesc.height, imageDesc.depth);
     RwImageAllocatePixels(image);
 

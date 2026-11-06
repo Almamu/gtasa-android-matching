@@ -19,11 +19,11 @@
         const size_t n = (_size); \
         rwstrncpy(_dst, _src, n); \
         { \
-            const size_t trunc = rwstrlen(_src); \
-            if (trunc >= n) \
+            const size_t trunc = n - 1; \
+            if (rwstrlen(_src) > trunc) \
             { \
-                RWERROR((E_RW_STRING_TRUNCATION, _src, n, n - 1, (_src)[n - 1])); \
-                (_dst)[n - 1] = '\0'; \
+                RWERROR((E_RW_STRING_TRUNCATION, _src, n, trunc, (_src)[trunc])); \
+                (_dst)[trunc] = '\0'; \
             } \
         } \
     }
@@ -41,15 +41,11 @@ static RwModuleInfo textureModule;
 static RwChar CalculateIndexCharacter(RwUInt8 mipLevel)
 {
     static const RwChar character[] = "0123456789abcdef";
-    RwChar result;
+    RwChar result = '\0';
 
     if (mipLevel > 0 && mipLevel < 16)
     {
         result = character[mipLevel];
-    }
-    else
-    {
-        result = '\0';
     }
 
     return result;
@@ -114,6 +110,8 @@ static RwBool PalettizeMipmaps(RwRGBA *MipPalette, RwImage *sourceImage, RwImage
     RwInt32 mipLevel, i;
     rwPalQuant palQuant;
 
+    // Every level sharing the first level's palette keeps it: a difference sets mipLevel past any level count, which
+    // ends both loops and fails the test after them
     if (mipArray[0]->palette)
     {
         for (mipLevel = 1; mipLevel < totalMipLevels; mipLevel++)
@@ -473,6 +471,7 @@ static RwTexture *TextureDefaultMipmapRead(const RwChar *name, const RwChar *mas
                     PalettizeMipmaps(MipPalette, NULL, mipArray, totalMipLevels, 8);
                 }
 
+                // The levels share MipPalette: correcting the first level's corrects them all
                 RwImageGammaCorrect(mipArray[0]);
             }
             else
@@ -618,6 +617,7 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
         return NULL;
     }
 
+    // The levels are built here: auto-mipmapping is off until they're written, and restored after
     autoMipmap = raster->cFormat & (rwRASTERFORMATAUTOMIPMAP >> 8);
     raster->cFormat &= ~autoMipmap;
 
@@ -684,6 +684,7 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
             }
         }
 
+        // The levels share MipPalette: correcting the first level's corrects them all
         RwImageGammaCorrect(mipArray[0]);
     }
     else
@@ -715,6 +716,7 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
 
 RwBool TextureAnnihilate(RwTexture *texture)
 {
+    // Held by one more reference while the plugins' destructors run, so none of them destroys it again
     texture->refCount++;
 
     _rwPluginRegistryDeInitObject(&textureTKList, texture);
@@ -851,8 +853,8 @@ RwBool RwTextureGetAutoMipmapping()
 
 RwBool _rwTextureSetAutoMipMapState(RwBool enable)
 {
-    RWTEXTUREGLOBAL(haveTexMipmaps) = enable;
-    RWTEXTUREGLOBAL(generateTexMipmaps) = enable;
+    RwTextureSetMipmapping(enable);
+    RwTextureSetAutoMipmapping(enable);
 
     return TRUE;
 }
@@ -921,9 +923,8 @@ RwBool RwTexDictionaryDestroy(RwTexDictionary *dict)
 const RwTexDictionary *RwTexDictionaryForAllTextures(const RwTexDictionary *dict, RwTextureCallBack fpCallBack,
                                                      void *pData)
 {
+    RwLLLink *cur, *next;
     const RwLLLink *end;
-    RwLLLink *cur;
-    RwLLLink *next;
 
     end = rwLinkListGetTerminator(&dict->texturesInDict);
     cur = rwLinkListGetFirstLLLink(&dict->texturesInDict);
@@ -1007,6 +1008,8 @@ RwBool RwTextureDestroy(RwTexture *texture)
 
     texture->refCount--;
 
+    // The game's texture database keeps the textures it loaded (one reference back) and is told when one could be
+    // unloaded
     if (texture->refCount <= 0)
     {
         if (texture->raster && texture->raster->dbEntry)
@@ -1072,18 +1075,16 @@ RwTexture *RwTexDictionaryRemoveTexture(RwTexture *texture)
 RwTexture *RwTexDictionaryFindNamedTexture(RwTexDictionary *dict, const RwChar *name)
 {
     RwLLLink *cur, *end;
-    RwTexture *result;
+    RwTexture *result;  // unused (no location in the DWARF)
 
     cur = rwLinkListGetFirstLLLink(&dict->texturesInDict);
     end = rwLinkListGetTerminator(&dict->texturesInDict);
 
     while (cur != end)
     {
-        result = rwLLLinkGetData(cur, RwTexture, lInDictionary);
-
-        if (StringCompare(result->name, name))
+        if (StringCompare(rwLLLinkGetData(cur, RwTexture, lInDictionary)->name, name))
         {
-            return result;
+            return rwLLLinkGetData(cur, RwTexture, lInDictionary);
         }
 
         cur = rwLLLinkGetNext(cur);
@@ -1279,7 +1280,7 @@ void *_rwTextureClose(void *instance, RwInt32 offset, RwInt32 size)
     if (RWTEXTUREGLOBAL(textureFreeList) && RWTEXTUREGLOBAL(texDictFreeList))
     {
         RwLLLink *cur, *end;
-        RwBool texDictsExistOnShutdown = FALSE;
+        RwBool texDictsExistOnShutdown = FALSE;  // set but unused in this build
 
         cur = rwLinkListGetFirstLLLink(&RWTEXTUREGLOBAL(texDictList));
         end = rwLinkListGetTerminator(&RWTEXTUREGLOBAL(texDictList));
@@ -1365,7 +1366,7 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size)
     textureModule.numInstances++;
 
     dummyTexDict = RwTexDictionaryCreate();
-    RwTexDictionarySetCurrent(dummyTexDict);
+    RWTEXTUREGLOBAL(currentTexDict) = dummyTexDict;
     if (!RWTEXTUREGLOBAL(currentTexDict))
     {
         RwFreeListDestroy(RWTEXTUREGLOBAL(texDictFreeList));
