@@ -500,7 +500,8 @@ public:
     void EnableControlsPedCode() { DisablePlayerControls &= ~0x8; }
     void DisableControlsFadeOut();
     void EnableControlsFadeOut();
-    void DisableControlsScript();
+    // the body is from its inlined copy (CPlayerInfo::MakePlayerSafe)
+    void DisableControlsScript() { DisablePlayerControls |= 0x20; }
     void EnableControlsScript() { DisablePlayerControls &= ~0x20; }
     void DisableControlsPhones() { DisablePlayerControls |= 0x40; }
     void EnableControlsPhones() { DisablePlayerControls &= ~0x40; }

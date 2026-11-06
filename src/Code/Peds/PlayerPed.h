@@ -86,7 +86,8 @@ public:
     bool DoesTargetHaveToBeBroken(CEntity *pTargetEnt, CWeapon *pWeapon);
     bool CanIKReachThisTarget(CVector Target, CWeapon *pWeapon, bool bTestYaw);
     void KeepAreaAroundPlayerClear();
-    void SetPlayerCanBeDamaged(Bool8 DmgeFlag);
+    // the body is from its inlined copies (CPlayerInfo::MakePlayerSafe)
+    void SetPlayerCanBeDamaged(Bool8 DmgeFlag) { m_pPlayerData->bCanBeDamaged = DmgeFlag; }
     CPlayerInfo *GetPlayerInfoForThisPlayerPed();
     void DoStuffToGoOnFire();
     void AnnoyPlayerPed(bool bUsingVees);
