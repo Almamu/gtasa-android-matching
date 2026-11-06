@@ -159,7 +159,7 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
     m_fBuoyancyConstant = pHandling->fBuoyancyConstant;
 
     if (pHandling->fDragCoeff > 0.01f)
-        m_fAirResistance = pHandling->fDragCoeff * 0.5f / 1000.0f;
+        m_fAirResistance = pHandling->fDragCoeff * 0.5f / GAME_AIR_RESISTANCE_MASS;
     else
         m_fAirResistance = pHandling->fDragCoeff;
 
@@ -1168,7 +1168,11 @@ void CTrain::RemoveRandomPassenger()
     }
 }
 
+// The DWARF's file-scope constant (train.cpp:2053): peds farther than 25 m don't board
+const float fMaxBoardingDistanceSqr = 625.0f;
+
 void CTrain::AddNearbyPedAsRandomPassenger()
+
 {
     CPlayerPed *pPlayerPed = FindPlayerPed(-1);
 
@@ -1234,7 +1238,7 @@ void CTrain::AddNearbyPedAsRandomPassenger()
         vDiff = pPed->GetPosition() - GetPosition();
         vDiff.z = 0.0f;
         float fDistSqr = vDiff.MagnitudeSqr();
-        if (fDistSqr > 625.0f)
+        if (fDistSqr > fMaxBoardingDistanceSqr)
             continue;
 
         float fPedDist = DotProduct(pPed->GetPosition(), GetMatrix().GetRight()) - fRightPlaneDist;

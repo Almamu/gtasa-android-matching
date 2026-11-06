@@ -1,7 +1,25 @@
 // The global speech contexts (CPed::Say's phrase, CAEPedSpeechAudioEntity's contexts), from the DWARF.
 #pragma once
 
+// CJ's moods (CAEPedSpeechAudioEntity::SetCJMood's first argument): the DWARF's anonymous enum,
+// GlobalSpeechContexts.h:21
+enum
+{
+    MOOD_AG,
+    MOOD_AR,
+    MOOD_CD,
+    MOOD_CF,
+    MOOD_CG,
+    MOOD_CR,
+    MOOD_PG,
+    MOOD_PR,
+    MOOD_WG,
+    MOOD_WR,
+    MOOD_END,
+};
+
 enum GlobalSpeechContexts
+
 {
     CONTEXT_GLOBAL_NO_SPEECH,
     CONTEXT_GLOBAL_ABUSE_GANG_BALLAS,

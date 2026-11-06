@@ -390,7 +390,19 @@ class CEventScanner
 {
     friend class CPedIntelligence;
 public:
+    // ScanForEventsNow's iScanType: which scanner to run at once (the DWARF's anonymous enum, PedIntelligence.h:844)
+    enum
+    {
+        VEHICLE_POTENTIAL_COLLISION_SCAN,
+        BUILDING_POTENTIAL_COLLISION_SCAN,
+        OBJECT_POTENTIAL_COLLISION_SCAN,
+        PED_POTENTIAL_COLLISION_SCAN,
+        ATTRACTOR_SCAN,
+        PED_ACQUAINTANCE_SCAN,
+        SEXY_PED_SCAN,
+    };
     static uint32 m_sDeadPedWalkingTimer;
+
 private:
     int32 m_startTime;
     CVehiclePotentialCollisionScanner m_vehicleCollisionScanner;

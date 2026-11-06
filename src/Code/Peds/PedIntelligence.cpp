@@ -2384,9 +2384,11 @@ void CEventScanner::ScanForEventsNow(const CPed &ped, const int iScanType)
 {
     CPedIntelligence *pPedIntelligence = ped.GetPedIntelligence();
 
+    // only VEHICLE_POTENTIAL_COLLISION_SCAN is acted on (this unit's DWARF has no such enum: the original wrote 0)
     if (iScanType == 0)
     {
         m_vehicleCollisionScanner.ResetTimer();
+
         m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pPedIntelligence->GetNearbyVehicles(),
                                                                          CEntityScanner::MAX_NUM_ENTITIES);
     }

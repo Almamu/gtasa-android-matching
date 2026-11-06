@@ -56,6 +56,9 @@ const float CTaskSimpleGoTo::ms_fTargetRadius = 0.5f;
 
 static const float g_PedIkDiffDot = cosf(PI / 8.0f);
 
+// The DWARF's file-scope constant (TaskGoTo.cpp:65): a vehicle slower than this (0.125 squared) counts as stopped
+const float g_VehicleAtRestSqr = 0.015625f;
+
 CTaskSimpleGoTo::CTaskSimpleGoTo(const int iMoveState, const CVector &vTarget, const float fTargetRadius)
     : CTaskSimple(),
       m_iMoveState(iMoveState),
@@ -158,7 +161,7 @@ bool CTaskSimpleGoToPoint::MakeAbortable(CPed *pPed, const int iPriority, const 
 // through SetDesiredHeading (inlined at 422)
 bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
 {
-    pPed->m_ik.SetFlag(8);
+    pPed->m_ik.SetFlag(PEDIK_SLOPE_PITCH);
     if (HasCircledTarget(pPed) && !m_bDontCompleteThisFrame)
     {
         m_bSuccessful = true;
@@ -167,12 +170,14 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
     }
     if (pPed->m_nPedFlags.bHasJustLeftCar)
     {
-        pPed->GetPedIntelligence()->GetEventScanner()->ScanForEventsNow(*pPed, false);
+        pPed->GetPedIntelligence()->GetEventScanner()->ScanForEventsNow(
+            *pPed, CEventScanner::VEHICLE_POTENTIAL_COLLISION_SCAN);
         pPed->m_nPedFlags.bHasJustLeftCar = false;
     }
     else if (pPed->m_nPedFlags.bHasJustSoughtCover)
     {
-        pPed->GetPedIntelligence()->GetEventScanner()->ScanForEventsNow(*pPed, true);
+        pPed->GetPedIntelligence()->GetEventScanner()->ScanForEventsNow(
+            *pPed, CEventScanner::BUILDING_POTENTIAL_COLLISION_SCAN);
         pPed->m_nPedFlags.bHasJustSoughtCover = false;
     }
     else
@@ -631,9 +636,9 @@ CTask *CTaskComplexGoToPointAiming::CreateSubTask(const int iSubTaskType) const
         break;
     case CTaskTypes::TASK_SIMPLE_GUN_CTRL:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING)
-            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, 3, 1, 600000);
+            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_FIRE_RANDOM_BURSTS, 1, 600000);
         else
-            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, 0, 1, 600000);
+            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_AIM, 1, 600000);
         break;
     }
     return pSubTask;
@@ -659,10 +664,10 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed)
                 if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING &&
                     (CGeneral::GetRandomNumber() & 0x3f) == 0)
                     ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
-                        ->ControlGun(pPed, m_pAimEntity, 2);
+                        ->ControlGun(pPed, m_pAimEntity, GCOMMAND_FIRE);
                 else
                     ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
-                        ->ControlGun(pPed, m_pAimEntity, 1);
+                        ->ControlGun(pPed, m_pAimEntity, GCOMMAND_AIM);
             }
             else
                 pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
@@ -808,7 +813,7 @@ bool CTaskComplexFollowPointRoute::MakeAbortable(CPed *pPed, const int iPriority
             gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
             break;
         }
-        if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < 0.015625f &&
+        if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
             CPedGeometryAnalyser::IsEntityBlockingTarget((CEntity *)pVehicle, gotoTask->GetTarget(),
                                                          gotoTask->GetTargetRadius()))
             gotoTask->SetTargetRadius((pPed->GetPosition() - pVehicle->GetPosition()).Magnitude2D());
@@ -1287,7 +1292,7 @@ bool CTaskComplexFollowNodeRoute::MakeAbortable(CPed *pPed, const int iPriority,
             gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
             break;
         }
-        if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < 0.015625f &&
+        if (pVehicle && gotoTask && pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
             CPedGeometryAnalyser::IsEntityBlockingTarget((CEntity *)pVehicle, gotoTask->GetTarget(),
                                                          gotoTask->GetTargetRadius()))
             gotoTask->SetTargetRadius((pPed->GetPosition() - pVehicle->GetPosition()).Magnitude2D());
@@ -2220,7 +2225,7 @@ bool CTaskComplexAvoidOtherPedWhileWandering::NearbyPedsInSphere(const CPed &ped
 {
     int i;
     bool bNearbyPedInSphere = false;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         CPed *pPed = nearbyPeds[i];
         if (pPed)
@@ -2229,7 +2234,7 @@ bool CTaskComplexAvoidOtherPedWhileWandering::NearbyPedsInSphere(const CPed &ped
             otherSphere.Set(ms_fPedAvoidRadius, pPed->GetPosition(), 0, 0, 255);
             if (sphere.IntersectSphere(otherSphere))
             {
-                for (int j = 0; j < 16; j++)
+                for (int j = 0; j < CEntityScanner::MAX_NUM_ENTITIES; j++)
                 {
                     if (!accountedPeds[j])
                     {
@@ -2250,7 +2255,7 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(CColSphere &sphere, 
     CVector vCentre(0.0f, 0.0f, 0.0f);
     int iNoOfAccountedPeds = 0;
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         if (accountedPeds[i])
         {
@@ -2260,7 +2265,7 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(CColSphere &sphere, 
     }
     vCentre *= 1.0f / iNoOfAccountedPeds;
     float fMaxRadius2 = 0.0f;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         if (accountedPeds[i])
         {
@@ -2282,7 +2287,7 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(const CPed &ped
     CPed *nearbyPeds[16];
     CPed *accountedPeds[16];
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         CPed *pPed = NULL;
         if (ppNearbyPeds[i] != m_pOtherPed && !CPedGroups::AreInSameGroup(&ped, (CPed *)ppNearbyPeds[i]))
@@ -2524,7 +2529,7 @@ void CTaskComplexAvoidEntity::ComputeSphere(CColSphere &sphere, CEntity **accoun
     CVector vCentre(0.0f, 0.0f, 0.0f);
     int iNoOfAccountedEntities = 0;
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         if (accountedEntities[i])
         {
@@ -2535,7 +2540,7 @@ void CTaskComplexAvoidEntity::ComputeSphere(CColSphere &sphere, CEntity **accoun
     vCentre *= 1.0f / iNoOfAccountedEntities;
     vCentre.z = 0.0f;
     float fMaxRadius2 = 0.0f;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
         if (accountedEntities[i])
         {
@@ -2557,7 +2562,7 @@ void CTaskComplexAvoidEntity::ComputeAvoidSphere(const CPed &ped, CColSphere &sp
     CEntity *accountedEntities[16];
     accountedEntities[0] = m_pEntity;
     int i;
-    for (i = 1; i < 16; i++)
+    for (i = 1; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         accountedEntities[i] = NULL;
     ComputeSphere(sphere, accountedEntities);
     sphere.m_vecCentre.z = ped.GetPosition().z;
@@ -3011,14 +3016,14 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed)
         m_iTimeToNextScanForPunters = CTimer::GetTimeInMilliseconds() + ms_iPunterScanFreq;
         CPedIntelligence *pPedAI = pPed->GetPedIntelligence();
         int i;
-        for (i = 0; i < 16; i++)
+        for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
             CEntity *pEntity = pPedAI->GetNearbyPeds()[i];
             CPed *pNearbyPed = (CPed *)pEntity;
             if (pNearbyPed && pNearbyPed->GetPedType() == PEDTYPE_COP)
                 return;
         }
-        for (i = 0; i < 16; i++)
+        for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
             CEntity *pEntity = pPedAI->GetNearbyPeds()[i];
             CPed *pNearbyPed = (CPed *)pEntity;
@@ -4010,14 +4015,14 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed)
             {
                 if (m_gunTimer.IsOutOfTime())
                 {
-                    if (pUseGun->GetCurrentCommand() == 3)
+                    if (pUseGun->GetCurrentCommand() == GCOMMAND_FIREBURST)
                     {
                         m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootRecoverTime);
-                        pUseGun->ControlGun(pPed, m_pTargetPed, 6);
+                        pUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_END_LEISURE);
                     }
                 }
                 else
-                    pUseGun->ControlGun(pPed, m_pTargetPed, 3);
+                    pUseGun->ControlGun(pPed, m_pTargetPed, GCOMMAND_FIREBURST);
             }
         }
         else if (m_gunTimer.IsOutOfTime() &&

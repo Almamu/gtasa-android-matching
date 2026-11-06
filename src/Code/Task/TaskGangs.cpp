@@ -289,7 +289,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
     if (randNum < 5)
     {
         CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
-        for (int32 i = 0; i < 16; i++)
+        for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
             CEntity *pEntity = ppEntitiesInRange[i];
             if (pEntity)
@@ -315,7 +315,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
     else if (randNum == 20)
     {
         CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
-        for (int32 i = 0; i < 16; i++)
+        for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
             CEntity *pEntity = ppEntitiesInRange[i];
             if (pEntity)
@@ -356,7 +356,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                     CPed *pClosestPed = NULL;
                     float closestDistSq = 1000000000.0f;
                     const CPedGroupMembership &membership = *m_pPedGroup->GetGroupMembership();
-                    for (int32 i = 0; i < 8; i++)
+                    for (int32 i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
                     {
                         CPed *pMember = membership.GetMember(i);
                         if (pMember && pMember != pOtherPed)
@@ -1728,9 +1728,9 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
                             hitMat.tz += pPed->GetMatrix().GetForward().z;
 
                             taskFight.FightSetUpCol(0.5f);
-                            taskFight.m_nComboSet = 4;
-                            taskFight.m_nCurrentMove = 1;
-                            taskFight.m_nLastCommand = 11;
+                            taskFight.m_nComboSet = MCOMBO_UNARMED_1;
+                            taskFight.m_nCurrentMove = MATTACK_2;
+                            taskFight.m_nLastCommand = MCOMMAND_ATTACK_1;
                             int32 nNumCols = CCollision::ProcessColModels(
                                 hitMat, CTaskSimpleFight::m_sStrikeColModel, m_pVehicle->GetMatrix(),
                                 m_pVehicle->GetColModel(), CWorld::m_aTempColPts, NULL, NULL, false);
@@ -3034,7 +3034,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             if (m_iShagTimeLeft > 0)
                 return m_pSubTask;
 
-            CAEPedSpeechAudioEntity::SetCJMood(9, 120000, -1, -1, -1);
+            CAEPedSpeechAudioEntity::SetCJMood(MOOD_WR, 120000, -1, -1, -1);
 
             m_pPunterPed->Say(CONTEXT_GLOBAL_AFTER_SEX, 0, 1.0f, false, false, false);
 
@@ -3071,7 +3071,8 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
     {
         uint32 iTimeInMs = CTimer::GetTimeInMilliseconds();
 
-        if (TheCamera.WhoIsInControlOfTheCamera == 1)
+        if (TheCamera.WhoIsInControlOfTheCamera == SCRIPT_CAM_CONTROL)
+
         {
             m_iLastTimeCarMoving = iTimeInMs;
             m_bWaitAfterEnteringCar = true;
@@ -3103,7 +3104,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             m_iNextTimeToScanForPeds = iTimeInMs + ms_iScanForPedsFreq;
 
             CPedIntelligence *pPedAI = pPed->GetPedIntelligence();
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
             {
                 CPed *pNearbyPed = (CPed *)pPedAI->GetNearbyPeds()[i];
                 if (pNearbyPed && pNearbyPed != m_pPunterPed && pNearbyPed->GetPedType() != PEDTYPE_PROSTITUTE)
@@ -3267,8 +3268,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                     {
                         pPlayerInfo->Score -= ms_iChargePerSec;
 
-                        // stat 33 is PROSTITUTE_BUDGET (the float stats' enum is in the DWARF, not in Stats.h yet)
-                        CStats::IncrementStat(33, ms_iChargePerSec);
+                        CStats::IncrementStat(PROSTITUTE_BUDGET, ms_iChargePerSec);
 
                         pPed->m_MoneyCarried++;
                     }
