@@ -4764,6 +4764,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateFirstSubTask(CPed *pPed)
         }
     }
     float WeaponRange = pWeaponInfo->GetTargetRange();
+    // CurrentDist is squared: within half the weapon's range
     if (CurrentDist <= WeaponRange * (WeaponRange * 0.25f) && LineOfSightClearForAttack(pPed))
         pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
     else if (pPed->m_nPedFlags.bStayInSamePlace || pPed->m_nPedFlags.bKindaStayInSamePlace)
@@ -4950,7 +4951,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
                             p = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
                         else if ((CGeneral::GetRandomNumber() & 3) == 0)
                         {
-                            m_StrafeDirection = CGeneral::GetRandomTrueFalse();
+                            m_StrafeDirection = CGeneral::GetRandomTrueFalse();  // STRAFEDIR_LEFT or _RIGHT
                             m_nStrafeTimer = CTimer::GetTimeInMilliseconds() + 2000;
                             m_bStrafeBack = false;
                         }
@@ -5023,6 +5024,8 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed)
     return p;
 }
 
+// Whether pPed is within 2 m of the line from its player leader to his lock-on target, on the target's side of the
+// leader and within 10 m of him
 bool CTaskComplexKillPedOnFootArmed::IsPedInLeaderFiringLine(CPed *pPed) const
 {
     CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
@@ -7203,10 +7206,12 @@ CTask *CTaskComplexKillPedFromBoat::ControlSubTask(CPed *pPed)
             if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle)
             {
                 if (m_pTargetPed->m_pMyVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.VehicleAudioType == AE_BOAT)
-                    AudioEngine.SayPedless(52, 173, pPed, 0, 1.0f, false, false, false);
+                    AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED, CONTEXT_GLOBAL_POLICE_BOAT, pPed, 0, 1.0f, false,
+                                           false, false);
             }
             else if (m_pTargetPed->m_nPhysicalFlags.bIsInWater)
-                AudioEngine.SayPedless(52, 175, pPed, 0, 1.0f, false, false, false);
+                AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED, CONTEXT_GLOBAL_POLICE_OVERBOARD, pPed, 0, 1.0f, false,
+                                       false, false);
         }
         if (pPed->GetPedType() == PEDTYPE_COP && m_pTargetPed && m_pTargetPed->IsPlayer() == true &&
             FindPlayerWanted(-1)->m_WantedLevel == WANTED_CLEAN &&
@@ -7359,6 +7364,7 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::ControlSubTask(CPed *pPed)
     {
         if (m_pCoverPed)
             m_pCoverPed->CleanUpOldReference((CEntity **)&m_pCoverPed);
+        // original bug: the new cover ped is the target (GetTargetPed), not GetCoverPed(pPed)
         m_pCoverPed = GetTargetPed();
         if (m_pCoverPed)
             m_pCoverPed->RegisterReference((CEntity **)&m_pCoverPed);
