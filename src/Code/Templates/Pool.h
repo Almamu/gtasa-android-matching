@@ -134,11 +134,13 @@ public:
             return (T *)&m_aStorage[index >> 8];
         return NULL;
     }
+    // the DWARF's SetNotFreeAt has no slot local, and a FreeIndexSet that nothing reads (always false)
     void SetNotFreeAt(int32 index)
     {
-        int32 slot = index >> 8;
-        SetIsFree(slot, false);
-        SetReference(slot, index & 0x7f);
+        SetIsFree(index >> 8, false);
+        SetReference(index >> 8, index & 0x7f);
+
+        bool FreeIndexSet = false;
         for (m_nFreeIndex = 0; !GetIsFree(m_nFreeIndex); m_nFreeIndex++)
             ;
     }
