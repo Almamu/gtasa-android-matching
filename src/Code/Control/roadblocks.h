@@ -9,11 +9,6 @@ class CScriptRoadBlock;
 class CVector;
 class CVehicle;
 
-// RoadBlockNodes' and aScriptRoadBlocks' sizes. Names ours, not the original's (unconfirmed): the DWARF only has the
-// arrays' bounds
-#define NUMROADBLOCKS 325
-#define NUMSCRIPTROADBLOCKS 16
-
 class CScriptRoadBlock
 {
 public:
@@ -27,10 +22,19 @@ public:
 class CRoadBlocks
 {
 public:
+    enum
+    {
+        MAXNUMROADBLOCKS = 325
+    };
+    enum
+    {
+        MAXNUMSCRIPTROADBLOCKS = 16
+    };
+
     static Int32 NumRoadBlocks;
-    static CNodeAddress RoadBlockNodes[NUMROADBLOCKS];
-    static UInt8 InOrOut[NUMROADBLOCKS];
-    static CScriptRoadBlock aScriptRoadBlocks[NUMSCRIPTROADBLOCKS];
+    static CNodeAddress RoadBlockNodes[MAXNUMROADBLOCKS];
+    static UInt8 InOrOut[MAXNUMROADBLOCKS];
+    static CScriptRoadBlock aScriptRoadBlocks[MAXNUMSCRIPTROADBLOCKS];
     static bool bGenerateDynamicRoadBlocks;
     static void Init();
     static void GenerateFile();

@@ -478,6 +478,14 @@ class CCamera : public CPlaceable
     friend class CTimeCycle;
 
 public:
+    // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 453), m_vecFrustumNormals' planes
+    enum
+    {
+        FRUSTUM_LEFT,
+        FRUSTUM_RIGHT,
+        FRUSTUM_BOTTOM,
+        FRUSTUM_TOP,
+    };
     // From the DWARF: an anonymous enum in the original's CCamera (Camera.h line 455), TakeControl's CamSwitchStyle
     enum
     {
@@ -906,19 +914,23 @@ public:
     // which the original needed to inline this into IsSphereVisible(posn, radius) twice
     inline bool IsSphereVisible(const CVector &posn, float radius, const CMatrix *pMat)
     {
-        CVector centre(posn.x, posn.y, posn.z);
-        RwV3dTransformPoints(&centre, &centre, 1, (const RwMatrix *)pMat);
-        if (centre.y + radius < CDraw::GetNearClipZ())
+        CVector vecCentre(posn.x, posn.y, posn.z);
+        RwV3dTransformPoints(&vecCentre, &vecCentre, 1, (const RwMatrix *)pMat);
+        if (vecCentre.y + radius < CDraw::GetNearClipZ())
             return false;
-        if (centre.y - radius > CDraw::GetFarClipZ())
+        if (vecCentre.y - radius > CDraw::GetFarClipZ())
             return false;
-        if (centre.x * m_vecFrustumNormals[0].x + centre.y * m_vecFrustumNormals[0].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[FRUSTUM_LEFT].x + vecCentre.y * m_vecFrustumNormals[FRUSTUM_LEFT].y >
+            radius)
             return false;
-        if (centre.x * m_vecFrustumNormals[1].x + centre.y * m_vecFrustumNormals[1].y > radius)
+        if (vecCentre.x * m_vecFrustumNormals[FRUSTUM_RIGHT].x + vecCentre.y * m_vecFrustumNormals[FRUSTUM_RIGHT].y >
+            radius)
             return false;
-        if (centre.y * m_vecFrustumNormals[2].y + centre.z * m_vecFrustumNormals[2].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[FRUSTUM_BOTTOM].y + vecCentre.z * m_vecFrustumNormals[FRUSTUM_BOTTOM].z >
+            radius)
             return false;
-        if (centre.y * m_vecFrustumNormals[3].y + centre.z * m_vecFrustumNormals[3].z > radius)
+        if (vecCentre.y * m_vecFrustumNormals[FRUSTUM_TOP].y + vecCentre.z * m_vecFrustumNormals[FRUSTUM_TOP].z >
+            radius)
             return false;
         return true;
     }
@@ -926,10 +938,10 @@ public:
     {
         if (m_sphereMapRadius != 0.0f)
             return (posn - GetPosition()).MagnitudeSqr() < radius * radius + m_sphereMapRadius;
-        if (IsSphereVisible(posn, radius, &m_matInverse))
+        if (IsSphereVisible(posn, radius, &GetInverseMatrix()))
             return true;
         if (m_bMirrorActive)
-            return IsSphereVisible(posn, radius, &m_matMirrorInverse);
+            return IsSphereVisible(posn, radius, &GetMirrorInverseMatrix());
         return false;
     }
     bool IsSphereVisible2d(const CVector &, float, const CMatrix *);

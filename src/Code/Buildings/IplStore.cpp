@@ -33,12 +33,6 @@
 #include <string.h>
 #include <strings.h>
 
-enum IPLLoadingStatus
-{
-    LOADING_NOTHING,
-    LOADING_INSTANCES,
-};
-
 CPool<IplDef, IplDef> *CIplStore::ms_pPool;
 bool CIplStore::m_onlyBB;
 CQuadTreeNode *CIplStore::ms_pQuadTree;
@@ -72,7 +66,7 @@ void CIplStore::Shutdown()
 
     for (int32 i = 0; i < 256; i++)
     {
-        if (ms_pPool->GetSlot(i))
+        if (IsValidSlot(i))
             RemoveIplSlot(i);
     }
 
@@ -163,6 +157,13 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 
         return true;
     }
+
+    // the original declares this enum in each of LoadIpl and LoadIplBoundingBox (IplStore.cpp:283 and 434)
+    enum IPLLoadingStatus
+    {
+        LOADING_NOTHING,
+        LOADING_INSTANCES,
+    };
 
     char *pLine;
     IPLLoadingStatus status;
@@ -284,6 +285,13 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size)
 {
     IplDef *pIplDef = ms_pPool->GetSlot(index);
+
+    enum IPLLoadingStatus
+    {
+        LOADING_NOTHING,
+        LOADING_INSTANCES,
+    };
+
     CEntity *pEntity;
     char *pLine;
     CEntity **pEntityArray;
@@ -593,7 +601,7 @@ void SetIfIplIsRequired(const CVector2D &posn, void *data)
 
     if (pIplDef->interior)
     {
-        if (entityAreaCode != 0 && pIplDef->bb.DoesIntersect(posn, -140.0f))
+        if (entityAreaCode != AREA_MAIN_MAP && pIplDef->bb.DoesIntersect(posn, -140.0f))
             pIplDef->required = true;
     }
     else
@@ -617,7 +625,7 @@ void SetIfIplIsRequiredReducedBB(const CVector2D &posn, void *data)
 
     if (pIplDef->bb.DoesIntersect(posn, -160.0f))
     {
-        if (entityAreaCode != 0)
+        if (entityAreaCode != AREA_MAIN_MAP)
         {
             if (!pIplDef->interior)
                 return;
@@ -644,7 +652,7 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode)
 
     entityAreaCode = areaCode;
 
-    if (areaCode != 0 && posn.z >= 900.0f)
+    if (areaCode != AREA_MAIN_MAP && posn.z >= 900.0f)
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfInteriorIplIsRequired);
     else if (areaCode == CGame::currArea)
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequired);
@@ -664,8 +672,8 @@ void CIplStore::LoadIpls(CVector posn, bool bLoadScene)
         if (pVehicle)
         {
             CVector vel = pVehicle->GetMoveSpeed();
-            posn.x += CMaths::Min(vel.x * 80.0f, 40.0f);
-            posn.y += CMaths::Min(vel.y * 80.0f, 40.0f);
+            posn.x += CMaths::Min(40.0f, vel.x * 80.0f);
+            posn.y += CMaths::Min(40.0f, vel.y * 80.0f);
         }
     }
 

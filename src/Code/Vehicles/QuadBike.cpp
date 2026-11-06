@@ -55,12 +55,20 @@ CVector vecQuadResistance(0.995f, 0.995f, 1.0f);
 
 bool bDoQuadDamping = true;
 
+// The original declares four tweak floats here (QuadBike.cpp:104-108): QUAD_RESISTANCE_INAIR_X = 0.995f,
+// QUAD_SPEED_DAMP_X, QUAD_SPEED_DAMP_Y and QUAD_SPEED_DAMPEXTRA_Y = 1.0f. The DWARF lists them in the order of their
+// first use (DAMP_X, DAMP_Y, RESISTANCE_INAIR_X, DAMPEXTRA_Y), so the other two are in ProcessControl's wheelie and
+// stoppie branches, but which of the 0.995f literals and which (folded) 1.0f they are is unconfirmed: the line table
+// merges those branches.
+static TweakFloat QUAD_SPEED_DAMP_X = 0.5f;
+static TweakFloat QUAD_SPEED_DAMP_Y = 1.0f;
+
 void CQuadBike::ProcessControl()
 {
     if (GetStatus() == STATUS_PLAYER && bDoQuadDamping)
     {
-        float fSpeedMultX = 0.5f;
-        float fSpeedMultY;
+        float fSpeedMultX = QUAD_SPEED_DAMP_X;
+        float fSpeedMultY = QUAD_SPEED_DAMP_Y;
         CVector TurnResistance = vecQuadResistance;
         CVector m_vecTurnSpeedTemp = Multiply3x3(m_vecTurnSpeed, GetMatrix());
 
@@ -94,15 +102,15 @@ void CQuadBike::ProcessControl()
             }
         }
 
-        fSpeedMultX = (1.0f / (1.0f + fSpeedMultX * m_vecTurnSpeedTemp.x * m_vecTurnSpeedTemp.x)) * TurnResistance.x;
+        TurnResistance.x *= 1.0f / (1.0f + fSpeedMultX * m_vecTurnSpeedTemp.x * m_vecTurnSpeedTemp.x);
 
-        fSpeedMultY = TurnResistance.y * (1.0f / (1.0f + m_vecTurnSpeedTemp.y * m_vecTurnSpeedTemp.y));
+        TurnResistance.y *= 1.0f / (1.0f + fSpeedMultY * m_vecTurnSpeedTemp.y * m_vecTurnSpeedTemp.y);
 
-        fSpeedMultX = CMaths::Pow(fSpeedMultX, CTimer::GetTimeStep());
-        fSpeedMultY = CMaths::Pow(fSpeedMultY, CTimer::GetTimeStep());
+        TurnResistance.x = CMaths::Pow(TurnResistance.x, CTimer::GetTimeStep());
+        TurnResistance.y = CMaths::Pow(TurnResistance.y, CTimer::GetTimeStep());
 
-        float fTempTurnForceX = m_vecTurnSpeedTemp.x * fSpeedMultX - m_vecTurnSpeedTemp.x;
-        float fTempTurnForceY = m_vecTurnSpeedTemp.y * fSpeedMultY - m_vecTurnSpeedTemp.y;
+        float fTempTurnForceX = m_vecTurnSpeedTemp.x * TurnResistance.x - m_vecTurnSpeedTemp.x;
+        float fTempTurnForceY = m_vecTurnSpeedTemp.y * TurnResistance.y - m_vecTurnSpeedTemp.y;
 
         TurnResistance = -1.0f * GetMatrix().GetUp() * fTempTurnForceY * m_fTurnMass;
         CVector TurnOffset = GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM);
@@ -115,6 +123,10 @@ void CQuadBike::ProcessControl()
 
     CAutomobile::ProcessControl();
 }
+
+static TweakFloat QUAD_INAIR_ROTF = 0.0015f;
+static TweakFloat QUAD_INAIR_ROTLIM = 0.03f;
+static TweakFloat QUAD_INAIR_MOUSE_MULT = 0.01f;
 
 bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
 {
@@ -173,7 +185,7 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
                 }
                 else
                 {
-                    fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * 0.0015f;
+                    fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * QUAD_INAIR_ROTF;
                 }
 
                 fLeanForce *= CTimer::GetTimeStep();
@@ -192,7 +204,7 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
                 }
                 else
                 {
-                    fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * 0.0015f;
+                    fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * QUAD_INAIR_ROTF;
                 }
 
                 fLeanForce *= CTimer::GetTimeStep();
@@ -207,25 +219,26 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
 
                 if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && CMaths::Abs(fStickX) < 0.05f)
                 {
-                    fStickX = CMaths::Min(1.5f, CMaths::Max(-1.5f, pPad->GetAmountMouseMoved().x * 0.01f));
+                    fStickX =
+                        CMaths::Min(1.5f, CMaths::Max(-1.5f, pPad->GetAmountMouseMoved().x * QUAD_INAIR_MOUSE_MULT));
                 }
 
                 if (GetIsHandbrakeOn())
                 {
-                    if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) < 0.03f && fStickX < 0.0f) ||
-                        (DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) > -0.03f && fStickX > 0.0f))
+                    if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) < QUAD_INAIR_ROTLIM && fStickX < 0.0f) ||
+                        (DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) > -QUAD_INAIR_ROTLIM && fStickX > 0.0f))
                     {
-                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) *
+                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * QUAD_INAIR_ROTF * m_fTurnMass) *
                                            GetMatrix().GetRight(),
                                        m_vecCOM + GetMatrix().GetForward());
                     }
                 }
                 else if (!pPad->GetAccelerate())
                 {
-                    if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) < 0.03f && fStickX < 0.0f) ||
-                        (DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) > -0.03f && fStickX > 0.0f))
+                    if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) < QUAD_INAIR_ROTLIM && fStickX < 0.0f) ||
+                        (DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) > -QUAD_INAIR_ROTLIM && fStickX > 0.0f))
                     {
-                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) *
+                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * QUAD_INAIR_ROTF * m_fTurnMass) *
                                            GetMatrix().GetRight(),
                                        m_vecCOM + GetMatrix().GetUp());
                     }
