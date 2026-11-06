@@ -106,10 +106,10 @@ static int32_t wait(NVEventSem *sem, pthread_mutex_t *mutex, int waitMS)
         {
             // original bug: pthread_cond_timedwait takes an absolute time, and 5 s after the epoch has long passed, so
             // this returns at once (and waitMS * 1000 is microseconds in the nanoseconds)
-            struct timespec ts;
-            ts.tv_sec = 5;
-            ts.tv_nsec = waitMS * 1000;
-            return pthread_cond_timedwait(&sem->m_cond, mutex, &ts);
+            struct timespec timeToWait;
+            timeToWait.tv_sec = 5;
+            timeToWait.tv_nsec = waitMS * 1000;
+            return pthread_cond_timedwait(&sem->m_cond, mutex, &timeToWait);
         }
     }
     return 0;
@@ -134,15 +134,16 @@ static void syncDestroy(NVEventSync *sync)
 static void AddKeyMapping(JNIEnv *env, jobject thiz, jclass KeyCode_class, const char *name, NVKeyCode value)
 {
     jfieldID id = env->GetStaticFieldID(KeyCode_class, name, "I");
-    if (id)
+    // the missing-field test comes first (209:6, ExceptionClear at 210)
+    if (!id)
+    {
+        env->ExceptionClear();
+    }
+    else
     {
         int keyID = env->GetStaticIntField(KeyCode_class, id);
         if (keyID < 256)
             s_keyMapping[keyID] = value;
-    }
-    else
-    {
-        env->ExceptionClear();
     }
 }
 
@@ -346,16 +347,15 @@ static void NVEventInit(JNIEnv *env, jobject thiz)
 
 static void NVEventShutdown()
 {
-    JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    if (!env || !s_event_globalThiz)
+    JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+    if (!jniEnv || !s_event_globalThiz)
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: DestroyingRegisteredObjectInstance no TLS data!");
 
 #if !defined(__aarch64__)
-    delete g_touchSense;
-    g_touchSense = NULL;
+    TouchSense::deleteInstance();
 #endif
 
-    env->DeleteGlobalRef(s_event_globalThiz);
+    jniEnv->DeleteGlobalRef(s_event_globalThiz);
     s_event_globalThiz = NULL;
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Released global thiz!");
 
@@ -369,7 +369,7 @@ static void NVEventShutdown()
 
 static bool isEventType(NVEventQueue *q, const NVEvent *event)
 {
-    for (int i = 0; i < q->m_waitEventTypeCount; i++)
+    for (int32_t i = 0; i < q->m_waitEventTypeCount; i++)
         if (event->m_type == q->m_waitEventTypes[i])
             return true;
     return false;
@@ -378,22 +378,20 @@ static bool isEventType(NVEventQueue *q, const NVEvent *event)
 static bool scanForEvents(NVEventQueue *q)
 {
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "scanForEvents");
-    for (int i = 0; i < q->m_waitEventTypeCount; i++)
+    for (int32_t i = 0; i < q->m_waitEventTypeCount; i++)
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "    event %s",
                             NVEventGetEventStr((NVEventType)q->m_waitEventTypes[i]));
 
-    int32_t index = q->m_headIndex;
-    while (index != q->m_nextInsertIndex)
+    for (int32_t i = q->m_headIndex; i != q->m_nextInsertIndex; i = (i + 1) & NV_EVENT_QUEUE_MASK)
     {
-        NVEvent *ev = q->m_events + index;
-        __android_log_print(ANDROID_LOG_DEBUG, MODULE, "examining event type [%d]: %s", index,
-                            NVEventGetEventStr(ev->m_type));
-        if (isEventType(q, ev))
+        const NVEvent *event = q->m_events + i;
+        __android_log_print(ANDROID_LOG_DEBUG, MODULE, "examining event type [%d]: %s", i,
+                            NVEventGetEventStr(event->m_type));
+        if (isEventType(q, event))
         {
             __android_log_print(ANDROID_LOG_DEBUG, MODULE, "event matched");
             return true;
         }
-        index = (index + 1) & NV_EVENT_QUEUE_MASK;
     }
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "event not matched");
     return false;
@@ -423,8 +421,8 @@ static void NVEventFlushQueue(NVEventQueue *q)
 {
     // TODO: unconfirmed shape (the original copies the first sacred event to the head and stops)
     pthread_mutex_lock(&q->m_mutex);
-    int32_t newNextInsertIndex = q->m_headIndex;
-    for (int32_t i = q->m_headIndex; i != q->m_nextInsertIndex; i = (i + 1) & NV_EVENT_QUEUE_MASK)
+    int newNextInsertIndex = q->m_headIndex;
+    for (int i = q->m_headIndex; i != q->m_nextInsertIndex; i = (i + 1) & NV_EVENT_QUEUE_MASK)
     {
         NVEvent *ev = q->m_events + i;
         if (isSacred(ev->m_type))
@@ -470,7 +468,7 @@ static void NVEventInsertNewest(NVEventQueue *q, NVEvent *ev)
 static int32_t NVEventRemoveOldest(NVEventQueue *q, NVEvent *ev, int waitMSecs)
 {
     pthread_mutex_lock(&q->m_mutex);
-    int32_t retVal = false;
+    int retVal = false;
     if (q->m_processingPause)
     {
         q->m_processingPause = false;
@@ -501,24 +499,23 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
 
 int32_t NVEventWaitForEvents(const int *eventTypes, int numEvents, int waitMSecs)
 {
-    NVEventQueue *q = &s_eventQueue;
-    pthread_mutex_lock(&q->m_mutex);
+    pthread_mutex_lock(&s_eventQueue.m_mutex);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "entered NVEventWaitForEvents, wait time %d", waitMSecs);
-    q->m_waitEventTypes = eventTypes;
-    q->m_waitEventTypeCount = numEvents;
+    s_eventQueue.m_waitEventTypes = eventTypes;
+    s_eventQueue.m_waitEventTypeCount = numEvents;
     int32_t ret;
-    if (scanForEvents(q))
+    if (scanForEvents(&s_eventQueue))
     {
         ret = true;
     }
     else
     {
-        wait(&q->m_nativeSync, &q->m_mutex, waitMSecs);
-        ret = scanForEvents(q);
+        wait(&s_eventQueue.m_nativeSync, &s_eventQueue.m_mutex, waitMSecs);
+        ret = scanForEvents(&s_eventQueue);
     }
-    q->m_waitEventTypes = NULL;
-    q->m_waitEventTypeCount = 0;
-    pthread_mutex_unlock(&q->m_mutex);
+    s_eventQueue.m_waitEventTypes = NULL;
+    s_eventQueue.m_waitEventTypeCount = 0;
+    pthread_mutex_unlock(&s_eventQueue.m_mutex);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "exited NVEventWaitForEvents");
     return ret;
 }
@@ -657,6 +654,7 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
 
     NVEvent ev;
     int actionOnly = action & ~ACTION_POINTER_INDEX_MASK;
+    // the pointers down, one bit each from NV_MULTITOUCH_POINTER_SHIFT: 1 for the first, 3 for both
     int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
     ev.m_type = NV_EVENT_MULTITOUCH;
     if (actionOnly == ACTION_UP)
@@ -672,6 +670,8 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
     ev.m_data.m_multi.m_y1 = my1;
     ev.m_data.m_multi.m_x2 = mx2;
     ev.m_data.m_multi.m_y2 = my2;
+    // Android's ACTION_POINTER_UP (6: the first pointer lifted) and ACTION_POINTER_2_UP (0x106: the second), which
+    // actionOnly doesn't catch: the event drops the lifted pointer's position
     if (action == 6)
     {
         ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(maskOnly | NV_MULTITOUCH_UP);
@@ -680,8 +680,8 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
     }
     else if (action == 0x106)
     {
-        ev.m_data.m_multi.m_action =
-            (NVMultiTouchEventType)((ev.m_data.m_multi.m_action & NV_MULTITOUCH_ACTION_MASK) | 0x100);
+        ev.m_data.m_multi.m_action = (NVMultiTouchEventType)((ev.m_data.m_multi.m_action & NV_MULTITOUCH_ACTION_MASK) |
+                                                             (1 << NV_MULTITOUCH_POINTER_SHIFT));
         ev.m_data.m_multi.m_x2 = 0;
         ev.m_data.m_multi.m_y2 = 0;
     }
@@ -701,6 +701,7 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
     if (keycode < 256)
     {
         NVKeyCode code = s_keyMapping[keycode];
+        // the activity reports the caps lock's state with its own actions: 3 when it turns on, 4 when it turns off
         if ((action == 3 || action == 4) && code == NV_KEYCODE_CAPS_LOCK)
         {
             capsLockOn = action == 3;
