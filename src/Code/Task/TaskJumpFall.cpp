@@ -54,9 +54,9 @@
 // m_bIsFinished first and returns from its block; CTaskSimpleLand::ProcessPed clears m_pAnim only when it played the
 // move anims; CTaskSimpleJetPack's constructor zeroes the thrust and leg fields in its body with chained assignments.
 // Unconfirmed: in CTaskSimpleClimb::StartAnim the two change flags are stored in one order in the grab/pull-up cases
-// and the other in the rest (the stores have no line; either split matches, a uniform order doesn't), and
-// CTaskComplexFallToDeath::CreateFirstSubTask's knocked-back test after the switch is written as an unsigned compare
-// with 3 (what the code does; the original's spelling isn't known).
+// and the other in the rest (the stores have no line; either split matches, a uniform order doesn't).
+// CTaskComplexFallToDeath::CreateFirstSubTask's knocked-back test is the range check its `&&` column gives (an
+// original bug, see there).
 // fHorz and fVert in CTaskSimpleClimb::ProcessPed aren't DWARF locals (the original reads two pointer tables).
 // The CreateTask functions are header inlines emitted elsewhere. The functions are defined in the DWARF's line order
 // (CTaskComplexFallAndStayDown::CreateNextSubTask calls CreateSubTask, which moves it up in .text).
@@ -161,7 +161,7 @@ bool CTaskSimpleGetUp::MakeAbortable(CPed *pPed, const int iPriority, const CEve
                      3.0f * CTimer::GetTimeElapsedInMilliseconds())
                 bInvalidDamage = true;
         }
-        else if (pEvent && pEvent->GetEventPriority() < 61)
+        else if (pEvent && pEvent->GetEventPriority() < E_PRIORITY_IN_AIR)
             return false;
 
         if (!bInvalidDamage && m_pAnim)
@@ -463,10 +463,11 @@ void CTaskSimpleFall::ProcessFall(CPed *pPed)
                 CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_ONBACK, 8.0f);
         }
         else if (pFallingAnim && pFallingAnim->GetBlendAmount() > 0.3f && pFallingAnim->GetBlendDelta() >= 0.0f &&
-                 pFallingAnim->GetCurrentTime() > 0.667f &&
-                 pFallingAnim->GetCurrentTime() - pFallingAnim->GetTimeStep() <= 0.667f)
+                 pFallingAnim->GetCurrentTime() > ms_fFallingLoopEnd &&
+                 pFallingAnim->GetCurrentTime() - pFallingAnim->GetTimeStep() <= ms_fFallingLoopEnd)
         {
-            pFallingAnim->SetCurrentTime(0.0f);
+            // loop the falling anim's tumble until the ped lands
+            pFallingAnim->SetCurrentTime(ms_fFallingLoopStart);
             pFallingAnim->SetFlag(ABA_FLAG_ISPLAYING);
         }
     }
@@ -836,9 +837,10 @@ CTask *CTaskComplexInAirAndLand::ControlSubTask(CPed *pPed)
         CTaskSimpleInAir *pTaskInAir = (CTaskSimpleInAir *)m_pSubTask;
         if (!m_bDisableClimb && pTaskInAir->HasPedFoundEdge())
         {
-            uint8 nHeight = 1;
+            // an edge below the stretch-grab height is pulled up onto straight away
+            uint8 nHeight = CLIMB_GRAB;
             if (pTaskInAir->m_vecEdge.z - pPed->GetPosition().z < CTaskSimpleClimb::ms_fMinForStretchGrab - 0.3f)
-                nHeight = 2;
+                nHeight = CLIMB_PULLUP;
 
             pNewSubtask =
                 new CTaskSimpleClimb(pTaskInAir->HasPedFoundEdge(), pTaskInAir->m_vecEdge, pTaskInAir->m_fEdgeHeading,
@@ -905,8 +907,7 @@ bool CTaskSimpleInAir::MakeAbortable(CPed *pPed, const int iPriority, const CEve
     return bAbort;
 }
 
-// the DWARF also has IN_AIR_PUSH_FRAC (0.5f), declared with these; where it's used is unconfirmed (the fall-to-death
-// animation's 0.5f blend delta?)
+static TweakFloat IN_AIR_PUSH_FRAC = 0.5f;
 static TweakFloat IN_AIR_FALLTODEATH_ANIMSTART_VEL = 0.0f;
 static TweakFloat IN_AIR_PRETEND_GRAB_UP_FORCE = 0.35f;
 
@@ -1033,10 +1034,15 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
     else if (!m_bIsFallingToDeath && GetParent() && GetParent()->GetParent() &&
              GetParent()->GetParent()->GetTaskType() == CTaskTypes::TASK_COMPLEX_JUMP)
     {
+        // A jump that stalls (against a wall, say) is pushed forward up to half the minimum jump speed, for at most a
+        // second (m_iNumStuckFrames counts milliseconds here). The minimum speed is IN_AIR_PUSH_FRAC *
+        // ms_fMinJumpSpeed: its 50 characters fill line 1235 up to the `-` at column 68, and fFwdSpeed's location
+        // list holds the force from 1235 on (it's reused for it)
         float fFwdSpeed = DotProduct(pPed->m_vecMoveSpeed, pPed->GetMatrix().GetForward());
-        if (fFwdSpeed < 0.05f && m_iNumStuckFrames < 1000)
+        if (fFwdSpeed < IN_AIR_PUSH_FRAC * CTaskSimpleJump::ms_fMinJumpSpeed && m_iNumStuckFrames < 1000)
         {
-            pPed->ApplyMoveForce(pPed->GetMatrix().GetForward() * ((0.05f - fFwdSpeed) * pPed->m_fMass));
+            fFwdSpeed = (IN_AIR_PUSH_FRAC * CTaskSimpleJump::ms_fMinJumpSpeed - fFwdSpeed) * pPed->m_fMass;
+            pPed->ApplyMoveForce(pPed->GetMatrix().GetForward() * fFwdSpeed);
             m_iNumStuckFrames += CTimer::GetTimeElapsedInMilliseconds();
         }
     }
@@ -1545,6 +1551,7 @@ bool CTaskSimpleJump::HasPedHitHead(CPed *pPed)
     vecTestPos = pPed->GetMatrix() * vecTestPos;
     pPed->SetPosition(vecTestPos);
 
+    // test 0.75 higher with the ped's spheres shrunk (0.35 is their radius again afterwards)
     for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
         pColData->m_pSphereArray[i].m_fRadius = 0.3f;
 
@@ -1702,6 +1709,7 @@ void CTaskSimpleJump::Launch(CPed *pPed)
         CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &vec, vecFwd.x * 0.26f, vecFwd.y * 0.26f,
                                      vecRgt.x * 0.14f, vecRgt.y * 0.14f, 255, 255, 0, 0, 4.0f, 3000, 1.0f);
 
+        // m_nTimeOfDeath counts the bloody footprints left (as in CPed's own footprints): 20 a step, 40 for both feet
         if (pPed->m_nTimeOfDeath > 40)
             pPed->m_nTimeOfDeath -= 40;
         else
@@ -1845,9 +1853,9 @@ CTask *CTaskComplexJump::CreateSubTask(const int iSubTaskType, CPed *pPed)
         if (m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_JUMP)
         {
             CTaskSimpleJump *pTaskJump = (CTaskSimpleJump *)m_pSubTask;
-            uint8 nHeight = 1;
+            uint8 nHeight = CLIMB_GRAB;
             if (pTaskJump->m_vecEdge.z - pPed->GetPosition().z < CTaskSimpleClimb::ms_fMinForStretchGrab)
-                nHeight = 2;
+                nHeight = CLIMB_PULLUP;
             bool bForceClimb = m_nForceClimb == CLIMB_FORCE;
             pSubTask =
                 new CTaskSimpleClimb(pTaskJump->HasPedFoundEdge(), pTaskJump->m_vecEdge, pTaskJump->m_fEdgeHeading,
@@ -1903,7 +1911,7 @@ CTaskSimpleClimb::CTaskSimpleClimb(CEntity *pClimbEnt, const CVector &vecTarget,
 
     m_bForceClimb = bForceClimb;
 
-    m_nHeightForPos = 0;
+    m_nHeightForPos = CLIMB_NOT_READY;
     m_nFallAfterVault = -1;
     m_nGetToPosCounter = 0;
 }
@@ -1930,7 +1938,7 @@ void CTaskSimpleClimb::Shutdown()
 
 bool CTaskSimpleClimb::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
-    if (pEvent && pEvent->GetEventPriority() <= 70 && pPed->m_nHealth > 0.0f)
+    if (pEvent && pEvent->GetEventPriority() <= E_PRIORITY_KNOCK_OFF_BIKE && pPed->m_nHealth > 0.0f)
         return false;
 
     if (m_pAnim)
@@ -1951,10 +1959,10 @@ void CTaskSimpleClimb::StartSpeech(CPed *pPed) const
     {
         switch (m_nHeightForAnim)
         {
-        case 2:
+        case CLIMB_PULLUP:
             pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_STRAIN, 0, 1.0f, false, false, false);
             break;
-        case 3:
+        case CLIMB_STANDUP:
             pPed->Say(CONTEXT_GLOBAL_PAIN_CJ_STRAIN_EXHALE, 0, 1.0f, false, false, false);
             break;
         }
@@ -2096,8 +2104,8 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
         pPed->m_nPedFlags.bIsInTheAir = false;
         pPed->m_nPedFlags.bIsLanding = false;
 
-        float CLIMB_VAULT_FALL_SPEED_Y = 0.02f;
-        float CLIMB_VAULT_FALL_SPEED_Z = -0.05f;
+        static float CLIMB_VAULT_FALL_SPEED_Y = 0.02f;
+        static float CLIMB_VAULT_FALL_SPEED_Z = -0.05f;
         if (m_nHeightForPos == CLIMB_FINISHED_V)
         {
             pPed->m_vecMoveSpeed = CLIMB_VAULT_FALL_SPEED_Y * pPed->GetMatrix().GetForward() +
@@ -2219,7 +2227,8 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
         m_bChangeAnimation = false;
         break;
     case CLIMB_PULLUP:
-        if (!m_nHeightForPos)
+        // pulling up straight from the jump (no grab first): start standing up at once
+        if (m_nHeightForPos == CLIMB_NOT_READY)
         {
             m_nHeightForAnim = CLIMB_STANDUP;
             m_nHeightForPos = CLIMB_STANDUP;
@@ -2445,6 +2454,7 @@ CEntity *CTaskSimpleClimb::TestForClimb(CPed *pPed, CVector &vecTargetPos, float
 
         if (ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, true, false, &vecTempHoldPos))
         {
+            // no room to stand up at the edge: a heading below -1000 tells CTaskSimpleInAir to stop trying to climb
             fGrabHeading = -9999.9f;
             return NULL;
         }
@@ -2500,6 +2510,7 @@ CEntity *CTaskSimpleClimb::ScanToGrab(CPed *pPed, CVector &vecTargetPos, float &
     CEntity *pColEnt = NULL;
     CVector vecColCentre = pPed->GetMatrix() * ms_ClimbColModel.GetBoundSphere().m_vecCentre;
 
+    // the sectors (50 units square, the map centred on sector 60, 60) the climb col model's bounding sphere covers
     int32 nLeft = CMaths::Floor((vecColCentre.x - ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
     int32 nBottom = CMaths::Floor((vecColCentre.y - ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
     int32 nRight = CMaths::Floor((vecColCentre.x + ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
@@ -3197,8 +3208,10 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
             pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
         else
         {
-            CVector vecDirn = pPed->m_vecMoveSpeed / CMaths::Sqrt(fSpeed);
-            pPed->ApplyMoveForce(-(vecDirn * fForce * pPed->m_fMass));
+            // brake against the motion. The minus is on the speed: line 3987's columns leave no room for it
+            // (m_fMass at column 46 is `pPed->ApplyMoveForce(vecDirn*fForce*pPed->m_fMass` at three tabs)
+            CVector vecDirn = -pPed->m_vecMoveSpeed / CMaths::Sqrt(fSpeed);
+            pPed->ApplyMoveForce(vecDirn * fForce * pPed->m_fMass);
         }
     }
     else
@@ -3314,9 +3327,9 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
         else if (fHeadingRotate < m_fOldHeading - PI)
             fHeadingRotate += TWOPI;
 
-        float JETPACK_STATIC_NOZZLE_HEADING_LIMIT = 0.2f;
-        float JETPACK_STATIC_NOZZLE_HEADING_MULT = 10.0f;
-        float JETPACK_STATIC_NOZZLE_ROTATE_PERIOD = 500.0f;
+        static float JETPACK_STATIC_NOZZLE_HEADING_LIMIT = 0.2f;
+        static float JETPACK_STATIC_NOZZLE_HEADING_MULT = 10.0f;
+        static float JETPACK_STATIC_NOZZLE_ROTATE_PERIOD = 500.0f;
 
         fHeadingRotate -= m_fOldHeading;
         if (fHeadingRotate > JETPACK_STATIC_NOZZLE_HEADING_LIMIT)
@@ -3435,6 +3448,7 @@ void CTaskSimpleJetPack::DoJetPackEffect(CPed *pPed)
         m_pFxSysR->SetOffsetPos(&offset);
     }
 
+    // the effect's key time (its flame size) eases toward 1 while thrusting, toward 0 otherwise
     int32 targetTime = GetThrust() || m_fThrustStrafe != 0.0f;
 
     if (m_fxKeyTime < targetTime)
@@ -3586,6 +3600,7 @@ CTask *CTaskComplexStuckInAir::ControlSubTask(CPed *pPed)
             pPed->SetIsStanding(true);
             pPed->m_nPedFlags.bIsInTheAir = false;
 
+            // blend out the jump and fall anims (ANIM_STD_JUMP_LAUNCH to ANIM_STD_FALL_GLIDE)
             CAnimBlendAssociation *pAnim;
             for (int i = ANIM_STD_JUMP_LAUNCH; i <= ANIM_STD_FALL_GLIDE; i++)
             {

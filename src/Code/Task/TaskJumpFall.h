@@ -843,6 +843,7 @@ private:
 class CTaskComplexClimb : public CTaskComplexJump
 {
 public:
+    // 1 is CLIMB_FORCE, written as a number: the name would put the enum in script10's DWARF, which lacks it
     CTaskComplexClimb()
         : CTaskComplexJump(1)
     {
