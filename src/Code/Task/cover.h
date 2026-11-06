@@ -23,6 +23,13 @@ enum eCoverPointType
 class CCoverPoint
 {
 public:
+    // m_Usage's values (the DWARF's anonymous enum, cover.h:36)
+    enum
+    {
+        COVUSE_LOWCOVER,
+        COVUSE_WALLTOLEFT,
+        COVUSE_WALLTORIGHT,
+    };
     Int8 m_Type;
     Int8 m_Usage;
     UInt8 m_CoverDirection;

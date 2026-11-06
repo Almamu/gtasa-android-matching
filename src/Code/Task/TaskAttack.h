@@ -795,6 +795,21 @@ private:
 class CTaskComplexKillPedOnFoot : public CTaskComplex
 {
 public:
+    // m_nDuckingConditions' bits (the DWARF's anonymous enum, TaskAttack.h:779)
+    enum
+    {
+        NO_DUCKING = 0,
+        DUCK_WHEN_PLAYER_SHOOTING = 1,
+        DUCK_WHEN_I_SHOOT = 2,
+        DUCK_RANDOMLY = 4,
+    };
+    // m_nCompetence's values (the DWARF's anonymous enum, TaskAttack.h:787)
+    enum
+    {
+        COMPETENCE_CRAP,
+        COMPETENCE_AVERAGE,
+        COMPETENCE_GOOD,
+    };
     static const uint32 ms_iCheckRoomToLeaveCarFreq;
 protected:
     uint8 m_bShotFiredByPlayerFlag : 1;
@@ -929,6 +944,14 @@ class CTaskComplexKillPedOnFootArmed : public CTaskComplex
     uint32 m_nLosClearTime;
     int32 m_iNeedToMoveInCloserTime;
 public:
+    // m_StrafeDirection's values (the DWARF's anonymous enum, TaskAttack.h:984)
+    enum
+    {
+        STRAFEDIR_LEFT,
+        STRAFEDIR_RIGHT,
+        STRAFEDIR_FORWARD,
+        STRAFEDIR_BACK,
+    };
     CTaskComplexKillPedOnFootArmed(CPed *, uint32, uint32, uint32, int32);
     virtual ~CTaskComplexKillPedOnFootArmed();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
