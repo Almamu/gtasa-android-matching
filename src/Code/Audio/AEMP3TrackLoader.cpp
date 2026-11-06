@@ -76,16 +76,18 @@ bool CAEMP3TrackLoader::LoadStreamPackTable()
 
 bool CAEMP3TrackLoader::LoadTrackLookupTable()
 {
+    DWORD dwSize, read;
+
     OSFile file = NULL;
     OSFileError err = OS_FileOpen(OSFDA_Storage, &file, "AUDIO\\CONFIG\\TRAKLKUP.DAT", OSFAT_Read);
     if (err != OSFE_NoError)
         return false;
 
-    DWORD dwSize = OS_FileSize(file);
+    dwSize = OS_FileSize(file);
 
     m_pTrackLookupTable = (tTrackLookup *)CMemoryMgr::Malloc(dwSize);
 
-    DWORD read = OS_FileRead(file, m_pTrackLookupTable, dwSize);
+    read = OS_FileRead(file, m_pTrackLookupTable, dwSize);
 
     OS_FileClose(file);
 

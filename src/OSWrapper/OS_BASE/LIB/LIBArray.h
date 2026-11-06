@@ -210,14 +210,14 @@ void OSArray<Type>::CheckSize(unsigned int neededSize)
 template <typename Type>
 void OSArray<Type>::Realloc(unsigned int newSize)
 {
-    Type *newData = (Type *)malloc(newSize * sizeof(Type));
+    Type *newPtr = (Type *)malloc(newSize * sizeof(Type));
 
     if (dataPtr)
     {
-        memcpy(newData, dataPtr, numEntries * sizeof(Type));
+        memcpy(newPtr, dataPtr, numEntries * sizeof(Type));
         free(dataPtr);
     }
 
     numAlloced = newSize;
-    dataPtr = newData;
+    dataPtr = newPtr;
 }

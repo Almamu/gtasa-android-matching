@@ -14,7 +14,7 @@ void CEntryInfoNode::operator delete(void *pVoid)
 
 void CEntryInfoList::Flush()
 {
-    CEntryInfoNode *pNode = GetHeadPtr();
+    CEntryInfoNode *pNode = m_pHead;
     while (pNode)
     {
         CEntryInfoNode *pOldNode = pNode;

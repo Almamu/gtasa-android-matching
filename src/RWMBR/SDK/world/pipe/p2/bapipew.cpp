@@ -29,6 +29,9 @@ static int SortVertsByMaterialCB(const void *data1, const void *data2)
 {
     const SortVert *vert1 = (const SortVert *)data1;
     const SortVert *vert2 = (const SortVert *)data2;
+    // unused: the DWARF lists them with no location
+    RwInt16 matIndex1, matIndex2;
+    RwUInt16 origIndex1, origIndex2;
 
     if (vert1->matIndex > vert2->matIndex)
     {
@@ -115,6 +118,8 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     RwBool preLit, normals;
     SortVert *sortVerts;
     RwUInt16 *vertexMap;
+    // i and j before currentIndex: the original declares currentIndex first (its lines 258/259), which here gives
+    // other registers
     RwInt32 i, j;
     RwInt32 currentIndex;
     RwRGBA *preLitDest, *preLitSrc;
@@ -207,9 +212,9 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     currentIndex = -1;
     for (i = 0; i < source->numTriangles * 3; i++)
     {
-        RwUInt32 faceIndex, triVert;
         RpTriangle *triangle;
         SortVert *curSortVert = &sortVerts[i];
+        RwUInt32 faceIndex, triVert;
 
         faceIndex = curSortVert->faceIndex;
         triVert = faceIndex & 0xC0000000;
@@ -392,8 +397,12 @@ void _rpWorldPipelineClose()
 
 RwBool _rpWorldPipelineOpen()
 {
-    if (_rpCreatePlatformMaterialPipelines() && _rpCreatePlatformAtomicPipelines() &&
-        _rpCreatePlatformWorldSectorPipelines())
+    RwBool success;
+
+    success = _rpCreatePlatformMaterialPipelines() && _rpCreatePlatformAtomicPipelines() &&
+              _rpCreatePlatformWorldSectorPipelines();
+
+    if (success)
     {
         return TRUE;
     }
