@@ -41,14 +41,14 @@ RwStream *_rpReadWorldRights(RwStream *s, RwInt32 len, void *obj, RwInt32 off, R
 
 RwStream *_rpWriteWorldRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 off, RwInt32 size)
 {
-    const RpWorld *world = (const RpWorld *)obj;
+    const RpWorld *wrl = (const RpWorld *)obj;
 
-    if (!RwStreamWriteInt32(s, (const RwInt32 *)&world->pipeline->pluginId, sizeof(RwInt32)))
+    if (!RwStreamWriteInt32(s, (const RwInt32 *)&wrl->pipeline->pluginId, sizeof(RwInt32)))
     {
         return NULL;
     }
 
-    if (!RwStreamWriteInt32(s, (const RwInt32 *)&world->pipeline->pluginData, sizeof(RwInt32)))
+    if (!RwStreamWriteInt32(s, (const RwInt32 *)&wrl->pipeline->pluginData, sizeof(RwInt32)))
     {
         return NULL;
     }
@@ -58,9 +58,10 @@ RwStream *_rpWriteWorldRights(RwStream *s, RwInt32 len, const void *obj, RwInt32
 
 RwInt32 _rpSizeWorldRights(const void *obj, RwInt32 off, RwInt32 size)
 {
-    const RpWorld *world = (const RpWorld *)obj;
+    const RpWorld *wrl = (const RpWorld *)obj;
 
-    if (world->pipeline && world->pipeline->pluginId)
+    // the rights chunk: the pipeline's plugin ID and its data
+    if (wrl->pipeline && wrl->pipeline->pluginId)
     {
         return sizeof(RwUInt32) * 2;
     }
@@ -91,14 +92,14 @@ RwStream *_rpReadSectRights(RwStream *s, RwInt32 len, void *obj, RwInt32 off, Rw
 
 RwStream *_rpWriteSectRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 off, RwInt32 size)
 {
-    const RpWorldSector *sector = (const RpWorldSector *)obj;
+    const RpWorldSector *sect = (const RpWorldSector *)obj;
 
-    if (!RwStreamWriteInt32(s, (const RwInt32 *)&sector->pipeline->pluginId, sizeof(RwInt32)))
+    if (!RwStreamWriteInt32(s, (const RwInt32 *)&sect->pipeline->pluginId, sizeof(RwInt32)))
     {
         return NULL;
     }
 
-    if (!RwStreamWriteInt32(s, (const RwInt32 *)&sector->pipeline->pluginData, sizeof(RwInt32)))
+    if (!RwStreamWriteInt32(s, (const RwInt32 *)&sect->pipeline->pluginData, sizeof(RwInt32)))
     {
         return NULL;
     }
@@ -108,9 +109,10 @@ RwStream *_rpWriteSectRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 
 
 RwInt32 _rpSizeSectRights(const void *obj, RwInt32 off, RwInt32 size)
 {
-    const RpWorldSector *sector = (const RpWorldSector *)obj;
+    const RpWorldSector *sect = (const RpWorldSector *)obj;
 
-    if (sector->pipeline && sector->pipeline->pluginId)
+    // the rights chunk: the pipeline's plugin ID and its data
+    if (sect->pipeline && sect->pipeline->pluginId)
     {
         return sizeof(RwUInt32) * 2;
     }

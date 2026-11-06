@@ -27,11 +27,12 @@ void CWidgetRegionDriveHybrid::Update()
         float m_fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0.0f, 0.0f, 0.0f),
                                            FindPlayerVehicle(-1, false)->GetMatrix().GetForward()) /
                                 GAME_VELOCITY_CONST;
-        if (CMaths::Abs(m_fVehicleSpeed) < 0.42)
+        if (ABS(m_fVehicleSpeed) < 0.42)
             m_fVehicleSpeed = 0.0f;
 
         if (IsTouched(NULL) == true)
         {
+            // a double tap when (nearly) stopped holds the pad's gas and brake overrides together
             if (m_fVehicleSpeed <= 15.0f && IsDoubleTapped() == true &&
                 FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX &&
                 FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE)
@@ -44,6 +45,7 @@ void CWidgetRegionDriveHybrid::Update()
         }
         else
         {
+            // released: the overrides stop, unless stopped with the handbrake held (not flying, not in the lowrider game)
             bool bUsingOverride = (FindPlayerPed(-1)->GetPadFromPlayer()->bApplyGas ||
                                    FindPlayerPed(-1)->GetPadFromPlayer()->bApplyBrake);
 
@@ -70,6 +72,7 @@ void CWidgetRegionDriveHybrid::Update()
         }
     }
 
+    // the corner icon (0-100) fades in while the region is held
     if (bIsTouched == true)
         m_nCornerAlpha = CMaths::Min(m_nCornerAlpha + m_fElapsedTime * m_fFadeRate * 0.39f, 100.0f);
     else

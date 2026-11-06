@@ -6,6 +6,7 @@ CWidgetRegionColorPicker::CWidgetRegionColorPicker(const char *pszSprite, const 
 {
 }
 
+// the touched cell of an 8 x 8 grid, row by row from the top
 float CWidgetRegionColorPicker::GetWidgetValue()
 {
     if (IsTouched(NULL) == true)

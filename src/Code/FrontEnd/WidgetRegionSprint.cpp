@@ -22,6 +22,7 @@ void CWidgetRegionSprint::Update()
 {
     CWidgetRegion::Update();
 
+    // original bug: reads FindPlayerPed(-1) before the null tests below
     if (FindPlayerPed(-1)->GetPedIntelligence()->GetTaskSwim())
         SetTexture(mSpriteCornerIcon, (char *)"hud_swim", false);
     else
@@ -30,6 +31,7 @@ void CWidgetRegionSprint::Update()
     if (!CTouchInterface::IsTouchDown(m_nTouchIndex))
         m_bTouched = false;
 
+    // the corner icon (0-100) fades in while the player moves holding the region, not under water
     if (m_bTouched)
     {
         if (FindPlayerPed(-1) && (FindPlayerPed(-1)->GetPadFromPlayer()->GetPedWalkLeftRight() ||
@@ -92,6 +94,7 @@ void CWidgetRegionSprint::Draw()
         CVector2D vPos(RsGlobal.screenWidth - RsGlobal.screenWidth * 0.015f,
                        RsGlobal.screenHeight - RsGlobal.screenHeight * 0.02f);
 
+        // the icon fills from the bottom with the sprint energy left: white for the energy, green for the rest
         icon.top = vPos.y;
         icon.top -= fWidth * (1.0 - m_fSprintEnergyPercentage);
         icon.bottom = icon.top - fWidth * m_fSprintEnergyPercentage;

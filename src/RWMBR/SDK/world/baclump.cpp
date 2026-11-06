@@ -42,6 +42,10 @@
 #define RPLIGHTFROMCLUMPLIGHTEXT(ext) ((RpLight *)((RwUInt8 *)(ext) - _rpClumpLightExtOffset))
 #define RPCLUMPCAMERAEXTFROMCAMERA(camera) ((RpClumpCameraExt *)((RwUInt8 *)(camera) + _rpClumpCameraExtOffset))
 #define RPCAMERAFROMCLUMPCAMERAEXT(ext) ((RwCamera *)((RwUInt8 *)(ext) - _rpClumpCameraExtOffset))
+#define RPCLUMPLIGHTEXTFROMCONSTLIGHT(light) \
+    ((const RpClumpLightExt *)((const RwUInt8 *)(light) + _rpClumpLightExtOffset))
+#define RPCLUMPCAMERAEXTFROMCONSTCAMERA(camera) \
+    ((const RpClumpCameraExt *)((const RwUInt8 *)(camera) + _rpClumpCameraExtOffset))
 
 static RwPluginRegistry atomicTKList = {sizeof(RpAtomic), sizeof(RpAtomic), 0, 0, NULL, NULL};
 
@@ -170,14 +174,14 @@ RpAtomic *AtomicDefaultRenderCallBack(RpAtomic *atomic)
 
 static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData)
 {
-    RpClumpCloneStatus *status = (RpClumpCloneStatus *)pData;
+    RpClumpCloneStatus *cloneStatus = (RpClumpCloneStatus *)pData;
     RpAtomic *newAtomic;
     RwFrame *frame;
 
     newAtomic = RpAtomicClone(atomic);
     if (!newAtomic)
     {
-        status->success = FALSE;
+        cloneStatus->success = FALSE;
         return NULL;
     }
 
@@ -191,7 +195,7 @@ static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData)
 
     RpAtomicSetFrame(newAtomic, frame->root);
 
-    RpClumpAddAtomic(status->newClump, newAtomic);
+    RpClumpAddAtomic(cloneStatus->newClump, newAtomic);
 
     return atomic;
 }
@@ -240,7 +244,7 @@ static RwUInt32 GeometryListStreamGetSize(const rpGeometryList *geomList)
 
     for (i = 0; i < geomList->numGeoms; i++)
     {
-        const RpGeometry *geom = geomList->geometries[i];
+        RpGeometry *geom = geomList->geometries[i];
 
         size += RpGeometryStreamGetSize(geom) + rwCHUNKHEADERSIZE;
     }
@@ -317,7 +321,7 @@ static const rpGeometryList *GeometryListStreamWrite(const rpGeometryList *geomL
 
     for (i = 0; i < geomList->numGeoms; i++)
     {
-        const RpGeometry *geom = geomList->geometries[i];
+        RpGeometry *geom = geomList->geometries[i];
 
         if (!RpGeometryStreamWrite(geom, stream))
         {
@@ -426,7 +430,7 @@ static void *ClumpDeInitLightExt(void *object, RwInt32 offsetInObject, RwInt32 s
 
 static RpLight *DestroyClumpLight(RpLight *light, void *data)
 {
-    RpClumpLightExt *lightExt = RPCLUMPLIGHTEXTFROMLIGHT(light);
+    const RpClumpLightExt *lightExt = RPCLUMPLIGHTEXTFROMCONSTLIGHT(light);
 
     RpClumpRemoveLight(lightExt->clump, light);
     RpLightDestroy(light);
@@ -436,7 +440,7 @@ static RpLight *DestroyClumpLight(RpLight *light, void *data)
 
 static RwCamera *DestroyClumpCamera(RwCamera *camera, void *data)
 {
-    RpClumpCameraExt *cameraExt = RPCLUMPCAMERAEXTFROMCAMERA(camera);
+    const RpClumpCameraExt *cameraExt = RPCLUMPCAMERAEXTFROMCONSTCAMERA(camera);
 
     RpClumpRemoveCamera(cameraExt->clump, camera);
     RwCameraDestroy(camera);
@@ -478,14 +482,18 @@ static RwCamera *ClumpCameraStreamWrite(RwCamera *camera, void *pData)
 
 static RpLight *ClumpLightAddSize(RpLight *light, void *pData)
 {
-    *(RwUInt32 *)pData += RpLightStreamGetSize(light) + rwCHUNKHEADERSIZE + sizeof(RwInt32) + rwCHUNKHEADERSIZE;
+    RwUInt32 *size = (RwUInt32 *)pData;
+
+    *size += RpLightStreamGetSize(light) + rwCHUNKHEADERSIZE + sizeof(RwInt32) + rwCHUNKHEADERSIZE;
 
     return light;
 }
 
 static RwCamera *ClumpCameraAddSize(RwCamera *camera, void *pData)
 {
-    *(RwUInt32 *)pData += RwCameraStreamGetSize(camera) + rwCHUNKHEADERSIZE + sizeof(RwInt32) + rwCHUNKHEADERSIZE;
+    RwUInt32 *size = (RwUInt32 *)pData;
+
+    *size += RwCameraStreamGetSize(camera) + rwCHUNKHEADERSIZE + sizeof(RwInt32) + rwCHUNKHEADERSIZE;
 
     return camera;
 }
@@ -514,7 +522,12 @@ static RwUInt32 ClumpAtomicStreamGetSize(RpAtomic *atomic)
 
 static RpAtomic *ClumpAtomicAddSize(RpAtomic *atomic, void *pData)
 {
-    *(RwUInt32 *)pData += ClumpAtomicStreamGetSize(atomic) + rwCHUNKHEADERSIZE;
+    RwUInt32 *size = (RwUInt32 *)pData;
+
+    // ClumpAtomicStreamGetSize's sum spelled out (the original has no inlined call here; its line's columns put
+    // _rwPluginRegistryGetSize first): the extensions, the struct, each with a chunk header, and the atomic's own
+    (*size) += (_rwPluginRegistryGetSize(&atomicTKList, atomic) + rwCHUNKHEADERSIZE) +
+               (sizeof(_rpAtomicBinary) + rwCHUNKHEADERSIZE) + rwCHUNKHEADERSIZE;
 
     return atomic;
 }
@@ -757,9 +770,12 @@ const RwSphere *RpAtomicGetWorldBoundingSphere(RpAtomic *atomic)
 
     if (RwFrameDirty(frame) || (rwObjectGetPrivateFlags(atomic) & rpATOMICPRIVATEWORLDBOUNDDIRTY))
     {
+        RwReal atomicXScale2;
+        RwReal atomicYScale2;
+        RwReal atomicZScale2;
+        RwReal atomicScale;
+        RwReal atomicScale2;
         RwV3d *right, *up, *at;
-        RwReal atomicXScale2, atomicYScale2, atomicZScale2;
-        RwReal atomicScale, atomicScale2;
 
         matrix = RwFrameGetLTM(frame);
         RwV3dTransformPoints(&atomic->worldBoundingSphere.center, &atomic->boundingSphere.center, 1, matrix);
@@ -1157,12 +1173,16 @@ RwBool RpAtomicDestroy(RpAtomic *atomic)
 
 RpClump *RpLightGetClump(const RpLight *light)
 {
-    return RPCLUMPLIGHTEXTFROMLIGHT(light)->clump;
+    const RpClumpLightExt *lightExt = RPCLUMPLIGHTEXTFROMCONSTLIGHT(light);
+
+    return lightExt->clump;
 }
 
 RpClump *RwCameraGetClump(const RwCamera *camera)
 {
-    return RPCLUMPCAMERAEXTFROMCAMERA(camera)->clump;
+    const RpClumpCameraExt *cameraExt = RPCLUMPCAMERAEXTFROMCONSTCAMERA(camera);
+
+    return cameraExt->clump;
 }
 
 RpAtomic *RpAtomicClone(RpAtomic *atomic)

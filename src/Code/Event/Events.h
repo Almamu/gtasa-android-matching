@@ -715,10 +715,10 @@ public:
         if (IsCriminalEvent())
         {
             if (m_pKnockedDownPed->GetPedType() == PEDTYPE_COP)
-                FindPlayerWanted(-1)->RegisterCrime(CRIME_RUNOVER_COP, m_pInflictor->GetPosition(),
+                FindPlayerWanted(-1)->RegisterCrime(CRIME_RUNOVER_COP, GetInflictor()->GetPosition(),
                                                     (u_native)m_pInflictor->pDriver, false);
             else
-                FindPlayerWanted(-1)->RegisterCrime(CRIME_RUNOVER_PED, m_pInflictor->GetPosition(),
+                FindPlayerWanted(-1)->RegisterCrime(CRIME_RUNOVER_PED, GetInflictor()->GetPosition(),
                                                     (u_native)m_pInflictor->pDriver, false);
         }
     }

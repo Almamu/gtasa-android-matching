@@ -64,13 +64,13 @@ void CLoadingScreen::Shutdown(bool bForce)
 {
     m_bActive = false;
 
-    for (int i = 0; i < 2; i++)
+    for (int32 i = 0; i < 2; i++)
     {
         if (m_aSplashes[i].mpTexture)
             m_aSplashes[i].Delete();
     }
 
-    int32 txdId = CTxdStore::FindTxdSlot("loadscs");
+    Int32 txdId = CTxdStore::FindTxdSlot("loadscs");
     if (txdId != -1)
     {
         CTxdStore::RemoveTxd(txdId);
@@ -414,7 +414,7 @@ void CLoadingScreen::Update()
         float clockTime = GetClockTime(false);
         m_PercentLoaded =
             (clockTime - m_TimeBarAppeared) * 100.0f / (36.0f - (m_TimeBarAppeared - m_TimeStartedLoading));
-        m_PercentLoaded = CMaths::Min(m_PercentLoaded, 100.0f);
+        m_PercentLoaded = MIN(m_PercentLoaded, 100.0f);
     }
 
     if (!m_bReadyToDelete)

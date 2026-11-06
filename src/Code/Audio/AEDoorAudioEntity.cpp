@@ -2,6 +2,7 @@
 #include "PC/GameAudioEvents.h"
 #include "PC/SoundBankSlots.h"
 #include "PC/SoundBanks.h"
+#include "PC/Sounds.h"
 #include "AEAudioHardware.h"
 #include "AESoundManager.h"
 #include "../Core/Physical.h"
@@ -21,6 +22,8 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPositio
 {
     UInt32 CurrentTimeMs = CTimer::GetTimeInMilliseconds();
 
+    // a garage door moving plays the loop, with the limit clunk first when it starts from rest (no garage event for
+    // 300 ms); reaching its limit stops the loop with the clunk
     switch (AudioEvent)
     {
     case AUDIO_EVENT_GARAGE_DOOR_OPENING:
@@ -29,9 +32,11 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPositio
             AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
 
             if (CurrentTimeMs > m_nLastGarageDoorEventTimeMs + 300)
-                PlayDoorSound(2, AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, fVolumeOffsetdB, 0.79f);
+                PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LIMITS, AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition,
+                              fVolumeOffsetdB, 0.79f);
 
-            PlayDoorSound(0, AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, fVolumeOffsetdB, fFrequencyScaling);
+            PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LOOP, AUDIO_EVENT_GARAGE_DOOR_OPENING, vPosition, fVolumeOffsetdB,
+                          fFrequencyScaling);
         }
         m_nLastGarageDoorEventTimeMs = CurrentTimeMs;
         break;
@@ -41,7 +46,8 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPositio
             if (AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AUDIO_EVENT_GARAGE_DOOR_OPENING, this))
             {
                 AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
-                PlayDoorSound(2, AUDIO_EVENT_GARAGE_DOOR_OPENED, vPosition, fVolumeOffsetdB, 1.0f);
+                PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LIMITS, AUDIO_EVENT_GARAGE_DOOR_OPENED, vPosition,
+                              fVolumeOffsetdB, 1.0f);
             }
         }
         m_nLastGarageDoorEventTimeMs = CurrentTimeMs;
@@ -50,9 +56,11 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPositio
         if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AUDIO_EVENT_GARAGE_DOOR_CLOSING, this))
         {
             if (CurrentTimeMs > m_nLastGarageDoorEventTimeMs + 300)
-                PlayDoorSound(2, AUDIO_EVENT_GARAGE_DOOR_CLOSING, vPosition, fVolumeOffsetdB, 1.0f);
+                PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LIMITS, AUDIO_EVENT_GARAGE_DOOR_CLOSING, vPosition,
+                              fVolumeOffsetdB, 1.0f);
 
-            PlayDoorSound(0, AUDIO_EVENT_GARAGE_DOOR_CLOSING, vPosition, fVolumeOffsetdB, fFrequencyScaling);
+            PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LOOP, AUDIO_EVENT_GARAGE_DOOR_CLOSING, vPosition, fVolumeOffsetdB,
+                          fFrequencyScaling);
         }
         m_nLastGarageDoorEventTimeMs = CurrentTimeMs;
         break;
@@ -62,7 +70,8 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPositio
             if (AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AUDIO_EVENT_GARAGE_DOOR_CLOSING, this))
             {
                 AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
-                PlayDoorSound(2, AUDIO_EVENT_GARAGE_DOOR_CLOSED, vPosition, fVolumeOffsetdB, 0.79f);
+                PlayDoorSound(SND_GENRL_DOORS_GARAGE_DOOR_LIMITS, AUDIO_EVENT_GARAGE_DOOR_CLOSED, vPosition,
+                              fVolumeOffsetdB, 0.79f);
             }
         }
         m_nLastGarageDoorEventTimeMs = CurrentTimeMs;
@@ -79,7 +88,8 @@ void CAEDoorAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CPhysical *pPhysi
         if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AUDIO_EVENT_ENTRY_EXIT_DOOR_MOVING, this) &&
             CurrentTimeMs > m_nLastEntryExitDoorEventTimeMs + 4000)
         {
-            PlayDoorSound(1, AUDIO_EVENT_ENTRY_EXIT_DOOR_MOVING, pPhysical->GetPosition(), 0.0f, 1.0f);
+            PlayDoorSound(SND_GENRL_DOORS_DOOR_OPEN, AUDIO_EVENT_ENTRY_EXIT_DOOR_MOVING, pPhysical->GetPosition(), 0.0f,
+                          1.0f);
 
             m_nLastEntryExitDoorEventTimeMs = CurrentTimeMs;
         }
@@ -90,6 +100,7 @@ void CAEDoorAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
     UInt32 CurrentTimeMs = CTimer::GetTimeInMilliseconds();
 
+    // a garage door loop that no event has kept going for 10 s finishes as if the door had reached its limit
     if (PlayTime > 0)
     {
         switch (pSound->GetAudioEvent())

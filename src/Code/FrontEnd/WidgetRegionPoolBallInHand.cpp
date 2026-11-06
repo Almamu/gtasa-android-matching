@@ -24,6 +24,7 @@ void CWidgetRegionPoolBallInHand::SetWidgetValue3(float fValue0, float fValue1, 
     CVector ScreenCoors(0.0f, 0.0f, 0.0f);
     CSprite::CalcScreenCoors(CVector(fValue0, fValue1, fValue2), &ScreenCoors, NULL, NULL, true, true);
 
+    // centred on the ball's screen position (width and height swapped: the same for a square widget)
     SetScreenRect(CRect(ScreenCoors.x - m_RectScreen.Width() * 0.5f, ScreenCoors.y - m_RectScreen.Width() * 0.5f,
                         ScreenCoors.x + m_RectScreen.Height() * 0.5f, ScreenCoors.y + m_RectScreen.Height() * 0.5f));
 }
