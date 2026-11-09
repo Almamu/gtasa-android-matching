@@ -37,6 +37,7 @@ bool Disable(Mod &mod, const std::string &reason)
         return false;
     mod.state = ModState::Disabled;
     mod.reason = reason;
+    mod.files.CloseAll();  // FR-032: everything a disabled mod had open is closed
     Log("%s: disabled: %s", mod.Label().c_str(), reason.c_str());
     return true;
 }

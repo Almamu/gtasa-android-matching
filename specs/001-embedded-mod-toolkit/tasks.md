@@ -170,7 +170,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   player's ped, reads its position and vehicle, sets its health to 50 and reads it back, creates a vehicle 5 m in
   front of the player and removes it, adds 100 to the player's money, lists the peds near the player; logs each
   result; `expect` lists the log lines. Also calls one base-class member through a vehicle handle.
-- [ ] T024 [P] [US1] Test mod `toolkit/sdk/tests/us1_pkgdata/` with `data/text/greeting.txt`: opens
+- [X] T024 [P] [US1] Test mod `toolkit/sdk/tests/us1_pkgdata/` with `data/text/greeting.txt`: opens
   `pkg:text/greeting.txt` and logs its size and contents; `expect` lists them.
 - [ ] T025 [P] [US1] Test mod `toolkit/sdk/tests/us1_stale_handle/`: creates a vehicle, removes it, then calls
   the vehicle class's health and position members on the old handle and passes a ped handle to a vehicle-only member;
@@ -242,11 +242,12 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   into `toolkit/sdk/gta_mod.h` / `gta_mod.hpp`, and the classes' reference table `build/toolkit/classes-api.md`
   (included in `docs/modding-api.md` by T053). Refuse a row whose
   type has no conversion.
-- [ ] T037 [US1] Write `toolkit/api/api_files_pkg.cpp` and `toolkit/core/paths.cpp`: `file_open(0, path, len,
+- [X] T037 [US1] Write `toolkit/api/api_files_pkg.cpp` and `toolkit/core/paths.cpp`: `file_open(0, path, len,
   mode)` for `pkg:` (read only; mode other than read is `-3`), `file_read`, `file_size`, `file_seek`,
   `file_close` on the entries of the mod's package (`toolkit/core/package.h`); paths follow [contracts/package.md](contracts/package.md)
   "Path rules": "ASCII letters, digits, `_ - . /`; `/` separators; relative; no empty, `.` or `..` components; no
-  component ending in `.`; at most 128 bytes. Compared case-insensitively, stored lowercase." Anything else `-2`.
+  component ending in `.`; at most 128 bytes. Compared case-insensitively, stored lowercase." Anything else `-2`. The
+  `game` and `data` areas return `-3` until T059; open files are closed when the mod is disabled.
 - [ ] T038 [US1] Register every version-1 import in `toolkit/api/registry.cpp` (`wasm_runtime_register_natives`
   under module `gta`, signatures as in `gta_mod.h`), the hand-written ones and `classes.gen.cpp`'s, one table so
   `mods_host` and the game share it. Every `(ptr, len)` and out-pointer argument of every import (logging, files,
