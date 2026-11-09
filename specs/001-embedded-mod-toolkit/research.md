@@ -94,8 +94,14 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 
 - **Decision**: WAMR instruction metering (`wasm_runtime_set_instruction_count_limit`, `doc/build_wamr.md`
   "Instruction metering", implemented in both interpreters). Each callback gets a fixed instruction budget; over the
-  soft limit is reported, hitting the hard limit terminates the call and disables the mod. Limits are set from
-  measurements during implementation.
+  soft limit is reported, hitting the hard limit terminates the call and disables the mod.
+- **Set** (T046, `toolkit/core/budget.h`): soft 2,000,000 and hard 10,000,000 instructions per call. Measured: the
+  test and example mods' largest calls are 10 to 2,574 instructions (us1_state's), so the planned "10x the largest"
+  would have been about 26,000, too tight for real mods; the limits come from time instead: on the x86-64 host the
+  fast interpreter ran an endless loop to the hard limit in about 20 ms, so the soft limit is a few milliseconds and
+  the hard one about a frame, several times longer on a slow phone, once, before the mod is disabled. WAMR's fast
+  interpreter keeps the count in a local and never stores it back, so the soft limit needs one change to WAMR
+  (`thirdparty/patches/wamr-2.4.5/instruction-count-writeback.patch`, in `VENDOR.md`).
 - **Rationale**: counting instructions gives the same verdict on every platform and every machine (a wall-clock
   watchdog would disable a mod on a slow phone and not on a PC, which breaks Principle I); no watchdog thread.
 - **Alternatives**: `wasm_runtime_terminate` from a watchdog thread (time-based, platform-dependent).

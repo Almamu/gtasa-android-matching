@@ -1,5 +1,7 @@
 // Finding and loading mods (FR-006, FR-008): every *.wasm and *.gtamod in the mods folder, in load order, each checked
 // before any of its code runs, then each one's on_init.
+#include "budget.h"
+#include "conflicts.h"
 #include "hooks.h"
 #include "manifest.h"
 #include "toolkit.h"
@@ -139,6 +141,12 @@ void Prepare(Mod &mod, std::vector<uint8_t> &wasm)
     std::string error;
     if (!ModuleLoad(mod.module, wasm, error))
     {
+        // WAMR names a feature it doesn't have by its opcode prefix; say which feature it is (research R11)
+        static const char *const kFeatures[][2] = {
+            {"opcode fd", "SIMD"}, {"opcode fe", "threads (atomics)"}, {"opcode fb", "garbage collection"}};
+        for (size_t i = 0; i < sizeof(kFeatures) / sizeof(kFeatures[0]); i++)
+            if (error.find(kFeatures[i][0]) != std::string::npos)
+                error += std::string(" (") + kFeatures[i][1] + ", outside the allowed WebAssembly features)";
         Refuse(mod, "not a valid module: " + error);
         return;
     }
@@ -172,12 +180,8 @@ void Init(Mod &mod)
     if (onInit)
     {
         uint32_t result = 0;
-        CallResult call = ModuleCall(mod.module, onInit, 0, &result);
-        if (!call.ok)
-        {
-            Disable(mod, "on_init: " + call.fault);
+        if (!CallMod(mod, onInit, 0, &result, "on_init"))
             return;
-        }
         if (result)
         {
             Disable(mod, "on_init returned " + std::to_string((int32_t)result));
@@ -245,6 +249,7 @@ int Start(const char *modsDir)
             Prepare(*mod, modules[sequence[k]]);
     }
 
+    ResolveConflicts(g_mods);
     int running = 0;
     for (size_t i = 0; i < g_mods.size(); i++)
         if (g_mods[i]->state == ModState::Loaded)
@@ -260,14 +265,13 @@ void Frame()
     for (size_t i = 0; i < g_mods.size(); i++)
     {
         Mod &mod = *g_mods[i];
+        ReportSuppressed(mod.Label().c_str(), mod.logRate, false);
         if (!mod.Running())
             continue;
         wasm_function_inst_t onFrame = ModuleLookup(mod.module, "on_frame");
         if (!onFrame)
             continue;
-        CallResult call = ModuleCall(mod.module, onFrame, 0, nullptr);
-        if (!call.ok)
-            Disable(mod, "on_frame: " + call.fault);
+        CallMod(mod, onFrame, 0, nullptr, "on_frame");
     }
 }
 

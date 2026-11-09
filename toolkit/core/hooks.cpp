@@ -4,6 +4,7 @@
 
 #include "../api/game.h"
 #include "../backend/backend.h"
+#include "budget.h"
 #include "mod.h"
 #include "testmode.h"
 #include "toolkit.h"
@@ -93,12 +94,8 @@ bool Call(Mod &mod, wasm_function_inst_t function, const uint32_t *cells, uint32
     if (count > 16)
         return false;
     memcpy(argv, cells, count * sizeof(uint32_t));
-    CallResult call = ModuleCall(mod.module, function, count, argv);
-    if (!call.ok)
-    {
-        Disable(mod, what + ": " + call.fault);
+    if (!CallMod(mod, function, count, argv, what))
         return false;
-    }
     if (result)
         *result = argv[0];
     return true;
@@ -157,14 +154,20 @@ bool BindExports(Mod &mod, std::string &error)
             error = "replaces " + id + ", which can't be replaced (contracts/hooks.md)";
             return false;
         }
-        mod.hookReplace[hook] = Lookup(mod, ExportBase(hook), kHookArgs[hook], kHookResults[hook], error);
+        wasm_function_inst_t replacement = Lookup(mod, ExportBase(hook), kHookArgs[hook], kHookResults[hook], error);
         if (!error.empty())
             return false;
-        if (!mod.hookReplace[hook])
+        if (!replacement)
         {
             error = "replaces " + id + " but doesn't export " + ExportBase(hook);
             return false;
         }
+        // a hook it lost to another mod (toolkit/core/conflicts.h): it loads without this replacement
+        bool lost = false;
+        for (size_t k = 0; k < mod.lostHooks.size(); k++)
+            lost = lost || mod.lostHooks[k] == id;
+        if (!lost)
+            mod.hookReplace[hook] = replacement;
     }
     for (int hook = 0; hook < Hook_count; hook++)
         if (kHookKinds[hook] == HookKind_event)

@@ -3,3 +3,4 @@ game.init,_ZN5CGame25InitialiseCoreDataAfterRWEv,observe,wrap,,,,,,,bool
 game.process,_ZN5CGame7ProcessEv,observe,wrap,,,,,,,void
 event.new_game,_Z12Menu_NewGamev,event,wrap,,,,,,,void
 event.render,_Z19DoRWStuffEndOfFrameb,event,patch,,,,,,,void
+player.set_wanted_level,_ZN10CPlayerPed14SetWantedLevelEi,replaceable,wrap,,,,,,this:ped i32,void

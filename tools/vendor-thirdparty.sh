@@ -163,7 +163,7 @@ END
 take "$nv" "$out/nvidia-tegra" "${nvfiles[@]}"
 patch -s --no-backup-if-mismatch -d "$out/nvidia-tegra" -p1 < thirdparty/patches/nvidia-tegra/oswrapper.patch
 
-# WAMR 2.4.5, unmodified: the modding toolkit's WebAssembly interpreter (not part of the game, not counted; only the
+# WAMR 2.4.5, with one change: the modding toolkit's WebAssembly interpreter (not part of the game, not counted; only the
 # game builds link it, never the matching ones): the sources toolkit/wamr-sources.txt lists for the six game builds'
 # platforms (android, linux, windows) and native-call shims, the headers they include, LICENSE and ATTRIBUTIONS.md.
 # Its build scripts aren't taken or run
@@ -189,6 +189,8 @@ take "$w" "$out/wamr" LICENSE ATTRIBUTIONS.md core/config.h core/version.h \
   core/shared/mem-alloc core/shared/utils -maxdepth 1 -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) \
   ! -name win_file.c; find core/shared/mem-alloc/ems -type f \( -name '*.c' -o -name '*.h' \)) | sort |
   while read -r f; do take "$w" "$out/wamr" "$f"; done
+# our change: the fast interpreter writes what's left of an instruction budget back for the caller
+patch -s --no-backup-if-mismatch -d "$out/wamr" -p1 < thirdparty/patches/wamr-2.4.5/instruction-count-writeback.patch
 
 # The Windows NDK r15c's clang.exe (the original's compiler, run under wine by tools/cc.sh) with the DLL it needs and
 # its builtin headers, in the NDK's layout (toolchains/llvm/prebuilt/windows-x86_64 as llvm/), and its libgcc.a (the

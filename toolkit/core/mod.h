@@ -57,7 +57,7 @@ struct Mod
     ModState state = ModState::Found;
     std::string reason;  // why it was refused or disabled
     uint32_t grantedPermissions = 0;
-    std::vector<int> wonHooks;  // replaceable hooks this mod holds
+    std::vector<std::string> lostHooks;  // replaceable hooks it asked for (optional) and lost to another mod
     LogRate logRate;
     Module module;
     Package package;  // a .gtamod's entries (empty for a bare .wasm): the pkg: area
@@ -66,6 +66,10 @@ struct Mod
     std::vector<wasm_function_inst_t> hookBefore, hookAfter, hookReplace, hookEvent;
     uint32_t drawCalls = 0;  // gta_draw_text calls in the current on_render
     ModFiles files;  // its open files
+    // the most instructions one call used, and when the soft budget was last reported (toolkit/core/budget.h)
+    int maxInstructions = 0;
+    bool softBudgetReported = false;
+    int32_t softBudgetFrame = 0;
 
     // the id once the manifest is read, the file's name before
     const std::string &Label() const { return manifest.id.empty() ? file : manifest.id; }

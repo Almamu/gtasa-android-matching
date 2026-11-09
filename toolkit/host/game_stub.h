@@ -1,6 +1,8 @@
 // The host test program's game stub (game_stub.cpp) and backend (backend_host.cpp).
 #pragma once
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
 
@@ -8,6 +10,9 @@ namespace gta_toolkit
 {
 namespace host
 {
+
+// the stub's wanted level, which the original CPlayerPed::SetWantedLevel sets
+extern int32_t g_wantedLevel;
 
 // One frame of the stubbed game.
 void AdvanceFrame();

@@ -277,19 +277,19 @@ reason; replacements that conflict are resolved at load (FR-034–FR-036).
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T040 [P] [US2] Test files `toolkit/sdk/tests/bad_garbage/` (random bytes named `.wasm`), `bad_zip/` (a
+- [X] T040 [P] [US2] Test files `toolkit/sdk/tests/bad_garbage/` (random bytes named `.wasm`), `bad_zip/` (a
   `.gtamod` that isn't a zip), `bad_extra_root/` (a package with a root entry besides `mod.wasm`), each with
   `expect: refused: ...`. `build-mods.sh` copies raw test files from a `raw/` subdirectory as they are.
-- [ ] T041 [P] [US2] Test mods `toolkit/sdk/tests/bad_import/` (imports `gta.no_such_function`), `bad_api/`
+- [X] T041 [P] [US2] Test mods `toolkit/sdk/tests/bad_import/` (imports `gta.no_such_function`), `bad_api/`
   (`api_version = 99`), `bad_feature/` (built with `-msimd128`), `bad_manifest/` (two manifest sections),
   and the pair `toolkit/sdk/tests/sets/dup/{dup_a,dup_b}/` (the same id: `dup_a` `loaded`, `dup_b`
   `refused: duplicate id`), each with its `expect`; start from the prototype's
   `bad_import.c`.
-- [ ] T042 [P] [US2] Test mods `toolkit/sdk/tests/trap_init/` (unreachable in `on_init`), `trap_frame/` (traps
+- [X] T042 [P] [US2] Test mods `toolkit/sdk/tests/trap_init/` (unreachable in `on_init`), `trap_frame/` (traps
   after 10 frames, from the prototype's `trap.c`), `oob/` (reads past its memory, from `log_oob.c`), `loop_frame/`
   (endless loop in `on_frame` after 5 frames), `log_flood/` (logs 10,000 lines a frame), `init_fail/` (`on_init`
   returns 1); `expect`: `disabled: ...`, or for `log_flood` `loaded` with a `log suppressed` line.
-- [ ] T043 [P] [US2] Test sets for conflicts on the replaceable test hook (T047), each its own folder under
+- [X] T043 [P] [US2] Test sets for conflicts on the replaceable test hook (T047), each its own folder under
   `toolkit/sdk/tests/sets/` with its own mods, `order.cfg` and `expect` files, so no case changes another's load
   order: `conf_optional/` (`conf_a`/`conf_b`, both `optional`: `conf_a` wins, `conf_b` loads without it),
   `conf_required/` (`conf_c`/`conf_d`, `conf_d` `required`: refused), `conf_order/` (`conf_a`, `conf_e` and an
@@ -298,30 +298,30 @@ reason; replacements that conflict are resolved at load (FR-034–FR-036).
 
 ### Implementation for User Story 2
 
-- [ ] T044 [US2] Load-time validation in `toolkit/core/loader.cpp`: refuse before any mod code runs (FR-008) when
+- [X] T044 [US2] Load-time validation in `toolkit/core/loader.cpp`: refuse before any mod code runs (FR-008) when
   the module fails to load, imports anything not in the registry (name the missing function), uses features outside
   R11's set (check the module's opcodes and sections at load; name the feature), `api_version` is above the game's
   (say both versions), or its id duplicates an earlier mod (spec edge case: "both reported, only the first loaded").
-- [ ] T045 [US2] Runtime faults in `toolkit/core/runtime.cpp` and `mod.cpp`: any trap, out-of-bounds access or
+- [X] T045 [US2] Runtime faults in `toolkit/core/runtime.cpp` and `mod.cpp`: any trap, out-of-bounds access or
   non-zero `on_init` result disables that mod for the session (`disable(reason)` with WAMR's exception text); the
   disabled mod's exports are never called again and its files and connections are closed (FR-009, FR-032).
-- [ ] T046 [US2] Instruction budgets in `toolkit/core/budget.cpp`: `wasm_runtime_set_instruction_count_limit` before
+- [X] T046 [US2] Instruction budgets in `toolkit/core/budget.cpp`: `wasm_runtime_set_instruction_count_limit` before
   each callback; soft limit logged once per 300 frames, hard limit terminates the call and disables the mod (R6).
-  Measure `hello`, `us1_state` and `bench` (the prototype's) in `mods_host` and set the limits to 10× the largest;
-  record the numbers in research.md R6.
-- [ ] T047 [US2] Choose the first replaceable hook: a game function with one clear meaning a mod would replace,
+  Measured the test and example mods in `mods_host`; the limits were set from time, not 10x the largest call (which
+  would be far too tight): research.md R6 has the numbers.
+- [X] T047 [US2] Choose the first replaceable hook: a game function with one clear meaning a mod would replace,
   every caller in another object on every ld.bfd build (`tools/wrapcheck.py`), named from the DWARF. Add its row to
   `toolkit/hooks.csv` and [contracts/hooks.md](contracts/hooks.md) with its signature, and a host-stub version in
   `game_stub.cpp`.
-- [ ] T048 [US2] Conflict resolution in `toolkit/core/conflicts.cpp`, before any `on_init`: for each replaceable
+- [X] T048 [US2] Conflict resolution in `toolkit/core/conflicts.cpp`, before any `on_init`: for each replaceable
   hook claimed by several manifests, the winner is the first in load order unless `mods/order.cfg` names another;
   losers with `optional` load without it, with `required` are refused as a whole; one log line per conflict naming
   every mod involved, the hook id and the winner (FR-034, FR-035); observers never conflict (FR-036). A hook a
   manifest replaces that isn't `replaceable` refuses the mod (contracts/manifest.md "Rules").
-- [ ] T049 [US2] Replacement calls in the generated wrapper (T017) and `toolkit/core/hooks.cpp`: the winner's
+- [X] T049 [US2] Replacement calls in the generated wrapper (T017) and `toolkit/core/hooks.cpp`: the winner's
   `hook_<id>` export runs in place of the original; if it traps, the mod is disabled and the original runs for that
   call and every later one.
-- [ ] T050 [US2] Run T040–T042 in `mods_host` and the Linux game, then each set of `build/mods/sets/` (T041's
+- [X] T050 [US2] Run T040–T042 in `mods_host` and the Linux game, then each set of `build/mods/sets/` (T041's
   `dup`, T043's conflict sets) as a run of its own; every `expect` met; add each run to the CTest targets.
 
 **Checkpoint**: Stories 1 and 2 together are the MVP: safe mods on Linux i686 and the host program.

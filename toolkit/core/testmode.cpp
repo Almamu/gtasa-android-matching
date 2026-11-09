@@ -82,16 +82,29 @@ std::string Check(const std::string &stem, const std::vector<std::string> &lines
     }
     else
         return "the first line must be loaded, refused: ... or disabled: ...";
-    // "log: TEXT": "<id>: TEXT" (the mod's line) or "mods: <id>: TEXT" (the toolkit's about it) was logged
+    // "log: TEXT": a line starting "<id>: TEXT" (the mod's own) or "mods: <id>: TEXT" (the toolkit's about it)
     const std::vector<std::string> &logged = RecordedLog();
     for (size_t i = 1; i < lines.size(); i++)
     {
+        // "toolkit: TEXT": a line of the toolkit's own starting "mods: TEXT" (a conflict, a notice)
+        if (StartsWith(lines[i], "toolkit:"))
+        {
+            std::string text = "mods: " + Trim(lines[i].substr(8));
+            bool found = false;
+            for (size_t k = 0; k < logged.size() && !found; k++)
+                found = StartsWith(logged[k], text);
+            if (!found)
+                return "no toolkit line \"" + text + "\"";
+            continue;
+        }
         if (!StartsWith(lines[i], "log:"))
             return "unknown line: " + lines[i];
         std::string text = Trim(lines[i].substr(4));
         std::string own = mod->Label() + ": " + text, toolkit = "mods: " + own;
-        if (std::find(logged.begin(), logged.end(), own) == logged.end() &&
-            std::find(logged.begin(), logged.end(), toolkit) == logged.end())
+        bool found = false;
+        for (size_t k = 0; k < logged.size() && !found; k++)
+            found = StartsWith(logged[k], own) || StartsWith(logged[k], toolkit);
+        if (!found)
             return "no log line \"" + text + "\"";
     }
     return std::string();
@@ -100,9 +113,18 @@ std::string Check(const std::string &stem, const std::vector<std::string> &lines
 void Finish(const char *why)
 {
     g_phase = Done;
+    // the log lines dropped so far, before the checks
+    const std::vector<Mod *> &all = Mods();
+    for (size_t i = 0; i < all.size(); i++)
+        ReportSuppressed(all[i]->Label().c_str(), all[i]->logRate, true);
     int failed = why ? 1 : CheckExpectations(ModsDir());
     if (why)
         Log("test: %s", why);
+    // each mod's largest call, for setting the budgets (research R6)
+    const std::vector<Mod *> &mods = Mods();
+    for (size_t i = 0; i < mods.size(); i++)
+        if (mods[i]->maxInstructions)
+            Log("test: %s: largest call %d instructions", mods[i]->Label().c_str(), mods[i]->maxInstructions);
     Log("test: %d game frames, %d mod(s), %s", g_gameFrames, (int)Mods().size(), failed ? "FAILED" : "passed");
     game::Exit(failed ? 1 : 0);
 }
@@ -147,6 +169,11 @@ void GameFrame()
         g_phase = Playing;
     if (g_phase != Playing)
         return;
+    // the replaceable test hook, through the game's own function: a wanted level, then none again
+    if (g_gameFrames == 100)
+        game::TestSetWantedLevel(2);
+    if (g_gameFrames == 150)
+        game::TestSetWantedLevel(0);
     if (++g_gameFrames >= EnvInt("GTASA_MODS_TEST_FRAMES", 900))
         Finish(nullptr);
 }

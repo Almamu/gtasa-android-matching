@@ -1,0 +1,4 @@
+id = trap_init
+name = Traps in on_init
+version = 1
+api_version = 1

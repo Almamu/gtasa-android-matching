@@ -43,6 +43,10 @@ void DrawText(float x, float y, float size, uint32_t rgba, const char *ascii);
 // The screen's width over its height.
 float ScreenAspect();
 
+// The test mode's call of the replaceable test hook (player.set_wanted_level): the player's
+// CPlayerPed::SetWantedLevel(level), through the hook as the game's own calls go.
+void TestSetWantedLevel(int32_t level);
+
 // Draws the text the mods and the toolkit queued in the game's font buffer this frame (CFont::RenderFontBuffer).
 void FlushText();
 

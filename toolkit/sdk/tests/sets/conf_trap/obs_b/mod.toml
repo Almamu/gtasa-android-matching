@@ -1,0 +1,5 @@
+id = obs_b
+name = obs_b
+version = 1
+api_version = 1
+observes = player.set_wanted_level

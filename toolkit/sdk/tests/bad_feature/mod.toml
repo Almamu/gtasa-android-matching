@@ -1,0 +1,4 @@
+id = bad_feature
+name = Uses SIMD
+version = 1
+api_version = 1
