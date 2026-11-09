@@ -2,6 +2,7 @@
 // is in the load order, its state, and its module.
 #pragma once
 
+#include "files.h"
 #include "log.h"
 #include "package.h"
 #include "runtime.h"
@@ -64,6 +65,7 @@ struct Mod
     // replacement, an event's on_<name>; null where it has none
     std::vector<wasm_function_inst_t> hookBefore, hookAfter, hookReplace, hookEvent;
     uint32_t drawCalls = 0;  // gta_draw_text calls in the current on_render
+    ModFiles files;  // its open files
 
     // the id once the manifest is read, the file's name before
     const std::string &Label() const { return manifest.id.empty() ? file : manifest.id; }
