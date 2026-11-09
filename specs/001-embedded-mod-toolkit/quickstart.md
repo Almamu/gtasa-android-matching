@@ -21,7 +21,8 @@ sha256sum build/mods/examples/hello.gtamod                       # note it: the 
 ## 2. Host tests (no game needed)
 
 ```sh
-build/toolkit/mods_host run build/mods/tests 900
+cmake -S toolkit/host -B build/toolkit-host -G Ninja && ninja -C build/toolkit-host
+build/toolkit-host/mods_host run build/mods/tests 900      # or: ctest --test-dir build/toolkit-host
 for set in build/mods/sets/*/; do build/toolkit/mods_host run "$set" 300; done
 ```
 
@@ -35,6 +36,8 @@ trap, out-of-bounds, endless loop, file escape attempts) is refused or disabled 
 nix-shell port/linux/shell.nix --run 'cmake -S port/linux -B build/linux-mods -G Ninja -DGTASA_MODS=ON && ninja -C build/linux-mods'
 GTASA_DATA=gamedata GTASA_MODS_DIR=build/mods/tests GTASA_MODS_TEST=newgame SDL_VIDEODRIVER=offscreen \
   build/linux-mods/gtasa
+# or, with GTASA_DATA set to the data directory's absolute path:
+ninja -C build/linux-mods mods-test
 ```
 
 Expected: the game starts a new game unattended, runs the test mods for their frame count, prints each mod's

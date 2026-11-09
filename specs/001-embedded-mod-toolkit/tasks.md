@@ -251,12 +251,13 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   "Path rules": "ASCII letters, digits, `_ - . /`; `/` separators; relative; no empty, `.` or `..` components; no
   component ending in `.`; at most 128 bytes. Compared case-insensitively, stored lowercase." Anything else `-2`. The
   `game` and `data` areas return `-3` until T059; open files are closed when the mod is disabled.
-- [ ] T038 [US1] Register every version-1 import in `toolkit/api/registry.cpp` (`wasm_runtime_register_natives`
+- [X] T038 [US1] Register every version-1 import in `toolkit/api/registry.cpp` (`wasm_runtime_register_natives`
   under module `gta`, signatures as in `gta_mod.h`), the hand-written ones and `classes.gen.cpp`'s, one table so
   `mods_host` and the game share it. Every `(ptr, len)` and out-pointer argument of every import (logging, files,
-  network, drawing, classes) is checked against the mod's memory with `wasm_runtime_validate_app_addr` before the
-  native body runs, `-2` on failure, in one place here rather than per import; `mods_host`'s stub provides the classes' members for its fake objects.
-- [ ] T039 [US1] Run T022–T025, T026 and T027 in `mods_host` and in the Linux i686 game (quickstart.md steps 2–3) and add both as
+  network, drawing, classes) is checked against the mod's memory by one helper, `ModRange` (registry.h: the
+  memory's size, not `wasm_runtime_validate_app_addr`, which traps the mod instead of returning `-2`), before the
+  native body touches it; the generated class imports call it too; `mods_host`'s stub provides the classes' members for its fake objects.
+- [X] T039 [US1] Run T022–T025, T026 and T027 in `mods_host` and in the Linux i686 game (quickstart.md steps 2–3) and add both as
   CTest targets (`toolkit/host/CMakeLists.txt`, `port/linux/CMakeLists.txt`'s `mods-test` target, which needs the
   player's game data path in `GTASA_DATA` and skips with a message without it). Also run both with an empty mods
   folder (FR-005): the log says `mods: none found`, nothing is drawn, the user area gains no files, and the game

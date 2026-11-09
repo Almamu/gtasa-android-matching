@@ -50,6 +50,16 @@ target_link_options(${GTASA_MODS_TARGET} PRIVATE ${TOOLKIT_WRAPFLAGS})
 # the game's objects, one per line: too many for one command line
 file(GENERATE OUTPUT ${TOOLKIT_GEN}/objects.txt
      CONTENT "$<JOIN:$<TARGET_OBJECTS:${GTASA_MODS_TARGET}>,\n>\n")
+# `mods-test`: the test mods in the game, unattended (toolkit/core/testmode.h), after toolkit/sdk/build-mods.sh. It
+# needs the player's game data: GTASA_DATA in the environment; without it, it says so and does nothing.
+set(GTASA_MODS_TEST_DIR ${TOOLKIT_ROOT}/build/mods/tests CACHE PATH "the test mods the mods-test target runs")
+add_custom_target(mods-test
+                  COMMAND sh -c "if [ -z \"$GTASA_DATA\" ]; then echo 'mods-test: skipped: set GTASA_DATA to your game data (port README)'; exit 0; fi; GTASA_MODS_DIR='${GTASA_MODS_TEST_DIR}' GTASA_MODS_TEST=newgame \"$<TARGET_FILE:${GTASA_MODS_TARGET}>\""
+                  DEPENDS ${GTASA_MODS_TARGET}
+                  USES_TERMINAL
+                  COMMENT "Running the test mods in the game (GTASA_MODS_TEST=newgame)"
+                  VERBATIM)
+
 add_custom_command(TARGET ${GTASA_MODS_TARGET} PRE_LINK
                    COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT_ROOT}/tools/wrapcheck.py
                            --wrapflags ${TOOLKIT_GEN}/wrapflags @${TOOLKIT_GEN}/objects.txt
