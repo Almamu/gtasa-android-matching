@@ -134,7 +134,7 @@ written before the code they check, and must fail first.
   every object (`toolkit/toolkit.cmake`, objects passed as `@list`) and stops on any (the objects don't exist yet when
   `genhooks.py` runs). Check it reports `FrontendIdle`'s call in `Main.cpp` (the
   prototype's finding).
-- [ ] T019 (after T020) Write `toolkit/host/mods_host.cpp` from the prototype: a host program linking the toolkit with the game
+- [X] T019 (after T020) Write `toolkit/host/mods_host.cpp` from the prototype: a host program linking the toolkit with the game
   stubbed (`toolkit/host/game_stub.cpp`: a fake pool of 4 peds and 4 vehicles, a fake player, a frame counter; packages are read by the toolkit's own reader,
   the same code as in the game, and files through the POSIX backend in a temporary user area), usage
   `mods_host run DIR FRAMES`; each stub frame fires `game.process`, then `event.render` (the stub's text drawing
@@ -176,7 +176,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   the vehicle class's health and position members on the old handle and passes a ped handle to a vehicle-only member;
   `expect`: each returns `-1` (spec edge case: stale handles), and a setter given an out-of-range value returns `-2`.
 
-- [ ] T026 [P] [US1] Test mod `toolkit/sdk/tests/us1_new_game/`: exports `on_new_game`, logs `new game` and the
+- [X] T026 [P] [US1] Test mod `toolkit/sdk/tests/us1_new_game/`: exports `on_new_game`, logs `new game` and the
   player ped's handle validity from it; `expect`: the line once (the test mode starts one new game).
 - [ ] T027 [P] [US1] Test mod `toolkit/sdk/tests/us1_draw/`: exports `on_render`, which calls `draw_text(0.1, 0.1,
   0.05, 0xFFFFFFFF, "us1_draw", 8)` every frame (while the title menu shows and in the game) and 65 times in one
@@ -194,17 +194,17 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   then manifest (T015) → instantiate → `on_init`; log `mods: none found` for an empty or missing folder and one line
   per mod (FR-006). Check whether the game's zip reader handles stored entries only (R5's **unconfirmed** note) and
   record the answer in research.md.
-- [ ] T029 [US1] Write `toolkit/core/testmode.cpp`: `GTASA_MODS_TEST=newgame` starts a new game after mods load, the
+- [X] T029 [US1] Write `toolkit/core/testmode.cpp`: `GTASA_MODS_TEST=newgame` starts a new game after mods load, the
   way the title menu's start item does (find the function it calls in `src/Code/FrontEnd/` through the DWARF and the
   menu's handler; record it in research.md R12), after letting the title menu render `GTASA_MODS_TEST_MENU_FRAMES`
   frames (default 60) so `on_render` runs there too, then runs `GTASA_MODS_TEST_FRAMES` frames (default 900), checks each
   mod's `expect` (T020) and exits with 0 or 1, printing one verdict line per mod. Only compiled when
   `GTASA_MODS` is on.
-- [ ] T030 [US1] Write `toolkit/core/hooks.cpp`: registration of each mod's `hook_<id>_before`/`_after` exports
+- [X] T030 [US1] Write `toolkit/core/hooks.cpp`: registration of each mod's `hook_<id>_before`/`_after` exports
   for the hooks its manifest `observes` (export names spell the hook id with `_` for `.`, contracts/mod-abi.md), the `on_frame` call after `game.process` and `on_init` after `game.init`,
   and each event export a mod defines (contracts/mod-abi.md "Exports"), called from the generated wrappers (T017).
   An export with the wrong signature refuses the mod at load (name the export).
-- [ ] T031 [US1] Add the `event.new_game` and `event.render` hook points: find the new-game function (the one
+- [X] T031 [US1] Add the `event.new_game` and `event.render` hook points: find the new-game function (the one
   T029 calls) and the frame's last 2D drawing step (after the HUD and menus) in `src/` by their DWARF names, check with
   `tools/wrapcheck.py` that `--wrap` reaches every caller on Linux i686 (else write a configure-time patch under
   `port/linux/patches/` calling `toolkit_hook_<id>`), add both rows to `toolkit/hooks.csv` and

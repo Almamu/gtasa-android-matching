@@ -20,10 +20,22 @@ if(NOT GTASA_MODS_BUILD)
 endif()
 include(${TOOLKIT}/wamr.cmake)
 
+# the hook table's ids for this build (the host has no wrappers: mods_host calls the hooks itself)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(TOOLKIT_GEN ${CMAKE_BINARY_DIR}/toolkit)
+execute_process(COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT}/gen/genhooks.py --platform ${GTASA_MODS_BUILD}
+                        --csv ${TOOLKIT}/hooks.csv --out ${TOOLKIT_GEN}
+                RESULT_VARIABLE GENHOOKS_RESULT)
+if(GENHOOKS_RESULT)
+  message(FATAL_ERROR "toolkit/gen/genhooks.py failed")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.csv ${TOOLKIT}/gen/genhooks.py)
+
 add_library(gtasa_toolkit STATIC
-  ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
+  ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
   ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
+target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN})
 target_link_libraries(gtasa_toolkit PUBLIC wamr)
 target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 

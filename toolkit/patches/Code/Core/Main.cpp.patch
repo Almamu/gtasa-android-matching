@@ -1,0 +1,15 @@
+--- a/Main.cpp
++++ b/Main.cpp
+@@ -340,8 +340,12 @@
+ {
+ }
+ 
++// the toolkit's event.render hook (toolkit/hooks.csv): mods draw on top of everything drawn so far this frame
++extern "C" void toolkit_hook_event_render();
++
+ void DoRWStuffEndOfFrame(bool fromIdle)
+ {
++    toolkit_hook_event_render();
+     CDebug::DebugDisplayTextBuffer();
+ 
+     FlushObrsPrintfs();

@@ -29,7 +29,27 @@ void Refill(LogRate &rate, uint32_t now)
     rate.tokensMs = elapsed >= kBucketMs - rate.tokensMs ? kBucketMs : rate.tokensMs + elapsed;
 }
 
+bool g_recording;
+std::vector<std::string> g_recorded;
+
+void Emit(const char *text, uint32_t len)
+{
+    if (g_recording)
+        g_recorded.push_back(std::string(text, len));
+    backend::LogLine(text, len);
+}
+
 }  // namespace
+
+void RecordLog()
+{
+    g_recording = true;
+}
+
+const std::vector<std::string> &RecordedLog()
+{
+    return g_recorded;
+}
 
 void Log(const char *format, ...)
 {
@@ -44,7 +64,7 @@ void Log(const char *format, ...)
     uint32_t len = (uint32_t)prefix + (uint32_t)n;
     if (len > sizeof(line) - 1)
         len = sizeof(line) - 1;
-    backend::LogLine(line, len);
+    Emit(line, len);
 }
 
 bool ModLog(const char *id, LogRate &rate, const char *text, uint32_t len)
@@ -77,7 +97,7 @@ bool ModLog(const char *id, LogRate &rate, const char *text, uint32_t len)
         unsigned char c = (unsigned char)text[i];
         line[prefix + i] = c < 0x20 || c == 0x7f ? ' ' : (char)c;
     }
-    backend::LogLine(line, (uint32_t)prefix + len);
+    Emit(line, (uint32_t)prefix + len);
     return true;
 }
 

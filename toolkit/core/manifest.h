@@ -21,7 +21,7 @@ const uint16_t kManifestFormat = 1;
 // malformed hook id or one listed twice, trailing bytes (format 1). Whether the hooks exist is the loader's check.
 bool ParseManifest(const uint8_t *wasm, size_t len, Manifest &out, std::string &error);
 
-// Hook ids: lowercase letters, digits and '.', not ending in ".before" or ".after" (contracts/mod-abi.md).
+// Hook ids: lowercase letters, digits, '_' and '.', not ending in "before" or "after" (contracts/mod-abi.md).
 bool ValidHookId(const std::string &id);
 
 }  // namespace gta_toolkit

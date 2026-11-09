@@ -27,8 +27,8 @@ FORMAT = 1
 PERMISSIONS = {"network": 1}
 POLICIES = {"optional": 0, "required": 1}
 ID_RE = re.compile(r"[a-z0-9_-]{1,32}\Z")
-# hook ids: lowercase letters, digits and '.', so their export names (with '_' for '.') can't collide (mod-abi.md)
-HOOK_RE = re.compile(r"[a-z0-9]+(\.[a-z0-9]+)*\Z")
+# hook ids: lowercase letters, digits, '_' and '.', not ending in before or after (mod-abi.md)
+HOOK_RE = re.compile(r"[a-z0-9_]+(\.[a-z0-9_]+)*\Z")
 KEYS = ("id", "name", "version", "api_version", "permissions", "replaces", "observes")
 
 
@@ -58,8 +58,9 @@ def parse(text):
 
 
 def hook_id(value):
-    if not HOOK_RE.match(value) or value.endswith((".before", ".after")):
-        raise ManifestError(f"bad hook id {value!r}: lowercase letters, digits and '.', not ending in .before/.after")
+    if not HOOK_RE.match(value) or value.endswith((".before", ".after", "_before", "_after")):
+        raise ManifestError(f"bad hook id {value!r}: lowercase letters, digits, '_' and '.', not ending in before or "
+                            "after")
     return value
 
 

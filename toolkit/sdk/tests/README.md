@@ -28,5 +28,5 @@ log: <text>                  the run logged "<id>: <text>" (the mod's own line) 
 ```
 
 The prefixes are the start of the reasons the toolkit logs, e.g. `refused: imports gta.no_such_function`,
-`disabled: on_frame: unreachable`. Each run prints `verdict: <name>: ok` or `verdict: <name>: FAILED: <why>` per
+`disabled: on_frame: unreachable`. Each run logs `mods: verdict: <name>: ok` or `mods: verdict: <name>: FAILED: <why>` per
 expectation and exits non-zero if any failed.

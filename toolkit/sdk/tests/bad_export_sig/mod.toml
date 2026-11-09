@@ -1,0 +1,4 @@
+id = bad_export_sig
+name = on_render with an argument
+version = 1
+api_version = 1

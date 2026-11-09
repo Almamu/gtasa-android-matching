@@ -11,14 +11,16 @@ handle becomes the object again, after validation). A function with any other po
 until the interface has a handle for that kind of thing.
 
  Mechanism is per platform (research R4): `wrap` where every caller
-is in another object, verified by a tool on each build; `patch` otherwise.
+is in another object and no copy is inlined into its own object, verified by `tools/wrapcheck.py` on each build;
+`patch` otherwise. A patch lives in `toolkit/patches/<source>.patch` and is applied to a copy of the unit at configure
+time, only in game builds with the toolkit.
 
 | Hook id | Game function | Kind | Mechanism (Linux i686, from the prototype) |
 |---|---|---|---|
 | `game.init` | `CGame::InitialiseCoreDataAfterRW` | observe | wrap (verified) |
 | `game.process` | `CGame::Process` | observe | wrap (verified) |
-| `event.new_game` | the function the title menu's new-game item calls (DWARF name, research R12) | event | to check |
-| `event.render` | the frame's last 2D drawing step, after the HUD and menus, on every screen (DWARF name) | event: after the original returns, each mod's `on_render` in load order, then the toolkit's notices | to check |
+| `event.new_game` | `Menu_NewGame` (`src/Code/FrontEnd/MobileMenuImpl.cpp`), which the title menu's new-game item calls (`StartGameScreen::OnNewGame`, `MobileMenu.cpp`) | event: after it returns, each mod's `on_new_game` | wrap (verified: both callers are in `MobileMenu.cpp`) |
+| `event.render` | `DoRWStuffEndOfFrame` (`src/Code/Core/Main.cpp`), which ends both frame loops (`Idle` in a game, `FrontendIdle` on the title menu) after the HUD, menus, fade and font buffer | event: at its start, each mod's `on_render` in load order, then the toolkit's notices and the font buffer | patch (`toolkit/patches/Code/Core/Main.cpp.patch`: both calls are in `Main.cpp`, inlined) |
 
 More version-1 hooks, including the first replaceable ones, are chosen during implementation: candidates are
 functions with one clear meaning a mod would replace (e.g. a damage calculation, a spawn decision). Each needs its

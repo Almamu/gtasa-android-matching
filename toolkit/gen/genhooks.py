@@ -7,7 +7,8 @@ writes into OUT:
     hooks.gen.h       the hook ids (enum HookId), their count and names, and each one's kind
     hooks.gen.cpp     per hook the platform reaches: for `wrap`, __wrap_<symbol> calling __real_<symbol>; for
                       `patch`, toolkit_hook_<id>_before/_after, which a configure-time patch calls at the start and
-                      end of the game function
+                      end of the game function; for an event, one toolkit_hook_<id> the patch calls where the event
+                      happens
     wrapflags         one -Wl,--wrap=<symbol> per `wrap` hook, for the game build's link
 
 hooks.csv's columns: id, symbol (mangled), kind (observe, replaceable, event, internal), one column per game build
@@ -21,7 +22,8 @@ isn't offered until the interface has a handle for it (contracts/hooks.md "Argum
 
 Every wrapper runs, through toolkit/core/hooks.h: the observers' `before` in load order, then the replacement (for a
 replaceable hook with a winner; if it fails, the original), else the original, then the observers' `after`; an event
-row then calls each running mod's on_<name> export.
+row then calls each running mod's on_<name> export (event.new_game -> on_new_game). A patched event's args are what
+the patch passes, which needn't be the function's: toolkit/patches/ writes the call.
 """
 import argparse
 import csv
@@ -41,7 +43,8 @@ TYPES = {
 for _object in OBJECTS:
     _cap = _object.capitalize()
     TYPES[_object] = ("void *", f"(uint32_t)game::{_cap}Handle({{v}})", f"game::{_cap}FromHandle((int32_t){{c}})")
-HOOK_RE = re.compile(r"[a-z0-9]+(\.[a-z0-9]+)*\Z")
+HOOK_RE = re.compile(r"[a-z0-9_]+(\.[a-z0-9_]+)*\Z")
+SUFFIXES = (".before", ".after", "_before", "_after")
 
 
 class HookError(Exception):
@@ -52,8 +55,9 @@ def parse_row(row, number):
     if any(row.get(c) is None for c in COLUMNS):
         raise HookError(f"line {number}: expected the columns {','.join(COLUMNS)}")
     hook = {c: row[c].strip() for c in COLUMNS}
-    if not HOOK_RE.match(hook["id"]) or hook["id"].endswith((".before", ".after")):
-        raise HookError(f"line {number}: hook id {hook['id']!r}: lowercase letters, digits and '.'")
+    if not HOOK_RE.match(hook["id"]) or hook["id"].endswith(SUFFIXES):
+        raise HookError(f"line {number}: hook id {hook['id']!r}: lowercase letters, digits, '_' and '.', not ending "
+                        "in before or after")
     if hook["kind"] not in KINDS:
         raise HookError(f"line {number}: kind {hook['kind']!r}: one of {', '.join(KINDS)}")
     for p in PLATFORMS:
@@ -85,6 +89,12 @@ def read(path):
     for i in ids:
         if ids.count(i) > 1:
             raise HookError(f"hook {i} is listed twice")
+    # a mod's export names write '.' as '_' (hook_<id>_before...): two ids that would share them can't both exist
+    exports = {}
+    for i in ids:
+        other = exports.setdefault(i.replace(".", "_"), i)
+        if other != i:
+            raise HookError(f"hooks {other} and {i} would have the same export names")
     return hooks
 
 
@@ -99,7 +109,14 @@ def header(hooks):
     out += [f'    "{h["id"]}",' for h in hooks]
     out += ["    nullptr,", "};", "const HookKind kHookKinds[Hook_count + 1] = {"]
     out += [f"    HookKind_{h['kind']}," for h in hooks]
-    out += ["    HookKind_internal,", "};", "", "}  // namespace gta_toolkit", ""]
+    out += ["    HookKind_internal,", "};",
+            "// each hook's arguments as WAMR value kinds, one letter each: i (i32, bool, a handle) or f (f32)",
+            "const char *const kHookArgs[Hook_count + 1] = {"]
+    out += [f'    "{"".join("f" if t == "f32" else "i" for t in h["arg_types"])}",' for h in hooks]
+    out += ["    nullptr,", "};", "// each hook's result kind for a replacement: v (none), i or f",
+            "const char kHookResults[Hook_count + 1] = {"]
+    out += [f"    '{'v' if h['result'] == 'void' else 'f' if h['result'] == 'f32' else 'i'}'," for h in hooks]
+    out += ["    'v',", "};", "", "}  // namespace gta_toolkit", ""]
     return "\n".join(out)
 
 
@@ -114,6 +131,10 @@ def wrapper(hook, mechanism):
     hid = hook["enum"]
     sym = hook["symbol"]
     out = [f"// {hook['id']} ({hook['kind']}, {mechanism})"]
+    if mechanism == "patch" and hook["kind"] == "event":
+        out += [f'extern "C" void toolkit_hook_{hook["id"].replace(".", "_")}({params})', "{", cells,
+                f"    hooks::Event({hid}, cells, {n});", "}", ""]
+        return out
     if mechanism == "patch":
         out += [f'extern "C" void toolkit_hook_{hook["id"].replace(".", "_")}_before({params})', "{", cells,
                 f"    hooks::Before({hid}, cells, {n});", "}",
@@ -135,6 +156,8 @@ def wrapper(hook, mechanism):
     else:
         out += [f"    {ctype} result = {call};"]
     out += [f"    hooks::After({hid}, cells, {n});"]
+    if hook["kind"] == "event":
+        out += [f"    hooks::Event({hid}, cells, {n});"]
     if result != "void":
         out += ["    return result;"]
     out += ["}", ""]

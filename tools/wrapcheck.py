@@ -6,17 +6,20 @@
     tools/wrapcheck.py --wrapflags FILE @LIST          the objects listed in LIST, one per line
 
 --wrap only redirects references between objects: a call to a function from the object that defines it goes
-straight to the original, so a hook there would miss it (the prototype's finding: FrontendIdle's call in Main.cpp).
-For each symbol, lists every object that both defines it and has a relocation against it, with the sections those
-relocations are in; exits 1 if there is any, so a game build's link stops before it would wrap only some callers.
-Such a hook needs a configure-time patch instead (`patch` in toolkit/hooks.csv).
+straight to the original, so a hook there would miss it (the prototype's finding: FrontendIdle's call in Main.cpp),
+and so do the copies the compiler inlined into its own object's functions (DoRWStuffEndOfFrame in Main.cpp's Idle and
+FrontendIdle), which leave no relocation at all. For each symbol, lists every object that defines it and either has
+a relocation against it or, in its debug information, an inlined copy of it (DW_TAG_inlined_subroutine); exits 1 if
+there is any, so a game build's link stops before it would wrap only some callers. Such a hook needs a
+configure-time patch instead (`patch` in toolkit/hooks.csv). The objects must be built with -g.
 
-Unconfirmed for ARM: an assembler can resolve a call within one section without leaving a relocation; this check
-reads relocations only.
+Unconfirmed for ARM: an assembler can resolve a call within one section without leaving a relocation; the inline
+check doesn't see that either.
 """
 import argparse
 import sys
 
+from elftools.dwarf.die import DIE
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 from elftools.elf.sections import SymbolTableSection
@@ -44,6 +47,37 @@ def same_object_refs(path, symbols):
                 name = defined.get(rel["r_info_sym"])
                 if name:
                     found.setdefault(name, set()).add(target)
+        for name in inlined_copies(elf, set(defined.values())):
+            found.setdefault(name, set()).add("inlined")
+    return found
+
+
+def inlined_copies(elf, names):
+    """The names among `names` whose function the object's DWARF has an inlined copy of."""
+    if not elf.has_dwarf_info():
+        return set()
+    dwarf = elf.get_dwarf_info()
+    origins = {}  # DIE offset of a function's declaration or abstract instance -> its linkage name
+    inlined = []  # the abstract origins of every inlined copy
+    for cu in dwarf.iter_CUs():
+        for die in cu.iter_DIEs():
+            if die.tag == "DW_TAG_subprogram":
+                attr = die.attributes.get("DW_AT_linkage_name") or die.attributes.get("DW_AT_MIPS_linkage_name")
+                if attr:
+                    origins[die.offset] = attr.value.decode()
+            elif die.tag == "DW_TAG_inlined_subroutine" and "DW_AT_abstract_origin" in die.attributes:
+                inlined.append(die.get_DIE_from_attribute("DW_AT_abstract_origin"))
+    found = set()
+    for origin in inlined:
+        # the abstract instance may carry the name itself, or point at the declaration that does
+        seen = 0
+        while isinstance(origin, DIE) and origin.offset not in origins and seen < 4:
+            nxt = next((a for a in ("DW_AT_specification", "DW_AT_abstract_origin") if a in origin.attributes), None)
+            origin = origin.get_DIE_from_attribute(nxt) if nxt else None
+            seen += 1
+        name = origins.get(origin.offset) if isinstance(origin, DIE) else None
+        if name in names:
+            found.add(name)
     return found
 
 

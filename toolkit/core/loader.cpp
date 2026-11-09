@@ -1,5 +1,6 @@
 // Finding and loading mods (FR-006, FR-008): every *.wasm and *.gtamod in the mods folder, in load order, each checked
 // before any of its code runs, then each one's on_init.
+#include "hooks.h"
 #include "manifest.h"
 #include "toolkit.h"
 
@@ -161,6 +162,8 @@ void Init(Mod &mod)
     wasm_function_inst_t onInit = FindExport(mod, kOnInit, error);
     if (error.empty())
         FindExport(mod, kOnFrame, error);
+    if (error.empty())
+        hooks::BindExports(mod, error);
     if (!error.empty())
     {
         Refuse(mod, error);

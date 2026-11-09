@@ -1,0 +1,189 @@
+#include "testmode.h"
+
+#include "../api/game.h"
+#include "../backend/backend.h"
+#include "hooks.h"
+#include "log.h"
+#include "toolkit.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include <algorithm>
+#include <vector>
+
+namespace gta_toolkit
+{
+namespace testmode
+{
+
+namespace
+{
+
+enum Phase
+{
+    Off,
+    Menu,  // counting title menu frames
+    Loading,  // the new game was started, waiting for its first frame
+    Playing,  // counting game frames
+    Done,
+};
+
+Phase g_phase = Off;
+int g_menuFrames, g_gameFrames, g_framesSinceStart;
+
+int EnvInt(const char *name, int fallback)
+{
+    const char *value = getenv(name);
+    return value && *value ? atoi(value) : fallback;
+}
+
+std::string Trim(const std::string &s)
+{
+    size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
+    return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+}
+
+bool StartsWith(const std::string &s, const std::string &prefix)
+{
+    return s.compare(0, prefix.size(), prefix) == 0;
+}
+
+const Mod *ModByStem(const std::string &stem)
+{
+    const std::vector<Mod *> &mods = Mods();
+    for (size_t i = 0; i < mods.size(); i++)
+        if (mods[i]->file.substr(0, mods[i]->file.rfind('.')) == stem)
+            return mods[i];
+    return nullptr;
+}
+
+// "" if the expectation is met, else why not
+std::string Check(const std::string &stem, const std::vector<std::string> &lines)
+{
+    const Mod *mod = ModByStem(stem);
+    if (lines.empty())
+        return "the expect file is empty";
+    if (!mod)
+        return "no mod file named " + stem;
+    const std::string &want = lines[0];
+    std::string state = StateName(mod->state);
+    std::string got = state + (mod->reason.empty() ? "" : ": " + mod->reason);
+    if (want == "loaded")
+    {
+        if (!mod->Running())
+            return "expected loaded, got " + got;
+    }
+    else if (StartsWith(want, "refused:") || StartsWith(want, "disabled:"))
+    {
+        std::string wantState = want.substr(0, want.find(':'));
+        if (state != wantState || !StartsWith(mod->reason, Trim(want.substr(want.find(':') + 1))))
+            return "expected " + want + ", got " + got;
+    }
+    else
+        return "the first line must be loaded, refused: ... or disabled: ...";
+    // "log: TEXT": "<id>: TEXT" (the mod's line) or "mods: <id>: TEXT" (the toolkit's about it) was logged
+    const std::vector<std::string> &logged = RecordedLog();
+    for (size_t i = 1; i < lines.size(); i++)
+    {
+        if (!StartsWith(lines[i], "log:"))
+            return "unknown line: " + lines[i];
+        std::string text = Trim(lines[i].substr(4));
+        std::string own = mod->Label() + ": " + text, toolkit = "mods: " + own;
+        if (std::find(logged.begin(), logged.end(), own) == logged.end() &&
+            std::find(logged.begin(), logged.end(), toolkit) == logged.end())
+            return "no log line \"" + text + "\"";
+    }
+    return std::string();
+}
+
+void Finish(const char *why)
+{
+    g_phase = Done;
+    int failed = why ? 1 : CheckExpectations(ModsDir());
+    if (why)
+        Log("test: %s", why);
+    Log("test: %d game frames, %d mod(s), %s", g_gameFrames, (int)Mods().size(), failed ? "FAILED" : "passed");
+    game::Exit(failed ? 1 : 0);
+}
+
+}  // namespace
+
+bool Active()
+{
+    const char *mode = getenv("GTASA_MODS_TEST");
+    return mode && strcmp(mode, "newgame") == 0;
+}
+
+void Started()
+{
+    if (!Active() || g_phase != Off)
+        return;
+    RecordLog();
+    g_phase = Menu;
+}
+
+void Render()
+{
+    if (g_phase == Off || g_phase == Done)
+        return;
+    // a game that never gets going: give up rather than hang the run
+    if (++g_framesSinceStart > EnvInt("GTASA_MODS_TEST_TIMEOUT", 20000))
+    {
+        Finish("timed out before the game frames were done");
+        return;
+    }
+    if (g_phase == Menu && game::InTitleMenu() && ++g_menuFrames >= EnvInt("GTASA_MODS_TEST_MENU_FRAMES", 60))
+    {
+        Log("test: %d title menu frames, starting a new game", g_menuFrames);
+        g_phase = Loading;
+        game::StartNewGame();
+    }
+}
+
+void GameFrame()
+{
+    if (g_phase == Loading)
+        g_phase = Playing;
+    if (g_phase != Playing)
+        return;
+    if (++g_gameFrames >= EnvInt("GTASA_MODS_TEST_FRAMES", 900))
+        Finish(nullptr);
+}
+
+int CheckExpectations(const std::string &dir)
+{
+    std::vector<std::string> names, stems;
+    backend::ListDir(dir.c_str(), names);
+    for (size_t i = 0; i < names.size(); i++)
+        if (names[i].size() > 7 && names[i].compare(names[i].size() - 7, 7, ".expect") == 0)
+            stems.push_back(names[i].substr(0, names[i].size() - 7));
+    std::sort(stems.begin(), stems.end());
+    int failed = 0;
+    for (size_t i = 0; i < stems.size(); i++)
+    {
+        std::vector<uint8_t> bytes;
+        std::vector<std::string> lines;
+        if (backend::ReadFile((dir + "/" + stems[i] + ".expect").c_str(), bytes, 64 * 1024))
+        {
+            std::string text(bytes.begin(), bytes.end()), line;
+            for (size_t k = 0; k <= text.size(); k++)
+                if (k == text.size() || text[k] == '\n')
+                {
+                    line = Trim(line);
+                    if (!line.empty() && line[0] != '#')
+                        lines.push_back(line);
+                    line.clear();
+                }
+                else
+                    line += text[k];
+        }
+        std::string failure = Check(stems[i], lines);
+        Log("verdict: %s: %s%s", stems[i].c_str(), failure.empty() ? "ok" : "FAILED: ", failure.c_str());
+        failed += !failure.empty();
+    }
+    return failed;
+}
+
+}  // namespace testmode
+}  // namespace gta_toolkit
