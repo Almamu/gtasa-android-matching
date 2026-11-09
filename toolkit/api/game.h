@@ -23,6 +23,13 @@ bool InTitleMenu();
 // src/Code/FrontEnd/MobileMenu.cpp: Menu_NewGame, then the menu closes). The test mode's way into a game.
 void StartNewGame();
 
+// Queues one line of ASCII text in the game's font buffer: x, y and size are fractions of the screen's height (size
+// is a character's height), rgba is 0xRRGGBBAA.
+void DrawText(float x, float y, float size, uint32_t rgba, const char *ascii);
+
+// The screen's width over its height.
+float ScreenAspect();
+
 // Draws the text the mods and the toolkit queued in the game's font buffer this frame (CFont::RenderFontBuffer).
 void FlushText();
 

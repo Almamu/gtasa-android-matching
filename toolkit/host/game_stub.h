@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace gta_toolkit
 {
@@ -10,6 +11,10 @@ namespace host
 
 // One frame of the stubbed game.
 void AdvanceFrame();
+
+// game::DrawText's text, kept per frame: what the last frame drew.
+void RecordDrawn(const char *text);
+const std::vector<std::string> &DrawnLastFrame();
 
 // Whether the test mode ended the run (game::Exit), and its status.
 bool Exited(int *status);

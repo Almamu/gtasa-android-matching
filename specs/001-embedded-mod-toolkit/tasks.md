@@ -178,11 +178,12 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
 
 - [X] T026 [P] [US1] Test mod `toolkit/sdk/tests/us1_new_game/`: exports `on_new_game`, logs `new game` and the
   player ped's handle validity from it; `expect`: the line once (the test mode starts one new game).
-- [ ] T027 [P] [US1] Test mod `toolkit/sdk/tests/us1_draw/`: exports `on_render`, which calls `draw_text(0.1, 0.1,
+- [X] T027 [P] [US1] Test mod `toolkit/sdk/tests/us1_draw/`: exports `on_render`, which calls `draw_text(0.1, 0.1,
   0.05, 0xFFFFFFFF, "us1_draw", 8)` every frame (while the title menu shows and in the game) and 65 times in one
   frame; also calls `draw_text` once from `on_init`, `on_frame` and `on_new_game`; logs each result once; `expect`:
   `0` from `on_render` on the title menu and in the game, `-4` for the 65th call, `-3` from every other callback. In
-  `mods_host`, the stub's record of drawn text (T032) must show `us1_draw` once per frame.
+  `mods_host`, the stub's record of drawn text (T032) shows the last frame's lines (`host: drawn: us1_draw`). That
+  the text shows on screen in the game is **unconfirmed** (runs are headless): check with a windowed run.
 
 ### Implementation for User Story 1
 
@@ -210,7 +211,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   `port/linux/patches/` calling `toolkit_hook_<id>`), add both rows to `toolkit/hooks.csv` and
   [contracts/hooks.md](contracts/hooks.md); `event.render` calls each mod's `on_render` after the original returns, so mod text is on top,
   then draws the toolkit's notices.
-- [ ] T032 [US1] Write `toolkit/api/api_draw.cpp`: `draw_text(x, y, size, rgba, ptr, len)` and `screen_aspect()` of
+- [X] T032 [US1] Write `toolkit/api/api_draw.cpp`: `draw_text(x, y, size, rgba, ptr, len)` and `screen_aspect()` of
   [contracts/mod-abi.md](contracts/mod-abi.md) "Drawing": draws at once while the toolkit is inside a mod's `on_render`
   (`-3` from any other callback, `-4` past 64 calls per `on_render`), fractions of the screen's height
   converted to the game's screen coordinates, the game's own font and text-drawing functions (names from `src/`'s

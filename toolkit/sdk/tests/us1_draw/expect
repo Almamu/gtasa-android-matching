@@ -1,0 +1,8 @@
+loaded
+log: from on_init -3
+log: on_render, title menu 0
+log: from on_new_game -3
+log: from on_frame -3
+log: on_render, in a game 0
+log: 63 more 0
+log: the 65th -4

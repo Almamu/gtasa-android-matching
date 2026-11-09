@@ -48,6 +48,11 @@ int Run(const std::string &dir, const char *frames)
         // FrontendIdle or Idle's end: DoRWStuffEndOfFrame
         hooks::Event(Hook_event_render, cells, 0);
     }
+    // what the last frame drew, for a look at the text the mods' on_render queued
+    const std::vector<std::string> &drawn = host::DrawnLastFrame();
+    for (size_t i = 0; i < drawn.size() && i < 8; i++)
+        printf("host: drawn: %s\n", drawn[i].c_str());
+    printf("host: the last frame drew %d line(s)\n", (int)drawn.size());
     Shutdown();
     return status;
 }

@@ -13,6 +13,7 @@ int32_t g_frame;
 bool g_inTitleMenu = true;
 bool g_exited;
 int g_exitStatus;
+std::vector<std::string> g_drawn, g_drawnLastFrame;
 
 }  // namespace
 
@@ -24,6 +25,18 @@ namespace host
 void AdvanceFrame()
 {
     g_frame++;
+    g_drawnLastFrame.swap(g_drawn);
+    g_drawn.clear();
+}
+
+void RecordDrawn(const char *text)
+{
+    g_drawn.push_back(text);
+}
+
+const std::vector<std::string> &DrawnLastFrame()
+{
+    return g_drawnLastFrame;
 }
 
 bool Exited(int *status)
@@ -60,6 +73,16 @@ void StartNewGame()
     g_inTitleMenu = false;
     hooks::After(Hook_event_new_game, cells, 0);
     hooks::Event(Hook_event_new_game, cells, 0);
+}
+
+void DrawText(float, float, float, uint32_t, const char *ascii)
+{
+    host::RecordDrawn(ascii);
+}
+
+float ScreenAspect()
+{
+    return 16.0f / 9.0f;
 }
 
 void FlushText()
