@@ -98,6 +98,7 @@ toolkit/                       # shared by every game build (moved out of the pr
 ├── game.mk                    # `make game ARCH=...`, included by the Makefile
 ├── gen/                       # generators: hooks.csv → wrappers and link flags; classes.csv → natives and SDK
 ├── backend/                   # per-platform: android/, linux/, windows/ (sockets, paths, logging)
+├── game/                      # the game side of toolkit/api/game.h, from src/'s headers (the same in every build)
 ├── host/                      # host test program with the game stubbed
 ├── sdk/
 │   ├── gta_mod.h, gta_mod.hpp # the ABI (contracts/mod-abi.md); C functions and C++ handle classes

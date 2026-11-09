@@ -50,7 +50,8 @@ target_include_directories(wamr PUBLIC
   ${WAMR_ROOT}/shared/platform/${WAMR_PLATFORM} ${WAMR_ROOT}/shared/platform/include ${WAMR_ROOT}/shared/mem-alloc
   ${WAMR_ROOT}/shared/utils)
 # the configuration first, in every WAMR source and in everything that includes WAMR's headers
-target_compile_options(wamr PUBLIC $<$<COMPILE_LANGUAGE:C,CXX>:-include ${WAMR_CONFIG}>)
+# (one SHELL: option, so CMake's de-duplication of repeated flags can't split -include from its file)
+target_compile_options(wamr PUBLIC "$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${WAMR_CONFIG}>")
 target_compile_options(wamr PRIVATE $<$<COMPILE_LANGUAGE:C>:-std=gnu99> $<$<COMPILE_LANGUAGE:C,CXX>:-w>)
 # the assembler doesn't mark the stack non-executable by itself
 target_compile_options(wamr PRIVATE $<$<COMPILE_LANGUAGE:ASM>:-Wa,--noexecstack>)
