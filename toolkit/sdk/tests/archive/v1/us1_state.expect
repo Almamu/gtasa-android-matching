@@ -1,0 +1,15 @@
+loaded
+log: player valid 1
+log: position 0
+log: on foot 1
+log: set health 50 0
+log: health is 50 1
+log: created a vehicle 1
+log: vehicle position 0
+log: vehicle about 5 m away 1
+log: vehicle health above 0 1
+log: removed 0
+log: gone 1
+log: add 100 0
+log: money grew by 100 100
+log: peds near the player include it first 1

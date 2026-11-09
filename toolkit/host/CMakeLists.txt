@@ -56,6 +56,8 @@ set(MODS_DIR ${ROOT}/build/mods CACHE PATH "where toolkit/sdk/build-mods.sh wrot
 enable_testing()
 add_test(NAME examples COMMAND mods_host run ${MODS_DIR}/examples 900)
 add_test(NAME tests COMMAND mods_host run ${MODS_DIR}/tests 900)
+# interface version 1's test mods as they were built: later versions must still run them unchanged (SC-006)
+add_test(NAME archive_v1 COMMAND mods_host run ${TOOLKIT}/sdk/tests/archive/v1 900)
 # each set on its own (its own order.cfg): the sets toolkit/sdk/tests/sets/ has
 file(GLOB TEST_SETS LIST_DIRECTORIES true ${TOOLKIT}/sdk/tests/sets/*)
 foreach(set ${TEST_SETS})

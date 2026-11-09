@@ -1,0 +1,10 @@
+loaded
+log: game file opened 1
+log: game file has bytes 1
+log: game file closed 0
+log: game file in capitals 1
+log: settings opened for writing 1
+log: wrote 9
+log: reading a file opened for writing -3
+log: read back the same 1
+log: writing a file opened for reading -3

@@ -11,6 +11,7 @@
 #include "../core/toolkit.h"
 #include "game_stub.h"
 
+#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,11 +23,17 @@ using namespace gta_toolkit;
 namespace
 {
 
+int RemoveEntry(const char *path, const struct stat *, int, struct FTW *)
+{
+    return remove(path);
+}
+
 int Run(const std::string &dir, const char *frames)
 {
     const char *user = getenv("GTASA_MODS_HOST_USER");
     char temp[] = "/tmp/mods_host_XXXXXX";
-    host::SetUserDir(user && *user ? user : mkdtemp(temp) ? temp : "/tmp");
+    bool ownUser = !(user && *user) && mkdtemp(temp);
+    host::SetUserDir(user && *user ? user : ownUser ? temp : "/tmp");
     setenv("GTASA_MODS_DIR", dir.c_str(), 1);
     setenv("GTASA_MODS_TEST", "newgame", 1);
     if (frames)
@@ -54,6 +61,9 @@ int Run(const std::string &dir, const char *frames)
         printf("host: drawn: %s\n", drawn[i].c_str());
     printf("host: the last frame drew %d line(s)\n", (int)drawn.size());
     Shutdown();
+    // the temporary user area this run made (the mods' data areas in it): gone with the run
+    if (ownUser)
+        nftw(temp, RemoveEntry, 16, FTW_DEPTH | FTW_PHYS);
     return status;
 }
 
