@@ -2,13 +2,14 @@
 // (src/Code/Core/Pools.h), as the scripts get and use them.
 #include "../api/game.h"
 
-// the pools hold their largest classes: the types must be complete
+// the pools hold their largest classes (Pools.h: CHeli on armv7, CPlane on arm64): the types must be complete
 #include "Code/Core/Pools.h"
 #include "Code/Objects/CutsceneObject.h"
 #include "Code/Objects/Object.h"
 #include "Code/Peds/Ped.h"
 #include "Code/Peds/copped.h"
 #include "Code/Vehicles/Heli.h"
+#include "Code/Vehicles/Planes.h"
 #include "Code/Vehicles/Vehicle.h"
 
 namespace gta_toolkit

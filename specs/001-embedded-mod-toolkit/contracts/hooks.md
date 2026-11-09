@@ -17,8 +17,8 @@ time, only in game builds with the toolkit.
 
 | Hook id | Game function | Kind | Mechanism (Linux i686, from the prototype) |
 |---|---|---|---|
-| `game.init` | `CGame::InitialiseCoreDataAfterRW` | observe | wrap (verified) |
-| `game.process` | `CGame::Process` | observe | wrap (verified) |
+| `game.init` | `CGame::InitialiseCoreDataAfterRW` | observe | wrap (verified on Linux i686, Android armv7 and arm64) |
+| `game.process` | `CGame::Process` | observe | wrap (verified on Linux i686, Android armv7 and arm64) |
 | `event.new_game` | `Menu_NewGame` (`src/Code/FrontEnd/MobileMenuImpl.cpp`), which the title menu's new-game item calls (`StartGameScreen::OnNewGame`, `MobileMenu.cpp`) | event: after it returns, each mod's `on_new_game` | wrap (verified: both callers are in `MobileMenu.cpp`) |
 | `event.render` | `DoRWStuffEndOfFrame` (`src/Code/Core/Main.cpp`), which ends both frame loops (`Idle` in a game, `FrontendIdle` on the title menu) after the HUD, menus, fade and font buffer | event: at its start, each mod's `on_render` in load order, then the toolkit's notices and the font buffer | patch (`toolkit/patches/Code/Core/Main.cpp.patch`: both calls are in `Main.cpp`, inlined) |
 

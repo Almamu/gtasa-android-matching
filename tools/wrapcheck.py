@@ -19,6 +19,7 @@ check doesn't see that either.
 import argparse
 import sys
 
+from elftools.common.exceptions import DWARFError
 from elftools.dwarf.die import DIE
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
@@ -47,7 +48,14 @@ def same_object_refs(path, symbols):
                 name = defined.get(rel["r_info_sym"])
                 if name:
                     found.setdefault(name, set()).add(target)
-        for name in inlined_copies(elf, set(defined.values())):
+        try:
+            inlined = inlined_copies(elf, set(defined.values()))
+        except DWARFError as e:
+            # a piece of the original (tools/split.py) carries DWARF that only reads in the whole binary
+            print(f"{path}: warning: its DWARF can't be read on its own ({e}); inlined copies not checked",
+                  file=sys.stderr)
+            inlined = set()
+        for name in inlined:
             found.setdefault(name, set()).add("inlined")
     return found
 

@@ -1,6 +1,6 @@
 id,symbol,kind,linux_i686,linux_x86_64,android_armv7,android_arm64,windows_x86,windows_x86_64,args,result
-game.init,_ZN5CGame25InitialiseCoreDataAfterRWEv,observe,wrap,,,,,,,bool
-game.process,_ZN5CGame7ProcessEv,observe,wrap,,,,,,,void
-event.new_game,_Z12Menu_NewGamev,event,wrap,,,,,,,void
-event.render,_Z19DoRWStuffEndOfFrameb,event,patch,,,,,,,void
-player.set_wanted_level,_ZN10CPlayerPed14SetWantedLevelEi,replaceable,wrap,,,,,,this:ped i32,void
+game.init,_ZN5CGame25InitialiseCoreDataAfterRWEv,observe,wrap,,wrap,wrap,,,,bool
+game.process,_ZN5CGame7ProcessEv,observe,wrap,,wrap,wrap,,,,void
+event.new_game,_Z12Menu_NewGamev,event,wrap,,wrap,wrap,,,,void
+event.render,_Z19DoRWStuffEndOfFrameb,event,patch,,patch,patch,,,,void
+player.set_wanted_level,_ZN10CPlayerPed14SetWantedLevelEi,replaceable,wrap,,wrap,wrap,,,this:ped i32,void

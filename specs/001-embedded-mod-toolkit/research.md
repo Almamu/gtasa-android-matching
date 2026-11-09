@@ -43,8 +43,13 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   the player's own APK and re-signs it with a local key the player generates; nothing is downloaded or shipped.
 - **Rationale**: reuses the exact objects that are proven identical, so the game build is the original game plus
   the toolkit and nothing else (spec FR-005). Linking separately keeps FR-004.
-- **Open points for implementation**: the toolkit and WAMR are compiled with the original NDK r15c clang (C99 and
-  C++14 are enough for both: **unconfirmed** for WAMR 2.4.5, check by compiling); re-signing changes the APK's
+- **Built** (T063, T065): WAMR 2.4.5 and the toolkit compile with NDK r15c's clang (its Linux build, `tools/cc.sh`
+  with `GTASA_CLANG=linux`) for both ABIs, with `--lib`'s flags (no `-ffinite-math-only`), no fused multiply-add and
+  hidden visibility; the link adds the NDK's `libc++_static.a` and `libc++abi.a` (kept local with `--exclude-libs`)
+  for the toolkit's `std::string` and `std::vector`. `make game` (`toolkit/game.mk`, `toolkit/gen/gamelink.py`) links
+  the matching build's objects again, `Main.o` swapped for the patched one (`toolkit/patches/`). Checked by its
+  symbols (the wrappers, the render hook resolved, nothing of libc++ exported), not yet on a device.
+- **Open points for implementation**: re-signing changes the APK's
   signature, so a player must uninstall the store version first, and Android removes its data then: the guide must
   say how to back up saves.
 - **Alternatives**: patching the original `libGTASA.so` binary (breaks Principle I's "never depend on addresses");
