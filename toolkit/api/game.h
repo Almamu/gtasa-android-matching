@@ -16,6 +16,15 @@ int32_t FrameCounter();
 // Game time in milliseconds (CTimer::m_snTimeInMilliseconds).
 int32_t TimeMs();
 
+// Handles (task T033): a pool object from its script reference, nullptr if the handle doesn't name a live one (a
+// stale reference, a slot out of range); and an object's reference, -1 for nullptr.
+void *PedFromHandle(int32_t handle);
+void *VehicleFromHandle(int32_t handle);
+void *ObjectFromHandle(int32_t handle);
+int32_t PedHandle(void *ped);
+int32_t VehicleHandle(void *vehicle);
+int32_t ObjectHandle(void *object);
+
 // Whether the title menu (the mobile menu) is showing.
 bool InTitleMenu();
 

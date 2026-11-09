@@ -191,7 +191,7 @@ platform.
   game.
 - A mod that holds a handle to a game object (a ped, a vehicle) after the game has removed it: every use of the stale
   handle is refused safely, and the mod is told the object is gone. The check is the game's own (the slot's
-  reference byte), so a handle kept while its slot is reused 256 times could name the new object, as with the
+  reference, 7 bits), so a handle kept while its slot is reused 128 times could name the new object, as with the
   game's scripts; the guide tells modders to drop handles once an object is gone.
 - Two mods with the same name, or the same file twice: both reported, only the first loaded.
 - An empty or missing mods folder: the game starts normally and says no mods were found.

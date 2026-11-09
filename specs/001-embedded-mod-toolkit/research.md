@@ -107,8 +107,10 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   reference byte through the pool (`CPool::GetAt` checks the byte, the toolkit checks the range: prototype finding);
   a removed object's handle stops validating because the slot's reference byte changes.
 - **Rationale**: spec FR-012; same as the game's scripts, so stale handles are caught the way the game catches them.
-- **Limit**: the reference byte wraps after 256 reuses of a slot, the game's own limitation; documented (spec Edge
-  Cases, the guide), not fixed. A toolkit-side generation counter per slot would close it, but would need a hook on
+- **Limit**: the reference wraps after 128 reuses of a slot (`CPool::SetReference` keeps 7 bits,
+  `src/Code/Templates/Pool.h`; the flags byte's top bit marks a free slot), the game's own limitation; documented
+  (spec Edge Cases, the guide), not fixed. A handle names an object in one pool, so the same value can be a live ped
+  and a live vehicle: an import's class says which pool it reads. A toolkit-side generation counter per slot would close it, but would need a hook on
   every pool allocation; not in the first release.
 
 ## R8. Files
@@ -211,7 +213,12 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 ## R17. Handles give access to the game classes
 
 - **Decision** (maintainer): a handle exposes what its game class already has. `toolkit/api/classes.csv` lists each
-  exposed member (class, member, method or field, signature, argument checks, interface version);
+  exposed member (class, member, kind, arguments, result, check, the C++ call, interface version; T035). A member a
+  pool class inherits is listed under each pool class that uses it (`CVehicle::GetPosition` is `CPlaceable`'s),
+  since a handle only names an object within its own pool; the SDK's C++ classes are one per pool (`gta::CPed`,
+  `gta::CVehicle`, `gta::CObject`) with their inherited members flattened in. Creating and deleting a vehicle are
+  the scripts' commands, `COMMAND_CREATE_CAR` and `COMMAND_DELETE_CAR` (`src/Code/Control/script.cpp`), named after
+  them; the player's money is `CPlayerInfo::Score` (`src/Code/Core/player.h`);
   `toolkit/gen/genclasses.py` generates the native functions (handle → object with the type check, base classes
   included; the member reached through `src/`'s own headers, so offsets come from the compiler and never from the
   mod), the SDK's C functions and C++ wrapper classes, and the reference table in the guide. Import names are the

@@ -42,6 +42,11 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# the game classes' declarations (gta_classes.h, gta_mod.hpp) from toolkit/api/classes.csv, so they're never stale
+if [[ -f $root/toolkit/api/classes.csv ]]; then
+  python3 "$root/toolkit/gen/genclasses.py" --csv "$root/toolkit/api/classes.csv" --out "$tmp/gen" --sdk "$sdk"
+fi
+
 # build_mod DIR OUTDIR: one mod directory into OUTDIR
 build_mod() {
   local dir=$1 dst=$2 name

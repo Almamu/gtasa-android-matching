@@ -29,18 +29,25 @@ execute_process(COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT}/gen/genhooks.py --pl
 if(GENHOOKS_RESULT)
   message(FATAL_ERROR "toolkit/gen/genhooks.py failed")
 endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.csv ${TOOLKIT}/gen/genhooks.py)
+execute_process(COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT}/gen/genclasses.py --csv ${TOOLKIT}/api/classes.csv
+                        --out ${TOOLKIT_GEN}
+                RESULT_VARIABLE GENCLASSES_RESULT)
+if(GENCLASSES_RESULT)
+  message(FATAL_ERROR "toolkit/gen/genclasses.py failed")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.csv ${TOOLKIT}/gen/genhooks.py
+             ${TOOLKIT}/api/classes.csv ${TOOLKIT}/gen/genclasses.py)
 
 add_library(gtasa_toolkit STATIC
   ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
-  ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
-target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN})
+  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
+target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT})
 target_link_libraries(gtasa_toolkit PUBLIC wamr)
 target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_executable(mods_host ${TOOLKIT}/host/mods_host.cpp ${TOOLKIT}/host/game_stub.cpp ${TOOLKIT}/host/backend_host.cpp
-  ${TOOLKIT}/backend/posix/files_posix.cpp)
+  ${TOOLKIT}/host/classes_stub.cpp ${TOOLKIT}/backend/posix/files_posix.cpp)
 target_link_libraries(mods_host PRIVATE gtasa_toolkit)
 target_compile_options(mods_host PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
