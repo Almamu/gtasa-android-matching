@@ -92,6 +92,12 @@ GTA_IMPORT(time_ms) int32_t gta_time_ms(void); /* game time in milliseconds */
 GTA_IMPORT(draw_text) int32_t gta_draw_text(float x, float y, float size, uint32_t rgba, const char *text, int32_t len);
 GTA_IMPORT(screen_aspect) float gta_screen_aspect(void); /* the screen's width over its height */
 
+/* The toolkit's own helpers over the game world (not game functions) */
+/* Up to max live peds within radius metres of (x, y, z), the player among them, nearest first (equal distances by
+ * handle, so the order is the same everywhere): their handles in out[], and how many there are (at most max), or -2
+ * for a bad argument (radius not in (0, 1000], max not in [0, 256], out outside the mod's memory). */
+GTA_IMPORT(peds_near) int32_t gta_peds_near(float x, float y, float z, float radius, gta_handle_t *out, int32_t max);
+
 /* Files. area: the mod's package (read only), the game's data (read only) or the mod's own data area. Paths are
  * relative, '/'-separated, ASCII letters, digits and "_-./", at most 128 bytes, compared case-insensitively
  * (contracts/package.md). Results: a file handle (>= 0), a byte count, or an error code. */

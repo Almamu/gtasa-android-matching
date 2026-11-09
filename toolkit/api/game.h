@@ -25,6 +25,10 @@ int32_t PedHandle(void *ped);
 int32_t VehicleHandle(void *vehicle);
 int32_t ObjectHandle(void *object);
 
+// Every live ped's handle and position, in pool order (for the toolkit's own functions, api_world.cpp): calls
+// visit(handle, x, y, z, context) for each.
+void ForEachPed(void (*visit)(int32_t handle, float x, float y, float z, void *context), void *context);
+
 // Whether the title menu (the mobile menu) is showing.
 bool InTitleMenu();
 

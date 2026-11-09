@@ -38,4 +38,6 @@ void on_frame(void)
     say("health 5000", gta_CPed_m_nHealth_set(player, 5000.0f));
     say("health -1", gta_CPed_m_nHealth_set(player, -1.0f));
     say("position to a bad pointer", gta_CPed_GetPosition(player, (float *)0x7ffffff0));
+    say("peds_near radius 0", gta_peds_near(p[0], p[1], p[2], 0.0f, &car, 1));
+    say("peds_near to a bad pointer", gta_peds_near(p[0], p[1], p[2], 10.0f, (gta_handle_t *)0x7ffffff0, 8));
 }

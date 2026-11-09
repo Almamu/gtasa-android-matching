@@ -27,6 +27,7 @@ NativeSymbol g_imports[] = {
     {"time_ms", (void *)Import_time_ms, "()i", nullptr},
     {"draw_text", (void *)Import_draw_text, "(fffiii)i", nullptr},
     {"screen_aspect", (void *)Import_screen_aspect, "()f", nullptr},
+    {"peds_near", (void *)Import_peds_near, "(ffffii)i", nullptr},
     {"file_open", (void *)Import_file_open, "(iiii)i", nullptr},
     {"file_read", (void *)Import_file_read, "(iii)i", nullptr},
     {"file_write", (void *)Import_file_write, "(iii)i", nullptr},

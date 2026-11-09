@@ -36,7 +36,7 @@ add_library(gtasa_toolkit STATIC
   ${TOOLKIT_DIR}/core/hooks.cpp ${TOOLKIT_DIR}/core/testmode.cpp ${TOOLKIT_DIR}/core/loader.cpp ${TOOLKIT_DIR}/core/log.cpp
   ${TOOLKIT_DIR}/core/manifest.cpp ${TOOLKIT_DIR}/core/mod.cpp ${TOOLKIT_DIR}/core/package.cpp
   ${TOOLKIT_DIR}/core/runtime.cpp ${TOOLKIT_DIR}/backend/posix/files_posix.cpp
-  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT_DIR}/api/api_draw.cpp ${TOOLKIT_DIR}/api/api_files.cpp ${TOOLKIT_DIR}/core/files.cpp ${TOOLKIT_DIR}/api/api_log_time.cpp ${TOOLKIT_DIR}/api/registry.cpp ${GTASA_MODS_BACKEND})
+  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT_DIR}/api/api_draw.cpp ${TOOLKIT_DIR}/api/api_world.cpp ${TOOLKIT_DIR}/api/api_files.cpp ${TOOLKIT_DIR}/core/files.cpp ${TOOLKIT_DIR}/api/api_log_time.cpp ${TOOLKIT_DIR}/api/registry.cpp ${GTASA_MODS_BACKEND})
 target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT_DIR})
 target_compile_options(gtasa_toolkit PRIVATE ${GTASA_MODS_FLAGS} -std=gnu++14)
 # private: the game's own sources must not get WAMR's definitions and configuration header

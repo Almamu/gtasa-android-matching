@@ -71,6 +71,14 @@ void *ObjectFromHandle(int32_t)
     return nullptr;
 }
 
+void ForEachPed(void (*visit)(int32_t handle, float x, float y, float z, void *context), void *context)
+{
+    for (int slot = 0; slot < kSlots; slot++)
+        if (g_peds[slot].used)
+            visit(Handle(slot, g_peds[slot].reference), g_peds[slot].position[0], g_peds[slot].position[1],
+                  g_peds[slot].position[2], context);
+}
+
 int32_t PedHandle(void *ped)
 {
     return ped ? Handle((int)((FakePed *)ped - g_peds), ((FakePed *)ped)->reference) : -1;
