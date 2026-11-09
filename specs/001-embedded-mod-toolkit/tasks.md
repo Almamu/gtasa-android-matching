@@ -135,10 +135,8 @@ written before the code they check, and must fail first.
   `genhooks.py` runs). Check it reports `FrontendIdle`'s call in `Main.cpp` (the
   prototype's finding).
 - [ ] T019 (after T020) Write `toolkit/host/mods_host.cpp` from the prototype: a host program linking the toolkit with the game
-  stubbed (`toolkit/host/game_stub.cpp`: a fake pool of 4 peds and 4 vehicles, a fake player, a frame counter; the zip reader and file layer the loader and
-  file areas use, `src/OSWrapper/OS_BASE/LIB/LIBZipFile.cpp` and the OS wrapper's file functions, compiled from `src/`
-  for the host with a temporary user area, not faked, so packages and paths are tested as the game reads them; list
-  each `src/` file it compiles in `toolkit/host/CMakeLists.txt`), usage
+  stubbed (`toolkit/host/game_stub.cpp`: a fake pool of 4 peds and 4 vehicles, a fake player, a frame counter; packages are read by the toolkit's own reader,
+  the same code as in the game, and files through the POSIX backend in a temporary user area), usage
   `mods_host run DIR FRAMES`; each stub frame fires `game.process`, then `event.render` (the stub's text drawing
   records each `draw_text` call), and after `GTASA_MODS_TEST_MENU_FRAMES` frames (default 60, as T029) it fires
   `event.new_game` once, so host runs see the same callbacks in the same order as the game's test mode; prints each mod's state transitions, exits 0 when every test mod's expectation (its
@@ -188,14 +186,14 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
 
 ### Implementation for User Story 1
 
-- [ ] T028 [US1] Write `toolkit/core/loader.cpp`: find `*.wasm` and `*.gtamod` in `mods/` under the user area
+- [X] T028 [US1] Write `toolkit/core/loader.cpp`: find `*.wasm` and `*.gtamod` in `mods/` under the user area
   ([contracts/package.md](contracts/package.md)), or in the folder `GTASA_MODS_DIR` names when it is set (tests and
   development; `order.cfg` and `permissions.cfg` are then read from that folder, data areas stay in the user area), order them by `mods/order.cfg` (one mod id per line) then file
-  name bytewise ascending, read each, open `.gtamod` files with a private `ZIPFile` instance
-  (`src/OSWrapper/OS_BASE/LIB/LIBZipFile.h`, never `ZIP_AddStorage`), take `mod.wasm`, refuse other root entries,
+  name bytewise ascending, read each, open `.gtamod` files with the toolkit's package reader (`toolkit/core/package.cpp`: the
+  game's `ZIPFile` isn't safe on untrusted files, research R5), take `mod.wasm`, refuse other root entries,
   then manifest (T015) → instantiate → `on_init`; log `mods: none found` for an empty or missing folder and one line
-  per mod (FR-006). Check whether the zip reader handles stored entries only (R5's **unconfirmed** note) and record
-  the answer in research.md.
+  per mod (FR-006). Check whether the game's zip reader handles stored entries only (R5's **unconfirmed** note) and
+  record the answer in research.md.
 - [ ] T029 [US1] Write `toolkit/core/testmode.cpp`: `GTASA_MODS_TEST=newgame` starts a new game after mods load, the
   way the title menu's start item does (find the function it calls in `src/Code/FrontEnd/` through the DWARF and the
   menu's handler; record it in research.md R12), after letting the title menu render `GTASA_MODS_TEST_MENU_FRAMES`
@@ -245,7 +243,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   type has no conversion.
 - [ ] T037 [US1] Write `toolkit/api/api_files_pkg.cpp` and `toolkit/core/paths.cpp`: `file_open(0, path, len,
   mode)` for `pkg:` (read only; mode other than read is `-3`), `file_read`, `file_size`, `file_seek`,
-  `file_close` on entries of the mod's private `ZIPFile`; paths follow [contracts/package.md](contracts/package.md)
+  `file_close` on the entries of the mod's package (`toolkit/core/package.h`); paths follow [contracts/package.md](contracts/package.md)
   "Path rules": "ASCII letters, digits, `_ - . /`; `/` separators; relative; no empty, `.` or `..` components; no
   component ending in `.`; at most 128 bytes. Compared case-insensitively, stored lowercase." Anything else `-2`.
 - [ ] T038 [US1] Register every version-1 import in `toolkit/api/registry.cpp` (`wasm_runtime_register_natives`

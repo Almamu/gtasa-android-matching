@@ -3,6 +3,7 @@
 #pragma once
 
 #include "log.h"
+#include "package.h"
 #include "runtime.h"
 
 #include <stdint.h>
@@ -58,6 +59,7 @@ struct Mod
     std::vector<int> wonHooks;  // replaceable hooks this mod holds
     LogRate logRate;
     Module module;
+    Package package;  // a .gtamod's entries (empty for a bare .wasm): the pkg: area
 
     // the id once the manifest is read, the file's name before
     const std::string &Label() const { return manifest.id.empty() ? file : manifest.id; }
