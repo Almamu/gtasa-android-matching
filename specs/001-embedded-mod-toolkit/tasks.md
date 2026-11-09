@@ -97,21 +97,21 @@ written before the code they check, and must fail first.
   zip of `mod.wasm` and `data/`, entries sorted, every timestamp 1980-01-01, so the file is reproducible) into `build/mods/{examples,tests}/`.
 - [X] T010 Check R11: compare clang 21's `-mcpu=generic` feature list with the pinned set and record the result in
   [research.md](research.md) R11 (replace its **unconfirmed** note).
-- [ ] T011 Write `toolkit/core/runtime.h` / `toolkit/core/runtime.cpp` from the prototype's `runtime.cpp`: one WAMR
+- [X] T011 Write `toolkit/core/runtime.h` / `toolkit/core/runtime.cpp` from the prototype's `runtime.cpp`: one WAMR
   runtime per game (`wasm_runtime_full_init` with the system allocator), load a module from a byte buffer,
   instantiate it with a fixed stack (64 KiB) and heap (0: mods use their own memory), look up exports, call one with
   `wasm_runtime_call_wasm` and turn a trap into a `ModFault` result with WAMR's exception text.
-- [ ] T012 Write `toolkit/core/mod.h` / `toolkit/core/mod.cpp`: the mod instance of [data-model.md](data-model.md)
+- [X] T012 Write `toolkit/core/mod.h` / `toolkit/core/mod.cpp`: the mod instance of [data-model.md](data-model.md)
   (id, name, version, api_version, permissions, load order, state `found`/`refused`/`loaded`/`running`/`disabled`,
   won hooks, budgets, log rate) and the transition functions `refuse(reason)` and `disable(reason)`, each logging
   `<id>: refused|disabled: <reason>` exactly once.
-- [ ] T013 [P] Write `toolkit/core/log.cpp`: `toolkit_log(mod, text)` that prefixes the mod id and sends the line to
+- [X] T013 [P] Write `toolkit/core/log.cpp`: `toolkit_log(mod, text)` that prefixes the mod id and sends the line to
   the backend; per-mod rate limit (default 20 lines per second, burst 100; over the limit, one `<id>: log
   suppressed (N lines)` line per second) (FR-010).
-- [ ] T014 [P] Write `toolkit/backend/backend.h`: the per-platform interface (log line, user-area path, monotonic
+- [X] T014 [P] Write `toolkit/backend/backend.h`: the per-platform interface (log line, user-area path, monotonic
   milliseconds, sockets later in US6), and `toolkit/backend/linux/backend_linux.cpp` (stderr and the port's log, the
   port's user directory). Start from the prototype's `backend.h`.
-- [ ] T015 [P] Write `toolkit/core/manifest.cpp`: parse the `gta.manifest` custom section
+- [X] T015 [P] Write `toolkit/core/manifest.cpp`: parse the `gta.manifest` custom section
   (`wasm_runtime_get_custom_section`) against [contracts/manifest.md](contracts/manifest.md): exactly one section,
   no trailing bytes, no unknown permission bits, the data-model constraints (id "1–32 chars `[a-z0-9_-]`", name
   "≤ 64 UTF-8 bytes", version "≤ 16"). Any failure refuses the mod with the field and reason.
@@ -142,7 +142,7 @@ written before the code they check, and must fail first.
   records each `draw_text` call), and after `GTASA_MODS_TEST_MENU_FRAMES` frames (default 60, as T029) it fires
   `event.new_game` once, so host runs see the same callbacks in the same order as the game's test mode; prints each mod's state transitions, exits 0 when every test mod's expectation (its
   `expect` file, T020) is met; and `toolkit/host/CMakeLists.txt` with CTest targets.
-- [ ] T020 Write the test mod expectation format, `toolkit/sdk/tests/README.md`: each test mod directory has
+- [X] T020 Write the test mod expectation format, `toolkit/sdk/tests/README.md`: each test mod directory has
   `expect` with one line, `loaded`, `refused: <reason prefix>` or `disabled: <reason prefix>`, plus optional
   `log: <text>` lines the run must print; `mods_host` and the game's test mode (T029) both check it.
 - [ ] T021 Add `port/linux` integration: `GTASA_MODS` option in `port/linux/CMakeLists.txt` including
@@ -223,7 +223,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   counterparts in `src/Code/Core/Pools.h`): check the slot index is below the pool's size before the pool's own
   reference-byte check (prototype finding: `CPool::GetAt` only checks the byte), and the type matches; `-1` means
   none ([data-model.md](data-model.md) "Handle").
-- [ ] T034 [P] [US1] Write `toolkit/api/api_log_time.cpp`: `log(ptr, len)`, `frame_counter()`, `time_ms()` (game
+- [X] T034 [P] [US1] Write `toolkit/api/api_log_time.cpp`: `log(ptr, len)`, `frame_counter()`, `time_ms()` (game
   time from `CTimer`, names from `src/Code/Core/Timer.h`), with every pointer range checked against the mod's
   memory (`wasm_runtime_validate_app_addr`), `-2` on failure.
 - [ ] T035 [US1] Write `toolkit/api/classes.csv` (columns: `class,member,kind,signature,check,version`; kind
