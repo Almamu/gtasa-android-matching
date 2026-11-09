@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+#include <string>
+#include <vector>
+
 namespace gta_toolkit
 {
 
@@ -21,6 +24,10 @@ struct LogRate
     uint32_t suppressed = 0;
     uint32_t lastReportMs = 0;
 };
+
+// Keeps every line from now on, for the test mode's expectation checks (toolkit/core/testmode.h).
+void RecordLog();
+const std::vector<std::string> &RecordedLog();
 
 // One of the toolkit's own lines, printf-style, prefixed "mods: ".
 void Log(const char *format, ...) __attribute__((format(printf, 1, 2)));

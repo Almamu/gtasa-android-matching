@@ -59,7 +59,10 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   calls a toolkit function. A generated wrapper per hook runs: observers' `before` in load order → the replacing
   mod's function, or the original → observers' `after` in load order.
 - **Rationale**: `--wrap` works with ld.bfd (Android, Linux) and costs nothing in the source; the prototype showed
-  it misses same-object calls (`FrontendIdle` in `Main.cpp`), so patches fill the gap. One table keeps hook points
+  it misses same-object calls (`FrontendIdle` in `Main.cpp`), so patches fill the gap. It also misses copies the
+  compiler inlined into the defining object, which leave no relocation at all: `DoRWStuffEndOfFrame` is inlined into
+  `Main.cpp`'s `Idle` and `FrontendIdle` (T031), so `tools/wrapcheck.py` reads the object's DWARF for
+  `DW_TAG_inlined_subroutine` copies too, and `event.render` is a patch. One table keeps hook points
   documented (FR-017) and testable per platform.
 - **Windows**: MSVC's linker has no `--wrap`. Use clang/lld-link or MinGW ld (both have `--wrap`/`/wrap`
   equivalents: **unconfirmed** for lld-link; the PC port's spec checks it by linking a two-object test with
@@ -155,6 +158,10 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   way the title menu's "start" item does (the function it calls, found in `src/Code/FrontEnd/`), then runs the
   scripted test mods for N frames and exits with their verdict.
 - **Rationale**: prototype finding: headless runs stay on the title menu (spec FR-023).
+- **Found** (T029): the title menu's new-game item is `StartGameScreen::OnNewGame` (`src/Code/FrontEnd/MobileMenu.cpp`):
+  `Menu_NewGame()` (`MobileMenuImpl.cpp`), then `gMobileMenu.Exit()`, `CurrentGameNotResumable = false`; the test
+  mode does the same (`toolkit/game/game.cpp`), after `GTASA_MODS_TEST_MENU_FRAMES` frames while `gMobileMenu` is
+  active. Checked in the Linux i686 game: title menu, new game, 300 game frames, verdicts, exit 0.
 
 ## R13. Testing layers
 

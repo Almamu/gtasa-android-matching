@@ -29,8 +29,9 @@ What a mod imports from the game and exports to it. The SDK's `gta_mod.h` declar
 | `hook_<id>` | per hook | the replacement (manifest `replaces`) |
 
 Hook export names: a hook id's `.` becomes `_` (`game.process` → `hook_game_process_before`), so every export
-name is a C identifier. Hook ids use only lowercase letters, digits and `.` (`genhooks.py` refuses any other
-row) and never end in `.before` or `.after`, so no two exports can share a name. The SDK's `GTA_HOOK_BEFORE(game_process)` and similar macros spell
+name is a C identifier. Hook ids use lowercase letters, digits, `_` and `.`, never end in `before` or `after`, and no
+two ids in the hook table differ only in `.` against `_` (`genhooks.py` refuses such rows), so no two exports can
+share a name. The SDK's `GTA_HOOK_BEFORE(game_process)` and similar macros spell
 them.
 
 Events: each event is its own export with its own fixed arguments, never a generic event with untyped values.

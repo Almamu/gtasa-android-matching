@@ -11,10 +11,22 @@ endif()
 
 get_filename_component(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 
+# The modding toolkit (toolkit/README.md, included at the end): its patches join the port's when it's on
+option(GTASA_MODS "Embed the modding toolkit" OFF)
+set(TOOLKIT_PATCH_DIRS)
+if(GTASA_MODS)
+  set(TOOLKIT_PATCH_DIRS ${ROOT}/toolkit/patches)
+endif()
+
 file(GLOB_RECURSE PATCHES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/patches/*.patch)
+if(GTASA_MODS)
+  file(GLOB_RECURSE TOOLKIT_PATCHES CONFIGURE_DEPENDS ${ROOT}/toolkit/patches/*.patch)
+  list(APPEND PATCHES ${TOOLKIT_PATCHES})
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 execute_process(COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/units.py ${ROOT} ${CMAKE_BINARY_DIR}
+                        ${TOOLKIT_PATCH_DIRS}
                 OUTPUT_FILE ${CMAKE_BINARY_DIR}/units.cmake RESULT_VARIABLE UNITS_RESULT)
 if(UNITS_RESULT)
   message(FATAL_ERROR "units.py failed")
@@ -49,9 +61,8 @@ target_link_libraries(gtasa PRIVATE ${SDL2_LINK_LIBRARIES} ${GLES_LINK_LIBRARIES
 set_property(SOURCE ${ROOT}/src/RWMBR/SDK/tool/png/rtpng.cpp APPEND PROPERTY COMPILE_OPTIONS
              -include ${CMAKE_CURRENT_SOURCE_DIR}/include/rtpng_compat.h)
 
-# The modding toolkit (toolkit/README.md): WebAssembly mods run by WAMR, hooked in by wrapping game functions at link
-# time. OFF, the default, leaves the build exactly as it is.
-option(GTASA_MODS "Embed the modding toolkit" OFF)
+# The modding toolkit: WebAssembly mods run by WAMR, hooked in by wrapping game functions at link time and by
+# toolkit/patches/. OFF, the default, leaves the build exactly as it is.
 if(GTASA_MODS)
   set(GTASA_MODS_TARGET gtasa)
   set(GTASA_MODS_BUILD linux_i686)

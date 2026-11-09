@@ -1,5 +1,4 @@
-// The host test program's backend: log lines go to stdout and are kept for the expectation checks; the user area is
-// a directory the program chooses.
+// The host test program's backend: log lines go to stdout; the user area is a directory the program chooses.
 #include "../backend/backend.h"
 #include "game_stub.h"
 
@@ -9,7 +8,6 @@
 namespace
 {
 
-std::vector<std::string> g_lines;
 std::string g_userDir;
 
 }  // namespace
@@ -18,11 +16,6 @@ namespace gta_toolkit
 {
 namespace host
 {
-
-const std::vector<std::string> &LoggedLines()
-{
-    return g_lines;
-}
 
 void SetUserDir(const std::string &dir)
 {
@@ -38,7 +31,6 @@ namespace backend
 
 void LogLine(const char *text, uint32_t len)
 {
-    g_lines.push_back(std::string(text, len));
     printf("%.*s\n", (int)len, text);
 }
 

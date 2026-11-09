@@ -1,13 +1,18 @@
 // The game, stubbed for the host test program: a frame counter and a clock that advance one frame at a time, at the
-// game's 30 frames per second. The fake pools, player and drawing record join as the interface needs them (US1).
+// game's 30 frames per second, and a title menu that a new game closes. The fake pools, player and drawing record
+// join as the interface needs them.
 #include "game_stub.h"
 
 #include "../api/game.h"
+#include "../core/hooks.h"
 
 namespace
 {
 
 int32_t g_frame;
+bool g_inTitleMenu = true;
+bool g_exited;
+int g_exitStatus;
 
 }  // namespace
 
@@ -19,6 +24,12 @@ namespace host
 void AdvanceFrame()
 {
     g_frame++;
+}
+
+bool Exited(int *status)
+{
+    *status = g_exitStatus;
+    return g_exited;
 }
 
 }  // namespace host
@@ -34,6 +45,31 @@ int32_t FrameCounter()
 int32_t TimeMs()
 {
     return g_frame * 1000 / 30;
+}
+
+bool InTitleMenu()
+{
+    return g_inTitleMenu;
+}
+
+void StartNewGame()
+{
+    // what the event.new_game wrapper does around Menu_NewGame in the game
+    uint32_t cells[1] = {};
+    hooks::Before(Hook_event_new_game, cells, 0);
+    g_inTitleMenu = false;
+    hooks::After(Hook_event_new_game, cells, 0);
+    hooks::Event(Hook_event_new_game, cells, 0);
+}
+
+void FlushText()
+{
+}
+
+void Exit(int status)
+{
+    g_exited = true;
+    g_exitStatus = status;
 }
 
 }  // namespace game

@@ -114,12 +114,12 @@ bool Leb(const uint8_t *&p, const uint8_t *end, uint32_t &out)
 
 bool ValidHookId(const std::string &id)
 {
-    if (id.empty() || id[0] == '.' || id[id.size() - 1] == '.' || EndsWith(id, ".before") || EndsWith(id, ".after"))
+    if (id.empty() || id[0] == '.' || id[id.size() - 1] == '.' || EndsWith(id, "before") || EndsWith(id, "after"))
         return false;
     for (size_t i = 0; i < id.size(); i++)
     {
         char c = id[i];
-        if (c == '.' ? id[i + 1] == '.' : !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')))
+        if (c == '.' ? id[i + 1] == '.' : !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
             return false;
     }
     return true;

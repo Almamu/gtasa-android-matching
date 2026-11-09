@@ -16,5 +16,18 @@ int32_t FrameCounter();
 // Game time in milliseconds (CTimer::m_snTimeInMilliseconds).
 int32_t TimeMs();
 
+// Whether the title menu (the mobile menu) is showing.
+bool InTitleMenu();
+
+// Starts a new game the way the title menu's new-game item does (StartGameScreen::OnNewGame in
+// src/Code/FrontEnd/MobileMenu.cpp: Menu_NewGame, then the menu closes). The test mode's way into a game.
+void StartNewGame();
+
+// Draws the text the mods and the toolkit queued in the game's font buffer this frame (CFont::RenderFontBuffer).
+void FlushText();
+
+// Ends the program with status (the test mode's verdict), without the game's own shutdown.
+void Exit(int status);
+
 }  // namespace game
 }  // namespace gta_toolkit
