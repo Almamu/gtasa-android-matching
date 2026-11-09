@@ -339,19 +339,20 @@ health on Linux, and the file then runs unchanged in the other builds.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T051 [P] [US3] Archive folder `toolkit/sdk/tests/archive/v1/`: the built `.gtamod` files of the version-1
+- [X] T051 [P] [US3] Archive folder `toolkit/sdk/tests/archive/v1/`: the built `.gtamod` files of the version-1
   test mods, committed as binaries (they are ours, not game files), with `README.md` saying they must never be
   rebuilt; `mods_host` runs them on every change (SC-006).
 
 ### Implementation for User Story 3
 
-- [ ] T052 [US3] Write `docs/modding.md` for modders: install the SDK (`toolkit/sdk/shell.nix`), the `mod.toml`
+- [X] T052 [US3] Write `docs/modding.md` for modders: install the SDK (`toolkit/sdk/shell.nix`), the `mod.toml`
   fields with their limits (id "1–32 chars `[a-z0-9_-]`", name "≤ 64 UTF-8 bytes", version "≤ 16"), the exports and
   imports (link to `contracts/mod-abi.md`, then to a generated reference, T053), file areas and path rules, network
   and permissions, the allowed WebAssembly features (FR-022), budgets, the hook points, testing in `mods_host`, a
   worked example from empty folder to `hello`. Then a newcomer trial (SC-005): someone who hasn't seen the toolkit
   follows the guide to a mod that logs the player's health; record the time and every place they got stuck, and fix
-  the guide until a trial takes under 30 minutes.
+  the guide until a trial takes under 30 minutes. The guide is written; the newcomer trial needs a person who hasn't seen the toolkit:
+  **not done yet**.
 - [X] T053 [P] [US3] Generate `docs/modding-api.md` with `toolkit/gen/genapidoc.py`, its only writer: the
   hand-written imports and exports from `toolkit/sdk/gta_mod.h`'s doc comments (each function's version, arguments,
   results, error codes), then the game classes' table that T036's `genclasses.py` writes to

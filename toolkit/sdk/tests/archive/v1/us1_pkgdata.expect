@@ -1,0 +1,8 @@
+loaded
+log: size 23: hello from the package
+log: read at the end 0
+log: close 0
+log: closed again -1
+log: missing -6
+log: write -3
+log: escape -2
