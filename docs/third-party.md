@@ -400,6 +400,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
 | `thirdparty/mpg123-1.13.3/` | the 24 sources the unity build includes (`src/libmpg123/`), the headers they include, `COPYING`, `AUTHORS` | `mpg123-1.13.3.tar.bz2`, `layer3.c` from `mpg123-1.25.3.tar.bz2` (sourceforge) | our `MPG123.c` (the unity file), `Mobile/config.h` and `Mobile/mpg123.h` (`Mobile/mpg123.h.in` is upstream's); 1.25.3's `layer3.c`; line shifts in five files ([configuration](#mpg123-1133-configuration)) |
 | `thirdparty/openal-soft-1.15.1/` | the sources and headers the unity build includes (upstream's layout), Apportable's `android.c`, `audiotrack.c` (in `Alc/backends/`) and `apportable_openal_funcs.h`, `README`, `COPYING` | `openal-soft-1.15.1.tar.bz2` from openal-soft.org; apportable/openal-soft at `9658f0d` | our `config.h` and unity build wrapper `OpenALSoftInt.c`; the game's ([OpenAL Soft](#openal-soft)) |
 | `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
+| `thirdparty/wamr/` | WAMR 2.4.5's interpreter, the six game builds' platforms and native-call shims, `LICENSE`: the modding toolkit's runtime (`toolkit/`), not part of the game, not counted, never in the matching builds | `WAMR-2.4.5` tarball (codeload.github.com) | none |
 | `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
 
 - **Provenance:** each directory's `VENDOR.md` gives the upstream URL, the archive's (or each file's) sha256, which
@@ -418,7 +419,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   LGPL (version 2 or later; `thirdparty/openal-soft-1.15.1/COPYING`), which allow redistributing their source,
   changed or not, with its notices; Apportable's backend files are from the same LGPL project. zlib's licence
   (`thirdparty/zlib-1.1.3/README`, `zlib.h`), the IJG licence (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and
-  libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow redistribution with their notices, which are kept. The NDK
+  libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow redistribution with their notices, which are kept. WAMR is under the Apache 2.0 licence with LLVM exceptions (`thirdparty/wamr/LICENSE`). The NDK
   binaries are under the NDK's licences: LLVM/Clang's University of Illinois/NCSA licence, the GPL with the GCC
   Runtime Library Exception for `libgcc.a`, MinGW-w64 winpthreads' MIT-style licence for `libwinpthread-1.dll`, and
   the Android SDK terms the NDK zip comes under. **The NVIDIA helpers' licence is unconfirmed:** their headers say

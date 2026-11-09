@@ -163,6 +163,33 @@ END
 take "$nv" "$out/nvidia-tegra" "${nvfiles[@]}"
 patch -s --no-backup-if-mismatch -d "$out/nvidia-tegra" -p1 < thirdparty/patches/nvidia-tegra/oswrapper.patch
 
+# WAMR 2.4.5, unmodified: the modding toolkit's WebAssembly interpreter (not part of the game, not counted; only the
+# game builds link it, never the matching ones): the sources toolkit/wamr-sources.txt lists for the six game builds'
+# platforms (android, linux, windows) and native-call shims, the headers they include, LICENSE and ATTRIBUTIONS.md.
+# Its build scripts aren't taken or run
+fetch_tar https://codeload.github.com/bytecodealliance/wasm-micro-runtime/tar.gz/refs/tags/WAMR-2.4.5 \
+  1ab09d51099f276ca4a1d6629f6b589aab2bd0caa01445e05031a4bed22c199b wamr-2.4.5
+w=$up/wamr-2.4.5
+take "$w" "$out/wamr" LICENSE ATTRIBUTIONS.md core/config.h core/version.h \
+  core/iwasm/aot/aot_runtime.h core/iwasm/compilation/aot.h \
+  core/iwasm/interpreter/wasm.h core/iwasm/interpreter/wasm_interp.h core/iwasm/interpreter/wasm_interp_classic.c \
+  core/iwasm/interpreter/wasm_interp_fast.c core/iwasm/interpreter/wasm_loader.c core/iwasm/interpreter/wasm_loader.h \
+  core/iwasm/interpreter/wasm_opcode.h core/iwasm/interpreter/wasm_runtime.c core/iwasm/interpreter/wasm_runtime.h \
+  core/iwasm/common/arch/invokeNative_arm.s core/iwasm/common/arch/invokeNative_arm_vfp.s \
+  core/iwasm/common/arch/invokeNative_aarch64.s core/iwasm/common/arch/invokeNative_ia32.s \
+  core/iwasm/common/arch/invokeNative_ia32.asm core/iwasm/common/arch/invokeNative_em64.s \
+  core/iwasm/common/arch/invokeNative_em64.asm core/iwasm/common/arch/invokeNative_mingw_x64.s \
+  core/shared/platform/android/platform_init.c core/shared/platform/android/platform_internal.h \
+  core/shared/platform/linux/platform_init.c core/shared/platform/linux/platform_internal.h \
+  core/shared/platform/common/memory/mremap.c \
+  core/shared/platform/common/posix/posix_blocking_op.c core/shared/platform/common/posix/posix_malloc.c \
+  core/shared/platform/common/posix/posix_memmap.c core/shared/platform/common/posix/posix_sleep.c \
+  core/shared/platform/common/posix/posix_thread.c core/shared/platform/common/posix/posix_time.c
+(cd "$w" && find core/iwasm/include core/iwasm/common core/shared/platform/include core/shared/platform/windows \
+  core/shared/mem-alloc core/shared/utils -maxdepth 1 -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) \
+  ! -name win_file.c; find core/shared/mem-alloc/ems -type f \( -name '*.c' -o -name '*.h' \)) | sort |
+  while read -r f; do take "$w" "$out/wamr" "$f"; done
+
 # The Windows NDK r15c's clang.exe (the original's compiler, run under wine by tools/cc.sh) with the DLL it needs and
 # its builtin headers, in the NDK's layout (toolchains/llvm/prebuilt/windows-x86_64 as llvm/), and its libgcc.a (the
 # relink's, tools/split.py), fetched from the 850 MB archive with range reads. Their sha256s:
@@ -191,7 +218,7 @@ echo "$libgcc_sum  thirdparty/ndk-r15c-windows/libgcc.a" | sha256sum -c --quiet
   [[ $(find . -type f | wc -l) == $(wc -l < "$sums") ]]) || { echo "thirdparty/ndk-r15c-windows/llvm has extra files" >&2; exit 1; }
 
 status=0
-for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 mpg123-1.13.3 openal-soft-1.15.1 nvidia-tegra "${ndkdirs[@]}"; do
+for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 mpg123-1.13.3 openal-soft-1.15.1 nvidia-tegra wamr "${ndkdirs[@]}"; do
   if ((update)); then
     mkdir -p "thirdparty/$d"
     find "thirdparty/$d" -mindepth 1 -maxdepth 1 ! -name VENDOR.md -exec rm -rf {} +
