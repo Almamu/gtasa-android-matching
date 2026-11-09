@@ -23,8 +23,9 @@ One result line, then any number of `log:` lines; blank lines and `#` comments a
 loaded                       the mod is running at the end of the run
 refused: <reason prefix>     refused at load, before any of its code ran, for a reason starting with the prefix
 disabled: <reason prefix>    disabled while running (or by on_init), for a reason starting with the prefix
-log: <text>                  the run logged "<id>: <text>" (the mod's own line) or "mods: <id>: <text>" (the
-                             toolkit's line about it)
+log: <text>                  the run logged a line starting "<id>: <text>" (the mod's own) or "mods: <id>: <text>"
+                             (the toolkit's about it)
+toolkit: <text>              the run logged a line of the toolkit's own starting "mods: <text>" (a conflict)
 ```
 
 The prefixes are the start of the reasons the toolkit logs, e.g. `refused: imports gta.no_such_function`,

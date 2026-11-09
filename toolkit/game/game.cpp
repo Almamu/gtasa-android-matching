@@ -2,6 +2,8 @@
 #include "../api/game.h"
 
 #include "Code/Core/Timer.h"
+#include "Code/Core/player.h"
+#include "Code/Peds/PlayerPed.h"
 #include "Code/FrontEnd/MobileMenu.h"
 #include "Code/Renderer/font.h"
 #include "Code/skeleton/skeleton.h"
@@ -63,6 +65,13 @@ void DrawText(float x, float y, float size, uint32_t rgba, const char *ascii)
 float ScreenAspect()
 {
     return RsGlobal.screenHeight ? (float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight : 1.0f;
+}
+
+void TestSetWantedLevel(int32_t level)
+{
+    // from this object, so the call goes through the link's --wrap like the game's own
+    if (CPlayerPed *player = FindPlayerPed(-1))
+        player->SetWantedLevel(level);
 }
 
 void FlushText()

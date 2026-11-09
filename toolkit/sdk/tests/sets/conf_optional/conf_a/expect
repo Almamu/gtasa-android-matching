@@ -1,0 +1,3 @@
+loaded
+log: conf_a replaced the wanted level 2
+toolkit: conflict on player.set_wanted_level: conf_a holds it; conf_b (loads without it)

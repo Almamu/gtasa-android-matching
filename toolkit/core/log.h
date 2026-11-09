@@ -32,6 +32,10 @@ const std::vector<std::string> &RecordedLog();
 // One of the toolkit's own lines, printf-style, prefixed "mods: ".
 void Log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
+// The "<id>: log suppressed (N lines)" line for the lines dropped since the last one: when a second has passed, or
+// at once (now). The frame loop calls it, so a mod that floods and then stops still gets its line.
+void ReportSuppressed(const char *id, LogRate &rate, bool now);
+
 // One of a mod's lines: prefixed "<id>: ", control characters shown as spaces, cut at kLogMaxLine, rate-limited.
 // Returns false if it was suppressed.
 bool ModLog(const char *id, LogRate &rate, const char *text, uint32_t len);

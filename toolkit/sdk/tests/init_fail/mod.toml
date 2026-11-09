@@ -1,0 +1,4 @@
+id = init_fail
+name = on_init returns 1
+version = 1
+api_version = 1

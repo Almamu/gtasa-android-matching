@@ -1,0 +1,4 @@
+id = log_flood
+name = Logs 10,000 lines a frame
+version = 1
+api_version = 1

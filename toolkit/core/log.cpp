@@ -67,16 +67,22 @@ void Log(const char *format, ...)
     Emit(line, len);
 }
 
+void ReportSuppressed(const char *id, LogRate &rate, bool now)
+{
+    uint32_t ms = backend::MonotonicMs();
+    if (rate.suppressed && (now || ms - rate.lastReportMs >= 1000))
+    {
+        Log("%s: log suppressed (%u lines)", id, rate.suppressed);
+        rate.suppressed = 0;
+        rate.lastReportMs = ms;
+    }
+}
+
 bool ModLog(const char *id, LogRate &rate, const char *text, uint32_t len)
 {
     uint32_t now = backend::MonotonicMs();
     Refill(rate, now);
-    if (rate.suppressed && now - rate.lastReportMs >= 1000)
-    {
-        Log("%s: log suppressed (%u lines)", id, rate.suppressed);
-        rate.suppressed = 0;
-        rate.lastReportMs = now;
-    }
+    ReportSuppressed(id, rate, false);
     if (rate.tokensMs < kMsPerLine)
     {
         if (!rate.suppressed)

@@ -39,7 +39,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.
              ${TOOLKIT}/api/classes.csv ${TOOLKIT}/gen/genclasses.py)
 
 add_library(gtasa_toolkit STATIC
-  ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
+  ${TOOLKIT}/core/budget.cpp ${TOOLKIT}/core/conflicts.cpp ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
   ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_world.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
 target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT})
@@ -56,3 +56,11 @@ set(MODS_DIR ${ROOT}/build/mods CACHE PATH "where toolkit/sdk/build-mods.sh wrot
 enable_testing()
 add_test(NAME examples COMMAND mods_host run ${MODS_DIR}/examples 900)
 add_test(NAME tests COMMAND mods_host run ${MODS_DIR}/tests 900)
+# each set on its own (its own order.cfg): the sets toolkit/sdk/tests/sets/ has
+file(GLOB TEST_SETS LIST_DIRECTORIES true ${TOOLKIT}/sdk/tests/sets/*)
+foreach(set ${TEST_SETS})
+  if(IS_DIRECTORY ${set})
+    get_filename_component(name ${set} NAME)
+    add_test(NAME set_${name} COMMAND mods_host run ${MODS_DIR}/sets/${name} 300)
+  endif()
+endforeach()

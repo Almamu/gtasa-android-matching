@@ -22,6 +22,8 @@ namespace gta_toolkit
 namespace host
 {
 
+int32_t g_wantedLevel;
+
 void AdvanceFrame()
 {
     g_frame++;
@@ -83,6 +85,17 @@ void DrawText(float, float, float, uint32_t, const char *ascii)
 float ScreenAspect()
 {
     return 16.0f / 9.0f;
+}
+
+void TestSetWantedLevel(int32_t level)
+{
+    // what the player.set_wanted_level wrapper does around CPlayerPed::SetWantedLevel in the game
+    uint32_t cells[2] = {(uint32_t)PedHandle(PedFromHandle(1)), (uint32_t)level};
+    hooks::Before(Hook_player_set_wanted_level, cells, 2);
+    uint32_t replaced = 0;
+    if (!hooks::Replace(Hook_player_set_wanted_level, cells, 2, &replaced))
+        host::g_wantedLevel = level;
+    hooks::After(Hook_player_set_wanted_level, cells, 2);
 }
 
 void FlushText()

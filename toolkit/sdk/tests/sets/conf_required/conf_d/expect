@@ -1,0 +1,1 @@
+refused: replaces player.set_wanted_level (required), which conf_c holds

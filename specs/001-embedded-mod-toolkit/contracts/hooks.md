@@ -22,7 +22,9 @@ time, only in game builds with the toolkit.
 | `event.new_game` | `Menu_NewGame` (`src/Code/FrontEnd/MobileMenuImpl.cpp`), which the title menu's new-game item calls (`StartGameScreen::OnNewGame`, `MobileMenu.cpp`) | event: after it returns, each mod's `on_new_game` | wrap (verified: both callers are in `MobileMenu.cpp`) |
 | `event.render` | `DoRWStuffEndOfFrame` (`src/Code/Core/Main.cpp`), which ends both frame loops (`Idle` in a game, `FrontendIdle` on the title menu) after the HUD, menus, fade and font buffer | event: at its start, each mod's `on_render` in load order, then the toolkit's notices and the font buffer | patch (`toolkit/patches/Code/Core/Main.cpp.patch`: both calls are in `Main.cpp`, inlined) |
 
-More version-1 hooks, including the first replaceable ones, are chosen during implementation: candidates are
+| `player.set_wanted_level` | `CPlayerPed::SetWantedLevel(Int32)` (`src/Code/Peds/PlayerPed.cpp`): sets the player's wanted level (it calls `CWanted::SetWantedLevel`) | replaceable (`this:ped i32`, no result) | wrap (verified: every caller in another object, none inlined) |
+
+More version-1 hooks are chosen during implementation: candidates are
 functions with one clear meaning a mod would replace (e.g. a damage calculation, a spawn decision). Each needs its
 mechanism checked on every playable platform before it is listed (FR-017), and replaceable ones a test pair of
 conflicting mods (SC-010).

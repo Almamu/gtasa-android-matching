@@ -1,0 +1,5 @@
+id = conf_b
+name = conf_b
+version = 1
+api_version = 1
+replaces = player.set_wanted_level:optional

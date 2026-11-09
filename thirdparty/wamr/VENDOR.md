@@ -1,4 +1,4 @@
-# WAMR 2.4.5 (vendored subset, unmodified)
+# WAMR 2.4.5 (vendored subset, one change)
 
 WebAssembly Micro Runtime, the interpreter the modding toolkit (`toolkit/`) embeds to run mods in the game builds.
 Not part of the original game, not counted in progress, never linked into the matching builds.
@@ -7,7 +7,10 @@ Not part of the original game, not counted in progress, never linked into the ma
   2026-06-29; the repository now redirects to `github.com/wasm-micro-runtime/wasm-micro-runtime`). Tarball
   <https://codeload.github.com/bytecodealliance/wasm-micro-runtime/tar.gz/refs/tags/WAMR-2.4.5>,
   sha256 `1ab09d51099f276ca4a1d6629f6b589aab2bd0caa01445e05031a4bed22c199b`.
-- **Our changes:** none. WAMR's build files (`build-scripts/runtime_lib.cmake` and the `*.cmake` files it includes)
+- **Our changes:** one, `thirdparty/patches/wamr-2.4.5/instruction-count-writeback.patch`: the fast interpreter
+  keeps an instruction budget's count in a local and never stores it back, so a caller can't tell how much of the
+  budget a call used; the patch stores it in the exec env's `instructions_to_execute` when the call returns to
+  native code or raises an exception (the toolkit's soft budget, research R6). WAMR's build files (`build-scripts/runtime_lib.cmake` and the `*.cmake` files it includes)
   aren't taken or run; they were read to find the sources and definitions of our one configuration
   (`toolkit/wamr_config.h`), which `toolkit/wamr-sources.txt` lists: the interpreter only (fast and classic), no AOT,
   JIT, WASI or libc-builtin, bulk memory and reference types on.
