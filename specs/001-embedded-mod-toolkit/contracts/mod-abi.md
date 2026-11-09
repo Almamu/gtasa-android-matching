@@ -66,7 +66,8 @@ it. Called from any other callback, `draw_text` returns `-3` and draws nothing. 
 
 Files (research R8): `file_open(area, path_ptr, path_len, mode) -> i32`, `file_read(f, ptr, len) -> i32`,
 `file_write(f, ptr, len) -> i32`, `file_size(f) -> i32`, `file_seek(f, pos) -> i32`, `file_close(f) -> i32`;
-`area`: 0 `pkg`, 1 `game`, 2 `data`.
+`area`: 0 `pkg`, 1 `game`, 2 `data`; `mode`: 0 read, 1 write (create or truncate), 2 append, the last two in
+`data` only (`-3` elsewhere).
 
 Network (research R9; `-3` until permitted): `net_connect(host_ptr, host_len, port, kind) -> i32`,
 `net_listen(port, kind) -> i32`, `net_accept(l) -> i32`, `net_send(c, ptr, len) -> i32`,

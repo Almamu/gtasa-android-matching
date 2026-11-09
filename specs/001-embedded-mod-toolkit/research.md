@@ -137,8 +137,12 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   bulk-memory + multivalue + reference-types (what clang 21's default needs, and WAMR's defaults enable). The loader
   rejects modules using anything else (SIMD, threads, exceptions, GC, memory64, tail calls).
 - **Rationale**: spec FR-022; one fixed set behaves the same on every runtime tier.
-- **Check**: clang 21's exact default feature list (`-mcpu=generic`) against this set during implementation;
-  **unconfirmed** which LLVM named level matches.
+- **Checked** (T010, clang 21.1.8): `-mcpu=generic` and the pinned flags (`-mcpu=mvp -mmutable-globals -msign-ext
+  -mnontrapping-fptoint -mbulk-memory -mmultivalue -mreference-types`) give the same predefined macros and the same
+  `target_features` section: bulk-memory, bulk-memory-opt, call-indirect-overlong, multivalue, mutable-globals,
+  nontrapping-fptoint, reference-types, sign-ext. `bulk-memory-opt` (`memory.copy`/`fill`) and
+  `call-indirect-overlong` (the longer `call_indirect` table index encoding) come with bulk memory and reference
+  types, so the loader accepts them as part of the set.
 
 ## R12. Unattended test runs
 
