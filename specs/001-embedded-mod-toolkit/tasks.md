@@ -373,24 +373,24 @@ in `mods_host` and the Linux game.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T056 [P] [US4] Test mod `toolkit/sdk/tests/us4_files/`: reads `game:data/default.dat`'s first line (a game
+- [X] T056 [P] [US4] Test mod `toolkit/sdk/tests/us4_files/`: reads `game:data/default.dat`'s first line (a game
   data file every build has; confirm the path in the port's data and the APK), writes `data:settings.txt` with a run
   counter, reads it back; `expect` asks for the counter to grow between two runs (the runner runs it twice).
-- [ ] T057 [P] [US4] Test mod `toolkit/sdk/tests/us4_escape/`: tries `/etc/passwd`, `../x`, `a/../../x`, `C:x`,
+- [X] T057 [P] [US4] Test mod `toolkit/sdk/tests/us4_escape/`: tries `/etc/passwd`, `../x`, `a/../../x`, `C:x`,
   `a\\b`, `x.`, `a//b`, a 129-byte path, `data:../other/x`, a non-ASCII name, `pkg:` write, `game:` write, a `file_read` into a buffer past the end of its memory; each must
   return `-2` or `-3` (SC-008); then `DATA.TXT` and `data.txt` must name the same file.
-- [ ] T058 [P] [US4] Test mod `toolkit/sdk/tests/us4_quota/`: writes until `-7`, opens files until `-4`; `expect`
+- [X] T058 [P] [US4] Test mod `toolkit/sdk/tests/us4_quota/`: writes until `-7`, opens files until `-4`; `expect`
   lists both and that the mod stays loaded.
 
 ### Implementation for User Story 4
 
-- [ ] T059 [US4] Extend `toolkit/api/api_files.cpp` (renamed from `api_files_pkg.cpp`) with `game:` (read only,
+- [X] T059 [US4] Extend `toolkit/api/api_files.cpp` (renamed from `api_files_pkg.cpp`) with `game:` (read only,
   through `OS_FileOpen` with `OSFDA_Storage`, `src/OSWrapper/OS_BASE/OS/OSFile.h`, so Android's OBB and APK reads
   keep working) and `data:` (read/write through `OS_FileOpen` with `OSFDA_User` under `mods/<id>/`, created on first
   write), all through `toolkit/core/paths.cpp`'s rules; `file_write` for `data:` only.
-- [ ] T060 [US4] Quotas and limits in `toolkit/core/files.cpp`: data-area quota (default 16 MiB, `-7` past it,
+- [X] T060 [US4] Quotas and limits in `toolkit/core/files.cpp`: data-area quota (default 16 MiB, `-7` past it,
   logged once), at most 16 open files per mod (`-4`), every file closed on disable and at exit.
-- [ ] T061 [US4] Run T056–T058 in `mods_host` (a temporary user area) and the Linux game; add to CTest.
+- [X] T061 [US4] Run T056–T058 in `mods_host` (a temporary user area) and the Linux game; add to CTest.
 
 ---
 

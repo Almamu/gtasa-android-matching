@@ -66,6 +66,7 @@ struct Mod
     std::vector<wasm_function_inst_t> hookBefore, hookAfter, hookReplace, hookEvent;
     uint32_t drawCalls = 0;  // gta_draw_text calls in the current on_render
     ModFiles files;  // its open files
+    bool dataQuotaReported = false;  // "its data area is full" logged once
     // the most instructions one call used, and when the soft budget was last reported (toolkit/core/budget.h)
     int maxInstructions = 0;
     bool softBudgetReported = false;

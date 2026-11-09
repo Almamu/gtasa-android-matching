@@ -6,6 +6,9 @@
 #include "../api/game.h"
 #include "../core/hooks.h"
 
+#include <ctype.h>
+#include <string.h>
+
 namespace
 {
 
@@ -60,6 +63,50 @@ int32_t FrameCounter()
 int32_t TimeMs()
 {
     return g_frame * 1000 / 30;
+}
+
+// the stub's game data: one file
+const char kDefaultDat[] = "# the host stub's data/default.dat\nIDE DATA\\MAPS\\GENERIC\\VEGEPART.IDE\n";
+
+struct StubFile
+{
+    int32_t position;
+};
+
+void *GameFileOpen(const char *path)
+{
+    std::string p(path);
+    for (size_t i = 0; i < p.size(); i++)
+        p[i] = p[i] == '\\' ? '/' : (char)tolower((unsigned char)p[i]);
+    return p == "data/default.dat" ? new StubFile() : nullptr;
+}
+
+int32_t GameFileRead(void *file, void *buffer, int32_t len)
+{
+    StubFile *f = (StubFile *)file;
+    int32_t left = (int32_t)sizeof(kDefaultDat) - 1 - f->position;
+    int32_t n = len < left ? len : left;
+    memcpy(buffer, kDefaultDat + f->position, n);
+    f->position += n;
+    return n;
+}
+
+int32_t GameFileSize(void *)
+{
+    return (int32_t)sizeof(kDefaultDat) - 1;
+}
+
+bool GameFileSeek(void *file, int32_t position)
+{
+    if (position < 0 || position > GameFileSize(file))
+        return false;
+    ((StubFile *)file)->position = position;
+    return true;
+}
+
+void GameFileClose(void *file)
+{
+    delete (StubFile *)file;
 }
 
 bool InTitleMenu()

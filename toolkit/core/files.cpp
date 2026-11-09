@@ -1,5 +1,8 @@
 #include "files.h"
 
+#include "../api/game.h"
+#include "../backend/backend.h"
+
 namespace gta_toolkit
 {
 
@@ -21,8 +24,25 @@ OpenFile *ModFiles::Get(int32_t handle)
     return &files[handle];
 }
 
+void ModFiles::Close(int32_t handle)
+{
+    OpenFile *file = Get(handle);
+    if (!file)
+        return;
+    if (file->native)
+    {
+        if (file->area == FileArea_game)
+            game::GameFileClose(file->native);
+        else
+            backend::FileClose(file->native);
+    }
+    *file = OpenFile();
+}
+
 void ModFiles::CloseAll()
 {
+    for (size_t i = 0; i < files.size(); i++)
+        Close((int32_t)i);
     files.clear();
 }
 

@@ -1,0 +1,4 @@
+id = persist
+name = Settings across runs
+version = 1
+api_version = 1

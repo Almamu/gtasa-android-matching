@@ -7,6 +7,7 @@
 #include "Code/FrontEnd/MobileMenu.h"
 #include "Code/Renderer/font.h"
 #include "Code/skeleton/skeleton.h"
+#include "OSWrapper/OS_BASE/OS/OSFile.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -27,6 +28,37 @@ int32_t FrameCounter()
 int32_t TimeMs()
 {
     return (int32_t)CTimer::m_snTimeInMilliseconds;
+}
+
+void *GameFileOpen(const char *path)
+{
+    OSFile file = nullptr;
+    return OS_FileOpen(OSFDA_Storage, &file, path, OSFAT_Read) == OSFE_NoError ? file : nullptr;
+}
+
+int32_t GameFileRead(void *file, void *buffer, int32_t len)
+{
+    // OS_FileRead says how it went, not how much it read: what's left of the file says that
+    int32_t left = OS_FileSize(file) - OS_FileGetPosition(file);
+    int32_t n = len < left ? len : left;
+    if (n <= 0)
+        return 0;
+    return OS_FileRead(file, buffer, n) == OSFE_NoError ? n : -2;
+}
+
+int32_t GameFileSize(void *file)
+{
+    return OS_FileSize(file);
+}
+
+bool GameFileSeek(void *file, int32_t position)
+{
+    return OS_FileSetPosition(file, position) == OSFE_NoError;
+}
+
+void GameFileClose(void *file)
+{
+    OS_FileClose(file);
 }
 
 bool InTitleMenu()
