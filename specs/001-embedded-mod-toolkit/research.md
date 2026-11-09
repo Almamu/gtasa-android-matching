@@ -95,6 +95,10 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 - **Decision**: WAMR instruction metering (`wasm_runtime_set_instruction_count_limit`, `doc/build_wamr.md`
   "Instruction metering", implemented in both interpreters). Each callback gets a fixed instruction budget; over the
   soft limit is reported, hitting the hard limit terminates the call and disables the mod.
+- **Off for now** (maintainer decision, 2026-11-09): the budget code stays (`toolkit/core/budget.cpp`, behind
+  `GTASA_MODS_BUDGETS`, default 0), so calls run without a limit and a mod that never returns hangs the game; the
+  endless-loop test is parked in `toolkit/sdk/tests/.off/`. Spec FR-009's time budget and Story 2's scenario 4 wait
+  for it.
 - **Set** (T046, `toolkit/core/budget.h`): soft 2,000,000 and hard 10,000,000 instructions per call. Measured: the
   test and example mods' largest calls are 10 to 2,574 instructions (us1_state's), so the planned "10x the largest"
   would have been about 26,000, too tight for real mods; the limits come from time instead: on the x86-64 host the

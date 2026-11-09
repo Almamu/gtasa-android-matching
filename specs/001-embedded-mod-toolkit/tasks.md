@@ -308,7 +308,8 @@ reason; replacements that conflict are resolved at load (FR-034–FR-036).
 - [X] T046 [US2] Instruction budgets in `toolkit/core/budget.cpp`: `wasm_runtime_set_instruction_count_limit` before
   each callback; soft limit logged once per 300 frames, hard limit terminates the call and disables the mod (R6).
   Measured the test and example mods in `mods_host`; the limits were set from time, not 10x the largest call (which
-  would be far too tight): research.md R6 has the numbers.
+  would be far too tight): research.md R6 has the numbers. **Off for now** (maintainer decision): `GTASA_MODS_BUDGETS=0` by default, the
+  endless-loop test parked in `toolkit/sdk/tests/.off/`.
 - [X] T047 [US2] Choose the first replaceable hook: a game function with one clear meaning a mod would replace,
   every caller in another object on every ld.bfd build (`tools/wrapcheck.py`), named from the DWARF. Add its row to
   `toolkit/hooks.csv` and [contracts/hooks.md](contracts/hooks.md) with its signature, and a host-stub version in
