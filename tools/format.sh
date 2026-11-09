@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Format the decompiled sources (src/, wip/) with clang-format and the repository's .clang-format
+# Format the decompiled sources (src/, wip/) and the modding toolkit (toolkit/) with clang-format and the repository's .clang-format
 # (docs/workflow.md#formatting). Run it in the devenv shell, or in nix/format-shell.nix (what CI uses).
 #
-#   tools/format.sh                   format every C/C++ file under src/ and wip/ in place
+#   tools/format.sh                   format every C/C++ file under src/, wip/ and toolkit/ in place
 #   tools/format.sh --check           list the files that aren't formatted; fails if there are any
 #   tools/format.sh [--check] FILE... only these files
 #
@@ -20,7 +20,7 @@ fi
 if (($#)); then
   files=("$@")
 else
-  mapfile -d '' files < <(find src wip -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.c' -o -name '*.C' \) \
+  mapfile -d '' files < <(find src wip toolkit -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.c' -o -name '*.C' \) \
     -print0 2>/dev/null | sort -z)
 fi
 

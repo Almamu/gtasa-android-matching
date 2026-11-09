@@ -1,0 +1,59 @@
+# WAMR's sources for the game builds, relative to thirdparty/wamr/core; read by toolkit/wamr.cmake (the ports) and
+# toolkit/wamr.mk (the Android game builds). The first column says which builds compile the file:
+#   all                every build
+#   posix              Android and Linux
+#   <platform>         android, linux or windows
+#   <build>            one native-call shim per game build: android_armv7, android_arm64, linux_i686, linux_x86_64,
+#                      windows_x86, windows_x86_64
+all iwasm/common/wasm_application.c
+all iwasm/common/wasm_blocking_op.c
+all iwasm/common/wasm_c_api.c
+all iwasm/common/wasm_exec_env.c
+all iwasm/common/wasm_loader_common.c
+all iwasm/common/wasm_memory.c
+all iwasm/common/wasm_native.c
+all iwasm/common/wasm_runtime_common.c
+all iwasm/common/wasm_shared_memory.c
+all iwasm/interpreter/wasm_loader.c
+all iwasm/interpreter/wasm_runtime.c
+all iwasm/interpreter/wasm_interp_fast.c
+all shared/mem-alloc/mem_alloc.c
+all shared/mem-alloc/ems/ems_alloc.c
+all shared/mem-alloc/ems/ems_gc.c
+all shared/mem-alloc/ems/ems_hmu.c
+all shared/mem-alloc/ems/ems_kfc.c
+all shared/utils/bh_assert.c
+all shared/utils/bh_bitmap.c
+all shared/utils/bh_common.c
+all shared/utils/bh_hashmap.c
+all shared/utils/bh_leb128.c
+all shared/utils/bh_list.c
+all shared/utils/bh_log.c
+all shared/utils/bh_queue.c
+all shared/utils/bh_vector.c
+all shared/utils/runtime_timer.c
+posix shared/platform/common/posix/posix_blocking_op.c
+posix shared/platform/common/posix/posix_malloc.c
+posix shared/platform/common/posix/posix_memmap.c
+posix shared/platform/common/posix/posix_sleep.c
+posix shared/platform/common/posix/posix_thread.c
+posix shared/platform/common/posix/posix_time.c
+linux shared/platform/linux/platform_init.c
+android shared/platform/android/platform_init.c
+windows shared/platform/windows/platform_init.c
+windows shared/platform/windows/win_atomic.cpp
+windows shared/platform/windows/win_clock.c
+windows shared/platform/windows/win_malloc.c
+windows shared/platform/windows/win_memmap.c
+windows shared/platform/windows/win_socket.c
+windows shared/platform/windows/win_thread.c
+windows shared/platform/windows/win_time.c
+windows shared/platform/windows/win_util.c
+windows shared/platform/common/memory/mremap.c
+# armeabi-v7a: the game's base (soft-float) ABI, no Tag_ABI_VFP_args in readelf -A: invokeNative_arm.s, not _vfp
+android_armv7 iwasm/common/arch/invokeNative_arm.s
+android_arm64 iwasm/common/arch/invokeNative_aarch64.s
+linux_i686 iwasm/common/arch/invokeNative_ia32.s
+linux_x86_64 iwasm/common/arch/invokeNative_em64.s
+windows_x86 iwasm/common/arch/invokeNative_ia32.asm
+windows_x86_64 iwasm/common/arch/invokeNative_em64.asm
