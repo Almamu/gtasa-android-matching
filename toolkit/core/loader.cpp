@@ -1,13 +1,10 @@
-// Finding and loading mods. For now bare modules (*.wasm) in one folder, by file name; packages (.gtamod), the user
-// area's mods folder and order.cfg come with task T028.
+// Finding and loading mods (FR-006, FR-008): every *.wasm and *.gtamod in the mods folder, in load order, each checked
+// before any of its code runs, then each one's on_init.
 #include "manifest.h"
 #include "toolkit.h"
 
 #include "../api/registry.h"
-
-#include <dirent.h>
-#include <stdio.h>
-#include <string.h>
+#include "../backend/backend.h"
 
 #include <algorithm>
 #include <string>
@@ -20,6 +17,7 @@ namespace
 {
 
 std::vector<Mod *> g_mods;
+bool g_started;
 
 // An export's expected signature: its parameters and results as WAMR value kinds.
 struct ExportSig
@@ -33,22 +31,37 @@ struct ExportSig
 const ExportSig kOnInit = {"on_init", 0, nullptr, 1};
 const ExportSig kOnFrame = {"on_frame", 0, nullptr, 0};
 
-bool ReadFile(const std::string &path, std::vector<uint8_t> &out)
+bool EndsWith(const std::string &s, const char *suffix)
 {
-    FILE *file = fopen(path.c_str(), "rb");
-    if (!file)
-        return false;
-    uint8_t buffer[16384];
-    size_t n;
-    while ((n = fread(buffer, 1, sizeof(buffer), file)) > 0)
-        out.insert(out.end(), buffer, buffer + n);
-    bool ok = !ferror(file);
-    fclose(file);
-    return ok;
+    size_t n = std::char_traits<char>::length(suffix);
+    return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
+}
+
+// order.cfg: one mod id per line, blank lines and # comments ignored
+std::vector<std::string> ReadOrder(const std::string &dir)
+{
+    std::vector<std::string> ids;
+    std::vector<uint8_t> bytes;
+    if (!backend::ReadFile((dir + "/order.cfg").c_str(), bytes, 64 * 1024))
+        return ids;
+    std::string text(bytes.begin(), bytes.end()), line;
+    for (size_t i = 0; i <= text.size(); i++)
+    {
+        if (i < text.size() && text[i] != '\n')
+        {
+            line += text[i];
+            continue;
+        }
+        size_t a = line.find_first_not_of(" \t\r"), b = line.find_last_not_of(" \t\r");
+        if (a != std::string::npos && line[a] != '#')
+            ids.push_back(line.substr(a, b - a + 1));
+        line.clear();
+    }
+    return ids;
 }
 
 // The export if the mod defines it with the right signature; nullptr if it doesn't define it. A wrong signature
-// refuses the mod (sets error).
+// sets error (the mod is refused).
 wasm_function_inst_t FindExport(Mod &mod, const ExportSig &sig, std::string &error)
 {
     wasm_function_inst_t function = ModuleLookup(mod.module, sig.name);
@@ -75,24 +88,43 @@ wasm_function_inst_t FindExport(Mod &mod, const ExportSig &sig, std::string &err
     return ok ? function : nullptr;
 }
 
-// found -> loaded or refused, without running any of the mod's code.
-void Load(Mod &mod, const std::string &path)
+// The file's module and manifest: a bare .wasm, or a .gtamod's mod.wasm (its package kept for the pkg: area).
+bool Read(Mod &mod, const std::string &path, std::vector<uint8_t> &wasm)
 {
     std::vector<uint8_t> bytes;
-    if (!ReadFile(path, bytes))
+    if (!backend::ReadFile(path.c_str(), bytes, kMaxPackageBytes))
     {
-        Refuse(mod, "can't read the file");
-        return;
+        Refuse(mod, "can't read the file, or it's over " + std::to_string(kMaxPackageBytes >> 20) + " MiB");
+        return false;
     }
     std::string error;
-    if (!ParseManifest(bytes.data(), bytes.size(), mod.manifest, error))
+    if (EndsWith(mod.file, ".gtamod"))
+    {
+        if (!ParsePackage(bytes, mod.package, error))
+        {
+            Refuse(mod, "not a valid package: " + error);
+            return false;
+        }
+        const PackageEntry *entry = mod.package.Find("mod.wasm");
+        const uint8_t *data = mod.package.bytes.data() + entry->offset;
+        wasm.assign(data, data + entry->length);
+    }
+    else
+        wasm.swap(bytes);
+    if (!ParseManifest(wasm.data(), wasm.size(), mod.manifest, error))
     {
         mod.manifest = Manifest();
         Refuse(mod, error);
-        return;
+        return false;
     }
-    for (size_t i = 0; i < g_mods.size(); i++)
-        if (g_mods[i] != &mod && g_mods[i]->manifest.id == mod.manifest.id && g_mods[i]->state != ModState::Refused)
+    return true;
+}
+
+// found -> loaded or refused, without running any of the mod's code.
+void Prepare(Mod &mod, std::vector<uint8_t> &wasm)
+{
+    for (size_t i = 0; i < g_mods.size() && g_mods[i] != &mod; i++)
+        if (g_mods[i]->manifest.id == mod.manifest.id && g_mods[i]->state != ModState::Refused)
         {
             Refuse(mod, "id \"" + mod.manifest.id + "\" is already used by " + g_mods[i]->file);
             return;
@@ -103,7 +135,8 @@ void Load(Mod &mod, const std::string &path)
                         std::to_string(kApiVersion));
         return;
     }
-    if (!ModuleLoad(mod.module, bytes, error))
+    std::string error;
+    if (!ModuleLoad(mod.module, wasm, error))
     {
         Refuse(mod, "not a valid module: " + error);
         return;
@@ -156,37 +189,59 @@ void Init(Mod &mod)
 
 int Start(const char *modsDir)
 {
+    if (g_started)
+        return 0;
+    g_started = true;
     uint32_t count;
     NativeSymbol *imports = Imports(&count);
     if (!RuntimeInit(imports, count))
         return 0;
 
-    std::vector<std::string> files;
-    if (DIR *folder = opendir(modsDir))
-    {
-        while (struct dirent *entry = readdir(folder))
-        {
-            size_t n = strlen(entry->d_name);
-            if (n > 5 && strcmp(entry->d_name + n - 5, ".wasm") == 0)
-                files.push_back(entry->d_name);
-        }
-        closedir(folder);
-    }
+    std::vector<std::string> names, files;
+    backend::ListDir(modsDir, names);
+    for (size_t i = 0; i < names.size(); i++)
+        if (EndsWith(names[i], ".wasm") || EndsWith(names[i], ".gtamod"))
+            files.push_back(names[i]);
     if (files.empty())
     {
         Log("none found in %s", modsDir);
         return 0;
     }
-    // bytewise, the same on every platform
+    // by file name, bytewise: the same on every platform
     std::sort(files.begin(), files.end());
+
+    std::vector<Mod *> found;
+    std::vector<std::vector<uint8_t>> modules(files.size());
     for (size_t i = 0; i < files.size(); i++)
     {
         Mod *mod = new Mod();
         mod->file = files[i];
-        mod->loadOrder = (int)i;
-        g_mods.push_back(mod);
-        Load(*mod, std::string(modsDir) + "/" + files[i]);
+        Read(*mod, std::string(modsDir) + "/" + files[i], modules[i]);
+        found.push_back(mod);
     }
+
+    // load order: the ids order.cfg lists, in its order, then the rest by file name
+    std::vector<std::string> order = ReadOrder(modsDir);
+    std::vector<size_t> sequence;
+    for (size_t k = 0; k < order.size(); k++)
+        for (size_t i = 0; i < found.size(); i++)
+            if (found[i]->manifest.id == order[k] && std::find(sequence.begin(), sequence.end(), i) == sequence.end())
+            {
+                sequence.push_back(i);
+                break;
+            }
+    for (size_t i = 0; i < found.size(); i++)
+        if (std::find(sequence.begin(), sequence.end(), i) == sequence.end())
+            sequence.push_back(i);
+    for (size_t k = 0; k < sequence.size(); k++)
+    {
+        Mod *mod = found[sequence[k]];
+        mod->loadOrder = (int)k;
+        g_mods.push_back(mod);
+        if (mod->state == ModState::Found)
+            Prepare(*mod, modules[sequence[k]]);
+    }
+
     int running = 0;
     for (size_t i = 0; i < g_mods.size(); i++)
         if (g_mods[i]->state == ModState::Loaded)
@@ -222,6 +277,7 @@ void Shutdown()
     }
     g_mods.clear();
     RuntimeShutdown();
+    g_started = false;
 }
 
 const std::vector<Mod *> &Mods()

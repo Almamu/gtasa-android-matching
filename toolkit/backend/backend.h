@@ -5,6 +5,9 @@
 
 #include <stdint.h>
 
+#include <string>
+#include <vector>
+
 namespace gta_toolkit
 {
 namespace backend
@@ -18,6 +21,12 @@ const char *UserDir();
 
 // Milliseconds from a monotonic clock (wraps after 49 days; only differences are used).
 uint32_t MonotonicMs();
+
+// A directory's entries (files only, names without the directory), in no particular order. False if it can't be read.
+bool ListDir(const char *dir, std::vector<std::string> &names);
+
+// A whole file's bytes, up to maxBytes; false if it can't be read or is larger.
+bool ReadFile(const char *path, std::vector<uint8_t> &out, uint32_t maxBytes);
 
 }  // namespace backend
 }  // namespace gta_toolkit

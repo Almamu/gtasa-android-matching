@@ -21,18 +21,19 @@ endif()
 include(${TOOLKIT}/wamr.cmake)
 
 add_library(gtasa_toolkit STATIC
-  ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp
+  ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
   ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
 target_link_libraries(gtasa_toolkit PUBLIC wamr)
 target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-add_executable(mods_host ${TOOLKIT}/host/mods_host.cpp ${TOOLKIT}/host/game_stub.cpp ${TOOLKIT}/host/backend_host.cpp)
+add_executable(mods_host ${TOOLKIT}/host/mods_host.cpp ${TOOLKIT}/host/game_stub.cpp ${TOOLKIT}/host/backend_host.cpp
+  ${TOOLKIT}/backend/posix/files_posix.cpp)
 target_link_libraries(mods_host PRIVATE gtasa_toolkit)
 target_compile_options(mods_host PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-# The test mods, built by toolkit/sdk/build-mods.sh (bare modules until the loader reads packages, task T028)
-set(MODS_DIR ${ROOT}/build/mods-wasm CACHE PATH "where toolkit/sdk/build-mods.sh --wasm wrote the mods")
+# The test mods, built by toolkit/sdk/build-mods.sh
+set(MODS_DIR ${ROOT}/build/mods CACHE PATH "where toolkit/sdk/build-mods.sh wrote the mods")
 enable_testing()
 add_test(NAME examples COMMAND mods_host run ${MODS_DIR}/examples 900)
 add_test(NAME tests COMMAND mods_host run ${MODS_DIR}/tests 900)

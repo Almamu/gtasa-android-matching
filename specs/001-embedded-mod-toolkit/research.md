@@ -72,15 +72,20 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 
 - **Decision**: a mod is a `.gtamod` file: a stored (uncompressed) zip with `mod.wasm` at its root and any data
   files under `data/`. The manifest is a WebAssembly custom section `gta.manifest` inside `mod.wasm` (so a bare
-  `.wasm` is also a valid, data-less mod). The game reads packages with its own zip reader
-  (`src/OSWrapper/OS_BASE/LIB/LIBZipFile.h`, `ZIPFile`: offset/length entries, the format of the game's own OBBs),
-  as a private instance per mod, never through `ZIP_AddStorage`, which would let a mod shadow the game's files.
+  `.wasm` is also a valid, data-less mod). The toolkit reads packages with its own small reader
+  (`toolkit/core/package.cpp`, T028), not the game's `ZIPFile`: `ZIPFile::Initialize`
+  (`src/OSWrapper/OS_BASE/LIB/LIBZipFile.cpp`) copies each entry's name into `char filename[128]` on the stack with
+  the length the file gives, unchecked, so a package from anyone could overflow it. The toolkit's reader checks
+  every header against the file's size, takes stored entries only, checks each entry's CRC and the path rules, and
+  needs nothing from `src/` (the host test program uses it as it is). Packages never go through `ZIP_AddStorage`
+  either, which would let a mod shadow the game's files.
 - **Rationale**: one file to publish (spec Story 1); the manifest can't drift from the code; no new zip or JSON
   library.
 - **Manifest encoding**: a small, fixed binary format defined in [contracts/manifest.md](contracts/manifest.md)
   (length-prefixed strings, little-endian), written by the SDK's build script from a text file.
 - **Alternatives**: JSON manifest next to the module (needs a parser in the game, can drift); compressed zips (the
-  game's reader handles stored entries only: **unconfirmed**, check `LIBZipFile.cpp`).
+  game's reader handles stored entries only: checked in T028, `ZIPFile::Initialize` takes each entry's compressed
+  size as its length and never decompresses); the game's `ZIPFile` (above: not safe on untrusted files).
 
 ## R6. Time budgets
 
@@ -107,7 +112,7 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 
 - **Decision**: three areas, all through the game's own file layer (`OS_FileOpen` with `OSFDA_Storage` /
   `OSFDA_User`, `src/OSWrapper/OS_BASE/OS/OSFile.h`), so Android's OBB/APK reads keep working:
-  `pkg:` (the mod's package, read-only, via its `ZIPFile`), `game:` (the game's data, read-only), `data:` (read-write,
+  `pkg:` (the mod's package, read-only, through the toolkit's package reader, R5), `game:` (the game's data, read-only), `data:` (read-write,
   `mods/<mod-id>/` under the user area, quota per mod). Paths: ASCII, `/`-separated, relative, no `.`/`..`
   components, no characters any supported file system rejects, compared case-insensitively and stored lowercase.
 - **Rationale**: spec FR-025 to FR-028; the game's layer already handles each platform's storage.
