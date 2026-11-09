@@ -1,0 +1,78 @@
+// A mod as the toolkit tracks it (specs/001-embedded-mod-toolkit/data-model.md "Mod instance"): its manifest, where it
+// is in the load order, its state, and its module.
+#pragma once
+
+#include "log.h"
+#include "runtime.h"
+
+#include <stdint.h>
+
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace gta_toolkit
+{
+
+// The manifest's fields (contracts/manifest.md).
+struct Manifest
+{
+    std::string id;
+    std::string name;
+    std::string version;
+    uint32_t apiVersion = 0;
+    uint32_t permissions = 0;  // kPermissionNetwork, ...
+    // (hook id, policy): kPolicyOptional or kPolicyRequired
+    std::vector<std::pair<std::string, uint8_t>> replaces;
+    std::vector<std::string> observes;
+};
+
+const uint32_t kPermissionNetwork = 1;
+const uint8_t kPolicyOptional = 0;
+const uint8_t kPolicyRequired = 1;
+
+//   found --validate--> refused
+//     |
+//   loaded --on_init ok--> running --trap / hard budget / out of bounds--> disabled
+//     |
+//     +--on_init fails--> disabled
+enum class ModState
+{
+    Found,
+    Refused,
+    Loaded,
+    Running,
+    Disabled,
+};
+
+const char *StateName(ModState state);
+
+struct Mod
+{
+    std::string file;  // the file's name in the mods folder
+    Manifest manifest;
+    int loadOrder = 0;
+    ModState state = ModState::Found;
+    std::string reason;  // why it was refused or disabled
+    uint32_t grantedPermissions = 0;
+    std::vector<int> wonHooks;  // replaceable hooks this mod holds
+    LogRate logRate;
+    Module module;
+
+    // the id once the manifest is read, the file's name before
+    const std::string &Label() const { return manifest.id.empty() ? file : manifest.id; }
+    bool Running() const { return state == ModState::Running; }
+};
+
+// found or loaded -> refused, before any of the mod's code runs. Logs "<mod>: refused: <reason>" once; false (and
+// nothing logged) if the mod was already refused or disabled.
+bool Refuse(Mod &mod, const std::string &reason);
+
+// loaded or running -> disabled, for the rest of the session. Logs "<mod>: disabled: <reason>" once; false if the
+// mod was already refused or disabled.
+bool Disable(Mod &mod, const std::string &reason);
+
+// loaded -> running (on_init succeeded).
+void Start(Mod &mod);
+
+}  // namespace gta_toolkit

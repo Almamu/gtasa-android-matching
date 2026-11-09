@@ -1,0 +1,38 @@
+# The host test program: the toolkit and WAMR with the game stubbed, for any Linux machine.
+#
+#   cmake -S toolkit/host -B build/toolkit-host -G Ninja && ninja -C build/toolkit-host
+#   ctest --test-dir build/toolkit-host          after toolkit/sdk/build-mods.sh (MODS_DIR, default build/mods)
+cmake_minimum_required(VERSION 3.16)
+project(mods_host C CXX ASM)
+
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(TOOLKIT ${ROOT}/toolkit)
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# the host's own build: linux_x86_64 on a 64-bit machine, linux_i686 with -DGTASA_MODS_BUILD=linux_i686 and -m32 flags
+if(NOT GTASA_MODS_BUILD)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(GTASA_MODS_BUILD linux_x86_64)
+  else()
+    set(GTASA_MODS_BUILD linux_i686)
+  endif()
+endif()
+include(${TOOLKIT}/wamr.cmake)
+
+add_library(gtasa_toolkit STATIC
+  ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp
+  ${TOOLKIT}/core/runtime.cpp
+  ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
+target_link_libraries(gtasa_toolkit PUBLIC wamr)
+target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+add_executable(mods_host ${TOOLKIT}/host/mods_host.cpp ${TOOLKIT}/host/game_stub.cpp ${TOOLKIT}/host/backend_host.cpp)
+target_link_libraries(mods_host PRIVATE gtasa_toolkit)
+target_compile_options(mods_host PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# The test mods, built by toolkit/sdk/build-mods.sh (bare modules until the loader reads packages, task T028)
+set(MODS_DIR ${ROOT}/build/mods-wasm CACHE PATH "where toolkit/sdk/build-mods.sh --wasm wrote the mods")
+enable_testing()
+add_test(NAME examples COMMAND mods_host run ${MODS_DIR}/examples 900)
+add_test(NAME tests COMMAND mods_host run ${MODS_DIR}/tests 900)
