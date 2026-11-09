@@ -10,6 +10,7 @@
 #include "testmode.h"
 #include "toolkit.h"
 
+#include <chrono>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -180,8 +181,26 @@ bool BindExports(Mod &mod, std::string &error)
     return true;
 }
 
+namespace
+{
+
+// times an entry point into the toolkit for the test mode (testmode::AddToolkitTime)
+struct Timed
+{
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~Timed()
+    {
+        testmode::AddToolkitTime(
+            (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+                .count());
+    }
+};
+
+}  // namespace
+
 void Before(HookId hook, const uint32_t *cells, uint32_t count)
 {
+    Timed timed;
     const std::vector<Mod *> &mods = Mods();
     for (size_t i = 0; i < mods.size(); i++)
         if (mods[i]->Running() && mods[i]->hookBefore[hook])
@@ -190,6 +209,7 @@ void Before(HookId hook, const uint32_t *cells, uint32_t count)
 
 void After(HookId hook, const uint32_t *cells, uint32_t count)
 {
+    Timed timed;
     const std::vector<Mod *> &mods = Mods();
     for (size_t i = 0; i < mods.size(); i++)
         if (mods[i]->Running() && mods[i]->hookAfter[hook])
@@ -211,6 +231,7 @@ void After(HookId hook, const uint32_t *cells, uint32_t count)
 
 void Event(HookId hook, const uint32_t *cells, uint32_t count)
 {
+    Timed timed;
     // a loading screen's frames aren't the game's: nothing is drawn on them
     if (hook == Hook_event_render && game::InLoadingScreen())
         return;
@@ -248,6 +269,7 @@ void Event(HookId hook, const uint32_t *cells, uint32_t count)
 
 bool Replace(HookId hook, uint32_t *cells, uint32_t count, uint32_t *result)
 {
+    Timed timed;
     const std::vector<Mod *> &mods = Mods();
     for (size_t i = 0; i < mods.size(); i++)
         if (mods[i]->Running() && mods[i]->hookReplace[hook])

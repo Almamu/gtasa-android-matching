@@ -7,6 +7,8 @@
 // (toolkit/sdk/tests/README.md), logs one verdict line per expectation and exits: 0 if all are met, else 1.
 #pragma once
 
+#include <stdint.h>
+
 #include <string>
 
 namespace gta_toolkit
@@ -25,6 +27,10 @@ void Render();
 
 // One game frame (game.process): counts them and finishes the test.
 void GameFrame();
+
+// Time spent in the toolkit (its hooks and the mods they call), for the performance measurement (SC-004, research
+// R1): summed per game frame and logged at the end with the frame times.
+void AddToolkitTime(uint64_t ns);
 
 // Checks every <name>.expect in dir against the mods' states and the recorded log; logs "verdict: <name>: ok" or
 // "verdict: <name>: FAILED: <why>" for each. Returns the number that failed.

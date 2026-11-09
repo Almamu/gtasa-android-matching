@@ -53,3 +53,20 @@ arm64 is matched alongside from the same source:
 See the [PC port notes](../README.md#notes-on-the-pc-port) in the main README.
 The 1.0 executable's compiler (Visual Studio .NET 2002 RTM: `cl` 13.00.9466, `link` 7.00.9466) is in
 [toolchain.md](toolchain.md#the-pc-versions-compiler-phase-2).
+
+## The modding toolkit
+
+WebAssembly mods in the game builds, from the same source tree and without touching `src/` or the matching builds:
+spec, plan and tasks in [`specs/001-embedded-mod-toolkit/`](../specs/001-embedded-mod-toolkit/), the guide in
+[modding.md](modding.md). Developed on the `001-embedded-mod-toolkit` branch.
+
+| | Milestone | Notes |
+|---|---|---|
+| ✅ | Runtime, loader and test mode | WAMR 2.4.5's fast interpreter; mods refused or disabled alone, with the reason; `mods_host` and `GTASA_MODS_TEST=newgame` |
+| ✅ | Game objects, hooks, drawing | handles, the class members `toolkit/api/classes.csv` lists, observe and replace hooks (`toolkit/hooks.csv`), `on_render` text |
+| ✅ | Files | the package, the game's data and a data area per mod (16 MiB) |
+| ✅ | Android game build | `make game`, `tools/mkgame-apk.sh`; both ABIs pass the test set in the emulator; real devices before a release |
+| ✅ | Network | TCP and UDP for mods the player allows (`permissions.cfg`); never blocks a frame |
+| ⬜ | Instruction budgets | written, off (`GTASA_MODS_BUDGETS`): a mod that never returns hangs the game |
+| ⬜ | One script for every platform's checks, and CI | `tools/mods-check.sh` and a CI job |
+| ⬜ | Linux x86-64 and the PC port | each needs its game build first |

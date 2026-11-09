@@ -15,6 +15,19 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 - **Alternatives**: wasm3 (smaller, "minimal maintenance phase" per its README); Wasmtime/Wasmer (no 32-bit ARM or
   i386 JIT); a script language (Lua bytecode isn't portable between 32- and 64-bit builds).
 
+- **Measured** (T083, SC-004; 1,800 game frames, the test mode's frame times after the first 30 and the time spent in
+  the toolkit's entry points, the mods' calls and the game drawing their text included). The game holds 30 frames a
+  second, so the mean frame time hides small costs; the toolkit's own time is the measure.
+  - Linux game, i686, on Xvfb with Mesa's software GL, three runs each: without mods the mean frame was 33.5–34.2 ms
+    and the toolkit 6–7 µs a frame (0.02%); with the two examples 33.5–33.6 ms and 47–131 µs (0.14–0.39%). Under
+    1.02×. Each examples run had one frame window with 23–37 ms in the toolkit, not seen in the frame times (longest
+    57–72 ms, against 91–612 ms without mods); likely the first text drawn with the software renderer,
+    **unconfirmed** (time `game::FlushText` alone to check).
+  - Android emulator, armeabi-v7a through the translation layer, one run each: 40.7 ms mean without mods (toolkit
+    13.5 µs), 42.0 ms with the examples (toolkit 157 µs, 0.37%; longest window 36 ms). The 1.3 ms difference is
+    mostly not the toolkit's (0.16 ms of it): a translated, software-rendered emulator is noisy. **A real device is
+    still to be measured** (before a release).
+
 ## R2. Per-platform WAMR configuration
 
 - **Decision**: one configuration header for every platform: `WASM_ENABLE_INTERP=1`, `WASM_ENABLE_FAST_INTERP=1`,
@@ -154,7 +167,7 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   events queued while polling and delivered in order before `on_frame`), `toolkit/api/api_net.cpp` (arguments and the
   permission), `toolkit/backend/posix/net_posix.cpp` (Linux, Android, `mods_host`; Winsock waits for the PC port).
   A UDP listener has no peer addresses in interface version 1: it replies to its last sender (contracts/mod-abi.md).
-- **Measured** (T078, the Linux game, 900 game frames, test mode's frame times after the first 30): without mods the
+- **Measured** (T078, the Linux game with SDL's offscreen driver, 900 game frames, test mode's frame times after the first 30): without mods the
   longest frame was 75–76 ms (two runs), the mean 33.5 ms; `us6_echo_client` connecting to an unreachable address
   (`10.255.255.1`, its TCP connect never answered): longest 68 ms, mean 33.5 ms; to a server that accepts and never
   reads (its send buffer fills, then `-5`): longest 71 ms, mean 33.5 ms. No frame longer than without the mod
