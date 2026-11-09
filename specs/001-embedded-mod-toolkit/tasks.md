@@ -521,7 +521,7 @@ and the test set's verdict lines; real devices before a release.
 - [ ] T084 [P] `docs/roadmap.md`: add the toolkit as a milestone; `docs/source-layout.md`: the `toolkit/` tree and
   `make game` (not the matching build).
 - [ ] T085 Journal entry `docs/journal/<date -u>-toolkit.md` for each work session (done, learned, decided, next).
-- [ ] T086 Propose the `CLAUDE.md` update (toolkit tree, `make game`, `tools/wrapcheck.py`, `tools/mkgame-apk.sh`,
+- [X] T086 Propose the `CLAUDE.md` update (toolkit tree, `make game`, `tools/wrapcheck.py`, `tools/mkgame-apk.sh`,
   `tools/mods-check.sh` in the tools table) as its own PR for the maintainer's review.
 - [ ] T087 Run [quickstart.md](quickstart.md) end to end on every playable build and check the matching builds once
   more (`make`, `make ARCH=arm64`, `git diff origin/main -- src config` empty).

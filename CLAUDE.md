@@ -94,6 +94,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Linux port:** a native i386 build under `port/linux` (SDL2, the game's GLES2 renderer, system OpenAL), from the
   same `src/`, which it doesn't edit; see its README. The Windows PC port isn't started. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
+- **Modding toolkit** (branch `001-embedded-mod-toolkit`, never merged into `main`: maintainer decision; its pull
+  requests target that branch and name task IDs, `toolkit T074–T079: ...`): WebAssembly mods (WAMR 2.4.5's fast
+  interpreter) in the game builds, from `toolkit/` and never `src/`; design in `specs/001-embedded-mod-toolkit/`,
+  the guide `docs/modding.md`, layout `docs/source-layout.md#the-modding-enabled-game`. `make game ARCH=armv7|arm64`
+  builds the Android libraries, the Linux port takes `-DGTASA_MODS=ON`; `make` and `make ARCH=arm64` must stay
+  identical and `git diff origin/main -- src config` empty.
 - **Next steps** (from the roadmap and journal):
   1. Work through the intent and naming issues (`docs/workflow.md`'s Naming and Intent sections): names from the
      DWARF (each unit's enums and named constants against the original's compile unit; see the gotcha on enums
@@ -123,6 +129,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   needs: rerun the script after it changes). Plain `clang`
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
   builds use).
+- **The Linux game runs only on a virtual display**: Xvfb `:99` with Mesa's software GL (`DISPLAY=:99
+  SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1`, `WAYLAND_DISPLAY` unset; maintainer decision), never the user's
+  display or GPU; SDL's `offscreen` driver still renders on the GPU (`specs/001-embedded-mod-toolkit/quickstart.md`).
 - **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
   permitted` or "Bad system call"), so anything that compiles (`make`, `tools/cc.sh`, `tools/verify-pr.sh`) runs
   outside it. `tools/verify-pr.sh`'s bubblewrap sandbox is fine.
@@ -148,6 +157,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache`. Loads `lib/arm64-v8a/libGTASA.so` too (`config/units-arm64.csv`, RELA relocations, the AArch64 PLT; cached as `elfmodel-arm64-*`) for the per-function tools; data ownership and GOT scans stay armv7's (`tools/split64.py` models the arm64 split) |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the compiled units' functions (decompiled and third-party); `make split`, `make clean`. `make compile ARCH=arm64` compiles the same units for arm64 into `build/arm64/cc`, `make diff ARCH=arm64` compares them with `lib/arm64-v8a` |
+| `make game ARCH=armv7\|arm64` | The modding-enabled Android `libGTASA.so` (`toolkit/game.mk`) into `build/game/<arch>/`: the matching build's objects, `toolkit/patches/`' patched copies, the toolkit and WAMR. Not the matching build |
+| `cmake -S toolkit/host -B build/toolkit-host -G Ninja && ninja -C build/toolkit-host && ctest --test-dir build/toolkit-host` | `mods_host`, the mods with the game stubbed, and the toolkit's tests (after `toolkit/sdk/build-mods.sh` in `nix-shell toolkit/sdk/shell.nix`) |
+| `tools/wrapcheck.py --wrapflags FILE OBJ...` | Refuse a hook's `--wrap` when its function is called from its own object or inlined somewhere (the DWARF's inlined copies): such a hook needs a patch (`toolkit/hooks.csv`) |
+| `tools/mkgame-apk.sh PLAYER.apk build/game` | In `nix-shell nix/android-emu.nix`: the player's v2.10 APK (checked by sha256) with `make game`'s libraries, re-signed with a local key (`~/.config/gtasa-mods/`) |
+| `tools/android-emu.sh [--abi armeabi-v7a\|arm64-v8a] APK MODS_DIR` | In `nix-shell nix/android-emu.nix`, outside the sandbox (KVM): the mods in the Android emulator, unattended (test mode); local only |
 | `tools/chunks.py [--naming \| --intent \| --arm64] [--show ID] [--create] [--update]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. `--naming`: the chunks' naming issues (magic numbers to name); `--intent`: their intent issues (code made to say what it means, bytes unchanged); both created once a chunk has a decompiled unit. `--arm64`: the chunks' arm64 issues (`Match on arm64: ...`), for chunks with a unit in `config/nonmatching-arm64.csv` and third-party libraries (`config/thirdparty.csv`'s `arm64_issue`), after `make report-arm64`; `--update` rewrites their bodies. See `docs/workflow.md` |
 | `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format native] --summary` | The decompilati.onl progress report, in objdiff's format (what its GitHub App imports) or the site's own: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
 | `make report-arm64` / `tools/report.py lib/arm64-v8a/libGTASA.so [-o build/arm64/report.json] [--objects build/arm64/cc] [--linked build/arm64/linked.txt]` | The `arm64` version's report: the same units and areas from the arm64 binary (functions to units through its DWARF compile units), matching per function against the arm64 objects in `build/arm64/cc`, which `make report-arm64` compiles first (`make compile ARCH=arm64`); the units `make ARCH=arm64` links from source count whole and linked when that build is identical (`docs/progress-tracking.md#arm64`) |
