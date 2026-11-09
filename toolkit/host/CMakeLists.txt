@@ -41,7 +41,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.
 add_library(gtasa_toolkit STATIC
   ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
-  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
+  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_world.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
 target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT})
 target_link_libraries(gtasa_toolkit PUBLIC wamr)
 target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)

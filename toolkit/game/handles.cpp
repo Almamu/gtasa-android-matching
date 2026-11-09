@@ -44,6 +44,19 @@ void *ObjectFromHandle(int32_t handle)
     return InRange(CPools::ms_pObjectPool, handle) ? CPools::GetObject(handle) : nullptr;
 }
 
+void ForEachPed(void (*visit)(int32_t handle, float x, float y, float z, void *context), void *context)
+{
+    if (!CPools::ms_pPedPool)
+        return;
+    CPedPool &pool = CPools::GetPedPool();
+    for (int32_t i = 0; i < pool.GetSize(); i++)
+        if (CPed *ped = pool.GetSlot(i))
+        {
+            const CVector &p = ped->GetPosition();
+            visit(CPools::GetPedRef(ped), p.x, p.y, p.z, context);
+        }
+}
+
 int32_t PedHandle(void *ped)
 {
     return ped ? CPools::GetPedRef((CPed *)ped) : -1;

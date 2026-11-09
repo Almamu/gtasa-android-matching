@@ -169,8 +169,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
 - [X] T023 [P] [US1] Test mod `toolkit/sdk/tests/us1_state/` (C++, through the `gta::` handle classes): gets the
   player's ped, reads its position and vehicle, sets its health to 50 and reads it back, creates a vehicle 5 m in
   front of the player and removes it, adds 100 to the player's money; logs each result; `expect` lists the log
-  lines. Also calls one base-class member through a vehicle handle. The peds near a point aren't in it yet: no single
-  game function does it, so its name and shape are still to decide (see T035).
+  lines. Also calls one base-class member through a vehicle handle, and the toolkit's `peds_near` around the player.
 - [X] T024 [P] [US1] Test mod `toolkit/sdk/tests/us1_pkgdata/` with `data/text/greeting.txt`: opens
   `pkg:text/greeting.txt` and logs its size and contents; `expect` lists them.
 - [X] T025 [P] [US1] Test mod `toolkit/sdk/tests/us1_stale_handle/`: creates a vehicle, removes it, then calls
@@ -232,8 +231,9 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   `vehicle`, `object`, `i32`, `f32`, `vec3` out-pointer) with version 1's members (research R17): the player's ped,
   a ped's health, position and vehicle, a vehicle's health and position, creating a vehicle the way the scripts do
   (model must be a loaded vehicle model id, else `-2`), removing one (the player's current vehicle refused, `-3`),
-  the player's money. Done without the peds near a point: no game function does it on its own (the scripts' area
-  commands each do something narrower), so it needs a decision on its name and shape first. Every class, member and function name from `src/` and the DWARF
+  the player's money. The peds near a point are a toolkit helper instead (maintainer decision: part of the toolkit,
+  apart from the game's code), `peds_near` in `toolkit/api/api_world.cpp`, with an example mod,
+  `toolkit/sdk/examples/peds_near/`. Every class, member and function name from `src/` and the DWARF
   (`llvm-dwarfdump --name=<Class> --show-children`), each check written down (a health setter's range comes from how
   the game itself clamps it, else **unconfirmed**); members reachable through a base class listed under the base.
 - [X] T036 [US1] Write `toolkit/gen/genclasses.py`: from `classes.csv`, generate `build/toolkit/classes.gen.cpp`

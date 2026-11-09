@@ -57,6 +57,12 @@ ped, a ped's health, position and vehicle, a vehicle's health and position, crea
 player's money, and the peds near a point. The SDK gives C functions (`gta_<Class>_<member>`) and C++ classes
 (`gta::<Class>` wrapping a handle, with the members as methods).
 
+Toolkit helpers (the toolkit's own functions over the game's world, built from its pools, not game functions; their
+names are the toolkit's): `peds_near(x, y, z, radius, out_ptr, max) -> i32`: the handles of up to `max` live peds
+within `radius` metres of the point, the player among them, nearest first and equal distances by handle (so the
+order is the same on every platform), written to `out`; returns how many, or `-2` (`radius` not in (0, 1000], `max`
+not in [0, 256], `out` outside the mod's memory). Example: `toolkit/sdk/examples/peds_near/`.
+
 Drawing (from `on_render` only, research R16):
 `draw_text(x, y, size, rgba, ptr, len) -> i32`: `x`, `y` and `size` are `f32` fractions of the screen's height
 (`0,0` top left; `x` may exceed 1 on wide screens: `screen_aspect() -> f32` gives the width), `rgba` an `i32` colour

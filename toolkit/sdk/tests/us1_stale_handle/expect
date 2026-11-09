@@ -9,3 +9,5 @@ log: negative -1
 log: health 5000 -2
 log: health -1 -2
 log: position to a bad pointer -2
+log: peds_near radius 0 -2
+log: peds_near to a bad pointer -2

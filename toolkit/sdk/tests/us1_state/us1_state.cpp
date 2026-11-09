@@ -36,6 +36,11 @@ void on_frame(void)
     Say("position", player.GetPosition(p));
     Say("on foot", player.m_pMyVehicle_get() == GTA_NO_HANDLE);
 
+    // the toolkit's peds_near: the player is the nearest ped to its own position
+    gta_handle_t near[8];
+    int32_t n = gta_peds_near(p[0], p[1], p[2], 30.0f, near, 8);
+    Say("peds near the player include it first", n >= 1 && near[0] == player.handle());
+
     Say("set health 50", player.m_nHealth_set(50.0f));
     Say("health is 50", Abs(player.m_nHealth_get() - 50.0f) < 0.01f);
 

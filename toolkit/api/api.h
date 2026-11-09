@@ -22,6 +22,9 @@ int32_t Import_file_size(wasm_exec_env_t execEnv, int32_t handle);
 int32_t Import_file_seek(wasm_exec_env_t execEnv, int32_t handle, int32_t position);
 int32_t Import_file_close(wasm_exec_env_t execEnv, int32_t handle);
 
+// api_world.cpp: the toolkit's own functions over the game's world (not game functions)
+int32_t Import_peds_near(wasm_exec_env_t execEnv, float x, float y, float z, float radius, uint32_t out, int32_t max);
+
 // api_draw.cpp
 int32_t Import_draw_text(wasm_exec_env_t execEnv, float x, float y, float size, uint32_t rgba, uint32_t text,
                          uint32_t len);
