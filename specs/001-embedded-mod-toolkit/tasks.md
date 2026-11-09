@@ -115,23 +115,24 @@ written before the code they check, and must fail first.
   (`wasm_runtime_get_custom_section`) against [contracts/manifest.md](contracts/manifest.md): exactly one section,
   no trailing bytes, no unknown permission bits, the data-model constraints (id "1–32 chars `[a-z0-9_-]`", name
   "≤ 64 UTF-8 bytes", version "≤ 16"). Any failure refuses the mod with the field and reason.
-- [ ] T016 Write `toolkit/hooks.csv` (kind `observe`, `replaceable` or `event`; columns: `id,symbol,kind,linux_i686,linux_x86_64,android_armv7,
-  android_arm64,windows_x86,windows_x86_64,before_sig,after_sig,replace_sig`; mechanism per platform `wrap`,
+- [X] T016 Write `toolkit/hooks.csv` (kind `observe`, `replaceable`, `event` or `internal`; columns: `id,symbol,kind,linux_i686,
+  linux_x86_64,android_armv7,android_arm64,windows_x86,windows_x86_64,args,result`, `args` space-separated; mechanism per platform `wrap`,
   `patch` or empty) with the two rows of [contracts/hooks.md](contracts/hooks.md): `game.init`
   (`_ZN5CGame25InitialiseCoreDataAfterRWEv`) and `game.process` (`_ZN5CGame7ProcessEv`), both `observe`, `wrap` on
-  every ld.bfd platform. Signatures follow [contracts/hooks.md](contracts/hooks.md) "Arguments": a pointer to a pool
+  Linux i686 (the prototype's check; the Android columns are filled by T066 once checked there). Signatures follow [contracts/hooks.md](contracts/hooks.md) "Arguments": a pointer to a pool
   object (ped, vehicle, object, `this` included) is written `ped`/`vehicle`/`object` and passed as a handle; scalars as
   `i32`/`f32`; any other pointer type makes `genhooks.py` refuse the row.
-- [ ] T017 Write `toolkit/gen/genhooks.py`: from `toolkit/hooks.csv`, generate `build/toolkit/hooks.gen.cpp` (one
+- [X] T017 Write `toolkit/gen/genhooks.py`: from `toolkit/hooks.csv`, generate `build/toolkit/hooks.gen.cpp` (one
   `__wrap_<symbol>` per wrapped hook, calling `__real_<symbol>`, and one `toolkit_hook_<id>` per patched hook; each
   runs observers' `before` in load order → the winner's replacement or the original → observers' `after` in load
   order, R4; `event` rows call each running mod's event export in load order), converting each pointer argument to
   its handle on the way in and a returned handle back to the object (validated; an invalid one makes the
   replacement count as failed, T049) on the way out, `build/toolkit/hooks.gen.h` (hook ids as an enum, the table of names) and per-platform link flags
   (`build/toolkit/<platform>.wrapflags`, one `-Wl,--wrap=<symbol>` per row).
-- [ ] T018 Write `tools/wrapcheck.py BUILD_OBJECTS... --symbol MANGLED`: list every relocation that calls the symbol
-  from inside its own object (a same-object call `--wrap` misses) across the given objects; `genhooks.py` refuses
-  a `wrap` row whose symbol has one on that platform. Check it reports `FrontendIdle`'s call in `Main.cpp` (the
+- [X] T018 Write `tools/wrapcheck.py BUILD_OBJECTS... --symbol MANGLED`: list every relocation that calls the symbol
+  from inside its own object (a same-object call `--wrap` misses) across the given objects; the game build runs it before its link over
+  every object (`toolkit/toolkit.cmake`, objects passed as `@list`) and stops on any (the objects don't exist yet when
+  `genhooks.py` runs). Check it reports `FrontendIdle`'s call in `Main.cpp` (the
   prototype's finding).
 - [ ] T019 (after T020) Write `toolkit/host/mods_host.cpp` from the prototype: a host program linking the toolkit with the game
   stubbed (`toolkit/host/game_stub.cpp`: a fake pool of 4 peds and 4 vehicles, a fake player, a frame counter; the zip reader and file layer the loader and
@@ -145,7 +146,7 @@ written before the code they check, and must fail first.
 - [X] T020 Write the test mod expectation format, `toolkit/sdk/tests/README.md`: each test mod directory has
   `expect` with one line, `loaded`, `refused: <reason prefix>` or `disabled: <reason prefix>`, plus optional
   `log: <text>` lines the run must print; `mods_host` and the game's test mode (T029) both check it.
-- [ ] T021 Add `port/linux` integration: `GTASA_MODS` option in `port/linux/CMakeLists.txt` including
+- [X] T021 Add `port/linux` integration: `GTASA_MODS` option in `port/linux/CMakeLists.txt` including
   `toolkit/toolkit.cmake` (toolkit core, `toolkit/backend/linux`, WAMR via `toolkit/wamr.cmake`, generated hooks,
   `--wrap` flags from `build/toolkit/linux_i686.wrapflags`); with `-DGTASA_MODS=OFF` the executable must be
   byte-identical to a build without the toolkit (check with `cmp`).

@@ -48,3 +48,14 @@ target_link_libraries(gtasa PRIVATE ${SDL2_LINK_LIBRARIES} ${GLES_LINK_LIBRARIES
 
 set_property(SOURCE ${ROOT}/src/RWMBR/SDK/tool/png/rtpng.cpp APPEND PROPERTY COMPILE_OPTIONS
              -include ${CMAKE_CURRENT_SOURCE_DIR}/include/rtpng_compat.h)
+
+# The modding toolkit (toolkit/README.md): WebAssembly mods run by WAMR, hooked in by wrapping game functions at link
+# time. OFF, the default, leaves the build exactly as it is.
+option(GTASA_MODS "Embed the modding toolkit" OFF)
+if(GTASA_MODS)
+  set(GTASA_MODS_TARGET gtasa)
+  set(GTASA_MODS_BUILD linux_i686)
+  set(GTASA_MODS_FLAGS -m32 -msse2 -mfpmath=sse)
+  set(GTASA_MODS_BACKEND ${ROOT}/toolkit/backend/linux/backend_linux.cpp)
+  include(${ROOT}/toolkit/toolkit.cmake)
+endif()

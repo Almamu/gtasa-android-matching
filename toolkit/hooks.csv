@@ -1,0 +1,3 @@
+id,symbol,kind,linux_i686,linux_x86_64,android_armv7,android_arm64,windows_x86,windows_x86_64,args,result
+game.init,_ZN5CGame25InitialiseCoreDataAfterRWEv,observe,wrap,,,,,,,bool
+game.process,_ZN5CGame7ProcessEv,observe,wrap,,,,,,,void
