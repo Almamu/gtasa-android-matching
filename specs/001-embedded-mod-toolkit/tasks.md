@@ -352,13 +352,13 @@ health on Linux, and the file then runs unchanged in the other builds.
   worked example from empty folder to `hello`. Then a newcomer trial (SC-005): someone who hasn't seen the toolkit
   follows the guide to a mod that logs the player's health; record the time and every place they got stuck, and fix
   the guide until a trial takes under 30 minutes.
-- [ ] T053 [P] [US3] Generate `docs/modding-api.md` with `toolkit/gen/genapidoc.py`, its only writer: the
+- [X] T053 [P] [US3] Generate `docs/modding-api.md` with `toolkit/gen/genapidoc.py`, its only writer: the
   hand-written imports and exports from `toolkit/sdk/gta_mod.h`'s doc comments (each function's version, arguments,
   results, error codes), then the game classes' table that T036's `genclasses.py` writes to
   `build/toolkit/classes-api.md`, so the guide and the header can't drift.
-- [ ] T054 [P] [US3] Add a minimal template `toolkit/sdk/template/` (`mod.toml`, `main.c` with empty `on_init`
+- [X] T054 [P] [US3] Add a minimal template `toolkit/sdk/template/` (`mod.toml`, `main.c` with empty `on_init`
   and `on_frame`) that `build-mods.sh --mod DIR` builds on its own outside the repository tree.
-- [ ] T055 [US3] Make the interface-version refusal say "needs interface N, this game has M" (spec Story 3,
+- [X] T055 [US3] Make the interface-version refusal say "needs interface N, this game has M" (spec Story 3,
   scenario 3) and check it with `bad_api` (T041).
 
 ---

@@ -55,7 +55,7 @@ GTA_BEGIN_DECLS
 #define GTA_ERR_PERMISSION -3 /* not permitted (here, or for this mod) */
 #define GTA_ERR_LIMIT -4 /* a per-mod limit reached */
 #define GTA_ERR_WOULD_BLOCK -5 /* not ready: try again next frame */
-#define GTA_ERR_NOT_FOUND -6
+#define GTA_ERR_NOT_FOUND -6 /* no such file (or thing) */
 #define GTA_ERR_NO_SPACE -7 /* the mod's data area is full */
 
 /* A game object's handle: the game's own script pool reference, opaque to mods. -1 means none. */

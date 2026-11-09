@@ -1,0 +1,5 @@
+# A mod's manifest (docs/modding.md "The manifest"): change the id and the name.
+id = my_mod
+name = My mod
+version = 0.1
+api_version = 1
