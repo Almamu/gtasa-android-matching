@@ -15,9 +15,18 @@
 
 #include <stdint.h>
 
+/* the declarations are C's in C++ too (the macros keep the block's braces out of the formatter's way) */
 #ifdef __cplusplus
-extern "C" {
+/* clang-format off */
+#define GTA_BEGIN_DECLS extern "C" {
+#define GTA_END_DECLS }
+/* clang-format on */
+#else
+#define GTA_BEGIN_DECLS
+#define GTA_END_DECLS
 #endif
+
+GTA_BEGIN_DECLS
 
 /* The interface version this header describes: a mod's manifest asks for at most this one. */
 #define GTA_API_VERSION 1
@@ -39,10 +48,10 @@ extern "C" {
 
 /* Result codes of the imports that return an i32 status (an f32 result says -1.0 for an invalid handle). */
 #define GTA_OK 0
-#define GTA_ERR_HANDLE -1      /* invalid or stale handle */
-#define GTA_ERR_ARGUMENT -2    /* bad argument, or a pointer outside the mod's memory */
-#define GTA_ERR_PERMISSION -3  /* not permitted (here, or for this mod) */
-#define GTA_ERR_LIMIT -4       /* a per-mod limit reached */
+#define GTA_ERR_HANDLE -1 /* invalid or stale handle */
+#define GTA_ERR_ARGUMENT -2 /* bad argument, or a pointer outside the mod's memory */
+#define GTA_ERR_PERMISSION -3 /* not permitted (here, or for this mod) */
+#define GTA_ERR_LIMIT -4 /* a per-mod limit reached */
 #define GTA_ERR_WOULD_BLOCK -5 /* not ready: try again next frame */
 #define GTA_ERR_NOT_FOUND -6
 #define GTA_ERR_NO_SPACE -7 /* the mod's data area is full */
@@ -64,7 +73,7 @@ GTA_EXPORT(on_render) void on_render(void);
 GTA_EXPORT(on_new_game) void on_new_game(void);
 /* Network events, delivered once per frame before on_frame, in the order they happened. */
 GTA_EXPORT(on_net_resolved) void on_net_resolved(int32_t connection, int32_t result); /* name lookup done */
-GTA_EXPORT(on_net_connected) void on_net_connected(int32_t connection);                /* TCP connection open */
+GTA_EXPORT(on_net_connected) void on_net_connected(int32_t connection); /* TCP connection open */
 GTA_EXPORT(on_net_incoming) void on_net_incoming(int32_t listener); /* a connection waits for gta_net_accept */
 GTA_EXPORT(on_net_closed) void on_net_closed(int32_t connection, int32_t reason); /* 0: by the peer */
 
@@ -72,14 +81,13 @@ GTA_EXPORT(on_net_closed) void on_net_closed(int32_t connection, int32_t reason)
 
 /* Logging and time */
 GTA_IMPORT(log) void gta_log(const char *text, int32_t len); /* one line, attributed to the mod, rate-limited */
-GTA_IMPORT(frame_counter) int32_t gta_frame_counter(void);   /* the game's frame counter */
-GTA_IMPORT(time_ms) int32_t gta_time_ms(void);               /* game time in milliseconds */
+GTA_IMPORT(frame_counter) int32_t gta_frame_counter(void); /* the game's frame counter */
+GTA_IMPORT(time_ms) int32_t gta_time_ms(void); /* game time in milliseconds */
 
 /* Drawing, from on_render only (-3 elsewhere). x, y and size are fractions of the screen's height, 0,0 top left; x
  * reaches gta_screen_aspect() at the right edge. rgba is 0xRRGGBBAA. At most 64 calls per on_render (-4 past it);
  * bytes outside ASCII are drawn as '?'. */
-GTA_IMPORT(draw_text) int32_t gta_draw_text(float x, float y, float size, uint32_t rgba, const char *text,
-                                            int32_t len);
+GTA_IMPORT(draw_text) int32_t gta_draw_text(float x, float y, float size, uint32_t rgba, const char *text, int32_t len);
 GTA_IMPORT(screen_aspect) float gta_screen_aspect(void); /* the screen's width over its height */
 
 /* Files. area: the mod's package (read only), the game's data (read only) or the mod's own data area. Paths are
@@ -89,7 +97,7 @@ GTA_IMPORT(screen_aspect) float gta_screen_aspect(void); /* the screen's width o
 #define GTA_AREA_GAME 1
 #define GTA_AREA_DATA 2
 #define GTA_MODE_READ 0
-#define GTA_MODE_WRITE 1  /* data area only: create or truncate */
+#define GTA_MODE_WRITE 1 /* data area only: create or truncate */
 #define GTA_MODE_APPEND 2 /* data area only */
 GTA_IMPORT(file_open) int32_t gta_file_open(int32_t area, const char *path, int32_t path_len, int32_t mode);
 GTA_IMPORT(file_read) int32_t gta_file_read(int32_t file, void *buffer, int32_t len);
@@ -163,10 +171,11 @@ static inline void gta_put_float1(char *buf, int32_t cap, int32_t *pos, float va
     gta_put_int(buf, cap, pos, tenths % 10);
 }
 
-static inline void gta_log_str(const char *s) { gta_log(s, gta_strlen(s)); }
-
-#ifdef __cplusplus
+static inline void gta_log_str(const char *s)
+{
+    gta_log(s, gta_strlen(s));
 }
-#endif
+
+GTA_END_DECLS
 
 #endif
