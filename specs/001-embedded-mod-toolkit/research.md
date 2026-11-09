@@ -182,8 +182,9 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
 - **Rationale**: prototype finding: headless runs stay on the title menu (spec FR-023).
 - **Found** (T029): the title menu's new-game item is `StartGameScreen::OnNewGame` (`src/Code/FrontEnd/MobileMenu.cpp`):
   `Menu_NewGame()` (`MobileMenuImpl.cpp`), then `gMobileMenu.Exit()`, `CurrentGameNotResumable = false`; the test
-  mode does the same (`toolkit/game/game.cpp`), after `GTASA_MODS_TEST_MENU_FRAMES` frames while `gMobileMenu` is
-  active. Checked in the Linux i686 game: title menu, new game, 300 game frames, verdicts, exit 0.
+  mode does what the title menu's Start Game does with no saves instead (`MainMenuScreen::OnStartGame`:
+  `Menu_PopulateSaves(false)`, `Menu_NewGame()`, `gMobileMenu.Exit()`; `toolkit/game/game.cpp`), after
+  `GTASA_MODS_TEST_MENU_FRAMES` frames while `gMobileMenu` is active. Checked in the Linux i686 game: title menu, new game, 300 game frames, verdicts, exit 0.
 
 ## R13. Testing layers
 
@@ -209,12 +210,15 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   arm64-v8a` pick the build under test. Headless: `-no-window -no-audio -gpu swiftshader_indirect`, with KVM.
   The player's own APK and OBBs are pushed from the local copy (the same files `make` uses), never committed.
 - **Checked** (T072, `system-images;android-30;google_apis;x86_64`, emulator 37.1): the image lists
-  `x86_64,x86,arm64-v8a,armeabi-v7a,armeabi`; the armeabi-v7a game runs through the translation layer and renders
-  on SwiftShader (title menu, a new game's cutscene; the mods' drawn text shows on screen). arm64-v8a: **unconfirmed**
-  until its run. Found on the way: Android 11's scoped storage keeps `adb`'s shell out of the app's `Android/obb` and
+  `x86_64,x86,arm64-v8a,armeabi-v7a,armeabi`; both the armeabi-v7a and the arm64-v8a game run through the translation layer and render
+  on SwiftShader (title menu, a new game's cutscene; the mods' drawn text shows on screen), and the test set passes
+  on both (T073: 23 test mods, every verdict ok, the same lines as the host and the Linux game, SC-001). Found on the way: Android 11's scoped storage keeps `adb`'s shell out of the app's `Android/obb` and
   `Android/data`, so `tools/android-emu.sh` pushes as root through `/data/media/0` and gives the files the app's uid
   (groups `ext_obb_rw` 1079 and `ext_data_rw` 1078) and their SELinux labels, or the game says its OBBs are missing;
-  a fresh install asks to sign in to the Social Club first (the script taps OFFLINE); the mods folder is
+  each install gets a new uid, and files an earlier install wrote (the game's `CINFO.BIN`, its settings) stay
+  owned by the old one, so the game can't write them and crashed loading a new game, the original game too: the
+  script removes the app's `Android/data` folder before installing; a fresh install asks to sign in to the Social
+  Club first (the script taps OFFLINE); the mods folder is
   `/storage/emulated/0/Android/data/com.rockstargames.gtasa/files/mods` (the game's storage root plus `mods`).
 - **Rationale**: Principle V asks for every toolkit change to be tested on every platform; the emulator is the
   closest the project can get without devices or CI support. Translation runs the real ARM code of the game build, the toolkit and WAMR's ARM shims, but not on an ARM

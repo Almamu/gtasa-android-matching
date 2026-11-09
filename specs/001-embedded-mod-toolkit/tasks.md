@@ -429,7 +429,7 @@ and the test set's verdict lines; real devices before a release.
   with `keytool`, never committed), write `build/game/gtasa-mods.apk`. Nothing is downloaded.
 - [X] T068 [US5] Android test mode: `toolkit/core/testmode.cpp` reads `mods/test.cfg` in the user area (`newgame
   FRAMES`) when the environment variable isn't available; verdict lines go to logcat with tag `gtasa-mods`.
-- [ ] T069 [US5] Write the Android section of `docs/modding.md` for players: back up saves first (re-signing means
+- [X] T069 [US5] Write the Android section of `docs/modding.md` for players: back up saves first (re-signing means
   uninstalling the store version, and Android deletes its data then), run `make game` and `mkgame-apk.sh`, install,
   copy the OBBs back, where the mods folder is, how to read the log; measure against SC-007 (15 minutes).
 - [X] T070 [US5] Write `nix/android-emu.nix`: nixpkgs' `androidenv` with the emulator, platform tools and one x86-64
@@ -440,12 +440,13 @@ and the test set's verdict lines; real devices before a release.
   clear message without `/dev/kvm`), `adb install --abi <abi>`, push the player's OBBs from `data/oob/` (never
   copied into the repository), the mods and `mods/test.cfg` (T068), start the game, wait for the verdict lines in
   `adb logcat -s gtasa-mods`, print them, shut the emulator down and exit with the test mode's status.
-- [ ] T072 [US5] Check R15's unconfirmed points: both ABIs run through the translation layer and the game's renderer
+- [X] T072 [US5] Check R15's unconfirmed points: both ABIs run through the translation layer and the game's renderer
   starts on SwiftShader; record the answers in research.md R15 (and, if an ABI needs a native ARM image, add it to
   `nix/android-emu.nix` and `tools/android-emu.sh`).
-- [ ] T073 [US5] Run quickstart.md step 4 and the test set locally with `tools/android-emu.sh` for both ABIs (the CI
+- [X] T073 [US5] Run quickstart.md step 4 and the test set locally with `tools/android-emu.sh` for both ABIs (the CI
   can't run Android: not a merge requirement, but a PR says whether it ran), and once with an empty mods folder as
-  T039 does (FR-005); before a release, also on a real armv7
+  T039 does (FR-005); **Ran** 2026-11-09 in the emulator: armeabi-v7a and arm64-v8a, 23 test mods each, every
+  verdict ok. Not yet on real devices (before a release); before a release, also on a real armv7
   and arm64 device; record the results.
 
 ---
