@@ -109,6 +109,11 @@ void GameFileClose(void *file)
     delete (StubFile *)file;
 }
 
+bool InLoadingScreen()
+{
+    return false;
+}
+
 bool InTitleMenu()
 {
     return g_inTitleMenu;

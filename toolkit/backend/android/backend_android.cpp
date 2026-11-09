@@ -25,7 +25,11 @@ const char *UserDir()
 {
     // set by the time the toolkit starts (game.init); built each time in case the game changes it
     static std::string dir;
-    dir = std::string(StorageRootBuffer) + "/" + (BasePath ? BasePath : "");
+    // StorageRootBuffer ends in '/' (the game logs "Storage root is .../files/"); OS_FileOpen adds one anyway
+    dir = StorageRootBuffer;
+    if (dir.empty() || dir[dir.size() - 1] != '/')
+        dir += '/';
+    dir += BasePath ? BasePath : "";
     if (dir.empty() || dir[dir.size() - 1] != '/')
         dir += '/';
     return dir.c_str();

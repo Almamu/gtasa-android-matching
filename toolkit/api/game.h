@@ -37,6 +37,9 @@ int32_t GameFileSize(void *file);
 bool GameFileSeek(void *file, int32_t position);
 void GameFileClose(void *file);
 
+// Whether a loading screen is up (CLoadingScreen::IsActive): no mod draws then.
+bool InLoadingScreen();
+
 // Whether the title menu (the mobile menu) is showing.
 bool InTitleMenu();
 
@@ -55,7 +58,8 @@ float ScreenAspect();
 // CPlayerPed::SetWantedLevel(level), through the hook as the game's own calls go.
 void TestSetWantedLevel(int32_t level);
 
-// Draws the text the mods and the toolkit queued in the game's font buffer this frame (CFont::RenderFontBuffer).
+// Draws the text the mods and the toolkit queued in the game's font buffer this frame (CFont::RenderFontBuffer), if
+// they queued any.
 void FlushText();
 
 // Ends the program with status (the test mode's verdict), without the game's own shutdown.

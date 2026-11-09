@@ -209,6 +209,7 @@ int Start(const char *modsDir)
     for (size_t i = 0; i < names.size(); i++)
         if (EndsWith(names[i], ".wasm") || EndsWith(names[i], ".gtamod"))
             files.push_back(names[i]);
+    Log("mods folder: %s", modsDir);
     if (files.empty())
     {
         Log("none found in %s", modsDir);

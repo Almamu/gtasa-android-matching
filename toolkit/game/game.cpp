@@ -5,6 +5,7 @@
 #include "Code/Core/player.h"
 #include "Code/Peds/PlayerPed.h"
 #include "Code/FrontEnd/MobileMenu.h"
+#include "Code/FrontEnd/loadingscreen.h"
 #include "Code/Renderer/font.h"
 #include "Code/skeleton/skeleton.h"
 #include "OSWrapper/OS_BASE/OS/OSFile.h"
@@ -61,6 +62,11 @@ void GameFileClose(void *file)
     OS_FileClose(file);
 }
 
+bool InLoadingScreen()
+{
+    return CLoadingScreen::IsActive();
+}
+
 bool InTitleMenu()
 {
     return gMobileMenu.IsActive();
@@ -74,8 +80,13 @@ void StartNewGame()
     gMobileMenu.CurrentGameNotResumable = false;
 }
 
+// lines queued since the last FlushText: the game's own frame never calls RenderFontBuffer twice, so the toolkit only
+// does when a mod drew something (the loading screens' frames have no font set up to draw with)
+int g_queuedText;
+
 void DrawText(float x, float y, float size, uint32_t rgba, const char *ascii)
 {
+    g_queuedText++;
     // as DisplayFPS (src/Code/Core/Main.cpp) sets the font up, proportional; a character cell is ScaleY * 16 pixels
     // high (CFont::GetHeight's ScaleY * 32 / 2, without its line spacing)
     float height = (float)RsGlobal.screenHeight;
@@ -108,6 +119,9 @@ void TestSetWantedLevel(int32_t level)
 
 void FlushText()
 {
+    if (!g_queuedText)
+        return;
+    g_queuedText = 0;
     CFont::RenderFontBuffer();
 }
 
