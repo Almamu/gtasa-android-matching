@@ -39,15 +39,15 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TOOLKIT}/hooks.
              ${TOOLKIT}/api/classes.csv ${TOOLKIT}/gen/genclasses.py)
 
 add_library(gtasa_toolkit STATIC
-  ${TOOLKIT}/core/budget.cpp ${TOOLKIT}/core/conflicts.cpp ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
+  ${TOOLKIT}/core/budget.cpp ${TOOLKIT}/core/net.cpp ${TOOLKIT}/core/permissions.cpp ${TOOLKIT}/core/conflicts.cpp ${TOOLKIT}/core/hooks.cpp ${TOOLKIT}/core/testmode.cpp ${TOOLKIT}/core/loader.cpp ${TOOLKIT}/core/log.cpp ${TOOLKIT}/core/manifest.cpp ${TOOLKIT}/core/mod.cpp ${TOOLKIT}/core/package.cpp
   ${TOOLKIT}/core/runtime.cpp
-  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_world.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
+  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT}/api/api_draw.cpp ${TOOLKIT}/api/api_net.cpp ${TOOLKIT}/api/api_world.cpp ${TOOLKIT}/api/api_files.cpp ${TOOLKIT}/core/files.cpp ${TOOLKIT}/api/api_log_time.cpp ${TOOLKIT}/api/registry.cpp)
 target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT})
 target_link_libraries(gtasa_toolkit PUBLIC wamr)
 target_compile_options(gtasa_toolkit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_executable(mods_host ${TOOLKIT}/host/mods_host.cpp ${TOOLKIT}/host/game_stub.cpp ${TOOLKIT}/host/backend_host.cpp
-  ${TOOLKIT}/host/classes_stub.cpp ${TOOLKIT}/backend/posix/files_posix.cpp)
+  ${TOOLKIT}/host/classes_stub.cpp ${TOOLKIT}/backend/posix/files_posix.cpp ${TOOLKIT}/backend/posix/net_posix.cpp)
 target_link_libraries(mods_host PRIVATE gtasa_toolkit)
 target_compile_options(mods_host PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
@@ -75,3 +75,5 @@ endforeach()
 add_test(NAME set_persist_run2 COMMAND mods_host run ${MODS_DIR}/sets/persist 300)
 set_tests_properties(set_persist_run2 PROPERTIES DEPENDS set_persist
                      ENVIRONMENT "GTASA_MODS_HOST_USER=${CMAKE_BINARY_DIR}/user-persist;GTASA_MODS_TEST_RUN=2")
+# the network across two programs: the echo server in one mods_host, the client in another (toolkit/host/net-test.sh)
+add_test(NAME net_two_programs COMMAND ${TOOLKIT}/host/net-test.sh $<TARGET_FILE:mods_host> ${MODS_DIR}/sets/net_echo)

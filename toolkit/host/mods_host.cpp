@@ -4,6 +4,7 @@
 //   mods_host run DIR [FRAMES]   runs the test mode (toolkit/core/testmode.h) on DIR's mods: the title menu's frames
 //                                (render only), a new game, FRAMES game frames (default 900; process, then render),
 //                                then every <name>.expect in DIR checked; exits 0 when all are met
+//                                (GTASA_MODS_HOST_FPS=30 paces the frames, for runs that talk to another program)
 //
 // It calls the hooks the way the game's wrappers do, so the mods see the same callbacks in the same order.
 #include "../api/game.h"
@@ -15,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <string>
 
@@ -43,8 +45,14 @@ int Run(const std::string &dir, const char *frames)
     hooks::Before(Hook_game_init, cells, 0);
     hooks::After(Hook_game_init, cells, 0);
     int status = 0;
+    // GTASA_MODS_HOST_FPS: frames a second, for a run that talks to another program (the network tests); else as fast
+    // as it goes
+    const char *fps = getenv("GTASA_MODS_HOST_FPS");
+    useconds_t frameUs = fps && atoi(fps) > 0 ? (useconds_t)(1000000 / atoi(fps)) : 0;
     while (!host::Exited(&status))
     {
+        if (frameUs)
+            usleep(frameUs);
         host::AdvanceFrame();
         if (!game::InTitleMenu())
         {

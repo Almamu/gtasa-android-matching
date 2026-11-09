@@ -1,0 +1,5 @@
+id = us6_echo_client
+name = Echo client
+version = 1
+api_version = 1
+permissions = network

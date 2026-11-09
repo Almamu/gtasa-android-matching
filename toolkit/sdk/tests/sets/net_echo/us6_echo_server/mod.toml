@@ -1,0 +1,5 @@
+id = us6_echo_server
+name = Echo server
+version = 1
+api_version = 1
+permissions = network

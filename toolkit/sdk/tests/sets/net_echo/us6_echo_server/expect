@@ -1,0 +1,4 @@
+loaded
+log: listening 1
+log: tcp messages echoed 10000
+log: udp messages echoed 1000

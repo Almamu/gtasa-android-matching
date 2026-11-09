@@ -1,5 +1,7 @@
 #include "mod.h"
 
+#include "net.h"
+
 namespace gta_toolkit
 {
 
@@ -38,6 +40,7 @@ bool Disable(Mod &mod, const std::string &reason)
     mod.state = ModState::Disabled;
     mod.reason = reason;
     mod.files.CloseAll();  // FR-032: everything a disabled mod had open is closed
+    net::CloseAll(mod);
     Log("%s: disabled: %s", mod.Label().c_str(), reason.c_str());
     return true;
 }

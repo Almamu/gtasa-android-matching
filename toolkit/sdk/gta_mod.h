@@ -75,7 +75,7 @@ GTA_EXPORT(on_render) void on_render(void);
 GTA_EXPORT(on_new_game) void on_new_game(void);
 /* Network events, delivered once per frame before on_frame, in the order they happened. */
 GTA_EXPORT(on_net_resolved) void on_net_resolved(int32_t connection, int32_t result); /* name lookup done */
-GTA_EXPORT(on_net_connected) void on_net_connected(int32_t connection); /* TCP connection open */
+GTA_EXPORT(on_net_connected) void on_net_connected(int32_t connection); /* ready: TCP open, UDP peer set */
 GTA_EXPORT(on_net_incoming) void on_net_incoming(int32_t listener); /* a connection waits for gta_net_accept */
 GTA_EXPORT(on_net_closed) void on_net_closed(int32_t connection, int32_t reason); /* 0: by the peer */
 
@@ -114,7 +114,9 @@ GTA_IMPORT(file_size) int32_t gta_file_size(int32_t file);
 GTA_IMPORT(file_seek) int32_t gta_file_seek(int32_t file, int32_t position);
 GTA_IMPORT(file_close) int32_t gta_file_close(int32_t file);
 
-/* Network: -3 until the player has allowed it for this mod; never blocks (-5 when not ready). */
+/* Network: -3 until the player has allowed it for this mod (manifest "permissions = network", and a line "<id> network" in
+ * the mods folder's permissions.cfg); never blocks (-5 when not ready); at most 8 connections and listeners (-4). A UDP
+ * listener receives from anyone and its sends go to the last sender. */
 #define GTA_NET_TCP 0
 #define GTA_NET_UDP 1
 GTA_IMPORT(net_connect) int32_t gta_net_connect(const char *host, int32_t host_len, int32_t port, int32_t kind);

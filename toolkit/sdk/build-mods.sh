@@ -112,5 +112,7 @@ for set in "$sdk"/tests/sets/*/; do
   for dir in "$set"/*/; do
     build_mod "${dir%/}" "$out/sets/$(basename "$set")"
   done
-  [[ -f $set/order.cfg ]] && cp "$set/order.cfg" "$out/sets/$(basename "$set")/"
+  for cfg in order.cfg permissions.cfg; do
+    [[ -f $set/$cfg ]] && cp "$set/$cfg" "$out/sets/$(basename "$set")/"
+  done
 done

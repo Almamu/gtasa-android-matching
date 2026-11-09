@@ -37,6 +37,9 @@ enum Phase
 
 Phase g_phase = Off;
 int g_menuFrames, g_gameFrames, g_framesSinceStart;
+// game frame times after the first kSettleFrames (research R9, FR-031: a mod's network never makes a frame longer)
+const int kSettleFrames = 30;
+uint32_t g_lastFrameMs, g_longestFrameMs, g_frameMsTotal, g_timedFrames;
 
 // A setting: the environment variable, or the same name in mods/test.cfg (one NAME=value a line), for the game builds
 // that have no environment to set, Android's (task T068). Read once, at the toolkit's start.
@@ -160,6 +163,9 @@ void Finish(const char *why)
     for (size_t i = 0; i < mods.size(); i++)
         if (mods[i]->maxInstructions)
             Log("test: %s: largest call %d instructions", mods[i]->Label().c_str(), mods[i]->maxInstructions);
+    if (g_timedFrames)
+        Log("test: frame times: longest %u ms, mean %.1f ms (%u frames)", g_longestFrameMs,
+            (double)g_frameMsTotal / g_timedFrames, g_timedFrames);
     Log("test: %d game frames, %d mod(s), %s", g_gameFrames, (int)Mods().size(), failed ? "FAILED" : "passed");
     game::Exit(failed ? 1 : 0);
 }
@@ -209,6 +215,15 @@ void GameFrame()
         game::TestSetWantedLevel(2);
     if (g_gameFrames == 150)
         game::TestSetWantedLevel(0);
+    uint32_t now = backend::MonotonicMs();
+    if (g_gameFrames > kSettleFrames)
+    {
+        uint32_t ms = now - g_lastFrameMs;
+        g_longestFrameMs = ms > g_longestFrameMs ? ms : g_longestFrameMs;
+        g_frameMsTotal += ms;
+        g_timedFrames++;
+    }
+    g_lastFrameMs = now;
     if (++g_gameFrames >= EnvInt("GTASA_MODS_TEST_FRAMES", 900))
         Finish(nullptr);
 }

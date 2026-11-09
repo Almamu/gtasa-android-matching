@@ -105,7 +105,7 @@ still one file.
 | `api_version` | yes | the interface version the mod needs: `1` today. A game with an older interface refuses the mod, saying which version it needs and which the game has |
 | `observes` | no | hooks the mod watches, comma-separated (section 6) |
 | `replaces` | no | hooks the mod replaces, `hook:optional` or `hook:required`, comma-separated (section 6) |
-| `permissions` | no | `network`: not in this build yet |
+| `permissions` | no | `network`: the mod asks for the network; the player still has to allow it (section 5) |
 
 Anything else in the file (an unknown key, a field over its limit) stops the build: the game would refuse the mod
 anyway.
@@ -146,6 +146,16 @@ generated from `gta_mod.h`. The groups:
 - **Files**, in three areas: the mod's own package (`GTA_AREA_PKG`, read only: the files of its `data/` folder), the
   game's data (`GTA_AREA_GAME`, read only), and the mod's own data area (`GTA_AREA_DATA`: read, write, append; kept
   between sessions; 16 MiB). At most 16 files open at once.
+- **The network**, for a mod whose manifest says `permissions = network` and that the player has allowed: TCP and UDP
+  connections and listeners (`gta_net_connect`, `gta_net_listen`, `gta_net_accept`, `gta_net_send`, `gta_net_recv`,
+  `gta_net_close`), at most 8 at once. Nothing waits: a call that can't go ahead yet is `-5`, and the game tells you
+  when things happen through `on_net_resolved`, `on_net_connected`, `on_net_incoming` and `on_net_closed`, called
+  before `on_frame`. A UDP listener's sends go to whoever it last received from. `toolkit/sdk/tests/sets/net_echo`
+  is a client and a server.
+
+  The player allows it with a line `<mod id> network` in `permissions.cfg` in the mods folder. Until then every
+  network call is `-3`, the mod runs without it, and the game shows a line saying the mod waits for network
+  permission and that an allowed mod can send and receive anything, anywhere.
 
 Errors are negative numbers: `-1` invalid handle, `-2` bad argument, `-3` not permitted, `-4` limit reached, `-6` not
 found, `-7` no space. A pointer you pass is checked against your mod's memory: a bad one is `-2`, never a crash.
@@ -220,7 +230,8 @@ unattended (title menu, a new game, `GTASA_MODS_TEST_FRAMES` frames, the `.expec
 - **Crashing the game**: a trap or an out-of-bounds access disables your mod alone, with the reason in the log.
 - **Hanging the game**: there are no instruction budgets in this build yet, so a mod that never returns hangs the
   game. Don't loop without an end.
-- **The network**: not in this build yet.
+- **The network without the player's say**: only a mod the player has allowed (section 5); on Android and Linux
+  today, the PC port once it plays.
 - **Platform-only features**: the interface has only what every platform has.
 
 ## 10. The modding-enabled game on Android

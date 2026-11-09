@@ -4,6 +4,8 @@
 #include "conflicts.h"
 #include "hooks.h"
 #include "manifest.h"
+#include "net.h"
+#include "permissions.h"
 #include "toolkit.h"
 
 #include "../api/registry.h"
@@ -172,6 +174,8 @@ void Init(Mod &mod)
         FindExport(mod, kOnFrame, error);
     if (error.empty())
         hooks::BindExports(mod, error);
+    if (error.empty())
+        net::BindExports(mod, error);
     if (!error.empty())
     {
         Refuse(mod, error);
@@ -190,6 +194,9 @@ void Init(Mod &mod)
     }
     Start(mod);
     Log("%s: loaded (%s %s)", mod.Label().c_str(), mod.manifest.name.c_str(), mod.manifest.version.c_str());
+    if (permissions::NetworkWaiting(mod))
+        Log("%s: waits for network permission (a line \"%s network\" in the mods folder's permissions.cfg)",
+            mod.Label().c_str(), mod.manifest.id.c_str());
 }
 
 }  // namespace
@@ -210,6 +217,7 @@ int Start(const char *modsDir)
         if (EndsWith(names[i], ".wasm") || EndsWith(names[i], ".gtamod"))
             files.push_back(names[i]);
     Log("mods folder: %s", modsDir);
+    permissions::Load(modsDir);
     if (files.empty())
     {
         Log("none found in %s", modsDir);
@@ -263,6 +271,8 @@ int Start(const char *modsDir)
 
 void Frame()
 {
+    // the network's events first, then on_frame (contracts/mod-abi.md)
+    net::Frame();
     for (size_t i = 0; i < g_mods.size(); i++)
     {
         Mod &mod = *g_mods[i];
@@ -278,6 +288,7 @@ void Frame()
 
 void Shutdown()
 {
+    net::Shutdown();
     for (size_t i = 0; i < g_mods.size(); i++)
     {
         ModuleFree(g_mods[i]->module);

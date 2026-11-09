@@ -22,7 +22,7 @@ What a mod imports from the game and exports to it. The SDK's `gta_mod.h` declar
 | `on_render` | `() -> void` | event `event.render`: every frame, at the end of the frame's drawing, wherever the game is (title menu, menus, in a game); the only place `draw_text` works |
 | `on_new_game` | `() -> void` | event `event.new_game`: a new game has started, before its first frame |
 | `on_net_resolved` | `(i32 c, i32 result) -> void` | a `net_connect`'s name lookup finished (`0` or an error code) |
-| `on_net_connected` | `(i32 c) -> void` | a TCP connection opened |
+| `on_net_connected` | `(i32 c) -> void` | a connection is ready: TCP opened, UDP's peer set (after its lookup) |
 | `on_net_incoming` | `(i32 l) -> void` | a listener has a connection waiting for `net_accept` |
 | `on_net_closed` | `(i32 c, i32 reason) -> void` | a connection closed (`0` by the peer, or an error code) |
 | `hook_<id>_before` / `_after` | per hook | observers (manifest `observes`) |
@@ -81,6 +81,8 @@ data area holds at most 16 MiB (`-7`); a mod has at most 16 files open (`-4`).
 Network (research R9; `-3` until permitted): `net_connect(host_ptr, host_len, port, kind) -> i32`,
 `net_listen(port, kind) -> i32`, `net_accept(l) -> i32`, `net_send(c, ptr, len) -> i32`,
 `net_recv(c, ptr, len) -> i32`, `net_close(c) -> i32`; `kind`: 0 TCP, 1 UDP. Never block: `-5` when not ready.
+A UDP listener (`net_listen(port, 1)`) has no peer addresses in this version: it receives from anyone, and its
+`net_send` goes to the last sender it received from (`-5` before the first). `net_accept` is TCP's only.
 
 The list of version-1 functions is fixed when version 1 is released; until then this table is the plan, and the
 exact game functions behind each are chosen from `src/` names during implementation (Principle IV). Hook ids for
