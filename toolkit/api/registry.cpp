@@ -14,6 +14,8 @@ NativeSymbol g_imports[] = {
     {"log", (void *)Import_log, "(ii)", nullptr},
     {"frame_counter", (void *)Import_frame_counter, "()i", nullptr},
     {"time_ms", (void *)Import_time_ms, "()i", nullptr},
+    {"draw_text", (void *)Import_draw_text, "(fffiii)i", nullptr},
+    {"screen_aspect", (void *)Import_screen_aspect, "()f", nullptr},
 };
 
 }  // namespace
