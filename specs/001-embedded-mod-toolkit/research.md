@@ -1,0 +1,208 @@
+# Research: Embedded Mod Toolkit
+
+Phase 0 of [plan.md](plan.md). Each entry: the decision, why, and what else was weighed. Facts about WAMR come
+from the 2.4.5 release tarball the prototype vendored (paths below are inside it); facts about the game from `src/`.
+
+## R1. Mod runtime and execution tiers
+
+- **Decision**: WAMR 2.4.5, vendored unmodified under `thirdparty/wamr/`, built by our own CMake/Make rules (never
+  its scripts). First release: the fast interpreter on every platform. A compiled tier is a later feature (JIT on
+  x86-64; AOT through `wamrc` elsewhere), allowed only if the same test mods give the same results.
+- **Rationale**: maintainer decision; the interpreter is the only tier WAMR offers on all six game builds
+  (`README.md` "Supported architectures": X86-64, X86-32, ARM, THUMB, AArch64; fast JIT only for X86_64 in
+  `core/iwasm/fast-jit/iwasm_fast_jit.cmake`). Prototype on i386: fast interpreter ≈9.6× native on float maths,
+  classic ≈26×; 25–40 ns per boundary crossing.
+- **Alternatives**: wasm3 (smaller, "minimal maintenance phase" per its README); Wasmtime/Wasmer (no 32-bit ARM or
+  i386 JIT); a script language (Lua bytecode isn't portable between 32- and 64-bit builds).
+
+## R2. Per-platform WAMR configuration
+
+- **Decision**: one configuration header for every platform: `WASM_ENABLE_INTERP=1`, `WASM_ENABLE_FAST_INTERP=1`,
+  `WASM_ENABLE_INSTRUCTION_METERING=1` (R6), `WASM_ENABLE_LOAD_CUSTOM_SECTION=1` (R5), `WASM_ENABLE_BULK_MEMORY=1`,
+  `WASM_ENABLE_REF_TYPES=1`; no WASI, no threads, no SIMD, no libc-builtin. Per-platform parts only: the platform
+  directory and the native-call shim.
+
+  | Game build | WAMR platform | Native-call shim (`core/iwasm/common/arch/`) |
+  |---|---|---|
+  | Android armv7 | `android` | `invokeNative_arm.s`, WAMR target `ARMV7` (the game's `armeabi-v7a` uses the base, soft-float ABI: `readelf -A` shows no `Tag_ABI_VFP_args`, so not the `_vfp` shim; checked in T062) |
+  | Android arm64 | `android` | `invokeNative_aarch64.s` |
+  | Linux i686 | `linux` | `invokeNative_ia32.s` (prototype) |
+  | Linux x86-64 | `linux` | `invokeNative_em64.s` |
+  | Windows x86 | `windows` | `invokeNative_ia32.asm` (MSVC) or `.s` (MinGW/clang) |
+  | Windows x86-64 | `windows` | `invokeNative_em64.asm` / `invokeNative_mingw_x64.s` |
+- **Rationale**: identical feature flags keep behaviour identical (Principle I); the shim is the only
+  architecture-specific code.
+- **Alternatives**: WAMR's `build-scripts/runtime_lib.cmake` (not allowed: downloaded build scripts aren't run).
+
+## R3. Android game builds
+
+- **Decision**: a new `make game ARCH=armv7|arm64` target links a separate `build/game/<arch>/libGTASA.so` from the
+  same compiled units the matching build uses (`build/cc`, `build/arm64/cc`), plus the toolkit and WAMR objects,
+  with `--wrap` flags for the hook points and configure-time patched copies (R4) where needed, with ld.bfd. The
+  matching build's rules and outputs are untouched. `tools/mkgame-apk.sh` then replaces `lib/<abi>/libGTASA.so` in
+  the player's own APK and re-signs it with a local key the player generates; nothing is downloaded or shipped.
+- **Rationale**: reuses the exact objects that are proven identical, so the game build is the original game plus
+  the toolkit and nothing else (spec FR-005). Linking separately keeps FR-004.
+- **Open points for implementation**: the toolkit and WAMR are compiled with the original NDK r15c clang (C99 and
+  C++14 are enough for both: **unconfirmed** for WAMR 2.4.5, check by compiling); re-signing changes the APK's
+  signature, so a player must uninstall the store version first, and Android removes its data then: the guide must
+  say how to back up saves.
+- **Alternatives**: patching the original `libGTASA.so` binary (breaks Principle I's "never depend on addresses");
+  building Android from `port/`-style CMake with a modern NDK (a second compiler would make the game build differ
+  from the proven objects for no gain).
+
+## R4. Hook mechanism
+
+- **Decision**: each hook point is one row in `toolkit/hooks.csv` (symbol, kind: observe, replaceable, event or internal, which
+  platforms, mechanism). Mechanism is `wrap` when every caller is in another object (checked by a tool over each
+  build's relocations), else `patch`: a configure-time patch to a copy of the unit (as `port/linux/patches/`), which
+  calls a toolkit function. A generated wrapper per hook runs: observers' `before` in load order → the replacing
+  mod's function, or the original → observers' `after` in load order.
+- **Rationale**: `--wrap` works with ld.bfd (Android, Linux) and costs nothing in the source; the prototype showed
+  it misses same-object calls (`FrontendIdle` in `Main.cpp`), so patches fill the gap. One table keeps hook points
+  documented (FR-017) and testable per platform.
+- **Windows**: MSVC's linker has no `--wrap`. Use clang/lld-link or MinGW ld (both have `--wrap`/`/wrap`
+  equivalents: **unconfirmed** for lld-link; the PC port's spec checks it by linking a two-object test with
+  `lld-link /wrap:` before choosing) for the PC port, or generate a trampoline table at build time.
+  Decided when the PC port starts; the hook table's format doesn't change.
+- **Alternatives**: `-finstrument-functions` (observe only, slows everything); runtime code patching (depends on
+  addresses: violates Principle I).
+
+## R5. Mod package and manifest
+
+- **Decision**: a mod is a `.gtamod` file: a stored (uncompressed) zip with `mod.wasm` at its root and any data
+  files under `data/`. The manifest is a WebAssembly custom section `gta.manifest` inside `mod.wasm` (so a bare
+  `.wasm` is also a valid, data-less mod). The game reads packages with its own zip reader
+  (`src/OSWrapper/OS_BASE/LIB/LIBZipFile.h`, `ZIPFile`: offset/length entries, the format of the game's own OBBs),
+  as a private instance per mod, never through `ZIP_AddStorage`, which would let a mod shadow the game's files.
+- **Rationale**: one file to publish (spec Story 1); the manifest can't drift from the code; no new zip or JSON
+  library.
+- **Manifest encoding**: a small, fixed binary format defined in [contracts/manifest.md](contracts/manifest.md)
+  (length-prefixed strings, little-endian), written by the SDK's build script from a text file.
+- **Alternatives**: JSON manifest next to the module (needs a parser in the game, can drift); compressed zips (the
+  game's reader handles stored entries only: **unconfirmed**, check `LIBZipFile.cpp`).
+
+## R6. Time budgets
+
+- **Decision**: WAMR instruction metering (`wasm_runtime_set_instruction_count_limit`, `doc/build_wamr.md`
+  "Instruction metering", implemented in both interpreters). Each callback gets a fixed instruction budget; over the
+  soft limit is reported, hitting the hard limit terminates the call and disables the mod. Limits are set from
+  measurements during implementation.
+- **Rationale**: counting instructions gives the same verdict on every platform and every machine (a wall-clock
+  watchdog would disable a mod on a slow phone and not on a PC, which breaks Principle I); no watchdog thread.
+- **Alternatives**: `wasm_runtime_terminate` from a watchdog thread (time-based, platform-dependent).
+
+## R7. Handles
+
+- **Decision**: handles are the game's script pool references (`CPools::GetPedRef`, `GetVehicleRef`,
+  `GetObjectRef`: slot index × 256 + the slot's reference byte). Every API call validates the range and the
+  reference byte through the pool (`CPool::GetAt` checks the byte, the toolkit checks the range: prototype finding);
+  a removed object's handle stops validating because the slot's reference byte changes.
+- **Rationale**: spec FR-012; same as the game's scripts, so stale handles are caught the way the game catches them.
+- **Limit**: the reference byte wraps after 256 reuses of a slot, the game's own limitation; documented (spec Edge
+  Cases, the guide), not fixed. A toolkit-side generation counter per slot would close it, but would need a hook on
+  every pool allocation; not in the first release.
+
+## R8. Files
+
+- **Decision**: three areas, all through the game's own file layer (`OS_FileOpen` with `OSFDA_Storage` /
+  `OSFDA_User`, `src/OSWrapper/OS_BASE/OS/OSFile.h`), so Android's OBB/APK reads keep working:
+  `pkg:` (the mod's package, read-only, via its `ZIPFile`), `game:` (the game's data, read-only), `data:` (read-write,
+  `mods/<mod-id>/` under the user area, quota per mod). Paths: ASCII, `/`-separated, relative, no `.`/`..`
+  components, no characters any supported file system rejects, compared case-insensitively and stored lowercase.
+- **Rationale**: spec FR-025 to FR-028; the game's layer already handles each platform's storage.
+
+## R9. Network
+
+- **Decision**: non-blocking TCP and UDP sockets owned by the toolkit, polled once per frame: `connect`, `listen`,
+  `accept`, `send`, `recv`, `close`, and a name lookup run on a worker thread; results reported as events. Any host
+  and port once permitted (spec FR-030); a per-mod connection cap. Platform backend: BSD sockets (Android, Linux),
+  Winsock (Windows).
+- **Rationale**: never blocks the frame (FR-031); events keep mod code single-threaded, the same everywhere.
+- **Alternatives**: WAMR's socket support (`doc/socket_api.md`) exposes WASI-style blocking sockets and needs WASI.
+
+## R10. Permissions
+
+- **Decision**: the manifest declares `network`. First release: permissions live in `mods/permissions.cfg` in the
+  user area; on first load of a mod asking for network the game shows an on-screen notice (drawn by the toolkit every frame
+  with the same text drawing mods use, after the mods' render callbacks, R16) that it is waiting for
+  permission, and the guide says how to grant it. An in-game permission dialog follows once the toolkit has a menu
+  hook (later feature). Withdrawing = editing the file; takes effect at the next start.
+- **Rationale**: a settings file is the same on every platform; an in-game dialog needs frontend hook points not
+  yet mapped. Spec Story 6 allows "asked, or the game's settings say".
+
+## R11. Allowed WebAssembly features
+
+- **Decision**: pin the SDK's target features to: MVP + mutable-globals + sign-ext + nontrapping-fptoint +
+  bulk-memory + multivalue + reference-types (what clang 21's default needs, and WAMR's defaults enable). The loader
+  rejects modules using anything else (SIMD, threads, exceptions, GC, memory64, tail calls).
+- **Rationale**: spec FR-022; one fixed set behaves the same on every runtime tier.
+- **Check**: clang 21's exact default feature list (`-mcpu=generic`) against this set during implementation;
+  **unconfirmed** which LLVM named level matches.
+
+## R12. Unattended test runs
+
+- **Decision**: a test-only toolkit option (`GTASA_MODS_TEST=newgame`) that, after mods load, starts a new game the
+  way the title menu's "start" item does (the function it calls, found in `src/Code/FrontEnd/`), then runs the
+  scripted test mods for N frames and exits with their verdict.
+- **Rationale**: prototype finding: headless runs stay on the title menu (spec FR-023).
+
+## R13. Testing layers
+
+- **Decision**: (1) `toolkit/host/`: a host program with the game stubbed (the prototype's `mods_host`) for fast
+  unit tests on any machine; (2) the real game builds run headless with R12 (Linux in the checks; Android in the emulator
+  of R15, locally; real devices before a release); (3) the matching builds' existing checks, unchanged.
+- **Rationale**: Principle V; the host tests catch loader and API faults without the game.
+
+## R14. Determinism across platforms
+
+- **Decision**: same results on every platform come from: integer and float maths inside WebAssembly (deterministic
+  apart from NaN bit patterns), fixed-width values at the boundary, and the game builds' own determinism. The game's
+  own floating-point differences between x86 and ARM (fused multiply-add on arm64: `-ffp-contract=fast`) aren't the
+  toolkit's: test mods compare against tolerances where they read game floats.
+
+## R15. Android emulator for the checks
+
+- **Decision** (maintainer): the Android game builds are tested in the Android emulator, locally, through
+  `tools/android-emu.sh` (and `tools/mods-check.sh` when an emulator is available). The CI can't run it, so it isn't a
+  merge requirement; a change whose Android run didn't happen says so. The emulator and a system image come from nixpkgs' `androidenv` (pinned with the rest of
+  the shell; Google's licence accepted in `nix/android-emu.nix`). On an x86-64 host, an x86-64 system image of API
+  30 or later runs ARM apps through its ARM translation layer; `adb install --abi armeabi-v7a` and `--abi
+  arm64-v8a` pick the build under test. Headless: `-no-window -no-audio -gpu swiftshader_indirect`, with KVM.
+  The player's own APK and OBBs are pushed from the local copy (the same files `make` uses), never committed.
+- **Unconfirmed**: that the translation layer runs both `armeabi-v7a` and `arm64-v8a` (check: install each build
+  with `--abi` and look for `hello: loaded`), and that the game's GLES renderer starts on SwiftShader. If one ABI
+  doesn't run, use a native ARM image for it (slow, but unattended) and record which.
+- **Rationale**: Principle V asks for every toolkit change to be tested on every platform; the emulator is the
+  closest the project can get without devices or CI support. Translation runs the real ARM code of the game build, the toolkit and WAMR's ARM shims, but not on an ARM
+  CPU, so a release still runs on real armv7 and arm64 devices.
+- **Alternatives**: devices attached to the runner (later); qemu-user (no Android runtime for the game).
+
+## R16. Events and drawing
+
+- **Decision** (maintainer): each game event is its own mod export with fixed arguments (`on_new_game`, the network
+  events), each backed by a hook point of kind `event`. Version 1's game event: new game (the test). Drawing is
+  the mod's own job (maintainer): the toolkit calls each mod's `on_render` export every frame at `event.render`, the
+  frame's last 2D drawing step, wherever the game is (title menu, menus, in a game), and `draw_text` draws at once,
+  on top of the game, the HUD and menus; called from any other callback it returns `-3`. Positions are screen-height
+  fractions so the result is the same at every resolution; the toolkit's own notices are drawn right after the mods'.
+- **Rationale**: typed exports are checked by the loader (a wrong signature refuses the mod) and need no event codes;
+  drawing only inside `on_render` means the renderer is always ready when a mod draws, the toolkit keeps no text
+  buffers, and a mod decides each frame what is on screen.
+- **Alternatives**: `draw_text` from any callback, queued by the toolkit and drawn at the end of the frame (the
+  previous design): buffers and copies text for every call, and splits one mod's screen between callbacks.
+
+## R17. Handles give access to the game classes
+
+- **Decision** (maintainer): a handle exposes what its game class already has. `toolkit/api/classes.csv` lists each
+  exposed member (class, member, method or field, signature, argument checks, interface version);
+  `toolkit/gen/genclasses.py` generates the native functions (handle → object with the type check, base classes
+  included; the member reached through `src/`'s own headers, so offsets come from the compiler and never from the
+  mod), the SDK's C functions and C++ wrapper classes, and the reference table in the guide. Import names are the
+  class and member names from `src/` and the DWARF (Principle IV), frozen once released.
+- **Rationale**: mods get the game's own vocabulary without depending on layouts or addresses (Principle I); the
+  list keeps the interface add-only and lets each member's argument checks be reviewed.
+- **Not offered**: members whose type has no fixed-width conversion (pointers to things without a handle kind,
+  platform-sized values), and methods whose effects can't be checked; they join when they can.
+- **Alternatives**: exposing every member automatically (no review of what a method does with bad arguments, and the
+  interface would change whenever a header gains a member).
