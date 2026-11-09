@@ -1,15 +1,30 @@
 --- a/Main.cpp
 +++ b/Main.cpp
-@@ -340,8 +340,12 @@
+@@ -340,6 +340,11 @@
  {
  }
  
-+// the toolkit's event.render hook (toolkit/hooks.csv): mods draw on top of everything drawn so far this frame
++// the toolkit's event.render hook (toolkit/hooks.csv): the end of each frame of the two frame loops, Idle's and
++// FrontendIdle's, after everything they drew; not DoRWStuffEndOfFrame's other callers (loading messages, the menu's
++// switch-on), which draw no frame of their own
 +extern "C" void toolkit_hook_event_render();
 +
  void DoRWStuffEndOfFrame(bool fromIdle)
  {
-+    toolkit_hook_event_render();
      CDebug::DebugDisplayTextBuffer();
+@@ -1020,6 +1025,7 @@
+         CFont::RenderFontBuffer();
+     }
  
-     FlushObrsPrintfs();
++    toolkit_hook_event_render();
+     DoRWStuffEndOfFrame(true);
+ 
+     CHID::CheckForInputChange();
+@@ -1070,6 +1076,7 @@
+     DoFade();
+     Render2dStuffAfterFade();
+     CFont::RenderFontBuffer();
++    toolkit_hook_event_render();
+     DoRWStuffEndOfFrame(false);
+ }
+ 

@@ -423,19 +423,19 @@ and the test set's verdict lines; real devices before a release.
   `make ARCH=arm64` still say identical.
 - [X] T066 [US5] Check every `wrap` hook on both Android builds with `tools/wrapcheck.py` over `build/cc` and
   `build/arm64/cc`, and fill the `android_armv7` and `android_arm64` columns of `toolkit/hooks.csv`.
-- [ ] T067 [US5] Write `tools/mkgame-apk.sh PLAYER_APK BUILD_DIR`: refuse an APK whose original `libGTASA.so`
+- [X] T067 [US5] Write `tools/mkgame-apk.sh PLAYER_APK BUILD_DIR`: refuse an APK whose original `libGTASA.so`
   doesn't match the expected sha256 (v2.10), copy it to `build/game/`, replace `lib/armeabi-v7a/libGTASA.so` and
   `lib/arm64-v8a/libGTASA.so`, zipalign, sign with a key from `~/.config/gtasa-mods/key.jks` (generated on first run
   with `keytool`, never committed), write `build/game/gtasa-mods.apk`. Nothing is downloaded.
-- [ ] T068 [US5] Android test mode: `toolkit/core/testmode.cpp` reads `mods/test.cfg` in the user area (`newgame
+- [X] T068 [US5] Android test mode: `toolkit/core/testmode.cpp` reads `mods/test.cfg` in the user area (`newgame
   FRAMES`) when the environment variable isn't available; verdict lines go to logcat with tag `gtasa-mods`.
 - [ ] T069 [US5] Write the Android section of `docs/modding.md` for players: back up saves first (re-signing means
   uninstalling the store version, and Android deletes its data then), run `make game` and `mkgame-apk.sh`, install,
   copy the OBBs back, where the mods folder is, how to read the log; measure against SC-007 (15 minutes).
-- [ ] T070 [US5] Write `nix/android-emu.nix`: nixpkgs' `androidenv` with the emulator, platform tools and one x86-64
+- [X] T070 [US5] Write `nix/android-emu.nix`: nixpkgs' `androidenv` with the emulator, platform tools and one x86-64
   system image of API 30 or later that has the ARM translation layer (research R15), Google's licence accepted
   there; same nixpkgs pin as `devenv.nix`.
-- [ ] T071 [US5] Write `tools/android-emu.sh --abi armeabi-v7a|arm64-v8a APK MODS_DIR`: create an AVD under
+- [X] T071 [US5] Write `tools/android-emu.sh --abi armeabi-v7a|arm64-v8a APK MODS_DIR`: create an AVD under
   `build/android-emu/` (once), boot it headless (`-no-window -no-audio -gpu swiftshader_indirect`, KVM; fail with a
   clear message without `/dev/kvm`), `adb install --abi <abi>`, push the player's OBBs from `data/oob/` (never
   copied into the repository), the mods and `mods/test.cfg` (T068), start the game, wait for the verdict lines in

@@ -20,6 +20,12 @@ namespace testmode
 namespace
 {
 
+std::string Trim(const std::string &s)
+{
+    size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
+    return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+}
+
 enum Phase
 {
     Off,
@@ -32,16 +38,45 @@ enum Phase
 Phase g_phase = Off;
 int g_menuFrames, g_gameFrames, g_framesSinceStart;
 
-int EnvInt(const char *name, int fallback)
+// A setting: the environment variable, or the same name in mods/test.cfg (one NAME=value a line), for the game builds
+// that have no environment to set, Android's (task T068). Read once, at the toolkit's start.
+std::vector<std::pair<std::string, std::string>> g_config;
+bool g_configRead;
+
+const char *Setting(const char *name)
 {
     const char *value = getenv(name);
-    return value && *value ? atoi(value) : fallback;
+    if (value && *value)
+        return value;
+    if (!g_configRead)
+    {
+        g_configRead = true;
+        std::vector<uint8_t> bytes;
+        if (backend::ReadFile((ModsDir() + "/test.cfg").c_str(), bytes, 64 * 1024))
+        {
+            std::string text(bytes.begin(), bytes.end()), line;
+            for (size_t i = 0; i <= text.size(); i++)
+                if (i == text.size() || text[i] == '\n')
+                {
+                    size_t eq = line.find('=');
+                    if (eq != std::string::npos && line[0] != '#')
+                        g_config.push_back(std::make_pair(Trim(line.substr(0, eq)), Trim(line.substr(eq + 1))));
+                    line.clear();
+                }
+                else
+                    line += text[i];
+        }
+    }
+    for (size_t i = 0; i < g_config.size(); i++)
+        if (g_config[i].first == name)
+            return g_config[i].second.c_str();
+    return nullptr;
 }
 
-std::string Trim(const std::string &s)
+int EnvInt(const char *name, int fallback)
 {
-    size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
-    return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+    const char *value = Setting(name);
+    return value && *value ? atoi(value) : fallback;
 }
 
 bool StartsWith(const std::string &s, const std::string &prefix)
@@ -133,7 +168,7 @@ void Finish(const char *why)
 
 bool Active()
 {
-    const char *mode = getenv("GTASA_MODS_TEST");
+    const char *mode = Setting("GTASA_MODS_TEST");
     return mode && strcmp(mode, "newgame") == 0;
 }
 

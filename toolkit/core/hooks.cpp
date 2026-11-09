@@ -210,6 +210,9 @@ void After(HookId hook, const uint32_t *cells, uint32_t count)
 
 void Event(HookId hook, const uint32_t *cells, uint32_t count)
 {
+    // a loading screen's frames aren't the game's: nothing is drawn on them
+    if (hook == Hook_event_render && game::InLoadingScreen())
+        return;
     const std::vector<Mod *> &mods = Mods();
     for (size_t i = 0; i < mods.size(); i++)
     {

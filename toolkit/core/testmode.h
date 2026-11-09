@@ -1,4 +1,6 @@
-// The unattended test mode (research R12), the same in every game build and in the host test program:
+// The unattended test mode (research R12), the same in every game build and in the host test program. Its settings
+// come from the environment, or from mods/test.cfg in the mods folder (NAME=value lines) where there is none
+// (Android, task T068):
 // with GTASA_MODS_TEST=newgame, the title menu renders GTASA_MODS_TEST_MENU_FRAMES frames (default 60) so on_render
 // runs there too, then the test mode starts a new game the way the title menu's item does, runs
 // GTASA_MODS_TEST_FRAMES game frames (default 900), checks every mod's <name>.expect in the mods folder
