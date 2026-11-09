@@ -43,8 +43,9 @@ bool InLoadingScreen();
 // Whether the title menu (the mobile menu) is showing.
 bool InTitleMenu();
 
-// Starts a new game the way the title menu's new-game item does (StartGameScreen::OnNewGame in
-// src/Code/FrontEnd/MobileMenu.cpp: Menu_NewGame, then the menu closes). The test mode's way into a game.
+// Starts a new game the way the title menu's Start Game does with no saves (MainMenuScreen::OnStartGame in
+// src/Code/FrontEnd/MobileMenu.cpp: Menu_PopulateSaves, Menu_NewGame, then the menu closes). The test mode's way
+// into a game.
 void StartNewGame();
 
 // Queues one line of ASCII text in the game's font buffer: x, y and size are fractions of the screen's height (size

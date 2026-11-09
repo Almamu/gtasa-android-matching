@@ -13,8 +13,9 @@
 #include <stdio.h>
 #include <unistd.h>
 
-// defined in src/Code/FrontEnd/MobileMenuImpl.cpp, which no header declares (MobileMenu.cpp declares it itself)
+// defined in src/Code/FrontEnd/MobileMenuImpl.cpp, which no header declares (MobileMenu.cpp declares them itself)
 void Menu_NewGame();
+void Menu_PopulateSaves(bool ForceUpdate);
 
 namespace gta_toolkit
 {
@@ -74,10 +75,11 @@ bool InTitleMenu()
 
 void StartNewGame()
 {
-    // StartGameScreen::OnNewGame without its load screen, which it only draws when a game is already being played
+    // what the title menu's Start Game does when there are no saves (MainMenuScreen::OnStartGame, MobileMenu.cpp):
+    // the save slots read first (without them, a new game's loading crashed on Android), then the new game
+    Menu_PopulateSaves(false);
     Menu_NewGame();
     gMobileMenu.Exit();
-    gMobileMenu.CurrentGameNotResumable = false;
 }
 
 // lines queued since the last FlushText: the game's own frame never calls RenderFontBuffer twice, so the toolkit only

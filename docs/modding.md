@@ -205,7 +205,7 @@ log: my mod: loaded
 The game loads mods from the `mods` folder in its user area:
 
 - the Linux port: `$XDG_DATA_HOME/gtasa/mods/` (usually `~/.local/share/gtasa/mods/`);
-- Android: the game's user area, with the Android game build (its own section, coming with that build).
+- Android: `Android/data/com.rockstargames.gtasa/files/mods/` on the phone's storage (section 10).
 
 Copy the `.gtamod` there and start the game; its log says `mods: my_mod: loaded (...)`, or why a mod was refused or
 disabled. The Linux port's log is its terminal output. A mod's data area is `mods/<id>/` in the same place.
@@ -222,3 +222,45 @@ unattended (title menu, a new game, `GTASA_MODS_TEST_FRAMES` frames, the `.expec
   game. Don't loop without an end.
 - **The network**: not in this build yet.
 - **Platform-only features**: the interface has only what every platform has.
+
+## 10. The modding-enabled game on Android
+
+The Android game is your own copy with its two `libGTASA.so` replaced by ones built with the toolkit. You build it
+from the repository and your APK; nothing of the game comes from the project, and the result stays on your machine.
+
+**Before you start: back up your saves.** The new APK is signed with your own key, not Google Play's, so Android
+only installs it after you uninstall the store's version, and uninstalling deletes the game's data, saves included
+(copy them out of `Android/data/com.rockstargames.gtasa/files/` first). The OBB files go too: keep your copies.
+
+1. Build the two game libraries (in the repository's shell, after `make` and `make ARCH=arm64` have built the matching
+   builds once):
+
+   ```sh
+   direnv exec . make game ARCH=armv7
+   direnv exec . make game ARCH=arm64
+   ```
+
+2. Put them into your APK and sign it (the first time this makes a key in `~/.config/gtasa-mods/`: keep `key.jks`
+   and `key.pass`, or later builds can't update the installed one):
+
+   ```sh
+   nix-shell nix/android-emu.nix --run 'tools/mkgame-apk.sh gtasa-v2.10.apk build/game'
+   ```
+
+   It refuses an APK that isn't v2.10's, and writes `build/game/gtasa-mods.apk`.
+3. Uninstall the store's version, then install the new one: `adb install build/game/gtasa-mods.apk` (or copy it to
+   the phone and open it, allowing installs from that source).
+4. Put the OBBs back in `Android/obb/com.rockstargames.gtasa/` on the phone's storage.
+5. Start the game once (choose OFFLINE at the Social Club screen if you don't sign in), then copy `.gtamod` files to
+   `Android/data/com.rockstargames.gtasa/files/mods/` and start it again.
+
+The toolkit's log goes to the phone's log with the tag `gtasa-mods`: `adb logcat -s gtasa-mods` shows which mods
+loaded, or why one was refused or disabled.
+
+To try it without a phone, `tools/android-emu.sh` runs the game in Android's emulator with a folder of mods,
+unattended (`nix-shell nix/android-emu.nix --run 'tools/android-emu.sh --abi armeabi-v7a build/game/gtasa-mods.apk
+build/mods/tests'`); it needs KVM.
+
+## 11. Things to know
+
+- The game's font has no `_`: text with one shows a space there.

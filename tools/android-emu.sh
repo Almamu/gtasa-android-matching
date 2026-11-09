@@ -75,6 +75,9 @@ adb root >/dev/null
 adb wait-for-device
 
 adb uninstall $package >/dev/null 2>&1 || true
+# the app's files from earlier runs: a new install gets a new uid, and files the old one owned (the game's CINFO.BIN,
+# its settings) can't be written by it; the game then crashed loading a new game (the original game too)
+adb shell rm -rf /data/media/0/Android/data/$package
 adb install -r -g --abi "$abi" "$apk"
 # through the storage's backing folder, then given the owner and SELinux label files the app may read (pushed as
 # root, they'd get a label it can't: the game then says its OBBs aren't there)
