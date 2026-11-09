@@ -7,7 +7,8 @@ them, run the frames and check each one's `expect` file.
 ## A test mod's directory
 
 - `mod.toml` and sources, as for any mod (`toolkit/sdk/build-mods.sh`);
-- `expect`: what must happen, copied next to the built mod as `<name>.expect`;
+- `expect`: what must happen, copied next to the built mod as `<name>.expect`; `expect2`, `expect3`... for a set
+  run several times with the same user area (the test mode's `GTASA_MODS_TEST_RUN`), checked on that run instead;
 - optionally `cflags` (extra compiler flags, e.g. a disallowed feature) and `raw/` (files copied as they are, e.g. a
   file that isn't a module; a directory with only `raw/` and `expect` needs no `mod.toml`: the expect file then
   names the raw file by its stem).

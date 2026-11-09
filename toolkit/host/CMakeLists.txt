@@ -62,5 +62,14 @@ foreach(set ${TEST_SETS})
   if(IS_DIRECTORY ${set})
     get_filename_component(name ${set} NAME)
     add_test(NAME set_${name} COMMAND mods_host run ${MODS_DIR}/sets/${name} 300)
+    # each set in a user area of its own, fresh for its first run
+    set(user ${CMAKE_BINARY_DIR}/user-${name})
+    add_test(NAME set_${name}_clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${user})
+    set_tests_properties(set_${name}_clean PROPERTIES FIXTURES_SETUP clean_${name})
+    set_tests_properties(set_${name} PROPERTIES ENVIRONMENT GTASA_MODS_HOST_USER=${user} FIXTURES_REQUIRED clean_${name})
   endif()
 endforeach()
+# the persist set's second run, in the same user area: it must see the first's file
+add_test(NAME set_persist_run2 COMMAND mods_host run ${MODS_DIR}/sets/persist 300)
+set_tests_properties(set_persist_run2 PROPERTIES DEPENDS set_persist
+                     ENVIRONMENT "GTASA_MODS_HOST_USER=${CMAKE_BINARY_DIR}/user-persist;GTASA_MODS_TEST_RUN=2")

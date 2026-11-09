@@ -131,6 +131,11 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   `mods/<mod-id>/` under the user area, quota per mod). Paths: ASCII, `/`-separated, relative, no `.`/`..`
   components, no characters any supported file system rejects, compared case-insensitively and stored lowercase.
 - **Rationale**: spec FR-025 to FR-028; the game's layer already handles each platform's storage.
+- **Built** (T059, T060): `game:` through `OS_FileOpen(OSFDA_Storage, ...)` as planned (checked in the Linux game:
+  `data/default.dat` comes from the OBB, in any letter case). `data:` through the toolkit's backend as plain files
+  under `<user area>/mods/<id>/` instead of `OSFDA_User`: the user area is a plain directory on every platform, and
+  the backend can create folders and measure the quota (16 MiB, `-7` past it, logged once; truncating gives the
+  space back). Files are written in order (write or append), so `file_seek` works on data files open for reading.
 
 ## R9. Network
 

@@ -191,7 +191,13 @@ int CheckExpectations(const std::string &dir)
     {
         std::vector<uint8_t> bytes;
         std::vector<std::string> lines;
-        if (backend::ReadFile((dir + "/" + stems[i] + ".expect").c_str(), bytes, 64 * 1024))
+        // run N of a set run several times (GTASA_MODS_TEST_RUN) checks <name>.expectN when there is one
+        std::string path = dir + "/" + stems[i] + ".expect";
+        int run = EnvInt("GTASA_MODS_TEST_RUN", 1);
+        std::vector<uint8_t> probe;
+        if (run > 1 && backend::ReadFile((path + std::to_string(run)).c_str(), probe, 64 * 1024))
+            path += std::to_string(run);
+        if (backend::ReadFile(path.c_str(), bytes, 64 * 1024))
         {
             std::string text(bytes.begin(), bytes.end()), line;
             for (size_t k = 0; k <= text.size(); k++)

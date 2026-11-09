@@ -1,0 +1,7 @@
+loaded
+log: writes stopped with -7
+log: KiB written 16384
+log: opens stopped with -4
+log: files open at once 16
+log: after truncating, a write 1024
+toolkit: us4_quota: its data area is full

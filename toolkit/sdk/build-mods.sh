@@ -55,9 +55,10 @@ build_mod() {
   if [[ -d $dir/raw ]]; then
     cp "$dir"/raw/* "$dst/"
   fi
-  if [[ -f $dir/expect ]]; then
-    cp "$dir/expect" "$dst/$name.expect"
-  fi
+  # expect, and expect2... for the runs after the first (toolkit/sdk/tests/README.md)
+  for e in "$dir"/expect*; do
+    [[ -f $e ]] && cp "$e" "$dst/$name.$(basename "$e")"
+  done
   [[ -f $dir/mod.toml ]] || return 0
 
   local srcs=() objs=() extra=()

@@ -29,6 +29,14 @@ int32_t ObjectHandle(void *object);
 // visit(handle, x, y, z, context) for each.
 void ForEachPed(void (*visit)(int32_t handle, float x, float y, float z, void *context), void *context);
 
+// The game's own data files, through its file layer (OS_FileOpen with OSFDA_Storage, src/OSWrapper/OS_BASE/OS/
+// OSFile.h), so Android's OBB and APK reads work as for the game: read only. nullptr if path isn't there.
+void *GameFileOpen(const char *path);
+int32_t GameFileRead(void *file, void *buffer, int32_t len);
+int32_t GameFileSize(void *file);
+bool GameFileSeek(void *file, int32_t position);
+void GameFileClose(void *file);
+
 // Whether the title menu (the mobile menu) is showing.
 bool InTitleMenu();
 
