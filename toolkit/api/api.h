@@ -25,6 +25,14 @@ int32_t Import_file_close(wasm_exec_env_t execEnv, int32_t handle);
 // api_world.cpp: the toolkit's own functions over the game's world (not game functions)
 int32_t Import_peds_near(wasm_exec_env_t execEnv, float x, float y, float z, float radius, uint32_t out, int32_t max);
 
+// api_net.cpp
+int32_t Import_net_connect(wasm_exec_env_t execEnv, uint32_t host, uint32_t len, int32_t port, int32_t kind);
+int32_t Import_net_listen(wasm_exec_env_t execEnv, int32_t port, int32_t kind);
+int32_t Import_net_accept(wasm_exec_env_t execEnv, int32_t listener);
+int32_t Import_net_send(wasm_exec_env_t execEnv, int32_t connection, uint32_t data, uint32_t len);
+int32_t Import_net_recv(wasm_exec_env_t execEnv, int32_t connection, uint32_t buffer, uint32_t len);
+int32_t Import_net_close(wasm_exec_env_t execEnv, int32_t connection);
+
 // api_draw.cpp
 int32_t Import_draw_text(wasm_exec_env_t execEnv, float x, float y, float size, uint32_t rgba, uint32_t text,
                          uint32_t len);

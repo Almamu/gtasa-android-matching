@@ -39,6 +39,7 @@ GAME_TOOLKIT_FLAGS := -Itoolkit -I$(G)/gen $(WAMR_CFLAGS_$(ARCH)) -ffp-contract=
 GAME_SIDE_FLAGS := -Isrc -Isrc/OSWrapper -Itoolkit -I$(G)/gen
 
 GAME_TOOLKIT_SRCS := $(wildcard toolkit/core/*.cpp toolkit/api/*.cpp) toolkit/backend/posix/files_posix.cpp \
+  toolkit/backend/posix/net_posix.cpp \
   toolkit/backend/android/backend_android.cpp
 GAME_SIDE_SRCS := toolkit/game/game.cpp toolkit/game/handles.cpp
 GAME_GEN := $(G)/gen/hooks.gen.cpp $(G)/gen/classes.game.gen.cpp $(G)/gen/classes.natives.gen.cpp

@@ -150,6 +150,22 @@ from the 2.4.5 release tarball the prototype vendored (paths below are inside it
   Winsock (Windows).
 - **Rationale**: never blocks the frame (FR-031); events keep mod code single-threaded, the same everywhere.
 - **Alternatives**: WAMR's socket support (`doc/socket_api.md`) exposes WASI-style blocking sockets and needs WASI.
+- **Built** (T075–T077): `toolkit/core/net.cpp` (states resolving → connecting → open → closed; one lookup thread;
+  events queued while polling and delivered in order before `on_frame`), `toolkit/api/api_net.cpp` (arguments and the
+  permission), `toolkit/backend/posix/net_posix.cpp` (Linux, Android, `mods_host`; Winsock waits for the PC port).
+  A UDP listener has no peer addresses in interface version 1: it replies to its last sender (contracts/mod-abi.md).
+- **Measured** (T078, the Linux game, 900 game frames, test mode's frame times after the first 30): without mods the
+  longest frame was 75–76 ms (two runs), the mean 33.5 ms; `us6_echo_client` connecting to an unreachable address
+  (`10.255.255.1`, its TCP connect never answered): longest 68 ms, mean 33.5 ms; to a server that accepts and never
+  reads (its send buffer fills, then `-5`): longest 71 ms, mean 33.5 ms. No frame longer than without the mod
+  (FR-031).
+- **Checked** (T079): the echo set in one `mods_host` (CTest `set_net_echo`), in two (`net_two_programs`,
+  `toolkit/host/net-test.sh`, a random free port), and the server in `mods_host` with the client in the Linux game:
+  10,000 TCP records back in order and 1,000 UDP datagrams intact each time (SC-009). Across machines: the server in
+  the Linux game, the client in the Android emulator (armeabi-v7a) connecting to the host as `10.0.2.2` (the
+  emulator's address for it; `adb reverse` forwards TCP only): the same. `us6_denied` gets `-3` from every call in
+  `mods_host`, the Linux game and the emulator (24 test mods, all ok). The permission notice is drawn through the
+  mods' text path, which shows on screen; the notice itself wasn't looked at on a screen.
 
 ## R10. Permissions
 

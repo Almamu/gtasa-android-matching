@@ -460,29 +460,32 @@ and the test set's verdict lines; real devices before a release.
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T074 [P] [US6] Test mods `toolkit/sdk/tests/us6_echo_server/` and `us6_echo_client/` (TCP and UDP, 10,000
+- [X] T074 [P] [US6] Test mods `toolkit/sdk/tests/us6_echo_server/` and `us6_echo_client/` (TCP and UDP, 10,000
   numbered messages, checks order and contents; port from `data:port.txt`) and `us6_denied/` (declares `network`,
-  not granted: every call `-3`, stays loaded).
+  not granted: every call `-3`, stays loaded). **Done** as the set `toolkit/sdk/tests/sets/net_echo/` (both echo
+  mods and their `permissions.cfg`; the address is `host port` in `net.txt`, from the data area or the package) and
+  `toolkit/sdk/tests/us6_denied/`.
 
 ### Implementation for User Story 6
 
-- [ ] T075 [US6] Write `toolkit/core/permissions.cpp`: read `mods/permissions.cfg` (one line per grant,
+- [X] T075 [US6] Write `toolkit/core/permissions.cpp`: read `mods/permissions.cfg` (one line per grant,
   `<mod id> network`); a mod declaring `network` without a grant loads, gets `-3` from network calls, and the toolkit
   draws the notice of R10 every frame until the next start, at `event.render` after the mods' `on_render`, with T032's drawing
   (text: the mod's name, that it waits for network permission, and that a permitted mod can send and receive
   anything, anywhere: FR-030, FR-037).
 - [ ] T076 [US6] Extend `toolkit/backend/backend.h` with non-blocking sockets and add them to
   `backend_linux.cpp`, `backend_android.cpp` (BSD sockets) and `toolkit/backend/windows/backend_windows.cpp`
-  (Winsock; compiled once the PC port exists).
-- [ ] T077 [US6] Write `toolkit/core/net.cpp` and `toolkit/api/api_net.cpp`: `net_connect`, `net_listen`,
+  (Winsock; compiled once the PC port exists). **POSIX done** (`toolkit/backend/posix/net_posix.cpp`, one file for
+  Linux, Android and `mods_host`); Winsock open until the PC port builds.
+- [X] T077 [US6] Write `toolkit/core/net.cpp` and `toolkit/api/api_net.cpp`: `net_connect`, `net_listen`,
   `net_accept`, `net_send`, `net_recv`, `net_close` of [contracts/mod-abi.md](contracts/mod-abi.md); name lookup
   on one worker thread; results delivered once per frame before `on_frame` as the event exports `on_net_resolved`,
   `on_net_connected`, `on_net_incoming` and `on_net_closed` (contracts/mod-abi.md); every socket polled once per frame, `-5` when not
   ready; at most 8 connections per mod (`-4`); all closed when the mod is disabled or the game exits; connection
   states "resolving → connecting → open → closed (or failed, with reason)" ([data-model.md](data-model.md)).
-- [ ] T078 [US6] Measure frame times in the Linux game with `us6_echo_client` against an unreachable host and a
+- [X] T078 [US6] Measure frame times in the Linux game with `us6_echo_client` against an unreachable host and a
   stalled server: no frame longer than without the mod (FR-031); record in research.md R9.
-- [ ] T079 [US6] Run T074: `us6_echo_server` in `mods_host` and `us6_echo_client` in the Linux game (permissions
+- [X] T079 [US6] Run T074: `us6_echo_server` in `mods_host` and `us6_echo_client` in the Linux game (permissions
   granted in each user area), then the server in the Linux game and the client in the Android emulator
   (`tools/android-emu.sh`, the host's port forwarded with `adb reverse`; local only, as T074's Android half): 10,000
   messages each over TCP and UDP arrive intact and in order (SC-009); `us6_denied` gets `-3` everywhere. Add the

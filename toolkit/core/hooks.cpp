@@ -6,6 +6,7 @@
 #include "../backend/backend.h"
 #include "budget.h"
 #include "mod.h"
+#include "permissions.h"
 #include "testmode.h"
 #include "toolkit.h"
 
@@ -229,6 +230,17 @@ void Event(HookId hook, const uint32_t *cells, uint32_t count)
     }
     if (hook == Hook_event_render)
     {
+        // the toolkit's own notice, after the mods' text (research R10): a mod asking for the network
+        float y = 0.84f;
+        for (size_t i = 0; i < mods.size(); i++)
+            if (mods[i]->Running() && permissions::NetworkWaiting(*mods[i]))
+            {
+                std::string line = mods[i]->manifest.name +
+                                   " waits for network permission (mods/permissions.cfg): a permitted mod can send and "
+                                   "receive anything, anywhere";
+                game::DrawText(0.02f, y, 0.025f, 0xFFD040FFu, line.c_str());
+                y -= 0.03f;
+            }
         game::FlushText();
         testmode::Render();
     }
