@@ -21,22 +21,30 @@ execute_process(COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT_DIR}/gen/genhooks.py 
 if(TOOLKIT_GENHOOKS_RESULT)
   message(FATAL_ERROR "toolkit/gen/genhooks.py failed")
 endif()
+execute_process(COMMAND ${Python3_EXECUTABLE} -B ${TOOLKIT_DIR}/gen/genclasses.py --csv ${TOOLKIT_DIR}/api/classes.csv
+                        --out ${TOOLKIT_GEN}
+                RESULT_VARIABLE TOOLKIT_GENCLASSES_RESULT)
+if(TOOLKIT_GENCLASSES_RESULT)
+  message(FATAL_ERROR "toolkit/gen/genclasses.py failed")
+endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-             ${TOOLKIT_DIR}/hooks.csv ${TOOLKIT_DIR}/gen/genhooks.py)
+             ${TOOLKIT_DIR}/hooks.csv ${TOOLKIT_DIR}/gen/genhooks.py
+             ${TOOLKIT_DIR}/api/classes.csv ${TOOLKIT_DIR}/gen/genclasses.py)
 file(STRINGS ${TOOLKIT_GEN}/wrapflags TOOLKIT_WRAPFLAGS)
 
 add_library(gtasa_toolkit STATIC
   ${TOOLKIT_DIR}/core/hooks.cpp ${TOOLKIT_DIR}/core/testmode.cpp ${TOOLKIT_DIR}/core/loader.cpp ${TOOLKIT_DIR}/core/log.cpp
   ${TOOLKIT_DIR}/core/manifest.cpp ${TOOLKIT_DIR}/core/mod.cpp ${TOOLKIT_DIR}/core/package.cpp
   ${TOOLKIT_DIR}/core/runtime.cpp ${TOOLKIT_DIR}/backend/posix/files_posix.cpp
-  ${TOOLKIT_DIR}/api/api_draw.cpp ${TOOLKIT_DIR}/api/api_files.cpp ${TOOLKIT_DIR}/core/files.cpp ${TOOLKIT_DIR}/api/api_log_time.cpp ${TOOLKIT_DIR}/api/registry.cpp ${GTASA_MODS_BACKEND})
+  ${TOOLKIT_GEN}/classes.natives.gen.cpp ${TOOLKIT_DIR}/api/api_draw.cpp ${TOOLKIT_DIR}/api/api_files.cpp ${TOOLKIT_DIR}/core/files.cpp ${TOOLKIT_DIR}/api/api_log_time.cpp ${TOOLKIT_DIR}/api/registry.cpp ${GTASA_MODS_BACKEND})
 target_include_directories(gtasa_toolkit PUBLIC ${TOOLKIT_GEN} ${TOOLKIT_DIR})
 target_compile_options(gtasa_toolkit PRIVATE ${GTASA_MODS_FLAGS} -std=gnu++14)
 # private: the game's own sources must not get WAMR's definitions and configuration header
 target_link_libraries(gtasa_toolkit PRIVATE wamr)
 
 # the wrappers and the game side are compiled as part of the game, with its flags and src/'s headers
-target_sources(${GTASA_MODS_TARGET} PRIVATE ${TOOLKIT_GEN}/hooks.gen.cpp ${TOOLKIT_DIR}/game/game.cpp)
+target_sources(${GTASA_MODS_TARGET} PRIVATE ${TOOLKIT_GEN}/hooks.gen.cpp ${TOOLKIT_GEN}/classes.game.gen.cpp
+                                            ${TOOLKIT_DIR}/game/game.cpp ${TOOLKIT_DIR}/game/handles.cpp)
 target_link_libraries(${GTASA_MODS_TARGET} PRIVATE gtasa_toolkit)
 target_link_options(${GTASA_MODS_TARGET} PRIVATE ${TOOLKIT_WRAPFLAGS})
 # the game's objects, one per line: too many for one command line

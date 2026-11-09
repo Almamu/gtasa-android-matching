@@ -1,0 +1,13 @@
+class,member,kind,args,result,check,call,version
+CPed,m_nHealth,get,,f32,,$self->m_nHealth,1
+CPed,m_nHealth,set,f32,void,$1 >= 0.0f && $1 <= $self->m_nMaxHealth,$self->m_nHealth = $1,1
+CPed,m_nMaxHealth,get,,f32,,$self->m_nMaxHealth,1
+CPed,GetPosition,method,,vec3,,$self->GetPosition(),1
+CPed,m_pMyVehicle,get,,vehicle,,$self->m_nPedFlags.bInVehicle ? $self->m_pMyVehicle : nullptr,1
+CVehicle,m_nHealth,get,,f32,,$self->m_nHealth,1
+CVehicle,GetPosition,method,,vec3,,$self->GetPosition(),1
+CPlayerInfo,Score,get,,i32,,CWorld::Players[0].Score,1
+CPlayerInfo,Score,set,i32,void,$1 >= 0,CWorld::Players[0].Score = $1,1
+,FindPlayerPed,function,,ped,,FindPlayerPed(-1),1
+,COMMAND_CREATE_CAR,function,i32 f32 f32 f32,vehicle,IsLoadedVehicleModel($1),"CCarCtrl::CreateCarForScript($1, CVector($2, $3, $4), false)",1
+,COMMAND_DELETE_CAR,function,vehicle,void,"-3: $1 != FindPlayerVehicle(-1, false)",DeleteCarForScript($1),1

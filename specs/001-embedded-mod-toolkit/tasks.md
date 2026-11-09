@@ -164,15 +164,16 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T022 [P] [US1] Example mod `toolkit/sdk/examples/hello/` (`hello.c`, `mod.toml`): logs `hello: loaded` in
+- [X] T022 [P] [US1] Example mod `toolkit/sdk/examples/hello/` (`hello.c`, `mod.toml`): logs `hello: loaded` in
   `on_init`, and every 300 frames the frame counter and the player's health; `expect`: `loaded`.
-- [ ] T023 [P] [US1] Test mod `toolkit/sdk/tests/us1_state/` (C++, through the `gta::` handle classes): gets the
+- [X] T023 [P] [US1] Test mod `toolkit/sdk/tests/us1_state/` (C++, through the `gta::` handle classes): gets the
   player's ped, reads its position and vehicle, sets its health to 50 and reads it back, creates a vehicle 5 m in
-  front of the player and removes it, adds 100 to the player's money, lists the peds near the player; logs each
-  result; `expect` lists the log lines. Also calls one base-class member through a vehicle handle.
+  front of the player and removes it, adds 100 to the player's money; logs each result; `expect` lists the log
+  lines. Also calls one base-class member through a vehicle handle. The peds near a point aren't in it yet: no single
+  game function does it, so its name and shape are still to decide (see T035).
 - [X] T024 [P] [US1] Test mod `toolkit/sdk/tests/us1_pkgdata/` with `data/text/greeting.txt`: opens
   `pkg:text/greeting.txt` and logs its size and contents; `expect` lists them.
-- [ ] T025 [P] [US1] Test mod `toolkit/sdk/tests/us1_stale_handle/`: creates a vehicle, removes it, then calls
+- [X] T025 [P] [US1] Test mod `toolkit/sdk/tests/us1_stale_handle/`: creates a vehicle, removes it, then calls
   the vehicle class's health and position members on the old handle and passes a ped handle to a vehicle-only member;
   `expect`: each returns `-1` (spec edge case: stale handles), and a setter given an out-of-range value returns `-2`.
 
@@ -217,7 +218,7 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
   converted to the game's screen coordinates, the game's own font and text-drawing functions (names from `src/`'s
   DWARF, each marked **unconfirmed** until checked), non-ASCII bytes drawn as `?`. In `game_stub.cpp`, record the calls
   so host tests can check them.
-- [ ] T033 [P] [US1] Write `toolkit/core/handles.h` / `toolkit/core/handles.cpp`: resolve a handle to a ped,
+- [X] T033 [P] [US1] Write `toolkit/core/handles.h` / `toolkit/core/handles.cpp`: resolve a handle to a ped,
   vehicle or object through the game's pools, and check it against the class a member needs (the object's class or
   one of its bases, from the DWARF's inheritance) (`CPools::GetPed`, `GetVehicle`, `GetObject` and their `Get*Ref`
   counterparts in `src/Code/Core/Pools.h`): check the slot index is below the pool's size before the pool's own
@@ -226,19 +227,21 @@ game with `GTASA_MODS_TEST=newgame`: the same log lines (game floats within tole
 - [X] T034 [P] [US1] Write `toolkit/api/api_log_time.cpp`: `log(ptr, len)`, `frame_counter()`, `time_ms()` (game
   time from `CTimer`, names from `src/Code/Core/Timer.h`), with every pointer range checked against the mod's
   memory (`wasm_runtime_validate_app_addr`), `-2` on failure.
-- [ ] T035 [US1] Write `toolkit/api/classes.csv` (columns: `class,member,kind,signature,check,version`; kind
+- [X] T035 [US1] Write `toolkit/api/classes.csv` (columns: `class,member,kind,signature,check,version`; kind
   `method`, `field.get`, `field.set` or `function` for a free function; signature in hook-argument types: `ped`,
   `vehicle`, `object`, `i32`, `f32`, `vec3` out-pointer) with version 1's members (research R17): the player's ped,
   a ped's health, position and vehicle, a vehicle's health and position, creating a vehicle the way the scripts do
   (model must be a loaded vehicle model id, else `-2`), removing one (the player's current vehicle refused, `-3`),
-  the player's money, the peds near a point. Every class, member and function name from `src/` and the DWARF
+  the player's money. Done without the peds near a point: no game function does it on its own (the scripts' area
+  commands each do something narrower), so it needs a decision on its name and shape first. Every class, member and function name from `src/` and the DWARF
   (`llvm-dwarfdump --name=<Class> --show-children`), each check written down (a health setter's range comes from how
   the game itself clamps it, else **unconfirmed**); members reachable through a base class listed under the base.
-- [ ] T036 [US1] Write `toolkit/gen/genclasses.py`: from `classes.csv`, generate `build/toolkit/classes.gen.cpp`
+- [X] T036 [US1] Write `toolkit/gen/genclasses.py`: from `classes.csv`, generate `build/toolkit/classes.gen.cpp`
   (one native per row, named `<Class>::<member>` or `<Class>::<field>.get`/`.set` in module `gta`: resolve and
   type-check the handle (T033), check every argument and pointer range, call the member through `src/`'s headers,
   convert results; `-1` / `-1.0` for invalid handles, `-2` for failed checks), the C declarations
-  (`gta_<Class>_<member>`) and C++ classes (`gta::<Class>` wrapping a handle, derived as the game's classes are)
+  (`gta_<Class>_<member>`) and C++ classes (`gta::<Class>` wrapping a handle, one per pool, inherited members
+  flattened in)
   into `toolkit/sdk/gta_mod.h` / `gta_mod.hpp`, and the classes' reference table `build/toolkit/classes-api.md`
   (included in `docs/modding-api.md` by T053). Refuse a row whose
   type has no conversion.

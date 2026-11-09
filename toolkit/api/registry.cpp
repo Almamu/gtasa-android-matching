@@ -4,6 +4,17 @@
 
 namespace gta_toolkit
 {
+namespace classes
+{
+// the game classes' imports (classes.natives.gen.cpp, toolkit/gen/genclasses.py)
+NativeSymbol *ClassImports(uint32_t *count);
+}  // namespace classes
+}  // namespace gta_toolkit
+
+#include <vector>
+
+namespace gta_toolkit
+{
 
 namespace
 {
@@ -28,8 +39,17 @@ NativeSymbol g_imports[] = {
 
 NativeSymbol *Imports(uint32_t *count)
 {
-    *count = sizeof(g_imports) / sizeof(g_imports[0]);
-    return g_imports;
+    // the hand-written imports and the game classes' (toolkit/gen/genclasses.py), in one table WAMR keeps
+    static std::vector<NativeSymbol> all;
+    if (all.empty())
+    {
+        all.assign(g_imports, g_imports + sizeof(g_imports) / sizeof(g_imports[0]));
+        uint32_t n;
+        NativeSymbol *classes = classes::ClassImports(&n);
+        all.insert(all.end(), classes, classes + n);
+    }
+    *count = (uint32_t)all.size();
+    return all.data();
 }
 
 Mod *CallingMod(wasm_exec_env_t execEnv)

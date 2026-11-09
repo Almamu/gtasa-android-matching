@@ -1,0 +1,11 @@
+loaded
+log: created 1
+log: removed 0
+log: stale health -1
+log: stale position -1
+log: stale removal -1
+log: no such slot -1
+log: negative -1
+log: health 5000 -2
+log: health -1 -2
+log: position to a bad pointer -2

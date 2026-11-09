@@ -33,10 +33,12 @@ GTA_BEGIN_DECLS
 
 #if defined(__wasm__)
 #define GTA_IMPORT(name) __attribute__((import_module("gta"), import_name(#name)))
+#define GTA_IMPORT_NAMED(name) __attribute__((import_module("gta"), import_name(name)))
 #define GTA_EXPORT(name) __attribute__((export_name(#name), visibility("default")))
 #else
 /* a native build of the same source (tests, benchmarks): the host provides plain C functions */
 #define GTA_IMPORT(name)
+#define GTA_IMPORT_NAMED(name)
 #define GTA_EXPORT(name)
 #endif
 

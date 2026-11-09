@@ -46,8 +46,8 @@ Logging and time: `log(ptr, len)`, `frame_counter() -> i32`, `time_ms() -> i32` 
 Game classes, through handles (research R17): a handle gives access to what its game class already has. Each
 exposed member of a class is one import, named after the class and member as `src/` and the DWARF name them:
 `<Class>::<method>` for a method, `<Class>::<field>.get` / `.set` for a field, with the handle as the first
-argument (`this`). A handle of a derived class works with its base classes' imports (a vehicle handle with the
-vehicle base class's members). Free game functions (finding the player's ped, creating a vehicle the way the scripts
+argument (`this`). A member a pool class inherits is listed under that class (`CVehicle::GetPosition`, which is
+`CPlaceable`'s): a handle names an object in one pool, so the import's class says which. Free game functions (finding the player's ped, creating a vehicle the way the scripts
 do) are imports named after the function. Arguments and results convert as hook arguments do
 ([hooks.md](hooks.md)): pool objects as handles, integers and floats as `i32`/`f32`, a vector-like value as an
 out-pointer of `f32`s; a member whose type has no conversion isn't exposed. Every setter and method call checks its
