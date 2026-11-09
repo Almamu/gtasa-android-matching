@@ -43,9 +43,11 @@ SPLIT64 := build/arm64/split
 SPLIT64_STAMP := $(SPLIT64)/.stamp
 OUT64 := build/arm64/libGTASA.so
 SOURCES := $(shell find src thirdparty -type f 2>/dev/null | sort)
+# written with make's $(file): the list is longer than one shell argument may be (128 KiB, twice over in the old echo)
 build/arm64/.sources: FORCE
 	@mkdir -p $(@D)
-	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
+	$(file > $@.new,$(SOURCES))
+	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 build/arm64/units.mk: config/units-arm64.csv config/nonmatching-arm64.csv config/thirdparty.csv tools/configure.py \
 		build/arm64/.sources
 	$(PY) tools/configure.py --arch arm64 config/units-arm64.csv -o $@
@@ -80,7 +82,8 @@ all: compare
 SOURCES := $(shell find src wip thirdparty -type f 2>/dev/null | sort)
 build/.sources: FORCE
 	@mkdir -p $(@D)
-	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
+	$(file > $@.new,$(SOURCES))
+	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 build/units.mk: config/units.csv config/nonmatching.csv config/thirdparty.csv tools/configure.py build/.sources
 	$(PY) tools/configure.py config/units.csv -o $@
 	@touch $@
@@ -135,3 +138,7 @@ diff: build/units.mk $(DECOMPILED)
 clean:
 	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/wip.txt build/wip-matching.csv build/.sources $(OUT) $(OUT).map
 endif
+
+# the Android game builds with the modding toolkit (make game ARCH=armv7|arm64): their own rules, which only read
+# the matching build's objects and link line
+include toolkit/game.mk

@@ -407,21 +407,21 @@ and the test set's verdict lines; real devices before a release.
 
 - [X] T062 [US5] Check the armv7 float ABI: `readelf -A lib/armeabi-v7a/libGTASA.so` (`Tag_ABI_VFP_args`); choose
   `invokeNative_arm.s` or `invokeNative_arm_vfp.s` in `toolkit/wamr.mk` and replace R2's **unconfirmed** note.
-- [ ] T063 [US5] Compile WAMR (with `toolkit/wamr_config.h`) and the toolkit with `tools/cc.sh --arch armv7` and
+- [X] T063 [US5] Compile WAMR (with `toolkit/wamr_config.h`) and the toolkit with `tools/cc.sh --arch armv7` and
   `--arch arm64` (NDK r15c clang; `GTASA_CLANG=linux` is fine here, the game build doesn't need the Windows host's
   bytes): fix what doesn't compile in our build rules or `toolkit/` (never in `thirdparty/wamr/`, which stays
   unmodified; if a WAMR change is unavoidable it goes in `thirdparty/patches/wamr-*.patch` with `VENDOR.md`).
   Replace R3's **unconfirmed** note.
-- [ ] T064 [P] [US5] Write `toolkit/backend/android/backend_android.cpp`: log through the game's own log path
+- [X] T064 [P] [US5] Write `toolkit/backend/android/backend_android.cpp`: log through the game's own log path
   (`OS_DebugOut` or what `src/OSWrapper` uses, from `src/`) and `__android_log_print` with tag `gtasa-mods`, the user
   area from the game's `OSFDA_User`, monotonic time.
-- [ ] T065 [US5] Add `make game ARCH=armv7|arm64` in a new `toolkit/game.mk` included by the `Makefile` (only that
+- [X] T065 [US5] Add `make game ARCH=armv7|arm64` in a new `toolkit/game.mk` included by the `Makefile` (only that
   include line in the `Makefile`; `tools/configure.py` unchanged unless it must list objects, then a separate
   output file): link `build/game/<arch>/libGTASA.so` from the matching build's unit objects (`build/cc`,
   `build/arm64/cc`, the same pieces and third-party objects, in `config/units.csv` link order), the toolkit, WAMR
   and the generated hooks, with ld.bfd and `build/toolkit/android_<arch>.wrapflags`. Check `make` and
   `make ARCH=arm64` still say identical.
-- [ ] T066 [US5] Check every `wrap` hook on both Android builds with `tools/wrapcheck.py` over `build/cc` and
+- [X] T066 [US5] Check every `wrap` hook on both Android builds with `tools/wrapcheck.py` over `build/cc` and
   `build/arm64/cc`, and fill the `android_armv7` and `android_arm64` columns of `toolkit/hooks.csv`.
 - [ ] T067 [US5] Write `tools/mkgame-apk.sh PLAYER_APK BUILD_DIR`: refuse an APK whose original `libGTASA.so`
   doesn't match the expected sha256 (v2.10), copy it to `build/game/`, replace `lib/armeabi-v7a/libGTASA.so` and
