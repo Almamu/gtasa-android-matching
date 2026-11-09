@@ -517,10 +517,11 @@ and the test set's verdict lines; real devices before a release.
 - [ ] T082 [P] Linux x86-64 game build (needs its own spec first, plan.md "Prerequisites"): once it builds, fill
   `linux_x86_64` in `toolkit/hooks.csv`, run the test set, add it to `tools/mods-check.sh`.
 - [ ] T083 [P] Performance (SC-004): quickstart.md step 6 on Linux and one Android device; record frame times in
-  research.md R1; under 1.02× with the examples.
-- [ ] T084 [P] `docs/roadmap.md`: add the toolkit as a milestone; `docs/source-layout.md`: the `toolkit/` tree and
+  research.md R1; under 1.02× with the examples. **Linux and the emulator measured** (R1: the toolkit 0.14–0.39% of a
+  frame); a real Android device still to do.
+- [X] T084 [P] `docs/roadmap.md`: add the toolkit as a milestone; `docs/source-layout.md`: the `toolkit/` tree and
   `make game` (not the matching build).
-- [ ] T085 Journal entry `docs/journal/<date -u>-toolkit.md` for each work session (done, learned, decided, next).
+- [X] T085 Journal entry `docs/journal/<date -u>-toolkit.md` for each work session (done, learned, decided, next).
 - [ ] T086 Propose the `CLAUDE.md` update (toolkit tree, `make game`, `tools/wrapcheck.py`, `tools/mkgame-apk.sh`,
   `tools/mods-check.sh` in the tools table) as its own PR for the maintainer's review.
 - [ ] T087 Run [quickstart.md](quickstart.md) end to end on every playable build and check the matching builds once

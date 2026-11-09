@@ -40,6 +40,8 @@ int g_menuFrames, g_gameFrames, g_framesSinceStart;
 // game frame times after the first kSettleFrames (research R9, FR-031: a mod's network never makes a frame longer)
 const int kSettleFrames = 30;
 uint32_t g_lastFrameMs, g_longestFrameMs, g_frameMsTotal, g_timedFrames;
+// the toolkit's time in the frame being counted, its longest and its total over the timed frames
+uint64_t g_frameToolkitNs, g_longestToolkitNs, g_toolkitNsTotal;
 
 // A setting: the environment variable, or the same name in mods/test.cfg (one NAME=value a line), for the game builds
 // that have no environment to set, Android's (task T068). Read once, at the toolkit's start.
@@ -166,6 +168,10 @@ void Finish(const char *why)
     if (g_timedFrames)
         Log("test: frame times: longest %u ms, mean %.1f ms (%u frames)", g_longestFrameMs,
             (double)g_frameMsTotal / g_timedFrames, g_timedFrames);
+    if (g_timedFrames)
+        Log("test: toolkit time: mean %.1f us a frame (%.2f%% of the mean frame), longest %.1f us",
+            g_toolkitNsTotal / 1000.0 / g_timedFrames, 100.0 * g_toolkitNsTotal / 1e6 / g_frameMsTotal,
+            g_longestToolkitNs / 1000.0);
     Log("test: %d game frames, %d mod(s), %s", g_gameFrames, (int)Mods().size(), failed ? "FAILED" : "passed");
     game::Exit(failed ? 1 : 0);
 }
@@ -204,6 +210,12 @@ void Render()
     }
 }
 
+void AddToolkitTime(uint64_t ns)
+{
+    if (g_phase == Playing)
+        g_frameToolkitNs += ns;
+}
+
 void GameFrame()
 {
     if (g_phase == Loading)
@@ -222,8 +234,11 @@ void GameFrame()
         g_longestFrameMs = ms > g_longestFrameMs ? ms : g_longestFrameMs;
         g_frameMsTotal += ms;
         g_timedFrames++;
+        g_toolkitNsTotal += g_frameToolkitNs;
+        g_longestToolkitNs = g_frameToolkitNs > g_longestToolkitNs ? g_frameToolkitNs : g_longestToolkitNs;
     }
     g_lastFrameMs = now;
+    g_frameToolkitNs = 0;
     if (++g_gameFrames >= EnvInt("GTASA_MODS_TEST_FRAMES", 900))
         Finish(nullptr);
 }

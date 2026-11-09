@@ -34,8 +34,11 @@ trap, out-of-bounds, endless loop, file escape attempts) is refused or disabled 
 
 ```sh
 nix-shell port/linux/shell.nix --run 'cmake -S port/linux -B build/linux-mods -G Ninja -DGTASA_MODS=ON && ninja -C build/linux-mods'
-GTASA_DATA=gamedata GTASA_MODS_DIR=build/mods/tests GTASA_MODS_TEST=newgame SDL_VIDEODRIVER=offscreen \
-  build/linux-mods/gtasa
+# unattended runs go on a virtual X server with software GL, not your display or GPU (SDL's offscreen driver still
+# renders on the GPU through EGL)
+nix-shell -p xorg.xorgserver --run 'Xvfb :99 -screen 0 1280x720x24 -nolisten tcp' &
+env -u WAYLAND_DISPLAY DISPLAY=:99 SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+  GTASA_DATA=$PWD/gamedata GTASA_MODS_DIR=build/mods/tests GTASA_MODS_TEST=newgame build/linux-mods/gtasa
 # or, with GTASA_DATA set to the data directory's absolute path:
 ninja -C build/linux-mods mods-test
 ```

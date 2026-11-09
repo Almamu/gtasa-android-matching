@@ -331,6 +331,24 @@ What else it took:
   (`docs/symptoms/arm64-mapping-symbol-marks-a-merged-entry.md`). So does a later object's code pointing into a plain
   section: that's a pool too (`_shared_pools`).
 
+## The modding-enabled game
+
+`toolkit/` holds the WebAssembly mod toolkit (`docs/modding.md`; design in `specs/001-embedded-mod-toolkit/`), kept out
+of the matching build: `make` and `make ARCH=arm64` never compile it, and it never edits `src/`.
+
+- `toolkit/core/`, `toolkit/api/`: the loader, hooks, test mode, network and the mods' imports; `toolkit/backend/`
+  the per-platform parts (`posix/` for Linux, Android and the host); `toolkit/game/` the game side (the only code
+  that includes `src/` headers); `toolkit/host/` `mods_host`, which runs mods with the game stubbed.
+- `toolkit/hooks.csv` and `toolkit/api/classes.csv`, turned into code by `toolkit/gen/` (`genhooks.py`: a `--wrap`
+  or a patch per hook and platform; `genclasses.py`: the class members' accessors, the SDK's `gta_classes.h`).
+  `tools/wrapcheck.py` refuses a wrap whose function is called from its own object or inlined.
+- `toolkit/patches/`: patches applied to copies of `src/` files at configure time, for hooks a wrap can't reach.
+- `toolkit/sdk/`: the mod kit (headers, `build-mods.sh`, template, examples, test mods).
+
+`make game ARCH=armv7|arm64` (`toolkit/game.mk`) builds an Android `libGTASA.so` with the toolkit into
+`build/game/<arch>/`: `toolkit/gen/gamelink.py` links the matching build's objects (a patched copy where
+`toolkit/patches/` has one) with the toolkit and WAMR. The Linux port builds it with `-DGTASA_MODS=ON`.
+
 ## Next
 
 - **Replacing a piece with compiled code**: the compiled object must produce the same bytes and the same symbols in
