@@ -76,7 +76,7 @@ written before the code they check, and must fail first.
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T007 Write `toolkit/sdk/gta_mod.h`, the mod side of [contracts/mod-abi.md](contracts/mod-abi.md): `GTA_IMPORT`
+- [X] T007 Write `toolkit/sdk/gta_mod.h`, the mod side of [contracts/mod-abi.md](contracts/mod-abi.md): `GTA_IMPORT`
   macro (`__attribute__((import_module("gta"), import_name(...)))`), `GTA_EXPORT`, the result codes (`0` ok, `-1`
   invalid handle, `-2` bad argument, `-3` not permitted, `-4` limit reached, `-5` would block, `-6` not found, `-7`
   no space), `GTA_API_VERSION 1`, fixed-width types only (`int32_t`, `float`), every version-1 import as a
@@ -84,18 +84,18 @@ written before the code they check, and must fail first.
   `on_net_resolved`, `on_net_connected`, `on_net_incoming`, `on_net_closed`) with its fixed
   signature. The class-member imports and the C++ handle classes (`gta_mod.hpp`) are generated into it by
   `genclasses.py` (T036). Start from the prototype's `port/linux/toolkit/sdk/gta_mod.h`.
-- [ ] T008 Write `toolkit/sdk/mkmanifest.py`: reads a mod's `mod.toml`-style text (`id`, `name`, `version`,
+- [X] T008 Write `toolkit/sdk/mkmanifest.py`: reads a mod's `mod.toml`-style text (`id`, `name`, `version`,
   `api_version`, `permissions`, `replaces = hook:optional|required`, `observes`) and writes the `gta.manifest`
   custom section bytes of [contracts/manifest.md](contracts/manifest.md) (magic `0x444F4D47`, format `1`,
   little-endian, `str` = u16 length + UTF-8). Enforce: id "1–32 chars `[a-z0-9_-]`", name "≤ 64 UTF-8 bytes",
   version "≤ 16", permission bits other than bit 0 refused.
-- [ ] T009 Write `toolkit/sdk/build-mods.sh` and `toolkit/sdk/shell.nix` (from the prototype): compile every
+- [X] T009 Write `toolkit/sdk/build-mods.sh` and `toolkit/sdk/shell.nix` (from the prototype): compile every
   `toolkit/sdk/{examples,tests}/<name>/` with clang ≥ 21 `--target=wasm32 -nostdlib -O2` and the pinned features
   of R11 (`-mcpu=mvp -mmutable-globals -msign-ext -mnontrapping-fptoint -mbulk-memory -mmultivalue
-  -mreference-types`), link with `wasm-ld --no-entry --export-dynamic`, add the manifest section
-  (`llvm-objcopy --add-section gta.manifest=...`), then package `<name>.gtamod` (stored zip of `mod.wasm` and
-  `data/`, `zip -0 -X` with fixed timestamps so the file is reproducible) into `build/mods/{examples,tests}/`.
-- [ ] T010 Check R11: compare clang 21's `-mcpu=generic` feature list with the pinned set and record the result in
+  -mreference-types`), link with `wasm-ld --no-entry --strip-all` (exports only what `GTA_EXPORT` marks, so a mod's helpers stay
+  internal), append the manifest section (`mkmanifest.py`), then package `<name>.gtamod` (`mkpackage.py`: a stored
+  zip of `mod.wasm` and `data/`, entries sorted, every timestamp 1980-01-01, so the file is reproducible) into `build/mods/{examples,tests}/`.
+- [X] T010 Check R11: compare clang 21's `-mcpu=generic` feature list with the pinned set and record the result in
   [research.md](research.md) R11 (replace its **unconfirmed** note).
 - [ ] T011 Write `toolkit/core/runtime.h` / `toolkit/core/runtime.cpp` from the prototype's `runtime.cpp`: one WAMR
   runtime per game (`wasm_runtime_full_init` with the system allocator), load a module from a byte buffer,
