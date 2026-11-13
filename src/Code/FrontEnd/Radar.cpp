@@ -323,8 +323,7 @@ void CRadar::DrawBlips(float circleSize)
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 
-    radarPt.x = 0.0f;
-    radarPt.y = 0.0f;
+    radarPt = CVector2D(0.0f, 0.0f);
     TransformRadarPointToScreenSpace(screenPt, radarPt);
 
     if (!gMobileMenu.DisplayingMap)
