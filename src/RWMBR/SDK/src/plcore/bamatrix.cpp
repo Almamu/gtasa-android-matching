@@ -47,9 +47,10 @@ static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src)
 {
     RwV3d right, up, at, pos;
     RwV3d *vpU, *vpV, *vpW;
+    // the axes' reciprocal lengths (vInner) and their absolute dot products (vOuter): the DWARF's location lists for the
+    // two give them those values (the PC 1.0 build keeps them in one frame slot, #2445)
     RwV3d vInner, vOuter;
     RwReal recip;
-    RwReal rightRecip, upRecip, atRecip;
 
     right = src->right;
     up = src->up;
@@ -58,33 +59,33 @@ static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src)
 
     {
         RwReal length2 = RwV3dDotProduct(&right, &right);
-        rightRecip = _rwInvSqrt(length2);
-        RwV3dScale(&right, &right, rightRecip);
+        vInner.x = _rwInvSqrt(length2);
+        RwV3dScale(&right, &right, vInner.x);
     }
     {
         RwReal length2 = RwV3dDotProduct(&up, &up);
-        upRecip = _rwInvSqrt(length2);
-        RwV3dScale(&up, &up, upRecip);
+        vInner.y = _rwInvSqrt(length2);
+        RwV3dScale(&up, &up, vInner.y);
     }
     {
         RwReal length2 = RwV3dDotProduct(&at, &at);
-        atRecip = _rwInvSqrt(length2);
-        RwV3dScale(&at, &at, atRecip);
+        vInner.z = _rwInvSqrt(length2);
+        RwV3dScale(&at, &at, vInner.z);
     }
 
-    if (rightRecip <= 0)
+    if (vInner.x <= 0)
     {
         vpU = &up;
         vpV = &at;
         vpW = &right;
     }
-    else if (upRecip <= 0)
+    else if (vInner.y <= 0)
     {
         vpU = &at;
         vpV = &right;
         vpW = &up;
     }
-    else if (atRecip <= 0)
+    else if (vInner.z <= 0)
     {
         vpU = &right;
         vpV = &up;
@@ -92,13 +93,13 @@ static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src)
     }
     else
     {
-        const RwReal dotUA = fabsf(RwV3dDotProduct(&up, &at));
-        const RwReal dotRA = fabsf(RwV3dDotProduct(&right, &at));
-        const RwReal dotRU = fabsf(RwV3dDotProduct(&right, &up));
+        vOuter.x = fabsf(RwV3dDotProduct(&up, &at));
+        vOuter.y = fabsf(RwV3dDotProduct(&right, &at));
+        vOuter.z = fabsf(RwV3dDotProduct(&right, &up));
 
-        if (dotUA < dotRA)
+        if (vOuter.x < vOuter.y)
         {
-            if (dotUA < dotRU)
+            if (vOuter.x < vOuter.z)
             {
                 vpU = &up;
                 vpV = &at;
@@ -113,7 +114,7 @@ static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src)
         }
         else
         {
-            if (dotRA < dotRU)
+            if (vOuter.y < vOuter.z)
             {
                 vpU = &at;
                 vpV = &right;
