@@ -191,7 +191,9 @@ public:
     bool GetHitFallFlagSet()
     {
         return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags &
-                (MCOMBO_FLAG_HIT_FALL << m_nCurrentMove)) != 0;
+                (MCOMBO_FLAG_HIT_FALL << m_nCurrentMove))
+                   ? true
+                   : false;
     }
     // the body is from its inlined copy (CEventDamage::ComputeDamageAnim)
     bool GetNoHitFallFlagSet()

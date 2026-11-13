@@ -248,15 +248,15 @@ public:
 protected:
     static void ClearVehiclePopulationCheats(CCheat::eCheat thisCheat)
     {
-        if (thisCheat != BEACHPARTY_CHEAT && m_aCheatsActive[BEACHPARTY_CHEAT])
+        if (m_aCheatsActive[BEACHPARTY_CHEAT] && thisCheat != BEACHPARTY_CHEAT)
             BeachPartyCheat();
-        if (thisCheat != ALLCARSARESHIT_CHEAT && m_aCheatsActive[ALLCARSARESHIT_CHEAT])
+        if (m_aCheatsActive[ALLCARSARESHIT_CHEAT] && thisCheat != ALLCARSARESHIT_CHEAT)
             AllCarsAreShitCheat();
-        if (thisCheat != ALLCARSAREGREAT_CHEAT && m_aCheatsActive[ALLCARSAREGREAT_CHEAT])
+        if (m_aCheatsActive[ALLCARSAREGREAT_CHEAT] && thisCheat != ALLCARSAREGREAT_CHEAT)
             AllCarsAreGreatCheat();
-        if (thisCheat != FUNHOUSE_CHEAT && m_aCheatsActive[FUNHOUSE_CHEAT])
+        if (m_aCheatsActive[FUNHOUSE_CHEAT] && thisCheat != FUNHOUSE_CHEAT)
             FunhouseCheat();
-        if (thisCheat != COUNTRYSIDEINVASION_CHEAT && m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT])
+        if (m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT] && thisCheat != COUNTRYSIDEINVASION_CHEAT)
             CountrysideInvasionCheat();
     }
     static void HandleGameCheats();

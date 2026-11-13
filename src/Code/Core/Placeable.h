@@ -132,8 +132,19 @@ public:
             m_transform.SetHeading(new_heading);
     }
     void SetPitch(float);
-    CVector GetRight() const { return m_pMat ? *(CVector *)&m_pMat->xx : m_transform.GetRight(); }
-    CVector GetForward() const { return m_pMat ? m_pMat->GetForward() : m_transform.GetForward(); }
+    // GetRight and GetForward: an if and two returns, on lines of their own in the original (Placeable.h:177-185)
+    CVector GetRight() const
+    {
+        if (m_pMat)
+            return *(CVector *)&m_pMat->xx;
+        return m_transform.GetRight();
+    }
+    CVector GetForward() const
+    {
+        if (m_pMat)
+            return m_pMat->GetForward();
+        return m_transform.GetForward();
+    }
     CVector GetUp() const { return m_pMat ? m_pMat->GetUp() : m_transform.GetUp(); }
     Bool8 IsWithinArea(float x1, float y1, float x2, float y2) const;
     Bool8 IsWithinArea(float x1, float y1, float z1, float x2, float y2, float z2) const;

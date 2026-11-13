@@ -81,12 +81,14 @@ public:
                 break;
         }
         CLink<T> *pNewLink = m_firstFreeLink.m_pNext;
-        if (pNewLink == &m_lastFreeLink)
-            return NULL;
-        pNewLink->item = item;
-        pNewLink->Remove();
-        pLink->m_pPrev->Insert(pNewLink);
-        return pNewLink;
+        if (pNewLink != &m_lastFreeLink)
+        {
+            pNewLink->item = item;
+            pNewLink->Remove();
+            pLink->m_pPrev->Insert(pNewLink);
+            return pNewLink;
+        }
+        return NULL;
     }
     void Remove(CLink<T> *pLink)
     {

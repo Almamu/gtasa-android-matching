@@ -70,20 +70,10 @@ class CColPoint
     ColData m_dataB;
     float m_fDepth;
 public:
-    void SetPosition(float x, float y, float z)
-    {
-        m_vecPosition.x = x;
-        m_vecPosition.y = y;
-        m_vecPosition.z = z;
-    }
+    void SetPosition(float x, float y, float z) { m_vecPosition = CVector(x, y, z); }
     void SetPosition(const CVector &vec) { m_vecPosition = vec; }
     CVector &GetPosition() { return m_vecPosition; }
-    void SetNormal(float x, float y, float z)
-    {
-        m_vecNormal.x = x;
-        m_vecNormal.y = y;
-        m_vecNormal.z = z;
-    }
+    void SetNormal(float x, float y, float z) { m_vecNormal = CVector(x, y, z); }
     void SetNormal(const CVector &vec) { m_vecNormal = vec; }
     CVector &GetNormal() { return m_vecNormal; }
     void SetDataA(const ColData &data) { m_dataA = data; }

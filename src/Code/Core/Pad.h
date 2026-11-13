@@ -489,7 +489,7 @@ public:
     bool GetGroupControlBack(bool bCheckWidget, bool bCheckAlt);
     bool GroupControlForwardJustDown(bool bCheckWidget);
     bool GroupControlBackJustDown(bool bCheckWidget);
-    bool IsDisabled() { return DisablePlayerControls != 0; }
+    bool IsDisabled() { return DisablePlayerControls != 0 ? true : false; }
     void DisableControlsCamera();
     void EnableControlsCamera() { DisablePlayerControls &= ~0x1; }
     void DisableControlsCranes();

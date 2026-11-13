@@ -27,9 +27,9 @@ public:
     CEntryInfoNode(CSector *, CPtrListDoubleLink *, CPtrNodeDoubleLink *);
     CEntryInfoNode(CRepeatSector *pSector, CPtrListDoubleLink *pList, CPtrNodeDoubleLink *pNode)
     {
+        m_pSector.m_pRepeatSector = pSector;
         m_pList = pList;
         m_pNode = pNode;
-        m_pSector.m_pRepeatSector = pSector;
         m_pPrevious = NULL;
     }
     static void *operator new(size_t nSize);

@@ -141,7 +141,8 @@ public:
     int32 GetType() const { return m_info.nType; }
     void SetStatus(int32 nStatus) { m_info.nStatus = nStatus; }
     int32 GetStatus() const { return m_info.nStatus; }
-    bool TreatAsPlayerForCollisions() { return m_info.nStatus == STATUS_PLAYER; }  // no GetStatus in its copies
+    // no GetStatus in its copies (the PC 1.0 build has `GetStatus() == STATUS_PLAYER ? true : false` here, #2413)
+    bool TreatAsPlayerForCollisions() { return m_info.nStatus == STATUS_PLAYER; }
     void SetUsesCollision(bool bUsesCollision) { m_nFlags.bUsesCollision = bUsesCollision; }
     bool GetUsesCollision() const { return m_nFlags.bUsesCollision; }
     void SetCollisionProcessed(bool bCollisionProcessed) { m_nFlags.bCollisionProcessed = bCollisionProcessed; }
@@ -212,8 +213,8 @@ public:
     bool GetIsBoundingBoxOnScreen();
     bool IsEntityOccluded();
     // Body: currArea compared first, the reverse of the test order in the code (_ColEntityCache_Update in PC_PlantsMgr.cpp)
-    bool IsInCurrentArea() { return m_areaCode == CGame::currArea || m_areaCode == AREA_CODE_ALL; }
-    bool IsInArea(int32 area) { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == area; }
+    bool IsInCurrentArea() { return m_areaCode == CGame::currArea || m_areaCode == AREA_CODE_ALL ? true : false; }
+    bool IsInArea(int32 area) { return (GetAreaCode() == area || GetAreaCode() == AREA_CODE_ALL) ? true : false; }
     bool IsVisible();
     bool IsVisibleComplex();
     virtual void ProcessControl() {}  // vtable 11
