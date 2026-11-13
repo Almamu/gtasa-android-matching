@@ -276,32 +276,37 @@ static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHe
     }
 }
 
+// delta comes in already negated: HeapRealloc passes -delta, as only a negation at the call leaves the inlined copy's
+// delta without a location, as in the original's DWARF (the PC 1.0 build negates it once in here instead, #2415)
 static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxHeapBlockHeader *blockHdr, RwInt32 delta)
 {
-    if (-delta >= 256)
+    if (delta >= 256)
     {
+        rxHeapBlockHeader *newBlock;
         rxHeapFreeBlock *freeEntry = HeapFreeBlocksNewEntry(heap);
 
-        if (freeEntry != NULL)
+        if (freeEntry == NULL)
         {
-            rxHeapBlockHeader *newBlock = (rxHeapBlockHeader *)((RwUInt8 *)block + newSize);
-
-            newBlock->size = -delta - sizeof(rxHeapBlockHeader);
-            newBlock->prev = blockHdr;
-            newBlock->next = blockHdr->next;
-            newBlock->freeEntry = freeEntry;
-
-            blockHdr->size = newSize;
-            blockHdr->next = newBlock;
-
-            if (newBlock->next != NULL)
-            {
-                newBlock->next->prev = newBlock;
-            }
-
-            freeEntry->ptr = newBlock;
-            freeEntry->size = newBlock->size;
+            return block;
         }
+
+        newBlock = (rxHeapBlockHeader *)((RwUInt8 *)block + newSize);
+
+        newBlock->size = delta - sizeof(rxHeapBlockHeader);
+        newBlock->prev = blockHdr;
+        newBlock->next = blockHdr->next;
+        newBlock->freeEntry = freeEntry;
+
+        blockHdr->size = newSize;
+        blockHdr->next = newBlock;
+
+        if (newBlock->next != NULL)
+        {
+            newBlock->next->prev = newBlock;
+        }
+
+        freeEntry->ptr = newBlock;
+        freeEntry->size = newBlock->size;
     }
 
     return block;
@@ -323,7 +328,7 @@ static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool all
     }
     else
     {
-        result = HeapReallocSmaller(heap, block, newSize, blockHdr, delta);
+        result = HeapReallocSmaller(heap, block, newSize, blockHdr, -delta);
     }
 
     return result;

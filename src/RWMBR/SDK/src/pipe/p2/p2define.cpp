@@ -93,10 +93,11 @@ RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
     RwUInt32 i, j;
 
     numUniqueClusters = 0;
-    lastAddress = NULL;
+    newAddress = NULL;
 
     for (;;)
     {
+        lastAddress = newAddress;
         newAddress = (RxClusterDefinition *)0xFFFFFFFF;
 
         for (i = 0; i < pipeline->numNodes; i++)
@@ -120,7 +121,6 @@ RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
         }
 
         numUniqueClusters++;
-        lastAddress = newAddress;
     }
 
     return numUniqueClusters;
@@ -520,7 +520,8 @@ static void PipelineTallyInputs(RxPipeline *pipeline)
 
 // Places node nodeIndex at the next slot of the sorted order (data->nodesArraySlot), swapping it with the node there
 // and renumbering the outputs that point at either, then visits each of its outputs whose inputs have all been
-// visited: a depth-first topological sort that reorders the nodes in place.
+// visited: a depth-first topological sort that reorders the nodes in place. j holds nodeIndex and i is the last loop's
+// counter, as the original's location lists have them; the numOutputs test is its own line row, as on PC (#2408).
 static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
 {
     RxPipelineNode *curNode;
@@ -528,8 +529,9 @@ static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
     RwUInt32 j;
 
     i = data->nodesArraySlot;
+    j = nodeIndex;
 
-    if (i != nodeIndex)
+    if (i != j)
     {
         RwUInt32 tmpOutput;
         RwUInt32 *outputsI, *outputsJ;
@@ -539,7 +541,7 @@ static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
         RwUInt32 k, l;
 
         outputsI = data->pipeline->nodes[i].outputs;
-        outputsJ = data->pipeline->nodes[nodeIndex].outputs;
+        outputsJ = data->pipeline->nodes[j].outputs;
         for (k = 0; k < RXNODEMAXOUTPUTS; k++)
         {
             tmpOutput = outputsI[k];
@@ -548,20 +550,20 @@ static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
         }
 
         data->pipeline->nodes[i].outputs = outputsJ;
-        data->pipeline->nodes[nodeIndex].outputs = outputsI;
+        data->pipeline->nodes[j].outputs = outputsI;
 
         topSortDataI = data->pipeline->nodes[i].topSortData;
-        topSortDataJ = data->pipeline->nodes[nodeIndex].topSortData;
+        topSortDataJ = data->pipeline->nodes[j].topSortData;
         tempTopSortData = *topSortDataI;
         *topSortDataI = *topSortDataJ;
         *topSortDataJ = tempTopSortData;
 
         data->pipeline->nodes[i].topSortData = topSortDataJ;
-        data->pipeline->nodes[nodeIndex].topSortData = topSortDataI;
+        data->pipeline->nodes[j].topSortData = topSortDataI;
 
         tmpNode = data->pipeline->nodes[i];
-        data->pipeline->nodes[i] = data->pipeline->nodes[nodeIndex];
-        data->pipeline->nodes[nodeIndex] = tmpNode;
+        data->pipeline->nodes[i] = data->pipeline->nodes[j];
+        data->pipeline->nodes[j] = tmpNode;
 
         for (k = 0; k < data->pipeline->numNodes; k++)
         {
@@ -571,9 +573,9 @@ static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
             {
                 if (node->outputs[l] == i)
                 {
-                    node->outputs[l] = nodeIndex;
+                    node->outputs[l] = j;
                 }
-                else if (node->outputs[l] == nodeIndex)
+                else if (node->outputs[l] == j)
                 {
                     node->outputs[l] = i;
                 }
@@ -584,18 +586,21 @@ static void PipelineTopSort(TopSortData *data, RwUInt32 nodeIndex)
     curNode = &data->pipeline->nodes[data->nodesArraySlot];
     data->nodesArraySlot++;
 
-    for (j = 0; j < curNode->numOutputs; j++)
+    if (curNode->numOutputs != 0)
     {
-        RwUInt32 outIndex = curNode->outputs[j];
-
-        if (outIndex != (RwUInt32)-1)
+        for (i = 0; i < curNode->numOutputs; i++)
         {
-            RxPipelineNode *outNode = &data->pipeline->nodes[outIndex];
+            RwUInt32 outIndex = curNode->outputs[i];
 
-            outNode->topSortData->numInsVisited++;
-            if (outNode->topSortData->numIns == outNode->topSortData->numInsVisited)
+            if (outIndex != (RwUInt32)-1)
             {
-                PipelineTopSort(data, outIndex);
+                RxPipelineNode *outNode = &data->pipeline->nodes[outIndex];
+
+                outNode->topSortData->numInsVisited++;
+                if (outNode->topSortData->numIns == outNode->topSortData->numInsVisited)
+                {
+                    PipelineTopSort(data, outIndex);
+                }
             }
         }
     }
@@ -655,6 +660,8 @@ static RxPipeline *PipelineUnlockTopSort(RxPipeline *pipeline)
     return pipeline;
 }
 
+// The PC 1.0 build tests the index after the search and clones from there (#2410); here the original's DWARF has
+// clusteralreadypresent and no location for clusterindex, which only the return from the search block gives.
 RxNodeDefinition *RxPipelineNodeCloneDefinition(RxPipelineNode *node, RxClusterDefinition *cluster2add)
 {
     RxNodeDefinition *result = NULL;
@@ -1248,7 +1255,7 @@ RxPipeline *RxLockedPipeAddFragment(RxPipeline *pipeline, RwUInt32 *firstIndex, 
         if (fragLength != 0)
         {
             RwUInt32 oldnumnodes, n;
-            RxPipelineNode *prevnode;
+            RxPipelineNode *prevnode = NULL;
 
             oldnumnodes = pipeline->numNodes;
 
@@ -1259,7 +1266,6 @@ RxPipeline *RxLockedPipeAddFragment(RxPipeline *pipeline, RwUInt32 *firstIndex, 
             }
 
             va_start(va, nodeDef0);
-            prevnode = NULL;
             n = 0;
             for (nodeDef = nodeDef0; nodeDef != NULL; nodeDef = va_arg(va, RxNodeDefinition *))
             {

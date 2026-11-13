@@ -1261,13 +1261,12 @@ RwCamera *RwCameraForAllSectorsInFrustum(RwCamera *camera, RpWorldSectorCallBack
     RpWorldSector **frustumSectors;
     RwInt32 i;
 
-    i = cameraExt->position;
     frustumSectors = cameraExt->frustumSectors;
-    for (; i; i--)
+    for (i = cameraExt->position; i; i--)
     {
         if (!callback(*frustumSectors, data))
         {
-            break;
+            return camera;
         }
         frustumSectors++;
     }

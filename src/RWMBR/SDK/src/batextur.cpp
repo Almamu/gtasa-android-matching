@@ -765,7 +765,12 @@ static RwBool StringCompare(const RwChar *cpA, const RwChar *cpB)
         cpB++;
     }
 
-    return *cpA == *cpB;
+    if (*cpA == *cpB)
+    {
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
 static RwTexture *TextureDefaultFind(const RwChar *name)
@@ -1074,17 +1079,23 @@ RwTexture *RwTexDictionaryRemoveTexture(RwTexture *texture)
 
 RwTexture *RwTexDictionaryFindNamedTexture(RwTexDictionary *dict, const RwChar *name)
 {
+    RwTexture *result;
     RwLLLink *cur, *end;
-    RwTexture *result;  // unused (no location in the DWARF)
 
     cur = rwLinkListGetFirstLLLink(&dict->texturesInDict);
     end = rwLinkListGetTerminator(&dict->texturesInDict);
 
     while (cur != end)
     {
-        if (StringCompare(rwLLLinkGetData(cur, RwTexture, lInDictionary)->name, name))
+        // The name's address tested on an if of its own, as the original's line rows have it (PC tests it too, #2410)
+        result = rwLLLinkGetData(cur, RwTexture, lInDictionary);
+
+        if (result->name)
         {
-            return rwLLLinkGetData(cur, RwTexture, lInDictionary);
+            if (StringCompare(result->name, name))
+            {
+                return result;
+            }
         }
 
         cur = rwLLLinkGetNext(cur);

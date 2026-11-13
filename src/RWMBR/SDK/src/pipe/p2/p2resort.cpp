@@ -219,7 +219,7 @@ void _rx_rxRadixExchangeSort(void *elements, RwUInt32 numElements, RwUInt32 elem
 void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
                       RwUInt32 keyLo, RwUInt32 keyHi)
 {
-    if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi || numElements < 2)
+    if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi || numElements <= 1)
     {
         // As in _rx_rxRadixExchangeSort: one return, at the end.
     }
@@ -235,10 +235,12 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
             RwUInt32 n;
 
             // Counts down: the DWARF's location list for n starts in the register holding numElements - 1 (then its
-            // spill slot), and the line table's columns fit `=` at 20 and `>` at 41. An up-counting
+            // spill slot), and the line table's columns fit `=` at 20 and `!=` at 41. An up-counting
             // `n < numElements - 1` can't give this code: IndVarSimplify's LFTR expands its limit (an IV of the outer
-            // loop) literally, as a second outer IV, since its rewriter runs with canonical mode off (#1023).
-            for (n = numElements - 1; n > 0; n--)
+            // loop) literally, as a second outer IV, since its rewriter runs with canonical mode off (#1023). The PC
+            // 1.0 build keeps scan at elem + elementSize and steps it at the end of the body (#2428); here that form
+            // gives other code (8 bytes longer on armv7), so scan steps first.
+            for (n = numElements - 1; n != 0; n--)
             {
                 RwUInt32 key;
 
