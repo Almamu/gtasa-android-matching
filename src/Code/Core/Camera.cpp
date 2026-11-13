@@ -1317,8 +1317,8 @@ enum
 
 float AIMWEAPON_SETTINGS[4][7] = {
     {1.0f, 1.6f, 1.0f, -0.12f, 0.0f, 0.7853982f, 1.553343f},
-    {3.5f, 0.7f, 1.0f, -0.16f, 0.2f, 0.6108653f, 1.2217306f},
-    {6.0f, 0.7f, 1.0f, -0.16f, 0.4f, 0.6108653f, 1.2217306f},
+    {3.5f, 0.7f, 1.0f, -0.16f, 0.2f, DEGTORAD(35.0f), DEGTORAD(70.0f)},
+    {6.0f, 0.7f, 1.0f, -0.16f, 0.4f, DEGTORAD(35.0f), DEGTORAD(70.0f)},
     {2.5f, 0.7f, 1.0f, -0.12f, 0.15f, 0.7853982f, 0.79412484f},
 };
 
@@ -1986,9 +1986,9 @@ enum
 };
 
 CamFollowPedData PEDCAM_SET[FOLLOW_PED_NUMSETTTINGS] = {
-    {0.6f, 2.0f, 0.15f, 2.0f, 4.0f, 0.8f, 0.1f, 0.5f, 0.8f, 0.1f, 0.1f, 0.02f, 1.0f, 0.7853982f, 1.4835298f},
-    {0.6f, 2.0f, 0.15f, 2.0f, 3.0f, 0.9f, 0.1f, 1.0f, 0.8f, 0.1f, 0.3f, 0.05f, 1.0f, 0.7853982f, 0.7853982f},
-    {0.6f, 2.0f, 0.15f, 2.0f, 4.0f, 0.8f, 0.1f, 0.5f, 0.8f, 0.1f, 0.1f, 0.02f, 1.0f, 0.7853982f, 1.4835298f},
+    {0.6f, 2.0f, 0.15f, 2.0f, 4.0f, 0.8f, 0.1f, 0.5f, 0.8f, 0.1f, 0.1f, 0.02f, 1.0f, DEGTORAD(45.0f), DEGTORAD(85.0f)},
+    {0.6f, 2.0f, 0.15f, 2.0f, 3.0f, 0.9f, 0.1f, 1.0f, 0.8f, 0.1f, 0.3f, 0.05f, 1.0f, DEGTORAD(45.0f), DEGTORAD(45.0f)},
+    {0.6f, 2.0f, 0.15f, 2.0f, 4.0f, 0.8f, 0.1f, 0.5f, 0.8f, 0.1f, 0.1f, 0.02f, 1.0f, DEGTORAD(45.0f), DEGTORAD(85.0f)},
 };
 
 float gLastCamDist;
@@ -3424,6 +3424,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         float fAltSpeed = DotProduct(Front, pVehicle->GetMoveSpeed());
         fAltSpeed = (pVehicle->GetMoveSpeed() - fAltSpeed * Front).Magnitude();
+        // the PC 1.0 build has MIN here (#2445); Android's DWARF has the inlined CMaths::Min
         fDiffMult = CMaths::Min(1.0f, fDiffMult * fAltSpeed);
     }
 
@@ -4272,6 +4273,7 @@ void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation
     XValues = CPad::GetPad(1)->GetLeftStickX();
     YValues = CPad::GetPad(1)->GetLeftStickY();
 
+    // the PC 1.0 build has DEGTORAD(YValues) / 50.0f (#2443); Android's code multiplies by the folded degree once
     Alpha += YValues * 0.017453292f / 50.0f;
     Beta += XValues * 0.02617994f / 19.0f;
 
@@ -4281,6 +4283,7 @@ void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation
     }
     else
     {
+        // the PC 1.0 build assigns the three members (#2443); Android's DWARF has the inlined CVector::operator+=
         TargetCoors = Source;
         TargetCoors += CVector(0.0f, 0.0f, 0.0f);
     }
@@ -4962,9 +4965,9 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         if (pPlayerPed->m_pAttachToEntity->GetIsTypeVehicle() &&
             ((CVehicle *)pPlayerPed->m_pAttachToEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
         {
+            DistBack = HeightToNose = 0.0f;
             ((CPed *)CamTargetEntity)->GetBonePosition(posn, BONETAG_HEAD, true);
-            MaxRotationUp = MaxRotationDown = pPlayerPed->m_fAttachVerticalLimit;
-            HeightToNose = DistBack = 0.0f;
+            MaxRotationDown = MaxRotationUp = pPlayerPed->m_fAttachVerticalLimit;
         }
         else
         {
@@ -4993,9 +4996,9 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         if (fTargetDiff > fSoftLimitAngle)
         {
             fTargetDiff -= fSoftLimitAngle;
-            fSoftLimitAngle = fSoftMoveRate * CMaths::Abs(fTargetDiff);
-            if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftLimitAngle)
-                fSoftLimitAngle = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
+            fSoftMoveRate *= CMaths::Abs(fTargetDiff);
+            if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftMoveRate)
+                fSoftMoveRate = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
 
             if (pHeli && pHeli->HeliRequestedOrientation > 0.0f)
                 pHeli->SetHeliOrientation(pHeli->HeliRequestedOrientation -
@@ -5004,9 +5007,9 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         else if (fTargetDiff < -fSoftLimitAngle)
         {
             fTargetDiff += fSoftLimitAngle;
-            fSoftLimitAngle = fSoftMoveRate * CMaths::Abs(fTargetDiff);
-            if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftLimitAngle)
-                fSoftLimitAngle = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
+            fSoftMoveRate *= CMaths::Abs(fTargetDiff);
+            if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftMoveRate)
+                fSoftMoveRate = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
 
             if (pHeli && pHeli->HeliRequestedOrientation > 0.0f)
                 pHeli->SetHeliOrientation(pHeli->HeliRequestedOrientation -
@@ -5016,7 +5019,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             fTargetDiff = 0.0f;
 
         if (fTargetDiff != 0.0f)
-            Beta += fTargetDiff < 0.0f ? -fSoftLimitAngle : fSoftLimitAngle;
+            Beta += fTargetDiff < 0.0f ? -fSoftMoveRate : fSoftMoveRate;
 
         fSoftMoveRate = CTimer::GetTimeStep() * M16_1STPERSON_SOFTLIMIT_MULT;
         fSoftLimitAngle = MaxRotationUp * M16_1STPERSON_SOFTLIMIT_ANG;
@@ -5028,13 +5031,14 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             if (fTargetDiff < -fSoftLimitAngle)
             {
                 fTargetDiff += fSoftLimitAngle;
-                fSoftLimitAngle = fSoftMoveRate * CMaths::Abs(fTargetDiff);
-                if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftLimitAngle)
-                    fSoftLimitAngle = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
-                Alpha -= fSoftLimitAngle;
+                fSoftMoveRate *= CMaths::Abs(fTargetDiff);
+                if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftMoveRate)
+                    fSoftMoveRate = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
+                Alpha -= fSoftMoveRate;
             }
         }
 
+        fSoftMoveRate = CTimer::GetTimeStep() * M16_1STPERSON_SOFTLIMIT_MULT;
         fSoftLimitAngle = MaxRotationDown * M16_1STPERSON_SOFTLIMIT_ANG;
         fSoftLimitRange = MaxRotationDown * (1.0f - M16_1STPERSON_SOFTLIMIT_ANG);
 
@@ -5044,10 +5048,10 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
             if (fTargetDiff > fSoftLimitAngle)
             {
                 fTargetDiff -= fSoftLimitAngle;
-                fSoftLimitAngle = fSoftMoveRate * CMaths::Abs(fTargetDiff);
-                if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftLimitAngle)
-                    fSoftLimitAngle = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
-                Alpha += fSoftLimitAngle;
+                fSoftMoveRate *= CMaths::Abs(fTargetDiff);
+                if (CMaths::Abs(fTargetDiff) > fSoftLimitRange + fSoftMoveRate)
+                    fSoftMoveRate = CMaths::Abs(fTargetDiff) - fSoftLimitRange;
+                Alpha += fSoftMoveRate;
             }
         }
     }
@@ -6157,13 +6161,14 @@ void CCam::Process_Cam_TwoPlayer()
         {
             CamTargetEntity = CWorld::Players[1].pPed->m_pMyVehicle;
             Process_FollowCar_SA(CamTargetEntity->GetPosition(), origAlpha, origBeta, origBeta, false);
+            CamTargetEntity = CWorld::Players[0].pPed;
         }
         else
         {
             CamTargetEntity = CWorld::Players[1].pPed;
             Process_FollowPed_SA(CWorld::Players[1].pPed->GetPosition(), origAlpha, origBeta, origBeta, false);
+            CamTargetEntity = CWorld::Players[0].pPed;
         }
-        CamTargetEntity = CWorld::Players[0].pPed;
         ResetStatics = false;
         return;
     }
@@ -6174,7 +6179,7 @@ void CCam::Process_Cam_TwoPlayer()
     float TestBeta = Beta;
 
     TestCount = 0;
-    while (TestCount <= 20)
+    while (TestCount < 21)
     {
         if (TestCount & 1)
             TestBeta = Beta + ((TestCount + 1) / 2) * 0.15f;
@@ -6234,7 +6239,7 @@ void CCam::Process_Cam_TwoPlayer()
             else if (fHeadingBeta - fTargetBeta < -PI)
                 fHeadingBeta += TWOPI;
 
-            fDiffMult = MIN(vecAveSpeed.Magnitude() * fDiffMult, 1.0f);
+            fDiffMult = MIN(1.0f, vecAveSpeed.Magnitude() * fDiffMult);
 
             fTargetDiff = fDiffMult * (fHeadingBeta - fTargetBeta);
             if (fTargetDiff > fDiffCap)
@@ -6338,7 +6343,7 @@ void CCam::Process_Cam_TwoPlayer()
             }
 
             if (CTimer::GetTimeInMilliseconds() > CGameLogic::nPrintFocusHelpTimer &&
-                CGameLogic::nPrintFocusHelpCounter <= 5)
+                CGameLogic::nPrintFocusHelpCounter < 6)
             {
                 CHud::SetHelpMessage("WRN2_2P", TheText.Get("WRN2_2P"), false, false, false, 0);
                 CGameLogic::nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + 60000;
@@ -6445,7 +6450,7 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     CVector VecDistance;
     float DistMagnitude = 0.0f;
 
-    CVector TargetCoors = pVehicle->GetPosition();
+    CVector TargetCoors = CWorld::Players[0].pPed->m_pMyVehicle->GetPosition();
     float TargetOrientation = pVehicle->GetHeading() - HALFPI;
 
     bool is2ndPlayer = false;
@@ -11764,7 +11769,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        float HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + 1.0471976f;
+        float HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + DEGTORAD(60.0f);
         Speed += CVector(CMaths::Cos(HorizontalAng), CMaths::Sin(HorizontalAng), 0.0f);
         Speed.Normalise();
         FixedCoors += Speed * HELI_CAM_DIST_AWAY_TWO;
@@ -11809,7 +11814,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        float HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + 3.3161259f;
+        float HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + DEGTORAD(190.0f);
         Speed += CVector(CMaths::Cos(HorizontalAng), CMaths::Sin(HorizontalAng), 0.0f);
         Speed.Normalise();
         FixedCoors += Speed * HELI_CAM_DIST_AWAY_THREE;
@@ -11858,7 +11863,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
             FixedCoors.z -= HELI_CAM_DIST_AWAY_FOUR;
 
         Speed = FindPlayerSpeed(-1);
-        HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + 2.5307274f;
+        HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + DEGTORAD(145.0f);
         Speed += CVector(CMaths::Cos(HorizontalAng), CMaths::Sin(HorizontalAng), 0.0f);
         Speed.z = 0.0f;
         Speed.Normalise();
@@ -11904,7 +11909,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
             FixedCoors.z -= 1.0f;
 
         Speed = FindPlayerSpeed(-1);
-        HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + 0.48869222f;
+        HorizontalAng = CGeneral::GetATanOfXY(Speed.x, Speed.y) + DEGTORAD(28.0f);
         Speed += CVector(CMaths::Cos(HorizontalAng), CMaths::Sin(HorizontalAng), 0.0f);
         Speed.z = 0.0f;
         Speed.Normalise();
@@ -14085,7 +14090,7 @@ float WaveFunc(float val, float min, float max, float freq)
     float x = val - min;
     float t = x / dx;
     float tBig = t * freq * 360.0f;
-    float y = CMaths::Sin(tBig * PI / 180.0f);
+    float y = CMaths::Sin(DEGTORAD(tBig));
     return y;
 }
 

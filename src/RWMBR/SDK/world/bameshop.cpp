@@ -123,6 +123,15 @@ struct _rpTriStripEdge
 
 static RpMeshopStatic MeshopStatic = {{0, 0, 0, 0, 0}, RpBuildMeshGenerateDefaultTriStrip, NULL};
 
+// SortPolygons' pixel-format test: one macro (its name is ours, unconfirmed). Its format load, mask and compares share
+// one line-table row and column (bameshop.cpp:261:21, then 0:21), as only a macro expansion gives (a switch or an if
+// chain written out puts the compares at the `switch`'s or the `||`'s column); the PC 1.0 build reads the format for
+// each compare, so it's an if chain (#2445)
+#define RASTERHASALPHA(raster) \
+    ((RwRasterGetFormat(raster) & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT1555 || \
+     (RwRasterGetFormat(raster) & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT4444 || \
+     (RwRasterGetFormat(raster) & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT8888)
+
 // qsort's comparison for the triangles of a build mesh: groups them by material, with every translucent one (a
 // texture with alpha in its raster format, or a material colour that isn't opaque) after the opaque ones, then by
 // raster, pipeline, texture and material pointer
@@ -160,13 +169,9 @@ static int SortPolygons(const void *pA, const void *pB)
         {
             textureA = materialA->texture;
             rasterA = textureA->raster;
-            switch (RwRasterGetFormat(rasterA) & rwRASTERFORMATPIXELFORMATMASK)
+            if (RASTERHASALPHA(rasterA))
             {
-            case rwRASTERFORMAT1555:
-            case rwRASTERFORMAT4444:
-            case rwRASTERFORMAT8888:
                 orderA |= transBIT;
-                break;
             }
         }
         else
@@ -195,13 +200,9 @@ static int SortPolygons(const void *pA, const void *pB)
         {
             textureB = materialB->texture;
             rasterB = textureB->raster;
-            switch (RwRasterGetFormat(rasterB) & rwRASTERFORMATPIXELFORMATMASK)
+            if (RASTERHASALPHA(rasterB))
             {
-            case rwRASTERFORMAT1555:
-            case rwRASTERFORMAT4444:
-            case rwRASTERFORMAT8888:
                 orderB |= transBIT;
-                break;
             }
         }
         else
