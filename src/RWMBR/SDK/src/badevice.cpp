@@ -216,7 +216,7 @@ RwSubSystemInfo *RwEngineGetSubSystemInfo(RwSubSystemInfo *subSystemInfo, RwInt3
     if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETSUBSYSTEMINFO, subSystemInfo, NULL,
                                 subSystemIndex))
     {
-        return NULL;
+        subSystemInfo = NULL;
     }
 
     return subSystemInfo;
@@ -261,7 +261,7 @@ RwVideoMode *RwEngineGetVideoModeInfo(RwVideoMode *modeinfo, RwInt32 modeIndex)
 {
     if (!_rwDeviceSystemRequest(&RWSRCGLOBAL(dOpenDevice), rwDEVICESYSTEMGETMODEINFO, modeinfo, NULL, modeIndex))
     {
-        return NULL;
+        modeinfo = NULL;
     }
 
     return modeinfo;

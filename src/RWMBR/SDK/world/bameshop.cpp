@@ -2748,7 +2748,7 @@ RpTriStripMesh *RpTriStripMeshTunnel(RpTriStripMesh *mesh, void *data)
 
             coeff = coeff * 0.5f + (RwReal)numTunnels / (RwReal)mesh->numPolygons;
             tunnel->maxLength++;
-        } while (coeff >= minCoeff && tunnel->maxLength < tunnelData->lengthLimit);
+        } while (!(coeff < minCoeff) && tunnel->maxLength < tunnelData->lengthLimit);
 
         RwFree(stack);
         RwFree(tunnel);

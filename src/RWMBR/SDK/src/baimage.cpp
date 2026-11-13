@@ -958,7 +958,10 @@ RwImage *RwImageCopy(RwImage *destImage, const RwImage *sourceImage)
 {
     if (destImage->depth == sourceImage->depth)
     {
-        ImageStraightCopy(destImage, sourceImage);
+        if (!ImageStraightCopy(destImage, sourceImage))
+        {
+            destImage = NULL;
+        }
     }
     else
     {
