@@ -1829,8 +1829,12 @@ bool CTaskSimpleUseGun::ProcessPed(CPed *pPed)
         (!pPed->m_nPedFlags.bIsDucking && pPed->m_nPedFlags.bRightArmBlocked &&
          !(m_pWeaponInfo->m_nFlags & WEAPONINFO_AIMWITHARM)))
     {
-        if (m_nLastCommand != GCOMMAND_PISTOLWHIP && (m_nNextCommand != GCOMMAND_PISTOLWHIP || m_pAnim))
-            bPositionBlocked = true;
+        // Set, then cleared for the pistol whip, as the PC 1.0 build has it (#2436): the original's location list is
+        // const 0, then const 1, which this gives and a single conditional set (const 0 only) doesn't. PC starts the
+        // flag from the blocked test itself, which leaves it no location here
+        bPositionBlocked = true;
+        if (m_nLastCommand == GCOMMAND_PISTOLWHIP || (m_nNextCommand == GCOMMAND_PISTOLWHIP && m_pAnim == NULL))
+            bPositionBlocked = false;
     }
     else if (m_nNextCommand == GCOMMAND_PISTOLWHIP && m_nLastCommand <= GCOMMAND_FIREBURST)
     {
@@ -5059,6 +5063,9 @@ bool CTaskComplexKillPedOnFootArmed::IsPedInLeaderFiringLine(CPed *pPed) const
     return false;
 }
 
+// The seek case's three GUN_CTRL creations are an else-if chain that stores pNewSubtask, as the PC 1.0 build has it
+// (#2436): the original's line table starts the second and third tests five columns after the first (7368:11, 7372:16,
+// 7376:16: `else ` before each `if`); three `return CreateSubTask(...)` give the same code and DWARF.
 CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
@@ -5113,12 +5120,12 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
                     bStopAndAttack = true;
             }
             if (IsPedInLeaderFiringLine(pPed) == true)
-                return CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
-            if ((bStopAndAttack || pPed->m_nPedFlags.bStayInSamePlace) && LineOfSightClearForAttack(pPed) == true)
-                return CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
-            if (m_pTargetPed->m_nPhysicalFlags.bIsInWater && LineOfSightClearForAttack(pPed) == true)
-                return CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
-            if (CPedGroups::GetPedsGroup(pPed))
+                pNewSubtask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
+            else if ((bStopAndAttack || pPed->m_nPedFlags.bStayInSamePlace) && LineOfSightClearForAttack(pPed) == true)
+                pNewSubtask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
+            else if (m_pTargetPed->m_nPhysicalFlags.bIsInWater && LineOfSightClearForAttack(pPed) == true)
+                pNewSubtask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
+            else if (CPedGroups::GetPedsGroup(pPed))
                 pPed->Say(CONTEXT_GLOBAL_COVER_ME, 0, 1.0f, false, false, false);
             break;
         }
@@ -5673,6 +5680,11 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
     return false;
 }
 
+// The abort-range tests, the three side styles falling through to one side test and the side tests as two ifs are the
+// PC 1.0 build's forms (#2436), and Android's line table has them too: line 8201's rows are the `!`, the member and
+// the `&&` (5, 6, 27) and 8204 starts after `else if(` (10); the side test is a row of its own at the start of its
+// first condition (8289:12, 8305:12), where `||` puts the row at the operator and three complete cases leave the
+// tail-merged test none. The code is the same either way.
 void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
 {
     float GANG_DRIVEBY_RANGE = m_pWeaponInfo->GetWeaponRange();
@@ -5689,16 +5701,13 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
         fAngleToTarget += TWOPI;
     m_bInRangeToShoot = false;
     m_bInWeaponRange = fRangeToTarget < GANG_DRIVEBY_RANGE;
-    if (m_bReachedAbortRange)
-    {
-        if (fRangeToTarget > m_fAbortRange)
-        {
-            m_nNextCommand = GCOMMAND_END_NOW;
-            return;
-        }
-    }
-    else if (fRangeToTarget < m_fAbortRange)
+    if (!m_bReachedAbortRange && fRangeToTarget < m_fAbortRange)
         m_bReachedAbortRange = true;
+    else if (m_bReachedAbortRange && fRangeToTarget > m_fAbortRange)
+    {
+        m_nNextCommand = GCOMMAND_END_NOW;
+        return;
+    }
     if (m_pTargetEntity)
     {
         if (m_pTargetEntity->GetIsTypePed())
@@ -5756,16 +5765,18 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
         break;
     case DRIVEBY_START_FROM_LHS:
         if (m_nRequiredAnim == ANIM_STD_NUM)
+        {
             nChosenFireDirection = 1;
-        else if (nChooseSide == 1 || nChooseSide == 3)
-            nChosenFireDirection = nChooseSide;
-        break;
+            break;
+        }
+        // falls through: with an anim already chosen, the three side styles share the side test below
     case DRIVEBY_START_FROM_RHS:
         if (m_nRequiredAnim == ANIM_STD_NUM)
+        {
             nChosenFireDirection = 3;
-        else if (nChooseSide == 1 || nChooseSide == 3)
-            nChosenFireDirection = nChooseSide;
-        break;
+            break;
+        }
+        // falls through
     case DRIVEBY_AI_SIDE:
         if (m_nRequiredAnim == ANIM_STD_NUM)
         {
@@ -5774,7 +5785,9 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
             else if (nChooseLR == 1)
                 nChosenFireDirection = 3;
         }
-        else if (nChooseSide == 1 || nChooseSide == 3)
+        else if (nChooseSide == 1)
+            nChosenFireDirection = nChooseSide;
+        else if (nChooseSide == 3)
             nChosenFireDirection = nChooseSide;
         break;
     case DRIVEBY_FIXED_FWD:
@@ -5791,7 +5804,9 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
             else if (nChooseFB == 1)
                 nChosenFireDirection = 2;
         }
-        else if (nChooseSide == 0 || nChooseSide == 2)
+        else if (nChooseSide == 0)
+            nChosenFireDirection = nChooseSide;
+        else if (nChooseSide == 2)
             nChosenFireDirection = nChooseSide;
         break;
     case DRIVEBY_AI_ALL_DIRN:
