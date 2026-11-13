@@ -639,39 +639,32 @@ bool CEntity::IsEntityOccluded()
                         !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
                         bVisible = true;
 
+                    // the original's line table has each bVisible test on its CalcScreenCoors call's line: here, in the
+                    // next two corners and in the tall boxes' second test (#2444)
                     vTest = GetMatrix() * CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax();
-                    if (!bVisible)
-                    {
-                        if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
-                                OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
-                            bVisible = true;
-                    }
+                    if (bVisible || !CalcScreenCoors(vTest, &OnScreenCoors) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(OnScreenCoors.x,
+                                                                                            OnScreenCoors.y, 0.0f) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
+                        bVisible = true;
 
                     vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().x,
                                                   CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().y,
                                                   CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z);
-                    if (!bVisible)
-                    {
-                        if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
-                                OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
-                            bVisible = true;
-                    }
+                    if (bVisible || !CalcScreenCoors(vTest, &OnScreenCoors) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(OnScreenCoors.x,
+                                                                                            OnScreenCoors.y, 0.0f) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
+                        bVisible = true;
 
                     vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().x,
                                                   CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y,
                                                   CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().z);
-                    if (!bVisible)
-                    {
-                        if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
-                                OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
-                            !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
-                            bVisible = true;
-                    }
+                    if (bVisible || !CalcScreenCoors(vTest, &OnScreenCoors) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(OnScreenCoors.x,
+                                                                                            OnScreenCoors.y, 0.0f) ||
+                        !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
+                        bVisible = true;
 
                     if (!bVisible)
                     {
@@ -697,14 +690,11 @@ bool CEntity::IsEntityOccluded()
                             vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().x,
                                                           CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y,
                                                           CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z);
-                            if (!bVisible)
-                            {
-                                if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
-                                    !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
-                                        OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
-                                    !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
-                                    bVisible = true;
-                            }
+                            if (bVisible || !CalcScreenCoors(vTest, &OnScreenCoors) ||
+                                !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
+                                    OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
+                                !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
+                                bVisible = true;
 
                             if (!bVisible)
                                 return true;

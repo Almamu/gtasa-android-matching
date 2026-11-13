@@ -390,7 +390,7 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed)
         {
             m_bNewFleePoint = false;
             if (m_timer.IsSet())
-                m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iFleeTime);
+                m_timer.AddTime(m_iFleeTime);
             const UINT8 iNewFleeDir = ComputeFleeDir(pPed);
             if (iNewFleeDir != m_iFleeDir)
             {
@@ -399,14 +399,15 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed)
             }
             pReturnTask = m_pSubTask;
         }
-        else if (m_timer.IsOutOfTime())
+        else if (m_timer.IsSet() && m_timer.IsOutOfTime())
             pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
         else
         {
-            CVector vDiff = m_vFleePos - pPed->GetPosition();
+            CVector vDiff;
+            vDiff.FromSubtract(m_vFleePos, pPed->GetPosition());
             if (vDiff.MagnitudeSqr() > m_fSafeDistance * m_fSafeDistance)
             {
-                vDiff = m_vStartPos - pPed->GetPosition();
+                vDiff.FromSubtract(m_vStartPos, pPed->GetPosition());
                 if (vDiff.MagnitudeSqr() > m_fSafeDistance * m_fSafeDistance)
                     pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
             }
