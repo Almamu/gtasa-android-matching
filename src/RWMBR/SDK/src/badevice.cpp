@@ -87,10 +87,9 @@ static RwBool EngineOpen(RwDevice *device, RwEngineOpenParams *initParams)
     {
         void *instance = RwEngineInstance;
 
-        memcpy(instance, &staticGlobals, sizeof(RwGlobals));
+        memcpy(RwEngineInstance, &staticGlobals, sizeof(RwGlobals));
 
-        _rwDeviceSystemRequest(device, rwDEVICESYSTEMREGISTER, &((RwGlobals *)instance)->dOpenDevice,
-                               &((RwGlobals *)instance)->memoryFuncs, 0);
+        _rwDeviceSystemRequest(device, rwDEVICESYSTEMREGISTER, &RWSRCGLOBAL(dOpenDevice), &RWSRCGLOBAL(memoryFuncs), 0);
 
         if (_rwDeviceSystemRequest(device, rwDEVICESYSTEMOPEN, NULL, initParams, 0))
         {

@@ -1772,7 +1772,7 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
     {
         for (j = 0; j < 3; j++)
         {
-            if (numVertices < triangles[i]->vertIndex[j])
+            if (triangles[i]->vertIndex[j] > numVertices)
             {
                 numVertices = triangles[i]->vertIndex[j];
             }
@@ -1786,7 +1786,7 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
         rwLinkListInitialize(&vertices[i].triangleList);
     }
 
-    edges = (_rpTriStripEdge *)RwMalloc(numTriangles * 3 * sizeof(_rpTriStripEdge), 0);
+    nextEdge = edges = (_rpTriStripEdge *)RwMalloc(numTriangles * 3 * sizeof(_rpTriStripEdge), 0);
 
     mesh = (RpTriStripMesh *)RwMalloc(
         sizeof(RpTriStripMesh) + numTriangles * (sizeof(RpTriStripPolygon) + 3 * sizeof(RpTriStripEdge)), 0);
@@ -1799,7 +1799,6 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
 
     poly = (RpTriStripPolygon *)(mesh + 1);
     edge = (RpTriStripEdge *)(poly + numTriangles);
-    nextEdge = edges;
 
     for (i = 0; i < numTriangles; i++)
     {
