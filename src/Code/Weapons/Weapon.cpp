@@ -1144,6 +1144,8 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                 if (pEntity->GetIsTypePed())
                 {
                     CPed *pPed = (CPed *)pEntity;
+                    // the PC 1.0 build reads the lock-on target first, the hit entity as its fallback (#2419); Android's
+                    // DWARF has the inlined GetWeaponLockOnTarget and the test on the line after this declaration
                     CEntity *pTestEntityHealth = pHitEntity;
                     if (pPed->GetWeaponLockOnTarget())
                         pTestEntityHealth = pPed->GetWeaponLockOnTarget();
@@ -1192,7 +1194,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                 !pThisPed->IsPlayer())
                 return;
 
-            if (pThisPed == pHitPed)
+            if (pHitPed == pThisPed)
                 return;
 
             bool8 damageEventAccepted = true;

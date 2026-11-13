@@ -2510,7 +2510,8 @@ bool8 CPopulation::AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect, CV
         pPed = pool.GetSlot(i);
         if (pPed)
         {
-            CVector vDiff = effectPos - pPed->GetPosition();
+            CVector vDiff;
+            vDiff.FromSubtract(effectPos, pPed->GetPosition());
             vDiff.z = 0.0f;
             const float f2 = vDiff.MagnitudeSqr();
             if (f2 < fClosest2)

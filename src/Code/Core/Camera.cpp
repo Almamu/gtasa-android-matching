@@ -10566,12 +10566,13 @@ void CCamera::RestoreWithJumpCut()
                 if (m_bAllowShootingWith2PlayersInCar)
                 {
                     m_iModeToGoTo = m_ModeForTwoPlayersSameCarShootingAllowed;
+                    pTargetEntity = CWorld::Players[0].pPed->m_pMyVehicle;
                 }
                 else
                 {
                     m_iModeToGoTo = m_ModeForTwoPlayersSameCarShootingNotAllowed;
+                    pTargetEntity = CWorld::Players[0].pPed->m_pMyVehicle;
                 }
-                pTargetEntity = CWorld::Players[0].pPed->m_pMyVehicle;
             }
             else
             {
