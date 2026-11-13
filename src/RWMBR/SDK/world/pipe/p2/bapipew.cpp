@@ -122,7 +122,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     // other registers
     RwInt32 i, j;
     RwInt32 currentIndex;
-    RwRGBA *preLitDest, *preLitSrc;
+    RwRGBA *preLitDest = NULL, *preLitSrc = NULL;
     RwTexCoords *uvDest, *uvSrc;
     RwV3d **normalsSrc, **normalsDest;
     RwV3d **posSrc, **posDest;
@@ -134,8 +134,8 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     posSrc = (RwV3d **)RwMalloc(source->numMorphTargets * sizeof(RwV3d *), 0);
     posDest = (RwV3d **)RwMalloc(source->numMorphTargets * sizeof(RwV3d *), 0);
     sortVerts = (SortVert *)RwMalloc(source->numTriangles * 3 * sizeof(SortVert), 0);
-    if (((flags & rpGEOMETRYNORMALS) && ((normalsSrc == NULL) || (normalsDest == NULL))) || (posSrc == NULL) ||
-        (posDest == NULL) || (sortVerts == NULL))
+    if ((((flags & rpGEOMETRYNORMALS) == rpGEOMETRYNORMALS) && ((normalsSrc == NULL) || (normalsDest == NULL))) ||
+        (posSrc == NULL) || (posDest == NULL) || (sortVerts == NULL))
     {
         if (sortVerts)
         {
@@ -190,8 +190,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
 
     vertexMap = (RwUInt16 *)RwMalloc((RwUInt32)(numNewVerts * sizeof(RwUInt16)), 0);
     format = flags | rpGEOMETRYTEXCOORDSETS(source->numTexCoordSets);
-    newGeom = RpGeometryCreate(numNewVerts, source->numTriangles, format);
-    newGeom = RpGeometryLock(newGeom, rpGEOMETRYLOCKALL);
+    newGeom = RpGeometryLock(RpGeometryCreate(numNewVerts, source->numTriangles, format), rpGEOMETRYLOCKALL);
 
     if ((vertexMap == NULL) || (newGeom == NULL))
     {
@@ -254,7 +253,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
         posDest[i] = newGeom->morphTarget[i].verts;
     }
 
-    if (flags & rpGEOMETRYNORMALS)
+    if ((flags & rpGEOMETRYNORMALS) == rpGEOMETRYNORMALS)
     {
         normals = TRUE;
         for (i = 0; i < source->numMorphTargets; i++)
@@ -268,7 +267,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
         normals = FALSE;
     }
 
-    if (flags & rpGEOMETRYPRELIT)
+    if ((flags & rpGEOMETRYPRELIT) == rpGEOMETRYPRELIT)
     {
         preLit = TRUE;
         preLitSrc = source->preLitLum;
@@ -277,8 +276,6 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     else
     {
         preLit = FALSE;
-        preLitSrc = NULL;
-        preLitDest = NULL;
     }
 
     for (i = 0; i < numNewVerts; i++)
@@ -349,13 +346,13 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
 
     RwFree(vertexMap);
 
-    if (!RpGeometryUnlock(newGeom))
+    if (RpGeometryUnlock(newGeom))
     {
-        RpGeometryDestroy(newGeom);
-        return NULL;
+        return newGeom;
     }
 
-    return newGeom;
+    RpGeometryDestroy(newGeom);
+    return NULL;
 }
 
 RxPipeline *RpWorldSetDefaultSectorPipeline(RxPipeline *pipeline)

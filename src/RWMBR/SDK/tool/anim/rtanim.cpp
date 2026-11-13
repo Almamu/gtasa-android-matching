@@ -49,7 +49,7 @@ static void *AnimOpen(void *instance, RwInt32 offset, RwInt32 size)
                                             _rtAnimAnimationFreeListPreallocBlocks, &RtAnimAnimationFreeListSpace);
     if (!RtAnimAnimationFreeList)
     {
-        return NULL;
+        instance = NULL;
     }
 
     return instance;
