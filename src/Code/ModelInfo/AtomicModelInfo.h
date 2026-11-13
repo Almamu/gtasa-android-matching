@@ -144,7 +144,7 @@ public:
         if (Arg)
             m_flags = (m_flags & ~MI_ATOMIC_SPECIAL_MASK) | MI_ATOMIC_NO_COVER << MI_ATOMIC_SPECIAL_SHIFT;
     }
-    uint32 GetIsUpgrade() const { return (m_flags & MI_IS_UPGRADE) != 0; }
+    uint32 GetIsUpgrade() const { return m_flags & MI_IS_UPGRADE; }
     uint32 GetIsReplacementUpgrade() const { return m_flags & MI_REPLACEMENT_UPGRADE; }
     // the mask before the shift: FindUpgradeCB tests it as `and 0x7c00; cmp lsr #10`
     uint32 GetUpgradeId() const { return (m_flags & 0x7c00) >> MI_UPGRADE_ID_SHIFT; }

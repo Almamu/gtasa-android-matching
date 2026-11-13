@@ -237,7 +237,7 @@ class CTaskComplexSignalAtPed : public CTaskComplex
 public:
     CTaskComplexSignalAtPed(CPed *, int32, bool8);
     virtual ~CTaskComplexSignalAtPed();  // vtable 0
-    virtual CTask *Clone() const { return new CTaskComplexSignalAtPed(m_pPed, 0, m_playAnimAtEnd); }
+    virtual CTask *Clone() const { return new CTaskComplexSignalAtPed(m_pPed, m_initialPause, m_playAnimAtEnd); }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED; }
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11

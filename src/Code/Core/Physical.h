@@ -128,12 +128,7 @@ public:
     float GetElasticity();
     void SetBuoyancyConstant(float fBuoyancyConstant) { m_fBuoyancyConstant = fBuoyancyConstant; }
     float GetBuoyancyConstant();
-    void SetCentreOfMass(float x, float y, float z)
-    {
-        m_vecCOM.x = x;
-        m_vecCOM.y = y;
-        m_vecCOM.z = z;
-    }
+    void SetCentreOfMass(float x, float y, float z) { m_vecCOM = CVector(x, y, z); }
     void SetCentreOfMass(const CVector &);
     void SetIgnoresExplosions(bool bIgnore) { m_nPhysicalFlags.bIgnoresExplosions = bIgnore; }
     bool GetIgnoresExplosions() const { return m_nPhysicalFlags.bIgnoresExplosions; }

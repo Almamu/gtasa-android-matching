@@ -56,9 +56,13 @@ public:
     virtual ~CTaskSimpleUninterruptable() {}
     virtual CTask *Clone() const { return new CTaskSimpleUninterruptable(); }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_UNINTERRUPTABLE; }
+    // two returns: the original's copy returns at the closing brace (TaskBasic.h:117), and its compare's column
+    // (114:37) is this `==`'s (the PC 1.0 build has `?:`, #2427)
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
     {
-        return iPriority == ABORT_PRIORITY_IMMEDIATE;
+        if (ABORT_PRIORITY_IMMEDIATE == iPriority)
+            return true;
+        return false;
     }
     virtual bool ProcessPed(CPed *pPed) { return false; }
 };
@@ -1509,7 +1513,7 @@ public:
     const CTask *GetTask(const int i) { return m_tasks[i]; }
     void SetCanBeEmptied(const bool b)
     {
-        if (b && 0 == m_iRefCount)
+        if (0 == m_iRefCount && b == true)
         {
             m_bCanBeEmptied = false;
             Flush();

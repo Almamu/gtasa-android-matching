@@ -22,11 +22,11 @@ class CEventHandlerHistory
     CTaskTimer m_storeTimer;
 public:
     CEventHandlerHistory()
+        : m_pAbortedTask(NULL),
+          m_pCurrentEventActive(NULL),
+          m_pCurrentEventPassive(NULL),
+          m_pStoredEventActive(NULL)
     {
-        m_pAbortedTask = NULL;
-        m_pCurrentEventActive = NULL;
-        m_pCurrentEventPassive = NULL;
-        m_pStoredEventActive = NULL;
     }
     ~CEventHandlerHistory();
     void Flush();
