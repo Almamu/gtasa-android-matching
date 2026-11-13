@@ -279,9 +279,12 @@ public:
     const CVector &GetPosnOnVehicle(VehiclePartPosn posn) { return m_pStructure->m_positions[posn]; }
     const CVector &GetFrontSeatPosn()
     {
-        // a boat's front seat is in its first position slot
-        return m_vehicleType == VEHICLE_TYPE_BOAT ? m_pStructure->m_positions[VEHICLE_HEADLIGHTS_POSN]
-                                                  : m_pStructure->m_positions[VEHICLE_FRONTSEAT_POSN];
+        // a boat's front seat is in its first position slot. An if with two returns, on one line in the original: its
+        // copies' rows are at column 41, where `{ if(m_vehicleType` puts the member (a `return` would put it at 45;
+        // GetBackSeatPosn's `{ return m_pStructure` on the next line is at 44), as the PC 1.0 build has it (#2424)
+        if (m_vehicleType == VEHICLE_TYPE_BOAT)
+            return m_pStructure->m_positions[VEHICLE_HEADLIGHTS_POSN];
+        return m_pStructure->m_positions[VEHICLE_FRONTSEAT_POSN];
     }
     // reads the slot itself: its copies record no GetPosnOnVehicle (GetMaximumNumberOfPassengersFromNumberOfDoors)
     const CVector &GetBackSeatPosn() { return m_pStructure->m_positions[VEHICLE_BACKSEAT_POSN]; }

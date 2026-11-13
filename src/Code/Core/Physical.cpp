@@ -1806,6 +1806,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                                         false, false);
             return true;
         }
+        return false;
     }
     else if (pPhysical->m_nPhysicalFlags.bPedPhysics)
     {
@@ -1860,9 +1861,9 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             {
                 if (vecForceB.z < 0.0f)
                 {
+                    vecForceB.z = 0.0f;
                     if (CMaths::Abs(Va) < 0.01)
                         vecForceB *= 0.5f;
-                    vecForceB.z = 0.0f;
                 }
 
                 if (bPhysicalStandingOnThis)
@@ -1885,6 +1886,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                                         false, false);
             return true;
         }
+        return false;
     }
     else
     {
@@ -2265,6 +2267,8 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
     float E;
     float Ma, Mb;
     float MassMultA, MassMultB;
+    // unused (no location in the original's DWARF); the PC 1.0 build gives them the mass terms (#2432), which changes
+    // Android's code and DWARF
     float TurnMassA, TurnMassB;
     bool bThisStandingOnPhysical = false;
     bool bPhysicalStandingOnThis = false;
@@ -2548,6 +2552,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                                         false, false);
             return true;
         }
+        return false;
     }
     else if (pPhysical->m_nPhysicalFlags.bPedPhysics)
     {
@@ -2598,9 +2603,9 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             {
                 if (vecForceB.z < 0.0f)
                 {
+                    vecForceB.z = 0.0f;
                     if (CMaths::Abs(Va) < 0.01)
                         vecForceB *= 0.5f;
-                    vecForceB.z = 0.0f;
                 }
 
                 if (bPhysicalStandingOnThis)
@@ -2620,6 +2625,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                                         false, false);
             return true;
         }
+        return false;
     }
     else
     {

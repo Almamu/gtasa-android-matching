@@ -47,18 +47,32 @@ CWeaponInfo *CWeaponInfo::GetWeaponInfo(eWeaponType WeaponType, int8 nSkillLevel
     return &aWeaponInfo[WeaponTypeSlot];
 }
 
+// The PC 1.0 build's form (#2425), with the same code on Android: the switch has no default (the range test leaves no
+// weapon unhandled) and its country rifle case is dead. The original's rows fit it: the test on 145, nWeaponIndex
+// declared on 148, the M4 test on 149 and the end on 168
 int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType)
 {
-    // only this order matches: the range check reuses the subtraction. The original declares nWeaponIndex after the
-    // check (line 148, the check on 145, `return -1` on 168), so its exact form is unconfirmed
-    int32 nWeaponIndex = WeaponType - WEAPONTYPE_PISTOL;
-
     if (WeaponType < WEAPONTYPE_PISTOL || WeaponType > WEAPONTYPE_TEC9)
         return -1;
 
-    // The TEC9 shares the micro uzi's skill stat.
+    int32 nWeaponIndex;
     if (WeaponType > WEAPONTYPE_M4)
-        return WEAPONTYPE_MICRO_UZI_SKILL;
+    {
+        // weapons that share another's skill stat
+        switch (WeaponType)
+        {
+        case WEAPONTYPE_TEC9:
+            nWeaponIndex = WEAPONTYPE_MICRO_UZI - WEAPONTYPE_PISTOL;
+            break;
+        case WEAPONTYPE_COUNTRYRIFLE:
+            nWeaponIndex = WEAPONTYPE_SNIPERRIFLE - WEAPONTYPE_PISTOL;
+            break;
+        }
+    }
+    else
+    {
+        nWeaponIndex = WeaponType - WEAPONTYPE_PISTOL;
+    }
 
     return nWeaponIndex + WEAPONTYPE_PISTOL_SKILL;
 }
