@@ -502,8 +502,6 @@ void CClouds::RenderBottomFromHeight()
         TempBufferIndicesStored = 0;
         TempBufferVerticesStored = 0;
 
-        Offset1.y = 0.0f;
-        Offset2.x = 0.0f;
         for (i = 0; i < 16; i++)
         {
             OurWindShift = WindShift * (RandomArray[i + 6] * 0.5f + 1.0f);
@@ -536,8 +534,8 @@ void CClouds::RenderBottomFromHeight()
                 }
                 if (Alpha > 0)
                 {
-                    Offset1.x = RandomArray[i + 3] * 100.0f + 60.0f;
-                    Offset2.y = RandomArray[i + 4] * 100.0f + 60.0f;
+                    Offset1 = CVector(RandomArray[i + 3] * 100.0f + 60.0f, 0.0f, 0.0f);
+                    Offset2 = CVector(0.0f, RandomArray[i + 4] * 100.0f + 60.0f, 0.0f);
 
                     TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 2;
                     TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 1;
@@ -1068,9 +1066,14 @@ void CClouds::VolumetricCloudsRender()
             {
                 Int32 iAlphaOriginal = alphaCloud;
                 float fAlpha = alphaCloud;
+                // the PC 1.0 build works fDist out ahead of the test above (#2434); Android's DWARF declares it here
                 float fDist = m_fVolumetricCloudMaxDistance - 100.0f;
 
-                if (fCloudDistance <= m_fVolumetricCloudMaxDistance && alphaCloud > 0)
+                if (alphaCloud == 0 || fCloudDistance > m_fVolumetricCloudMaxDistance)
+                {
+                    alphaCloud = 0;
+                }
+                else
                 {
                     float fTemp = fCloudDistance - fDist;
                     fTemp = (m_fVolumetricCloudMaxDistance - fDist) - fTemp;
@@ -1081,10 +1084,6 @@ void CClouds::VolumetricCloudsRender()
                         alphaCloud = 0;
                     if (alphaCloud > iAlphaOriginal)
                         alphaCloud = iAlphaOriginal;
-                }
-                else
-                {
-                    alphaCloud = 0;
                 }
 
                 if (alphaCloud == 0)
@@ -1137,6 +1136,7 @@ void CClouds::VolumetricCloudsRender()
 
                 n++;
 
+                // the PC 1.0 build has no `n > 0 &&` here (#2434); Android's code tests it
                 if (n > 0 && n == maxImmediateModeVerticesAvailable)
                 {
                     if (RwIm3DTransform(TempVertexBuffer.m_3d, n, NULL, transformFlags))

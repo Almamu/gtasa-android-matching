@@ -33,13 +33,13 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
         {
             if (Points[C].x == Points[C2].x && Points[C].y == Points[C2].y)
             {
-                NumPoints--;
-
-                for (C3 = C2; C3 < NumPoints; C3++)
+                for (C3 = C2; C3 < NumPoints - 1; C3++)
                 {
                     Points[C3].x = Points[C3 + 1].x;
                     Points[C3].y = Points[C3 + 1].y;
                 }
+
+                NumPoints--;
 
                 C2--;
             }

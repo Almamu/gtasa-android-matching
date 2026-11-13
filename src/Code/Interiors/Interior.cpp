@@ -313,10 +313,11 @@ void Interior_c::CalcExitPts()
 
             // Exit point 0's three-way test, copied: `i` starts at 1 and steps by 2, so `i == 0` is never true and its
             // branch leaves no code. The original's lines fit it (the `else if` at 500, its stores at 503, `i - 2` at 510:
-            // exit point 0's 394, 397 and 404 plus 106), and without it arm64 computes `i - 2` before `m_numGotoPts - 1`
+            // exit point 0's 394, 397 and 404 plus 106), and without it arm64 computes `i - 2` before `m_numGotoPts - 1`.
+            // Its link1 is 1, as the PC 1.0 build stores it (#2422); Android's code is the same either way
             if (i == 0)
             {
-                m_exitPts[4].link1 = 0;
+                m_exitPts[4].link1 = 1;
                 m_exitPts[4].link2 = -1;
             }
             else if (i == m_numGotoPts)

@@ -2047,8 +2047,8 @@ int32 CRadar::ClipRadarPoly(CVector2D *pClipVerts, const CVector2D *pVerts)
             beforeClip = LineRadarBoxCollision(pClipVerts[num], pVerts[i], pVerts[before]);
             if (beforeClip != NO_CLIP)
             {
-                num++;
                 prevClip = beforeClip;
+                num++;
             }
             afterClip = LineRadarBoxCollision(pClipVerts[num], pVerts[i], pVerts[after]);
             if (afterClip != NO_CLIP)
@@ -2084,8 +2084,7 @@ int32 CRadar::ClipRadarPoly(CVector2D *pClipVerts, const CVector2D *pVerts)
             (pVerts[0].x * a2 - pVerts[0].y) * (pVerts[1].x * a2 - pVerts[1].y) < 0.0f)
         {
             for (i = 0; i < 4; i++)
-                pClipVerts[i] = radarCorners[i];
-            num = 4;
+                pClipVerts[num++] = radarCorners[i];
         }
     }
 

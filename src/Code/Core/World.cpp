@@ -418,7 +418,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
                 YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
-                if (CurrentYTile < NextYTile)
+                if (NextYTile > CurrentYTile)
                 {
                     for (int32 LoopYTile = CurrentYTile; LoopYTile <= NextYTile; LoopYTile++)
                     {
@@ -509,7 +509,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
                 YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
-                if (CurrentYTile < NextYTile)
+                if (NextYTile > CurrentYTile)
                 {
                     for (int32 LoopYTile = CurrentYTile; LoopYTile <= NextYTile; LoopYTile++)
                     {

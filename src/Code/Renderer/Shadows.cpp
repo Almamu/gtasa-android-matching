@@ -741,6 +741,8 @@ void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY, 
         ShadowPos.y += pPole->GetMatrix().GetForward().y * OffsetY + pPole->GetMatrix().GetRight().y * OffsetX;
         ShadowPos.z += ShiftUp;
 
+        // the PC 1.0 build closes the bracket after the half length, -(Length * 0.5f) * sun (#2434); Android's code
+        // needs it round the whole product
         DisplacementX = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].x);
         DisplacementY = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].y);
         ShadowPos.x += DisplacementX;

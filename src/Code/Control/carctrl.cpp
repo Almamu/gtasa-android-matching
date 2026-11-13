@@ -2029,6 +2029,7 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
         {
             CWorld::Remove(pVehicle);
             delete pVehicle;
+            return;
         }
     }
 }

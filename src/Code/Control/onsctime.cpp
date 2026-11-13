@@ -129,9 +129,9 @@ void COnscreenTimer::ProcessForDisplay()
             ClockOrCountersToDisplay = true;
         }
 
-        for (loop = 0; loop < 4; loop++)
+        pTempCounter = CounterEntry;
+        for (loop = 0; loop < 4; loop++, pTempCounter++)
         {
-            pTempCounter = &CounterEntry[loop];
             pTempCounter->Counter = false;
             if (pTempCounter->CounterIndex)
             {

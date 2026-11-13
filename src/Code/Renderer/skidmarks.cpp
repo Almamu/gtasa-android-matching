@@ -81,7 +81,7 @@ void CSkidmarks::Update()
                     aSkidmarks[C].FadeOutTime = CTimer::GetTimeInMilliseconds() + 2500;
                     aSkidmarks[C].RemoveTime = CTimer::GetTimeInMilliseconds() + 5000;
                 }
-                else if (aSkidmarks[C].NumPoints < 9)
+                else if (pSkidmark->NumPoints < 9)
                 {
                     aSkidmarks[C].FadeOutTime = CTimer::GetTimeInMilliseconds() + 5000;
                     aSkidmarks[C].RemoveTime = CTimer::GetTimeInMilliseconds() + 10000;
