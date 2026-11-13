@@ -2563,7 +2563,9 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
 
 // ChangeInDist holds each axis's speed across its edges and CrossVal the time each edge is crossed: the location lists
 // put CrossVal wherever MinValN/MaxValN are computed and ChangeInDist in both speeds' registers. MaxValN keeps its default
-// 1 unless the far edge is crossed sooner (no constant location for it in the clamp's block).
+// 1 unless the far edge is crossed sooner (no constant location for it in the clamp's block). The PC 1.0 build has no
+// MaxValN store in the four "too late" arms (#2436); Android's code is the same without them, but its line table has
+// one line more after each arm's second `if (CrossVal < 1.0f)` (3750-3765, 3775-3792, 3821-3836, 3846-3863) than that.
 // The fraction of the next step (his speed relative to ours) at which his front corners first enter our box, 1 when
 // they don't
 float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs, float HisSpeedX, float HisSpeedY,
@@ -4339,8 +4341,10 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
 // The lane-change test and the clamps are in a block of their own: the line table's columns put them one level
 // deeper than the fast-lane test (the clamps' MIN/MAX at column 33, the fast lane's member at 26). The block's test
 // uses LanesToChooseFrom (int-promoted at the join, which the code needs: a plain block gives a uxth there and shares
-// the slow lane's LanesToChooseFrom - 1 with the MIN) and is always true for a 3-bit field, so it folds away: the
-// binary can't tell `>= 0` from `> -1`, `< 8` or `<= 7` (all give both builds' code; #808).
+// the slow lane's LanesToChooseFrom - 1 with the MIN) and its outcome is fixed for a 3-bit field, so it folds away (#808).
+// It's written as the PC 1.0 build has it, `if (LanesToChooseFrom < 0) NewLane = OldLane; else { ... }` (#2436): the
+// same code and DWARF as `if (LanesToChooseFrom >= 0) { ... }` on both builds. NodeSearchDist is set to 999999.9
+// first and to 50 for the default and desert regions, as on PC: the original's location list has both constants.
 // The next node towards the coordinates (the chased car's): the next step of a path search to them, or else the
 // neighbour pointing most nearly at them. In the countryside (the default and desert weather regions) the search
 // only looks for target nodes within 50 m, and gives up (true) when there's no path or it's over three times the
@@ -4357,15 +4361,14 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     Int16 NodesGiven;
     float Dist, NodeSearchDist;
 
+    NodeSearchDist = 999999.9f;
     if (pVehicle->ForcedRandomSeed)
         CGeneral::SetRandomSeed(pVehicle->ForcedRandomSeed);
 
     FromNode = pVehicle->AutoPilot.OldNode;
     CurrNode = pVehicle->AutoPilot.NewNode;
 
-    if (CWeather::WeatherRegion != WEATHERREGION_DEFAULT && CWeather::WeatherRegion != WEATHERREGION_DESERT)
-        NodeSearchDist = 999999.9f;
-    else
+    if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
         NodeSearchDist = 50.0f;
 
     ThePaths.DoPathSearch(PFGRAPH_CARS, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode,
@@ -4483,7 +4486,9 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     NewDirY =
         ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
 
-    if (LanesToChooseFrom >= 0)
+    if (LanesToChooseFrom < 0)
+        pVehicle->AutoPilot.NewLane = pVehicle->AutoPilot.OldLane;
+    else
     {
         if ((ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
              ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) *

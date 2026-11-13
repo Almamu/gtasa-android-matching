@@ -524,8 +524,10 @@ CTask *CTaskComplexSeekEntity<T>::CreateFirstSubTask(CPed *pPed)
 // the AttachPedToEntity argument stores, so the DAG scheduler put the heading's vcvt (VTOUIZS, which has unmodeled side
 // effects) before them and the four stores paired into two strd (2026-10-31 journal). The final m_pEntity test's
 // `cmp #0; beq` comes from the m_pEntity == NULL branch's `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away;
-// its `this` dbg.value dangles into that test, as in CreateNextSubTask's TIRED case); whether the m_bPlayTiredAnim
-// branch's NULL is written the same way is unconfirmed (same code either way).
+// its `this` dbg.value dangles into that test, as in CreateNextSubTask's TIRED case). The m_bPlayTiredAnim branch's
+// else and the in-water `pBoatStandingOn = NULL` are the PC 1.0 build's forms (#2416, #2420; same code and DWARF here
+// either way): the original's line table has the in-water test at 559 and the boat test at 563, the three lines between
+// them those of `pBoatStandingOn = NULL;`, `else` and `{`.
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
 {
@@ -536,7 +538,9 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
         CPed *pTargetPed = (CPed *)m_pEntity;
         if (TSeekEntityLate<T, CPedGroups>::Type::AreInSameGroup(pPed, pTargetPed) == true)
         {
-            if (!pTargetPed->m_nPhysicalFlags.bIsInWater)
+            if (pTargetPed->m_nPhysicalFlags.bIsInWater)
+                pBoatStandingOn = NULL;
+            else
             {
                 if (pTargetPed->m_pGroundPhysical && pTargetPed->m_pGroundPhysical->GetIsTypeVehicle() &&
                     (pPed->m_pGroundPhysical == pTargetPed->m_pGroundPhysical ||
@@ -609,7 +613,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
                 if (m_bPlayTiredAnim)
                     pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_TIRED, pPed);
                 else
-                    pReturnTask = NULL;
+                    pReturnTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
             }
         }
         else if (m_scanTimer.IsOutOfTime())

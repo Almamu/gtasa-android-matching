@@ -60,6 +60,8 @@ void CRoadBlocks::Init()
     ClearScriptRoadBlocks();
 }
 
+// The GetRoadBlockNodeInfo tests (no `== true`) and `ListNode != ListNode2` are written as the PC 1.0 build has them
+// (#2420); Android's code and DWARF are the same either way.
 void CRoadBlocks::GenerateRoadBlocks()
 {
     Int32 Batch;
@@ -118,7 +120,7 @@ void CRoadBlocks::GenerateRoadBlocks()
 
                             if ((CGeneral::GetRandomNumber() & 127) < FindPlayerWanted(-1)->m_nChanceOnRoadBlock)
                             {
-                                if (GetRoadBlockNodeInfo(Node, Width, VecAlongRoadBlock) == true)
+                                if (GetRoadBlockNodeInfo(Node, Width, VecAlongRoadBlock))
                                 {
                                     if (pNode->Width)
                                     {
@@ -138,7 +140,7 @@ void CRoadBlocks::GenerateRoadBlocks()
                                         {
                                             Node2 = RoadBlockNodes[ListNode2];
 
-                                            if (ListNode2 != ListNode && !InOrOut[ListNode2] &&
+                                            if (ListNode != ListNode2 && !InOrOut[ListNode2] &&
                                                 ThePaths.IsRegionLoaded(Node2))
                                             {
                                                 pNode2 = ThePaths.FindNodePointer(Node2);
@@ -151,8 +153,7 @@ void CRoadBlocks::GenerateRoadBlocks()
 
                                                     if (DiffY > -30.0f && DiffY < 30.0f)
                                                     {
-                                                        if (GetRoadBlockNodeInfo(Node2, Width2, VecAlongRoadBlock2) ==
-                                                                true &&
+                                                        if (GetRoadBlockNodeInfo(Node2, Width2, VecAlongRoadBlock2) &&
                                                             Width == Width2 &&
                                                             CMaths::Abs(DotProduct(VecAlongRoadBlock,
                                                                                    VecAlongRoadBlock2)) > 0.7f)
@@ -835,11 +836,17 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
 
             OurMat.SetUnity();
             OurMat.SetTranslate(0.0f, 0.0f, 0.0f);
-            OurMat.GetForward() = CVector(DiffUnit.y, -DiffUnit.x, 0.0f);
-            OurMat.GetRight().x = DiffUnit.x;
-            OurMat.GetRight().y = DiffUnit.y;
-            OurMat.GetRight().z = DiffUnit.z;
-            OurMat.GetUp() = CVector(0.0f, 0.0f, 1.0f);
+            // Member by member, as the PC 1.0 build has it (#2420): the original's lines 937-939 hold three stores
+            // each (the `=` at columns 14, 38 and 62 or 50)
+            OurMat.xy = DiffUnit.y;
+            OurMat.yy = -DiffUnit.x;
+            OurMat.zy = 0.0f;
+            OurMat.xx = DiffUnit.x;
+            OurMat.yx = DiffUnit.y;
+            OurMat.zx = DiffUnit.z;
+            OurMat.xz = 0.0f;
+            OurMat.yz = 0.0f;
+            OurMat.zz = 1.0f;
 
             RandomRot = ((CGeneral::GetRandomNumber() & 255) - 128) * 0.003f;
             OurMat.RotateZ(RandomRot);

@@ -17,8 +17,11 @@
 // list; the first sum has no line of its own in the original), then its four sums are separate statements: the two
 // per-cluster sizes (their add at 434:15 on armv7), `numNodes * numClusters * sizeof(RxPipelineCluster *)` (437:
 // arm64's `lsl #3` and add) and `numNodes * (numClusters + 1) * sizeof(RwUInt32)` (442: arm64's `mul` at the first `*`,
-// column 36, and the add); grouped as one `numNodes * (...)` sum, arm64 gets a `madd` chain instead. Its DWARF also has
-// a `node` local (line 420) that ours lacks: a node-pointer loop changes nothing or makes it worse.
+// column 36, and the add); grouped as one `numNodes * (...)` sum, arm64 gets a `madd` chain instead. Its locals are
+// blockSize, node, i (lines 419-421), and the loop reads `node->nodeDef` (449:19, 449:28) and adds the private size
+// under `if (node->nodeDef->pipelineNodePrivateDataSize)`: the add's row is two lines on (451:23, a `+=` one level
+// deeper), as on PC (#2421), where InstCombine folds the test away. The packet size keeps its `numClusters != 0` test
+// (Android's `cmp r12, #0` / `ittt ne` at 458:5), which the PC build doesn't have.
 // PipelineCalcNumUniqueClusters' addresses are RxClusterDefinition pointers (their DWARF type; a pointer constant gets
 // a register location, not a const).
 // RxLockedPipeAddFragment matched with its errors in an `else` after the body (`if (pipeline == NULL)` NULLP, else
@@ -249,8 +252,9 @@ static RwUInt32 CalcNodesOutputsCompactedMemSize(RxPipeline *pipeline)
 
 static RwUInt32 CalcUnlockPersistentMemSize(RxPipeline *pipeline, RwUInt32 numClusters)
 {
-    RwUInt32 i;
     RwUInt32 blockSize;
+    RxPipelineNode *node;
+    RwUInt32 i;
 
     blockSize = 0;
 
@@ -264,9 +268,13 @@ static RwUInt32 CalcUnlockPersistentMemSize(RxPipeline *pipeline, RwUInt32 numCl
 
     for (i = 0; i < pipeline->numNodes; i++)
     {
-        blockSize += pipeline->nodes[i].nodeDef->pipelineNodePrivateDataSize;
+        node = &pipeline->nodes[i];
+        if (node->nodeDef->pipelineNodePrivateDataSize)
+        {
+            blockSize += node->nodeDef->pipelineNodePrivateDataSize;
+        }
 
-        blockSize += pipeline->nodes[i].nodeDef->io.numClustersOfInterest * sizeof(RwUInt32);
+        blockSize += node->nodeDef->io.numClustersOfInterest * sizeof(RwUInt32);
     }
 
     if (numClusters != 0)
@@ -820,7 +828,8 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
     // original's DWARF exactly; unlockEndBlockSize's earlier '= 0' did the same but left a constant 0 in its location
     // list. Any such code-less local (a loop, two stores) declared before totalOutputs gives the same code and DWARF
     // on armv7 and arm64, so the binary can't say what the original had here (a validation loop whose body was
-    // asserts, say)
+    // asserts, say). CalcUnlockPersistentMemSize's node local (in the PC form, #2421) and the PC draft's
+    // `totalOutputs = 0` at its declaration don't replace it: without it, armv7 still swaps r4 and r6
     if (pipeline != NULL)
     {
         RwUInt32 n;
