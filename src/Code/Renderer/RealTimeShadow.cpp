@@ -362,7 +362,7 @@ RwRaster *CShadowCamera::MakeGradientRaster()
     const int Width = RwRasterGetWidth(pRaster);
     const int Height = RwRasterGetHeight(pRaster);
 
-    if (Height <= 0)
+    if (Height < 1)
         return NULL;
 
     if (RwCameraBeginUpdate(m_pShadowCamera))
@@ -374,13 +374,15 @@ RwRaster *CShadowCamera::MakeGradientRaster()
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDINVDESTCOLOR);
         RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
 
-        int startColor = 128;
-        int endColor = 64;
+        static int startColor = 128;
+        static int endColor = 64;
 
-        const float stepColor = (startColor - endColor) / (float)Height;
+        const float stepColor = (float)(endColor - startColor) / Height;
 
         float currColor = startColor;
 
+        // the PC 1.0 build stops at `y < Height` and ends each line at `Width - 1` (#2423); Android's code draws
+        // Height + 1 lines out to Width
         for (int y = 0; y <= Height; y++)
         {
             const int col = currColor;
@@ -399,7 +401,7 @@ RwRaster *CShadowCamera::MakeGradientRaster()
 
             RwIm2DRenderLine_BUGFIX(vertex, 2, 0, 1);
 
-            currColor -= stepColor;
+            currColor += stepColor;
         }
 
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);

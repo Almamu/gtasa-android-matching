@@ -582,6 +582,18 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         CColourSet UnderWater;
         UnderWater.Interpolate(&UnderWater1, &UnderWater2, TimeInt, TimeInt2, false);
         const float DarknessMult = 1.0f;
+        UnderWater.m_nSkyTopRed *= DarknessMult;
+        UnderWater.m_nSkyTopGreen *= DarknessMult;
+        UnderWater.m_nSkyTopBlue *= DarknessMult;
+        UnderWater.m_nSkyBottomRed *= DarknessMult;
+        UnderWater.m_nSkyBottomGreen *= DarknessMult;
+        UnderWater.m_nSkyBottomBlue *= DarknessMult;
+        UnderWater.m_fAmbientRed *= DarknessMult;
+        UnderWater.m_fAmbientGreen *= DarknessMult;
+        UnderWater.m_fAmbientBlue *= DarknessMult;
+        UnderWater.m_fAmbientRed_Obj *= DarknessMult;
+        UnderWater.m_fAmbientGreen_Obj *= DarknessMult;
+        UnderWater.m_fAmbientBlue_Obj *= DarknessMult;
         pResult->Interpolate(pResult, &UnderWater, 1.0f - CWeather::UnderWaterness, CWeather::UnderWaterness, false);
     }
 

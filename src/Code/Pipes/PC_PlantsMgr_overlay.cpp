@@ -32,8 +32,15 @@ bool8 CPlantMgr::ReloadConfig()
         for (int32 n = 0; n < 3; n++)
             pLocTri->m_nMaxNumPlants[n] = 0;
 
-        pLocTri->m_pPrevTri = (i == 0) ? NULL : &m_LocTrisTab[i - 1];
-        pLocTri->m_pNextTri = (i == 255) ? NULL : &m_LocTrisTab[i + 1];
+        if (i == 0)
+            m_LocTrisTab[i].m_pPrevTri = NULL;
+        else
+            m_LocTrisTab[i].m_pPrevTri = &m_LocTrisTab[i - 1];
+
+        if (i == 255)
+            m_LocTrisTab[i].m_pNextTri = NULL;
+        else
+            m_LocTrisTab[i].m_pNextTri = &m_LocTrisTab[i + 1];
     }
 
     m_CloseColEntListHead = NULL;
@@ -47,8 +54,15 @@ bool8 CPlantMgr::ReloadConfig()
         pEntry->m_LocTriArray = NULL;
         pEntry->m_nNumTris = 0;
 
-        pEntry->m_pPrevEntry = (i == 0) ? NULL : &m_ColEntCacheTab[i - 1];
-        pEntry->m_pNextEntry = (i == 39) ? NULL : &m_ColEntCacheTab[i + 1];
+        if (i == 0)
+            m_ColEntCacheTab[i].m_pPrevEntry = NULL;
+        else
+            m_ColEntCacheTab[i].m_pPrevEntry = &m_ColEntCacheTab[i - 1];
+
+        if (i == 39)
+            m_ColEntCacheTab[i].m_pNextEntry = NULL;
+        else
+            m_ColEntCacheTab[i].m_pNextEntry = &m_ColEntCacheTab[i + 1];
     }
 
     return true;

@@ -142,8 +142,11 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
 
         RwRGBA PCcolour;
         const uint8 srcAlpha = pCurrTriPlant->color.alpha;
-        PCcolour.alpha = srcAlpha;
-        if (dist >= farDist)
+        if (dist < farDist)
+        {
+            PCcolour.alpha = srcAlpha;
+        }
+        else
         {
             int32 alpha = CMaths::Floor((farFadeLimit - dist) / 20.0f * srcAlpha);
             alpha = CMaths::Min(alpha, 255.0f);
