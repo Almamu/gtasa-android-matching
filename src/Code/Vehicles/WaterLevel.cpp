@@ -1459,10 +1459,15 @@ void CWaterLevel::CalculateWavesForCoordinate(Int32 X, Int32 Y, float BigWavesAm
 
     pNormal->Normalise();
 
+    // The MAX macro (no CMaths::Max is inlined here), on a line of its own: the original's rows have the max on the
+    // line with the DotProduct and the scale by 0.65 and the add of 0.27 twelve lines later, after Shad1 and Shad2's
+    // declarations, at the columns of `0.27f + 0.65f * *pResultShading` (#2531)
+    *pResultShading = MAX(0.0f, DotProduct(CVector(0.577f, 0.577f, 0.577f), *pNormal));
+
     float Shad1;
     float Shad2;
 
-    *pResultShading = CMaths::Max(DotProduct(CVector(0.577f, 0.577f, 0.577f), *pNormal), 0.0f) * 0.65f + 0.27f;
+    *pResultShading = 0.27f + 0.65f * *pResultShading;
     *pResultHighLight = DotProduct(CVector(0.577f, 0.577f, 0.577f), *pNormal);
     // The DWARF gives Val1 8.0f and Val2 5.0f: the scale and offset (where they're used is a guess)
     const float Val1 = 8.0f;

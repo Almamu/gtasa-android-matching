@@ -8067,23 +8067,29 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
     if (bTakingOff)
     {
         OrientationDiff = pPlane->m_TakeOffDirection - Orientation;
-        float Yaw = OrientationDiff * -10.0f;
-        Yaw = MIN(Yaw, 1.0f);
-        Yaw = MAX(Yaw, -1.0f);
+        // the original's rows have the multiply on the next line, at the column of a `*=` (#2528)
+        float Yaw = -OrientationDiff;
+        Yaw *= 10.0f;
+        Yaw = MIN(1.0f, Yaw);
+        Yaw = MAX(-1.0f, Yaw);
         pPlane->m_fYawControl = Yaw;
         pPlane->m_fRollControl = 0.0f;
     }
     else
     {
-        float Turn = OrientationDiff * -1.5f;
-        Turn = MIN(Turn, 0.9f);
-        Turn = MAX(Turn, -0.9f);
+        // the multiply's row is two lines after the declaration, at a `*=`'s column; unconfirmed: the line between has no
+        // row, the PC build's `Turn = -Turn;` fits (#2528)
+        float Turn = OrientationDiff;
+        Turn = -Turn;
+        Turn *= 1.5f;
+        Turn = MIN(0.9f, Turn);
+        Turn = MAX(-0.9f, Turn);
         float DesiredRoll;
 
         if (pPlane->m_nVehicleFlags.bIsRCVehicle)
         {
-            Turn = MIN(Turn, 0.7f);
-            Turn = MAX(Turn, -0.7f);
+            Turn = MIN(0.7f, Turn);
+            Turn = MAX(-0.7f, Turn);
         }
 
         if (ABS(Turn) < 0.1f)
@@ -8107,7 +8113,7 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         float CurrentRoll = pPlane->GetRoll();
         static float Tweak = 30.0f;
         float PredictedRoll =
-            CurrentRoll + (CurrentRoll - pPlane->m_fPreviousRoll) * (Tweak / CMaths::Max(CTimer::GetTimeStep(), 1.0f));
+            CurrentRoll + (CurrentRoll - pPlane->m_fPreviousRoll) * (Tweak / CMaths::Max(1.0f, CTimer::GetTimeStep()));
         float RollChange = DesiredRoll - PredictedRoll;
         while (RollChange > PI)
             RollChange -= TWOPI;
@@ -8444,7 +8450,8 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
         }
 
         Forward = CVector(CMaths::Cos(Orientation), CMaths::Sin(Orientation), 0.0f);
-        CVector MoveVec(pHeli->m_vecMoveSpeed.x, pHeli->m_vecMoveSpeed.y, 0.0f);
+        CVector MoveVec = pHeli->m_vecMoveSpeed;
+        MoveVec.z = 0.0f;
 
         float MSpeed = MoveVec.Magnitude();
 

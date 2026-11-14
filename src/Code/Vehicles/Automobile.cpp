@@ -2819,6 +2819,10 @@ static TweakFloat SAND_WHEEL_MOVERES_MULT = 0.005f;
 static TweakFloat SAND_WHEEL_BOGDOWN_LIMIT = 0.3f;
 bool bHeliControl;
 
+// unconfirmed: the name and where the original defines it; ProcessControl's line table has the steering lock's load,
+// its multiply by PI and its divide by 180 all at one column, as a macro's expansion gives (#2530)
+#define DEGTORAD(x) ((x) * PI / 180.0f)
+
 void CAutomobile::ProcessControl()
 {
     bool8 forceExplode = false;
@@ -3255,7 +3259,7 @@ void CAutomobile::ProcessControl()
             if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
                 m_aWheelCounts[i] = 4.0f;
             else
-                m_aWheelCounts[i] = CMaths::Max(m_aWheelCounts[i] - CTimer::GetTimeStep(), 0.0f);
+                m_aWheelCounts[i] = MAX(m_aWheelCounts[i] - CTimer::GetTimeStep(), 0.0f);
 
             if (m_aWheelCounts[i] > 0.0f)
             {
@@ -3339,8 +3343,8 @@ void CAutomobile::ProcessControl()
                 colTempPoint.SetSurfaceTypeB(SURFACE_TYPE_TARMAC);
                 float fAdhesiveLimit = fAdhesiveScalar * 16.0f * g_surfaceInfos.GetAdhesiveLimit(colTempPoint);
 
-                fSteerLimitNotSkid = CMaths::ASin(CMaths::Min(1.0f, fAdhesiveLimit / (fSpeed * fSpeed)));
-                fSteerLimitNotSkid /= pHandling->fSteeringLock * PI / 180.0f;
+                fSteerLimitNotSkid = CMaths::Min(1.0f, fAdhesiveLimit / (fSpeed * fSpeed));
+                fSteerLimitNotSkid = CMaths::ASin(fSteerLimitNotSkid) / DEGTORAD(pHandling->fSteeringLock);
 
                 if ((m_fSteerAngle < 0.0f && fRightDotProd > 0.05f) ||
                     (m_fSteerAngle > 0.0f && fRightDotProd < -0.05f) || GetIsHandbrakeOn())
