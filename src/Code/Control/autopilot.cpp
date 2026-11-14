@@ -25,22 +25,23 @@ void CAutoPilot::ModifySpeed(float NewSpeed)
     CCarPathLink *pOldLink = ThePaths.FindLinkPointer(OldLink);
     CCarPathLink *pNewLink = ThePaths.FindLinkPointer(NewLink);
 
-    OldDirX = pOldLink->DirXb * 0.01f * InvertDirOldLink;
-    OldDirY = pOldLink->DirYb * 0.01f * InvertDirOldLink;
-    NewDirX = pNewLink->DirXb * 0.01f * InvertDirNewLink;
-    NewDirY = pNewLink->DirYb * 0.01f * InvertDirNewLink;
+    OldDirX = DIRB_TO_FLT(pOldLink->DirXb) * InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(pOldLink->DirYb) * InvertDirOldLink;
+    NewDirX = DIRB_TO_FLT(pNewLink->DirXb) * InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(pNewLink->DirYb) * InvertDirNewLink;
 
     float OldLaneOffset = (OldLane + pOldLink->OneWayLaneOffset()) * LANEWIDTH;
     float NewLaneOffset = (NewLane + ThePaths.FindLinkPointer(NewLink)->OneWayLaneOffset()) * LANEWIDTH;
 
     TimeToGetToNextLink = 1000.0f / ActualSpeed *
-                          CCurves::CalcSpeedScaleFactor(
-                              CVector(pOldLink->GetCoorsX() + OldLaneOffset * OldDirY,
-                                      pOldLink->GetCoorsY() - OldLaneOffset * OldDirX, 0.0f),
-                              CVector(pNewLink->GetCoorsX() + NewLaneOffset * NewDirY,
-                                      pNewLink->GetCoorsY() - NewLaneOffset * NewDirX, 0.0f),
-                              pOldLink->DirXb * 0.01f * InvertDirOldLink, pOldLink->DirYb * 0.01f * InvertDirOldLink,
-                              pNewLink->DirXb * 0.01f * InvertDirNewLink, pNewLink->DirYb * 0.01f * InvertDirNewLink);
+                          CCurves::CalcSpeedScaleFactor(CVector(pOldLink->GetCoorsX() + OldLaneOffset * OldDirY,
+                                                                pOldLink->GetCoorsY() - OldLaneOffset * OldDirX, 0.0f),
+                                                        CVector(pNewLink->GetCoorsX() + NewLaneOffset * NewDirY,
+                                                                pNewLink->GetCoorsY() - NewLaneOffset * NewDirX, 0.0f),
+                                                        DIRB_TO_FLT(pOldLink->DirXb) * InvertDirOldLink,
+                                                        DIRB_TO_FLT(pOldLink->DirYb) * InvertDirOldLink,
+                                                        DIRB_TO_FLT(pNewLink->DirXb) * InvertDirNewLink,
+                                                        DIRB_TO_FLT(pNewLink->DirYb) * InvertDirNewLink);
 
     TimeToLeaveLink = CTimer::GetTimeInMilliseconds() - Interp * TimeToGetToNextLink;
 }

@@ -76,12 +76,6 @@
 #include "../Weapons/ProjectileInfo.h"
 #include <stdio.h>
 
-// A link's direction byte (hundredths) as a float. A macro: libGTASA's rows put the whole `->DirXb * 0.01f`, the
-// FindLinkPointer call included, on the expression's first column, and the distance from there to the next operator
-// gives an 11-character name with the member as its argument (#2577). Name ours, not the original's (unconfirmed);
-// the PC repository uses the placeholder UNK_MACRO_422760.
-#define DIRB_TO_FLT(d) ((d) * 0.01f)
-
 CAutomobile *gpTestCar;
 CAutomobile *gpPhysicsCar;
 
