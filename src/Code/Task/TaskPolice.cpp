@@ -947,9 +947,9 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
             }
             if (m_pCopPed->GetPartner())
             {
-                CEventAcquaintancePedHate event(m_pCriminal);
-                event.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
-                m_pCopPed->GetPartner()->GetPedIntelligence()->AddEvent(event, false);
+                CEventAcquaintancePedHate eventHate(m_pCriminal);
+                eventHate.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
+                m_pCopPed->GetPartner()->GetPedIntelligence()->AddEvent(eventHate, false);
             }
         }
         else
@@ -970,14 +970,14 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
             }
             else if (m_pCopPed->GetPartner()->IAmDriver())
             {
-                CTaskComplexKillCriminal *pPartnersTask =
+                CTaskComplexKillCriminal *pDriverTask =
                     (CTaskComplexKillCriminal *)m_pCopPed->GetPartner()->GetPedIntelligence()->FindTaskByType(
                         CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
-                if (pPartnersTask == NULL || pPartnersTask->m_pCriminal != m_pCriminal)
+                if (!pDriverTask || pDriverTask->GetCriminal() != m_pCriminal)
                 {
-                    CEventAcquaintancePedHate event(m_pCriminal);
-                    event.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
-                    m_pCopPed->GetPartner()->GetPedIntelligence()->AddEvent(event, false);
+                    CEventAcquaintancePedHate eventHate(m_pCriminal);
+                    eventHate.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL);
+                    m_pCopPed->GetPartner()->GetPedIntelligence()->AddEvent(eventHate, false);
                     return NULL;
                 }
                 m_pCopPed->SetIAmDriver(false);
