@@ -6,7 +6,8 @@
 // _rwPalQuantMatchImage walks the source rows with a pointer (`*srcLinePixels++`, which leaves srcLinePixels without
 // a location in the packed loops, as in the DWARF); the unpacked loops count `while (width--)` with no x (the DWARF's
 // x only has locations in the packed loops, and their increment is at the width column); dstLinePixels is set before
-// the width (its location list starts in dstpixels' spill slot).
+// the width (its location list starts in dstpixels' spill slot). The packed loops' bodies are written out, not a
+// macro (the line table gives the `if` and each arm's `&=` and `|=` rows of their own, as at 975-984).
 #include "palquant.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/balibtyp.h"
@@ -541,23 +542,6 @@ static RwUInt8 GetIndex(OctNode *root, OctantMap Octs, int depth)
     return result;
 }
 
-#define MATCHPACKED(_color) \
-    { \
-        RwRGBA *color = _color; \
-\
-        Octs = GetOctAdr(color); \
-        nodeIndex = GetIndex(pq->root, Octs, 5); \
-        if (x & 1) \
-        { \
-            *dstLinePixels = (*dstLinePixels & 0x0f) | (nodeIndex << 4); \
-            dstLinePixels++; \
-        } \
-        else \
-        { \
-            *dstLinePixels = (*dstLinePixels & 0xf0) | (nodeIndex & 0x0f); \
-        } \
-    }
-
 void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdepth, RwBool dstPacked, rwPalQuant *pq,
                            RwImage *img)
 {
@@ -586,7 +570,23 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
                 dstLinePixels = dstpixels;
                 width = img->width;
                 for (x = 0; x < width; x++)
-                    MATCHPACKED(&palette[*srcLinePixels++]);
+                {
+                    RwRGBA *color = &palette[*srcLinePixels++];
+
+                    Octs = GetOctAdr(color);
+                    nodeIndex = GetIndex(pq->root, Octs, 5);
+                    if (x & 1)
+                    {
+                        *dstLinePixels &= 0x0f;
+                        *dstLinePixels |= nodeIndex << 4;
+                        dstLinePixels++;
+                    }
+                    else
+                    {
+                        *dstLinePixels &= 0xf0;
+                        *dstLinePixels |= nodeIndex & 0x0f;
+                    }
+                }
 
                 pixels += stride;
                 dstpixels += dststride;
@@ -603,7 +603,23 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
                 dstLinePixels = dstpixels;
                 width = img->width;
                 for (x = 0; x < width; x++)
-                    MATCHPACKED(srcLinePixels++);
+                {
+                    RwRGBA *color = srcLinePixels++;
+
+                    Octs = GetOctAdr(color);
+                    nodeIndex = GetIndex(pq->root, Octs, 5);
+                    if (x & 1)
+                    {
+                        *dstLinePixels &= 0x0f;
+                        *dstLinePixels |= nodeIndex << 4;
+                        dstLinePixels++;
+                    }
+                    else
+                    {
+                        *dstLinePixels &= 0xf0;
+                        *dstLinePixels |= nodeIndex & 0x0f;
+                    }
+                }
 
                 pixels += stride;
                 dstpixels += dststride;
