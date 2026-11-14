@@ -145,7 +145,7 @@ static RwStream *StreamCustomInitialize(RwStream *stream, const void *pData)
 RwStream *_rwStreamInitialize(RwStream *stream, RwBool rwOwned, RwStreamType type, RwStreamAccessType accessType,
                               const void *pData)
 {
-    RwStream *result;
+    RwStream *result = NULL;
 
     if (!stream)
     {
@@ -172,7 +172,6 @@ RwStream *_rwStreamInitialize(RwStream *stream, RwBool rwOwned, RwStreamType typ
         break;
     default:
         RWERROR((E_RW_INVSTREAMTYPE));
-        result = NULL;
         break;
     }
 

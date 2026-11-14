@@ -110,16 +110,18 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     }
     else if (nCurrentGear)
     {
-        fScale = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
-        float fBoost;
+        // the DWARF has the gear fraction in fMult and no boost local (#2521). Its line table has the multiplies and
+        // the add at line 0 (merged arms), as `fScale = 1.0f + 5.0f * fMult * fMult;` in each arm gives, but that
+        // form picks 4/3 with two conditional moves, not the original's select
+        fMult = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
         // m_nFlags holds the handling flags (LoadHandlingData copies them)
         if (m_nFlags & HF_1GEAR_BOOST)
-            fBoost = 5.0f;
+            fScale = 5.0f * fMult * fMult;
         else if (m_nFlags & HF_2GEAR_BOOST)
-            fBoost = 4.0f;
+            fScale = 4.0f * fMult * fMult;
         else
-            fBoost = 3.0f;
-        fScale = 1.0f + fBoost * fScale * fScale;
+            fScale = 3.0f * fMult * fMult;
+        fScale += 1.0f;
     }
     else
     {

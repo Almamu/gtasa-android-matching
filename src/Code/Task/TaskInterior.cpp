@@ -323,7 +323,8 @@ CTask *CTaskInteriorGoToInfo::CreateFirstSubTask(CPed *pPed)
     {
         CVector dir = m_pInteriorInfo->dir;
         pPed->SetPosition(m_pInteriorInfo->pos);
-        float heading = CGeneral::LimitRadianAngle(CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f));
+        float heading = CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f);
+        heading = CGeneral::LimitRadianAngle(heading);
         pPed->SetDesiredHeading(heading);
         pPed->SetCurrentHeading(heading);
         pPed->SetHeading(heading);

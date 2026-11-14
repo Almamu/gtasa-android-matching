@@ -695,7 +695,8 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy)
     {
         for (int32 x = nLeft; x <= nRight; x++)
         {
-            CPtrNode *pNode = CWorld::GetRepeatSector(x, y).GetOverlapVehiclePtrList().GetHeadPtr();
+            CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+            CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
             while (pNode)
             {
                 CEntity *pEntity = (CEntity *)pNode->GetPtr();
