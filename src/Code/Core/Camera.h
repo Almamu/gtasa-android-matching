@@ -30,6 +30,15 @@ enum
     SCRIPT_ZOOM_THREE,
 };
 
+// CCamera::GetLookDirection()'s directions: the DWARF's anonymous enum (camera.h:49)
+enum
+{
+    LOOKING_BEHIND,
+    LOOKING_LEFT,
+    LOOKING_RIGHT,
+    LOOKING_FORWARD,
+};
+
 // CCamera::GetFadingDirection's results: the DWARF's anonymous enum (camera.h:52)
 enum
 {
@@ -38,9 +47,13 @@ enum
     NOT_FADING,
 };
 
-// CCamera::m_fMouseAccelHorzntl's range (the mouse sensitivity slider), from the DWARF (camera.h:57 and 59)
-const float MAX_HORIZ_MOUSE_ACCEL = 0.005f;
-const float MIN_HORIZONTAL_ACCEL = 0.0003125f;
+// CCamera::GetScreenFadeStatus's results: the DWARF's anonymous enum (camera.h:53)
+enum
+{
+    CLEAR_SCREEN,
+    IN_MIDDLE_OF_FADING,
+    DARK_SCREEN,
+};
 
 // CCamera::WhoIsInControlOfTheCamera and TakeControl's WhoIsTakingControl: the DWARF's anonymous enum (camera.h:54)
 enum
@@ -48,6 +61,20 @@ enum
     NO_ONE,
     SCRIPT_CAM_CONTROL,
     OBBE_CAM_CONTROL,
+};
+
+// CCamera::m_fMouseAccelHorzntl's range (the mouse sensitivity slider), from the DWARF (camera.h:57 and 59)
+const float MAX_HORIZ_MOUSE_ACCEL = 0.005f;
+const float MIN_HORIZONTAL_ACCEL = 0.0003125f;
+
+enum CarZoomLevel
+{
+    ZOOM_ZERO,
+    ZOOM_ONE,
+    ZOOM_TWO,
+    ZOOM_THREE,
+    ZOOM_FOUR,
+    ZOOM_FIVE,
 };
 
 // CCamera::m_iModeObbeCamIsInForCar, the cinema camera's shots: the DWARF's anonymous enum (camera.h:66)
@@ -84,59 +111,6 @@ enum
     MOVIECAMPLANE3,
     CAM_ON_A_STRING_LAST_RESORT,
     NOT_IN_OBBE_MODE_YET,
-};
-
-enum CarZoomLevel
-{
-    ZOOM_ZERO,
-    ZOOM_ONE,
-    ZOOM_TWO,
-    ZOOM_THREE,
-    ZOOM_FOUR,
-    ZOOM_FIVE,
-};
-
-// CCamera::GetScreenFadeStatus's results: the DWARF's anonymous enum (camera.h:53)
-enum
-{
-    CLEAR_SCREEN,
-    IN_MIDDLE_OF_FADING,
-    DARK_SCREEN,
-};
-
-// gCurCamColVars, the camera collision settings in use: the DWARF's anonymous enum (camera.h:1146); the first ten
-// are the player's on foot
-enum
-{
-    CAM_COL_VARS_PLAYER_AIM_WEAP_ONFOOT,
-    CAM_COL_VARS_PLAYER_AIM_WEAP_ONBIKE,
-    CAM_COL_VARS_PLAYER_AIM_WEAP_INCAR,
-    CAM_COL_VARS_PLAYER_AIM_WEAP_MELEE,
-    CAM_COL_VARS_PLAYER_OUTSIDE_NEAR_RANGE,
-    CAM_COL_VARS_PLAYER_OUTSIDE_MED_RANGE,
-    CAM_COL_VARS_PLAYER_OUTSIDE_FAR_RANGE,
-    CAM_COL_VARS_PLAYER_INSIDE_NEAR_RANGE,
-    CAM_COL_VARS_PLAYER_INSIDE_MED_RANGE,
-    CAM_COL_VARS_PLAYER_INSIDE_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_CAR_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_CAR_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_CAR_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_BIKE_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_BIKE_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_BIKE_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_HELI_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_HELI_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_HELI_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_PLANE_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_PLANE_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_PLANE_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_RCCAR_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_RCCAR_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_RCCAR_FAR_RANGE,
-    CAM_COL_VARS_FOLLOW_RCHELI_NEAR_RANGE,
-    CAM_COL_VARS_FOLLOW_RCHELI_MED_RANGE,
-    CAM_COL_VARS_FOLLOW_RCHELI_FAR_RANGE,
-    CAM_COL_VARS_MAX,
 };
 
 class CCamPathSplines
@@ -450,15 +424,6 @@ public:
     float Duration;
     Int16 MinZoom;
     Int16 MaxZoom;
-};
-
-// CCamera::GetLookDirection()'s directions
-enum
-{
-    LOOKING_BEHIND,
-    LOOKING_LEFT,
-    LOOKING_RIGHT,
-    LOOKING_FORWARD,
 };
 
 class CCamera : public CPlaceable
@@ -1031,6 +996,41 @@ public:
     void ProcessFOVLockOnCam(CVector *, float, float, bool);
     void SetCameraDirectlyBehindForFollowPed_ForAPed_CamOnAString(CPed *pPed);
     void SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAString(CPed *pPed);
+};
+
+// gCurCamColVars, the camera collision settings in use: the DWARF's anonymous enum (camera.h:1146); the first ten
+// are the player's on foot
+enum
+{
+    CAM_COL_VARS_PLAYER_AIM_WEAP_ONFOOT,
+    CAM_COL_VARS_PLAYER_AIM_WEAP_ONBIKE,
+    CAM_COL_VARS_PLAYER_AIM_WEAP_INCAR,
+    CAM_COL_VARS_PLAYER_AIM_WEAP_MELEE,
+    CAM_COL_VARS_PLAYER_OUTSIDE_NEAR_RANGE,
+    CAM_COL_VARS_PLAYER_OUTSIDE_MED_RANGE,
+    CAM_COL_VARS_PLAYER_OUTSIDE_FAR_RANGE,
+    CAM_COL_VARS_PLAYER_INSIDE_NEAR_RANGE,
+    CAM_COL_VARS_PLAYER_INSIDE_MED_RANGE,
+    CAM_COL_VARS_PLAYER_INSIDE_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_CAR_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_CAR_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_CAR_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_BIKE_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_BIKE_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_BIKE_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_HELI_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_HELI_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_HELI_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_PLANE_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_PLANE_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_PLANE_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_RCCAR_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_RCCAR_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_RCCAR_FAR_RANGE,
+    CAM_COL_VARS_FOLLOW_RCHELI_NEAR_RANGE,
+    CAM_COL_VARS_FOLLOW_RCHELI_MED_RANGE,
+    CAM_COL_VARS_FOLLOW_RCHELI_FAR_RANGE,
+    CAM_COL_VARS_MAX,
 };
 
 struct SCamColVars

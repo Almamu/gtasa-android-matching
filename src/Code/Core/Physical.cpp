@@ -2734,14 +2734,14 @@ bool CPhysical::ApplySpringCollision(float fSpringStrength, CVector &vecDirectio
                                      float fCompressionRatio, float fSuspensionBias, float &fImpulseMagnitude)
 {
     float fCompression = 1.0f - fCompressionRatio;
-    if (fCompression > 0.0f)
-    {
-        float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
-        fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
+    if (fCompression <= 0.0f)
+        return true;
 
-        CVector vecForce = vecDirection * -fImpulseMagnitude;
-        ApplyForce(vecForce, vecOffset, true);
-    }
+    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
+    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
+
+    CVector vecForce = vecDirection * -fImpulseMagnitude;
+    ApplyForce(vecForce, vecOffset, true);
 
     return true;
 }
@@ -2751,19 +2751,19 @@ bool CPhysical::ApplySpringCollisionAlt(float fSpringStrength, CVector &vecDirec
                                         float &fImpulseMagnitude)
 {
     float fCompression = 1.0f - fCompressionRatio;
-    if (fCompression > 0.0f)
-    {
-        if (DotProduct(vecDirection, vecColNormal) > 0.0f)
-            vecColNormal *= -1.0f;
+    if (fCompression <= 0.0f)
+        return true;
 
-        float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
-        fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
-        if (m_nPhysicalFlags.bExtraHeavy)
-            fImpulseMagnitude *= 0.75f;
+    if (DotProduct(vecDirection, vecColNormal) > 0.0f)
+        vecColNormal *= -1.0f;
 
-        CVector vecForce = vecColNormal * fImpulseMagnitude;
-        ApplyForce(vecForce, vecOffset, true);
-    }
+    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
+    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
+    if (m_nPhysicalFlags.bExtraHeavy)
+        fImpulseMagnitude *= 0.75f;
+
+    CVector vecForce = vecColNormal * fImpulseMagnitude;
+    ApplyForce(vecForce, vecOffset, true);
 
     return true;
 }

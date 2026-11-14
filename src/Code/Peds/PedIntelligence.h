@@ -93,7 +93,7 @@ public:
     CEntityScanner();
     ~CEntityScanner();
     CEntity **GetEntitiesInRange() { return m_entities; }
-    CTickCounter *GetTimer();
+    CTickCounter *GetTimer() { return &m_timer; }
 protected:
     virtual void ScanForEntitiesInRange(const int iScanType, const CPed &ped);  // vtable 0
     CEntity *GetClosestEntity() const { return m_pClosestEntity; }
@@ -158,7 +158,7 @@ public:
                                           const int32 queueType, const char *pTriggeredScriptName,
                                           const bool bMustBeFree, const C2dEffect *pEffectToNeglect,
                                           C2dEffect *&pClosestEffect, CEntity *&pClosestEntity);
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 private:
     void ScanForAttractorsInPtrList(CPtrList &ptrList, const CPed &ped);
     void AddEffect(C2dEffect *pEffect, CEntity *pEntity, const CPed &ped);
@@ -199,7 +199,7 @@ public:
         if (m_timer.IsSet())
             m_timer.Set(CTimer::GetTimeInMilliseconds(), -1);
     }
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 };
 
 class CBuildingPotentialCollisionScanner
@@ -232,7 +232,7 @@ public:
     CObjectPotentialCollisionScanner() {}
     ~CObjectPotentialCollisionScanner() {}
     void ScanForObjectPotentialCollisionEvents(const CPed &ped);
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 };
 
 class CPedAcquaintanceScanner
@@ -268,7 +268,7 @@ public:
     void FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive, CEntity **ppNearbyPeds,
                                  const int iMaxNumPeds, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
     void SetTimer(int32 msTime);
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 protected:
     int ScanAcquaintanceTypes(const CPed &ped, const int iAcquaintanceScanTypeExclusive, const int iAddedType,
                               CPed *pOtherPed, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
@@ -291,7 +291,7 @@ public:
     CSexyPedScanner() {}
     ~CSexyPedScanner() {}
     void ScanForSexyPedEvents(const CPed &ped, CEntity **ppNearbyPeds, const int iMaxNumPeds);
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 private:
     bool IsScanPermitted(const CPed &ped) const;
 };
@@ -329,7 +329,7 @@ public:
     CNearbyFireScanner() {}
     ~CNearbyFireScanner() {}
     void ScanForNearbyFires(const CPed &ped);
-    CTaskTimer *GetTimer();
+    CTaskTimer *GetTimer() { return &m_timer; }
 };
 
 class CMentalState
