@@ -121,23 +121,23 @@ static RwV3d *VectorMultPoints(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 
         RwReal imageX, imageY, imageZ;
 
         scale = pointsIn->x;
-        imageX = scale * matrix->right.x;
-        imageY = scale * matrix->right.y;
-        imageZ = scale * matrix->right.z;
+        imageX = ((scale) * (matrix->right.x));
+        imageY = ((scale) * (matrix->right.y));
+        imageZ = ((scale) * (matrix->right.z));
 
         scale = pointsIn->y;
-        imageX += scale * matrix->up.x;
-        imageY += scale * matrix->up.y;
-        imageZ += scale * matrix->up.z;
+        imageX = ((imageX) + ((scale) * (matrix->up.x)));
+        imageY = ((imageY) + ((scale) * (matrix->up.y)));
+        imageZ = ((imageZ) + ((scale) * (matrix->up.z)));
 
         scale = pointsIn->z;
-        imageX += scale * matrix->at.x;
-        imageY += scale * matrix->at.y;
-        imageZ += scale * matrix->at.z;
+        imageX = ((imageX) + ((scale) * (matrix->at.x)));
+        imageY = ((imageY) + ((scale) * (matrix->at.y)));
+        imageZ = ((imageZ) + ((scale) * (matrix->at.z)));
 
-        pointsOut->x = imageX + matrix->pos.x;
-        pointsOut->y = imageY + matrix->pos.y;
-        pointsOut->z = imageZ + matrix->pos.z;
+        pointsOut->x = ((imageX) + (matrix->pos.x));
+        pointsOut->y = ((imageY) + (matrix->pos.y));
+        pointsOut->z = ((imageZ) + (matrix->pos.z));
 
         pointsIn++;
         pointsOut++;
@@ -154,23 +154,23 @@ static RwV3d *VectorMultPoint(RwV3d *pointOut, const RwV3d *pointIn, const RwMat
     RwReal imageZ;
 
     scale = pointIn->x;
-    imageX = scale * matrix->right.x;
-    imageY = scale * matrix->right.y;
-    imageZ = scale * matrix->right.z;
+    imageX = ((scale) * (matrix->right.x));
+    imageY = ((scale) * (matrix->right.y));
+    imageZ = ((scale) * (matrix->right.z));
 
     scale = pointIn->y;
-    imageX += scale * matrix->up.x;
-    imageY += scale * matrix->up.y;
-    imageZ += scale * matrix->up.z;
+    imageX = ((imageX) + ((scale) * (matrix->up.x)));
+    imageY = ((imageY) + ((scale) * (matrix->up.y)));
+    imageZ = ((imageZ) + ((scale) * (matrix->up.z)));
 
     scale = pointIn->z;
-    imageX += scale * matrix->at.x;
-    imageY += scale * matrix->at.y;
-    imageZ += scale * matrix->at.z;
+    imageX = ((imageX) + ((scale) * (matrix->at.x)));
+    imageY = ((imageY) + ((scale) * (matrix->at.y)));
+    imageZ = ((imageZ) + ((scale) * (matrix->at.z)));
 
-    pointOut->x = imageX + matrix->pos.x;
-    pointOut->y = imageY + matrix->pos.y;
-    pointOut->z = imageZ + matrix->pos.z;
+    pointOut->x = ((imageX) + (matrix->pos.x));
+    pointOut->y = ((imageY) + (matrix->pos.y));
+    pointOut->z = ((imageZ) + (matrix->pos.z));
 
     return pointOut;
 }
@@ -185,20 +185,20 @@ static RwV3d *VectorMultVectors(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32
         RwReal imageX, imageY, imageZ;
 
         scale = pointsIn->x;
-        imageX = scale * matrix->right.x;
-        imageY = scale * matrix->right.y;
-        imageZ = scale * matrix->right.z;
+        imageX = ((scale) * (matrix->right.x));
+        imageY = ((scale) * (matrix->right.y));
+        imageZ = ((scale) * (matrix->right.z));
 
         scale = pointsIn->y;
-        imageX += scale * matrix->up.x;
-        imageY += scale * matrix->up.y;
-        imageZ += scale * matrix->up.z;
+        imageX = ((imageX) + ((scale) * (matrix->up.x)));
+        imageY = ((imageY) + ((scale) * (matrix->up.y)));
+        imageZ = ((imageZ) + ((scale) * (matrix->up.z)));
 
         scale = pointsIn->z;
 
-        pointsOut->x = imageX + scale * matrix->at.x;
-        pointsOut->y = imageY + scale * matrix->at.y;
-        pointsOut->z = imageZ + scale * matrix->at.z;
+        pointsOut->x = (((scale) * (matrix->at.x)) + (imageX));
+        pointsOut->y = (((scale) * (matrix->at.y)) + (imageY));
+        pointsOut->z = (((scale) * (matrix->at.z)) + (imageZ));
 
         pointsIn++;
         pointsOut++;
@@ -215,20 +215,20 @@ static RwV3d *VectorMultVector(RwV3d *pointOut, const RwV3d *pointIn, const RwMa
     RwReal imageZ;
 
     scale = pointIn->x;
-    imageX = scale * matrix->right.x;
-    imageY = scale * matrix->right.y;
-    imageZ = scale * matrix->right.z;
+    imageX = ((scale) * (matrix->right.x));
+    imageY = ((scale) * (matrix->right.y));
+    imageZ = ((scale) * (matrix->right.z));
 
     scale = pointIn->y;
-    imageX += scale * matrix->up.x;
-    imageY += scale * matrix->up.y;
-    imageZ += scale * matrix->up.z;
+    imageX = ((imageX) + ((scale) * (matrix->up.x)));
+    imageY = ((imageY) + ((scale) * (matrix->up.y)));
+    imageZ = ((imageZ) + ((scale) * (matrix->up.z)));
 
     scale = pointIn->z;
 
-    pointOut->x = imageX + scale * matrix->at.x;
-    pointOut->y = imageY + scale * matrix->at.y;
-    pointOut->z = imageZ + scale * matrix->at.z;
+    pointOut->x = (((scale) * (matrix->at.x)) + (imageX));
+    pointOut->y = (((scale) * (matrix->at.y)) + (imageY));
+    pointOut->z = (((scale) * (matrix->at.z)) + (imageZ));
 
     return pointOut;
 }
