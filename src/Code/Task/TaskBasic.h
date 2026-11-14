@@ -1457,15 +1457,7 @@ public:
         REPEAT_NOT,
         REPEAT_FOREVER,
     };
-private:
-    int m_iProgress;
-    CTask *m_tasks[MAX_SEQUENCE_SIZE];
-    int m_iRepeatMode;
-    int m_iRepeatProgress;
-    bool m_bCanBeEmptied;
-    int m_iRefCount;
 
-public:
     CTaskComplexSequence();
     virtual ~CTaskComplexSequence();  // vtable 0
     void Flush();
@@ -1533,6 +1525,17 @@ public:
             Flush();
         }
     }
+
+    // the data members come last, after the methods (the original's DWARF: TaskBasic.h:2215-2224)
+private:
+    int m_iProgress;
+    CTask *m_tasks[MAX_SEQUENCE_SIZE];
+
+    int m_iRepeatMode;
+    int m_iRepeatProgress;
+
+    bool m_bCanBeEmptied;
+    int m_iRefCount;
 };
 
 class CTaskSequences
