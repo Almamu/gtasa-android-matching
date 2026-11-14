@@ -814,10 +814,10 @@ void CTrain::ProcessControl()
 
             m_vecAverageMoveSpeed = (m_vecAverageMoveSpeed + m_vecMoveSpeed) / 2.0f;
             m_vecAverageTurnSpeed = (m_vecAverageTurnSpeed + m_vecTurnSpeed) / 2.0f;
-            if (!(m_vecAverageMoveSpeed.MagnitudeSqr() > CMaths::Sqr(fMoveSpeedLimit * CTimer::GetTimeStep()) ||
-                  m_vecAverageTurnSpeed.MagnitudeSqr() > CMaths::Sqr(fTurnSpeedLimit * CTimer::GetTimeStep()) ||
-                  GetDistanceTravelled() >= fDistanceLimit ||
-                  (GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() && GetDamageEntity()->GetIsTypePed())))
+            if ((m_vecAverageMoveSpeed.MagnitudeSqr()) <= CMaths::Sqr(fMoveSpeedLimit * CTimer::GetTimeStep()) &&
+                (m_vecAverageTurnSpeed.MagnitudeSqr()) <= CMaths::Sqr(fTurnSpeedLimit * CTimer::GetTimeStep()) &&
+                GetDistanceTravelled() < fDistanceLimit &&
+                !(GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() && GetDamageEntity()->GetIsTypePed()))
             {
                 m_nNoOfStaticFrames++;
                 if (m_nNoOfStaticFrames > 10)

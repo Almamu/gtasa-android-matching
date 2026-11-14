@@ -239,7 +239,7 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
     CVector vtab[4] = {CVector(0.0f, 0.0f, 0.0f), CVector(1.0f, 0.0f, 0.0f), CVector(1.0f, 1.0f, 0.0f),
                        CVector(0.0f, 1.0f, 0.0f)};
 
-    const float LineHeight = fRsHeight / nNumLines;
+    const float LineHeight = fRsHeight / float(nNumLines);
     const RwV3d scale = {fRsWidth * SCALE_X, LineHeight * 0.95f * SCALE_Y, SCALE_Z};
 
     for (int32 i = 0; i < nNumLines; i++)
