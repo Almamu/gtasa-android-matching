@@ -2961,8 +2961,9 @@ void CAutomobile::ProcessControl()
 
         m_vecAverageMoveSpeed = (m_vecAverageMoveSpeed + m_vecMoveSpeed) / 2.0f;
         m_vecAverageTurnSpeed = (m_vecAverageTurnSpeed + m_vecTurnSpeed) / 2.0f;
-        if ((m_vecAverageMoveSpeed.MagnitudeSqr() <= CMaths::Sqr(fMoveSpeedLimit * CTimer::GetTimeStep()) &&
-             m_vecAverageTurnSpeed.MagnitudeSqr() <= CMaths::Sqr(fTurnSpeedLimit * CTimer::GetTimeStep()) &&
+        // the bracketed MagnitudeSqr calls give the multiplies the original's columns (#2569)
+        if (((m_vecAverageMoveSpeed.MagnitudeSqr()) <= CMaths::Sqr(fMoveSpeedLimit * CTimer::GetTimeStep()) &&
+             (m_vecAverageTurnSpeed.MagnitudeSqr()) <= CMaths::Sqr(fTurnSpeedLimit * CTimer::GetTimeStep()) &&
              GetDistanceTravelled() < fDistanceLimit &&
              !(GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() && GetDamageEntity()->GetIsTypePed()) &&
              !(m_nPhysicalFlags.bIsInWater && (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() < 2500.0f)) ||
@@ -4677,13 +4678,12 @@ void CAutomobile::PreRender()
 
             if (GetStatus() <= STATUS_PHYSICS)
             {
-                // true while neither rear wheel skids, and then the front wheels get flag 4 (no skid smoke or marks
-                // while they skid): despite its name it turns the front wheels' skid effects off. The original's
-                // location list has `=0` before `=1`; `= false` with the test inverted (or an if/else) gives that
-                // order but other code, so the shape here stays
-                bool8 bDoFrontSkidSmoke = true;
+                // true while a rear wheel skids: only then do the front wheels make skid smoke and marks (otherwise
+                // they get flag 4). The location list has `=0` then `=1`; `!bDoFrontSkidSmoke` instead of `== false`
+                // below gives other code (#2576)
+                bool8 bDoFrontSkidSmoke = false;
                 if (m_aWheelState[REAR_LEFT_WHEEL] == WS_SKIDDING || m_aWheelState[REAR_RIGHT_WHEEL] == WS_SKIDDING)
-                    bDoFrontSkidSmoke = false;
+                    bDoFrontSkidSmoke = true;
 
                 // initialised although both branches below set it: its location list starts with `=1f`
                 float fOutsideVector = 1.0f;
@@ -4694,7 +4694,7 @@ void CAutomobile::PreRender()
                 for (int32 i = 0; i < 4; i++)
                 {
                     nWheelParticleFlags = 0;
-                    if ((i == FRONT_LEFT_WHEEL || i == FRONT_RIGHT_WHEEL) && bDoFrontSkidSmoke)
+                    if ((i == FRONT_LEFT_WHEEL || i == FRONT_RIGHT_WHEEL) && bDoFrontSkidSmoke == false)
                         nWheelParticleFlags |= 4;
 
                     if (bWheelBloody[i])
