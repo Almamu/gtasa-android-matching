@@ -5171,8 +5171,9 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
                 (fRange2Target > pWeaponInfo->GetTargetRange() * 0.5f && !pPed->m_nPedFlags.bStayInSamePlace &&
                  CTimer::GetTimeInMilliseconds() > m_nLastAttackTime + 2500) ||
                 (fRange2Target > 4.0f && !pPed->m_nPedFlags.bStayInSamePlace &&
-                 CTimer::GetTimeInMilliseconds() > m_nShootTimer) ||
-                !LineOfSightClearForAttack(pPed))
+                 CTimer::GetTimeInMilliseconds() > m_nShootTimer))
+                ((CTaskSimpleGunControl *)m_pSubTask)->ChangeFiringTask(FTASK_END, NULL, NULL, NULL);
+            else if (!LineOfSightClearForAttack(pPed))
                 ((CTaskSimpleGunControl *)m_pSubTask)->ChangeFiringTask(FTASK_END, NULL, NULL, NULL);
             CTaskSimpleUseGun *pGunTask = pPed->GetPedIntelligence()->GetTaskUseGun();
             if (pGunTask)
