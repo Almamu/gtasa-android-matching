@@ -167,10 +167,11 @@ python tools/virtcheck.py lib/armeabi-v7a/libGTASA.so src/Code/Event/Events.h   
 **Maths headers (issue #1).** `Maths.h`, `Vector.h`, `Vector2D.h`, `Rect.h`, `matrix.h`, `Quaternion.h`, and the
 RenderWare types they use (`ostypes.h`, `batypes.h`, `bamatrix.h`, `rtquat.h`); all pass `--check-src`. Inline
 bodies **confirmed** from their users' code: `CRect::Init` (left/bottom `1e6`, top/right `-1e6`),
-`CMaths::SinTabel`/`CosTabel` (`ms_SinTable[(UInt8)(a * 256 / TWOPI [+ 64])]`), `Abs` (`fabsf`), `Max` (`vmax`
-from `a > b ? a : b`), `MultNorm` (`a * b`), `RecipSqrt(f)` calling `RecipSqrt(1, f)` = `n / Sqrt(d)`; and
-`CVector()` empty (`ColLine`). Then through the `Code/Maths` units (#143): `CMatrix()` is inline (clears
-`m_pRwMat`/`m_owner`), `InitSlerp` tests `*pTheta != 0.0f` (with `== 0` the compiler merges it with `Slerp`'s test),
+`CMaths::SinTabel`/`CosTabel` (`ms_SinTable[(UInt8)(a * 256 / TWOPI [+ 64])]`), `Abs` (`fabsf`), `Min`/`Max`
+(`vmin`/`vmax`; an `if` and two returns defined after the class, as their line rows say: #2512), `MultNorm`
+(`a * b`), `RecipSqrt(f)` calling `RecipSqrt(1, f)` = `n / Sqrt(d)`; and `CVector()` empty (`ColLine`). Then
+through the `Code/Maths` units (#143): `CMatrix()` is inline (clears `m_pRwMat`/`m_owner`), `InitSlerp` tests
+`*pTheta != 0.0f` (with `== 0` the compiler merges it with `Slerp`'s test),
 `CQuaternion::Copy`, `DotProduct`s, `CMaths::Min`, `RecipSqrt`, `MagnitudeSqr`, `GetForward`/`GetUp`/`GetTranslate`.
 The rest are **unconfirmed**: the usual shapes, to be checked as units use them.
 
