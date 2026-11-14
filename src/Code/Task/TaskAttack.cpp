@@ -5847,24 +5847,36 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed)
     switch (nChosenFireDirection)
     {
     case 0:
-        m_nRequiredAnim = m_bSeatRHS ? ANIM_GANGDB_FWD_RHS : ANIM_GANGDB_FWD_LHS;
-        if (fAngleToTarget <= PI / 4.0f && fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= -PI / 4.0f)
+        if (m_bSeatRHS)
+            m_nRequiredAnim = ANIM_GANGDB_FWD_RHS;
+        else
+            m_nRequiredAnim = ANIM_GANGDB_FWD_LHS;
+        if (fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= -PI / 4.0f && fAngleToTarget <= PI / 4.0f)
             m_bInRangeToShoot = true;
         break;
     case 1:
-        m_nRequiredAnim = m_bSeatRHS ? ANIM_GANGDB_ROOF_RHS : ANIM_GANGDB_WINDOW_LHS;
-        if (fAngleToTarget <= 3.0f * PI / 4.0f && fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= PI / 4.0f)
+        if (m_bSeatRHS)
+            m_nRequiredAnim = ANIM_GANGDB_ROOF_RHS;
+        else
+            m_nRequiredAnim = ANIM_GANGDB_WINDOW_LHS;
+        if (fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= PI / 4.0f && fAngleToTarget <= 3.0f * PI / 4.0f)
             m_bInRangeToShoot = true;
         break;
     case 2:
-        m_nRequiredAnim = m_bSeatRHS ? ANIM_GANGDB_BAK_RHS : ANIM_GANGDB_BAK_LHS;
+        if (m_bSeatRHS)
+            m_nRequiredAnim = ANIM_GANGDB_BAK_RHS;
+        else
+            m_nRequiredAnim = ANIM_GANGDB_BAK_LHS;
         if (fRangeToTarget < GANG_DRIVEBY_RANGE &&
             (fAngleToTarget >= -3.0f * PI / 4.0f || fAngleToTarget <= 3.0f * PI / 4.0f))
             m_bInRangeToShoot = true;
         break;
     case 3:
-        m_nRequiredAnim = m_bSeatRHS ? ANIM_GANGDB_WINDOW_RHS : ANIM_GANGDB_ROOF_LHS;
-        if (fAngleToTarget <= -PI / 4.0f && fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= -3.0f * PI / 4.0f)
+        if (m_bSeatRHS)
+            m_nRequiredAnim = ANIM_GANGDB_WINDOW_RHS;
+        else
+            m_nRequiredAnim = ANIM_GANGDB_ROOF_LHS;
+        if (fRangeToTarget < GANG_DRIVEBY_RANGE && fAngleToTarget >= -3.0f * PI / 4.0f && fAngleToTarget <= -PI / 4.0f)
             m_bInRangeToShoot = true;
         break;
     }

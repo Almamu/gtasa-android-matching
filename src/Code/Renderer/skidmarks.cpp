@@ -222,150 +222,155 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
 void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type,
                              bool *pBloody, float Width)
 {
-    int32 i;
+    int32 C;
 
-    for (i = 0; i < 32; i++)
-    {
-        if (aSkidmarks[i].Status == CActiveSkidmark::ACTIVE && aSkidmarks[i].ID == ID)
-        {
-            break;
-        }
-    }
+    // both searches are whiles with the test in their condition (each loop's exit branch is at its keyword's column,
+    // 598:2 and 704:3, and the second's C++ is on a line of its own, 706:5), as in the PC 1.0 build (#2551)
+    C = 0;
+    while (C < 32 && !(aSkidmarks[C].Status == CActiveSkidmark::ACTIVE && aSkidmarks[C].ID == ID))
+        C++;
 
-    if (i < 32)
+    if (C < 32)
     {
-        if ((aSkidmarks[i].Type == SKIDMARKTYPE_BLOODY) != *pBloody)
+        CActiveSkidmark *pSkidmark = &aSkidmarks[C];
+
+        if ((pSkidmark->Type == SKIDMARKTYPE_BLOODY) != *pBloody)
         {
-            aSkidmarks[i].Status = CActiveSkidmark::INACTIVE;
-            aSkidmarks[i].FadeOutTime = CTimer::GetTimeInMilliseconds() + 10000;
-            aSkidmarks[i].RemoveTime = CTimer::GetTimeInMilliseconds() + 20000;
+            pSkidmark->Status = CActiveSkidmark::INACTIVE;
+            pSkidmark->FadeOutTime = CTimer::GetTimeInMilliseconds() + 10000;
+            pSkidmark->RemoveTime = CTimer::GetTimeInMilliseconds() + 20000;
         }
         else
         {
-            aSkidmarks[i].bUpdatedThisFrame = true;
+            pSkidmark->bUpdatedThisFrame = true;
 
-            if (CTimer::GetTimeInMilliseconds() - aSkidmarks[i].LastPointStoredTime > 100)
+            if (CTimer::GetTimeInMilliseconds() - pSkidmark->LastPointStoredTime > 100)
             {
-                aSkidmarks[i].LastPointStoredTime = CTimer::GetTimeInMilliseconds();
+                pSkidmark->LastPointStoredTime = CTimer::GetTimeInMilliseconds();
 
-                if (aSkidmarks[i].NumPoints < 15)
+                if (pSkidmark->NumPoints < 15)
                 {
-                    aSkidmarks[i].NumPoints++;
-                    aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints] = Coors;
+                    pSkidmark->NumPoints++;
+                    pSkidmark->aPoints[pSkidmark->NumPoints] = Coors;
 
-                    float SideX = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].y -
-                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].y;
-                    float SideY = -aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].x +
-                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].x;
+                    float SideX =
+                        pSkidmark->aPoints[pSkidmark->NumPoints].y - pSkidmark->aPoints[pSkidmark->NumPoints - 1].y;
+                    float SideY =
+                        -pSkidmark->aPoints[pSkidmark->NumPoints].x + pSkidmark->aPoints[pSkidmark->NumPoints - 1].x;
 
                     float Length = CMaths::Sqrt(SideX * SideX + SideY * SideY);
 
-                    if (Length > 0.0f)
+                    // the 1.0f arm first: the original's divides are six lines below each if (636, 642)
+                    if (Length <= 0.0f)
+                    {
+                        SideX = 1.0f;
+                    }
+                    else
                     {
                         SideX /= Length;
                         SideY /= Length;
                     }
-                    else
-                    {
-                        SideX = 1.0f;
-                    }
 
-                    float FrontLength = CMaths::Sqrt(CarFrontX * CarFrontX + CarFrontY * CarFrontY);
+                    Length = CMaths::Sqrt(CarFrontX * CarFrontX + CarFrontY * CarFrontY);
 
-                    if (FrontLength > 0.0f)
-                    {
-                        CarFrontX /= FrontLength;
-                        CarFrontY /= FrontLength;
-                    }
-                    else
+                    if (Length <= 0.0f)
                     {
                         CarFrontX = 1.0f;
                     }
+                    else
+                    {
+                        CarFrontX /= Length;
+                        CarFrontY /= Length;
+                    }
 
-                    float Mult = 1.0f + CMaths::Abs(SideX * CarFrontX + SideY * CarFrontY);
-                    SideX *= Mult;
-                    SideY *= Mult;
+                    float Dot = CMaths::Abs(SideX * CarFrontX + SideY * CarFrontY);
+                    SideX *= (1.0f + Dot);
+                    SideY *= (1.0f + Dot);
 
                     SideX *= Width;
                     SideY *= Width;
 
-                    aSkidmarks[i].SidesX[aSkidmarks[i].NumPoints] = SideX * 0.5f;
-                    aSkidmarks[i].SidesY[aSkidmarks[i].NumPoints] = SideY * 0.5f;
+                    pSkidmark->SidesX[pSkidmark->NumPoints] = 0.5f * SideX;
+                    pSkidmark->SidesY[pSkidmark->NumPoints] = 0.5f * SideY;
 
-                    if (aSkidmarks[i].NumPoints == 1)
+                    if (pSkidmark->NumPoints == 1)
                     {
-                        aSkidmarks[i].SidesX[0] = aSkidmarks[i].SidesX[1];
-                        aSkidmarks[i].SidesY[0] = aSkidmarks[i].SidesY[1];
+                        pSkidmark->SidesX[0] = pSkidmark->SidesX[1];
+                        pSkidmark->SidesY[0] = pSkidmark->SidesY[1];
                     }
 
-                    if (aSkidmarks[i].NumPoints > 8)
+                    if (pSkidmark->NumPoints > 8)
                         *pBloody = false;
                 }
                 else
                 {
-                    aSkidmarks[i].Status = CActiveSkidmark::INACTIVE;
-                    aSkidmarks[i].LastPointStoredTime = CTimer::GetTimeInMilliseconds();
-                    aSkidmarks[i].FadeOutTime = CTimer::GetTimeInMilliseconds() + 10000;
-                    aSkidmarks[i].RemoveTime = CTimer::GetTimeInMilliseconds() + 20000;
+                    pSkidmark->Status = CActiveSkidmark::INACTIVE;
+                    pSkidmark->LastPointStoredTime = CTimer::GetTimeInMilliseconds();
+                    pSkidmark->FadeOutTime = CTimer::GetTimeInMilliseconds() + 10000;
+                    pSkidmark->RemoveTime = CTimer::GetTimeInMilliseconds() + 20000;
                     *pBloody = false;
                 }
             }
             else
             {
-                aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints] = Coors;
+                pSkidmark->aPoints[pSkidmark->NumPoints] = Coors;
             }
         }
     }
     else
     {
-        for (i = 0; i < 32; i++)
+        int32 C = 0;
+
+        while (C < 32 && aSkidmarks[C].Status != CActiveSkidmark::EMPTY)
         {
-            if (aSkidmarks[i].Status == CActiveSkidmark::EMPTY)
-                break;
+            C++;
         }
 
-        if (i >= 32)
+        if (C >= 32)
         {
-            int32 oldest = -1;
-            UInt32 oldestTime = 0xFFFFFFFF;
+            Int32 Test, BestTest = -1;
+            UInt32 BestTime = 0xFFFFFFFF;
 
-            for (int32 j = 0; j < 32; j++)
+            for (Test = 0; Test < 32; Test++)
             {
-                if (!aSkidmarks[j].bUpdatedThisFrame)
+                if (!aSkidmarks[Test].bUpdatedThisFrame)
                 {
-                    if (aSkidmarks[j].LastPointStoredTime < oldestTime)
+                    if (aSkidmarks[Test].LastPointStoredTime < BestTime)
                     {
-                        CVector centre =
-                            (aSkidmarks[j].aPoints[0] + aSkidmarks[j].aPoints[aSkidmarks[j].NumPoints]) * 0.5f;
+                        CVector Center =
+                            (aSkidmarks[Test].aPoints[0] + aSkidmarks[Test].aPoints[aSkidmarks[Test].NumPoints]) * 0.5f;
+                        float Radius = (aSkidmarks[Test].aPoints[0] - Center).Magnitude();
 
-                        if (!TheCamera.IsSphereVisible(centre, (aSkidmarks[j].aPoints[0] - centre).Magnitude()))
+                        if (!TheCamera.IsSphereVisible(Center, Radius))
                         {
-                            oldestTime = aSkidmarks[j].LastPointStoredTime;
-                            oldest = j;
+                            BestTime = aSkidmarks[Test].LastPointStoredTime;
+                            BestTest = Test;
                         }
                     }
                 }
             }
 
-            if (oldest > -1)
-                i = oldest;
+            if (BestTest >= 0)
+                C = BestTest;
         }
 
-        if (i < 32)
+        if (C < 32)
         {
-            aSkidmarks[i].Status = CActiveSkidmark::ACTIVE;
-            aSkidmarks[i].ID = ID;
-            aSkidmarks[i].aPoints[0] = Coors;
-            aSkidmarks[i].SidesX[0] = 0.0f;
-            aSkidmarks[i].SidesY[0] = 0.0f;
-            aSkidmarks[i].bUpdatedThisFrame = true;
-            aSkidmarks[i].NumPoints = 0;
-            aSkidmarks[i].LastPointStoredTime = CTimer::GetTimeInMilliseconds() - 1000;
+            CActiveSkidmark *pSkidmark = &aSkidmarks[C];
+
+            pSkidmark->Status = CActiveSkidmark::ACTIVE;
+            pSkidmark->ID = ID;
+            pSkidmark->aPoints[0] = Coors;
+            pSkidmark->SidesX[0] = 0.0f;
+            pSkidmark->SidesY[0] = 0.0f;
+            pSkidmark->bUpdatedThisFrame = true;
+            pSkidmark->NumPoints = 0;
+            pSkidmark->LastPointStoredTime = CTimer::GetTimeInMilliseconds() - 1000;
 
             if (*pBloody)
-                aSkidmarks[i].Type = SKIDMARKTYPE_BLOODY;
+                pSkidmark->Type = SKIDMARKTYPE_BLOODY;
             else
-                aSkidmarks[i].Type = Type;
+                pSkidmark->Type = Type;
         }
         else
         {
