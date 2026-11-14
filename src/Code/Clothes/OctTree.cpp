@@ -55,7 +55,14 @@ void COctTree::empty()
     red = 0;
     green = 0;
     blue = 0;
-    RemoveChildren();
+    for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
+    {
+        if (nextIndex[i] >= 0)
+        {
+            delete gOctTreePool.GetSlot(nextIndex[i]);
+            nextIndex[i] = -1;
+        }
+    }
     leaf = false;
 }
 

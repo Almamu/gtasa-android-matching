@@ -69,16 +69,28 @@ float CGeneral::GetATanOfXY(float X, float Y)
         if (Y > 0.0f)
         {
             if (X > 0.0f)
-                Value = 0.5f * PI - CMaths::ATan(X / Y);
+            {
+                Value = X / Y;
+                Value = 0.5f * PI - CMaths::ATan(Value);
+            }
             else
-                Value = 0.5f * PI + CMaths::ATan(-X / Y);
+            {
+                Value = -X / Y;
+                Value = 0.5f * PI + CMaths::ATan(Value);
+            }
         }
         else
         {
             if (X > 0.0f)
-                Value = 1.5f * PI + CMaths::ATan(X / -Y);
+            {
+                Value = X / -Y;
+                Value = 1.5f * PI + CMaths::ATan(Value);
+            }
             else
-                Value = 1.5f * PI - CMaths::ATan(-X / -Y);
+            {
+                Value = -X / -Y;
+                Value = 1.5f * PI - CMaths::ATan(Value);
+            }
         }
     }
     else
@@ -86,16 +98,28 @@ float CGeneral::GetATanOfXY(float X, float Y)
         if (Y > 0.0f)
         {
             if (X > 0.0f)
-                Value = CMaths::ATan(Y / X);
+            {
+                Value = Y / X;
+                Value = CMaths::ATan(Value);
+            }
             else
-                Value = PI - CMaths::ATan(Y / -X);
+            {
+                Value = Y / -X;
+                Value = PI - CMaths::ATan(Value);
+            }
         }
         else
         {
             if (X > 0.0f)
-                Value = 2.0f * PI - CMaths::ATan(-Y / X);
+            {
+                Value = -Y / X;
+                Value = 2.0f * PI - CMaths::ATan(Value);
+            }
             else
-                Value = PI + CMaths::ATan(-Y / -X);
+            {
+                Value = -Y / -X;
+                Value = PI + CMaths::ATan(Value);
+            }
         }
     }
 

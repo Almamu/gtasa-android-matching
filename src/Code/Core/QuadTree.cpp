@@ -51,10 +51,13 @@ void CQuadTreeNode::GetAll(CPtrListSingleLink &Matches)
 
 void CQuadTreeNode::GetAllMatching(const CRect &bb, CPtrListSingleLink &Matches)
 {
-    CPtrNode *p_LinkNode;
+    CPtrNode *p_LinkNode = m_DataItems.GetHeadPtr();
 
-    for (p_LinkNode = m_DataItems.GetHeadPtr(); p_LinkNode; p_LinkNode = p_LinkNode->GetNextPtr())
+    while (p_LinkNode)
+    {
         Matches.Add(p_LinkNode->GetPtr());
+        p_LinkNode = p_LinkNode->GetNextPtr();
+    }
 
     for (int32 i = 0; i < NUM_CHILDREN; i++)
     {
@@ -65,10 +68,13 @@ void CQuadTreeNode::GetAllMatching(const CRect &bb, CPtrListSingleLink &Matches)
 
 void CQuadTreeNode::GetAllMatching(const CVector2D &position, CPtrListSingleLink &matches)
 {
-    CPtrNode *p_LinkNode;
+    CPtrNode *p_LinkNode = m_DataItems.GetHeadPtr();
 
-    for (p_LinkNode = m_DataItems.GetHeadPtr(); p_LinkNode; p_LinkNode = p_LinkNode->GetNextPtr())
+    while (p_LinkNode)
+    {
         matches.Add(p_LinkNode->GetPtr());
+        p_LinkNode = p_LinkNode->GetNextPtr();
+    }
 
     Int32 ChildIndex = FindSector(position);
     if (ChildIndex != -1 && mp_Children[ChildIndex])
@@ -77,10 +83,13 @@ void CQuadTreeNode::GetAllMatching(const CVector2D &position, CPtrListSingleLink
 
 void CQuadTreeNode::ForAllMatching(const CRect &bb, void (*fn)(const CRect &, void *))
 {
-    CPtrNode *p_LinkNode;
+    CPtrNode *p_LinkNode = m_DataItems.GetHeadPtr();
 
-    for (p_LinkNode = m_DataItems.GetHeadPtr(); p_LinkNode; p_LinkNode = p_LinkNode->GetNextPtr())
+    while (p_LinkNode)
+    {
         fn(bb, p_LinkNode->GetPtr());
+        p_LinkNode = p_LinkNode->GetNextPtr();
+    }
 
     for (int32 i = 0; i < NUM_CHILDREN; i++)
     {
@@ -91,10 +100,13 @@ void CQuadTreeNode::ForAllMatching(const CRect &bb, void (*fn)(const CRect &, vo
 
 void CQuadTreeNode::ForAllMatching(const CVector2D &posn, void (*fn)(const CVector2D &, void *))
 {
-    CPtrNode *p_LinkNode;
+    CPtrNode *p_LinkNode = m_DataItems.GetHeadPtr();
 
-    for (p_LinkNode = m_DataItems.GetHeadPtr(); p_LinkNode; p_LinkNode = p_LinkNode->GetNextPtr())
+    while (p_LinkNode)
+    {
         fn(posn, p_LinkNode->GetPtr());
+        p_LinkNode = p_LinkNode->GetNextPtr();
+    }
 
     Int32 ChildIndex = FindSector(posn);
     if (ChildIndex != -1 && mp_Children[ChildIndex])

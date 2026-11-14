@@ -117,21 +117,18 @@ void CTimer::Update()
 
 void CTimer::UpdateVariables(float timeElapsed)
 {
-    float frameDelta = timeElapsed / timerDef.millisecondRatio;
+    float millisecondsElapsed = timeElapsed / timerDef.millisecondRatio;
 
-    m_snTimeInMillisecondsNonClipped += frameDelta;
-    ms_fTimeStepNonClipped = frameDelta / 20.0f;
+    m_snTimeInMillisecondsNonClipped += millisecondsElapsed;
+    ms_fTimeStepNonClipped = millisecondsElapsed / 20.0f;
 
-    uint32 clippedDelta = frameDelta;
-    if (clippedDelta >= 300)
-        clippedDelta = 300;
-    m_snTimeInMilliseconds += clippedDelta;
+    m_snTimeInMilliseconds += MIN(300, (uint32)millisecondsElapsed);
 
     if (ms_fTimeStepNonClipped < 0.01f && !m_UserPause && !m_CodePause && !CSpecialFX::bSnapShotActive)
         ms_fTimeStepNonClipped = 0.01f;
 
     ms_fOldTimeStep = ms_fTimeStep;
-    ms_fTimeStep = MAX(MIN(ms_fTimeStepNonClipped, 3.0f), 0.00001f);
+    SetTimeStep(CMaths::Min(ms_fTimeStepNonClipped, 3.0f));
 }
 
 void CTimer::Suspend()
