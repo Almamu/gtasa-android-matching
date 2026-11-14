@@ -47,7 +47,7 @@ struct RwMatrixTag;
 extern "C" RpHAnimHierarchy *RpSkinAtomicGetHAnimHierarchy(const RpAtomic *atomic);
 extern "C" RpSkin *RpSkinGeometryGetSkin(RpGeometry *geometry);
 extern "C" RwUInt32 RpSkinGetNumBones(RpSkin *skin);
-extern "C" RwMatrixWeights *RpSkinGetVertexBoneWeights(RpSkin *skin);
+extern "C" const RwMatrixWeights *RpSkinGetVertexBoneWeights(RpSkin *skin);
 extern "C" RpAtomic *RpSkinAtomicSetHAnimHierarchy(RpAtomic *atomic, RpHAnimHierarchy *hierarchy);
 extern "C" const RwMatrixTag *RpSkinGetSkinToBoneMatrices(RpSkin *skin);
 extern "C" RpGeometry *RpSkinGeometrySetSkin(RpGeometry *geometry, RpSkin *skin);

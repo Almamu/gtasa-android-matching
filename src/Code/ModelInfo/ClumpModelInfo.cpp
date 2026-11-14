@@ -145,7 +145,7 @@ void CClumpModelInfo::SetClump(RpClump *pClump)
         {
             for (int32 i = 0; i < pGeom->numVertices; i++)
             {
-                RwMatrixWeights *pW = &RpSkinGetVertexBoneWeights(pSkin)[i];
+                RwMatrixWeights *pW = (RwMatrixWeights *)&RpSkinGetVertexBoneWeights(pSkin)[i];
                 const float w = pW->w0 + pW->w1 + pW->w2 + pW->w3;
                 pW->w0 /= w;
                 pW->w1 /= w;

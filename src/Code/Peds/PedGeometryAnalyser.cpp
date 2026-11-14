@@ -1272,13 +1272,13 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped, const CVector &vT
     wInitial.Normalise();
     wInitial *= ms_fPedNominalRadius;
     int nCountLoops = 0;
-    const int iMaxCountLoops = (int)(5.0f / ms_fPedNominalRadius);
-    while (!bClear && nCountLoops <= iMaxCountLoops)
+    const int iMaxCountLoops = (int)(ms_fClearTargetSearchDistance / ms_fPedNominalRadius) + 1;
+    while (!bClear && nCountLoops < iMaxCountLoops)
     {
         CVector w;
         w.FromSubtract(vStart, vClearTarget);
         const float f2 = w.MagnitudeSqr();
-        if (f2 < 25.0f && DotProduct(w, wInitial) >= 0.0f)
+        if (f2 < ms_fClearTargetSearchDistance * ms_fClearTargetSearchDistance && DotProduct(w, wInitial) >= 0.0f)
         {
             const int iNoOfHitPoints = ComputeBuildingHitPoints(vStart, vClearTarget);
             if (iNoOfHitPoints % 2 == 1)

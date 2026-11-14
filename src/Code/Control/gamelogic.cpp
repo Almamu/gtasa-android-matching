@@ -54,6 +54,8 @@
 #include "../Weapons/WeaponEffects.h"
 #include "../Weapons/WeaponInfo.h"
 
+#define DEGTORAD(x) ((x) * PI / 180.0f)
+
 // riots.cpp (no header declares it)
 extern bool gbLARiots;
 
@@ -760,10 +762,9 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     pPlayerPed->Teleport(NewCoors + CVector(0.0f, 0.0f, 1.0f), false);
     pPlayerPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
 
-    NewHeading = NewHeading * PI / 180.0f;
-    pPlayerPed->m_fCurrentHeading = NewHeading;
-    pPlayerPed->m_fDesiredHeading = NewHeading;
-    pPlayerPed->SetHeading(NewHeading);
+    pPlayerPed->m_fCurrentHeading = DEGTORAD(NewHeading);
+    pPlayerPed->m_fDesiredHeading = pPlayerPed->m_fCurrentHeading;
+    pPlayerPed->SetHeading(DEGTORAD(NewHeading));
 
     CTheScripts::ClearSpaceForMissionEntity(NewCoors, pPlayerPed);
     CWorld::ClearExcitingStuffFromArea(NewCoors, 4000.0f, true);
