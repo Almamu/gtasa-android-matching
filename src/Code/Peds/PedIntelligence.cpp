@@ -3534,35 +3534,35 @@ void CPedIntelligence::SortAndStaggerAllPedsEventScannerTimers()
             CPedIntelligence *pInt = pPed->GetPedIntelligence();
 
             r = CGeneral::GetRandomNumberInRange(0, CEntityScanner::ms_iScanPeriod);
-            ticker = &pInt->m_vehicleScanner.m_timer;
+            ticker = pInt->m_vehicleScanner.GetTimer();
             ticker->SetCount(r);
 
             r = CGeneral::GetRandomNumberInRange(0, CEntityScanner::ms_iScanPeriod);
-            ticker = &pInt->m_pedScanner.m_timer;
+            ticker = pInt->m_pedScanner.GetTimer();
             ticker->SetCount(r);
 
             r = CGeneral::GetRandomNumberInRange(0, CVehiclePotentialCollisionScanner::ms_iPeriod);
-            timer = &pInt->m_eventScanner.m_vehicleCollisionScanner.m_timer;
+            timer = pInt->m_eventScanner.m_vehicleCollisionScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
 
             r = CGeneral::GetRandomNumberInRange(0, CObjectPotentialCollisionScanner::ms_iPeriod);
-            timer = &pInt->m_eventScanner.m_objectCollisionScanner.m_timer;
+            timer = pInt->m_eventScanner.m_objectCollisionScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
 
             r = CGeneral::GetRandomNumberInRange(0, CAttractorScanner::ms_iScanPeriod);
-            timer = &pInt->m_eventScanner.m_attractorScanner.m_timer;
+            timer = pInt->m_eventScanner.m_attractorScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
 
             r = CGeneral::GetRandomNumberInRange(0, CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod);
-            timer = &pInt->m_eventScanner.m_acquaintanceScanner.m_timer;
+            timer = pInt->m_eventScanner.m_acquaintanceScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
 
             r = CGeneral::GetRandomNumberInRange(0, CSexyPedScanner::ms_iScanPeriod);
-            timer = &pInt->m_eventScanner.m_sexyPedScanner.m_timer;
+            timer = pInt->m_eventScanner.m_sexyPedScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
 
             r = CGeneral::GetRandomNumberInRange(0, CNearbyFireScanner::ms_iLatencyPeriod);
-            timer = &pInt->m_eventScanner.m_fireScanner.m_timer;
+            timer = pInt->m_eventScanner.m_fireScanner.GetTimer();
             timer->Set(CTimer::GetTimeInMilliseconds(), r);
         }
     }

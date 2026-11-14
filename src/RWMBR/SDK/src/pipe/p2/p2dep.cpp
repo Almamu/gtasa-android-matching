@@ -243,7 +243,10 @@ static RwUInt32 _PropagateDependenciesAndKillDeadPaths(RxPipeline *pipeline)
 
         for (j = 0; j < iospec->numClustersOfInterest; j++)
         {
-            RxClusterDefinition *cluster = iospec->clustersOfInterest[j].clusterDef;
+            // clang-format off
+            RxClusterDefinition *cluster;
+            cluster     = iospec->clustersOfInterest[j].clusterDef;
+            // clang-format on
 
             if (cluster == NULL)
             {
@@ -253,7 +256,10 @@ static RwUInt32 _PropagateDependenciesAndKillDeadPaths(RxPipeline *pipeline)
 
             for (k = j + 1; k < iospec->numClustersOfInterest; k++)
             {
-                RxClusterDefinition *cluster2 = iospec->clustersOfInterest[k].clusterDef;
+                // clang-format off
+                RxClusterDefinition *cluster2;
+                cluster2    = iospec->clustersOfInterest[k].clusterDef;
+                // clang-format on
 
                 if (cluster == cluster2)
                 {
