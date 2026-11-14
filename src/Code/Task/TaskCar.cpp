@@ -2202,30 +2202,26 @@ CTask *CTaskComplexLeaveCar::CreateNextSubTask(CPed *pPed)
                 {
                 case CAR_DOOR_LF:
                     if (!(m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
-                          m_pTargetVehicle->UsesTandemSeating()))
-                    {
-                        pPassenger = m_pTargetVehicle->pPassengers[0];
-                        bPassengerBlocking = pPassenger || (m_pTargetVehicle->m_nGettingInFlags & 4);
-                    }
+                          m_pTargetVehicle->UsesTandemSeating()) &&
+                        (m_pTargetVehicle->pPassengers[0] || (m_pTargetVehicle->m_nGettingInFlags & 4)))
+                        bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_RF;
                     break;
                 case CAR_DOOR_LR:
                     if (!(m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
-                          m_pTargetVehicle->UsesTandemSeating()))
-                    {
-                        pPassenger = m_pTargetVehicle->pPassengers[2];
-                        bPassengerBlocking = pPassenger || (m_pTargetVehicle->m_nGettingInFlags & 8);
-                    }
+                          m_pTargetVehicle->UsesTandemSeating()) &&
+                        (m_pTargetVehicle->pPassengers[2] || (m_pTargetVehicle->m_nGettingInFlags & 8)))
+                        bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_RR;
                     break;
                 case CAR_DOOR_RF:
-                    pPassenger = m_pTargetVehicle->pDriver;
-                    bPassengerBlocking = pPassenger || (m_pTargetVehicle->m_nGettingInFlags & 1);
+                    if (m_pTargetVehicle->pDriver || (m_pTargetVehicle->m_nGettingInFlags & 1))
+                        bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_LF;
                     break;
                 case CAR_DOOR_RR:
-                    pPassenger = m_pTargetVehicle->pPassengers[1];
-                    bPassengerBlocking = pPassenger || (m_pTargetVehicle->m_nGettingInFlags & 2);
+                    if (m_pTargetVehicle->pPassengers[1] || (m_pTargetVehicle->m_nGettingInFlags & 2))
+                        bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_LR;
                     break;
                 }

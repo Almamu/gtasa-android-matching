@@ -223,45 +223,62 @@ CTask *CTaskComplexFacial::CreateFirstSubTask(CPed *pPed)
     return new CTaskSimplePause(5000);
 }
 
+// The tests are nested ifs (#2453): in the original's line table each condition starts one level deeper than the
+// one before it (TaskSecondary.cpp:534:6 and 536:7, 542:6 and 544:7, 571:7 and 573:8, 585:8 and 588:9), and the
+// talking and request tests (571:7, 580:7) are two separate ifs in the chat test's else
 CTask *CTaskComplexFacial::ControlSubTask(CPed *pPed)
 {
-    if (!pPed->IsAlive() && m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_IMMEDIATE, NULL))
-        return new CTaskSimplePause(5000);
-
-    if (m_stopAll && m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+    if (!pPed->IsAlive())
     {
-        m_talkingLastFrame = false;
-        m_stopAll = false;
-        return new CTaskSimplePause(5000);
+        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_IMMEDIATE, NULL))
+            return new CTaskSimplePause(5000);
     }
 
-    if (RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CHAT))
+    if (m_stopAll)
     {
-        CAnimBlendAssociation *pAnim =
+        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+        {
+            m_stopAll = false;
+            m_talkingLastFrame = false;
+            return new CTaskSimplePause(5000);
+        }
+    }
+
+    CAnimBlendAssociation *pChatAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CHAT);
+    if (pChatAnim)
+    {
+        CAnimBlendAssociation *pTalkAnim =
             RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FACIAL_TALKING);
         m_request2 = -1;
         m_talkingLastFrame = true;
-        if (!pAnim)
+        if (!pTalkAnim)
             return new CTaskSimpleFacial(7, 0);
     }
-    else if (m_talkingLastFrame && m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+    else
     {
-        m_talkingLastFrame = false;
-        return new CTaskSimplePause(5000);
-    }
-    else if (m_request != -1)
-    {
-        if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_FACIAL &&
-            ((CTaskSimpleFacial *)m_pSubTask)->GetFacialType() == m_request)
+        if (m_talkingLastFrame)
         {
-            ((CTaskSimpleFacial *)m_pSubTask)->m_timer.Set(CTimer::GetTimeInMilliseconds(), m_requestTime);
-            m_request = -1;
+            if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+            {
+                m_talkingLastFrame = false;
+                return new CTaskSimplePause(5000);
+            }
         }
-        else
+        if (m_request != -1)
         {
-            int request = m_request;
+            bool8 createNewFacial = true;
+            if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_FACIAL)
+            {
+                if (((CTaskSimpleFacial *)m_pSubTask)->GetFacialType() == m_request)
+                {
+                    ((CTaskSimpleFacial *)m_pSubTask)->m_timer.Set(CTimer::GetTimeInMilliseconds(), m_requestTime);
+                    createNewFacial = false;
+                }
+            }
+            int32 requestId = m_request;
             m_request = -1;
-            return new CTaskSimpleFacial(request, m_requestTime);
+            if (createNewFacial)
+                return new CTaskSimpleFacial(requestId, m_requestTime);
         }
     }
 
