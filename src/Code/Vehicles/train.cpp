@@ -545,13 +545,15 @@ void CTrain::ProcessControl()
 
             if (GetStatus() == STATUS_PLAYER)
             {
-                float DerailSpeed = 0.95f;
-                if (ABS(LinearSpeed) > DerailSpeed)
+                // static, as the DWARF has it: no location, at the function's scope; its 1.0 is the PC build's data
+                // (Android's code has the constants folded) (#2532)
+                static float DerailSpeed = 1.0f;
+                if (ABS(LinearSpeed) > DerailSpeed * 0.95f)
                 {
                     CPad::GetPad(0)->StartShake(300, 70, 0);
                     TheCamera.CamShake(0.1f, GetPosition().x, GetPosition().y, GetPosition().z);
                 }
-                if (ABS(LinearSpeed) > 1.0f)
+                if (ABS(LinearSpeed) > DerailSpeed)
                 {
                     Int32 OldNode = CurrentNode - 1;
                     if (OldNode < 0)
@@ -564,7 +566,7 @@ void CTrain::ProcessControl()
                     Vector1.Normalise();
                     Vector2.Normalise();
                     float DotPr = DotProduct(Vector1, Vector2);
-                    float BendyLimit = 0.996f;
+                    static float BendyLimit = 0.996f;
                     if (DotPr < BendyLimit)
                     {
                         CTrain *pNextOne = this;
