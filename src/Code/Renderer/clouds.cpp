@@ -90,9 +90,11 @@ void CClouds::Shutdown()
 
 void CClouds::Update()
 {
-    float AngleDiff = CMaths::Sin(TheCamera.Orientation - 0.85f);
-    CloudRotation += AngleDiff * 0.001f * CWeather::Wind;
-    IndividualRotation += (CWeather::Wind * CTimer::GetTimeStep() * 0.5f + 0.3f) * 60.0f;
+    float AngleDiff = TheCamera.Orientation - 0.85f;
+
+    CloudRotation += CMaths::Sin(AngleDiff) * 0.001f * CWeather::Wind;
+
+    IndividualRotation += 60.0f * (CTimer::GetTimeStep() * CWeather::Wind * 0.5f + 0.3f);
 }
 
 static const float StarCoorsX[9] = {0.0f, 0.05f, 0.13f, 0.4f, 0.7f, 0.6f, 0.27f, 0.55f, 0.75f};

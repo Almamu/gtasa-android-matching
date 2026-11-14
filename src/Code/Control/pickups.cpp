@@ -1212,10 +1212,8 @@ void CPickups::DoCollectableEffects(CEntity *pEntity)
 
     if (DistToPlayer < 14.0f)
     {
-        Brightness =
-            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 2047) * (6.28f / 2048.0f)) *
-                0.5f +
-            0.5f;
+        Brightness = 0.5f + 0.5f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 2047) *
+                                               (6.28f / 2048.0f));
         ColourMult = (14.0f - DistToPlayer) * Brightness / 14.0f;
         CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &Coors, 2.0f,
                                     0.0f, 0.0f, -2.0f, 0, (UInt8)(ColourMult * 255.0f), (UInt8)(ColourMult * 255.0f),
@@ -1273,10 +1271,8 @@ void CPickups::DoMineEffects(CEntity *pEntity)
 
     if (DistToPlayer < 20.0f)
     {
-        Brightness =
-            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 511) * (6.28f / 512.0f)) *
-                0.5f +
-            0.5f;
+        Brightness = 0.5f + 0.5f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 511) *
+                                               (6.28f / 512.0f));
         ColourMult = (20.0f - DistToPlayer) * Brightness / 20.0f;
         CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &Coors, 2.0f,
                                     0.0f, 0.0f, -2.0f, 0, (UInt8)(ColourMult * 64.0f), 0, 0, 4.0f, 1.0f, 40.0f, false,
