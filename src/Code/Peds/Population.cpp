@@ -1512,7 +1512,9 @@ bool CPopulation::PedMICanBeCreatedInInterior(Int32 MI)
 }
 
 // The usage test comes before MI != AvoidThisOccupation on line 2471 (the inlined GetModelInfo is there); the
-// compare of AvoidThisOccupation is that if's last leaf (column 8, the condition's start).
+// compare of AvoidThisOccupation is that if's last leaf (column 8, the condition's start). The -1/7 select's row is
+// a nested return's keyword (2522:3, the closing brace at 2533), not a one-line ?: return; an if would give it the
+// same row, the switch is the PC 1.0 build's form (#2487).
 int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale, Int32 MustHaveAnimGroup,
                                             Int32 AvoidThisOccupation, Int32 compatibleWithThisPedStat,
                                             bool bOnlyOnFoots, bool bTestForUsedOccupations, bool bAtAttractor,
@@ -1572,7 +1574,13 @@ int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale
         }
     }
 
-    return bTestForUsedOccupations ? -1 : 7;
+    switch (bTestForUsedOccupations)
+    {
+    case true:
+        return -1;
+    default:
+        return 7;
+    }
 }
 
 void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation, Int32 &iPedFemaleOccupation)

@@ -602,16 +602,24 @@ CTaskComplexPlayHandSignalAnim::~CTaskComplexPlayHandSignalAnim()
         {
             if (CModelInfo::GetModelInfo(396)->GetNumRefs() == 0 || CModelInfo::GetModelInfo(397)->GetNumRefs() == 0)
             {
-                if (ms_animBlock != -1 && CAnimManager::ms_aAnimBlocks[ms_animBlock].m_numRefs == 0)
-                    CStreaming::RemoveAnimations(ms_animBlock);
+                if (ms_animBlock != -1)
+                {
+                    CAnimBlock *pBlock = CAnimManager::GetAnimationBlock(ms_animBlock);
+                    if (pBlock->m_numRefs == 0)
+                        CStreaming::RemoveAnimations(ms_animBlock);
+                }
             }
         }
         else
         {
             if (CModelInfo::GetModelInfo(394)->GetNumRefs() == 0 || CModelInfo::GetModelInfo(395)->GetNumRefs() == 0)
             {
-                if (ms_animBlock != -1 && CAnimManager::ms_aAnimBlocks[ms_animBlock].m_numRefs == 0)
-                    CStreaming::RemoveAnimations(ms_animBlock);
+                if (ms_animBlock != -1)
+                {
+                    CAnimBlock *pBlock = CAnimManager::GetAnimationBlock(ms_animBlock);
+                    if (pBlock->m_numRefs == 0)
+                        CStreaming::RemoveAnimations(ms_animBlock);
+                }
             }
         }
     }

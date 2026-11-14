@@ -1415,11 +1415,11 @@ bool CPedAttractorManager::IsApproachable(C2dEffect *pEffect, const CMatrix &mat
         CVector w = vPedPos - vv;
         w.z = 0.0f;
         w.Normalise();
-        const float fDot = DotProduct(n, w);
+        const float fDot = DotProduct(w, n);
         if (fDot > 0.25f)
         {
-            if (CPedGeometryAnalyser::IsWanderPathClear(vPedPos, vv, 2.0f, 0) ==
-                CPedGeometryAnalyser::WANDER_PATH_CLEAR)
+            if (CPedGeometryAnalyser::WANDER_PATH_CLEAR ==
+                CPedGeometryAnalyser::IsWanderPathClear(vPedPos, vv, 2.0f, 0))
                 return true;
         }
     }

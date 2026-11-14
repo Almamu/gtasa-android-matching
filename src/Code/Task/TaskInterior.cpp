@@ -572,8 +572,9 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
             CVector pedForward = pPed->GetMatrix().GetForward();
             pPed->m_extractedVelocity.x = DotProduct(vec, pedRight);
             pPed->m_extractedVelocity.y = DotProduct(vec, pedForward);
-            float heading = CGeneral::LimitRadianAngle(
-                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f));
+            float heading =
+                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f);
+            heading = CGeneral::LimitRadianAngle(heading);
             pPed->SetDesiredHeading(heading);
         }
     }
@@ -811,8 +812,9 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
             CVector pedForward = pPed->GetMatrix().GetForward();
             pPed->m_extractedVelocity.x = DotProduct(vec, pedRight);
             pPed->m_extractedVelocity.y = DotProduct(vec, pedForward);
-            float heading = CGeneral::LimitRadianAngle(
-                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f));
+            float heading =
+                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f);
+            heading = CGeneral::LimitRadianAngle(heading);
             pPed->SetDesiredHeading(heading);
         }
     }
@@ -987,8 +989,9 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
             CVector pedForward = pPed->GetMatrix().GetForward();
             pPed->m_extractedVelocity.x = DotProduct(vec, pedRight);
             pPed->m_extractedVelocity.y = DotProduct(vec, pedForward);
-            float heading = CGeneral::LimitRadianAngle(
-                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f));
+            float heading =
+                CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f);
+            heading = CGeneral::LimitRadianAngle(heading);
             pPed->SetDesiredHeading(heading);
         }
     }

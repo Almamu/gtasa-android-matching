@@ -2338,16 +2338,17 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(CColSphere &sphere, 
 void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(const CPed &ped, CColSphere &sphere)
 {
     CEntity **ppNearbyPeds = ped.GetPedIntelligence()->GetNearbyPeds();
-    sphere.Set(ms_fPedAvoidRadius, m_pOtherPed->GetPosition(), 0, 0, 255);
     CPed *nearbyPeds[CEntityScanner::MAX_NUM_ENTITIES];
     CPed *accountedPeds[CEntityScanner::MAX_NUM_ENTITIES];
+    sphere.Set(ms_fPedAvoidRadius, m_pOtherPed->GetPosition(), 0, 0, 255);
     int i;
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
     {
-        CPed *pPed = NULL;
-        if (ppNearbyPeds[i] != m_pOtherPed && !CPedGroups::AreInSameGroup(&ped, (CPed *)ppNearbyPeds[i]))
-            pPed = (CPed *)ppNearbyPeds[i];
-        nearbyPeds[i] = pPed;
+        CPed *pPed = (CPed *)ppNearbyPeds[i];
+        if (pPed != m_pOtherPed && !CPedGroups::AreInSameGroup(&ped, pPed))
+            nearbyPeds[i] = (CPed *)ppNearbyPeds[i];
+        else
+            nearbyPeds[i] = NULL;
         accountedPeds[i] = NULL;
     }
     // start with a sphere round the other ped and grow it over every nearby ped (outside the ped's own group) it
