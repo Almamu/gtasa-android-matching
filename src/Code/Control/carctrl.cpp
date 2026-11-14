@@ -76,6 +76,12 @@
 #include "../Weapons/ProjectileInfo.h"
 #include <stdio.h>
 
+// A link's direction byte (hundredths) as a float. A macro: libGTASA's rows put the whole `->DirXb * 0.01f`, the
+// FindLinkPointer call included, on the expression's first column, and the distance from there to the next operator
+// gives an 11-character name with the member as its argument (#2577). Name ours, not the original's (unconfirmed);
+// the PC repository uses the placeholder UNK_MACRO_422760.
+#define DIRB_TO_FLT(d) ((d) * 0.01f)
+
 CAutomobile *gpTestCar;
 CAutomobile *gpPhysicsCar;
 
@@ -1054,13 +1060,13 @@ void CCarCtrl::GenerateOneRandomCar()
                     }
                     FractionBetweenLinks = MIN(MAX(FractionBetweenLinks, 0.0f), 1.0f);
 
-                    OldDirX = ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirXb * 0.01f *
+                    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirXb) *
                               pNewVehicle->AutoPilot.InvertDirOldLink;
-                    OldDirY = ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirYb * 0.01f *
+                    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirYb) *
                               pNewVehicle->AutoPilot.InvertDirOldLink;
-                    NewDirX = ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirXb * 0.01f *
+                    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirXb) *
                               pNewVehicle->AutoPilot.InvertDirNewLink;
-                    NewDirY = ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirYb * 0.01f *
+                    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirYb) *
                               pNewVehicle->AutoPilot.InvertDirNewLink;
 
                     OldLaneOffset = (pNewVehicle->AutoPilot.OldLane +
@@ -1097,13 +1103,13 @@ void CCarCtrl::GenerateOneRandomCar()
                                     ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->GetCoorsY() -
                                         NewDirX * NewLaneOffset,
                                     0.0f),
-                            ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirXb * 0.01f *
+                            DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirXb) *
                                 pNewVehicle->AutoPilot.InvertDirOldLink,
-                            ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirYb * 0.01f *
+                            DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.OldLink)->DirYb) *
                                 pNewVehicle->AutoPilot.InvertDirOldLink,
-                            ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirXb * 0.01f *
+                            DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirXb) *
                                 pNewVehicle->AutoPilot.InvertDirNewLink,
-                            ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirYb * 0.01f *
+                            DIRB_TO_FLT(ThePaths.FindLinkPointer(pNewVehicle->AutoPilot.NewLink)->DirYb) *
                                 pNewVehicle->AutoPilot.InvertDirNewLink);
 
                     pNewVehicle->AutoPilot.TimeToLeaveLink =
@@ -2086,14 +2092,14 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
         Interp = (float)(CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.TimeToLeaveLink) /
                  (float)pVehicle->AutoPilot.TimeToGetToNextLink;
 
-        OldDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        OldDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        NewDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-        NewDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+        OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
+        NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
 
         OldLaneOffset =
             (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
@@ -2114,10 +2120,10 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
             CVector DirVec1, DirVec2;
             DirVec1.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) & 7) - 3) * 0.009f;
             DirVec1.y =
-                ((Int32)(((pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
+                ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
             DirVec2.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) & 7) - 3) * 0.009f;
             DirVec2.y =
-                ((Int32)(((pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
+                ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
             DirVec1.x += OldDirX;
             DirVec1.y += OldDirY;
             DirVec2.x += NewDirX;
@@ -3907,14 +3913,14 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
             LanesToChooseFrom = 1;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     // change lanes now and then on long links
     if ((ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors().x -
@@ -3963,13 +3969,13 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
                 CVector(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() + NewLaneOffset * NewDirY,
                         ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() - NewLaneOffset * NewDirX,
                         0.0f),
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
                     pVehicle->AutoPilot.InvertDirOldLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
                     pVehicle->AutoPilot.InvertDirOldLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
                     pVehicle->AutoPilot.InvertDirNewLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
                     pVehicle->AutoPilot.InvertDirNewLink);
 
         pVehicle->AutoPilot.TimeToGetToNextLink = MAX(pVehicle->AutoPilot.TimeToGetToNextLink, 10);
@@ -4201,14 +4207,14 @@ void CCarCtrl::PickNextNodeForPlayer(CVehicle *pVehicle)
             LanesToChooseFrom = 1;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     // change lanes now and then on long links
     if ((ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors().x -
@@ -4257,13 +4263,13 @@ void CCarCtrl::PickNextNodeForPlayer(CVehicle *pVehicle)
                 CVector(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() + NewLaneOffset * NewDirY,
                         ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() - NewLaneOffset * NewDirX,
                         0.0f),
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
                     pVehicle->AutoPilot.InvertDirOldLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
                     pVehicle->AutoPilot.InvertDirOldLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
                     pVehicle->AutoPilot.InvertDirNewLink,
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f *
+                DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
                     pVehicle->AutoPilot.InvertDirNewLink);
 
         pVehicle->AutoPilot.TimeToGetToNextLink = MAX(pVehicle->AutoPilot.TimeToGetToNextLink, 10);
@@ -4478,14 +4484,14 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     // FindLinkPointer(OldLink) at line 5959, between the lane counts (5952) and the lane test (5965), sits where
     // PickNextNodeToFollowPath's (6149) does. GVN keeps that copy for the distance test, so OldLink's address comes
     // before NewLink's coordinates (arm64: `and x9, x9, #0x3ff` before `mov w14, #0xe`).
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     if (LanesToChooseFrom < 0)
         pVehicle->AutoPilot.NewLane = pVehicle->AutoPilot.OldLane;
@@ -4613,14 +4619,14 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
         LanesToChooseFrom = ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesTo;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     if (LanesToChooseFrom >= 0)
     {
@@ -4663,10 +4669,13 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY() - OldDirX * OldLaneOffset, 0.0f),
             CVector(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() + NewDirY * NewLaneOffset,
                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() - NewDirX * NewLaneOffset, 0.0f),
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink,
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink,
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink,
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f *
+            DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+                pVehicle->AutoPilot.InvertDirOldLink,
+            DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+                pVehicle->AutoPilot.InvertDirOldLink,
+            DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+                pVehicle->AutoPilot.InvertDirNewLink,
+            DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
                 pVehicle->AutoPilot.InvertDirNewLink);
 
     pVehicle->AutoPilot.TimeToGetToNextLink = MAX(10, pVehicle->AutoPilot.TimeToGetToNextLink);
@@ -5760,15 +5769,15 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
         CarDirX = 1.0f;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
 
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
@@ -5888,14 +5897,14 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
              pVehicle->GetPosition().y;
         DistanceToLink = CMaths::Sqrt(dX * dX + dY * dY);
 
-        OldDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        OldDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        NewDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-        NewDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+        OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
+        NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
     }
 
     // aim at a point before the link, closer as we get nearer
@@ -6084,15 +6093,15 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
         return;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
 
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
@@ -6212,14 +6221,14 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
              pVehicle->GetPosition().y;
         DistanceToLink = CMaths::Sqrt(dX * dX + dY * dY);
 
-        OldDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        OldDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        NewDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-        NewDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+        OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
+        NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
     }
 
     // aim at a point before the link, closer as we get nearer
@@ -6413,15 +6422,15 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
         CarDirX = 1.0f;
     }
 
-    OldDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirOldLink;
 
-    NewDirX =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+              pVehicle->AutoPilot.InvertDirNewLink;
 
     // racing cars drive through the middle of the links
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX();
@@ -6509,14 +6518,14 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
             pVehicle->AutoPilot.InvertDirNewLink = 1;
         }
 
-        OldDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        OldDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
-        NewDirX =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
-        NewDirY =
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+        OldDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        OldDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirOldLink;
+        NewDirX = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
+        NewDirY = DIRB_TO_FLT(ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
+                  pVehicle->AutoPilot.InvertDirNewLink;
     }
 
     // the links ahead of us, to look for bends
@@ -6785,10 +6794,10 @@ bool CCarCtrl::DealWithBend_Racing(CVehicle *pVehicle, CLinkAddress Link1, CLink
     float Link2X = pLink2->GetCoorsX();
     float Link2Y = pLink2->GetCoorsY();
 
-    float Dir1X = pLink1->DirXb * 0.01f * InvertDirLink1;
-    float Dir1Y = pLink1->DirYb * 0.01f * InvertDirLink1;
-    float Dir2X = pLink2->DirXb * 0.01f * InvertDirLink2;
-    float Dir2Y = pLink2->DirYb * 0.01f * InvertDirLink2;
+    float Dir1X = DIRB_TO_FLT(pLink1->DirXb) * InvertDirLink1;
+    float Dir1Y = DIRB_TO_FLT(pLink1->DirYb) * InvertDirLink1;
+    float Dir2X = DIRB_TO_FLT(pLink2->DirXb) * InvertDirLink2;
+    float Dir2Y = DIRB_TO_FLT(pLink2->DirYb) * InvertDirLink2;
 
     // how sharp is the bend?
     float Orientation1 =
@@ -6944,8 +6953,8 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link
 
     CCarPathLink *pLink = ThePaths.FindLinkPointer(Link);
 
-    float Dir1X = pLink->DirXb * 0.01f * InvertDirLink;
-    float Dir1Y = pLink->DirYb * 0.01f * InvertDirLink;
+    float Dir1X = DIRB_TO_FLT(pLink->DirXb) * InvertDirLink;
+    float Dir1Y = DIRB_TO_FLT(pLink->DirYb) * InvertDirLink;
 
     float LinkOrientation =
         CGeneral::GetATanOfXY(LinkCoorsX - pVehicle->GetPosition().x, LinkCoorsY - pVehicle->GetPosition().y);
