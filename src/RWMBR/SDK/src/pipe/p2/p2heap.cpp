@@ -24,26 +24,27 @@ static rxHeapFreeBlock *HeapFreeBlocksNewEntry(RxHeap *heap)
         }
         else
         {
-            if (entriesUsed > 0 && freeBlocks != heap->freeBlocks)
+            if ((freeBlocks != heap->freeBlocks) && entriesUsed > 0)
             {
                 rxHeapFreeBlock *iter;
 
-                for (iter = freeBlocks; entriesUsed > 0; entriesUsed--, iter++)
+                iter = freeBlocks;
+                do
                 {
                     iter->ptr->freeEntry = iter;
-                }
+                } while (iter++, --entriesUsed);
             }
 
             heap->freeBlocks = freeBlocks;
         }
     }
 
-    if (freeBlocks != NULL)
+    if (freeBlocks)
     {
-        return &freeBlocks[heap->entriesUsed++];
+        freeBlocks = &freeBlocks[heap->entriesUsed++];
     }
 
-    return NULL;
+    return freeBlocks;
 }
 
 static void HeapFreeBlocksDeleteEntry(RxHeap *heap, rxHeapFreeBlock *freeEntry)

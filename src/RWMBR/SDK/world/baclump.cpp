@@ -1567,7 +1567,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             return NULL;
         }
 
-        if (!_rwFrameListStreamRead(stream, &fl))
+        status = (NULL != _rwFrameListStreamRead(stream, &fl));
+        if (!status)
         {
             RpClumpDestroy(clump);
             RWERROR((E_RW_READ));
@@ -1581,7 +1582,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             return NULL;
         }
 
-        if (!GeometryListStreamRead(stream, &gl))
+        status = (NULL != GeometryListStreamRead(stream, &gl));
+        if (!status)
         {
             _rwFrameListDeinitialize(&fl);
             RpClumpDestroy(clump);
@@ -1679,7 +1681,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
         GeometryListDeinitialize(&gl);
         _rwFrameListDeinitialize(&fl);
 
-        if (!_rwPluginRegistryReadDataChunks(&clumpTKList, stream, clump))
+        status = (_rwPluginRegistryReadDataChunks(&clumpTKList, stream, clump) != NULL);
+        if (!status)
         {
             RpClumpDestroy(clump);
             RWERROR((E_RW_READ));

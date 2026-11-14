@@ -2,6 +2,10 @@
 #include "batypehf.h"
 #include "plcore/balibtyp.h"
 
+// RenderWare's (not in the DWARF)
+#define rwLinkListEmpty(list) (((list)->link.next) == (&(list)->link))
+#define rwObjectHasFrameSync(o) ((o)->sync(o))
+
 // Updates a dirty root's descendants: a frame's LTM is rebuilt from its parent's when it or an ancestor is marked
 // (the flags accumulate down the hierarchy), and its objects are synced
 static void FrameSyncHierarchyRecurse(RwFrame *frame, RwInt32 flags)
@@ -42,16 +46,20 @@ static void FrameSyncHierarchyRecurseNoLTM(RwFrame *frame)
 {
     while (frame)
     {
-        RwLLLink *current, *end;
-
-        current = rwLinkListGetFirstLLLink(&frame->objectList);
-        end = rwLinkListGetTerminator(&frame->objectList);
-        while (current != end)
+        if (!rwLinkListEmpty(&frame->objectList))
         {
-            RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
+            RwLLLink *current, *end;
 
-            object->sync(object);
-            current = rwLLLinkGetNext(current);
+            current = rwLinkListGetFirstLLLink(&frame->objectList);
+            end = rwLinkListGetTerminator(&frame->objectList);
+            while (current != end)
+            {
+                RwObjectHasFrame *object;
+
+                object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
+                rwObjectHasFrameSync(object);
+                current = rwLLLinkGetNext(current);
+            }
         }
 
         rwObjectSetPrivateFlags(frame, rwObjectGetPrivateFlags(frame) & ~rwFRAMEPRIVATESUBTREESYNCOBJ);

@@ -86,6 +86,7 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
 {
     char multiByteString[64];
     RwChar *baseString;
+    RwBool mallocced;  // never set or read: the DWARF lists it with no location (UnicodeStringStreamRead uses its own)
 
     if (!nativeString)
     {
@@ -116,20 +117,20 @@ static RwChar *StringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32
 
         for (i = 0; i < bytesToRead; i++)
         {
-            nativeString[i] = multiByteString[i];
+            baseString[i] = multiByteString[i];
         }
 
-        nativeString += bytesToRead;
+        baseString += bytesToRead;
     }
 
-    return baseString;
+    return nativeString;
 }
 
 static RwChar *UnicodeStringStreamRead(RwChar *nativeString, RwStream *stream, RwUInt32 length)
 {
     unsigned short uniCodeString[64];
-    RwBool mallocced = FALSE;
     RwChar *baseString;
+    RwBool mallocced = FALSE;
 
     if (!nativeString)
     {
@@ -156,7 +157,7 @@ static RwChar *UnicodeStringStreamRead(RwChar *nativeString, RwStream *stream, R
         {
             if (mallocced)
             {
-                RwFree(baseString);
+                RwFree(nativeString);
             }
             return NULL;
         }
@@ -166,13 +167,13 @@ static RwChar *UnicodeStringStreamRead(RwChar *nativeString, RwStream *stream, R
         CharCount = bytesToRead >> 1;
         for (i = 0; i < CharCount; i++)
         {
-            nativeString[i] = (RwChar)uniCodeString[i];
+            baseString[i] = (RwChar)uniCodeString[i];
         }
 
-        nativeString += CharCount;
+        baseString += CharCount;
     }
 
-    return baseString;
+    return nativeString;
 }
 
 RwChar *_rwStringStreamFindAndRead(RwChar *string, RwStream *stream)
@@ -181,6 +182,10 @@ RwChar *_rwStringStreamFindAndRead(RwChar *string, RwStream *stream)
 
     while (_rwStreamReadChunkHeader(stream, &type, &length, &version, NULL))
     {
+        // the DWARF lists it (no location), but nothing in Android's code tests it; the PC 1.0 build returns NULL with
+        // E_RW_BADVERSION when it's false (#2502)
+        const RwBool valid = (version >= rwLIBRARYBASEVERSION) && (version <= rwLIBRARYCURRENTVERSION);
+
         switch (type)
         {
         case rwID_STRING:
