@@ -2296,7 +2296,7 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
         else
         {
             RpBuildMeshTriangle *source;
-            RwInt32 startTrisUsed;
+            RwInt32 startTrisUsed = trisUsed;
 
             bestLength = -0x7FFFFFFF - 1;
             /* bestTri's first location is the register holding the null stored to binListArray[0].head here */
@@ -2345,10 +2345,11 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
                             buildStrip->stripLen = 3;
 
                             TriStripMarkTriUsed(entry, binListArray, 1);
-                            length = TriStripFollow(buildStrip, nextEdge, binListArray, triList, 1);
+                            trisUsed =
+                                startTrisUsed + 1 + TriStripFollow(buildStrip, nextEdge, binListArray, triList, 1);
                             // The score: the strip's triangles less the indices it has beyond one per triangle
                             // (two, plus one for each swap)
-                            length = (length + 1) - (buildStrip->stripLen - (length + 1));
+                            length = (trisUsed - startTrisUsed) - (buildStrip->stripLen - (trisUsed - startTrisUsed));
 
                             if (length > bestLength)
                             {
@@ -2387,7 +2388,7 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
             buildStrip->stripLen = 3;
 
             TriStripMarkTriUsed(bestTri, binListArray, 4);
-            trisUsed++;
+            trisUsed = startTrisUsed + 1;
             trisUsed += TriStripFollow(buildStrip, nextEdge, binListArray, triList, 4);
 
             if (EDGEAVAIL(firstEdge))

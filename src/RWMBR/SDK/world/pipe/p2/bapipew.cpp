@@ -394,10 +394,17 @@ void _rpWorldPipelineClose()
 
 RwBool _rpWorldPipelineOpen()
 {
-    RwBool success;
+    RwBool success = TRUE;  // the DWARF's first location for it: 1, until the first create returns
 
-    success = _rpCreatePlatformMaterialPipelines() && _rpCreatePlatformAtomicPipelines() &&
-              _rpCreatePlatformWorldSectorPipelines();
+    success = _rpCreatePlatformMaterialPipelines();
+    if (success)
+    {
+        success = _rpCreatePlatformAtomicPipelines();
+    }
+    if (success)
+    {
+        success = _rpCreatePlatformWorldSectorPipelines();
+    }
 
     if (success)
     {
