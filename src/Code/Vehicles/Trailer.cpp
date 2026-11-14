@@ -371,16 +371,19 @@ void CTrailer::PreRender()
 
     if (GetModelIndex() == 610)
     {
+        // Initialised: the original's location list has a constant 0 from the block's start (the PC 1.0 build declares
+        // it bare, #2513)
+        float fRotCarbAngle = 0.0f;
+
         if (PropRotate > TWOPI)
         {
             PropRotate -= TWOPI;
         }
 
-        float fRotCarbAngle = MAX(0.0f, MIN(0.1f, DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
-
-        PropRotate -= fRotCarbAngle * CTimer::GetTimeStep();
-
-        SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, PropRotate, true);
+        fRotCarbAngle = PropRotate =
+            PropRotate -
+            MAX(0.0f, MIN(0.1f, DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()))) * CTimer::GetTimeStep();
+        SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, fRotCarbAngle, true);
     }
 }
 

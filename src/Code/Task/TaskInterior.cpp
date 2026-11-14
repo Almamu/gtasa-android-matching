@@ -302,14 +302,17 @@ CTask *CTaskInteriorGoToInfo::CreateNextSubTask(CPed *pPed)
         CVector vec = pPed->GetPosition() - CVector(m_pInteriorInfo->pos);
         vec.z = 0.0f;
         float distSq = vec.MagnitudeSqr();
-        if (distSq > 0.2f * 0.2f)
-            return new CTaskComplexFollowNodeRoute(
-                PEDMOVE_WALK, CVector(m_pInteriorInfo->pos), 0.2f, CTaskComplexFollowNodeRoute::ms_fSlowDownDistance,
-                CTaskComplexFollowNodeRoute::ms_fFollowNodeThresholdHeightChange, false, -1, true);
-        CVector dir(m_pInteriorInfo->dir);
-        float heading = CGeneral::LimitRadianAngle(CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f));
-        return new CTaskSimpleAchieveHeading(heading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
-                                             CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+        if (distSq <= 0.2f * 0.2f)
+        {
+            CVector dir(m_pInteriorInfo->dir);
+            float heading = CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f);
+            heading = CGeneral::LimitRadianAngle(heading);
+            return new CTaskSimpleAchieveHeading(heading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                 CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+        }
+        return new CTaskComplexFollowNodeRoute(
+            PEDMOVE_WALK, CVector(m_pInteriorInfo->pos), 0.2f, CTaskComplexFollowNodeRoute::ms_fSlowDownDistance,
+            CTaskComplexFollowNodeRoute::ms_fFollowNodeThresholdHeightChange, false, -1, true);
     }
     return NULL;
 }
