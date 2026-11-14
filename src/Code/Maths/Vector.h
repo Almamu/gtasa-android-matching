@@ -25,8 +25,10 @@ public:
 
     float Magnitude() const { return CMaths::Sqrt(MagnitudeSqr()); }
     float Magnitude2D() const { return CMaths::Sqrt(x * x + y * y); }
-    float MagnitudeSqr() const { return x * x + y * y + z * z; }
+    float MagnitudeSqr() const;
     float Magnitude2DSqr() const { return x * x + y * y; }
+    // a friend defined in the class: the original's DWARF declares it between Magnitude2DSqr and operator+=
+    friend float DotProduct(const CVector &v1, const CVector &v2) { return (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z); }
 
     CVector &operator+=(const CVector &v)
     {
@@ -93,11 +95,6 @@ public:
     bool Eq(const CVector &, const float);
 };
 
-inline float DotProduct(const CVector &v1, const CVector &v2)
-{
-    return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
-}
-
 inline CVector operator-(const CVector &v)
 {
     return CVector(-v.x, -v.y, -v.z);
@@ -143,3 +140,9 @@ CVector CrossProduct(const CVector &v1, const CVector &v2);
 CVector Multiply3x3(const CMatrix &m, const CVector &v);
 CVector Multiply3x3(const CVector &v, const CMatrix &m);
 CVector operator*(const CMatrix &m, const CVector &v);
+
+// declared in the class and defined after it, as the original's DWARF has it
+inline float CVector::MagnitudeSqr() const
+{
+    return (x * x + y * y + z * z);
+}
