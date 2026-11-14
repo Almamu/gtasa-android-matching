@@ -917,12 +917,13 @@ RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamWriteCB(RwStream *stream, 
     CustomEnvMapPipeMaterialData *pData = *ppData;
     CustomEnvMapPipeMaterialDiskData diskData;
 
+    // the PC 1.0 build has this in an `if (pData)` with a second copy and write after it (#2488); on Android the two
+    // copies merge and tempData's block goes, whose range in the original covers the write and not the return
     {
         CustomEnvMapPipeMaterialData tempData;
         CopyCustomEnvMapPipeMaterialDataMemToDisk(pData, &diskData);
+        RwStreamWrite(stream, &diskData, binaryLength);
     }
-
-    RwStreamWrite(stream, &diskData, binaryLength);
 
     return stream;
 }

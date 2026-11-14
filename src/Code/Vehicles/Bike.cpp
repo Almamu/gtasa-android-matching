@@ -1299,7 +1299,7 @@ void CBike::ProcessControl()
                 CColPoint colTempPoint;
                 colTempPoint.SetSurfaceTypeA(SURFACE_TYPE_WHEELBASE);
                 colTempPoint.SetSurfaceTypeB(SURFACE_TYPE_TARMAC);
-                fSteerLimitNotSkid = 4.0f * pBikeHandling->fSpeedSteerFrac * fAdhesiveScalar *
+                fSteerLimitNotSkid = pBikeHandling->fSpeedSteerFrac * 4.0f * fAdhesiveScalar *
                                      g_surfaceInfos.GetAdhesiveLimit(colTempPoint);
                 if (g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[nRearWheelLine].GetSurfaceTypeB()) ==
                         ADHESION_GROUP_LOOSE ||

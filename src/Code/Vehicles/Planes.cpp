@@ -948,7 +948,7 @@ void CPlane::PreRender()
     {
         if (m_aCarNodes[nCompStatic])
         {
-            SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y, fRotationDirn * m_fPropellerAngle * 2.0f, true);
+            SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y, fRotationDirn * 2.0f * m_fPropellerAngle, true);
 
             pRotorAtomic = NULL;
             RwFrameForAllObjects(m_aCarNodes[nCompStatic], GetCurrentAtomicObjectCB, ppAtomicData);
