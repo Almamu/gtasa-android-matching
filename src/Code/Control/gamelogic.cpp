@@ -55,6 +55,7 @@
 #include "../Weapons/WeaponInfo.h"
 
 #define DEGTORAD(x) ((x) * PI / 180.0f)
+#define RADTODEG(x) ((x) * 180.0f / PI)
 
 // riots.cpp (no header declares it)
 extern bool gbLARiots;
@@ -112,7 +113,7 @@ void CGameLogic::ResetStuffUponResurrection()
     CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
     PassTime(720);
     RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, pPlayerInfo->pPed->GetPosition(),
-                                         pPlayerInfo->pPed->m_fCurrentHeading * 180.0f / PI);
+                                         RADTODEG(pPlayerInfo->pPed->m_fCurrentHeading));
     SortOutStreamingAndMemory(pPlayerInfo->pPed->GetPosition(), pPlayerInfo->pPed->GetHeading());
     TheCamera.ResetCamShakeForce();
     TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
@@ -294,7 +295,7 @@ void CGameLogic::Update()
             if (IsCoopGameGoingOn())
             {
                 Temp = vec2PlayerStartLocation;
-                NewHeading = f2PlayerStartHeading * 180.0f / PI;
+                NewHeading = RADTODEG(f2PlayerStartHeading);
                 RestorePedsWeapons(FindPlayerPed(0));
             }
             Remove2ndPlayerIfPresent();
@@ -443,7 +444,7 @@ void CGameLogic::Update()
             if (IsCoopGameGoingOn())
             {
                 Temp = vec2PlayerStartLocation;
-                NewHeading = f2PlayerStartHeading * 180.0f / PI;
+                NewHeading = RADTODEG(f2PlayerStartHeading);
                 RestorePedsWeapons(FindPlayerPed(0));
             }
             Remove2ndPlayerIfPresent();
@@ -529,7 +530,7 @@ void CGameLogic::Update()
             if (IsCoopGameGoingOn())
             {
                 Temp = vec2PlayerStartLocation;
-                NewHeading = f2PlayerStartHeading * 180.0f / PI;
+                NewHeading = RADTODEG(f2PlayerStartHeading);
                 RestorePedsWeapons(FindPlayerPed(0));
             }
             Remove2ndPlayerIfPresent();
@@ -938,7 +939,7 @@ void CGameLogic::UpdateSkip()
             {
                 CTheScripts::ClearSpaceForMissionEntity(SkipDestination, FindPlayerVehicle(-1, false));
                 FindPlayerVehicle(-1, false)->Teleport(SkipDestination, false);
-                FindPlayerVehicle(-1, false)->SetHeading(SkipDestinationOrientation * PI / 180.0f);
+                FindPlayerVehicle(-1, false)->SetHeading(DEGTORAD(SkipDestinationOrientation));
                 if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                 {
                     ((CBike *)FindPlayerVehicle(-1, false))->PlaceOnRoadProperly();
