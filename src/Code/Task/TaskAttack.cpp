@@ -4006,17 +4006,21 @@ CTask *CTaskComplexKillPedOnFoot::CreateNextSubTask(CPed *pPed)
         if (pPed->m_nPedFlags.bInVehicle)
             return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, pPed);
         fDistanceToTarget = (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude();
-        if (m_pTargetPed &&
-            (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
-                                           m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
-                                           fDistanceToTarget < 5.0f) &&
-            pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
-            (pPed->GetPedType() == PEDTYPE_COP || CPedType::IsGangType(pPed->GetPedType())) &&
-            pPed->GetCharCreatedBy() != MISSION_CHAR)
+        if (m_pTargetPed && (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
+                                                           m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
+                                                           fDistanceToTarget < 5.0f))
         {
-            pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
-            pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
-            pPed->SetMoveState(PEDMOVE_STILL);
+            // an inner if, as in CreateFirstSubTask (#2461): the original's line table puts its last branch at
+            // TaskAttack.cpp:5224:11, the pPlayerPed line, one column in from the outer condition (5221:10), and
+            // GiveWeapon one level deeper (5228:15); the gang test comes first (the || at 5225:50)
+            if (pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
+                (CPedType::IsGangType(pPed->GetPedType()) || pPed->GetPedType() == PEDTYPE_COP) &&
+                pPed->GetCharCreatedBy() != MISSION_CHAR)
+            {
+                pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
+                pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
+                pPed->SetMoveState(PEDMOVE_STILL);
+            }
         }
         return CreateSubTask(pPed->m_WeaponSlots[pPed->m_nCurrentWeapon].IsTypeMelee()
                                  ? CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE
