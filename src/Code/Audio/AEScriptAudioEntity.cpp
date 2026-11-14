@@ -683,6 +683,12 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         else
             m_ExplosionAudioEntity.AddAudioEvent(AUDIO_EVENT_EXPLOSION, vPosition, 0.0f);
         break;
+    case SOUND_AMMUNATION_GUN_COLLISION:
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLSOLIDWOOD,
+                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_GRENADE,
+                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 0.79f, 22, 1.0f);
+        break;
     case SOUND_RESTAURANT_TRAY_COLLISION:
         PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLBENCH1,
                                SOUND_RESTAURANT_TRAY_COLLISION, vPosition, pPhysical, 0.0f, 1.0f, 65, 1.0f);
@@ -709,11 +715,11 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
                                    0.0f, 0.94f, 33, 1.0f);
         m_nMeshGateTriggerCount = (m_nMeshGateTriggerCount + 1) % 2;
         break;
-    case SOUND_AMMUNATION_GUN_COLLISION:
-        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_COLSOLIDWOOD,
-                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(SND_BANK_SLOT_COLLISIONS, SND_BANK_GENRL_COLLISIONS, SND_GENRL_COLLISIONS_GRENADE,
-                               SOUND_AMMUNATION_GUN_COLLISION, vPosition, pPhysical, 0.0f, 0.79f, 22, 1.0f);
+    case SOUND_PUNCH_PED:
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_KNUCKLE,
+                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
+        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BOX_FACE1,
+                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
     case SOUND_BASEBALL_BAT_HIT_PED:
         PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BASEBALL_BAT,
@@ -736,6 +742,12 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         if (CLocalisation::Blood() && pPhysical && pPhysical->GetIsTypePed())
             ((CPed *)pPhysical)->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPhysical, 0, 0, 0);
         break;
+    case SOUND_VERTICAL_BIRD_LIFT_START:
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_START,
+                             2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_LOOP,
+                             2, false, 0.0f, 2.0f, 1.0f);
+        break;
     case SOUND_VERTICAL_BIRD_LIFT_STOP:
         if (pPhysical)
             AESoundManager.CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(SOUND_VERTICAL_BIRD_LIFT_START, this,
@@ -744,12 +756,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
             AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_VERTICAL_BIRD_LIFT_START, this);
         PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_STOP, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_STOP,
                              2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case SOUND_PUNCH_PED:
-        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_KNUCKLE,
-                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
-        PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_BOX_FACE1,
-                               SOUND_PUNCH_PED, vPosition, pPhysical, 0.0f, 1.0f, 0, 1.0f);
         break;
     case SOUND_VERTICAL_BIRD_ALARM_START:
         PlayMissionBankSound(SOUND_VERTICAL_BIRD_ALARM_START, vPosition, pPhysical,
@@ -816,6 +822,12 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         PlayMissionBankSound(SOUND_POOL_CHALK_CUE, vPosition, pPhysical, SND_SCRIPT_POOL_MINIGAME__POOL_CHALK_CUE, 3,
                              false, 0.0f, 2.0f, 1.0f);
         break;
+    case SOUND_CARGO_PLANE_DOOR_START:
+        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
+                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_START, 2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
+                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_LOOP, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
     case SOUND_CARGO_PLANE_DOOR_STOP:
         AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_CARGO_PLANE_DOOR_START, this);
         PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_STOP, vPosition, pPhysical,
@@ -862,12 +874,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         else if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_UNCLE_SAM, SND_BANK_SLOT_MISSION3))
             PlayMissionBankSound(SOUND_SHOOT_CONTROLS, vPosition, pPhysical, SND_SCRIPT_UNCLE_SAM__SHOOT_CONTROLS2, 2,
                                  false, 0.0f, 2.0f, 1.0f);
-        break;
-    case SOUND_CARGO_PLANE_DOOR_START:
-        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
-                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_START, 2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(SOUND_CARGO_PLANE_DOOR_START, vPosition, pPhysical,
-                             SND_SCRIPT_CARGO_PLANE__CARGO_PLANE_DOOR_LOOP, 2, false, 0.0f, 2.0f, 1.0f);
         break;
     case SOUND_PARACHUTE_OPEN:
         PlayResidentSoundEvent(SND_BANK_SLOT_WEAPON_GEN, SND_BANK_GENRL_WEAPONS, SND_GENRL_WEAPONS_PARACHUTE_OPEN,
@@ -1039,12 +1045,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case SOUND_HEAVY_GATE_STOP:
         AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(SOUND_HEAVY_GATE_START, this);
         PlayMissionBankSound(SOUND_HEAVY_GATE_STOP, vPosition, pPhysical, 2, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
-    case SOUND_VERTICAL_BIRD_LIFT_START:
-        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_START,
-                             2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(SOUND_VERTICAL_BIRD_LIFT_START, vPosition, pPhysical, SND_SCRIPT_VERTICAL_BIRD__LIFT_LOOP,
-                             2, false, 0.0f, 2.0f, 1.0f);
         break;
     case SOUND_SHOOTING_RANGE_TARGET_DROP:
         PlayMissionBankSound(SOUND_SHOOTING_RANGE_TARGET_DROP, vPosition, pPhysical,
