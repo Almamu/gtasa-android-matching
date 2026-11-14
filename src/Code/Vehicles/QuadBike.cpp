@@ -81,7 +81,7 @@ void CQuadBike::ProcessControl()
                 GetMatrix().GetForward().z > 0.0f)
             {
                 TurnResistance.x -=
-                    MIN(0.25f * CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z), 0.07f);
+                    MIN(0.07f, 0.25f * CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z));
             }
             else
             {

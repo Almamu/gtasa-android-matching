@@ -1165,7 +1165,8 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
     if ((Coors - CVector(-2322.0f, -1653.0f, 0.0f)).Magnitude2D() < 350.0f)
     {
         Coors = pTargetPed->GetPosition();
-        Coors.z = CMaths::Max(Coors.z + 200.0f, 560.0f);
+        Coors.z += 200.0f;
+        Coors.z = CMaths::Max(Coors.z, 560.0f);
     }
 
     Coors.z = CMaths::Max(Coors.z, CWorld::FindGroundZForCoord(Coors.x, Coors.y) + 20.0f);
