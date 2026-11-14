@@ -735,8 +735,8 @@ void CTrain::ProcessControl()
         GetMatrix().ty = (RearY + FrontY) * 0.5f;
         GetMatrix().tz = (RearZ + FrontZ) * 0.5f;
 
-        float WheelHeight = CModelInfo::GetColModel(GetModelIndex()).GetBoundBox().m_vecMin.z;
-        WheelHeight = pHandling->fSuspensionLowerLimit - WheelHeight;
+        float WheelHeight = -CModelInfo::GetColModel(GetModelIndex()).GetBoundBox().m_vecMin.z;
+        WheelHeight += pHandling->fSuspensionLowerLimit;
         GetMatrix().tz += WheelHeight;
 
         TempFront = CVector(FrontX - RearX, FrontY - RearY, FrontZ - RearZ);

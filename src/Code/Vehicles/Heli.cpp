@@ -684,7 +684,12 @@ void CHeli::PreRender()
     while (m_fMainRotorAngle < -2.0f * PI)
         m_fMainRotorAngle += 2.0f * PI;
 
-    m_fRearRotorAngle -= CTimer::GetTimeStep() * (m_aWheelAngularVelocity[1] * (GetModelIndex() == 417 ? 2.0f : 2.3f));
+    // the PC 1.0 build has GetTimeStep() * m_aWheelAngularVelocity[1] * 2.0f in each arm (#2609); Android's code needs
+    // the product grouped (vmul w, c, then vmul timestep, that)
+    if (GetModelIndex() == 417)
+        m_fRearRotorAngle -= CTimer::GetTimeStep() * (m_aWheelAngularVelocity[1] * 2.0f);
+    else
+        m_fRearRotorAngle -= CTimer::GetTimeStep() * (m_aWheelAngularVelocity[1] * 2.3f);
     while (m_fRearRotorAngle > 2.0f * PI)
         m_fRearRotorAngle -= 2.0f * PI;
 
@@ -983,7 +988,8 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
         lightToCam.Normalise();
 
         float dotBrightness = DotProduct(targetVec, lightToCam);
-        dotBrightness = MAX(dotBrightness, 0.0f);
+        if (dotBrightness < 0.0f)
+            dotBrightness = 0.0f;
         dotBrightness = dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness;
 
         CVector coronaSpot = position + lightToCam * 15.0f;

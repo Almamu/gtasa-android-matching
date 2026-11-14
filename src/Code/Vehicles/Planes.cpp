@@ -1977,11 +1977,11 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
     CVector Temp;
     KillPedsInVehicle();
 
-    m_nVehicleFlags.bSirenOrAlarm = false;
+    m_nVehicleFlags.bEngineOn = false;
     m_fxActive = false;
     OverrideLights = NO_CAR_LIGHT_OVERRIDE;
-    m_nVehicleFlags.bEngineOn = false;
     m_nVehicleFlags.bLightsOn = false;
+    m_nVehicleFlags.bSirenOrAlarm = false;
     m_nAutomobileFlags.bTaxiLight = false;
 
     if (m_nVehicleFlags.bIsAmbulanceOnDuty)

@@ -193,7 +193,7 @@ void CBoat::PreRender()
     SetComponentRotation(m_aBoatNodes[BOAT_REARFLAP_LEFT], ROT_AXIS_Z, -m_fSteerAngle, true);
     SetComponentRotation(m_aBoatNodes[BOAT_REARFLAP_RIGHT], ROT_AXIS_Z, -m_fSteerAngle, true);
 
-    int nPropAlpha = (1.0f - MIN(2.0f * m_fEngineSpeed / (PI / 8.0f), 1.0f)) * 255.0f;
+    int nPropAlpha = (1.0f - MIN(1.0f, 2.0f * m_fEngineSpeed / (PI / 8.0f))) * 255.0f;
     int32 nCompStatic = BOAT_STATIC_PROP;
     int32 nCompMoving = BOAT_MOVING_PROP;
     float fRotationDirn = 1.0f;
@@ -1105,9 +1105,8 @@ float CBoat::IsVertexAffectedByWake(CVector Coords, CBoat *pBoat, int16 nWakeQua
         if (fRangeSqr < fRadiusSqr)
         {
             nWakeSkipCounterVertex[nWakeQuadrant] = 0;
-            return 1.0f - MIN(CMaths::Sqrt(fRangeSqr / fRadiusSqr) * fRangeMult +
-                                  fTimeMult * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]),
-                              1.0f);
+            return 1.0f - MIN(1.0f, CMaths::Sqrt(fRangeSqr / fRadiusSqr) * fRangeMult +
+                                        fTimeMult * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]));
         }
 
         fRangeDiffApprox = fRangeSqr - fRadiusSqr;
