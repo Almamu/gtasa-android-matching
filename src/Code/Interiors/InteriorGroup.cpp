@@ -652,7 +652,7 @@ void InteriorGroup_c::SetupPaths()
                     RwV3d vec;
                     RwV3dSub(&vec, &nodePositions[i], &nodePositions[j]);
 
-                    float distSq = RwV3dDotProduct(&vec, &vec);
+                    float distSq = vec.x * vec.x + vec.y * vec.y + vec.z * vec.z;
 
                     if (distSq < closestDistSq)
                     {

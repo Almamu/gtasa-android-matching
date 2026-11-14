@@ -2244,8 +2244,8 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
     {
         if (X1 == X3)
         {
-            SplitPointX = (X1 - X2) * (SplitY - Y1) / (Y3 - Y1) + X2;
-            I = ((float)(SplitY - Y1)) / (Y3 - Y1);
+            SplitPointX = X2 + ((X1 - X2) * (SplitY - Y1)) / (Y3 - Y1);
+            I = float(SplitY - Y1) / (Y3 - Y1);
             RenderWaterTriangle(SplitPointX, Y1, CRenPar::Interpolate(P2, P1, I), X2, Y2, P2, SplitPointX, SplitY,
                                 CRenPar::Interpolate(P2, P3, I));
             RenderWaterRectangle(X1, SplitPointX, Y1, SplitY, P1, CRenPar::Interpolate(P2, P1, I),
@@ -2255,8 +2255,8 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
         }
         else
         {
-            SplitPointX = (X2 - X1) * (SplitY - Y1) / (Y3 - Y1) + X1;
-            I = ((float)(SplitY - Y1)) / (Y3 - Y1);
+            SplitPointX = X1 + ((X2 - X1) * (SplitY - Y1)) / (Y3 - Y1);
+            I = float(SplitY - Y1) / (Y3 - Y1);
             RenderWaterTriangle(X1, Y1, P1, SplitPointX, Y1, CRenPar::Interpolate(P1, P2, I), SplitPointX, SplitY,
                                 CRenPar::Interpolate(P1, P3, I));
             RenderWaterRectangle(SplitPointX, X2, Y1, SplitY, CRenPar::Interpolate(P1, P2, I), P2,
@@ -2269,8 +2269,8 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
     {
         if (X1 == X3)
         {
-            SplitPointX = (X1 - X2) * (SplitY - Y1) / (Y3 - Y1) + X2;
-            I = ((float)(SplitY - Y1)) / (Y3 - Y1);
+            SplitPointX = X2 + ((X1 - X2) * (SplitY - Y1)) / (Y3 - Y1);
+            I = float(SplitY - Y1) / (Y3 - Y1);
             RenderWaterTriangle(SplitPointX, Y1, CRenPar::Interpolate(P2, P1, I), X2, Y2, P2, SplitPointX, SplitY,
                                 CRenPar::Interpolate(P2, P3, I));
             RenderWaterRectangle(X1, SplitPointX, SplitY, Y1, CRenPar::Interpolate(P1, P3, I),
@@ -2280,8 +2280,8 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
         }
         else
         {
-            SplitPointX = (X2 - X1) * (SplitY - Y1) / (Y3 - Y1) + X1;
-            I = ((float)(SplitY - Y1)) / (Y3 - Y1);
+            SplitPointX = X1 + ((X2 - X1) * (SplitY - Y1)) / (Y3 - Y1);
+            I = float(SplitY - Y1) / (Y3 - Y1);
             RenderWaterTriangle(X1, Y1, P1, SplitPointX, Y1, CRenPar::Interpolate(P1, P2, I), SplitPointX, SplitY,
                                 CRenPar::Interpolate(P1, P3, I));
             RenderWaterRectangle(SplitPointX, X2, SplitY, Y1, CRenPar::Interpolate(P1, P3, I),

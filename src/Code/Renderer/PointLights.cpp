@@ -102,13 +102,13 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                         Distance = CMaths::Sqrt(DeltaX * DeltaX + DeltaY * DeltaY + DeltaZ * DeltaZ);
                         if (Distance < Range)
                         {
-                            DistScaled = Distance / Range;
                             if (aLights[Light].Type == PLTYPE_ANTILIGHT)
                             {
-                                LightMult *= DistScaled;
+                                LightMult *= Distance / Range;
                             }
                             else
                             {
+                                DistScaled = Distance / Range;
                                 Multiplier = 1.0f - DistScaled;
 
                                 if (pPointLightsTotal)

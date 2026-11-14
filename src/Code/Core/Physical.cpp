@@ -300,17 +300,18 @@ void CPhysical::RemoveAndAdd()
         }
     }
 
-    while (pOldInfoNode)
+    pInfoNode = pOldInfoNode;
+    while (pInfoNode)
     {
-        CPtrListDoubleLink *pList = pOldInfoNode->GetListPtr();
-        CPtrNodeDoubleLink *pNode = pOldInfoNode->GetNodePtr();
+        CPtrListDoubleLink *pList = pInfoNode->GetListPtr();
+        CPtrNodeDoubleLink *pNode = pInfoNode->GetNodePtr();
         pNode->Remove(*pList);
         delete pNode;
 
-        CEntryInfoNode *pInfoNode = pOldInfoNode;
-        pOldInfoNode = pOldInfoNode->GetNextPtr();
-        pInfoNode->Remove(m_listEntryInfo);
-        delete pInfoNode;
+        CEntryInfoNode *pOldInfoNode = pInfoNode;
+        pInfoNode = pInfoNode->GetNextPtr();
+        pOldInfoNode->Remove(m_listEntryInfo);
+        delete pOldInfoNode;
     }
 }
 
