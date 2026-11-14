@@ -1494,13 +1494,14 @@ bool CTaskSimpleFightingControl::MakeAbortable(CPed *pPed, const int iPriority, 
     {
         if (pEvent->GetEventPriority() < 22)
             return false;
-        if (pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PED ||
-            pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PLAYER ||
-            pEvent->GetEventType() == CEventTypes::EVENT_PLAYER_COLLISION_WITH_PED)
+        else if (pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PED ||
+                 pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PLAYER ||
+                 pEvent->GetEventType() == CEventTypes::EVENT_PLAYER_COLLISION_WITH_PED)
             return false;
-        if (pEvent->GetEventType() == CEventTypes::EVENT_VEHICLE_COLLISION ||
-            pEvent->GetEventType() == CEventTypes::EVENT_OBJECT_COLLISION ||
-            pEvent->GetEventType() == CEventTypes::EVENT_BUILDING_COLLISION)
+        // one body per collision type (#2470), which clang merges: the tests are on TaskAttack.cpp:1914, 1930 and
+        // 1946, and only the first body's locals (1919-1924) are left in the DWARF. fDot is the negated product:
+        // then, as in the original, it has no location and the merged compare no line row of its own
+        else if (pEvent->GetEventType() == CEventTypes::EVENT_VEHICLE_COLLISION)
         {
             if (m_pTargetEntity == NULL)
                 return true;
@@ -1509,14 +1510,40 @@ bool CTaskSimpleFightingControl::MakeAbortable(CPed *pPed, const int iPriority, 
             CVector vDiff;
             vDiff.FromSubtract(m_pTargetEntity->GetPosition(), pPed->GetPosition());
             vDiff.Normalise();
-            const float fDot = DotProduct(vNorm, vDiff);
-            if (fDot > -0.707f)
+            const float fDot = -DotProduct(vNorm, vDiff);
+            if (fDot < 0.707f)
+                return false;
+        }
+        else if (pEvent->GetEventType() == CEventTypes::EVENT_OBJECT_COLLISION)
+        {
+            if (m_pTargetEntity == NULL)
+                return true;
+            CEventObjectCollision *pEventObj = (CEventObjectCollision *)pEvent;
+            const CVector &vNorm = pEventObj->GetNormal();
+            CVector vDiff;
+            vDiff.FromSubtract(m_pTargetEntity->GetPosition(), pPed->GetPosition());
+            vDiff.Normalise();
+            const float fDot = -DotProduct(vNorm, vDiff);
+            if (fDot < 0.707f)
+                return false;
+        }
+        else if (pEvent->GetEventType() == CEventTypes::EVENT_BUILDING_COLLISION)
+        {
+            if (m_pTargetEntity == NULL)
+                return true;
+            CEventBuildingCollision *pEventBuilding = (CEventBuildingCollision *)pEvent;
+            const CVector &vNorm = pEventBuilding->GetNormal();
+            CVector vDiff;
+            vDiff.FromSubtract(m_pTargetEntity->GetPosition(), pPed->GetPosition());
+            vDiff.Normalise();
+            const float fDot = -DotProduct(vNorm, vDiff);
+            if (fDot < 0.707f)
                 return false;
         }
     }
-    if (pPed->GetPedIntelligence()->GetTaskFighting() == NULL)
-        return true;
-    return pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->MakeAbortable(pPed, iPriority, pEvent);
+    if (pPed->GetPedIntelligence()->GetTaskFighting())
+        return pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->MakeAbortable(pPed, iPriority, pEvent);
+    return true;
 }
 
 bool CTaskSimpleFightingControl::ProcessPed(CPed *pPed)
@@ -4050,17 +4077,21 @@ CTask *CTaskComplexKillPedOnFoot::CreateFirstSubTask(CPed *pPed)
         pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     else
     {
-        if (pPlayerPed &&
-            (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
-                                           m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
-                                           fDistanceToTarget < 5.0f) &&
-            pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
-            (pPed->GetPedType() == PEDTYPE_COP || CPedType::IsGangType(pPed->GetPedType())) &&
-            pPed->GetCharCreatedBy() != MISSION_CHAR)
+        if (pPlayerPed && (CCullZones::NoPolice() || (m_pTargetPed->m_pGroundPhysical != NULL) &&
+                                                         m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
+                                                         fDistanceToTarget < 5.0f))
         {
-            pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
-            pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
-            pPed->SetMoveState(PEDMOVE_STILL);
+            // an inner if (#2461): the original's line table puts its last branch at TaskAttack.cpp:5354:7, where
+            // pPlayerPed is tested again, and GiveWeapon one level deeper (5358:11); the gang test comes first (the ||
+            // at 5355:46)
+            if (pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
+                (CPedType::IsGangType(pPed->GetPedType()) || pPed->GetPedType() == PEDTYPE_COP) &&
+                pPed->GetCharCreatedBy() != MISSION_CHAR)
+            {
+                pPed->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
+                pPed->SetCurrentWeapon(WEAPONTYPE_PISTOL);
+                pPed->SetMoveState(PEDMOVE_STILL);
+            }
         }
         if (m_pTargetPed->m_nPedFlags.bInVehicle && m_pTargetPed->m_pMyVehicle &&
             (m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) ||
@@ -7086,9 +7117,7 @@ static TweakFloat STEALTH_KILL_RANGE_MOVERATE = 0.05f;
 
 bool CTaskSimpleStealthKill::ProcessPed(CPed *pPed)
 {
-    if (m_bIsFinished)
-        return true;
-    if (m_pOtherPed == NULL)
+    if (m_bIsFinished || m_pOtherPed == NULL)
         return true;
     if (m_pAnim == NULL)
     {
@@ -7096,9 +7125,7 @@ bool CTaskSimpleStealthKill::ProcessPed(CPed *pPed)
             pPed->SetPedState(PED_DIE_BY_STEALTH);
         ManageAnim(pPed);
     }
-    if (m_pAnim == NULL && m_bAnimAdded)
-        return false;
-    else
+    if (m_pAnim || !m_bAnimAdded)
     {
         pPed->m_ik.SetFlag(PEDIK_SLOPE_PITCH);
         CVector vecDelta = m_pOtherPed->GetPosition() - pPed->GetPosition();

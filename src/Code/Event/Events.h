@@ -354,7 +354,7 @@ public:
     virtual bool AffectsPed(CPed *pPed) const;  // vtable 6
     virtual bool TakesPriorityOver(const CEvent &otherEvent) const;  // vtable 12
     CObject *GetObject() const { return m_pObject; }
-    const CVector &GetNormal() const;
+    const CVector &GetNormal() const { return m_vNormal; }
     const int GetMoveState() const { return m_iMoveState; }
     bool IsHeadOnCollision(const CPed &ped) const;
 };
