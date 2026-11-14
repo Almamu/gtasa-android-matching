@@ -92,8 +92,8 @@ public:
             m_transform.SetTranslate(x, y, z);
     }
     void SetPosition(const CVector &vec) { SetPosition(vec.x, vec.y, vec.z); }
-    const CVector &GetPosition() const { return m_pMat ? m_pMat->GetTranslate() : m_transform.GetTranslate(); }
-    CVector &GetPosition() { return m_pMat ? m_pMat->GetTranslate() : m_transform.GetTranslate(); }
+    const CVector &GetPosition() const;
+    CVector &GetPosition();
     void SetOrientation(float ax, float ay, float az)
     {
         if (m_pMat)
@@ -173,6 +173,22 @@ public:
     void AllocateMatrix();
     void RemoveMatrix();
 };
+
+// GetPosition: declared in the class and defined after it, as an if and two returns (the original's DWARF: definitions
+// at Placeable.h:127 and 137, their rows at the if's column, 129:5 and 139:5)
+inline const CVector &CPlaceable::GetPosition() const
+{
+    if (m_pMat)
+        return m_pMat->GetTranslate();
+    return m_transform.GetTranslate();
+}
+
+inline CVector &CPlaceable::GetPosition()
+{
+    if (m_pMat)
+        return m_pMat->GetTranslate();
+    return m_transform.GetTranslate();
+}
 
 class CMatrixLink
 {
