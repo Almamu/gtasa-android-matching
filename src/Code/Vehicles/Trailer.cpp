@@ -95,7 +95,7 @@ void CTrailer::SetupSuspensionLines()
         RwFrame *pFrame = m_aCarNodes[CAR_MISC_A];
         RwFrame *pParentFrame;
 
-        tempNodeMatrx = *RwFrameGetMatrix(pFrame);
+        RwMatrixCopy(&tempNodeMatrx, RwFrameGetMatrix(pFrame));
 
         pParentFrame = RwFrameGetParent(pFrame);
         while (pParentFrame)
