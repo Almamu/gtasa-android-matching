@@ -533,27 +533,27 @@ RwMatrix *RwMatrixRotateOneMinusCosineSine(RwMatrix *matrix, const RwV3d *unitAx
     RwV3d vScaled;
     RwV3d vCrossed;
 
-    vLeading.x = ((RwReal)1) - unitAxis->x * unitAxis->x;
-    vLeading.y = ((RwReal)1) - unitAxis->y * unitAxis->y;
-    vLeading.z = ((RwReal)1) - unitAxis->z * unitAxis->z;
+    vLeading.x = (((RwReal)1) - (((unitAxis->x) * (unitAxis->x))));
+    vLeading.y = (((RwReal)1) - (((unitAxis->y) * (unitAxis->y))));
+    vLeading.z = (((RwReal)1) - (((unitAxis->z) * (unitAxis->z))));
     RwV3dScale(&vLeading, &vLeading, oneMinusCosine);
-    vCrossed.x = unitAxis->y * unitAxis->z;
-    vCrossed.y = unitAxis->z * unitAxis->x;
-    vCrossed.z = unitAxis->x * unitAxis->y;
+    vCrossed.x = ((unitAxis->y) * (unitAxis->z));
+    vCrossed.y = ((unitAxis->z) * (unitAxis->x));
+    vCrossed.z = ((unitAxis->x) * (unitAxis->y));
     RwV3dScale(&vCrossed, &vCrossed, oneMinusCosine);
     RwV3dScale(&vScaled, unitAxis, sine);
 
-    mRotate.right.x = ((RwReal)1) - vLeading.x;
-    mRotate.right.y = vCrossed.z + vScaled.z;
-    mRotate.right.z = vCrossed.y - vScaled.y;
+    mRotate.right.x = (((RwReal)1) - (vLeading.x));
+    mRotate.right.y = ((vCrossed.z) + (vScaled.z));
+    mRotate.right.z = ((vCrossed.y) - (vScaled.y));
 
-    mRotate.up.x = vCrossed.z - vScaled.z;
-    mRotate.up.y = ((RwReal)1) - vLeading.y;
-    mRotate.up.z = vScaled.x + vCrossed.x;
+    mRotate.up.x = ((vCrossed.z) - (vScaled.z));
+    mRotate.up.y = (((RwReal)1) - (vLeading.y));
+    mRotate.up.z = ((vCrossed.x) + (vScaled.x));
 
-    mRotate.at.x = vScaled.y + vCrossed.y;
-    mRotate.at.y = vCrossed.x - vScaled.x;
-    mRotate.at.z = ((RwReal)1) - vLeading.z;
+    mRotate.at.x = ((vCrossed.y) + (vScaled.y));
+    mRotate.at.y = ((vCrossed.x) - (vScaled.x));
+    mRotate.at.z = (((RwReal)1) - (vLeading.z));
 
     mRotate.pos.x = ((RwReal)0);
     mRotate.pos.y = ((RwReal)0);
