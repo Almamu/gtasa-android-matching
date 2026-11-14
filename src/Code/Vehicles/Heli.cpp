@@ -1225,7 +1225,7 @@ bool CHeli::TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors)
 
                 if (CCollision::DistToLine(pStartCoors, pEndCoors, &Pos) < 0.8f)
                 {
-                    pHelis[C]->ZRotSpeed = CGeneral::GetRandomTrueFalse() * 0.1f - 0.05f;
+                    pHelis[C]->ZRotSpeed = -0.05f + CGeneral::GetRandomTrueFalse() * 0.1f;
                     pHelis[C]->BlowUpCar(FindPlayerPed(-1), false);
                     pHelis[C]->m_nSwatOnBoard = 0;
                     bRetVal = true;

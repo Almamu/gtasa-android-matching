@@ -84,6 +84,11 @@ RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *
 
 RwInt32 RpUVAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation)
 {
-    return _rpUVAnimCustomDataStreamGetSize((const _rpUVAnimCustomData *)animation->customData) + sizeof(RwInt32) +
-           animation->numFrames * (sizeof(RwReal) + sizeof(RpUVAnimKeyFrameData) + sizeof(RwInt32));
+    RwInt32 size;
+
+    size = sizeof(RwInt32);
+    size += _rpUVAnimCustomDataStreamGetSize((const _rpUVAnimCustomData *)animation->customData);
+    size += animation->numFrames * (sizeof(RwReal) + sizeof(RpUVAnimKeyFrameData) + sizeof(RwInt32));
+
+    return size;
 }

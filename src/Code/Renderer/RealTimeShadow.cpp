@@ -152,9 +152,10 @@ RwCamera *CShadowCamera::SetCenter(RwV3d *center)
 {
     RwFrame *camFrame = RwCameraGetFrame(m_pShadowCamera);
     RwMatrix *camMatrix = RwFrameGetMatrix(camFrame);
+    RwV3d *camPos = &camMatrix->pos;
 
-    camMatrix->pos = *center;
-    RwV3dIncrementScaled(&camMatrix->pos, &camMatrix->at, -0.5f * RwCameraGetFarClipPlane(m_pShadowCamera));
+    *camPos = *center;
+    RwV3dIncrementScaled(camPos, &camMatrix->at, -0.5f * RwCameraGetFarClipPlane(m_pShadowCamera));
 
     RwMatrixUpdate(camMatrix);
     RwFrameUpdateObjects(camFrame);
