@@ -44,7 +44,14 @@ public:
     static void SetTimeScale(float fTimeScale) { ms_fTimeScale = fTimeScale; }
     static float GetTimeScale() { return ms_fTimeScale; }
     static float GetTimeStep() { return ms_fTimeStep; }
-    static void SetTimeStep(float timeStep) { ms_fTimeStep = timeStep > 0.00001f ? timeStep : 0.00001f; }
+    // the clamped value goes back into timeStep: every inlined copy's location list for it has the constant; the
+    // original has the body on one line (Timer.h:91), the condition's rows at :47 and the store's at :101
+    static void SetTimeStep(float timeStep)
+    {
+        if (timeStep <= 0.00001f)
+            timeStep = 0.00001f;
+        ms_fTimeStep = timeStep;
+    }
     static float GetTimeStepNonClipped() { return ms_fTimeStepNonClipped; }
     static float GetTimeStepInSeconds() { return ms_fTimeStep / 50.0f; }
     static float GetTimeStepInSecondsNonClipped() { return ms_fTimeStepNonClipped / 50.0f; }
