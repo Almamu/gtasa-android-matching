@@ -1225,13 +1225,14 @@ void CCarCtrl::GenerateOneRandomCar()
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
                         // Three tests, each deleting (lines 1606/1607, 1612 and 1619: the `||` with bTopDown ends
                         // its own condition, compared with 1 on arm64).
-                        if (Dist > CMaths::Max(170.0f, pNewVehicle->ExtendedRemovalRange) *
-                                       TheCamera.GenerationDistMultiplier ||
+                        // clang-format off
+                        if (Dist > (CMaths::Max(170.0f, (float)pNewVehicle->ExtendedRemovalRange) * TheCamera.GenerationDistMultiplier) ||
                             !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f))
                         {
                             delete pNewVehicle;
                             return;
                         }
+                        // clang-format on
                         if (!((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
                               TheCamera.GenerationDistMultiplier * 120.0f) ||
                             bTopDown)
