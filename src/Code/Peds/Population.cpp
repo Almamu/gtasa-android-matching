@@ -2592,33 +2592,24 @@ Int32 CPopulation::PickRiotRoadBlockCar()
             return MI;
     }
 
-    // the vehicle lists are literals: the DWARF has no enum for them
+    // the vehicle lists are literals: the DWARF has no enum for them. Each test is one compare chain, not a switch: the
+    // original has its rows at the line's first `&&` (#2566)
     for (Int32 C = 0; C < 23; C++)
     {
         Int32 MI = m_AppropriateLoadedCars.GetMember(C);
-        switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList())
-        {
-        case 5:
-        case 7:
-        case 8:
-            break;
-        default:
+        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 5 &&
+            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 7 &&
+            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 8)
             return MI;
-        }
     }
 
     for (Int32 C = 0; C < 23; C++)
     {
         Int32 MI = m_InAppropriateLoadedCars.GetMember(C);
-        switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList())
-        {
-        case 5:
-        case 7:
-        case 8:
-            break;
-        default:
+        if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 5 &&
+            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 7 &&
+            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() != 8)
             return MI;
-        }
     }
 
     return CStreaming::GetDefaultCopCarModel(true);

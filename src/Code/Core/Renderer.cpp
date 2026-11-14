@@ -1249,6 +1249,11 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     }
 }
 
+// a LOD sector index's world coordinate (its lower edge): a macro in the original, whose instructions share one
+// column (#2565); name ours, not the original's (unconfirmed): the PC repository's, though the original's use is 31
+// characters long
+#define LOD_SECTOR_TO_WORLD(n) (((n) - 15) * 200.0f)
+
 void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
 {
     if (BlockX >= 0 && BlockY >= 0 && BlockX < 30 && BlockY < 30)
@@ -1260,8 +1265,8 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
         float distance;
         bool bPrioritySector = false;
 
-        float sectorCentreX = (BlockX - 15) * 200.0f + 100.0f;
-        float sectorCentreY = (BlockY - 15) * 200.0f + 100.0f;
+        float sectorCentreX = LOD_SECTOR_TO_WORLD(BlockX) + 100.0f;
+        float sectorCentreY = LOD_SECTOR_TO_WORLD(BlockY) + 100.0f;
         float diffX = sectorCentreX - ms_vecCameraPosition.x;
         float diffY = sectorCentreY - ms_vecCameraPosition.y;
         float distSqr = diffX * diffX + diffY * diffY;
