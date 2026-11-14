@@ -891,11 +891,11 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
         CVector sparkDir(boneMat->at);
         float sparkSpeed = 5.0f;
         g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, 32, vecMoveSpeed, true, 0.3f, 1.0f);
-        pHitCar->VehicleDamage(fStrikeDamage * (pHitCar->pHandling->fMass * 0.00075f), nColPieceType, pPed,
-                               &vecHitPoint, &vecDelta, WEAPONTYPE_CHAINSAW);
+        pHitCar->VehicleDamage(.00075f * pHitCar->pHandling->fMass * fStrikeDamage, nColPieceType, pPed, &vecHitPoint,
+                               &vecDelta, WEAPONTYPE_CHAINSAW);
     }
     else
-        pHitCar->VehicleDamage(fStrikeDamage * (pHitCar->pHandling->fMass * 0.01f), nColPieceType, pPed, &vecHitPoint,
+        pHitCar->VehicleDamage(.01f * pHitCar->pHandling->fMass * fStrikeDamage, nColPieceType, pPed, &vecHitPoint,
                                &vecDelta, weaponType);
     CCrime::ReportCrime(CRIME_DAMAGE_TO_PROPERTY, pHitCar, pPed);
     if (pHitCar->pDriver)

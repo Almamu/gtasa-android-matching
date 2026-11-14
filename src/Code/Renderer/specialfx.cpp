@@ -710,7 +710,7 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
                     if (fLinearVolumeScalingFactor == 0.0f)
                         fVolumeScalingFactorDB = -100.0f;
                     else
-                        fVolumeScalingFactorDB = CMaths::Log10(fLinearVolumeScalingFactor) * 20.0f;
+                        fVolumeScalingFactorDB = 20.0f * CMaths::Log10(fLinearVolumeScalingFactor);
 
                     if (Point1InCamSpace.z > 0.0f)
                         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_RIGHT_FRONT,
@@ -724,7 +724,7 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
                     if (fLinearVolumeScalingFactor == 0.0f)
                         fVolumeScalingFactorDB = -100.0f;
                     else
-                        fVolumeScalingFactorDB = CMaths::Log10(fLinearVolumeScalingFactor) * 20.0f;
+                        fVolumeScalingFactorDB = 20.0f * CMaths::Log10(fLinearVolumeScalingFactor);
 
                     if (Point1InCamSpace.z > 0.0f)
                         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BULLET_PASS_LEFT_FRONT,

@@ -175,6 +175,13 @@ public:
     void GetCoors(CVector &v) const { v = CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
 };
 
+// A link's direction byte (hundredths) as a float. A macro: libGTASA's rows put the whole `->DirXb * 0.01f` (a
+// FindLinkPointer call in it included) on the expression's first column, and the distance from there to the next
+// operator gives an 11-character name with the member as its argument, in carctrl.cpp, autopilot.cpp and
+// trafficlights.cpp alike (#2577). Name ours, not the original's (unconfirmed); the PC repository uses the placeholder
+// UNK_MACRO_422760.
+#define DIRB_TO_FLT(d) ((d) * 0.01f)
+
 class CCarPathLink
 {
 public:
