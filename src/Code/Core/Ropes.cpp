@@ -433,7 +433,7 @@ void CRope::Update()
                     }
                     if ((PadPosition < 0 && CTheScripts::bEnableCraneRaise) ||
                         (PadPosition > 0 && CTheScripts::bEnableCraneLower))
-                        m_fWinchHeight += CTimer::GetTimeStep() * PadPosition * -0.00001f;
+                        m_fWinchHeight -= CTimer::GetTimeStep() * PadPosition * 0.00001f;
                     m_fWinchHeight = CMaths::Min(0.84f, m_fWinchHeight);
                 }
                 else

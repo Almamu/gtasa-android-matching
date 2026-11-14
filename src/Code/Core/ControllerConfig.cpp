@@ -2071,9 +2071,10 @@ GxtChar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_Controller
     if (GetControllerKeyAssociatedWithAction(Action, ArrayToEnter) != rsNULL)
     {
         // up to 255 a key's code is its character
-        if (ConfigurationForAction[Action][ArrayToEnter].m_uiActionInitiator <= 255)
+        if (GetControllerKeyAssociatedWithAction(Action, ArrayToEnter) >= 0 &&
+            GetControllerKeyAssociatedWithAction(Action, ArrayToEnter) <= 255)
         {
-            AsciiText[0] = ConfigurationForAction[Action][ArrayToEnter].m_uiActionInitiator;
+            AsciiText[0] = GetControllerKeyAssociatedWithAction(Action, ArrayToEnter);
             AsciiText[1] = 0;
 
             switch (AsciiText[0])
