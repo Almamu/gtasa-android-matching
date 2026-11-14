@@ -623,14 +623,14 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
         s_Conversation[i][1] = 0;
     }
 
-    s_Conversation[0][0] = (s_pConversationPed2->GetPedType() == PEDTYPE_PROSTITUTE ||
-                            s_pConversationPed2->GetPedType() == PEDTYPE_CIVFEMALE)
-                               ? CONTEXT_GLOBAL_PCONV_GREET_FEM
-                               : CONTEXT_GLOBAL_PCONV_GREET_MALE;
-    s_Conversation[0][1] = (s_pConversationPed1->GetPedType() == PEDTYPE_PROSTITUTE ||
-                            s_pConversationPed1->GetPedType() == PEDTYPE_CIVFEMALE)
-                               ? CONTEXT_GLOBAL_PCONV_GREET_FEM
-                               : CONTEXT_GLOBAL_PCONV_GREET_MALE;
+    if (CPedType::IsFemaleType(s_pConversationPed2->GetPedType()))
+        s_Conversation[0][0] = CONTEXT_GLOBAL_PCONV_GREET_FEM;
+    else
+        s_Conversation[0][0] = CONTEXT_GLOBAL_PCONV_GREET_MALE;
+    if (CPedType::IsFemaleType(s_pConversationPed1->GetPedType()))
+        s_Conversation[0][1] = CONTEXT_GLOBAL_PCONV_GREET_FEM;
+    else
+        s_Conversation[0][1] = CONTEXT_GLOBAL_PCONV_GREET_MALE;
 
     ConversationType = CAEAudioUtility::GetRandomNumberInRange(1, 10);
     switch (ConversationType)
@@ -662,14 +662,14 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
         else
             s_Conversation[2][1] = CONTEXT_GLOBAL_PCONV_ANS_NO;
 
-        s_Conversation[3][0] = (s_pConversationPed2->GetPedType() == PEDTYPE_PROSTITUTE ||
-                                s_pConversationPed2->GetPedType() == PEDTYPE_CIVFEMALE)
-                                   ? CONTEXT_GLOBAL_PCONV_PART_FEM
-                                   : CONTEXT_GLOBAL_PCONV_PART_MALE;
-        s_Conversation[3][1] = (s_pConversationPed1->GetPedType() == PEDTYPE_PROSTITUTE ||
-                                s_pConversationPed1->GetPedType() == PEDTYPE_CIVFEMALE)
-                                   ? CONTEXT_GLOBAL_PCONV_PART_FEM
-                                   : CONTEXT_GLOBAL_PCONV_PART_MALE;
+        if (CPedType::IsFemaleType(s_pConversationPed2->GetPedType()))
+            s_Conversation[3][0] = CONTEXT_GLOBAL_PCONV_PART_FEM;
+        else
+            s_Conversation[3][0] = CONTEXT_GLOBAL_PCONV_PART_MALE;
+        if (CPedType::IsFemaleType(s_pConversationPed1->GetPedType()))
+            s_Conversation[3][1] = CONTEXT_GLOBAL_PCONV_PART_FEM;
+        else
+            s_Conversation[3][1] = CONTEXT_GLOBAL_PCONV_PART_MALE;
         break;
     case 5:
     case 6:
@@ -687,14 +687,14 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
         else
             s_Conversation[1][1] = CONTEXT_GLOBAL_PCONV_ANS_NO;
 
-        s_Conversation[2][0] = (s_pConversationPed2->GetPedType() == PEDTYPE_PROSTITUTE ||
-                                s_pConversationPed2->GetPedType() == PEDTYPE_CIVFEMALE)
-                                   ? CONTEXT_GLOBAL_PCONV_PART_FEM
-                                   : CONTEXT_GLOBAL_PCONV_PART_MALE;
-        s_Conversation[2][1] = (s_pConversationPed1->GetPedType() == PEDTYPE_PROSTITUTE ||
-                                s_pConversationPed1->GetPedType() == PEDTYPE_CIVFEMALE)
-                                   ? CONTEXT_GLOBAL_PCONV_PART_FEM
-                                   : CONTEXT_GLOBAL_PCONV_PART_MALE;
+        if (CPedType::IsFemaleType(s_pConversationPed2->GetPedType()))
+            s_Conversation[2][0] = CONTEXT_GLOBAL_PCONV_PART_FEM;
+        else
+            s_Conversation[2][0] = CONTEXT_GLOBAL_PCONV_PART_MALE;
+        if (CPedType::IsFemaleType(s_pConversationPed1->GetPedType()))
+            s_Conversation[2][1] = CONTEXT_GLOBAL_PCONV_PART_FEM;
+        else
+            s_Conversation[2][1] = CONTEXT_GLOBAL_PCONV_PART_MALE;
         break;
     case 9:
     case 10:
@@ -1237,10 +1237,19 @@ Bool8 CAEPedSpeechAudioEntity::GetSexFromModel(Int32 iModel)
     if (pModelInfo->GetAudioPedType() == PED_TYPE_SPECIAL)
         return GetSexForSpecialPed(pModelInfo->GetHashKey());
 
-    if (pModelInfo->GetDefaultPedType() == PEDTYPE_PROSTITUTE || pModelInfo->GetDefaultPedType() == PEDTYPE_CIVFEMALE)
-        m_bFemale = true;
     else
-        m_bFemale = false;
+    {
+        switch (pModelInfo->GetDefaultPedType())
+        {
+        case PEDTYPE_CIVFEMALE:
+        case PEDTYPE_PROSTITUTE:
+            m_bFemale = true;
+            break;
+        default:
+            m_bFemale = false;
+            break;
+        }
+    }
 
     return true;
 }
