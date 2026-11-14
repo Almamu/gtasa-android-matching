@@ -99,18 +99,20 @@ int32 CWeaponInfo::GetWeaponReloadTime()
 {
     if (IsWeaponFlagSet(WEAPONINFO_RELOAD))
         return IsWeaponFlagSet(WEAPONINFO_TWIN_PISTOL) ? 2000 : 1000;
-
-    if (IsWeaponFlagSet(WEAPONINFO_LONG_RELOAD))
+    else if (IsWeaponFlagSet(WEAPONINFO_LONG_RELOAD))
         return 1000;
+    else
+    {
+        int32 nMaxReloadSampleTime = 400;
+        if (GetReloadSampleTimeA(false) + 100 > nMaxReloadSampleTime)
+            nMaxReloadSampleTime = GetReloadSampleTimeA(false) + 100;
+        else if (GetReloadSampleTimeA(true) + 100 > nMaxReloadSampleTime)
+            nMaxReloadSampleTime = GetReloadSampleTimeA(true) + 100;
+        else if (GetReloadSampleTimeB(false) + 100 > nMaxReloadSampleTime)
+            nMaxReloadSampleTime = GetReloadSampleTimeB(false) + 100;
+        else if (GetReloadSampleTimeB(true) + 100 > nMaxReloadSampleTime)
+            nMaxReloadSampleTime = GetReloadSampleTimeB(true) + 100;
 
-    if (GetReloadSampleTimeA(false) + 100 > 400)
-        return GetReloadSampleTimeA(false) + 100;
-    if (GetReloadSampleTimeA(true) + 100 > 400)
-        return GetReloadSampleTimeA(true) + 100;
-    if (GetReloadSampleTimeB(false) + 100 > 400)
-        return GetReloadSampleTimeB(false) + 100;
-    if (GetReloadSampleTimeB(true) + 100 > 400)
-        return GetReloadSampleTimeB(true) + 100;
-
-    return 400;
+        return nMaxReloadSampleTime;
+    }
 }

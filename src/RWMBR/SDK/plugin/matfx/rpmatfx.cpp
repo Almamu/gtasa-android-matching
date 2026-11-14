@@ -524,14 +524,11 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
         case rpMATFXEFFECTBUMPMAP:
         {
             RwReal coef;
-            RwTexture *texture;
-            RwTexture *bumpTexture;
+            RwTexture *texture = NULL;
+            RwTexture *bumpTexture = NULL;
             MatFXBumpMapData *bumpMapData;
 
             bumpMapData = &materialData->data[pass].data.bumpMap;
-
-            texture = NULL;
-            bumpTexture = NULL;
 
             if (!RwStreamReadReal(stream, &coef, sizeof(RwReal)))
                 return NULL;
@@ -581,9 +578,7 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
         {
             RwReal coef;
             RwBool useFrameBufferAlpha;
-            RwTexture *texture;
-
-            texture = NULL;
+            RwTexture *texture = NULL;
 
             if (!RwStreamReadReal(stream, &coef, sizeof(RwReal)))
                 return NULL;
@@ -607,9 +602,7 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
         case rpMATFXEFFECTDUAL:
         {
             RwBlendFunction blendFuncs[2];
-            RwTexture *texture;
-
-            texture = NULL;
+            RwTexture *texture = NULL;
 
             if (!RwStreamReadInt32(stream, (RwInt32 *)blendFuncs, sizeof(blendFuncs)))
                 return NULL;

@@ -899,7 +899,8 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
             return NULL;
         for (int i = 0; i < m_pCriminal->m_pMyVehicle->m_nMaxPassengers; i++)
         {
-            if (m_pCriminal->m_pMyVehicle->pPassengers[i] && m_pCriminal->m_pMyVehicle->pPassengers[i]->IsPlayer())
+            CPed *pPassenger = m_pCriminal->m_pMyVehicle->pPassengers[i];
+            if (pPassenger && pPassenger->IsPlayer())
                 return NULL;
         }
     }
@@ -909,8 +910,16 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
 
     if (m_bRandomise && !m_pCriminal->m_nPedFlags.bWantedByPolice)
     {
-        if (!m_pCriminal->m_nPedFlags.bInVehicle || !m_pCriminal->m_pMyVehicle ||
-            !m_pCriminal->m_pMyVehicle->m_nVehicleFlags.bMadDriver || CGeneral::GetRandomNumberInRange(0, 3) != 0)
+        int bProbabilityOfChase = 0;
+
+        if (m_pCriminal->m_nPedFlags.bInVehicle && m_pCriminal->m_pMyVehicle &&
+            m_pCriminal->m_pMyVehicle->m_nVehicleFlags.bMadDriver)
+        {
+            bProbabilityOfChase = CGeneral::GetRandomNumberInRange(0, 3);
+            if (bProbabilityOfChase != 0)
+                return NULL;
+        }
+        else
             return NULL;
     }
 
