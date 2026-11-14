@@ -40,8 +40,8 @@ public:
     static float Ceil(float f) { return ceilf(f); }
     static float Floor(float f) { return floorf(f); }
     static float Abs(float f) { return fabsf(f); }
-    static float Min(float v1, float v2) { return v1 < v2 ? v1 : v2; }
-    static float Max(float v1, float v2) { return v1 > v2 ? v1 : v2; }
+    static float Min(float v1, float v2);
+    static float Max(float v1, float v2);
     static float Clamp(const float val, const float minval, const float maxval)
     {
         return val < minval ? minval : (val > maxval ? maxval : val);
@@ -59,3 +59,21 @@ public:
         return ms_SinTable[(UInt8)(UInt32)(Arg * SIN_TABLE_SIZE / TWOPI + SIN_TABLE_SIZE / 4)];
     }
 };
+
+// Defined after the class, as in the original (declared at Maths.h:71/72, defined at 213/221): an if and two
+// returns, whose rows are the compare (215:9, 223:9) and the first return (216:3, 224:3)
+inline float CMaths::Min(float v1, float v2)
+{
+    if (v1 < v2)
+        return v1;
+    else
+        return v2;
+}
+
+inline float CMaths::Max(float v1, float v2)
+{
+    if (v1 > v2)
+        return v1;
+    else
+        return v2;
+}
