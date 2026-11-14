@@ -577,11 +577,7 @@ void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial, RwTexture 
     if (!pData)
         return;
 
-    if (fxTexture)
-    {
-        pData->pEnvTexture = fxTexture;
-    }
-    else
+    if (!fxTexture)
     {
         pData->pEnvTexture = GetFXMatEnvTexture(pMaterial);
 
@@ -592,6 +588,10 @@ void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial, RwTexture 
             *ppData = &fakeEnvMapPipeMatData;
             pData = *ppData;
         }
+    }
+    else
+    {
+        pData->pEnvTexture = fxTexture;
     }
 
     RwTexture *pTexture = pData->pEnvTexture;
