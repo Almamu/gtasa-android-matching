@@ -229,18 +229,20 @@ void SetIfCollisionIsRequiredReducedBB(const CVector2D &posn, void *data)
 
 void CColStore::SetCollisionRequired(const CVector &posn, int32 areaCode)
 {
+    // Each branch stores entityAreaCode itself, and the test reads it back (the original's line table: both stores'
+    // right-hand sides at column 21, after three tabs and `entityAreaCode = `; no row of its own for a shared store)
     if (areaCode == -1)
     {
         CPlayerPed *pPlayer = FindPlayerPed(-1);
         if (pPlayer)
-            areaCode = pPlayer->GetAreaCode();
+            entityAreaCode = pPlayer->GetAreaCode();
         else
-            areaCode = CGame::currArea;
+            entityAreaCode = CGame::currArea;
     }
+    else
+        entityAreaCode = areaCode;
 
-    entityAreaCode = areaCode;
-
-    if (areaCode == CGame::currArea)
+    if (entityAreaCode == CGame::currArea)
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfCollisionIsRequired);
     else
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfCollisionIsRequiredReducedBB);
