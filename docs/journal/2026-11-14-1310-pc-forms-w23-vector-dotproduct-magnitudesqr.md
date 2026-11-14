@@ -28,7 +28,7 @@ Checked each change against the build before it, on both targets:
 - Against the original: in 316 functions with DotProduct rows, 265 have the same column sequence as the original's
   Vector.h:33 rows (ours 3 columns to the right: four spaces against a tab), 44 differ only in which operand a
   component's load is attributed to (77/84, 91/98, 105/112: `v1.x` against `v2.x`), 7 otherwise. For MagnitudeSqr,
-  every function with rows on the definition's line has the original's column sequence on 178 (columns mapped from
+  721 of 722 functions with rows on either side have the original's column sequence on 178 (columns mapped from
   our spacing to the original's `x*x + y*y + z*z`), but `CCollision::SphereCastVersusVsPoly`, where the original
   inlines `MagnitudeSqr` and ours doesn't. All of these differences are there before the change too.
 
