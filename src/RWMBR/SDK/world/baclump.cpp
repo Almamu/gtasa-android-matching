@@ -737,11 +737,15 @@ void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic)
 
             scale = interpolator->recipTime * interpolator->position;
 
-            // The line table puts the end radius first (1502), the subtraction on the next line (1503:22), then the start
-            // radius and the multiply-add (1504)
+            // RenderWare's bracketed lerp, laid out as the line table has it: the end radius at 1502:54, the
+            // subtraction alone at 1503:22, then the start radius, the multiply and the add at 1504:56, :66 and :78
+            // clang-format off
             atomic->boundingSphere.radius =
-                (endMorphTarget->boundingSphere.radius - startMorphTarget->boundingSphere.radius) * scale +
+                 ( ( (endMorphTarget->boundingSphere.radius)
+                     -
+                     (startMorphTarget->boundingSphere.radius) ) * (scale) ) +
                 startMorphTarget->boundingSphere.radius;
+            // clang-format on
 
             RwV3dSub(&atomic->boundingSphere.center, &endMorphTarget->boundingSphere.center,
                      &startMorphTarget->boundingSphere.center);

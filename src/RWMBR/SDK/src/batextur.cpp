@@ -987,8 +987,8 @@ RwTexture *RwTextureCreate(RwRaster *raster)
         texture->name[0] = '\0';
         texture->mask[0] = '\0';
         texture->raster = raster;
-        texture->filterAddressing = 0;
         texture->refCount = 1;
+        texture->filterAddressing = 0;
 
         if (raster->cType == rwRASTERTYPECAMERATEXTURE)
         {

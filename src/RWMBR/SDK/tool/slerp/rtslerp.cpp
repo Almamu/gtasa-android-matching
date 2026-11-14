@@ -173,7 +173,11 @@ RwMatrix *RtSlerpGetMatrix(RtSlerp *spSlerp, RwMatrix *mpResultMat, RwReal nDelt
         mpResultMat->pos.y = ((RwReal)0);
         mpResultMat->pos.z = ((RwReal)0);
 
-        RwMatrixRotate(mpResultMat, &spSlerp->axis, spSlerp->angle * nDelta, rwCOMBINEPOSTCONCAT);
+        // The angle on the call's second line, bracketed (378:47 for the axis, 379:35 and :42 for the angle and the *)
+        // clang-format off
+        RwMatrixRotate(mpResultMat, &spSlerp->axis,
+                        (spSlerp->angle) * nDelta, rwCOMBINEPOSTCONCAT);
+        // clang-format on
 
         RwV3dSub(&vEndPos, &vEndPos, &vStartPos);
         RwV3dScale(&vEndPos, &vEndPos, nDelta);
