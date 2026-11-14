@@ -112,7 +112,9 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     {
         // the DWARF has the gear fraction in fMult and no boost local (#2521). Its line table has the multiplies and
         // the add at line 0 (merged arms), as `fScale = 1.0f + 5.0f * fMult * fMult;` in each arm gives, but that
-        // form picks 4/3 with two conditional moves, not the original's select
+        // form alone picks 4/3 with two conditional moves, not the original's select. Any statement after the chain
+        // that leaves no code (`fMult = 1.0f;` there, even `fScale = fScale;`) keeps the chain's end block and gives
+        // the original's bytes, location lists and line-0 rows; which statement the original has there is unknown
         fMult = 1.0f - (nCurrentGear - 1.0f) / (m_nNumberOfGears - 1.0f);
         // m_nFlags holds the handling flags (LoadHandlingData copies them)
         if (m_nFlags & HF_1GEAR_BOOST)
@@ -131,9 +133,9 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     fCheat = 1.0f;
     fMult = 1.0f;
     if (nFasterCheat == 1)
-        fCheat = TRANSMISSION_AI_CHEAT_MULT;
+        fCheat *= TRANSMISSION_AI_CHEAT_MULT;
     else if (nFasterCheat == 2)
-        fMult = TRANSMISSION_NITROS_MULT;
+        fMult *= TRANSMISSION_NITROS_MULT;
 
     float fVal = m_fEngineAcceleration * fMult * fScale * fCheat / 2.5f;
     fAcceleration = fThrottleSetting * fVal * CTimer::GetTimeStep();
@@ -144,10 +146,10 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
 
         if (!nDriveWheelsOnGround)
         {
-            *pEngineRevs = CMaths::Min(
-                *pEngineRevs + CTimer::GetTimeStep() *
-                                   (TRANSMISSION_FREE_ACCELERATION * CMaths::Abs(fThrottleSetting)) / m_fEngineInertia,
-                1.0f);
+            *pEngineRevs =
+                MIN(1.0f, *pEngineRevs + CTimer::GetTimeStep() *
+                                             (TRANSMISSION_FREE_ACCELERATION * CMaths::Abs(fThrottleSetting)) /
+                                             m_fEngineInertia);
             *pEngineForce = 0.1f;
         }
         else
@@ -194,13 +196,11 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
 
     if (m_GearRatio[nCurrentGear].fMaxVelocity < 0.0f && fVelocity < m_GearRatio[nCurrentGear].fMaxVelocity * fCheat)
         fAcceleration *=
-            1.0f -
-            CMaths::Min((m_GearRatio[nCurrentGear].fMaxVelocity * fCheat - fVelocity) / MAX_SPEED_LIMIT_RANGE, 1.0f);
+            1.0f - MIN(1.0f, (m_GearRatio[nCurrentGear].fMaxVelocity * fCheat - fVelocity) / MAX_SPEED_LIMIT_RANGE);
     else if (m_GearRatio[nCurrentGear].fMaxVelocity > 0.0f &&
              fVelocity > m_GearRatio[nCurrentGear].fMaxVelocity * fCheat)
         fAcceleration *=
-            1.0f -
-            CMaths::Min((fVelocity - m_GearRatio[nCurrentGear].fMaxVelocity * fCheat) / MAX_SPEED_LIMIT_RANGE, 1.0f);
+            1.0f - MIN(1.0f, (fVelocity - m_GearRatio[nCurrentGear].fMaxVelocity * fCheat) / MAX_SPEED_LIMIT_RANGE);
 
     return fAcceleration;
 }
