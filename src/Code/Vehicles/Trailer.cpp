@@ -237,7 +237,8 @@ bool CTrailer::ProcessAI(uint32 &nProcContFlags)
                 fHeadingDiff += TWOPI;
             }
 
-            SetSteerAngle(fHeadingDiff - fThisHeading);
+            fHeadingDiff -= fThisHeading;
+            SetSteerAngle(fHeadingDiff);
         }
         else
         {

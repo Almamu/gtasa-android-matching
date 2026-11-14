@@ -721,7 +721,7 @@ extern "C" RwUInt32 RpSkinGetNumBones(RpSkin *skin)
     return skin->boneData.numBones;
 }
 
-extern "C" RwMatrixWeights *RpSkinGetVertexBoneWeights(RpSkin *skin)
+extern "C" const RwMatrixWeights *RpSkinGetVertexBoneWeights(RpSkin *skin)
 {
     return skin->vertexMaps.matrixWeights;
 }

@@ -137,14 +137,14 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
 
     bool bPosOpenRotation = !(m_fOpenAngle < m_fClosedAngle);
 
-    if ((!bPosOpenRotation && m_fAngle < m_fOpenAngle) || (bPosOpenRotation && m_fAngle > m_fOpenAngle))
+    if ((bPosOpenRotation && m_fAngle > m_fOpenAngle) || (!bPosOpenRotation && m_fAngle < m_fOpenAngle))
     {
         m_fAngle = m_fOpenAngle;
         m_fAngVel *= -0.8f;
         if (!(m_nDirn & DOOR_FLAG_KEEP_STATE))
             m_nDoorState = DOOR_STATE_HIT_OPEN;
     }
-    else if ((!bPosOpenRotation && m_fAngle > m_fClosedAngle) || (bPosOpenRotation && m_fAngle < m_fClosedAngle))
+    else if ((bPosOpenRotation && m_fAngle < m_fClosedAngle) || (!bPosOpenRotation && m_fAngle > m_fClosedAngle))
     {
         m_fAngle = m_fClosedAngle;
         if ((m_nDirn & (DOOR_FLAG_LATCHES | DOOR_FLAG_KEEP_STATE)) == DOOR_FLAG_LATCHES &&
