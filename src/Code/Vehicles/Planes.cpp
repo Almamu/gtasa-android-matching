@@ -1302,9 +1302,9 @@ float PLANE_DAMAGE_DESTROY_THRESHHOLD = 5000.0f;
 void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos,
                            CVector *pVecDamageNormal, eWeaponType weaponType)
 {
-    bool bDamageDone;
-    bool bExplosion;
-    float fAffectHealthMult;
+    bool bDamageDone = false;
+    bool bExplosion = false;
+    float fAffectHealthMult = 0.333f;
     float fDamageThreshhold = PLANE_DAMAGE_THRESHHOLD;
     float fDestroyThreshhold = PLANE_DAMAGE_DESTROY_THRESHHOLD;
 
@@ -1321,43 +1321,41 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
         GetDamageEntity() != FindPlayerPed(-1) && GetDamageEntity() != FindPlayerVehicle(-1, false))
         return;
 
-    if (fImpulse != 0.0f)
+    // !fImpulse, not == 0.0f: the original lays out the explosion arm (later in the source) first (#2514)
+    if (!fImpulse)
     {
-        bool8 bIgnore = false;
-        if (!CanVehicleBeDamaged(pDamageEntity, weaponType, &bIgnore))
-            return;
-
-        if (weaponType == WEAPONTYPE_ROCKET || weaponType == WEAPONTYPE_ROCKET_HS ||
-            weaponType == WEAPONTYPE_FREEFALL_BOMB || weaponType == WEAPONTYPE_EXPLOSION)
-        {
-            fImpulse = 0.0f;
-            fAffectHealthMult = 0.333f;
-            bExplosion = true;
-        }
-        else
-        {
-            return;
-        }
-    }
-    else
-    {
+        fImpulse = GetDamageImpulseMagnitude();
+        fAffectHealthMult = 1.0f;
         fDamageThreshhold *= CMaths::Max(1.0f, m_fMass / PLANE_DAMAGE_SCALE_MASS);
         fDestroyThreshhold *= m_fMass / PLANE_DAMAGE_SCALE_MASS;
 
+        pDamageEntity = GetDamageEntity();
         pVecDamagePos = &m_vecDamagePos;
 
-        fImpulse = GetDamageImpulseMagnitude();
         if (fImpulse <= 0.0f)
             return;
 
         if (m_nPhysicalFlags.bNotDamagedByCollisions)
             return;
 
-        if (GetDamageEntity() && GetDamageEntity()->GetIsTypePed())
+        if (pDamageEntity && pDamageEntity->GetIsTypePed())
+            return;
+    }
+    else
+    {
+        bool8 bIgnore = false;
+        if (!CanVehicleBeDamaged(pDamageEntity, weaponType, &bIgnore))
             return;
 
-        fAffectHealthMult = 1.0f;
-        bExplosion = false;
+        // An early return: with if/else, the explosion arm's block holds only bExplosion's dbg.value and SimplifyCFG
+        // drops it, where the original's location list has the true from that block on (the PC 1.0 build has the
+        // if/else, #2514)
+        if (weaponType != WEAPONTYPE_ROCKET && weaponType != WEAPONTYPE_ROCKET_HS &&
+            weaponType != WEAPONTYPE_FREEFALL_BOMB && weaponType != WEAPONTYPE_EXPLOSION)
+            return;
+
+        bExplosion = true;
+        fImpulse = 0.0f;
     }
 
     float fOldHealth = m_nHealth;

@@ -97,7 +97,8 @@ void CClothesBuilder::RequestGeometry(int32 index, uint32 key)
     CClumpModelInfo *pModelInfo = (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
 
     pModelInfo->SetHasComplexHierarchy(true);
-    gPlayerImageDir.FindItem(CKeyGen::AppendStringToKey(key, ".DFF"), posn, size);
+    key = CKeyGen::AppendStringToKey(key, ".DFF");
+    gPlayerImageDir.FindItem(key, posn, size);
     CStreaming::RequestFile(index, posn, size, CClothes::ms_clothesImageId, STRFLAG_DONTDELETE | STRFLAG_PRIORITY_LOAD);
 }
 
