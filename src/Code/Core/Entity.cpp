@@ -1142,19 +1142,24 @@ void CEntity::Remove()
     }
 }
 
+// name ours, not the original's (unconfirmed): the original's rows for each of the six sector lines are all at the
+// start of the right-hand side (CMaths::Floor inlined on the two midpoints), so a macro computes the sector; the PC
+// 1.0 build needs the bracket round its argument (#2617)
+#define SECTOR_FROM_COORD(f) CMaths::Floor((f) / 50.0f + 60.0f)
+
 bool CEntity::LivesInThisNonOverlapSector(Int32 x, Int32 y)
 {
     CRect rect = GetBoundRect();
 
-    int32 nLeft = rect.left;
-    int32 nBottom = rect.bottom;
-    int32 nRight = rect.right;
-    int32 nTop = rect.top;
+    int32 nLeft = SECTOR_FROM_COORD(rect.left);
+    int32 nBottom = SECTOR_FROM_COORD(rect.bottom);
+    int32 nRight = SECTOR_FROM_COORD(rect.right);
+    int32 nTop = SECTOR_FROM_COORD(rect.top);
 
-    int32 nMiddleX = CMaths::Floor((rect.left + rect.right) * 0.5f / 50.0f + 60.0f);
-    int32 nMiddleY = CMaths::Floor((rect.bottom + rect.top) * 0.5f / 50.0f + 60.0f);
+    int32 nMiddleX = SECTOR_FROM_COORD((rect.left + rect.right) * 0.5f);
+    int32 nMiddleY = SECTOR_FROM_COORD((rect.bottom + rect.top) * 0.5f);
 
-    return nMiddleX == x && nMiddleY == y;
+    return (x == nMiddleX) && (y == nMiddleY);
 }
 
 float CEntity::GetDistanceFromCentreOfMassToBaseOfModel()

@@ -441,7 +441,7 @@ void CGarage::Update(Int32 MyIndex)
 
     if (Flags.bRotatyDoor)
     {
-        if (State == GSTATE_OPEN || (GetState() == GSTATE_OPENING && Openness > 0.4f))
+        if ((State == GSTATE_OPENING && Openness > 0.4f) || State == GSTATE_OPEN)
         {
             Flags.bShouldDoorsHaveCollision = false;
         }

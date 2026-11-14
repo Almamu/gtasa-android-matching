@@ -1348,20 +1348,22 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
         ms_RadarTrace[Index].BlipType = BlpType;
         // the colour argument is ignored (SetCoordBlip's too): cars and peds get the threat colour (red, or blue when
         // friendly), everything else green
-        ms_RadarTrace[Index].nColour =
-            (BlpType == BLIPTYPE_CAR || BlpType == BLIPTYPE_CHAR) ? BLIP_COLOUR_THREAT : BLIP_COLOUR_GREEN;
+        if (BlpType == BLIPTYPE_CHAR || BlpType == BLIPTYPE_CAR)
+            ms_RadarTrace[Index].nColour = BLIP_COLOUR_THREAT;
+        else
+            ms_RadarTrace[Index].nColour = BLIP_COLOUR_GREEN;
         ms_RadarTrace[Index].bBright = true;
         ms_RadarTrace[Index].bTrackingBlip = true;
         ms_RadarTrace[Index].bShortRange = false;
         ms_RadarTrace[Index].bFriendly = false;
         ms_RadarTrace[Index].bBlipRemain = false;
         ms_RadarTrace[Index].bBlipFade = false;
-        ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
         ms_RadarTrace[Index].fBlipMarkerScale = 1.0f;
         ms_RadarTrace[Index].PoolIndex = IndexInPool;
         ms_RadarTrace[Index].nBlipScale = 1;
         ms_RadarTrace[Index].nBlipDisplayFlag = DispFlag;
         ms_RadarTrace[Index].nBlipSprite = RADAR_SPRITE_NONE;
+        ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
         ms_RadarTrace[Index].pEntryExit = NULL;
         return GetNewUniqueBlipIndex(Index);
     }
