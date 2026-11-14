@@ -843,11 +843,11 @@ void CRope::Render()
         float Dist = (TheCamera.GetPosition() - aCoors[0]).Magnitude2D();
         if (Dist < 120.0f)
         {
-            UInt32 Alpha = 128;
+            UInt32 Alpha = 120;  // unused: the vertices get alpha 128
             DefinedState();
             for (C = 0; C < 32; C++)
             {
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[C], 0, 0, 0, Alpha);
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[C], 0, 0, 0, 128);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[C], aCoors[C].x, aCoors[C].y, aCoors[C].z);
             }
             RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
@@ -863,9 +863,9 @@ void CRope::Render()
             }
             if (RopeType == ROPETYPE_CRANEQUARRY)
             {
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], 0, 0, 0, Alpha);
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], 0, 0, 0, 128);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], aCoors[0].x, aCoors[0].y, aCoors[0].z);
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], 0, 0, 0, Alpha);
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], 0, 0, 0, 128);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], 709.32f, 916.2f, 53.0f);
                 if (RwIm3DTransform(TempVertexBuffer.m_3d, 2, NULL, 0))
                 {
