@@ -158,14 +158,9 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
 {
     int32 index = -1;
     int32 i;
-    if (!pCriminal)
-        return -1;
-    if (pCriminal->IsPlayer())
-        return -1;
-    if (pCriminal->GetPedType() == PEDTYPE_COP || pCriminal->GetPedType() == PEDTYPE_MEDIC ||
-        pCriminal->GetPedType() == PEDTYPE_FIRE || pCriminal->GetPedType() > PEDTYPE_SPECIAL)
-        return -1;
-    if (pCriminal->GetCharCreatedBy() == MISSION_CHAR)
+    if (!pCriminal || pCriminal->IsPlayer() || pCriminal->GetPedType() == PEDTYPE_COP ||
+        pCriminal->GetPedType() == PEDTYPE_MEDIC || pCriminal->GetPedType() == PEDTYPE_FIRE ||
+        pCriminal->GetPedType() > PEDTYPE_SPECIAL || pCriminal->GetCharCreatedBy() == MISSION_CHAR)
         return -1;
     for (i = 0; i < 5; i++)
     {
@@ -175,33 +170,37 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
             m_aCriminalsImAfter[i] = NULL;
         }
     }
-    if (pCriminal->m_nHealth <= 0.0f)
-        return -1;
-    for (i = 0; i < 5; i++)
+    // a dead criminal skips the search, so index stays -1 and nothing is stored
+    if (pCriminal->m_nHealth > 0.0f)
     {
-        if (!m_aCriminalsImAfter[i] && index == -1)
-            index = i;
-        else if (m_aCriminalsImAfter[i] == pCriminal)
-            return i;
+        for (i = 0; i < 5; i++)
+        {
+            if (!m_aCriminalsImAfter[i] && index == -1)
+                index = i;
+            else if (m_aCriminalsImAfter[i] == pCriminal)
+                return i;
+        }
     }
-    if (index == -1)
-        return -1;
-    m_aCriminalsImAfter[index] = pCriminal;
-    pCriminal->RegisterReference((CEntity **)&m_aCriminalsImAfter[index]);
-    // The line table's order (620, 623, 624, 625): the two flags share one bitfield word pair, so the first flag's line
-    // keeps the loads and the second's the stores; the columns (42 and 44, the `=`) say bWantedByPolice comes first
-    // keep the criminal (and its car) in the world while it's chased: no smaller removal range for 5 minutes
-    pCriminal->m_nPedFlags.bWantedByPolice = true;
-    pCriminal->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 300000;
-    pCriminal->m_nPedFlags.bCullExtraFarAway = true;
-    pCriminal->fRemoveRangeMultiplier = 0.3f;
-    if (pCriminal->m_pMyVehicle)
+    if (index != -1)
     {
-        pCriminal->m_pMyVehicle->ExtendedRemovalRange = 255;
-        pCriminal->m_pMyVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
+        m_aCriminalsImAfter[index] = pCriminal;
+        pCriminal->RegisterReference((CEntity **)&m_aCriminalsImAfter[index]);
+        // The line table's order (620, 623, 624, 625): the two flags share one bitfield word pair, so the first flag's
+        // line keeps the loads and the second's the stores; the columns (42 and 44, the `=`) say bWantedByPolice comes
+        // first.
+        // Keep the criminal (and its car) in the world while it's chased: no smaller removal range for 5 minutes
+        pCriminal->m_nPedFlags.bWantedByPolice = true;
+        pCriminal->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 300000;
+        pCriminal->m_nPedFlags.bCullExtraFarAway = true;
+        pCriminal->fRemoveRangeMultiplier = 0.3f;
+        if (pCriminal->m_pMyVehicle)
+        {
+            pCriminal->m_pMyVehicle->ExtendedRemovalRange = 255;
+            pCriminal->m_pMyVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
+        }
+        if (m_pPartner)
+            m_pPartner->AddCriminalToKill(pCriminal);
     }
-    if (m_pPartner)
-        m_pPartner->AddCriminalToKill(pCriminal);
     return index;
 }
 
