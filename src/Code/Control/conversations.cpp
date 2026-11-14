@@ -854,7 +854,7 @@ void CPedToPlayerConversations::Update()
             }
             else
             {
-                if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
+                if (CPedType::IsFemaleType(m_pPed->GetPedType()))
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_FEMALE, 0, 1.0f, true, false, false);
                 else
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_MALE, 0, 1.0f, true, false, false);
@@ -878,7 +878,7 @@ void CPedToPlayerConversations::Update()
                     EndConversation();
                     return;
                 }
-                if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
+                if (CPedType::IsFemaleType(m_pPed->GetPedType()))
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_FEMALE, 0, 1.0f, true, false, false);
                 else
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_DISMISS_MALE, 0, 1.0f, true, false, false);
@@ -888,7 +888,7 @@ void CPedToPlayerConversations::Update()
             }
             else
             {
-                if (m_pPed->GetPedType() == PEDTYPE_PROSTITUTE || m_pPed->GetPedType() == PEDTYPE_CIVFEMALE)
+                if (CPedType::IsFemaleType(m_pPed->GetPedType()))
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_NEGATIVE_FEMALE, 0, 1.0f, true, false, false);
                 else
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_NEGATIVE_MALE, 0, 1.0f, true, false, false);
