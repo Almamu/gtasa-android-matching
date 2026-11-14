@@ -988,10 +988,10 @@ int CPedGeometryAnalyser::IsWanderPathClear(const CVector &vStart, const CVector
         return WANDER_PATH_BLOCKED_HEIGHT;
 
     const float fHeight = vStart.z < vEnd.z ? vStart.z : vEnd.z;
-    CVector startPos = vStart;
-    CVector endPos = vEnd;
-    if (!CWorld::GetIsLineOfSightClear(CVector(startPos.x, startPos.y, fHeight), CVector(endPos.x, endPos.y, fHeight),
-                                       true, false, false, false, false, false, false))
+    CVector startPos(vStart.x, vStart.y, fHeight);
+    CVector endPos(vEnd.x, vEnd.y, fHeight);
+    if (!CWorld::GetIsLineOfSightClear(CVector(startPos), CVector(endPos), true, false, false, false, false, false,
+                                       false))
         return WANDER_PATH_BLOCKED_LOS;
 
     CVector w = vEnd - vStart;

@@ -528,6 +528,8 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
             RwTexture *bumpTexture;
             MatFXBumpMapData *bumpMapData;
 
+            bumpMapData = &materialData->data[pass].data.bumpMap;
+
             texture = NULL;
             bumpTexture = NULL;
 
@@ -544,8 +546,6 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
 
                 return NULL;
             }
-
-            bumpMapData = &materialData->data[pass].data.bumpMap;
 
             if (texture)
             {
