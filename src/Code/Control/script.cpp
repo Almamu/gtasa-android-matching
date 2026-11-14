@@ -3848,13 +3848,16 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand)
         return 0;
     case 281:  // COMMAND_IS_CAR_DEAD
         CollectParameters(1);
-        LatestCmpFlagResult = TRUE;
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         if (pVehicle)
         {
             if (pVehicle->GetStatus() != STATUS_WRECKED)
                 LatestCmpFlagResult = pVehicle->m_nVehicleFlags.bIsDrowning;
+            else
+                LatestCmpFlagResult = TRUE;
         }
+        else
+            LatestCmpFlagResult = TRUE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 290:  // COMMAND_IS_PLAYER_PRESSING_HORN

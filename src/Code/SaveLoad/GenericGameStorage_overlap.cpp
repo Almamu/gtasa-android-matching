@@ -185,22 +185,21 @@ bool CGenericGameStorage::GenericSave(int SlotNum)
         ms_WorkBufferPos += diff;
     }
 
-    if (SaveWorkBuffer(true) == true)
+    if (!SaveWorkBuffer(true))
     {
-        bool bCloseSuccess = CloseFile();
-
-        strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, 259);
-
-        if (bCloseSuccess)
-        {
-            CPad::FixPadsAfterSave();
-            return true;
-        }
+        CloseFile();
         return false;
     }
 
-    CloseFile();
-    return false;
+    bool bCloseSuccess = CloseFile();
+
+    strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, 259);
+
+    if (!bCloseSuccess)
+        return false;
+
+    CPad::FixPadsAfterSave();
+    return true;
 }
 
 bool IsGameResuming(bool reset)

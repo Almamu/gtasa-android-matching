@@ -3442,14 +3442,22 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
                         ApplyMoveForce(vecForward * CTimer::GetTimeStep());
                     }
 
+                    // vecWaterJet, bSpecialCameraMode (DW_AT_const_value 1), posThrustJet, posWake and speedWake are in
+                    // the original's DWARF with no location: whatever used them was compiled out, so their initialisers
+                    // aren't known and they're left as the simplest declarations that keep the code and the DWARF
+                    CVector vecWaterJet;
                     if (m_fGasPedal > 0.0f)
                     {
                         if (GetStatus() == STATUS_PLAYER)
                         {
+                            bool8 bSpecialCameraMode = true;
                             CVector vecWakeOffset = GetColModel().GetBoundBoxMin();
                             vecWakeOffset.x = 0.0f;
                             vecWakeOffset.z = 0.0f;
-                            CVector posThrustJet = Multiply3x3(GetMatrix(), vecWakeOffset);
+                            vecWakeOffset = Multiply3x3(GetMatrix(), vecWakeOffset);
+                            CVector posThrustJet;
+                            CVector posWake;
+                            CVector speedWake;
                         }
                     }
                 }

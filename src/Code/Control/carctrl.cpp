@@ -10054,11 +10054,7 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
                 CWorld::FindObjectsKindaColliding(newPos, radiusOfLeader, true, &Num, 2, NULL, false, true, true, false,
                                                   false);
 
-                if (Num)
-                {
-                    delete pNewConvoyMember;
-                }
-                else
+                if (Num == 0)
                 {
                     if (!bManagedToCreateConvoy)
                     {
@@ -10093,7 +10089,8 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 
                     // Slightly slower than the leader so the cars don't bunch up
                     pNewConvoyMember->AutoPilot.ActualSpeed = pLeader->AutoPilot.ActualSpeed - veh;
-                    pNewConvoyMember->AutoPilot.ActualSpeed = MAX(pNewConvoyMember->AutoPilot.ActualSpeed, 0.0f);
+                    if (pNewConvoyMember->AutoPilot.ActualSpeed < 0.0f)
+                        pNewConvoyMember->AutoPilot.ActualSpeed = 0.0f;
 
                     pNewConvoyMember->AutoPilot.DrivingMode = pLeader->AutoPilot.DrivingMode;
 
@@ -10105,6 +10102,10 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 
                     pLastVehicleInConvoy = pNewConvoyMember;
                     bManagedToCreateConvoy = true;
+                }
+                else
+                {
+                    delete pNewConvoyMember;
                 }
             }
         }

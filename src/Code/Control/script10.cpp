@@ -1627,10 +1627,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(2);
         ZoneIndex = CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-        if (ZoneIndex < 0)
-            return 0;
-        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex]
-            .aGangStrengths[ScriptParams[0]] = ScriptParams[1];
+        if (ZoneIndex >= 0)
+        {
+            CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex]
+                .aGangStrengths[ScriptParams[0]] = ScriptParams[1];
+        }
         return 0;
     case COMMAND_GET_ZONE_GANG_STRENGTH:
         ReadTextLabelFromScript(ZoneLabel, 8);
