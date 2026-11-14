@@ -30,37 +30,11 @@ public:
     // a friend defined in the class: the original's DWARF declares it between Magnitude2DSqr and operator+=
     friend float DotProduct(const CVector &v1, const CVector &v2) { return (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z); }
 
-    CVector &operator+=(const CVector &v)
-    {
-        x += v.x;
-        y += v.y;
-        z += v.z;
-        return *this;
-    }
-    CVector &operator-=(const CVector &v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-        return *this;
-    }
+    CVector &operator+=(const CVector &v);
+    CVector &operator-=(const CVector &v);
     CVector &operator*=(const CVector &);
-    CVector &operator*=(float f)
-    {
-        x *= f;
-        y *= f;
-        z *= f;
-        return *this;
-    }
-    // the DWARF records a local oof in its inlined copies (CTrafficLights::DisplayActualLight)
-    CVector &operator/=(float f)
-    {
-        float oof = 1.0f / f;
-        x *= oof;
-        y *= oof;
-        z *= oof;
-        return *this;
-    }
+    CVector &operator*=(float f);
+    CVector &operator/=(float f);
 
     void FromAdd(const CVector &a, const CVector &b)
     {
@@ -141,7 +115,38 @@ CVector Multiply3x3(const CMatrix &m, const CVector &v);
 CVector Multiply3x3(const CVector &v, const CMatrix &m);
 CVector operator*(const CMatrix &m, const CVector &v);
 
-// declared in the class and defined after it, as the original's DWARF has it
+// declared in the class and defined after it, as the original's DWARF has them
+inline CVector &CVector::operator+=(const CVector &v)
+{
+    x += v.x;
+    y += v.y;
+    z += v.z;
+    return *this;
+}
+inline CVector &CVector::operator-=(const CVector &v)
+{
+    x -= v.x;
+    y -= v.y;
+    z -= v.z;
+    return *this;
+}
+inline CVector &CVector::operator*=(float f)
+{
+    x *= f;
+    y *= f;
+    z *= f;
+    return *this;
+}
+// the DWARF records a local oof in its inlined copies (CTrafficLights::DisplayActualLight)
+inline CVector &CVector::operator/=(float f)
+{
+    float oof = 1.0f / f;
+    x *= oof;
+    y *= oof;
+    z *= oof;
+    return *this;
+}
+
 inline float CVector::MagnitudeSqr() const
 {
     return (x * x + y * y + z * z);
