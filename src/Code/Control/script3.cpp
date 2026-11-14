@@ -759,9 +759,10 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
                                                      false, false, false);
         if (ResultNode.IsEmpty())
         {
-            ScriptParams[0] = 0;
-            ScriptParams[1] = 0;
-            ScriptParams[2] = 0;
+            temp_float = 0.0f;
+            ScriptParams[0] = *(Int32 *)&temp_float;
+            ScriptParams[1] = *(Int32 *)&temp_float;
+            ScriptParams[2] = *(Int32 *)&temp_float;
             LatestCmpFlagResult = false;
         }
         else
@@ -797,9 +798,10 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         }
         else
         {
-            ScriptParams[0] = 0;
-            ScriptParams[1] = 0;
-            ScriptParams[2] = 0;
+            temp_float = 0.0f;
+            ScriptParams[0] = *(Int32 *)&temp_float;
+            ScriptParams[1] = *(Int32 *)&temp_float;
+            ScriptParams[2] = *(Int32 *)&temp_float;
             LatestCmpFlagResult = false;
         }
         StoreParameters(3);

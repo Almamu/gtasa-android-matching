@@ -1184,14 +1184,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
         {
             if (pParentWheelAtomic)
             {
-                if (pVehicle->pAssocArray[i].flags & VEHCOMP_PARENT_WHEEL)
-                {
-                    RwFrameForAllChildren((RwFrame *)assoc.pObject, CollapseFramesCB, assoc.pObject);
-                    RwFrameUpdateObjects((RwFrame *)assoc.pObject);
-                    CVisibilityPlugins::SetAtomicRenderCallback(pParentWheelAtomic,
-                                                                CVisibilityPlugins::RenderWheelAtomicCB);
-                }
-                else
+                if (!(pVehicle->pAssocArray[i].flags & VEHCOMP_PARENT_WHEEL))
                 {
                     pAtomic = RpAtomicClone(pParentWheelAtomic);
                     RpAtomicSetFrame(pAtomic, (RwFrame *)assoc.pObject);
@@ -1216,9 +1209,16 @@ void CVehicleModelInfo::PreprocessHierarchy()
                         CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderWheelAtomicCB);
                     }
                 }
+                else
+                {
+                    RwFrameForAllChildren((RwFrame *)assoc.pObject, CollapseFramesCB, assoc.pObject);
+                    RwFrameUpdateObjects((RwFrame *)assoc.pObject);
+                    CVisibilityPlugins::SetAtomicRenderCallback(pParentWheelAtomic,
+                                                                CVisibilityPlugins::RenderWheelAtomicCB);
+                }
             }
         }
-        else if (pParentCloneAtomic && (pVehicle->pAssocArray[i].flags & VEHCOMP_CLONE))
+        else if ((pVehicle->pAssocArray[i].flags & VEHCOMP_CLONE) && pParentCloneAtomic)
         {
             pAtomic = RpAtomicClone(pParentCloneAtomic);
             RpAtomicSetFrame(pAtomic, (RwFrame *)assoc.pObject);
