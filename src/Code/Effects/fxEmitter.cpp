@@ -473,10 +473,10 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
                                     ? (fadeAreaEnd - camArea) / (fadeAreaEnd - fadeAreaStart)
                                     : 1.0f;
 
-        if (prtPtr->m_multSize != 255)
+        if (prtPtr->m_multSize < 255)
         {
-            renderInfo.size.x *= prtPtr->m_multSize / 255.0f;
-            renderInfo.size.y *= prtPtr->m_multSize / 255.0f;
+            renderInfo.size.x = renderInfo.size.x * (prtPtr->m_multSize / 255.0f);
+            renderInfo.size.y = renderInfo.size.y * (prtPtr->m_multSize / 255.0f);
         }
 
         float red = renderInfo.colour.red;
@@ -748,7 +748,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
         renderInfo.size.x = renderInfo.size.x + ((prtPtr->m_randR / 255.0f) - 0.5f) * renderInfo.sizeBias.x;
         renderInfo.size.y = renderInfo.size.y + ((prtPtr->m_randG / 255.0f) - 0.5f) * renderInfo.sizeBias.y;
 
-        if (prtPtr->m_multSize != 255)
+        if (prtPtr->m_multSize < 255)
         {
             renderInfo.size.x = renderInfo.size.x * (prtPtr->m_multSize / 255.0f);
             renderInfo.size.y = renderInfo.size.y * (prtPtr->m_multSize / 255.0f);

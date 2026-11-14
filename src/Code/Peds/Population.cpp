@@ -805,7 +805,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
     if (m_bIsHospital)
         MaxNumPeds *= 0.42f;
 
-    bMorePedsNeeded = MaxNumPeds > ms_nTotalPeds;
+    if (ms_nTotalPeds < MaxNumPeds)
+        bMorePedsNeeded = true;
 
     if (!bMoreCopsNeeded && !bMorePedsNeeded)
         return false;

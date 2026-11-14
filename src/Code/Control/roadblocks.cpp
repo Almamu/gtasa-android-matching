@@ -223,9 +223,12 @@ void CRoadBlocks::GenerateRoadBlocks()
 
     if (aScriptRoadBlocks[ScriptRoadBlock].bActive)
     {
-        CVector Center = (aScriptRoadBlocks[ScriptRoadBlock].Coors1 + aScriptRoadBlocks[ScriptRoadBlock].Coors2) * 0.5f;
+        CVector Center;
+        Center = (aScriptRoadBlocks[ScriptRoadBlock].Coors1 + aScriptRoadBlocks[ScriptRoadBlock].Coors2) * 0.5f;
 
-        if ((Center - FindPlayerCoors(-1)).Magnitude() < 90.0f)
+        Distance = (Center - FindPlayerCoors(-1)).Magnitude();
+
+        if (Distance < 90.0f)
         {
             if (aScriptRoadBlocks[ScriptRoadBlock].bSafeToCreate)
             {
