@@ -2293,7 +2293,6 @@ public:
         : m_iDM(iDM)
     {
     }
-    virtual ~CTaskSimpleSetCharDecisionMaker() {}
     virtual CTask *Clone() const { return new CTaskSimpleSetCharDecisionMaker(m_iDM); }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_SET_CHAR_DECISION_MAKER; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return false; }

@@ -1010,10 +1010,13 @@ int CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
     m_SpeedIncreaseAmt = m_SpeedDecreaseAmt;
     if (m_iMoveState >= PEDMOVE_JOG)
     {
-        int index = m_iProgress < m_pRoute->GetSize() ? m_iProgress : m_pRoute->GetSize() - 1;
+        int index = m_iProgress;
+        if (index >= m_pRoute->GetSize())
+            index = m_pRoute->GetSize() - 1;
         if (index < 0)
             return iSubTaskType;
-        CVector vec_to_current = m_pRoute->Get(index) - GetLastWaypoint(pPed);
+        CVector vec_to_current;
+        vec_to_current = m_pRoute->Get(index) - GetLastWaypoint(pPed);
         vec_to_current.z = 0.0f;
         vec_to_current.Normalise();
         CVector vec_to_next = GetNextWaypoint(pPed) - m_pRoute->Get(index);
@@ -1027,9 +1030,18 @@ int CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
                 amt = 0.0f;
             else if (amt > 1.0f)
                 amt = 1.0f;
-            amt *= m_iMoveState == PEDMOVE_SPRINT ? 3.0f : 1.5f;
-            m_SpeedDecreaseDistance = m_iMoveState == PEDMOVE_SPRINT ? 5.0f : 4.0f;
-            m_SpeedIncreaseDistance = m_SpeedDecreaseDistance;
+            if (m_iMoveState == PEDMOVE_SPRINT)
+            {
+                amt *= 3.0f;
+                m_SpeedDecreaseDistance = 5.0f;
+                m_SpeedIncreaseDistance = 5.0f;
+            }
+            else
+            {
+                amt *= 1.5f;
+                m_SpeedDecreaseDistance = 4.0f;
+                m_SpeedIncreaseDistance = 4.0f;
+            }
             m_SpeedDecreaseAmt = amt;
             m_bWillSlowDown = true;
         }
@@ -1373,49 +1385,60 @@ int CTaskComplexFollowNodeRoute::GetRouteSize()
 
 int CTaskComplexFollowNodeRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
 {
-    if (iSubTaskType == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
+    if (iSubTaskType != CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
+        return iSubTaskType;
+    m_bWillSlowDown = false;
+    m_SpeedIncreaseAmt = m_SpeedDecreaseAmt;
+    if (m_iMoveState >= PEDMOVE_JOG)
     {
-        m_bWillSlowDown = false;
-        m_SpeedIncreaseAmt = m_SpeedDecreaseAmt;
-        if (m_iMoveState >= PEDMOVE_JOG)
+        int index = m_iProgress;
+        if (index >= m_pPointRoute->GetSize())
+            index = m_pPointRoute->GetSize() - 1;
+        if (index < 0)
+            return iSubTaskType;
+        CVector vec_to_current;
+        vec_to_current = m_pPointRoute->Get(index) - GetLastWaypoint(pPed);
+        vec_to_current.z = 0.0f;
+        vec_to_current.Normalise();
+        CVector vec_to_next = GetNextWaypoint(pPed) - m_pPointRoute->Get(index);
+        vec_to_next.z = 0.0f;
+        vec_to_next.Normalise();
+        float dot = DotProduct(vec_to_current, vec_to_next);
+        if (dot < 0.707f)
         {
-            int index = m_iProgress < m_pPointRoute->GetSize() ? m_iProgress : m_pPointRoute->GetSize() - 1;
-            if (index < 0)
-                return iSubTaskType;
-            CVector vec_to_current = m_pPointRoute->Get(index) - GetLastWaypoint(pPed);
-            vec_to_current.z = 0.0f;
-            vec_to_current.Normalise();
-            CVector vec_to_next = GetNextWaypoint(pPed) - m_pPointRoute->Get(index);
-            vec_to_next.z = 0.0f;
-            vec_to_next.Normalise();
-            float dot = DotProduct(vec_to_current, vec_to_next);
-            if (dot < 0.707f)
+            float amt = (dot + 1.0f) / -1.707f + 1.0f;
+            if (amt < 0.0f)
+                amt = 0.0f;
+            else if (amt > 1.0f)
+                amt = 1.0f;
+            if (m_iMoveState == PEDMOVE_SPRINT)
             {
-                float amt = (dot + 1.0f) / -1.707f + 1.0f;
-                if (amt < 0.0f)
-                    amt = 0.0f;
-                else if (amt > 1.0f)
-                    amt = 1.0f;
-                amt *= m_iMoveState == PEDMOVE_SPRINT ? 3.0f : 1.5f;
-                m_SpeedDecreaseDistance = m_iMoveState == PEDMOVE_SPRINT ? 5.0f : 4.0f;
-                m_SpeedIncreaseDistance = m_SpeedDecreaseDistance;
-                m_SpeedDecreaseAmt = amt;
-                m_bWillSlowDown = true;
+                amt *= 3.0f;
+                m_SpeedDecreaseDistance = 5.0f;
+                m_SpeedIncreaseDistance = 5.0f;
             }
             else
-                m_bWillSlowDown = false;
-        }
-        if (m_bSlowingDown)
-        {
-            m_bSlowingDown = false;
-            m_bSpeedingUp = true;
-            iSubTaskType = CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE;
+            {
+                amt *= 1.5f;
+                m_SpeedDecreaseDistance = 4.0f;
+                m_SpeedIncreaseDistance = 4.0f;
+            }
+            m_SpeedDecreaseAmt = amt;
+            m_bWillSlowDown = true;
         }
         else
-        {
-            m_bSlowingDown = false;
-            m_bSpeedingUp = false;
-        }
+            m_bWillSlowDown = false;
+    }
+    if (m_bSlowingDown)
+    {
+        m_bSlowingDown = false;
+        m_bSpeedingUp = true;
+        iSubTaskType = CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE;
+    }
+    else
+    {
+        m_bSlowingDown = false;
+        m_bSpeedingUp = false;
     }
     return iSubTaskType;
 }

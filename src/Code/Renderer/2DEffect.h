@@ -268,7 +268,7 @@ public:
         }
         return false;
     }
-    void AddUserByType(const int iPedTypeID)
+    bool AddUserByType(const int iPedTypeID)
     {
         m_bUseList = true;
         int i = 0;
@@ -283,6 +283,7 @@ public:
             }
             i++;
         }
+        return bFoundSlot;
     }
     bool IsUserType(const int iPedType)
     {

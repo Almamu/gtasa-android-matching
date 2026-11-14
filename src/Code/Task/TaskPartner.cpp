@@ -1422,16 +1422,17 @@ void CTaskComplexBeInCouple::AbortArmIK(CPed *pPed)
     }
 }
 
+// the compare's select has the row of `return SIDE_LEFT;` (two tabs in, two lines above the `}`), which this form
+// gives and `if (fDist >= fEps) return SIDE_RIGHT;` doesn't (#2626); the DotProduct operand order and the negated
+// fPlaneDist are the DWARF's (DotProduct's v1 in r1/r3, fPlaneDist with no location)
 int32 CTaskComplexBeInCouple::GetPartnerSide(CPed *pPed)
 {
-    const float fEps = 0.0f;
     CVector vRight = m_pPed->GetMatrix().GetRight();
-    float fPlaneDist = DotProduct(vRight, m_pPed->GetPosition());
-    float fDist = DotProduct(vRight, pPed->GetPosition()) - fPlaneDist;
+    float fPlaneDist = -DotProduct(m_pPed->GetPosition(), vRight);
+    float fDist = DotProduct(pPed->GetPosition(), vRight) + fPlaneDist;
+    float fEps = 0.0f;
 
     if (fDist < fEps)
-    {
         return SIDE_LEFT;
-    }
     return SIDE_RIGHT;
 }

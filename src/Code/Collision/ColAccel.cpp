@@ -202,9 +202,7 @@ IplDef CColAccel::getIplDef(int32 index)
 
 void CColAccel::cacheIPLSection(CEntity **ppListIn, int32 iListSize)
 {
-    switch (m_iCacheState)
-    {
-    case STATE_LOADING:
+    if (m_iCacheState == STATE_LOADING)
     {
         CBaseModelInfo *pModelInfo;
 
@@ -240,12 +238,11 @@ void CColAccel::cacheIPLSection(CEntity **ppListIn, int32 iListSize)
             }
         }
         m_iNumSections++;
-        break;
     }
-    case STATE_SAVING:
+    else if (m_iCacheState == STATE_SAVING)
+    {
         m_iSectionSize[m_iNumSections] = m_iNumIPLItems;
         m_iNumSections++;
-        break;
     }
 }
 
