@@ -735,9 +735,9 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
         *pResultNode = StartNode;
     }
 
-    if (*pResultNode == OriginalNode && !OriginalNode.IsEmpty())
+    if (*pResultNode == OriginalNode)
     {
-        if (!IsRegionLoaded(OriginalNode))
+        if (OriginalNode.IsEmpty() || !IsRegionLoaded(OriginalNode))
             return;
 
         CPathNode *pSourceNode = FindNodePointer(OriginalNode);
