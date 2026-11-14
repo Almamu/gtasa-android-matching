@@ -80,12 +80,20 @@ void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString)
 
 void C_PcSave::PopulateSlotInfo()
 {
-    char FileToOpen[260];
-    GxtChar MissionKeyUnicode[24];
     int SlotIndex;
-    u_native FileHandle;
+    char FileToOpen[260];
+    u_native FileHandle = 0;
+
+    char *TextPointer;  // unused: in the DWARF with no location
+    bool FileDataNotCorrupt = true;  // DWARF: const 1, unused
+    GxtChar *TempCorruptedMessage;
+
+    GxtChar MissionKeyUnicode[24];
     char *MissionKeyAscii;
     GxtChar *MissionText;
+
+    char SlotTimeAndDateString[70];  // unused: in the DWARF with no location
+    char *TempSaveDateMonth;  // unused: in the DWARF with no location
 
     PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
@@ -104,10 +112,11 @@ void C_PcSave::PopulateSlotInfo()
 
         FileHandle = CFileMgr::OpenFile(FileToOpen, "rb");
 
+        CSimpleVariablesSaveStructure slotData;
+        char tag[5];  // unused: in the DWARF with no location
+
         if (FileHandle)
         {
-            CSimpleVariablesSaveStructure slotData;
-
             // past the first block's tag ("BLOCK")
             CFileMgr::Seek(FileHandle, 5, 0);
             CFileMgr::ReadEndian(FileHandle, &slotData, 1);
@@ -130,7 +139,8 @@ void C_PcSave::PopulateSlotInfo()
         {
             if (!CGenericGameStorage::CheckDataNotCorrupt(SlotIndex, FileToOpen))
             {
-                CMessages::InsertNumberInString(TheText.Get("FEC_SLC"), SlotIndex + 1, -1, -1, -1, -1, -1,
+                TempCorruptedMessage = TheText.Get("FEC_SLC");
+                CMessages::InsertNumberInString(TempCorruptedMessage, SlotIndex + 1, -1, -1, -1, -1, -1,
                                                 CGenericGameStorage::ms_SlotFileName[SlotIndex]);
             }
         }

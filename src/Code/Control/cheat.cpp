@@ -864,7 +864,8 @@ void CCheat::MayhemCheat()
     {
         // 0xfffff: the flags (1 << type) of PEDTYPE_PLAYER1..PEDTYPE_FIRE, so the criminals, bums and prostitutes
         // this loop covers don't hate each other as a type, only through the per-ped loop below
-        for (int i = PEDTYPE_CIVMALE; i <= PEDTYPE_PROSTITUTE; i++)
+        int i;
+        for (i = PEDTYPE_CIVMALE; i <= PEDTYPE_PROSTITUTE; i++)
         {
             CPedType::SetPedTypeAsAcquaintance(ACQUAINTANCE_TYPE_PED_HATE, i, 0xfffff);
         }
@@ -872,13 +873,14 @@ void CCheat::MayhemCheat()
         CPedPool &pool = CPools::GetPedPool();
         CPed *pPed;
 
-        int i = pool.GetSize();
+        i = pool.GetSize();
         while (i--)
         {
             pPed = pool.GetSlot(i);
             if (pPed && !pPed->IsPlayer())
             {
-                for (int k = PEDTYPE_CIVMALE; k <= PEDTYPE_PROSTITUTE; k++)
+                int k;
+                for (k = PEDTYPE_CIVMALE; k <= PEDTYPE_PROSTITUTE; k++)
                 {
                     pPed->m_acquaintances.SetAsAcquaintance(ACQUAINTANCE_TYPE_PED_HATE, CPedType::GetPedFlag(k));
                 }

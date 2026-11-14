@@ -270,6 +270,8 @@ void CAEPedAudioEntity::Service()
          (m_pParentPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
           m_pParentPed->m_pMyVehicle->IsOpenTopCar() == true)))
     {
+        bOnBike = true;
+
         float fForwardSpeed = 0.0f;
 
         fForwardSpeed = m_pParentPed->m_pMyVehicle->m_vecMoveSpeed.Magnitude();

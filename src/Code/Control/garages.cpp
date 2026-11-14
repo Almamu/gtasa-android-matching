@@ -1762,6 +1762,8 @@ void CGarages::PrintMessages()
 {
     if (CTimer::GetTimeInMilliseconds() >= MessageStartTime && CTimer::GetTimeInMilliseconds() < MessageEndTime)
     {
+        GxtChar *pString;
+
         // the screen-scaling expressions are written out: no macro names for them reach the DWARF
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
         CFont::SetProportional(true);
@@ -1775,14 +1777,15 @@ void CGarages::PrintMessages()
 
         if (MessageNumberInString2 >= 0)
         {
-            CMessages::InsertNumberInString(TheText.Get(MessageIDString), MessageNumberInString, MessageNumberInString2,
-                                            -1, -1, -1, -1, gGxtString);
+            pString = TheText.Get(MessageIDString);
+            CMessages::InsertNumberInString(pString, MessageNumberInString, MessageNumberInString2, -1, -1, -1, -1,
+                                            gGxtString);
             CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, gGxtString);
         }
         else if (MessageNumberInString >= 0)
         {
-            CMessages::InsertNumberInString(TheText.Get(MessageIDString), MessageNumberInString, -1, -1, -1, -1, -1,
-                                            gGxtString);
+            pString = TheText.Get(MessageIDString);
+            CMessages::InsertNumberInString(pString, MessageNumberInString, -1, -1, -1, -1, -1, gGxtString);
             CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, gGxtString);
         }
         else

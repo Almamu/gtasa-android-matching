@@ -46,6 +46,10 @@
 #include <stdio.h>
 #include <string.h>
 
+// one screen-height scale: DrawCrossHairs' ch_size_y loads, converts, divides and multiplies on the macro's column
+// (hud.cpp:1033:39 and 1049:22); name ours, not the original's (unconfirmed)
+#define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
+
 Int16 CHud::m_ItemToFlash;
 CSprite2d CHud::Sprites[HUD_END];
 GxtChar *CHud::m_pZoneName;
@@ -390,7 +394,7 @@ void CHud::DrawCrossHairs()
                     CRect(f3rdPersonAimX - 1.0f, f3rdPersonAimY - 1.0f, f3rdPersonAimX + 1.0f, f3rdPersonAimY + 1.0f),
                     CRGBA(255, 255, 255, 255));
 
-            float ch_size_y = fScopeSizeMult * (RsGlobal.screenHeight / 448.0f * 64.0f);
+            float ch_size_y = fScopeSizeMult * SCREEN_SCALE_Y(64.0f);
             float ch_size_x = ch_size_y;
 
             // the crosshair sprite is one quarter, drawn four times mirrored around the aim point
@@ -416,7 +420,7 @@ void CHud::DrawCrossHairs()
                 (CameraMode == CCam::MODE_M16_1STPERSON || CameraMode == CCam::MODE_1STPERSON_RUNABOUT ||
                  CameraMode == CCam::MODE_M16_1STPERSON_RUNABOUT || CameraMode == CCam::MODE_HELICANNON_1STPERSON))
             {
-                float ch_size_y = RsGlobal.screenHeight / 448.0f * 64.0f;
+                float ch_size_y = SCREEN_SCALE_Y(64.0f);
                 float ch_size_x = ch_size_y;
 
                 float ch_pos_x = fCenterX - ch_size_x * 0.5f;

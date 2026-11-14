@@ -2574,16 +2574,14 @@ void FireOneInstantHitRound(CVector *pStartCoors, CVector *pEndCoors, Int32 Dama
                 ->InflictDamage(NULL, WEAPONTYPE_MICRO_UZI, (float)Damage, CVector(0.0f, 0.0f, 0.0f));
         }
 
+        CVector vBulletPath = *pEndCoors - *pStartCoors;
+        vBulletPath.Normalise();
+        float fDotP = DotProduct(vBulletPath, colPoint.GetNormal());
+        if (fDotP < 0.0f)
         {
-            CVector vBulletPath = *pEndCoors - *pStartCoors;
-            vBulletPath.Normalise();
-            float fDotP = DotProduct(vBulletPath, colPoint.GetNormal());
-            if (fDotP < 0.0f)
-            {
-                float fAngleOfIncidence = CMaths::ASin(-fDotP) * 180.0f / PI;
-                AudioEngine.ReportBulletHit(pHitEntity, colPoint.GetSurfaceTypeB(), colPoint.GetPosition(),
-                                            fAngleOfIncidence);
-            }
+            float fAngleOfIncidence = CMaths::ASin(-fDotP) * 180.0f / PI;
+            AudioEngine.ReportBulletHit(pHitEntity, colPoint.GetSurfaceTypeB(), colPoint.GetPosition(),
+                                        fAngleOfIncidence);
         }
     }
     else

@@ -79,31 +79,37 @@ void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition
         case CCam::MODE_1STPERSON:
             CameraMatrix = TheCamera.GetMatrix();
             MikePosition = TheCamera.GetPosition() - AE_1ST_PERSON_PULLBACK_DIST * CameraMatrix.GetForward();
+
+            TranslatedPosition = *pOriginalPosition - MikePosition;
+
+            pRelativePosition->x = -DotProduct(TranslatedPosition, CameraMatrix.GetRight());
+            pRelativePosition->y = DotProduct(TranslatedPosition, CameraMatrix.GetForward());
+            pRelativePosition->z = DotProduct(TranslatedPosition, CameraMatrix.GetUp());
             break;
 
         default:
-        {
             CPlayerPed *pPlayer = FindPlayerPed(-1);
-            if (pPlayer)
+            if (!pPlayer)
+            {
+                fDistToPlayer = AE_MIN_MIKE_DIST_TO_PLAYER;
+            }
+            else
             {
                 CamToPlayer = pPlayer->GetPosition() - TheCamera.GetPosition();
                 fDistToPlayer = CamToPlayer.Magnitude();
             }
-            else
-                fDistToPlayer = 0.5f;
 
             fBoomMikeLength = MAX(0.0f, MIN(fDistToPlayer - AE_MIN_MIKE_DIST_TO_PLAYER, AE_BOOM_MIKE_LENGTH));
             CameraMatrix = TheCamera.GetMatrix();
             MikePosition = TheCamera.GetPosition() + fBoomMikeLength * CameraMatrix.GetForward();
+
+            TranslatedPosition = *pOriginalPosition - MikePosition;
+
+            pRelativePosition->x = -DotProduct(TranslatedPosition, CameraMatrix.GetRight());
+            pRelativePosition->y = DotProduct(TranslatedPosition, CameraMatrix.GetForward());
+            pRelativePosition->z = DotProduct(TranslatedPosition, CameraMatrix.GetUp());
             break;
         }
-        }
-
-        TranslatedPosition = *pOriginalPosition - MikePosition;
-
-        pRelativePosition->x = -DotProduct(TranslatedPosition, CameraMatrix.GetRight());
-        pRelativePosition->y = DotProduct(TranslatedPosition, CameraMatrix.GetForward());
-        pRelativePosition->z = DotProduct(TranslatedPosition, CameraMatrix.GetUp());
     }
 }
 
