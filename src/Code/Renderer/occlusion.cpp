@@ -440,32 +440,24 @@ bool COccluder::ProcessOneOccluder(CActiveOccluder *pActive)
             gOccluderCoorsValid[C] =
                 CalcScreenCoors(CVector(gOccluderCoors[C]), &gOccluderCoorsOnScreen[C], &ScaleX, &ScaleY);
 
-        if (bFaceFacingCamera[0] != bFaceFacingCamera[2] && ProcessLineSegment(0, 4, pActive))
-            return false;
-        if (bFaceFacingCamera[0] != bFaceFacingCamera[3] && ProcessLineSegment(2, 6, pActive))
-            return false;
-        if (bFaceFacingCamera[0] != bFaceFacingCamera[4] && ProcessLineSegment(0, 2, pActive))
-            return false;
-        if (bFaceFacingCamera[0] != bFaceFacingCamera[5] && ProcessLineSegment(4, 6, pActive))
-            return false;
+        // Each face test is one line, `^` then a nested `if` (the original's rows: one line per test, the second load
+        // three columns after the first operand's end, the call and the `return false` on the same line, #2640)
+        // clang-format off
+        if (bFaceFacingCamera[0] ^ bFaceFacingCamera[2]) if (ProcessLineSegment(0, 4, pActive)) return false;
+        if (bFaceFacingCamera[0] ^ bFaceFacingCamera[3]) if (ProcessLineSegment(2, 6, pActive)) return false;
+        if (bFaceFacingCamera[0] ^ bFaceFacingCamera[4]) if (ProcessLineSegment(0, 2, pActive)) return false;
+        if (bFaceFacingCamera[0] ^ bFaceFacingCamera[5]) if (ProcessLineSegment(4, 6, pActive)) return false;
 
-        if (bFaceFacingCamera[1] != bFaceFacingCamera[2] && ProcessLineSegment(1, 5, pActive))
-            return false;
-        if (bFaceFacingCamera[1] != bFaceFacingCamera[3] && ProcessLineSegment(3, 7, pActive))
-            return false;
-        if (bFaceFacingCamera[1] != bFaceFacingCamera[4] && ProcessLineSegment(1, 3, pActive))
-            return false;
-        if (bFaceFacingCamera[1] != bFaceFacingCamera[5] && ProcessLineSegment(5, 7, pActive))
-            return false;
+        if (bFaceFacingCamera[1] ^ bFaceFacingCamera[2]) if (ProcessLineSegment(1, 5, pActive)) return false;
+        if (bFaceFacingCamera[1] ^ bFaceFacingCamera[3]) if (ProcessLineSegment(3, 7, pActive)) return false;
+        if (bFaceFacingCamera[1] ^ bFaceFacingCamera[4]) if (ProcessLineSegment(1, 3, pActive)) return false;
+        if (bFaceFacingCamera[1] ^ bFaceFacingCamera[5]) if (ProcessLineSegment(5, 7, pActive)) return false;
 
-        if (bFaceFacingCamera[2] != bFaceFacingCamera[4] && ProcessLineSegment(0, 1, pActive))
-            return false;
-        if (bFaceFacingCamera[3] != bFaceFacingCamera[4] && ProcessLineSegment(2, 3, pActive))
-            return false;
-        if (bFaceFacingCamera[3] != bFaceFacingCamera[5] && ProcessLineSegment(6, 7, pActive))
-            return false;
-        if (bFaceFacingCamera[2] != bFaceFacingCamera[5] && ProcessLineSegment(4, 5, pActive))
-            return false;
+        if (bFaceFacingCamera[2] ^ bFaceFacingCamera[4]) if (ProcessLineSegment(0, 1, pActive)) return false;
+        if (bFaceFacingCamera[3] ^ bFaceFacingCamera[4]) if (ProcessLineSegment(2, 3, pActive)) return false;
+        if (bFaceFacingCamera[3] ^ bFaceFacingCamera[5]) if (ProcessLineSegment(6, 7, pActive)) return false;
+        if (bFaceFacingCamera[2] ^ bFaceFacingCamera[5]) if (ProcessLineSegment(4, 5, pActive)) return false;
+        // clang-format on
 
         if (gMaxXInOccluder - gMinXInOccluder < RsGlobal.screenWidth * 0.15f ||
             gMaxYInOccluder - gMinYInOccluder < RsGlobal.screenHeight * 0.1f)
