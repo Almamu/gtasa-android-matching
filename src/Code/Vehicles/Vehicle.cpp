@@ -583,7 +583,7 @@ void CVehicle::Render()
 
     if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM)
     {
-        CCarFXRenderer::RemapDirt(pModelInfo, GetBodyDirtLevelUInt8() & 0xf);
+        CCarFXRenderer::RemapDirt(pModelInfo, GetBodyDirtLevelUInt8());
     }
 
     if (MobileSettings::Get(MS_Visuals))

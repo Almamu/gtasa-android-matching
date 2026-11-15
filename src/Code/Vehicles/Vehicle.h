@@ -588,7 +588,7 @@ public:
     CVector GetGasTankPosition();
     static CEntity *GetTappedGasTankVehicle() { return m_pTappedGasTankVehicle; }
     static void SetTappedGasTankVehicle(CEntity *pTappedGasTankVehicle);
-    uint8 GetBodyDirtLevelUInt8() { return (uint32)nBodyDirtLevel; }
+    uint8 GetBodyDirtLevelUInt8();
     float GetBodyDirtLevel() { return nBodyDirtLevel; }
     void SetBodyDirtLevel(float dirtLevel) { nBodyDirtLevel = dirtLevel; }
     void SetMatrixForOrientation(float Orientation)
@@ -658,3 +658,11 @@ public:
     void Construct(CVehicle *pVehicle);
     void Extract(CVehicle *pVehicle);
 };
+
+// GetBodyDirtLevelUInt8: declared in the class and defined after it, with the mask (the original's DWARF: the definition
+// at Vehicle.h:1011; its rows in CVehicle::Render at 1013:23, 1013:17 and 1013:38 are the `nBodyDirtLevel` after
+// `this->`, the cast's `(` and the `&`)
+inline uint8 CVehicle::GetBodyDirtLevelUInt8()
+{
+    return (uint32)this->nBodyDirtLevel & 0xF;
+}
