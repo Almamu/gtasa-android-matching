@@ -13,14 +13,15 @@
     moves).
   - `tools/dwcmp.py -a --inlined --types --scopes` over the 56 objects: the same output before and after, on both
     architectures.
-  - Line rows: every function of 55 of the 56 armv7 objects and the first 336 of `savegame_overlay.o`'s (`tools/lines.py`
-    over all of that unit takes too long), GetSlot's rows counted by role (the flag test, the `return` statement,
-    the cast, the storage address): 229 of 231 functions with GetSlot rows have the original's counts, including
-    all 64 with rows at the cast (352:10) or the `return` (352:3). The other two are `CIplStore::HaveIplsLoaded` (8
-    test rows against 7) and `CIplStore::RemoveIpl` (one cast row too many): in both, one instruction that the
-    original puts on the caller's line is on GetSlot's in ours, which is about the caller's source, not GetSlot. Before, ours had one-line rows at 166:38/39/78
-    in every copy, which no copy of the original has. arm64 sample (Population.o, PedAttractor.o, entryexits.o): 26
-    of 27 functions the same, `CEntryExitManager::GotoPreviousEntryExit` one test row short (3 against 4).
+  - Line rows: every function of 55 of the 56 armv7 objects and the first 336 of `savegame_overlay.o`'s
+    (`tools/lines.py` over all of that unit takes too long), GetSlot's rows counted by role (the flag test, the
+    `return` statement, the cast, the storage address): 229 of 231 functions with GetSlot rows have the original's
+    counts, including all 64 with rows at the cast (352:10) or the `return` (352:3). The other two are
+    `CIplStore::HaveIplsLoaded` (8 test rows against 7) and `CIplStore::RemoveIpl` (one cast row too many): in both,
+    one instruction that the original puts on the caller's line is on GetSlot's in ours, which is about the caller's
+    source, not GetSlot. Before, ours had one-line rows at 166:38/39/78 in every copy, which no copy of the original
+    has. arm64 sample (Population.o, PedAttractor.o, entryexits.o): 26 of 27 functions the same,
+    `CEntryExitManager::GotoPreviousEntryExit` one test row short (3 against 4).
 
 ## Learned
 
