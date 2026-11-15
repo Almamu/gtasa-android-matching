@@ -1572,7 +1572,9 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 for (int32 C = 0; C < PointsOnToList; C++)
                                                 {
                                                     const float TempListX = pToList[C].x;
-                                                    pToList[C].x = TempListX * pEntity->GetMatrix().GetRight().x +
+                                                    // The x line reads pToList[C].x itself: the original's first
+                                                    // operand is 12 columns wide, TempListX's 9 (#2641)
+                                                    pToList[C].x = pToList[C].x * pEntity->GetMatrix().GetRight().x +
                                                                    pToList[C].y * pEntity->GetMatrix().GetForward().x +
                                                                    pEntity->GetPosition().x;
                                                     pToList[C].y = TempListX * pEntity->GetMatrix().GetRight().y +
