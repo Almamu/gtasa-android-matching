@@ -440,46 +440,51 @@ void CWaterLevel::AddWaterLevelTriangle(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2
 
     Int32 FirstIndex, SecondIndex, ThirdIndex;
 
+    // Each arm stores all three indices, ThirdIndex last: the original's inner then-arms end five lines after their
+    // `if` (three statements), and nothing comes between the outer and the inner test (#2636)
     if (m_aVertices[Vtx1].m_Y == m_aVertices[Vtx2].m_Y)
     {
-        ThirdIndex = Vtx3;
         if (m_aVertices[Vtx1].m_X < m_aVertices[Vtx2].m_X)
         {
             FirstIndex = Vtx1;
             SecondIndex = Vtx2;
+            ThirdIndex = Vtx3;
         }
         else
         {
             FirstIndex = Vtx2;
             SecondIndex = Vtx1;
+            ThirdIndex = Vtx3;
         }
     }
     else if (m_aVertices[Vtx1].m_Y == m_aVertices[Vtx3].m_Y)
     {
-        ThirdIndex = Vtx2;
         if (m_aVertices[Vtx1].m_X < m_aVertices[Vtx3].m_X)
         {
             FirstIndex = Vtx1;
             SecondIndex = Vtx3;
+            ThirdIndex = Vtx2;
         }
         else
         {
             FirstIndex = Vtx3;
             SecondIndex = Vtx1;
+            ThirdIndex = Vtx2;
         }
     }
     else
     {
-        ThirdIndex = Vtx1;
         if (m_aVertices[Vtx2].m_X < m_aVertices[Vtx3].m_X)
         {
             FirstIndex = Vtx2;
             SecondIndex = Vtx3;
+            ThirdIndex = Vtx1;
         }
         else
         {
             FirstIndex = Vtx3;
             SecondIndex = Vtx2;
+            ThirdIndex = Vtx1;
         }
     }
 
