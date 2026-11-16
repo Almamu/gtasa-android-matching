@@ -1926,10 +1926,11 @@ void CPed::ProcessControl()
 // whose flags drop a fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the
 // removal); the removal is `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050
 // writes the normal's x through GetNormal(). PLAYER_LIGHTING_CHANGE_RATE is a `static float` (DWARF: type float, no
-// location, at function scope), mag2d starts at const 0, GetNormal() is inlined at 3985. Unconfirmed: line 3865 puts
-// the `>` at 71, 14 columns right of `if(!GetWasStanding() && ((vecLandSpeed.Magnitude2D() > `, and 3905 puts the `*`
-// at 84, 18 columns right of `else if(!GetWasStanding() && pAnim && vecLandSpeed.z < -0.016f*`: text that leaves no
-// code (a folded term, a macro), not found.
+// location, at function scope), mag2d starts at const 0, GetNormal() is inlined at 3985. The landing test assigns
+// `(fHitGround = vecLandSpeed.Magnitude2D())` (3865's `>` at 71; fHitGround's location list is s17 from that compare
+// to 3877's subtraction) and 3877/3878 put the multipliers first (`*` at 44 and 51, ahead of the `-`). Unconfirmed:
+// 3905 puts the `*` at 84, 18 columns right of `else if(!GetWasStanding() && pAnim && vecLandSpeed.z < -0.016f*`:
+// text that leaves no code (a folded term, a macro), not found.
 // landing faster than these (horizontally, vertically) hurts, by the speed over the threshold times the multipliers;
 // below FALL_HURT_SPEED_DIE it kills
 static TweakFloat FALL_HURT_SPEED_H = 0.33f;
@@ -2142,10 +2143,10 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
             if (pEntity->GetIsPhysical())
                 vecLandSpeed -= ((CPhysical *)pEntity)->m_vecMoveSpeed;
 
-            if (!GetWasStanding() &&
-                ((vecLandSpeed.Magnitude2D() > fHurtSpdHorz && !m_nPedFlags.bPushedAlongByCar) ||
-                 vecLandSpeed.z < fHurtSpdVert) &&
+            // clang-format off
+            if (!GetWasStanding() && ((fHitGround = vecLandSpeed.Magnitude2D()) > fHurtSpdHorz && !m_nPedFlags.bPushedAlongByCar || vecLandSpeed.z < fHurtSpdVert) &&
                 m_pNOCollisionVehicle != pEntity && m_pMyVehicle != pEntity)
+            // clang-format on
             {
                 float fHorzThreshHold = 0.25f;
                 float fVertThreshHold = -0.25f;
@@ -2155,9 +2156,8 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     fVertThreshHold = -0.375f;
                 }
 
-                float fHitGroundHorz =
-                    CMaths::Max(0.0f, vecLandSpeed.Magnitude2D() - fHorzThreshHold) * FALL_HURT_MULT_H;
-                fHitGround = fHitGroundHorz + CMaths::Max(0.0f, fVertThreshHold - vecLandSpeed.z) * FALL_HURT_MULT_V;
+                float fHitGroundHorz = FALL_HURT_MULT_H * CMaths::Max(0.0f, fHitGround - fHorzThreshHold);
+                fHitGround = fHitGroundHorz + FALL_HURT_MULT_V * CMaths::Max(0.0f, fVertThreshHold - vecLandSpeed.z);
 
                 if (vecLandSpeed.z < FALL_HURT_SPEED_DIE)
                     fHitGround = 500.0f;

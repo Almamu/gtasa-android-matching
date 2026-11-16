@@ -1387,7 +1387,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
     CVector vecOffset;
     float fTotalTime, fCurrTime;
     float fTimeleft, fBlendDelta, fTimeStep;
-    float fXBlend = 0.0f, fZBlend = 0.0f;
+    float fXBlend, fZBlend;
     bool bBlendUpToGround = false;
     bool bBlendUpFromGround = false;
     bool bBlendDownToSeat = false;
@@ -1418,6 +1418,8 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
         pPed->m_fDesiredHeading = pVehicle->GetHeading();
     }
 
+    fXBlend = 0.0f;
+    fZBlend = 0.0f;
     if (pAnim)
     {
         // The DWARF has these four flags (const 0) but no use of them; stores in a block other than the entry take
@@ -1659,7 +1661,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
         float fDesiredHeading = CGeneral::LimitRadianAngle(pPed->m_fDesiredHeading);
         float fCurrentHeading = pPed->m_fCurrentHeading;
 
-        fTimeleft = m_iBlendTime - CTimer::GetTimeInMilliseconds();
+        fTimeleft = (m_iBlendTime - CTimer::GetTimeInMilliseconds());
         fTotalTime = 600.0f;
         fBlendDelta = fTimeleft / fTotalTime;
 

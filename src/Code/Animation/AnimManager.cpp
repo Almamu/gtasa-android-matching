@@ -665,7 +665,14 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                 RwStreamReadInt32(pStream, &iAllocSize, sizeof(int32));
                 RwStreamReadInt32(pStream, &iFlags, sizeof(int32));
 
-                pAnim->SetCompressed(iFlags & CANIMBLEN_FLAG_COMPRESSED);
+                if (iFlags & CANIMBLEN_FLAG_COMPRESSED)
+                {
+                    pAnim->SetCompressed(true);
+                }
+                else
+                {
+                    pAnim->SetCompressed(false);
+                }
 
                 pPreAlloc = (uint8 *)CMemoryMgr::Malloc(iAllocSize);
             }

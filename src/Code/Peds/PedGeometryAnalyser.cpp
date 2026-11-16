@@ -259,21 +259,21 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
         bbmax.y += ms_fPedNominalRadius;
         bbmax.z += ms_fPedNominalRadius;
 
-        const float LengthXProj = mat.xx * mat.xx + mat.yx * mat.yx;
-        const float LengthYProj = mat.xy * mat.xy + mat.yy * mat.yy;
-        const float LengthZProj = mat.xz * mat.xz + mat.yz * mat.yz;
+        float LengthXProj = mat.xx * mat.xx + mat.yx * mat.yx;
+        float LengthYProj = mat.xy * mat.xy + mat.yy * mat.yy;
+        float LengthZProj = mat.xz * mat.xz + mat.yz * mat.yz;
 
-        const float SizeBBX = (bbmax.x - bbmin.x) * 0.5f;
-        const float SizeBBY = (bbmax.y - bbmin.y) * 0.5f;
-        const float SizeBBZ = (bbmax.z - bbmin.z) * 0.5f;
+        float SizeBBX = (bbmax.x - bbmin.x) * 0.5f;
+        float SizeBBY = (bbmax.y - bbmin.y) * 0.5f;
+        float SizeBBZ = (bbmax.z - bbmin.z) * 0.5f;
 
         CVector center = (bbmax + bbmin) * 0.5f;
         CVector world_center;
         world_center.FromMultiply(mat, center);
 
-        const float TotalSizeX = SizeBBX * LengthXProj * 2.0f;
-        const float TotalSizeY = SizeBBY * LengthYProj * 2.0f;
-        const float TotalSizeZ = SizeBBZ * LengthZProj * 2.0f;
+        float TotalSizeX = LengthXProj * SizeBBX * 2.0f;
+        float TotalSizeY = LengthYProj * SizeBBY * 2.0f;
+        float TotalSizeZ = LengthZProj * SizeBBZ * 2.0f;
 
         float OffsetLength, OffsetLength1, OffsetLength2;
         float OffsetWidth, OffsetWidth1, OffsetWidth2;
@@ -288,7 +288,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             MainVec.Normalise();
 
             OffsetLength1 = SizeBBY * (MainVec.y * mat.yy + MainVec.x * mat.xy);
-            OffsetWidth1 = SizeBBY * (mat.yy * MainVec.x - MainVec.y * mat.xy);
+            OffsetWidth1 = SizeBBY * (MainVec.x * mat.yy - MainVec.y * mat.xy);
             OffsetLength2 = SizeBBZ * (MainVec.y * mat.yz + MainVec.x * mat.xz);
             OffsetWidth2 = SizeBBZ * (MainVec.x * mat.yz - MainVec.y * mat.xz);
         }
@@ -300,7 +300,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             MainVec.Normalise();
 
             OffsetLength1 = SizeBBX * (MainVec.y * mat.yx + MainVec.x * mat.xx);
-            OffsetWidth1 = SizeBBX * (mat.yx * MainVec.x - MainVec.y * mat.xx);
+            OffsetWidth1 = SizeBBX * (MainVec.x * mat.yx - MainVec.y * mat.xx);
             OffsetLength2 = SizeBBZ * (MainVec.y * mat.yz + MainVec.x * mat.xz);
             OffsetWidth2 = SizeBBZ * (MainVec.x * mat.yz - MainVec.y * mat.xz);
         }
@@ -312,7 +312,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             MainVec.Normalise();
 
             OffsetLength1 = SizeBBX * (MainVec.y * mat.yx + MainVec.x * mat.xx);
-            OffsetWidth1 = SizeBBX * (mat.yx * MainVec.x - MainVec.y * mat.xx);
+            OffsetWidth1 = SizeBBX * (MainVec.x * mat.yx - MainVec.y * mat.xx);
             OffsetLength2 = SizeBBY * (MainVec.y * mat.yy + MainVec.x * mat.xy);
             OffsetWidth2 = SizeBBY * (MainVec.x * mat.yy - MainVec.y * mat.xy);
         }
