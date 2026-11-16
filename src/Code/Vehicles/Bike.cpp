@@ -1300,15 +1300,15 @@ void CBike::ProcessControl()
                 CColPoint colTempPoint;
                 colTempPoint.SetSurfaceTypeA(SURFACE_TYPE_WHEELBASE);
                 colTempPoint.SetSurfaceTypeB(SURFACE_TYPE_TARMAC);
-                fSteerLimitNotSkid = pBikeHandling->fSpeedSteerFrac * 4.0f * fAdhesiveScalar *
-                                     g_surfaceInfos.GetAdhesiveLimit(colTempPoint);
+                fAdhesiveLimit = pBikeHandling->fSpeedSteerFrac * 4.0f * fAdhesiveScalar *
+                                 g_surfaceInfos.GetAdhesiveLimit(colTempPoint);
                 if (g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[nRearWheelLine].GetSurfaceTypeB()) ==
                         ADHESION_GROUP_LOOSE ||
                     g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[nRearWheelLine].GetSurfaceTypeB()) ==
                         ADHESION_GROUP_SAND)
-                    fSteerLimitNotSkid *= pBikeHandling->fSlippySpeedSteerMult;
+                    fAdhesiveLimit *= pBikeHandling->fSlippySpeedSteerMult;
 
-                fSteerLimitNotSkid = CMaths::ASin(MIN(fSteerLimitNotSkid / (fSpeed * fSpeed), 1.0f)) /
+                fSteerLimitNotSkid = CMaths::ASin(MIN(fAdhesiveLimit / (fSpeed * fSpeed), 1.0f)) /
                                      (pHandling->fSteeringLock * PI / 180.0f);
 
                 if ((m_fSteerAngle < 0.0f && RideAnimData.m_fLeanAngle < 0.0f) ||
