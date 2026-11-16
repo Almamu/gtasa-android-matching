@@ -1772,7 +1772,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     case COMMAND_GET_SHOPPING_EXTRA_INFO:
         CollectParameters(2);
-        ScriptParams[0] = CShopping::GetExtraInfo(ScriptParams[0], ScriptParams[1]);
+        ItemID = ScriptParams[0];
+        ScriptParams[0] = CShopping::GetExtraInfo(ItemID, ScriptParams[1]);
         StoreParameters(1);
         return 0;
     case COMMAND_GIVE_PLAYER_CLOTHES:
@@ -1861,7 +1862,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case COMMAND_GET_NAME_OF_ITEM:
     {
         CollectParameters(1);
-        const char *pItemName = CShopping::GetNameTag(ScriptParams[0]);
+        ItemID = ScriptParams[0];
+        const char *pItemName = CShopping::GetNameTag(ItemID);
         strncpy((char *)GetPointerToScriptVariable(SCOPE_GLOBAL), pItemName, 8);
         return 0;
     }
@@ -1877,7 +1879,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     }
     case COMMAND_BUY_ITEM:
         CollectParameters(1);
-        CShopping::Buy(ScriptParams[0], 0);
+        ItemID = ScriptParams[0];
+        CShopping::Buy(ItemID, 0);
         return 0;
     case COMMAND_CLEAR_CHAR_TASKS_IMMEDIATELY:
         CollectParameters(1);

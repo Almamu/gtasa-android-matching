@@ -523,7 +523,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                     break;
                 }
                 case PICKUP_FLOATINGPACKAGE:
-                    pObject->m_vecMoveSpeed.z -= 0.01f * CTimer::GetTimeStep();
+                    pObject->m_vecMoveSpeed.z -= CTimer::GetTimeStep() * 0.01f;
                     pObject->SetPosition(pObject->GetPosition() + pObject->m_vecMoveSpeed * CTimer::GetTimeStep());
                     pObject->UpdateRwMatrix();
                     pObject->UpdateRwFrame();

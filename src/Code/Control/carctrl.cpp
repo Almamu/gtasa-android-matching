@@ -1802,7 +1802,9 @@ int32 CCarCtrl::ChoosePoliceCarModel(Bool bNoBikes)
     else if (FindPlayerWanted(-1)->AreArmyRequired() && CStreaming::HasModelLoaded(432) &&
              CStreaming::HasModelLoaded(433) && CStreaming::HasModelLoaded(287))
     {
-        return CGeneral::GetRandomTrueFalse() ? 433 : 432;
+        if (CGeneral::GetRandomTrueFalse())
+            return 433;
+        return 432;
     }
 
     return CStreaming::GetDefaultCopCarModel(bNoBikes);
@@ -3948,15 +3950,13 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
 
     if (pVehicle->GetStatus() == STATUS_SIMPLE)
     {
-        OldLaneOffset =
-            (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
-            LANE_WIDTH;
-        NewLaneOffset =
-            (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset()) *
-            LANE_WIDTH;
+        // clang-format off
+        OldLaneOffset = LANE_WIDTH * (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset());
+        NewLaneOffset = LANE_WIDTH * (pVehicle->AutoPilot.NewLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->OneWayLaneOffset());
+        // clang-format on
 
         pVehicle->AutoPilot.TimeToGetToNextLink =
-            1000.0f / pVehicle->AutoPilot.ActualSpeed *
+            (1000.0f / pVehicle->AutoPilot.ActualSpeed) *
             CCurves::CalcSpeedScaleFactor(
                 CVector(ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY,
                         ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY() - OldLaneOffset * OldDirX,
@@ -4347,6 +4347,10 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
 // It's written as the PC 1.0 build has it, `if (LanesToChooseFrom < 0) NewLane = OldLane; else { ... }` (#2436): the
 // same code and DWARF as `if (LanesToChooseFrom >= 0) { ... }` on both builds. NodeSearchDist is set to 999999.9
 // first and to 50 for the default and desert regions, as on PC: the original's location list has both constants.
+// TargetX and TargetY take CarX and CarY near the top and feed the orientation arm's GetATanOfXY, and the two adjacency
+// loops count in ClosestNeighbour itself (`++` at column 20 of both rows), as on PC (#2669): same code on both builds.
+// arm64's DWARF gives TargetX/TargetY the original's B0/B9 and B1/B8 ranges from this; armv7's original has them in
+// D10/D9, which ours doesn't reproduce in any placement tried (no location; r1/r5 in the entry block).
 // The next node towards the coordinates (the chased car's): the next step of a path search to them, or else the
 // neighbour pointing most nearly at them. In the countryside (the default and desert weather regions) the search
 // only looks for target nodes within 50 m, and gives up (true) when there's no path or it's over three times the
@@ -4370,6 +4374,9 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     FromNode = pVehicle->AutoPilot.OldNode;
     CurrNode = pVehicle->AutoPilot.NewNode;
 
+    TargetX = CarX;
+    TargetY = CarY;
+
     if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
         NodeSearchDist = 50.0f;
 
@@ -4392,28 +4399,27 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     if ((NodesGiven == 1 || NodesGiven == 2) && NodeList[0] != CurrNode)
     {
         ClosestCandidate = NodeList[0];
-        NeighLoop = 0;
+        ClosestNeighbour = 0;
         while (ThePaths.pAdjacentNodes[CurrNode.GetRegion()][ThePaths.FindNodePointer(CurrNode)->IndexAdjacentNodes +
-                                                             NeighLoop] != ClosestCandidate)
+                                                             ClosestNeighbour] != ClosestCandidate)
         {
-            NeighLoop++;
+            ClosestNeighbour++;
         }
-        ClosestNeighbour = NeighLoop;
     }
     else if (NodesGiven == 2 && NodeList[1] != CurrNode)
     {
         ClosestCandidate = NodeList[1];
-        NeighLoop = 0;
+        ClosestNeighbour = 0;
         while (ThePaths.pAdjacentNodes[CurrNode.GetRegion()][ThePaths.FindNodePointer(CurrNode)->IndexAdjacentNodes +
-                                                             NeighLoop] != ClosestCandidate)
+                                                             ClosestNeighbour] != ClosestCandidate)
         {
-            NeighLoop++;
+            ClosestNeighbour++;
         }
-        ClosestNeighbour = NeighLoop;
     }
     else
     {
-        TargetOrientation = CGeneral::GetATanOfXY(CarX - pVehicle->GetPosition().x, CarY - pVehicle->GetPosition().y);
+        TargetOrientation =
+            CGeneral::GetATanOfXY(TargetX - pVehicle->GetPosition().x, TargetY - pVehicle->GetPosition().y);
         Neighbours = ThePaths.FindNodePointer(CurrNode)->NumberAdjNodes;
         ClosestNeighbour = 0;
         ClosestOrientation = 10.0f;
