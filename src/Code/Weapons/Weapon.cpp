@@ -295,9 +295,10 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
         {
             CVector vecDiff = *pTargetPosn - pEntity->GetPosition();
             float fForce = (vecDiff.Magnitude() - 10.0f) * 0.1f;
-            fForce = MAX(fForce, 0.2f);
-            if (fForce > 1.0f)
-                fForce = 1.0f;
+            // clang-format off
+            if (fForce < 0.2f) fForce = 0.2f;
+            if (fForce > 1.0f) fForce = 1.0f;
+            // clang-format on
             bWeaponFired = FireProjectile(pEntity, pBarrelPosn, pTargetEnt, pTargetPosn, fForce);
         }
         else if (pEntity == FindPlayerPed(-1))
@@ -2179,13 +2180,14 @@ void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin, CVector *pSho
 {
     CEntity *ppResults[16];
     int16 nNum, i, BestOne;
-    float BestDist = 10000.0f, Dist;
+    float BestDist, Dist;
     float ShotDist, TargetDist, TargetZ;
     float HorizontalDist, VerticalDist;
 
     CWorld::FindObjectsInRange(*pShotOrigin, (*pShotTarget - *pShotOrigin).Magnitude(), true, &nNum, 15, ppResults,
                                false, true, true, false, false);
 
+    BestDist = 10000.0f;
     for (i = 0; i < nNum; i++)
     {
         if (ppResults[i] != pEntity && ((CPed *)pEntity)->CanSeeEntity(ppResults[i], PI / 8.0f))

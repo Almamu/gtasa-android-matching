@@ -679,18 +679,16 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
     }
     else
     {
-        CVector pos, lastpos, last_but_one, diff, vec;
-        float d2, d2d, total_length;
-        uint32 newtime, deltatime;
-
-        newtime = CTimer::GetTimeInMilliseconds();
-        deltatime = newtime - m_LastLosTime;
-        if (deltatime > ms_iLosFreq)
+        if (CTimer::GetTimeInMilliseconds() - m_LastLosTime > ms_iLosFreq)
         {
-            m_LastLosTime = newtime;
+            m_LastLosTime = CTimer::GetTimeInMilliseconds();
             m_bLastLosClear = CWorld::GetIsLineOfSightClear(pPed->GetPosition(), m_pTargetPed->GetPosition(), true,
                                                             false, false, true, false, false, false);
         }
+
+        CVector pos, lastpos, last_but_one, diff, vec;
+        float d2, d2d, total_length;
+        uint32 newtime, deltatime;
 
         pos = m_pTargetPed->GetPosition();
         diff = pos - pPed->GetPosition();
@@ -724,7 +722,8 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
                         ->SetTarget(m_pTargetPed->GetPosition(), CTaskSimpleGoTo::ms_fTargetRadius, false);
             }
 
-            deltatime = CTimer::GetTimeInMilliseconds() - m_LastTime;
+            newtime = CTimer::GetTimeInMilliseconds();
+            deltatime = newtime - m_LastTime;
             if (deltatime >= ms_iMsecsInterval && m_PointRoute->GetSize() < 8)
             {
                 m_LastTime = CTimer::GetTimeInMilliseconds();

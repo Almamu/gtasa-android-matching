@@ -6150,11 +6150,15 @@ void CTaskSimpleGangDriveBy::AimGun(CPed *pPed)
         float yD = vecAimFrom.y - vecAimAt.y;
         float xyMag = CMaths::Sqrt(xD * xD + yD * yD);
         desiredPitch = CGeneral::GetRadianAngleBetweenPoints(vecAimAt.z, xyMag, vecAimFrom.z, 0.0f);
-        float fSideAngle = CMaths::Sin(desiredYaw - pPed->m_pMyVehicle->GetHeading()) *
-                           ((CBike *)pPed->m_pMyVehicle)->RideAnimData.m_fLeanAngle;
-        desiredPitch += fSideAngle;
-        desiredPitch += CMaths::Cos(desiredYaw - pPed->m_pMyVehicle->GetHeading()) *
-                        CMaths::ASin(MIN(1.0f, MAX(-1.0f, pPed->m_pMyVehicle->GetMatrix().GetForward().z)));
+        float fSideAngle = desiredYaw - pPed->m_pMyVehicle->GetHeading();
+        fSideAngle = CMaths::Sin(fSideAngle);
+
+        desiredPitch += fSideAngle * ((CBike *)pPed->m_pMyVehicle)->RideAnimData.m_fLeanAngle;
+        // clang-format off
+        fSideAngle = desiredYaw - pPed->m_pMyVehicle->GetHeading();
+        fSideAngle = CMaths::Cos(fSideAngle);
+        desiredPitch += fSideAngle * CMaths::ASin(MIN(1.0f, MAX(-1.0f, pPed->m_pMyVehicle->GetMatrix().GetForward().z)));
+        // clang-format on
     }
     bool bApplyPitchToRoll = false;
     switch (m_pAnim->GetAnimId())
