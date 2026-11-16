@@ -416,8 +416,9 @@ void CAutomobile::SetupSuspensionLines()
 
         posn.z += pHandling->fSuspensionUpperLimit;
         pColData->m_pLineArray[i].m_vecStart = posn;
-        posn.z += pHandling->fSuspensionLowerLimit - pHandling->fSuspensionUpperLimit -
-                  pModelInfo->GetWheelScale(i == 0 || i == 2) * 0.5f;
+        // clang-format off
+        posn.z += -pHandling->fSuspensionUpperLimit + pHandling->fSuspensionLowerLimit - pModelInfo->GetWheelScale(i==0 || i==2)*0.5f;
+        // clang-format on
         pColData->m_pLineArray[i].m_vecEnd = posn;
 
         m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit - pHandling->fSuspensionLowerLimit;
@@ -432,15 +433,17 @@ void CAutomobile::SetupSuspensionLines()
 
     float fStart = pColData->m_pLineArray[0].m_vecStart.z;
     float fLength = m_fSuspensionLength[0];
-    fLength *= 1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
-    m_fHeightAboveRoad = pModelInfo->m_wheelScale * 0.5f + (fLength - fStart);
+    // clang-format off
+    fLength *= 1.0f - 1.0f/(4.0f*pHandling->fSuspensionForce);
+    m_fHeightAboveRoad = -fStart + fLength + pModelInfo->GetWheelScale(true)*0.5f;
     fStart = pColData->m_pLineArray[3].m_vecStart.z;
     fLength = m_fSuspensionLength[3];
-    fLength *= 1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
-    m_fRearHeightAboveRoad = pModelInfo->m_wheelScaleRear * 0.5f + (fLength - fStart);
+    fLength *= 1.0f - 1.0f/(4.0f*pHandling->fSuspensionForce);
+    m_fRearHeightAboveRoad = -fStart + fLength + pModelInfo->GetWheelScale(false)*0.5f;
 
     for (i = 0; i < 4; i++)
-        m_aWheelSuspensionHeights[i] = pModelInfo->GetWheelScale(i == 0 || i == 2) * 0.5f - m_fHeightAboveRoad;
+        m_aWheelSuspensionHeights[i] = -m_fHeightAboveRoad + pModelInfo->GetWheelScale(i==0 || i==2)*0.5f;
+    // clang-format on
 
     if (pColData->m_pLineArray[0].m_vecEnd.z < colModel.GetBoundBox().m_vecMin.z)
         colModel.GetBoundBox().m_vecMin.z = pColData->m_pLineArray[0].m_vecEnd.z;
@@ -2822,6 +2825,9 @@ bool bHeliControl;
 // unconfirmed: the name and where the original defines it; ProcessControl's line table has the steering lock's load,
 // its multiply by PI and its divide by 180 all at one column, as a macro's expansion gives (#2530)
 #define DEGTORAD(x) ((x) * PI / 180.0f)
+// name ours, not the original's (unconfirmed): GetCarRoll's line table has the multiply by 180 and the divide by PI at
+// one column, as a macro's expansion gives (#2666); gamelogic.cpp defines the same
+#define RADTODEG(x) ((x) * 180.0f / PI)
 
 void CAutomobile::ProcessControl()
 {
@@ -5096,9 +5102,10 @@ void CAutomobile::PreRender()
     m_vecOldMoveSpeed = m_vecMoveSpeed + m_vecMoveFriction;
     m_vecOldTurnSpeed = m_vecTurnSpeed + m_vecTurnFriction;
 
-    switch (GetModelIndex())
-    {
-    case 424:
+    // an if/else chain, not a switch (SimplifyCFG makes the jump table): the line table puts the first test at 7790:5
+    // and the forklift's node test at 7880:10, each condition's start after `if(` and `else if(` at one tab. The
+    // forklift's node load is at 7880:51, so its model test is about 15 characters longer than ours (spelling unknown)
+    if (GetModelIndex() == 424)
     {
         float fRotSpeed = 0.0f;
         if (GetGasPedal() != 0.0f)
@@ -5131,12 +5138,13 @@ void CAutomobile::PreRender()
         pModelInfo->GetWheelPosn(1, posn, false);
         SetTransmissionRotation(m_aCarNodes[aBuggySuspensionComponents[2]], m_aWheelSuspensionHeights[REAR_LEFT_WHEEL],
                                 m_aWheelSuspensionHeights[REAR_RIGHT_WHEEL], posn, false);
-        break;
     }
-    case 486:
+    else if (GetModelIndex() == 486)
+    {
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, m_nSuspensionHydraulics * 0.0002f, true);
-        break;
-    case 524:
+    }
+    else if (GetModelIndex() == 524)
+    {
         if (GetStatus() != STATUS_WRECKED)
         {
             SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, CEMENT_TILT_ANGLE, true);
@@ -5147,27 +5155,30 @@ void CAutomobile::PreRender()
             SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_Y, PropRotate, true);
             SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, CEMENT_TILT_ANGLE, false);
         }
-        break;
-    case 443:
+    }
+    else if (GetModelIndex() == 443)
+    {
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, m_nSuspensionHydraulics * -0.0001f, true);
-        break;
-    case 525:
+    }
+    else if (GetModelIndex() == 525)
     {
         float fRotAngle = TOWTRUCK_ROT_ANGLE * m_nSuspensionHydraulics / TOWTRUCK_HOIST_DOWN_LIMIT;
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, fRotAngle, true);
         if (m_pVehicleBeingTowed)
         {
+            fRotAngle *= -1.0f;
             CVector vecDelta, vecTemp;
 
             if (m_pVehicleBeingTowed->GetTowHitchPos(vecDelta, true, this) &&
                 GetTowBarPos(vecTemp, true, m_pVehicleBeingTowed))
             {
                 vecDelta -= vecTemp;
+                float fTempDist = DotProduct(vecDelta, GetMatrix().GetForward());
+                fRotAngle += CMaths::ASin(fTempDist / TOWTRUCK_WIRE_LENGTH);
+                SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, fRotAngle, true);
 
-                float fTempDist = CMaths::ASin(DotProduct(vecDelta, GetMatrix().GetForward()) / TOWTRUCK_WIRE_LENGTH);
-                SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, fTempDist - fRotAngle, true);
-
-                fTempDist = CMaths::ASin(-DotProduct(vecDelta, GetMatrix().GetRight()) / TOWTRUCK_WIRE_LENGTH);
+                fTempDist = DotProduct(vecDelta, GetMatrix().GetRight());
+                fTempDist = CMaths::ASin(-fTempDist / TOWTRUCK_WIRE_LENGTH);
                 SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_Y, fTempDist, false);
             }
         }
@@ -5182,29 +5193,25 @@ void CAutomobile::PreRender()
                 matrix.UpdateRW();
             }
         }
-        break;
     }
-    case 531:
+    else if (GetModelIndex() == 531)
     {
         float fRotAngle = TOWTRUCK_ROT_ANGLE * m_nSuspensionHydraulics / TOWTRUCK_HOIST_DOWN_LIMIT;
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, fRotAngle, true);
-        break;
     }
-    case 530:
-        if (m_aCarNodes[CAR_MISC_A])
-        {
-            // GetModelIndex() (its inlined copy indexes the table with the switch's register)
-            CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
-            RwFrame *pTempFrame = CClumpModelInfo::GetFrameFromId((RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
-            CVector vecMovedPos(RwFrameGetMatrix(pTempFrame)->pos);
-            vecMovedPos.z += m_nSuspensionHydraulics * 0.0006f;
+    else if (GetModelIndex() == 530 && m_aCarNodes[CAR_MISC_A])
+    {
+        // GetModelIndex() (its inlined copy indexes the table with the model test's register)
+        CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+        RwFrame *pTempFrame = CClumpModelInfo::GetFrameFromId((RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
+        CVector vecMovedPos(RwFrameGetMatrix(pTempFrame)->pos);
+        vecMovedPos.z += m_nSuspensionHydraulics * 0.0006f;
 
-            matrix.Attach(RwFrameGetMatrix(m_aCarNodes[CAR_MISC_A]), false);
-            matrix.SetTranslateOnly(vecMovedPos);
-            matrix.UpdateRW();
-        }
-        break;
-    case 532:
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[CAR_MISC_A]), false);
+        matrix.SetTranslateOnly(vecMovedPos);
+        matrix.UpdateRW();
+    }
+    else if (GetModelIndex() == 532)
     {
         float fRotCarbAngle = 0.0f;
         if (PropRotate > TWOPI)
@@ -5248,10 +5255,8 @@ void CAutomobile::PreRender()
         GunOrientation = fRate * GunOrientation + fChassisRollAngle * (1.0f - fRate);
 
         SetComponentRotation(m_aCarNodes[CAR_CHASSIS], ROT_AXIS_Y, GunOrientation, true);
-        break;
     }
-    case 434:
-    case 568:
+    else if (GetModelIndex() == 568 || GetModelIndex() == 434)
     {
         static uint32 aBanditoSuspensionComponents[4] = {CAR_MISC_A, CAR_MISC_C, CAR_MISC_B, CAR_MISC_D};
         CColModel &colModel = GetColModel();
@@ -5277,20 +5282,20 @@ void CAutomobile::PreRender()
             fRotSpeed = 0.3f;
 
         SetComponentRotation(m_aCarNodes[CAR_MISC_E], ROT_AXIS_Y, CTimer::GetTimeStep() * fRotSpeed, false);
-        break;
     }
-    case 432:
-    case 601:
+    else if (GetModelIndex() == 432 || GetModelIndex() == 601)
+    {
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_Z, GunOrientation, true);
         SetComponentRotation(m_aCarNodes[CAR_MISC_B], ROT_AXIS_X, GunElevation, true);
-        break;
-    case 407:
+    }
+    else if (GetModelIndex() == 407)
+    {
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, GunElevation, true);
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_Z, GunOrientation, false);
-        break;
-    case 477:
+    }
+    else if (GetModelIndex() == 477)
+    {
         SetComponentRotation(m_aCarNodes[CAR_MISC_A], ROT_AXIS_X, PropRotate, true);
-        break;
     }
 
     if (GetModelIndex() == 495 || ((hFlagsLocal & (HF_HYDRAULICS_GEOMETRY | HF_HYDRAULICS_INSTALLED)) ==
@@ -8295,13 +8300,15 @@ void CAutomobile::ProcessCarWheelPair(int32 nWheel1, int32 nWheel2, float fSteer
 
 float CAutomobile::GetCarRoll()
 {
-    float fRoll;
+    float fRoll = GetMatrix().GetRight().Magnitude2D();
 
-    fRoll =
-        CMaths::ATan2(GetMatrix().GetRight().z, GetMatrix().GetUp().z < 0.0f ? -GetMatrix().GetRight().Magnitude2D()
-                                                                             : GetMatrix().GetRight().Magnitude2D());
-
-    fRoll = fRoll * 180.0f / PI;
+    // one line in the original (11793: the load at 25, the test at 5, the vneg at 46, which fits
+    // `if(GetMatrix().GetUp().z < 0.0f) fRoll = -1 * fRoll;`; the spelling of the negation is unconfirmed)
+    // clang-format off
+    if (GetMatrix().GetUp().z < 0.0f) fRoll = -1 * fRoll;
+    // clang-format on
+    fRoll = CMaths::ATan2(GetMatrix().GetRight().z, fRoll);
+    fRoll = RADTODEG(fRoll);
 
     return fRoll;
 }

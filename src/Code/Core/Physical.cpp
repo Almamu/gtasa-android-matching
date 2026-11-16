@@ -2734,7 +2734,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
 bool CPhysical::ApplySpringCollision(float fSpringStrength, CVector &vecDirection, CVector &vecOffset,
                                      float fCompressionRatio, float fSuspensionBias, float &fImpulseMagnitude)
 {
-    float fCompression = 1.0f - fCompressionRatio;
+    float fCompression = (1.0f - fCompressionRatio);
     if (fCompression <= 0.0f)
         return true;
 
@@ -2751,7 +2751,7 @@ bool CPhysical::ApplySpringCollisionAlt(float fSpringStrength, CVector &vecDirec
                                         float fCompressionRatio, float fSuspensionBias, CVector &vecColNormal,
                                         float &fImpulseMagnitude)
 {
-    float fCompression = 1.0f - fCompressionRatio;
+    float fCompression = (1.0f - fCompressionRatio);
     if (fCompression <= 0.0f)
         return true;
 
