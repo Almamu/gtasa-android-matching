@@ -234,7 +234,7 @@ void FindSplinePathPositionFloat(float *pResult, float *pPath, float Timer, UInt
     {
         *pResult = OneMinusTCubed * pPath[ArrayMarker - 3] + 3.0f * TimerFraction * OneMinusTSquared * SingleP2 +
                    3.0f * TimerFraction * TimerFraction * SingleP3 * OneMinusT +
-                   TimerFraction * TimerFraction * TimerFraction * pPath[ArrayMarker + 1];
+                   TimerFraction * TimerFraction * TimerFraction * (pPath[ArrayMarker + 1]);
     }
     else
     {
