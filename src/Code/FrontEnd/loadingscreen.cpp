@@ -490,10 +490,12 @@ void CLoadingScreen::StartFading()
 
 float CLoadingScreen::GetClockTime(bool bRealTime)
 {
-    float time = RsTimer() / 1000.0f;
+    // clang-format off
+    float time = (RsTimer()/1000.0f);
+    // clang-format on
 
     if (!bRealTime)
-        time -= m_PauseTime;
+        time = time - m_PauseTime;
 
     return time;
 }

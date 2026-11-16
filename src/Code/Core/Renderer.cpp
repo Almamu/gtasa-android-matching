@@ -701,13 +701,19 @@ void LimitFrustumVector(CVector &vec, const CVector &origin, float minZ)
     vec = origin + (vec - origin) * ratio;
 }
 
+// world coordinates to sector indices on the two grids (50 unit sectors with the map's centre at 60, 200 unit ones with
+// it at 15): macros in the original, whose instructions share one column (#2679); names ours, not the original's
+// (unconfirmed): the PC repository's
+#define WORLD_TO_SECTOR(x) (((x) / 50.0f) + 60.0f)
+#define WORLD_TO_LOD_SECTOR(x) (((x) / 200.0f) + 15.0f)
+
 // Scans the sectors the camera's view covers, on two grids: the map's sectors (50 units) up to 300 units away, and the
 // big buildings' (200 units) up to the far plane.
 void CRenderer::ScanWorld()
 {
     static CVector oldCameraPosn;
     static CVector oldCameraView;
-    const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
+    const RwV2d *pVw = RwCameraGetViewWindow(TheCamera.m_pRwCamera);
     float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
     RwV3d frustumPoints[13] = {
         {0.0f, 0.0f, 0.0f},
@@ -753,32 +759,36 @@ void CRenderer::ScanWorld()
     m_loadingPriority = false;
 
     // in grid coordinates: 50 unit sectors with the map's centre at 60
-    frustumTri[0].x = frustumPoints[0].x / 50.0f + 60.0f;
-    frustumTri[0].y = frustumPoints[0].y / 50.0f + 60.0f;
-    frustumTri[1].x = frustumPoints[5].x / 50.0f + 60.0f;
-    frustumTri[1].y = frustumPoints[5].y / 50.0f + 60.0f;
-    frustumTri[2].x = frustumPoints[6].x / 50.0f + 60.0f;
-    frustumTri[2].y = frustumPoints[6].y / 50.0f + 60.0f;
-    frustumTri[3].x = frustumPoints[9].x / 50.0f + 60.0f;
-    frustumTri[3].y = frustumPoints[9].y / 50.0f + 60.0f;
-    frustumTri[4].x = frustumPoints[10].x / 50.0f + 60.0f;
-    frustumTri[4].y = frustumPoints[10].y / 50.0f + 60.0f;
+    {
+        frustumTri[0].x = WORLD_TO_SECTOR(frustumPoints[0].x);
+        frustumTri[0].y = WORLD_TO_SECTOR(frustumPoints[0].y);
+        frustumTri[1].x = WORLD_TO_SECTOR(frustumPoints[5].x);
+        frustumTri[1].y = WORLD_TO_SECTOR(frustumPoints[5].y);
+        frustumTri[2].x = WORLD_TO_SECTOR(frustumPoints[6].x);
+        frustumTri[2].y = WORLD_TO_SECTOR(frustumPoints[6].y);
+        frustumTri[3].x = WORLD_TO_SECTOR(frustumPoints[9].x);
+        frustumTri[3].y = WORLD_TO_SECTOR(frustumPoints[9].y);
+        frustumTri[4].x = WORLD_TO_SECTOR(frustumPoints[10].x);
+        frustumTri[4].y = WORLD_TO_SECTOR(frustumPoints[10].y);
 
-    CWorldScan::ScanWorld(frustumTri, 5, ScanSectorList);
+        CWorldScan::ScanWorld(frustumTri, 5, ScanSectorList);
+    }
 
     // and 200 unit sectors with the map's centre at 15
-    frustumTri[0].x = frustumPoints[0].x / 200.0f + 15.0f;
-    frustumTri[0].y = frustumPoints[0].y / 200.0f + 15.0f;
-    frustumTri[1].x = frustumPoints[1].x / 200.0f + 15.0f;
-    frustumTri[1].y = frustumPoints[1].y / 200.0f + 15.0f;
-    frustumTri[2].x = frustumPoints[2].x / 200.0f + 15.0f;
-    frustumTri[2].y = frustumPoints[2].y / 200.0f + 15.0f;
-    frustumTri[3].x = frustumPoints[3].x / 200.0f + 15.0f;
-    frustumTri[3].y = frustumPoints[3].y / 200.0f + 15.0f;
-    frustumTri[4].x = frustumPoints[4].x / 200.0f + 15.0f;
-    frustumTri[4].y = frustumPoints[4].y / 200.0f + 15.0f;
+    {
+        frustumTri[0].x = WORLD_TO_LOD_SECTOR(frustumPoints[0].x);
+        frustumTri[0].y = WORLD_TO_LOD_SECTOR(frustumPoints[0].y);
+        frustumTri[1].x = WORLD_TO_LOD_SECTOR(frustumPoints[1].x);
+        frustumTri[1].y = WORLD_TO_LOD_SECTOR(frustumPoints[1].y);
+        frustumTri[2].x = WORLD_TO_LOD_SECTOR(frustumPoints[2].x);
+        frustumTri[2].y = WORLD_TO_LOD_SECTOR(frustumPoints[2].y);
+        frustumTri[3].x = WORLD_TO_LOD_SECTOR(frustumPoints[3].x);
+        frustumTri[3].y = WORLD_TO_LOD_SECTOR(frustumPoints[3].y);
+        frustumTri[4].x = WORLD_TO_LOD_SECTOR(frustumPoints[4].x);
+        frustumTri[4].y = WORLD_TO_LOD_SECTOR(frustumPoints[4].y);
 
-    CWorldScan::ScanWorld(frustumTri, 5, ScanBigBuildingList);
+        CWorldScan::ScanWorld(frustumTri, 5, ScanBigBuildingList);
+    }
 }
 
 // A faded entity, or one drawn last, goes on the sorted alpha list if that takes it; if not, or for any other, on the
@@ -1537,10 +1547,9 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
     if (pTimeInfo && CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()) != true)
         return false;
 
-    CVector distV;
+    CVector distV = pEntity->GetPosition();
     float dist;
 
-    distV = pEntity->GetPosition();
     distV -= posn;
     dist = distV.Magnitude();
     if (dist > pEntity->GetBoundRadius() + farPlane)

@@ -811,9 +811,12 @@ void CBulletTraces::Update()
 
 void CBulletTrace::Update()
 {
-    UInt32 Age = CTimer::m_snTimeInMilliseconds - TimeCreated;
+    CVector Diff;
+    UInt32 TimeOnTheGo;
 
-    if (Age >= LifeTime)
+    TimeOnTheGo = CTimer::GetTimeInMilliseconds() - TimeCreated;
+
+    if (TimeOnTheGo >= LifeTime)
     {
         bIsUsed = false;
     }
@@ -1062,8 +1065,8 @@ void CBrightLights::Render()
 
             for (Vertex = 0; Vertex < 8; Vertex++)
             {
-                float X = CMaths::Sin(Vertex * (PI / 4.0f)) * Size;
-                float Z = CMaths::Cos(Vertex * (PI / 4.0f)) * Size;
+                float X = Size * CMaths::Sin(Vertex * (PI / 4.0f));
+                float Z = Size * CMaths::Cos(Vertex * (PI / 4.0f));
                 RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex], Red, Green, Blue, Alpha);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex],
                                    aBrightLights[CurrentLight].Coors.x + Z * aBrightLights[CurrentLight].Up.x +

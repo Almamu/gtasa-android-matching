@@ -92,6 +92,7 @@ struct RwCamera
 #define RwCameraGetFrame(_camera) ((RwFrame *)rwObjectGetParent((_camera)))
 #define RwCameraGetNearClipPlane(_camera) ((_camera)->nearPlane)
 #define RwCameraGetFarClipPlane(_camera) ((_camera)->farPlane)
+#define RwCameraGetViewWindow(_camera) (&((_camera)->viewWindow))
 #define RwCameraGetRaster(_camera) ((_camera)->frameBuffer)
 #define RwCameraSetRaster(_camera, _raster) (((_camera)->frameBuffer = (_raster)), (_camera))
 #define RwCameraGetZRaster(_camera) ((_camera)->zBuffer)
