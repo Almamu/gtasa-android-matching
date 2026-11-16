@@ -531,24 +531,15 @@ void CRope::Update()
                         CMatrix OriginalMatrix(pWeightPhys->GetMatrix());
                         pWeightPhys->GetMatrix().ForceUpVector(-Diff);
                         CMatrix NewMatrix(pWeightPhys->GetMatrix());
-                        pWeightPhys->GetMatrix().GetRight().x =
-                            NewMatrix.GetRight().x * 0.1f + OriginalMatrix.GetRight().x * 0.9f;
-                        pWeightPhys->GetMatrix().GetRight().y =
-                            NewMatrix.GetRight().y * 0.1f + OriginalMatrix.GetRight().y * 0.9f;
-                        pWeightPhys->GetMatrix().GetRight().z =
-                            NewMatrix.GetRight().z * 0.1f + OriginalMatrix.GetRight().z * 0.9f;
-                        pWeightPhys->GetMatrix().GetForward().x =
-                            NewMatrix.GetForward().x * 0.1f + OriginalMatrix.GetForward().x * 0.9f;
-                        pWeightPhys->GetMatrix().GetForward().y =
-                            NewMatrix.GetForward().y * 0.1f + OriginalMatrix.GetForward().y * 0.9f;
-                        pWeightPhys->GetMatrix().GetForward().z =
-                            NewMatrix.GetForward().z * 0.1f + OriginalMatrix.GetForward().z * 0.9f;
-                        pWeightPhys->GetMatrix().GetUp().x =
-                            NewMatrix.GetUp().x * 0.1f + OriginalMatrix.GetUp().x * 0.9f;
-                        pWeightPhys->GetMatrix().GetUp().y =
-                            NewMatrix.GetUp().y * 0.1f + OriginalMatrix.GetUp().y * 0.9f;
-                        pWeightPhys->GetMatrix().GetUp().z =
-                            NewMatrix.GetUp().z * 0.1f + OriginalMatrix.GetUp().z * 0.9f;
+                        pWeightPhys->GetMatrix().xx = (0.1f * NewMatrix.xx) + (0.9f * OriginalMatrix.xx);
+                        pWeightPhys->GetMatrix().yx = (0.1f * NewMatrix.yx) + (0.9f * OriginalMatrix.yx);
+                        pWeightPhys->GetMatrix().zx = (0.1f * NewMatrix.zx) + (0.9f * OriginalMatrix.zx);
+                        pWeightPhys->GetMatrix().xy = (0.1f * NewMatrix.xy) + (0.9f * OriginalMatrix.xy);
+                        pWeightPhys->GetMatrix().yy = (0.1f * NewMatrix.yy) + (0.9f * OriginalMatrix.yy);
+                        pWeightPhys->GetMatrix().zy = (0.1f * NewMatrix.zy) + (0.9f * OriginalMatrix.zy);
+                        pWeightPhys->GetMatrix().xz = (0.1f * NewMatrix.xz) + (0.9f * OriginalMatrix.xz);
+                        pWeightPhys->GetMatrix().yz = (0.1f * NewMatrix.yz) + (0.9f * OriginalMatrix.yz);
+                        pWeightPhys->GetMatrix().zz = (0.1f * NewMatrix.zz) + (0.9f * OriginalMatrix.zz);
                     }
                     else
                         pWeightPhys->GetMatrix().ForceUpVector(-Diff);

@@ -836,7 +836,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
     // list. Any such code-less local (a loop, two stores) declared before totalOutputs gives the same code and DWARF
     // on armv7 and arm64, so the binary can't say what the original had here (a validation loop whose body was
     // asserts, say). CalcUnlockPersistentMemSize's node local (in the PC form, #2421) and the PC draft's
-    // `totalOutputs = 0` at its declaration don't replace it: without it, armv7 still swaps r4 and r6
+    // `totalOutputs = 0` at its declaration don't replace it: without it, armv7 still swaps r4 and r6. Nor does the
+    // outputs-compaction loop's `0 ==` test with the NULL arm first (the original's 1838:21/45), or
+    // topSortBlockSize's statement first
     if (pipeline != NULL)
     {
         RwUInt32 n;
@@ -876,7 +878,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             // depChaseBlockSize starts as maxNodes * 12 in r4 and accumulates the rest, unlockEndBlockSize only holds
             // the final realloc size). The two numNodes * numUniqueClusters terms stay apart so that the multiply has
             // two users before Reassociate, which factors them and shares it with the inlined
-            // CalcUnlockPersistentMemSize on arm64.
+            // CalcUnlockPersistentMemSize on arm64. The original's rows put both products at 1761:32, topSortBlockSize's
+            // right-hand side, but topSortBlockSize written first moves arm64's scheduling (one `lsl` after a `mul`)
+            // and still gives each product its own operator column, so the original's text here isn't known (#1298)
             depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
             topSortBlockSize =
                 RXPIPELINEGLOBAL(maxNodesPerPipe) *
@@ -932,14 +936,14 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             totalOutputs = 0;
             for (i = 0; (RwUInt32)i < pipeline->numNodes; i++)
             {
-                if (pipeline->nodes[i].numOutputs != 0)
+                if (0 == pipeline->nodes[i].numOutputs)
                 {
-                    memcpy(newOutputs, outputs, pipeline->nodes[i].numOutputs * sizeof(RwUInt32));
-                    pipeline->nodes[i].outputs = newOutputs;
+                    pipeline->nodes[i].outputs = NULL;
                 }
                 else
                 {
-                    pipeline->nodes[i].outputs = NULL;
+                    memcpy(newOutputs, outputs, pipeline->nodes[i].numOutputs * sizeof(RwUInt32));
+                    pipeline->nodes[i].outputs = newOutputs;
                 }
 
                 outputs += RXNODEMAXOUTPUTS;

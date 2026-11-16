@@ -36,6 +36,8 @@ public:
     static int GetSlot(int32 i) { return ms_Slots[i]; }
     // inline (GenericGameStorage.h:203): MobileMenu.cpp's SaveSelection::GetSaveName
     static GxtChar *GetSlotFileNamePC(int slotNum) { return ms_SlotFileName[slotNum]; }
+    // inline (GenericGameStorage.h:204): GetSavedGameDateAndTime
+    static GxtChar *GetSlotSaveDatePC(int slotNum) { return ms_SlotSaveDate[slotNum]; }
     enum eBlocks
     {
         BLOCK_SIMPLE_VARIABLES,

@@ -51,7 +51,7 @@ bool SkipBriefsClear;
 
 GxtChar *GetSavedGameDateAndTime(int SlotNumber)
 {
-    return CGenericGameStorage::ms_SlotSaveDate[SlotNumber];
+    return CGenericGameStorage::GetSlotSaveDatePC(SlotNumber);
 }
 
 CDate::CDate()

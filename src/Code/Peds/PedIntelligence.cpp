@@ -2245,16 +2245,16 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
             const int iOtherPedMoveState = pOtherPed->GetPedIntelligence()->GetMoveStateFromGoToTask();
             if (ped.IsPlayer())
             {
-                CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
-                                                   (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
+                                                   (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
                 pOtherPed->Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
             }
             else if (pOtherPed->IsPlayer())
             {
-                CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
-                                                   (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
+                                                   (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
                                                    ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
                 ped.GetPedIntelligence()->IncrementAngerAtPlayer(1);
@@ -2268,9 +2268,9 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
             }
             else
             {
-                CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
-                                                (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
-                                                ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
+                                                (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal, ped.m_vecDamagePos,
+                                                iMoveState, iOtherPedMoveState);
                 pEventGroup->Add(event, false);
             }
 
@@ -2280,13 +2280,13 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 vOtherNorm *= -1.0f;
                 if (pOtherPed->IsPlayer())
                 {
-                    CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                    CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude, &ped,
                                                        vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                     pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                 }
                 else if (ped.IsPlayer())
                 {
-                    CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                    CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude, &ped,
                                                        vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                     pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                     pOtherPed->GetPedIntelligence()->IncrementAngerAtPlayer(1);
@@ -2300,7 +2300,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 }
                 else
                 {
-                    CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                    CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude, &ped,
                                                     vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
                     pOtherPed->GetPedIntelligence()->AddEvent(event, false);
                 }
@@ -2338,7 +2338,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
             }
             else
             {
-                CEventObjectCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), pDamageObj,
+                CEventObjectCollision event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude, pDamageObj,
                                             ped.m_vecDamageNormal, ped.m_vecDamagePos, iMoveState);
                 pEventGroup->Add(event, false);
             }
@@ -2346,8 +2346,8 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
         }
         case ENTITY_TYPE_BUILDING:
         {
-            CEventBuildingCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
-                                          (CBuilding *)ped.GetDamageEntity(), ped.m_vecDamageNormal, ped.m_vecDamagePos,
+            CEventBuildingCollision event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
+                                          (CBuilding *)ped.m_pDamageEntity, ped.m_vecDamageNormal, ped.m_vecDamagePos,
                                           iMoveState);
             pEventGroup->Add(event, false);
             break;
@@ -2371,8 +2371,8 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 if (CMaths::Abs(((CPhysical *)ped.GetDamageEntity())->m_vecTurnSpeed.z) > PLAYER_DOOR_SOUND_THRESHOLD &&
                     CTimer::GetTimeInMilliseconds() > nLastDoorSoundEvent + 2000)
                 {
-                    nLastDoorSoundEvent = CTimer::GetTimeInMilliseconds();
                     vol = 40.0f;
+                    nLastDoorSoundEvent = CTimer::GetTimeInMilliseconds();
                 }
             }
             else if (ped.GetDamageImpulseMagnitude() > PLAYER_BUMP_SOUND_THRESHOLD_LOW &&
