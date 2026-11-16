@@ -383,23 +383,23 @@ static RwBool nCut(OctNode *root, box *set1, box *set2)
     return TRUE;
 }
 
+// One return: the original's three epilogues are all at `return n;` (column 5), not the closing brace (#2632)
 static int CountLeafs(OctNode *root, int depth)
 {
-    int n, i;
+    int n = 0, i;
 
     if (root)
     {
         if (depth > 0)
         {
-            n = 0;
             for (i = 0; i < 16; i++)
                 n += CountLeafs(root->Branch.dir[i], depth - 1);
-            return n;
         }
-        return 1;
+        else
+            n = 1;
     }
 
-    return 0;
+    return n;
 }
 
 static int ExtractNodes(OctNode *root, RwRGBA *palette, int nodeIndex, int depth)
