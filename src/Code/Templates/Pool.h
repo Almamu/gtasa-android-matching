@@ -163,7 +163,7 @@ public:
     void StoreInMem(UInt8 **, UInt8 **);
     void CopyBackFromMem(UInt8 **, UInt8 **);
     void RemoveTempMem(UInt8 **, UInt8 **);
-    T *GetSlot(int32 index) { return (m_aFlags[index] & 0x80) ? NULL : (T *)&m_aStorage[index]; }
+    T *GetSlot(int32 index);
     bool GetIsFree(int32 index) { return (m_aFlags[index] & 0x80) != 0; }
     int32 GetReference(int32 index) { return m_aFlags[index] & 0x7f; }
     UInt8 GetFlags(int32);
@@ -188,3 +188,12 @@ protected:
         m_aFlags[index] = (m_aFlags[index] & 0x80) | (nReference & 0x7f);
     }
 };
+
+template <typename T, typename S>
+inline T *CPool<T, S>::GetSlot(int32 index)
+{
+    if (m_aFlags[index] & 0x80)
+        return NULL;
+    else
+        return (ReturnType *)&m_aStorage[index];
+}
