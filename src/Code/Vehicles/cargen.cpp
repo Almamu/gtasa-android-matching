@@ -551,10 +551,12 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers()
         if (bWaitUntilFarFromPlayer)
             return false;
 
-        if (GetZ() >= 950.0f && CGame::currArea == AREA_MAIN_MAP)
+        // one condition over two lines, as the original's rows (705, 706) have it
+        // clang-format off
+        if (GetZ() >= 950.0f && CGame::currArea == AREA_MAIN_MAP ||
+            GetZ() < 950.0f && CGame::currArea != AREA_MAIN_MAP)
             return false;
-        if (GetZ() < 950.0f && CGame::currArea != AREA_MAIN_MAP)
-            return false;
+        // clang-format on
 
         if (Distance < 160.0f * TheCamera.GenerationDistMultiplier - 20.0f && !bHighPriority)
             return false;

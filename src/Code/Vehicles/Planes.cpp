@@ -875,7 +875,7 @@ void CPlane::PreRender()
                 else if (pModelInfo->GetOriginalCompPosition(posn, PLANE_AILERON_R))
                 {
                     posn.y +=
-                        (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * PLANE_FLAPS_MOVE_FLAP_DIST);
+                        PLANE_FLAPS_MOVE_FLAP_DIST * colModel.GetBoundBox().m_vecMax.y * (1.0f - fExtendFlapsMult);
                     matrix.SetTranslateOnly(posn);
                 }
                 matrix.UpdateRW();
@@ -899,8 +899,8 @@ void CPlane::PreRender()
                         matrix.GetForward().y *= fExtendFlapsMult;
                     else if (pModelInfo->GetOriginalCompPosition(posn, PLANE_AILERON_L))
                     {
-                        posn.y += (1.0f - fExtendFlapsMult) *
-                                  (colModel.GetBoundBox().m_vecMax.y * PLANE_FLAPS_MOVE_FLAP_DIST);
+                        posn.y +=
+                            PLANE_FLAPS_MOVE_FLAP_DIST * colModel.GetBoundBox().m_vecMax.y * (1.0f - fExtendFlapsMult);
                         matrix.SetTranslateOnly(posn);
                     }
                     matrix.UpdateRW();
@@ -1185,7 +1185,7 @@ void CPlane::PreRender()
             float fAveWheelZ = (m_aWheelSuspensionHeights[0] + m_aWheelSuspensionHeights[2] +
                                 m_aWheelSuspensionHeights[1] + m_aWheelSuspensionHeights[3]) *
                                0.25f;
-            fAveWheelZ = 1.0f + (fAveWheelZ - wheelPosn.z) / (pModelInfo->m_wheelScale * -0.5f);
+            fAveWheelZ = 1.0f + (fAveWheelZ - wheelPosn.z) / (-0.5f * pModelInfo->GetWheelScale(true));
 
             static float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
             fAveWheelZ = MIN(fAveWheelZ, SKIRT_SCALE_Z_MAX_LIMIT);
