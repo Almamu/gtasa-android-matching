@@ -156,7 +156,7 @@ void CShadows::AddPermanentShadow(UInt8 Type, RwTexture *pTexture, CVector *pCoo
         aPermanentShadows[C].ShadowDepth = ShadowDepth;
         aPermanentShadows[C].Duration = Duration;
         aPermanentShadows[C].TextureScale = TextureScale;
-        aPermanentShadows[C].StartTime = CTimer::m_snTimeInMilliseconds;
+        aPermanentShadows[C].StartTime = CTimer::GetTimeInMilliseconds();
     }
 }
 
@@ -211,7 +211,7 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
                 aStaticShadows[ShadowNum].ShadowDepth = ShadowDepth;
                 aStaticShadows[ShadowNum].TextureScale = TextureScale;
                 aStaticShadows[ShadowNum].bFromTree = bFromTree;
-                aStaticShadows[ShadowNum].TimeAdded = CTimer::m_snTimeInMilliseconds;
+                aStaticShadows[ShadowNum].TimeAdded = CTimer::GetTimeInMilliseconds();
                 return true;
             }
             aStaticShadows[ShadowNum].Free();
@@ -244,7 +244,7 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
             aStaticShadows[ShadowNum].SideY = SideY;
             aStaticShadows[ShadowNum].UpdatedThisFrame = true;
             aStaticShadows[ShadowNum].bFromTree = bFromTree;
-            aStaticShadows[ShadowNum].TimeAdded = CTimer::m_snTimeInMilliseconds;
+            aStaticShadows[ShadowNum].TimeAdded = CTimer::GetTimeInMilliseconds();
             GeneratePolysForStaticShadow(ShadowNum);
             if (aStaticShadows[ShadowNum].pFirstBunch == NULL)
                 return false;
@@ -1279,17 +1279,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
@@ -1308,17 +1308,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         break;
                                                     }
                                                     InOrOut = INOROUT_OUT;
@@ -1334,17 +1334,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 Interp = CMaths::Abs(OldDistance) /
                                                          (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                 pToTexture[PointsOnToList].x =
-                                                    pFromTexture[0].x * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromTexture[0].x * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToTexture[PointsOnToList].y =
-                                                    pFromTexture[0].y * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromTexture[0].y * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp));
                                                 pToList[PointsOnToList].x =
-                                                    pFromList[0].x * Interp +
-                                                    pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromList[0].x * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToList[PointsOnToList++].y =
-                                                    pFromList[0].y * Interp +
-                                                    pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromList[0].y * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].y * (1.0f - Interp));
                                             }
 
                                             PointsOnFromList = PointsOnToList;
@@ -1385,17 +1385,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
@@ -1414,17 +1414,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         break;
                                                     }
                                                     InOrOut = INOROUT_OUT;
@@ -1440,17 +1440,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 Interp = CMaths::Abs(OldDistance) /
                                                          (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                 pToTexture[PointsOnToList].x =
-                                                    pFromTexture[0].x * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromTexture[0].x * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToTexture[PointsOnToList].y =
-                                                    pFromTexture[0].y * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromTexture[0].y * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp));
                                                 pToList[PointsOnToList].x =
-                                                    pFromList[0].x * Interp +
-                                                    pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromList[0].x * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToList[PointsOnToList++].y =
-                                                    pFromList[0].y * Interp +
-                                                    pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromList[0].y * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].y * (1.0f - Interp));
                                             }
 
                                             PointsOnFromList = PointsOnToList;
@@ -1491,17 +1491,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].x = pFromTexture[Point].x;
                                                         pToTexture[PointsOnToList].y = pFromTexture[Point].y;
                                                         pToList[PointsOnToList].x = pFromList[Point].x;
@@ -1520,17 +1520,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                         Interp = CMaths::Abs(OldDistance) /
                                                                  (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                         pToTexture[PointsOnToList].x =
-                                                            pFromTexture[Point].x * Interp +
-                                                            pFromTexture[Point - 1].x * (1.0f - Interp);
+                                                            (pFromTexture[Point].x * Interp) +
+                                                            (pFromTexture[Point - 1].x * (1.0f - Interp));
                                                         pToTexture[PointsOnToList].y =
-                                                            pFromTexture[Point].y * Interp +
-                                                            pFromTexture[Point - 1].y * (1.0f - Interp);
+                                                            (pFromTexture[Point].y * Interp) +
+                                                            (pFromTexture[Point - 1].y * (1.0f - Interp));
                                                         pToList[PointsOnToList].x =
-                                                            pFromList[Point].x * Interp +
-                                                            pFromList[Point - 1].x * (1.0f - Interp);
+                                                            (pFromList[Point].x * Interp) +
+                                                            (pFromList[Point - 1].x * (1.0f - Interp));
                                                         pToList[PointsOnToList++].y =
-                                                            pFromList[Point].y * Interp +
-                                                            pFromList[Point - 1].y * (1.0f - Interp);
+                                                            (pFromList[Point].y * Interp) +
+                                                            (pFromList[Point - 1].y * (1.0f - Interp));
                                                         break;
                                                     }
                                                     InOrOut = INOROUT_OUT;
@@ -1546,17 +1546,17 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 Interp = CMaths::Abs(OldDistance) /
                                                          (CMaths::Abs(OldDistance) + CMaths::Abs(Distance));
                                                 pToTexture[PointsOnToList].x =
-                                                    pFromTexture[0].x * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromTexture[0].x * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToTexture[PointsOnToList].y =
-                                                    pFromTexture[0].y * Interp +
-                                                    pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromTexture[0].y * Interp) +
+                                                    (pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp));
                                                 pToList[PointsOnToList].x =
-                                                    pFromList[0].x * Interp +
-                                                    pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                                                    (pFromList[0].x * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].x * (1.0f - Interp));
                                                 pToList[PointsOnToList++].y =
-                                                    pFromList[0].y * Interp +
-                                                    pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                                                    (pFromList[0].y * Interp) +
+                                                    (pFromList[PointsOnFromList - 1].y * (1.0f - Interp));
                                             }
 
                                             if (PointsOnToList >= 3)
@@ -1565,7 +1565,7 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                                 pColData->m_pTrianglePlaneArray[Tri].GetNormal(normal);
                                                 const float NormOffSet = DotProduct(normal, Vtx1);
                                                 for (int32 C = 0; C < PointsOnToList; C++)
-                                                    pToList[C].z = -(normal.x * pToList[C].x + normal.y * pToList[C].y -
+                                                    pToList[C].z = -(pToList[C].x * normal.x + pToList[C].y * normal.y -
                                                                      NormOffSet) /
                                                                    normal.z;
 
@@ -1915,7 +1915,7 @@ void CShadows::UpdatePermanentShadows()
                 continue;
 
             aPermanentShadows[C].Type = SHAD_TYPE_OIL_DONE_BURNING;
-            aPermanentShadows[C].StartTime = CTimer::m_snTimeInMilliseconds;
+            aPermanentShadows[C].StartTime = CTimer::GetTimeInMilliseconds();
             aPermanentShadows[C].Duration = 2000;
 
             float ClosestDist = 3.0f;

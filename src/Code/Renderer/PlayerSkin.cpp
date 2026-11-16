@@ -58,17 +58,17 @@ void CPlayerSkin::EndFrontendSkinEdit()
 void CPlayerSkin::RenderFrontendSkinEdit()
 {
     static float rotation = 0.0f;
+    RwMatrix *pCamMat = RwFrameGetMatrix(RwCameraGetFrame(Scene.camera));
+    // xaxis and zaxis are unused (no location in the DWARF); their values are ours (unconfirmed)
+    RwV3d xaxis = {1.0f, 0.0f, 0.0f};
+    RwV3d yaxis = {0.0f, 1.0f, 0.0f};
+    RwV3d zaxis = {0.0f, 0.0f, 1.0f};
+    RwV3d offset = {1.35f, 0.1f, 7.725f};
+    RwFrame *pFrame = RpClumpGetFrame(gpPlayerClump);
+    RwRGBAReal ambColour = {0.65f, 0.65f, 0.65f, 1.0f};
+
     static UInt32 LastFlash = 0;
-
-    RwMatrix *pMatrix = RwFrameGetMatrix(RwCameraGetFrame(Scene.camera));
-
-    RwV3d axis = {0.0f, 1.0f, 0.0f};
-
-    RwV3d pos = {1.35f, 0.1f, 7.725f};
-    RwFrame *frame = RpClumpGetFrame(gpPlayerClump);
-    RwRGBAReal AmbientColour = {0.65f, 0.65f, 0.65f, 1.0f};
-
-    if (CTimer::m_snTimeInMillisecondsPauseMode - LastFlash >= 8)
+    if (CTimer::GetCurrentTimeInPauseMode() - LastFlash >= 8)
     {
         rotation += 2.0f;
         if (rotation > 360.0f)
@@ -77,12 +77,12 @@ void CPlayerSkin::RenderFrontendSkinEdit()
         LastFlash = CTimer::m_snTimeInMillisecondsPauseMode;
     }
 
-    RwFrameTransform(frame, pMatrix, rwCOMBINEREPLACE);
-    RwFrameTranslate(frame, &pos, rwCOMBINEPRECONCAT);
-    RwFrameRotate(frame, &axis, rotation, rwCOMBINEPRECONCAT);
-    RwFrameUpdateObjects(frame);
+    RwFrameTransform(pFrame, pCamMat, rwCOMBINEREPLACE);
+    RwFrameTranslate(pFrame, &offset, rwCOMBINEPRECONCAT);
+    RwFrameRotate(pFrame, &yaxis, rotation, rwCOMBINEPRECONCAT);
+    RwFrameUpdateObjects(pFrame);
 
-    SetAmbientColours(&AmbientColour);
+    SetAmbientColours(&ambColour);
 
     RpClumpRender(gpPlayerClump);
 }
