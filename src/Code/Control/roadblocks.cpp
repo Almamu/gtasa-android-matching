@@ -851,7 +851,9 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
             OurMat.yz = 0.0f;
             OurMat.zz = 1.0f;
 
-            RandomRot = ((CGeneral::GetRandomNumber() & 255) - 128) * 0.003f;
+            // 128.0f, as on PC (#2648): instcombine folds `sitofp(x & 255) - 128.0f` into an integer subtraction and
+            // gives the sitofp the `-`'s column (942:65 in the original); an int 128 leaves it at the operand's bracket
+            RandomRot = 0.003f * ((((CGeneral::GetRandomNumber()) & 255) - 128.0f));
             OurMat.RotateZ(RandomRot);
 
             OurMat.SetTranslateOnly(Point1 + AlongLine * DiffUnit + 5.0f * TowardPlayerUnit);

@@ -160,7 +160,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         ScriptParams[0] = pPed->m_WeaponSlots[ScriptParams[1] - 1].m_eWeaponType;
-        ScriptParams[1] = pPed->m_WeaponSlots[ScriptParams[1] - 1].m_nAmmoTotal;
+        AmmoTotal = pPed->m_WeaponSlots[ScriptParams[1] - 1].m_nAmmoTotal;
+        ScriptParams[1] = AmmoTotal;
         ScriptParams[2] = CPickups::ModelForWeapon((eWeaponType)ScriptParams[0]);
         StoreParameters(3);
         return 0;
