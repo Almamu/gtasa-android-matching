@@ -2343,13 +2343,14 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             (fAngleOfAttack * 0.002f + fTailPlane) * fRudderForceMag * m_fTurnMass * CTimer::GetTimeStep();
         ApplyTurnForce(vecRudderForce, vecRudderArm);
 
-        fTailPlane = (fAngleOfAttack * 3.5 + 0.5) * 0.05 * fRudderForceMag * m_fMass * CTimer::GetTimeStep();
+        fRudderForceMag = (fAngleOfAttack * 3.5 + 0.5) * 0.05 * fRudderForceMag * m_fMass * CTimer::GetTimeStep();
         if ((GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE) &&
-            fTailPlane > CTimer::GetTimeStep() * 0.008f * m_fMass && HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
+            fRudderForceMag > CTimer::GetTimeStep() * 0.008f * m_fMass &&
+            HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
             // Capped at 90% of gravity: the original multiplies the double-converted time step by 0.9 * 0.008f folded
             // in double (0.0072000003) and the mass.
-            fTailPlane = 0.9 * 0.008f * CTimer::GetTimeStep() * m_fMass;
-        vecRudderForce = fTailPlane * GetMatrix().GetUp();
+            fRudderForceMag = 0.9 * 0.008f * CTimer::GetTimeStep() * m_fMass;
+        vecRudderForce = fRudderForceMag * GetMatrix().GetUp();
         vecRudderArm = 2.0f * GetMatrix().GetUp() + vecCOM;
         ApplyMoveForce(vecRudderForce);
         ApplyTurnForce(vecRudderForce, vecRudderArm);
@@ -2647,20 +2648,20 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             ApplyMoveForce(vecLift * 0.008f * fThrottleMult * m_fMass * CTimer::GetTimeStep());
         }
 
-        float fForceOffset;
+        float fForceOffset = 0.0f;
         if (GetMatrix().GetUp().z > 0.0f)
         {
             CVector vecTempUp(0.0f, 0.0f, 1.0f);
             vecTempUp += pFlyingHandling->fWindMult * CWeather::WindDir;
             vecTempUp.Normalise();
-            fForceOffset = MIN(pFlyingHandling->fFormLiftMult,
-                               MAX(-pFlyingHandling->fFormLiftMult, DotProduct(GetMatrix().GetRight(), vecTempUp)));
-            ApplyTurnForce(-(fForceOffset * pFlyingHandling->fAttackLiftMult * m_fTurnMass * CTimer::GetTimeStep()) *
+            fForceOffset = -MIN(pFlyingHandling->fFormLiftMult,
+                                MAX(-pFlyingHandling->fFormLiftMult, DotProduct(GetMatrix().GetRight(), vecTempUp)));
+            ApplyTurnForce(pFlyingHandling->fAttackLiftMult * fForceOffset * m_fTurnMass * CTimer::GetTimeStep() *
                                GetMatrix().GetUp(),
                            GetMatrix().GetRight() + vecCOM);
-            fForceOffset = MIN(pFlyingHandling->fFormLiftMult,
-                               MAX(-pFlyingHandling->fFormLiftMult, DotProduct(GetMatrix().GetForward(), vecTempUp)));
-            ApplyTurnForce(-(fForceOffset * pFlyingHandling->fAttackLiftMult * m_fTurnMass * CTimer::GetTimeStep()) *
+            fForceOffset = -MIN(pFlyingHandling->fFormLiftMult,
+                                MAX(-pFlyingHandling->fFormLiftMult, DotProduct(GetMatrix().GetForward(), vecTempUp)));
+            ApplyTurnForce(pFlyingHandling->fAttackLiftMult * fForceOffset * m_fTurnMass * CTimer::GetTimeStep() *
                                GetMatrix().GetUp(),
                            GetMatrix().GetForward() + vecCOM);
         }
@@ -4050,8 +4051,8 @@ void CVehicle::AddWaterSplashParticles()
 
         CVector p12 = p2 - p1;
         CVector p23 = p3 - p2;
-        int32 splashCount = CWeather::Rain * 2.0f;
-        for (int32 j = 0; j <= splashCount; j++)
+        int32 splashCount = 1 + int32(CWeather::Rain * 2.0f);
+        for (int32 j = 0; j < splashCount; j++)
         {
             float alpha = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
             float beta = CGeneral::GetRandomNumberInRange(0.0f, alpha);

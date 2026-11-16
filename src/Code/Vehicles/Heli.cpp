@@ -227,8 +227,8 @@ void CHeli::ProcessControl()
             }
 
             Interp = TimePassed / 1000.0f;
-            m_SearchLightX = Interp * m_OldSearchLightX[1] + (1.0f - Interp) * m_OldSearchLightX[2];
-            m_SearchLightY = Interp * m_OldSearchLightY[1] + (1.0f - Interp) * m_OldSearchLightY[2];
+            m_SearchLightX = m_OldSearchLightX[1] * Interp + m_OldSearchLightX[2] * (1.0f - Interp);
+            m_SearchLightY = m_OldSearchLightY[1] * Interp + m_OldSearchLightY[2] * (1.0f - Interp);
             m_SearchLightZ = TargetPos.z;
 
             LightDist = CMaths::Sqrt((m_SearchLightX - GetPosition().x) * (m_SearchLightX - GetPosition().x) +
