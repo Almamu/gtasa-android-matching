@@ -1360,8 +1360,8 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     static CVector vecWeaponTargetPos(0.0f, 0.0f, 0.0f);
     CVector vecTargetCoords, vecIdealSource;
     float fStickX, fStickY;
-    float StickAlphaOffset;
-    float StickBetaOffset;
+    float StickAlphaOffset = 0.0f;
+    float StickBetaOffset = 0.0f;
 
     if (!CamTargetEntity->GetIsTypePed())
         return;
@@ -4273,9 +4273,11 @@ void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation
     XValues = CPad::GetPad(1)->GetLeftStickX();
     YValues = CPad::GetPad(1)->GetLeftStickY();
 
-    // the PC 1.0 build has DEGTORAD(YValues) / 50.0f (#2443); Android's code multiplies by the folded degree once
-    Alpha += YValues * 0.017453292f / 50.0f;
-    Beta += XValues * 0.02617994f / 19.0f;
+    // the PC 1.0 build has DEGTORAD(YValues) / 50.0f (#2443); Android's code multiplies by the folded degree once,
+    // constant first (5276's vmul at :22 and the conversion at :24, 5277's at :25 and :27). The original spelled the
+    // constants in 11 and 15 characters (π/180 and 1.5·π/180), not recovered
+    Alpha += 0.017453292f * YValues / 50.0f;
+    Beta += 0.02617994f * XValues / 19.0f;
 
     if (CamTargetEntity)
     {
@@ -6438,7 +6440,7 @@ static TweakFloat TWOPLAYER_LOCKON_TRACKCAP = 0.01f;
 
 void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
 {
-    float RotateCam = 0.0f;
+    float RotateCam;
     CPad *p2ndPad;
     CPed *p2ndPed;
 
@@ -6524,6 +6526,7 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
         Y_Targetting += fDiff;
     }
 
+    RotateCam = 0.0f;
     if (X_Targetting > 0.9f)
     {
         RotateCam = X_Targetting - 0.9f;
@@ -12792,13 +12795,19 @@ void CCamera::ProcessVectorMoveLinear(float t)
     }
 }
 
+// The sine-eased lerp from a to b: a macro in the original, as every operator of each use is at one column
+// (16968:13, 18040:17, 18047:12, 18247:18, 18382:12, 18389:13). The name is the PC repository's placeholder, not the
+// original's (unconfirmed)
+// clang-format off
+#define UNK_MACRO_51B850(a, b, t) ((a) + ((CMaths::Sin((270.0f - (t) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * ((b) - (a)))
+// clang-format on
+
 void CCamera::ProcessFOVLerp(float t)
 {
     m_bFOVScript = true;
 
     if (m_bFOVLerpSmoothEnds)
-        m_MyFOV = m_FOVLerpStart +
-                  ((CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * (m_FOVLerpEnd - m_FOVLerpStart);
+        m_MyFOV = UNK_MACRO_51B850(m_FOVLerpStart, m_FOVLerpEnd, t);
     else
         m_MyFOV = m_FOVLerpStart + t * (m_FOVLerpEnd - m_FOVLerpStart);
 }
@@ -13014,7 +13023,7 @@ void CCamera::ImproveNearClip(CVehicle *pVehicle, CPed *pPed, CVector *pSource, 
             float radiusOfCameraUnderNoCollision = gLastRadiusUsedInCollisionPreventionOfCamera;
             float fov = TheCamera.Cams[TheCamera.ActiveCam].FOV * 0.5f;
             float ang = 90.0f - fov;
-            float furthestClip = radiusOfCameraUnderNoCollision * CMaths::Sin(ang * PI / 180.0f);
+            float furthestClip = radiusOfCameraUnderNoCollision * CMaths::Sin(DEGTORAD(ang));
 
             float nearestDist = 999999.0f;
             CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex());
@@ -13358,6 +13367,10 @@ CHeliCamSettings gHCM[1];
 #define CLAMP(x, lo, hi) ((x) < (lo) ? (lo) : ((x) > (hi) ? (hi) : (x)))
 #endif
 
+// The plain lerp from a to b: a macro in the original (17760:17 and 17762:6 hold every load and operator of the
+// three components). The name is the PC repository's placeholder, not the original's (unconfirmed)
+#define UNK_MACRO_51A740(a, b, t) ((a) + ((b) - (a)) * (t))
+
 bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
 {
     TheCamera.m_bUseNearClipScript = false;
@@ -13455,9 +13468,9 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
 
     float t = (float)(curTime - gDWCineyCamStartTime) / (float)(gDWCineyCamEndTime - gDWCineyCamStartTime);
 
-    src = CVector(pS->heliMoveFrom.x + (pS->heliMoveTo.x - pS->heliMoveFrom.x) * t,
-                  pS->heliMoveFrom.y + (pS->heliMoveTo.y - pS->heliMoveFrom.y) * t,
-                  pS->heliMoveFrom.z + (pS->heliMoveTo.z - pS->heliMoveFrom.z) * t);
+    src = CVector(UNK_MACRO_51A740(pS->heliMoveFrom.x, pS->heliMoveTo.x, t),
+                  UNK_MACRO_51A740(pS->heliMoveFrom.y, pS->heliMoveTo.y, t),
+                  UNK_MACRO_51A740(pS->heliMoveFrom.z, pS->heliMoveTo.z, t));
 
     dst += targetForward + targetForward * targetVel * pS->heliSpeedLookInFrontMul;
 
@@ -13516,8 +13529,10 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
             return false;
         }
 
-        CVector d = src - SlowPos;
-        src = SlowPos + d * slowDownDegree;
+        {
+            CVector d = src - SlowPos;
+            src = SlowPos + d * slowDownDegree;
+        }
     }
 
     if (!pS->gbLockDest)
@@ -13700,15 +13715,15 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
     static float nearFOV = 70.0f;
     static float farFOV = 15.0f;
 
-    float nt = MIN(1.0f, len / lenDiv) * 180.0f;
-    float newFOV = nearFOV - (CMaths::Sin((270.0f - nt) * PI / 180.0f) + 1.0f) * 0.5f * (nearFOV - farFOV);
+    float nt = CLAMP(len / lenDiv, 0.0f, 1.0f);
+    float newFOV = UNK_MACRO_51B850(nearFOV, farFOV, nt);
 
     static float timeToZoomInAtStart = 0.1f;
     if (t < timeToZoomInAtStart)
     {
         static float startFOV = 70.0f;
-        float tToZoom = CLAMP(t / timeToZoomInAtStart, 0.0f, 1.0f) * 180.0f;
-        newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
+        float tToZoom = CLAMP(t / timeToZoomInAtStart, 0.0f, 1.0f);
+        newFOV = UNK_MACRO_51B850(startFOV, newFOV, tToZoom);
     }
 
     if (IsTimeToExitThisDWCineyCamMode(camId + MOVIECAM20, &src, &dst, t, false))
@@ -13783,102 +13798,106 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
 
         gHandShaker[0].Reset();
 
-        static float distToScanForLampPostsBirdy1 = 50.0f;
-        static float distToScanForLampPostsBirdy2 = 50.0f;
-        static float distToAcceptLampPostsBirdy = 0.9f;
-
-        CEntity *ppResults1[128];
-        CEntity *ppResults2[128];
-        CEntity *ppResultsLamp1[128];
-        CEntity *ppResultsLamp2[128];
-        CEntity *pFoundEntity[2];
-        int16 nNum1, nNum2;
-        int16 nNumLamp1 = 0, nNumLamp2 = 0;
-
-        CVector vecTestLosTarget;
-        CVector vecTestLosStart1, vecTestLosStart2;
-        static float range1 = 50.0f;
-        static float range2 = 50.0f;
-
-        CVector scanPos1 = dst + targetForward * distToScanForLampPostsBirdy1 * 2.0f;
-        CWorld::FindObjectsInRange(scanPos1, range1, true, &nNum1, 127, ppResults1, false, false, false, true, true);
-
-        CVector scanPos2 = dst - targetForward * distToScanForLampPostsBirdy2;
-        CWorld::FindObjectsInRange(scanPos2, range2, true, &nNum2, 127, ppResults2, false, false, false, true, true);
-
-        for (int32 i = 0; i < nNum1; i++)
         {
-            if (ppResults1[i]->GetIsStatic() && ppResults1[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
-                bIsLampPost(ppResults1[i]->GetModelIndex()))
-                ppResultsLamp1[nNumLamp1++] = ppResults1[i];
-        }
+            static float distToScanForLampPostsBirdy1 = 50.0f;
+            static float distToScanForLampPostsBirdy2 = 50.0f;
+            static float distToAcceptLampPostsBirdy = 0.9f;
 
-        for (int32 i = 0; i < nNum2; i++)
-        {
-            if (ppResults2[i]->GetIsStatic() && ppResults2[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
-                bIsLampPost(ppResults2[i]->GetModelIndex()))
-                ppResultsLamp2[nNumLamp2++] = ppResults2[i];
-        }
+            CEntity *ppResults1[128];
+            CEntity *ppResults2[128];
+            CEntity *ppResultsLamp1[128];
+            CEntity *ppResultsLamp2[128];
+            CEntity *pFoundEntity[2];
+            int16 nNum1, nNum2;
+            int16 nNumLamp1 = 0, nNumLamp2 = 0;
 
-        bool bOK = false;
+            CVector vecTestLosTarget;
+            CVector vecTestLosStart1, vecTestLosStart2;
+            static float range1 = 50.0f;
+            static float range2 = 50.0f;
 
-        for (int32 i = 0; i < nNumLamp1; i++)
-        {
-            if (bOK)
-                break;
+            CVector scanPos1 = dst + targetForward * distToScanForLampPostsBirdy1 * 2.0f;
+            CWorld::FindObjectsInRange(scanPos1, range1, true, &nNum1, 127, ppResults1, false, false, false, true,
+                                       true);
 
-            if (ppResultsLamp1[i]->GetIsStatic() &&
-                ppResultsLamp1[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
-                bIsLampPost(ppResultsLamp1[i]->GetModelIndex()))
+            CVector scanPos2 = dst - targetForward * distToScanForLampPostsBirdy2;
+            CWorld::FindObjectsInRange(scanPos2, range2, true, &nNum2, 127, ppResults2, false, false, false, true,
+                                       true);
+
+            for (int32 i = 0; i < nNum1; i++)
             {
-                vecTestLosStart1 = ppResultsLamp1[i]->GetColModel().GetBoundBoxMax();
-                vecTestLosStart1 = ppResultsLamp1[i]->GetMatrix() * vecTestLosStart1;
+                if (ppResults1[i]->GetIsStatic() && ppResults1[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
+                    bIsLampPost(ppResults1[i]->GetModelIndex()))
+                    ppResultsLamp1[nNumLamp1++] = ppResults1[i];
+            }
 
-                float heightScope = ppResultsLamp1[i]->GetColModel().GetBoundBoxMax().z -
-                                    ppResultsLamp1[i]->GetColModel().GetBoundBoxMin().z * 0.5f;
-                vecTestLosStart1.z -= CGeneral::GetRandomNumberInRange(1.0f, heightScope);
+            for (int32 i = 0; i < nNum2; i++)
+            {
+                if (ppResults2[i]->GetIsStatic() && ppResults2[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
+                    bIsLampPost(ppResults2[i]->GetModelIndex()))
+                    ppResultsLamp2[nNumLamp2++] = ppResults2[i];
+            }
 
-                vecTestLosTarget = vecTestLosStart1 - dst;
-                vecTestLosTarget.Normalise();
-                vecTestLosTarget += dst;
+            bool bOK = false;
 
-                static float heightToleranceToAcceptLampPosts = 0.0f;  // NOTE: unused, value unknown
+            for (int32 i = 0; i < nNumLamp1; i++)
+            {
+                if (bOK)
+                    break;
 
-                for (int32 j = i; j < nNumLamp2; j++)
+                if (ppResultsLamp1[i]->GetIsStatic() &&
+                    ppResultsLamp1[i]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
+                    bIsLampPost(ppResultsLamp1[i]->GetModelIndex()))
                 {
-                    if (ppResultsLamp2[j]->GetIsStatic() &&
-                        ppResultsLamp2[j]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
-                        bIsLampPost(ppResultsLamp2[j]->GetModelIndex()))
+                    vecTestLosStart1 = ppResultsLamp1[i]->GetColModel().GetBoundBoxMax();
+                    vecTestLosStart1 = ppResultsLamp1[i]->GetMatrix() * vecTestLosStart1;
+
+                    float heightScope = ppResultsLamp1[i]->GetColModel().GetBoundBoxMax().z -
+                                        ppResultsLamp1[i]->GetColModel().GetBoundBoxMin().z * 0.5f;
+                    vecTestLosStart1.z -= CGeneral::GetRandomNumberInRange(1.0f, heightScope);
+
+                    vecTestLosTarget = vecTestLosStart1 - dst;
+                    vecTestLosTarget.Normalise();
+                    vecTestLosTarget += dst;
+
+                    static float heightToleranceToAcceptLampPosts = 0.0f;  // NOTE: unused, value unknown
+
+                    for (int32 j = i; j < nNumLamp2; j++)
                     {
-                        vecTestLosStart2 = ppResultsLamp2[j]->GetColModel().GetBoundBoxMax();
-                        vecTestLosStart2 = ppResultsLamp2[j]->GetMatrix() * vecTestLosStart2;
-
-                        float heightScope = ppResultsLamp2[j]->GetColModel().GetBoundBoxMax().z -
-                                            ppResultsLamp2[j]->GetColModel().GetBoundBoxMin().z * 0.5f;
-                        vecTestLosStart2.z -= CGeneral::GetRandomNumberInRange(1.0f, heightScope);
-
-                        if (CWorld::GetIsLineOfSightClear(vecTestLosStart1, vecTestLosStart2, true, false, false, false,
-                                                          false, true, true))
+                        if (ppResultsLamp2[j]->GetIsStatic() &&
+                            ppResultsLamp2[j]->GetMatrix().GetUp().z > distToAcceptLampPostsBirdy &&
+                            bIsLampPost(ppResultsLamp2[j]->GetModelIndex()))
                         {
-                            if (CWorld::GetIsLineOfSightClear(vecTestLosStart2, vecTestLosTarget, true, false, false,
+                            vecTestLosStart2 = ppResultsLamp2[j]->GetColModel().GetBoundBoxMax();
+                            vecTestLosStart2 = ppResultsLamp2[j]->GetMatrix() * vecTestLosStart2;
+
+                            float heightScope = ppResultsLamp2[j]->GetColModel().GetBoundBoxMax().z -
+                                                ppResultsLamp2[j]->GetColModel().GetBoundBoxMin().z * 0.5f;
+                            vecTestLosStart2.z -= CGeneral::GetRandomNumberInRange(1.0f, heightScope);
+
+                            if (CWorld::GetIsLineOfSightClear(vecTestLosStart1, vecTestLosStart2, true, false, false,
                                                               false, false, true, true))
                             {
-                                src = vecTestLosStart1;
-                                persistantLampPostPosBirdy[0] = vecTestLosStart1;
-                                persistantLampPostPosBirdy[1] = vecTestLosStart2;
-                                bOK = true;
-                                break;
+                                if (CWorld::GetIsLineOfSightClear(vecTestLosStart2, vecTestLosTarget, true, false,
+                                                                  false, false, false, true, true))
+                                {
+                                    src = vecTestLosStart1;
+                                    persistantLampPostPosBirdy[0] = vecTestLosStart1;
+                                    persistantLampPostPosBirdy[1] = vecTestLosStart2;
+                                    bOK = true;
+                                    break;
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        if (!bOK)
-        {
-            gbExitCam[camId] = true;
-            return false;
+            if (!bOK)
+            {
+                gbExitCam[camId] = true;
+                return false;
+            }
         }
     }
 
@@ -13895,10 +13914,11 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
 
     if (!gbExitCam[camId])
     {
-        t = (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f;
-        src.x = goingFrom.x + (goingTo.x - goingFrom.x) * t;
-        src.y = goingFrom.y + (goingTo.y - goingFrom.y) * t;
-        src.z = goingFrom.z + (goingTo.z - goingFrom.z) * t;
+        // y and z on the second line: their paired (vectorised) operations are at 18248:7, y's first column
+        // clang-format off
+        src = CVector(UNK_MACRO_51B850(goingFrom.x, goingTo.x, t),
+                      UNK_MACRO_51B850(goingFrom.y, goingTo.y, t), UNK_MACRO_51B850(goingFrom.z, goingTo.z, t));
+        // clang-format on
     }
 
     float newFOV = 70.0f;
@@ -13931,8 +13951,10 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
             timeout = gTimeOutDefault;
     }
 
-    float nearClip;  // uninitialised: the original passes nothing in the nearClip slot
-    Finalise_DW_CineyCams(&src, &dst, 0.0f, newFOV, nearClip, 0.0f);
+    // the original's DWARF has no nearClip local here: a constant, which the slot loses as Finalise_DW_CineyCams
+    // ignores nearClip (dead argument elimination passes undef). 0.3f is PC's value (Android's binary can't show it).
+    // Without the local, the lamp-post loop's phis come out in the original's order
+    Finalise_DW_CineyCams(&src, &dst, 0.0f, newFOV, 0.3f, 0.0f);
     return true;
 }
 
@@ -14020,19 +14042,15 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
         static float nearFOVPlane = 70.0f;
         static float farFOVPlane = 12.0f;
 
-        float nt = len / lenDivPlane;
-        newFOV = nearFOVPlane - (CMaths::Sin((270.0f - (nt > 1.0f ? 180.0f : nt * 180.0f)) * PI / 180.0f) + 1.0f) *
-                                    0.5f * (nearFOVPlane - farFOVPlane);
+        float nt = CLAMP(len / lenDivPlane, 0.0f, 1.0f);
+        newFOV = UNK_MACRO_51B850(nearFOVPlane, farFOVPlane, nt);
 
         static float timeToZoomInAtStart = 0.1f;
         if (t < timeToZoomInAtStart)
         {
             static float startFOV = nearFOVPlane;
-            // clamped to [0, 1] and scaled to degrees in the declaration (all on one line in the original)
-            float tToZoom = t / timeToZoomInAtStart < 0.0f
-                                ? 0.0f
-                                : (t / timeToZoomInAtStart > 1.0f ? 180.0f : t / timeToZoomInAtStart * 180.0f);
-            newFOV = startFOV + ((CMaths::Sin((270.0f - tToZoom) * PI / 180.0f) + 1.0f) * 0.5f) * (newFOV - startFOV);
+            float tToZoom = CLAMP(t / timeToZoomInAtStart, 0.0f, 1.0f);
+            newFOV = UNK_MACRO_51B850(startFOV, newFOV, tToZoom);
         }
     }
 
@@ -14224,6 +14242,10 @@ bool CCam::Process_DW_PlaneCam1(bool bCheckValid)
     return true;
 }
 
+// 18674's vmul by -2, vmov and vadd of 1 are all at one column (:10, after `fwd *= `): a macro in the original. The
+// name is the PC repository's placeholder, not the original's (unconfirmed)
+#define UNK_MACRO_51CC30(t) (1.0f - 2.0f * (t))
+
 bool CCam::Process_DW_PlaneCam2(bool bCheckValid)
 {
     TheCamera.m_bUseNearClipScript = false;
@@ -14301,7 +14323,7 @@ bool CCam::Process_DW_PlaneCam2(bool bCheckValid)
     right.Normalise();
 
     right *= 1.0f - t;
-    fwd *= 1.0f - 2.0f * t;
+    fwd *= UNK_MACRO_51CC30(t);
     fwd *= dirMove3;
 
     right *= randSign2;
@@ -14346,8 +14368,9 @@ bool CCam::Process_DW_PlaneCam2(bool bCheckValid)
         return false;
     }
 
-    float nearClip;  // uninitialised: the original passes nothing in the nearClip slot
-    Finalise_DW_CineyCams(&src, &dst, 0.0f, newFOV, nearClip, 1.0f);
+    // the original's DWARF has no nearClip local here: a constant, which the slot loses as Finalise_DW_CineyCams
+    // ignores nearClip (dead argument elimination passes undef). 5.0f is PC's value (Android's binary can't show it)
+    Finalise_DW_CineyCams(&src, &dst, 0.0f, newFOV, 5.0f, 1.0f);
     return true;
 }
 
