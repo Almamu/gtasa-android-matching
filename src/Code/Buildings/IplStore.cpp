@@ -285,6 +285,8 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size)
 {
     IplDef *pIplDef = ms_pPool->GetSlot(index);
+    CRect rect;
+    CEntity *pEntity;
 
     enum IPLLoadingStatus
     {
@@ -292,7 +294,6 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size)
         LOADING_INSTANCES,
     };
 
-    CEntity *pEntity;
     char *pLine;
     CEntity **pEntityArray;
     IPLLoadingStatus status;

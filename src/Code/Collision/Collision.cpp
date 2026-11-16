@@ -47,6 +47,24 @@ CLinkList<CCollisionData *> CCollision::ms_colModelCache;
 eLevelName CCollision::ms_collisionInMemory;
 uint32 CCollision::ms_iProcessLineNumCrossings;
 
+// the DWARF has this class (Collision.cpp:51) and an unused file static of it (Collision.cpp:85, no location); nothing
+// here calls UpdateAverage, so its body isn't known. The constructor's body is the PC executable's copy (411e10)
+class CLoopTimer
+{
+public:
+    uint32 v0[100];
+    uint32 v1[100];
+    uint32 average0;
+    uint32 average1;
+    uint32 num;
+
+    CLoopTimer() { num = 0; }
+
+    void UpdateAverage();
+};
+
+static CLoopTimer loopTimer;
+
 UInt8 Reds[1] = {255};
 UInt8 Greens[1] = {255};
 UInt8 Blues[1] = {255};

@@ -718,8 +718,8 @@ void InteriorGroup_c::SetupHousePeds()
     else
         numPedsToCreate = 2;
 
-    bool8 useGangGuys = false;
     ePedType gangPedType;
+    bool8 useGangGuys = false;
     if (CPopCycle::m_pCurrZoneInfo)
     {
         gangPedType = CPopCycle::PickGangToCreateMembersOf();
@@ -728,15 +728,26 @@ void InteriorGroup_c::SetupHousePeds()
         {
             if (CPopulation::ChooseGangOccupation(gangPedType - PEDTYPE_GANG1) >= 0)
             {
-                if (CGeneral::GetRandomNumberInRange(0, 100) > 15)
-                {
-                    useGangGuys = false;
-                }
-                else
-                {
-                    useGangGuys = true;
-                    numPedsToCreate = 4 - CGeneral::GetRandomTrueFalse();
-                }
+                useGangGuys = true;
+            }
+        }
+    }
+
+    if (useGangGuys)
+    {
+        if (CGeneral::GetRandomNumberInRange(0, 100) > 15)
+        {
+            useGangGuys = false;
+        }
+        else
+        {
+            if (CGeneral::GetRandomTrueFalse())
+            {
+                numPedsToCreate = 3;
+            }
+            else
+            {
+                numPedsToCreate = 4;
             }
         }
     }
