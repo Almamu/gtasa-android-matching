@@ -57,7 +57,7 @@ float CEvent::GetSoundLevel(const CEntity *pSourceEnt, const CVector &vecMicPos)
         return 0.0f;
     float fRange;
     if (GetEventType() == CEventTypes::EVENT_SOUND_QUIET)
-        fRange = (vecMicPos - ((CEventSoundQuiet *)this)->m_vTargetPosAtHeardTime).Magnitude();
+        fRange = (vecMicPos - ((CEventSoundQuiet *)this)->GetTargetPosAtHeardTime()).Magnitude();
     else if (GetSourceEntity())
         fRange = (vecMicPos - GetSourceEntity()->GetPosition()).Magnitude();
     else

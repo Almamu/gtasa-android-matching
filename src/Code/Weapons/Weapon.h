@@ -57,12 +57,10 @@ public:
     static CColModel ms_PelletTestCol;
     static float ms_fExtinguisherAimAngle;
     static void StaticUpdate();
-    CWeapon()
-        : m_bFirstPersonWeaponModeSelected(false),
-          m_bDontPlaceInHand(false),
-          m_pWeaponFxSys(NULL)
-    {
-    }
+    // clang-format off
+    // on one line, as the original's line table has it (SetFirstPersonWeaponMode inlined from the constructor's line)
+    CWeapon() { SetFirstPersonWeaponMode(false); m_bDontPlaceInHand = false; m_pWeaponFxSys = NULL; }
+    // clang-format on
     CWeapon(eWeaponType, int32);
     ~CWeapon() {}
     static void InitialiseWeapons();
@@ -85,7 +83,13 @@ public:
     int32 GetWeaponAmmoTotal() { return m_nAmmoTotal; }
     void SetTimer(uint32);
     uint32 GetTimer();
-    void SetFirstPersonWeaponMode(bool OnOrOff) { m_bFirstPersonWeaponModeSelected = OnOrOff; }
+    // clang-format off
+    // the body on its own line, as the original's line table has it (two lines below the declaration)
+    void SetFirstPersonWeaponMode(bool OnOrOff)
+    {
+        m_bFirstPersonWeaponModeSelected = OnOrOff;
+    }
+    // clang-format on
     bool GetFirstPersonWeaponMode() { return m_bFirstPersonWeaponModeSelected; }
     bool Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt, CVector *pTargetPosn,
               CVector *pAltPosn);
