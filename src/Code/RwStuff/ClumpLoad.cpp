@@ -17,6 +17,15 @@ struct rpAtomicBinary304
     RwInt32 unused;  // 0xc
 };
 
+// baclump.cpp's, copied here (the original's DWARF declares it in this file too)
+typedef struct rpGeometryList rpGeometryList;
+
+struct rpGeometryList
+{
+    RpGeometry **geometries;
+    RwInt32 numGeoms;
+};
+
 static RpClumpChunkInfo gClumpInfo;
 static rwFrameList gFrameList;
 static rpGeometryList gGeomList;
