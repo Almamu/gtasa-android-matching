@@ -1696,11 +1696,6 @@ public:
 
 class CEventSoundQuiet : public CEventEditableResponse
 {
-    friend class CEvent;  // GetSoundLevel reads m_vTargetPosAtHeardTime
-    CEntity *m_pEntityMakingSound;
-    float m_Volume;
-    int m_iTimeHeard;
-    CVector m_vTargetPosAtHeardTime;
 public:
     CEventSoundQuiet(CEntity *pEntityMakingSound, float Volume, const int iTimeHeard,
                      const CVector &vTargetPosAtHeardTime)
@@ -1736,6 +1731,12 @@ public:
     float GetVolume() const;
     int GetTimeHeard() const { return m_iTimeHeard; }
     const CVector &GetTargetPosAtHeardTime() const { return m_vTargetPosAtHeardTime; }
+private:
+    // the members after the methods, as the original's DWARF declares them
+    CEntity *m_pEntityMakingSound;
+    float m_Volume;
+    int m_iTimeHeard;
+    CVector m_vTargetPosAtHeardTime;
 };
 
 class CEventSeenPanickedPed : public CEventEditableResponse
