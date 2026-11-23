@@ -26,14 +26,14 @@ void ClassSerializeError(int expected, int actual);
 
 class CAnimNameDescriptor
 {
-    char m_animName[24];
-    char m_animGroupName[16];
 public:
+    // clang-format off
+    // Clear() on its own line: the DWARF's inlined Clear is two lines below the constructor's
     CAnimNameDescriptor()
     {
-        m_animName[0] = 0;
-        m_animGroupName[0] = 0;
+        Clear();
     }
+    // clang-format on
     CAnimNameDescriptor(const char *pAnimName, const char *pGroupName)
     {
         strcpy(m_animName, pAnimName);
@@ -55,13 +55,18 @@ public:
     bool operator!=(const CAnimNameDescriptor &src) const { return !(*this == src); }
     void Clear()
     {
-        m_animName[0] = 0;
-        m_animGroupName[0] = 0;
+        // strcpy with "": the line table puts each store at a call's column, its buffer 7 columns on
+        // (memset(x, 0, 1) would fit too; unconfirmed)
+        strcpy(m_animName, "");
+        strcpy(m_animGroupName, "");
     }
     bool IsEmpty() const { return m_animName[0] == 0; }
     const char *GetName() const { return m_animName; }
     const char *GetGroupName() const { return m_animGroupName; }
 private:
+    // the members after the methods, as the original's DWARF declares them
+    char m_animName[24];
+    char m_animGroupName[16];
     void From(const CAnimNameDescriptor &src)
     {
         strcpy(m_animName, src.m_animName);
