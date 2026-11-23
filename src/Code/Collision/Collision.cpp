@@ -1203,7 +1203,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
         float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
         switch (plane.m_nPrincipalAxis)
         {
-        case PRINCIPAL_AXIS_POS_X:
+        case COLTRIANGLE_AXIS_POSX:
             fVertex1A = aVectors[triangle.m_nIndex1].y;
             fVertex1B = aVectors[triangle.m_nIndex1].z;
             fVertex2A = aVectors[triangle.m_nIndex2].y;
@@ -1213,7 +1213,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_NEG_X:
+        case COLTRIANGLE_AXIS_NEGX:
             fVertex1A = aVectors[triangle.m_nIndex1].y;
             fVertex1B = aVectors[triangle.m_nIndex1].z;
             fVertex3A = aVectors[triangle.m_nIndex2].y;
@@ -1223,7 +1223,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_POS_Y:
+        case COLTRIANGLE_AXIS_POSY:
             fVertex1A = aVectors[triangle.m_nIndex1].z;
             fVertex1B = aVectors[triangle.m_nIndex1].x;
             fVertex2A = aVectors[triangle.m_nIndex2].z;
@@ -1233,7 +1233,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_NEG_Y:
+        case COLTRIANGLE_AXIS_NEGY:
             fVertex1A = aVectors[triangle.m_nIndex1].z;
             fVertex1B = aVectors[triangle.m_nIndex1].x;
             fVertex3A = aVectors[triangle.m_nIndex2].z;
@@ -1243,7 +1243,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_POS_Z:
+        case COLTRIANGLE_AXIS_POSZ:
             fVertex1A = aVectors[triangle.m_nIndex1].x;
             fVertex1B = aVectors[triangle.m_nIndex1].y;
             fVertex2A = aVectors[triangle.m_nIndex2].x;
@@ -1253,7 +1253,7 @@ bool CCollision::TestLineTriangle(const CColLine &line, const CollisionVector *a
             fInterA = vecInter.x;
             fInterB = vecInter.y;
             break;
-        case PRINCIPAL_AXIS_NEG_Z:
+        case COLTRIANGLE_AXIS_NEGZ:
             fVertex1A = aVectors[triangle.m_nIndex1].x;
             fVertex1B = aVectors[triangle.m_nIndex1].y;
             fVertex3A = aVectors[triangle.m_nIndex2].x;
@@ -1305,7 +1305,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
         float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
         switch (plane.m_nPrincipalAxis)
         {
-        case PRINCIPAL_AXIS_POS_X:
+        case COLTRIANGLE_AXIS_POSX:
             fVertex1A = aVectors[triangle.m_nIndex1].y;
             fVertex1B = aVectors[triangle.m_nIndex1].z;
             fVertex2A = aVectors[triangle.m_nIndex2].y;
@@ -1315,7 +1315,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_NEG_X:
+        case COLTRIANGLE_AXIS_NEGX:
             fVertex1A = aVectors[triangle.m_nIndex1].y;
             fVertex1B = aVectors[triangle.m_nIndex1].z;
             fVertex3A = aVectors[triangle.m_nIndex2].y;
@@ -1325,7 +1325,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_POS_Y:
+        case COLTRIANGLE_AXIS_POSY:
             fVertex1A = aVectors[triangle.m_nIndex1].z;
             fVertex1B = aVectors[triangle.m_nIndex1].x;
             fVertex2A = aVectors[triangle.m_nIndex2].z;
@@ -1335,7 +1335,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_NEG_Y:
+        case COLTRIANGLE_AXIS_NEGY:
             fVertex1A = aVectors[triangle.m_nIndex1].z;
             fVertex1B = aVectors[triangle.m_nIndex1].x;
             fVertex3A = aVectors[triangle.m_nIndex2].z;
@@ -1345,7 +1345,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_POS_Z:
+        case COLTRIANGLE_AXIS_POSZ:
             fVertex1A = aVectors[triangle.m_nIndex1].x;
             fVertex1B = aVectors[triangle.m_nIndex1].y;
             fVertex2A = aVectors[triangle.m_nIndex2].x;
@@ -1355,7 +1355,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
             fInterA = vecInter.x;
             fInterB = vecInter.y;
             break;
-        case PRINCIPAL_AXIS_NEG_Z:
+        case COLTRIANGLE_AXIS_NEGZ:
             fVertex1A = aVectors[triangle.m_nIndex1].x;
             fVertex1B = aVectors[triangle.m_nIndex1].y;
             fVertex3A = aVectors[triangle.m_nIndex2].x;
@@ -1569,7 +1569,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
         float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
         switch (plane.m_nPrincipalAxis)
         {
-        case PRINCIPAL_AXIS_POS_X:
+        case COLTRIANGLE_AXIS_POSX:
             fVertex1A = vec1.y;
             fVertex1B = vec1.z;
             fVertex2A = vec2.y;
@@ -1579,7 +1579,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_NEG_X:
+        case COLTRIANGLE_AXIS_NEGX:
             fVertex1A = vec1.y;
             fVertex1B = vec1.z;
             fVertex3A = vec2.y;
@@ -1589,7 +1589,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_POS_Y:
+        case COLTRIANGLE_AXIS_POSY:
             fVertex1A = vec1.z;
             fVertex1B = vec1.x;
             fVertex2A = vec2.z;
@@ -1599,7 +1599,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_NEG_Y:
+        case COLTRIANGLE_AXIS_NEGY:
             fVertex1A = vec1.z;
             fVertex1B = vec1.x;
             fVertex3A = vec2.z;
@@ -1609,7 +1609,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_POS_Z:
+        case COLTRIANGLE_AXIS_POSZ:
             fVertex1A = vec1.x;
             fVertex1B = vec1.y;
             fVertex2A = vec2.x;
@@ -1619,7 +1619,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
             fInterA = vecInter.x;
             fInterB = vecInter.y;
             break;
-        case PRINCIPAL_AXIS_NEG_Z:
+        case COLTRIANGLE_AXIS_NEGZ:
             fVertex1A = vec1.x;
             fVertex1B = vec1.y;
             fVertex3A = vec2.x;
@@ -1763,23 +1763,23 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
     if (ABS(normal.x) > ABS(normal.y) && ABS(normal.x) > ABS(normal.z))
     {
         if (normal.x > 0.0f)
-            nPrincipalAxis = PRINCIPAL_AXIS_POS_X;
+            nPrincipalAxis = COLTRIANGLE_AXIS_POSX;
         else
-            nPrincipalAxis = PRINCIPAL_AXIS_NEG_X;
+            nPrincipalAxis = COLTRIANGLE_AXIS_NEGX;
     }
     else if (ABS(normal.y) > ABS(normal.z))
     {
         if (normal.y > 0.0f)
-            nPrincipalAxis = PRINCIPAL_AXIS_POS_Y;
+            nPrincipalAxis = COLTRIANGLE_AXIS_POSY;
         else
-            nPrincipalAxis = PRINCIPAL_AXIS_NEG_Y;
+            nPrincipalAxis = COLTRIANGLE_AXIS_NEGY;
     }
     else
     {
         if (normal.z > 0.0f)
-            nPrincipalAxis = PRINCIPAL_AXIS_POS_Z;
+            nPrincipalAxis = COLTRIANGLE_AXIS_POSZ;
         else
-            nPrincipalAxis = PRINCIPAL_AXIS_NEG_Z;
+            nPrincipalAxis = COLTRIANGLE_AXIS_NEGZ;
     }
 
     float fDistanceToPlane1 = DotProduct(normal, line.m_vecStart) - fNormalOffset;
@@ -1806,7 +1806,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
         float fVertex1A, fVertex1B, fVertex3A, fVertex3B, fVertex2A, fVertex2B;
         switch (nPrincipalAxis)
         {
-        case PRINCIPAL_AXIS_POS_X:
+        case COLTRIANGLE_AXIS_POSX:
             fVertex1A = pStoredPoly->V1.y;
             fVertex1B = pStoredPoly->V1.z;
             fVertex2A = pStoredPoly->V2.y;
@@ -1816,7 +1816,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_NEG_X:
+        case COLTRIANGLE_AXIS_NEGX:
             fVertex1A = pStoredPoly->V1.y;
             fVertex1B = pStoredPoly->V1.z;
             fVertex3A = pStoredPoly->V2.y;
@@ -1826,7 +1826,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
             fInterA = vecInter.y;
             fInterB = vecInter.z;
             break;
-        case PRINCIPAL_AXIS_POS_Y:
+        case COLTRIANGLE_AXIS_POSY:
             fVertex1A = pStoredPoly->V1.z;
             fVertex1B = pStoredPoly->V1.x;
             fVertex2A = pStoredPoly->V2.z;
@@ -1836,7 +1836,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_NEG_Y:
+        case COLTRIANGLE_AXIS_NEGY:
             fVertex1A = pStoredPoly->V1.z;
             fVertex1B = pStoredPoly->V1.x;
             fVertex3A = pStoredPoly->V2.z;
@@ -1846,7 +1846,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
             fInterA = vecInter.z;
             fInterB = vecInter.x;
             break;
-        case PRINCIPAL_AXIS_POS_Z:
+        case COLTRIANGLE_AXIS_POSZ:
             fVertex1A = pStoredPoly->V1.x;
             fVertex1B = pStoredPoly->V1.y;
             fVertex2A = pStoredPoly->V2.x;
@@ -1856,7 +1856,7 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
             fInterA = vecInter.x;
             fInterB = vecInter.y;
             break;
-        case PRINCIPAL_AXIS_NEG_Z:
+        case COLTRIANGLE_AXIS_NEGZ:
             fVertex1A = pStoredPoly->V1.x;
             fVertex1B = pStoredPoly->V1.y;
             fVertex3A = pStoredPoly->V2.x;
@@ -2959,10 +2959,10 @@ int32 CCollision::GetPrincipleAxis(CVector *pNormal)
     // the axis only, as its positive direction
     CVector a(CMaths::Abs(pNormal->x), CMaths::Abs(pNormal->y), CMaths::Abs(pNormal->z));
     if (a.x > a.y && a.x > a.z)
-        return PRINCIPAL_AXIS_POS_X;
+        return COLTRIANGLE_AXIS_POSX;
     if (a.y > a.z)
-        return PRINCIPAL_AXIS_POS_Y;
-    return PRINCIPAL_AXIS_POS_Z;
+        return COLTRIANGLE_AXIS_POSY;
+    return COLTRIANGLE_AXIS_POSZ;
 }
 
 bool CCollision::PointInPoly(CVector *pP, CColTriangle *pPoly, CVector *pNormal, CVector *pV)
@@ -2970,17 +2970,17 @@ bool CCollision::PointInPoly(CVector *pP, CColTriangle *pPoly, CVector *pNormal,
     bool b1, b0, b2;
     switch (GetPrincipleAxis(pNormal))
     {
-    case PRINCIPAL_AXIS_POS_Y:
+    case COLTRIANGLE_AXIS_POSY:
         b0 = (pP->x - pV[0].x) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].x - pV[0].x) <= 0.0f;
         b1 = (pP->x - pV[1].x) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].x - pV[1].x) <= 0.0f;
         b2 = (pP->x - pV[2].x) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].x - pV[2].x) <= 0.0f;
         break;
-    case PRINCIPAL_AXIS_POS_X:
+    case COLTRIANGLE_AXIS_POSX:
         b0 = (pP->y - pV[0].y) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].y - pV[0].y) >= 0.0f;
         b1 = (pP->y - pV[1].y) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].y - pV[1].y) >= 0.0f;
         b2 = (pP->y - pV[2].y) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].y - pV[2].y) >= 0.0f;
         break;
-    case PRINCIPAL_AXIS_POS_Z:
+    case COLTRIANGLE_AXIS_POSZ:
         b0 = (pP->x - pV[0].x) * (pV[1].y - pV[0].y) - (pP->y - pV[0].y) * (pV[1].x - pV[0].x) >= 0.0f;
         b1 = (pP->x - pV[1].x) * (pV[2].y - pV[1].y) - (pP->y - pV[1].y) * (pV[2].x - pV[1].x) >= 0.0f;
         b2 = (pP->x - pV[2].x) * (pV[0].y - pV[2].y) - (pP->y - pV[2].y) * (pV[0].x - pV[2].x) >= 0.0f;
