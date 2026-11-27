@@ -2162,6 +2162,8 @@ CTask *CTaskComplexSequence::CreateNextSubTask(CPed *pPed, int &iProgress, int &
     {
         if (iProgress != MAX_SEQUENCE_SIZE && m_tasks[iProgress])
             pNextSubTask = m_tasks[iProgress]->Clone();
+        else
+            pNextSubTask = NULL;
     }
     else
     {
@@ -2176,7 +2178,9 @@ CTask *CTaskComplexSequence::CreateNextSubTask(CPed *pPed, int &iProgress, int &
         else
         {
             // a repeat count: done once it has gone through that many times
-            if (iRepeatProgress != m_iRepeatMode)
+            if (iRepeatProgress == m_iRepeatMode)
+                pNextSubTask = NULL;
+            else
                 pNextSubTask = m_tasks[iProgress]->Clone();
         }
     }

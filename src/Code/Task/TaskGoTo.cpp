@@ -3610,6 +3610,8 @@ CTask *CTaskComplexFollowPatrolRoute::CreateSubTask(const int iTaskType)
             CVector pos = m_pRoute->Get(m_iProgress);
             p = new CTaskComplexFollowNodeRoute(m_iMoveState, pos, 0.5f, 3.0f, 2.0f, false, -1, true);
         }
+        else
+            p = NULL;
         break;
     case CTaskTypes::TASK_NONE:
         p = new CTaskSimpleNone();
@@ -4065,6 +4067,9 @@ CTask *CTaskComplexInvestigateDisturbance::CreateNextSubTask(CPed *pPed)
         pPed->Say(CONTEXT_GLOBAL_STEALTH_NOTHING_THERE, 0, 1.0f, false, false, false);
         p = new CTaskSimpleScratchHead();
         break;
+    case CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD:
+        p = NULL;
+        break;
     case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
         if (m_pSourceEntity)
         {
@@ -4078,6 +4083,9 @@ CTask *CTaskComplexInvestigateDisturbance::CreateNextSubTask(CPed *pPed)
         {
             p = new CTaskComplexGoToPointAndStandStill(PEDMOVE_WALK, m_vTargetPos, 0.5f, 2.0f, false, false);
         }
+        break;
+    default:
+        p = NULL;
         break;
     }
     return p;
