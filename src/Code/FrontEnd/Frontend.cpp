@@ -1676,7 +1676,10 @@ void CMenuManager::ProcessFileActions()
                 sprintf(gString, "MPACK//MPACK%d//SCR.SCM", CGame::bMissionPackGame);
                 u_native fid = CFileMgr::OpenFile(gString, "rb");
                 if (fid)
+                {
                     CFileMgr::CloseFile(fid);
+                    found_pack = true;
+                }
                 else
                     found_pack = false;
             }

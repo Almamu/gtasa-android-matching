@@ -648,7 +648,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
                 AESoundManager.RequestNewSound(&newSound);
             }
         }
-        break;
+        return;
     case AUDIO_EVENT_FRONTEND_LOADING_TUNE_STOP:
         AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(AUDIO_EVENT_FRONTEND_LOADING_TUNE_START, this);
         break;

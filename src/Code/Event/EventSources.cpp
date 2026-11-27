@@ -32,6 +32,8 @@ int CEventSource::ComputeEventSourceType(const CEvent &event, const CPed &pedAct
             iSourceType = EVENT_SOURCE_PLAYER;
         }
     }
+    else
+        iSourceType = EVENT_SOURCE_UNDEFINED;
 
     return iSourceType;
 }

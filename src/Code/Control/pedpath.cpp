@@ -132,6 +132,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
     }
 
     *pNumNodesGiven = 0;
+    NodeCoors.z = StartCoors.z;
 
     while (*pNumNodesGiven < NumNodesRequested && pCurrentNode != pTargetNode)
     {

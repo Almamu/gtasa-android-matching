@@ -949,13 +949,14 @@ CustomEnvMapPipeAtomicData *CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(
     CustomEnvMapPipeAtomicData **ppData = (CustomEnvMapPipeAtomicData **)((uint8 *)pAtomic + ms_envMapAtmPluginOffset);
     CustomEnvMapPipeAtomicData *pData = *ppData;
 
-    if (pData)
-        return pData;
-
-    pData = m_gEnvMapPipeAtmDataPool->New();
-    *ppData = pData;
-    if (pData)
+    if (pData == NULL)
+    {
+        *ppData = m_gEnvMapPipeAtmDataPool->New();
+        if (*ppData == NULL)
+            return NULL;
+        pData = *ppData;
         SetCustomEnvMapPipeAtomicDataDefaults(pData);
+    }
 
     return pData;
 }
