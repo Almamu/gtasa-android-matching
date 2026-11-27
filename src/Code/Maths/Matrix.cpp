@@ -151,13 +151,15 @@ CMatrix &CMatrix::operator+=(const CMatrix &m)
     return *this;
 }
 
+// clang-format off
 void CMatrix::SetUnity()
 {
-    ResetOrientation();
-    tx = 0.0f;
-    ty = 0.0f;
-    tz = 0.0f;
+    xx = 1.0f; yx = 0.0f; zx = 0.0f;
+    xy = 0.0f; yy = 1.0f; zy = 0.0f;
+    xz = 0.0f; yz = 0.0f; zz = 1.0f;
+    tx = 0.0f; ty = 0.0f; tz = 0.0f;
 }
+// clang-format on
 
 void CMatrix::ResetOrientation()
 {

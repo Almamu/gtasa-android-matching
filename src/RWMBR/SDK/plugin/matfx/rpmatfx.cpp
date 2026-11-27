@@ -538,13 +538,13 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
 
             if (!_rpMatFXStreamReadTexture(stream, &bumpTexture))
             {
-                if (texture)
+                if (texture != NULL)
                     RwTextureDestroy(texture);
 
                 return NULL;
             }
 
-            if (texture)
+            if (texture != NULL)
             {
                 bumpMapData->texture = texture;
                 bumpMapData->bumpTexture = bumpTexture;
@@ -589,7 +589,7 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
             if (!_rpMatFXStreamReadTexture(stream, &texture))
                 return NULL;
 
-            if (texture)
+            if (texture != NULL)
             {
                 RpMatFXMaterialSetEnvMapTexture(material, texture);
                 RwTextureDestroy(texture);
@@ -610,7 +610,7 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
             if (!_rpMatFXStreamReadTexture(stream, &texture))
                 return NULL;
 
-            if (texture)
+            if (texture != NULL)
             {
                 RpMatFXMaterialSetDualTexture(material, texture);
                 RwTextureDestroy(texture);
