@@ -128,61 +128,6 @@ struct RpClumpChunkInfo
 };
 
 // functions (defined in baclump.cpp)
-struct rpAtomicBinary;
-
-typedef struct RpClumpCameraExt RpClumpCameraExt;
-
-struct RpClumpCameraExt
-{
-    RpClump *clump;
-    RwLLLink inClumpLink;
-};
-
-typedef struct RpClumpLightExt RpClumpLightExt;
-
-struct RpClumpLightExt
-{
-    RpClump *clump;
-    RwLLLink inClumpLink;
-};
-
-typedef struct rpGeometryList rpGeometryList;
-
-struct rpGeometryList
-{
-    RpGeometry **geometries;
-    RwInt32 numGeoms;
-};
-
-typedef struct RpClumpCloneStatus RpClumpCloneStatus;
-
-struct RpClumpCloneStatus
-{
-    RpClump *oldClump;
-    RpClump *newClump;
-    RwBool success;
-};
-
-typedef struct RpClumpStreamWriteStatus RpClumpStreamWriteStatus;
-
-struct RpClumpStreamWriteStatus
-{
-    RwStream *stream;
-    rwFrameList fl;
-    rpGeometryList gl;
-    RwBool success;
-};
-
-typedef struct rpAtomicBinary _rpAtomicBinary;
-
-struct rpAtomicBinary
-{
-    RwInt32 frameIndex;
-    RwInt32 geomIndex;
-    RwInt32 flags;
-    RwInt32 unused;
-};
-
 RwStream *_rpReadAtomicRights(RwStream *s, RwInt32 len, void *obj, RwInt32 off, RwInt32 size);
 
 RwStream *_rpWriteAtomicRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 off, RwInt32 size);

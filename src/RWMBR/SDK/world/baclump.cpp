@@ -47,6 +47,60 @@
 #define RPCLUMPCAMERAEXTFROMCONSTCAMERA(camera) \
     ((const RpClumpCameraExt *)((const RwUInt8 *)(camera) + _rpClumpCameraExtOffset))
 
+// this file's own types (the original's DWARF declares them here, not in baclump.h)
+typedef struct RpClumpCameraExt RpClumpCameraExt;
+
+struct RpClumpCameraExt
+{
+    RpClump *clump;
+    RwLLLink inClumpLink;
+};
+
+typedef struct RpClumpLightExt RpClumpLightExt;
+
+struct RpClumpLightExt
+{
+    RpClump *clump;
+    RwLLLink inClumpLink;
+};
+
+typedef struct rpGeometryList rpGeometryList;
+
+struct rpGeometryList
+{
+    RpGeometry **geometries;
+    RwInt32 numGeoms;
+};
+
+typedef struct RpClumpCloneStatus RpClumpCloneStatus;
+
+struct RpClumpCloneStatus
+{
+    RpClump *oldClump;
+    RpClump *newClump;
+    RwBool success;
+};
+
+typedef struct RpClumpStreamWriteStatus RpClumpStreamWriteStatus;
+
+struct RpClumpStreamWriteStatus
+{
+    RwStream *stream;
+    rwFrameList fl;
+    rpGeometryList gl;
+    RwBool success;
+};
+
+typedef struct rpAtomicBinary _rpAtomicBinary;
+
+struct rpAtomicBinary
+{
+    RwInt32 frameIndex;
+    RwInt32 geomIndex;
+    RwInt32 flags;
+    RwInt32 unused;
+};
+
 static RwPluginRegistry atomicTKList = {sizeof(RpAtomic), sizeof(RpAtomic), 0, 0, NULL, NULL};
 
 static RwPluginRegistry clumpTKList = {sizeof(RpClump), sizeof(RpClump), 0, 0, NULL, NULL};
