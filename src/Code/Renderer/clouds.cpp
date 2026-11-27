@@ -876,7 +876,9 @@ Int32 CClouds::VolumetricClouds_Create(CVector *pPos)
             ms_vc.pos[i].y = pos.y + CGeneral::GetRandomNumberInRange(-randomPositionShift, randomPositionShift);
             ms_vc.pos[i].z = pos.z + CGeneral::GetRandomNumberInRange(-randomPositionShift, randomPositionShift);
 
-            pos = ms_vc.pos[i];
+            pos.x = ms_vc.pos[i].x;
+            pos.y = ms_vc.pos[i].y;
+            pos.z = ms_vc.pos[i].z;
         }
     }
     else

@@ -995,7 +995,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
             if (!rt)
             {
                 RemoveModel(index);
-                RequestModel(index, pHasLoaded->GetFlags());
+                RequestModel(index, ms_aInfoForModel[index].GetFlags());
                 RwStreamClose(pStream, &memInfo);
                 return false;
             }
@@ -1003,7 +1003,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         else
         {
             RemoveModel(index);
-            RequestModel(index, pHasLoaded->GetFlags());
+            RequestModel(index, ms_aInfoForModel[index].GetFlags());
             RwStreamClose(pStream, &memInfo);
             return false;
         }
@@ -1013,7 +1013,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         if (!CColStore::LoadCol(index - RESOURCE_ID_COL, (uint8 *)pBuffer, size))
         {
             RemoveModel(index);
-            RequestModel(index, pHasLoaded->GetFlags());
+            RequestModel(index, ms_aInfoForModel[index].GetFlags());
             RwStreamClose(pStream, &memInfo);
             return false;
         }
@@ -1023,7 +1023,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         if (!CIplStore::LoadIpl(index - RESOURCE_ID_IPL, (uint8 *)pBuffer, size))
         {
             RemoveModel(index);
-            RequestModel(index, pHasLoaded->GetFlags());
+            RequestModel(index, ms_aInfoForModel[index].GetFlags());
             RwStreamClose(pStream, &memInfo);
             return false;
         }
@@ -1077,7 +1077,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     if (pHasLoaded->GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
         pHasLoaded->SetStatus(STRINFO_LOADED);
-        ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
+        ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * 2048;
     }
 
     return true;
