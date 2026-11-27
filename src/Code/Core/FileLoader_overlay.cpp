@@ -1366,9 +1366,6 @@ void CFileLoader::LoadScene(const char *pFilename)
             {
                 switch (status)
                 {
-                case LOADING_IGNORE:
-                    // leaves the loop (the jump table sends it to CloseFile); the goto is a reconstruction
-                    goto done;
                 case LOADING_INSTANCES:
                     pEntity = LoadObjectInstance(pLine);
                     gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;
@@ -1424,16 +1421,13 @@ void CFileLoader::LoadScene(const char *pFilename)
                 case LOADING_TIMECYCLEMODS:
                     LoadTimeCyclesModifier(pLine);
                     break;
-                // unconfirmed (it leaves no code), but needed: the default's own block, until SimplifyCFG folds it,
-                // puts the loop latch's status and pathNode phis in the original's order (as a dead statement after
-                // the switch does, #1142)
-                default:
-                    break;
                 }
+
+                if (status == LOADING_IGNORE)
+                    break;
             }
         }
     }
-done:
 
     CFileMgr::CloseFile(id);
 

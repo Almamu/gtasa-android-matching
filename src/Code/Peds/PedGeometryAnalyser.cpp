@@ -197,8 +197,8 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             CVector sphere_min, sphere_max;
             int i;
 
-            bbmin = CVector(FLT_MAX, FLT_MAX, FLT_MAX);
-            bbmax = CVector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+            bbmin.x = bbmin.y = bbmin.z = FLT_MAX;
+            bbmax.x = bbmax.y = bbmax.z = -FLT_MAX;
 
             for (i = 0; i < pColData->m_nNoOfBoxes; i++)
             {
@@ -317,10 +317,10 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             OffsetWidth2 = SizeBBY * (MainVec.x * mat.yy - MainVec.y * mat.xy);
         }
 
+        MainVecPerp = CVector(MainVec.y, -MainVec.x, 0.0f);
+
         OffsetLength = ABS(OffsetLength1) + ABS(OffsetLength2);
         OffsetWidth = ABS(OffsetWidth1) + ABS(OffsetWidth2);
-
-        MainVecPerp = CVector(MainVec.y, -MainVec.x, 0.0f);
 
         corners[0] = HigherPoint + OffsetLength * MainVec - OffsetWidth * MainVecPerp;
         corners[1] = LowerPoint - OffsetLength * MainVec - OffsetWidth * MainVecPerp;
