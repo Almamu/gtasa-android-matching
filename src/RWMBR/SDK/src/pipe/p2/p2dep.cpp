@@ -263,7 +263,7 @@ static RwUInt32 _PropagateDependenciesAndKillDeadPaths(RxPipeline *pipeline)
 
                 if (cluster == cluster2)
                 {
-                    RWERROR((E_RX_DEP_DUPLICATECLUSTERDEFS, node->nodeDef->name, cluster->name));
+                    RWERROR((E_RX_DEP_DUPLICATECLUSTERDEFS, node->nodeDef->name, cluster2->name));
                     return E_RX_DEP_DUPLICATECLUSTERDEFS;
                 }
             }

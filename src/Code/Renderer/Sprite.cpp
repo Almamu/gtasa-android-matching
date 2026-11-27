@@ -1120,7 +1120,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, const CRect &Rectangle, c
     RwIm2DVertexSetU(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, BottomLeftrgba.red, BottomLeftrgba.green, BottomLeftrgba.blue, BottomLeftrgba.alpha);
-    pv++;
+    pv = &maVertices[1];
 
     RwIm2DVertexSetScreenX(pv, Rectangle.right);
     RwIm2DVertexSetScreenY(pv, Rectangle.bottom);
@@ -1129,7 +1129,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, const CRect &Rectangle, c
     RwIm2DVertexSetU(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, BottomRightrgba.red, BottomRightrgba.green, BottomRightrgba.blue, BottomRightrgba.alpha);
-    pv++;
+    pv = &maVertices[2];
 
     RwIm2DVertexSetScreenX(pv, Rectangle.right);
     RwIm2DVertexSetScreenY(pv, Rectangle.top);
@@ -1138,7 +1138,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, const CRect &Rectangle, c
     RwIm2DVertexSetU(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, TopRightrgba.red, TopRightrgba.green, TopRightrgba.blue, TopRightrgba.alpha);
-    pv++;
+    pv = &maVertices[3];
 
     RwIm2DVertexSetScreenX(pv, Rectangle.left);
     RwIm2DVertexSetScreenY(pv, Rectangle.top);
@@ -1165,7 +1165,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, float x1, float y1, float
     RwIm2DVertexSetU(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, BottomLeftrgba.red, BottomLeftrgba.green, BottomLeftrgba.blue, BottomLeftrgba.alpha);
-    pv++;
+    pv = &maVertices[1];
 
     RwIm2DVertexSetScreenX(pv, x4);
     RwIm2DVertexSetScreenY(pv, y4);
@@ -1174,7 +1174,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, float x1, float y1, float
     RwIm2DVertexSetU(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 0.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, BottomRightrgba.red, BottomRightrgba.green, BottomRightrgba.blue, BottomRightrgba.alpha);
-    pv++;
+    pv = &maVertices[2];
 
     RwIm2DVertexSetScreenX(pv, x2);
     RwIm2DVertexSetScreenY(pv, y2);
@@ -1183,7 +1183,7 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, float x1, float y1, float
     RwIm2DVertexSetU(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetV(pv, 1.0f, fRecipCameraZ);
     RwIm2DVertexSetIntRGBA(pv, TopRightrgba.red, TopRightrgba.green, TopRightrgba.blue, TopRightrgba.alpha);
-    pv++;
+    pv = &maVertices[3];
 
     RwIm2DVertexSetScreenX(pv, x1);
     RwIm2DVertexSetScreenY(pv, y1);
