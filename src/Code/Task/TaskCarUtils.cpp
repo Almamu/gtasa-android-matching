@@ -1522,13 +1522,16 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
                 fZBlend = 1.0f;
             break;
         }
-        case ANIM_VEH_PULLOUT_LHS:
-        case ANIM_VEH_PULLOUT_RHS:
-        case ANIM_VEH_PULLOUT_WINDOW:
         case ANIM_VEH_CLOSE_OUTSIDE_FRONT_LHS:
         case ANIM_VEH_CLOSE_OUTSIDE_FRONT_RHS:
         case ANIM_VEH_CLOSE_OUTSIDE_REAR_LHS:
         case ANIM_VEH_CLOSE_OUTSIDE_REAR_RHS:
+            fXBlend = 1.0f;
+            fZBlend = 0.0f;
+            break;
+        case ANIM_VEH_PULLOUT_LHS:
+        case ANIM_VEH_PULLOUT_RHS:
+        case ANIM_VEH_PULLOUT_WINDOW:
             fXBlend = 1.0f;
             fZBlend = 0.0f;
             break;

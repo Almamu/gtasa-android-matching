@@ -396,8 +396,10 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed)
             {
                 m_iFleeDir = iNewFleeDir;
                 pTaskWander->SetDir(iNewFleeDir);
+                pReturnTask = m_pSubTask;
             }
-            pReturnTask = m_pSubTask;
+            else
+                pReturnTask = m_pSubTask;
         }
         else if (m_timer.IsSet() && m_timer.IsOutOfTime())
             pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);

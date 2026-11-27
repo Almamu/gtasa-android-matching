@@ -319,18 +319,23 @@ bool CTaskSimpleAffectSecondaryBehaviour::ProcessPed(CPed *pPed)
     bool bReturn = false;
     if (m_bAdd)
     {
-        if (pTask && !pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-            return bReturn;
-        pPed->GetPedIntelligence()->AddTaskSecondary(m_pTask->Clone(), m_iType);
-        return true;
+        if (!pTask || pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+        {
+            pPed->GetPedIntelligence()->AddTaskSecondary(m_pTask->Clone(), m_iType);
+            bReturn = true;
+        }
     }
-
-    if (pTask)
+    else
     {
-        pTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
-        return bReturn;
+        if (pTask)
+        {
+            pTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
+            bReturn = false;
+        }
+        else
+            bReturn = true;
     }
-    return true;
+    return bReturn;
 }
 
 int CTaskSimpleHoldEntity::m_nPutDownTimer;

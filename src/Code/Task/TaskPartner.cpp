@@ -400,7 +400,7 @@ CTaskComplexPartnerDeal::CTaskComplexPartnerDeal(char *idString, CPed *pPartner,
                                                  CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, true, 1, targetPos)
 {
-    m_taskType = CTaskTypes::TASK_COMPLEX_PARTNER_DEAL;
+    m_taskType = GetTaskType();
     strcpy(m_animString, "gangs");
 }
 
@@ -468,7 +468,7 @@ CTaskComplexPartnerGreet::CTaskComplexPartnerGreet(char *idString, CPed *pPartne
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, true, 1, targetPos)
 {
     m_subType = subType;
-    m_taskType = CTaskTypes::TASK_COMPLEX_PARTNER_GREET;
+    m_taskType = GetTaskType();
     strcpy(m_animString, "gangs");
 }
 
@@ -586,7 +586,7 @@ CTaskComplexPartnerChat::CTaskComplexPartnerChat(char *idString, CPed *pPartner,
                                                  CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, false, numLoops, targetPos)
 {
-    m_taskType = CTaskTypes::TASK_COMPLEX_PARTNER_CHAT;
+    m_taskType = GetTaskType();
     m_chatStarted = false;
     m_useAudio = useAudio;
     if (useAudio)
@@ -827,7 +827,7 @@ CTaskComplexPartnerShove::CTaskComplexPartnerShove(char *idString, CPed *pPartne
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, false, numLoops, targetPos)
 {
     m_numLoops = numLoops;
-    m_taskType = CTaskTypes::TASK_COMPLEX_PARTNER_SHOVE;
+    m_taskType = GetTaskType();
 }
 
 CTaskComplexPartnerShove::~CTaskComplexPartnerShove()
