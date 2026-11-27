@@ -2220,7 +2220,7 @@ Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station)
 
     if (Station == RS_POLICE_BAND)
     {
-        if (CGameLogic::LaRiotsActiveHere() == true)
+        if (CGameLogic::LaRiotsActiveHere())
             return ChooseDJBanterIndexFromList(RS_POLICE_BAND, gRadioDJBanterTN);
         return ChooseDJBanterIndexFromList(RS_POLICE_BAND, gRadioDJBanterGN);
     }

@@ -689,9 +689,9 @@ void CRope::Update()
                                         m_pWinchCarriedObject->GetMatrix() *
                                         CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pPed)));
                                     m_pWinchHookObject->SetUsesCollision(false);
-                                    // original bug: GapZ reads CarriedObjectCoors, which nothing sets on this path (the
-                                    // vehicles' above uses RoofCoors)
-                                    GapZ = EndOfRopeCoors.z - CarriedObjectCoors.z;
+                                    // original bug: GapZ reads RoofCoors, which nothing sets on this path (the vehicles'
+                                    // above sets it)
+                                    GapZ = EndOfRopeCoors.z - RoofCoors.z;
                                     if (GapZ > 0.0f)
                                     {
                                         m_fWinchHeight -= GapZ / m_RopeLength;

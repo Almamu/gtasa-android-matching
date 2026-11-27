@@ -62,9 +62,12 @@ void CAEPedWeaponAudioEntity::Service()
         {
             CWeapon *pWeapon = m_pParentPed->GetWeapon();
 
-            if (pWeapon->m_eWeaponType == WEAPONTYPE_FLAMETHROWER)
+            if (pWeapon)
             {
-                bFlameThrowerActive = TRUE;
+                if (pWeapon->m_eWeaponType == WEAPONTYPE_FLAMETHROWER)
+                {
+                    bFlameThrowerActive = TRUE;
+                }
             }
         }
     }

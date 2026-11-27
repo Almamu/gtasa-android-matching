@@ -464,7 +464,7 @@ void CProjectileInfo::Update()
             continue;
 
         if (pProj->m_nPhysicalFlags.bIsInWater)
-            gaProjectileInfo[i].RemoveFXSystem(false);
+            pProjInfo->RemoveFXSystem(false);
 
         if (pProjInfo->m_pEntProjectileOwner && pProjInfo->m_pEntProjectileOwner->GetType() == ENTITY_TYPE_PED &&
             !((CPed *)pProjInfo->m_pEntProjectileOwner)->IsPointerValid())
