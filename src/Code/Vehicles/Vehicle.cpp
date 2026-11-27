@@ -6484,14 +6484,12 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         {
             if (pHandling->hFlags & HF_HALOGEN_LIGHTS)
             {
-                colR = 150;
-                colG = 150;
+                colR = colG = 150;
                 colB = 195;
             }
             else
             {
-                colR = 160;
-                colG = 160;
+                colR = colG = 160;
                 colB = 140;
             }
             float lightSize = 0.075f;
@@ -6514,14 +6512,12 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         }
         if (pHandling->hFlags & HF_HALOGEN_LIGHTS)
         {
-            colR = lightIntensity * 190.0f;
-            colG = lightIntensity * 190.0f;
+            colR = colG = lightIntensity * 190.0f;
             colB = lightIntensity * 255.0f;
         }
         else
         {
-            colR = lightIntensity * 210.0f;
-            colG = lightIntensity * 210.0f;
+            colR = colG = lightIntensity * 210.0f;
             colB = lightIntensity * 195.0f;
         }
         CCoronas::RegisterCorona(lightFxId2, this, colR, colG, colB, 128, lightPos, lightSize,

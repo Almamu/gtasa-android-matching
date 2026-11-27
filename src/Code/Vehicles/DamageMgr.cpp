@@ -161,18 +161,26 @@ uint32 CDamageManager::GetDoorStatus(eDoors DoorID) const
 
 uint32 CDamageManager::GetDoorStatus(int32 iDoorIndex) const
 {
+    uint32 r = DT_DOOR_MISSING;
     switch (iDoorIndex)
     {
     case CAR_DOOR_RF:
-        return GetDoorStatus(FRONT_RIGHT_DOOR);
+        r = GetDoorStatus(FRONT_RIGHT_DOOR);
+        break;
     case CAR_DOOR_RR:
-        return GetDoorStatus(REAR_RIGHT_DOOR);
+        r = GetDoorStatus(REAR_RIGHT_DOOR);
+        break;
     case CAR_DOOR_LF:
-        return GetDoorStatus(FRONT_LEFT_DOOR);
+        r = GetDoorStatus(FRONT_LEFT_DOOR);
+        break;
     case CAR_DOOR_LR:
-        return GetDoorStatus(REAR_LEFT_DOOR);
+        r = GetDoorStatus(REAR_LEFT_DOOR);
+        break;
+    default:
+        r = DT_DOOR_MISSING;
+        break;
     }
-    return DT_DOOR_MISSING;
+    return r;
 }
 
 void CDamageManager::SetEngineStatus(uint32 Status)

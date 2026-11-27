@@ -1731,7 +1731,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
                 if (Damage.GetPanelStatus(FRONT_BUMPER) != DT_PANEL_INTACT &&
                     (fImpulse > FRONT_DAMAGE_MAG_MIN_BONNET * m_fMass ||
-                     (weaponType < WEAPONTYPE_LAST_WEAPONTYPE && (CGeneral::GetRandomNumber() & 3) == 0)))
+                     (weaponType < WEAPONTYPE_LAST_WEAPONTYPE && 0 == (CGeneral::GetRandomNumber() & 3))))
                     nDamageChoices |= 1;
                 if (Damage.GetPanelStatus(FRONT_BUMPER) >= DT_PANEL_BASHED2 &&
                     fImpulse > FRONT_DAMAGE_MAG_MIN_WSCREEN * m_fMass)

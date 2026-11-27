@@ -354,7 +354,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
         if (!m_aQuads[Index].bInvisible)
         {
             bWaterInInterior = m_aVertices[m_aQuads[Index].Index1].m_P.m_Z > 950.0f;
-            if (bWaterInInterior == bInInterior)
+            if (bInInterior == bWaterInInterior)
             {
                 m_aQuads[Index].bToBeRendered = true;
             }
@@ -365,7 +365,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
         if (!m_aTriangles[Index].bInvisible)
         {
             bWaterInInterior = m_aVertices[m_aTriangles[Index].Index1].m_P.m_Z > 950.0f;
-            if (bWaterInInterior == bInInterior)
+            if (bInInterior == bWaterInInterior)
             {
                 m_aTriangles[Index].bToBeRendered = true;
             }
@@ -382,7 +382,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
                 if (!m_aQuads[Value & 0x3fff].bInvisible)
                 {
                     bWaterInInterior = m_aVertices[m_aQuads[Value & 0x3fff].Index1].m_P.m_Z > 950.0f;
-                    if (bWaterInInterior == bInInterior)
+                    if (bInInterior == bWaterInInterior)
                     {
                         m_aQuads[Value & 0x3fff].bToBeRendered = true;
                     }
@@ -392,7 +392,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY, bool
                 if (!m_aTriangles[Value & 0x3fff].bInvisible)
                 {
                     bWaterInInterior = m_aVertices[m_aTriangles[Value & 0x3fff].Index1].m_P.m_Z > 950.0f;
-                    if (bWaterInInterior == bInInterior)
+                    if (bInInterior == bWaterInInterior)
                     {
                         m_aTriangles[Value & 0x3fff].bToBeRendered = true;
                     }
@@ -2260,7 +2260,7 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
     Int32 SplitPointX;
     float I;
 
-    if (Y3 > Y1)
+    if (Y1 < Y3)
     {
         if (X1 == X3)
         {
@@ -2271,7 +2271,7 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
             RenderWaterRectangle(X1, SplitPointX, Y1, SplitY, P1, CRenPar::Interpolate(P2, P1, I),
                                  CRenPar::Interpolate(P1, P3, I), CRenPar::Interpolate(P2, P3, I));
             RenderWaterTriangle(X1, SplitY, CRenPar::Interpolate(P1, P3, I), SplitPointX, SplitY,
-                                CRenPar::Interpolate(P2, P3, I), X1, Y3, P3);
+                                CRenPar::Interpolate(P2, P3, I), X3, Y3, P3);
         }
         else
         {
@@ -2296,7 +2296,7 @@ void CWaterLevel::SplitWaterTriangleAlongYLine(Int32 SplitY, Int32 X1, Int32 Y1,
             RenderWaterRectangle(X1, SplitPointX, SplitY, Y1, CRenPar::Interpolate(P1, P3, I),
                                  CRenPar::Interpolate(P2, P3, I), P1, CRenPar::Interpolate(P2, P1, I));
             RenderWaterTriangle(X1, SplitY, CRenPar::Interpolate(P1, P3, I), SplitPointX, SplitY,
-                                CRenPar::Interpolate(P2, P3, I), X1, Y3, P3);
+                                CRenPar::Interpolate(P2, P3, I), X3, Y3, P3);
         }
         else
         {
@@ -2345,7 +2345,8 @@ void CWaterLevel::FindNearestWaterAndItsFlow()
 
     if (TestX <= -3000.0f || TestX >= 3000.0f || TestY <= -3000.0f || TestY >= 3000.0f)
     {
-        TheCamera.DistanceToWater = TheCamera.HeightOfNearestWater = 0.0f;
+        TheCamera.DistanceToWater = 0.0f;
+        TheCamera.HeightOfNearestWater = TheCamera.DistanceToWater;
 
         m_CurrentDesiredFlowX = m_CurrentDesiredFlowY = 0.0f;
         return;
