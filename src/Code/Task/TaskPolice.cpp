@@ -397,6 +397,12 @@ CTask *CTaskComplexArrestPed::CreateSubTask(int iSubTaskType, CPed *pPed)
         pSubTask = new CTaskSimpleWaitUntilPedIsOutCar(m_pTargetPed, vDir);
         break;
     }
+    case CTaskTypes::TASK_FINISHED:
+        pSubTask = NULL;
+        break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }

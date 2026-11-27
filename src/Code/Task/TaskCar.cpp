@@ -2158,6 +2158,9 @@ CTask *CTaskComplexLeaveCar::CreateSubTask(const int iSubTaskType, CPed *pPed)
     case CTaskTypes::TASK_SIMPLE_PAUSE:
         pSubTask = new CTaskSimplePause(-1);
         break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }

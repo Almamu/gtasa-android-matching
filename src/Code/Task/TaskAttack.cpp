@@ -4656,6 +4656,9 @@ CTask *CTaskComplexKillPedOnFootMelee::CreateSubTask(int iSubTaskType, CPed *pPe
         m_pauseTimer = -1;
         pSubTask = NULL;
         break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }
@@ -6306,6 +6309,9 @@ CTask *CTaskComplexDestroyCar::CreateSubTask(int iSubTaskType, CPed *pPed)
         pSubTask = new CTaskComplexDestroyCarArmed(m_pTargetVehicle, m_nDuckingConditions, m_nTimeToDuck,
                                                    m_nPercentageDuckChance);
         break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }
@@ -6536,6 +6542,9 @@ CTask *CTaskComplexDestroyCarMelee::CreateSubTask(int iSubTaskType, CPed *pPed)
         m_pauseTimer = -1;
         pSubTask = NULL;
         break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }
@@ -6681,6 +6690,9 @@ CTask *CTaskComplexDestroyCarArmed::CreateSubTask(int iSubTaskType, CPed *pPed)
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
         pSubTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(m_pTargetVehicle, 50000, 1000, 1.0f,
                                                                                 2.0f, 2.0f, true, true);
+        break;
+    default:
+        pSubTask = NULL;
         break;
     }
     return pSubTask;

@@ -268,6 +268,9 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::CreateSubTask(const int iSubTaskTyp
     case CTaskTypes::TASK_SIMPLE_PAUSE:
         pSubTask = new CTaskSimplePause(1);
         break;
+    default:
+        pSubTask = NULL;
+        break;
     }
     return pSubTask;
 }
