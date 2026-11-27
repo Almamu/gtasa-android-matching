@@ -311,7 +311,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     m_fYawControl = MIN(MAX(m_fYawControl, -1.0f), 1.0f);
 
-    SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * MAX(1.0f - fSpeed, 0.1f));
+    SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * MAX(0.1f, 1.0f - fSpeed));
 
     if (GetModelIndex() == 539 && CPad::GetPad(CtrlNum)->GetHandBrake())
     {

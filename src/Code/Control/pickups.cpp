@@ -593,13 +593,13 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                 {
                     if (pPlayerVehicle == NULL && pPlayerPed->IsAlive() == true)
                     {
-                        if (ABS(pPlayerPed->GetPosition().z - pObject->GetPosition().z) < 2.0f &&
-                            (pPlayerPed->GetPosition().x - pObject->GetPosition().x) *
+                        if (ABS(pPlayerPed->GetPosition().z - pObject->GetPosition().z) < 2.0f)
+                            if ((pPlayerPed->GetPosition().x - pObject->GetPosition().x) *
                                         (pPlayerPed->GetPosition().x - pObject->GetPosition().x) +
                                     (pPlayerPed->GetPosition().y - pObject->GetPosition().y) *
                                         (pPlayerPed->GetPosition().y - pObject->GetPosition().y) <
                                 1.8f)
-                            bPickedUp = true;
+                                bPickedUp = true;
                     }
                 }
 

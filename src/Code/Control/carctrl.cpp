@@ -2629,7 +2629,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 else
                 {
                     MinVal1 = 1.0f;
-                    MaxVal1 = 1.0f;
                 }
             }
             else
@@ -2653,7 +2652,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 else
                 {
                     MinVal1 = 1.0f;
-                    MaxVal1 = 1.0f;
                 }
             }
             else
@@ -2698,7 +2696,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 else
                 {
                     MinVal2 = 1.0f;
-                    MaxVal2 = 1.0f;
                 }
             }
             else
@@ -2722,7 +2719,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 else
                 {
                     MinVal2 = 1.0f;
-                    MaxVal2 = 1.0f;
                 }
             }
             else
