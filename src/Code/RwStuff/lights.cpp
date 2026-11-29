@@ -161,7 +161,7 @@ void AddAnExtraDirectionalLight(RpWorld *world, float DirX, float DirY, float Di
     RwFrame *pFrame;
     RwMatrix *pMatrix;
     float OurStrength, LowestStrength;
-    Int32 SlotToBeAdded;
+    Int32 SlotToBeAdded = -1;
     Int32 C;
     Int32 NumExtraDirectionalsWeCanHave;
 
