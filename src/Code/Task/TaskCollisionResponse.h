@@ -98,32 +98,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pTargetEntity->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pTargetEntity->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pTargetEntity->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pTargetEntity->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else
@@ -213,32 +207,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pTargetEntity->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pTargetEntity->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pTargetEntity->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pTargetEntity->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else
@@ -704,29 +692,28 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR)
+        // the type check returns early (the slot is saved at the function's scope, its lines say)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR)
         {
-            {
-                int slot = GettPoolVehicleRef(m_pVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 1);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTargetPos, 12);
-            {
-                int bGoingForDoor = m_bGoingForDoor;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&bGoingForDoor, 4);
-            }
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 1);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vTargetPos, 12);
+        {
+            int bGoingForDoor = m_bGoingForDoor;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&bGoingForDoor, 4);
+        }
     }
     static CTask *CreateTask()
     {
@@ -804,40 +791,39 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_BUILDING_ATTEMPT)
+        // the type check returns early (the slot is saved at the function's scope, its lines say)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_WALK_ROUND_BUILDING_ATTEMPT)
         {
-            {
-                int slot = m_TargetEntity && m_TargetEntity->GetType() == ENTITY_TYPE_PED
-                               ? GettPoolPedRef((CPed *)m_TargetEntity)
-                               : -1;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 1);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vPos, 12);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vNormal, 12);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_OffsetVector, 12);
-            {
-                uint8 mcol = m_bIsHeadOnCollision;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&mcol, 1);
-            }
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_WALK_ROUND_BUILDING_ATTEMPT, GetTaskType());
+            return;
+        }
+        int slot = -1;
+        if (m_TargetEntity && m_TargetEntity->GetIsTypePed())
+            slot = GettPoolPedRef((CPed *)m_TargetEntity);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 1);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vPos, 12);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vNormal, 12);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_OffsetVector, 12);
+        {
+            uint8 mcol = m_bIsHeadOnCollision;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&mcol, 1);
+        }
     }
     static CTask *CreateTask()
     {
@@ -942,32 +928,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pObject->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pObject->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pObject);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pObject->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pObject);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pObject->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pObject);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else
@@ -1098,32 +1078,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pTargetEntity->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pTargetEntity->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pTargetEntity->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pTargetEntity->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else
