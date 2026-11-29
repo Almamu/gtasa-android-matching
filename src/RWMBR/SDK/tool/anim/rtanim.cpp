@@ -449,7 +449,7 @@ RwBool RtAnimInterpolatorCopy(RtAnimInterpolator *outAnim, RtAnimInterpolator *i
 RwBool RtAnimInterpolatorSubAnimTime(RtAnimInterpolator *interp, RwReal time)
 {
     RtAnimAnimation *anim;
-    RwBool triggered;
+    RwBool triggered = FALSE;
     RwBool looped = FALSE;
 
     triggered =
@@ -528,7 +528,7 @@ RwBool RtAnimInterpolatorAddAnimTime(RtAnimInterpolator *interp, RwReal time)
         RtAnimAnimation *anim = interp->pCurrentAnim;
         RwReal duration = anim->duration;
         RwInt32 numNodes = interp->numNodes;
-        RwBool triggered;
+        RwBool triggered = FALSE;
         RwBool looped = FALSE;
         RwInt32 interpFrameIndex = 0;
         RtAnimInterpFrameHeader *interpFrame;
@@ -806,13 +806,9 @@ RwBool RtAnimInterpolatorAddSubInterpolator(RtAnimInterpolator *outAnim, RtAnimI
                                             RtAnimInterpolator *subAnim)
 {
     RwInt32 i;
-    RwInt32 outOffset;
+    RwInt32 outOffset = 0;
 
-    if (outAnim->isSubInterpolator)
-    {
-        outOffset = 0;
-    }
-    else
+    if (!outAnim->isSubInterpolator)
     {
         outOffset = subAnim->offsetInParent;
     }

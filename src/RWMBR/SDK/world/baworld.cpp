@@ -965,7 +965,7 @@ RwBool RpWorldValidatePlugins(RpWorld *world)
 
 RwBool RpWorldPluginAttach()
 {
-    RwInt32 state;
+    RwInt32 state = 0;
 
     state = RwEngineRegisterPlugin(sizeof(rpMaterialGlobals), rwID_MATERIALMODULE, _rpMaterialOpen, _rpMaterialClose);
     state |= RwEngineRegisterPlugin(sizeof(rpMeshGlobals), rwID_MESHMODULE, _rpMeshOpen, _rpMeshClose);

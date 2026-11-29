@@ -446,15 +446,11 @@ RxPipelineCluster *RxPipelineNodeGetPipelineCluster(RxPipelineNode *node, RwUInt
 
 RwUInt32 RxPipelineClusterGetCreationAttributes(RxPipelineCluster *cluster)
 {
-    RwUInt32 result;
+    RwUInt32 result = (RwUInt32)-1;
 
     if (cluster != NULL)
     {
         result = cluster->creationAttributes;
-    }
-    else
-    {
-        result = (RwUInt32)-1;
     }
 
     return result;
@@ -479,15 +475,11 @@ RxPipelineCluster *RxPipelineClusterSetCreationAttributes(RxPipelineCluster *clu
 
 RwUInt32 RxClusterGetAttributes(RxCluster *cluster)
 {
-    RwUInt32 result;
+    RwUInt32 result = (RwUInt32)-1;
 
     if (cluster != NULL)
     {
         result = cluster->attributes;
-    }
-    else
-    {
-        result = (RwUInt32)-1;
     }
 
     return result;
