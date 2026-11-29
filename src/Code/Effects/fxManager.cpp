@@ -154,7 +154,8 @@ void FxManager_c::Update(RwCamera *camPtr, float deltaTime)
 {
     CalcFrustumInfo(camPtr);
 
-    for (FxSystemBP_c *fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
+    FxSystemBP_c *fxSysBPPtr;
+    for (fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
          fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetNext(fxSysBPPtr))
         fxSysBPPtr->Update(deltaTime);
 
@@ -172,7 +173,7 @@ void FxManager_c::Update(RwCamera *camPtr, float deltaTime)
 
 void FxManager_c::Render(RwCamera *camPtr, bool8 doHeatHaze)
 {
-    float brightness;
+    float brightness = 1.0f;
 
     brightness = 1.0f - cbrGetDayNightBalanceParam();
     brightness = brightness * 0.6f + 0.4f;
@@ -184,7 +185,8 @@ void FxManager_c::Render(RwCamera *camPtr, bool8 doHeatHaze)
 
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
 
-    for (FxSystemBP_c *fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
+    FxSystemBP_c *fxSysBPPtr;
+    for (fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
          fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetNext(fxSysBPPtr))
         fxSysBPPtr->Render(camPtr, brightness, doHeatHaze);
 
@@ -397,7 +399,10 @@ void FxManager_c::FreeUpParticle()
         FxSystem_c *pFxSys = (FxSystem_c *)m_fxSystemList.GetItemOffset(true, sysId);
 
         if (!pFxSys->m_mustCreatePrts)
-            done = pFxSys->m_bpPtr->FreePrtFromSystem(pFxSys);
+        {
+            if (pFxSys->m_bpPtr->FreePrtFromSystem(pFxSys))
+                done = true;
+        }
     }
 }
 

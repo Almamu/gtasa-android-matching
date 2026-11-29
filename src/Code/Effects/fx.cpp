@@ -878,19 +878,19 @@ void Fx_c::TriggerTankFire(CVector &pos, CVector &dir)
         return;
     }
 
-    RwMatrix *pMat = g_fxMan.FxRwMatrixCreate();
-    CreateMatFromVec(pMat, &pos, &dir);
+    RwMatrix *pAimMat = g_fxMan.FxRwMatrixCreate();
+    CreateMatFromVec(pAimMat, &pos, &dir);
 
     RwV3d offset = {0.0f, 0.0f, 0.0f};
 
-    FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("tank_fire", &offset, pMat, false);
+    FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("tank_fire", &offset, pAimMat, false);
     if (fxSysPtr)
     {
         fxSysPtr->CopyParentMatrix();
         fxSysPtr->PlayAndKill();
     }
 
-    g_fxMan.FxRwMatrixDestroy(pMat);
+    g_fxMan.FxRwMatrixDestroy(pAimMat);
 }
 
 void Fx_c::TriggerWaterSplash(CVector &pos)
@@ -998,14 +998,14 @@ void Fx_c::CreateEntityFx(CEntity *pEntity, char *bpName, RwV3d *offsetPos, RwMa
 
     if (fxSysPtr)
     {
-        FxEntitySystem_c *fxEntityPtr = new FxEntitySystem_c;
+        FxEntitySystem_c *fxEntitySysPtr = new FxEntitySystem_c;
 
-        fxEntityPtr->pFxSys = fxSysPtr;
-        fxEntityPtr->pEntity = pEntity;
+        fxEntitySysPtr->pFxSys = fxSysPtr;
+        fxEntitySysPtr->pEntity = pEntity;
 
-        m_entityFxList.AddItem(fxEntityPtr);
+        m_entityFxList.AddItem(fxEntitySysPtr);
 
-        fxEntityPtr->pFxSys->Play();
+        fxEntitySysPtr->pFxSys->Play();
     }
 }
 

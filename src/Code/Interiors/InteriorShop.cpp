@@ -84,11 +84,14 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 type, int32 x, int32 y, int32 dir)
     int32 unitId;
 
     int32 dir2;
-    dir2 = INTERIOR_DIR_POS_Y;
 
     if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
         dir2 = INTERIOR_DIR_POS_X;
+    }
+    else
+    {
+        dir2 = INTERIOR_DIR_POS_Y;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);
@@ -365,7 +368,7 @@ void Interior_c::Shop_FurnishCeiling()
     // the original's body left no code, only these locals in the DWARF
     Furniture_c *pFurn;
 
-    int32 left;
+    int32 left = 0;
     int32 right;
 
     int32 bottom = 0;  // unused

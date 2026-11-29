@@ -69,8 +69,7 @@ void CSprite2d::SetTexture(char *pFilename)
 
             RwTexture *texture = RwTextureCreate(pRaster);
 
-            char *pszTitle = strrchr(pFilename, '/');
-            if (pszTitle)
+            if (char *pszTitle = strrchr(pFilename, '/'))
             {
                 pszTitle++;
                 char szTitleNoExt[32];
@@ -228,12 +227,10 @@ CVector2D RotatePoint(float fX, float fY, float fRadians)
 
 void CSprite2d::DrawRotated(CRect &rect, float fRadians, const CRGBA &rgba)
 {
-    CVector2D vecCenter = rect.GetCenter();
-
-    DrawRotated(vecCenter, vecCenter.x - rect.Width() * 0.5f, vecCenter.y - rect.Height() * 0.5f,
-                vecCenter.x + rect.Width() * 0.5f, vecCenter.y - rect.Height() * 0.5f,
-                vecCenter.x - rect.Width() * 0.5f, vecCenter.y + rect.Height() * 0.5f,
-                vecCenter.x + rect.Width() * 0.5f, vecCenter.y + rect.Height() * 0.5f, fRadians, rgba);
+    DrawRotated(rect.GetCenter(), rect.GetCenter().x - rect.Width() * 0.5f, rect.GetCenter().y - rect.Height() * 0.5f,
+                rect.GetCenter().x + rect.Width() * 0.5f, rect.GetCenter().y - rect.Height() * 0.5f,
+                rect.GetCenter().x - rect.Width() * 0.5f, rect.GetCenter().y + rect.Height() * 0.5f,
+                rect.GetCenter().x + rect.Width() * 0.5f, rect.GetCenter().y + rect.Height() * 0.5f, fRadians, rgba);
 }
 
 void CSprite2d::DrawRotated(const CVector2D &vecCenter, float fX1, float fY1, float fX2, float fY2, float fX3,
@@ -278,20 +275,21 @@ void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value, i
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
     RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
 
-    value = CMaths::Max(value, 0.0f);
-    float barEnd = x + value / 100.0f * w;
-    float right = CMaths::Min(barEnd, x + w);
+    if (value < 0.0f)
+        value = 0.0f;
 
-    DrawRect(CRect(x, y, right, y + h), c);
-    DrawRect(CRect(right, y, x + w, y + h), CRGBA(c.red / 2, c.green / 2, c.blue / 2, c.alpha));
+    DrawRect(CRect(x, y, CMaths::Min(x + value / 100.0f * w, x + w), y + h), c);
+    DrawRect(CRect(CMaths::Min(x + value / 100.0f * w, x + w), y, x + w, y + h),
+             CRGBA(c.red / 2, c.green / 2, c.blue / 2, c.alpha));
 
     if (increase)
-        DrawRect(CRect(CMaths::Max(right - increase, x - 1.0f), y, right, y + h),
+        DrawRect(CRect(CMaths::Max(CMaths::Min(x + value / 100.0f * w, x + w) - increase, x - 1.0f), y,
+                       CMaths::Min(x + value / 100.0f * w, x + w), y + h),
                  CRGBA(c2.red, c2.green, c2.blue, c.alpha));
 
     if (border)
     {
-        float fBorderWidth = CMaths::Max(RsGlobal.screenHeight / 448.0f, 1.0f);
+        float fBorderWidth = MAX(RsGlobal.screenHeight / 448.0f, 1.0f);
 
         DrawRect(CRect(x, y, x + w, y + fBorderWidth), CRGBA(0, 0, 0, c.alpha));
         DrawRect(CRect(x, y + h, x + w, y + h - fBorderWidth), CRGBA(0, 0, 0, c.alpha));
@@ -314,7 +312,7 @@ void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value, i
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetScale(h * 0.04f);
 
-        uint16 text_pos = barEnd;
+        uint16 text_pos = x + value / 100.0f * w;
         if (x + 50.0f > text_pos)
         {
             CFont::SetOrientation(FO_LEFT);
@@ -702,7 +700,7 @@ void CSprite2d::SetVerticesForSniper(const CRect &Rectangle, const CRGBA &TopLef
 
 void CSprite2d::OffsetTexCoordForBilinearFiltering(float xsize, float ysize)
 {
-    for (int i = 0; i < 4; i++)
+    for (int32 i = 0; i < 4; i++)
     {
         maVertices[i].s += 1.0f / (xsize * 2.0f);
         maVertices[i].t += 1.0f / (ysize * 2.0f);
