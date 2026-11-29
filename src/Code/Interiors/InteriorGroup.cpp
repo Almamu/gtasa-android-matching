@@ -905,7 +905,7 @@ void InteriorGroup_c::UpdateOfficePeds()
         pedPos = m_pEntity->GetMatrix() * pedPos;
 
         int32 numDeskInfos = GetNumInteriorInfos(INTINFO_DESK);
-        int32 numPedsToCreate = 0;
+        int32 numPedsToCreate;
         if (CClock::GetIsTimeInRange(9, 18))
         {
             int32 randNum = CGeneral::GetRandomNumberInRange(numDeskInfos / 2, numDeskInfos);
@@ -915,6 +915,10 @@ void InteriorGroup_c::UpdateOfficePeds()
         {
             int32 randNum = CGeneral::GetRandomNumberInRange(0, numDeskInfos / 2);
             numPedsToCreate = MIN(randNum, 16);
+        }
+        else
+        {
+            numPedsToCreate = 0;
         }
 
         for (int i = 0; i < numPedsToCreate; i++)
@@ -960,56 +964,56 @@ void InteriorGroup_c::UpdateShopPeds()
 
 void InteriorGroup_c::ReferenceAnims()
 {
-    if (m_animsReferenced)
-        return;
+    if (!m_animsReferenced)
+    {
+        int32 blockIndex;
+        switch (m_groupType)
+        {
+        case INTGROUP_HOUSE:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
+            break;
+        case INTGROUP_SHOP:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
+            break;
+        case INTGROUP_OFFICE:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
+            break;
+        }
 
-    int32 blockIndex;
-    switch (m_groupType)
-    {
-    case INTGROUP_HOUSE:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
-        break;
-    case INTGROUP_SHOP:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
-        break;
-    case INTGROUP_OFFICE:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
-        break;
-    }
-
-    CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-    if (pAnimBlock->m_loaded != true)
-    {
-        CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
-    }
-    else
-    {
-        CAnimManager::AddAnimBlockRef(blockIndex);
-        m_animsReferenced = true;
+        CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
+        if (pAnimBlock->m_loaded != true)
+        {
+            CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
+        }
+        else
+        {
+            CAnimManager::AddAnimBlockRef(blockIndex);
+            m_animsReferenced = true;
+        }
     }
 }
 
 void InteriorGroup_c::DereferenceAnims()
 {
-    if (!m_animsReferenced)
-        return;
-
-    int32 blockIndex;
-    switch (m_groupType)
+    if (m_animsReferenced)
     {
-    case INTGROUP_HOUSE:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
-        break;
-    case INTGROUP_SHOP:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
-        break;
-    case INTGROUP_OFFICE:
-        blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
-        break;
-    }
+        int32 blockIndex;
+        switch (m_groupType)
+        {
+        case INTGROUP_HOUSE:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
+            break;
+        case INTGROUP_SHOP:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
+            break;
+        case INTGROUP_OFFICE:
+            blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
+            break;
+        }
 
-    CAnimManager::RemoveAnimBlockRef(blockIndex);
-    m_animsReferenced = false;
+        CAnimManager::RemoveAnimBlockRef(blockIndex);
+        m_animsReferenced = false;
+    }
 }
 
 void InteriorGroup_c::CalcIsVisible()

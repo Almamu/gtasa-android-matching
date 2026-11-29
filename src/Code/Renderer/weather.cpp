@@ -321,10 +321,10 @@ void CWeather::Update()
             SunGlare *= 1.0f - (CGeneral::GetRandomNumber() & 31) * 0.007f;
     }
 
-    const Int32 hhw01 = WEATHER_SUNNY_DESERT;
-    const Int32 hhw02 = WEATHER_EXTRASUNNY_DESERT;
-    const Int32 hhw03 = WEATHER_EXTRASUNNY_VEGAS;
-    const Int32 hhw04 = WEATHER_EXTRASUNNY_LA;
+    Int32 hhw01 = WEATHER_SUNNY_DESERT;
+    Int32 hhw02 = WEATHER_EXTRASUNNY_DESERT;
+    Int32 hhw03 = WEATHER_EXTRASUNNY_VEGAS;
+    Int32 hhw04 = WEATHER_EXTRASUNNY_LA;
 
     if (OldWeatherType == hhw01 || OldWeatherType == hhw02 || OldWeatherType == hhw03 || OldWeatherType == hhw04)
         HeatHaze = 1.0f - InterpolationValue;
@@ -432,10 +432,10 @@ void CWeather::Update()
 
     WindClipped = WEATHER_MIN(Wind, 1.0f);
 
-    static const float WindVariation[16] = {0.5f,  -0.3f, 0.8f, 0.0f, -0.4f, -0.8f, 0.3f, -0.1f,
-                                            -0.9f, -0.5f, 0.7f, 0.7f, 0.3f,  0.7f,  0.0f, -0.5f};
-    static const float DyingDown[16] = {1.0f, 0.5f, 1.0f, 0.2f, 0.4f, 1.0f, 1.0f, 1.0f,
-                                        1.0f, 0.8f, 0.0f, 1.0f, 1.0f, 0.7f, 1.0f, 1.0f};
+    static float WindVariation[16] = {0.5f,  -0.3f, 0.8f, 0.0f, -0.4f, -0.8f, 0.3f, -0.1f,
+                                      -0.9f, -0.5f, 0.7f, 0.7f, 0.3f,  0.7f,  0.0f, -0.5f};
+    static float DyingDown[16] = {1.0f, 0.5f, 1.0f, 0.2f, 0.4f, 1.0f, 1.0f, 1.0f,
+                                  1.0f, 0.8f, 0.0f, 1.0f, 1.0f, 0.7f, 1.0f, 1.0f};
 
     WindDir.x = WindClipped * 0.7f;
     WindDir.y = WindClipped * 0.7f;
@@ -820,7 +820,7 @@ void CWeather::RenderRainStreaks()
         TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 1;
 
         CVector ShiftRandom;
-        float fDropRandom;
+        float fDropRandom = 0.2f;
         ShiftRandom.x = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
         ShiftRandom.y = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
         ShiftRandom.z = CGeneral::GetRandomNumberInRange(-0.1f, 0.1f);
