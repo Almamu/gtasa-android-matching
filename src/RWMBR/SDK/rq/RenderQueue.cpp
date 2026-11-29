@@ -176,7 +176,8 @@ void RQ_CheckThread()
 
 void RQ_Command_rqFree(char *&qData)
 {
-    free(RQ_PopFromQueue<void *>(qData));
+    void *ptr = RQ_PopFromQueue<void *>(qData);
+    free(ptr);
 }
 
 void RQ_Command_rqCopy(char *&qData)

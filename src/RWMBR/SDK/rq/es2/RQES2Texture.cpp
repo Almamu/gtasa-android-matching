@@ -714,17 +714,17 @@ void RQ_Command_rqTargetScissor(char *&qData)
     unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
     // An empty rectangle turns the scissor test off; y counts from the top, GL's from the bottom
     if (x + y + width + height == 0)
-    {
         glDisable(GL_SCISSOR_TEST);
-        return;
-    }
-    int targetHeight;
-    if (currentTarget)
-        targetHeight = currentTarget->GetHeight();
     else
-        targetHeight = OS_ScreenGetHeight();
-    glScissor(x, targetHeight - (y + height), width, height);
-    glEnable(GL_SCISSOR_TEST);
+    {
+        int targetHeight = 0;
+        if (currentTarget)
+            targetHeight = currentTarget->GetHeight();
+        else
+            targetHeight = OS_ScreenGetHeight();
+        glScissor(x, targetHeight - (y + height), width, height);
+        glEnable(GL_SCISSOR_TEST);
+    }
 }
 
 static RQVector curClearColor(-1.0f, -1.0f, -1.0f, -1.0f);

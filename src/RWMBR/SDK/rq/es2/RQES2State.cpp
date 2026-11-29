@@ -66,7 +66,8 @@ GLenum GLWOFromRQ(RQWindingOrder order)
 
 void RQ_Command_rqSetWindingOrder(char *&qData)
 {
-    glFrontFace(GLWOFromRQ((RQWindingOrder)RQ_PopFromQueue<unsigned int>(qData)));
+    const GLenum glOrder = GLWOFromRQ((RQWindingOrder)RQ_PopFromQueue<unsigned int>(qData));
+    glFrontFace(glOrder);
 }
 
 void RQ_Command_rqEnableBlend(char *&qData)
@@ -114,7 +115,8 @@ void RQ_Command_rqBlendFunc(char *&qData)
 
 void RQ_Command_rqDepthFunc(char *&qData)
 {
-    glDepthFunc(GLDepthFuncFromRQ((RQDepthFunc)RQ_PopFromQueue<unsigned int>(qData)));
+    const GLenum func = GLDepthFuncFromRQ((RQDepthFunc)RQ_PopFromQueue<unsigned int>(qData));
+    glDepthFunc(func);
 }
 
 bool cullEnabled;
@@ -158,7 +160,8 @@ void es2SetCull(RQCullMode mode)
 
 void RQ_Command_rqSetCull(char *&qData)
 {
-    es2SetCull((RQCullMode)RQ_PopFromQueue<unsigned int>(qData));
+    const RQCullMode mode = (RQCullMode)RQ_PopFromQueue<unsigned int>(qData);
+    es2SetCull(mode);
 }
 
 void RQ_Command_rqDisableCull(char *&qData)

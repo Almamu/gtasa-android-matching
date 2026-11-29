@@ -108,12 +108,10 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
 
             for (x = 0; x < width; x++)
             {
-                RwUInt8 alpha = palette[*cpInCur].alpha;
-
                 // 0xf0 and up counts as opaque here (32-bit images need 0xff), 0x0f and below as masked out
-                if (alpha < 0xf0)
+                if (palette[*cpInCur].alpha < 0xf0)
                 {
-                    if (alpha > 0x0f)
+                    if (palette[*cpInCur].alpha > 0x0f)
                         return rwIMAGEALPHA_SMOOTH;
                     masked = TRUE;
                 }
@@ -133,11 +131,9 @@ rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
 
             for (x = 0; x < width; x++)
             {
-                RwUInt8 alpha = rpInCur->alpha;
-
-                if (alpha != 0xff)
+                if (rpInCur->alpha != 0xff)
                 {
-                    if (alpha > 0x0f)
+                    if (rpInCur->alpha > 0x0f)
                         return rwIMAGEALPHA_SMOOTH;
                     masked = TRUE;
                 }

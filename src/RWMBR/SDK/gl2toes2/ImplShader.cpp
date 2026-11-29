@@ -58,8 +58,7 @@ bool ShaderClosetInitialized;
 
 void InitializeShaderCloset()
 {
-    for (int i = 0; i < 256; i++)
-        EmuShader::ShaderCloset[i] = NULL;
+    memset(EmuShader::ShaderCloset, 0, sizeof(EmuShader::ShaderCloset));
     curAssignedShader = NULL;
     ShaderClosetInitialized = true;
     InitShaderCache();
@@ -353,8 +352,8 @@ void EmuShader::Select(bool isNewSelection)
     if (programFlags & SHADERFLAG_LIGHTING)
     {
         // a missing light's colour (black) and direction (+z)
-        static const RQVector zero(0.0f, 0.0f, 0.0f, 1.0f);
-        static const RQVector one(0.0f, 0.0f, 1.0f, 1.0f);
+        static RQVector zero(0.0f, 0.0f, 0.0f, 1.0f);
+        static RQVector one(0.0f, 0.0f, 1.0f, 1.0f);
 
         if (isNewSelection || GetAmbientLightDirty())
         {

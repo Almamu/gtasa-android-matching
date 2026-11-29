@@ -30,7 +30,7 @@ static void InitLeaf(LeafNode *Leaf)
 
 static void InitBranch(BranchNode *node)
 {
-    RwInt32 i;
+    int i;
 
     for (i = 0; i < 16; i++)
         node->dir[i] = NULL;
