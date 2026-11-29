@@ -53,13 +53,13 @@ bool CDamageManager::GetComponentGroup(tComponent Component, tComponentGroup *pC
 
 void CDamageManager::ResetDamageStatus()
 {
-    int32 i;
+    Int32 C;
 
     m_Engine = 0;
-    for (i = 0; i < MAX_WHEELS; i++)
-        m_Wheel[i] = DT_WHEEL_INTACT;
-    for (i = 0; i < MAX_DOORS; i++)
-        m_Door[i] = DT_DOOR_INTACT;
+    for (C = 0; C < MAX_WHEELS; C++)
+        m_Wheel[C] = DT_WHEEL_INTACT;
+    for (C = 0; C < MAX_DOORS; C++)
+        m_Door[C] = DT_DOOR_INTACT;
 
     m_Lights = 0;
     m_Panels = 0;
@@ -68,10 +68,11 @@ void CDamageManager::ResetDamageStatus()
 void CDamageManager::SetLightStatus(eLights LightID, uint32 Status)
 {
     uint8 Shift = LightID * 2;
+    uint32 lStatus = Status;
 
     m_Lights &= ~(3 << Shift);
 
-    m_Lights |= Status << Shift;
+    m_Lights |= lStatus << Shift;
 }
 
 uint32 CDamageManager::GetLightStatus(eLights LightID) const
@@ -84,10 +85,11 @@ uint32 CDamageManager::GetLightStatus(eLights LightID) const
 void CDamageManager::SetPanelStatus(int32 PanelID, uint32 Status)
 {
     uint8 Shift = PanelID * 4;
+    uint32 lStatus = Status;
 
     m_Panels &= ~(15 << Shift);
 
-    m_Panels |= Status << Shift;
+    m_Panels |= lStatus << Shift;
 }
 
 uint32 CDamageManager::GetPanelStatus(int32 PanelID) const
@@ -198,30 +200,32 @@ uint32 CDamageManager::GetEngineStatus() const
 
 void CDamageManager::SetAeroplaneCompStatus(int32 CompID, uint32 Status)
 {
-    uint8 Shift = (CompID - 12) * 2;
+    uint8 nCompIndex = CompID - 12;
+    uint8 Shift = nCompIndex * 2;
+    uint32 lStatus = Status;
 
     m_Panels &= ~(3 << Shift);
 
-    m_Panels |= Status << Shift;
+    m_Panels |= lStatus << Shift;
 }
 
 uint32 CDamageManager::GetAeroplaneCompStatus(int32 CompID) const
 {
-    uint8 Shift = (CompID - 12) * 2;
+    uint8 nCompIndex = CompID - 12;
+    uint8 Shift = nCompIndex * 2;
 
     return (m_Panels >> Shift) & 3;
 }
 
 bool CDamageManager::ProgressDoorDamage(uint8 ComponentNumber, CAutomobile *pCar)
 {
-    eDoors DoorID = (eDoors)ComponentNumber;
-    uint32 Status = GetDoorStatus(DoorID);
+    uint32 Status = GetDoorStatus((eDoors)ComponentNumber);
 
     switch (Status)
     {
     case DT_DOOR_INTACT:
     case DT_DOOR_SWINGING_FREE:
-        pCar->Door[DoorID].Open(0.0f);
+        pCar->Door[ComponentNumber].Open(0.0f);
         Status = DT_DOOR_BASHED;
         break;
     case DT_DOOR_BASHED:
@@ -236,7 +240,7 @@ bool CDamageManager::ProgressDoorDamage(uint8 ComponentNumber, CAutomobile *pCar
         return false;
     }
 
-    SetDoorStatus(DoorID, Status);
+    SetDoorStatus((eDoors)ComponentNumber, Status);
     return true;
 }
 
@@ -247,15 +251,14 @@ bool CDamageManager::ProgressEngineDamage(float fDamageMultiplier)
 
 bool CDamageManager::ProgressPanelDamage(uint8 ComponentNumber)
 {
-    ePanels PanelID = (ePanels)ComponentNumber;
-    uint8 Status = GetPanelStatus(PanelID);
+    uint8 Status = GetPanelStatus(ComponentNumber);
 
     if (Status == DT_PANEL_MISSING)
         return false;
 
     if (Status == DT_PANEL_BASHED2)
     {
-        if (PanelID == WINDSCREEN_PANEL)
+        if (ComponentNumber == WINDSCREEN_PANEL)
         {
             if (CGeneral::GetRandomNumber() & 1)
                 return false;
@@ -264,25 +267,29 @@ bool CDamageManager::ProgressPanelDamage(uint8 ComponentNumber)
             return false;
     }
 
-    SetPanelStatus(PanelID, Status + 1);
+    SetPanelStatus(ComponentNumber, Status + 1);
     return true;
 }
 
 bool CDamageManager::ProgressWheelDamage(uint8 ComponentNumber)
 {
-    if (GetWheelStatus(ComponentNumber) == DT_WHEEL_MISSING)
+    uint8 Status = GetWheelStatus(ComponentNumber);
+
+    if (Status == DT_WHEEL_MISSING)
         return false;
 
-    SetWheelStatus(ComponentNumber, GetWheelStatus(ComponentNumber) + 1);
+    SetWheelStatus(ComponentNumber, Status + 1);
     return true;
 }
 
 bool CDamageManager::ProgressAeroplaneDamage(uint8 ComponentNumber)
 {
-    if (GetAeroplaneCompStatus(ComponentNumber) == DT_PLANE_MISSING)
+    uint8 Status = GetAeroplaneCompStatus(ComponentNumber);
+
+    if (Status == DT_PLANE_MISSING)
         return false;
 
-    SetAeroplaneCompStatus(ComponentNumber, GetAeroplaneCompStatus(ComponentNumber) + 1);
+    SetAeroplaneCompStatus(ComponentNumber, Status + 1);
     return true;
 }
 
@@ -296,12 +303,12 @@ bool CDamageManager::ApplyDamage(CAutomobile *pAutomobile, tComponent Component,
 
     GetComponentGroup(Component, &ComponentGroup, &ComponentNumber);
 
-    fImpact = G_aComponentDamage[ComponentGroup] * fImpact;
+    float fDamageValue = G_aComponentDamage[ComponentGroup] * fImpact;
 
     if (Component == CT_PANEL_WINDSCREEN)
-        fImpact = fImpact * 0.6f;
+        fDamageValue = fDamageValue * 0.6f;
 
-    if (fImpact > DAMAGE_THESHOLD)
+    if (fDamageValue > DAMAGE_THESHOLD)
     {
         switch (ComponentGroup)
         {
@@ -339,15 +346,15 @@ bool CDamageManager::ApplyDamage(CAutomobile *pAutomobile, tComponent Component,
 
 void CDamageManager::FuckCarCompletely(bool bKeepWheels)
 {
-    int32 i;
+    Int16 C;
 
     if (!bKeepWheels)
         m_Wheel[CGeneral::GetRandomNumberInRange(0, 3)] = DT_WHEEL_MISSING;
 
-    for (i = 0; i < MAX_DOORS; i++)
-        m_Door[i] = DT_DOOR_MISSING;
+    for (C = 0; C < MAX_DOORS; C++)
+        m_Door[C] = DT_DOOR_MISSING;
 
-    for (i = 0; i < 3; i++)
+    for (C = 0; C < 3; C++)
     {
         ProgressPanelDamage(FRONT_BUMPER);
         ProgressPanelDamage(REAR_BUMPER);
@@ -360,40 +367,59 @@ void CDamageManager::FuckCarCompletely(bool bKeepWheels)
 
 int32 CDamageManager::GetCarNodeIndexFromPanel(ePanels PanelIndex)
 {
+    int32 CarNodeIndex = -1;
+
     switch (PanelIndex)
     {
     case FRONT_LEFT_PANEL:
-        return CAR_WING_LF;
+        CarNodeIndex = CAR_WING_LF;
+        break;
     case FRONT_RIGHT_PANEL:
-        return CAR_WING_RF;
+        CarNodeIndex = CAR_WING_RF;
+        break;
     case WINDSCREEN_PANEL:
-        return CAR_WINDSCREEN;
+        CarNodeIndex = CAR_WINDSCREEN;
+        break;
     case FRONT_BUMPER:
-        return CAR_BUMPFRONT;
+        CarNodeIndex = CAR_BUMPFRONT;
+        break;
     case REAR_BUMPER:
-        return CAR_BUMPREAR;
+        CarNodeIndex = CAR_BUMPREAR;
+        break;
     default:
-        return -1;
+        break;
     }
+
+    return CarNodeIndex;
 }
 
 int32 CDamageManager::GetCarNodeIndexFromDoor(eDoors DoorIndex)
 {
+    int32 CarNodeIndex = -1;
+
     switch (DoorIndex)
     {
     case BONNET:
-        return CAR_BONNET;
+        CarNodeIndex = CAR_BONNET;
+        break;
     case BOOT:
-        return CAR_BOOT;
+        CarNodeIndex = CAR_BOOT;
+        break;
     case FRONT_LEFT_DOOR:
-        return CAR_DOOR_LF;
+        CarNodeIndex = CAR_DOOR_LF;
+        break;
     case FRONT_RIGHT_DOOR:
-        return CAR_DOOR_RF;
+        CarNodeIndex = CAR_DOOR_RF;
+        break;
     case REAR_LEFT_DOOR:
-        return CAR_DOOR_LR;
+        CarNodeIndex = CAR_DOOR_LR;
+        break;
     case REAR_RIGHT_DOOR:
-        return CAR_DOOR_RR;
+        CarNodeIndex = CAR_DOOR_RR;
+        break;
     default:
-        return -1;
+        break;
     }
+
+    return CarNodeIndex;
 }
