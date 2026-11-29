@@ -251,7 +251,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
             CPlantColEntEntry *pNextEntry = pEntry->m_pNextEntry;
             if (pEntry->m_pEntity)
             {
-                float distSqr = _CalcDistanceSqrToEntity(pEntry->m_pEntity, camPos);
+                const float distSqr = _CalcDistanceSqrToEntity(pEntry->m_pEntity, camPos);
                 if (distSqr > 340.0f * 340.0f || !pEntry->m_pEntity->IsInCurrentArea())
                     pEntry->ReleaseEntry();
             }
@@ -267,16 +267,16 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
         return true;
 
     {
-        CVector vecCentre = camPos;
-        float Left = vecCentre.x - 340.0f;
-        float Bottom = vecCentre.y - 340.0f;
-        float Right = vecCentre.x + 340.0f;
-        float Top = vecCentre.y + 340.0f;
+        const CVector vecCentre = camPos;
+        const float Left = vecCentre.x - 340.0f;
+        const float Bottom = vecCentre.y - 340.0f;
+        const float Right = vecCentre.x + 340.0f;
+        const float Top = vecCentre.y + 340.0f;
 
-        int32 nLeft = MAX((int32)CMaths::Floor(Left / 50.0f + 60.0f), 0);
-        int32 nBottom = MAX((int32)CMaths::Floor(Bottom / 50.0f + 60.0f), 0);
-        int32 nRight = MIN((int32)CMaths::Floor(Right / 50.0f + 60.0f), 119);
-        int32 nTop = MIN((int32)CMaths::Floor(Top / 50.0f + 60.0f), 119);
+        const int32 nLeft = MAX((int32)CMaths::Floor(Left / 50.0f + 60.0f), 0);
+        const int32 nBottom = MAX((int32)CMaths::Floor(Bottom / 50.0f + 60.0f), 0);
+        const int32 nRight = MIN((int32)CMaths::Floor(Right / 50.0f + 60.0f), 119);
+        const int32 nTop = MIN((int32)CMaths::Floor(Top / 50.0f + 60.0f), 119);
 
         CWorld::AdvanceCurrentScanCode();
 
@@ -312,7 +312,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
                         CPlantColEntEntry *pEntry = _ColEntityCache_FindInCache(pEntity);
                         if (!pEntry)
                         {
-                            float distSqr = _CalcDistanceSqrToEntity(pEntity, camPos);
+                            const float distSqr = _CalcDistanceSqrToEntity(pEntity, camPos);
                             if (distSqr <= 340.0f * 340.0f)
                             {
                                 _ColEntityCache_Add(pEntity, false);
@@ -682,10 +682,10 @@ bool8 CPlantMgr::SetPlantFriendlyFlagInAtomicMI(CAtomicModelInfo *pModelInfo)
 
 static float _CalcLocTriArea(CPlantLocTri *pLocTri)
 {
-    CVector V1 = pLocTri->m_V2 - pLocTri->m_V1;
-    CVector V2 = pLocTri->m_V3 - pLocTri->m_V1;
-    CVector c = CrossProduct(V1, V2);
-    float area2 = c.Magnitude();
+    const CVector V1 = pLocTri->m_V2 - pLocTri->m_V1;
+    const CVector V2 = pLocTri->m_V3 - pLocTri->m_V1;
+    const CVector c = CrossProduct(V1, V2);
+    const float area2 = c.Magnitude();
     return area2 * 0.5f;
 }
 
