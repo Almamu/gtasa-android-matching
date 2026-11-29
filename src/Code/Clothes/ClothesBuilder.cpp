@@ -211,12 +211,12 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
         switch (rule)
         {
         case IGNORE_ADD:
-            for (j = 0; j < 8; j++)
+            for (k = 0; k < 8; k++)
             {
-                if (ignoreList[j] == 0xffffffff)
+                if (ignoreList[k] == 0xffffffff)
                 {
-                    ignoreList[j] = CClothes::ms_clothesRules[i++];
-                    ignoreListState[j] = true;
+                    ignoreList[k] = CClothes::ms_clothesRules[i++];
+                    ignoreListState[k] = true;
                     break;
                 }
             }
@@ -224,24 +224,24 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
 
         case IGNORE_REMOVE:
             key = CClothes::ms_clothesRules[i++];
-            for (j = 0; j < 8; j++)
+            for (k = 0; k < 8; k++)
             {
-                if (ignoreList[j] == key)
+                if (ignoreList[k] == key)
                 {
-                    ignoreList[j] = 0xffffffff;
-                    ignoreListState[j] = true;
+                    ignoreList[k] = 0xffffffff;
+                    ignoreListState[k] = true;
                     break;
                 }
             }
             break;
 
         case EXCLUSIVE_ADD:
-            for (j = 0; j < 8; j++)
+            for (k = 0; k < 8; k++)
             {
-                if (ignoreList[j] == 0xffffffff)
+                if (ignoreList[k] == 0xffffffff)
                 {
-                    ignoreList[j] = CClothes::ms_clothesRules[i++];
-                    ignoreListState[j] = false;
+                    ignoreList[k] = CClothes::ms_clothesRules[i++];
+                    ignoreListState[k] = false;
                     break;
                 }
             }
@@ -249,12 +249,12 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
 
         case EXCLUSIVE_REMOVE:
             key = CClothes::ms_clothesRules[i++];
-            for (j = 0; j < 8; j++)
+            for (k = 0; k < 8; k++)
             {
-                if (ignoreList[j] == key)
+                if (ignoreList[k] == key)
                 {
-                    ignoreList[j] = 0xffffffff;
-                    ignoreListState[j] = false;
+                    ignoreList[k] = 0xffffffff;
+                    ignoreListState[k] = false;
                     break;
                 }
             }
@@ -283,15 +283,15 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
             break;
         }
 
-        for (k = 0; k < CLOTHES_MAX_MODELS; k++)
+        for (j = 0; j < CLOTHES_MAX_MODELS; j++)
         {
             bool bIgnore = false;
-            int32 compToChange = comp == -1 ? k : comp;
+            int32 compToChange = comp == -1 ? j : comp;
 
-            for (j = 0; j < 8; j++)
+            for (k = 0; k < 8; k++)
             {
-                if (ignoreList[j] != 0xffffffff &&
-                    (clothesDesc.GetModel(compToChange) == ignoreList[j]) == ignoreListState[j])
+                if (ignoreList[k] != 0xffffffff &&
+                    (clothesDesc.GetModel(compToChange) == ignoreList[k]) == ignoreListState[k])
                 {
                     bIgnore = true;
                     break;
@@ -305,14 +305,14 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
             case CUTSCENE_REPLACE:
                 if (bCutscene == true)
                 {
-                    if (clothesDesc.GetModel(k) == key)
+                    if (clothesDesc.GetModel(j) == key)
                     {
-                        clothesDesc.SetModel(replace, k);
+                        clothesDesc.SetModel(replace, j);
                     }
                 }
                 break;
             case CLOTHES_REPLACE:
-                if (clothesDesc.GetModel(k) == key)
+                if (clothesDesc.GetModel(j) == key)
                 {
                     if (comp != CLOTHES_HANDS)
                     {
@@ -327,11 +327,11 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
                 }
                 break;
             case CLOTHES_TEXTURE:
-                if (clothesDesc.GetModel(k) == key)
-                    clothesDesc.SetTextureAndModel(tex, key, CClothes::GetDependentTexture(k));
+                if (clothesDesc.GetModel(j) == key)
+                    clothesDesc.SetTextureAndModel(tex, key, CClothes::GetDependentTexture(j));
                 break;
             case HIDE_CLOTHES:
-                if (clothesDesc.GetModel(k) == key)
+                if (clothesDesc.GetModel(j) == key)
                     clothesDesc.SetModel((uint32)0, comp);
                 break;
             }
