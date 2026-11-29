@@ -57,7 +57,8 @@ void CTaskManager::SetTask(CTask *pTask, const int iPriority, const bool bForceN
 
 CTask *CTaskManager::GetActiveTask() const
 {
-    for (int i = 0; i < TASK_PRIORITY_MAX; i++)
+    int i;
+    for (i = 0; i < TASK_PRIORITY_MAX; i++)
     {
         if (m_tasks[i])
         {
@@ -158,7 +159,8 @@ CTask *CTaskManager::GetTaskSecondary(const int iType) const
 bool CTaskManager::HasTaskSecondary(const CTask *pTaskSecondary) const
 {
     bool b = false;
-    for (int i = 0; i < TASK_SECONDARY_MAX; i++)
+    int i;
+    for (i = 0; i < TASK_SECONDARY_MAX; i++)
     {
         if (m_tasksSecondary[i] == pTaskSecondary)
         {
@@ -346,20 +348,20 @@ void CTaskManager::FlushImmediately()
 
 void CTaskManager::SetNextSubTask(CTask *pTask)
 {
-    if (pTask)
+    if (pTask == NULL)
+        return;
+
+    CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
+    CTask *pSubTask = pComplexTask->CreateNextSubTask(m_pPed);
+    if (pSubTask)
     {
-        CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
-        CTask *pSubTask = pComplexTask->CreateNextSubTask(m_pPed);
-        if (pSubTask)
-        {
-            pComplexTask->SetSubTask(pSubTask);
-            AddSubTasks(pSubTask);
-        }
-        else
-        {
-            pComplexTask->SetSubTask(NULL);
-            SetNextSubTask(pComplexTask->GetParent());
-        }
+        pComplexTask->SetSubTask(pSubTask);
+        AddSubTasks(pSubTask);
+    }
+    else
+    {
+        pComplexTask->SetSubTask(NULL);
+        SetNextSubTask(pComplexTask->GetParent());
     }
 }
 
@@ -376,27 +378,32 @@ CTask *CTaskManager::GetSimplestTask(CTask *pTask)
 
 void CTaskManager::ParentsControlChildren(CTask *pTask)
 {
-    if (pTask && !pTask->IsSimpleTask())
+    if (pTask == NULL)
+        return;
+
+    if (pTask->IsSimpleTask())
+        return;
+
+    CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
+    CTask *pOldSubTask = pComplexTask->GetSubTask();
+    CTask *pNewSubTask = pComplexTask->ControlSubTask(m_pPed);
+    if (pOldSubTask != pNewSubTask)
     {
-        CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
-        CTask *pOldSubTask = pComplexTask->GetSubTask();
-        CTask *pNewSubTask = pComplexTask->ControlSubTask(m_pPed);
-        if (pOldSubTask != pNewSubTask)
-        {
-            pOldSubTask->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, NULL);
-            pComplexTask->SetSubTask(pNewSubTask);
-            AddSubTasks(pNewSubTask);
-        }
-        else
-        {
-            ParentsControlChildren(pComplexTask->GetSubTask());
-        }
+        pOldSubTask->MakeAbortable(m_pPed, CTask::ABORT_PRIORITY_URGENT, NULL);
+        pComplexTask->SetSubTask(pNewSubTask);
+        AddSubTasks(pNewSubTask);
+    }
+    else
+    {
+        ParentsControlChildren(pComplexTask->GetSubTask());
     }
 }
 
 void CTaskManager::StopTimers(const CEvent *pEvent)
 {
-    for (int i = 0; i < TASK_PRIORITY_MAX; i++)
+    int i;
+    for (i = 0; i < TASK_PRIORITY_MAX; i++)
+
     {
         CTask *pTask = m_tasks[i];
         if (pTask)

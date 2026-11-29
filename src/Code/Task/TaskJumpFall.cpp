@@ -789,7 +789,9 @@ CTask *CTaskComplexInAirAndLand::CreateNextSubTask(CPed *pPed)
 
             if (pPed->GetPlayerData())
             {
-                float vol = pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava() ? 75.0f : 60.0f;
+                float vol = 60.0f;
+                if (pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
+                    vol = 75.0f;
                 CEventSoundQuiet eventFootstepNoise(pPed, vol, -1, CVector(0.0f, 0.0f, 0.0f));
                 GetEventGlobalGroup()->Add(eventFootstepNoise, false);
             }
@@ -815,7 +817,9 @@ CTask *CTaskComplexInAirAndLand::CreateNextSubTask(CPed *pPed)
 
             if (pPed->GetPlayerData())
             {
-                float vol = pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava() ? 70.0f : 55.0f;
+                float vol = 55.0f;
+                if (pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
+                    vol = 70.0f;
                 CEventSoundQuiet eventFootstepNoise(pPed, vol, -1, CVector(0.0f, 0.0f, 0.0f));
                 GetEventGlobalGroup()->Add(eventFootstepNoise, false);
             }
@@ -1621,13 +1625,11 @@ bool CTaskSimpleJump::StartLaunchAnim(CPed *pPed)
 void CTaskSimpleJump::Launch(CPed *pPed)
 {
     CAnimBlendAssociation *pRunAnim;
-    float fMinJumpSpeed;
+    float fMinJumpSpeed = ms_fMinJumpSpeed;
     if ((pRunAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUNFAST)))
         fMinJumpSpeed = ms_fRunJumpSpeed + (ms_fSprintJumpSpeed - ms_fRunJumpSpeed) * pRunAnim->GetBlendAmount();
     else if ((pRunAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUN)))
         fMinJumpSpeed = ms_fMinJumpSpeed + (ms_fRunJumpSpeed - ms_fMinJumpSpeed) * pRunAnim->GetBlendAmount();
-    else
-        fMinJumpSpeed = ms_fMinJumpSpeed;
 
     float fJumpUpForce = ms_fPedJumpForce;
     if (pPed->IsPlayer() || m_bUsePlayerLaunchForce)
@@ -1831,13 +1833,10 @@ CTask *CTaskComplexJump::CreateSubTask(const int iSubTaskType, CPed *pPed)
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_SIMPLE_JUMP:
-    {
-        CTaskSimpleJump *pTaskJump = new CTaskSimpleJump(m_nForceClimb == CLIMB_FORCE);
+        pSubTask = new CTaskSimpleJump(m_nForceClimb == CLIMB_FORCE);
         if (m_bUsePlayerLaunchForce || CPedGroups::IsInPlayersGroup(pPed))
-            pTaskJump->SetUsePlayerLaunchForce(true);
-        pSubTask = pTaskJump;
+            ((CTaskSimpleJump *)pSubTask)->SetUsePlayerLaunchForce(true);
         break;
-    }
     case CTaskTypes::TASK_COMPLEX_IN_AIR_AND_LAND:
     {
         pSubTask = new CTaskComplexInAirAndLand(true, false);
@@ -2406,7 +2405,10 @@ void CTaskSimpleClimb::GetCameraStickModifier(CPed *pPed, float &fAlpha, float &
                 m_nFallAfterVault = 20;
         }
 
-        float fAlphaTarget = m_nFallAfterVault > 8 ? CLIMB_VAULT_DROP_DESIRED_ALPHA : CLIMB_VAULT_STAND_DESIRED_ALPHA;
+        float fAlphaTarget = CLIMB_VAULT_STAND_DESIRED_ALPHA;
+        if (m_nFallAfterVault > 8)
+            fAlphaTarget = CLIMB_VAULT_DROP_DESIRED_ALPHA;
+
         if (fAlpha > fAlphaTarget)
             fStickAlpha =
                 CMaths::Max(CLIMB_VAULT_DROP_STICK_X_CAP, (fAlpha - fAlphaTarget) * CLIMB_VAULT_DROP_STICK_X_RATE);
