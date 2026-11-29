@@ -20,5 +20,7 @@ u_char CPCKeyboard::GetCurrentKeyPressed(uint8 use_mode)
 
 u_char CPCKeyboard::KeyToAscii(u_char keyboardKey, int shift, int numLock)
 {
-    return 0;
+    int asciiKey = 0;
+
+    return asciiKey;
 }

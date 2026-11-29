@@ -142,11 +142,14 @@ void CTimer::Suspend()
 
 void CTimer::Resume()
 {
-    if (gTimerRunning == true)
-    {
-        if (--gSuspendDepth == 0)
-            oldTimerValue = timerDef.GetTime() - suspendTimerValue + oldTimerValue;
-    }
+    if (gTimerRunning != true)
+        return;
+
+    if (--gSuspendDepth != 0)
+        return;
+
+    uint64 time = timerDef.GetTime();
+    oldTimerValue = time - suspendTimerValue + oldTimerValue;
 }
 
 uint32 CTimer::GetCyclesPerMillisecond()

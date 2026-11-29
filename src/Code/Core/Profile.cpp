@@ -51,4 +51,8 @@ void CProfile::ShowResults()
         ms_afMaxCumulativeTime[i] =
             ms_afCumulativeTime[i] > ms_afMaxCumulativeTime[i] ? ms_afCumulativeTime[i] : ms_afMaxCumulativeTime[i];
     }
+
+    // the original goes on to its line 214 with code this build compiles out; these two are all the DWARF keeps of it
+    float fTime;
+    int32 nYPos = 0;
 }
