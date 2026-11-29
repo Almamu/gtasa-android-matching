@@ -3,29 +3,29 @@
 
 CVector CrossProduct(const CVector &v1, const CVector &v2)
 {
-    CVector r;
-    r.x = v1.y * v2.z - v1.z * v2.y;
-    r.y = v1.z * v2.x - v1.x * v2.z;
-    r.z = v1.x * v2.y - v1.y * v2.x;
-    return r;
+    CVector vec;
+    vec.x = v1.y * v2.z - v1.z * v2.y;
+    vec.y = v1.z * v2.x - v1.x * v2.z;
+    vec.z = v1.x * v2.y - v1.y * v2.x;
+    return vec;
 }
 
 CVector Multiply3x3(const CMatrix &m, const CVector &v)
 {
-    CVector r;
-    r.x = m.xx * v.x + m.xy * v.y + m.xz * v.z;
-    r.y = m.yx * v.x + m.yy * v.y + m.yz * v.z;
-    r.z = m.zx * v.x + m.zy * v.y + m.zz * v.z;
-    return r;
+    CVector vec;
+    vec.x = m.xx * v.x + m.xy * v.y + m.xz * v.z;
+    vec.y = m.yx * v.x + m.yy * v.y + m.yz * v.z;
+    vec.z = m.zx * v.x + m.zy * v.y + m.zz * v.z;
+    return vec;
 }
 
 CVector Multiply3x3(const CVector &v, const CMatrix &m)
 {
-    CVector r;
-    r.x = m.xx * v.x + m.yx * v.y + m.zx * v.z;
-    r.y = m.xy * v.x + m.yy * v.y + m.zy * v.z;
-    r.z = m.xz * v.x + m.yz * v.y + m.zz * v.z;
-    return r;
+    CVector vec;
+    vec.x = m.xx * v.x + m.yx * v.y + m.zx * v.z;
+    vec.y = m.xy * v.x + m.yy * v.y + m.zy * v.z;
+    vec.z = m.xz * v.x + m.yz * v.y + m.zz * v.z;
+    return vec;
 }
 
 void CVector::FromMultiply(const CMatrix &m, const CVector &v)
@@ -44,38 +44,36 @@ void CVector::FromMultiply3X3(const CMatrix &m, const CVector &v)
 
 CVector operator*(const CMatrix &m, const CVector &v)
 {
-    CVector r;
-    r.x = m.xx * v.x + m.xy * v.y + m.xz * v.z + m.tx;
-    r.y = m.yx * v.x + m.yy * v.y + m.yz * v.z + m.ty;
-    r.z = m.zx * v.x + m.zy * v.y + m.zz * v.z + m.tz;
-    return r;
+    CVector vec;
+    vec.x = m.xx * v.x + m.xy * v.y + m.xz * v.z + m.tx;
+    vec.y = m.yx * v.x + m.yy * v.y + m.yz * v.z + m.ty;
+    vec.z = m.zx * v.x + m.zy * v.y + m.zz * v.z + m.tz;
+    return vec;
 }
 
 void CVector::Normalise()
 {
-    float sq = MagnitudeSqr();
-    if (sq > 0.0f)
-    {
-        float invsqrt = CMaths::RecipSqrt(sq);
-        x *= invsqrt;
-        y *= invsqrt;
-        z *= invsqrt;
-    }
+    float MagSqr;
+
+    MagSqr = MagnitudeSqr();
+    if (MagSqr > 0.0f)
+        *this *= CMaths::RecipSqrt(MagSqr);
     else
         x = 1.0f;
 }
 
 float CVector::NormaliseAndMag()
 {
-    float sq = MagnitudeSqr();
-    if (sq > 0.0f)
+    float MagSqr;
+
+    MagSqr = MagnitudeSqr();
+    if (MagSqr <= 0.0f)
     {
-        float invsqrt = CMaths::RecipSqrt(sq);
-        x *= invsqrt;
-        y *= invsqrt;
-        z *= invsqrt;
-        return 1.0f / invsqrt;
+        x = 1.0f;
+        return 1.0f;
     }
-    x = 1.0f;
-    return 1.0f;
+
+    float rsqr = CMaths::RecipSqrt(MagSqr);
+    *this *= rsqr;
+    return 1.0f / rsqr;
 }

@@ -28,48 +28,49 @@
 
 void CMatrix::ConvertToEulerAngles(float &x, float &y, float &z, int32 order)
 {
-    float M[3][3];
-    M[0][0] = xx;
-    M[0][1] = yx;
-    M[0][2] = zx;
-    M[1][0] = xy;
-    M[1][1] = yy;
-    M[1][2] = zy;
-    M[2][0] = xz;
-    M[2][1] = yz;
-    M[2][2] = zz;
-
+    float m[3][3];
     int i, j, k, h, n, s, f;
+
+    m[0][0] = xx;
+    m[0][1] = yx;
+    m[0][2] = zx;
+    m[1][0] = xy;
+    m[1][1] = yy;
+    m[1][2] = zy;
+    m[2][0] = xz;
+    m[2][1] = yz;
+    m[2][2] = zz;
+
     EulGetOrd(order, i, j, k, h, n, s, f);
     if (s == EulRepYes)
     {
-        float sy = CMaths::Sqrt(M[i][j] * M[i][j] + M[i][k] * M[i][k]);
+        float sy = CMaths::Sqrt(m[i][j] * m[i][j] + m[i][k] * m[i][k]);
         if (sy > 16 * FLT_EPSILON)
         {
-            x = CMaths::ATan2(M[i][j], M[i][k]);
-            y = CMaths::ATan2(sy, M[i][i]);
-            z = CMaths::ATan2(M[j][i], -M[k][i]);
+            x = CMaths::ATan2(m[i][j], m[i][k]);
+            y = CMaths::ATan2(sy, m[i][i]);
+            z = CMaths::ATan2(m[j][i], -m[k][i]);
         }
         else
         {
-            x = CMaths::ATan2(-M[j][k], M[j][j]);
-            y = CMaths::ATan2(sy, M[i][i]);
+            x = CMaths::ATan2(-m[j][k], m[j][j]);
+            y = CMaths::ATan2(sy, m[i][i]);
             z = 0.0f;
         }
     }
     else
     {
-        float cy = CMaths::Sqrt(M[i][i] * M[i][i] + M[j][i] * M[j][i]);
+        float cy = CMaths::Sqrt(m[i][i] * m[i][i] + m[j][i] * m[j][i]);
         if (cy > 16 * FLT_EPSILON)
         {
-            x = CMaths::ATan2(M[k][j], M[k][k]);
-            y = CMaths::ATan2(-M[k][i], cy);
-            z = CMaths::ATan2(M[j][i], M[i][i]);
+            x = CMaths::ATan2(m[k][j], m[k][k]);
+            y = CMaths::ATan2(-m[k][i], cy);
+            z = CMaths::ATan2(m[j][i], m[i][i]);
         }
         else
         {
-            x = CMaths::ATan2(-M[j][k], M[j][j]);
-            y = CMaths::ATan2(-M[k][i], cy);
+            x = CMaths::ATan2(-m[j][k], m[j][j]);
+            y = CMaths::ATan2(-m[k][i], cy);
             z = 0.0f;
         }
     }
@@ -89,9 +90,10 @@ void CMatrix::ConvertToEulerAngles(float &x, float &y, float &z, int32 order)
 
 void CMatrix::ConvertFromEulerAngles(float x, float y, float z, int32 order)
 {
-    float M[3][3];
-    float ti, tj, th, ci, cj, ch, si, sj, sh, cc, cs, sc, ss;
+    float ci, cj, ch, si, sj, sh, cc, cs, sc, ss;
     int i, j, k, h, n, s, f;
+    float m[3][3];
+
     EulGetOrd(order, i, j, k, h, n, s, f);
     if (f == EulFrmR)
     {
@@ -105,50 +107,47 @@ void CMatrix::ConvertFromEulerAngles(float x, float y, float z, int32 order)
         y = -y;
         z = -z;
     }
-    ti = x;
-    tj = y;
-    th = z;
-    ci = CMaths::Cos(ti);
-    cj = CMaths::Cos(tj);
-    ch = CMaths::Cos(th);
-    si = CMaths::Sin(ti);
-    sj = CMaths::Sin(tj);
-    sh = CMaths::Sin(th);
+    ci = CMaths::Cos(x);
+    cj = CMaths::Cos(y);
+    ch = CMaths::Cos(z);
+    si = CMaths::Sin(x);
+    sj = CMaths::Sin(y);
+    sh = CMaths::Sin(z);
     cc = ci * ch;
     cs = ci * sh;
     sc = si * ch;
     ss = si * sh;
     if (s == EulRepYes)
     {
-        M[i][i] = cj;
-        M[i][j] = sj * si;
-        M[i][k] = sj * ci;
-        M[j][i] = sj * sh;
-        M[j][j] = -cj * ss + cc;
-        M[j][k] = -cj * cs - sc;
-        M[k][i] = -sj * ch;
-        M[k][j] = cj * sc + cs;
-        M[k][k] = cj * cc - ss;
+        m[i][i] = cj;
+        m[i][j] = sj * si;
+        m[i][k] = sj * ci;
+        m[j][i] = sj * sh;
+        m[j][j] = -cj * ss + cc;
+        m[j][k] = -cj * cs - sc;
+        m[k][i] = -sj * ch;
+        m[k][j] = cj * sc + cs;
+        m[k][k] = cj * cc - ss;
     }
     else
     {
-        M[i][i] = cj * ch;
-        M[i][j] = sj * sc - cs;
-        M[i][k] = sj * cc + ss;
-        M[j][i] = cj * sh;
-        M[j][j] = sj * ss + cc;
-        M[j][k] = sj * cs - sc;
-        M[k][i] = -sj;
-        M[k][j] = cj * si;
-        M[k][k] = cj * ci;
+        m[i][i] = cj * ch;
+        m[i][j] = sj * sc - cs;
+        m[i][k] = sj * cc + ss;
+        m[j][i] = cj * sh;
+        m[j][j] = sj * ss + cc;
+        m[j][k] = sj * cs - sc;
+        m[k][i] = -sj;
+        m[k][j] = cj * si;
+        m[k][k] = cj * ci;
     }
-    xx = M[0][0];
-    yx = M[0][1];
-    zx = M[0][2];
-    xy = M[1][0];
-    yy = M[1][1];
-    zy = M[1][2];
-    xz = M[2][0];
-    yz = M[2][1];
-    zz = M[2][2];
+    xx = m[0][0];
+    yx = m[0][1];
+    zx = m[0][2];
+    xy = m[1][0];
+    yy = m[1][1];
+    zy = m[1][2];
+    xz = m[2][0];
+    yz = m[2][1];
+    zz = m[2][2];
 }
