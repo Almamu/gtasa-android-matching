@@ -53,11 +53,13 @@ void SwapEndianness(CPathNode *)
 
 void CPathFind::Init()
 {
+    Int32 C;
+
     NumTempExternalNodes = 0;
     NumNodeSwitches = 0;
     bActiveRequestForRegions = false;
 
-    for (Int32 C = 0; C < NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS; C++)
+    for (C = 0; C < NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS; C++)
     {
         pNodes[C] = NULL;
         pLinks[C] = NULL;
@@ -68,7 +70,7 @@ void CPathFind::Init()
         pTNodes[C] = NULL;
     }
 
-    for (Int32 C = 0; C < NUM_PATH_INTERIOR_AREAS; C++)
+    for (C = 0; C < NUM_PATH_INTERIOR_AREAS; C++)
         InteriorID[C] = 0xffffffff;
 }
 
@@ -220,7 +222,8 @@ void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors, c
                  999999.9f, false, EmptyNodeAddress, false, false);
 
     route.Clear();
-    for (int i = 0; i < iPathSize; i++)
+    int i;
+    for (i = 0; i < iPathSize; i++)
         route.Add(pathNodes[i]);
 }
 
@@ -2217,16 +2220,14 @@ CVector CPathFind::TakeWidthIntoAccountForWandering(CNodeAddress Node, UInt16 Ra
 void CPathFind::TakeWidthIntoAccountForCoors(CNodeAddress Node1, CNodeAddress Node2, UInt16 RandomSeed, float *pX,
                                              float *pY)
 {
-    if (!Node1.IsEmpty() && !Node2.IsEmpty())
-    {
-        if (IsRegionLoaded(Node1) && IsRegionLoaded(Node2))
-        {
-            CPathNode *pNode1 = FindNodePointer(Node1);
-            CPathNode *pNode2 = FindNodePointer(Node2);
-            *pX += (((Int16)RandomSeed & 15) - 7) * MIN(pNode1->Width, pNode2->Width) * 0.00775f;
-            *pY += ((((Int16)RandomSeed >> 4) & 15) - 7) * MIN(pNode1->Width, pNode2->Width) * 0.00775f;
-        }
-    }
+    if (Node1.IsEmpty() || Node2.IsEmpty() || !IsRegionLoaded(Node1) || !IsRegionLoaded(Node2))
+        return;
+
+    CPathNode *pNode1 = FindNodePointer(Node1);
+    CPathNode *pNode2 = FindNodePointer(Node2);
+
+    *pX += (((Int16)RandomSeed & 15) - 7) * MIN(pNode1->Width, pNode2->Width) * 0.00775f;
+    *pY += ((((Int16)RandomSeed >> 4) & 15) - 7) * MIN(pNode1->Width, pNode2->Width) * 0.00775f;
 }
 
 float CCarPathLink::OneWayLaneOffset()

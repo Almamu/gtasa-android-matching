@@ -155,7 +155,8 @@ void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)
 
 void CTheScripts::ClearAllSuppressedCarModels()
 {
-    for (UInt8 loop = 0; loop < 40; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 40; loop++)
         SuppressedVehicleModels[loop] = -1;
 }
 
@@ -184,7 +185,8 @@ void CTheScripts::AddToSuppressedCarModelArray(Int32 NewCarModel)
 
 void CTheScripts::RemoveFromSuppressedCarModelArray(Int32 CarModelToRemove)
 {
-    for (UInt8 loop = 0; loop < 40; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 40; loop++)
     {
         if (SuppressedVehicleModels[loop] == CarModelToRemove)
             SuppressedVehicleModels[loop] = -1;
@@ -193,7 +195,8 @@ void CTheScripts::RemoveFromSuppressedCarModelArray(Int32 CarModelToRemove)
 
 Bool8 CTheScripts::HasCarModelBeenSuppressed(Int32 CarModel)
 {
-    for (UInt8 loop = 0; loop < 40; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 40; loop++)
     {
         if (SuppressedVehicleModels[loop] == CarModel)
             return true;
@@ -203,7 +206,8 @@ Bool8 CTheScripts::HasCarModelBeenSuppressed(Int32 CarModel)
 
 void CTheScripts::ClearAllVehicleModelsBlockedByScript()
 {
-    for (UInt8 loop = 0; loop < 20; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 20; loop++)
         VehicleModelsBlockedByScript[loop] = -1;
 }
 
@@ -232,7 +236,8 @@ void CTheScripts::AddToVehicleModelsBlockedByScript(Int32 NewVehicleModel)
 
 void CTheScripts::RemoveFromVehicleModelsBlockedByScript(Int32 VehicleModelToRemove)
 {
-    for (UInt8 loop = 0; loop < 20; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 20; loop++)
     {
         if (VehicleModelsBlockedByScript[loop] == VehicleModelToRemove)
             VehicleModelsBlockedByScript[loop] = -1;
@@ -241,7 +246,8 @@ void CTheScripts::RemoveFromVehicleModelsBlockedByScript(Int32 VehicleModelToRem
 
 Bool8 CTheScripts::HasVehicleModelBeenBlockedByScript(Int32 VehicleModel)
 {
-    for (UInt8 loop = 0; loop < 20; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 20; loop++)
     {
         if (VehicleModelsBlockedByScript[loop] == VehicleModel)
             return true;
@@ -278,7 +284,8 @@ void CScriptsForBrains::SwitchAllObjectBrainsWithThisID(Int8 object_grouping_id,
     if (object_grouping_id < 0)
         return;
 
-    for (UInt8 loop = 0; loop < 70; loop++)
+    UInt8 loop;
+    for (loop = 0; loop < 70; loop++)
     {
         if (ScriptBrainArray[loop].ObjectGroupingID == object_grouping_id)
             ScriptBrainArray[loop].bBrainActive = bBrainOn;
@@ -549,13 +556,13 @@ Bool8 CScriptsForBrains::HasAttractorScriptBrainWithThisNameLoaded(const Char *p
 void CScriptsForBrains::StartAttractorScriptBrainWithThisName(const Char *pScriptName, CEntity *pEntity,
                                                               Bool8 bPedCreatedAtAttractor)
 {
-    CPed *pPed = (CPed *)pEntity;
-    if (pPed->m_nPedFlags.bHasAScriptBrain || pPed->m_nPedFlags.bWaitingForScriptBrainToLoad)
+    Int16 loop = 0;
+    if (((CPed *)pEntity)->m_nPedFlags.bHasAScriptBrain || ((CPed *)pEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad)
         return;
 
-    Int16 Index = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
-    if (Index >= 0)
-        StartNewStreamedScriptBrain(Index, pEntity, bPedCreatedAtAttractor);
+    loop = GetIndexOfScriptBrainWithThisName(pScriptName, CODE_ATTRACTOR_PED);
+    if (loop >= 0)
+        StartNewStreamedScriptBrain(loop, pEntity, bPedCreatedAtAttractor);
 }
 
 Bool8 CScriptsForBrains::IsObjectWithinBrainActivationRange(CObject *pObject, const CVector &vecCentrePoint)
@@ -598,7 +605,8 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 
 void CTheScripts::RemoveFromWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainIndex)
 {
-    for (Int16 loop = 0; loop < 150; loop++)
+    Int16 loop;
+    for (loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == pEntity)
         {
