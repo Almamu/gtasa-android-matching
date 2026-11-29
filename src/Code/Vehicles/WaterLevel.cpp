@@ -1036,48 +1036,48 @@ bool IsOnScreen(const CVector &In, float Radius, bool ClipFarPlane)
 
 void CWaterLevel::PreRenderWater()
 {
-    if (CGame::CanSeeWaterFromCurrArea())
+    if (!CGame::CanSeeWaterFromCurrArea())
+        return;
+
+    emu_SetWaterTime((CTimer::GetTimeInMilliseconds() & 0xfffff) / 4096.0f);
+
+    ScanThroughBlocks();
+
+    if ((CTimer::m_FrameCounter & 31) == 29)
     {
-        emu_SetWaterTime((CTimer::GetTimeInMilliseconds() & 0xfffff) / 4096.0f);
-
-        ScanThroughBlocks();
-
-        if ((CTimer::m_FrameCounter & 31) == 29)
-        {
-            FindNearestWaterAndItsFlow();
-        }
-
-        float MaxChange = CTimer::GetTimeStep() * 0.001f;
-        float Diff = m_CurrentDesiredFlowX - m_CurrentFlowX;
-        if (ABS(Diff) < MaxChange)
-        {
-            m_CurrentFlowX = m_CurrentDesiredFlowX;
-        }
-        else if (Diff < 0.0f)
-        {
-            m_CurrentFlowX -= MaxChange;
-        }
-        else
-        {
-            m_CurrentFlowX += MaxChange;
-        }
-
-        Diff = m_CurrentDesiredFlowY - m_CurrentFlowY;
-        if (ABS(Diff) < MaxChange)
-        {
-            m_CurrentFlowY = m_CurrentDesiredFlowY;
-        }
-        else if (Diff < 0.0f)
-        {
-            m_CurrentFlowY -= MaxChange;
-        }
-        else
-        {
-            m_CurrentFlowY += MaxChange;
-        }
-
-        HandleBeachToysStuff();
+        FindNearestWaterAndItsFlow();
     }
+
+    float MaxChange = CTimer::GetTimeStep() * 0.001f;
+    float Diff = m_CurrentDesiredFlowX - m_CurrentFlowX;
+    if (ABS(Diff) < MaxChange)
+    {
+        m_CurrentFlowX = m_CurrentDesiredFlowX;
+    }
+    else if (Diff < 0.0f)
+    {
+        m_CurrentFlowX -= MaxChange;
+    }
+    else
+    {
+        m_CurrentFlowX += MaxChange;
+    }
+
+    Diff = m_CurrentDesiredFlowY - m_CurrentFlowY;
+    if (ABS(Diff) < MaxChange)
+    {
+        m_CurrentFlowY = m_CurrentDesiredFlowY;
+    }
+    else if (Diff < 0.0f)
+    {
+        m_CurrentFlowY -= MaxChange;
+    }
+    else
+    {
+        m_CurrentFlowY += MaxChange;
+    }
+
+    HandleBeachToysStuff();
 }
 
 void CWaterLevel::RenderSeaBedSegment(Int32 BlockX, Int32 BlockY, float MinX, float MaxX, float MinY, float MaxY)
@@ -1194,7 +1194,7 @@ void CWaterLevel::RenderWater()
     {
         Int32 BlockX = m_BlocksToBeRenderedOutsideWorldX[Block];
         Int32 BlockY = m_BlocksToBeRenderedOutsideWorldY[Block];
-        float TweakDist;
+        static float TweakDist;  // unused; static from the DWARF (function scope, no location), its value unconfirmed
         bool bDetailed = (TheCamera.GetPosition() -
                           CVector((BlockX + 0.5f) * 500.0f - 3000.0f, (BlockY + 0.5f) * 500.0f - 3000.0f, 0.0f))
                              .Magnitude2D() < 600.0f;
@@ -1969,7 +1969,7 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX
                 break;
             }
 
-            bool bSkipThis;
+            static bool bSkipThis;  // unused; static from the DWARF (function scope, no location)
 
             if (XLoop != 0 && YLoop != 0)
             {

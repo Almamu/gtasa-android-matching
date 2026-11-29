@@ -198,7 +198,9 @@ void CPlane::ProcessControl()
 {
     if (GetStatus() == STATUS_PLAYER && (GetModelIndex() == 512 || GetModelIndex() == 513))
     {
-        int32 playerId = (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2) ? 1 : 0;
+        int32 playerId = 0;
+        if (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2)
+            playerId = 1;
         CPad *pPad = CPad::GetPad(playerId);
 
         if (CHID::IsReleased(HID_MAPPING_TOGGLE_LANDING_GEAR) == true)
@@ -1557,10 +1559,11 @@ Int32 CPlane::CountPlanesAndHelis()
 {
     Int32 Number = 0;
     CVehiclePool &VehPool = CPools::GetVehiclePool();
+    CVehicle *pVehicle;
     int32 i = VehPool.GetSize();
     while (i--)
     {
-        CVehicle *pVehicle = VehPool.GetSlot(i);
+        pVehicle = VehPool.GetSlot(i);
         if (pVehicle)
         {
             if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI || pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
