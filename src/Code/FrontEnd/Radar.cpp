@@ -1006,35 +1006,35 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position, Int32 legend_list_nu
 
 void CRadar::SetMapCentreToPlayerCoords()
 {
-    if (FindPlayerPed(-1))
+    if (!FindPlayerPed(-1))
+        return;
+
+    float x, y;
+
+    gMobileMenu.DisplayingMap = true;
+    InitFrontEndMap();
+
+    CVector2D screenPt;
+    CVector2D radarPt;
+
+    CVector playerPosn = FindPlayerCentreOfWorldForMap(0);
+
+    if (CTheScripts::HideAllFrontEndMapBlips || CTheScripts::bPlayerIsOffTheMap)
     {
-        float x, y;
-
-        gMobileMenu.DisplayingMap = true;
-        InitFrontEndMap();
-
-        CVector2D screenPt;
-        CVector2D radarPt;
-
-        CVector playerPosn = FindPlayerCentreOfWorldForMap(0);
-
-        if (CTheScripts::HideAllFrontEndMapBlips || CTheScripts::bPlayerIsOffTheMap)
-        {
-            playerPosn.x = 0.0f;
-            playerPosn.y = 0.0f;
-        }
-
-        TransformRealWorldPointToRadarSpace(radarPt, CVector2D(playerPosn));
-        LimitRadarPoint(radarPt);
-
-        x = 320.0f - radarPt.x * gMobileMenu.NEW_MAP_SCALE;
-        y = radarPt.y * gMobileMenu.NEW_MAP_SCALE + 224.0f;
-
-        gMobileMenu.MAP_OFFSET_X = x;
-        gMobileMenu.MAP_OFFSET_Y = y;
-
-        gMobileMenu.DisplayingMap = false;
+        playerPosn.x = 0.0f;
+        playerPosn.y = 0.0f;
     }
+
+    TransformRealWorldPointToRadarSpace(radarPt, CVector2D(playerPosn));
+    LimitRadarPoint(radarPt);
+
+    x = 320.0f - radarPt.x * gMobileMenu.NEW_MAP_SCALE;
+    y = radarPt.y * gMobileMenu.NEW_MAP_SCALE + 224.0f;
+
+    gMobileMenu.MAP_OFFSET_X = x;
+    gMobileMenu.MAP_OFFSET_Y = y;
+
+    gMobileMenu.DisplayingMap = false;
 }
 
 void CRadar::Draw3dMarkers()
@@ -1608,17 +1608,13 @@ void CRadar::ShowRadarTraceWithHeight(float fXPos, float fYPos, UInt32 Size, UIn
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
-    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar)
+    if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
-        int Alpha = 255;
-        if (!gMobileMenu.IsActive())
-            Alpha = pWidgetRadar->GetAlpha();
+        int Alpha = gMobileMenu.IsActive() ? 255 : pWidgetRadar->GetAlpha();
         A = Alpha / 255.0f * A;
     }
 
-    pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar)
+    if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
         float fScaleX = pWidgetRadar->GetScreenRect().Width() * 0.01f;
         float fScaleY = pWidgetRadar->GetScreenRect().Height() * 0.01f;
@@ -1777,13 +1773,15 @@ void CRadar::DrawRadarSprite(UInt16 SpriteID, float fXPos, float fYPos, UInt8 Al
         LimitToMap(&fXPos, &fYPos);
     }
 
-    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar && DisplayThisBlip(SpriteID, -99))  // -99: DisplayThisBlip ignores force
+    if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
-        float fScale = pWidgetRadar->GetScreenRect().Width() * 0.1f;
-        RadarBlipSprites[SpriteID].Draw(CRect(fXPos - fScale, fYPos - fScale, fXPos + fScale, fYPos + fScale),
-                                        CRGBA(255, 255, 255, Alpha));
-        AddBlipToLegendList(false, SpriteID);
+        if (DisplayThisBlip(SpriteID, -99))  // -99: DisplayThisBlip ignores force
+        {
+            float fScale = pWidgetRadar->GetScreenRect().Width() * 0.1f;
+            RadarBlipSprites[SpriteID].Draw(CRect(fXPos - fScale, fYPos - fScale, fXPos + fScale, fYPos + fScale),
+                                            CRGBA(255, 255, 255, Alpha));
+            AddBlipToLegendList(false, SpriteID);
+        }
     }
 }
 
@@ -1887,14 +1885,14 @@ void CRadar::RequestMapSection(int32 x, int32 y)
 
 void CRadar::RemoveMapSection(int32 x, int32 y)
 {
-    if (x >= 0 && x <= 11 && y >= 0 && y <= 11)
+    if (x < 0 || x > 11 || y < 0 || y > 11)
+        return;
+
+    int32 tex = x + y * RADAR_NUM_TILES;
+    if (gRadarTextures[tex])
     {
-        int32 tex = x + y * RADAR_NUM_TILES;
-        if (gRadarTextures[tex])
-        {
-            RwTextureDestroy(gRadarTextures[tex]);
-            gRadarTextures[tex] = NULL;
-        }
+        RwTextureDestroy(gRadarTextures[tex]);
+        gRadarTextures[tex] = NULL;
     }
 }
 
@@ -2353,12 +2351,9 @@ void CRadar::DrawRadarMap()
     RwRenderStateSet(rwRENDERSTATETEXTUREPERSPECTIVE, (void *)FALSE);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
-    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar)
+    if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
-        int nAlpha = 255;
-        if (!gMobileMenu.IsActive())
-            nAlpha = pWidgetRadar->GetAlpha();
+        int nAlpha = gMobileMenu.IsActive() ? 255 : pWidgetRadar->GetAlpha();
 
         DrawRadarSection(tileX - 1, tileY - 1, nAlpha);
         DrawRadarSection(tileX, tileY - 1, nAlpha);

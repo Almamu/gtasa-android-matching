@@ -718,9 +718,9 @@ void CPhysical::ApplyFriction()
     m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
     m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
 
-    float TEST_BIKE_FRICTION_SPEED_LIMIT = 0.05f;
-    float TEST_BIKE_FRICTION_TURN_LIMIT = 0.01f;
-    float TEST_BIKE_FRICTION_SPEED_MULT = 0.5f;
+    static float TEST_BIKE_FRICTION_SPEED_LIMIT = 0.05f;
+    static float TEST_BIKE_FRICTION_TURN_LIMIT = 0.01f;
+    static float TEST_BIKE_FRICTION_SPEED_MULT = 0.5f;
     if (GetIsTypeVehicle() && ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
         m_info.nStatus == STATUS_ABANDONED && !m_nPhysicalFlags.bCarriedByRope &&
         CMaths::Abs(GetMatrix().zz) < 0.707f &&
@@ -1076,18 +1076,19 @@ void CPhysical::ProcessCollision()
 
         if (GetIsTypeVehicle())
         {
+            uint16 j;
             switch (((CVehicle *)this)->GetBaseVehicleType())
             {
             case VEHICLE_TYPE_CAR:
-                for (uint16 j = 0; j < 4; j++)
+                for (j = 0; j < 4; j++)
                     ((CAutomobile *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             case VEHICLE_TYPE_BIKE:
-                for (uint16 j = 0; j < 4; j++)
+                for (j = 0; j < 4; j++)
                     ((CBike *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             case VEHICLE_TYPE_TRAILER:
-                for (uint16 j = 0; j < 3; j++)
+                for (j = 0; j < 3; j++)
                     ((CAutomobile *)this)->m_aWheelRatios[j] = BILLS_EXTENSION_LIMIT;
                 break;
             }
@@ -1182,10 +1183,13 @@ bool CPhysical::CheckCollision_SimpleCar()
     SetCollisionProcessed(false);
     CWorld::AdvanceCurrentScanCode();
 
-    for (CEntryInfoNode *pInfoNode = m_listEntryInfo.GetHeadPtr(); pInfoNode; pInfoNode = pInfoNode->GetNextPtr())
+    CEntryInfoNode *pInfoNode = m_listEntryInfo.GetHeadPtr();
+    while (pInfoNode)
     {
         if (ProcessCollisionSectorList_SimpleCar(pInfoNode->GetRepeatSectorPtr()))
             return true;
+
+        pInfoNode = pInfoNode->GetNextPtr();
     }
 
     return false;
@@ -3094,12 +3098,13 @@ bool CPhysical::ApplyFriction(CPhysical *pPhysical, float fAdhesiveLimit, CColPo
         float fSpeedAlongNormalA = DotProduct(vecSpeedA, colPoint.GetNormal());
         float fSpeedAlongNormalB = DotProduct(vecSpeedB, colPoint.GetNormal());
 
-        // TEST_FRICTION_SIDE_LIMIT_SPEED is unused: the DWARF has it with no location, so its value is unknown.
+        // Function-scope statics, as in the DWARF (folded away, so with no location). TEST_FRICTION_SIDE_LIMIT_SPEED is
+        // unused, so its value is unknown.
         // The DOTPROD bound is the float 0x3e10cb2a, one ulp above the nearest float to 0.1414 (so perhaps written as
         // a product such as 1.414f * 0.1f); the literal below gives those bits.
-        float TEST_FRICTION_SIDE_LIMIT_MULT = 0.05f;
-        float TEST_FRICTION_SIDE_LIMIT_DOTPROD = 0.14140001f;
-        float TEST_FRICTION_SIDE_LIMIT_SPEED;
+        static float TEST_FRICTION_SIDE_LIMIT_MULT = 0.05f;
+        static float TEST_FRICTION_SIDE_LIMIT_DOTPROD = 0.14140001f;
+        static float TEST_FRICTION_SIDE_LIMIT_SPEED;
         if (CMaths::Abs(fSpeedAlongNormalA) < TEST_FRICTION_SIDE_LIMIT_DOTPROD)
             fAdhesiveLimit *= TEST_FRICTION_SIDE_LIMIT_MULT;
 
@@ -4058,19 +4063,23 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 
 int32 CPhysical::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
-    int32 nNoOfCollisions =
-        CCollision::ProcessColModels(GetMatrix(), CModelInfo::GetColModel(m_nModelIndex), pEntity->GetMatrix(),
-                                     pEntity->GetColModel(), aColPoints, NULL, NULL, false);
-    if (nNoOfCollisions > 0)
+    // the body is a block of its own in the DWARF (nNoOfCollisions at depth 1, from the first instruction after the
+    // prologue to the return)
     {
-        AddCollisionRecord(pEntity);
-        if (!pEntity->GetIsTypeBuilding())
-            ((CPhysical *)pEntity)->AddCollisionRecord(this);
-        if (pEntity->GetIsTypeBuilding() || pEntity->GetIsStatic())
-            SetHasHitWall(true);
-    }
+        int32 nNoOfCollisions =
+            CCollision::ProcessColModels(GetMatrix(), CModelInfo::GetColModel(m_nModelIndex), pEntity->GetMatrix(),
+                                         pEntity->GetColModel(), aColPoints, NULL, NULL, false);
+        if (nNoOfCollisions > 0)
+        {
+            AddCollisionRecord(pEntity);
+            if (!pEntity->GetIsTypeBuilding())
+                ((CPhysical *)pEntity)->AddCollisionRecord(this);
+            if (pEntity->GetIsTypeBuilding() || pEntity->GetIsStatic())
+                SetHasHitWall(true);
+        }
 
-    return nNoOfCollisions;
+        return nNoOfCollisions;
+    }
 }
 
 void CPhysical::RemoveRefsToEntity(CEntity *pEntity)

@@ -144,25 +144,25 @@ CHID::CHID()
 
 HIDMapping CHID::GetMappingByName(const char *pszMapping)
 {
-    for (unsigned int i = 0; i < m_MappingPairs.n(); i++)
+    for (int ndx = 0; ndx < m_MappingPairs.n(); ndx++)
     {
-        if (!strcasecmp(pszMapping, m_MappingPairs[i].m_szMapping))
-            return (HIDMapping)i;
+        if (!strcasecmp(pszMapping, m_MappingPairs[ndx].m_szMapping))
+            return (HIDMapping)ndx;
     }
     return HID_MAPPING_UNKNOWN;
 }
 
 bool CHID::Implements(HIDMapping Mapping)
 {
-    if (GetInstance())
-        return GetInstance()->InternalImplements(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalImplements(Mapping);
     return false;
 }
 
 bool CHID::Replaces(HIDMapping Mapping)
 {
-    if (GetInstance())
-        return GetInstance()->InternalReplaces(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalReplaces(Mapping);
     return false;
 }
 
@@ -170,8 +170,8 @@ bool CHID::IsDoubleTapped(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsDoubleTapped(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsDoubleTapped(Mapping);
     return false;
 }
 
@@ -186,16 +186,16 @@ void CHID::Update()
     m_nDeadFrames--;
     if (m_nDeadFrames < 0)
         m_nDeadFrames = 0;
-    if (GetInstance())
-        GetInstance()->InternalUpdate();
+    if (m_pInstance[currentInstanceIndex])
+        m_pInstance[currentInstanceIndex]->InternalUpdate();
 }
 
 bool CHID::IsJustPressed(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsJustPressed(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsJustPressed(Mapping);
     return false;
 }
 
@@ -203,8 +203,8 @@ bool CHID::IsPressed(HIDMapping Mapping, float *pfValueOut)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsPressed(Mapping, pfValueOut);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsPressed(Mapping, pfValueOut);
     return false;
 }
 
@@ -212,15 +212,15 @@ bool CHID::IsReleased(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsReleased(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsReleased(Mapping);
     return false;
 }
 
 float CHID::GetMappingWeight(HIDMapping Mapping)
 {
-    if (GetInstance())
-        return GetInstance()->InternalGetMappingWeight(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalGetMappingWeight(Mapping);
     return 1.0f;
 }
 
@@ -228,8 +228,8 @@ bool CHID::IsReleasedPositive(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsReleasedPositive(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsReleasedPositive(Mapping);
     return false;
 }
 
@@ -237,8 +237,8 @@ bool CHID::IsReleasedNegative(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsReleasedNegative(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsReleasedNegative(Mapping);
     return false;
 }
 
@@ -246,8 +246,8 @@ bool CHID::IsPressedPositive(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsPressedPositive(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsPressedPositive(Mapping);
     return false;
 }
 
@@ -255,43 +255,45 @@ bool CHID::IsPressedNegative(HIDMapping Mapping)
 {
     if (m_nDeadFrames > 0)
         return false;
-    if (GetInstance())
-        return GetInstance()->InternalIsPressedNegative(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalIsPressedNegative(Mapping);
     return false;
 }
 
 bool CHID::MappingIsAnalog(HIDMapping Mapping)
 {
-    if (GetInstance())
-        return GetInstance()->InternalMappingIsAnalog(Mapping);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalMappingIsAnalog(Mapping);
     return false;
 }
 
 void CHID::DrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight, int nAlpha,
                         bool bNegated)
 {
-    if (GetInstance())
-        GetInstance()->InternalDrawHelpIcon(pszCharacters, Mapping, fX, fY, fHeight, nAlpha, bNegated);
+    if (m_pInstance[currentInstanceIndex])
+        m_pInstance[currentInstanceIndex]->InternalDrawHelpIcon(pszCharacters, Mapping, fX, fY, fHeight, nAlpha,
+                                                                bNegated);
 }
 
 CSprite2d *CHID::GetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop,
                                CVector2D *pvecUVRightBottom)
 {
-    if (GetInstance())
-        return GetInstance()->InternalGetHelpSprite(pszCharacters, Mapping, pvecUVLeftTop, pvecUVRightBottom);
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalGetHelpSprite(pszCharacters, Mapping, pvecUVLeftTop,
+                                                                        pvecUVRightBottom);
     return NULL;
 }
 
 void CHID::FlushQueuedText()
 {
-    if (GetInstance())
-        GetInstance()->InternalFlushQueuedText();
+    if (m_pInstance[currentInstanceIndex])
+        m_pInstance[currentInstanceIndex]->InternalFlushQueuedText();
 }
 
 void CHID::RemoveQueuedText()
 {
-    if (GetInstance())
-        GetInstance()->InternalRemoveQueuedText();
+    if (m_pInstance[currentInstanceIndex])
+        m_pInstance[currentInstanceIndex]->InternalRemoveQueuedText();
 }
 
 // Switch the input device to whatever was used last (m_GamepadType -1 means no gamepad):
@@ -458,7 +460,7 @@ void CHID::CheckForInputChange()
 
 HIDInputType CHID::GetInputType()
 {
-    if (GetInstance())
-        return GetInstance()->InternalGetInputType();
+    if (m_pInstance[currentInstanceIndex])
+        return m_pInstance[currentInstanceIndex]->InternalGetInputType();
     return HID_INPUT_TYPE_TOUCH;
 }
