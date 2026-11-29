@@ -229,13 +229,11 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
     {
         ChassisDoor.m_nDoorState = 1;
 
-        float fMaxAngle;
+        float fMaxAngle = 0.02f;
         if (GetModelIndex() == 419 || GetModelIndex() == 598)
             fMaxAngle = 0.03f;
         else if (GetModelIndex() == 409)
             fMaxAngle = 0.01f;
-        else
-            fMaxAngle = 0.02f;
 
         ChassisDoor.Init(fMaxAngle * PI, fMaxAngle * -PI, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z,
                          DOOR_FLAG_SPRING | DOOR_FLAG_KEEP_STATE);
@@ -1109,7 +1107,7 @@ CVector CAutomobile::AddMovingCollisionSpeed(CVector &vecOffset)
         (VehicleCreatedBy == MISSION_VEHICLE && (m_nSuspensionHydraulics != 0 || m_nOldSuspensionHydraulics != 0)))
     {
         float fAngleMult = 0.0f;
-        float fAngleSpeed;
+        float fAngleSpeed = 0.0f;
         CVector vecPivot(0.0f, 0.0f, 0.0f);
 
         if (m_nSuspensionHydraulics - m_nOldSuspensionHydraulics > 100 ||
@@ -1709,8 +1707,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             // the front bumper's hit spreads to what's behind it, one bit each: 1 the bonnet, 2 the windscreen, 4 the
             // left wing, 8 the right wing (none set: only the piece hit takes damage)
             uint32 nDamageChoices = 0;
-            float fSideForce;
-            float fSideOffset;
+            float fSideForce = 0.0f;
+            float fSideOffset = 0.0f;
 
             switch (nPieceType)
             {
@@ -2799,8 +2797,8 @@ void CAutomobile::ProcessBuoyancy()
         const CRGBA rgbaSplashWaterColor2(255, 255, 255, 255);
         CVector vecWheelSpeed;
         CVector vecWheelPos;
-        float fTemp;
-        float radius;
+        float fTemp = 0.0f;
+        float radius = 0.0f;
 
         for (int32 i = 0; i < 4; i++)
         {
@@ -7284,30 +7282,29 @@ void CAutomobile::TowTruckControl()
     {
         CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
 
-        if (GetTowBarPos(vecTowBarPos, false, this) == true)
-        {
-            CEntity *ppResults[16];
-            CEntity *pFoundEntity;
-            int16 nNum, i;
-            CWorld::FindObjectsInRange(vecTowBarPos, 10.0f, true, &nNum, 16, ppResults, false, true, false, false,
-                                       false);
+        if (!GetTowBarPos(vecTowBarPos, false, this))
+            return;
 
-            CVehicle *pVehicle;
-            CVector vecDiff;
-            for (i = 0; i < nNum; i++)
+        CEntity *ppResults[16];
+        CEntity *pFoundEntity;
+        int16 nNum, i;
+        CWorld::FindObjectsInRange(vecTowBarPos, 10.0f, true, &nNum, 16, ppResults, false, true, false, false, false);
+
+        CVehicle *pVehicle;
+        CVector vecDiff;
+        for (i = 0; i < nNum; i++)
+        {
+            pVehicle = (CVehicle *)ppResults[i];
+            if (pVehicle != this && pVehicle->GetTowHitchPos(vecTowHitchPos, true, this) == true &&
+                !pVehicle->m_nVehicleFlags.bIsLocked)
             {
-                pVehicle = (CVehicle *)ppResults[i];
-                if (pVehicle != this && pVehicle->GetTowHitchPos(vecTowHitchPos, true, this) == true &&
-                    !pVehicle->m_nVehicleFlags.bIsLocked)
+                CVector vecDiff = vecTowHitchPos - vecTowBarPos;
+                if (vecDiff.Magnitude2D() < TOWTRUCK_PICKUP_LIMIT_XY &&
+                    CMaths::Abs(vecDiff.z) < TOWTRUCK_PICKUP_LIMIT_Z)
                 {
-                    CVector vecDiff = vecTowHitchPos - vecTowBarPos;
-                    if (vecDiff.Magnitude2D() < TOWTRUCK_PICKUP_LIMIT_XY &&
-                        CMaths::Abs(vecDiff.z) < TOWTRUCK_PICKUP_LIMIT_Z)
-                    {
-                        pVehicle->SetTowLink(this, false);
-                        m_nSuspensionHydraulics -= 100;
-                        return;
-                    }
+                    pVehicle->SetTowLink(this, false);
+                    m_nSuspensionHydraulics -= 100;
+                    return;
                 }
             }
         }
@@ -8327,7 +8324,8 @@ static TweakFloat KART_WHEEL_SKID_MULT = 1.5f;
 
 float CAutomobile::FindWheelWidth(bool bRear)
 {
-    float fWidth = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetWheelScale(!bRear) / 0.7f * 0.25f;
+    float fWidth = 0.25f;
+    fWidth *= ((CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))->GetWheelScale(!bRear) / 0.7f;
 
     if (bRear && (hFlagsLocal & (HF_WHEEL_R_NARROW_X2 | HF_WHEEL_R_NARROW | HF_WHEEL_R_WIDE | HF_WHEEL_R_WIDE_X2)))
     {

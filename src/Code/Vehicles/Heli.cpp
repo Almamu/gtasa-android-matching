@@ -145,7 +145,9 @@ void CHeli::ProcessControl()
         }
     }
 
-    int32 playerId = (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2) ? 1 : 0;
+    int32 playerId = 0;
+    if (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2)
+        playerId = 1;
 
     CPad *pPad = CPad::GetPad(playerId);
 
@@ -540,7 +542,7 @@ void CHeli::ProcessFlyingCarStuff()
 
         if (m_aWheelAngularVelocity[1] > 0.15f * 0.1f && m_aCarNodes[HELI_STATIC_ROTOR])
         {
-            float fRotorRadius;
+            float fRotorRadius = 0.0f;
             CMatrix matRotor;
             matRotor.Attach(RwFrameGetMatrix(m_aCarNodes[HELI_STATIC_ROTOR]), false);
 
@@ -601,7 +603,7 @@ void CHeli::ProcessFlyingCarStuff()
 
     if (bDoRotorWooop && m_aCarNodes[HELI_STATIC_ROTOR])
     {
-        float fMag;
+        float fMag = 0.0f;
         CVector vecCameraOffset = TheCamera.GetPosition() - GetPosition();
 
         if (vecCameraOffset.MagnitudeSqr() < 400.0f && CMaths::Abs(PropRotate - m_aWheelPitchAngles[1]) > 0.5235988f)

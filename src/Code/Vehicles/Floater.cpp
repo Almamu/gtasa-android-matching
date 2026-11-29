@@ -207,22 +207,24 @@ void cBuoyancy::PreCalcSetup(CPhysical *pPhysical, float fBouyConst)
 
 bool cBuoyancy::CalcBuoyancyForce(CPhysical *pPhysical, CVector *pCentreOfBuoyancy, CVector *pBuoyancyForce)
 {
-    if (!bBuoyancyCalcValid)
-        return false;
-
-    *pCentreOfBuoyancy = Multiply3x3(mat, CentreOfBuoyancy);
-
-    pBuoyancyForce->x = 0.0f;
-    pBuoyancyForce->y = 0.0f;
-    pBuoyancyForce->z = VolumeUnderWater * BuoyancyConstant * CTimer::GetTimeStep();
-
-    float fDrag = pPhysical->m_vecMoveSpeed.z * pPhysical->m_fMass;
-    if (fDrag > pBuoyancyForce->z * 4.0f)
+    if (bBuoyancyCalcValid)
     {
-        pBuoyancyForce->z = CMaths::Max(pBuoyancyForce->z - fDrag, 0.0f);
+        *pCentreOfBuoyancy = Multiply3x3(mat, CentreOfBuoyancy);
+
+        pBuoyancyForce->x = 0.0f;
+        pBuoyancyForce->y = 0.0f;
+        pBuoyancyForce->z = VolumeUnderWater * BuoyancyConstant * CTimer::GetTimeStep();
+
+        float fDrag = pPhysical->m_vecMoveSpeed.z * pPhysical->m_fMass;
+        if (fDrag > pBuoyancyForce->z * 4.0f)
+        {
+            pBuoyancyForce->z = CMaths::Max(pBuoyancyForce->z - fDrag, 0.0f);
+        }
+
+        return true;
     }
 
-    return true;
+    return false;
 }
 
 void cBuoyancy::FindWaterLevel(const CVector &ShipPos, CVector *pWaterLevelLocation, tWaterLevel *pWaterLevelStatus)

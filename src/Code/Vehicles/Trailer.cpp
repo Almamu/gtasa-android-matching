@@ -60,8 +60,9 @@ void CTrailer::SetupSuspensionLines()
     }
 
     CVector posn;
+    int16 i;
 
-    for (int16 i = 0; i < 4; i++)
+    for (i = 0; i < 4; i++)
     {
         pModelInfo->GetWheelPosn(i, posn, false);
 
@@ -152,7 +153,7 @@ void CTrailer::SetupSuspensionLines()
                                                ((1.0f - fFracOnWheels) / (m_fTrailerSuspensionForce * -2.0f) + 1.0f);
     pColData->m_pLineArray[5].m_vecEnd.z = pColData->m_pLineArray[4].m_vecEnd.z;
 
-    for (int32 i = 0; i < 4; i++)
+    for (i = 0; i < 4; i++)
     {
         m_aWheelSuspensionHeights[i] = -m_fHeightAboveRoad + pModelInfo->GetWheelScale(true) * 0.5f;
     }
@@ -573,28 +574,31 @@ void CTrailer::ScanForTowLink()
 
     CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
 
-    if (GetTowHitchPos(vecTowHitchPos, false, this))
+    if (!GetTowHitchPos(vecTowHitchPos, false, this))
+        return;
+
+    CEntity *ppResults[16];
+    CEntity *pFoundEntity;
+    int16 nNum, i;
+
+    CWorld::FindObjectsInRange(vecTowHitchPos, 10.0f, true, &nNum, 16, ppResults, false, true, false, false, false);
+
+    CVehicle *pVehicle;
+    CVector vecDiff;
+    for (i = 0; i < nNum; i++)
     {
-        CEntity *ppResults[16];
-        int16 nNum, i;
+        pVehicle = (CVehicle *)ppResults[i];
 
-        CWorld::FindObjectsInRange(vecTowHitchPos, 10.0f, true, &nNum, 16, ppResults, false, true, false, false, false);
-
-        for (i = 0; i < nNum; i++)
+        if (pVehicle != this && pVehicle->GetTowBarPos(vecTowBarPos, false, this))
         {
-            CVehicle *pVehicle = (CVehicle *)ppResults[i];
+            CVector vecDiff = vecTowHitchPos - vecTowBarPos;
 
-            if (pVehicle != this && pVehicle->GetTowBarPos(vecTowBarPos, false, this))
+            if (vecDiff.Magnitude2D() < RELINK_TRAILER_DIFF_LIMIT_XY &&
+                CMaths::Abs(vecDiff.z) < RELINK_TRAILER_DIFF_LIMIT_Z)
             {
-                CVector vecDiff = vecTowHitchPos - vecTowBarPos;
+                SetTowLink(pVehicle, false);
 
-                if (vecDiff.Magnitude2D() < RELINK_TRAILER_DIFF_LIMIT_XY &&
-                    CMaths::Abs(vecDiff.z) < RELINK_TRAILER_DIFF_LIMIT_Z)
-                {
-                    SetTowLink(pVehicle, false);
-
-                    return;
-                }
+                return;
             }
         }
     }
