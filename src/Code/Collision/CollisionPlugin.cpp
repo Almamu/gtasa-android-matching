@@ -14,6 +14,14 @@ extern int PC_Scratch[16384];
 
 static CClumpModelInfo *gpCollisionModelInfo;
 
+// a collision model's header in the stream
+typedef struct
+{
+    char tag[4];
+    int32 size;
+    char name[24];
+} ColTag;
+
 void *ClumpCollisionConstructor(void *object, int32 offsetInObject, int32 sizeInObject)
 {
     return object;
@@ -29,31 +37,34 @@ void *ClumpCollisionDestructor(void *object, int32 offsetInObject, int32 sizeInO
     return object;
 }
 
-static RwStream *ClumpCollisionStreamRead(RwStream *stream, int32 binaryLength, void *object, int32 offsetInObject,
-                                          int32 sizeInObject)
+static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt32 offset, RwInt32 size)
 {
     CMemoryMgr::LockScratchPad();
 
-    RwStreamRead(stream, PC_Scratch, binaryLength);
+    uint8 *pBuffer = (uint8 *)PC_Scratch;
+    RwStreamRead(pStream, pBuffer, len);
 
     CColModel *pColModel = new CColModel;
 
     // the header: a four-character tag (read as a little-endian word), the size of what follows, the model's name
-    // (22 bytes) and ID (2), then the model from PC_Scratch[8] on; without a known tag the whole buffer is passed to
-    // the first version's loader
-    switch (PC_Scratch[0])
+    // (22 bytes) and ID (2), then the model; without a known tag the whole buffer is passed to the first version's
+    // loader
+    int32 iCollType;
+    ColTag *pColTag = (ColTag *)pBuffer;
+
+    switch (*(int32 *)pColTag->tag)
     {
     case 0x4C4C4F43:  // "COLL"
-        CFileLoader::LoadCollisionModel((uint8 *)&PC_Scratch[8], *pColModel, NULL);
+        CFileLoader::LoadCollisionModel(pBuffer + sizeof(ColTag), *pColModel, NULL);
         break;
     case 0x324C4F43:  // "COL2"
-        CFileLoader::LoadCollisionModelVer2((uint8 *)&PC_Scratch[8], PC_Scratch[1] - 24, *pColModel, NULL);
+        CFileLoader::LoadCollisionModelVer2(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
         break;
     case 0x334C4F43:  // "COL3"
-        CFileLoader::LoadCollisionModelVer3((uint8 *)&PC_Scratch[8], PC_Scratch[1] - 24, *pColModel, NULL);
+        CFileLoader::LoadCollisionModelVer3(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
         break;
     default:
-        CFileLoader::LoadCollisionModel((uint8 *)PC_Scratch, *pColModel, NULL);
+        CFileLoader::LoadCollisionModel(pBuffer, *pColModel, NULL);
         break;
     }
 
@@ -64,7 +75,7 @@ static RwStream *ClumpCollisionStreamRead(RwStream *stream, int32 binaryLength, 
 
     CMemoryMgr::ReleaseScratchPad();
 
-    return stream;
+    return pStream;
 }
 
 static RwStream *ClumpCollisionStreamWrite(RwStream *stream, int32 binaryLength, const void *object,

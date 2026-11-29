@@ -78,12 +78,12 @@ void CCollision::Init()
 
 void CCollision::Shutdown()
 {
-    CLink<CCollisionData *> *pLink = ms_colModelCache.GetLast()->GetPrevious();
-    while (pLink != ms_colModelCache.GetFirst())
+    CLink<CCollisionData *> *pNextLink = ms_colModelCache.GetLast()->GetPrevious();
+    while (pNextLink != ms_colModelCache.GetFirst())
     {
-        if (pLink->item)
-            pLink->item->RemoveTrianglePlanes();
-        pLink = pLink->GetPrevious();
+        if (pNextLink->item)
+            pNextLink->item->RemoveTrianglePlanes();
+        pNextLink = pNextLink->GetPrevious();
     }
     ms_colModelCache.Shutdown();
     CColStore::Shutdown();
@@ -108,23 +108,25 @@ void CCollision::CalculateTrianglePlanes(CColModel *pModel)
 
 void CCollision::CalculateTrianglePlanes(CCollisionData *pColData)
 {
+    CLink<CCollisionData *> *pLink;
+
     if (pColData->m_nNoOfTriangles == 0)
         return;
 
     if (pColData->m_pTrianglePlaneArray)
     {
-        CLink<CCollisionData *> *pLink = pColData->GetLinkPtr();
+        pLink = pColData->GetLinkPtr();
         pLink->Remove();
         ms_colModelCache.GetFirst()->Insert(pLink);
     }
     else
     {
-        CLink<CCollisionData *> *pLink = ms_colModelCache.Insert(pColData);
+        pLink = ms_colModelCache.Insert(pColData);
         if (pLink == NULL)
         {
-            CLink<CCollisionData *> *pTail = ms_colModelCache.GetLast()->GetPrevious();
-            pTail->item->RemoveTrianglePlanes();
-            ms_colModelCache.Remove(pTail);
+            CLink<CCollisionData *> *pOldLink = ms_colModelCache.GetLast()->GetPrevious();
+            pOldLink->item->RemoveTrianglePlanes();
+            ms_colModelCache.Remove(pOldLink);
             pLink = ms_colModelCache.Insert(pColData);
         }
         pColData->CalculateTrianglePlanes();
@@ -739,38 +741,38 @@ bool CCollision::TestLineSphere(const CColLine &line, const CColSphere &sphere)
 
 float CCollision::DistToLine(const CVector *pVecStart, const CVector *pVecEnd, const CVector *pPoint)
 {
-    CVector vecLine = *pVecEnd - *pVecStart;
-    CVector vecPoint = *pPoint - *pVecStart;
-    float fDot = DotProduct(vecLine, vecPoint);
-    if (fDot <= 0.0f)
-        return vecPoint.Magnitude();
+    CVector vecDirection = *pVecEnd - *pVecStart;
+    CVector vec = *pPoint - *pVecStart;
+    float fDistanceAlongLine = DotProduct(vecDirection, vec);
+    if (fDistanceAlongLine <= 0.0f)
+        return vec.Magnitude();
 
-    float fLineLengthSqr = vecLine.MagnitudeSqr();
-    if (fDot >= fLineLengthSqr)
+    float fMagnitudeSqr = vecDirection.MagnitudeSqr();
+    if (fDistanceAlongLine >= fMagnitudeSqr)
         return (*pPoint - *pVecEnd).Magnitude();
 
-    float fDistSqr = vecPoint.MagnitudeSqr() - CMaths::Sqr(fDot) / fLineLengthSqr;
-    if (fDistSqr <= 0.0f)
+    float Val = vec.MagnitudeSqr() - fDistanceAlongLine * fDistanceAlongLine / fMagnitudeSqr;
+    if (Val <= 0.0f)
         return 0.0f;
-    return CMaths::Sqrt(fDistSqr);
+    return CMaths::Sqrt(Val);
 }
 
 float CCollision::DistToLineSqr(const CVector *pVecStart, const CVector *pVecEnd, const CVector *pPoint)
 {
-    CVector vecLine = *pVecEnd - *pVecStart;
-    CVector vecPoint = *pPoint - *pVecStart;
-    float fDot = DotProduct(vecLine, vecPoint);
-    if (fDot <= 0.0f)
-        return vecPoint.MagnitudeSqr();
+    CVector vecDirection = *pVecEnd - *pVecStart;
+    CVector vec = *pPoint - *pVecStart;
+    float fDistanceAlongLine = DotProduct(vecDirection, vec);
+    if (fDistanceAlongLine <= 0.0f)
+        return vec.MagnitudeSqr();
 
-    float fLineLengthSqr = vecLine.MagnitudeSqr();
-    if (fDot >= fLineLengthSqr)
+    float fMagnitudeSqr = vecDirection.MagnitudeSqr();
+    if (fDistanceAlongLine >= fMagnitudeSqr)
         return (*pPoint - *pVecEnd).MagnitudeSqr();
 
-    float fDistSqr = vecPoint.MagnitudeSqr() - CMaths::Sqr(fDot) / fLineLengthSqr;
-    if (fDistSqr <= 0.0f)
-        fDistSqr = 0.0f;
-    return fDistSqr;
+    float Val = vec.MagnitudeSqr() - fDistanceAlongLine * fDistanceAlongLine / fMagnitudeSqr;
+    if (Val <= 0.0f)
+        return 0.0f;
+    return Val;
 }
 
 float CCollision::DistToMathematicalLine(const CVector *pVecStart, const CVector *pVecEnd, const CVector *pPoint)
@@ -2456,9 +2458,9 @@ int32 gnTop;
 
 void CCollision::GetBoundingBoxFromTwoSpheres(CColBox *pBox, CColSphere *pA, CColSphere *pB)
 {
-    float rad = pA->m_fRadius;
     CVector *pPosA = &pA->m_vecCentre;
     CVector *pPosB = &pB->m_vecCentre;
+    float rad = pA->m_fRadius;
 
     if (pPosA->x < pPosB->x)
     {
@@ -2518,10 +2520,10 @@ bool CCollision::CheckCameraCollisionBuildings(int32 X, int32 Y, CColBox *pBox, 
 
             if (pEntity != CWorld::pIgnoreEntity)
             {
-                sph.Set(CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetColModel().GetBoundRadius(),
-                        pEntity->GetBoundCentre(), 0, 0, 255);
+                sph.Set(pEntity->GetBoundRadius(), pEntity->GetBoundCentre(), 0, 0, 255);
                 if (TestSphereSphere(*pSph, sph))
-                    bCollided |= SphereCastVsEntity(pA, pB, pEntity);
+                    if (SphereCastVsEntity(pA, pB, pEntity))
+                        bCollided = true;
             }
         }
     }
@@ -2598,19 +2600,18 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox, C
                             CVector relVel = *pMyVel - pVehicle->GetMoveSpeed();
                             if (relVel.MagnitudeSqr() < relVelCamCollisionVehiclesSqr)
                             {
-                                sph.Set(
-                                    CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetColModel().GetBoundRadius(),
-                                    pEntity->GetBoundCentre(), 0, 0, 255);
+                                sph.Set(pEntity->GetBoundRadius(), pEntity->GetBoundCentre(), 0, 0, 255);
                                 if (TestSphereSphere(*pSph, sph))
-                                    bCollided |= SphereCastVsEntity(pA, pB, pEntity);
+                                    if (SphereCastVsEntity(pA, pB, pEntity))
+                                        bCollided = true;
                             }
                         }
                         else
                         {
-                            sph.Set(CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetColModel().GetBoundRadius(),
-                                    pEntity->GetBoundCentre(), 0, 0, 255);
+                            sph.Set(pEntity->GetBoundRadius(), pEntity->GetBoundCentre(), 0, 0, 255);
                             if (TestSphereSphere(*pSph, sph))
-                                bCollided |= SphereCastVsEntity(pA, pB, pEntity);
+                                if (SphereCastVsEntity(pA, pB, pEntity))
+                                    bCollided = true;
                         }
                     }
                     else
@@ -2650,10 +2651,12 @@ bool CCollision::CheckCameraCollisionObjects(int32 X, int32 Y, CColBox *pBox, CC
 
             if (!CWorld::CameraToIgnoreThisObject(pEntity) && pEntity != CWorld::pIgnoreEntity)
             {
-                sph.Set(CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetColModel().GetBoundRadius(),
-                        pEntity->GetBoundCentre(), 0, 0, 255);
+                sph.Set(pEntity->GetBoundRadius(), pEntity->GetBoundCentre(), 0, 0, 255);
                 if (TestSphereSphere(*pSph, sph))
-                    bCollided |= SphereCastVsEntity(pA, pB, pEntity);
+                {
+                    if (SphereCastVsEntity(pA, pB, pEntity))
+                        bCollided = true;
+                }
             }
         }
     }
@@ -2798,15 +2801,18 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB)
             if (bCollideBuildings)
             {
                 gbTryDoubleSidedCollision = true;
-                bCollided |= CheckCameraCollisionBuildings(X, Y, &bBox, &bSph, pA, pB);
+                if (CheckCameraCollisionBuildings(X, Y, &bBox, &bSph, pA, pB))
+                    bCollided = true;
                 gbTryDoubleSidedCollision = false;
             }
 
             if (bCollideVehicles)
-                bCollided |= CheckCameraCollisionVehicles(X, Y, &bBox, &bSph, pA, pB, pPlayerVel);
+                if (CheckCameraCollisionVehicles(X, Y, &bBox, &bSph, pA, pB, pPlayerVel))
+                    bCollided = true;
 
             if (bCollideObjects)
-                bCollided |= CheckCameraCollisionObjects(X, Y, &bBox, &bSph, pA, pB);
+                if (CheckCameraCollisionObjects(X, Y, &bBox, &bSph, pA, pB))
+                    bCollided = true;
         }
     }
 
@@ -2828,7 +2834,8 @@ bool CCollision::CheckPeds(CVector *pSource, CVector *pNorm, float *pNearest)
 
     for (int32 Y = nBottom; Y <= nTop; Y++)
         for (int32 X = nLeft; X <= nRight; X++)
-            bCollided |= CheckCameraCollisionPeds(X, Y, pSource, pNorm, pNearest);
+            if (CheckCameraCollisionPeds(X, Y, pSource, pNorm, pNearest))
+                bCollided = true;
 
     return bCollided;
 }
@@ -2967,26 +2974,28 @@ int32 CCollision::GetPrincipleAxis(CVector *pNormal)
 
 bool CCollision::PointInPoly(CVector *pP, CColTriangle *pPoly, CVector *pNormal, CVector *pV)
 {
-    bool b1, b0, b2;
-    switch (GetPrincipleAxis(pNormal))
+    bool b[3];
+
+    int32 principleAxis = GetPrincipleAxis(pNormal);
+    switch (principleAxis)
     {
     case COLTRIANGLE_AXIS_POSY:
-        b0 = (pP->x - pV[0].x) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].x - pV[0].x) <= 0.0f;
-        b1 = (pP->x - pV[1].x) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].x - pV[1].x) <= 0.0f;
-        b2 = (pP->x - pV[2].x) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].x - pV[2].x) <= 0.0f;
+        b[0] = (pP->x - pV[0].x) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].x - pV[0].x) <= 0.0f;
+        b[1] = (pP->x - pV[1].x) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].x - pV[1].x) <= 0.0f;
+        b[2] = (pP->x - pV[2].x) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].x - pV[2].x) <= 0.0f;
         break;
     case COLTRIANGLE_AXIS_POSX:
-        b0 = (pP->y - pV[0].y) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].y - pV[0].y) >= 0.0f;
-        b1 = (pP->y - pV[1].y) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].y - pV[1].y) >= 0.0f;
-        b2 = (pP->y - pV[2].y) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].y - pV[2].y) >= 0.0f;
+        b[0] = (pP->y - pV[0].y) * (pV[1].z - pV[0].z) - (pP->z - pV[0].z) * (pV[1].y - pV[0].y) >= 0.0f;
+        b[1] = (pP->y - pV[1].y) * (pV[2].z - pV[1].z) - (pP->z - pV[1].z) * (pV[2].y - pV[1].y) >= 0.0f;
+        b[2] = (pP->y - pV[2].y) * (pV[0].z - pV[2].z) - (pP->z - pV[2].z) * (pV[0].y - pV[2].y) >= 0.0f;
         break;
     case COLTRIANGLE_AXIS_POSZ:
-        b0 = (pP->x - pV[0].x) * (pV[1].y - pV[0].y) - (pP->y - pV[0].y) * (pV[1].x - pV[0].x) >= 0.0f;
-        b1 = (pP->x - pV[1].x) * (pV[2].y - pV[1].y) - (pP->y - pV[1].y) * (pV[2].x - pV[1].x) >= 0.0f;
-        b2 = (pP->x - pV[2].x) * (pV[0].y - pV[2].y) - (pP->y - pV[2].y) * (pV[0].x - pV[2].x) >= 0.0f;
+        b[0] = (pP->x - pV[0].x) * (pV[1].y - pV[0].y) - (pP->y - pV[0].y) * (pV[1].x - pV[0].x) >= 0.0f;
+        b[1] = (pP->x - pV[1].x) * (pV[2].y - pV[1].y) - (pP->y - pV[1].y) * (pV[2].x - pV[1].x) >= 0.0f;
+        b[2] = (pP->x - pV[2].x) * (pV[0].y - pV[2].y) - (pP->y - pV[2].y) * (pV[0].x - pV[2].x) >= 0.0f;
         break;
     }
-    return b0 == b1 && b0 == b2;
+    return b[0] == b[1] && b[0] == b[2];
 }
 
 void CCollision::ClosestPointOnLine(CVector *pP, CVector *pS, CVector *pE, CVector *pClosest)
