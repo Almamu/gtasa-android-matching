@@ -358,13 +358,12 @@ void CStreaming::UpdateMemoryUsed()
 
 void CStreaming::Update()
 {
-    static double lastTime;
-    bool bOnSubway;
-    float height;
+    bool bOnSubway = false;
 
     g_LoadMonitor.SetTimeForThisFrame(eNumStreamingRequests, ms_numModelsRequested);
 
     {
+        static double lastTime;
         double curTime = OS_TimeAccurate();
         float delta = curTime - lastTime;
         lastTime = curTime;
@@ -375,7 +374,7 @@ void CStreaming::Update()
     if (CTimer::m_UserPause || CTimer::m_CodePause)
         return;
 
-    height = TheCamera.CalculateGroundHeight(0);
+    float height = TheCamera.CalculateGroundHeight(0);
     height = TheCamera.GetPosition().z - height;
 
     if (!ms_disableStreaming && !CRenderer::IsLoadingPriority())
@@ -536,9 +535,10 @@ void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
     float MinX, MinY, MaxX, MaxY;
     Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
     Int32 LoopX, LoopY;
-    float radius;
+    float radius = 80.0f;
 
-    radius = CGame::currArea != AREA_MAIN_MAP ? 40.0f : 80.0f;
+    if (CGame::currArea != AREA_MAIN_MAP)
+        radius = 40.0f;
 
     MinX = posn.x - radius;
     MaxX = posn.x + radius;
@@ -709,9 +709,10 @@ void CStreaming::InstanceLoadedModels(const CVector &posn)
     float MinX, MinY, MaxX, MaxY;
     Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY;
     Int32 LoopX, LoopY;
-    float radius;
+    float radius = 80.0f;
 
-    radius = CGame::currArea != AREA_MAIN_MAP ? 40.0f : 80.0f;
+    if (CGame::currArea != AREA_MAIN_MAP)
+        radius = 40.0f;
 
     MinX = posn.x - radius;
     MaxX = posn.x + radius;
@@ -935,7 +936,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
     RwMemory memInfo;
     int32 size;
-    bool fail, rt;
+    bool fail = false, rt;
 
     size = pHasLoaded->GetCdSize() * 2048;
     memInfo.start = (RwUInt8 *)pBuffer;
@@ -1088,7 +1089,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
     CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
     RwMemory memInfo;
     int32 size;
-    bool fail, rt;
+    bool fail = false, rt;
     CBaseModelInfo *pModelInfo;
 
     if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE)
@@ -1977,12 +1978,11 @@ void CStreaming::RequestAllModels()
 void CStreaming::RemoveAllUnusedModels()
 {
     bool bOnHardDrive = false;  // unused (the original's DWARF has it)
-    int32 i;
 
-    for (i = 0; i < 50; i++)
+    for (int32 i = 0; i < 50; i++)
         RemoveLoadedVehicle();
 
-    for (i = 1000; i < RESOURCE_ID_TXD; i++)
+    for (int32 i = 1000; i < RESOURCE_ID_TXD; i++)
     {
         if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED && CModelInfo::GetModelInfo(i)->GetNumRefs() == 0)
         {
@@ -2703,12 +2703,15 @@ int32 CStreaming::GetDefaultCopModel()
 int32 CStreaming::GetDefaultCopCarModel(Bool bNoBikes)
 {
     int32 level = CTheZones::GetLevelPlayerIsIn();
-    int32 desiredCop;
-    int32 desiredCopCar;
 
-    if (!bNoBikes && gGenerateCopsOnBikes && HasModelLoaded(gCopList[COPS_ON_BIKES]) &&
-        HasModelLoaded(gCopCarList[COPS_ON_BIKES]))
-        return gCopCarList[COPS_ON_BIKES];
+    int32 desiredCop = gCopList[COPS_ON_BIKES];
+    int32 desiredCopCar = gCopCarList[COPS_ON_BIKES];
+
+    if (!bNoBikes && gGenerateCopsOnBikes)
+    {
+        if (HasModelLoaded(desiredCop) && HasModelLoaded(desiredCopCar))
+            return desiredCopCar;
+    }
 
     desiredCop = gCopList[level];
     desiredCopCar = gCopCarList[level];
@@ -2716,7 +2719,9 @@ int32 CStreaming::GetDefaultCopCarModel(Bool bNoBikes)
     if (HasModelLoaded(desiredCop) && HasModelLoaded(desiredCopCar))
         return desiredCopCar;
 
-    Int32 LoopMax = bNoBikes ? COPS_ON_BIKES : COPS_ON_BIKES + 1;
+    Int32 LoopMax = COPS_ON_BIKES + 1;
+    if (bNoBikes)
+        LoopMax = COPS_ON_BIKES;
 
     for (int32 i = 0; i < LoopMax; i++)
     {
@@ -3007,7 +3012,7 @@ void CStreaming::StreamZoneModels_Gangs(const CVector &posn)
         return;
 
     int32 requiredGangs = 0;
-    int32 requiredGangCars;
+    int32 requiredGangCars = 0;
 
     // ped and car groups 18 to 27: the gangs (unnamed)
     for (i = 0; i < 10; i++)
@@ -3745,8 +3750,9 @@ bool CStreaming::RemoveLoadedVehicle()
         }
     }
 
-    Int32 NumBoatsWanted;
-    NumBoatsWanted = m_bBoatsNeeded ? 2 : 0;
+    Int32 NumBoatsWanted = 0;
+    if (m_bBoatsNeeded)
+        NumBoatsWanted = 2;
 
     if (CPopulation::m_LoadedBoats.CountMembers() > NumBoatsWanted)
     {
