@@ -20,36 +20,37 @@ CEventGroup::~CEventGroup()
 // join a group (TASK_COMPLEX_BE_IN_GROUP), which ends up alone at slot 0
 void CEventGroup::Flush(const bool bKeepJoinGroupScriptCommands)
 {
-    CEvent *pJoinGroupEvent = NULL;
+    CEvent *pEventToKeep = NULL;
     if (bKeepJoinGroupScriptCommands)
     {
-        for (int i = 0; i < m_iNoOfEvents; i++)
+        int i;
+        for (i = 0; i < m_iNoOfEvents; i++)
         {
             CEvent *pEvent = m_events[i];
-            if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND)
+            if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND &&
+                ((CEventScriptCommand *)pEvent)->GetTask() &&
+                ((CEventScriptCommand *)pEvent)->GetTask()->GetTaskType() == CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
             {
-                CTask *pTask = ((CEventScriptCommand *)pEvent)->GetTask();
-                if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
-                {
-                    pJoinGroupEvent = m_events[i];
-                    m_events[i] = NULL;
-                    break;
-                }
+                pEventToKeep = m_events[i];
+                m_events[i] = NULL;
+                break;
             }
         }
     }
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
-        if (m_events[i])
+        CEvent *pEvent = m_events[i];
+        if (pEvent)
         {
-            delete m_events[i];
+            delete pEvent;
             m_events[i] = NULL;
         }
     }
     m_iNoOfEvents = 0;
-    if (pJoinGroupEvent)
+    if (pEventToKeep)
     {
-        m_events[0] = pJoinGroupEvent;
+        m_events[0] = pEventToKeep;
         m_iNoOfEvents = 1;
     }
 }
@@ -59,46 +60,57 @@ void CEventGroup::Flush(const bool bKeepJoinGroupScriptCommands)
 // Without a ped (the global group) the event is always stored
 CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
 {
-    bool bAdd = true;
     if (m_pPed)
     {
-        bool bTriggerLookAt = false;
-        bool bInformRespectedFriends = false;
+        bool bAcceptEvent = true;
+        bool bAffectsPed = true;
         bool bInformGroup = false;
-        bool bWillRespond = true;
+        bool bInformFrnds = false;
+        bool bLookAt = false;
+
         if (rEvent.HasEditableResponse())
         {
-            CEventEditableResponse &rEditable = (CEventEditableResponse &)rEvent;
-            bInformGroup = rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_GROUP);
-            bInformRespectedFriends =
-                rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS);
-            bTriggerLookAt =
-                rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD);
-            rEditable.ComputeResponseTaskType(m_pPed, false);
-            if (!rEditable.WillRespond() &&
-                !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE && rEditable.m_bWitnessedFirstHand))
-                bWillRespond = false;
+            CEventEditableResponse &rEventEditableResponse = (CEventEditableResponse &)rEvent;
+            bInformGroup =
+                rEventEditableResponse.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_GROUP);
+            bInformFrnds = rEventEditableResponse.ComputeResponseTaskOfType(
+                m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS);
+            bLookAt = rEventEditableResponse.ComputeResponseTaskOfType(m_pPed,
+                                                                       CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD);
+            rEventEditableResponse.ComputeResponseTaskType(m_pPed, false);
+            if (!rEventEditableResponse.WillRespond() &&
+                !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE && rEventEditableResponse.m_bWitnessedFirstHand))
+                bAcceptEvent = false;
         }
-        bool bAffectsPed = rEvent.AffectsPed(m_pPed);
-        bAdd = bWillRespond && bAffectsPed;
+
+        if (!rEvent.AffectsPed(m_pPed))
+        {
+            bAffectsPed = false;
+            bAcceptEvent = false;
+        }
+
         if (bAffectsPed)
         {
             if (rEvent.HasEditableResponse())
             {
-                CEventEditableResponse &rEditable = (CEventEditableResponse &)rEvent;
+                CEventEditableResponse &rEventEditableResponse = (CEventEditableResponse &)rEvent;
                 if (bInformGroup)
-                    rEditable.InformGroup(m_pPed);
-                if (bInformRespectedFriends && !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE &&
-                                                 ((CEventDamage &)rEvent).GetIsStealthMode()))
-                    rEditable.InformRespectedFriends(m_pPed);
-                if (bTriggerLookAt)
-                    rEditable.TriggerLookAt(m_pPed);
-                rEditable.InformVehicleOccupants(m_pPed);
+                    rEventEditableResponse.InformGroup(m_pPed);
+                if (bInformFrnds && !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE &&
+                                      ((CEventDamage &)rEvent).GetIsStealthMode()))
+                    rEventEditableResponse.InformRespectedFriends(m_pPed);
+                if (bLookAt)
+                    rEventEditableResponse.TriggerLookAt(m_pPed);
+                rEventEditableResponse.InformVehicleOccupants(m_pPed);
             }
             m_pPed->GetPedIntelligence()->RecordEventForScript(rEvent.GetEventType(), rEvent.GetEventPriority());
         }
+
+        if (!bAcceptEvent)
+            return NULL;
     }
-    if (bAdd && m_iNoOfEvents < MAX_NUM_EVENTS)
+
+    if (m_iNoOfEvents < MAX_NUM_EVENTS)
     {
         CEvent *pClone = rEvent.Clone();
         pClone->ForcePersistence(bForcePersistence);
@@ -114,16 +126,17 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
 // Leaves a NULL hole in m_events (m_iNoOfEvents is unchanged); Reorganise packs the list again
 void CEventGroup::Remove(CEvent *pEvent)
 {
-    if (pEvent)
+    if (!pEvent)
+        return;
+
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
-        for (int i = 0; i < m_iNoOfEvents; i++)
+        if (m_events[i] == pEvent)
         {
-            if (m_events[i] == pEvent)
-            {
-                m_events[i] = NULL;
-                delete pEvent;
-                return;
-            }
+            m_events[i] = NULL;
+            delete pEvent;
+            return;
         }
     }
 }
@@ -132,7 +145,9 @@ bool CEventGroup::HasEventOfType(const CEvent *pEvent) const
 {
     if (!pEvent)
         return true;
-    for (int i = 0; i < m_iNoOfEvents; i++)
+
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         if (pEvent->GetEventType() == m_events[i]->GetEventType())
             return true;
@@ -142,17 +157,23 @@ bool CEventGroup::HasEventOfType(const CEvent *pEvent) const
 
 CEvent *CEventGroup::GetEventOfType(const int iEventType) const
 {
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    CEvent *p = NULL;
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         if (m_events[i]->GetEventType() == iEventType)
-            return m_events[i];
+        {
+            p = m_events[i];
+            break;
+        }
     }
-    return NULL;
+    return p;
 }
 
 bool CEventGroup::HasEvent(const CEvent *pEvent) const
 {
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         if (m_events[i] == pEvent)
             return true;
@@ -162,15 +183,19 @@ bool CEventGroup::HasEvent(const CEvent *pEvent) const
 
 void CEventGroup::TickEvents()
 {
-    for (int i = 0; i < m_iNoOfEvents; i++)
-        m_events[i]->Tick();
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
+    {
+        CEvent *p = m_events[i];
+        p->Tick();
+    }
 }
 
 void CEventGroup::Reorganise()
 {
-    CEvent *events[MAX_NUM_EVENTS];
     int i;
     int iNoOfEvents = 0;
+    CEvent *events[MAX_NUM_EVENTS];
     for (i = 0; i < m_iNoOfEvents; i++)
     {
         if (m_events[i])
@@ -187,7 +212,8 @@ void CEventGroup::Reorganise()
 
 void CEventGroup::RemoveInvalidEvents(bool bEverythingButScriptEvents)
 {
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         CEvent *pEvent = m_events[i];
         if (pEvent)
@@ -207,14 +233,22 @@ CEvent *CEventGroup::GetHighestPriorityEvent() const
 {
     CEvent *pHighestPriorityEvent = NULL;
     int iHighestPriority = -1;
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         CEvent *pEvent = m_events[i];
-        int iPriority = pEvent->GetEventPriority();
-        if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND ? iPriority > iHighestPriority
-                                                                        : iPriority >= iHighestPriority)
+        const int iPriority = pEvent->GetEventPriority();
+        if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND)
         {
-            if (m_events[i]->AffectsPed(m_pPed))
+            if (iPriority > iHighestPriority && m_events[i]->AffectsPed(m_pPed))
+            {
+                pHighestPriorityEvent = pEvent;
+                iHighestPriority = iPriority;
+            }
+        }
+        else
+        {
+            if (iPriority >= iHighestPriority && m_events[i]->AffectsPed(m_pPed))
             {
                 pHighestPriorityEvent = pEvent;
                 iHighestPriority = iPriority;
@@ -226,12 +260,14 @@ CEvent *CEventGroup::GetHighestPriorityEvent() const
 
 bool CEventGroup::HasScriptCommandOfTaskType(const int iTaskType) const
 {
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    bool b;
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
         if (m_events[i] && m_events[i]->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND)
         {
-            CTask *pTask = ((CEventScriptCommand *)m_events[i])->GetTask();
-            if (pTask && pTask->GetTaskType() == iTaskType)
+            CEventScriptCommand *p = (CEventScriptCommand *)m_events[i];
+            if (p->GetTask() && p->GetTask()->GetTaskType() == iTaskType)
                 return true;
         }
     }
@@ -258,9 +294,11 @@ CEventGlobalGroup::~CEventGlobalGroup()
 void CEventGlobalGroup::AddEventsToPed(CPed *pPed)
 {
     CPedIntelligence *pPedIntelligence = pPed->GetPedIntelligence();
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
-        CEvent *pClone = m_events[i]->Clone();
+        CEvent *pEvent = m_events[i];
+        CEvent *pClone = pEvent->Clone();
         pPedIntelligence->AddEvent(*pClone, false);
         delete pClone;
     }
@@ -269,9 +307,11 @@ void CEventGlobalGroup::AddEventsToPed(CPed *pPed)
 void CEventGlobalGroup::AddEventsToGroup(CPedGroup *pPedGroup)
 {
     CPedGroupIntelligence *pGroupIntelligence = pPedGroup->GetGroupIntelligence();
-    for (int i = 0; i < m_iNoOfEvents; i++)
+    int i;
+    for (i = 0; i < m_iNoOfEvents; i++)
     {
-        CEvent *pClone = m_events[i]->Clone();
+        CEvent *pEvent = m_events[i];
+        CEvent *pClone = pEvent->Clone();
         pGroupIntelligence->AddEvent(*pClone);
         delete pClone;
     }
@@ -279,16 +319,16 @@ void CEventGlobalGroup::AddEventsToGroup(CPedGroup *pPedGroup)
 
 float CEventGlobalGroup::GetSoundLevel(CEntity *pCause, CVector &vecPos)
 {
-    float fSoundLevel = 0.0f;
+    float fNoiseTotal = 0.0f;
+    float fEventNoise = 0.0f;
     for (int i = 0; i < m_iNoOfEvents; i++)
     {
-        CEntity *pSource = m_events[i]->GetSourceEntity();
-        if (!pCause || pSource == pCause)
+        if (m_events[i]->GetSourceEntity() == pCause || !pCause)
         {
-            float fLevel = m_events[i]->GetSoundLevel(pCause, vecPos);
-            if (fLevel > 0.0f)
-                fSoundLevel += CEvent::CalcSoundLevelIncrement(fSoundLevel, fLevel);
+            fEventNoise = m_events[i]->GetSoundLevel(pCause, vecPos);
+            if (fEventNoise > 0.0f)
+                fNoiseTotal += CEvent::CalcSoundLevelIncrement(fNoiseTotal, fEventNoise);
         }
     }
-    return fSoundLevel;
+    return fNoiseTotal;
 }

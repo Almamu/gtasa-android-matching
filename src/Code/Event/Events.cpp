@@ -55,13 +55,11 @@ float CEvent::GetSoundLevel(const CEntity *pSourceEnt, const CVector &vecMicPos)
 {
     if ((pSourceEnt && GetSourceEntity() != pSourceEnt) || GetLocalSoundLevel() == 0.0f)
         return 0.0f;
-    float fRange;
+    float fRange = 1000.0f;
     if (GetEventType() == CEventTypes::EVENT_SOUND_QUIET)
         fRange = (vecMicPos - ((CEventSoundQuiet *)this)->GetTargetPosAtHeardTime()).Magnitude();
     else if (GetSourceEntity())
         fRange = (vecMicPos - GetSourceEntity()->GetPosition()).Magnitude();
-    else
-        fRange = 1000.0f;
     if (fRange < 1.0f)
         fRange = 1.0f;
     return GetLocalSoundLevel() - 10.0f * CMaths::Log10(fRange * fRange) - fRange / 100.0f;
@@ -564,39 +562,38 @@ bool CEventGunShot::AffectsPed(CPed *pPed) const
          FindPlayerWanted(-1)->CanCopJoinPursuit((CCopPed *)pPed)) &&
         m_pFiringEntity != FindPlayerPed(-1))
         return false;
-    if (!pPed->IsAlive())
+    if (!pPed->IsAlive() || pPed == m_pFiringEntity || pPed->IsPlayer())
         return false;
-    if (m_pFiringEntity == pPed)
-        return false;
-    if (pPed->IsPlayer())
-        return false;
-    CVector vDiff;
-    vDiff.FromSubtract(pPed->GetPosition(), m_pFiringEntity->GetPosition());
-    float fDist2 = vDiff.MagnitudeSqr();
-    float fSenseRange;
-    // mission peds hear shots from ms_fGunShotSenseRangeForRiot2 while it's set (for the riot mission), else from their
-    // own sense range; other peds from 45m
-    if (ms_fGunShotSenseRangeForRiot2 > 0.0f && pPed->GetCharCreatedBy() == MISSION_CHAR)
-        fSenseRange = ms_fGunShotSenseRangeForRiot2;
-    else if (pPed->GetCharCreatedBy() == MISSION_CHAR)
-        fSenseRange = pPed->GetPedIntelligence()->GetSenseRange();
     else
-        fSenseRange = 45.0f;
-    if (fDist2 > fSenseRange * fSenseRange)
-        return false;
-    if (m_bSilent)
     {
-        CVector VecToGunShot = m_vShotOrigin - pPed->GetPosition();
-        if (DotProduct(VecToGunShot, pPed->GetMatrix().GetForward()) > 0.0f)
+        CVector vDiff;
+        vDiff.FromSubtract(pPed->GetPosition(), m_pFiringEntity->GetPosition());
+        float fDist2 = vDiff.MagnitudeSqr();
+        float fSenseRange;
+        // mission peds hear shots from ms_fGunShotSenseRangeForRiot2 while it's set (for the riot mission), else from
+        // their own sense range; other peds from 45m
+        if (ms_fGunShotSenseRangeForRiot2 > 0.0f && pPed->GetCharCreatedBy() == MISSION_CHAR)
+            fSenseRange = ms_fGunShotSenseRangeForRiot2;
+        else if (pPed->GetCharCreatedBy() == MISSION_CHAR)
+            fSenseRange = pPed->GetPedIntelligence()->GetSenseRange();
+        else
+            fSenseRange = 45.0f;
+        if (fDist2 > fSenseRange * fSenseRange)
+            return false;
+        if (m_bSilent)
         {
-            if (!CWorld::GetIsLineOfSightClear(m_vShotOrigin, pPed->GetPosition(), true, true, true, true, true, false,
-                                               false))
+            CVector VecToGunShot = m_vShotOrigin - pPed->GetPosition();
+            if (DotProduct(VecToGunShot, pPed->GetMatrix().GetForward()) > 0.0f)
+            {
+                if (!CWorld::GetIsLineOfSightClear(m_vShotOrigin, pPed->GetPosition(), true, true, true, true, true,
+                                                   false, false))
+                    return false;
+            }
+            else
                 return false;
         }
-        else
-            return false;
+        return true;
     }
-    return true;
 }
 
 bool CEventGunShot::IsCriminalEvent() const
@@ -2986,7 +2983,9 @@ AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
     case WEAPONTYPE_RAMMEDBYCAR:
     {
         pPed->SetMoveSpeed(m_vecColSpeed);
-        float fForceMult = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? RAMMED_FORCE_MULT_BMX : RAMMED_FORCE_MULT;
+        float fForceMult = RAMMED_FORCE_MULT;
+        if (m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
+            fForceMult = RAMMED_FORCE_MULT_BMX;
         pPed->ApplyMoveForce(fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x,
                              fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y, 0.0f);
         float fZMin = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? RAMMED_FORCE_Z_MIN_BMX : RAMMED_FORCE_Z_MIN;

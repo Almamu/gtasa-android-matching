@@ -187,7 +187,7 @@ void CCutsceneObject::PreRender()
     CVector TestCoors = GetPosition();
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    bool ReturnValue;
+    bool ReturnValue = false;
 
     TestCoors.z += 0.5f;
     ReturnValue = CWorld::ProcessVerticalLine(TestCoors, TestCoors.z - 5.0f, TestColPoint, TestEntity, true, false,
