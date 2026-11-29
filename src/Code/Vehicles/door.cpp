@@ -276,9 +276,16 @@ bool CTrainDoor::IsFullyOpen() const
 
 bool CTrainDoor::IsInUse()
 {
-    float fDiff = m_fPrevTrans - m_fTrans;
-    m_fPrevTrans = m_fTrans;
-    return CMaths::Abs(fDiff) > DOOR_SPEED_MIN_LIMIT_TRAIN;
+    if (CMaths::Abs(m_fPrevTrans - m_fTrans) > DOOR_SPEED_MIN_LIMIT_TRAIN)
+    {
+        m_fPrevTrans = m_fTrans;
+        return true;
+    }
+    else
+    {
+        m_fPrevTrans = m_fTrans;
+        return false;
+    }
 }
 
 float CTrainDoor::RetTranslationWhenClosed() const
@@ -347,29 +354,23 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
 
     if (m_nBounceAxis == 0)
     {
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.y += fLimit;
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.z += fLimit;
     }
     else if (m_nBounceAxis == 1)
     {
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.x += fLimit;
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.z += fLimit;
     }
     else if (m_nBounceAxis == 2)
     {
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.x += fLimit;
-        fLimit = m_fBounceApplyMult *
-                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.x, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult * MIN(BOUNCE_VEL_CHANGE_LIMIT, MAX(vecAccel.x, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.y += fLimit;
     }
 

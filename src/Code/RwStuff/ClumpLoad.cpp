@@ -162,7 +162,8 @@ static RpAtomic *ClumpAtomicGtaStreamRead(RwStream *pStream, rwFrameList *fl, rp
     RwUInt32 version;
     RpAtomic *pAtomic;
 
-    if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version))
+    status = RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version);
+    if (!status)
     {
         return NULL;
     }
@@ -195,7 +196,8 @@ static RpAtomic *ClumpAtomicGtaStreamRead(RwStream *pStream, rwFrameList *fl, rp
         }
         else
         {
-            if (!RwStreamFindChunk(pStream, rwID_GEOMETRY, NULL, &version))
+            status = RwStreamFindChunk(pStream, rwID_GEOMETRY, NULL, &version);
+            if (!status)
             {
                 RpAtomicDestroy(pAtomic);
                 return NULL;
@@ -245,7 +247,8 @@ RpClump *RpClumpGtaStreamRead(RwStream *pStream)
     RwUInt32 size;
     RwUInt32 version;
 
-    if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version))
+    status = RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version);
+    if (!status)
     {
         return NULL;
     }
@@ -270,7 +273,8 @@ RpClump *RpClumpGtaStreamRead(RwStream *pStream)
             return NULL;
         }
 
-        if (!RwStreamFindChunk(pStream, rwID_FRAMELIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(pStream, rwID_FRAMELIST, NULL, &chunkversion);
+        if (!status)
         {
             return NULL;
         }
@@ -281,7 +285,8 @@ RpClump *RpClumpGtaStreamRead(RwStream *pStream)
             return NULL;
         }
 
-        if (!RwStreamFindChunk(pStream, rwID_GEOMETRYLIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(pStream, rwID_GEOMETRYLIST, NULL, &chunkversion);
+        if (!status)
         {
             _rwFrameListDeinitialize(&fl);
             RpClumpDestroy(pClump);
@@ -299,7 +304,8 @@ RpClump *RpClumpGtaStreamRead(RwStream *pStream)
 
         for (i = 0; i < cl.numAtomics; i++)
         {
-            if (!RwStreamFindChunk(pStream, rwID_ATOMIC, NULL, &version))
+            status = RwStreamFindChunk(pStream, rwID_ATOMIC, NULL, &version);
+            if (!status)
             {
                 GeometryListDeinitialize(&gl);
                 _rwFrameListDeinitialize(&fl);
@@ -332,7 +338,8 @@ bool RpClumpGtaStreamRead1(RwStream *pStream)
     RwUInt32 size;
     RwUInt32 version;
 
-    if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version))
+    status = RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version);
+    if (!status)
     {
         return false;
     }
@@ -345,7 +352,8 @@ bool RpClumpGtaStreamRead1(RwStream *pStream)
             return false;
         }
 
-        if (!RwStreamFindChunk(pStream, rwID_FRAMELIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(pStream, rwID_FRAMELIST, NULL, &chunkversion);
+        if (!status)
         {
             return false;
         }
@@ -355,7 +363,8 @@ bool RpClumpGtaStreamRead1(RwStream *pStream)
             return false;
         }
 
-        if (!RwStreamFindChunk(pStream, rwID_GEOMETRYLIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(pStream, rwID_GEOMETRYLIST, NULL, &chunkversion);
+        if (!status)
         {
             _rwFrameListDeinitialize(&gFrameList);
             return false;
@@ -401,7 +410,8 @@ RpClump *RpClumpGtaStreamRead2(RwStream *pStream)
 
     for (i = 0; i < gClumpInfo.numAtomics; i++)
     {
-        if (!RwStreamFindChunk(pStream, rwID_ATOMIC, NULL, &version))
+        status = RwStreamFindChunk(pStream, rwID_ATOMIC, NULL, &version);
+        if (!status)
         {
             GeometryListDeinitialize(&gGeomList);
             _rwFrameListDeinitialize(&gFrameList);
