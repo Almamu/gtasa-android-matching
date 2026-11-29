@@ -22,12 +22,14 @@
 
 void RpHAnimKeyFrameApply(void *pMatrix, void *pVoidIFrame)
 {
-    RpHAnimInterpFrame *iFrame = (RpHAnimInterpFrame *)pVoidIFrame;
+    {
+        RpHAnimInterpFrame *iFrame = (RpHAnimInterpFrame *)pVoidIFrame;
 
-    RtQuatUnitConvertToMatrix(&iFrame->q, (RwMatrix *)pMatrix);
-    ((RwMatrix *)pMatrix)->pos.x = iFrame->t.x;
-    ((RwMatrix *)pMatrix)->pos.y = iFrame->t.y;
-    ((RwMatrix *)pMatrix)->pos.z = iFrame->t.z;
+        RtQuatUnitConvertToMatrix(&iFrame->q, (RwMatrix *)pMatrix);
+        ((RwMatrix *)pMatrix)->pos.x = iFrame->t.x;
+        ((RwMatrix *)pMatrix)->pos.y = iFrame->t.y;
+        ((RwMatrix *)pMatrix)->pos.z = iFrame->t.z;
+    }
 }
 
 void RpHAnimKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData)
@@ -193,7 +195,8 @@ RwInt32 RpHAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation)
 
     // what RpHAnimKeyFrameStreamWrite writes per frame (8 reals and the previous frame's offset): 36 bytes on both
     // architectures, although arm64's RpHAnimKeyFrame is 48
-    size = animation->numFrames * (sizeof(RwReal) * 8 + sizeof(RwInt32));
+    size = sizeof(RwReal) * 8 + sizeof(RwInt32);
+    size *= animation->numFrames;
 
     return size;
 }

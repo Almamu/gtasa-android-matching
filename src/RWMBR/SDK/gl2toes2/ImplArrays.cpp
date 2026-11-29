@@ -116,7 +116,8 @@ struct SharedGPUResource
         referenceCount--;
         if (referenceCount == 0)
         {
-            if (bufferSource->ForceDeallocate(indexGPU, vertexGPU))
+            bool result = bufferSource->ForceDeallocate(indexGPU, vertexGPU);
+            if (result)
             {
                 delete bufferSource;
                 if (bufferSource == curPreallocSource)
@@ -319,7 +320,8 @@ void emu_ArraysVertexAttrib(GLuint attributeIndex, GLint numComponents, GLenum t
 
 u_native emu_ArraysStore(GLboolean cpuSide, GLboolean claimCPUPtr)
 {
-    return (u_native) new ArrayState(staticState, cpuSide, claimCPUPtr);
+    ArrayState *newState = new ArrayState(staticState, cpuSide, claimCPUPtr);
+    return (u_native)newState;
 }
 
 void *emu_ArraysLock(u_native arrayRef)
@@ -341,7 +343,9 @@ void emu_ArraysDrawStored(u_native arrayRef, GLenum mode)
 void emu_ArraysDrawStoredSeparate(u_native indexRef, u_native vertexRef, GLenum mode, GLuint indexOffset,
                                   GLuint indexCount)
 {
-    ((ArrayState *)vertexRef)->DrawWithIndex((ArrayState *)indexRef, mode, indexOffset, indexCount);
+    ArrayState *indexArray = (ArrayState *)indexRef;
+    ArrayState *vertexArray = (ArrayState *)vertexRef;
+    vertexArray->DrawWithIndex(indexArray, mode, indexOffset, indexCount);
 }
 
 void emu_ArraysDrawCurrent(GLenum mode)

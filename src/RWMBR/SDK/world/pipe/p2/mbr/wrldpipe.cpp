@@ -8,7 +8,11 @@
 
 RwBool _rxWorldDevicePluginAttach()
 {
-    return _rpOpenGLLightPluginAttach();
+    RwBool result = FALSE;
+
+    result = _rpOpenGLLightPluginAttach();
+
+    return result;
 }
 
 RwBool _rpCreatePlatformMaterialPipelines()
@@ -28,17 +32,18 @@ RwBool _rpCreatePlatformWorldSectorPipelines()
 
     if (pipe)
     {
-        RxLockedPipe *lpipe;
+        RxLockedPipe *lockedPipe;
 
         pipe->pluginId = rwID_WORLDPLUGIN;
 
-        if (NULL != (lpipe = RxPipelineLock(pipe)))
+        if (NULL != (lockedPipe = RxPipelineLock(pipe)))
         {
-            lpipe = RxLockedPipeAddFragment(lpipe, NULL, RxNodeDefinitionGetOpenGLWorldSectorAllInOne(), NULL);
+            lockedPipe =
+                RxLockedPipeAddFragment(lockedPipe, NULL, RxNodeDefinitionGetOpenGLWorldSectorAllInOne(), NULL);
 
-            lpipe = RxLockedPipeUnlock(lpipe);
+            lockedPipe = RxLockedPipeUnlock(lockedPipe);
 
-            if (lpipe)
+            if (lockedPipe)
             {
                 RXPIPELINEGLOBAL(platformWorldSectorPipeline) = pipe;
                 RpWorldSetDefaultSectorPipeline(pipe);
@@ -72,17 +77,17 @@ RwBool _rpCreatePlatformAtomicPipelines()
 
     if (pipe)
     {
-        RxLockedPipe *lpipe;
+        RxLockedPipe *lockedPipe;
 
         pipe->pluginId = rwID_WORLDPLUGIN;
 
-        if (NULL != (lpipe = RxPipelineLock(pipe)))
+        if (NULL != (lockedPipe = RxPipelineLock(pipe)))
         {
-            lpipe = RxLockedPipeAddFragment(lpipe, NULL, RxNodeDefinitionGetOpenGLAtomicAllInOne(), NULL);
+            lockedPipe = RxLockedPipeAddFragment(lockedPipe, NULL, RxNodeDefinitionGetOpenGLAtomicAllInOne(), NULL);
 
-            lpipe = RxLockedPipeUnlock(lpipe);
+            lockedPipe = RxLockedPipeUnlock(lockedPipe);
 
-            if (lpipe)
+            if (lockedPipe)
             {
                 RXPIPELINEGLOBAL(platformAtomicPipeline) = pipe;
                 RpAtomicSetDefaultPipeline(pipe);
