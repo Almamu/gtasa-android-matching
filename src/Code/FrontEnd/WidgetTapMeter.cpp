@@ -67,16 +67,20 @@ void CWidgetTapMeter::Draw()
 
 bool CWidgetTapMeter::RespondToTap()
 {
-    bool bSuccess = false;
-
-    if (m_nState == STATE_ANIMATING && m_fLevel >= m_fSuccessLevelMin && m_fLevel <= m_fSuccessLevelMax)
+    if (m_nState == STATE_ANIMATING)
     {
-        bSuccess = true;
-        m_nState = STATE_DISPLAYING_RESULTS;
-        m_fStateTime = CTimer::GetTimeInMilliseconds() / 1000.0f;
+        bool bSuccess = m_fLevel >= m_fSuccessLevelMin && m_fLevel <= m_fSuccessLevelMax;
+
+        if (bSuccess)
+        {
+            m_nState = STATE_DISPLAYING_RESULTS;
+            m_fStateTime = CTimer::GetTimeInMilliseconds() / 1000.0f;
+        }
+
+        return bSuccess;
     }
 
-    return bSuccess;
+    return false;
 }
 
 bool CWidgetTapMeter::IsReleased(CVector2D *pVecOut)

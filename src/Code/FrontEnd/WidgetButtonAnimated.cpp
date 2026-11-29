@@ -136,10 +136,12 @@ void CWidgetButtonAnimated::Draw()
 
 bool CWidgetButtonAnimated::AnyObjectEnabled()
 {
-    for (CWidgetButtonAnimated *pWidget = m_pChainHead; pWidget; pWidget = pWidget->m_pNext)
+    CWidgetButtonAnimated *pObject = m_pChainHead;
+    while (pObject)
     {
-        if (pWidget->GetEnabled() == true)
+        if (pObject->GetEnabled() == true)
             return true;
+        pObject = pObject->m_pNext;
     }
 
     return false;

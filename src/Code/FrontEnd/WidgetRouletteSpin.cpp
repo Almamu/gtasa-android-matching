@@ -18,27 +18,26 @@ void CWidgetRouletteSpin::Update()
 
 void CWidgetRouletteSpin::Draw()
 {
-    if (m_Color.alpha)
-    {
-        m_SpriteBallColor.Draw(m_RectScreen, m_Color);
+    if (m_Color.alpha == 0)
+        return;
 
-        CFont::SetBackground(false, false);
-        CFont::SetProportional(true);
-        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
-        CFont::SetOrientation(FO_CENTRE);
-        CFont::SetRightJustifyWrap(0.0f);
-        CFont::SetEdge(0);
-        CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
-        CFont::SetScale(m_RectScreen.Height() * 0.0175f);
+    m_SpriteBallColor.Draw(m_RectScreen, m_Color);
 
-        GxtChar String[256];
-        char szNumber[256];
-        sprintf(szNumber, "%d", m_nBallNumber);
-        AsciiToGxtChar(szNumber, String);
+    CFont::SetBackground(false, false);
+    CFont::SetProportional(true);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+    CFont::SetOrientation(FO_CENTRE);
+    CFont::SetRightJustifyWrap(0.0f);
+    CFont::SetEdge(0);
+    CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
+    CFont::SetScale(m_RectScreen.Height() * 0.0175f);
 
-        CFont::PrintString(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y - CFont::GetHeight(false) * 0.5f,
-                           String);
-    }
+    GxtChar String[256];
+    char szNumber[256];
+    sprintf(szNumber, "%d", m_nBallNumber);
+    AsciiToGxtChar(szNumber, String);
+
+    CFont::PrintString(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y - CFont::GetHeight(false) * 0.5f, String);
 }
 
 // fValue0 is the ball's colour (1 black, 2 red, 3 green), fValue1 its number
