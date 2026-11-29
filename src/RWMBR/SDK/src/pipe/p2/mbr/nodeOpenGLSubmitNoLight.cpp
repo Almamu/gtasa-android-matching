@@ -70,6 +70,8 @@ static RwBool openGLSubmitNoLightNode(RxPipelineNodeInstance *self, const RxPipe
     RwBool popModelMatrix;
     rwOpenGLColorXFn glColorXFn;
 
+    popModelMatrix = FALSE;
+
     stash = &openGLImmPool->stash;
 
     vertices = (RwIm3DVertex *)openGLImmPool->elements;
@@ -86,10 +88,6 @@ static RwBool openGLSubmitNoLightNode(RxPipelineNodeInstance *self, const RxPipe
         {
             emu_glPushAndLoadMatrix((float *)stash->ltm);
         }
-    }
-    else
-    {
-        popModelMatrix = FALSE;
     }
 
     if (stash->indices != NULL)

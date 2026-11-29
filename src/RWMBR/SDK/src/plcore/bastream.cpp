@@ -309,6 +309,7 @@ RwStream *RwStreamSkip(RwStream *stream, RwUInt32 offset)
     case rwSTREAMFILENAME:
     {
         void *fp = stream->Type.file.fpFile;
+        RwStream *retVal;
 
         if (RwFseek(fp, offset, SEEK_CUR))
         {

@@ -57,14 +57,15 @@ bool ES2Shader::CheckCompile(GLuint shader, GLuint shaderType, const char *sourc
 {
     GLint success = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-    if (success)
-        return true;
-
-    OutputShaderCode(source);
-    char buffer[512];
-    int outLength;
-    glGetShaderInfoLog(shader, 512, &outLength, buffer);  // the log isn't printed in this build
-    return false;
+    if (!success)
+    {
+        char buffer[512];
+        OutputShaderCode(source);
+        int outLength;
+        glGetShaderInfoLog(shader, 512, &outLength, buffer);  // the log isn't printed in this build
+        return false;
+    }
+    return true;
 }
 
 void ES2Shader::InitializeAfterCompile()

@@ -277,8 +277,8 @@ RwUInt8 _rwOpenGLGetActiveTextureUnit()
 
 void _rwGLHandleBlend(RwRaster *raster)
 {
-    bool useBlend;
-    bool useAT;
+    bool useBlend = false;
+    bool useAT = false;
 
     if ((raster != NULL) && (raster->dbEntry != NULL))
     {

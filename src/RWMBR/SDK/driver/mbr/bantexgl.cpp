@@ -71,10 +71,12 @@ RwBool _rwOpenGLNativeTextureGetSize(void *inSize, void *inTexture, RwInt32 unus
 
     if (raster != NULL)
     {
-        size += OpenGLRasterStreamGetSize(raster);
+        *(RwUInt32 *)inSize = size + OpenGLRasterStreamGetSize(raster);
     }
-
-    *(RwUInt32 *)inSize = size;
+    else
+    {
+        *(RwUInt32 *)inSize = size;
+    }
 
     return TRUE;
 }
@@ -109,16 +111,20 @@ RwBool _rwOpenGLNativeTextureWrite(void *inStream, void *inTexture, RwInt32 size
     textureInfo = CreateTextureData(es2TextureType, RwTextureGetRaster(texture));
     nativeTexture.id = es2TextureType;
 
-    if (!RwStreamWriteChunkHeader(stream, rwID_STRUCT,
-                                  sizeof(_rwOpenGLNativeTexture) + sizeof(_rwOpenGLNativeTextureNames) +
-                                      sizeof(NativeTextureInfo) + textureInfo.allPixelSize))
+    bytesRemaining = sizeof(_rwOpenGLNativeTexture) + sizeof(_rwOpenGLNativeTextureNames) + sizeof(NativeTextureInfo) +
+                     textureInfo.allPixelSize;
+
+    if (!RwStreamWriteChunkHeader(stream, rwID_STRUCT, bytesRemaining))
     {
         return FALSE;
     }
 
-    nativeTexture.filterMode = RwTextureGetFilterMode(texture);
-    nativeTexture.addressModeU = RwTextureGetAddressingU(texture);
-    nativeTexture.addressModeV = RwTextureGetAddressingV(texture);
+    textureFilterMode = RwTextureGetFilterMode(texture);
+    nativeTexture.filterMode = textureFilterMode;
+    textureAddressMode = RwTextureGetAddressingU(texture);
+    nativeTexture.addressModeU = textureAddressMode;
+    textureAddressMode = RwTextureGetAddressingV(texture);
+    nativeTexture.addressModeV = textureAddressMode;
 
     if (!RwStreamWrite(stream, &nativeTexture, sizeof(_rwOpenGLNativeTexture)))
     {

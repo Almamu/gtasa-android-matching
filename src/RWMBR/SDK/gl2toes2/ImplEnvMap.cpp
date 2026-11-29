@@ -18,9 +18,7 @@ void emu_SetEnvMap(void *texture, float coefficient, int mode)
     {
         if (coefficient != 0.0f)
         {
-            coefficient = coefficient < 0.32f ? coefficient : 0.32f;
-            coefficient = coefficient > 0.01f ? coefficient : 0.01f;
-            coefficient = coefficient * 1.4f;
+            coefficient = RQMax(RQMin(coefficient, 0.32f), 0.01f) * 1.4f;
         }
         curShaderStateFlags |= SHADERFLAG_REFLECTION;
     }

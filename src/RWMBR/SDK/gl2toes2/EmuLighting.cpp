@@ -102,8 +102,10 @@ void emu_glLightModeliv(GLenum pname, const GLint *params)
     if (pname == GL_LIGHT_MODEL_AMBIENT)
     {
         GLfloat floatParams[4];
-        for (int i = 0; i < 4; i++)
-            floatParams[i] = params[i] / 2147483648.0f;
+        // One line, as the line table has it (no loop counter in the DWARF)
+        // clang-format off
+        floatParams[0] = params[0] / 2147483648.0f; floatParams[1] = params[1] / 2147483648.0f; floatParams[2] = params[2] / 2147483648.0f; floatParams[3] = params[3] / 2147483648.0f;
+        // clang-format on
         emu_glLightModelfv(pname, floatParams);
     }
 }

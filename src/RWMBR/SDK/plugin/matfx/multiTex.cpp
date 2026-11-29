@@ -160,13 +160,16 @@ static RwInt32 MultiTextureStreamGetSize(const void *object, RwInt32 offset, RwI
     RpMultiTexture *multiTexture;
     RwUInt32 size;
 
+    size = 0;
+
     multiTexture = MULTITEXTUREEXTCONST(object, offset)->multiTexture;
 
     if (multiTexture)
     {
         RwUInt32 i;
 
-        size = sizeof(RwInt32) + sizeof(MultiTextureStreamHdr) + multiTexture->numTextures;
+        size = sizeof(RwInt32) + sizeof(MultiTextureStreamHdr);
+        size += multiTexture->numTextures;
 
         for (i = 0; i < multiTexture->numTextures; i++)
         {
@@ -175,13 +178,12 @@ static RwInt32 MultiTextureStreamGetSize(const void *object, RwInt32 offset, RwI
 
         if (multiTexture->effect)
         {
-            size += rwCHUNKHEADERSIZE + _rwStringStreamGetSize(multiTexture->effect->name);
+            size += rwCHUNKHEADERSIZE;
+            size += _rwStringStreamGetSize(multiTexture->effect->name);
         }
-
-        return size;
     }
 
-    return 0;
+    return size;
 }
 
 static RwStream *MultiTextureStreamWrite(RwStream *stream, RwInt32 length, const void *object, RwInt32 offset,

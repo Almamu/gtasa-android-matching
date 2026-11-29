@@ -442,7 +442,7 @@ void *_rwIm3DClose(void *instance, RwInt32 offset, RwInt32 size)
 
 void *_rwIm3DOpen(void *instance, RwInt32 offset, RwInt32 size)
 {
-    RwBool success;
+    RwBool success = TRUE;
 
     _rwIm3DModule.globalsOffset = offset;
 

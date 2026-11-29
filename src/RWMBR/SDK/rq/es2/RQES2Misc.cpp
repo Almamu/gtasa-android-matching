@@ -81,7 +81,8 @@ void RQ_Command_rqInit(char *&qData)
     GLint maxUniforms = 128;
     glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &maxUniforms);
     RQMaxBones = (maxUniforms - 32) / 3;
-    RQMaxBones = RQMin(RQMaxBones, 128);
+    if (RQMaxBones > 128)
+        RQMaxBones = 128;
 
     if (RQCaps[RQC_Depth24] && !RQCaps[RQC_PVR] && !RQCaps[RQC_IsMali])
         glPolygonOffset(-0.15625f, -0.015625f);

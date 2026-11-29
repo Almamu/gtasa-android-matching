@@ -9,7 +9,8 @@ EmuShader *EmuShader::curCustomShader = NULL;
 
 GLvoid *emu_CustomShaderCreate(const char *pixelCode, const char *vertexCode)
 {
-    return new EmuShader(pixelCode, vertexCode);
+    EmuShader *newShader = new EmuShader(pixelCode, vertexCode);
+    return newShader;
 }
 
 void emu_CustomShaderDelete(GLvoid *toDelete)
@@ -49,9 +50,12 @@ void emu_SetWater(GLboolean enabled)
 // The water shader's constants: the animation time, and two fixed factors (1/90 and 0.65)
 void emu_SetWaterTime(float val)
 {
+    static float waterAlphaDist = 1.0f / 90.0f;
+    static float waterSpecMult = 0.65f;
+
     waterVars.x = val;
-    waterVars.y = 1.0f / 90.0f;
-    waterVars.z = 0.65f;
+    waterVars.y = waterAlphaDist;
+    waterVars.z = waterSpecMult;
 }
 
 float colorInterp;
