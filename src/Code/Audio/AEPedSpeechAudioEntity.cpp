@@ -2025,13 +2025,15 @@ void CAEPedlessSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayT
 
 void CAEPedlessSpeechAudioEntity::Initialise()
 {
+    Int16 i;
+
     m_pGameEntity = NULL;
     m_pEntityAttachedTo = NULL;
     m_pSound = NULL;
     m_fEventVolume = -100.0f;
     m_LastUsedGlobalSpeechContext = -1;
 
-    for (Int16 i = 0; i < 19; i++)
+    for (i = 0; i < 19; i++)
         m_NextTimeCanSayPain[i] = 0;
 
     // FAKEMATCH (#530): the five flags (m_bPlayingSpeech, m_bSpeechDisabled, m_bSpeechDisabledForScriptSpeech,
