@@ -321,6 +321,10 @@ void C3dMarkers::DirectionArrowsDraw()
             RpClumpRender(pClump);
 
             RwV3d scale;
+            scale.x = 1.2f;
+            scale.y = 1.2f;
+            scale.z = 1.2f;
+
             matrix.Scale(0.8f);
 
             matrix.UpdateRW();
@@ -603,8 +607,8 @@ void CSpecialFX::Render2DFXs()
 
 void CBulletTraces::Init()
 {
-    for (Int32 i = 0; i < 16; i++)
-        aTraces[i].bIsUsed = false;
+    for (Int32 C = 0; C < 16; C++)
+        aTraces[C].bIsUsed = false;
 }
 
 void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, Int32 WeaponType, CEntity *pFiredByEntity)
@@ -802,10 +806,10 @@ void CBulletTraces::Render()
 
 void CBulletTraces::Update()
 {
-    for (Int32 i = 0; i < 16; i++)
+    for (Int32 C = 0; C < 16; C++)
     {
-        if (aTraces[i].bIsUsed)
-            aTraces[i].Update();
+        if (aTraces[C].bIsUsed)
+            aTraces[C].Update();
     }
 }
 
@@ -824,7 +828,9 @@ void CBulletTrace::Update()
 
 void CMotionBlurStreaks::Init()
 {
-    for (Int32 i = 0; i < 4; i++)
+    Int32 i;
+
+    for (i = 0; i < 4; i++)
         aStreaks[i].ID = 0;
 }
 
@@ -880,37 +886,37 @@ void CMotionBlurStreaks::RegisterStreak(u_native ID, UInt8 R, UInt8 G, UInt8 B, 
 {
     Int32 i, C;
 
-    for (C = 0; C < 4; C++)
+    for (i = 0; i < 4; i++)
     {
-        if (aStreaks[C].ID == ID)
+        if (aStreaks[i].ID == ID)
         {
-            aStreaks[C].R = R;
-            aStreaks[C].G = G;
-            aStreaks[C].B = B;
-            aStreaks[C].A = A;
-            aStreaks[C].FirstPoints[0] = FirstPoint;
-            aStreaks[C].SecondPoints[0] = SecondPoint;
-            aStreaks[C].bThisOneUsed[0] = true;
+            aStreaks[i].R = R;
+            aStreaks[i].G = G;
+            aStreaks[i].B = B;
+            aStreaks[i].A = A;
+            aStreaks[i].FirstPoints[0] = FirstPoint;
+            aStreaks[i].SecondPoints[0] = SecondPoint;
+            aStreaks[i].bThisOneUsed[0] = true;
             return;
         }
     }
 
-    C = 0;
-    while (C < 4 && aStreaks[C].ID != 0)
-        C++;
+    i = 0;
+    while (i < 4 && aStreaks[i].ID != 0)
+        i++;
 
-    if (C < 4)
+    if (i < 4)
     {
-        aStreaks[C].ID = ID;
-        aStreaks[C].R = R;
-        aStreaks[C].G = G;
-        aStreaks[C].B = B;
-        aStreaks[C].A = A;
-        aStreaks[C].FirstPoints[0] = FirstPoint;
-        aStreaks[C].SecondPoints[0] = SecondPoint;
-        aStreaks[C].bThisOneUsed[0] = true;
-        for (i = 1; i < 3; i++)
-            aStreaks[C].bThisOneUsed[i] = false;
+        aStreaks[i].ID = ID;
+        aStreaks[i].R = R;
+        aStreaks[i].G = G;
+        aStreaks[i].B = B;
+        aStreaks[i].A = A;
+        aStreaks[i].FirstPoints[0] = FirstPoint;
+        aStreaks[i].SecondPoints[0] = SecondPoint;
+        aStreaks[i].bThisOneUsed[0] = true;
+        for (C = 1; C < 3; C++)
+            aStreaks[i].bThisOneUsed[C] = false;
     }
 }
 
@@ -924,8 +930,7 @@ void CRegisteredMotionBlurStreak::Update()
         FirstPoints[i] = FirstPoints[i - 1];
         SecondPoints[i] = SecondPoints[i - 1];
         bThisOneUsed[i] = bThisOneUsed[i - 1];
-        if (bThisOneUsed[i])
-            bAnyThingUsed = true;
+        bAnyThingUsed = bAnyThingUsed || bThisOneUsed[i];
     }
     bThisOneUsed[0] = false;
 
@@ -975,8 +980,8 @@ void CBrightLights::Init()
 
 void CBrightLights::Render()
 {
-    UInt8 CurrentType;
-    UInt8 Red, Green, Blue, Alpha;
+    UInt8 CurrentType = 255;
+    UInt8 Red, Green, Alpha, Blue;
     Int32 CurrentLight, Vertex, Index;
     float FlickerMin;
 
@@ -999,9 +1004,7 @@ void CBrightLights::Render()
             RenderOutGeometryBuffer();
 
         FlickerMin = (CGeneral::GetRandomNumber() & 255) * 0.2f;
-        CurrentType = aBrightLights[CurrentLight].Type;
-
-        switch (CurrentType)
+        switch (aBrightLights[CurrentLight].Type)
         {
         case CBrightLight::TRAFFICLIGHT_RED:
         case CBrightLight::TRAFFICLIGHT_RED_SMALL:
@@ -1028,7 +1031,7 @@ void CBrightLights::Render()
         else
             Alpha = (1.0f - (aBrightLights[CurrentLight].DistToCam - 45.0f) * (1.0f / 15.0f)) * 255.0f;
 
-        switch (CurrentType)
+        switch (aBrightLights[CurrentLight].Type)
         {
         case CBrightLight::TRAFFICLIGHT_GREEN:
         case CBrightLight::TRAFFICLIGHT_ORANGE:
@@ -1061,7 +1064,7 @@ void CBrightLights::Render()
         case CBrightLight::TRAFFICLIGHT_ORANGE_SMALL:
         case CBrightLight::TRAFFICLIGHT_RED_SMALL:
         {
-            float Size = 0.1f;
+            static float Size = 0.1f;
 
             for (Vertex = 0; Vertex < 8; Vertex++)
             {
@@ -1148,6 +1151,11 @@ void CShinyTexts::Init()
 
 void CShinyTexts::Render()
 {
+    UInt8 CurrentType = 255;
+    UInt8 Alpha = 255, Red, Green, Blue;
+    Int32 CurrentText;
+    RwTexture *pCurrentTex;
+
     if (NumShinyTexts == 0)
         return;
 
@@ -1159,47 +1167,47 @@ void CShinyTexts::Render()
     TempBufferIndicesStored = 0;
     TempBufferVerticesStored = 0;
 
-    RwTexture *pLastTexture = NULL;
+    pCurrentTex = NULL;
 
-    for (Int32 i = 0; i < NumShinyTexts; i++)
+    for (CurrentText = 0; CurrentText < NumShinyTexts; CurrentText++)
     {
         if (TempBufferIndicesStored > TEMPBUFFERINDEXSIZE - 64 || TempBufferVerticesStored > TEMPBUFFERVERTSIZE - 64)
             RenderOutGeometryBuffer();
 
-        UInt8 Red = aShinyTexts[i].Red;
-        UInt8 Green = aShinyTexts[i].Green;
-        UInt8 Blue = aShinyTexts[i].Blue;
+        Red = aShinyTexts[CurrentText].Red;
+        Green = aShinyTexts[CurrentText].Green;
+        Blue = aShinyTexts[CurrentText].Blue;
 
-        switch (aShinyTexts[i].Type)
+        switch (aShinyTexts[CurrentText].Type)
         {
         case 1:  // CShinyText::HANDMAN (a number here: this unit's DWARF lacks the enum)
-            if (pLastTexture != gpHandManTex)
+            if (pCurrentTex != gpHandManTex)
             {
                 RenderOutGeometryBuffer();
                 RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpHandManTex));
-                pLastTexture = gpHandManTex;
+                pCurrentTex = gpHandManTex;
             }
 
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[i].Coors1.x,
-                               aShinyTexts[i].Coors1.y, aShinyTexts[i].Coors1.z);
-            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[i].Tex1U);
-            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[i].Tex1V);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[i].Coors2.x,
-                               aShinyTexts[i].Coors2.y, aShinyTexts[i].Coors2.z);
-            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[i].Tex2U);
-            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[i].Tex2V);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[i].Coors3.x,
-                               aShinyTexts[i].Coors3.y, aShinyTexts[i].Coors3.z);
-            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[i].Tex3U);
-            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[i].Tex3V);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[i].Coors4.x,
-                               aShinyTexts[i].Coors4.y, aShinyTexts[i].Coors4.z);
-            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[i].Tex4U);
-            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[i].Tex4V);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], Red, Green, Blue, Alpha);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[CurrentText].Coors1.x,
+                               aShinyTexts[CurrentText].Coors1.y, aShinyTexts[CurrentText].Coors1.z);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[CurrentText].Tex1U);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], aShinyTexts[CurrentText].Tex1V);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Red, Green, Blue, Alpha);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[CurrentText].Coors2.x,
+                               aShinyTexts[CurrentText].Coors2.y, aShinyTexts[CurrentText].Coors2.z);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[CurrentText].Tex2U);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], aShinyTexts[CurrentText].Tex2V);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], Red, Green, Blue, Alpha);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[CurrentText].Coors3.x,
+                               aShinyTexts[CurrentText].Coors3.y, aShinyTexts[CurrentText].Coors3.z);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[CurrentText].Tex3U);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], aShinyTexts[CurrentText].Tex3V);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], Red, Green, Blue, Alpha);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[CurrentText].Coors4.x,
+                               aShinyTexts[CurrentText].Coors4.y, aShinyTexts[CurrentText].Coors4.z);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[CurrentText].Tex4U);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], aShinyTexts[CurrentText].Tex4V);
 
             TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
             TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 1;
@@ -1503,10 +1511,10 @@ void C3dMarkers::Init()
 
     m_angleDiamond = 0.0f;
 
-    int32 txdSlot = CTxdStore::FindTxdSlot("particle");
+    int32 particleTxdId = CTxdStore::FindTxdSlot("particle");
 
     CTxdStore::PushCurrentTxd();
-    CTxdStore::SetCurrentTxd(txdSlot, NULL);
+    CTxdStore::SetCurrentTxd(particleTxdId, NULL);
 
     CFileMgr::ChangeDir("\\");
 
@@ -1565,11 +1573,13 @@ void C3dMarkers::Update()
 
     for (int32 i = 0; i < 32; i++)
     {
-        if (m_aMarkerArray[i].m_bIsUsed)
+        C3dMarker *pMarker = &m_aMarkerArray[i];
+
+        if (pMarker->m_bIsUsed)
         {
-            m_aMarkerArray[i].m_mat.UpdateRW();
-            RwFrameUpdateObjects((RwFrame *)rwObjectGetParent(m_aMarkerArray[i].m_pRwObject));
-            m_aMarkerArray[i].m_bIsActive = true;
+            pMarker->m_mat.UpdateRW();
+            RwFrameUpdateObjects((RwFrame *)rwObjectGetParent(pMarker->m_pRwObject));
+            pMarker->m_bIsActive = true;
         }
     }
 }
@@ -1615,18 +1625,21 @@ void C3dMarkers::Render()
 
 RpClump *C3dMarkers::LoadMarker(const char *name)
 {
-    int32 index;
+    RpAtomic *pAtomic;
+    RpClump *pClump;
+    RwFrame *pFrame;
 
+    int index;
     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(name, &index);
     CStreaming::RequestModel(index, STRFLAG_DONTDELETE);
     CStreaming::LoadAllRequestedModels(false);
 
-    RpAtomic *pAtomic = (RpAtomic *)pModelInfo->CreateInstance();
+    pAtomic = (RpAtomic *)pModelInfo->CreateInstance();
     pModelInfo->AddRef();
 
-    RpClump *pClump = RpClumpCreate();
+    pClump = RpClumpCreate();
 
-    RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
+    pFrame = RpAtomicGetFrame(pAtomic);
 
     RwFrameSetIdentity(pFrame);
 
@@ -2170,7 +2183,7 @@ void CCheckpoints::SetHeading(uint32 nIdentifier, float fHeading)
         if (m_aCheckPtArray[i].m_nIdentifier == nIdentifier)
         {
             CVector *pVec = &m_aCheckPtArray[i].m_pointDir;
-            float fZTimesA;
+            float fZTimesA = fHeading;
 
             pVec->x = cos(fHeading * PI / 180.0f);
             pVec->y = sin(fHeading * PI / 180.0f);
@@ -2183,6 +2196,8 @@ void CCheckpoints::SetHeading(uint32 nIdentifier, float fHeading)
 
 void CCheckpoints::Render()
 {
+    CCheckpoint *pCP;
+
     for (int32 i = 0; i < 32; i++)
     {
         if (m_aCheckPtArray[i].m_bIsUsed)
@@ -2280,6 +2295,8 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
 
 void CCheckpoints::DeleteCP(uint32 nIdentifier, uint16 nType)
 {
+    CCheckpoint *pCP;
+
     for (int32 i = 0; i < 32; i++)
     {
         if (m_aCheckPtArray[i].m_bIsUsed)
@@ -2388,7 +2405,7 @@ void CMirrors::BeforeConstructRenderList()
                                pMirrorZone->MirrorNormalZ / 100.0f);
         MirrorFlags = pMirrorZone->Flags;
 
-        if (CMaths::Abs(MirrorNormal.z) > 0.7f)
+        if (ABS(MirrorNormal.z) > 0.7f)
             TypeOfMirror = MIRTYPE_FLOOR;
         else
             TypeOfMirror = MIRTYPE_WALL;
@@ -2534,13 +2551,15 @@ void CMirrors::RenderReflBuffer(bool hidden)
 {
     if (reflBuffer[0] && MobileSettings::Get(MS_CarReflections) >= 2)
     {
-        RwCamera *pCamera = RwCameraGetCurrentCamera();
+        RwV2d vx[2] = {{0.68f, 0.02f}, {0.98f, 0.32f}};
 
-        RwRaster *pRaster = RwCameraGetRaster(pCamera);
-        float width = RwRasterGetWidth(pRaster);
-        float height = RwRasterGetHeight(pRaster);
+        RwCamera *camera = RwCameraGetCurrentCamera();
 
-        float recipZ = 1.0f / RwCameraGetNearClipPlane(pCamera);
+        RwRaster *camRas = RwCameraGetRaster(camera);
+        RwReal crw = RwRasterGetWidth(camRas);
+        RwReal crh = RwRasterGetHeight(camRas);
+
+        RwReal recipCamZ = 1.0f / RwCameraGetNearClipPlane(camera);
 
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
@@ -2549,13 +2568,13 @@ void CMirrors::RenderReflBuffer(bool hidden)
 
         if (hidden)
         {
-            Im2DRenderQuad(width * 0.68f, height * 0.02f, width * 0.68f, height * 0.02f, RwIm2DGetNearScreenZ(), recipZ,
-                           0.0f);
+            Im2DRenderQuad(crw * vx[0].x, crh * vx[0].y, crw * vx[0].x, crh * vx[0].y, RwIm2DGetNearScreenZ(),
+                           recipCamZ, 0.0f);
         }
         else
         {
-            Im2DRenderQuad(width * 0.68f, height * 0.02f, width * 0.98f, height * 0.32f, RwIm2DGetNearScreenZ(), recipZ,
-                           0.0f);
+            Im2DRenderQuad(crw * vx[0].x, crh * vx[0].y, crw * vx[1].x, crh * vx[1].y, RwIm2DGetNearScreenZ(),
+                           recipCamZ, 0.0f);
         }
 
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
