@@ -167,7 +167,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinned(RpClump *pClump)
     RwMatrix *pMatrix;
     CVector zero(0.0f, 0.0f, 0.0f);
     CVector posn;
-    int32 nBone;
+    int32 nBone = -1;
 
     RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
     RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
@@ -217,7 +217,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinnedWorld(RpClump *pClump)
     RwMatrix *pMatrix;
     CVector zero(0.0f, 0.0f, 0.0f);
     CVector posn;
-    int32 nBone;
+    int32 nBone = -1;
 
     for (int32 i = 0; i < NUM_PED_COL_SPHERES; i++)
     {

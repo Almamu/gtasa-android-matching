@@ -120,7 +120,9 @@ u_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString)
     if (pReadString[0] == 'a')
         return 0;
 
-    OSFileAccessType type = pReadString[0] == 'w' ? OSFAT_Write : OSFAT_Read;
+    OSFileAccessType type = OSFAT_Read;
+    if (pReadString[0] == 'w')
+        type = OSFAT_Write;
 
     OSFileError err = OSWOpenFile(fileDataArea, &id, pFilename, type);
     if (err != OSFE_NoError)

@@ -14,19 +14,17 @@
 // Attacking a cop sets a minimum wanted level as well
 void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim, CPed *pCommitedby)
 {
-    bool bPoliceDontCare;
-    CPlayerPed *pPlayerPed;
+    bool bPoliceDontCare = false;
+    CPlayerPed *pPlayerPed = (CPlayerPed *)pCommitedby;
     if (!pCommitedby)
         return;
     if (pCommitedby->GetPedType() != PEDTYPE_PLAYER1 && pCommitedby->GetPedType() != PEDTYPE_PLAYER2)
         return;
     if (pVictim && pVictim->GetIsTypePed())
     {
-        int32 PedType = ((CPed *)pVictim)->GetPedType();
+        Int32 PedType = ((CPed *)pVictim)->GetPedType();
         bPoliceDontCare = CPedType::PoliceDontCareAboutCrimesAgainstPedType(PedType);
     }
-    else
-        bPoliceDontCare = false;
     if (CrimeType == CRIME_NONE)
         return;
     if (CrimeType == CRIME_HIT_PED && pVictim->GetIsTypePed() && IsPedPointerValid((CPed *)pVictim) &&
@@ -40,7 +38,6 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim, CPed *pCommited
         }
         return;
     }
-    pPlayerPed = (CPlayerPed *)pCommitedby;
     {
         CVector Temp = pPlayerPed->GetPosition();
         if (FindPlayerPed(-1)->GetPlayerData()->m_Wanted->m_fMultiplier >= 0.0f)
