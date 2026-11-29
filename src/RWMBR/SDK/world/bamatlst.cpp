@@ -174,8 +174,10 @@ static RwUInt32 MaterialListStreamGetSizeActual(const RpMaterialList *matList)
 
 RwUInt32 _rpMaterialListStreamGetSize(const RpMaterialList *matList)
 {
+    RwUInt32 size = 0;
     RwInt32 i;
-    RwUInt32 size = rwCHUNKHEADERSIZE + MaterialListStreamGetSizeActual(matList);
+
+    size += rwCHUNKHEADERSIZE + MaterialListStreamGetSizeActual(matList);
 
     for (i = 0; i < matList->numMaterials; i++)
     {

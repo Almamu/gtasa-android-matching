@@ -150,14 +150,14 @@ RwDataBlockMgr *_rwDataBlockMgrEmptyBlocks(RwDataBlockMgr *blockMgr)
     {
         if (blockMgr->dataBlocksSize > blockMgr->peakLevel + (blockMgr->peakLevel >> 1))
         {
-            RwUInt8 *newBlocks;
+            RwUInt8 *newDataBlocks;
 
             if (blockMgr->peakLevel)
             {
-                newBlocks = (RwUInt8 *)RwDriverRealloc(blockMgr->dataBlocks, blockMgr->peakLevel);
-                if (newBlocks)
+                newDataBlocks = (RwUInt8 *)RwDriverRealloc(blockMgr->dataBlocks, blockMgr->peakLevel);
+                if (newDataBlocks)
                 {
-                    blockMgr->dataBlocks = newBlocks;
+                    blockMgr->dataBlocks = newDataBlocks;
                     blockMgr->dataBlocksSize = blockMgr->peakLevel;
                 }
             }

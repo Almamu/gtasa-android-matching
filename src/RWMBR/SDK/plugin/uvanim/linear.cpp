@@ -2,29 +2,30 @@
 #include "rpuvanim.h"
 #include "../../src/plcore/bamatrix.h"
 
-void RpUVAnimLinearKeyFrameApply(void *pMatrix, void *pVoidIFrame)
-{
-    RwMatrix *matrix = (RwMatrix *)pMatrix;
-
-    {
-        RpUVAnimInterpFrame *iFrame = (RpUVAnimInterpFrame *)pVoidIFrame;
-        RpUVAnimLinearKeyFrameData *lkf = &iFrame->data.linear;
-
-        matrix->right.x = lkf->uv[0];
-        matrix->right.y = lkf->uv[1];
-        matrix->right.z = 0.0f;
-        matrix->up.x = lkf->uv[2];
-        matrix->up.y = lkf->uv[3];
-        matrix->up.z = 0.0f;
-        matrix->at.x = 0.0f;
-        matrix->at.y = 0.0f;
-        matrix->at.z = 0.0f;
-        matrix->pos.x = lkf->uv[4];
-        matrix->pos.y = lkf->uv[5];
-        matrix->pos.z = 0.0f;
+// RenderWare's (a macro: iFrame and lkf share its line in the DWARF, and the matrix is the cast parameter)
+#define RpUVAnimLinearKeyFrameApplyMacro(voidMatrix, voidIFrame) \
+    { \
+        RpUVAnimInterpFrame *iFrame = (RpUVAnimInterpFrame *)(voidIFrame); \
+        RpUVAnimLinearKeyFrameData *lkf = &iFrame->data.linear; \
+\
+        ((RwMatrix *)(voidMatrix))->right.x = lkf->uv[0]; \
+        ((RwMatrix *)(voidMatrix))->right.y = lkf->uv[1]; \
+        ((RwMatrix *)(voidMatrix))->right.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->up.x = lkf->uv[2]; \
+        ((RwMatrix *)(voidMatrix))->up.y = lkf->uv[3]; \
+        ((RwMatrix *)(voidMatrix))->up.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.x = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.y = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->pos.x = lkf->uv[4]; \
+        ((RwMatrix *)(voidMatrix))->pos.y = lkf->uv[5]; \
+        ((RwMatrix *)(voidMatrix))->pos.z = 0.0f; \
+        RwMatrixUpdate((RwMatrix *)(voidMatrix)); \
     }
 
-    RwMatrixUpdate(matrix);
+void RpUVAnimLinearKeyFrameApply(void *pMatrix, void *pVoidIFrame)
+{
+    RpUVAnimLinearKeyFrameApplyMacro(pMatrix, pVoidIFrame);
 }
 
 void RpUVAnimLinearKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData)

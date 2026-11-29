@@ -94,6 +94,14 @@ GLboolean emu_glIsEnabled(GLenum cap)
 {
     switch (cap)
     {
+    case GL_DEPTH_TEST:
+        return (curEmulatorStateFlags & EMUFLAG_DEPTHTEST) != 0;
+    case GL_BLEND:
+        return emu_InternalGetBlend();
+    case GL_LIGHTING:
+        return (curShaderStateFlags & SHADERFLAG_LIGHTING) != 0;
+    case GL_COLOR_MATERIAL:
+        return (curEmulatorStateFlags & EMUFLAG_COLORMATERIAL) != 0;
     case GL_LIGHT0:
     case GL_LIGHT0 + 1:
     case GL_LIGHT0 + 2:
@@ -103,14 +111,6 @@ GLboolean emu_glIsEnabled(GLenum cap)
     case GL_LIGHT0 + 6:
     case GL_LIGHT0 + 7:
         return GetLight(cap - GL_LIGHT0)->IsActive();
-    case GL_DEPTH_TEST:
-        return (curEmulatorStateFlags & EMUFLAG_DEPTHTEST) != 0;
-    case GL_BLEND:
-        return emu_InternalGetBlend();
-    case GL_LIGHTING:
-        return (curShaderStateFlags & SHADERFLAG_LIGHTING) != 0;
-    case GL_COLOR_MATERIAL:
-        return (curEmulatorStateFlags & EMUFLAG_COLORMATERIAL) != 0;
     case GL_ALPHA_TEST:
         return (curShaderStateFlags & SHADERFLAG_ALPHATEST) != 0;
     }
@@ -119,20 +119,16 @@ GLboolean emu_glIsEnabled(GLenum cap)
 
 void emu_glGetFloatv(GLenum pname, GLfloat *params)
 {
-    RQMatrix *mat;
     switch (pname)
     {
     case GL_PROJECTION_MATRIX:
-        mat = GetCurrentProjectionMatrix();
+        memcpy(params, GetCurrentProjectionMatrix()->arr, sizeof(RQMatrix::arr));
         break;
     case GL_TEXTURE_MATRIX:
-        mat = GetCurrentViewMatrix();
+        memcpy(params, GetCurrentViewMatrix()->arr, sizeof(RQMatrix::arr));
         break;
     case GL_MODELVIEW_MATRIX:
-        mat = GetCurrentObjectMatrix();
+        memcpy(params, GetCurrentObjectMatrix()->arr, sizeof(RQMatrix::arr));
         break;
-    default:
-        return;
     }
-    memcpy(params, mat->arr, sizeof(mat->arr));
 }

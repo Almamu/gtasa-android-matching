@@ -67,7 +67,7 @@ RpLight *RpLightSetColor(RpLight *light, const RwRGBAReal *color)
 
 RwReal RpLightGetConeAngle(const RpLight *light)
 {
-    RwReal result;
+    RwReal result = (RwReal)0;
 
     RwIEEEACosfMacro(result, -light->minusCosAngle);
 

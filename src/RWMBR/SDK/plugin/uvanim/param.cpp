@@ -4,33 +4,35 @@
 #include "rpuvanim.h"
 #include "../../src/plcore/bamatrix.h"
 
+// RenderWare's (a macro: zAxis and param share its line in the DWARF, and the matrix is the cast parameter)
+#define RpUVAnimParamKeyFrameApplyMacro(voidMatrix, voidIFrame) \
+    { \
+        RwV3d zAxis = {0.0f, 0.0f, 1.0f}; \
+        /* read through RpUVAnimKeyFrame (data at 12 on arm64, 16 in the interpolated frame; 8 in both on armv7) */ \
+        RpUVAnimParamKeyFrameData *param = &((RpUVAnimKeyFrame *)(voidIFrame))->data.param; \
+\
+        ((RwMatrix *)(voidMatrix))->right.x = param->s0; \
+        ((RwMatrix *)(voidMatrix))->right.y = param->skew; \
+        ((RwMatrix *)(voidMatrix))->right.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->up.x = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->up.y = param->s1; \
+        ((RwMatrix *)(voidMatrix))->up.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.x = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.y = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->at.z = 0.0f; \
+        ((RwMatrix *)(voidMatrix))->pos.x = param->x; \
+        ((RwMatrix *)(voidMatrix))->pos.y = param->y; \
+        ((RwMatrix *)(voidMatrix))->pos.z = 0.0f; \
+        RwMatrixUpdate((RwMatrix *)(voidMatrix)); \
+\
+        RwMatrixTranslate((RwMatrix *)(voidMatrix), &rpUVAnimPivot, rwCOMBINEPOSTCONCAT); \
+        RwMatrixRotate((RwMatrix *)(voidMatrix), &zAxis, param->theta / rwPI * 180.0f, rwCOMBINEPOSTCONCAT); \
+        RwMatrixTranslate((RwMatrix *)(voidMatrix), &rpUVAnimInvPivot, rwCOMBINEPOSTCONCAT); \
+    }
+
 void RpUVAnimParamKeyFrameApply(void *pMatrix, void *pVoidIFrame)
 {
-    RwMatrix *matrix = (RwMatrix *)pMatrix;
-
-    {
-        RwV3d zAxis = {0.0f, 0.0f, 1.0f};
-        // read through RpUVAnimKeyFrame (data at 12 on arm64, 16 in the interpolated frame; 8 in both on armv7)
-        RpUVAnimParamKeyFrameData *param = &((RpUVAnimKeyFrame *)pVoidIFrame)->data.param;
-
-        matrix->right.x = param->s0;
-        matrix->right.y = param->skew;
-        matrix->right.z = 0.0f;
-        matrix->up.x = 0.0f;
-        matrix->up.y = param->s1;
-        matrix->up.z = 0.0f;
-        matrix->at.x = 0.0f;
-        matrix->at.y = 0.0f;
-        matrix->at.z = 0.0f;
-        matrix->pos.x = param->x;
-        matrix->pos.y = param->y;
-        matrix->pos.z = 0.0f;
-        RwMatrixUpdate(matrix);
-
-        RwMatrixTranslate(matrix, &rpUVAnimPivot, rwCOMBINEPOSTCONCAT);
-        RwMatrixRotate(matrix, &zAxis, param->theta / rwPI * 180.0f, rwCOMBINEPOSTCONCAT);
-        RwMatrixTranslate(matrix, &rpUVAnimInvPivot, rwCOMBINEPOSTCONCAT);
-    }
+    RpUVAnimParamKeyFrameApplyMacro(pMatrix, pVoidIFrame);
 }
 
 void RpUVAnimParamKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData)

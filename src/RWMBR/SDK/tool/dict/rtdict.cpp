@@ -86,20 +86,22 @@ RtDictSchema *RtDictSchemaAddDict(RtDictSchema *schema, RtDict *dict)
 
 RtDictSchema *RtDictSchemaRemoveDict(RtDictSchema *schema, RtDict *dict)
 {
-    RtDict **current = (RtDict **)_rwSListGetBegin(schema->dictionaries);
-    RtDict **end = (RtDict **)_rwSListGetEnd(schema->dictionaries);
-
-    while (current != end)
     {
-        if (*current == dict)
+        RtDict **current = (RtDict **)_rwSListGetBegin(schema->dictionaries);
+        RtDict **end = (RtDict **)_rwSListGetEnd(schema->dictionaries);
+
+        while (current != end)
         {
-            // the last dictionary takes the removed one's place
-            *current =
-                *(RtDict **)_rwSListGetEntry(schema->dictionaries, _rwSListGetNumEntries(schema->dictionaries) - 1);
-            _rwSListDestroyEndEntries(schema->dictionaries, 1);
-            return schema;
+            if (*current == dict)
+            {
+                // the last dictionary takes the removed one's place
+                *current =
+                    *(RtDict **)_rwSListGetEntry(schema->dictionaries, _rwSListGetNumEntries(schema->dictionaries) - 1);
+                _rwSListDestroyEndEntries(schema->dictionaries, 1);
+                return schema;
+            }
+            current++;
         }
-        current++;
     }
 
     return NULL;

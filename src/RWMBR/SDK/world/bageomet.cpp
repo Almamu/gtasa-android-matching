@@ -415,18 +415,15 @@ const RpGeometry *RpGeometryTriangleGetVertexIndices(const RpGeometry *geometry,
 
 RpMaterial *RpGeometryTriangleGetMaterial(const RpGeometry *geometry, const RpTriangle *triangle)
 {
-    RpMaterial *materialRet;
-
     if (triangle->matIndex != -1)
     {
+        RpMaterial *materialRet;
+
         materialRet = RpGeometryGetMaterial(geometry, triangle->matIndex);
-    }
-    else
-    {
-        materialRet = NULL;
+        return materialRet;
     }
 
-    return materialRet;
+    return NULL;
 }
 
 RpGeometry *RpGeometryForAllMaterials(RpGeometry *geometry, RpMaterialCallBack fpCallBack, void *pData)

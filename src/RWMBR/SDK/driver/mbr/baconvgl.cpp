@@ -38,7 +38,11 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
         if ((format & rwRASTERFORMATPAL8) && image->depth < 8)
             return FALSE;
 
-        alreadyPixelLocked = raster->privateFlags & rwRASTERPIXELLOCKEDREAD;
+        if (raster->privateFlags & rwRASTERPIXELLOCKEDREAD)
+        {
+            alreadyPixelLocked = TRUE;
+        }
+
         if (!alreadyPixelLocked)
         {
             if (!RwRasterLock(raster, 0, rwRASTERLOCKREAD))
@@ -584,7 +588,11 @@ RwBool _rwOpenGLRasterSetImage(void *rasterIn, void *imageIn, RwInt32 flags)
 
     format = (RwRasterFormat)RwRasterGetFormat(raster);
 
-    alreadyPixelLocked = raster->privateFlags & rwRASTERPIXELLOCKEDWRITE;
+    if (raster->privateFlags & rwRASTERPIXELLOCKEDWRITE)
+    {
+        alreadyPixelLocked = TRUE;
+    }
+
     if (!alreadyPixelLocked)
     {
         if (!RwRasterLock(raster, 0, rwRASTERLOCKWRITE | rwRASTERLOCKNOFETCH))

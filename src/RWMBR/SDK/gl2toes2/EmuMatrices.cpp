@@ -176,13 +176,16 @@ void emu_glFrustum(GLdouble dleft, GLdouble dright, GLdouble dbottom, GLdouble d
     float top = dtop;
     float zNear = dzNear;
     float zFar = dzFar;
-    float zDiff = zFar - zNear;
-    float zDiffInv = 1.0 / (dzFar - dzNear);
+    float zDiff = 1.0 / (dzFar - dzNear);
+    float zDiffInv;
 
-    RQMatrix frustum(2.0f * zNear / (right - left), 0.0f, 0.0f, 0.0f, 0.0f, 2.0f * zNear / (top - bottom), 0.0f, 0.0f,
-                     (right + left) / (right - left), (top + bottom) / (top - bottom), -(zFar + zNear) * zDiffInv,
-                     -1.0f, 0.0f, 0.0f, -(2.0f * zFar * zNear) * zDiffInv, 0.0f);
-    *curStack->GetCurMatrix() *= frustum;
+    // clang-format off
+    *curStack->GetCurMatrix() *= RQMatrix(
+        2.0f * zNear / (right - left), 0.0f, 0.0f, 0.0f,
+        0.0f, 2.0f * zNear / (top - bottom), 0.0f, 0.0f,
+        (right + left) / (right - left), (top + bottom) / (top - bottom), -(zFar + zNear) * zDiff, -1.0f,
+        0.0f, 0.0f, -(2.0f * zFar * zNear) * zDiff, 0.0f);
+    // clang-format on
 }
 
 void emu_glOrtho(GLdouble dleft, GLdouble dright, GLdouble dbottom, GLdouble dtop, GLdouble dzNear, GLdouble dzFar)
@@ -195,8 +198,11 @@ void emu_glOrtho(GLdouble dleft, GLdouble dright, GLdouble dbottom, GLdouble dto
     float zFar = dzFar;
     float zDiff = zFar - zNear;
 
-    RQMatrix ortho(2.0f / (right - left), 0.0f, 0.0f, 0.0f, 0.0f, 2.0f / (top - bottom), 0.0f, 0.0f, 0.0f, 0.0f,
-                   -2.0f / zDiff, 0.0f, -(right + left) / (right - left), -(top + bottom) / (top - bottom),
-                   -(zFar + zNear) / zDiff, 1.0f);
-    *curStack->GetCurMatrix() *= ortho;
+    // clang-format off
+    *curStack->GetCurMatrix() *= RQMatrix(
+        2.0f / (right - left), 0.0f, 0.0f, 0.0f,
+        0.0f, 2.0f / (top - bottom), 0.0f, 0.0f,
+        0.0f, 0.0f, -2.0f / zDiff, 0.0f,
+        -(right + left) / (right - left), -(top + bottom) / (top - bottom), -(zFar + zNear) / zDiff, 1.0f);
+    // clang-format on
 }

@@ -229,6 +229,8 @@ RwBool _rwD3D8PixelToRGB(void *rgbOut, void *pixel, RwInt32 format)
 
 RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
 {
+    const RwChar *__dbFunctionName = "_rwOpenGLNativeTextureReadD3D8";
+
     RwStream *stream = (RwStream *)inStream;
     _rwD3D8NativeTexture nativeTexture;
     _rwD3D8NativeRaster nativeRaster;
