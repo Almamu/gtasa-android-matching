@@ -2,43 +2,43 @@
 
 void CQuaternion::Set(const RwMatrix &mat)
 {
-    float s;
-    float trace = mat.right.x + mat.up.y + mat.at.z;
-    if (trace >= 0.0f)
+    float t = mat.right.x + mat.up.y + mat.at.z;
+    float rs;
+    if (t >= 0.0f)
     {
-        s = CMaths::Sqrt(trace + 1.0f);
-        w = s * 0.5f;
-        s = 0.5f / s;
-        x = s * (mat.up.z - mat.at.y);
-        y = s * (mat.at.x - mat.right.z);
-        z = s * (mat.right.y - mat.up.x);
+        rs = CMaths::Sqrt(t + 1.0f);
+        w = rs * 0.5f;
+        rs = 0.5f / rs;
+        x = rs * (mat.up.z - mat.at.y);
+        y = rs * (mat.at.x - mat.right.z);
+        z = rs * (mat.right.y - mat.up.x);
     }
-    else if ((trace = mat.right.x - mat.up.y - mat.at.z) >= 0.0f)
+    else if ((t = mat.right.x - mat.up.y - mat.at.z) >= 0.0f)
     {
-        s = CMaths::Sqrt(trace + 1.0f);
-        x = s * 0.5f;
-        s = 0.5f / s;
-        y = s * (mat.up.x + mat.right.y);
-        z = s * (mat.at.x + mat.right.z);
-        w = s * (mat.up.z - mat.at.y);
+        rs = CMaths::Sqrt(t + 1.0f);
+        x = rs * 0.5f;
+        rs = 0.5f / rs;
+        y = rs * (mat.up.x + mat.right.y);
+        z = rs * (mat.at.x + mat.right.z);
+        w = rs * (mat.up.z - mat.at.y);
     }
-    else if ((trace = mat.up.y - mat.right.x - mat.at.z) >= 0.0f)
+    else if ((t = mat.up.y - mat.right.x - mat.at.z) >= 0.0f)
     {
-        s = CMaths::Sqrt(trace + 1.0f);
-        y = s * 0.5f;
-        s = 0.5f / s;
-        w = s * (mat.at.x - mat.right.z);
-        x = s * (mat.up.x - mat.right.y);
-        z = s * (mat.at.y + mat.up.z);
+        rs = CMaths::Sqrt(t + 1.0f);
+        y = rs * 0.5f;
+        rs = 0.5f / rs;
+        w = rs * (mat.at.x - mat.right.z);
+        x = rs * (mat.up.x - mat.right.y);
+        z = rs * (mat.at.y + mat.up.z);
     }
     else
     {
-        s = CMaths::Sqrt(-mat.right.x - mat.up.y + mat.at.z + 1.0f);
-        z = s * 0.5f;
-        s = 0.5f / s;
-        w = s * (mat.right.y - mat.up.x);
-        x = s * (mat.at.x + mat.right.z);
-        y = s * (mat.at.y + mat.up.z);
+        rs = CMaths::Sqrt(-mat.right.x - mat.up.y + mat.at.z + 1.0f);
+        z = rs * 0.5f;
+        rs = 0.5f / rs;
+        w = rs * (mat.right.y - mat.up.x);
+        x = rs * (mat.at.x + mat.right.z);
+        y = rs * (mat.at.y + mat.up.z);
     }
 }
 
@@ -76,10 +76,21 @@ void CQuaternion::Set(RwV3d *pVec, float fRotation)
 
 void CQuaternion::Get(RwMatrix *pmat) const
 {
-    float x2 = x + x, y2 = y + y, z2 = z + z;
-    float xx = x * x2, xy = x * y2, xz = x * z2;
-    float yy = y * y2, yz = y * z2, zz = z * z2;
-    float wx = w * x2, wy = w * y2, wz = w * z2;
+    float x2 = x + x;
+    float y2 = y + y;
+    float z2 = z + z;
+
+    float xx = x * x2;
+    float xy = x * y2;
+    float xz = x * z2;
+
+    float yy = y * y2;
+    float yz = y * z2;
+    float zz = z * z2;
+
+    float wx = w * x2;
+    float wy = w * y2;
+    float wz = w * z2;
     pmat->right.x = 1.0f - (yy + zz);
     pmat->up.x = xy - wz;
     pmat->at.x = xz + wy;
@@ -117,10 +128,10 @@ void CQuaternion::Get(float *pax, float *pay, float *paz) const
 void CQuaternion::Get(RwV3d *pVec, float *fRotation) const
 {
     *fRotation = CMaths::ACos(w * 2.0f);
-    float invs = 1.0f / CMaths::Sin(*fRotation);
-    pVec->x = x * invs;
-    pVec->y = y * invs;
-    pVec->z = z * invs;
+    float fOOSinRotation = 1.0f / CMaths::Sin(*fRotation);
+    pVec->x = x * fOOSinRotation;
+    pVec->y = y * fOOSinRotation;
+    pVec->z = z * fOOSinRotation;
 }
 
 void CQuaternion::Multiply(const CQuaternion &quat1, const CQuaternion &quat2)
@@ -137,26 +148,27 @@ void CQuaternion::Multiply(const CQuaternion &quat1, const CQuaternion &quat2)
 void CQuaternion::Slerp(const CQuaternion &quatStart, const CQuaternion &quatEnd, float fTheta, float fOOSinTheta,
                         float fInterpValue)
 {
+    float fAlpha, fBeta;
+
     if (fTheta == 0.0f)
         Copy(quatEnd);
     else
     {
-        float fStartWeight, fEndWeight;
         if (fTheta > PI / 2.0f)
         {
             fTheta = PI - fTheta;
-            fStartWeight = CMaths::Sin((1.0f - fInterpValue) * fTheta) * fOOSinTheta;
-            fEndWeight = -CMaths::Sin(fTheta * fInterpValue) * fOOSinTheta;
+            fAlpha = CMaths::Sin((1.0f - fInterpValue) * fTheta) * fOOSinTheta;
+            fBeta = -CMaths::Sin(fTheta * fInterpValue) * fOOSinTheta;
         }
         else
         {
-            fStartWeight = CMaths::Sin((1.0f - fInterpValue) * fTheta) * fOOSinTheta;
-            fEndWeight = CMaths::Sin(fTheta * fInterpValue) * fOOSinTheta;
+            fAlpha = CMaths::Sin((1.0f - fInterpValue) * fTheta) * fOOSinTheta;
+            fBeta = CMaths::Sin(fTheta * fInterpValue) * fOOSinTheta;
         }
-        x = fStartWeight * quatStart.x + fEndWeight * quatEnd.x;
-        y = fStartWeight * quatStart.y + fEndWeight * quatEnd.y;
-        z = fStartWeight * quatStart.z + fEndWeight * quatEnd.z;
-        w = fStartWeight * quatStart.w + fEndWeight * quatEnd.w;
+        x = fAlpha * quatStart.x + fBeta * quatEnd.x;
+        y = fAlpha * quatStart.y + fBeta * quatEnd.y;
+        z = fAlpha * quatStart.z + fBeta * quatEnd.z;
+        w = fAlpha * quatStart.w + fBeta * quatEnd.w;
     }
 }
 
