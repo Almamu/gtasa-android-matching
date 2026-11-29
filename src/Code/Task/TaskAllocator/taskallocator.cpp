@@ -45,7 +45,7 @@ CTaskAllocatorKillOnFoot::~CTaskAllocatorKillOnFoot()
     }
 }
 
-bool TaskIsFighting(int TaskType)
+bool TaskIsFighting(Int32 TaskType)
 {
     switch (TaskType)
     {
@@ -75,7 +75,7 @@ void CTaskAllocatorKillOnFoot::AllocateTasks(CPedGroupIntelligence *pGroupIntell
         pGroupIntelligence->GetPedGroup()->GetGroupMembership()->GetLeader()->IsPlayer())
         PedsToAttackNotUsingCover.RemovePedsThatDontListenToPlayer();
 
-    bool bDoAnyWay = false;
+    static bool bDoAnyWay = false;
     if (m_pTarget && (bDoAnyWay || !m_pTarget->GetWeapon()->IsTypeMelee()))
     {
         PedsToAttackUsingCover.ExtractPedsWithGuns(PedsToAttackNotUsingCover);
@@ -203,7 +203,8 @@ CTaskAllocator *CTaskAllocatorAttack::ProcessGroup(CPedGroupIntelligence *pGroup
 
 bool CTaskAllocator::IsFinished(CPedGroupIntelligence *pGroupIntelligence)
 {
-    for (Int32 Index = 0; Index < 8; Index++)
+    Int32 Index;
+    for (Index = 0; Index < 8; Index++)
     {
         if (pGroupIntelligence->m_pedTaskPairs[Index].m_pTask)
             return false;
@@ -213,7 +214,8 @@ bool CTaskAllocator::IsFinished(CPedGroupIntelligence *pGroupIntelligence)
 
 void CTaskAllocatorAttack::AllocateTasks(CPedGroupIntelligence *pGroupIntelligence)
 {
-    m_NextUpdateTimer.Set(CTimer::GetTimeInMilliseconds(), 3000);
+    static const int updatePause = 3000;
+    m_NextUpdateTimer.Set(CTimer::GetTimeInMilliseconds(), updatePause);
     CTaskAllocatorKillOnFoot TaskAllocatorKillOnFoot(m_pTarget, m_GroupTargetID);
     TaskAllocatorKillOnFoot.AllocateTasks(pGroupIntelligence);
 }
@@ -235,7 +237,7 @@ void CTaskAllocatorPlayerCommandAttack::AllocateTasks(CPedGroupIntelligence *pGr
 
     if (m_PedTypeToAttack >= 0)
     {
-        const int updatePause = 3000;
+        static const int updatePause = 3000;
         m_NextUpdateTimer.Set(CTimer::GetTimeInMilliseconds(), updatePause);
 
         PedsReadyToAttack.BuildListFromGroup_NoLeader(pGroupIntelligence->GetPedGroup()->GetGroupMembership());
@@ -348,7 +350,8 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(CPedGroupIntelligence *pGroup
         CPed *pClosestPeds[8];
         ComputeClosestPeds(*pGroup, *pOtherGroup, pClosestPeds);
 
-        for (int i = 0; i < 8; i++)
+        int i;
+        for (i = 0; i < 8; i++)
         {
             CPed *pMember = membership.GetMember(i);
             if (pMember && !pMember->IsPlayer())
@@ -404,7 +407,8 @@ void CTaskAllocatorKillThreatsBasicRandomGroup::AllocateTasks(CPedGroupIntellige
         CPed *pClosestPeds[8];
         ComputeClosestPeds(*pGroup, *pOtherGroup, pClosestPeds);
 
-        for (int i = 0; i < 8; i++)
+        int i;
+        for (i = 0; i < 8; i++)
         {
             CPed *pMember = membership.GetMember(i);
             if (pMember && !pMember->IsPlayer())
@@ -612,7 +616,8 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(CPedGroupIntelligence *pGro
         CPed *pClosestPeds[8];
         CTaskAllocatorKillThreatsBasic::ComputeClosestPeds(*pGroup, *pOtherGroup, pClosestPeds);
 
-        for (int i = 0; i < 8; i++)
+        int i;
+        for (i = 0; i < 8; i++)
         {
             CPed *pMember = membership.GetMember(i);
             if (pMember && !pMember->IsPlayer())

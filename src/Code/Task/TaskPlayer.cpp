@@ -497,7 +497,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
                 ->ControlGun(pPlayerPed, pPlayerPed->GetWeaponLockOnTarget(), GCOMMAND_RELOAD);
         else if (pPlayerPed->m_nPedFlags.bIsDucking)
         {
-            bool FORCE_CROUCH_RELOAD_ANIMS = true;
+            static bool FORCE_CROUCH_RELOAD_ANIMS = true;
             if (pWeaponInfo->GetCrouchReloadAnim() && pPlayerPed->GetPedIntelligence()->GetTaskDuck(true) &&
                 !pPlayerPed->GetPedIntelligence()->GetTaskDuck(true)->StopAimGun())
             {
@@ -1049,7 +1049,7 @@ void CTaskSimplePlayerOnFoot::PlayerControlDucked(CPlayerPed *pPlayerPed)
     {
         CAnimBlendAssociation *pAnim;
         pPlayerPed->GetPedIntelligence()->ClearTaskDuckSecondary();
-        float TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED = 1.5f;
+        static float TEST_PLAYER_BLEND_RUN_FROM_DUCK_SPEED = 1.5f;
         if (pPlayerPed->GetPedIntelligence()->GetTaskUseGun() &&
             !pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->GetWeaponInfo()->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
         {
@@ -1539,7 +1539,7 @@ void CTaskSimpleSwim::ProcessControlAI(CPed *pPed)
     m_fPitchTorso = 0.0f;
     m_fRollTorso = 0.0f;
     // declared at function scope, between the stores and the test (the DWARF's scope and lines)
-    float SWIM_AI_PED_MOVESPEED_MULT = 0.5f;
+    static float SWIM_AI_PED_MOVESPEED_MULT = 0.5f;
     if (!bFollowingPlayer && !pPed->IsPlayer() && m_fControlSpeed < 0.0f)
         pPed->m_extractedVelocity *= SWIM_AI_PED_MOVESPEED_MULT;
 }
