@@ -117,9 +117,10 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
 
 void CVehicleRecording::SetRecordingToPointClosestToCoors(Int32 C, CVector Coors)
 {
+    Int32 IndexInRecording;
     float NearestDist = 999999.9f;
 
-    for (Int32 IndexInRecording = 0; IndexInRecording < PlaybackBufferSize[C];
+    for (IndexInRecording = 0; IndexInRecording < PlaybackBufferSize[C];
          IndexInRecording += sizeof(CVehicleStateEachFrame))
     {
         CVehicleStateEachFrame *pVehState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][IndexInRecording];
@@ -134,7 +135,9 @@ void CVehicleRecording::SetRecordingToPointClosestToCoors(Int32 C, CVector Coors
 
 void CVehicleRecording::StopPlaybackRecordedCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
+    Int32 C;
+
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -172,7 +175,9 @@ void CVehicleRecording::StopPlaybackWithIndex(Int32 C)
 
 bool CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle *pCar)
 {
-    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
+    Int32 C;
+
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {
@@ -199,7 +204,9 @@ bool CVehicleRecording::IsPlaybackPausedForCar(CVehicle *pCar)
 
 void CVehicleRecording::SetPlaybackSpeed(CVehicle *pCar, float Speed)
 {
-    for (Int32 C = 0; C < MAX_PLAYBACKS; C++)
+    Int32 C;
+
+    for (C = 0; C < MAX_PLAYBACKS; C++)
     {
         if (bPlaybackGoingOn[C] && pVehicleForPlayback[C] == pCar)
         {

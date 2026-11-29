@@ -298,6 +298,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
             break;
 
         default:
+            bCarIsVan = false;
             copType = COPTYPE_NORMAL;
             break;
         }
@@ -395,7 +396,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
         if (pedType != PEDTYPE_COP)
         {
             Int32 RandomInt = CGeneral::GetRandomNumberInRange(0, 100);
-            eWeaponType weaponType;
+            eWeaponType weaponType = WEAPONTYPE_UNARMED;
 
             if (CGangs::Gang[pedType - PEDTYPE_GANG1].ThirdWeapon)
             {
@@ -437,11 +438,9 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
 
         CWorld::Add(pNewPed);
 
-        {
-            CTaskComplexKillPedOnFoot *pTaskKill = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
-            CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskKill, false);
-            pNewPed->GetPedIntelligence()->AddEvent(event, false);
-        }
+        CTaskComplexKillPedOnFoot *pTaskKill = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
+        CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTaskKill, false);
+        pNewPed->GetPedIntelligence()->AddEvent(event, false);
     }
 
     return true;
@@ -707,7 +706,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
             }
             else
             {
-                bool bStartFire;
+                bool bStartFire = false;
 
                 pNewCar = new CAutomobile(ModelIndex, RANDOM_VEHICLE, true);
                 pNewCar->SetStatus(STATUS_ABANDONED);
@@ -743,7 +742,6 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                     else
                     {
                         pNewCar->SetTotalDamage(true);
-                        bStartFire = false;
                     }
                 }
                 else
@@ -755,8 +753,6 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
                         }
                     }
-
-                    bStartFire = false;
                 }
 
                 if (pNewCar->GetMatrix().GetUp().z > 0.94f)
@@ -911,7 +907,9 @@ void CRoadBlocks::RegisterScriptRoadBlock(CVector ArgCoors1, CVector ArgCoors2, 
 
 void CRoadBlocks::ClearScriptRoadBlocks()
 {
-    for (Int32 C = 0; C < MAXNUMSCRIPTROADBLOCKS; C++)
+    Int32 C;
+
+    for (C = 0; C < MAXNUMSCRIPTROADBLOCKS; C++)
     {
         aScriptRoadBlocks[C].bActive = false;
     }
@@ -925,21 +923,22 @@ bool CRoadBlocks::GetRoadBlockNodeInfo(CNodeAddress Node, float &Width, CVector 
     CLinkAddress Link1 = ThePaths.pAdjacentLinks[Node.GetRegion()][pNode->IndexAdjacentNodes];
     CLinkAddress Link2 = ThePaths.pAdjacentLinks[Node.GetRegion()][pNode->IndexAdjacentNodes + 1];
 
-    if (!ThePaths.IsRegionLoaded(Link1) || !ThePaths.IsRegionLoaded(Link2))
+    if (ThePaths.IsRegionLoaded(Link1) && ThePaths.IsRegionLoaded(Link2))
     {
-        return false;
+        CCarPathLink *pLink1 = ThePaths.FindLinkPointer(Link1);
+        CCarPathLink *pLink2 = ThePaths.FindLinkPointer(Link2);
+
+        Width = MAX(pLink1->LanesTo + pLink1->LanesFro, pLink2->LanesTo + pLink2->LanesFro) * 5.0f + 5.0f;
+
+        VecAlongRoad =
+            CVector(pLink2->GetCoorsX() - pLink1->GetCoorsX(), pLink2->GetCoorsY() - pLink1->GetCoorsY(), 0.0f);
+        VecAlongRoadBlock = CVector(VecAlongRoad.y, -VecAlongRoad.x, 0.0f);
+        VecAlongRoadBlock.Normalise();
+
+        return true;
     }
 
-    CCarPathLink *pLink1 = ThePaths.FindLinkPointer(Link1);
-    CCarPathLink *pLink2 = ThePaths.FindLinkPointer(Link2);
-
-    Width = MAX(pLink1->LanesTo + pLink1->LanesFro, pLink2->LanesTo + pLink2->LanesFro) * 5.0f + 5.0f;
-
-    VecAlongRoad = CVector(pLink2->GetCoorsX() - pLink1->GetCoorsX(), pLink2->GetCoorsY() - pLink1->GetCoorsY(), 0.0f);
-    VecAlongRoadBlock = CVector(VecAlongRoad.y, -VecAlongRoad.x, 0.0f);
-    VecAlongRoadBlock.Normalise();
-
-    return true;
+    return false;
 }
 
 bool CRoadBlocks::ClearSpaceForRoadBlockObject(CVector BoxMinTrans, CVector BoxMaxTrans)
