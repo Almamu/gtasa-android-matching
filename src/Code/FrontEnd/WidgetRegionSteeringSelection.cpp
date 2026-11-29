@@ -28,8 +28,8 @@ CWidgetRegionSteeringSelection::CWidgetRegionSteeringSelection(const char *pszSp
 
 void CWidgetRegionSteeringSelection::BuildRects()
 {
-    float fClientHeight = m_RectScreen.Height() - 4.0f;
     float fGap = 1.0f;
+    float fClientHeight = m_RectScreen.Height() - 4.0f;
 
     mTitle =
         CRect(m_RectScreen.left, m_RectScreen.bottom, m_RectScreen.right, m_RectScreen.bottom + fClientHeight * 0.175f);

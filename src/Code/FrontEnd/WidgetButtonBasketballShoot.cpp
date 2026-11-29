@@ -22,28 +22,28 @@ void CWidgetButtonBasketballShoot::Update()
     {
         fTimeDown += CTimer::GetTimeStepInSeconds();
 
-        float fMod = CStats::GetStatValue(BODY_MUSCLE);
+        float fMod = 1.0f;
+        fMod = CStats::GetStatValue(BODY_MUSCLE);
         fMod /= 1000.0f;
         fMod += 1.0f;
         fMod *= 0.15f;
 
-        float fPeak = fMod + 0.4f;
+        float fPeak = 0.4f;
+        fPeak += fMod;
 
         float fHigh = fPeak + fPeak * 0.15f;
         float fLow = fPeak - fPeak * 0.15f;
 
-        int nRed;
+        int nRed = 0;
         if (fTimeDown < fLow)
             nRed = 200.0f - fTimeDown / fLow * 200.0f;
         else if (fTimeDown > fHigh)
             nRed = (fTimeDown - fHigh) / fHigh * 255.0f * 2.0f;
-        else
-            nRed = 0;
 
         nRed = nRed > 0 ? (nRed < 255 ? nRed : 255) : 0;
         m_Color.red = nRed;
 
-        int nGreen;
+        int nGreen = 0;
         if (fTimeDown < fLow)
             nGreen = fTimeDown / fLow * 200.0f;
         else if (fTimeDown > fHigh)

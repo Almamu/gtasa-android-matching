@@ -19,11 +19,10 @@ void CWidgetButtonAutoHydraulics::Update()
 
     m_bIsPlayerOnAMission = CTheScripts::IsPlayerOnAMission();
 
-    CVehicle *pVehicle = FindPlayerVehicle(-1, false);
-    if (pVehicle)
+    if (CVehicle *pVeh = FindPlayerVehicle(-1, false))
     {
         // 531 and 525: the tractor and the tow truck
-        if (pVehicle->GetModelIndex() == 531 || pVehicle->GetModelIndex() == 525)
+        if (pVeh->GetModelIndex() == 531 || pVeh->GetModelIndex() == 525)
         {
             if (m_fUserData > 0.0f)
                 SetTexture(m_Sprite, (char *)"menu_up", false);

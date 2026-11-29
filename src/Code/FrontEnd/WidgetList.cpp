@@ -104,13 +104,13 @@ void CWidgetList::Update()
         }
     }
 
-    if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true && this == GetInitialTouchWidget(m_nTouchIndex))
+    if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true && this == m_pInitialTouchWidget[m_nTouchIndex])
     {
         isLastInputJoystick = false;
 
         float fScroll = CTouchInterface::GetTouchPosition(m_nTouchIndex).y - m_fLastTouchPositionY;
 
-        if (CMaths::Abs(fScroll) > RsGlobal.screenHeight * 0.01f || m_bScrolling)
+        if (ABS(fScroll) > RsGlobal.screenHeight * 0.01f || m_bScrolling)
         {
             if (m_bScrolling)
                 m_fScroll -= fScroll;
@@ -271,7 +271,10 @@ void CWidgetList::Alphebetize(const char **pszEntries, int nEntries)
 
 int CWidgetList::AlphabetizeSort(const void *pObj0, const void *pObj1)
 {
-    return strcmp((const char *)pObj0, (const char *)pObj1) > 0 ? 1 : -1;
+    const char *pObject0 = (const char *)pObj0;
+    const char *pObject1 = (const char *)pObj1;
+
+    return strcmp(pObject0, pObject1) > 0 ? 1 : -1;
 }
 
 void CWidgetList::ShrinkTextToFit(float fWidthLimit)
