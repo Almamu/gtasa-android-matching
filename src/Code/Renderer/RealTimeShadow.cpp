@@ -106,7 +106,7 @@ void CShadowCamera::ReInitRasters()
 {
     RwRaster *pRaster = RwCameraGetRaster(m_pShadowCamera);
 
-    int size = RwRasterGetWidth(pRaster);
+    int32 size = RwRasterGetWidth(pRaster);
 
     RwCameraSetRaster(m_pShadowCamera, NULL);
     RwRasterDestroy(pRaster);
@@ -223,9 +223,8 @@ RwCamera *CShadowCamera::Update(RpClump *pClump, bool isVehicle, CPed *playerPed
 
             if (gunClump)
             {
-                int32 boneTag = BONETAG_R_HAND;
-                if (playerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
-                    boneTag = BONETAG_SPINE1;
+                int32 boneTag =
+                    playerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE ? BONETAG_SPINE1 : BONETAG_R_HAND;
 
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)playerPed->m_pRwObject);
                 RwMatrix *pNodeMatrix =
@@ -441,19 +440,12 @@ void CShadowCamera::ApplyAlphaMapToRaster()
 
 RwRaster *CShadowCamera::ShadowRasterRender(RwV2d *_vx)
 {
-    RwV2d vx[2];
+    RwV2d vx[2] = {{0.83f, 0.02f}, {0.98f, 0.17f}};
 
     if (_vx)
     {
         vx[0] = _vx[0];
         vx[1] = _vx[1];
-    }
-    else
-    {
-        vx[0].x = 0.83f;
-        vx[0].y = 0.02f;
-        vx[1].x = 0.98f;
-        vx[1].y = 0.17f;
     }
 
     RwCamera *camera = RwCameraGetCurrentCamera();
@@ -669,13 +661,11 @@ bool CRealTimeShadow::Create(int type, bool bResampleRaster, int NumBlurPass, bo
 
     // the shadow camera's raster is 1 << size pixels square: 512 for a big shadow (type 0), 256 for a small one, 16
     // for a tiny one
-    int size;
+    int size = 4;
     if (type == 0)
         size = 9;
     else if (type == 1)
         size = 8;
-    else
-        size = 4;
 
     m_ShadowCamera = new CShadowCamera;
     if (!m_ShadowCamera->Create(size))
@@ -864,7 +854,7 @@ void CRealTimeShadow::Render(int32 shadowNum, float ShadowStrength)
     m_ShadowCamera->ShadowRasterRender(vx);
 }
 
-RwBool Im2DRenderQuad(float x1, float y1, float x2, float y2, float z, float recipCamZ, float uvOffset)
+RwBool Im2DRenderQuad(RwReal x1, RwReal y1, RwReal x2, RwReal y2, RwReal z, RwReal recipCamZ, RwReal uvOffset)
 {
     RwIm2DVertex vx[4];
 
@@ -923,37 +913,37 @@ CRealTimeShadowManager::~CRealTimeShadowManager()
 
 void CRealTimeShadowManager::Init()
 {
-    if (m_initialised)
-        return;
-
-    bool bRasterResample = false;
-
-    int nNumBlurPass = 4;
-
-    bool bGradientDistDisappear = true;
-
-    for (int32 i = 0; i < 40; i++)
+    if (!m_initialised)
     {
-        m_pRealTimeShadows[i] = new CRealTimeShadow;
+        bool bRasterResample = false;
 
-        // four big shadows, eight small ones, the rest tiny
-        int type;
-        if (i < 4)
-            type = 0;
-        else if (i < 12)
-            type = 1;
-        else
-            type = 2;
+        int nNumBlurPass = 4;
 
-        m_pRealTimeShadows[i]->Create(type, bRasterResample, nNumBlurPass, bGradientDistDisappear);
+        bool bGradientDistDisappear = true;
+
+        for (int32 i = 0; i < 40; i++)
+        {
+            m_pRealTimeShadows[i] = new CRealTimeShadow;
+
+            // four big shadows, eight small ones, the rest tiny
+            int type;
+            if (i < 4)
+                type = 0;
+            else if (i < 12)
+                type = 1;
+            else
+                type = 2;
+
+            m_pRealTimeShadows[i]->Create(type, bRasterResample, nNumBlurPass, bGradientDistDisappear);
+        }
+
+        m_IPCameraMB.Create(7);
+
+        m_IPCameraGradient.Create(7);
+
+        m_IPCameraGradient.MakeGradientRaster();
+        m_initialised = true;
     }
-
-    m_IPCameraMB.Create(7);
-
-    m_IPCameraGradient.Create(7);
-
-    m_IPCameraGradient.MakeGradientRaster();
-    m_initialised = true;
 }
 
 void CRealTimeShadowManager::Exit()
@@ -1087,7 +1077,7 @@ void CRealTimeShadowManager::ReInit()
 {
     for (int32 i = 0; i < 40; i++)
     {
-        if (m_pRealTimeShadows[i]->GetShadowCamera())
+        if (m_pRealTimeShadows[i]->m_ShadowCamera)
             m_pRealTimeShadows[i]->GetShadowCamera()->ReInitRasters();
     }
 
@@ -1129,7 +1119,7 @@ CRealTimeShadow *CRealTimeShadowManager::GetRealTimeShadow(CPhysical *pPhysical)
         }
         else
         {
-            for (int32 i = 1; i < 40; i++)
+            for (int i = 1; i < 40; i++)
             {
                 if (m_pRealTimeShadows[i]->m_pPhysical == NULL)
                     pRealTimeShadow = m_pRealTimeShadows[i];

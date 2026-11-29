@@ -270,6 +270,8 @@ void CFont::ClearSpecialLanguages()
 
 void CFont::AddJapaneseTexture()
 {
+    bool FirstTime;
+
     if (IsInitialized && !UsingJapaneseLanguage)
     {
         ClearSpecialLanguages();
@@ -282,20 +284,23 @@ void CFont::AddJapaneseTexture()
 
 void CFont::AddStandardTexture()
 {
-    if (Sprite[0].mpTexture && Sprite[1].mpTexture)
-        return;
-    int32 slot = CTxdStore::AddTxdSlot("fonts", "txd", false);
-    CTxdStore::LoadTxd(slot, "MODELS/FONTS.TXD");
-    CTxdStore::AddRef(slot);
-    CTxdStore::PushCurrentTxd();
-    CTxdStore::SetCurrentTxd(slot, NULL);
-    Sprite[0].SetTexture("font2", "font2m");
-    Sprite[1].SetTexture("font1", "font1m");
-    CTxdStore::PopCurrentTxd();
+    if (!Sprite[0].mpTexture || !Sprite[1].mpTexture)
+    {
+        int32 fontTxdId = CTxdStore::AddTxdSlot("fonts", "txd", false);
+        CTxdStore::LoadTxd(fontTxdId, "MODELS/FONTS.TXD");
+        CTxdStore::AddRef(fontTxdId);
+        CTxdStore::PushCurrentTxd();
+        CTxdStore::SetCurrentTxd(fontTxdId, NULL);
+        Sprite[0].SetTexture("font2", "font2m");
+        Sprite[1].SetTexture("font1", "font1m");
+        CTxdStore::PopCurrentTxd();
+    }
 }
 
 void CFont::AddEFIGSFont()
 {
+    int32 fontTxdId;
+
     if (IsInitialized && !UsingEFIGSLanguage)
     {
         ClearSpecialLanguages();
@@ -307,6 +312,8 @@ void CFont::AddEFIGSFont()
 
 void CFont::AddRussianTexture()
 {
+    bool FirstTime;
+
     if (IsInitialized && !UsingRussianLanguage)
     {
         ClearSpecialLanguages();
@@ -343,7 +350,7 @@ GxtChar *GxtCharStrcat(GxtChar *Base, GxtChar *Tail)
 GxtChar *GxtCharStrcpy(GxtChar *Dest, const GxtChar *Src)
 {
     GxtChar *dest = Dest;
-    const GxtChar *src = Src;
+    GxtChar *src = (GxtChar *)Src;
     while (*src)
         *dest++ = *src++;
     *dest = 0;
@@ -366,7 +373,8 @@ GxtChar *GxtCharOvrStr(GxtChar *Base, GxtChar *Tail, int place)
     GxtChar *base = Base;
     GxtChar *tail = Tail;
     GxtChar *ptr = base;
-    for (int count = 0; count < place; count++)
+    int count;
+    for (count = 0; count < place; count++)
         ptr++;
     while (*tail)
         *ptr++ = *tail++;
@@ -626,6 +634,7 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
             float styleScale;
             if (RenderState.Style == FO_FONT_STYLE_JAPAN)
                 styleScale = 1.0f;
+            static int ShowLog;
             float HeightBase = 32.0f;
             int JIndex = GetJIndex(Character + 32);
             CSprite2d::AddToBuffer(
@@ -1760,10 +1769,9 @@ void CFont::SetOrientation(uint8 orientation)
 
 GxtChar CFont::RemapCharacterWithoutGraphic(GxtChar Character)
 {
-    GxtChar c = Character;
     if (Character == 145)
-        c = 64;
+        Character = 64;
     else if (Character > 155)
-        c = 0;
-    return c;
+        Character = 0;
+    return Character;
 }
