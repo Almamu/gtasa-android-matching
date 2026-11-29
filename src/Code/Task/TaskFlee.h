@@ -171,7 +171,7 @@ public:
         CTaskComplexSmartFleeEntity *p =
             new CTaskComplexSmartFleeEntity(m_pFleeEntity, m_bScream, m_fSafeDistance, m_iFleeTime,
                                             m_iEntityPosCheckPeriod, m_fEntityPosChangeThreshold);
-        p->SetMoveState(m_iMoveState);
+        p->m_iMoveState = m_iMoveState;
         return p;
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY; }  // vtable 5

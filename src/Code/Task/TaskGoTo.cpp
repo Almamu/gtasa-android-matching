@@ -963,7 +963,10 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType, CPed *pP
         }
         bool bStopExactly = false;
         if (GetParent() && GetParent()->GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR)
-            bStopExactly = ((CTaskComplexWalkRoundCar *)GetParent())->GoingForDoor();
+        {
+            if (((CTaskComplexWalkRoundCar *)GetParent())->GoingForDoor())
+                bStopExactly = true;
+        }
         p = new CTaskComplexGoToPointAndStandStill(m_iMoveState, m_pRoute->Get(m_iProgress), m_fTargetRadius,
                                                    fSlowDownDistance, false, bStopExactly);
         break;
@@ -2207,17 +2210,21 @@ bool8 CTaskComplexWanderGang::CanJoinGang()
 float CTaskComplexWanderGang::GetDistanceSqToNode(CPed *pPed)
 {
     CVector vecNext, vecLast;
-    float distSqNext = 999999.0f, distSqLast = 999999.0f;
+    float distSqNext, distSqLast;
     if (!m_NextNode.IsEmpty() && ThePaths.IsRegionLoaded(m_NextNode))
     {
         vecNext = ThePaths.pNodes[m_NextNode.GetRegion()][m_NextNode.GetIndex()].GetCoors();
         distSqNext = (vecNext - pPed->GetPosition()).MagnitudeSqr();
     }
+    else
+        distSqNext = 999999.0f;
     if (!m_LastNode.IsEmpty() && ThePaths.IsRegionLoaded(m_LastNode))
     {
         vecLast = ThePaths.pNodes[m_LastNode.GetRegion()][m_LastNode.GetIndex()].GetCoors();
         distSqLast = (vecLast - pPed->GetPosition()).MagnitudeSqr();
     }
+    else
+        distSqLast = 999999.0f;
     return MIN(distSqLast, distSqNext);
 }
 

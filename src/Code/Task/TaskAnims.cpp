@@ -19,7 +19,7 @@
 
 int32 CTaskComplexPlayHandSignalAnim::ms_animBlock = -1;
 
-CTaskSimpleAnim::CTaskSimpleAnim(const bool bHoldLastFrame)
+CTaskSimpleAnim::CTaskSimpleAnim(bool bHoldLastFrame)
     : CTaskSimple(),
       m_pAnim(NULL),
       m_bIsFinished(false),
@@ -47,19 +47,15 @@ CTaskSimpleAnim::~CTaskSimpleAnim()
 
 bool CTaskSimpleAnim::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
-    float fBlendDelta;
+    float fBlendOutDelta = -4.0f;
 
     if (iPriority == ABORT_PRIORITY_IMMEDIATE)
     {
-        fBlendDelta = -1000.0f;
+        fBlendOutDelta = -1000.0f;
         m_bHoldLastFrame = false;
     }
-    else
-    {
-        fBlendDelta = -4.0f;
-        if (m_bDontInterrupt && pEvent && pEvent->GetEventType() != CEventTypes::EVENT_SCRIPT_COMMAND)
-            return false;
-    }
+    else if (m_bDontInterrupt && pEvent && pEvent->GetEventType() != CEventTypes::EVENT_SCRIPT_COMMAND)
+        return false;
 
     if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND &&
         ((CEventScriptCommand *)pEvent)->GetTask() &&
@@ -75,10 +71,10 @@ bool CTaskSimpleAnim::MakeAbortable(CPed *pPed, const int iPriority, const CEven
         if (!m_bHoldLastFrame)
         {
             if (m_pAnim->IsFlagSet(ASSOC_PARTIAL))
-                m_pAnim->SetBlendDelta(fBlendDelta);
+                m_pAnim->SetBlendDelta(fBlendOutDelta);
             else
                 CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_IDLE,
-                                             -fBlendDelta);
+                                             -fBlendOutDelta);
         }
     }
 
@@ -98,10 +94,10 @@ bool CTaskSimpleAnim::MakeAbortable(CPed *pPed, const int iPriority, const CEven
 
 void CTaskSimpleAnim::FinishRunAnimCB(CAnimBlendAssociation *pAnim, void *pData)
 {
-    CTaskSimpleAnim *pTask = (CTaskSimpleAnim *)pData;
+    CTaskSimpleAnim *p = (CTaskSimpleAnim *)pData;
 
-    pTask->m_bIsFinished = true;
-    pTask->m_pAnim = NULL;
+    p->m_bIsFinished = true;
+    p->m_pAnim = NULL;
 }
 
 CTaskSimpleRunAnim::CTaskSimpleRunAnim(const AssocGroupId animGroup, const AnimationId animID, const float fBlendDelta,
@@ -214,9 +210,9 @@ bool CTaskSimpleRunNamedAnim::ProcessPed(CPed *pPed)
 
     if (m_pAnim == NULL)
     {
-        CAnimBlendAssociation *pAnim =
+        CAnimBlendAssociation *pAnim2 =
             RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, true, m_pAnimHierarchy);
-        if (pAnim && pAnim->HasCallBackDataPtr())
+        if (pAnim2 && pAnim2->HasCallBackDataPtr())
             return true;
 
         StartAnim(pPed);
@@ -247,22 +243,22 @@ void CTaskSimpleRunNamedAnim::StartAnim(CPed *pPed)
 
 void CTaskSimpleRunNamedAnim::FinishRunAnimMovePedCB(CAnimBlendAssociation *pAnim, void *pData)
 {
-    CTaskSimpleRunNamedAnim *pTask = (CTaskSimpleRunNamedAnim *)pData;
+    CTaskSimpleRunNamedAnim *p = (CTaskSimpleRunNamedAnim *)pData;
 
     CAnimBlendNode *pNode = pAnim->GetNode(0);
-    pNode->GetCurrentTranslation(pTask->m_offsetAtEnd, 0.0f);
-    pTask->m_bOffsetAvailable = true;
+    pNode->GetCurrentTranslation(p->m_offsetAtEnd, 0.0f);
+    p->m_bOffsetAvailable = true;
 
     pAnim->SetFlag(0x2000);  // the DWARF's ABA_FLAG_IGNORE_ROOT_TRANSLATION: the ped is moved by the offset instead
 
     if (pAnim->IsFlagSet(ASSOC_FADEOUTWHENDONE) || pAnim->GetCallbackType() == ABCB_DELETE)
     {
-        pTask->m_bIsFinished = true;
-        pTask->m_pAnim = NULL;
+        p->m_bIsFinished = true;
+        p->m_pAnim = NULL;
     }
     else
     {
-        pAnim->SetDeleteCallback(CTaskSimpleAnim::FinishRunAnimCB, pTask);
+        pAnim->SetDeleteCallback(CTaskSimpleAnim::FinishRunAnimCB, p);
     }
 }
 
@@ -307,7 +303,7 @@ bool CTaskSimpleRunTimedAnim::ProcessPed(CPed *pPed)
     if (m_bIsFinished)
         return true;
 
-    if (m_timer.IsSet() && m_timer.IsOutOfTime())
+    if (m_timer.IsOutOfTime())
         MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
 
     if (m_pAnim == NULL && RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, m_animID) == NULL)
@@ -457,13 +453,13 @@ bool CTaskSimplePlayHandSignalAnim::MakeAbortable(CPed *pPed, const int iPriorit
 // The hand objects' models: 394 and 395 the left and right hand, 396 and 397 the fat ones
 void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
 {
-    AnimationId animId = (AnimationId)(CGeneral::GetRandomNumberInRange(0, 5) + ANIM_HANDSIGNAL1);
+    AnimationId randBodyAnimId = (AnimationId)(CGeneral::GetRandomNumberInRange(0, 5) + ANIM_HANDSIGNAL1);
 
     if (pPed->GetEntityThatThisPedIsHolding() || g_ikChainMan.IsArmPointing(0, pPed) ||
         pPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_UNARMED)
     {
-        m_pAnim =
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_HANDSIGNAL_PEDL, animId, m_fBlendDelta);
+        m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_HANDSIGNAL_PEDL, randBodyAnimId,
+                                               m_fBlendDelta);
         m_pAnim->SetFinishCallback(CTaskSimpleAnim::FinishRunAnimCB, this);
 
         if (m_animId != (AnimationId)-1)
@@ -498,8 +494,8 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
     }
     else
     {
-        m_pAnim =
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_HANDSIGNAL_PED, animId, m_fBlendDelta);
+        m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_HANDSIGNAL_PED, randBodyAnimId,
+                                               m_fBlendDelta);
         m_pAnim->SetFinishCallback(CTaskSimpleAnim::FinishRunAnimCB, this);
 
         if (m_animId != (AnimationId)-1)
@@ -627,24 +623,20 @@ CTaskComplexPlayHandSignalAnim::~CTaskComplexPlayHandSignalAnim()
 
 CTask *CTaskComplexPlayHandSignalAnim::CreateSubTask(const int iSubTaskType)
 {
-    CTask *pTask = NULL;
-
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        pTask = new CTaskSimpleStandStill(0, true, false, 8.0f);
-        break;
+        return new CTaskSimpleStandStill(0, true, false, 8.0f);
     case CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM:
     {
-        CTaskComplexSequence *pSequence = new CTaskComplexSequence();
-        pSequence->AddTask(new CTaskSimpleStandStill(CGeneral::GetRandomNumberInRange(0, 1500), false, false, 8.0f));
-        pSequence->AddTask(new CTaskSimplePlayHandSignalAnim(m_animId, m_fBlendDelta, m_useFatHands, false));
-        pTask = pSequence;
-        break;
+        CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
+        pTaskSeq->AddTask(new CTaskSimpleStandStill(CGeneral::GetRandomNumberInRange(0, 1500), false, false, 8.0f));
+        pTaskSeq->AddTask(new CTaskSimplePlayHandSignalAnim(m_animId, m_fBlendDelta, m_useFatHands, false));
+        return pTaskSeq;
     }
     }
 
-    return pTask;
+    return NULL;
 }
 
 AnimationId CTaskComplexPlayHandSignalAnim::GetAnimIdForPed(CPed *pPed)
@@ -710,7 +702,7 @@ CTask *CTaskComplexPlayHandSignalAnim::CreateNextSubTask(CPed *pPed)
 
 CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
 {
-    CTask *pSubTask = m_pSubTask;
+    CTask *pReturnTask = m_pSubTask;
 
     if (m_useFatHands)
     {
@@ -781,5 +773,5 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed)
     if (m_referencedAnims && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL)
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM);
 
-    return pSubTask;
+    return pReturnTask;
 }
