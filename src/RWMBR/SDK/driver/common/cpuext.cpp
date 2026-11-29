@@ -8,20 +8,28 @@ void _rwCPUGetCPUName(RwChar *cpuName)
 
 RwBool _rwCPUHaveMMX()
 {
-    return FALSE;
+    RwBool result = FALSE;
+
+    return result;
 }
 
 RwBool _rwCPUHaveSSE()
 {
-    return FALSE;
+    RwBool result = FALSE;
+
+    return result;
 }
 
 RwBool _rwCPUHaveSSE2()
 {
-    return FALSE;
+    RwBool result = FALSE;
+
+    return result;
 }
 
 RwBool _rwCPUHave3DNow()
 {
-    return FALSE;
+    RwBool result = FALSE;
+
+    return result;
 }

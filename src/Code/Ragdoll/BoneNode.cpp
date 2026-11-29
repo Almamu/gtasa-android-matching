@@ -54,35 +54,35 @@ void BoneNode_c::ClampLimitsDefault(bool8 xAxis, bool8 yAxis, bool8 zAxis)
 {
     bool bTestSkipClampDefault = true;
 
-    if (!bTestSkipClampDefault)
-    {
-        BoneInfo_t boneInfo = BoneNodeManager_c::ms_boneInfos[GetIdFromBoneTag(m_boneTag)];
+    if (bTestSkipClampDefault)
+        return;
 
-        if (xAxis)
-            m_minLimit.x = m_maxLimit.x = boneInfo.poseRots[0];
-        if (yAxis)
-            m_minLimit.y = m_maxLimit.y = boneInfo.poseRots[1];
-        if (zAxis)
-            m_minLimit.z = m_maxLimit.z = boneInfo.poseRots[2];
-    }
+    BoneInfo_t boneInfo = BoneNodeManager_c::ms_boneInfos[GetIdFromBoneTag(m_boneTag)];
+
+    if (xAxis)
+        m_minLimit.x = m_maxLimit.x = boneInfo.poseRots[0];
+    if (yAxis)
+        m_minLimit.y = m_maxLimit.y = boneInfo.poseRots[1];
+    if (zAxis)
+        m_minLimit.z = m_maxLimit.z = boneInfo.poseRots[2];
 }
 
 void BoneNode_c::ClampLimitsCurrent(bool8 xAxis, bool8 yAxis, bool8 zAxis)
 {
     bool bTestSkipClampCurrent = true;
 
-    if (!bTestSkipClampCurrent)
-    {
-        RwV3d angles;
-        QuatToEuler(&m_keyFrameQuat, &angles);
+    if (bTestSkipClampCurrent)
+        return;
 
-        if (xAxis)
-            m_minLimit.x = m_maxLimit.x = angles.x;
-        if (yAxis)
-            m_minLimit.y = m_maxLimit.y = angles.y;
-        if (zAxis)
-            m_minLimit.z = m_maxLimit.z = angles.z;
-    }
+    RwV3d angles;
+    QuatToEuler(&m_keyFrameQuat, &angles);
+
+    if (xAxis)
+        m_minLimit.x = m_maxLimit.x = angles.x;
+    if (yAxis)
+        m_minLimit.y = m_maxLimit.y = angles.y;
+    if (zAxis)
+        m_minLimit.z = m_maxLimit.z = angles.z;
 }
 
 void BoneNode_c::GetLimits(int32 axis, float *min, float *max)

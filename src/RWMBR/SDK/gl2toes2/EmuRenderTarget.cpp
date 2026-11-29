@@ -64,15 +64,15 @@ static int curClearStencil = 0;
 
 void emu_glClear(GLbitfield mask)
 {
-    unsigned int flags = 0;
+    unsigned int rqFlags = 0;
     if (mask & GL_COLOR_BUFFER_BIT)
-        flags |= CC_Color;
+        rqFlags |= CC_Color;
     if (mask & GL_DEPTH_BUFFER_BIT)
-        flags |= CC_Depth;
+        rqFlags |= CC_Depth;
     if (mask & GL_STENCIL_BUFFER_BIT)
-        flags |= CC_Stencil;
-    if (flags)
-        RQRenderTarget::Clear(flags, curClearColor, curClearDepth, curClearStencil);
+        rqFlags |= CC_Stencil;
+    if (rqFlags)
+        RQRenderTarget::Clear(rqFlags, curClearColor, curClearDepth, curClearStencil);
 }
 
 void emu_glClearColor(GLclampf red, GLclampf green, GLclampf blue, GLclampf alpha)
@@ -153,15 +153,15 @@ void emu_SetAltRenderTarget(GLsizei width, GLsizei height)
     renderHeight = height;
     backTarget = RQRenderTarget::Create(width, height, TCT_RGB_565, TDT_HighAcc);
     RQRenderTarget::Select(backTarget, true);
-    float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    RQRenderTarget::Clear(CC_Color, clearColor, 0.0f, 0);
+    float black[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    RQRenderTarget::Clear(CC_Color, black, 0.0f, 0);
 }
 
 void emu_ClearAltRenderTarget(float r, float g, float b)
 {
     RQRenderTarget::Select(backTarget, true);
-    float clearColor[4] = {r, g, b, 1.0f};
-    RQRenderTarget::Clear(CC_Color, clearColor, 0.0f, 0);
+    float color[4] = {r, g, b, 1.0f};
+    RQRenderTarget::Clear(CC_Color, color, 0.0f, 0);
 }
 
 // A full-screen quad. z carries the blur amount, which contrastVShader passes to the pixel shader as Out_Z (the blur
@@ -270,7 +270,7 @@ void emu_FlushAltRenderTarget()
 
     if (usingGrading)
     {
-        GLvoid *curShader = gradeBlur != 0.0f ? blurShader : gradingShader;
+        void *curShader = gradeBlur != 0.0f ? blurShader : gradingShader;
         emu_CustomShaderSet(curShader);
         emu_CustomShaderUniform(curShader, SCV_RedGrade, 4, redGrade.arr);
         emu_CustomShaderUniform(curShader, SCV_GreenGrade, 4, greenGrade.arr);
@@ -351,8 +351,8 @@ void emu_DropAltRenderTarget()
 {
     flushedSinceSwap = true;
     RQRenderTarget::Select(NULL, true);
-    float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    RQRenderTarget::Clear(CC_Depth, clearColor, 1.0f, 0);
+    float color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    RQRenderTarget::Clear(CC_Depth, color, 1.0f, 0);
 }
 
 void emu_SwapAltRenderTarget()
@@ -381,8 +381,8 @@ void emu_BindShadowRenderTarget()
     if (!shadowTarget)
         shadowTarget = RQRenderTarget::Create(renderWidth, renderHeight, TCT_RGB_565, backTarget);
     RQRenderTarget::Select(shadowTarget, false);
-    float clearColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    RQRenderTarget::Clear(CC_Color, clearColor, 0.0f, 0);
+    float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    RQRenderTarget::Clear(CC_Color, color, 0.0f, 0);
 }
 
 void emu_ShutdownAltRenderTarget()

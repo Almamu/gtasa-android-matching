@@ -568,12 +568,12 @@ CEntity *IKChainManager_c::GetLookAtEntity(CPed *pPed)
 {
     CTaskSimpleIKManager *pIKManagerTask = (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-    if (pIKManagerTask)
-    {
-        CTaskSimpleIKLookAt *pTaskIKLookAt = (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
-        if (pTaskIKLookAt)
-            return pTaskIKLookAt->GetLookAtEntity();
-    }
+    if (!pIKManagerTask)
+        return NULL;
+
+    CTaskSimpleIKLookAt *pTaskIKLookAt = (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
+    if (pTaskIKLookAt)
+        return pTaskIKLookAt->GetLookAtEntity();
 
     return NULL;
 }
@@ -651,14 +651,12 @@ bool8 IKChainManager_c::IsArmPointing(int32 armId, CPed *pPed)
 {
     CTaskSimpleIKManager *pIKManagerTask = (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-    if (pIKManagerTask)
-    {
-        CTaskSimpleIKPointArm *pTaskIKArm =
-            (CTaskSimpleIKPointArm *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_POINT_ARM + armId);
-        return pTaskIKArm != NULL;
-    }
+    if (!pIKManagerTask)
+        return false;
 
-    return false;
+    CTaskSimpleIKPointArm *pTaskIKArm =
+        (CTaskSimpleIKPointArm *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_POINT_ARM + armId);
+    return pTaskIKArm != NULL;
 }
 
 void IKChainManager_c::AbortPointArm(int32 armId, CPed *pPed, int32 blendTime)
@@ -675,12 +673,12 @@ bool8 IKChainManager_c::IsFacingTarget(CPed *pPed, int32 slotId)
 {
     CTaskSimpleIKManager *pIKManagerTask = (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-    if (pIKManagerTask)
-    {
-        CTaskSimpleIKChain *pTaskIKChain = pIKManagerTask->GetTaskAtSlot(slotId);
-        if (pTaskIKChain)
-            return pTaskIKChain->GetIKChain()->IsFacingTarget();
-    }
+    if (!pIKManagerTask)
+        return false;
+
+    CTaskSimpleIKChain *pTaskIKChain = pIKManagerTask->GetTaskAtSlot(slotId);
+    if (pTaskIKChain)
+        return pTaskIKChain->GetIKChain()->IsFacingTarget();
 
     return false;
 }

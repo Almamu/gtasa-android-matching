@@ -48,29 +48,49 @@ const RpWorldSector *RpWorldSectorForAllMeshes(const RpWorldSector *sector, RpMe
 RwInt32 RpWorldSectorRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
                                     RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
 {
-    return _rwPluginRegistryAddPlugin(&sectorTKList, size, pluginID, constructCB, destructCB, copyCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlugin(&sectorTKList, size, pluginID, constructCB, destructCB, copyCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSectorRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
                                           RwPluginDataChunkWriteCallBack writeCB,
                                           RwPluginDataChunkGetSizeCallBack getSizeCB)
 {
-    return _rwPluginRegistryAddPluginStream(&sectorTKList, pluginID, readCB, writeCB, getSizeCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPluginStream(&sectorTKList, pluginID, readCB, writeCB, getSizeCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSectorSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB)
 {
-    return _rwPluginRegistryAddPlgnStrmlwysCB(&sectorTKList, pluginID, alwaysCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmlwysCB(&sectorTKList, pluginID, alwaysCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSectorSetStreamRightsCallBack(RwUInt32 pluginID, RwPluginDataChunkRightsCallBack rightsCB)
 {
-    return _rwPluginRegistryAddPlgnStrmRightsCB(&sectorTKList, pluginID, rightsCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmRightsCB(&sectorTKList, pluginID, rightsCB);
+
+    return plug;
 }
 
 RwInt32 RpWorldSectorGetPluginOffset(RwUInt32 pluginID)
 {
-    return _rwPluginRegistryGetPluginOffset(&sectorTKList, pluginID);
+    RwInt32 offset;
+
+    offset = _rwPluginRegistryGetPluginOffset(&sectorTKList, pluginID);
+
+    return offset;
 }
 
 RwBool RpWorldSectorValidatePlugins(const RpWorldSector *sector __attribute__((unused)))

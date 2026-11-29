@@ -300,27 +300,25 @@ RwImage *RwImageResize(RwImage *image, RwInt32 width, RwInt32 height)
         RwUInt32 totalSize;
         const RwBool imagePalette = (image->depth == 4) || (image->depth == 8);
 
+        const RwUInt32 paletteSize = imagePalette ? (sizeof(RwRGBA) << image->depth) : 0;
+
+        stride = ((width * ((image->depth + 7) >> 3)) + 3) & ~3;
+        pixelsSize = stride * height;
+
+        totalSize = pixelsSize + paletteSize;
+
+        cpNewPixels = (RwUInt8 *)RwMalloc(totalSize, 0);
+        if (!cpNewPixels)
         {
-            const RwUInt32 paletteSize = imagePalette ? (sizeof(RwRGBA) << image->depth) : 0;
+            RWERROR((E_RW_NOMEM, totalSize));
+            return NULL;
+        }
 
-            stride = ((width * ((image->depth + 7) >> 3)) + 3) & ~3;
-            pixelsSize = stride * height;
+        newPalette = imagePalette ? (RwRGBA *)(cpNewPixels + pixelsSize) : NULL;
 
-            totalSize = pixelsSize + paletteSize;
-
-            cpNewPixels = (RwUInt8 *)RwMalloc(totalSize, 0);
-            if (!cpNewPixels)
-            {
-                RWERROR((E_RW_NOMEM, totalSize));
-                return NULL;
-            }
-
-            newPalette = imagePalette ? (RwRGBA *)(cpNewPixels + pixelsSize) : NULL;
-
-            if (imagePalette)
-            {
-                memcpy(newPalette, image->palette, paletteSize);
-            }
+        if (imagePalette)
+        {
+            memcpy(newPalette, image->palette, paletteSize);
         }
 
         minWidth = (image->width > width) ? width : image->width;
@@ -1005,12 +1003,12 @@ RwInt32 RwImageStreamGetSize(const RwImage *image)
 {
     RwInt32 size;
 
-    size = image->height * image->stride;
+    size = sizeof(_rwImage) + rwCHUNKHEADERSIZE;
+    size += image->height * image->stride;
     if (image->depth <= 8)
     {
         size += (1 << image->depth) * sizeof(RwRGBA);
     }
-    size += sizeof(_rwImage) + rwCHUNKHEADERSIZE;
 
     return size;
 }
