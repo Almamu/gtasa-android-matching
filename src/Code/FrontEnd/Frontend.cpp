@@ -1300,24 +1300,29 @@ void CMenuManager::DoSettingsBeforeStartingAGame()
 {
 }
 
+// StretchX and StretchY read the screen size through a macro: the original puts each read and its test at one location,
+// the operand's start (the name is unconfirmed: macros leave nothing in the DWARF; #1106)
+#define RS_SCREEN_WIDTH (RsGlobal.screenWidth)
+#define RS_SCREEN_HEIGHT (RsGlobal.screenHeight)
+
 float CMenuManager::StretchX(float x)
 {
-    if (RsGlobal.screenWidth == 640)
+    if (RS_SCREEN_WIDTH == 640)
         return x;
     else
     {
-        float new_size = x / 640.0f * RsGlobal.screenWidth;
+        float new_size = x / 640.0f * RS_SCREEN_WIDTH;
         return new_size;
     }
 }
 
 float CMenuManager::StretchY(float y)
 {
-    if (RsGlobal.screenHeight == 448)
+    if (RS_SCREEN_HEIGHT == 448)
         return y;
     else
     {
-        float new_size = y / 448.0f * RsGlobal.screenHeight;
+        float new_size = y / 448.0f * RS_SCREEN_HEIGHT;
         return new_size;
     }
 }
