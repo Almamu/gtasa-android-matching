@@ -148,7 +148,7 @@ void CEntryExitManager::Update()
 
         CPtrNode *pLinkNode = Found.GetHeadPtr();
         CEntryExit *pEntryExit;
-        bool bInEntryExit;
+        bool bInEntryExit = false;
 
         while (pLinkNode)
         {
@@ -371,9 +371,11 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
 
 void CEntryExitManager::DeleteOne(int32 index)
 {
+    CEntryExit *pEntryExit;
+
     if (!mp_poolEntryExits->GetIsFree(index))
     {
-        CEntryExit *pEntryExit = mp_poolEntryExits->GetSlot(index);
+        pEntryExit = mp_poolEntryExits->GetSlot(index);
 
         mp_QuadTree->DeleteItem(pEntryExit);
         mp_poolEntryExits->Delete(pEntryExit);
@@ -398,10 +400,11 @@ int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint16 flagsSet, u
 void CEntryExitManager::LinkEntryExit(CEntryExit *pEntryExit)
 {
     int32 index = GetEntryExitIndex(pEntryExit->cTitle, EEFLAG_ENABLED, EEFLAG_LINK_TO_PAIR);
+    CEntryExit *pOtherEE;
 
     if (index != -1)
     {
-        CEntryExit *pOtherEE = mp_poolEntryExits->GetSlot(index);
+        pOtherEE = mp_poolEntryExits->GetSlot(index);
         pEntryExit->pLink = pOtherEE;
 
         if (pOtherEE->pLink == NULL)
@@ -428,31 +431,31 @@ void CEntryExitManager::GotoEntryExit(CEntryExit *pEE)
 {
     static CEntryExit gDummyEE;
 
-    if (mp_Active == NULL)
-    {
-        ms_entryExitStackPosn = 0;
+    if (mp_Active != NULL)
+        return;
 
-        CVector posn = FindPlayerCoors(0);
-        CEntryExit::ms_spawnPoint = pEE;
-        CEntryExit::ms_pDoor = NULL;
-        CEntryExit::ms_bWarping = true;
+    ms_entryExitStackPosn = 0;
 
-        gDummyEE.areacode = CGame::currArea;
-        gDummyEE.spawnx = posn.x;
-        gDummyEE.spawny = posn.y;
-        gDummyEE.spawnz = posn.z;
+    CVector posn = FindPlayerCoors(0);
+    CEntryExit::ms_spawnPoint = pEE;
+    CEntryExit::ms_pDoor = NULL;
+    CEntryExit::ms_bWarping = true;
 
-        gDummyEE.extracol = 0;
-        strncpy(gDummyEE.cTitle, pEE->cTitle, 7);
-        gDummyEE.flags = EEFLAG_ENABLED | EEFLAG_SKIP_WALK_IN;
-        if (pEE->flags & EEFLAG_SHOP)
-            gDummyEE.flags |= EEFLAG_LEAVE_SHOP;
+    gDummyEE.areacode = CGame::currArea;
+    gDummyEE.spawnx = posn.x;
+    gDummyEE.spawny = posn.y;
+    gDummyEE.spawnz = posn.z;
 
-        pEE->pLink = &gDummyEE;
-        gDummyEE.pLink = pEE;
+    gDummyEE.extracol = 0;
+    strncpy(gDummyEE.cTitle, pEE->cTitle, 7);
+    gDummyEE.flags = EEFLAG_ENABLED | EEFLAG_SKIP_WALK_IN;
+    if (pEE->flags & EEFLAG_SHOP)
+        gDummyEE.flags |= EEFLAG_LEAVE_SHOP;
 
-        mp_Active = &gDummyEE;
-    }
+    pEE->pLink = &gDummyEE;
+    gDummyEE.pLink = pEE;
+
+    mp_Active = &gDummyEE;
 }
 
 void CEntryExitManager::GotoEntryExitVC(const char *pName)
@@ -468,10 +471,12 @@ void CEntryExitManager::GotoEntryExitVC(const char *pName)
 void CEntryExitManager::GotoNextEntryExit()
 {
     CEntryExit *pNext = gpEntryExitCycle;
-    int32 index = 0;
+    int32 index;
 
     if (pNext)
         index = mp_poolEntryExits->GetJustIndex(pNext);
+    else
+        index = 0;
 
     do
     {
@@ -489,10 +494,12 @@ void CEntryExitManager::GotoNextEntryExit()
 void CEntryExitManager::GotoPreviousEntryExit()
 {
     CEntryExit *pNext = gpEntryExitCycle;
-    int32 index = 0;
+    int32 index;
 
     if (pNext)
         index = mp_poolEntryExits->GetJustIndex(pNext);
+    else
+        index = 0;
 
     do
     {
@@ -636,9 +643,9 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
 
         vec.Normalise();
 
-        float fBehind = 3.0f;
-        float fUp = 1.0f;
-        float fInfront = 1.0f;
+        static float fBehind = 3.0f;
+        static float fUp = 1.0f;
+        static float fInfront = 1.0f;
         CVector Source;
         CVector LookAt;
 
@@ -1112,15 +1119,14 @@ void CEntryExit::WarpGangWithPlayer(CPed *pPed)
     CPlayerPedData *pPlayerData = pPed->GetPlayerData();
     CPedGroup *pGroup = &CPedGroups::ms_groups[pPlayerData->m_PlayerGroup];
     CPedGroupMembership *pGroupMembership = pGroup->GetGroupMembership();
+    CVector posn;
+    CVector2D vOffset;
+    int iOffset = 0;
 
     if (CPedGroups::ms_activeGroups[pPlayerData->m_PlayerGroup])
     {
         if (pGroupMembership->IsLeader(pPed) == true)
         {
-            CVector posn;
-            CVector2D vOffset;
-            int iOffset = 0;
-
             for (int32 i = 0; i < CPedGroupMembership::LEADER; i++)
             {
                 CPed *pMember = pGroupMembership->GetMember(i);
@@ -1155,23 +1161,25 @@ void CEntryExit::WarpGangWithPlayer(CPed *pPed)
                         }
                     }
 
-                    if (!bCanWarp)
+                    if (bCanWarp)
+                    {
+                        CVector vDir;
+                        vDir.FromSubtract(pPed->GetPosition(), pMember->GetPosition());
+                        vDir.z = 0.0f;
+                        vDir.Normalise();
+                        float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
+                        fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
+
+                        pMember->Teleport(posn, false);
+                        pMember->GetPedIntelligence()->FlushImmediately(false);
+                        pMember->m_fCurrentHeading = fDesiredHeading;
+                        pMember->m_fDesiredHeading = fDesiredHeading;
+                        pMember->SetHeading(fDesiredHeading);
+                        pMember->SetAreaCode(pPed->GetAreaCode());
+                        pMember->m_pLastEntryExit = pPed->m_pLastEntryExit;
+                    }
+                    else
                         break;
-
-                    CVector vDir;
-                    vDir.FromSubtract(pPed->GetPosition(), pMember->GetPosition());
-                    vDir.z = 0.0f;
-                    vDir.Normalise();
-                    float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
-                    fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
-
-                    pMember->Teleport(posn, false);
-                    pMember->GetPedIntelligence()->FlushImmediately(false);
-                    pMember->m_fCurrentHeading = fDesiredHeading;
-                    pMember->m_fDesiredHeading = fDesiredHeading;
-                    pMember->SetHeading(fDesiredHeading);
-                    pMember->SetAreaCode(pPed->GetAreaCode());
-                    pMember->m_pLastEntryExit = pPed->m_pLastEntryExit;
                 }
             }
         }

@@ -84,7 +84,6 @@ void CRunningScript::PlayAnimScriptCommand(Int32 CurrCommand)
     case COMMAND_TASK_PLAY_ANIM_SECONDARY:
         CollectParameters(6);
         bRepositionWhenFinished = FALSE;
-        bInterruptable = TRUE;
         break;
     case COMMAND_TASK_PLAY_ANIM_NON_INTERRUPTABLE:
         CollectParameters(6);
@@ -340,7 +339,9 @@ int32 CStreamedScripts::RegisterScript(const char *pName)
 
 int32 CStreamedScripts::FindStreamedScriptQuiet(const char *pName)
 {
-    for (int32 i = 0; i < NumberOfStreamedScripts; i++)
+    int32 i;
+
+    for (i = 0; i < NumberOfStreamedScripts; i++)
     {
         if (!strcasecmp(ScriptStructures[i].Filename, pName))
         {
@@ -682,8 +683,8 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         ModelIndex = ScriptParams[0];
         if (ModelIndex < 0)
         {
-            ModelIndex = -ModelIndex;
-            ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+            ArrayIndex = -ModelIndex;
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
         UpdateCompareFlag(CStreaming::IsObjectInCdImage(ModelIndex));
         return 0;
@@ -747,8 +748,8 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         ModelIndex = ScriptParams[0];
         if (ModelIndex < 0)
         {
-            ModelIndex = -ModelIndex;
-            ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+            ArrayIndex = -ModelIndex;
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
         CColModel &ColMod = CModelInfo::GetColModel(ModelIndex);
         TempVec = ColMod.GetBoundBox().m_vecMin;
@@ -765,16 +766,13 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
     case COMMAND_COPY_CHAR_DECISION_MAKER:
     {
         CollectParameters(1);
-        int iDecisionMakerIndex;
+        int iDecisionMakerIndex = -1;
         if (ScriptParams[0] != -1)
         {
             iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         }
-        else
-        {
-            iDecisionMakerIndex = -1;
-        }
-        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_DECISION_MAKER);
+        TempID = CollectNextParameterWithoutIncreasingPC();
+        CTheScripts::GetActualScriptThingIndex(TempID, SCRIPT_THING_DECISION_MAKER);
         const int iCopy = CDecisionMakerTypes::GetDecisionMakerTypes()->CopyDecisionMaker(iDecisionMakerIndex, 0,
                                                                                           IsThisAMissionScript);
         ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, SCRIPT_THING_DECISION_MAKER);
@@ -788,16 +786,13 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
     case COMMAND_COPY_GROUP_DECISION_MAKER:
     {
         CollectParameters(1);
-        int iDecisionMakerIndex;
+        int iDecisionMakerIndex = -1;
         if (ScriptParams[0] != -1)
         {
             iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_DECISION_MAKER);
         }
-        else
-        {
-            iDecisionMakerIndex = -1;
-        }
-        CTheScripts::GetActualScriptThingIndex(CollectNextParameterWithoutIncreasingPC(), SCRIPT_THING_DECISION_MAKER);
+        TempID = CollectNextParameterWithoutIncreasingPC();
+        CTheScripts::GetActualScriptThingIndex(TempID, SCRIPT_THING_DECISION_MAKER);
         const int iCopy = CDecisionMakerTypes::GetDecisionMakerTypes()->CopyDecisionMaker(iDecisionMakerIndex, 1,
                                                                                           IsThisAMissionScript);
         ScriptParams[0] = CTheScripts::GetNewUniqueScriptThingIndex(iCopy, SCRIPT_THING_DECISION_MAKER);
@@ -891,8 +886,8 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         ModelIndex = ScriptParams[4];
         if (ModelIndex < 0)
         {
-            ModelIndex = -ModelIndex;
-            ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+            ArrayIndex = -ModelIndex;
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
         LatestCmpFlagResult = FALSE;
         CObjectPool &ObjPool = CPools::GetObjectPool();
@@ -1206,7 +1201,8 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         return 0;
     case COMMAND_GET_TOTAL_NUMBER_OF_PEDS_KILLED_BY_PLAYER:
         CollectParameters(1);
-        ScriptParams[0] = CDarkel::FindTotalPedsKilledByPlayer(ScriptParams[0]);
+        TotalKills = CDarkel::FindTotalPedsKilledByPlayer(ScriptParams[0]);
+        ScriptParams[0] = TotalKills;
         StoreParameters(1);
         return 0;
     case COMMAND_SET_TWO_PLAYER_CAM_MODE_SAME_CAR_SHOOTING:
@@ -2140,10 +2136,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
 
         if (iGroupID >= 0 && iGroupID < CPedGroups::MAX_NUM_GROUPS)
         {
-            int iSequenceID = ScriptParams[1];
-            if (iSequenceID != -1)
+            int iSequenceID = -1;
+            if (ScriptParams[1] != -1)
             {
-                iSequenceID = CTheScripts::GetActualScriptThingIndex(iSequenceID, SCRIPT_THING_SEQUENCE_TASK);
+                iSequenceID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_SEQUENCE_TASK);
             }
             CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetGroupSequenceTaskID(iSequenceID);
         }
@@ -2297,8 +2293,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         ModelIndex = ScriptParams[4];
         if (ModelIndex < 0)
         {
-            ModelIndex = -ModelIndex;
-            ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+            ArrayIndex = -ModelIndex;
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
         }
         CWorld::FindObjectsOfTypeInRange(ModelIndex, CVector(NewX, NewY, NewZ), Radius, true, &NumOfEntities, 16,
                                          pEntityArray, true, false, false, true, true);
@@ -2332,11 +2328,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
     case COMMAND_SET_TIME_ONE_DAY_BACK:
         return 0;
     case COMMAND_SET_TIMER_BEEP_COUNTDOWN_TIME:
-    {
-        UInt16 VarIndex = GetIndexOfGlobalVariable();
+        UInt16 VarIndex;
+        VarIndex = GetIndexOfGlobalVariable();
         CollectParameters(1);
         CUserDisplay::OnscnTimer.SetClockBeepCountdownSecs(VarIndex, ScriptParams[0]);
-    }
         return 0;
     case COMMAND_TASK_SIT_IN_RESTAURANT:
         return 0;

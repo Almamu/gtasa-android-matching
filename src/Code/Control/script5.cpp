@@ -49,28 +49,26 @@ extern "C"
 // 21-28 while an OR does (the last one, 21, ends it)
 void CRunningScript::UpdateCompareFlag(Bool8 LatestResult)
 {
-    Bool8 UseResult = FALSE;
-
     if (NotForLatestExpression)
     {
         if (LatestResult == FALSE)
-            UseResult = TRUE;
+            LatestResult = TRUE;
+        else
+            LatestResult = FALSE;
     }
-    else
-        UseResult = LatestResult;
 
     if (AndOrState == 0)
     {
-        CmpFlag = UseResult;
+        CmpFlag = LatestResult;
     }
     else if (AndOrState <= 8)
     {
-        CmpFlag &= UseResult;
+        CmpFlag &= LatestResult;
         AndOrState--;
     }
     else if (AndOrState >= 21 && AndOrState <= 28)
     {
-        CmpFlag |= UseResult;
+        CmpFlag |= LatestResult;
 
         if (AndOrState == 21)
             AndOrState = 0;
@@ -84,10 +82,10 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
     CPed *pPed;
     CVector CharPos;
     float TargetX, TargetY, TargetZ;
-    float TargetWidth, TargetDepth, TargetHeight;
+    float TargetWidth, TargetHeight, TargetDepth;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
-    Bool8 IsWithinRange = FALSE;
+    Bool8 IsWithinRange;
     Bool8 SkipRestOfCheck = FALSE;
     Int32 HighlightArea;
 
@@ -138,20 +136,20 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
     {
         TargetZ = *(float *)&ScriptParams[3];
         TargetWidth = *(float *)&ScriptParams[4];
-        TargetDepth = *(float *)&ScriptParams[5];
-        TargetHeight = *(float *)&ScriptParams[6];
+        TargetHeight = *(float *)&ScriptParams[5];
+        TargetDepth = *(float *)&ScriptParams[6];
         HighlightArea = ScriptParams[7];
     }
     else
     {
         TargetWidth = *(float *)&ScriptParams[3];
-        TargetDepth = *(float *)&ScriptParams[4];
+        TargetHeight = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
 
-    if (strcmp(ScriptName, "desert5") == 0 && TargetWidth == 36.0f && TargetDepth == 36.0f && TargetHeight == 36.0f)
+    if (strcmp(ScriptName, "desert5") == 0 && TargetWidth == 36.0f && TargetHeight == 36.0f && TargetDepth == 36.0f)
     {
-        TargetWidth = TargetDepth = TargetHeight = TargetWidth * 1.2f;
+        TargetWidth = TargetHeight = TargetDepth = TargetWidth * 1.2f;
     }
 
     if (SkipRestOfCheck == FALSE)
@@ -159,24 +157,30 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
         if (Do3dCheck)
         {
             if (CharPos.x >= TargetX - TargetWidth && CharPos.x <= TargetX + TargetWidth &&
-                CharPos.y >= TargetY - TargetDepth && CharPos.y <= TargetY + TargetDepth &&
-                CharPos.z >= TargetZ - TargetHeight && CharPos.z <= TargetZ + TargetHeight)
+                CharPos.y >= TargetY - TargetHeight && CharPos.y <= TargetY + TargetHeight &&
+                CharPos.z >= TargetZ - TargetDepth && CharPos.z <= TargetZ + TargetDepth)
             {
                 IsWithinRange = TRUE;
 
                 if (strcmp(ScriptName, "desert5") == 0)
                     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
             }
+            else
+                IsWithinRange = FALSE;
         }
         else
         {
             if (CharPos.x >= TargetX - TargetWidth && CharPos.x <= TargetX + TargetWidth &&
-                CharPos.y >= TargetY - TargetDepth && CharPos.y <= TargetY + TargetDepth)
+                CharPos.y >= TargetY - TargetHeight && CharPos.y <= TargetY + TargetHeight)
             {
                 IsWithinRange = TRUE;
             }
+            else
+                IsWithinRange = FALSE;
         }
     }
+    else
+        IsWithinRange = FALSE;
 
     if (IsWithinRange)
     {
@@ -212,22 +216,22 @@ void CRunningScript::LocateCharCommand(Int32 CurrCommand)
     {
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 TargetZ);
         else
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetDepth, TargetZ - TargetHeight,
-                                       TargetX + TargetWidth, TargetY + TargetDepth, TargetZ + TargetHeight);
+            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetHeight, TargetZ - TargetDepth,
+                                       TargetX + TargetWidth, TargetY + TargetHeight, TargetZ + TargetDepth);
         else
-            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetDepth, TargetX + TargetWidth,
-                                         TargetY + TargetDepth);
+            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetHeight, TargetX + TargetWidth,
+                                         TargetY + TargetHeight);
     }
 }
 
@@ -237,10 +241,10 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
     CVector FirstCharPos;
     CPed *pTargetPed;
     CVector TargetCharPos;
-    float WidthFromTarget, DepthFromTarget, HeightFromTarget;
+    float WidthFromTarget, HeightFromTarget, DepthFromTarget;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
-    Bool8 IsWithinRange = FALSE;
+    Bool8 IsWithinRange;
     Int32 HighlightArea;
 
     switch (CurrCommand)
@@ -274,11 +278,11 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
         TargetCharPos = pTargetPed->GetPosition();
 
     WidthFromTarget = *(float *)&ScriptParams[2];
-    DepthFromTarget = *(float *)&ScriptParams[3];
+    HeightFromTarget = *(float *)&ScriptParams[3];
 
     if (Do3dCheck)
     {
-        HeightFromTarget = *(float *)&ScriptParams[4];
+        DepthFromTarget = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
     else
@@ -290,22 +294,26 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
     {
         if (FirstCharPos.x >= TargetCharPos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetCharPos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetCharPos.y - DepthFromTarget &&
-            FirstCharPos.y <= TargetCharPos.y + DepthFromTarget &&
-            FirstCharPos.z >= TargetCharPos.z - HeightFromTarget &&
-            FirstCharPos.z <= TargetCharPos.z + HeightFromTarget)
+            FirstCharPos.y >= TargetCharPos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetCharPos.y + HeightFromTarget &&
+            FirstCharPos.z >= TargetCharPos.z - DepthFromTarget && FirstCharPos.z <= TargetCharPos.z + DepthFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
     else
     {
         if (FirstCharPos.x >= TargetCharPos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetCharPos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetCharPos.y - DepthFromTarget && FirstCharPos.y <= TargetCharPos.y + DepthFromTarget)
+            FirstCharPos.y >= TargetCharPos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetCharPos.y + HeightFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
 
     if (IsWithinRange)
@@ -335,23 +343,23 @@ void CRunningScript::LocateCharCharCommand(Int32 CurrCommand)
     {
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetCharPos.x - WidthFromTarget,
-                                                TargetCharPos.y - DepthFromTarget, TargetCharPos.x + WidthFromTarget,
-                                                TargetCharPos.y + DepthFromTarget, TargetCharPos.z);
+                                                TargetCharPos.y - HeightFromTarget, TargetCharPos.x + WidthFromTarget,
+                                                TargetCharPos.y + HeightFromTarget, TargetCharPos.z);
         else
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetCharPos.x - WidthFromTarget,
-                                                TargetCharPos.y - DepthFromTarget, TargetCharPos.x + WidthFromTarget,
-                                                TargetCharPos.y + DepthFromTarget, -100.0f);
+                                                TargetCharPos.y - HeightFromTarget, TargetCharPos.x + WidthFromTarget,
+                                                TargetCharPos.y + HeightFromTarget, -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetCharPos.x - WidthFromTarget, TargetCharPos.y - DepthFromTarget,
-                                       TargetCharPos.z - HeightFromTarget, TargetCharPos.x + WidthFromTarget,
-                                       TargetCharPos.y + DepthFromTarget, TargetCharPos.z + HeightFromTarget);
+            CTheScripts::DrawDebugCube(TargetCharPos.x - WidthFromTarget, TargetCharPos.y - HeightFromTarget,
+                                       TargetCharPos.z - DepthFromTarget, TargetCharPos.x + WidthFromTarget,
+                                       TargetCharPos.y + HeightFromTarget, TargetCharPos.z + DepthFromTarget);
         else
-            CTheScripts::DrawDebugSquare(TargetCharPos.x - WidthFromTarget, TargetCharPos.y - DepthFromTarget,
-                                         TargetCharPos.x + WidthFromTarget, TargetCharPos.y + DepthFromTarget);
+            CTheScripts::DrawDebugSquare(TargetCharPos.x - WidthFromTarget, TargetCharPos.y - HeightFromTarget,
+                                         TargetCharPos.x + WidthFromTarget, TargetCharPos.y + HeightFromTarget);
     }
 }
 
@@ -361,10 +369,10 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
     CVector FirstCharPos;
     CVehicle *pTargetVehicle;
     CVector TargetVehiclePos;
-    float WidthFromTarget, DepthFromTarget, HeightFromTarget;
+    float WidthFromTarget, HeightFromTarget, DepthFromTarget;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
-    Bool8 IsWithinRange = FALSE;
+    Bool8 IsWithinRange;
     Int32 HighlightArea;
 
     switch (CurrCommand)
@@ -395,11 +403,11 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
     TargetVehiclePos = pTargetVehicle->GetPosition();
 
     WidthFromTarget = *(float *)&ScriptParams[2];
-    DepthFromTarget = *(float *)&ScriptParams[3];
+    HeightFromTarget = *(float *)&ScriptParams[3];
 
     if (Do3dCheck)
     {
-        HeightFromTarget = *(float *)&ScriptParams[4];
+        DepthFromTarget = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
     else
@@ -411,23 +419,27 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
     {
         if (FirstCharPos.x >= TargetVehiclePos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetVehiclePos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetVehiclePos.y - DepthFromTarget &&
-            FirstCharPos.y <= TargetVehiclePos.y + DepthFromTarget &&
-            FirstCharPos.z >= TargetVehiclePos.z - HeightFromTarget &&
-            FirstCharPos.z <= TargetVehiclePos.z + HeightFromTarget)
+            FirstCharPos.y >= TargetVehiclePos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetVehiclePos.y + HeightFromTarget &&
+            FirstCharPos.z >= TargetVehiclePos.z - DepthFromTarget &&
+            FirstCharPos.z <= TargetVehiclePos.z + DepthFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
     else
     {
         if (FirstCharPos.x >= TargetVehiclePos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetVehiclePos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetVehiclePos.y - DepthFromTarget &&
-            FirstCharPos.y <= TargetVehiclePos.y + DepthFromTarget)
+            FirstCharPos.y >= TargetVehiclePos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetVehiclePos.y + HeightFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
 
     if (IsWithinRange)
@@ -458,24 +470,24 @@ void CRunningScript::LocateCharCarCommand(Int32 CurrCommand)
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea(
                 (u_native)this + (u_native)PCPointer, TargetVehiclePos.x - WidthFromTarget,
-                TargetVehiclePos.y - DepthFromTarget, TargetVehiclePos.x + WidthFromTarget,
-                TargetVehiclePos.y + DepthFromTarget, TargetVehiclePos.z);
+                TargetVehiclePos.y - HeightFromTarget, TargetVehiclePos.x + WidthFromTarget,
+                TargetVehiclePos.y + HeightFromTarget, TargetVehiclePos.z);
         else
             CTheScripts::HighlightImportantArea(
                 (u_native)this + (u_native)PCPointer, TargetVehiclePos.x - WidthFromTarget,
-                TargetVehiclePos.y - DepthFromTarget, TargetVehiclePos.x + WidthFromTarget,
-                TargetVehiclePos.y + DepthFromTarget, -100.0f);
+                TargetVehiclePos.y - HeightFromTarget, TargetVehiclePos.x + WidthFromTarget,
+                TargetVehiclePos.y + HeightFromTarget, -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetVehiclePos.x - WidthFromTarget, TargetVehiclePos.y - DepthFromTarget,
-                                       TargetVehiclePos.z - HeightFromTarget, TargetVehiclePos.x + WidthFromTarget,
-                                       TargetVehiclePos.y + DepthFromTarget, TargetVehiclePos.z + HeightFromTarget);
+            CTheScripts::DrawDebugCube(TargetVehiclePos.x - WidthFromTarget, TargetVehiclePos.y - HeightFromTarget,
+                                       TargetVehiclePos.z - DepthFromTarget, TargetVehiclePos.x + WidthFromTarget,
+                                       TargetVehiclePos.y + HeightFromTarget, TargetVehiclePos.z + DepthFromTarget);
         else
-            CTheScripts::DrawDebugSquare(TargetVehiclePos.x - WidthFromTarget, TargetVehiclePos.y - DepthFromTarget,
-                                         TargetVehiclePos.x + WidthFromTarget, TargetVehiclePos.y + DepthFromTarget);
+            CTheScripts::DrawDebugSquare(TargetVehiclePos.x - WidthFromTarget, TargetVehiclePos.y - HeightFromTarget,
+                                         TargetVehiclePos.x + WidthFromTarget, TargetVehiclePos.y + HeightFromTarget);
     }
 }
 
@@ -485,10 +497,10 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
     CVector FirstCharPos;
     CObject *pTargetObj;
     CVector TargetObjectPos;
-    float WidthFromTarget, DepthFromTarget, HeightFromTarget;
+    float WidthFromTarget, HeightFromTarget, DepthFromTarget;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
-    Bool8 IsWithinRange = FALSE;
+    Bool8 IsWithinRange;
     Int32 HighlightArea;
 
     switch (CurrCommand)
@@ -519,11 +531,11 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
     TargetObjectPos = pTargetObj->GetPosition();
 
     WidthFromTarget = *(float *)&ScriptParams[2];
-    DepthFromTarget = *(float *)&ScriptParams[3];
+    HeightFromTarget = *(float *)&ScriptParams[3];
 
     if (Do3dCheck)
     {
-        HeightFromTarget = *(float *)&ScriptParams[4];
+        DepthFromTarget = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
     else
@@ -535,23 +547,27 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
     {
         if (FirstCharPos.x >= TargetObjectPos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetObjectPos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetObjectPos.y - DepthFromTarget &&
-            FirstCharPos.y <= TargetObjectPos.y + DepthFromTarget &&
-            FirstCharPos.z >= TargetObjectPos.z - HeightFromTarget &&
-            FirstCharPos.z <= TargetObjectPos.z + HeightFromTarget)
+            FirstCharPos.y >= TargetObjectPos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetObjectPos.y + HeightFromTarget &&
+            FirstCharPos.z >= TargetObjectPos.z - DepthFromTarget &&
+            FirstCharPos.z <= TargetObjectPos.z + DepthFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
     else
     {
         if (FirstCharPos.x >= TargetObjectPos.x - WidthFromTarget &&
             FirstCharPos.x <= TargetObjectPos.x + WidthFromTarget &&
-            FirstCharPos.y >= TargetObjectPos.y - DepthFromTarget &&
-            FirstCharPos.y <= TargetObjectPos.y + DepthFromTarget)
+            FirstCharPos.y >= TargetObjectPos.y - HeightFromTarget &&
+            FirstCharPos.y <= TargetObjectPos.y + HeightFromTarget)
         {
             IsWithinRange = TRUE;
         }
+        else
+            IsWithinRange = FALSE;
     }
 
     if (IsWithinRange)
@@ -582,24 +598,24 @@ void CRunningScript::LocateCharObjectCommand(Int32 CurrCommand)
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea(
                 (u_native)this + (u_native)PCPointer, TargetObjectPos.x - WidthFromTarget,
-                TargetObjectPos.y - DepthFromTarget, TargetObjectPos.x + WidthFromTarget,
-                TargetObjectPos.y + DepthFromTarget, TargetObjectPos.z);
+                TargetObjectPos.y - HeightFromTarget, TargetObjectPos.x + WidthFromTarget,
+                TargetObjectPos.y + HeightFromTarget, TargetObjectPos.z);
         else
             CTheScripts::HighlightImportantArea(
                 (u_native)this + (u_native)PCPointer, TargetObjectPos.x - WidthFromTarget,
-                TargetObjectPos.y - DepthFromTarget, TargetObjectPos.x + WidthFromTarget,
-                TargetObjectPos.y + DepthFromTarget, -100.0f);
+                TargetObjectPos.y - HeightFromTarget, TargetObjectPos.x + WidthFromTarget,
+                TargetObjectPos.y + HeightFromTarget, -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetObjectPos.x - WidthFromTarget, TargetObjectPos.y - DepthFromTarget,
-                                       TargetObjectPos.z - HeightFromTarget, TargetObjectPos.x + WidthFromTarget,
-                                       TargetObjectPos.y + DepthFromTarget, TargetObjectPos.z + HeightFromTarget);
+            CTheScripts::DrawDebugCube(TargetObjectPos.x - WidthFromTarget, TargetObjectPos.y - HeightFromTarget,
+                                       TargetObjectPos.z - DepthFromTarget, TargetObjectPos.x + WidthFromTarget,
+                                       TargetObjectPos.y + HeightFromTarget, TargetObjectPos.z + DepthFromTarget);
         else
-            CTheScripts::DrawDebugSquare(TargetObjectPos.x - WidthFromTarget, TargetObjectPos.y - DepthFromTarget,
-                                         TargetObjectPos.x + WidthFromTarget, TargetObjectPos.y + DepthFromTarget);
+            CTheScripts::DrawDebugSquare(TargetObjectPos.x - WidthFromTarget, TargetObjectPos.y - HeightFromTarget,
+                                         TargetObjectPos.x + WidthFromTarget, TargetObjectPos.y + HeightFromTarget);
     }
 }
 
@@ -608,7 +624,7 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
     CVehicle *pVehicle;
     CVector VehiclePos;
     float TargetX, TargetY, TargetZ;
-    float TargetWidth, TargetDepth, TargetHeight;
+    float TargetWidth, TargetHeight, TargetDepth;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
     Bool8 SkipRestOfCheck = FALSE;
@@ -648,14 +664,14 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
     {
         TargetZ = *(float *)&ScriptParams[3];
         TargetWidth = *(float *)&ScriptParams[4];
-        TargetDepth = *(float *)&ScriptParams[5];
-        TargetHeight = *(float *)&ScriptParams[6];
+        TargetHeight = *(float *)&ScriptParams[5];
+        TargetDepth = *(float *)&ScriptParams[6];
         HighlightArea = ScriptParams[7];
     }
     else
     {
         TargetWidth = *(float *)&ScriptParams[3];
-        TargetDepth = *(float *)&ScriptParams[4];
+        TargetHeight = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
 
@@ -666,8 +682,8 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
         if (Do3dCheck)
         {
             if (VehiclePos.x >= TargetX - TargetWidth && VehiclePos.x <= TargetX + TargetWidth &&
-                VehiclePos.y >= TargetY - TargetDepth && VehiclePos.y <= TargetY + TargetDepth &&
-                VehiclePos.z >= TargetZ - TargetHeight && VehiclePos.z <= TargetZ + TargetHeight)
+                VehiclePos.y >= TargetY - TargetHeight && VehiclePos.y <= TargetY + TargetHeight &&
+                VehiclePos.z >= TargetZ - TargetDepth && VehiclePos.z <= TargetZ + TargetDepth)
             {
                 LatestCmpFlagResult = TRUE;
             }
@@ -675,7 +691,7 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
         else
         {
             if (VehiclePos.x >= TargetX - TargetWidth && VehiclePos.x <= TargetX + TargetWidth &&
-                VehiclePos.y >= TargetY - TargetDepth && VehiclePos.y <= TargetY + TargetDepth)
+                VehiclePos.y >= TargetY - TargetHeight && VehiclePos.y <= TargetY + TargetHeight)
             {
                 LatestCmpFlagResult = TRUE;
             }
@@ -688,22 +704,22 @@ void CRunningScript::LocateCarCommand(Int32 CurrCommand)
     {
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 TargetZ);
         else
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetDepth, TargetZ - TargetHeight,
-                                       TargetX + TargetWidth, TargetY + TargetDepth, TargetZ + TargetHeight);
+            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetHeight, TargetZ - TargetDepth,
+                                       TargetX + TargetWidth, TargetY + TargetHeight, TargetZ + TargetDepth);
         else
-            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetDepth, TargetX + TargetWidth,
-                                         TargetY + TargetDepth);
+            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetHeight, TargetX + TargetWidth,
+                                         TargetY + TargetHeight);
     }
 }
 
@@ -712,7 +728,7 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     CObject *pObj;
     CVector ObjectPos;
     float TargetX, TargetY, TargetZ;
-    float TargetWidth, TargetDepth, TargetHeight;
+    float TargetWidth, TargetHeight, TargetDepth;
     Bool8 LatestCmpFlagResult = FALSE;
     Bool8 Do3dCheck;
     Int32 HighlightArea;
@@ -741,14 +757,14 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     {
         TargetZ = *(float *)&ScriptParams[3];
         TargetWidth = *(float *)&ScriptParams[4];
-        TargetDepth = *(float *)&ScriptParams[5];
-        TargetHeight = *(float *)&ScriptParams[6];
+        TargetHeight = *(float *)&ScriptParams[5];
+        TargetDepth = *(float *)&ScriptParams[6];
         HighlightArea = ScriptParams[7];
     }
     else
     {
         TargetWidth = *(float *)&ScriptParams[3];
-        TargetDepth = *(float *)&ScriptParams[4];
+        TargetHeight = *(float *)&ScriptParams[4];
         HighlightArea = ScriptParams[5];
     }
 
@@ -757,8 +773,8 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     if (Do3dCheck)
     {
         if (ObjectPos.x >= TargetX - TargetWidth && ObjectPos.x <= TargetX + TargetWidth &&
-            ObjectPos.y >= TargetY - TargetDepth && ObjectPos.y <= TargetY + TargetDepth &&
-            ObjectPos.z >= TargetZ - TargetHeight && ObjectPos.z <= TargetZ + TargetHeight)
+            ObjectPos.y >= TargetY - TargetHeight && ObjectPos.y <= TargetY + TargetHeight &&
+            ObjectPos.z >= TargetZ - TargetDepth && ObjectPos.z <= TargetZ + TargetDepth)
         {
             LatestCmpFlagResult = TRUE;
         }
@@ -766,7 +782,7 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     else
     {
         if (ObjectPos.x >= TargetX - TargetWidth && ObjectPos.x <= TargetX + TargetWidth &&
-            ObjectPos.y >= TargetY - TargetDepth && ObjectPos.y <= TargetY + TargetDepth)
+            ObjectPos.y >= TargetY - TargetHeight && ObjectPos.y <= TargetY + TargetHeight)
         {
             LatestCmpFlagResult = TRUE;
         }
@@ -778,22 +794,22 @@ void CRunningScript::LocateObjectCommand(Int32 CurrCommand)
     {
         if (Do3dCheck)
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 TargetZ);
         else
             CTheScripts::HighlightImportantArea((u_native)this + (u_native)PCPointer, TargetX - TargetWidth,
-                                                TargetY - TargetDepth, TargetX + TargetWidth, TargetY + TargetDepth,
+                                                TargetY - TargetHeight, TargetX + TargetWidth, TargetY + TargetHeight,
                                                 -100.0f);
     }
 
     if (CTheScripts::DbgFlag)
     {
         if (Do3dCheck)
-            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetDepth, TargetZ - TargetHeight,
-                                       TargetX + TargetWidth, TargetY + TargetDepth, TargetZ + TargetHeight);
+            CTheScripts::DrawDebugCube(TargetX - TargetWidth, TargetY - TargetHeight, TargetZ - TargetDepth,
+                                       TargetX + TargetWidth, TargetY + TargetHeight, TargetZ + TargetDepth);
         else
-            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetDepth, TargetX + TargetWidth,
-                                         TargetY + TargetDepth);
+            CTheScripts::DrawDebugSquare(TargetX - TargetWidth, TargetY - TargetHeight, TargetX + TargetWidth,
+                                         TargetY + TargetHeight);
     }
 }
 
@@ -1305,7 +1321,7 @@ void CRunningScript::CharInAreaCheckCommand(Int32 CurrCommand)
     Bool8 SkipRestOfCheck = FALSE;
     Bool8 Do3dCheck;
     Bool8 LatestCmpFlagResult = FALSE;
-    Bool8 IsWithinRange = FALSE;
+    Bool8 IsWithinRange;
 
     Int32 HighlightArea;
     float CentreZ;
@@ -1397,13 +1413,19 @@ void CRunningScript::CharInAreaCheckCommand(Int32 CurrCommand)
             if (CharPos.x >= TargetX1 && CharPos.x <= TargetX2 && CharPos.y >= TargetY1 && CharPos.y <= TargetY2 &&
                 CharPos.z >= TargetZ1 && CharPos.z <= TargetZ2)
                 IsWithinRange = TRUE;
+            else
+                IsWithinRange = FALSE;
         }
         else
         {
             if (CharPos.x >= TargetX1 && CharPos.x <= TargetX2 && CharPos.y >= TargetY1 && CharPos.y <= TargetY2)
                 IsWithinRange = TRUE;
+            else
+                IsWithinRange = FALSE;
         }
     }
+    else
+        IsWithinRange = FALSE;
 
     if (IsWithinRange)
     {
@@ -2016,6 +2038,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
                 CColModel &colModel = pEnt->GetColModel();
                 CCollisionData *pColData = colModel.GetCollisionData();
 
+                NumOfCollisionsForCurrentEnt = 0;
                 if (pColData)
                 {
                     float nStoreLines = pColData->m_nNoOfLines;
@@ -2028,49 +2051,49 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
 
                     if (nStoreLines > 0)
                         pColData->m_nNoOfLines = nStoreLines;
+                }
 
-                    if (NumOfCollisionsForCurrentEnt > 0)
+                if (NumOfCollisionsForCurrentEnt > 0)
+                {
+                    switch (pCurrentEnt->GetType())
                     {
-                        switch (pCurrentEnt->GetType())
+                    case 2:  // ENTITY_TYPE_VEHICLE
+                        pVehicle = (CVehicle *)pCurrentEnt;
+
+                        if (!pVehicle->m_nVehicleFlags.bIsLocked && pVehicle->CanBeDeleted())
                         {
-                        case 2:  // ENTITY_TYPE_VEHICLE
-                            pVehicle = (CVehicle *)pCurrentEnt;
-
-                            if (!pVehicle->m_nVehicleFlags.bIsLocked && pVehicle->CanBeDeleted())
+                            if (pVehicle->pDriver)
                             {
+                                CPopulation::RemovePed(pVehicle->pDriver);
                                 if (pVehicle->pDriver)
-                                {
-                                    CPopulation::RemovePed(pVehicle->pDriver);
-                                    if (pVehicle->pDriver)
-                                        pVehicle->pDriver->CleanUpOldReference((CEntity **)&pVehicle->pDriver);
-                                    pVehicle->pDriver = NULL;
-                                }
-
-                                for (int i = 0; i < pVehicle->m_nMaxPassengers; i++)
-                                {
-                                    if (pVehicle->pPassengers[i])
-                                    {
-                                        CPed *pTempPed = pVehicle->pPassengers[i];
-
-                                        pVehicle->RemovePassenger(pTempPed);
-                                        CPopulation::RemovePed(pTempPed);
-                                    }
-                                }
-
-                                CCarCtrl::RemoveFromInterestingVehicleList(pVehicle);
-
-                                CWorld::Remove(pVehicle);
-                                delete pVehicle;
+                                    pVehicle->pDriver->CleanUpOldReference((CEntity **)&pVehicle->pDriver);
+                                pVehicle->pDriver = NULL;
                             }
-                            break;
 
-                        case 3:  // ENTITY_TYPE_PED
-                            pPed = (CPed *)pCurrentEnt;
+                            for (int i = 0; i < pVehicle->m_nMaxPassengers; i++)
+                            {
+                                if (pVehicle->pPassengers[i])
+                                {
+                                    CPed *pTempPed = pVehicle->pPassengers[i];
 
-                            if (!pPed->IsPlayer() && pPed->CanBeDeleted())
-                                CPopulation::RemovePed(pPed);
-                            break;
+                                    pVehicle->RemovePassenger(pTempPed);
+                                    CPopulation::RemovePed(pTempPed);
+                                }
+                            }
+
+                            CCarCtrl::RemoveFromInterestingVehicleList(pVehicle);
+
+                            CWorld::Remove(pVehicle);
+                            delete pVehicle;
                         }
+                        break;
+
+                    case 3:  // ENTITY_TYPE_PED
+                        pPed = (CPed *)pCurrentEnt;
+
+                        if (!pPed->IsPlayer() && pPed->CanBeDeleted())
+                            CPopulation::RemovePed(pPed);
+                        break;
                     }
                 }
             }
@@ -2305,7 +2328,7 @@ void CTheScripts::RemoveThisPed(CPed *pPed)
 void CTheScripts::CleanUpThisPed(CPed *pPed)
 {
     CPedGroup *pPedGroup;
-    Bool8 bTellPedToWander;
+    Bool8 bTellPedToWander = TRUE;
 
     if (pPed)
     {
@@ -2317,6 +2340,8 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
             {
                 if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver == pPed)
                 {
+                    bTellPedToWander = FALSE;
+
                     switch (pPed->m_pMyVehicle->GetVehicleType())
                     {
                     case VEHICLE_TYPE_HELI:
@@ -2345,10 +2370,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                         }
                         break;
                     }
-                    bTellPedToWander = FALSE;
                 }
-                else
-                    bTellPedToWander = TRUE;
 
                 pPed->SetStayInSamePlaceFlag(false);
 
@@ -2365,13 +2387,17 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     {
                         bool bAlreadyAdded = false;
 
-                        CEvent *pEvent = pPed->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND);
-                        if (pEvent)
+                        if (!bAlreadyAdded)
                         {
-                            CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
-                            CTask *pTask = pEventScript->GetTask();
-                            if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEQUENCE)
-                                bAlreadyAdded = true;
+                            CEvent *pEvent =
+                                pPed->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND);
+                            if (pEvent)
+                            {
+                                CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
+                                CTask *pTask = pEventScript->GetTask();
+                                if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEQUENCE)
+                                    bAlreadyAdded = true;
+                            }
                         }
 
                         if (!bAlreadyAdded)
@@ -2396,13 +2422,17 @@ void CTheScripts::CleanUpThisPed(CPed *pPed)
                     {
                         bool bAlreadyAdded = false;
 
-                        CEvent *pEvent = pPed->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND);
-                        if (pEvent)
+                        if (!bAlreadyAdded)
                         {
-                            CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
-                            CTask *pTask = pEventScript->GetTask();
-                            if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER)
-                                bAlreadyAdded = true;
+                            CEvent *pEvent =
+                                pPed->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND);
+                            if (pEvent)
+                            {
+                                CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
+                                CTask *pTask = pEventScript->GetTask();
+                                if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER)
+                                    bAlreadyAdded = true;
+                            }
                         }
 
                         if (!bAlreadyAdded)

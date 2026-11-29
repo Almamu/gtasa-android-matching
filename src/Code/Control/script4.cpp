@@ -830,11 +830,11 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
     case 897:  // COMMAND_SET_OBJECT_VELOCITY
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        NewX = *(float *)&ScriptParams[1];
-        NewY = *(float *)&ScriptParams[2];
-        NewZ = *(float *)&ScriptParams[3];
+        XComponent = *(float *)&ScriptParams[1];
+        YComponent = *(float *)&ScriptParams[2];
+        ZComponent = *(float *)&ScriptParams[3];
         // the script's velocity is per second, the move speed per 50 fps frame
-        pObj->SetMoveSpeed(NewX / 50.0f, NewY / 50.0f, NewZ / 50.0f);
+        pObj->SetMoveSpeed(XComponent / 50.0f, YComponent / 50.0f, ZComponent / 50.0f);
         return 0;
     case 898:  // COMMAND_SET_OBJECT_COLLISION
         CollectParameters(2);
@@ -945,13 +945,13 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         CurrentObjectSpeed = pObj->GetMoveSpeed();
-        NewX = *(float *)&ScriptParams[1];
-        NewY = *(float *)&ScriptParams[2];
-        NewZ = *(float *)&ScriptParams[3];
+        XComponent = *(float *)&ScriptParams[1];
+        YComponent = *(float *)&ScriptParams[2];
+        ZComponent = *(float *)&ScriptParams[3];
         // per second to per 50 fps frame, as in COMMAND_SET_OBJECT_VELOCITY
-        CurrentObjectSpeed.x += NewX / 50.0f;
-        CurrentObjectSpeed.y += NewY / 50.0f;
-        CurrentObjectSpeed.z += NewZ / 50.0f;
+        CurrentObjectSpeed.x += XComponent / 50.0f;
+        CurrentObjectSpeed.y += YComponent / 50.0f;
+        CurrentObjectSpeed.z += ZComponent / 50.0f;
         pObj->SetMoveSpeed(CurrentObjectSpeed);
         return 0;
     case 909:  // COMMAND_DRAW_SPRITE
@@ -1015,15 +1015,13 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
             if (FileName[CharLoop] >= 'A' && FileName[CharLoop] <= 'Z')
                 FileName[CharLoop] += 'a' - 'A';
         }
-        {
-            RwTexDictionary *pTxd;
+        RwTexDictionary *pTxd;
 
-            txdIndex = CTxdStore::FindTxdSlot("script");
-            CTxdStore::PushCurrentTxd();
-            CTxdStore::SetCurrentTxd(txdIndex, NULL);
-            CTheScripts::ScriptSprites[ScriptParams[0] - 1].SetTexture(FileName);
-            CTxdStore::PopCurrentTxd();
-        }
+        txdIndex = CTxdStore::FindTxdSlot("script");
+        CTxdStore::PushCurrentTxd();
+        CTxdStore::SetCurrentTxd(txdIndex, NULL);
+        CTheScripts::ScriptSprites[ScriptParams[0] - 1].SetTexture(FileName);
+        CTxdStore::PopCurrentTxd();
         return 0;
     case 912:  // COMMAND_LOAD_TEXTURE_DICTIONARY
         ReadTextLabelFromScript(TextLabel, 8);
