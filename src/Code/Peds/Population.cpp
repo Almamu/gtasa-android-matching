@@ -317,11 +317,13 @@ void CPopulation::ManageDummy(CDummy *pDummy, const CVector &vecCentre)
     {
         if (pDummy->m_nFlags.bIsVisible)
         {
-            float fDistance = (pDummy->GetPosition() - vecCentre).Magnitude();
+            CDummyObject *pDummyObject = (CDummyObject *)pDummy;
+            CVector vecTargetObject = pDummyObject->GetPosition() - vecCentre;
+            float fDistance = vecTargetObject.Magnitude();
 
-            if (fDistance < FindDummyDistForModel(pDummy->GetModelIndex()))
+            if (fDistance < FindDummyDistForModel(pDummyObject->GetModelIndex()))
             {
-                ConvertToRealObject((CDummyObject *)pDummy);
+                ConvertToRealObject(pDummyObject);
             }
         }
     }
@@ -571,9 +573,10 @@ void CPopulation::RemoveAllRandomPeds()
     CPedPool &pool = CPools::GetPedPool();
 
     Int32 i = pool.GetSize();
+    CPed *pPed;
     while (i--)
     {
-        CPed *pPed = pool.GetSlot(i);
+        pPed = pool.GetSlot(i);
         if (pPed)
         {
             if (pPed->CanBeDeleted())
@@ -663,10 +666,12 @@ void CPopulation::ConvertToDummyObject(CObject *pObject)
 
 bool CPopulation::TestRoomForDummyObject(CObject *pObject)
 {
-    Int16 Num;
     CVector Center;
+    float Radius;
+    Int16 Num;
+
     Center = pObject->GetRelatedDummy()->GetBoundCentre();
-    float Radius = CModelInfo::GetModelInfo(pObject->GetModelIndex())->GetColModel().GetBoundRadius();
+    Radius = CModelInfo::GetColModel(pObject->GetModelIndex()).GetBoundRadius();
 
     CWorld::FindObjectsKindaColliding(Center, Radius, false, &Num, 2, NULL, false, true, true, false, false);
 
@@ -699,15 +704,15 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy)
             CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
             while (pNode)
             {
-                CEntity *pEntity = (CEntity *)pNode->GetPtr();
+                CEntity *pEntity3 = (CEntity *)pNode->GetPtr();
                 pNode = pNode->GetNextPtr();
 
-                if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() && pEntity->GetIsTouching(centre, radius))
+                if (pEntity3->GetScanCode() != CWorld::GetCurrentScanCode() && pEntity3->GetIsTouching(centre, radius))
                 {
-                    pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+                    pEntity3->SetScanCode(CWorld::GetCurrentScanCode());
                     nNoOfCollisions =
-                        CCollision::ProcessColModels(pDummy->GetMatrix(), cCol, pEntity->GetMatrix(),
-                                                     pEntity->GetColModel(), aTempColPoints, NULL, NULL, false);
+                        CCollision::ProcessColModels(pDummy->GetMatrix(), cCol, pEntity3->GetMatrix(),
+                                                     pEntity3->GetColModel(), aTempColPoints, NULL, NULL, false);
                     if (nNoOfCollisions > 0)
                         return false;
                 }
@@ -1692,12 +1697,14 @@ int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale, CVehicle
 
 bool CPopulation::IsMale(const Int32 iOccupation)
 {
-    return ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))->GetDefaultPedType() == PEDTYPE_CIVMALE;
+    CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation);
+    return pModelInfo->GetDefaultPedType() == PEDTYPE_CIVMALE;
 }
 
 bool CPopulation::IsFemale(const Int32 iOccupation)
 {
-    return ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))->GetDefaultPedType() == PEDTYPE_CIVFEMALE;
+    CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation);
+    return pModelInfo->GetDefaultPedType() == PEDTYPE_CIVFEMALE;
 }
 
 bool CPopulation::IsSecurityGuard(const ePedType pedType)
@@ -2079,14 +2086,16 @@ float CPopulation::PedCreationDistMultiplier()
 {
     if (FindPlayerVehicle(-1, false))
     {
-        float Speed = CMaths::Sqrt(
+        float Speed, Result;
+
+        Speed = CMaths::Sqrt(
             FindPlayerVehicle(-1, false)->m_vecMoveSpeed.x * FindPlayerVehicle(-1, false)->m_vecMoveSpeed.x +
             FindPlayerVehicle(-1, false)->m_vecMoveSpeed.y * FindPlayerVehicle(-1, false)->m_vecMoveSpeed.y);
 
-        float Mult = Speed - 0.1f + 1.0f;
-        Mult = MAX(Mult, 1.0f);
-        Mult = MIN(Mult, 1.5f);
-        return Mult;
+        Result = Speed - 0.1f + 1.0f;
+        Result = MAX(Result, 1.0f);
+        Result = MIN(Result, 1.5f);
+        return Result;
     }
 
     return 1.0f;
@@ -2109,12 +2118,14 @@ bool CPopulation::CanSolicitPlayerOnFoot(const Int32 iModelID)
 
 bool CPopulation::CanSolicitPlayerInCar(const Int32 iModelID)
 {
-    return ((CPedModelInfo *)CModelInfo::GetModelInfo(iModelID))->GetDefaultPedType() == PEDTYPE_PROSTITUTE;
+    CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+    return pModelInfo->GetDefaultPedType() == PEDTYPE_PROSTITUTE;
 }
 
 bool CPopulation::CanJeerAtStripper(const Int32 iModelID)
 {
-    return ((CPedModelInfo *)CModelInfo::GetModelInfo(iModelID))->GetDefaultPedType() == PEDTYPE_CIVMALE;
+    CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+    return pModelInfo->GetDefaultPedType() == PEDTYPE_CIVMALE;
 }
 
 void CPopulation::PlaceGangMembers(const ePedType eGangPedType, const int iNoOfGangMembers, const CVector &vCentrePos)
@@ -2313,9 +2324,9 @@ void CPopulation::RemoveSpecificDriverModelsForCar(Int32 CarMI)
     case 420:
     case 438:
     {
-        Int32 MI = CStreaming::GetDefaultCabDriverModel();
-        CStreaming::SetModelIsDeletable(MI);
-        CStreaming::SetModelTxdIsDeletable(MI);
+        int32 cabbie = CStreaming::GetDefaultCabDriverModel();
+        CStreaming::SetModelIsDeletable(cabbie);
+        CStreaming::SetModelTxdIsDeletable(cabbie);
         break;
     }
     case 463:
@@ -2540,8 +2551,8 @@ bool8 CPopulation::AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect, CV
     {
         if (GetPedAttractorManager()->HasQueueTailArrivedAtSlot(pEffect, pEntity) == true)
         {
-            pPed = AddPed(((CPedModelInfo *)CModelInfo::GetModelInfo(pedModelIndex))->GetDefaultPedType(),
-                          pedModelIndex, effectPos, false);
+            ePedType pedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(pedModelIndex))->GetDefaultPedType();
+            CPed *pPed = AddPed(pedType, pedModelIndex, effectPos, false);
             if (pPed)
             {
                 pPed->SetCharCreatedBy(RANDOM_CHAR);
@@ -2568,12 +2579,14 @@ bool8 CPopulation::AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect, CV
 float CPopulation::FindDistanceToNearestPedOfType(ePedType PedType, CVector TestCoors)
 {
     CPedPool &pool = CPools::GetPedPool();
+
+    int32 i = pool.GetSize();
+    CPed *pPed;
     float NearestDist, Dist;
-    CPed *pPed, *pNearestPed;
+    CPed *pNearestPed;
 
     NearestDist = 10000000.0f;
     pNearestPed = NULL;
-    int32 i = pool.GetSize();
     while (i--)
     {
         pPed = pool.GetSlot(i);
@@ -2646,7 +2659,8 @@ float CPopulation::FindPedMultiplierMotorway()
 
 void CLoadedCarGroup::Clear()
 {
-    memset(aMembers, 0xff, sizeof(aMembers));
+    for (Int32 C = 0; C < 23; C++)
+        aMembers[C] = -1;
 }
 
 void CLoadedCarGroup::AddMember(Int32 NewMember)

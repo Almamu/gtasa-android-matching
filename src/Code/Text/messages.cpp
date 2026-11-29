@@ -233,6 +233,8 @@ Int16 CMessages::CutString(Int16 CharNum, char *pInString, char **ppCutStrings)
 void CMessages::AddMessage(const char *Label, GxtChar *pText, UInt32 Duration, UInt16 Colour, bool bAddToPrevBriefs)
 {
     Int16 Index;
+    UInt16 StringLength;
+    GxtChar TestString[800];
 
     Index = 0;
     while (Index < MAX_NUM_BRIEF_MESSAGES && BriefMessages[Index].pMessage != NULL)
@@ -272,6 +274,9 @@ void CMessages::AddMessage(const char *Label, GxtChar *pText, UInt32 Duration, U
 void CMessages::AddMessageJumpQ(const char *Label, GxtChar *pText, UInt32 Duration, UInt16 Colour,
                                 bool bAddToPrevBriefs)
 {
+    UInt16 StringLength;
+    GxtChar TestString[800];
+
     if (Label)
         strncpy(BriefMessages[0].TextLabel, Label, 8);
     else
@@ -323,7 +328,8 @@ void CMessages::ClearMessages(bool8 bIgnoreMissionTitle)
 
 void CMessages::ClearSmallMessagesOnly()
 {
-    for (Int16 C = 0; C < MAX_NUM_BRIEF_MESSAGES; C++)
+    Int16 C;
+    for (C = 0; C < MAX_NUM_BRIEF_MESSAGES; C++)
     {
         BriefMessages[C].pMessage = NULL;
         BriefMessages[C].pShortMessage = NULL;
@@ -332,6 +338,9 @@ void CMessages::ClearSmallMessagesOnly()
 
 void CMessages::AddBigMessage(GxtChar *pText, UInt32 Duration, UInt16 Row)
 {
+    UInt16 StringLength;
+    GxtChar TestString[800];
+
     BIGMessages[Row][0].pMessage = pText;
     BIGMessages[Row][0].Colour = 0;
     BIGMessages[Row][0].Duration = Duration;
@@ -348,6 +357,8 @@ void CMessages::AddBigMessage(GxtChar *pText, UInt32 Duration, UInt16 Row)
 void CMessages::AddBigMessageQ(GxtChar *pText, UInt32 Duration, UInt16 Row)
 {
     Int16 Index;
+    UInt16 StringLength;
+    GxtChar TestString[800];
 
     Index = 0;
     while (Index < MAX_NUM_BIG_MESSAGES && BIGMessages[Row][Index].pMessage != NULL)
@@ -424,7 +435,8 @@ void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32
 
 void CMessages::ClearPreviousBriefArray()
 {
-    for (Int16 C = 0; C < 20; C++)
+    Int16 C;
+    for (C = 0; C < 20; C++)
     {
         if (!SkipBriefsClear)
             PreviousBriefs[C].TextLabel[0] = 0;
@@ -436,7 +448,8 @@ void CMessages::ClearPreviousBriefArray()
 // After a load (GenericGameStorage) the briefs' text pointers are stale: look them up again by label
 void CMessages::ReloadPreviousBriefArray()
 {
-    for (Int16 C = 0; C < 20; C++)
+    Int16 C;
+    for (C = 0; C < 20; C++)
     {
         if (PreviousBriefs[C].TextLabel[0] != 0)
         {
@@ -598,6 +611,7 @@ void CMessages::AddMessageWithNumber(const char *Label, GxtChar *pText, UInt32 D
                                      Int32 NumToInsert5, Int32 NumToInsert6, bool bAddToPrevBriefs)
 {
     Int16 Index;
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     InsertNumberInString(pText, NumToInsert, NumToInsert2, NumToInsert3, NumToInsert4, NumToInsert5, NumToInsert6,
@@ -641,6 +655,7 @@ void CMessages::AddMessageJumpQWithNumber(GxtChar *pText, UInt32 Duration, UInt1
                                           Int32 NumToInsert2, Int32 NumToInsert3, Int32 NumToInsert4,
                                           Int32 NumToInsert5, Int32 NumToInsert6, bool bAddToPrevBriefs)
 {
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     InsertNumberInString(pText, NumToInsert, NumToInsert2, NumToInsert3, NumToInsert4, NumToInsert5, NumToInsert6,
@@ -670,6 +685,7 @@ void CMessages::AddBigMessageWithNumber(GxtChar *pText, UInt32 Duration, UInt16 
                                         Int32 NumToInsert2, Int32 NumToInsert3, Int32 NumToInsert4, Int32 NumToInsert5,
                                         Int32 NumToInsert6)
 {
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     InsertNumberInString(pText, NumToInsert, NumToInsert2, NumToInsert3, NumToInsert4, NumToInsert5, NumToInsert6,
@@ -693,6 +709,7 @@ void CMessages::AddBigMessageWithNumberQ(GxtChar *pText, UInt32 Duration, UInt16
                                          Int32 NumToInsert6)
 {
     Int16 Index;
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     InsertNumberInString(pText, NumToInsert, NumToInsert2, NumToInsert3, NumToInsert4, NumToInsert5, NumToInsert6,
@@ -722,6 +739,7 @@ void CMessages::AddMessageWithString(GxtChar *pText, UInt32 Duration, UInt16 Col
                                      bool bAddToPrevBriefs)
 {
     Int16 Index;
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     GxtStringCopy(TestString, pText, 400);
@@ -759,6 +777,7 @@ void CMessages::AddMessageWithString(GxtChar *pText, UInt32 Duration, UInt16 Col
 void CMessages::AddMessageJumpQWithString(GxtChar *pText, UInt32 Duration, UInt16 Colour, GxtChar *pShortText,
                                           bool bAddToPrevBriefs)
 {
+    UInt16 StringLength;
     GxtChar TestString[800];
 
     GxtStringCopy(TestString, pText, 400);
