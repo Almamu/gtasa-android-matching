@@ -33,30 +33,33 @@ char VehicleNames[VT_MAX][MAX_KEYWORD_LENGTH] = {
 
 int cHandlingDataMgr::FindExactWord(char *szLine, char *szArray, int nWidth, int nMaxCount)
 {
-    char Temp[20];
-    bool bFound = false;
-    int nCount = 0;
+    bool bfound = false;
+    int index = 0;
+    char *ptrArray = szArray;
+    char szKeyword[20];
 
     while (true)
     {
-        int nLength = strlen(szArray);
-        strncpy(Temp, szArray, nLength);
+        // len is at function scope in the DWARF (declared with index), but declared there the loop compiles
+        // differently: unconfirmed
+        int len = strlen(ptrArray);
+        strncpy(szKeyword, ptrArray, len);
 
-        if (!strncmp(szLine, Temp, nLength))
-            bFound = true;
+        if (!strncmp(szLine, szKeyword, len))
+            bfound = true;
         else
-            nCount++;
+            index++;
 
-        if (!bFound)
-            szArray += nWidth;
-        if (nCount >= nMaxCount)
+        if (!bfound)
+            ptrArray += nWidth;
+        if (index >= nMaxCount)
             break;
-        if (bFound)
+        if (bfound)
             break;
     }
 
-    if (bFound)
-        return nCount;
+    if (bfound)
+        return index;
 
     return nMaxCount;
 }

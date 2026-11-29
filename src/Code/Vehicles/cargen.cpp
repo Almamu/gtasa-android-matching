@@ -121,7 +121,7 @@ void CCarGenerator::DoInternalProcessing()
     CZoneInfo *pCurrZoneInfo;
     int32 CarModelToUse;
     CBaseModelInfo *pBaseModelInfo;
-    float fCarLength;
+    float fCarLength = 0.0f;
 
     bAtNight = CClock::GetGameClockHours() < 7 || CClock::GetGameClockHours() >= 22;
 
@@ -632,7 +632,9 @@ Int32 CTheCarGenerators::CreateCarGenerator(const float x, const float y, const 
 
 void CTheCarGenerators::RemoveCarGenerators(uint8 level)
 {
-    for (int32 i = 0; i < 500; i++)
+    int32 i;
+
+    for (i = 0; i < 500; i++)
     {
         if (CarGeneratorArray[i].m_level == level)
         {

@@ -469,248 +469,241 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
             pAnimHop->GetBlendAmount() * BMX_CRANK_BUNNYHOPPOS + (1.0f - pAnimHop->GetBlendAmount()) * m_fCrankAngle;
         m_fPedalAngleL = -m_fCrankAngle;
         m_fPedalAngleR = -m_fCrankAngle;
+        return;
     }
-    else
+    if (pPed->GetPlayerData())
+        pPed->SetMoveState(PEDMOVE_NONE);
+
+    float fForwardSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
+    CAnimBlendAssociation *pAnimPedal = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_PEDAL);
+    CAnimBlendAssociation *pAnimSprint = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_SPRINT);
+    CAnimBlendAssociation *pAnimLeanLeft = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_LEFT);
+    CAnimBlendAssociation *pAnimLeanRight =
+        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_RIGHT);
+    CAnimBlendAssociation *pAnimLeanFwd = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_LEANF);
+    CAnimBlendAssociation *pAnimDriveBy =
+        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_LHS);
+    if (pAnimDriveBy == NULL)
+        pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_RHS);
+    if (pAnimDriveBy == NULL)
+        pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_FORWARD);
+
+    float fLeanBlendLimit;
+    fLeanBlendLimit = m_fControlPedaling > 5.0f ? BMX_PEDAL_BLENDOUTLIMIT_SPRINT : BMX_PEDAL_BLENDOUTLIMIT;
+
+    if (CMaths::Abs(RideAnimData.m_fLeanAngle) < fLeanBlendLimit && RideAnimData.m_fLeanFwd < fLeanBlendLimit &&
+        fForwardSpeed > BMX_PEDAL_SPEEDLOWLIM && pAnimDriveBy == NULL)
     {
-        if (pPed->GetPlayerData())
-            pPed->SetMoveState(PEDMOVE_NONE);
-
-        float fForwardSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
-        CAnimBlendAssociation *pAnimPedal =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_PEDAL);
-        CAnimBlendAssociation *pAnimSprint =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_SPRINT);
-        CAnimBlendAssociation *pAnimLeanLeft =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_LEFT);
-        CAnimBlendAssociation *pAnimLeanRight =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_RIGHT);
-        CAnimBlendAssociation *pAnimLeanFwd =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_LEANF);
-        CAnimBlendAssociation *pAnimDriveBy =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_LHS);
-        if (pAnimDriveBy == NULL)
-            pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_RHS);
-        if (pAnimDriveBy == NULL)
-            pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_FORWARD);
-
-        float fLeanBlendLimit;
-        fLeanBlendLimit = m_fControlPedaling > 5.0f ? BMX_PEDAL_BLENDOUTLIMIT_SPRINT : BMX_PEDAL_BLENDOUTLIMIT;
-
-        if (CMaths::Abs(RideAnimData.m_fLeanAngle) < fLeanBlendLimit && RideAnimData.m_fLeanFwd < fLeanBlendLimit &&
-            fForwardSpeed > BMX_PEDAL_SPEEDLOWLIM && pAnimDriveBy == NULL)
+        float fPedalSpeed;
+        float fSprintSpeedMax = BMX_PEDAL_SPRINTSPEEDLIMIT;
+        if (GetModelIndex() == 510)
         {
-            float fPedalSpeed;
-            float fSprintSpeedMax;
-            if (GetModelIndex() == 510)
+            fSprintSpeedMax = MTB_PEDAL_SPRINTSPEEDLIMIT;
+            if (m_nCurrentGear == 0)
+                fPedalSpeed = 0.0f;
+            else
+                fPedalSpeed = fForwardSpeed * MTB_PEDAL_ANIMSPEEDMULT /
+                              (pHandling->Transmission.m_fMaxFlatVelocity * m_nCurrentGear - 0.25f);
+        }
+        else
+        {
+            fPedalSpeed = fForwardSpeed * BMX_PEDAL_ANIMSPEEDMULT;
+        }
+
+        bool bJustBlendedAnim;
+        if (m_fControlPedaling > 5.0f && fPedalSpeed < fSprintSpeedMax)
+        {
+            if (pAnimSprint == NULL || (pAnimSprint->GetBlendAmount() < 1.0f && pAnimSprint->GetBlendDelta() <= 0.0f))
             {
-                fSprintSpeedMax = MTB_PEDAL_SPRINTSPEEDLIMIT;
-                if (m_nCurrentGear == 0)
-                    fPedalSpeed = 0.0f;
-                else
-                    fPedalSpeed = fForwardSpeed * MTB_PEDAL_ANIMSPEEDMULT /
-                                  (pHandling->Transmission.m_fMaxFlatVelocity * m_nCurrentGear - 0.25f);
+                pAnimSprint = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
+                                                           ANIM_BIKE_SPRINT, 4.0f);
+                bJustBlendedAnim = true;
             }
             else
             {
-                fPedalSpeed = fForwardSpeed * BMX_PEDAL_ANIMSPEEDMULT;
-                fSprintSpeedMax = BMX_PEDAL_SPRINTSPEEDLIMIT;
+                bJustBlendedAnim = false;
             }
 
-            bool bJustBlendedAnim;
-            if (m_fControlPedaling > 5.0f && fPedalSpeed < fSprintSpeedMax)
+            pAnimSprint->SetFlag(ABA_FLAG_ISPLAYING);
+            if (pAnimPedal)
             {
-                if (pAnimSprint == NULL ||
-                    (pAnimSprint->GetBlendAmount() < 1.0f && pAnimSprint->GetBlendDelta() <= 0.0f))
-                {
-                    pAnimSprint = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
-                                                               ANIM_BIKE_SPRINT, 4.0f);
-                    bJustBlendedAnim = true;
-                }
-                else
-                {
-                    bJustBlendedAnim = false;
-                }
-
-                pAnimSprint->SetFlag(ABA_FLAG_ISPLAYING);
-                if (pAnimPedal)
-                {
-                    pAnimPedal->SetFlag(ABA_FLAG_ISPLAYING);
-                    pAnimPedal->SetSpeed(fPedalSpeed);
-                }
-                else
-                {
-                    pAnimSprint->SetSpeed(fPedalSpeed);
-                    pAnimPedal = pAnimSprint;
-                }
-            }
-            else if (m_fControlPedaling > 0.0f || GetGasPedal() != 0.0f || GetStatus() == STATUS_SIMPLE)
-            {
-                if (pAnimPedal == NULL || (pAnimPedal->GetBlendAmount() < 1.0f && pAnimPedal->GetBlendDelta() <= 0.0f))
-                {
-                    pAnimPedal = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
-                                                              ANIM_BIKE_PEDAL, 4.0f);
-                    bJustBlendedAnim = true;
-                }
-                else
-                {
-                    bJustBlendedAnim = false;
-                }
-
                 pAnimPedal->SetFlag(ABA_FLAG_ISPLAYING);
                 pAnimPedal->SetSpeed(fPedalSpeed);
             }
             else
             {
-                if (pAnimPedal == NULL || (pAnimPedal->GetBlendAmount() < 1.0f && pAnimPedal->GetBlendDelta() <= 0.0f))
-                {
-                    pAnimPedal = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
-                                                              ANIM_BIKE_PEDAL, 4.0f);
-                    bJustBlendedAnim = true;
-                }
-                else
-                {
-                    bJustBlendedAnim = false;
-                }
-
-                pAnimPedal->ClearFlag(ABA_FLAG_ISPLAYING);
-
-                if (!GetIsHandbrakeOn() &&
-                    (m_aRatioHistory[0] < BILLS_EXTENSION_LIMIT || m_aRatioHistory[1] < BILLS_EXTENSION_LIMIT ||
-                     m_aRatioHistory[2] < BILLS_EXTENSION_LIMIT || m_aRatioHistory[3] < BILLS_EXTENSION_LIMIT))
-                    m_bIsFreewheeling = true;
+                pAnimSprint->SetSpeed(fPedalSpeed);
+                pAnimPedal = pAnimSprint;
             }
-
-            if (pAnimPedal)
+        }
+        else if (m_fControlPedaling > 0.0f || GetGasPedal() != 0.0f || GetStatus() == STATUS_SIMPLE)
+        {
+            if (pAnimPedal == NULL || (pAnimPedal->GetBlendAmount() < 1.0f && pAnimPedal->GetBlendDelta() <= 0.0f))
             {
-                float fDesiredCrankAngle;
-                if (bJustBlendedAnim)
-                {
-                    if (pAnimLeanLeft && pAnimLeanLeft->GetBlendAmount() > 0.5f)
-                        fDesiredCrankAngle = BMX_CRANK_TURNLEFTPOS;
-                    else if (pAnimLeanRight && pAnimLeanRight->GetBlendAmount() > 0.5f)
-                        fDesiredCrankAngle = BMX_CRANK_TURNRIGHTPOS;
-                    else if (pAnimLeanFwd && pAnimLeanFwd->GetBlendAmount() > 0.5f)
-                        fDesiredCrankAngle = BMX_CRANK_BUNNYHOPPOS;
-                    else
-                        bJustBlendedAnim = false;
-                }
-
-                if (bJustBlendedAnim)
-                {
-                    fDesiredCrankAngle = (BMX_CRANK_PEDALSTARTPOS - fDesiredCrankAngle) / TWOPI;
-                    if (fDesiredCrankAngle < 0.0f)
-                        fDesiredCrankAngle += 1.0f;
-
-                    pAnimPedal->SetCurrentTime(pAnimPedal->GetTotalTime() * fDesiredCrankAngle);
-                }
-                else
-                {
-                    fDesiredCrankAngle =
-                        pAnimPedal->GetCurrentTime() * -TWOPI / pAnimPedal->GetTotalTime() + BMX_CRANK_PEDALSTARTPOS;
-                }
-                m_fCrankAngle = fDesiredCrankAngle;
+                pAnimPedal = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
+                                                          ANIM_BIKE_PEDAL, 4.0f);
+                bJustBlendedAnim = true;
             }
             else
             {
-                m_fCrankAngle *= CMaths::Pow(BMX_CRANK_RETURNRATE, CTimer::GetTimeStep());
+                bJustBlendedAnim = false;
             }
 
-            if (CMaths::Abs(RideAnimData.m_fAnimLeanLeft) > 0.05f || CMaths::Abs(RideAnimData.m_fAnimLeanFwd) > 0.05f)
-            {
-                RideAnimData.m_fAnimLeanLeft *= BMX_PEDAL_BLENDOUTLEAN;
-                RideAnimData.m_fAnimLeanFwd *= BMX_PEDAL_BLENDOUTLEAN;
-            }
+            pAnimPedal->SetFlag(ABA_FLAG_ISPLAYING);
+            pAnimPedal->SetSpeed(fPedalSpeed);
         }
         else
         {
-            if ((pAnimPedal && pAnimPedal->GetBlendDelta() >= 0.0f && pAnimPedal->GetBlendAmount() > 0.0f) ||
-                (pAnimSprint && pAnimSprint->GetBlendDelta() >= 0.0f && pAnimSprint->GetBlendAmount() > 0.0f))
+            if (pAnimPedal == NULL || (pAnimPedal->GetBlendAmount() < 1.0f && pAnimPedal->GetBlendDelta() <= 0.0f))
             {
-                if (pAnimPedal)
-                {
-                    pAnimPedal->SetBlendDelta(-8.0f);
-                    pAnimPedal->ClearFlag(ABA_FLAG_ISPLAYING);
-                }
-
-                if (pAnimSprint)
-                {
-                    pAnimSprint->SetBlendDelta(-8.0f);
-                    pAnimSprint->ClearFlag(ABA_FLAG_ISPLAYING);
-                }
-
-                RideAnimData.m_fAnimLeanLeft *= BMX_PEDAL_BLENDOUTLEAN;
-                RideAnimData.m_fAnimLeanFwd *= BMX_PEDAL_BLENDOUTLEAN;
+                pAnimPedal = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, RideAnimData.m_animGroup,
+                                                          ANIM_BIKE_PEDAL, 4.0f);
+                bJustBlendedAnim = true;
             }
             else
             {
-                CBike::ProcessRiderAnims(pPed, this, &RideAnimData, pBikeHandling, 0);
+                bJustBlendedAnim = false;
             }
 
-            if (pAnimPedal || pAnimSprint)
-            {
-                if (pAnimPedal == NULL)
-                    pAnimPedal = pAnimSprint;
+            pAnimPedal->ClearFlag(ABA_FLAG_ISPLAYING);
 
-                m_fCrankAngle =
+            if (!GetIsHandbrakeOn() &&
+                (m_aRatioHistory[0] < BILLS_EXTENSION_LIMIT || m_aRatioHistory[1] < BILLS_EXTENSION_LIMIT ||
+                 m_aRatioHistory[2] < BILLS_EXTENSION_LIMIT || m_aRatioHistory[3] < BILLS_EXTENSION_LIMIT))
+                m_bIsFreewheeling = true;
+        }
+
+        if (pAnimPedal)
+        {
+            float fDesiredCrankAngle;
+            if (bJustBlendedAnim)
+            {
+                if (pAnimLeanLeft && pAnimLeanLeft->GetBlendAmount() > 0.5f)
+                    fDesiredCrankAngle = BMX_CRANK_TURNLEFTPOS;
+                else if (pAnimLeanRight && pAnimLeanRight->GetBlendAmount() > 0.5f)
+                    fDesiredCrankAngle = BMX_CRANK_TURNRIGHTPOS;
+                else if (pAnimLeanFwd && pAnimLeanFwd->GetBlendAmount() > 0.5f)
+                    fDesiredCrankAngle = BMX_CRANK_BUNNYHOPPOS;
+                else
+                    bJustBlendedAnim = false;
+            }
+
+            if (bJustBlendedAnim)
+            {
+                fDesiredCrankAngle = (BMX_CRANK_PEDALSTARTPOS - fDesiredCrankAngle) / TWOPI;
+                if (fDesiredCrankAngle < 0.0f)
+                    fDesiredCrankAngle += 1.0f;
+
+                pAnimPedal->SetCurrentTime(pAnimPedal->GetTotalTime() * fDesiredCrankAngle);
+            }
+            else
+            {
+                fDesiredCrankAngle =
                     pAnimPedal->GetCurrentTime() * -TWOPI / pAnimPedal->GetTotalTime() + BMX_CRANK_PEDALSTARTPOS;
             }
-            else
-            {
-                m_fCrankAngle = 0.0f;
-            }
-
-            if (pAnimLeanLeft && pAnimLeanLeft->GetBlendAmount() > 0.1f)
-            {
-                m_fCrankAngle = pAnimLeanLeft->GetBlendAmount() * BMX_CRANK_TURNLEFTPOS +
-                                m_fCrankAngle * (1.0f - pAnimLeanLeft->GetBlendAmount());
-                m_bIsFreewheeling = true;
-            }
-            else if (pAnimLeanRight && pAnimLeanRight->GetBlendAmount() > 0.1f)
-            {
-                m_fCrankAngle = pAnimLeanRight->GetBlendAmount() * BMX_CRANK_TURNRIGHTPOS +
-                                (1.0f - pAnimLeanRight->GetBlendAmount()) * m_fCrankAngle;
-                m_bIsFreewheeling = true;
-            }
-            else if (pAnimLeanFwd && pAnimLeanFwd->GetBlendAmount() > 0.1f)
-            {
-                m_fCrankAngle = pAnimLeanFwd->GetBlendAmount() * BMX_CRANK_BUNNYHOPPOS +
-                                (1.0f - pAnimLeanFwd->GetBlendAmount()) * m_fCrankAngle;
-            }
-            else
-            {
-                m_fCrankAngle = CMaths::Pow(BMX_CRANK_RETURNRATE, CTimer::GetTimeStep()) * m_fCrankAngle;
-            }
-
-            if (pAnimDriveBy)
-            {
-                m_nFixRightHand = false;
-                m_bIsFreewheeling = true;
-            }
+            m_fCrankAngle = fDesiredCrankAngle;
         }
-
-        if (pPed->IsPlayer() == true)
+        else
         {
-            m_nBikeFlags.bWheelieForCamera = false;
-
-            if (!(m_aWheelCounts[0] > 0.0f) && !(m_aWheelCounts[1] > 0.0f) && GetMatrix().GetForward().z > 0.0f &&
-                (m_aWheelCounts[2] > 0.0f || m_aWheelCounts[3] > 0.0f))
-            {
-                float fWheelieAngle = pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z;
-                if (fWheelieAngle < pBikeHandling->fWheelieBalancePoint * 0.5f)
-                    m_nBikeFlags.bWheelieForCamera = true;
-            }
-            else if (!(m_aWheelCounts[2] > 0.0f) && !(m_aWheelCounts[3] > 0.0f) && GetMatrix().GetForward().z < 0.0f &&
-                     (m_aWheelCounts[0] > 0.0f || m_aWheelCounts[1] > 0.0f))
-            {
-                float fStoppieAngle = pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z;
-                if (fStoppieAngle > pBikeHandling->fStoppieBalancePoint * 0.6f)
-                    m_nBikeFlags.bWheelieForCamera = true;
-            }
+            m_fCrankAngle *= CMaths::Pow(BMX_CRANK_RETURNRATE, CTimer::GetTimeStep());
         }
 
-        m_fPedalAngleL = -m_fCrankAngle;
-        m_fPedalAngleR = -m_fCrankAngle;
+        if (CMaths::Abs(RideAnimData.m_fAnimLeanLeft) > 0.05f || CMaths::Abs(RideAnimData.m_fAnimLeanFwd) > 0.05f)
+        {
+            RideAnimData.m_fAnimLeanLeft *= BMX_PEDAL_BLENDOUTLEAN;
+            RideAnimData.m_fAnimLeanFwd *= BMX_PEDAL_BLENDOUTLEAN;
+        }
     }
+    else
+    {
+        if ((pAnimPedal && pAnimPedal->GetBlendDelta() >= 0.0f && pAnimPedal->GetBlendAmount() > 0.0f) ||
+            (pAnimSprint && pAnimSprint->GetBlendDelta() >= 0.0f && pAnimSprint->GetBlendAmount() > 0.0f))
+        {
+            if (pAnimPedal)
+            {
+                pAnimPedal->SetBlendDelta(-8.0f);
+                pAnimPedal->ClearFlag(ABA_FLAG_ISPLAYING);
+            }
+
+            if (pAnimSprint)
+            {
+                pAnimSprint->SetBlendDelta(-8.0f);
+                pAnimSprint->ClearFlag(ABA_FLAG_ISPLAYING);
+            }
+
+            RideAnimData.m_fAnimLeanLeft *= BMX_PEDAL_BLENDOUTLEAN;
+            RideAnimData.m_fAnimLeanFwd *= BMX_PEDAL_BLENDOUTLEAN;
+        }
+        else
+        {
+            CBike::ProcessRiderAnims(pPed, this, &RideAnimData, pBikeHandling, 0);
+        }
+
+        if (pAnimPedal || pAnimSprint)
+        {
+            if (pAnimPedal == NULL)
+                pAnimPedal = pAnimSprint;
+
+            m_fCrankAngle =
+                pAnimPedal->GetCurrentTime() * -TWOPI / pAnimPedal->GetTotalTime() + BMX_CRANK_PEDALSTARTPOS;
+        }
+        else
+        {
+            m_fCrankAngle = 0.0f;
+        }
+
+        if (pAnimLeanLeft && pAnimLeanLeft->GetBlendAmount() > 0.1f)
+        {
+            m_fCrankAngle = pAnimLeanLeft->GetBlendAmount() * BMX_CRANK_TURNLEFTPOS +
+                            m_fCrankAngle * (1.0f - pAnimLeanLeft->GetBlendAmount());
+            m_bIsFreewheeling = true;
+        }
+        else if (pAnimLeanRight && pAnimLeanRight->GetBlendAmount() > 0.1f)
+        {
+            m_fCrankAngle = pAnimLeanRight->GetBlendAmount() * BMX_CRANK_TURNRIGHTPOS +
+                            (1.0f - pAnimLeanRight->GetBlendAmount()) * m_fCrankAngle;
+            m_bIsFreewheeling = true;
+        }
+        else if (pAnimLeanFwd && pAnimLeanFwd->GetBlendAmount() > 0.1f)
+        {
+            m_fCrankAngle = pAnimLeanFwd->GetBlendAmount() * BMX_CRANK_BUNNYHOPPOS +
+                            (1.0f - pAnimLeanFwd->GetBlendAmount()) * m_fCrankAngle;
+        }
+        else
+        {
+            m_fCrankAngle = CMaths::Pow(BMX_CRANK_RETURNRATE, CTimer::GetTimeStep()) * m_fCrankAngle;
+        }
+
+        if (pAnimDriveBy)
+        {
+            m_nFixRightHand = false;
+            m_bIsFreewheeling = true;
+        }
+    }
+
+    if (pPed->IsPlayer() == true)
+    {
+        m_nBikeFlags.bWheelieForCamera = false;
+        float fWheelieAngle = 1.0f;
+
+        if (!(m_aWheelCounts[0] > 0.0f) && !(m_aWheelCounts[1] > 0.0f) && GetMatrix().GetForward().z > 0.0f &&
+            (m_aWheelCounts[2] > 0.0f || m_aWheelCounts[3] > 0.0f))
+        {
+            fWheelieAngle = pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z;
+            if (fWheelieAngle < pBikeHandling->fWheelieBalancePoint * 0.5f)
+                m_nBikeFlags.bWheelieForCamera = true;
+        }
+        else if (!(m_aWheelCounts[2] > 0.0f) && !(m_aWheelCounts[3] > 0.0f) && GetMatrix().GetForward().z < 0.0f &&
+                 (m_aWheelCounts[0] > 0.0f || m_aWheelCounts[1] > 0.0f))
+        {
+            float fStoppieAngle = pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z;
+            if (fStoppieAngle > pBikeHandling->fStoppieBalancePoint * 0.6f)
+                m_nBikeFlags.bWheelieForCamera = true;
+        }
+    }
+
+    m_fPedalAngleL = -m_fCrankAngle;
+    m_fPedalAngleR = -m_fCrankAngle;
 }
 
 static TweakFloat MAX_JUMP_CONTROL = 25.0f;

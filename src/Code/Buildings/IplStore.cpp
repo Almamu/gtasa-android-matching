@@ -128,9 +128,10 @@ void CIplStore::SetIsInterior(int32 index, bool bInterior)
 
 int32 CIplStore::FindIplSlot(const char *pName)
 {
+    IplDef *pIplDef;
     for (int32 i = 0; i < ms_pPool->GetSize(); i++)
     {
-        IplDef *pIplDef = ms_pPool->GetSlot(i);
+        pIplDef = ms_pPool->GetSlot(i);
         if (pIplDef && !strcasecmp(pName, pIplDef->name))
             return i;
     }
@@ -499,21 +500,19 @@ int32 CIplStore::FindRelatedIplSlot(const char *pFilename)
     char name[32];
 
     pName = strrchr(pFilename, '\\');
-    if (pName)
-    {
-        const char *pDot = strchr(pName, '.');
-        if (pDot)
-        {
-            int32 i = 0;
-            pName++;
-            while (pName != pDot)
-                name[i++] = *pName++;
-            strcpy(&name[i], "_stream");
-            return FindIplSlot(name);
-        }
-    }
+    if (pName == NULL)
+        return -1;
 
-    return -1;
+    const char *pDot = strchr(pName, '.');
+    if (pDot == NULL)
+        return -1;
+
+    int32 i = 0;
+    pName++;
+    while (pName != pDot)
+        name[i++] = *pName++;
+    strcpy(&name[i], "_stream");
+    return FindIplSlot(name);
 }
 
 int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index, CEntity **ppLoadedBuildingsArray)
