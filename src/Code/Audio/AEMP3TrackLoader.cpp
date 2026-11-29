@@ -151,38 +151,40 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
         return NULL;
     }
 
-    header = new tTrackHeader;
-    CFileMgr::Seek(headerFile, TrackID * sizeof(tTrackHeader), 0);
-    CFileMgr::ReadEndian(headerFile, header, 1);
-
-    tBeatInfoBeat ShortBeatInfoList[MAX_TRACK_BEATS];
-    if (header->BeatInfoList[0].Type != 0)
     {
-        unsigned int nCurBeat = 0;
-        unsigned int nEndBeat = 0;
-        for (unsigned int nDX = 0; nDX < MAX_TRACK_BEATS; nDX++)
+        header = new tTrackHeader;
+        CFileMgr::Seek(headerFile, TrackID * sizeof(tTrackHeader), 0);
+        CFileMgr::ReadEndian(headerFile, header, 1);
+
+        tBeatInfoBeat ShortBeatInfoList[MAX_TRACK_BEATS];
+        if (header->BeatInfoList[0].Type != 0)
         {
-            if (header->BeatInfoList[nDX].Type == 33)
+            unsigned int nCurBeat = 0;
+            unsigned int nEndBeat = 0;
+            for (unsigned int nDX = 0; nDX < MAX_TRACK_BEATS; nDX++)
             {
-                ShortBeatInfoList[nCurBeat] = header->BeatInfoList[nDX];
-                nEndBeat = nCurBeat + 1;
-                break;
+                if (header->BeatInfoList[nDX].Type == 33)
+                {
+                    ShortBeatInfoList[nCurBeat] = header->BeatInfoList[nDX];
+                    nEndBeat = nCurBeat + 1;
+                    break;
+                }
+
+                if (!(nDX & 1))
+                {
+                    ShortBeatInfoList[nCurBeat] = header->BeatInfoList[nDX];
+                    nCurBeat++;
+                }
             }
 
-            if (!(nDX & 1))
+            for (; nEndBeat < MAX_TRACK_BEATS; nEndBeat++)
             {
-                ShortBeatInfoList[nCurBeat] = header->BeatInfoList[nDX];
-                nCurBeat++;
+                ShortBeatInfoList[nEndBeat].Time = -1;
+                ShortBeatInfoList[nEndBeat].Type = 0;
             }
-        }
 
-        for (; nEndBeat < MAX_TRACK_BEATS; nEndBeat++)
-        {
-            ShortBeatInfoList[nEndBeat].Time = -1;
-            ShortBeatInfoList[nEndBeat].Type = 0;
+            memcpy(header->BeatInfoList, ShortBeatInfoList, sizeof(ShortBeatInfoList));
         }
-
-        memcpy(header->BeatInfoList, ShortBeatInfoList, sizeof(ShortBeatInfoList));
     }
 
     stream->SetHeader(header);

@@ -219,13 +219,13 @@ long CAEMP3Decoder::GetStreamPlayTimeMs()
 
 void CAEMP3Decoder::SetCursor(unsigned long ms)
 {
-    if (m_bInitialised)
-    {
-        off_t sampleOffset = ms * mi.rate / 1000;
-        off_t fileOff = 0;
-        if (mpg123_feedseek(mh, sampleOffset, SEEK_SET, &fileOff) >= 0)
-            m_pStream->Seek(fileOff, SEEK_SET);
-    }
+    if (!m_bInitialised)
+        return;
+
+    off_t sampleOffset = ms * mi.rate / 1000;
+    off_t fileOff = 0;
+    if (mpg123_feedseek(mh, sampleOffset, SEEK_SET, &fileOff) >= 0)
+        m_pStream->Seek(fileOff, SEEK_SET);
 }
 
 unsigned int CAEMP3Decoder::Feed(unsigned int numBytes)
