@@ -26,160 +26,154 @@ void CWidgetWager::Update()
 
 void CWidgetWager::Draw()
 {
-    if (m_Color.alpha)
+    if (m_Color.alpha == 0)
+        return;
+
+    int nDataCells = 0;
+
+    for (int ndx = 0; ndx < 4; ndx++)
     {
-        int nDataCells = 0;
+        if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szLabel, "DUMMY"))
+            nDataCells++;
+    }
 
-        for (int ndx = 0; ndx < 4; ndx++)
+    if (nDataCells == 0)
+        return;
+
+    float fGap = 1.0f;
+    float fCellHeight = (m_RectScreen.Height() - fGap * nDataCells) / 5.25f;
+    float fBottom = m_RectScreen.top;
+    float fAlpha = m_Color.alpha / 255.0f;
+
+    CFont::SetBackground(false, false);
+    CFont::SetProportional(true);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+    CFont::SetOrientation(FO_LEFT);
+    CFont::SetRightJustifyWrap(0.0f);
+    CFont::SetEdge(0);
+    CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
+
+    float fTextScale = fCellHeight * 0.0175f;
+    CFont::SetScale(fTextScale);
+
+    for (int ndx = 0; ndx < nDataCells; ndx++)
+    {
+        float fWidthLimit = m_RectScreen.Width() - m_RectScreen.Width() * 0.0675f * 2.0f;
+
+        float fWidth = CFont::GetStringWidth(TheText.Get(m_DataCell[ndx].m_szLabel), true, false);
+
+        if (fWidth > fWidthLimit)
         {
-            if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szLabel, "DUMMY"))
-                nDataCells++;
+            fTextScale *= fWidthLimit / fWidth;
+            CFont::SetScale(fTextScale);
         }
 
-        if (nDataCells == 0)
-            return;
-
-        float fGap = 1.0f;
-        float fCellHeight = (m_RectScreen.Height() - fGap * nDataCells) / 5.25f;
-        float fBottom = m_RectScreen.top;
-        float fAlpha = m_Color.alpha / 255.0f;
-
-        CFont::SetBackground(false, false);
-        CFont::SetProportional(true);
-        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
-        CFont::SetOrientation(FO_LEFT);
-        CFont::SetRightJustifyWrap(0.0f);
-        CFont::SetEdge(0);
-        CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
-
-        float fTextScale = fCellHeight * 0.0175f;
-        CFont::SetScale(fTextScale);
-
-        for (int ndx = 0; ndx < nDataCells; ndx++)
+        if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szText, "DUMMY"))
+            fWidth = CFont::GetStringWidth(TheText.Get(m_DataCell[ndx].m_szText), true, false);
+        else
         {
-            float fWidthLimit = m_RectScreen.Width() - m_RectScreen.Width() * 0.0675f * 2.0f;
+            char szTempString[256];
+            GxtChar GxtTempString[256];
 
-            float fWidth = CFont::GetStringWidth(TheText.Get(m_DataCell[ndx].m_szLabel), true, false);
-
-            if (fWidth > fWidthLimit)
-            {
-                fTextScale *= fWidthLimit / fWidth;
-                CFont::SetScale(fTextScale);
-            }
-
-            if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szText, "DUMMY"))
-                fWidth = CFont::GetStringWidth(TheText.Get(m_DataCell[ndx].m_szText), true, false);
+            if (m_DataCell[ndx].m_nColor == 1)
+                sprintf(szTempString, "$~1~%d", m_DataCell[ndx].m_nIntegerValue0);
             else
-            {
-                char szTempString[256];
-                GxtChar GxtTempString[256];
+                sprintf(szTempString, "%d", m_DataCell[ndx].m_nIntegerValue0);
 
-                if (m_DataCell[ndx].m_nColor == 1)
-                    sprintf(szTempString, "$~1~%d", m_DataCell[ndx].m_nIntegerValue0);
-                else
-                    sprintf(szTempString, "%d", m_DataCell[ndx].m_nIntegerValue0);
+            AsciiToGxtChar(szTempString, GxtTempString);
 
-                AsciiToGxtChar(szTempString, GxtTempString);
-
-                fWidth = CFont::GetStringWidth(GxtTempString, true, false);
-            }
-
-            if (fWidth > fWidthLimit)
-            {
-                fTextScale *= fWidthLimit / fWidth;
-                CFont::SetScale(fTextScale);
-            }
+            fWidth = CFont::GetStringWidth(GxtTempString, true, false);
         }
 
-        if (m_bExtraCell)
+        if (fWidth > fWidthLimit)
         {
-            CRect RectRoulette(m_RectScreen.left, fBottom - fCellHeight * 2.5f, m_RectScreen.right, fBottom);
-            CSprite2d::DrawRect(RectRoulette, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
-                                CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
-
-            float fSize = RectRoulette.Height() * 0.425f;
-            float fPadding = RectRoulette.Height() * 0.05f;
-
-            CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_LEFT);
-            if (pWidget)
-                pWidget->SetScreenRect(CRect(RectRoulette.left + fPadding, RectRoulette.GetCenter().y - fSize * 0.5f,
-                                             RectRoulette.left + fPadding + fSize,
-                                             RectRoulette.GetCenter().y + fSize * 0.5f));
-
-            pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_RIGHT);
-            if (pWidget)
-                pWidget->SetScreenRect(CRect(RectRoulette.right - fPadding - fSize,
-                                             RectRoulette.GetCenter().y - fSize * 0.5f, RectRoulette.right - fPadding,
-                                             RectRoulette.GetCenter().y + fSize * 0.5f));
-
-            pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_UP);
-            if (pWidget)
-                pWidget->SetScreenRect(CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.bottom + fPadding,
-                                             RectRoulette.GetCenter().x + fSize * 0.5f,
-                                             RectRoulette.bottom + fPadding + fSize));
-
-            pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_DOWN);
-            if (pWidget)
-                pWidget->SetScreenRect(CRect(RectRoulette.GetCenter().x - fSize * 0.5f,
-                                             RectRoulette.top - fPadding - fSize,
-                                             RectRoulette.GetCenter().x + fSize * 0.5f, RectRoulette.top - fPadding));
-
-            fSize = RectRoulette.Height() * 0.85f;
-
-            pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_SPIN);
-            if (pWidget)
-                pWidget->SetScreenRect(
-                    CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.GetCenter().y - fSize * 0.5f,
-                          RectRoulette.GetCenter().x + fSize * 0.5f, RectRoulette.GetCenter().y + fSize * 0.5f));
-
-            fBottom -= fCellHeight * 2.5f;
+            fTextScale *= fWidthLimit / fWidth;
+            CFont::SetScale(fTextScale);
         }
+    }
 
-        char szTempString[256];
-        GxtChar GxtTempString[256];
+    if (m_bExtraCell)
+    {
+        CRect RectRoulette(m_RectScreen.left, fBottom - fCellHeight * 2.5f, m_RectScreen.right, fBottom);
+        CSprite2d::DrawRect(RectRoulette, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
+                            CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
 
-        for (int ndx = nDataCells - 1; ndx >= 0; ndx--)
-        {
-            CRect RectCell(m_RectScreen.left, fBottom - fCellHeight, m_RectScreen.right, fBottom);
-            CSprite2d::DrawRect(RectCell, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
-                                CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
+        float fSize = RectRoulette.Height() * 0.425f;
+        float fPadding = RectRoulette.Height() * 0.05f;
 
-            if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szText, "DUMMY"))
-            {
-                if (!strcasecmp(m_DataCell[ndx].m_szText, "BJ_OR2"))
-                {
-                    char szTempString[256];
-                    sprintf(szTempString, "%d/%d", m_DataCell[ndx].m_nIntegerValue0, m_DataCell[ndx].m_nIntegerValue1);
-                    AsciiToGxtChar(szTempString, GxtTempString);
-                    RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell,
-                                  m_DataCell[ndx].m_nColor, fAlpha);
-                }
-                else
-                    RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), TheText.Get(m_DataCell[ndx].m_szText),
-                                  RectCell, m_DataCell[ndx].m_nColor, fAlpha);
-            }
-            else
-            {
-                if (m_DataCell[ndx].m_nColor == 1)
-                    sprintf(szTempString, "$~1~%d", m_DataCell[ndx].m_nIntegerValue0);
-                else
-                    sprintf(szTempString, "%d", m_DataCell[ndx].m_nIntegerValue0);
+        if (CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_LEFT))
+            pWidget->SetScreenRect(CRect(RectRoulette.left + fPadding, RectRoulette.GetCenter().y - fSize * 0.5f,
+                                         RectRoulette.left + fPadding + fSize,
+                                         RectRoulette.GetCenter().y + fSize * 0.5f));
 
-                AsciiToGxtChar(szTempString, GxtTempString);
+        if (CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_RIGHT))
+            pWidget->SetScreenRect(CRect(RectRoulette.right - fPadding - fSize,
+                                         RectRoulette.GetCenter().y - fSize * 0.5f, RectRoulette.right - fPadding,
+                                         RectRoulette.GetCenter().y + fSize * 0.5f));
 
-                RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell, m_DataCell[ndx].m_nColor,
-                              fAlpha);
-            }
+        if (CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_UP))
+            pWidget->SetScreenRect(CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.bottom + fPadding,
+                                         RectRoulette.GetCenter().x + fSize * 0.5f,
+                                         RectRoulette.bottom + fPadding + fSize));
 
-            fBottom -= fCellHeight + fGap;
-        }
+        if (CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_DOWN))
+            pWidget->SetScreenRect(CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.top - fPadding - fSize,
+                                         RectRoulette.GetCenter().x + fSize * 0.5f, RectRoulette.top - fPadding));
 
-        CRect RectCell(m_RectScreen.left, fBottom - fCellHeight * 1.25f, m_RectScreen.right, fBottom);
+        fSize = RectRoulette.Height() * 0.85f;
+
+        if (CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_SPIN))
+            pWidget->SetScreenRect(
+                CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.GetCenter().y - fSize * 0.5f,
+                      RectRoulette.GetCenter().x + fSize * 0.5f, RectRoulette.GetCenter().y + fSize * 0.5f));
+
+        fBottom -= fCellHeight * 2.5f;
+    }
+
+    char szTempString[256];
+    GxtChar GxtTempString[256];
+
+    for (int ndx = nDataCells - 1; ndx >= 0; ndx--)
+    {
+        CRect RectCell(m_RectScreen.left, fBottom - fCellHeight, m_RectScreen.right, fBottom);
         CSprite2d::DrawRect(RectCell, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
                             CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
 
-        RenderTitleText(RectCell, fAlpha);
+        if (strlen(m_DataCell[ndx].m_szLabel) && strcasecmp(m_DataCell[ndx].m_szText, "DUMMY"))
+        {
+            if (!strcasecmp(m_DataCell[ndx].m_szText, "BJ_OR2"))
+            {
+                char szTempString[256];
+                sprintf(szTempString, "%d/%d", m_DataCell[ndx].m_nIntegerValue0, m_DataCell[ndx].m_nIntegerValue1);
+                AsciiToGxtChar(szTempString, GxtTempString);
+                RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell, m_DataCell[ndx].m_nColor,
+                              fAlpha);
+            }
+            else
+                RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), TheText.Get(m_DataCell[ndx].m_szText), RectCell,
+                              m_DataCell[ndx].m_nColor, fAlpha);
+        }
+        else
+        {
+            if (m_DataCell[ndx].m_nColor == 1)
+                sprintf(szTempString, "$~1~%d", m_DataCell[ndx].m_nIntegerValue0);
+            else
+                sprintf(szTempString, "%d", m_DataCell[ndx].m_nIntegerValue0);
+
+            AsciiToGxtChar(szTempString, GxtTempString);
+
+            RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell, m_DataCell[ndx].m_nColor,
+                          fAlpha);
+        }
+
+        fBottom -= fCellHeight + fGap;
     }
+
+    CRect RectCell(m_RectScreen.left, fBottom - fCellHeight * 1.25f, m_RectScreen.right, fBottom);
+    CSprite2d::DrawRect(RectCell, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
+                        CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
+
+    RenderTitleText(RectCell, fAlpha);
 }
 
 void CWidgetWager::RenderTitleText(CRect RectCell, float fAlpha)

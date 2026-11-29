@@ -166,10 +166,12 @@ void CWidgetInfoFrame::SetWidgetInfo(char *pszText, float fValue, bool bTitle, b
 
 bool CWidgetInfoFrame::AnyObjectEnabled()
 {
-    for (CWidgetInfoFrame *pWidget = m_pChainHead; pWidget; pWidget = pWidget->m_pNext)
+    CWidgetInfoFrame *pObject = m_pChainHead;
+    while (pObject)
     {
-        if (pWidget->GetEnabled() == true)
+        if (pObject->GetEnabled() == true)
             return true;
+        pObject = pObject->m_pNext;
     }
 
     return false;

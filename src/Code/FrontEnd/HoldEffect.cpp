@@ -82,22 +82,23 @@ void CHoldEffect::Draw()
 
 void CHoldEffect::UpdateAll()
 {
-    CHoldEffect *pEffect = m_pChainHead;
-    while (pEffect)
+    CHoldEffect *pHoldEffect = m_pChainHead;
+    while (pHoldEffect)
     {
-        pEffect->Update();
-        pEffect = pEffect->m_pNext;
+        CHoldEffect *pNext = pHoldEffect->m_pNext;
+        pHoldEffect->Update();
+        pHoldEffect = pNext;
     }
 }
 
 void CHoldEffect::DrawAll()
 {
-    CHoldEffect *pEffect = m_pChainHead;
-    while (pEffect)
+    CHoldEffect *pHoldEffect = m_pChainHead;
+    while (pHoldEffect)
     {
-        if (!pEffect->m_bExplicitRender)
-            pEffect->Draw();
-        pEffect = pEffect->m_pNext;
+        if (!pHoldEffect->m_bExplicitRender)
+            pHoldEffect->Draw();
+        pHoldEffect = pHoldEffect->m_pNext;
     }
 }
 
