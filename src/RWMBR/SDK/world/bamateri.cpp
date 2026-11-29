@@ -161,29 +161,49 @@ RpMaterial *RpMaterialSetTexture(RpMaterial *material, RwTexture *texture)
 RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
                                  RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
 {
-    return _rwPluginRegistryAddPlugin(&materialTKList, size, pluginID, constructCB, destructCB, copyCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlugin(&materialTKList, size, pluginID, constructCB, destructCB, copyCB);
+
+    return plug;
 }
 
 RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
                                        RwPluginDataChunkWriteCallBack writeCB,
                                        RwPluginDataChunkGetSizeCallBack getSizeCB)
 {
-    return _rwPluginRegistryAddPluginStream(&materialTKList, pluginID, readCB, writeCB, getSizeCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPluginStream(&materialTKList, pluginID, readCB, writeCB, getSizeCB);
+
+    return plug;
 }
 
 RwInt32 RpMaterialSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB)
 {
-    return _rwPluginRegistryAddPlgnStrmlwysCB(&materialTKList, pluginID, alwaysCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmlwysCB(&materialTKList, pluginID, alwaysCB);
+
+    return plug;
 }
 
 RwInt32 RpMaterialSetStreamRightsCallBack(RwUInt32 pluginID, RwPluginDataChunkRightsCallBack rightsCB)
 {
-    return _rwPluginRegistryAddPlgnStrmRightsCB(&materialTKList, pluginID, rightsCB);
+    RwInt32 plug;
+
+    plug = _rwPluginRegistryAddPlgnStrmRightsCB(&materialTKList, pluginID, rightsCB);
+
+    return plug;
 }
 
 RwInt32 RpMaterialGetPluginOffset(RwUInt32 pluginID)
 {
-    return _rwPluginRegistryGetPluginOffset(&materialTKList, pluginID);
+    RwInt32 offset;
+
+    offset = _rwPluginRegistryGetPluginOffset(&materialTKList, pluginID);
+
+    return offset;
 }
 
 RwBool RpMaterialValidatePlugins(const RpMaterial *material)
@@ -194,23 +214,21 @@ RwBool RpMaterialValidatePlugins(const RpMaterial *material)
 RpMaterialChunkInfo *_rpMaterialChunkInfoRead(RwStream *stream, RpMaterialChunkInfo *materialChunkInfo,
                                               RwInt32 *bytesRead)
 {
-    RwUInt32 size, readSize;
+    RwUInt32 size;
+    RwRGBA tmpCol;
 
     if (!RwStreamFindChunk(stream, rwID_STRUCT, &size, NULL))
         return NULL;
 
     memset(materialChunkInfo, 0, sizeof(RpMaterialChunkInfo));
-    readSize = RwStreamRead(stream, materialChunkInfo, size);
-    if (readSize != size)
+    if (RwStreamRead(stream, materialChunkInfo, size) != size)
         return NULL;
 
     *bytesRead = size + rwCHUNKHEADERSIZE;
 
-    {
-        RwRGBA color = materialChunkInfo->color;
-        RwMemNative32(materialChunkInfo, size);
-        materialChunkInfo->color = color;
-    }
+    tmpCol = materialChunkInfo->color;
+    RwMemNative32(materialChunkInfo, size);
+    materialChunkInfo->color = tmpCol;
 
     if (size <= offsetof(RpMaterialChunkInfo, surfaceProps))
     {
@@ -297,7 +315,9 @@ RwUInt32 RpMaterialStreamGetSize(const RpMaterial *material)
 
 const RpMaterial *RpMaterialStreamWrite(const RpMaterial *material, RwStream *stream)
 {
-    RpMaterialChunkInfo matChunk;
+    _rpMaterial mat;
+    const RwSurfaceProperties *source;
+    const RwRGBA *color;
 
     if (!RwStreamWriteChunkHeader(stream, rwID_MATERIAL, RpMaterialStreamGetSize(material)))
         return NULL;
@@ -305,14 +325,16 @@ const RpMaterial *RpMaterialStreamWrite(const RpMaterial *material, RwStream *st
     if (!RwStreamWriteChunkHeader(stream, rwID_STRUCT, sizeof(RpMaterialChunkInfo)))
         return NULL;
 
-    matChunk.flags = 0;
-    matChunk.textured = material->texture != NULL;
-    matChunk.surfaceProps = material->surfaceProps;
-    RwMemRealToFloat32(&matChunk.surfaceProps, sizeof(matChunk.surfaceProps));
-    RwMemLittleEndian32(&matChunk, sizeof(matChunk));
-    matChunk.color = material->color;
+    mat.flags = 0;
+    mat.textured = material->texture != NULL;
+    source = &material->surfaceProps;
+    mat.surfaceProps = *source;
+    RwMemRealToFloat32(&mat.surfaceProps, sizeof(mat.surfaceProps));
+    RwMemLittleEndian32(&mat, sizeof(mat));
+    color = &material->color;
+    mat.color = *color;
 
-    if (!RwStreamWrite(stream, &matChunk, sizeof(matChunk)))
+    if (!RwStreamWrite(stream, &mat, sizeof(mat)))
         return NULL;
 
     if (material->texture)

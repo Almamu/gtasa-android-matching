@@ -104,6 +104,7 @@ void emu_glEndInternal()
 {
     curEmulatorStateFlags &= ~EMUFLAG_INBEGINEND;
     unsigned int totalSize = 0;
+    unsigned int totalStride = 0;
     for (unsigned int i = 0; i < 4; i++)
     {
         if (Imm.Arrays[i].GetNum() > 0)
@@ -226,98 +227,98 @@ void emu_glColor3usv(const GLushort *v)
 
 void emu_glColor4b(GLbyte red, GLbyte green, GLbyte blue, GLbyte alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(red / 127.0f, green / 127.0f, blue / 127.0f, alpha / 127.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<signed char, VAF_Byte>(red, green, blue, alpha);
+    else
+        SetGlobalColor(red / 127.0f, green / 127.0f, blue / 127.0f, alpha / 127.0f);
 }
 
 void emu_glColor4bv(const GLbyte *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(v[0] / 127.0f, v[1] / 127.0f, v[2] / 127.0f, v[3] / 127.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<signed char, VAF_Byte>(v[0], v[1], v[2], v[3]);
+    else
+        SetGlobalColor(v[0] / 127.0f, v[1] / 127.0f, v[2] / 127.0f, v[3] / 127.0f);
 }
 
 void emu_glColor4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor((float)red, (float)green, (float)blue, (float)alpha);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<float, VAF_Float>((float)red, (float)green, (float)blue, (float)alpha);
+    else
+        SetGlobalColor((float)red, (float)green, (float)blue, (float)alpha);
 }
 
 void emu_glColor4dv(const GLdouble *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor((float)v[0], (float)v[1], (float)v[2], (float)v[3]);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<float, VAF_Float>((float)v[0], (float)v[1], (float)v[2], (float)v[3]);
+    else
+        SetGlobalColor((float)v[0], (float)v[1], (float)v[2], (float)v[3]);
 }
 
 void emu_glColor4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(red, green, blue, alpha);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<float, VAF_Float>(red, green, blue, alpha);
+    else
+        SetGlobalColor(red, green, blue, alpha);
 }
 
 void emu_glColor4fv(const GLfloat *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(v[0], v[1], v[2], v[3]);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<float, VAF_Float>(v[0], v[1], v[2], v[3]);
+    else
+        SetGlobalColor(v[0], v[1], v[2], v[3]);
 }
 
 void emu_glColor4s(GLshort red, GLshort green, GLshort blue, GLshort alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(red / 32677.0f, green / 32677.0f, blue / 32677.0f, alpha / 32677.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<short, VAF_Short>(red, green, blue, alpha);
+    else
+        SetGlobalColor(red / 32677.0f, green / 32677.0f, blue / 32677.0f, alpha / 32677.0f);
 }
 
 void emu_glColor4sv(const GLshort *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(v[0] / 32677.0f, v[1] / 32677.0f, v[2] / 32677.0f, v[3] / 32677.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<short, VAF_Short>(v[0], v[1], v[2], v[3]);
+    else
+        SetGlobalColor(v[0] / 32677.0f, v[1] / 32677.0f, v[2] / 32677.0f, v[3] / 32677.0f);
 }
 
 void emu_glColor4ub(GLubyte red, GLubyte green, GLubyte blue, GLubyte alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(red / 255.0f, green / 255.0f, blue / 255.0f, alpha / 255.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<unsigned char, VAF_UByte>(red, green, blue, alpha);
+    else
+        SetGlobalColor(red / 255.0f, green / 255.0f, blue / 255.0f, alpha / 255.0f);
 }
 
 void emu_glColor4ubv(const GLubyte *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(v[0] / 255.0f, v[1] / 255.0f, v[2] / 255.0f, v[3] / 255.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<unsigned char, VAF_UByte>(v[0], v[1], v[2], v[3]);
+    else
+        SetGlobalColor(v[0] / 255.0f, v[1] / 255.0f, v[2] / 255.0f, v[3] / 255.0f);
 }
 
 void emu_glColor4us(GLushort red, GLushort green, GLushort blue, GLushort alpha)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(red / 65535.0f, green / 65535.0f, blue / 65535.0f, alpha / 65535.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<unsigned short, VAF_UShort>(red, green, blue, alpha);
+    else
+        SetGlobalColor(red / 65535.0f, green / 65535.0f, blue / 65535.0f, alpha / 65535.0f);
 }
 
 void emu_glColor4usv(const GLushort *v)
 {
-    if (!(curEmulatorStateFlags & EMUFLAG_INBEGINEND))
-        SetGlobalColor(v[0] / 65535.0f, v[1] / 65535.0f, v[2] / 65535.0f, v[3] / 65535.0f);
-    else
+    if (curEmulatorStateFlags & EMUFLAG_INBEGINEND)
         Imm.ColorArray.Add4<unsigned short, VAF_UShort>(v[0], v[1], v[2], v[3]);
+    else
+        SetGlobalColor(v[0] / 65535.0f, v[1] / 65535.0f, v[2] / 65535.0f, v[3] / 65535.0f);
 }
 
 void emu_glTexCoord1d(GLdouble s)
@@ -592,8 +593,6 @@ void emu_glColorMaterial(GLenum face, GLenum mode)
 
 void emu_ShutdownImm()
 {
-    Imm.VertexArray.Clear();
-    Imm.TexCoordArray.Clear();
-    Imm.NormalArray.Clear();
-    Imm.ColorArray.Clear();
+    for (unsigned int i = 0; i < 4; i++)
+        Imm.Arrays[i].Clear();
 }

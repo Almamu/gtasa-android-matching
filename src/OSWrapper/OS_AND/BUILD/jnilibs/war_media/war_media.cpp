@@ -167,16 +167,15 @@ char staticAppId[256];
 
 const char *AND_GetAppId()
 {
-    if (staticAppId[0] == 0)
-    {
-        JNIEnv *env = NVThreadGetCurrentJNIEnv();
-        jstring str = (jstring)env->CallObjectMethod(GetThiz(), s_GetAppId);
-        jboolean boolRet;
-        const char *stringData = env->GetStringUTFChars(str, &boolRet);
-        strcpy(staticAppId, stringData);
-        env->ReleaseStringUTFChars(str, stringData);
-        env->DeleteLocalRef(str);
-    }
+    if (staticAppId[0] != 0)
+        return staticAppId;
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    jstring str = (jstring)env->CallObjectMethod(GetThiz(), s_GetAppId);
+    jboolean boolRet;
+    const char *stringData = env->GetStringUTFChars(str, &boolRet);
+    strcpy(staticAppId, stringData);
+    env->ReleaseStringUTFChars(str, stringData);
+    env->DeleteLocalRef(str);
     return staticAppId;
 }
 
@@ -184,21 +183,24 @@ char *AND_FileGetArchiveName(OSFileArchive type)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring valueJava = (jstring)env->CallObjectMethod(GetThiz(), s_FileGetArchiveName, type);
-    if (valueJava == NULL)
-        return NULL;
-    const char *string = env->GetStringUTFChars(valueJava, NULL);
-    const char *baseStr = strstr(string, "/Android");
-    if (baseStr == NULL)
-        baseStr = strstr(string, "/android");
-    if (baseStr == NULL)
-        baseStr = string;
-    int len = strlen(baseStr);
-    char *buffer = (char *)malloc(len + 1);
-    strncpy(buffer, baseStr, len);
-    env->ReleaseStringUTFChars(valueJava, string);
-    env->DeleteLocalRef(valueJava);
-    buffer[len] = 0;
-    return buffer;
+    int len = 0;
+    if (valueJava != NULL)
+    {
+        const char *string = env->GetStringUTFChars(valueJava, NULL);
+        const char *baseStr = strstr(string, "/Android");
+        if (baseStr == NULL)
+            baseStr = strstr(string, "/android");
+        if (baseStr == NULL)
+            baseStr = string;
+        len = strlen(baseStr);
+        char *buffer = (char *)malloc(len + 1);
+        strncpy(buffer, baseStr, len);
+        env->ReleaseStringUTFChars(valueJava, string);
+        env->DeleteLocalRef(valueJava);
+        buffer[len] = 0;
+        return buffer;
+    }
+    return NULL;
 }
 
 // PlayMovieInWindow's arguments: the file, the window (x, y, width, height), the volume, the movie's offset and length

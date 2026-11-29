@@ -85,17 +85,17 @@ void RQVertexBuffer::SetSafe()
 
 void RQ_Command_rqVertexBufferCreate(char *&qData)
 {
-    ES2VertexBuffer *buffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
-    glGenBuffers(1, &buffer->bufferId);
-    glBindBuffer(GL_ARRAY_BUFFER, buffer->bufferId);
+    ES2VertexBuffer *buff = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+    glGenBuffers(1, &buff->bufferId);
+    glBindBuffer(GL_ARRAY_BUFFER, buff->bufferId);
 }
 
 void RQ_Command_rqVertexBufferSelect(char *&qData)
 {
-    ES2VertexBuffer *buffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
-    if (buffer)
+    ES2VertexBuffer *buff = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+    if (buff)
     {
-        glBindBuffer(GL_ARRAY_BUFFER, buffer->bufferId);
+        glBindBuffer(GL_ARRAY_BUFFER, buff->bufferId);
         ES2VertexBuffer::curCPUBuffer = NULL;
     }
     else
@@ -104,26 +104,29 @@ void RQ_Command_rqVertexBufferSelect(char *&qData)
 
 void RQ_Command_rqVertexBufferUpdate(char *&qData)
 {
-    ES2VertexBuffer *buffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+    ES2VertexBuffer *buff = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
     unsigned int size = RQ_PopFromQueue<unsigned int>(qData);
     if (size)
-        buffer->SetData(RQ_GetDataQueue(qData, size), size);
+    {
+        const void *dataPtr = RQ_GetDataQueue(qData, size);
+        buff->SetData(dataPtr, size);
+    }
 }
 
 void RQ_Command_rqVertexBufferCPU(char *&qData)
 {
     unsigned int size = RQ_PopFromQueue<unsigned int>(qData);
-    const void *data = RQ_GetDataQueue(qData, size);
-    ES2VertexBuffer::curCPUBuffer = data;
+    const void *dataPtr = RQ_GetDataQueue(qData, size);
+    ES2VertexBuffer::curCPUBuffer = dataPtr;
     ES2VertexBuffer::curCPUSize = size;
 }
 
 void RQ_Command_rqVertexBufferDelete(char *&qData)
 {
-    ES2VertexBuffer *buffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
-    glDeleteBuffers(1, &buffer->bufferId);
-    buffer->bufferId = 0;
-    delete buffer;
+    ES2VertexBuffer *buff = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+    glDeleteBuffers(1, &buff->bufferId);
+    buff->bufferId = 0;
+    delete buff;
 }
 
 class ES2IndexBuffer : public RQIndexBuffer
@@ -188,16 +191,16 @@ void RQIndexBuffer::SetSafe()
 
 void RQ_Command_rqIndexBufferCreate(char *&qData)
 {
-    ES2IndexBuffer *buffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
-    glGenBuffers(1, &buffer->bufferId);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer->bufferId);
+    ES2IndexBuffer *buff = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+    glGenBuffers(1, &buff->bufferId);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buff->bufferId);
 }
 
 void RQ_Command_rqIndexBufferSelect(char *&qData)
 {
-    ES2IndexBuffer *buffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
-    if (buffer)
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer->bufferId);
+    ES2IndexBuffer *buff = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+    if (buff)
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buff->bufferId);
     else
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     ES2IndexBuffer::curCPUBuffer = NULL;
@@ -205,26 +208,29 @@ void RQ_Command_rqIndexBufferSelect(char *&qData)
 
 void RQ_Command_rqIndexBufferUpdate(char *&qData)
 {
-    ES2IndexBuffer *buffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+    ES2IndexBuffer *buff = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
     unsigned int size = RQ_PopFromQueue<unsigned int>(qData);
     if (size)
-        buffer->SetData(RQ_GetDataQueue(qData, size), size);
+    {
+        const void *dataPtr = RQ_GetDataQueue(qData, size);
+        buff->SetData(dataPtr, size);
+    }
 }
 
 void RQ_Command_rqIndexBufferCPU(char *&qData)
 {
     unsigned int size = RQ_PopFromQueue<unsigned int>(qData);
-    const void *data = RQ_GetDataQueue(qData, size);
-    ES2IndexBuffer::curCPUBuffer = data;
+    const void *dataPtr = RQ_GetDataQueue(qData, size);
+    ES2IndexBuffer::curCPUBuffer = dataPtr;
     ES2IndexBuffer::curCPUSize = size;
 }
 
 void RQ_Command_rqIndexBufferDelete(char *&qData)
 {
-    ES2IndexBuffer *buffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
-    glDeleteBuffers(1, &buffer->bufferId);
-    buffer->bufferId = 0;
-    delete buffer;
+    ES2IndexBuffer *buff = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+    glDeleteBuffers(1, &buff->bufferId);
+    buff->bufferId = 0;
+    delete buff;
 }
 
 class ES2VertexState : public RQVertexState
@@ -242,28 +248,28 @@ public:
 RQVertexState *RQVertexState::Create(RQVertexBuffer *vBuffer, RQIndexBuffer *iBuffer,
                                      RQVertexBufferDescription *usingDesc)
 {
-    ES2VertexState *ret = new ES2VertexState();
+    ES2VertexState *newState = new ES2VertexState();
     renderQueue->QueueCommand(rqVertexStateCreate);
-    renderQueue->QueueData(&ret, sizeof(ret));
+    renderQueue->QueueData(&newState, sizeof(newState));
     renderQueue->QueueData(&vBuffer, sizeof(vBuffer));
     renderQueue->QueueData(&iBuffer, sizeof(iBuffer));
     renderQueue->QueueData(usingDesc, sizeof(RQVertexBufferDescription));
     renderQueue->ApplyQueued();
-    return ret;
+    return newState;
 }
 
 // Vertex states (vertex array objects) aren't implemented on ES2: these commands only read their arguments
 void RQ_Command_rqVertexStateCreate(char *&qData)
 {
-    RQ_PopFromQueue<ES2VertexState *>(qData);
-    RQ_PopFromQueue<ES2VertexBuffer *>(qData);
-    RQ_PopFromQueue<ES2IndexBuffer *>(qData);
-    RQ_GetFromQueue<RQVertexBufferDescription>(qData);
+    ES2VertexState *state = RQ_PopFromQueue<ES2VertexState *>(qData);
+    ES2VertexBuffer *vBuffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+    ES2IndexBuffer *iBuffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+    const RQVertexBufferDescription &desc = *RQ_GetFromQueue<RQVertexBufferDescription>(qData);
 }
 
 void RQ_Command_rqVertexStateApply(char *&qData)
 {
-    RQ_PopFromQueue<ES2VertexState *>(qData);
+    ES2VertexState *state = RQ_PopFromQueue<ES2VertexState *>(qData);
 }
 
 void RQ_Command_rqVertexStateDelete(char *&qData)

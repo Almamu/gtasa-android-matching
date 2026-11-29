@@ -65,29 +65,27 @@ void WarGamepad_GetGamepadTrack(int padId, int trackId, int *x, int *y)
 jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject viewRoot, jboolean processTouchpad)
 {
     jclass viewRootClass = env->FindClass("android/view/ViewRoot");
-    if (viewRootClass)
+    if (!viewRootClass)
+        return false;
+    jmethodID viewRootClassProcessTouchpad = env->GetMethodID(viewRootClass, "setProcessPositionEvents", "(Z)V");
+    if (!viewRootClassProcessTouchpad)
     {
-        jmethodID viewRootClassProcessTouchpad = env->GetMethodID(viewRootClass, "setProcessPositionEvents", "(Z)V");
-        if (!viewRootClassProcessTouchpad)
-        {
-            if (env->ExceptionCheck())
-            {
-                __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad",
-                                    "%s - GetMethodID( 'setProcessPositionEvents' ) threw exception!",
-                                    "WarGamepad_ProcessTouchpadAsPointer");
-                env->ExceptionClear();
-            }
-            return false;
-        }
-        env->CallVoidMethod(viewRoot, viewRootClassProcessTouchpad, processTouchpad);
         if (env->ExceptionCheck())
         {
-            __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "%s - setProcessPositionEvents() threw exception!",
+            __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad",
+                                "%s - GetMethodID( 'setProcessPositionEvents' ) threw exception!",
                                 "WarGamepad_ProcessTouchpadAsPointer");
             env->ExceptionClear();
-            return false;
         }
-        return true;
+        return false;
     }
-    return false;
+    env->CallVoidMethod(viewRoot, viewRootClassProcessTouchpad, processTouchpad);
+    if (env->ExceptionCheck())
+    {
+        __android_log_print(ANDROID_LOG_DEBUG, "WarGamepad", "%s - setProcessPositionEvents() threw exception!",
+                            "WarGamepad_ProcessTouchpadAsPointer");
+        env->ExceptionClear();
+        return false;
+    }
+    return true;
 }

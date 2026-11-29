@@ -488,8 +488,11 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material, const RwUI
 
 void RpOpenGLLightSetAttenuationParams(void *const voidLight, const RpOpenGLLightAttentuation *params)
 {
+    RpLight *light;
+
     _rpOpenGLLightData *lightData;
 
+    light = (RpLight *)voidLight;
     lightData = RPOPENGLLIGHTDATA(voidLight);
 
     lightData->attenuationParams = *params;
@@ -497,8 +500,11 @@ void RpOpenGLLightSetAttenuationParams(void *const voidLight, const RpOpenGLLigh
 
 RpOpenGLLightAttentuation RpOpenGLLightGetAttenuationParams(const void *const voidLight)
 {
+    RpLight *light;
+
     const _rpOpenGLLightData *lightData;
 
+    light = (RpLight *)voidLight;
     lightData = RPOPENGLLIGHTDATACONST(voidLight);
 
     return lightData->attenuationParams;
@@ -506,10 +512,13 @@ RpOpenGLLightAttentuation RpOpenGLLightGetAttenuationParams(const void *const vo
 
 void RpOpenGLLightSetSoftSpotExponent(void *const voidLight, const RwReal exponent)
 {
-    if (rpLIGHTSPOTSOFT == RpLightGetType((RpLight *)voidLight))
-    {
-        _rpOpenGLLightData *lightData;
+    RpLight *light;
 
+    _rpOpenGLLightData *lightData;
+
+    light = (RpLight *)voidLight;
+    if (rpLIGHTSPOTSOFT == RpLightGetType(light))
+    {
         lightData = RPOPENGLLIGHTDATA(voidLight);
 
         lightData->softSpotExponent = exponent;
@@ -518,18 +527,19 @@ void RpOpenGLLightSetSoftSpotExponent(void *const voidLight, const RwReal expone
 
 RwReal RpOpenGLLightGetSoftSpotExponent(const void *const voidLight)
 {
-    if (rpLIGHTSPOTSOFT != RpLightGetType((const RpLight *)voidLight))
+    RpLight *light;
+
+    const _rpOpenGLLightData *lightData;
+
+    light = (RpLight *)voidLight;
+    if (rpLIGHTSPOTSOFT != RpLightGetType(light))
     {
         return 0.0f;
     }
 
-    {
-        const _rpOpenGLLightData *lightData;
+    lightData = RPOPENGLLIGHTDATACONST(voidLight);
 
-        lightData = RPOPENGLLIGHTDATACONST(voidLight);
-
-        return lightData->softSpotExponent;
-    }
+    return lightData->softSpotExponent;
 }
 
 static void *openglLightConstructor(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)

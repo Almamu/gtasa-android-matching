@@ -181,13 +181,14 @@ void AND_KeyboardEvent(bool pressed, int keyCode, int metaState, bool forceHandl
         LIB_InputEvent(OSET_KeyboardDown, &info);
         LIB_InputEvent(OSET_KeyboardUp, &info);
     }
-    if (key == KK_MAX)
-        return;
-    OS_KeyboardEventInfo info;
-    info.key = key;
-    info.keyChar = AND_KeyboardGetChar(key, metaState);
-    KKDown[key] = pressed ? 1 : 0;
-    LIB_InputEvent(pressed ? OSET_KeyboardDown : OSET_KeyboardUp, &info);
+    if (key != KK_MAX)
+    {
+        OS_KeyboardEventInfo info;
+        info.key = key;
+        info.keyChar = AND_KeyboardGetChar(key, metaState);
+        KKDown[key] = pressed ? 1 : 0;
+        LIB_InputEvent(pressed ? OSET_KeyboardDown : OSET_KeyboardUp, &info);
+    }
 }
 
 static int KeyboardWasVisible;
@@ -195,12 +196,13 @@ static int KeyboardWasVisible;
 void OS_KeyboardRequest(int show)
 {
     int isShown = OS_KeyboardIsSoftVisible();
-    if (isShown != show)
+    if (isShown == show)
+        return;
+    JNIEnv *env = NVThreadGetCurrentJNIEnv();
+    env->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
+    KeyboardWasVisible = isShown;
     {
-        JNIEnv *env = NVThreadGetCurrentJNIEnv();
-        env->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
         OS_KeyboardSoftEventInfo info;
-        KeyboardWasVisible = isShown;
         info.visible = isShown;  // the state before the request
         OS_ApplicationEvent(OSET_KeyboardSoft, &info);
     }
