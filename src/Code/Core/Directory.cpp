@@ -62,14 +62,16 @@ void CDirectory::ReadDirFile(const char *pFilename)
 bool CDirectory::WriteDirFile(const char *pFilename)
 {
     u_native fid = CFileMgr::OpenFileForWriting(pFilename);
-    int32 n = CFileMgr::Write(fid, (char *)m_pDirInfo, m_number * sizeof(DirectoryInfo));
+    int32 size = CFileMgr::Write(fid, (char *)m_pDirInfo, m_number * sizeof(DirectoryInfo));
     CFileMgr::CloseFile(fid);
-    return n == m_number * sizeof(DirectoryInfo);
+    return size == m_number * sizeof(DirectoryInfo);
 }
 
 CDirectory::DirectoryInfo *CDirectory::FindItem(const char *pFilename)
 {
-    for (int32 i = 0; i < m_number; i++)
+    int32 i;
+
+    for (i = 0; i < m_number; i++)
     {
         if (!strcasecmp(m_pDirInfo[i].name, pFilename))
             return &m_pDirInfo[i];
@@ -91,7 +93,9 @@ bool CDirectory::FindItem(const char *pFilename, uint32 &posn, uint32 &size)
 
 bool CDirectory::FindItem(uint32 key, uint32 &posn, uint32 &size)
 {
-    for (int32 i = 0; i < m_number; i++)
+    int32 i;
+
+    for (i = 0; i < m_number; i++)
     {
         uint32 key2 = CKeyGen::GetUppercaseKey(m_pDirInfo[i].name);
         if (key == key2)

@@ -1151,9 +1151,11 @@ void CTouchInterface::RepositionAdjustableWidgets()
     {
         if (m_pWidgets[AdjustableWidgets[ndx].m_WidgetID])
         {
-            WidgetPosition &Pos = m_WidgetPosition[AdjustableWidgets[ndx].m_PositionID];
-            m_pWidgets[AdjustableWidgets[ndx].m_WidgetID]->SetOriginAndScale(Pos.m_fOriginX, Pos.m_fOriginY,
-                                                                             Pos.m_fScaleX, Pos.m_fScaleY);
+            m_pWidgets[AdjustableWidgets[ndx].m_WidgetID]->SetOriginAndScale(
+                m_WidgetPosition[AdjustableWidgets[ndx].m_PositionID].m_fOriginX,
+                m_WidgetPosition[AdjustableWidgets[ndx].m_PositionID].m_fOriginY,
+                m_WidgetPosition[AdjustableWidgets[ndx].m_PositionID].m_fScaleX,
+                m_WidgetPosition[AdjustableWidgets[ndx].m_PositionID].m_fScaleY);
         }
     }
 }
@@ -2178,8 +2180,7 @@ void CTouchInterface::SetupLayoutObjects()
 
 void CTouchInterface::SetupSteeringMode()
 {
-    CPlayerPed *pPlayer = FindPlayerPed(-1);
-    if (pPlayer)
+    if (CPlayerPed *pPlayer = FindPlayerPed(-1))
     {
         int32 nSteeringMode = pPlayer->GetPadFromPlayer()->GetSteeringMode();
         if ((nSteeringMode == MobileSettings::SM_DIGITAL && m_pWidgets[WIDGET_VEHICLE_STEER_LEFT] == NULL) ||

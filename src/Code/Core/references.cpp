@@ -56,10 +56,10 @@ void CEntity::RegisterReference(CEntity **ppAddress)
         pRef = pRef->pNext;
     }
 
+    CEntity *pEntity;
+
     if (!CReferences::pEmptyList)
     {
-        CEntity *pEntity;
-
         {
             CPedPool &pedPool = CPools::GetPedPool();
             int32 i = pedPool.GetSize();
@@ -169,8 +169,8 @@ void CEntity::ResolveReferences()
 
 void CEntity::PruneReferences()
 {
-    int32 count = 0;
     CReference *pRef, **ppRef, *pNextRef;
+    int count = 0;
 
     ppRef = &pReferences;
     pRef = pReferences;
@@ -199,7 +199,7 @@ void CheckReferences(CEntity *entity)
     CReference *pRef, *pNextRef, **ppRef;
 
     pRef = entity->pReferences;
-    int32 count = 0;
+    int count = 0;
     while (pRef)
     {
         count++;

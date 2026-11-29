@@ -338,22 +338,23 @@ bool CHIDKeyboard::InternalIsReleased(HIDMapping Mapping)
     {
         if (m_Mappings[i].mapping == Mapping)
         {
-            OSPointerState state;
             if (m_Mappings[i].key < KK_MAX)
-                state = LIB_KeyboardState(m_Mappings[i].key);
+            {
+                if (LIB_KeyboardState(m_Mappings[i].key) == OSPS_ButtonReleased)
+                    return true;
+            }
             else if (m_Mappings[i].MouseButton == LEFT_MOUSE_BUTTON ||
                      m_Mappings[i].MouseButton == RIGHT_MOUSE_BUTTON ||
                      m_Mappings[i].MouseButton == MIDDLE_MOUSE_BUTTON)
-                state = LIB_PointerGetButton(0, m_Mappings[i].MouseButton);
-            else if (m_Mappings[i].MouseButton == MOUSE_WHEEL_FORWARD && LIB_PointerGetWheel(0) > 0.0f)
-                state = OSPS_ButtonReleased;
-            else if (m_Mappings[i].MouseButton == MOUSE_WHEEL_BACKWARD && LIB_PointerGetWheel(0) < 0.0f)
-                state = OSPS_ButtonReleased;
-            else
-                state = OSPS_ButtonUp;
-
-            if (state == OSPS_ButtonReleased)
+            {
+                if (LIB_PointerGetButton(0, m_Mappings[i].MouseButton) == OSPS_ButtonReleased)
+                    return true;
+            }
+            else if ((m_Mappings[i].MouseButton == MOUSE_WHEEL_FORWARD && LIB_PointerGetWheel(0) > 0.0f) ||
+                     (m_Mappings[i].MouseButton == MOUSE_WHEEL_BACKWARD && LIB_PointerGetWheel(0) < 0.0f))
+            {
                 return true;
+            }
         }
     }
     return false;

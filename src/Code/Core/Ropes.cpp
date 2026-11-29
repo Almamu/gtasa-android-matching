@@ -62,14 +62,18 @@ RwImVertexIndex RopeIndices[64] = {
 
 void CRopes::Init()
 {
-    for (Int32 C = 0; C < 8; C++)
+    Int32 C;
+
+    for (C = 0; C < 8; C++)
         aRopes[C].RopeType = ROPETYPE_NONE;
     PlayerControlsCrane = CONTROL_NONE;
 }
 
 void CRopes::Update()
 {
-    for (Int32 C = 0; C < 8; C++)
+    Int32 C;
+
+    for (C = 0; C < 8; C++)
     {
         if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Update();
@@ -78,7 +82,9 @@ void CRopes::Update()
 
 void CRopes::Render()
 {
-    for (Int32 C = 0; C < 8; C++)
+    Int32 C;
+
+    for (C = 0; C < 8; C++)
     {
         if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Render();
@@ -87,7 +93,9 @@ void CRopes::Render()
 
 void CRopes::Shutdown()
 {
-    for (Int32 C = 0; C < 8; C++)
+    Int32 C;
+
+    for (C = 0; C < 8; C++)
     {
         if (aRopes[C].RopeType != ROPETYPE_NONE)
             aRopes[C].Remove();
@@ -870,7 +878,9 @@ void CRope::Render()
 
 Int32 CRopes::FindRope(u_native ID)
 {
-    for (Int32 C = 0; C < 8; C++)
+    Int32 C;
+
+    for (C = 0; C < 8; C++)
     {
         if (aRopes[C].RopeType != ROPETYPE_NONE && aRopes[C].ID == ID)
             return C;

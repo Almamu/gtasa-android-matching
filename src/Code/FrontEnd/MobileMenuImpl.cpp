@@ -382,7 +382,9 @@ bool Menu_DeleteSlot(int slotIndex)
 
 void Menu_ClearSlots()
 {
-    for (int SlotIndex = 0; SlotIndex < 9; SlotIndex++)
+    int SlotIndex;
+
+    for (SlotIndex = 0; SlotIndex < 9; SlotIndex++)
     {
         CGenericGameStorage::ms_Slots[SlotIndex] = SLOT_FREE;
         CGenericGameStorage::ms_SlotFileName[SlotIndex][0] = 0;

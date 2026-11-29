@@ -20,9 +20,9 @@ CHIDJoystick::CHIDJoystick(const char *pszTextureName)
 
     if (pszTextureName)
     {
-        TextureDatabaseRuntime *pDB = CTouchInterface::LoadTextureDB();
+        TextureDatabaseRuntime *pMobileDB = CTouchInterface::LoadTextureDB();
         m_Sprite.SetTexture((char *)pszTextureName);
-        CTouchInterface::UnloadTextureDB(pDB);
+        CTouchInterface::UnloadTextureDB(pMobileDB);
     }
 
     m_bContextButtonActive = false;
@@ -33,23 +33,24 @@ void CHIDJoystick::InternalDrawHelpIcon(const char *pszCharacters, HIDMapping Ma
 {
     if (m_Sprite.mpTexture)
     {
-        CRect uvs = FindUVsFromMapping(pszCharacters, Mapping, bNegated);
+        CRect RectUVs = FindUVsFromMapping(pszCharacters, Mapping, bNegated);
 
-        m_Sprite.Draw(CRect(fX, fY, fX + fHeight, fY + fHeight), CRGBA(192, 192, 192, nAlpha), uvs.left, uvs.bottom,
-                      uvs.right, uvs.bottom, uvs.left, uvs.top, uvs.right, uvs.top);
+        m_Sprite.Draw(CRect(fX, fY, fX + fHeight, fY + fHeight), CRGBA(192, 192, 192, nAlpha), RectUVs.left,
+                      RectUVs.bottom, RectUVs.right, RectUVs.bottom, RectUVs.left, RectUVs.top, RectUVs.right,
+                      RectUVs.top);
     }
 }
 
 CSprite2d *CHIDJoystick::InternalGetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop,
                                                CVector2D *pvecUVRightBottom)
 {
-    CRect uvs = FindUVsFromMapping(pszCharacters, Mapping, false);
+    CRect RectUVs = FindUVsFromMapping(pszCharacters, Mapping, false);
 
     if (pvecUVLeftTop)
-        *pvecUVLeftTop = CVector2D(uvs.left, uvs.bottom);
+        *pvecUVLeftTop = CVector2D(RectUVs.left, RectUVs.bottom);
 
     if (pvecUVRightBottom)
-        *pvecUVRightBottom = CVector2D(uvs.right, uvs.top);
+        *pvecUVRightBottom = CVector2D(RectUVs.right, RectUVs.top);
 
     return &m_Sprite;
 }
