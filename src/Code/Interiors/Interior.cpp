@@ -405,9 +405,10 @@ bool8 Interior_c::IsVisible()
 
     if (m_box->m_door > 0)
     {
-        CVector diff = camPos - CVector(m_doorPos);
-        diff.z = 0.0f;
-        if (diff.MagnitudeSqr() < 100.0f)
+        CVector vec = camPos - CVector(m_doorPos);
+        vec.z = 0.0f;
+        float distSqr = vec.MagnitudeSqr();
+        if (distSqr < 100.0f)
             return true;
     }
 
@@ -1180,11 +1181,15 @@ bool8 Interior_c::AddInteriorInfo(int32 type, float tileX, float tileY, int32 di
 
 void Interior_c::AddPickups()
 {
+    int32 numPickups;
+    int32 count;
+    int32 maxPickups;
+
     if (CTimer::GetTimeInMilliseconds() - g_interiorMan.m_timeLastPickupsGenerated >= 180000)
     {
-        int32 numPickups = 0;
-        int32 count = 0;
-        int32 maxPickups = 1;
+        numPickups = 0;
+        count = 0;
+        maxPickups = 1;
 
         while (count < 100 && numPickups < maxPickups)
         {

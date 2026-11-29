@@ -222,14 +222,16 @@ void CAnimBlendSequence::CompressKeyframes(uint8 *pDataBlock)
 
 bool CAnimBlendSequence::MoveMemory()
 {
+    void *pData;
+
     if (!IsFlagSet(SEQ_KEYFRAMES_IN_BLOCK))
     {
         if (m_pKeyFrames)
         {
-            uint8 *pNewKeyFrames = (uint8 *)CMemoryMgr::MoveMemory(m_pKeyFrames);
-            if (pNewKeyFrames != m_pKeyFrames)
+            pData = CMemoryMgr::MoveMemory(m_pKeyFrames);
+            if (pData != m_pKeyFrames)
             {
-                m_pKeyFrames = pNewKeyFrames;
+                m_pKeyFrames = (uint8 *)pData;
                 return true;
             }
         }

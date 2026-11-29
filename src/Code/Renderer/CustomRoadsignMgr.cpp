@@ -844,11 +844,11 @@ static bool8 drawPlateTextEE(char *TheText, int32 nNumLetters, RwRaster *pCharse
     if (!pCharset)
         return FALSE;
 
-    int32 srcStride = RwRasterGetStride(pCharsetRaster);
+    const int32 srcStride = RwRasterGetStride(pCharsetRaster);
     if (!srcStride)
         return FALSE;
 
-    int32 dstStride = RwRasterGetStride(pPlateRaster);
+    const int32 dstStride = RwRasterGetStride(pPlateRaster);
     if (!dstStride)
         return FALSE;
 

@@ -121,9 +121,9 @@ bool IsCarTurret()
 
 CJoySticks::CJoySticks()
 {
-    for (int i = 0; i < 2; i++)
+    for (int JoyNumber = 0; JoyNumber < 2; JoyNumber++)
     {
-        ClearJoyInfo(i);
+        ClearJoyInfo(JoyNumber);
     }
 }
 

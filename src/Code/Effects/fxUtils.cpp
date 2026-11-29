@@ -4,7 +4,8 @@
 
 u_native OpenFile(const char *pFilename, const char *pReadString)
 {
-    return CFileMgr::OpenFile(pFilename, pReadString);
+    void *id = (void *)CFileMgr::OpenFile(pFilename, pReadString);
+    return (u_native)id;
 }
 
 bool8 ReadLine(u_native id, char *pLine, int32 maxLen)
@@ -14,7 +15,8 @@ bool8 ReadLine(u_native id, char *pLine, int32 maxLen)
 
 int32 CloseFile(u_native id)
 {
-    return CFileMgr::CloseFile(id);
+    int32 fileCloseResult = CFileMgr::CloseFile(id);
+    return fileCloseResult;
 }
 
 FxPrtMult_c::FxPrtMult_c()

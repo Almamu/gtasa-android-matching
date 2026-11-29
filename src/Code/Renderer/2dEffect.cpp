@@ -101,7 +101,9 @@ void CScripted2dEffects::ReturnScripted2DEffect(int32 id)
 
 void CScriptedEffectPairs::Flush()
 {
-    for (int i = 0; i < MAX_NUM_EFFECT_PAIRS; i++)
+    int i;
+
+    for (i = 0; i < MAX_NUM_EFFECT_PAIRS; i++)
         m_pairs[i].Flush();
 
     m_iNoOfPairs = 0;
