@@ -415,12 +415,13 @@ RwBool CCustomBuildingDNPipeline::ExtraVertColourPluginAttach()
 void *CCustomBuildingDNPipeline::pluginExtraVertColourConstructorCB(void *object, RwInt32 offset, RwInt32 size)
 {
     RpGeometry *pGeom = (RpGeometry *)object;
+    uint8 **ppInfo;
 
     if (ms_extraVertColourPluginOffset > 0)
     {
         // clears the CDNGeomExtension's three words (the night and day colour tables, and m_fCurrentDNValue as 0.0f)
         // through a uint8 ** (the DWARF's type for ppInfo)
-        uint8 **ppInfo = (uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
+        ppInfo = (uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
         ppInfo[0] = NULL;
         ppInfo[1] = NULL;
         ppInfo[2] = NULL;
@@ -504,35 +505,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream 
     uint32 trash;
     RwStreamRead(pStream, &trash, sizeof(uint32));
 
-    if (trash)
-    {
-        // the geometry has night colours
-        pGeom->flags |= rpGEOMETRYPRELIT2;
-
-        pGeomExtension->m_pNightColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
-        pGeomExtension->m_pDayColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
-        pGeomExtension->m_fCurrentDNValue = 1.0f;
-
-        RwStreamRead(pStream, pGeomExtension->m_pNightColTable, pGeom->numVertices * sizeof(RwRGBA));
-
-        const int32 tableSize = pGeom->numVertices;
-        RwRGBA *pColourTable = pGeom->preLitLum;
-
-        if (pColourTable)
-        {
-            RwRGBA *pDayTable = DNGEOMEXTENSION(pGeom)->m_pDayColTable;
-            RwRGBA *pNightTable = pColourTable;
-
-            for (int32 i = 0; i < tableSize; i++)
-            {
-                pDayTable[i].red = pNightTable[i].red;
-                pDayTable[i].blue = pNightTable[i].blue;
-                pDayTable[i].green = pNightTable[i].green;
-                pDayTable[i].alpha = pNightTable[i].alpha;
-            }
-        }
-    }
-    else
+    if (!trash)
     {
         // no night colours: skip the rest of the chunk
         if (len > 4)
@@ -542,6 +515,33 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream 
                 RwStreamRead(pStream, &trash, sizeof(uint32));
                 len -= 4;
             }
+        }
+        return pStream;
+    }
+
+    // the geometry has night colours
+    pGeom->flags |= rpGEOMETRYPRELIT2;
+
+    pGeomExtension->m_pNightColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
+    pGeomExtension->m_pDayColTable = (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA));
+    pGeomExtension->m_fCurrentDNValue = 1.0f;
+
+    RwStreamRead(pStream, pGeomExtension->m_pNightColTable, pGeom->numVertices * sizeof(RwRGBA));
+
+    const int32 tableSize = pGeom->numVertices;
+    RwRGBA *pColourTable = pGeom->preLitLum;
+
+    if (pColourTable)
+    {
+        RwRGBA *pDayTable = DNGEOMEXTENSION(pGeom)->m_pDayColTable;
+        RwRGBA *pNightTable = pColourTable;
+
+        for (int32 i = 0; i < tableSize; i++)
+        {
+            pDayTable[i].red = pNightTable[i].red;
+            pDayTable[i].blue = pNightTable[i].blue;
+            pDayTable[i].green = pNightTable[i].green;
+            pDayTable[i].alpha = pNightTable[i].alpha;
         }
     }
 

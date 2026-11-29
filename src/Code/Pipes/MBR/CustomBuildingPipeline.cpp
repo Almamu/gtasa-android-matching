@@ -146,7 +146,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *obj
             {
                 RwRaster *matRaster;
 
-                int i;
+                static int i;  // unused; static from the DWARF (function scope, no location)
 
                 matRaster = RwTextureGetRaster(matTexture);
 

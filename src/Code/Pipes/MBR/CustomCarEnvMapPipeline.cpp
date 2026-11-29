@@ -830,9 +830,10 @@ void *CCustomCarEnvMapPipeline::pluginEnvMatCopyConstructorCB(void *dstObject, c
     CustomEnvMapPipeMaterialData **ppDstData = (CustomEnvMapPipeMaterialData **)((uint8 *)dstObject + offsetInObject);
 
     CustomEnvMapPipeMaterialData *pSrcData = *ppSrcData;
+    CustomEnvMapPipeMaterialData *pDstData = *ppDstData;
+
     if (pSrcData)
     {
-        CustomEnvMapPipeMaterialData *pDstData = *ppDstData;
         if (!pDstData)
         {
             pDstData = m_gEnvMapPipeMatDataPool->New();
@@ -1035,10 +1036,12 @@ void *CCustomCarEnvMapPipeline::pluginSpecMatCopyConstructorCB(void *dstObject, 
                                                                int offsetInObject, int sizeInObject)
 {
     CustomSpecMapPipeMaterialData *pSrcData = *SPECMAPPIPEDATAPTRPTR(srcObject);
+
+    CustomSpecMapPipeMaterialData **ppDstData = SPECMAPPIPEDATAPTRPTR(dstObject);
+    CustomSpecMapPipeMaterialData *pDstData = *ppDstData;
+
     if (pSrcData)
     {
-        CustomSpecMapPipeMaterialData **ppDstData = SPECMAPPIPEDATAPTRPTR(dstObject);
-        CustomSpecMapPipeMaterialData *pDstData = *ppDstData;
         if (!pDstData)
         {
             pDstData = m_gSpecMapPipeMatDataPool->New();
