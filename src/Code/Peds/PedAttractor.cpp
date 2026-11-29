@@ -395,7 +395,7 @@ int CPedAttractor::GetQueueSlot(const CPed *pPed) const
     const int N = m_arrivedPeds.n();
     for (i = 0; i < N; i++)
     {
-        CPed *p = m_arrivedPeds[i];
+        const CPed *p = m_arrivedPeds[i];
         if (p == pPed)
         {
             iSlot = i;
@@ -408,15 +408,26 @@ int CPedAttractor::GetQueueSlot(const CPed *pPed) const
 CPed *CPedAttractor::GetHeadOfQueue() const
 {
     if (m_arrivedPeds.n() == 0)
+    {
         return NULL;
-    return m_arrivedPeds[0];
+    }
+    else
+    {
+        return m_arrivedPeds[0];
+    }
 }
 
 CPed *CPedAttractor::GetTailOfQueue() const
 {
     if (m_arrivedPeds.n() == 0)
+    {
         return NULL;
-    return m_arrivedPeds[m_arrivedPeds.n() - 1];
+    }
+    else
+    {
+        const int N = m_arrivedPeds.n();
+        return m_arrivedPeds[N - 1];
+    }
 }
 
 bool CPedAttractor::BroadcastDeparture(CPed *pLeavingPed)
@@ -616,8 +627,9 @@ bool CPedShelterAttractor::BroadcastDeparture(CPed *pLeavingPed)
     m_arrivedPeds.Remove(iFreeSlot);
 
     {
+        int i;
         const int N = m_attractPeds.n();
-        for (int i = 0; i < N; i++)
+        for (i = 0; i < N; i++)
         {
             CPed *pAttractPed = m_attractPeds[i];
             const int iSlot = m_arrivedPeds.n();
@@ -626,8 +638,7 @@ bool CPedShelterAttractor::BroadcastDeparture(CPed *pLeavingPed)
             float fHeading;
             ComputeAttractHeading(iSlot, fHeading);
             float fTime = m_fAchieveQueueTime;
-            CTask *pTask = new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, 4);
-            SetTaskForPed(pAttractPed, pTask);
+            SetTaskForPed(pAttractPed, new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, 4));
         }
     }
     return true;
@@ -1098,8 +1109,9 @@ bool CPedAttractorManager::DeRegisterPed(CPed *pPed, CPedAttractor *pInputAttrac
 
 bool CPedAttractorManager::RemoveEffect(const C2dEffect *pEffect, const SArray<CPedAttractor *> &attractors) const
 {
+    int i;
     const int N = attractors.n();
-    for (int i = 0; i < N; i++)
+    for (i = 0; i < N; i++)
     {
         CPedAttractor *p = attractors[i];
         if (p->GetEffect() == pEffect)
@@ -1349,10 +1361,11 @@ const CPedAttractor *CPedAttractorManager::GetRelevantAttractor(const CPed *pPed
 CPed *CPedAttractorManager::GetPedUsingEffect(const C2dEffect *pEffect, const CEntity *pEntity,
                                               const SArray<CPedAttractor *> &attractors)
 {
+    int i;
     const int N = attractors.n();
-    for (int i = 0; i < N; i++)
+    for (i = 0; i < N; i++)
     {
-        CPedAttractor *p = attractors[i];
+        const CPedAttractor *p = attractors[i];
         if (p->GetEffect() == pEffect && p->GetEntity() == pEntity)
             return p->GetHeadOfQueue();
     }
@@ -1363,8 +1376,9 @@ const CPedAttractor *CPedAttractorManager::GetRelevantAttractor(const CPed *pPed
                                                                 const CEntity *pEntity,
                                                                 const SArray<CPedAttractor *> &attractors) const
 {
+    int i;
     const int N = attractors.n();
-    for (int i = 0; i < N; i++)
+    for (i = 0; i < N; i++)
     {
         const CPedAttractor *p = attractors[i];
         if (p->GetEffect() == pEffect && p->GetEntity() == pEntity && p->IsRegisteredWithPed(pPed))

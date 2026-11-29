@@ -75,7 +75,8 @@ int CPedGeometryAnalyser::ComputePedHitSide(const CPed &ped, const CVector &vHit
 
     float fBestDot = -1.0f;
     int iDir = 0;
-    for (int i = 0; i < 4; i++)
+    int i;
+    for (i = 0; i < 4; i++)
     {
         const float fDot = DotProduct(vPhysicalDir, vPedDirs[i]);
         if (fDot >= fBestDot)
@@ -148,7 +149,7 @@ void CPedGeometryAnalyser::ComputeEntityBoundingBoxCentreUncached(const float fH
     vCentre.x = 0.0f;
     vCentre.y = 0.0f;
     vCentre.z = fHeight;
-    for (int i = 0; i < 4; i++)
+    for (int32 i = 0; i < 4; i++)
     {
         vCentre.x += corners[i].x;
         vCentre.y += corners[i].y;
@@ -399,7 +400,8 @@ void CPedGeometryAnalyser::ComputeEntityBoundingSphere(const CPed &ped, CEntity 
     CVector vCentre;
     ComputeEntityBoundingBoxCentre(ped.GetPosition().z, entity, vCentre);
     float fRadius = 0.0f;
-    for (int i = 0; i < 4; i++)
+    int i;
+    for (i = 0; i < 4; i++)
     {
         const float fRadiusSquared = (corners[i] - vCentre).MagnitudeSqr();
         if (fRadiusSquared > fRadius)
@@ -806,8 +808,8 @@ bool CPedGeometryAnalyser::ComputeRouteRoundSphere(const CPed &ped, const CColSp
         return false;
     }
 
-    const CVector vVecToTarget = vNewTarget - v;
-    const CVector vVecToFirstIntersection = v1 - v;
+    CVector vVecToTarget = vNewTarget - v;
+    CVector vVecToFirstIntersection = v1 - v;
     if (vVecToTarget.MagnitudeSqr() < vVecToFirstIntersection.MagnitudeSqr())
     {
         vDetourTarget = vNewTarget;
@@ -1211,7 +1213,8 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped, const CVector &vT
     {
         CEntity **ppVehicles = ped.GetPedIntelligence()->GetNearbyVehicles();
         const int N = 16;
-        for (int i = 0; i < N; i++)
+        int i;
+        for (i = 0; i < N; i++)
         {
             CEntity *p = ppVehicles[i];
             if (p)
@@ -1240,7 +1243,8 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped, const CVector &vT
     {
         CEntity **ppPeds = ped.GetPedIntelligence()->GetNearbyPeds();
         const int N = 16;
-        for (int i = 0; i < N; i++)
+        int i;
+        for (i = 0; i < N; i++)
         {
             CEntity *p = ppPeds[i];
             if (p)
@@ -1303,7 +1307,8 @@ bool CPedGeometryAnalyser::LiesInsideBoundingBox(const CPed &ped, const CVector 
         CVector normals[4];
         float ds[4];
         ComputeEntityBoundingBoxPlanes(ped.GetPosition().z, entity, normals, ds);
-        for (int i = 0; i < 4; i++)
+        int i;
+        for (i = 0; i < 4; i++)
         {
             const float f = DotProduct(vPos, normals[i]) + ds[i];
             if (f < 0.0f)
@@ -1342,6 +1347,6 @@ int CPedGeometryAnalyser::ComputeBuildingHitPoints(const CVector &vStart, const 
     CEntity *pHitEntityTmp;
     CWorld::ProcessLineOfSight(vStart, vTarget, colPointTmp, pHitEntityTmp, true, false, false, false, true, false,
                                false, false);
-    const int iNoOfHitPoints = CWorld::ms_iProcessLineNumCrossings;
+    int iNoOfHitPoints = CWorld::ms_iProcessLineNumCrossings;
     return iNoOfHitPoints;
 }

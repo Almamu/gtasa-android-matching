@@ -94,7 +94,8 @@ int CPedScriptedTaskRecord::GetVacantSlot()
 {
     int iVacantSlot = -1;
 
-    for (int i = 0; i < 128; i++)
+    int i;
+    for (i = 0; i < 128; i++)
     {
         if (ms_scriptedTasks[i].IsVacant())
         {
@@ -108,29 +109,40 @@ int CPedScriptedTaskRecord::GetVacantSlot()
 
 CPedScriptedTaskRecordData *CPedScriptedTaskRecord::GetRecordAssociatedWithEvent(CEventScriptCommand *p)
 {
-    for (int i = 0; i < 128; i++)
+    CPedScriptedTaskRecordData *pRecord = NULL;
+    int i;
+    for (i = 0; i < 128; i++)
     {
         if (ms_scriptedTasks[i].m_pEvent == p)
-            return &ms_scriptedTasks[i];
+        {
+            pRecord = &ms_scriptedTasks[i];
+            break;
+        }
     }
 
-    return NULL;
+    return pRecord;
 }
 
 CPedScriptedTaskRecordData *CPedScriptedTaskRecord::GetRecordAssociatedWithTask(CTask *p)
 {
-    for (int i = 0; i < 128; i++)
+    CPedScriptedTaskRecordData *pRecord = NULL;
+    int i;
+    for (i = 0; i < 128; i++)
     {
         if (ms_scriptedTasks[i].m_pTask == p)
-            return &ms_scriptedTasks[i];
+        {
+            pRecord = &ms_scriptedTasks[i];
+            break;
+        }
     }
 
-    return NULL;
+    return pRecord;
 }
 
 void CPedScriptedTaskRecord::Process()
 {
-    for (int i = 0; i < 128; i++)
+    int i;
+    for (i = 0; i < 128; i++)
     {
         CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
 
@@ -187,7 +199,8 @@ int CPedScriptedTaskRecord::GetStatus(const CPed *pPed, const int iCommandType)
 {
     int iStatus = -1;
 
-    for (int i = 0; i < 128; i++)
+    int i;
+    for (i = 0; i < 128; i++)
     {
         const CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
         if ((iCommandType == -1 || r.m_iCommandType == iCommandType) && r.m_pPed == pPed)
@@ -204,7 +217,8 @@ int CPedScriptedTaskRecord::GetStatus(const CPed *pPed)
 {
     bool bStatus = false;
 
-    for (int i = 0; i < 128; i++)
+    int i;
+    for (i = 0; i < 128; i++)
     {
         const CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
         if (r.m_pPed == pPed)
