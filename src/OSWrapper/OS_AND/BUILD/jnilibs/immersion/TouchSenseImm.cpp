@@ -171,11 +171,13 @@ bool TouchSense::playEffect(int level, const char *effectName, int delay, int pr
     if (getHapticsLevel() < level)
         return false;
     int index = getEffectIndexFromName(effectName);
-    if (index < 0)
-        return false;
-    // original bug: passes the effect index as the level and shifts the other arguments
-    bool rv = playEffect(index, delay, priority, level);
-    return rv;
+    if (index >= 0)
+    {
+        // original bug: passes the effect index as the level and shifts the other arguments
+        bool rv = playEffect(index, delay, priority, level);
+        return rv;
+    }
+    return false;
 }
 
 int TouchSense::getEffectIndexFromName(const char *effectName)

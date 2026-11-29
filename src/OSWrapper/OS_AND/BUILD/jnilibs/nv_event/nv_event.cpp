@@ -499,11 +499,11 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
 
 int32_t NVEventWaitForEvents(const int *eventTypes, int numEvents, int waitMSecs)
 {
+    int32_t ret = false;
     pthread_mutex_lock(&s_eventQueue.m_mutex);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "entered NVEventWaitForEvents, wait time %d", waitMSecs);
     s_eventQueue.m_waitEventTypes = eventTypes;
     s_eventQueue.m_waitEventTypeCount = numEvents;
-    int32_t ret;
     if (scanForEvents(&s_eventQueue))
     {
         ret = true;
@@ -620,14 +620,16 @@ static jboolean NVEventTouchEvent(JNIEnv *env, jobject thiz, jint action, jint m
     static int ACTION_DOWN = env->GetStaticIntField(KeyCode_class, ACTION_DOWN_id);
     static int ACTION_UP = env->GetStaticIntField(KeyCode_class, ACTION_UP_id);
 
-    NVEvent ev;
-    ev.m_type = NV_EVENT_TOUCH;
-    ev.m_data.m_touch.m_action = (ACTION_UP == action)     ? NV_TOUCHACTION_UP
-                                 : (ACTION_DOWN == action) ? NV_TOUCHACTION_DOWN
-                                                           : NV_TOUCHACTION_MOVE;
-    ev.m_data.m_touch.m_x = mx;
-    ev.m_data.m_touch.m_y = my;
-    NVEventInsertNewest(&s_eventQueue, &ev);
+    {
+        NVEvent ev;
+        ev.m_type = NV_EVENT_TOUCH;
+        ev.m_data.m_touch.m_action = (ACTION_UP == action)     ? NV_TOUCHACTION_UP
+                                     : (ACTION_DOWN == action) ? NV_TOUCHACTION_DOWN
+                                                               : NV_TOUCHACTION_MOVE;
+        ev.m_data.m_touch.m_x = mx;
+        ev.m_data.m_touch.m_y = my;
+        NVEventInsertNewest(&s_eventQueue, &ev);
+    }
     return true;
 }
 
@@ -652,40 +654,43 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
     static int ACTION_CANCEL = env->GetStaticIntField(KeyCode_class, ACTION_CANCEL_id);
     static int ACTION_POINTER_INDEX_MASK = env->GetStaticIntField(KeyCode_class, ACTION_POINTER_INDEX_MASK_id);
 
-    NVEvent ev;
-    int actionOnly = action & ~ACTION_POINTER_INDEX_MASK;
-    // the pointers down, one bit each from NV_MULTITOUCH_POINTER_SHIFT: 1 for the first, 3 for both
-    int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
-    ev.m_type = NV_EVENT_MULTITOUCH;
-    if (actionOnly == ACTION_UP)
-        ev.m_data.m_multi.m_action = NV_MULTITOUCH_UP;
-    else if (actionOnly == ACTION_DOWN)
-        ev.m_data.m_multi.m_action = NV_MULTITOUCH_DOWN;
-    else if (actionOnly == ACTION_CANCEL)
-        ev.m_data.m_multi.m_action = NV_MULTITOUCH_CANCEL;
-    else
-        ev.m_data.m_multi.m_action = NV_MULTITOUCH_MOVE;
-    ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(ev.m_data.m_multi.m_action | maskOnly);
-    ev.m_data.m_multi.m_x1 = mx1;
-    ev.m_data.m_multi.m_y1 = my1;
-    ev.m_data.m_multi.m_x2 = mx2;
-    ev.m_data.m_multi.m_y2 = my2;
-    // Android's ACTION_POINTER_UP (6: the first pointer lifted) and ACTION_POINTER_2_UP (0x106: the second), which
-    // actionOnly doesn't catch: the event drops the lifted pointer's position
-    if (action == 6)
     {
-        ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(maskOnly | NV_MULTITOUCH_UP);
-        ev.m_data.m_multi.m_x1 = 0;
-        ev.m_data.m_multi.m_y1 = 0;
+        NVEvent ev;
+        int actionOnly = action & ~ACTION_POINTER_INDEX_MASK;
+        // the pointers down, one bit each from NV_MULTITOUCH_POINTER_SHIFT: 1 for the first, 3 for both
+        int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
+        ev.m_type = NV_EVENT_MULTITOUCH;
+        if (actionOnly == ACTION_UP)
+            ev.m_data.m_multi.m_action = NV_MULTITOUCH_UP;
+        else if (actionOnly == ACTION_DOWN)
+            ev.m_data.m_multi.m_action = NV_MULTITOUCH_DOWN;
+        else if (actionOnly == ACTION_CANCEL)
+            ev.m_data.m_multi.m_action = NV_MULTITOUCH_CANCEL;
+        else
+            ev.m_data.m_multi.m_action = NV_MULTITOUCH_MOVE;
+        ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(ev.m_data.m_multi.m_action | maskOnly);
+        ev.m_data.m_multi.m_x1 = mx1;
+        ev.m_data.m_multi.m_y1 = my1;
+        ev.m_data.m_multi.m_x2 = mx2;
+        ev.m_data.m_multi.m_y2 = my2;
+        // Android's ACTION_POINTER_UP (6: the first pointer lifted) and ACTION_POINTER_2_UP (0x106: the second),
+        // which actionOnly doesn't catch: the event drops the lifted pointer's position
+        if (action == 6)
+        {
+            ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(maskOnly | NV_MULTITOUCH_UP);
+            ev.m_data.m_multi.m_x1 = 0;
+            ev.m_data.m_multi.m_y1 = 0;
+        }
+        else if (action == 0x106)
+        {
+            ev.m_data.m_multi.m_action =
+                (NVMultiTouchEventType)((ev.m_data.m_multi.m_action & NV_MULTITOUCH_ACTION_MASK) |
+                                        (1 << NV_MULTITOUCH_POINTER_SHIFT));
+            ev.m_data.m_multi.m_x2 = 0;
+            ev.m_data.m_multi.m_y2 = 0;
+        }
+        NVEventInsertNewest(&s_eventQueue, &ev);
     }
-    else if (action == 0x106)
-    {
-        ev.m_data.m_multi.m_action = (NVMultiTouchEventType)((ev.m_data.m_multi.m_action & NV_MULTITOUCH_ACTION_MASK) |
-                                                             (1 << NV_MULTITOUCH_POINTER_SHIFT));
-        ev.m_data.m_multi.m_x2 = 0;
-        ev.m_data.m_multi.m_y2 = 0;
-    }
-    NVEventInsertNewest(&s_eventQueue, &ev);
     return true;
 }
 
@@ -697,7 +702,6 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
     static int lastKeyAction;
     static int lastKeyCode;
 
-    NVEvent ev;
     if (keycode < 256)
     {
         NVKeyCode code = s_keyMapping[keycode];
@@ -709,6 +713,7 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
         }
         if (code != NV_KEYCODE_NULL && (code != lastKeyCode || lastKeyAction != action))
         {
+            NVEvent ev;
             ev.m_type = NV_EVENT_KEY;
             ev.m_data.m_key.m_action = (ACTION_UP == action) ? NV_KEYACTION_UP : NV_KEYACTION_DOWN;
             ev.m_data.m_key.m_code = code;
@@ -720,6 +725,7 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
     }
     if (unichar && ACTION_UP != action)
     {
+        NVEvent ev;
         ev.m_type = NV_EVENT_CHAR;
         ev.m_data.m_char.m_unichar = unichar;
         NVEventInsertNewest(&s_eventQueue, &ev);
@@ -729,14 +735,15 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
 
 static jboolean NVEventAccelerometerEvent(JNIEnv *env, jobject thiz, jfloat values0, jfloat values1, jfloat values2)
 {
-    if (IsAndroidPaused)
-        return true;
-    NVEvent ev;
-    ev.m_type = NV_EVENT_ACCEL;
-    ev.m_data.m_accel.m_x = values0;
-    ev.m_data.m_accel.m_y = values1;
-    ev.m_data.m_accel.m_z = values2;
-    NVEventInsertNewest(&s_eventQueue, &ev);
+    if (!IsAndroidPaused)
+    {
+        NVEvent ev;
+        ev.m_type = NV_EVENT_ACCEL;
+        ev.m_data.m_accel.m_x = values0;
+        ev.m_data.m_accel.m_y = values1;
+        ev.m_data.m_accel.m_z = values2;
+        NVEventInsertNewest(&s_eventQueue, &ev);
+    }
     return true;
 }
 
@@ -751,17 +758,18 @@ static void NVEventSetWindowSize(JNIEnv *env, jobject thiz, int w, int h)
 
 static void NVEventQuitAndWait()
 {
-    if (s_alreadyFinishing)
-        return;
-    __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Posting quit event");
-    s_eventQueue.m_headIndex = s_eventQueue.m_nextInsertIndex;
-    NVEvent ev;
-    ev.m_type = NV_EVENT_QUIT;
-    NVEventInsertNewest(&s_eventQueue, &ev);
-    unlockAll(&s_eventQueue.m_nativeSync);
-    __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Waiting for main loop exit");
-    pthread_join(s_mainThread, NULL);
-    __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Main loop exited");
+    if (!s_alreadyFinishing)
+    {
+        __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Posting quit event");
+        s_eventQueue.m_headIndex = s_eventQueue.m_nextInsertIndex;
+        NVEvent ev;
+        ev.m_type = NV_EVENT_QUIT;
+        NVEventInsertNewest(&s_eventQueue, &ev);
+        unlockAll(&s_eventQueue.m_nativeSync);
+        __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Waiting for main loop exit");
+        pthread_join(s_mainThread, NULL);
+        __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Main loop exited");
+    }
 }
 
 static void NVEventResumeEvent()

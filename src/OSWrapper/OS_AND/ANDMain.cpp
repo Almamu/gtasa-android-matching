@@ -305,67 +305,67 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
     AND_BillingInit();
     AND_GameServiceInit();
 
-    if (OS_ApplicationInitialize(argc, (const char **)argv))
+    if (!OS_ApplicationInitialize(argc, (const char **)argv))
+        return 0;
+
+    AND_AppInitialized = true;
+
+    OSNetworkConnection state = OSNC_None;
+    if (OS_ServiceIsWifiAvailable())
+        state = OSNC_Wifi;
+    else if (OS_ServiceIsNetworkAvailable())
+        state = OSNC_WWAN;
+
+    OS_ApplicationEvent(OSET_NetworkChanged, &state);
+
+    OS_ThreadUnmakeCurrent();
+
+    if (!OS_ApplicationStartup(windowSize[0], windowSize[1], argc, (const char **)argv))
     {
-        AND_AppInitialized = true;
+        OS_ApplicationEvent(OSET_RequestExit, NULL);
+        return 0;
+    }
 
-        OSNetworkConnection state = OSNC_None;
-        if (OS_ServiceIsWifiAvailable())
-            state = OSNC_Wifi;
-        else if (OS_ServiceIsNetworkAvailable())
-            state = OSNC_WWAN;
+    AND_AppStarted = true;
 
-        OS_ApplicationEvent(OSET_NetworkChanged, &state);
+    double base_time;
+    {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        base_time = tv.tv_sec + tv.tv_usec / 1000000.0;
+    }
 
-        OS_ThreadUnmakeCurrent();
+    // The main loop: the app's tick with the time since the last one, then the gamepads, the async file reads and
+    // billing; while paused (and not in a multiplayer game) only events are handled, every 25 ms
+    while (!quit && !OSQuit)
+    {
+        quit = ProcessEvents(false);
 
-        if (!OS_ApplicationStartup(windowSize[0], windowSize[1], argc, (const char **)argv))
-        {
-            OS_ApplicationEvent(OSET_RequestExit, NULL);
-            return 0;
-        }
-
-        AND_AppStarted = true;
-
-        double base_time;
-        {
-            struct timeval tv;
-            gettimeofday(&tv, NULL);
-            base_time = tv.tv_sec + tv.tv_usec / 1000000.0;
-        }
-
-        // The main loop: the app's tick with the time since the last one, then the gamepads, the async file reads and
-        // billing; while paused (and not in a multiplayer game) only events are handled, every 25 ms
-        while (!quit && !OSQuit)
+        while (IsAndroidPaused && !IsAndroidInMultiplayer && !quit)
         {
             quit = ProcessEvents(false);
-
-            while (IsAndroidPaused && !IsAndroidInMultiplayer && !quit)
-            {
-                quit = ProcessEvents(false);
-                usleep(25000);
-            }
-
-            double current_time = OS_TimeAccurate();
-
-            double DeltaTime = current_time - base_time;
-
-            OSQuit = !OS_ApplicationTick(DeltaTime);
-
-            AND_GamepadUpdate();
-            AND_FileUpdate(DeltaTime);
-            AND_BillingUpdate(false);
-
-            base_time = current_time;
+            usleep(25000);
         }
 
-        OS_ApplicationEvent(OSET_RequestExit, NULL);
+        double current_time = OS_TimeAccurate();
 
-        AND_ThreadCleanup();
-        AND_BillingShutdown();
-        AND_GameServiceShutdown();
-        AND_FileCleanup();
+        double DeltaTime = current_time - base_time;
+
+        OSQuit = !OS_ApplicationTick(DeltaTime);
+
+        AND_GamepadUpdate();
+        AND_FileUpdate(DeltaTime);
+        AND_BillingUpdate(false);
+
+        base_time = current_time;
     }
+
+    OS_ApplicationEvent(OSET_RequestExit, NULL);
+
+    AND_ThreadCleanup();
+    AND_BillingShutdown();
+    AND_GameServiceShutdown();
+    AND_FileCleanup();
 
     return 0;
 }

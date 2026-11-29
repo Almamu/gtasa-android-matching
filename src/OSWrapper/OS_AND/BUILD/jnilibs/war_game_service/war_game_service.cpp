@@ -724,18 +724,16 @@ const char *WarGameService_GetPlayerName()
 
     jstring returnString = (jstring)env->CallObjectMethod(s_warGameService, s_getPlayerName);
 
-    if (returnString)
-    {
-        //
-        const char *nameStr = env->GetStringUTFChars(returnString, NULL);
+    if (!returnString)
+        return "default";
+    //
+    const char *nameStr = env->GetStringUTFChars(returnString, NULL);
 
-        int len = strlen(nameStr) + 1;
-        char *name = (char *)malloc(len);
-        strncpy(name, nameStr, len);
-        env->ReleaseStringUTFChars(returnString, nameStr);
-        //
-        WAR_CHECK_JNI_EXCEPTION(env)
-        return name;
-    }
-    return "default";
+    int len = strlen(nameStr) + 1;
+    char *name = (char *)malloc(len);
+    strncpy(name, nameStr, len);
+    env->ReleaseStringUTFChars(returnString, nameStr);
+    //
+    WAR_CHECK_JNI_EXCEPTION(env)
+    return name;
 }

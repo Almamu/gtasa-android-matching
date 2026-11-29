@@ -91,61 +91,61 @@ bool ZIPFile::Initialize(const char *withFilename)
         char indexFilename[512];
         snprintf(indexFilename, sizeof(indexFilename), "%s.idx", filename);
         OSFile indexFile;
-        if (OS_FileOpen(OSFDA_Storage, &indexFile, indexFilename, OSFAT_Read) == OSFE_NoError)
+        err = OS_FileOpen(OSFDA_Storage, &indexFile, indexFilename, OSFAT_Read);
+        bool readIntoMemory = true;
+        if (err == OSFE_NoError)
         {
-            bool readIntoMemory;
+            int fileSize = OS_FileSize(indexFile);
+            int startReadTime = OS_TimeMS();
+            if (readIntoMemory && fileSize < 0x200000)
             {
-                int fileSize = OS_FileSize(indexFile);
-                int startReadTime = OS_TimeMS();
-                if (fileSize < 0x200000)
+                char *indexMemory = (char *)malloc(fileSize);
+                OS_FileRead(indexFile, indexMemory, fileSize);
+                OS_FileClose(indexFile);
+                char *indexPtr = indexMemory;
+                int numEntries = *(int *)indexPtr;
+                indexPtr += 4;
+                entries.Reserve(numEntries);
+                entries.AddUninit(numEntries);
+                unsigned int totalSize = fileSize - numEntries * 9;
+                pooledName = (char *)malloc(totalSize);
+                char *curNamePos = pooledName;
+                for (int i = 0; i < numEntries; i++)
                 {
-                    char *indexMemory = (char *)malloc(fileSize);
-                    OS_FileRead(indexFile, indexMemory, fileSize);
-                    OS_FileClose(indexFile);
-                    char *indexPtr = indexMemory;
-                    int numEntries = *(int *)indexPtr;
-                    indexPtr += 4;
-                    entries.Reserve(numEntries);
-                    entries.AddUninit(numEntries);
-                    unsigned int totalSize = fileSize - numEntries * 9;
-                    pooledName = (char *)malloc(totalSize);
-                    char *curNamePos = pooledName;
-                    for (int i = 0; i < numEntries; i++)
-                    {
-                        entries[i].offset = *(unsigned int *)indexPtr;
-                        entries[i].length = *(unsigned int *)(indexPtr + 4);
-                        unsigned short strLen = *(unsigned short *)(indexPtr + 8);
-                        indexPtr += 10;
-                        entries[i].filename = curNamePos;
-                        memcpy(entries[i].filename, indexPtr, strLen);
-                        indexPtr += strLen;
-                        entries[i].filename[strLen] = 0;
-                        curNamePos += strLen + 1;
-                    }
-                    free(indexMemory);
+                    entries[i].offset = *(unsigned int *)indexPtr;
+                    entries[i].length = *(unsigned int *)(indexPtr + 4);
+                    unsigned short strLen = 0;
+                    memcpy(&strLen, indexPtr + 8, 2);
+                    indexPtr += 10;
+                    entries[i].filename = curNamePos;
+                    memcpy(entries[i].filename, indexPtr, strLen);
+                    indexPtr += strLen;
+                    entries[i].filename[strLen] = 0;
+                    curNamePos += strLen + 1;
                 }
-                else
+                free(indexMemory);
+            }
+            else
+            {
+                int numEntries;
+                OS_FileRead(indexFile, &numEntries, 4);
+                entries.Reserve(numEntries);
+                entries.AddUninit(numEntries);
+                unsigned int totalSize = OS_FileSize(indexFile) - numEntries * 9;
+                pooledName = (char *)malloc(totalSize);
+                char *curNamePos = pooledName;
+                for (int i = 0; i < numEntries; i++)
                 {
-                    int numEntries;
-                    OS_FileRead(indexFile, &numEntries, 4);
-                    entries.Reserve(numEntries);
-                    entries.AddUninit(numEntries);
-                    unsigned int totalSize = OS_FileSize(indexFile) - numEntries * 9;
-                    pooledName = (char *)malloc(totalSize);
-                    char *curNamePos = pooledName;
-                    for (int i = 0; i < numEntries; i++)
-                    {
-                        OS_FileRead(indexFile, &entries[i].offset, 4);
-                        OS_FileRead(indexFile, &entries[i].length, 4);
-                        unsigned short strLen = 0;
-                        OS_FileRead(indexFile, &strLen, 2);
-                        entries[i].filename = curNamePos;
-                        OS_FileRead(indexFile, entries[i].filename, strLen);
-                        entries[i].filename[strLen] = 0;
-                        curNamePos += strLen + 1;
-                    }
-                    OS_FileClose(indexFile);
+                    OS_FileRead(indexFile, &entries[i].offset, 4);
+                    OS_FileRead(indexFile, &entries[i].length, 4);
+                    unsigned short strLen = 0;
+                    OS_FileRead(indexFile, &strLen, 2);
+                    entries[i].filename = curNamePos;
+                    OS_FileRead(indexFile, entries[i].filename, strLen);
+                    entries[i].filename[strLen] = 0;
+                    curNamePos += strLen + 1;
                 }
+                OS_FileClose(indexFile);
             }
             return true;
         }

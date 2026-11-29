@@ -42,15 +42,16 @@ struct ANDThread
 
 void AND_ThreadInitialize()
 {
-    if (ANDThread_Initted)
-        return;
-    pthread_key_create(&ANDThreadStorageKey, ANDThreadData::Destroy);
-    ANDThreadData *mainThreadTLS = (ANDThreadData *)malloc(sizeof(ANDThreadData));
-    mainThreadTLS->func = NULL;
-    mainThreadTLS->functionData = NULL;
-    mainThreadTLS->tlsData = NULL;
-    pthread_setspecific(ANDThreadStorageKey, mainThreadTLS);
-    ANDThread_Initted = true;
+    if (!ANDThread_Initted)
+    {
+        pthread_key_create(&ANDThreadStorageKey, ANDThreadData::Destroy);
+        ANDThreadData *mainThreadTLS = (ANDThreadData *)malloc(sizeof(ANDThreadData));
+        mainThreadTLS->func = NULL;
+        mainThreadTLS->functionData = NULL;
+        mainThreadTLS->tlsData = NULL;
+        pthread_setspecific(ANDThreadStorageKey, mainThreadTLS);
+        ANDThread_Initted = true;
+    }
 }
 
 void AND_ThreadCleanup()

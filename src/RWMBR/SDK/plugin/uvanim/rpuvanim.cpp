@@ -122,7 +122,7 @@ static RwInt32 UVAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 si
 
 RwBool RpUVAnimPluginAttach()
 {
-    RwInt32 success;
+    RwInt32 success = 0;
 
     success = RwEngineRegisterPlugin(0, rwID_UVANIMPLUGIN, UVAnimOpen, UVAnimClose);
     if (success < 0)
@@ -147,7 +147,9 @@ void RpUVAnimSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPreal
 
 static void *UVAnimConstructor(void *object, RwInt32 offset, RwInt32 size)
 {
-    memset(MATERIALUVANIMEXTFROMMATERIAL(object), 0, sizeof(RpUVAnimMaterialExtension));
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(object);
+
+    memset(materialExt, 0, sizeof(RpUVAnimMaterialExtension));
 
     return object;
 }
@@ -396,20 +398,23 @@ static RwStream *UVAnimRead(RwStream *stream, RwInt32 binaryLength, void *object
 
 static RwInt32 UVAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
-    const RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMCONSTMATERIAL(object);
-    RwInt32 size;
-
-    if (!RpMaterialUVAnimExists((const RpMaterial *)object))
-        return 0;
-
-    size = rwCHUNKHEADERSIZE + sizeof(RwUInt32);
-    for (size_t i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+    if (RpMaterialUVAnimExists((const RpMaterial *)object))
     {
-        if (matExt->interp[i])
-            size += rpUVANIMNAMELENGTH;
+        const RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMCONSTMATERIAL(object);
+        RwInt32 size;
+
+        size = rwCHUNKHEADERSIZE + sizeof(RwUInt32);
+        for (size_t i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+        {
+            RtAnimInterpolator *interp = matExt->interp[i];
+            if (interp)
+                size += rpUVANIMNAMELENGTH;
+        }
+
+        return size;
     }
 
-    return size;
+    return 0;
 }
 
 _rpUVAnimCustomData *_rpUVAnimCustomDataStreamRead(RwStream *stream)
@@ -522,9 +527,11 @@ RwBool RpUVAnimDestroy(RpUVAnim *anim)
 
 RpUVAnim *RpUVAnimAddRef(RpUVAnim *anim)
 {
-    _rpUVAnimCustomData *data = (_rpUVAnimCustomData *)anim->customData;
+    {
+        _rpUVAnimCustomData *data = (_rpUVAnimCustomData *)anim->customData;
 
-    data->refCount++;
+        data->refCount++;
+    }
 
     return anim;
 }
@@ -635,9 +642,11 @@ RpMaterial *RpMaterialUVAnimApplyUpdate(RpMaterial *material)
 
 const RwChar *RpUVAnimGetName(const RpUVAnim *anim)
 {
-    const _rpUVAnimCustomData *data = (const _rpUVAnimCustomData *)anim->customData;
+    {
+        _rpUVAnimCustomData *data = (_rpUVAnimCustomData *)anim->customData;
 
-    return data->name;
+        return data->name;
+    }
 }
 
 RpMaterial *RpMaterialSetUVAnim(RpMaterial *material, RpUVAnim *anim, RwUInt32 slot)
@@ -676,24 +685,29 @@ RpMaterial *RpMaterialSetUVAnim(RpMaterial *material, RpUVAnim *anim, RwUInt32 s
 
 RpUVAnimInterpolator *RpMaterialUVAnimGetInterpolator(RpMaterial *material, RwUInt32 slot)
 {
-    return MATERIALUVANIMEXTFROMMATERIAL(material)->interp[slot];
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(material);
+
+    return materialExt->interp[slot];
 }
 
 RpMaterial *RpMaterialUVAnimSetInterpolator(RpMaterial *material, RpUVAnimInterpolator *interp, RwUInt32 slot)
 {
-    MATERIALUVANIMEXTFROMMATERIAL(material)->interp[slot] = interp;
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(material);
+
+    materialExt->interp[slot] = interp;
 
     return material;
 }
 
 RpMaterial *RpMaterialUVAnimSetCurrentTime(RpMaterial *material, RwReal time)
 {
-    RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
     for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
-        if (matExt->interp[i])
-            RtAnimInterpolatorSetCurrentTime(matExt->interp[i], time);
+        RpUVAnimInterpolator *interp = materialExt->interp[i];
+        if (interp)
+            RtAnimInterpolatorSetCurrentTime(interp, time);
     }
 
     return material;
@@ -701,12 +715,13 @@ RpMaterial *RpMaterialUVAnimSetCurrentTime(RpMaterial *material, RwReal time)
 
 RpMaterial *RpMaterialUVAnimAddAnimTime(RpMaterial *material, RwReal deltaTime)
 {
-    RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
     for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
-        if (matExt->interp[i])
-            RtAnimInterpolatorAddAnimTime(matExt->interp[i], deltaTime);
+        RpUVAnimInterpolator *interp = materialExt->interp[i];
+        if (interp)
+            RtAnimInterpolatorAddAnimTime(interp, deltaTime);
     }
 
     return material;
@@ -714,12 +729,13 @@ RpMaterial *RpMaterialUVAnimAddAnimTime(RpMaterial *material, RwReal deltaTime)
 
 RpMaterial *RpMaterialUVAnimSubAnimTime(RpMaterial *material, RwReal deltaTime)
 {
-    RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
+    RpUVAnimMaterialExtension *materialExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
     for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
-        if (matExt->interp[i])
-            RtAnimInterpolatorSubAnimTime(matExt->interp[i], deltaTime);
+        RpUVAnimInterpolator *interp = materialExt->interp[i];
+        if (interp)
+            RtAnimInterpolatorSubAnimTime(interp, deltaTime);
     }
 
     return material;
