@@ -173,17 +173,17 @@ inline float InterpColorFloat(float val1, float mult1, float val2, float mult2)
 
 inline float InterpValFloat(float val1, float mult1, float val2, float mult2)
 {
-    float f = CMaths::MultNorm(val1, mult1) + CMaths::MultNorm(val2, mult2);
+    const float f = CMaths::MultNorm(val1, mult1) + CMaths::MultNorm(val2, mult2);
     return f;
 }
 
-inline int InterpValInt(int val1, float mult1, int val2, float mult2)
+inline int InterpValInt(int32 val1, float mult1, int32 val2, float mult2)
 {
     float f = CMaths::MultNorm(val1, mult1) + CMaths::MultNorm(val2, mult2);
     return f;
 }
 
-inline int InterpColorInt(int val1, float mult1, int val2, float mult2)
+inline int InterpColorInt(int32 val1, float mult1, int32 val2, float mult2)
 {
     float color = CMaths::MultNorm(val1, mult1) + CMaths::MultNorm(val2, mult2);
     return color;
@@ -316,8 +316,8 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
     float TimeInt, TimeInt2, WInt, WInt2;
     float BoxStrength, BoxStrengthLOD, BoxStrengthFarClip[2];
     CTimeCycleBox *currentTCB, *currentTCBLOD, *currentTCBFarClip[2];
-    Int16 extraWeather = 0;
-    Int32 extraSample;
+    int16 extraWeather = 0;
+    int32 extraSample;
 
     FindTimeCycleBox(Coors, &currentTCBLOD, &BoxStrengthLOD, true, false, NULL);
     FindTimeCycleBox(Coors, &currentTCBFarClip[0], &BoxStrengthFarClip[0], false, true, NULL);
@@ -347,7 +347,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
                                       CClock::GetGameClockSeconds() / 3600.0f,
                                   23.999f);
 
-    Int32 nSample1, nSample2;
+    int32 nSample1, nSample2;
     for (nSample1 = 0; TimeFloat >= aTimeSamples[nSample1 + 1]; nSample1++)
         ;
 
@@ -597,7 +597,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         pResult->Interpolate(pResult, &UnderWater, 1.0f - CWeather::UnderWaterness, CWeather::UnderWaterness, false);
     }
 
-    const Int32 TUNNEL_EXTRA_COLOUR = 9;
+    static Int32 TUNNEL_EXTRA_COLOUR = 9;
     if (CWeather::InTunnelness > 0.0f)
     {
         const float Inter = 1.0f - CWeather::InTunnelness;
@@ -653,7 +653,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         }
     }
 
-    static const uint8 GreyValuesDuringDay[8] = {30, 30, 30, 50, 60, 60, 50, 35};
+    static uint8 GreyValuesDuringDay[8] = {30, 30, 30, 50, 60, 60, 50, 35};
     const uint8 bhg = InterpValInt(GreyValuesDuringDay[nSample1], TimeInt, GreyValuesDuringDay[nSample2], TimeInt2);
     // seeded with bhg and read back: red converts bhg as a signed int (vcvt.f32.s32), green and blue as an unsigned
     // one (vcvt.f32.u32, sharing one product), which only comes out when their values go through memory

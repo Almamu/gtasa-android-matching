@@ -439,15 +439,15 @@ void CWidgetHelpText::Visualize()
 
 int CWidgetHelpText::GetNumQueuedMessages()
 {
-    int nCount = 0;
+    int nNumQueuedMessages = 0;
 
     for (int ndx = 0; ndx < 10; ndx++)
     {
         if (CMessages::GetGxtStringLength(m_messages[ndx].m_GxtString))
-            nCount++;
+            nNumQueuedMessages++;
     }
 
-    return nCount;
+    return nNumQueuedMessages;
 }
 
 bool CWidgetHelpText::IsStringQueued(GxtChar *pMessage)
@@ -500,13 +500,13 @@ void CWidgetHelpText::ClearQueue(bool bHardReset)
 
 int CWidgetHelpText::SetFontProps(GxtChar *pString)
 {
-    float fSkipWidth = 0.0f;
+    float fExtraSpace = 0.0f;
 
-    CWidget *pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE);
-    if (pWidget && pWidget->GetCachedEnabled())
-        fSkipWidth = pWidget->GetScreenRect().Width();
+    if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE) &&
+        CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE)->GetCachedEnabled())
+        fExtraSpace = CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE)->GetScreenRect().Width();
 
-    CFont::SetWrapx(m_RectScreen.right - m_RectScreen.Width() * 0.0125f - fSkipWidth);
+    CFont::SetWrapx(m_RectScreen.right - m_RectScreen.Width() * 0.0125f - fExtraSpace);
     CFont::SetProportional(true);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);

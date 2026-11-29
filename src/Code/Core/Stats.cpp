@@ -2087,24 +2087,24 @@ static TweakFloat FLYING_FAST_STAT_RATE = 1.5f;
 
 void CStats::UpdateStatsWhenFlying(CVehicle *pVehicle)
 {
-    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-    {
-        CAutomobile *pCar = (CAutomobile *)pVehicle;
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return;
 
-        if (m_FlyingCounter > StatReactionValue[STAT_TIMELIMIT_FLYING_SKILL] * 1000.0f)
-        {
-            m_FlyingCounter = 0;
-            IncrementStat(FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
-            DisplayScriptStatUpdateMessage(1, FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
-        }
-        else if (pCar->nNoOfContactWheels == 0)
-        {
-            float fSpeed = pVehicle->m_vecMoveSpeed.Magnitude();
-            if (fSpeed > FLYING_FAST_STAT_SPEED || pVehicle->GetMatrix().GetUp().z < 0.0f)
-                m_FlyingCounter += FLYING_FAST_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
-            else if (fSpeed > FLYING_STD_STAT_SPEED)
-                m_FlyingCounter += FLYING_STD_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
-        }
+    CAutomobile *pCar = (CAutomobile *)pVehicle;
+
+    if (m_FlyingCounter > StatReactionValue[STAT_TIMELIMIT_FLYING_SKILL] * 1000.0f)
+    {
+        m_FlyingCounter = 0;
+        IncrementStat(FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
+        DisplayScriptStatUpdateMessage(1, FLYING_SKILL, StatReactionValue[STAT_INC_FLYING_SKILL]);
+    }
+    else if (pCar->nNoOfContactWheels == 0)
+    {
+        float fSpeed = pVehicle->m_vecMoveSpeed.Magnitude();
+        if (fSpeed > FLYING_FAST_STAT_SPEED || pVehicle->GetMatrix().GetUp().z < 0.0f)
+            m_FlyingCounter += FLYING_FAST_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
+        else if (fSpeed > FLYING_STD_STAT_SPEED)
+            m_FlyingCounter += FLYING_STD_STAT_RATE * CTimer::GetTimeElapsedInMilliseconds();
     }
 }
 

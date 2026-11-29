@@ -286,11 +286,12 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
 
 void CMenuManager::InitialiseChangedLanguageSettings(bool ReInitControls)
 {
+    Char MissionTextToReload[8];
+
     if (bFrontEnd_ReloadObrTxtGxt)
     {
         bFrontEnd_ReloadObrTxtGxt = false;
         CTimer::Stop();
-        Char MissionTextToReload[8];
         TheText.GetNameOfLoadedMissionText(MissionTextToReload);
         if (CGame::bMissionPackGame)
             TheText.Load(true);

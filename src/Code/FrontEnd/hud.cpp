@@ -106,8 +106,9 @@ void emu_GammaSet(unsigned char enabled);
 void CHud::Shutdown()
 {
     int32 hudTxdId;
+    int32 i;
 
-    for (int32 i = 0; i < HUD_END; i++)
+    for (i = 0; i < HUD_END; i++)
         Sprites[i].Delete();
 
     hudTxdId = CTxdStore::FindTxdSlot("hud");
@@ -919,10 +920,11 @@ void CHud::DrawHelpText()
     if (CCutsceneMgr::IsCutsceneRunning() || CGarages::MessageIDString[0])
         return;
 
-    CWidgetHelpText *pWidgetHelpText = (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
-
-    if (pWidgetHelpText)
+    if (CWidgetHelpText *pWidgetHelpText =
+            (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT))
+    {
         pWidgetHelpText->Process();
+    }
 }
 
 void CHud::DrawScriptText(Bool8 bBeforeFade)
@@ -1512,11 +1514,11 @@ void CHud::DrawAfterFade()
 
     DrawHelpText();
 
-    CWidgetButtonSkipCutscene *pWidgetButtonSkipCutscene =
-        (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE);
-
-    if (pWidgetButtonSkipCutscene)
+    if (CWidgetButtonSkipCutscene *pWidgetButtonSkipCutscene =
+            (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE))
+    {
         pWidgetButtonSkipCutscene->RenderExplicitly();
+    }
 
     if (!CTheScripts::bDrawSubtitlesBeforeFade)
         DrawSubtitles();

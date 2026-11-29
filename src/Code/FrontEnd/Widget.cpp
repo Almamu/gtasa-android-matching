@@ -20,19 +20,19 @@ void CorrectAspect(float &x, float &y, float &width, float &height);
 #define RQ_QUEUE4(cmd, a, b, c, d) \
     renderQueue->QueueCommand(cmd); \
     { \
-        auto send = a; \
+        const auto send = a; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = b; \
+        const auto send = b; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = c; \
+        const auto send = c; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = d; \
+        const auto send = d; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     renderQueue->ApplyQueued();

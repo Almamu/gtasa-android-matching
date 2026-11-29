@@ -110,8 +110,7 @@ void CWidgetPlayerInfo::Draw()
     bool bRed = true;
     bool bArmed = false;
 
-    CPlayerPed *pPlayer = FindPlayerPed(-1);
-    if (pPlayer)
+    if (CPlayerPed *pPlayer = FindPlayerPed(-1))
     {
         for (int32 i = 0; i < 13; i++)  // every weapon slot (CPed::m_WeaponSlots)
         {
