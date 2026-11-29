@@ -59,8 +59,11 @@ void CShopping::Init()
     ms_numBuyableItems = 0;
     gClothesHaveBeenStored = false;
 
-    memset(ms_bHasBought, 0, sizeof(ms_bHasBought));
-    memset(ms_keys, 0, sizeof(ms_keys));
+    for (int32 i = 0; i < 560; i++)
+    {
+        ms_bHasBought[i] = false;
+        ms_keys[i] = 0;
+    }
 
     LoadStats();
 }
@@ -144,9 +147,12 @@ void CShopping::LoadStats()
 
     ms_numBuyableItems = 0;
 
-    const char *pSectionName;
-    while ((pSectionName = GetNextSection(fid)) != NULL)
+    while (true)
     {
+        const char *pSectionName = GetNextSection(fid);
+        if (pSectionName == NULL)
+            break;
+
         int32 priceSection = GetPriceSectionFromName(pSectionName);
         char *pLine;
         char *pItem;
@@ -471,9 +477,9 @@ int32 CShopping::GetPrice(uint32 key)
 {
     int32 item = FindItem(key);
     int32 level = CTheZones::GetLevelPlayerIsIn();
-    int32 price = (int32)ms_prices[item].price * gPriceMultipliers[level];
+    int32 price = ms_prices[item].price;
 
-    return price;
+    return price * gPriceMultipliers[level];
 }
 
 const char *CShopping::GetNameTag(uint32 key)
@@ -543,6 +549,10 @@ bool CShopping::FindSection(u_native fid, const char *pSectionName)
 
 const char *CShopping::GetNextSection(u_native fid)
 {
+    const char *seps = " \t";
+    char *pToken;
+    int32 inSection = 0;
+    int32 inParentSection = 0;
     char *pLine;
 
     while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
@@ -552,8 +562,8 @@ const char *CShopping::GetNextSection(u_native fid)
 
         if (!strncmp(pLine, "section", 7))
         {
-            strtok(pLine, " \t");
-            return strtok(NULL, " \t");
+            strtok(pLine, seps);
+            return strtok(NULL, seps);
         }
 
         if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd')
@@ -576,11 +586,11 @@ bool CShopping::FindSectionInSection(u_native fid, const char *pParentSectionNam
 
 void CShopping::IncrementStat(int32 statIndex, int32 change)
 {
-    if (statIndex != -1)
-    {
-        int32 stat = GetStatFromChangingStatIndex(statIndex);
-        IncrementStat2(stat, change);
-    }
+    if (statIndex == -1)
+        return;
+
+    int32 stat = GetStatFromChangingStatIndex(statIndex);
+    IncrementStat2(stat, change);
 }
 
 void CShopping::IncrementStat2(int32 stat, int32 change)
@@ -806,15 +816,16 @@ static int8 gComponentDamageState[MAX_CAR_NODES];
 void CShopping::StoreVehicleMods()
 {
     CVehicle *pVehicle = FindPlayerVehicle(-1, false);
+    int32 i;
 
-    for (int32 i = 0; i < 15; i++)
+    for (i = 0; i < 15; i++)
         gStoredVehicleMods[i] = pVehicle->m_upgrades[i];
 
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     {
         CAutomobile *pCar = (CAutomobile *)pVehicle;
 
-        for (int32 i = 0; i < MAX_CAR_NODES; i++)
+        for (i = 0; i < MAX_CAR_NODES; i++)
         {
             switch (i)
             {
@@ -853,8 +864,9 @@ void CShopping::StoreVehicleMods()
 void CShopping::RestoreVehicleMods()
 {
     CVehicle *pVehicle = FindPlayerVehicle(-1, false);
+    int32 i;
 
-    for (int32 i = 0; i < 15; i++)
+    for (i = 0; i < 15; i++)
     {
         if (pVehicle->m_upgrades[i] != -1)
             pVehicle->RemoveVehicleUpgrade(pVehicle->m_upgrades[i]);
