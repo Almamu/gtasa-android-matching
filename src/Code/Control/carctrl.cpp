@@ -3306,7 +3306,8 @@ inline void CCarCtrl::WeaveForPed(CEntity *pEntity, CVehicle *pVehicle, float *p
     if (Distance < 1.0f)
         return;
 
-    ProjectedSize = CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x * 2.4f + 0.8f;
+    ProjectedSize = 0.8f;
+    ProjectedSize += CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x * 2.4f;
 
     // the angle (roughly, in radians) the ped blocks at this distance: push the free angles out of it
     BlockedRange = ProjectedSize / Distance;
@@ -3424,7 +3425,8 @@ inline void CCarCtrl::WeaveForObject(CEntity *pEntity, CVehicle *pVehicle, float
 
     Distance = CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY);
 
-    ProjectedSize = CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x * 2.4f + 0.3f;
+    ProjectedSize = 0.3f;
+    ProjectedSize += CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x * 2.4f;
 
     BlockedRange = ProjectedSize / Distance;
 
@@ -7997,9 +7999,11 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
     }
 
     static float TAKEOFFSPEED_RCBARON = 7.0f;
-    float TakeOffSpeed = 32.0f;
+    float TakeOffSpeed;
     if (pPlane->m_nVehicleFlags.bIsRCVehicle)
         TakeOffSpeed = TAKEOFFSPEED_RCBARON;
+    else
+        TakeOffSpeed = 32.0f;
 
     float Orientation = CGeneral::GetATanOfXY(pPlane->GetMatrix().GetForward().x, pPlane->GetMatrix().GetForward().y);
     float Speed = (pPlane->GetMatrix().GetForward().x * pPlane->m_vecMoveSpeed.x +
@@ -8026,11 +8030,10 @@ void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
         bTakingOff = true;
     }
 
-    float HeightDiff;
+    float HeightDiff = 50.0f;
 
     if (bTakingOff)
     {
-        HeightDiff = 50.0f;
         if (Speed < TakeOffSpeed)
         {
             pPlane->m_fPitchControl = 0.0f;
@@ -8473,6 +8476,7 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
         {
             CVector HeliRight = pHeli->GetMatrix().GetRight();
             float RightDist, LeftDist;
+            RightDist = LeftDist = 1000.0f;
             HeliRight.z = 0.0f;
             HeliRight.Normalise();
 
@@ -8488,10 +8492,6 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
             {
                 RightDist = (colPoint.GetPosition() - Pos).Magnitude();
             }
-            else
-            {
-                RightDist = 1000.0f;
-            }
 
             Pos = pHeli->GetPosition() - 10.0f * HeliRight;
             TargetPos = Pos + ScanLength * Forward;
@@ -8504,10 +8504,6 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
                                                 false, false, true))
             {
                 LeftDist = (colPoint.GetPosition() - Pos).Magnitude();
-            }
-            else
-            {
-                LeftDist = 1000.0f;
             }
 
             if (LeftDist > RightDist)
@@ -9341,7 +9337,7 @@ void CCarCtrl::FindLinksToGoWithTheseNodes(CVehicle *pVehicle)
 
 void CCarCtrl::GenerateEmergencyServicesCar()
 {
-    float SearchDist = 30.0f;  // DWARF: 30.0f, unused
+    float SearchDist;  // set to 30.0f, unused
     CAccident *pAccident;
     CFire *pFire;
 
@@ -9368,6 +9364,7 @@ void CCarCtrl::GenerateEmergencyServicesCar()
         // Check whether there are any accidents for an ambulance to go to
         if (GetAccidentManager()->ComputeNoOfFreeAccidents() >= 2)
         {
+            SearchDist = 30.0f;
             pAccident = GetAccidentManager()->GetNearestFreeAccident(FindPlayerCoors(-1), false);
 
             if (pAccident)

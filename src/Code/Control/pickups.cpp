@@ -117,15 +117,16 @@ static WeaponPickupDisplay aWeaponDisplay[54] = {
 
 void CPickups::Init()
 {
+    Int32 C;
     NumMessages = 0;
-    for (Int32 C = 0; C < NUMPICKUPS; C++)
+    for (C = 0; C < NUMPICKUPS; C++)
     {
         aPickUps[C].Type = CPickup::PICKUP_NONE;
         aPickUps[C].ReferenceIndex = 1;
         aPickUps[C].pObject = NULL;
     }
 
-    for (Int32 C = 0; C < NUMCOLLECTEDPICKUPS; C++)
+    for (C = 0; C < NUMCOLLECTEDPICKUPS; C++)
     {
         aPickUpsCollected[C] = 0;
     }
@@ -187,12 +188,10 @@ void CPickups::Update()
     if (CPad::GetPad(0)->GetTarget(false) == true)
         CollectPickupBuffer = 0;
 
-    bool bPlayer1CanPickUp, bPlayer0CanPickUp;
+    bool bPlayer1CanPickUp = false, bPlayer0CanPickUp;
     bPlayer0CanPickUp = CWorld::Players[0].pPed->PedCanPickUpPickUp();
     if (CWorld::Players[1].pPed)
         bPlayer1CanPickUp = CWorld::Players[1].pPed->PedCanPickUpPickUp();
-    else
-        bPlayer1CanPickUp = false;
 
     Batch = CTimer::m_FrameCounter % 6;
     for (Index = Batch * NUMPICKUPS / 6; Index < (Batch + 1) * NUMPICKUPS / 6; Index++)
@@ -322,8 +321,9 @@ bool CPickups::TryToMerge_WeaponType(CVector Coors, eWeaponType WeaponType, UInt
                                      bool bPingOutOfPlayer)
 {
     Int32 MI = ModelForWeapon(WeaponType);
+    Int32 C;
 
-    for (Int32 C = 0; C < NUMPICKUPS; C++)
+    for (C = 0; C < NUMPICKUPS; C++)
     {
         if (aPickUps[C].Type == Type && aPickUps[C].MI == MI)
         {
@@ -350,12 +350,13 @@ eWeaponType CPickups::WeaponForModel(Int32 MI)
         return WEAPONTYPE_LAST_WEAPONTYPE;
     if (MI == MI_PICKUP_ADRENALINE)
         return WEAPONTYPE_ARMOUR;
+    CBaseModelInfo *pModelInfo;
     if (MI != -1)
     {
         if (MI == 370)  // the jetpack's model
             return WEAPONTYPE_LAST_WEAPONTYPE;
 
-        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(MI);
+        pModelInfo = CModelInfo::GetModelInfo(MI);
         if (pModelInfo->GetModelType() == MI_TYPE_WEAPON)
             return (eWeaponType)((CWeaponModelInfo *)pModelInfo)->GetWeaponInfo();
     }
@@ -364,7 +365,8 @@ eWeaponType CPickups::WeaponForModel(Int32 MI)
 
 bool CPickups::IsPickUpPickedUp(Int32 PickUpNum)
 {
-    for (UInt32 loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
+    UInt32 loop;
+    for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
     {
         if (aPickUpsCollected[loop] == PickUpNum)
         {
@@ -393,7 +395,8 @@ void CPickups::UpdateMoneyPerDay(Int32 PickUpNum, UInt16 NewVal)
 
 void CPickups::DetonateMinesHitByGunShot(CVector *pStart, CVector *pEnd)
 {
-    for (Int32 Index = 0; Index < NUMPICKUPS; Index++)
+    Int32 Index;
+    for (Index = 0; Index < NUMPICKUPS; Index++)
     {
         if (aPickUps[Index].Type == CPickup::PICKUP_NAUTICAL_MINE_ARMED)
             aPickUps[Index].ProcessGunShot(pStart, pEnd);
@@ -1360,7 +1363,8 @@ void CPickup::ProcessGunShot(CVector *pStart, CVector *pEnd)
 
 CPickup *CPickups::FindPickUpForThisObject(CObject *pObj)
 {
-    for (Int32 C = 0; C < NUMPICKUPS; C++)
+    Int32 C;
+    for (C = 0; C < NUMPICKUPS; C++)
     {
         if (aPickUps[C].Type != CPickup::PICKUP_NONE && aPickUps[C].pObject == pObj)
             return &aPickUps[C];
@@ -1370,7 +1374,8 @@ CPickup *CPickups::FindPickUpForThisObject(CObject *pObj)
 
 void CPickups::RemoveUnnecessaryPickups(const CVector &Centre, float Radius)
 {
-    for (Int32 Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
+    Int32 Pickup;
+    for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
         if (aPickUps[Pickup].Type == CPickup::PICKUP_MONEY || aPickUps[Pickup].Type == CPickup::PICKUP_ONCE_TIMEOUT)
         {
@@ -1538,7 +1543,8 @@ void CPickups::CreatePickupCoorsCloseToCoors(float InX, float InY, float InZ, fl
 
 bool CPickups::TestForPickupsInBubble(CVector TestCoors, float Radius)
 {
-    for (Int32 Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
+    Int32 Pickup;
+    for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
         if ((aPickUps[Pickup].GetCoors() - TestCoors).Magnitude() < Radius)
             return true;
@@ -1622,7 +1628,8 @@ bool CPickups::GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player)
 
 void CPickups::PassTime(UInt32 MilliSeconds)
 {
-    for (Int32 PickUp = 0; PickUp < NUMPICKUPS; PickUp++)
+    Int32 PickUp;
+    for (PickUp = 0; PickUp < NUMPICKUPS; PickUp++)
     {
         if (aPickUps[PickUp].Type != CPickup::PICKUP_NONE && aPickUps[PickUp].Type != CPickup::PICKUP_ASSET_REVENUE)
         {

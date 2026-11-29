@@ -303,12 +303,14 @@ bool CGarage::SlideDoorOpen()
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED, pDoor1->GetPosition(), 0.0f, 1.0f);
         return true;
     }
-
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
-    FindDoorsWithGarage(&pDoor1, &pDoor2);
-    if (pDoor1)
-        m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pDoor1->GetPosition(), 0.0f, 1.0f);
-    return false;
+    else
+    {
+        CObject *pDoor1 = NULL, *pDoor2 = NULL;
+        FindDoorsWithGarage(&pDoor1, &pDoor2);
+        if (pDoor1)
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING, pDoor1->GetPosition(), 0.0f, 1.0f);
+        return false;
+    }
 }
 
 bool CGarage::SlideDoorClosed()
@@ -330,17 +332,20 @@ bool CGarage::SlideDoorClosed()
             m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSED, pDoor1->GetPosition(), 0.0f, 1.0f);
         return true;
     }
-
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
-    FindDoorsWithGarage(&pDoor1, &pDoor2);
-    if (pDoor1)
-        m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSING, pDoor1->GetPosition(), 0.0f, 1.0f);
-    return false;
+    else
+    {
+        CObject *pDoor1 = NULL, *pDoor2 = NULL;
+        FindDoorsWithGarage(&pDoor1, &pDoor2);
+        if (pDoor1)
+            m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSING, pDoor1->GetPosition(), 0.0f, 1.0f);
+        return false;
+    }
 }
 
 Int16 CGarages::FindGarageIndex(char *pName)
 {
-    for (Int16 C = 0; C < NumGarages; C++)
+    Int16 C;
+    for (C = 0; C < NumGarages; C++)
     {
         if (!strcasecmp(pName, aGarages[C].Name))
             return C;
