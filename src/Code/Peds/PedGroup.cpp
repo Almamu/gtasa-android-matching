@@ -81,7 +81,8 @@ CPedGroupMembership::~CPedGroupMembership()
 
 void CPedGroupMembership::Flush()
 {
-    for (int i = 0; i < MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < MAX_NUM_MEMBERS; i++)
     {
         if (m_pMembers[i])
         {
@@ -92,7 +93,8 @@ void CPedGroupMembership::Flush()
 
 void CPedGroupMembership::RemoveAllFollowers(bool bLeaveMissionPeds)
 {
-    for (int i = 0; i < LEADER; i++)
+    int i;
+    for (i = 0; i < LEADER; i++)
     {
         if (m_pMembers[i])
         {
@@ -105,7 +107,8 @@ void CPedGroupMembership::RemoveAllFollowers(bool bLeaveMissionPeds)
 
 void CPedGroupMembership::RemoveNFollowers(Int32 N)
 {
-    for (int i = 0; i < LEADER; i++)
+    int i;
+    for (i = 0; i < LEADER; i++)
     {
         if (m_pMembers[i] && N > 0 && m_pMembers[i]->GetCharCreatedBy() != MISSION_CHAR)
         {
@@ -117,7 +120,8 @@ void CPedGroupMembership::RemoveNFollowers(Int32 N)
 
 void CPedGroupMembership::From(const CPedGroupMembership &src)
 {
-    for (int i = 0; i < MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < MAX_NUM_MEMBERS; i++)
     {
         AddMember(src.m_pMembers[i], i);
     }
@@ -683,7 +687,8 @@ void CPedGroupIntelligence::SetGroupDecisionMakerType(const int iDecisionMaker)
 
 void CPedGroupIntelligence::Flush()
 {
-    for (int i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
     {
         m_pedTaskPairs[i].Flush();
         m_secondaryPedTaskPairs[i].Flush();
@@ -738,46 +743,53 @@ void CPedGroupIntelligence::SetEventResponseTaskAllocator(CTaskAllocator *p)
 
 bool CPedGroupIntelligence::AddEvent(CEvent &rEvent)
 {
-    if (rEvent.GetEventType() == CEventTypes::EVENT_GROUP_EVENT)
+    if (rEvent.GetEventType() != CEventTypes::EVENT_GROUP_EVENT)
     {
-        CEventGroupEvent &rEventGroupEvent = (CEventGroupEvent &)rEvent;
-        if (rEventGroupEvent.AffectsPedGroup(m_pPedGroup) == true)
+        return false;
+    }
+
+    CEventGroupEvent &rEventGroupEvent = (CEventGroupEvent &)rEvent;
+    if (rEventGroupEvent.AffectsPedGroup(m_pPedGroup) != true)
+    {
+        return false;
+    }
+
+    if (rEventGroupEvent.GetBaseEvent()->AffectsPedGroup(m_pPedGroup) != true)
+    {
+        return false;
+    }
+
+    CEntity *pSourceEntity = rEventGroupEvent.GetBaseEvent()->GetSourceEntity();
+    if (pSourceEntity && pSourceEntity->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pSourcePed = (CPed *)pSourceEntity;
+        if (m_pPedGroup->GetGroupMembership()->IsMember(pSourcePed))
         {
-            if (rEventGroupEvent.GetBaseEvent()->AffectsPedGroup(m_pPedGroup) == true)
-            {
-                CEntity *pSourceEntity = rEventGroupEvent.GetBaseEvent()->GetSourceEntity();
-                if (pSourceEntity && pSourceEntity->GetType() == ENTITY_TYPE_PED)
-                {
-                    CPed *pSourcePed = (CPed *)pSourceEntity;
-                    if (m_pPedGroup->GetGroupMembership()->IsMember(pSourcePed))
-                    {
-                        return false;
-                    }
-                }
-
-                CEvent *pBaseEvent = rEventGroupEvent.GetBaseEvent();
-                // unused: the DWARF lists it without a location (its initialiser is unconfirmed)
-                CPed *pReporter = rEventGroupEvent.GetDistressedPed();
-                if (pBaseEvent->HasEditableResponse() == true)
-                {
-                    CEventEditableResponse *pEventEditableResponse = (CEventEditableResponse *)pBaseEvent;
-                    pEventEditableResponse->ComputeResponseTaskType(m_pPedGroup);
-                    if (pEventEditableResponse->WillRespond() != true)
-                    {
-                        return false;
-                    }
-                }
-
-                if (m_pHighestPriorityEvent == NULL ||
-                    rEventGroupEvent.BaseEventTakesPriorityOverBaseEvent(*m_pHighestPriorityEvent) == true)
-                {
-                    delete m_pHighestPriorityEvent;
-                    m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
-                    return true;
-                }
-            }
+            return false;
         }
     }
+
+    CEvent *pBaseEvent = rEventGroupEvent.GetBaseEvent();
+    // unused: the DWARF lists it without a location (its initialiser is unconfirmed)
+    CPed *pReporter = rEventGroupEvent.GetDistressedPed();
+    if (pBaseEvent->HasEditableResponse() == true)
+    {
+        CEventEditableResponse *pEventEditableResponse = (CEventEditableResponse *)pBaseEvent;
+        pEventEditableResponse->ComputeResponseTaskType(m_pPedGroup);
+        if (pEventEditableResponse->WillRespond() != true)
+        {
+            return false;
+        }
+    }
+
+    if (m_pHighestPriorityEvent == NULL ||
+        rEventGroupEvent.BaseEventTakesPriorityOverBaseEvent(*m_pHighestPriorityEvent) == true)
+    {
+        delete m_pHighestPriorityEvent;
+        m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
+        return true;
+    }
+
     return false;
 }
 
@@ -934,7 +946,8 @@ bool CPedGroupIntelligence::ReportFinishedTask(const CPed *pPed, const CTask &fi
 bool CPedGroupIntelligence::ReportFinishedTask(const CPed *pPed, const CTask &finishedTask, CPedTaskPair *pPedTaskPairs)
 {
     bool bFoundTask = false;
-    for (int i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
     {
         if (pPedTaskPairs[i].m_pPed == pPed && pPedTaskPairs[i].m_pTask &&
             finishedTask.GetTaskType() == pPedTaskPairs[i].m_pTask->GetTaskType())
@@ -1218,7 +1231,8 @@ void CPedGroupIntelligence::ComputeDefaultTasks(CPed *pPed)
 
 void CPedGroupIntelligence::FlushTasks(CPedTaskPair *a, CPed *pPed)
 {
-    for (int i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
     {
         if (pPed == NULL || a[i].m_pPed == pPed)
         {
@@ -1607,23 +1621,25 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnterExit(const CEvent 
     const CEventLeaderEntryExit &rEventAreaCode = (const CEventLeaderEntryExit &)rEvent;
 
     CPed *pLeader = membership.GetLeader();
-    if (pLeader)
+    if (pLeader == NULL)
     {
-        int i;
-        for (i = 0; i < CPedGroupMembership::LEADER; i++)
+        return pAllocator;
+    }
+
+    int i;
+    for (i = 0; i < CPedGroupMembership::LEADER; i++)
+    {
+        CPed *pFollower = membership.GetMember(i);
+        if (pFollower && !pFollower->m_nPedFlags.bInVehicle)
         {
-            CPed *pFollower = membership.GetMember(i);
-            if (pFollower && !pFollower->m_nPedFlags.bInVehicle)
+            CTaskSimpleWaitUntilLeaderAreaCodesMatch task(pLeader);
+            if (task.ProcessPed(pFollower) == true)
             {
-                CTaskSimpleWaitUntilLeaderAreaCodesMatch task(pLeader);
-                if (task.ProcessPed(pFollower) == true)
-                {
-                    pFollower->SetUsesCollision(true);
-                }
-                else
-                {
-                    pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                }
+                pFollower->SetUsesCollision(true);
+            }
+            else
+            {
+                pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
             }
         }
     }
@@ -2121,26 +2137,28 @@ CTaskAllocator *CGroupEventHandler::ComputeDrivebyResponse(CPedGroup *pPedGroup,
 CTaskAllocator *CGroupEventHandler::ComputeKillPlayerBasicResponse(CPedGroup *pPedGroup, CPed *pThreatPed,
                                                                    CPed *pOriginatorPed, bool8 bDamageOriginator)
 {
-    if (pThreatPed)
+    if (pThreatPed == NULL)
     {
-        if (IsKillTaskAppropriate(pPedGroup, pThreatPed) != true)
+        return NULL;
+    }
+
+    if (IsKillTaskAppropriate(pPedGroup, pThreatPed) != true)
+    {
+        ComputeFleePedResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
         {
-            ComputeFleePedResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
-        }
-        else
-        {
-            const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
-            CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
-            int i;
-            for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
-            {
-                CPed *pMember = membership.GetMember(i);
-                if (pMember)
-                {
-                    CTaskComplexKillPedOnFoot task(pThreatPed, -1, 0, 0, 0, 1);
-                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
-                }
-            }
+            CTaskComplexKillPedOnFoot task(pThreatPed, -1, 0, 0, 0, 1);
+            pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
         }
     }
     return NULL;
@@ -2235,22 +2253,24 @@ CTaskAllocator *CGroupEventHandler::ComputeHassleThreatResponse(CPedGroup *pPedG
 CTaskAllocator *CGroupEventHandler::ComputeHassleSexyPedResponse(CPedGroup *pPedGroup, CPed *pSexyPed,
                                                                  CPed *pOriginatorPed)
 {
-    if (pSexyPed)
+    if (pSexyPed == NULL)
     {
-        const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
-        CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+        return NULL;
+    }
 
-        int i;
-        for (i = 0; i < CPedGroupMembership::LEADER; i++)
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < CPedGroupMembership::LEADER; i++)
+    {
+        if (CGeneral::GetRandomNumberInRange(0, 100) > 75)
         {
-            if (CGeneral::GetRandomNumberInRange(0, 100) > 75)
+            CPed *pMember = membership.GetMember(i);
+            if (pMember)
             {
-                CPed *pMember = membership.GetMember(i);
-                if (pMember)
-                {
-                    CTaskGangHasslePed task(pSexyPed, 0, 8000, 12000);
-                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
-                }
+                CTaskGangHasslePed task(pSexyPed, 0, 8000, 12000);
+                pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
             }
         }
     }
@@ -2450,20 +2470,22 @@ CTaskAllocator *CGroupEventHandler::ComputeGreetResponse(CPedGroup *pPedGroup, C
 CTaskAllocator *CGroupEventHandler::ComputeHandSignalResponse(CPedGroup *pPedGroup, CPed *pThreatPed,
                                                               CPed *pOriginatorPed)
 {
-    if (pThreatPed)
+    if (pThreatPed == NULL)
     {
-        const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
-        CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+        return NULL;
+    }
 
-        int i;
-        for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember && !pMember->IsPlayer())
         {
-            CPed *pMember = membership.GetMember(i);
-            if (pMember && !pMember->IsPlayer())
-            {
-                CTaskComplexSignalAtPed task(pThreatPed, -1, false);
-                pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
-            }
+            CTaskComplexSignalAtPed task(pThreatPed, -1, false);
+            pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
         }
     }
     return NULL;
@@ -2738,7 +2760,8 @@ CPed *CPedGroup::GetClosestGroupPed(CPed *pPed, float *retDistSqr)
 
 bool CPedGroup::IsAnyoneUsingCar(const CVehicle &vehicle) const
 {
-    for (int i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
+    int i;
+    for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++)
     {
         CPed *pMember = m_membership.GetMember(i);
         if (pMember)
@@ -2852,7 +2875,8 @@ void CPedGroups::RemoveAllFollowersFromGroup(const int iGroupID)
 
 void CPedGroups::Init()
 {
-    for (int i = 0; i < MAX_NUM_GROUPS; i++)
+    int i;
+    for (i = 0; i < MAX_NUM_GROUPS; i++)
     {
         RemoveGroup(i);
         ScriptReferenceIndex[i] = 1;
@@ -2928,7 +2952,8 @@ void CPedGroups::RegisterKillByPlayer()
 
 void CPedGroups::CleanUpForShutDown()
 {
-    for (UInt32 i = 0; i < MAX_NUM_GROUPS; i++)
+    UInt32 i;
+    for (i = 0; i < MAX_NUM_GROUPS; i++)
     {
         ms_groups[i].Flush();
     }
@@ -2936,7 +2961,8 @@ void CPedGroups::CleanUpForShutDown()
 
 bool CPedGroups::IsGroupLeader(CPed *pPed)
 {
-    for (int i = 0; i < MAX_NUM_GROUPS; i++)
+    int i;
+    for (i = 0; i < MAX_NUM_GROUPS; i++)
     {
         if (ms_activeGroups[i])
         {
@@ -3088,48 +3114,50 @@ bool CPedGroupPlacer::PlaceFormationGroup(const ePedType eGroupType, const int i
         return false;
     }
 
-    int iNoOfSuccessfulPedSpawns = 1;
+    int iNoOfSuccessfulPedSpawns = 0;
     CPed *gangMembers[CPedGroupMembership::MAX_NUM_MEMBERS];
-    gangMembers[0] = pLeaderPed;
+    gangMembers[iNoOfSuccessfulPedSpawns] = pLeaderPed;
+    iNoOfSuccessfulPedSpawns++;
 
     int i;
     for (i = 1; i < iGroupSize; i++)
     {
         const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
-        if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+        if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject() == NULL)
         {
-            CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, CVector(vLeaderPos.x, vLeaderPos.y, z), false);
-            if (pNewPed)
-            {
-                const CVector2D &vOffset2D = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(i);
-                pNewPed->SetPosition(pLeaderPed->GetPosition() + CVector(vOffset2D.x, vOffset2D.y, 0.0f));
+            continue;
+        }
 
-                CVector vPedPos = pNewPed->GetPosition();
-                bool bFoundGround;
-                const float fGroundZ =
-                    CWorld::FindGroundZFor3DCoord(vPedPos.x, vPedPos.y, vPedPos.z + 1.0f, &bFoundGround, NULL) + 1.0f;
-                const float fNewPedZ = MAX(vPedPos.z, fGroundZ);
-                if (!bFoundGround)
-                {
-                    CPopulation::RemovePed(pNewPed);
-                }
-                else if (CMaths::Abs(fNewPedZ - pLeaderPed->GetPosition().z) > 1.0f)
-                {
-                    CPopulation::RemovePed(pNewPed);
-                }
-                else if (!CWorld::GetIsLineOfSightClear(CVector(vPedPos.x, vPedPos.y, fNewPedZ),
-                                                        pLeaderPed->GetPosition(), true, false, false, false, false,
-                                                        false, false))
-                {
-                    CPopulation::RemovePed(pNewPed);
-                }
-                else
-                {
-                    pNewPed->SetPosition(vPedPos.x, vPedPos.y, fNewPedZ);
-                    gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
-                    iNoOfSuccessfulPedSpawns++;
-                    CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
-                }
+        CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, CVector(vLeaderPos.x, vLeaderPos.y, z), false);
+        if (pNewPed)
+        {
+            const CVector2D &vOffset2D = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(i);
+            pNewPed->SetPosition(pLeaderPed->GetPosition() + CVector(vOffset2D.x, vOffset2D.y, 0.0f));
+
+            CVector vPedPos = pNewPed->GetPosition();
+            bool bFoundGround;
+            const float fGroundZ =
+                CWorld::FindGroundZFor3DCoord(vPedPos.x, vPedPos.y, vPedPos.z + 1.0f, &bFoundGround, NULL) + 1.0f;
+            const float fNewPedZ = MAX(vPedPos.z, fGroundZ);
+            if (!bFoundGround)
+            {
+                CPopulation::RemovePed(pNewPed);
+            }
+            else if (CMaths::Abs(fNewPedZ - pLeaderPed->GetPosition().z) > 1.0f)
+            {
+                CPopulation::RemovePed(pNewPed);
+            }
+            else if (!CWorld::GetIsLineOfSightClear(CVector(vPedPos.x, vPedPos.y, fNewPedZ), pLeaderPed->GetPosition(),
+                                                    true, false, false, false, false, false, false))
+            {
+                CPopulation::RemovePed(pNewPed);
+            }
+            else
+            {
+                pNewPed->SetPosition(vPedPos.x, vPedPos.y, fNewPedZ);
+                gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                iNoOfSuccessfulPedSpawns++;
+                CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
             }
         }
     }
@@ -3214,67 +3242,69 @@ bool CPedGroupPlacer::PlaceChatGroup(const ePedType eGroupType, const int iGroup
             }
 
             const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
-            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject() == NULL)
             {
-                CEntity *pHitObjects[9];
-                int l;
-                for (l = 0; l < 9; l++)
-                {
-                    pHitObjects[l] = NULL;
-                }
-                CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
-                                                     pHitObjects, true, true, true);
+                continue;
+            }
 
-                int k;
-                bool bHitObject = false;
-                for (k = 0; k < 9; k++)
+            CEntity *pHitObjects[9];
+            int l;
+            for (l = 0; l < 9; l++)
+            {
+                pHitObjects[l] = NULL;
+            }
+            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
+                                                 pHitObjects, true, true, true);
+
+            int k;
+            bool bHitObject = false;
+            for (k = 0; k < 9; k++)
+            {
+                CEntity *pHitEntity = pHitObjects[k];
+                if (pHitEntity)
                 {
-                    CEntity *pHitEntity = pHitObjects[k];
-                    if (pHitEntity)
+                    bool bIsGangMember = false;
+                    for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
                     {
-                        bool bIsGangMember = false;
-                        for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
+                        if (pHitEntity == gangMembers[l])
                         {
-                            if (pHitEntity == gangMembers[l])
-                            {
-                                bIsGangMember = true;
-                                break;
-                            }
-                        }
-                        if (!bIsGangMember)
-                        {
-                            bHitObject = true;
+                            bIsGangMember = true;
                             break;
                         }
                     }
-                }
-
-                bool bCanSeeZerothGangMember = true;
-                bool bIsSameHeightAsZerothGangMember = true;
-                if (ii != 0)
-                {
-                    bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
-                                                                            false, false, false, false, false);
-                    bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
-                }
-
-                if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
-                {
-                    CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
-                    if (pNewPed)
+                    if (!bIsGangMember)
                     {
-                        gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
-                        iNoOfSuccessfulPedSpawns++;
-                        const float fHeading =
-                            CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
-                        pNewPed->m_fCurrentHeading = fHeading;
-                        pNewPed->m_fDesiredHeading = fHeading;
-                        CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                        bHitObject = true;
+                        break;
                     }
-                    else
-                    {
-                        CPopulation::RemovePed(pNewPed);
-                    }
+                }
+            }
+
+            bool bCanSeeZerothGangMember = true;
+            bool bIsSameHeightAsZerothGangMember = true;
+            if (ii != 0)
+            {
+                bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
+                                                                        false, false, false, false, false);
+                bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
+            }
+
+            if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
+            {
+                CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
+                if (pNewPed)
+                {
+                    gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                    iNoOfSuccessfulPedSpawns++;
+                    const float fHeading =
+                        CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
+                    pNewPed->m_fCurrentHeading = fHeading;
+                    pNewPed->m_fDesiredHeading = fHeading;
+                    CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                }
+                else
+                {
+                    CPopulation::RemovePed(pNewPed);
                 }
             }
         }
@@ -3360,67 +3390,69 @@ bool CPedGroupPlacer::PlaceRandomGroup(const ePedType eGroupType, const int iGro
             }
 
             const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
-            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject() == NULL)
             {
-                CEntity *pHitObjects[9];
-                int l;
-                for (l = 0; l < 9; l++)
-                {
-                    pHitObjects[l] = NULL;
-                }
-                CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
-                                                     pHitObjects, true, true, true);
+                continue;
+            }
 
-                int k;
-                bool bHitObject = false;
-                for (k = 0; k < 9; k++)
+            CEntity *pHitObjects[9];
+            int l;
+            for (l = 0; l < 9; l++)
+            {
+                pHitObjects[l] = NULL;
+            }
+            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
+                                                 pHitObjects, true, true, true);
+
+            int k;
+            bool bHitObject = false;
+            for (k = 0; k < 9; k++)
+            {
+                CEntity *pHitEntity = pHitObjects[k];
+                if (pHitEntity)
                 {
-                    CEntity *pHitEntity = pHitObjects[k];
-                    if (pHitEntity)
+                    bool bIsGangMember = false;
+                    for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
                     {
-                        bool bIsGangMember = false;
-                        for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
+                        if (pHitEntity == gangMembers[l])
                         {
-                            if (pHitEntity == gangMembers[l])
-                            {
-                                bIsGangMember = true;
-                                break;
-                            }
-                        }
-                        if (!bIsGangMember)
-                        {
-                            bHitObject = true;
+                            bIsGangMember = true;
                             break;
                         }
                     }
-                }
-
-                bool bCanSeeZerothGangMember = true;
-                bool bIsSameHeightAsZerothGangMember = true;
-                if (ii != 0)
-                {
-                    bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
-                                                                            false, false, false, false, false);
-                    bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
-                }
-
-                if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
-                {
-                    CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
-                    if (pNewPed)
+                    if (!bIsGangMember)
                     {
-                        gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
-                        iNoOfSuccessfulPedSpawns++;
-                        const float fHeading =
-                            CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
-                        pNewPed->m_fCurrentHeading = fHeading;
-                        pNewPed->m_fDesiredHeading = fHeading;
-                        CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                        bHitObject = true;
+                        break;
                     }
-                    else
-                    {
-                        CPopulation::RemovePed(pNewPed);
-                    }
+                }
+            }
+
+            bool bCanSeeZerothGangMember = true;
+            bool bIsSameHeightAsZerothGangMember = true;
+            if (ii != 0)
+            {
+                bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
+                                                                        false, false, false, false, false);
+                bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
+            }
+
+            if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
+            {
+                CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
+                if (pNewPed)
+                {
+                    gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                    iNoOfSuccessfulPedSpawns++;
+                    const float fHeading =
+                        CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
+                    pNewPed->m_fCurrentHeading = fHeading;
+                    pNewPed->m_fDesiredHeading = fHeading;
+                    CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                }
+                else
+                {
+                    CPopulation::RemovePed(pNewPed);
                 }
             }
         }
