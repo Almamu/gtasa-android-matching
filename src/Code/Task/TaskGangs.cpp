@@ -2902,28 +2902,27 @@ void CTaskComplexProstituteSolicit::GetRidOfPlayerProstitute()
 
 CTask *CTaskComplexProstituteSolicit::CreateFirstSubTask(CPed *pPed)
 {
-    if (IsTaskValid(pPed, m_pPunterPed) == true)
+    if (IsTaskValid(pPed, m_pPunterPed) == false)
     {
-        m_InitialVehiclePos = m_pPunterPed->m_pMyVehicle->GetPosition();
-        m_pPunterPed->GetPlayerData()->m_pCurrentProstitutePed = pPed;
-        {
-            CPlayerPed *pPlayerPed = FindPlayerPed(-1);
-            CPlayerPedData *pPlayerData = pPlayerPed->GetPlayerData();
-            pPlayerData->m_pCurrentProstitutePed->RegisterReference((CEntity **)&pPlayerData->m_pCurrentProstitutePed);
-        }
-        if (m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged != pPed)
-        {
-            if (m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged)
-                m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged->CleanUpOldReference(
-                    (CEntity **)&m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged);
-            m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged = pPed;
-            m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged->RegisterReference(
-                (CEntity **)&m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged);
-        }
-        return CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
+        m_bHadEnough = true;
+        return NULL;
     }
-    m_bHadEnough = true;
-    return NULL;
+
+    m_InitialVehiclePos = m_pPunterPed->m_pMyVehicle->GetPosition();
+    m_pPunterPed->GetPlayerData()->m_pCurrentProstitutePed = pPed;
+    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
+    CPlayerPedData *pPlayerData = pPlayerPed->GetPlayerData();
+    pPlayerData->m_pCurrentProstitutePed->RegisterReference((CEntity **)&pPlayerData->m_pCurrentProstitutePed);
+    if (m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged != pPed)
+    {
+        if (m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged)
+            m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged->CleanUpOldReference(
+                (CEntity **)&m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged);
+        m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged = pPed;
+        m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged->RegisterReference(
+            (CEntity **)&m_pPunterPed->GetPlayerData()->m_pLastProstituteShagged);
+    }
+    return CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
 }
 
 CTask *CTaskComplexProstituteSolicit::CreateSubTask(const int iSubTaskType, CPed *pPed)
@@ -3131,32 +3130,31 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             for (int i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
             {
                 CPed *pNearbyPed = (CPed *)pPedAI->GetNearbyPeds()[i];
-                if (pNearbyPed && pNearbyPed != m_pPunterPed && pNearbyPed->GetPedType() != PEDTYPE_PROSTITUTE)
+                if (pNearbyPed == NULL || pNearbyPed == m_pPunterPed || pNearbyPed->GetPedType() == PEDTYPE_PROSTITUTE)
+                    continue;
+
+                CVector vDiff = pNearbyPed->GetPosition() - pPed->GetPosition();
+                float fDistSqr = vDiff.MagnitudeSqr();
+
+                if (fDistSqr < ms_fTooCloseDistForSexSqr)
+                    m_bPedsReallyNear = true;
+
+                if (fDistSqr < ms_fMinSecludedDistForSexSqr)
+                    m_bPedsNearby = true;
+
+                if (pNearbyPed->GetPedType() == PEDTYPE_COP && m_bHavingSex && pWanted &&
+                    pWanted->GetWantedLevel() <= 0)
                 {
-                    CVector vDiff = pNearbyPed->GetPosition() - pPed->GetPosition();
-                    float fDistSqr = vDiff.MagnitudeSqr();
+                    bool bUsesCol = m_pPunterPed->m_pMyVehicle->GetUsesCollision();
+                    m_pPunterPed->m_pMyVehicle->SetUsesCollision(false);
 
-                    if (fDistSqr < ms_fTooCloseDistForSexSqr)
-                        m_bPedsReallyNear = true;
+                    bool bLOS = CWorld::GetIsLineOfSightClear(pNearbyPed->GetPosition(), m_pPunterPed->GetPosition(),
+                                                              true, true, false, true, false, true, false);
 
-                    if (fDistSqr < ms_fMinSecludedDistForSexSqr)
-                        m_bPedsNearby = true;
+                    m_pPunterPed->m_pMyVehicle->SetUsesCollision(bUsesCol);
 
-                    if (pNearbyPed->GetPedType() == PEDTYPE_COP && m_bHavingSex && pWanted &&
-                        pWanted->GetWantedLevel() <= 0)
-                    {
-                        bool bUsesCol = m_pPunterPed->m_pMyVehicle->GetUsesCollision();
-                        m_pPunterPed->m_pMyVehicle->SetUsesCollision(false);
-
-                        bool bLOS =
-                            CWorld::GetIsLineOfSightClear(pNearbyPed->GetPosition(), m_pPunterPed->GetPosition(), true,
-                                                          true, false, true, false, true, false);
-
-                        m_pPunterPed->m_pMyVehicle->SetUsesCollision(bUsesCol);
-
-                        if (bLOS == true)
-                            m_bCopNearby = true;
-                    }
+                    if (bLOS == true)
+                        m_bCopNearby = true;
                 }
             }
         }

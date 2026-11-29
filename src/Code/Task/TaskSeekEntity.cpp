@@ -493,40 +493,45 @@ CTask *CTaskComplexSeekEntityAiming::CreateFirstSubTask(CPed *pPed)
 
 CTask *CTaskComplexSeekEntityAiming::ControlSubTask(CPed *pPed)
 {
-    CVector vDiff = pPed->GetPosition() - m_pTargetEntity->GetPosition();
+    CVector vDiff;
+    vDiff.FromSubtract(pPed->GetPosition(), m_pTargetEntity->GetPosition());
     vDiff.z = 0;
-    const float fDistSqr = vDiff.MagnitudeSqr();
+    const float f2 = vDiff.MagnitudeSqr();
 
-    CTaskSimpleUseGun *pUseGun = (CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
+    CTask *pTask = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
-        if (fDistSqr < m_fAimRadius * m_fAimRadius)
+        if (f2 < m_fAimRadius * m_fAimRadius)
         {
-            if (pUseGun == NULL)
+            if (pTask == NULL)
             {
                 pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
                     new CTaskSimpleUseGun(m_pTargetEntity, CVector(0.0f, 0.0f, 0.0f), GCOMMAND_AIM, 1, false));
             }
-            else if (pUseGun->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
+            else if (pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
             {
-                pUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_AIM);
+                CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)pTask;
+                pTaskUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_AIM);
             }
         }
         else
         {
-            if (pUseGun && pUseGun->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
+            if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
             {
-                pUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_END_LEISURE);
+                CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)pTask;
+                pTaskUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_END_LEISURE);
             }
         }
         break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        if (pUseGun && pUseGun->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
+        if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN)
         {
-            pUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_AIM);
+            CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)pTask;
+            pTaskUseGun->ControlGun(pPed, m_pTargetEntity, GCOMMAND_AIM);
         }
-        if (fDistSqr >= m_fSeekRadius * m_fSeekRadius)
+        if (f2 >= m_fSeekRadius * m_fSeekRadius)
+
         {
             m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
         }
