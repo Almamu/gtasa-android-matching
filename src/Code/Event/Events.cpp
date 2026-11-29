@@ -3175,17 +3175,21 @@ bool CEventGunAimedAt::TakesPriorityOver(const CEvent &otherEvent) const
     {
         // the player aiming at a ped beats damage and acquaintance events from anyone else
         const CEntity *pOtherEventSource = otherEvent.GetSourceEntity();
-        if (pOtherEventSource != m_pAggressorPed)
+        // PC's three returns (PC has three copies of CEvent::TakesPriorityOver, one per return); the else block is
+        // libGTASA's: iOtherEventType has a lexical block of its own nested in this one (from +0x22), and its
+        // declaration (5614:41) and the type test's first `||` (5615:50) sit one indent deeper than
+        // pOtherEventSource's (5604:47) and the source test (5605:6)
+        if (pOtherEventSource == m_pAggressorPed)
+            return CEvent::TakesPriorityOver(otherEvent);
+        else
         {
             const int iOtherEventType = otherEvent.GetEventType();
-            switch (iOtherEventType)
-            {
-            case CEventTypes::EVENT_DAMAGE:
-            case CEventTypes::EVENT_ACQUAINTANCE_PED_HATE:
-            case CEventTypes::EVENT_ACQUAINTANCE_PED_RESPECT:
+            if (iOtherEventType == CEventTypes::EVENT_DAMAGE ||
+                iOtherEventType == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE ||
+                iOtherEventType == CEventTypes::EVENT_ACQUAINTANCE_PED_RESPECT)
                 return true;
-            }
         }
+        return CEvent::TakesPriorityOver(otherEvent);
     }
     return CEvent::TakesPriorityOver(otherEvent);
 }
