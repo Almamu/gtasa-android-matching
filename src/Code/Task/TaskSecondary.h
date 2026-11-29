@@ -544,32 +544,26 @@ public:
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
                 }
-                switch (m_pHoldEntity->GetType())
-                {
-                case ENTITY_TYPE_PED:
+                if (m_pHoldEntity->GetIsTypePed())
                 {
                     int slot = GettPoolPedRef((CPed *)m_pHoldEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_VEHICLE:
+                else if (m_pHoldEntity->GetIsTypeVehicle())
                 {
                     int slot = GettPoolVehicleRef((CVehicle *)m_pHoldEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
                 }
-                case ENTITY_TYPE_OBJECT:
+                else if (m_pHoldEntity->GetIsTypeObject())
                 {
                     int slot = GettPoolObjRef((CObject *)m_pHoldEntity);
                     if (UseDataFence)
                         AddDataFence();
                     CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                    break;
-                }
                 }
             }
             else

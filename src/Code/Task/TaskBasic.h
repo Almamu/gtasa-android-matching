@@ -662,18 +662,19 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_DEAD)
+        // the type check returns early (the saves are at the function's scope, its lines say)
+        if (GetTaskType() != CTaskTypes::TASK_SIMPLE_DEAD)
         {
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTimeOfDeath, 4);
-            uint8 temp = m_bHasDrowned;
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&temp, 1);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_DEAD, GetTaskType());
+            return;
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iTimeOfDeath, 4);
+        uint8 temp = m_bHasDrowned;
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&temp, 1);
     }
     static CTask *CreateTask()
     {
@@ -1585,23 +1586,22 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
+        // the type check returns early (the saves are at the function's scope, its lines say)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
         {
-            {
-                int slot = GettPoolPedRef(m_pPed);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iGroupID, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_bIsLeader, 1);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_BE_IN_GROUP, GetTaskType());
+            return;
+        }
+        int slot = GettPoolPedRef(m_pPed);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iGroupID, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_bIsLeader, 1);
     }
     static CTask *CreateTask()
     {
@@ -1935,44 +1935,45 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_TRIGGER_LOOK_AT)
+        // the type check returns early (the saves are at the function's scope, its lines say)
+        if (GetTaskType() != CTaskTypes::TASK_SIMPLE_TRIGGER_LOOK_AT)
         {
-            {
-                int slot = m_pEntity && m_pEntity->GetIsTypePed() ? GettPoolPedRef((CPed *)m_pEntity) : -1;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_time, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_offsetBoneTag, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_offsetPos, 12);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_useTorso, 1);
-            {
-                float tmp = m_speed;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_blendTime, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_nonNullEntity, 1);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_priority, 1);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_TRIGGER_LOOK_AT, GetTaskType());
+            return;
+        }
+        int slot = -1;
+        if (m_pEntity && m_pEntity->GetIsTypePed())
+            slot = GettPoolPedRef((CPed *)m_pEntity);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_time, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_offsetBoneTag, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_offsetPos, 12);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_useTorso, 1);
+        {
+            float tmp = m_speed;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_blendTime, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_nonNullEntity, 1);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_priority, 1);
     }
     static CTask *CreateTask()
     {
