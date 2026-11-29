@@ -95,7 +95,7 @@ void CPedType::LoadPedData()
 
 ePedType CPedType::FindPedType(char *pString)
 {
-    for (int32 i = 0; i < PEDTYPE_LAST_PEDTYPE; i++)
+    for (int i = 0; i < PEDTYPE_LAST_PEDTYPE; i++)
     {
         if (!strcmp(pString, aPedTypeNames[i]))
             return (ePedType)i;
@@ -111,10 +111,10 @@ ePedType CPedType::FindPedType(char *pString)
 
 uint32 CPedType::GetPedFlag(int32 nPedType)
 {
-    uint32 flag = 0;
     if (nPedType < PEDTYPE_LAST_PEDTYPE)
-        flag = 1 << nPedType;
-    return flag;
+        return 1 << nPedType;
+    else
+        return 0;
 }
 
 void CPedStats::Shutdown()
@@ -192,27 +192,32 @@ void CAcquaintance::ClearAcquaintances(int32 AcquaintanceType)
 
 const CAcquaintance &CPedType::GetPedTypeAcquaintances(int32 PedType)
 {
-    return ms_apPedTypes[PedType].m_acquaintances;
+    const CAcquaintance &a = ms_apPedTypes[PedType].m_acquaintances;
+    return a;
 }
 
 uint32 CPedType::GetPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType)
 {
-    return ms_apPedTypes[PedType].m_acquaintances.GetAcquaintances(AcquaintanceType);
+    CAcquaintance &a = ms_apPedTypes[PedType].m_acquaintances;
+    return a.GetAcquaintances(AcquaintanceType);
 }
 
 void CPedType::SetPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag)
 {
-    ms_apPedTypes[PedType].m_acquaintances.SetAsAcquaintance(AcquaintanceType, AcquaintancePedTypeFlag);
+    CAcquaintance &a = ms_apPedTypes[PedType].m_acquaintances;
+    a.SetAsAcquaintance(AcquaintanceType, AcquaintancePedTypeFlag);
 }
 
 void CPedType::ClearPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag)
 {
-    ms_apPedTypes[PedType].m_acquaintances.ClearAsAcquaintance(AcquaintanceType, AcquaintancePedTypeFlag);
+    CAcquaintance &a = ms_apPedTypes[PedType].m_acquaintances;
+    a.ClearAsAcquaintance(AcquaintanceType, AcquaintancePedTypeFlag);
 }
 
 void CPedType::ClearPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType)
 {
-    ms_apPedTypes[PedType].m_acquaintances.ClearAcquaintances(AcquaintanceType);
+    CAcquaintance &a = ms_apPedTypes[PedType].m_acquaintances;
+    a.ClearAcquaintances(AcquaintanceType);
 }
 
 bool CPedType::PoliceDontCareAboutCrimesAgainstPedType(Int32 PedType)

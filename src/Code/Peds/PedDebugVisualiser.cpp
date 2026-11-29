@@ -5,6 +5,7 @@
 #include "PedGeometryAnalyser.h"
 #include "PlayerPed.h"
 #include "../Core/Camera.h"
+#include "../Core/Pools.h"
 #include "../Core/PtrList.h"
 #include "../Core/Sector.h"
 #include "../Core/World.h"
@@ -29,7 +30,8 @@ char PersonalityTypeTexts[32][18] = {
 
 const char *CMoveStateStrings::GetMoveStateString(const int iMoveState)
 {
-    switch (iMoveState)
+    const eMoveState moveState = (eMoveState)iMoveState;
+    switch (moveState)
     {
     case PEDMOVE_NONE:
         return m_sMoveStateNone;
@@ -52,6 +54,10 @@ const char *CMoveStateStrings::GetMoveStateString(const int iMoveState)
 
 void CPedDebugVisualiser::VisualisePedsNearPlayer()
 {
+    CPedPool &pool = CPools::GetPedPool();
+    CPed *pPed;
+    int32 k;
+
     CVector origin;
     if (TheCamera.WorldViewerBeingUsed)
         origin = TheCamera.GetPosition();
@@ -111,7 +117,8 @@ void CPedDebugVisualiser::VisualiseAttractorsInPtrList(CPtrList &ptrList, const 
         if (bProceed)
         {
             CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-            for (int k = 0; k < pBaseModel->GetNum2dEffects(); k++)
+            int k;
+            for (k = 0; k < pBaseModel->GetNum2dEffects(); k++)
             {
                 C2dEffect *pEffect = pBaseModel->Get2dEffect(k);
                 if (pEffect->m_type == ET_PEDQUEUE)
@@ -202,6 +209,7 @@ void CPedDebugVisualiser::VisualiseBoundingVolumes(CPed &ped) const
     CPedGeometryAnalyser::ComputeEntityBoundingBoxCorners(ped.GetPosition().z, ped, corners);
     CVector vCentre;
     CPedGeometryAnalyser::ComputeEntityBoundingBoxCentre(ped.GetPosition().z, ped, vCentre);
+    CVector v1;
 }
 
 void CPedDebugVisualiser::VisualiseHitSidesToPlayer(CPed &ped) const
@@ -235,6 +243,7 @@ void CPedDebugVisualiser::VisualiseFOV(const CPed &ped) const
 
 void CPedDebugVisualiser::VisualisePosition(const CPed &ped) const
 {
+    const CVector &vPos = ped.GetPosition();
 }
 
 CPedDebugVisualiser::CTextDisplayFlags::CTextDisplayFlags()

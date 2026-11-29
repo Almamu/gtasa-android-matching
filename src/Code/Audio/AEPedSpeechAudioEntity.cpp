@@ -343,9 +343,10 @@ void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 
 void CAEPedSpeechAudioEntity::Service()
 {
+    Int16 i;
     Bool8 bForceAudible = false;
 
-    for (Int16 i = 0; i < 6; i++)
+    for (i = 0; i < 6; i++)
     {
         if (s_PedSpeechSlots[i].GetInUse() == SPEECH_SLOT_LOADING)
         {
@@ -378,7 +379,8 @@ void CAEPedSpeechAudioEntity::Service()
 
 void CAEPedSpeechAudioEntity::Reset()
 {
-    for (Int16 i = 0; i < CONTEXT_GLOBAL_END; i++)
+    Int16 i;
+    for (i = 0; i < CONTEXT_GLOBAL_END; i++)
     {
         gGlobalSpeechContextNextPlayTime[i] =
             CTimer::GetTimeInMilliseconds() + CAEAudioUtility::GetRandomNumberInRange(3000, 7000);
@@ -420,9 +422,10 @@ Bool8 CAEPedSpeechAudioEntity::ReservePedConversationSpeechSlots()
 
 Bool8 CAEPedSpeechAudioEntity::ReservePlayerConversationSpeechSlot()
 {
+    int16 i;
     Int16 FreeSlot = -1;
 
-    for (int16 i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         if (s_PedSpeechSlots[i].GetInUse() == SPEECH_SLOT_FREE)
         {
@@ -1833,12 +1836,14 @@ Int16 CAEPedSpeechAudioEntity::GetNumSlotsPlayingContext(Int16 GlobalSpeechConte
 
 UInt32 CAEPedSpeechAudioEntity::GetNextPlayTime(Int16 GlobalSpeechContext)
 {
+    Int16 PainContext;
+
     if (GlobalSpeechContext < 0 || GlobalSpeechContext >= CONTEXT_GLOBAL_END)
         return 0;
 
     if (IsGlobalContextPain(GlobalSpeechContext))
     {
-        Int16 PainContext = GlobalSpeechContext - CONTEXT_GLOBAL_PAIN_COUGH;
+        PainContext = GlobalSpeechContext - CONTEXT_GLOBAL_PAIN_COUGH;
         return m_NextTimeCanSayPain[PainContext];
     }
 
@@ -1849,6 +1854,7 @@ void CAEPedSpeechAudioEntity::SetNextPlayTime(Int16 GlobalSpeechContext)
 {
     Int16 i;
     Int16 TimeGap;
+    Int16 PainContext;
 
     if (GlobalSpeechContext < 0 || GlobalSpeechContext >= CONTEXT_GLOBAL_END)
         return;
@@ -1868,7 +1874,7 @@ void CAEPedSpeechAudioEntity::SetNextPlayTime(Int16 GlobalSpeechContext)
 
     if (IsGlobalContextPain(GlobalSpeechContext))
     {
-        Int16 PainContext = GlobalSpeechContext - CONTEXT_GLOBAL_PAIN_COUGH;
+        PainContext = GlobalSpeechContext - CONTEXT_GLOBAL_PAIN_COUGH;
         m_NextTimeCanSayPain[PainContext] = CTimer::GetTimeInMilliseconds() + TimeGap;
     }
     else

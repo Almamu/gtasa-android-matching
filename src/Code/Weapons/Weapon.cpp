@@ -2804,19 +2804,19 @@ void CVehicle::DoDriveByShootings()
 
 void CVehicle::DoFixedMachineGuns()
 {
-    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == LOOKING_FORWARD)
-    {
-        CPad *pPad = CPad::GetPad(0);
-        if (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2)
-            pPad = CPad::GetPad(1);
+    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking != LOOKING_FORWARD)
+        return;
 
-        if (pPad->GetCarGunFired(false, false) && !m_nVehicleFlags.bGunSwitchedOff)
-            FireFixedMachineGuns();
-        else
-        {
-            if (CTimer::GetTimeInMilliseconds() > TimeOfLastShotFired + 1400)
-                AmmoInClip = 20;
-        }
+    CPad *pPad = CPad::GetPad(0);
+    if (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2)
+        pPad = CPad::GetPad(1);
+
+    if (pPad->GetCarGunFired(false, false) && !m_nVehicleFlags.bGunSwitchedOff)
+        FireFixedMachineGuns();
+    else
+    {
+        if (CTimer::GetTimeInMilliseconds() > TimeOfLastShotFired + 1400)
+            AmmoInClip = 20;
     }
 }
 
@@ -2826,9 +2826,11 @@ void CVehicle::FireFixedMachineGuns()
 
     if (CTimer::GetTimeInMilliseconds() > TimeOfLastShotFired + 150)
     {
-        float ForwardX = GetMatrix().GetForward().x;
-        float ForwardY = GetMatrix().GetForward().y;
-        float Length = MAX(CMaths::Sqrt(ForwardX * ForwardX + ForwardY * ForwardY), 0.1f);
+        float ForwardX, ForwardY, Length;
+
+        ForwardX = GetMatrix().GetForward().x;
+        ForwardY = GetMatrix().GetForward().y;
+        Length = MAX(CMaths::Sqrt(ForwardX * ForwardX + ForwardY * ForwardY), 0.1f);
         ForwardX /= Length;
         ForwardY /= Length;
 

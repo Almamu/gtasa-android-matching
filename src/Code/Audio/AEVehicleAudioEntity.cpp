@@ -1133,10 +1133,10 @@ Bool8 CAEVehicleAudioEntity::DoesBankSlotContainThisBank(Int16 AbsoluteBankSlotI
 
 Int16 CAEVehicleAudioEntity::DemandBankSlot(Int16 BankId)
 {
-    Int16 MinUsersSlot;
     Int16 i;
     Int16 FreeSlot;
     Int16 MinUsers;
+    Int16 MinUsersSlot;
 
     FreeSlot = RequestBankSlot(BankId);
     if (FreeSlot == -1)
@@ -2720,12 +2720,12 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
 
 float CAEVehicleAudioEntity::GetVolumeForDummyIdle(float fRatio, float fFadeRatio)
 {
-    static float fIdleVolumeChangeUp[5][2] = {
-        {0.0f, 1.0f}, {0.3f, 1.0f}, {0.5f, 1.0f}, {0.7f, 0.707f}, {1.0001f, 0.0f}};
     float fVolume;
-    float fFadeVolume;
     float fRatioRanged;
     float fFadeLinearVolume;
+    float fFadeVolume;
+    static float fIdleVolumeChangeUp[5][2] = {
+        {0.0f, 1.0f}, {0.3f, 1.0f}, {0.5f, 1.0f}, {0.7f, 0.707f}, {1.0001f, 0.0f}};
 
     if (m_pGameEntity->GetModelIndex() == 457)
     {
@@ -2764,11 +2764,11 @@ float CAEVehicleAudioEntity::GetVolumeForDummyIdle(float fRatio, float fFadeRati
 
 float CAEVehicleAudioEntity::GetFrequencyForDummyIdle(float fRatio, float fFadeRatio)
 {
+    float fFrequency;
+    float fRatioRanged;
+    float fFadeFreq;
     static float fIdleFrequencyChangeUp[5][2] = {
         {0.0f, 1.0f}, {0.3f, 1.0f}, {0.5f, 0.85f}, {0.7f, 0.85f}, {1.0001f, 0.85f}};
-    float fFrequency;
-    float fFadeFreq;
-    float fRatioRanged;
 
     if (m_pGameEntity->GetModelIndex() == 457)
     {
@@ -2797,11 +2797,11 @@ float CAEVehicleAudioEntity::GetFrequencyForDummyIdle(float fRatio, float fFadeR
 
 float CAEVehicleAudioEntity::GetVolumeForDummyRev(float fRatio, float fFadeRatio)
 {
-    static float fRevVolumeChangeUp[5][2] = {{0.0f, 0.0f}, {0.3f, 0.0f}, {0.5f, 0.707f}, {0.7f, 1.0f}, {1.0001f, 1.0f}};
     float fVolume;
+    float fRatioRanged;
     float fFadeLinearVolume;
     float fFadeVolume;
-    float fRatioRanged;
+    static float fRevVolumeChangeUp[5][2] = {{0.0f, 0.0f}, {0.3f, 0.0f}, {0.5f, 0.707f}, {0.7f, 1.0f}, {1.0001f, 1.0f}};
 
     fRatioRanged = MAX(0.0f, MIN((fRatio - AE_ENGINE_LOWER_REV) / (1.0f - AE_ENGINE_LOWER_REV), 1.0f));
     fVolume = AE_DUMMY_REV_MIN_VOL + fRatioRanged * AE_DUMMY_REV_VOL_RANGE;
@@ -2838,11 +2838,11 @@ float CAEVehicleAudioEntity::GetVolumeForDummyRev(float fRatio, float fFadeRatio
 
 float CAEVehicleAudioEntity::GetFrequencyForDummyRev(float fRatio, float fFadeRatio)
 {
+    float fFrequency;
+    float fRatioRanged;
+    float fFadeFreq;
     static float fRevFrequencyChangeUp[5][2] = {
         {0.0f, 1.0f}, {0.5f, 1.0f}, {0.7f, 1.2f}, {0.85f, 1.0f}, {1.0001f, 1.0f}};
-    float fFrequency;
-    float fFadeFreq;
-    float fRatioRanged;
 
     fRatioRanged = MAX(0.0f, MIN((fRatio - AE_ENGINE_LOWER_REV) / (1.0f - AE_ENGINE_LOWER_REV), 1.0f));
     fFrequency = AE_DUMMY_REV_MIN_FREQ + fRatioRanged * AE_DUMMY_REV_FREQ_RANGE;
@@ -3439,9 +3439,9 @@ float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp, Int
 float CAEVehicleAudioEntity::GetFreqForIdle(float fRatio)
 {
     static float IdleFreqAdj[5][2] = {{0.0f, 0.0f}, {0.075f, 0.7f}, {0.15f, 1.1f}, {0.25f, 1.25f}, {1.0001f, 1.7f}};
-    Int16 i;
     float fLinearRatio;
     float fFreqShift;
+    Int16 i;
 
     for (i = 0; i < 5; i++)
     {
@@ -5827,9 +5827,9 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
 float CAEVehicleAudioEntity::GetBaseVolumeForBicycleTyre(float fRatio)
 {
     static float BicycleTyreVol[5][2] = {{0.0f, 0.0f}, {0.1f, 0.3f}, {0.2f, 0.45f}, {0.5f, 0.85f}, {1.0001f, 1.0f}};
-    Int16 i;
     float fLinearRatio;
     float fVol = 0.0f;
+    Int16 i;
 
     for (i = 0; i < 5; i++)
     {
@@ -6757,8 +6757,8 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehiclePara
 
 void CAEVehicleAudioEntity::PlayTrainBrakeSound(Int16 SurfaceSoundID, float Frequency, float VehicleRelativeVolume)
 {
-    float Volume;
     CAESound LocalSound;
+    float Volume;
 
     if (m_PlayerEngineBank != -1 &&
         AEAudioHardware.IsSoundBankLoaded(m_PlayerEngineBank, SND_BANK_SLOT_PLAYER_ENGINE_P))
