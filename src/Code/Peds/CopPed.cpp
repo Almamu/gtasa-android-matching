@@ -216,7 +216,7 @@ void CCopPed::RemoveCriminalToKill(CPed *pCriminal, int32 i)
 // Drop every criminal, putting their removal ranges back to normal
 void CCopPed::ClearCriminalsToKill()
 {
-    for (int i = 0; i < 5; i++)
+    for (int32 i = 0; i < 5; i++)
     {
         if (m_aCriminalsImAfter[i])
         {

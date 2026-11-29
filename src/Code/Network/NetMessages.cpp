@@ -85,9 +85,9 @@ CAnimBlendAssocationCallback FindCBFunction(UInt8 ID)
 
 // PanelDamage is a CDamageManager::m_Panels: a 4-bit status per panel (ePanels) at bit 4 * panel. Copy each panel's
 // status that differs and let the car show it; the rear panels have no SetPanelDamage
-void ApplyPanelDamageToCar(uint32 PanelDamage, CAutomobile *pVeh, bool bDontSpawnStuff)
+void ApplyPanelDamageToCar(UInt32 PanelDamage, CAutomobile *pVeh, bool bDontSpawnStuff)
 {
-    uint32 Mask;
+    UInt32 Mask;
 
     Mask = 0xf << 0;
     if ((pVeh->Damage.m_Panels & Mask) != (PanelDamage & Mask))

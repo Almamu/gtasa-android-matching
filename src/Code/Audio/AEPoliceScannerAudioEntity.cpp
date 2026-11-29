@@ -383,9 +383,11 @@ void CAEPoliceScannerAudioEntity::PlayPoliceScannerDialogue(tScannerSlot *pCrime
 void CAEPoliceScannerAudioEntity::PopulateScannerDialogueLists(tScannerSlot *pScannerSlotFirst,
                                                                tScannerSlot *pScannerSlotSecond)
 {
+    Int16 i;
+
     if (s_nScannerPlaybackState == AE_PS_IDLE)
     {
-        for (Int16 i = 0; i < 5; i++)
+        for (i = 0; i < 5; i++)
         {
             s_ScannerSlotFirst[i] = pScannerSlotFirst[i];
             s_ScannerSlotSecond[i] = pScannerSlotSecond[i];
@@ -395,9 +397,11 @@ void CAEPoliceScannerAudioEntity::PopulateScannerDialogueLists(tScannerSlot *pSc
 
 void CAEPoliceScannerAudioEntity::PrepSlots()
 {
+    Int16 i;
+
     if (s_pCurrentSlots)
     {
-        for (Int16 i = 0; i < 5; i++)
+        for (i = 0; i < 5; i++)
         {
             if (s_pCurrentSlots[i].BankID < 0 || s_pCurrentSlots[i].SoundID < 0)
                 s_SlotState[i] = AE_PS_SLOT_UNUSED;

@@ -393,11 +393,12 @@ RwBool RsInitialize()
 
 RwBool RsSetModelTexturePath(const RwChar *objectPathName)
 {
-    RwChar separator = RsPathGetSeparator();
-    RwChar imagePath[1024];
+    RwChar imagePath[1024], separator;
     RwChar texturesPath[1024];
     RwChar temp[16];
     RwInt32 i;
+
+    separator = RsPathGetSeparator();
 
     rwstrcpy(imagePath, objectPathName);
     i = rwstrlen(imagePath);
@@ -644,18 +645,19 @@ static void CameraElAzPosFromLTM(RwCamera *camera, RwReal *elevation, RwReal *az
 
 RwChar *RsGetPresetViewDescription()
 {
-    if (NumPresetViews && CurrentPresetView != -1)
-    {
-        PresetView *view = PresetViews;
-        RwInt32 count = NumPresetViews - CurrentPresetView;
+    PresetView *view;
+    RwInt32 count;
 
-        while (--count > 0 && view)
-            view = view->next;
+    if (!NumPresetViews || CurrentPresetView == -1)
+        return NULL;
 
-        return view->description;
-    }
+    view = PresetViews;
+    count = NumPresetViews - CurrentPresetView;
 
-    return NULL;
+    while (--count > 0 && view)
+        view = view->next;
+
+    return view->description;
 }
 
 RwBool RsSavePresetView(RwCamera *camera)
