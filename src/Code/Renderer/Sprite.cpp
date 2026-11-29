@@ -64,28 +64,30 @@ bool CSprite::CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, f
 
     if ((pResult->z <= nearClip + 1.0f && ClipNearPlane) || (pResult->z >= farClip && ClipFarPlane))
         return false;
-
-    RwReal recipZ = 1.0f / pResult->z;
-
-    pResult->x *= recipZ * RsGlobal.screenWidth;
-    pResult->y *= recipZ * RsGlobal.screenHeight;
-
-    if (pScaleX)
+    else
     {
-        *pScaleX = recipZ * RsGlobal.screenWidth;
-        *pScaleX *= 50.0f / CDraw::GetFOV();
+        RwReal recipZ = 1.0f / pResult->z;
 
-        float aspectAdjust = (640.0f / 448.0f) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
-        *pScaleX *= aspectAdjust;
+        pResult->x *= recipZ * RsGlobal.screenWidth;
+        pResult->y *= recipZ * RsGlobal.screenHeight;
+
+        if (pScaleX)
+        {
+            *pScaleX = recipZ * RsGlobal.screenWidth;
+            *pScaleX *= 50.0f / CDraw::GetFOV();
+
+            float aspectAdjust = (640.0f / 448.0f) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
+            *pScaleX *= aspectAdjust;
+        }
+
+        if (pScaleY)
+        {
+            *pScaleY = recipZ * RsGlobal.screenHeight;
+            *pScaleY *= 70.0f / CDraw::GetFOV();
+        }
+
+        return true;
     }
-
-    if (pScaleY)
-    {
-        *pScaleY = recipZ * RsGlobal.screenHeight;
-        *pScaleY *= 70.0f / CDraw::GetFOV();
-    }
-
-    return true;
 }
 
 float CSprite::CalcHorizonCoors()
@@ -566,15 +568,16 @@ void CSprite::RenderOneXLUSprite_Rotate_Aspect(float ScreenX, float ScreenY, flo
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = GetZVal(ScreenZ);
+    RecipZ = 1.0f;
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
-    RwIm2DVertexSetRecipCameraZ(&verts[0], 1.0f);
+    RwIm2DVertexSetRecipCameraZ(&verts[0], RecipZ);
     RwIm2DVertexSetScreenZ(&verts[1], ZBufferVal);
-    RwIm2DVertexSetRecipCameraZ(&verts[1], 1.0f);
+    RwIm2DVertexSetRecipCameraZ(&verts[1], RecipZ);
     RwIm2DVertexSetScreenZ(&verts[2], ZBufferVal);
-    RwIm2DVertexSetRecipCameraZ(&verts[2], 1.0f);
+    RwIm2DVertexSetRecipCameraZ(&verts[2], RecipZ);
     RwIm2DVertexSetScreenZ(&verts[3], ZBufferVal);
-    RwIm2DVertexSetRecipCameraZ(&verts[3], 1.0f);
+    RwIm2DVertexSetRecipCameraZ(&verts[3], RecipZ);
 
     RwRGBA col;
     col.red = R * Intensity16 >> 8;
@@ -948,7 +951,7 @@ void CSprite::RenderOneXLUSprite_Rotate_2Colours(float ScreenX, float ScreenY, f
     col.alpha = Alpha;
 
     float Colour1 = ((-CosRot - SinRot) * ToColour1X + (SinRot - CosRot) * ToColour1Y) * 0.5f + 0.5f;
-    Colour1 = CMaths::Min(CMaths::Max(Colour1, 0.0f), 1.0f);
+    Colour1 = MIN(MAX(Colour1, 0.0f), 1.0f);
     float Colour2 = 1.0f - Colour1;
     col.red = Colour1 * R1 + Colour2 * R2;
     col.green = Colour1 * G1 + Colour2 * G2;
@@ -956,7 +959,7 @@ void CSprite::RenderOneXLUSprite_Rotate_2Colours(float ScreenX, float ScreenY, f
     RwIm2DVertexSetIntRGBA(&verts[0], col.red, col.green, col.blue, col.alpha);
 
     Colour1 = ((SinRot - CosRot) * ToColour1X + (SinRot + CosRot) * ToColour1Y) * 0.5f + 0.5f;
-    Colour1 = CMaths::Min(CMaths::Max(Colour1, 0.0f), 1.0f);
+    Colour1 = MIN(MAX(Colour1, 0.0f), 1.0f);
     Colour2 = 1.0f - Colour1;
     col.red = Colour1 * R1 + Colour2 * R2;
     col.green = Colour1 * G1 + Colour2 * G2;
@@ -964,7 +967,7 @@ void CSprite::RenderOneXLUSprite_Rotate_2Colours(float ScreenX, float ScreenY, f
     RwIm2DVertexSetIntRGBA(&verts[1], col.red, col.green, col.blue, col.alpha);
 
     Colour1 = ((SinRot + CosRot) * ToColour1X + (CosRot - SinRot) * ToColour1Y) * 0.5f + 0.5f;
-    Colour1 = CMaths::Min(CMaths::Max(Colour1, 0.0f), 1.0f);
+    Colour1 = MIN(MAX(Colour1, 0.0f), 1.0f);
     Colour2 = 1.0f - Colour1;
     col.red = Colour1 * R1 + Colour2 * R2;
     col.green = Colour1 * G1 + Colour2 * G2;
@@ -972,7 +975,7 @@ void CSprite::RenderOneXLUSprite_Rotate_2Colours(float ScreenX, float ScreenY, f
     RwIm2DVertexSetIntRGBA(&verts[3], col.red, col.green, col.blue, col.alpha);
 
     Colour1 = ((CosRot - SinRot) * ToColour1X + (-CosRot - SinRot) * ToColour1Y) * 0.5f + 0.5f;
-    Colour1 = CMaths::Min(CMaths::Max(Colour1, 0.0f), 1.0f);
+    Colour1 = MIN(MAX(Colour1, 0.0f), 1.0f);
     Colour2 = 1.0f - Colour1;
     col.red = Colour1 * R1 + Colour2 * R2;
     col.green = Colour1 * G1 + Colour2 * G2;
@@ -1108,8 +1111,8 @@ void CSprite::RenderOneXLUSprite2D_Rotate_Dimension(float ScreenX, float ScreenY
 void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, const CRect &Rectangle, const CRGBA &TopLeftrgba,
                              const CRGBA &TopRightrgba, const CRGBA &BottomLeftrgba, const CRGBA &BottomRightrgba)
 {
-    float fScreenZ = m_f2DNearScreenZ;
-    float fRecipCameraZ = m_fRecipNearClipPlane;
+    const float fScreenZ = m_f2DNearScreenZ;
+    const float fRecipCameraZ = m_fRecipNearClipPlane;
 
     RwIm2DVertex *pv = maVertices;
 
@@ -1153,8 +1156,8 @@ void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, float x1, float y1, float
                              float x4, float y4, const CRGBA &TopLeftrgba, const CRGBA &TopRightrgba,
                              const CRGBA &BottomLeftrgba, const CRGBA &BottomRightrgba)
 {
-    float fNearScreenZ = m_f2DNearScreenZ;
-    float fRecipCameraZ = m_fRecipNearClipPlane;
+    const float fNearScreenZ = m_f2DNearScreenZ;
+    const float fRecipCameraZ = m_fRecipNearClipPlane;
 
     RwIm2DVertex *pv = maVertices;
 

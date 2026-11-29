@@ -108,7 +108,7 @@ void CClouds::Render()
 {
     static RwImVertexIndex LTrailIndices[2] = {0, 1};
 
-    Int32 MoonBrightNess;
+    int32 MoonBrightNess;
     RwV3d ScreenCoors;
     float ScaleX, ScaleY;
 
@@ -182,7 +182,7 @@ void CClouds::Render()
         }
     }
 
-    Int32 StarsBrightNess, ThisStarsBrightNess;
+    int32 StarsBrightNess, ThisStarsBrightNess;
     if (CClock::ms_nGameClockHours < 6 || CClock::ms_nGameClockHours > 21)
     {
         if (CClock::ms_nGameClockHours < 5 || CClock::ms_nGameClockHours > 22)
@@ -200,7 +200,7 @@ void CClouds::Render()
                              RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR]));
 
             // eleven stars from nine positions: the last two mirror the first two to the other side
-            for (Int32 Stars = 0; Stars < 11; Stars++)
+            for (int32 Stars = 0; Stars < 11; Stars++)
             {
                 CVector Coors(100.0f, 0.0f, 10.0f);
                 if (Stars >= 9)
@@ -244,15 +244,15 @@ void CClouds::Render()
     }
 
     const float Cloudness = 1.0f - MAX(CWeather::ExtraSunnyness, MAX(CWeather::Foggyness, CWeather::CloudCoverage));
-    const UInt8 CloudRed = CTimeCycle::GetLowCloudsRed() * Cloudness;
-    const UInt8 CloudGreen = CTimeCycle::GetLowCloudsGreen() * Cloudness;
-    const UInt8 CloudBlue = CTimeCycle::GetLowCloudsBlue() * Cloudness;
+    const uint8 CloudRed = CTimeCycle::GetLowCloudsRed() * Cloudness;
+    const uint8 CloudGreen = CTimeCycle::GetLowCloudsGreen() * Cloudness;
+    const uint8 CloudBlue = CTimeCycle::GetLowCloudsBlue() * Cloudness;
 
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCloudTex[0]));
 
     ms_cameraRoll = TheCamera.GetRoll();
 
-    for (Int32 C = 0; C < 12; C++)
+    for (int32 C = 0; C < 12; C++)
     {
         CVector Coors = TheCamera.GetPosition();
         Coors.x += LowCloudsX[C] * 800.0f;
@@ -274,7 +274,7 @@ void CClouds::Render()
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                          RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR]));
 
-        for (Int32 Bit = 0; Bit < 6; Bit++)
+        for (int32 Bit = 0; Bit < 6; Bit++)
         {
             CVector Coors(Bit * 1.5f, 100.0f, 5.0f);
             Coors += TheCamera.GetPosition();
@@ -428,14 +428,14 @@ void CClouds::RenderSkyPolys()
     SetUpOneSkyPoly(Center + (Forward - Right + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
                     Center + (Right + Forward + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
                     Center + (-Forward - Right + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
-                    Center + (Right - Forward + CVector(0.0f, 0.0f, 0.5f)) * 30.0f, CTimeCycle::GetSkyTopRed(),
+                    Center + (-Forward + Right + CVector(0.0f, 0.0f, 0.5f)) * 30.0f, CTimeCycle::GetSkyTopRed(),
                     CTimeCycle::GetSkyTopGreen(), CTimeCycle::GetSkyTopBlue(), CTimeCycle::GetSkyTopRed(),
                     CTimeCycle::GetSkyTopGreen(), CTimeCycle::GetSkyTopBlue());
 
     bool isHigh = false, isFlying = false, isJetpack = false;
     if (ped)
     {
-        const float farClip = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+        float farClip = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
         isHigh = playerZ > 105.0f || playerZ < 0.0f || ped->GetPedIntelligence()->GetTaskSwim() || farClip < 300.0f;
         isFlying =
             FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
@@ -449,7 +449,7 @@ void CClouds::RenderSkyPolys()
         SetUpOneSkyPoly(Center + (Forward - Right + CVector(0.0f, 0.0f, -0.15f * downConst)) * 30.0f,
                         Center + (Right + Forward + CVector(0.0f, 0.0f, -0.15f * downConst)) * 30.0f,
                         Center + (-Forward - Right + CVector(0.0f, 0.0f, -0.15f * downConst)) * 30.0f,
-                        Center + (Right - Forward + CVector(0.0f, 0.0f, -0.15f * downConst)) * 30.0f,
+                        Center + (-Forward + Right + CVector(0.0f, 0.0f, -0.15f * downConst)) * 30.0f,
                         InterpolatedGreyColour.red, InterpolatedGreyColour.green, InterpolatedGreyColour.blue,
                         InterpolatedGreyColour.red, InterpolatedGreyColour.green, InterpolatedGreyColour.blue);
     }
@@ -599,14 +599,14 @@ void CClouds::RenderBottomFromHeight()
 
     if (Alpha2 > 0)
     {
-        static const float FluffyCloudsX[30] = {100.0f, 50.0f,  156.0f, 123.0f, 232.0f, 12.0f,  76.0f,  203.0f,
-                                                164.0f, 120.0f, 64.0f,  164.0f, 94.0f,  195.0f, 125.0f, 71.0f,
-                                                243.0f, 123.0f, 176.0f, 65.0f,  132.0f, 54.0f,  94.0f,  12.0f,
-                                                234.0f, 167.0f, 165.0f, 200.0f, 100.0f, 40.0f};
-        static const float FluffyCloudsY[30] = {54.0f,  105.0f, 203.0f, 65.0f,  213.0f, 154.0f, 169.0f, 54.0f,
-                                                76.0f,  10.0f,  119.0f, 204.0f, 176.0f, 154.0f, 132.0f, 190.0f,
-                                                200.0f, 37.0f,  193.0f, 154.0f, 71.0f,  111.0f, 234.0f, 12.0f,
-                                                195.0f, 165.0f, 104.0f, 94.0f,  23.0f,  222.0f};
+        static float FluffyCloudsX[30] = {100.0f, 50.0f,  156.0f, 123.0f, 232.0f, 12.0f,  76.0f,  203.0f,
+                                          164.0f, 120.0f, 64.0f,  164.0f, 94.0f,  195.0f, 125.0f, 71.0f,
+                                          243.0f, 123.0f, 176.0f, 65.0f,  132.0f, 54.0f,  94.0f,  12.0f,
+                                          234.0f, 167.0f, 165.0f, 200.0f, 100.0f, 40.0f};
+        static float FluffyCloudsY[30] = {54.0f,  105.0f, 203.0f, 65.0f,  213.0f, 154.0f, 169.0f, 54.0f,
+                                          76.0f,  10.0f,  119.0f, 204.0f, 176.0f, 154.0f, 132.0f, 190.0f,
+                                          200.0f, 37.0f,  193.0f, 154.0f, 71.0f,  111.0f, 234.0f, 12.0f,
+                                          195.0f, 165.0f, 104.0f, 94.0f,  23.0f,  222.0f};
 
         for (Int32 C = 0; C < 30; C++)
         {
@@ -659,13 +659,13 @@ void CClouds::RenderBottomFromHeight()
 
 void CClouds::VolumetricCloudsInit()
 {
-    float sizeX = 1.0f;
-    float sizeY = 1.0f;
-    float sizeZ = 1.0f;
+    RwReal sizeX = 1.0f;
+    RwReal sizeY = 1.0f;
+    RwReal sizeZ = 1.0f;
 
-    float halfSizeX = sizeX * 0.5f;
-    float halfSizeY = sizeY * 0.5f;
-    float halfSizeZ = sizeZ * 0.5f;
+    RwReal halfSizeX = sizeX * 0.5f;
+    RwReal halfSizeY = sizeY * 0.5f;
+    RwReal halfSizeZ = sizeZ * 0.5f;
 
     Int32 n = 0;
 
@@ -911,10 +911,10 @@ Int32 CClouds::VolumetricClouds_Create(CVector *pPos)
 
 float CClouds::VolumetricCloudsGetMaxDistance()
 {
-    float maxDistance;
+    float maxDistance = 600.0f;
     float farPlane = RwCameraGetFarClipPlane(Scene.camera);
 
-    maxDistance = CMaths::Min(farPlane, 600.0f);
+    maxDistance = MIN(farPlane, maxDistance);
 
     return maxDistance;
 }
@@ -1168,14 +1168,15 @@ void CClouds::VolumetricCloudsRender()
 
 void CClouds::MovingFogInit()
 {
-    float sizeX = 1.0f;
-    float sizeY = 1.0f;
-    float sizeZ = 1.0f;
-    Int32 n = 0;
+    RwReal sizeX = 1.0f;
+    RwReal sizeY = 1.0f;
+    RwReal sizeZ = 1.0f;
 
-    float halfSizeX = sizeX * 0.5f;
-    float halfSizeY = sizeY * 0.5f;
-    float halfSizeZ = sizeZ * 0.5f;
+    RwReal halfSizeX = sizeX * 0.5f;
+    RwReal halfSizeY = sizeY * 0.5f;
+    RwReal halfSizeZ = sizeZ * 0.5f;
+
+    Int32 n = 0;
 
     ms_mf.quadVT[0] = 0;
     ms_mf.quadVT[1] = 1;
