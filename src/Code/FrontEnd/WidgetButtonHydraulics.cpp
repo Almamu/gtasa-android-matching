@@ -50,8 +50,7 @@ void CWidgetButtonHydraulics::Update()
 
     m_bHasHydraulics = true;
 
-    CVehicle *pVeh = FindPlayerVehicle(-1, false);
-    if (pVeh)
+    if (CVehicle *pVeh = FindPlayerVehicle(-1, false))
     {
         if (!(pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED))
         {
@@ -100,8 +99,8 @@ void CWidgetButtonHydraulics::Update()
             bAnchorSet = true;
         }
 
-        if (CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).x) > 2.5f ||
-            CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).y) > 2.5f)
+        if (fabsf(CTouchInterface::GetTouchDelta(nLastTouch).x) > 2.5f ||
+            fabsf(CTouchInterface::GetTouchDelta(nLastTouch).y) > 2.5f)
             bMovementDetected = true;
 
         if (IsTouched(NULL) != true || bMovementDetected == true)
@@ -114,7 +113,7 @@ void CWidgetButtonHydraulics::Update()
             static float fOldAngle;
             static float fSameAngleTimer;
 
-            fRadians = CMaths::ATan2(-vDir.x, vDir.y);
+            fRadians = atan2f(-vDir.x, vDir.y);
 
             float fAngle = fRadians * 180.0f / PI;
 

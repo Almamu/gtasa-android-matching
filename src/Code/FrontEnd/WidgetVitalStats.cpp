@@ -39,7 +39,7 @@ void CWidgetVitalStats::Draw()
     if (CurrentWeaponType == WEAPONTYPE_TEC9)
         CurrentWeaponType = WEAPONTYPE_MICRO_UZI;
 
-    int nItemsToDraw;
+    int nItemsToDraw = 5;
 
     const char *pszStrings[6] = {"STAT068", "STAT022", "STAT023", "STAT021", "STAT025", "STAT225"};
 
@@ -82,8 +82,6 @@ void CWidgetVitalStats::Draw()
         pszStrings[5] = "CURWSKL";
         nItemsToDraw = 6;
     }
-    else
-        nItemsToDraw = 5;
 
     float fAlpha = m_Color.alpha / 255.0f;
 

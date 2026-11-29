@@ -40,9 +40,9 @@ void CWidgetRegionRhythmSelect::Update()
     Int32 ActualIndex = 10;  // the beat window's entry for the next beat (the one before it is the last)
     tBeatInfo *pBeatInfo;
 
-    int nBeatType;
-    int nBeatNumber;
-    bool bFoundBeatInfo;
+    int nBeatType = -1;
+    int nBeatNumber = -1;
+    bool bFoundBeatInfo = false;
 
     pBeatInfo = AudioEngine.GetBeatInfo();
 
@@ -52,12 +52,6 @@ void CWidgetRegionRhythmSelect::Update()
         nBeatType = pBeatInfo->BeatWindow[ActualIndex].Type;
         bFoundBeatInfo = true;
         nBeatNumber = pBeatInfo->BeatNumber;
-    }
-    else
-    {
-        bFoundBeatInfo = false;
-        nBeatType = -1;
-        nBeatNumber = -1;
     }
 
     bRhythm = false;
