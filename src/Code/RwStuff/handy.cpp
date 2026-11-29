@@ -48,9 +48,8 @@ void DefinedState()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
     RwRenderStateSet(rwRENDERSTATEBORDERCOLOR, (void *)RWRGBALONG(0, 0, 0, 255));
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+    RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)RWRGBALONG(CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
+                                                               CTimeCycle::GetFogBlue(), 255));
     RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
 
     RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
@@ -95,7 +94,9 @@ RpAtomic *GetFirstAtomic(RpClump *pClump)
 
 RpAtomic *Get2DEffectAtomicCallback(RpAtomic *pAtomic, void *pData)
 {
-    if (RpGeometryGetNum2dEffects(RpAtomicGetGeometry(pAtomic)) != 0)
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+
+    if (RpGeometryGetNum2dEffects(pGeom) != 0)
     {
         *(RpAtomic **)pData = pAtomic;
         return NULL;
@@ -279,15 +280,15 @@ RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump)
 
 static RwFrame *GetChildFrameHierarchy(RwFrame *pFrame, void *data)
 {
-    RpHAnimHierarchy *pHierarchy = RpHAnimFrameGetHierarchy(pFrame);
+    RpHAnimHierarchy *hierarchy = RpHAnimFrameGetHierarchy(pFrame);
 
-    if (pHierarchy == NULL)
+    if (hierarchy == NULL)
     {
         RwFrameForAllChildren(pFrame, GetChildFrameHierarchy, data);
     }
     else
     {
-        *(RpHAnimHierarchy **)data = pHierarchy;
+        *(RpHAnimHierarchy **)data = hierarchy;
         pFrame = NULL;
     }
 
@@ -317,7 +318,7 @@ RpHAnimHierarchy *GetAnimHierarchyFromClump(RpClump *pClump)
 
 static void SkinGetSkinToBoneMatrix(RwMatrix *target, RpSkin *pSkin, int32 index)
 {
-    const RwMatrix *SkinToBoneMatrices = RpSkinGetSkinToBoneMatrices(pSkin);
+    const RwMatrix *const SkinToBoneMatrices = RpSkinGetSkinToBoneMatrices(pSkin);
 
     *target = SkinToBoneMatrices[index];
 }
@@ -467,7 +468,7 @@ bool8 RpAtomicConvertGeometryToTL(RpAtomic *pAtomic)
 {
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
 
-    RwUInt32 flags = RpGeometryGetFlags(pGeom);
+    uint32 flags = RpGeometryGetFlags(pGeom);
 
     if ((flags & (rpGEOMETRYTRISTRIP | rpGEOMETRYNATIVE)) != rpGEOMETRYTRISTRIP)
     {
@@ -488,7 +489,7 @@ bool8 RpAtomicConvertGeometryToTS(RpAtomic *pAtomic)
 {
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
 
-    RwUInt32 flags = RpGeometryGetFlags(pGeom);
+    uint32 flags = RpGeometryGetFlags(pGeom);
 
     if (flags & (rpGEOMETRYTRISTRIP | rpGEOMETRYNATIVE))
     {
@@ -507,9 +508,11 @@ bool8 RpAtomicConvertGeometryToTS(RpAtomic *pAtomic)
 
 static RpAtomic *atomicConvertToTLcb(RpAtomic *atomic, void *pData)
 {
+    bool8 *pretval = (bool8 *)pData;
+
     if (!RpAtomicConvertGeometryToTL(atomic))
     {
-        *(bool8 *)pData = false;
+        *pretval = false;
     }
 
     return atomic;
@@ -517,17 +520,19 @@ static RpAtomic *atomicConvertToTLcb(RpAtomic *atomic, void *pData)
 
 bool8 RpClumpConvertGeometryToTL(RpClump *pClump)
 {
-    bool8 bSuccess = true;
+    bool8 retval = true;
 
-    RpClumpForAllAtomics(pClump, atomicConvertToTLcb, &bSuccess);
-    return bSuccess;
+    RpClumpForAllAtomics(pClump, atomicConvertToTLcb, &retval);
+    return retval;
 }
 
 static RpAtomic *atomicConvertToTScb(RpAtomic *atomic, void *pData)
 {
+    bool8 *pretval = (bool8 *)pData;
+
     if (!RpAtomicConvertGeometryToTS(atomic))
     {
-        *(bool8 *)pData = false;
+        *pretval = false;
     }
 
     return atomic;
@@ -535,10 +540,10 @@ static RpAtomic *atomicConvertToTScb(RpAtomic *atomic, void *pData)
 
 bool8 RpClumpConvertGeometryToTS(RpClump *pClump)
 {
-    bool8 bSuccess = true;
+    bool8 retval = true;
 
-    RpClumpForAllAtomics(pClump, atomicConvertToTScb, &bSuccess);
-    return bSuccess;
+    RpClumpForAllAtomics(pClump, atomicConvertToTScb, &retval);
+    return retval;
 }
 
 RpMaterial *forceLinearFilteringMatTexturesCB(RpMaterial *pMaterial, void *data)
@@ -555,17 +560,17 @@ RpMaterial *forceLinearFilteringMatTexturesCB(RpMaterial *pMaterial, void *data)
 
 bool8 SetFilterModeOnAtomicsTextures(RpAtomic *pAtomic, RwTextureFilterMode filterMode)
 {
-    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-    RpGeometryForAllMaterials(pGeom, forceLinearFilteringMatTexturesCB, (void *)filterMode);
+    RpGeometryForAllMaterials(pGeometry, forceLinearFilteringMatTexturesCB, (void *)filterMode);
     return true;
 }
 
 RpAtomic *forceLinearFilteringAtomicsCB(RpAtomic *pAtomic, void *data)
 {
-    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-    RpGeometryForAllMaterials(pGeom, forceLinearFilteringMatTexturesCB, data);
+    RpGeometryForAllMaterials(pGeometry, forceLinearFilteringMatTexturesCB, data);
     return pAtomic;
 }
 
@@ -605,10 +610,10 @@ bool8 RpGeometryReplaceOldMaterialWithNewMaterial(RpGeometry *pGeometry, RpMater
 RwTexture *RwTexDictionaryFindHashNamedTexture(RwTexDictionary *pTxd, uint32 hashKey)
 {
     RwTexture *result;
-    RwLLLink *cur, *end;
+    RwLLLink *end, *cur;
 
-    end = rwLinkListGetTerminator(&pTxd->texturesInDict);
     cur = rwLinkListGetFirstLLLink(&pTxd->texturesInDict);
+    end = rwLinkListGetTerminator(&pTxd->texturesInDict);
 
     while (cur != end)
     {
