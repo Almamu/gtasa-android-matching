@@ -2677,7 +2677,7 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
 
     if (pPed->GetWeapon()->GetWeaponState() != WEAPONSTATE_FIRING)
         return;
-    uint16 nDuration = 250;
+    static uint16 nDuration = 250;
     pPed->DoGunFlash(nDuration, bLHand);
 }
 
@@ -6107,7 +6107,7 @@ void CTaskSimpleGangDriveBy::FireGun(CPed *pPed)
     }
     else
         pPed->GetWeapon()->Fire(pPed, &vec, &vec, m_pTargetEntity, NULL, &vecOffset);
-    uint16 nDuration = 250;
+    static uint16 nDuration = 250;
     pPed->DoGunFlash(nDuration, false);
 }
 

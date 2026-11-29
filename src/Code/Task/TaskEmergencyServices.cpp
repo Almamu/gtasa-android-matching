@@ -84,9 +84,9 @@ void CTaskSimpleGiveCPR::StartAnim(CPed *pPed)
 
 void CTaskSimpleGiveCPR::FinishGiveCPRAnimCB(CAnimBlendAssociation *pAnim, void *pData)
 {
-    CTaskSimpleGiveCPR *pTask = (CTaskSimpleGiveCPR *)pData;
-    pTask->m_pAnim = NULL;
-    pTask->m_bIsFinished = true;
+    CTaskSimpleGiveCPR *p = (CTaskSimpleGiveCPR *)pData;
+    p->m_pAnim = NULL;
+    p->m_bIsFinished = true;
 }
 
 bool CTaskSimpleGiveCPR::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
@@ -290,8 +290,9 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateNextSubTask(CPed *pPed)
         break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
     {
-        CVector vDiff = pPed->GetPosition() - m_vTarget;
-        if (vDiff.Magnitude2D() > ms_fMaxTreatmentRadius || CMaths::Abs(vDiff.z) > 2.0f)
+        CVector diff = pPed->GetPosition() - m_vTarget;
+        float mag2d = diff.Magnitude2D();
+        if (mag2d > ms_fMaxTreatmentRadius || CMaths::Abs(diff.z) > 2.0f)
         {
             return CreateDealWithNextAccidentTask(pPed, m_pAccident);
         }
@@ -396,7 +397,8 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
             else
             {
                 const CVector &vAmbulancePos = m_pAmbulance->GetPosition();
-                CVector vDiff = vAmbulancePos - m_vTarget;
+                CVector vDiff;
+                vDiff.FromSubtract(vAmbulancePos, m_vTarget);
                 const float fDiffSqr = vDiff.MagnitudeSqr();
                 if (fDiffSqr < ms_fDriveDist * ms_fDriveDist)
                 {
@@ -414,11 +416,11 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
             {
                 for (int e = 0; e < 16; e++)
                 {
-                    if (pPed->GetPedIntelligence()->GetNearbyVehicles()[e])
+                    CEntity *vehicle = pPed->GetPedIntelligence()->GetNearbyVehicles()[e];
+                    if (vehicle)
                     {
-                        if (CPedGeometryAnalyser::IsEntityBlockingTarget(
-                                pPed->GetPedIntelligence()->GetNearbyVehicles()[e], m_vTarget,
-                                ms_fInjuredPedTargetRadius))
+                        if (CPedGeometryAnalyser::IsEntityBlockingTarget(vehicle, m_vTarget,
+                                                                         ms_fInjuredPedTargetRadius))
                         {
                             return CreateDealWithNextAccidentTask(pPed, NULL);
                         }
@@ -451,11 +453,11 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
                     if (pTaskColleague &&
                         pTaskColleague->GetTaskType() == CTaskTypes::TASK_COMPLEX_MEDIC_TREAT_INJURED_PED)
                     {
-                        CTaskComplexMedicTreatInjuredPed *pMedicTask =
+                        CTaskComplexMedicTreatInjuredPed *pTaskMedic =
                             (CTaskComplexMedicTreatInjuredPed *)pTaskColleague;
-                        if (pMedicTask->m_pAccident && pMedicTask->m_pAccident->m_pInjuredPed)
+                        if (pTaskMedic->m_pAccident && pTaskMedic->m_pAccident->m_pInjuredPed)
                         {
-                            m_vTarget = pMedicTask->m_vTarget;
+                            m_vTarget = pTaskMedic->m_vTarget;
                             bHasTarget = true;
                         }
                     }
@@ -463,7 +465,8 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
                 if (bHasTarget)
                 {
                     const CVector &vAmbulancePos = m_pAmbulance->GetPosition();
-                    CVector vDiff = vAmbulancePos - m_vTarget;
+                    CVector vDiff;
+                    vDiff.FromSubtract(vAmbulancePos, m_vTarget);
                     const float fDiffSqr = vDiff.MagnitudeSqr();
                     if (fDiffSqr < ms_fDriveDist * ms_fDriveDist)
                     {
@@ -570,18 +573,18 @@ CTaskComplexPresentIDToCop::~CTaskComplexPresentIDToCop()
 
 CTask *CTaskComplexPresentIDToCop::CreateNextSubTask(CPed *pPed)
 {
-    CTask *pSubTask = NULL;
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
         pPed->Say(CONTEXT_GLOBAL_CRIMINAL_PLEAD, 0, 1.0f, false, false, false);
-        pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDS_UP, pPed);
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_HANDS_UP, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_HANDS_UP:
-        pSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     }
-    return pSubTask;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexPresentIDToCop::CreateFirstSubTask(CPed *pPed)
@@ -617,10 +620,10 @@ CTask *CTaskComplexPresentIDToCop::CreateSubTask(const int iSubTaskType, const C
 
 float CTaskComplexPresentIDToCop::ComputeTargetHeading(const CPed &ped) const
 {
-    float fHeading = CGeneral::GetRadianAngleBetweenPoints(m_pHassleCop->GetPosition().x, m_pHassleCop->GetPosition().y,
-                                                           ped.GetPosition().x, ped.GetPosition().y);
-    fHeading = CGeneral::LimitRadianAngle(fHeading);
-    return fHeading;
+    float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(
+        m_pHassleCop->GetPosition().x, m_pHassleCop->GetPosition().y, ped.GetPosition().x, ped.GetPosition().y);
+    fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
+    return fDesiredHeading;
 }
 
 // CTaskComplexDriveFireTruck
@@ -655,28 +658,27 @@ CTaskComplexDriveFireTruck::~CTaskComplexDriveFireTruck()
 
 CTask *CTaskComplexDriveFireTruck::CreateNextSubTask(CPed *pPed)
 {
-    CTask *pSubTask = NULL;
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT:
         if (pPed->m_nPedFlags.bInVehicle)
         {
-            pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_USE_WATER_CANNON, pPed);
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_USE_WATER_CANNON, pPed);
         }
         break;
     case CTaskTypes::TASK_COMPLEX_USE_WATER_CANNON:
         if (pPed->m_nPedFlags.bInVehicle)
         {
-            pSubTask = CreateFirstSubTask(pPed);
+            pNextSubTask = CreateFirstSubTask(pPed);
         }
         break;
     }
-    return pSubTask;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexDriveFireTruck::CreateFirstSubTask(CPed *pPed)
 {
-    int iSubTaskType;
     if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
     {
         if (m_bIsDriver)
@@ -684,23 +686,22 @@ CTask *CTaskComplexDriveFireTruck::CreateFirstSubTask(CPed *pPed)
             m_pNearestFire = gFireManager.FindNearestFire(m_pVehicle->GetPosition(), true, true);
             if (m_pNearestFire)
             {
-                iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
             }
             else
             {
-                iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER;
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER, pPed);
             }
         }
         else
         {
-            iSubTaskType = CTaskTypes::TASK_SIMPLE_CAR_DRIVE;
+            return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, pPed);
         }
     }
     else
     {
-        iSubTaskType = CTaskTypes::TASK_FINISHED;
+        return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
     }
-    return CreateSubTask(iSubTaskType, pPed);
 }
 
 CTask *CTaskComplexDriveFireTruck::ControlSubTask(CPed *pPed)
@@ -810,7 +811,7 @@ bool CTaskComplexUseSwatRope::MakeAbortable(CPed *pPed, const int iPriority, con
         {
             pPed->SetUsesCollision(true);
             pPed->SetIsStanding(false);
-            pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+            pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
             return true;
         }
     }
@@ -819,18 +820,18 @@ bool CTaskComplexUseSwatRope::MakeAbortable(CPed *pPed, const int iPriority, con
 
 CTask *CTaskComplexUseSwatRope::CreateNextSubTask(CPed *pPed)
 {
-    CTask *pSubTask = NULL;
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_ABSEIL:
-        pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_PAUSE, pPed);
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_PAUSE, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_PAUSE:
     case CTaskTypes::TASK_NONE:
-        pSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     }
-    return pSubTask;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexUseSwatRope::CreateFirstSubTask(CPed *pPed)
@@ -848,7 +849,7 @@ CTask *CTaskComplexUseSwatRope::ControlSubTask(CPed *pPed)
             {
                 pPed->SetUsesCollision(true);
                 pPed->SetIsStanding(false);
-                pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+                pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
                 return NULL;
             }
         }
@@ -907,7 +908,7 @@ CTask *CTaskComplexUseSwatRope::CreateSubTask(const int iSubTaskType, CPed *pPed
         pSubTask = new CTaskSimpleNone();
         break;
     case CTaskTypes::TASK_FINISHED:
-        pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+        pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
         pPed->SetUsesCollision(true);
         break;
     }
@@ -1014,12 +1015,12 @@ CTask *CTaskComplexExtinguishFireOnFoot::ControlSubTask(CPed *pPed)
 CFire *CTaskComplexExtinguishFireOnFoot::FindNearestFire(CPed *pPed)
 {
     CFire *pFire = gFireManager.FindNearestFire(pPed->GetPosition(), false, true);
-    if (pFire)
-    {
-        CVector vDiff = pPed->GetPosition() - pFire->m_vLocation;
-        const float f2 = vDiff.MagnitudeSqr();
-        if (f2 >= 10.0f * 10.0f)
-            pFire = NULL;
-    }
+    if (pFire == NULL)
+        return NULL;
+    CVector vDiff;
+    vDiff.FromSubtract(pPed->GetPosition(), pFire->m_vLocation);
+    const float f2 = vDiff.MagnitudeSqr();
+    if (f2 >= 10.0f * 10.0f)
+        pFire = NULL;
     return pFire;
 }

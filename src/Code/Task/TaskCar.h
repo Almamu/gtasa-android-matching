@@ -416,15 +416,15 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED)
         {
-            int slot = GettPoolVehicleRef(m_pTargetVehicle);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pTargetVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
     }
     static CTask *CreateTask()
     {
@@ -806,29 +806,27 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_LEAVE_CAR)
         {
-            {
-                int slot = GettPoolVehicleRef(m_pTargetVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_bSensibleLeaveCar, 1);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceGetOut, 1);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pTargetVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_bSensibleLeaveCar, 1);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceGetOut, 1);
     }
     static CTask *CreateTask()
     {
@@ -1346,15 +1344,15 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
+        if (GetTaskType() != CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
         {
-            int slot = GettPoolVehicleRef(m_pTargetVehicle);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pTargetVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
     }
     static CTask *CreateTask()
     {
@@ -1564,23 +1562,21 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER)
         {
-            {
-                int slot = GettPoolVehicleRef(m_pVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseSpeed, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseSpeed, 4);
     }  // vtable 8
     static CTask *CreateTask()
     {
@@ -1627,57 +1623,55 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION)
+        {
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (m_pTargetEntity)
         {
             {
-                int slot = GettPoolVehicleRef(m_pVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (m_pTargetEntity)
-            {
-                {
-                    int entType = m_pTargetEntity->GetType();
-                    if (UseDataFence)
-                        AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
-                }
-                if (m_pTargetEntity->GetIsTypePed())
-                {
-                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
-                    if (UseDataFence)
-                        AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                }
-                else if (m_pTargetEntity->GetIsTypeVehicle())
-                {
-                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
-                    if (UseDataFence)
-                        AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                }
-                else if (m_pTargetEntity->GetIsTypeObject())
-                {
-                    int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
-                    if (UseDataFence)
-                        AddDataFence();
-                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-                }
-            }
-            else
-            {
-                int entType = ENTITY_TYPE_NOTHING;
+                int entType = m_pTargetEntity->GetType();
                 if (UseDataFence)
                     AddDataFence();
                 CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
             }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMission, 4);
+            if (m_pTargetEntity->GetIsTypePed())
+            {
+                int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else if (m_pTargetEntity->GetIsTypeVehicle())
+            {
+                int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else if (m_pTargetEntity->GetIsTypeObject())
+            {
+                int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
         }
         else
-            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, GetTaskType());
+        {
+            int entType = ENTITY_TYPE_NOTHING;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMission, 4);
     }  // vtable 8
     static CTask *CreateTask()
     {
@@ -1943,41 +1937,39 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT)
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT)
         {
-            {
-                int slot = GettPoolVehicleRef(m_pVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
-            {
-                float tmp = m_fCruiseSpeed;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
-            {
-                float tmp = m_fTargetRadius;
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+        {
+            float tmp = m_fCruiseSpeed;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
+        {
+            float tmp = m_fTargetRadius;
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+        }
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
     }  // vtable 8
     static CTask *CreateTask()
     {
@@ -2238,23 +2230,21 @@ public:
                 AddDataFence();
             CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
         }
-        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION)
+        if (GetTaskType() != CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION)
         {
-            {
-                int slot = GettPoolVehicleRef(m_pTargetVehicle);
-                if (UseDataFence)
-                    AddDataFence();
-                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
-            }
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iAction, 4);
-            if (UseDataFence)
-                AddDataFence();
-            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
-        }
-        else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION, GetTaskType());
+            return;
+        }
+        int slot = GettPoolVehicleRef(m_pTargetVehicle);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iAction, 4);
+        if (UseDataFence)
+            AddDataFence();
+        CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
     }  // vtable 8
     static CTask *CreateTask()
     {
