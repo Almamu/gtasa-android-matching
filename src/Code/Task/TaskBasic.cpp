@@ -2245,8 +2245,7 @@ void CTaskSequences::Save()
 {
     CGenericGameStorage::SaveDataToWorkBuffer(CTheScripts::ScriptSequenceTaskArray, 256);
     CGenericGameStorage::SaveDataToWorkBuffer(ms_bIsOpened, 64);
-    int i;
-    for (i = 0; i < MAX_NUM_SEQUENCE_TASKS; i++)
+    for (int i = 0; i < MAX_NUM_SEQUENCE_TASKS; i++)
     {
         int ti;
         for (ti = 0; ti < CTaskComplexSequence::MAX_SEQUENCE_SIZE; ti++)
@@ -2273,8 +2272,7 @@ void CTaskSequences::Load()
 {
     CGenericGameStorage::LoadDataFromWorkBuffer(CTheScripts::ScriptSequenceTaskArray, 256);
     CGenericGameStorage::LoadDataFromWorkBuffer(ms_bIsOpened, 64);
-    int i;
-    for (i = 0; i < MAX_NUM_SEQUENCE_TASKS; i++)
+    for (int i = 0; i < MAX_NUM_SEQUENCE_TASKS; i++)
     {
         int ti;
         for (ti = 0; ti < CTaskComplexSequence::MAX_SEQUENCE_SIZE; ti++)
@@ -2888,15 +2886,16 @@ CTask *CTaskComplexOnFire::ControlSubTask(CPed *pPed)
 
 void CTaskComplexOnFire::ComputeFireDamage(CPed *pPed, CPedDamageResponse &damageResponse)
 {
-    if (pPed->m_nPhysicalFlags.bNotDamagedByFlames)
-        return;
-    CEntity *pInflictor = NULL;
-    if (pPed->m_pFire)
-        pInflictor = pPed->m_pFire->m_pEntityStartedFire;
-    const float fDamage = pPed->FireDamageMultiplier * 500.0f * CTimer::GetTimeStep() / 1000.0f;
-    CPedDamageResponseCalculator damageResponseCalculator(pInflictor, fDamage, WEAPONTYPE_FLAMETHROWER,
-                                                          PED_SPHERE_CHEST, false);
-    damageResponseCalculator.ComputeDamageResponse(pPed, damageResponse, false);
+    if (!pPed->m_nPhysicalFlags.bNotDamagedByFlames)
+    {
+        CEntity *pInflictor = NULL;
+        if (pPed->m_pFire)
+            pInflictor = pPed->m_pFire->m_pEntityStartedFire;
+        const float fDamage = pPed->FireDamageMultiplier * 500.0f * CTimer::GetTimeStep() / 1000.0f;
+        CPedDamageResponseCalculator damageResponseCalculator(pInflictor, fDamage, WEAPONTYPE_FLAMETHROWER,
+                                                              PED_SPHERE_CHEST, false);
+        damageResponseCalculator.ComputeDamageResponse(pPed, damageResponse, false);
+    }
 }
 
 CTask *CTaskComplexOnFire::CreateSubTask(const int iSubTaskType) const
