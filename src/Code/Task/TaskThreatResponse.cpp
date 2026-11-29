@@ -103,8 +103,8 @@ CTask *CTaskComplexInvestigateDeadPed::ControlSubTask(CPed *pPed)
             ComputeTargetPos(pPed, vNewTargetPos);
             CVector vDiff;
             vDiff.FromSubtract(vNewTargetPos, vLastTargetPos);
-            const float f2 = 1.0f;
-            if (vDiff.MagnitudeSqr() > f2 * f2)
+            const float f2 = vDiff.MagnitudeSqr();
+            if (f2 > 1.0f)
             {
                 m_vTargetPos = vNewTargetPos;
                 p->SetTarget(m_vTargetPos, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
@@ -218,11 +218,11 @@ CTask *CTaskComplexReactToGunAimedAt::ControlSubTask(CPed *pPed)
     if (m_pAggressorPed == NULL)
         return NULL;
 
-    CTask *pSubTask = m_pSubTask;
-    if (pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER && m_timer.IsOutOfTime() &&
+    CTask *pReturnTask = m_pSubTask;
+    if (pReturnTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER && m_timer.IsOutOfTime() &&
         m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-        pSubTask = NULL;
-    return pSubTask;
+        pReturnTask = NULL;
+    return pReturnTask;
 }
 
 CTask *CTaskComplexReactToGunAimedAt::CreateSubTask(const int iSubTaskType, CPed *pPed)
@@ -243,11 +243,12 @@ CTask *CTaskComplexReactToGunAimedAt::CreateSubTask(const int iSubTaskType, CPed
         break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
     {
-        CVector vDiff = m_pAggressorPed->GetPosition() - pPed->GetPosition();
-        float fHeading = CGeneral::GetRadianAngleBetweenPoints(vDiff.x, vDiff.y, 0.0f, 0.0f);
-        fHeading = CGeneral::LimitRadianAngle(fHeading);
-        pPed->SetDesiredHeading(fHeading);
-        pSubTask = new CTaskSimpleAchieveHeading(fHeading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+        CVector vDir;
+        vDir.FromSubtract(m_pAggressorPed->GetPosition(), pPed->GetPosition());
+        float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
+        fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
+        pPed->SetDesiredHeading(fDesiredHeading);
+        pSubTask = new CTaskSimpleAchieveHeading(fDesiredHeading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
                                                  CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
         break;
     }
@@ -265,8 +266,8 @@ CTask *CTaskComplexReactToGunAimedAt::CreateSubTask(const int iSubTaskType, CPed
         break;
     case CTaskTypes::TASK_COMPLEX_WANDER:
     {
-        UINT8 iDir = CGeneral::GetNodeHeadingFromVector(pPed->GetPosition().x - m_pAggressorPed->GetPosition().x,
-                                                        pPed->GetPosition().y - m_pAggressorPed->GetPosition().y);
+        const UINT8 iDir = CGeneral::GetNodeHeadingFromVector(pPed->GetPosition().x - m_pAggressorPed->GetPosition().x,
+                                                              pPed->GetPosition().y - m_pAggressorPed->GetPosition().y);
         pSubTask = new CTaskComplexWanderStandard(PEDMOVE_WALK, iDir, true);
         m_timer.Set(CTimer::GetTimeInMilliseconds(), 10000);
         break;
@@ -374,12 +375,12 @@ CTask *CTaskComplexWaitForBackup::CreateSubTask(const int iSubTaskType, CPed *pP
         break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
     {
-        CVector vDiff;
-        vDiff.FromSubtract(m_pAggressorPed->GetPosition(), pPed->GetPosition());
-        float fHeading = CGeneral::GetRadianAngleBetweenPoints(vDiff.x, vDiff.y, 0.0f, 0.0f);
-        fHeading = CGeneral::LimitRadianAngle(fHeading);
-        pPed->SetDesiredHeading(fHeading);
-        pSubTask = new CTaskSimpleAchieveHeading(fHeading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+        CVector vDir;
+        vDir.FromSubtract(m_pAggressorPed->GetPosition(), pPed->GetPosition());
+        float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
+        fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
+        pPed->SetDesiredHeading(fDesiredHeading);
+        pSubTask = new CTaskSimpleAchieveHeading(fDesiredHeading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
                                                  CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
         break;
     }

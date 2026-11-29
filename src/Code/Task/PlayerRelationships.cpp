@@ -26,7 +26,8 @@ CPlayerRelationshipRecorder::~CPlayerRelationshipRecorder()
 
 void CPlayerRelationshipRecorder::Flush()
 {
-    for (int i = 0; i < 16; i++)
+    int i;
+    for (i = 0; i < 16; i++)
     {
         m_records[i].m_pPed = NULL;
         m_records[i].m_iType = 0;
@@ -35,7 +36,8 @@ void CPlayerRelationshipRecorder::Flush()
 
 void CPlayerRelationshipRecorder::ClearRelationshipWithPlayer(const CPed *pPed)
 {
-    for (int i = 0; i < 16; i++)
+    int i;
+    for (i = 0; i < 16; i++)
     {
         if (m_records[i].m_pPed == pPed)
         {
@@ -50,7 +52,8 @@ void CPlayerRelationshipRecorder::AddRelationship(const CPed *pPed, const int iT
 {
     // original bug: meant to fill the first free record, it only looks at the first one, and overwrites it only
     // when it's taken (so the recorder never records anything: every record starts free)
-    for (int i = 0; i < 16; i++)
+    int i;
+    for (i = 0; i < 16; i++)
     {
         if (m_records[i].m_pPed)
         {
@@ -83,35 +86,33 @@ void CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(const CPed *pPed)
     ClearRelationshipWithPlayer(pPed);
 
     const CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-    if (pTaskActive)
+    if (pTaskActive == NULL)
+        return;
+
+    bool bIsKillPedTask = false;
+    bool bIsKillPlayerTask = false;
+    CTaskCategories::IsKillPedTask(pTaskActive, bIsKillPedTask, bIsKillPlayerTask);
+    if (bIsKillPlayerTask)
     {
-        bool bIsKillPedTask = false;
-        bool bIsKillPlayerTask = false;
-        CTaskCategories::IsKillPedTask(pTaskActive, bIsKillPedTask, bIsKillPlayerTask);
-        if (bIsKillPlayerTask)
-        {
-            AddRelationship(pPed, 3);
-        }
-        else
-        {
-            bool bIsFollowPedTask = false;
-            bool bIsFollowPlayerTask = false;
-            CTaskCategories::IsFollowPedTask(pTaskActive, bIsFollowPedTask, bIsFollowPlayerTask);
-            if (bIsFollowPlayerTask)
-            {
-                AddRelationship(pPed, 3);
-            }
-            else
-            {
-                bool bIsFleePedTask = false;
-                bool bIsFleePlayerTask = false;
-                // original bug: asks IsKillPedTask again here, not IsFleePedTask
-                CTaskCategories::IsKillPedTask(pTaskActive, bIsFleePedTask, bIsFleePlayerTask);
-                if (bIsFleePlayerTask)
-                {
-                    AddRelationship(pPed, 7);
-                }
-            }
-        }
+        AddRelationship(pPed, 3);
+        return;
+    }
+
+    bool bIsFollowPedTask = false;
+    bool bIsFollowPlayerTask = false;
+    CTaskCategories::IsFollowPedTask(pTaskActive, bIsFollowPedTask, bIsFollowPlayerTask);
+    if (bIsFollowPlayerTask)
+    {
+        AddRelationship(pPed, 3);
+        return;
+    }
+
+    bool bIsFleePedTask = false;
+    bool bIsFleePlayerTask = false;
+    // original bug: asks IsKillPedTask again here, not IsFleePedTask
+    CTaskCategories::IsKillPedTask(pTaskActive, bIsFleePedTask, bIsFleePlayerTask);
+    if (bIsFleePlayerTask)
+    {
+        AddRelationship(pPed, 7);
     }
 }
