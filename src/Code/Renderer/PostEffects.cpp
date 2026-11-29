@@ -364,8 +364,8 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     RwInt32 h;
     logWidth = (RwUInt32)(log((float)iScreenSizeX) / log(2.0f));
     logHeight = (RwUInt32)(log((float)iScreenSizeY) / log(2.0f));
-    w = (RwUInt32)pow(2.0f, (float)(logWidth + 1));
-    h = (RwUInt32)pow(2.0f, (float)(logHeight + 1));
+    w = (RwUInt32)powf(2.0f, (float)(logWidth + 1));
+    h = (RwUInt32)powf(2.0f, (float)(logHeight + 1));
 
     ms_imf.fFrontBufferU1 = 0.0f;
     ms_imf.fFrontBufferV1 = 0.0f;
@@ -521,7 +521,13 @@ void CPostEffects::ScriptDarknessFilterSwitch(bool n, Int32 alpha)
     if (alpha == -1)
         m_DarknessFilterAlpha = m_DarknessFilterAlphaDefault;
     else
-        m_DarknessFilterAlpha = MIN(MAX(alpha, 0), 255);
+    {
+        if (alpha < 0)
+            alpha = 0;
+        if (alpha > 255)
+            alpha = 255;
+        m_DarknessFilterAlpha = alpha;
+    }
 }
 
 void CPostEffects::ScriptCCTVSwitch(bool n)
@@ -812,11 +818,11 @@ void CPostEffects::Render()
         }
         else
         {
+            bool8 createdDir = false;
             done_wait_one_frame = false;
             CTimer::Suspend();
             if (m_SavePhotoInGallery == true)
             {
-                bool8 createdDir = false;
                 CVisibilityPlugins::RenderWeaponPedsForPC();
                 CVisibilityPlugins::ResetWeaponPedsForPC();
                 CFileMgr::SetDirMyDocuments();
@@ -1099,38 +1105,40 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain)
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
 
-    RwRaster *pDrawBuffer;
-    RwUInt8 r, g, b, a;
-    RwReal shift = m_fInfraredVisionFilterRadius;
-    RwReal uShift[4];
-    RwReal vShift[4];
-
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-
-    // The DWARF gives r, g and b single values (255, 64, 255): the last quad's colour, not the filter's (which
-    // quad uses them is a guess)
-    r = 255;
-    g = 64;
-    b = 255;
-    a = 255;
-
-    // The DWARF's i starts at 0
-    for (Int32 i = 0; i < 4; i++)
     {
-        DrawQuadSetUVs(ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV1, ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV1,
-                       ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV2, ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV2);
-        float n = i + 1;
-        float m = shift * 100.0f;
-        DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight, colour.red,
-                 colour.green, colour.blue, a, ms_imf.pRasterDrawBuffer);
-    }
+        RwRaster *pDrawBuffer;
+        RwUInt8 r, g, b, a;
+        RwReal shift = m_fInfraredVisionFilterRadius;
+        RwReal uShift[4];
+        RwReal vShift[4];
 
-    DrawQuadSetDefaultUVs();
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
-    DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, r, g, b, a, NULL);
-    ImmediateModeRenderStatesReStore();
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+
+        // The DWARF gives r, g and b single values (255, 64, 255): the last quad's colour, not the filter's (which
+        // quad uses them is a guess)
+        r = 255;
+        g = 64;
+        b = 255;
+        a = 255;
+
+        // The DWARF's i starts at 0
+        for (Int32 i = 0; i < 4; i++)
+        {
+            DrawQuadSetUVs(ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV1, ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV1,
+                           ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV2, ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV2);
+            float n = i + 1;
+            float m = shift * 100.0f;
+            DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight,
+                     colour.red, colour.green, colour.blue, a, ms_imf.pRasterDrawBuffer);
+        }
+
+        DrawQuadSetDefaultUVs();
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
+        DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, r, g, b, a, NULL);
+        ImmediateModeRenderStatesReStore();
+    }
 
     SetFilterMainColour(pRasterFrontBuffer, colourMain);
 }
@@ -1143,24 +1151,24 @@ void CPostEffects::InfraredVisionSetLightsForHeatObjects()
 
 void CPostEffects::InfraredVisionStoreAndSetLightsForHeatObjects(CPed *pPed)
 {
-    if (m_bInfraredVision && !m_bInCutscene)
+    if (!m_bInfraredVision || m_bInCutscene)
+        return;
+
+    RwRGBAReal fOriginalColor = m_fInfraredVisionHeatObjectCol;
+
+    if (pPed->GetPedState() == PED_DEAD)
     {
-        RwRGBAReal fOriginalColor = m_fInfraredVisionHeatObjectCol;
-
-        if (pPed->GetPedState() == PED_DEAD)
-        {
-            Int32 deathTime = CTimer::GetTimeInMilliseconds() - pPed->m_nTimeOfDeath;
-            if (deathTime < 0)
-                deathTime = -deathTime;
-            float fColorChanger = deathTime / 10000.0f;
-            m_fInfraredVisionHeatObjectCol.red = MAX(m_fInfraredVisionHeatObjectCol.red - fColorChanger, 0.0f);
-            m_fInfraredVisionHeatObjectCol.green = 0.0f;
-            m_fInfraredVisionHeatObjectCol.blue = MIN(m_fInfraredVisionHeatObjectCol.blue + fColorChanger, 1.0f);
-        }
-
-        StoreAndSetLightsForInfraredVisionHeatObjects();
-        m_fInfraredVisionHeatObjectCol = fOriginalColor;
+        Int32 deathTime = CTimer::GetTimeInMilliseconds() - pPed->m_nTimeOfDeath;
+        if (deathTime < 0)
+            deathTime = -deathTime;
+        float fColorChanger = deathTime / 10000.0f;
+        m_fInfraredVisionHeatObjectCol.red = MAX(m_fInfraredVisionHeatObjectCol.red - fColorChanger, 0.0f);
+        m_fInfraredVisionHeatObjectCol.green = 0.0f;
+        m_fInfraredVisionHeatObjectCol.blue = MIN(m_fInfraredVisionHeatObjectCol.blue + fColorChanger, 1.0f);
     }
+
+    StoreAndSetLightsForInfraredVisionHeatObjects();
+    m_fInfraredVisionHeatObjectCol = fOriginalColor;
 }
 
 void CPostEffects::InfraredVisionRestoreLightsForHeatObjects()
@@ -1749,61 +1757,63 @@ static float gfFogAngle;
 
 void CPostEffects::Fog()
 {
-    RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[CClouds::V_CLOUD_TEXTURE_1]);
-
-    ImmediateModeRenderStatesStore();
-    ImmediateModeRenderStatesSet();
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-
-    float cx = RsGlobal.screenWidth * 0.5f;
-    float cy = RsGlobal.screenHeight * 0.5f;
-    float sx = RsGlobal.screenWidth / 1.5f;
-    float sy = RsGlobal.screenHeight / 1.5f;
-    float fAlpha;
-    float fSpeed = FindPlayerSpeed(-1).Magnitude();
-    float fFadeSpeed = CTimer::GetTimeStep() * 0.25f;
-    float fMaxMoveRadius = 160.0f;
-
-    if (fSpeed > 0.06f)
     {
-        gfFogRadius += fFadeSpeed;
-        if (gfFogRadius > fMaxMoveRadius)
-            gfFogRadius = fMaxMoveRadius;
+        RwRaster *pRaster = RwTextureGetRaster(CClouds::ms_vc.pTexture[CClouds::V_CLOUD_TEXTURE_1]);
+
+        ImmediateModeRenderStatesStore();
+        ImmediateModeRenderStatesSet();
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+        float cx = RsGlobal.screenWidth * 0.5f;
+        float cy = RsGlobal.screenHeight * 0.5f;
+        float sx = RsGlobal.screenWidth / 1.5f;
+        float sy = RsGlobal.screenHeight / 1.5f;
+        float fAlpha = 11.0f;
+        float fSpeed = FindPlayerSpeed(-1).Magnitude();
+        float fFadeSpeed = CTimer::GetTimeStep() * 0.25f;
+        float fMaxMoveRadius = 160.0f;
+
+        if (fSpeed > 0.06f)
+        {
+            gfFogRadius += fFadeSpeed;
+            if (gfFogRadius > fMaxMoveRadius)
+                gfFogRadius = fMaxMoveRadius;
+        }
+        else
+        {
+            gfFogRadius -= fFadeSpeed;
+            if (gfFogRadius < 0.0f)
+                gfFogRadius = 0.0f;
+        }
+
+        Int32 alpha = 11;
+        Int32 r = CTimeCycle::GetFogRed(), g = CTimeCycle::GetFogGreen(), b = CTimeCycle::GetFogBlue();
+        Int32 fxLoop = 10;
+
+        for (Int32 i = 0; i < fxLoop; i++)
+        {
+            float radX = cx * 0.5f + gfFogRadius;
+            float radY = cy * 0.5f + gfFogRadius;
+            float n = (i * 36.0f + gfFogAngle) * 3.1415927f / 180.0f;
+            float x = cx + radX * CMaths::Cos(n);
+            float y = cy + radY * CMaths::Sin(n);
+            DrawQuad(x - sx * 0.5f, y - sy * 0.5f, sx, sy, r, g, b, alpha, pRaster);
+        }
+
+        for (Int32 i = 0; i < fxLoop; i++)
+        {
+            float radX = cx * 0.7f + gfFogRadius;
+            float radY = cy * 0.7f + gfFogRadius;
+            float n = (i * 36.0f + gfFogAngle) * -3.1415927f / 180.0f;
+            float x = cx + radX * CMaths::Cos(n);
+            float y = cy + radY * CMaths::Sin(n);
+            DrawQuad(x - sx * 0.5f, y - sy * 0.5f, sx, sy, r, g, b, alpha, pRaster);
+        }
+
+        gfFogAngle += CTimer::GetTimeStep() / 6.0f;
+
+        ImmediateModeRenderStatesReStore();
     }
-    else
-    {
-        gfFogRadius -= fFadeSpeed;
-        if (gfFogRadius < 0.0f)
-            gfFogRadius = 0.0f;
-    }
-
-    Int32 alpha = 11;
-    Int32 r = CTimeCycle::GetFogRed(), g = CTimeCycle::GetFogGreen(), b = CTimeCycle::GetFogBlue();
-    Int32 fxLoop = 10;
-
-    for (Int32 i = 0; i < fxLoop; i++)
-    {
-        float radX = cx * 0.5f + gfFogRadius;
-        float radY = cy * 0.5f + gfFogRadius;
-        float n = (i * 36.0f + gfFogAngle) * 3.1415927f / 180.0f;
-        float x = cx + radX * CMaths::Cos(n);
-        float y = cy + radY * CMaths::Sin(n);
-        DrawQuad(x - sx * 0.5f, y - sy * 0.5f, sx, sy, r, g, b, alpha, pRaster);
-    }
-
-    for (Int32 i = 0; i < fxLoop; i++)
-    {
-        float radX = cx * 0.7f + gfFogRadius;
-        float radY = cy * 0.7f + gfFogRadius;
-        float n = (i * 36.0f + gfFogAngle) * -3.1415927f / 180.0f;
-        float x = cx + radX * CMaths::Cos(n);
-        float y = cy + radY * CMaths::Sin(n);
-        DrawQuad(x - sx * 0.5f, y - sy * 0.5f, sx, sy, r, g, b, alpha, pRaster);
-    }
-
-    gfFogAngle += CTimer::GetTimeStep() / 6.0f;
-
-    ImmediateModeRenderStatesReStore();
 }
 
 void CPostEffects::SpeedFX(float speed)
@@ -1818,7 +1828,9 @@ void CPostEffects::SpeedFX(float speed)
     if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == LOOKING_RIGHT)
         bRightView = true;
     RwRaster *pDrawBuffer;
-    Int32 fxLoop, shift, speedFXShake;
+    Int32 fxLoop = 0;
+    Int32 shift = 0;
+    Int32 speedFXShake = 0;
 
     {
         int i;
@@ -1838,88 +1850,88 @@ void CPostEffects::SpeedFX(float speed)
         speedFXShake = 0;
     }
 
-    if (fxLoop < 1)
-        return;
-
-    ImmediateModeRenderStatesStore();
-    ImmediateModeRenderStatesSet();
-
-    float fU1Rand = 0.0f;
-    float fV1Rand = 0.0f;
-    float fU2Rand = 0.0f;
-    float fV2Rand = 0.0f;
-    if (speedFXShake > 0)
+    if (fxLoop > 0)
     {
-        float fShakeTweak = 250.0f;
-        float fShakeRange = speedFXShake / fShakeTweak;
-        float fShakeRangeU = fShakeRange * ms_imf.fFrontBufferU2;
-        float fShakeRangeV = fShakeRange * ms_imf.fFrontBufferV2;
-        fU1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeU);
-        fV1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeV);
-        fU2Rand = fU1Rand;
-        fV2Rand = fV1Rand;
-    }
+        ImmediateModeRenderStatesStore();
+        ImmediateModeRenderStatesSet();
 
-    float fShiftTweak = shift;
-    float fShiftU = ms_imf.fFrontBufferU2 * fShiftTweak / 400.0f;
-    float fShiftV = ms_imf.fFrontBufferV2 * fShiftTweak / 400.0f;
-    float fv1uShift = fShiftU;
-    float fv1vShift = fShiftV;
-    float fv2uShift = -fShiftU;
-    float fv2vShift = fShiftV;
-    float fv3uShift = -fShiftU;
-    float fv3vShift = -fShiftV;
-    float fv4uShift = fShiftU;
-    float fv4vShift = -fShiftV;
-
-    for (Int32 i = 0; i < fxLoop; i++)
-    {
-        if (bLeftView)
+        float fU1Rand = 0.0f;
+        float fV1Rand = 0.0f;
+        float fU2Rand = 0.0f;
+        float fV2Rand = 0.0f;
+        if (speedFXShake > 0)
         {
-            fv2uShift = 0.0f;
-            fv3uShift = 0.0f;
-            fv1vShift = 0.0f;
-            fv2vShift = 0.0f;
-            fv3vShift = 0.0f;
-            fv4vShift = 0.0f;
-            fU1Rand = 0.0f;
-            fV1Rand = 0.0f;
-            fU2Rand = 0.0f;
-            fV2Rand = 0.0f;
-        }
-        if (bRightView)
-        {
-            fv1uShift = 0.0f;
-            fv4uShift = 0.0f;
-            fv1vShift = 0.0f;
-            fv2vShift = 0.0f;
-            fv3vShift = 0.0f;
-            fv4vShift = 0.0f;
-            fU1Rand = 0.0f;
-            fV1Rand = 0.0f;
-            fU2Rand = 0.0f;
-            fV2Rand = 0.0f;
+            float fShakeTweak = 250.0f;
+            float fShakeRange = speedFXShake / fShakeTweak;
+            float fShakeRangeU = fShakeRange * ms_imf.fFrontBufferU2;
+            float fShakeRangeV = fShakeRange * ms_imf.fFrontBufferV2;
+            fU1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeU);
+            fV1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeV);
+            fU2Rand = fU1Rand;
+            fV2Rand = fV1Rand;
         }
 
-        // the last v takes the u shake, as in the original
-        DrawQuadSetUVs(ms_imf.fFrontBufferU1 + fv1uShift + fU1Rand, ms_imf.fFrontBufferV1 + fv1vShift + fV1Rand,
-                       ms_imf.fFrontBufferU2 + fv2uShift - fU2Rand, ms_imf.fFrontBufferV1 + fv2vShift + fV1Rand,
-                       ms_imf.fFrontBufferU2 + fv3uShift - fU2Rand, ms_imf.fFrontBufferV2 + fv3vShift - fV2Rand,
-                       ms_imf.fFrontBufferU1 + fv4uShift + fU1Rand, ms_imf.fFrontBufferV2 + fv4vShift - fU2Rand);
-        DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 255, 255, 255, m_SpeedFXAlpha,
-                 pRasterFrontBuffer);
-        fv1uShift += fShiftU;
-        fv1vShift += fShiftV;
-        fv2uShift -= fShiftU;
-        fv2vShift += fShiftV;
-        fv3uShift -= fShiftU;
-        fv3vShift -= fShiftV;
-        fv4uShift += fShiftU;
-        fv4vShift -= fShiftV;
-    }
+        float fShiftTweak = 400.0f;
+        float fShiftU = ms_imf.fFrontBufferU2 * shift / fShiftTweak;
+        float fShiftV = ms_imf.fFrontBufferV2 * shift / fShiftTweak;
+        float fv1uShift = fShiftU;
+        float fv1vShift = fShiftV;
+        float fv2uShift = -fShiftU;
+        float fv2vShift = fShiftV;
+        float fv3uShift = -fShiftU;
+        float fv3vShift = -fShiftV;
+        float fv4uShift = fShiftU;
+        float fv4vShift = -fShiftV;
 
-    DrawQuadSetDefaultUVs();
-    ImmediateModeRenderStatesReStore();
+        for (Int32 i = 0; i < fxLoop; i++)
+        {
+            if (bLeftView)
+            {
+                fv2uShift = 0.0f;
+                fv3uShift = 0.0f;
+                fv1vShift = 0.0f;
+                fv2vShift = 0.0f;
+                fv3vShift = 0.0f;
+                fv4vShift = 0.0f;
+                fU1Rand = 0.0f;
+                fV1Rand = 0.0f;
+                fU2Rand = 0.0f;
+                fV2Rand = 0.0f;
+            }
+            if (bRightView)
+            {
+                fv1uShift = 0.0f;
+                fv4uShift = 0.0f;
+                fv1vShift = 0.0f;
+                fv2vShift = 0.0f;
+                fv3vShift = 0.0f;
+                fv4vShift = 0.0f;
+                fU1Rand = 0.0f;
+                fV1Rand = 0.0f;
+                fU2Rand = 0.0f;
+                fV2Rand = 0.0f;
+            }
+
+            // the last v takes the u shake, as in the original
+            DrawQuadSetUVs(ms_imf.fFrontBufferU1 + fv1uShift + fU1Rand, ms_imf.fFrontBufferV1 + fv1vShift + fV1Rand,
+                           ms_imf.fFrontBufferU2 + fv2uShift - fU2Rand, ms_imf.fFrontBufferV1 + fv2vShift + fV1Rand,
+                           ms_imf.fFrontBufferU2 + fv3uShift - fU2Rand, ms_imf.fFrontBufferV2 + fv3vShift - fV2Rand,
+                           ms_imf.fFrontBufferU1 + fv4uShift + fU1Rand, ms_imf.fFrontBufferV2 + fv4vShift - fU2Rand);
+            DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 255, 255, 255, m_SpeedFXAlpha,
+                     pRasterFrontBuffer);
+            fv1uShift += fShiftU;
+            fv1vShift += fShiftV;
+            fv2uShift -= fShiftU;
+            fv2vShift += fShiftV;
+            fv3uShift -= fShiftU;
+            fv3vShift -= fShiftV;
+            fv4uShift += fShiftU;
+            fv4vShift -= fShiftV;
+        }
+
+        DrawQuadSetDefaultUVs();
+        ImmediateModeRenderStatesReStore();
+    }
 }
 
 static float fDayNightBalanceParamOld;
@@ -2012,6 +2024,9 @@ void CPostEffects::Grain(int32 strengthMask, bool update)
 
 void CPostEffects::UnderWaterRipple(RwRGBA col, float xoffset, float yoffset, int32 strength, float speed, float freq)
 {
+    // The DWARF has strength at 255 from the first instruction on
+    strength = 255;
+
     RwCameraEndUpdate(Scene.camera);
     RsCameraBeginUpdate(Scene.camera);
 

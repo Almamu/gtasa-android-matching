@@ -73,8 +73,10 @@ void CMovingThings::Render()
 
 void CPlaneTrail::Init()
 {
-    for (Int32 C = 0; C < 16; C++)
-        aTimeWhenAdded[C] = 0;
+    Int32 Point;
+
+    for (Point = 0; Point < 16; Point++)
+        aTimeWhenAdded[Point] = 0;
 }
 
 // A trail is the last 16 positions of a distant plane, drawn as a line: a point lives 30 s and fades out over its
@@ -96,7 +98,7 @@ void CPlaneTrail::Render(float WeatherAlpha)
                 aTimeWhenAdded[Segment] = 0;
             else if (aTimeWhenAdded[Segment])
             {
-                Alpha2 = Alpha * CMaths::Min((30000.0f - Age) / 10000.0f, 1.0f);
+                Alpha2 = Alpha * MIN((30000.0f - Age) / 10000.0f, 1.0f);
                 RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[PointsOnLine], 255, 255, 255, Alpha2);
                 RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[PointsOnLine], aPoints[Segment].x, aPoints[Segment].y,
                                    aPoints[Segment].z);
@@ -142,7 +144,9 @@ void CPlaneTrail::RegisterPoint(CVector Coors)
 
 void CPlaneTrails::Init()
 {
-    for (Int32 Trail = 0; Trail < 3; Trail++)
+    Int32 Trail;
+
+    for (Trail = 0; Trail < 3; Trail++)
         aArray[Trail].Init();
 }
 
@@ -181,7 +185,7 @@ void CPlaneTrails::Update()
 
     Coors = CVector(2590.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
                     2200.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 550.0f);
-    RegisterPoint(Coors, 0);
+    aArray[0].RegisterPoint(Coors);
     if (CClock::ms_nGameClockHours > 22 || CClock::ms_nGameClockHours < 7)
     {
         if (CTimer::GetTimeInMilliseconds() & 0x200)
@@ -194,7 +198,7 @@ void CPlaneTrails::Update()
 
     Coors = CVector(2000.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
                     -2600.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 500.0f);
-    RegisterPoint(Coors, 1);
+    aArray[1].RegisterPoint(Coors);
     if (CClock::ms_nGameClockHours > 21 || CClock::ms_nGameClockHours < 7)
     {
         if ((CTimer::GetTimeInMilliseconds() + 350) & 0x200)
@@ -208,7 +212,7 @@ void CPlaneTrails::Update()
 
     Coors = CVector(2100.0f * CMaths::Cos((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)),
                     1300.0f * CMaths::Sin((CTimer::GetTimeInMilliseconds() & 0x1ffff) * (TWOPI / 0x20000)), 600.0f);
-    RegisterPoint(Coors, 2);
+    aArray[2].RegisterPoint(Coors);
     if (CClock::ms_nGameClockHours > 20 || CClock::ms_nGameClockHours < 6)
     {
         if ((CTimer::GetTimeInMilliseconds() + 200) & 0x200)
@@ -274,7 +278,9 @@ void CEntity::RemoveEscalatorsForEntity()
 
 void CEscalators::Update()
 {
-    for (Int32 C = 0; C < 32; C++)
+    Int32 C;
+
+    for (C = 0; C < 32; C++)
     {
         if (aArray[C].bUsed)
             aArray[C].Update();
@@ -293,11 +299,11 @@ void CEscalators::Shutdown()
 void CEscalators::AddOne(const CVector &Point1, const CVector &Point2, const CVector &Point3, const CVector &Point4,
                          bool ArgGoingDown, CEntity *pOwner)
 {
-    for (Int32 C = 0; C < 32; C++)
+    for (Int32 Slot = 0; Slot < 32; Slot++)
     {
-        if (!aArray[C].bUsed)
+        if (!aArray[Slot].bUsed)
         {
-            aArray[C].AddThisOne(Point1, Point2, Point3, Point4, ArgGoingDown, pOwner);
+            aArray[Slot].AddThisOne(Point1, Point2, Point3, Point4, ArgGoingDown, pOwner);
             return;
         }
     }
