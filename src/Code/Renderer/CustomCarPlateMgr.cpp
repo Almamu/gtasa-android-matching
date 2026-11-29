@@ -110,15 +110,17 @@ void CCustomCarPlateMgr::Shutdown()
 
 static RpMaterial *SetCarPlateMatCB(RpMaterial *pMaterial, void *pData)
 {
+    char *pText = (char *)pData;
+
     RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
     if (pTexture)
     {
-        const char *pName = RwTextureGetName(pTexture);
+        char *pName = RwTextureGetName(pTexture);
 
         if (!strcasecmp("carplate", pName))
         {
             pPlateMaterial = pMaterial;
-            CCustomCarPlateMgr::SetupMaterialPlateTexture(pMaterial, (char *)pData, currentCarPlateDesign);
+            CCustomCarPlateMgr::SetupMaterialPlateTexture(pMaterial, pText, currentCarPlateDesign);
         }
         else if (!strcasecmp("carpback", pName))
         {
@@ -131,8 +133,8 @@ static RpMaterial *SetCarPlateMatCB(RpMaterial *pMaterial, void *pData)
 
 static RpAtomic *SetCustomCarPlateCB(RpAtomic *pAtomic, void *pData)
 {
-    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
-    RpGeometryForAllMaterials(pGeometry, SetCarPlateMatCB, pData);
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometryForAllMaterials(pGeom, SetCarPlateMatCB, pData);
 
     return pAtomic;
 }
@@ -149,14 +151,16 @@ RpMaterial *CCustomCarPlateMgr::SetupClump(RpClump *pClump, char *pText, uint8 p
 
 static RpMaterial *SetCarPlateMatAfterUpgradeCB(RpMaterial *pMaterial, void *pData)
 {
+    RpGeometry *pGeometry = (RpGeometry *)pData;
+
     RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
     if (pTexture)
     {
-        const char *pName = RwTextureGetName(pTexture);
+        char *pName = RwTextureGetName(pTexture);
 
         if (!strcasecmp("carplate", pName))
         {
-            RpGeometryReplaceOldMaterialWithNewMaterial((RpGeometry *)pData, pMaterial, pPlateMaterial);
+            RpGeometryReplaceOldMaterialWithNewMaterial(pGeometry, pMaterial, pPlateMaterial);
         }
         else if (!strcasecmp("carpback", pName))
         {
@@ -169,8 +173,8 @@ static RpMaterial *SetCarPlateMatAfterUpgradeCB(RpMaterial *pMaterial, void *pDa
 
 static RpAtomic *SetCustomCarPlateAfterUpgradeCB(RpAtomic *pAtomic, void *pData)
 {
-    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
-    RpGeometryForAllMaterials(pGeometry, SetCarPlateMatAfterUpgradeCB, pGeometry);
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+    RpGeometryForAllMaterials(pGeom, SetCarPlateMatAfterUpgradeCB, pGeom);
 
     return pAtomic;
 }
@@ -204,18 +208,20 @@ RpMaterial *CCustomCarPlateMgr::SetupMaterialPlateTexture(RpMaterial *pMaterial,
     if (!pMaterial)
         return NULL;
 
-    RwTexture *pTexture = CreatePlateTexture(PlateText, plateDesign);
-    if (!pTexture)
+    RwTexture *newPlateTex = CreatePlateTexture(PlateText, plateDesign);
+    if (!newPlateTex)
         return NULL;
 
-    RpMaterialSetTexture(pMaterial, pTexture);
-    RwTextureDestroy(pTexture);
+    RpMaterialSetTexture(pMaterial, newPlateTex);
+    RwTextureDestroy(newPlateTex);
 
     return pMaterial;
 }
 
 uint8 CCustomCarPlateMgr::GetMapRegionPlateDesign()
 {
+    uint8 plateDesign = CARPLATE_DESIGN_SF;
+
     switch (CWeather::WeatherRegion)
     {
     case WEATHERREGION_LA:
@@ -228,7 +234,7 @@ uint8 CCustomCarPlateMgr::GetMapRegionPlateDesign()
         return CARPLATE_DESIGN_VEGAS;
     }
 
-    return CARPLATE_DESIGN_SF;
+    return plateDesign;
 }
 
 RwTexture *CCustomCarPlateMgr::CreatePlateTexture(char *PlateText, uint8 plateDesign)
