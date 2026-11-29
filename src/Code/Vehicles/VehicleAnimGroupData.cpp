@@ -7,86 +7,87 @@ CVehicleAnimGroup CVehicleAnimGroupData::m_vehicleAnimGroups[30];
 
 int CVehicleAnimGroup::GetGroup(const int index)
 {
-    int k;
+    int compressedIndex;
     switch (index)
     {
     case ANIM_VEH_OPEN_OUTSIDE_FRONT_LHS:
     case ANIM_VEH_OPEN_OUTSIDE_FRONT_RHS:
-        k = 1;
+        compressedIndex = 1;
         break;
     case ANIM_VEH_OPEN_OUTSIDE_REAR_LHS:
     case ANIM_VEH_OPEN_OUTSIDE_REAR_RHS:
-        k = 2;
+        compressedIndex = 2;
         break;
     case ANIM_VEH_GETIN_FRONT_LHS:
     case ANIM_VEH_GETIN_FRONT_RHS:
     case ANIM_VEH_GETIN_WINDOW:
-        k = 3;
+        compressedIndex = 3;
         break;
     case ANIM_VEH_GETIN_REAR_LHS:
     case ANIM_VEH_GETIN_REAR_RHS:
-        k = 4;
+        compressedIndex = 4;
         break;
     case ANIM_VEH_PULLOUT_LHS:
     case ANIM_VEH_PULLOUT_RHS:
     case ANIM_VEH_PULLOUT_WINDOW:
-        k = 5;
+        compressedIndex = 5;
         break;
     case ANIM_VEH_CLOSE_INSIDE_FRONT_LHS:
     case ANIM_VEH_CLOSE_INSIDE_FRONT_RHS:
-        k = 6;
+        compressedIndex = 6;
         break;
     case ANIM_VEH_CLOSE_INSIDE_REAR_LHS:
     case ANIM_VEH_CLOSE_INSIDE_REAR_RHS:
-        k = 7;
+        compressedIndex = 7;
         break;
     case ANIM_VEH_SHUFFLE_LHS:
     case ANIM_VEH_SHUFFLE_RHS:
-        k = 8;
+        compressedIndex = 8;
         break;
     case ANIM_VEH_GETOUT_FRONT_LHS:
     case ANIM_VEH_GETOUT_FRONT_RHS:
-        k = 9;
+        compressedIndex = 9;
         break;
     case ANIM_VEH_GETOUT_REAR_LHS:
     case ANIM_VEH_GETOUT_REAR_RHS:
-        k = 10;
+        compressedIndex = 10;
         break;
     case ANIM_VEH_JACKED_LHS:
     case ANIM_VEH_JACKED_RHS:
-        k = 11;
+        compressedIndex = 11;
         break;
     case ANIM_VEH_CLOSE_OUTSIDE_FRONT_LHS:
     case ANIM_VEH_CLOSE_OUTSIDE_FRONT_RHS:
-        k = 12;
+        compressedIndex = 12;
         break;
     case ANIM_VEH_CLOSE_OUTSIDE_REAR_LHS:
     case ANIM_VEH_CLOSE_OUTSIDE_REAR_RHS:
-        k = 13;
+        compressedIndex = 13;
         break;
     case ANIM_VEH_JUMPOUT_LHS:
     case ANIM_VEH_JUMPOUT_RHS:
-        k = 14;
+        compressedIndex = 14;
         break;
     case ANIM_VEH_CLOSE_DOOR_ROLLING:
-        k = 15;
+        compressedIndex = 15;
         break;
     case ANIM_VEH_FALL_OUT_LHS:
     case ANIM_VEH_FALL_OUT_RHS:
-        k = 16;
+        compressedIndex = 16;
         break;
     case ANIM_VEH_OPEN_OUTSIDE_LOCKED_LHS:
     case ANIM_VEH_OPEN_OUTSIDE_LOCKED_RHS:
-        k = 17;
+        compressedIndex = 17;
         break;
     default:
-        k = 0;
+        compressedIndex = 0;
         break;
     }
 
-    // k is the animation's bit in m_flags (0 for those without one): a set bit takes it from the second group
-    int compressedIndex = (int)CMaths::Pow(2.0f, k);
-    return (m_flags & compressedIndex) ? m_secondGroup : m_firstGroup;
+    // k is the animation's bit in m_flags (compressedIndex 0 for those without one): a set bit takes it from the
+    // second group
+    const int k = (int)CMaths::Pow(2.0f, compressedIndex);
+    return (m_flags & k) ? m_secondGroup : m_firstGroup;
 }
 
 float CVehicleAnimGroup::ComputeCriticalBlendTime(const int index)

@@ -125,7 +125,7 @@ void CdStreamShutdown()
     StopTexdbThread();
 
     {
-        int i;
+        int32 i;
 
         for (i = 0; i < gNumChannels; i++)
         {
@@ -250,7 +250,7 @@ unsigned int CdStreamThread(void *data)
     volatile CdStreamReadInfo *pReadInfo;
     unsigned long BytesRead;
     int rtn;
-    int i;
+    int32 i;
 
     while (true)
     {
@@ -325,7 +325,7 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
 
 bool CdStreamClose(int32 image)
 {
-    int i = image >> CDSTREAM_IMAGE_SHIFT;
+    int32 i = image >> CDSTREAM_IMAGE_SHIFT;
 
     if (gImgHandleArray[i] == NULL)
         return false;
