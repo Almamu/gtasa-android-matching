@@ -85,32 +85,32 @@ void CPools::CheckPoolsEmpty()
 
 int32 CPools::GetPedRef(CPed *pPed)
 {
-    return GetPedPool().GetIndex(pPed);
+    return ms_pPedPool->GetIndex(pPed);
 }
 
 CPed *CPools::GetPed(int32 nRef)
 {
-    return GetPedPool().GetAt(nRef);
+    return ms_pPedPool->GetAt(nRef);
 }
 
 int32 CPools::GetVehicleRef(CVehicle *pVehicle)
 {
-    return GetVehiclePool().GetIndex(pVehicle);
+    return ms_pVehiclePool->GetIndex(pVehicle);
 }
 
 CVehicle *CPools::GetVehicle(int32 nRef)
 {
-    return GetVehiclePool().GetAt(nRef);
+    return ms_pVehiclePool->GetAt(nRef);
 }
 
 int32 CPools::GetObjectRef(CObject *pObject)
 {
-    return GetObjectPool().GetIndex(pObject);
+    return ms_pObjectPool->GetIndex(pObject);
 }
 
 CObject *CPools::GetObject(int32 nRef)
 {
-    return GetObjectPool().GetAt(nRef);
+    return ms_pObjectPool->GetAt(nRef);
 }
 
 void CPools::MakeSureSlotInObjectPoolIsEmpty(Int32 Slot)
