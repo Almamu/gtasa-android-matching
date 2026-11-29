@@ -921,7 +921,7 @@ void CVehicle::ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vec
     static bool bAlreadySkidding = false;
     static bool bBraking = false;
     static bool bDriving = false;
-    float fStopSpeedAlongForward, fStopSpeedAlongRight;
+    float fStopSpeedAlongForward = 0.0f, fStopSpeedAlongRight = 0.0f;
 
     float fSpeedAlongForward = DotProduct(vecSpeed, vecForward);
 
@@ -1107,7 +1107,7 @@ void CVehicle::ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector 
     static bool bBraking = false;
     static bool bDriving = false;
     static bool bReversing = false;
-    float fStopSpeedAlongForward, fStopSpeedAlongRight;
+    float fStopSpeedAlongForward = 0.0f, fStopSpeedAlongRight = 0.0f;
 
     float fSpeedAlongForward = DotProduct(vecSpeed, vecForward);
 
@@ -2333,11 +2333,9 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         fAngleOfAttack = -1.0f * DotProduct(vecAirSpeed, GetMatrix().GetUp()) / vecAirSpeed.Magnitude();
 
-        float fTailPlane;
+        float fTailPlane = 0.0f;
         if (pPad)
             fTailPlane = pPad->GetSteeringUpDown() * -(1.0f / 128.0f) * 0.001f;
-        else
-            fTailPlane = 0.0f;
         vecRudderForce = GetMatrix().GetUp();
         vecRudderForce *=
             (fAngleOfAttack * 0.002f + fTailPlane) * fRudderForceMag * m_fTurnMass * CTimer::GetTimeStep();
@@ -2384,7 +2382,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         }
 
         float fJoyTheta = CMaths::ATan2(fPitchControl, fYawControl);
-        float fMaxMag;
+        float fMaxMag = 1.0f;
         if (fJoyTheta > -(PI / 4.0f) && fJoyTheta <= (PI / 4.0f))
             fMaxMag = 1.0f / CMaths::Cos(fJoyTheta);
         else if (fJoyTheta > (PI / 4.0f) && fJoyTheta <= (3.0f * PI / 4.0f))
@@ -2395,8 +2393,6 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             fMaxMag = 1.0f / CMaths::Cos(fJoyTheta + PI);
         else if (fJoyTheta > -(3.0f * PI / 4.0f) && fJoyTheta < -(PI / 4.0f))
             fMaxMag = 1.0f / CMaths::Cos(fJoyTheta + HALFPI);
-        else
-            fMaxMag = 1.0f;
         fYawControl = fYawControl * fMaxMag;
         fPitchControl = fPitchControl * fMaxMag;
 
@@ -2582,10 +2578,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             CVector vecRotorUp = GetMatrix().GetUp() - AUTOGYRO_ROTORTILT_ANGLE * GetMatrix().GetForward();
             vecRotorUp.Normalise();
             fSpeedThroRotor = DotProduct(vecAirSpeed, vecRotorUp);
-            float fRotorRotationSpeed;
-            if (GetBaseVehicleType() != VEHICLE_TYPE_CAR)
-                fRotorRotationSpeed = 0.22f;
-            else
+            float fRotorRotationSpeed = 0.22f;
+            if (GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             {
                 CAutomobile *pThisCar = (CAutomobile *)this;
                 // macros: the DWARF has no inlined CMaths::Min/Max on this line
@@ -2780,15 +2774,13 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
     CVector m_vecTurnSpeedTemp = Multiply3x3(m_vecTurnSpeed, GetMatrix());
 
-    float fSpeedDampingScale;
+    float fSpeedDampingScale = 1.0f;
     if (nType == FLIGHTMODEL_PLANE || nType == FLIGHTMODEL_PLANE_LOWPOWER || nType == FLIGHTMODEL_PLANE_GLIDER)
         fSpeedDampingScale = m_vecMoveSpeed.Magnitude() * 2.0f;
     else if (nType == FLIGHTMODEL_RCPLANE)
         fSpeedDampingScale = m_vecMoveSpeed.Magnitude() * 6.0f;
     else if (nType == FLIGHTMODEL_HELI || nType == FLIGHTMODEL_AUTOGYRO)
         fSpeedDampingScale = m_vecMoveSpeed.Magnitude() + 1.0f;
-    else
-        fSpeedDampingScale = 1.0f;
 
     if (pFlyingHandling->vecSpeedRes.x > 0.0f)
         vecSpeedDampForce.x =
@@ -2948,7 +2940,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
     CPtrNode *pNode = list.GetHeadPtr();
     CColPoint TempColPoint;
     CColModel *pColModel;
-    int32 nNoOfCollisions;
+    int32 nNoOfCollisions = 0;
     CVector vecRotorTurnSpeed(0.0f, 0.0f, 0.0f);
     CVector vecHubPos, vecAxis;
 
@@ -3049,7 +3041,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
                 }
                 else if (nNoOfCollisions > 0 && pEntity8->GetModelIndex() != 345)
                 {
-                    float fUnwantedVertOffset, fUnwantedHorizOffset;
+                    float fUnwantedVertOffset = 0.0f, fUnwantedHorizOffset = 0.0f;
                     float fImpulseMag = 0.0f;
                     float fOrigElasticity = m_fElasticity;
                     bool8 bPlayCollisionSound = false;
@@ -3365,7 +3357,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
                 pBoat->AddWakePoint(boatPos);
             }
 
-            float fSpeedSteerMod;
+            float fSpeedSteerMod = 1.0f;
             if (GetStatus() == STATUS_PLAYER)
             {
                 fSpeedSteerMod = pHandling->fTractionBias * DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
@@ -3378,8 +3370,6 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
                 else if (fSpeedSteerMod > 1.0f)
                     fSpeedSteerMod = 1.0f;
             }
-            else
-                fSpeedSteerMod = 1.0f;
 
             CVector vecThrustPos = GetColModel().GetBoundBoxMin();
             vecThrustPos.x = 0.0f;
@@ -4816,13 +4806,11 @@ bool CVehicle::SetVehicleUpgradeFlags(int32 modelId, int32 upgrade, int32 &repla
     case VEH_UPGRADE_NITRO:
         if (GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         {
-            int8 nBoosts;
+            int8 nBoosts = 2;
             if (modelId == MI_NITRO_BOTTLE_LARGE)
                 nBoosts = 5;
             else if (modelId == MI_NITRO_BOTTLE_DOUBLE)
                 nBoosts = 10;
-            else
-                nBoosts = 2;
             if (hFlagsLocal & HF_NOS_INSTALLED)
                 replacing = MI_NITRO_BOTTLE_SMALL;
             ((CAutomobile *)this)->NitrousControl(nBoosts);
@@ -6559,7 +6547,9 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix &matVehicle, bool8 isRight
 
     uint8 col = (1.0f - CMaths::Abs(dotProd)) * 32.0f;
 
-    float tilt = GetModelIndex() == 530 ? 0.5f : 0.15f;
+    float tilt = 0.15f;
+    if (GetModelIndex() == 530)
+        tilt = 0.5f;
 
     CVector lightForward = matVehicle.GetForward() - tilt * matVehicle.GetUp();
     lightForward.Normalise();

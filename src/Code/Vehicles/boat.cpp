@@ -511,7 +511,7 @@ void CBoat::DebugCode()
 
 void CBoat::ProcessControl()
 {
-    float fSpeed;
+    float fSpeed = 0.0f;
 
     m_VehicleAudioEntity.Service();
 
@@ -791,13 +791,11 @@ void CBoat::DisplayHandlingData()
 
 void CBoat::ModifyHandlingValue(const bool &bPlus)
 {
-    float fSign;
+    float fSign = -1.0f;
     int nSign = 1;  // unused
 
     if (bPlus)
         fSign = 1.0f;
-    else
-        fSign = -1.0f;
 
     switch (nCurrentField)
     {
@@ -980,7 +978,7 @@ void CBoat::FillBoatList()
 
     memset(apFrameWakeGeneratingBoats, 0, sizeof(apFrameWakeGeneratingBoats));
 
-    float fBoatCamDistSqr, fBoatOffsetX, fBoatOffsetY, fBoatCamDotProd;
+    float fBoatCamDistSqr = -999.9f, fBoatOffsetX, fBoatOffsetY, fBoatCamDotProd;
     float fCamX = TheCamera.GetPosition().x;
     float fCamY = TheCamera.GetPosition().y;
 
@@ -1045,7 +1043,7 @@ bool CBoat::IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize, CBoat
 {
     int nFoundBoats = 0;
     CBoat *pBoat;
-    float fRadius;
+    float fRadius = 0.0f;
 
     if (apFrameWakeGeneratingBoats[0] == NULL)
         return false;
@@ -1078,9 +1076,9 @@ static int16 nWakeSkipCounterVertex[4];
 
 float CBoat::IsVertexAffectedByWake(CVector Coords, CBoat *pBoat, int16 nWakeQuadrant, bool bForceCheck)
 {
-    float fRadius, fRadiusSqr;
+    float fRadius, fRadiusSqr = 0.0f;
     float xdiff, ydiff;
-    float fRangeSqr;
+    float fRangeSqr = 0.0f;
     float fRangeDiffApprox;
 
     if (bForceCheck == true)

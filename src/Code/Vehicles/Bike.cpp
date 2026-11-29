@@ -652,10 +652,11 @@ CPed *CBike::KnockOffRider(eWeaponType nHitType, uint8 nLocalDirn, CPed *pPed, b
 
 void CBike::SetRemoveAnimFlags(CPed *pPed)
 {
+    CAnimBlendAssociation *pAnim;
+
     if (pPed->GetIsTypePed())
     {
-        CAnimBlendAssociation *pAnim =
-            RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER5);
+        pAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, ABA_FLAG_USER5);
         while (pAnim)
         {
             pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
@@ -1778,59 +1779,61 @@ void CBike::ProcessControl()
             ApplyTurnForce(fDotProd * fPickUpStabiliseForce * m_fTurnMass * GetMatrix().GetUp() * CTimer::GetTimeStep(),
                            vecCOM + GetMatrix().GetRight());
 
-        if (GetStatus() != STATUS_PLAYER)
-            return;
-
-        float fWheelieStabiliseForce = 0.0f;
-        if (m_aWheelCounts[0] <= 0.0f && m_aWheelCounts[1] <= 0.0f && GetMatrix().GetForward().z > 0.0f &&
-            (m_aWheelCounts[2] > 0.0f || m_aWheelCounts[3] > 0.0f))
+        if (GetStatus() == STATUS_PLAYER)
         {
-            fWheelieStabiliseForce = pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z;
-            if (fWheelieStabiliseForce > 0.15f)
-                fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
-            else if (fWheelieStabiliseForce < -0.08f)
-                fWheelieStabiliseForce = MIN(-0.14f - fWheelieStabiliseForce, 0.0f);
+            float fWheelieStabiliseForce = 0.0f;
+            if (m_aWheelCounts[0] <= 0.0f && m_aWheelCounts[1] <= 0.0f && GetMatrix().GetForward().z > 0.0f &&
+                (m_aWheelCounts[2] > 0.0f || m_aWheelCounts[3] > 0.0f))
+            {
+                fWheelieStabiliseForce = pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z;
+                if (fWheelieStabiliseForce > 0.15f)
+                    fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
+                else if (fWheelieStabiliseForce < -0.08f)
+                    fWheelieStabiliseForce = MIN(-0.14f - fWheelieStabiliseForce, 0.0f);
 
-            fWheelieStabiliseForce *= pBikeHandling->fRearBalanceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
-            fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
-            ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass * GetMatrix().GetUp(),
-                           vecCOM + GetMatrix().GetForward());
+                fWheelieStabiliseForce *= pBikeHandling->fRearBalanceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
+                fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
+                ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass *
+                                   GetMatrix().GetUp(),
+                               vecCOM + GetMatrix().GetForward());
 
-            ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * RideAnimData.m_fBarSteerAngle *
-                               pBikeHandling->fWheelieSteerMult * m_fTurnMass * GetMatrix().GetRight(),
-                           vecCOM + GetMatrix().GetForward());
+                ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * RideAnimData.m_fBarSteerAngle *
+                                   pBikeHandling->fWheelieSteerMult * m_fTurnMass * GetMatrix().GetRight(),
+                               vecCOM + GetMatrix().GetForward());
 
-            float fSpeedMag = m_vecMoveSpeed.Magnitude();
-            static float WHEELIE_STEER_MOVE_FORCE_MULT = 0.01f;
-            ApplyMoveForce(WHEELIE_STEER_MOVE_FORCE_MULT * fSpeedMag * CTimer::GetTimeStep() *
-                           RideAnimData.m_fBarSteerAngle * pBikeHandling->fWheelieSteerMult * m_fMass *
-                           GetMatrix().GetRight() * fSpeedMag);
+                float fSpeedMag = m_vecMoveSpeed.Magnitude();
+                static float WHEELIE_STEER_MOVE_FORCE_MULT = 0.01f;
+                ApplyMoveForce(WHEELIE_STEER_MOVE_FORCE_MULT * fSpeedMag * CTimer::GetTimeStep() *
+                               RideAnimData.m_fBarSteerAngle * pBikeHandling->fWheelieSteerMult * m_fMass *
+                               GetMatrix().GetRight() * fSpeedMag);
 
-            static float WHEELIE_STEER_LEAN_ANGLE_MULT = -0.1f;
-            RideAnimData.m_fLeanAngle +=
-                CTimer::GetTimeStep() * WHEELIE_STEER_LEAN_ANGLE_MULT * RideAnimData.m_fBarSteerAngle;
-        }
-        else if (m_aWheelCounts[2] <= 0.0f && m_aWheelCounts[3] <= 0.0f && GetMatrix().GetForward().z < 0.0f &&
-                 (m_aWheelCounts[0] > 0.0f || m_aWheelCounts[1] > 0.0f))
-        {
-            fWheelieStabiliseForce = pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z;
-            if (fWheelieStabiliseForce > 0.15f)
-                fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
-            else if (fWheelieStabiliseForce < -0.15f)
-                fWheelieStabiliseForce = MIN(-0.3f - fWheelieStabiliseForce, 0.0f);
+                static float WHEELIE_STEER_LEAN_ANGLE_MULT = -0.1f;
+                RideAnimData.m_fLeanAngle +=
+                    CTimer::GetTimeStep() * WHEELIE_STEER_LEAN_ANGLE_MULT * RideAnimData.m_fBarSteerAngle;
+            }
+            else if (m_aWheelCounts[2] <= 0.0f && m_aWheelCounts[3] <= 0.0f && GetMatrix().GetForward().z < 0.0f &&
+                     (m_aWheelCounts[0] > 0.0f || m_aWheelCounts[1] > 0.0f))
+            {
+                fWheelieStabiliseForce = pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z;
+                if (fWheelieStabiliseForce > 0.15f)
+                    fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
+                else if (fWheelieStabiliseForce < -0.15f)
+                    fWheelieStabiliseForce = MIN(-0.3f - fWheelieStabiliseForce, 0.0f);
 
-            float fSpeedMag = m_vecMoveSpeed.Magnitude();
-            fWheelieStabiliseForce *= pBikeHandling->fFrontBalanceMult * MIN(fSpeedMag, 0.1f);
-            fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
-            ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass * GetMatrix().GetUp(),
-                           vecCOM + GetMatrix().GetForward());
+                float fSpeedMag = m_vecMoveSpeed.Magnitude();
+                fWheelieStabiliseForce *= pBikeHandling->fFrontBalanceMult * MIN(fSpeedMag, 0.1f);
+                fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
+                ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass *
+                                   GetMatrix().GetUp(),
+                               vecCOM + GetMatrix().GetForward());
 
-            static float STOPPIE_RUDDER_EFFECT_MULT = 0.05f;
-            float fSideForce = DotProduct(m_vecMoveSpeed, GetMatrix().GetRight());
-            fSideForce *= (STOPPIE_RUDDER_EFFECT_MULT * m_fTurnMass * CTimer::GetTimeStep());
-            CVector vecFlatFwd = CrossProduct(CVector(0.0f, 0.0f, 1.0f), GetMatrix().GetRight());
-            vecFlatFwd.Normalise();
-            ApplyTurnForce(-fSideForce * GetMatrix().GetRight(), -vecFlatFwd);
+                static float STOPPIE_RUDDER_EFFECT_MULT = 0.05f;
+                float fSideForce = DotProduct(m_vecMoveSpeed, GetMatrix().GetRight());
+                fSideForce *= (STOPPIE_RUDDER_EFFECT_MULT * m_fTurnMass * CTimer::GetTimeStep());
+                CVector vecFlatFwd = CrossProduct(CVector(0.0f, 0.0f, 1.0f), GetMatrix().GetRight());
+                vecFlatFwd.Normalise();
+                ApplyTurnForce(-fSideForce * GetMatrix().GetRight(), -vecFlatFwd);
+            }
         }
     }
 }
@@ -2072,13 +2075,15 @@ void CBike::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 
 void CBike::ResetSuspension()
 {
-    for (int32 i = 0; i < 2; i++)
+    int32 i;
+
+    for (i = 0; i < 2; i++)
     {
         m_aWheelPitchAngles[i] = 0.0f;
         m_aWheelState[i] = WS_ROLLING;
     }
 
-    for (int32 i = 0; i < 4; i++)
+    for (i = 0; i < 4; i++)
     {
         m_aWheelRatios[i] = BILLS_EXTENSION_LIMIT;
         m_aWheelCounts[i] = 0.0f;
