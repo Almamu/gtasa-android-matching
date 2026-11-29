@@ -1,4 +1,4 @@
-# 2026-11-30: DWARF pass over seven Renderer, Effects and Interiors units
+# 2026-11-29: DWARF pass over seven Renderer, Effects and Interiors units
 
 **Done.** I fixed locals, scopes, location lists and inlined calls against the original's DWARF in `weather`,
 `watercannon`, `sprite2d`, `fxManager`, `fx`, `InteriorGroup` and `InteriorShop`. The bytes are unchanged on both
