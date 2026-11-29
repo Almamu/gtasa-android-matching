@@ -117,7 +117,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
         CVector diff = pCurrTriPlant->center - m_vecCameraPos;
         const float dist = diff.Magnitude();
 
-        float farDist;
+        float farDist = 0.0f;
         if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH)
         {
             farDist = m_farDist;
