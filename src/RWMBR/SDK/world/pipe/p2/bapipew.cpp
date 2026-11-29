@@ -112,7 +112,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
 {
     RpGeometry *newGeom;
     RwPluginRegEntry *entry;
-    RwBool pluginData;
+    RwBool pluginData = FALSE;
     RwUInt32 flags;
     RwUInt32 format;
     RwBool preLit, normals;

@@ -12,6 +12,13 @@
         RwV3dIncrementScaledMacro(&(qpResult)->imag, &(qpQ1)->imag, (qpQ2)->real); \
     }
 
+// RenderWare's (a macro: the whole body shares its line in the DWARF, and result holds the squared modulus first)
+#define RtQuatModulusMacro(_result, _q) \
+    { \
+        (_result) = RtQuatModulusSquaredMacro(_q); \
+        (_result) = _rwSqrt(_result); \
+    }
+
 typedef RtQuat *(*RwQuatFromDiagDomMatrixFunc)(RtQuat *const, const RwMatrix *const);
 
 static RtQuat *QuatFromPositiveDiagMatrix(RtQuat *const qpQuat, const RwMatrix *const mpMatrix, RwReal rTR)
@@ -243,7 +250,7 @@ RwReal RtQuatModulus(RtQuat *q)
 {
     RwReal result;
 
-    result = _rwSqrt(RtQuatModulusSquaredMacro(q));
+    RtQuatModulusMacro(result, q);
 
     return result;
 }
