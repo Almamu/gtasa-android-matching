@@ -398,12 +398,12 @@ void CColModel::MakeMultipleAlloc()
 
 void *CColModel::operator new(size_t nSize)
 {
-    return CPools::ms_pColModelPool->New();
+    return CPools::GetColModelPool().New();
 }
 
 void CColModel::operator delete(void *pVoid)
 {
-    CPools::ms_pColModelPool->Delete((CColModel *)pVoid);
+    CPools::GetColModelPool().Delete((CColModel *)pVoid);
 }
 
 CColModel &CColModel::operator=(const CColModel &cCol)

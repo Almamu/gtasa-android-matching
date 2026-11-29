@@ -208,30 +208,29 @@ void CColAccel::cacheIPLSection(CEntity **ppListIn, int32 iListSize)
 
         for (; m_iNumIPLItems < m_iSectionSize[m_iNumSections]; m_iNumIPLItems++)
         {
-            CIplAccelItem &item = mp_caccIPLItems[m_iNumIPLItems];
+            if (mp_caccIPLItems[m_iNumIPLItems].m_iActions & IPLACTION_UNDERWATER)
+                ppListIn[mp_caccIPLItems[m_iNumIPLItems].m_iLodIndex]->m_nFlags.bUnderwater = true;
 
-            if (item.m_iActions & IPLACTION_UNDERWATER)
-                ppListIn[item.m_iLodIndex]->m_nFlags.bUnderwater = true;
-
-            if (item.m_iActions & IPLACTION_IS_LOD)
+            if (mp_caccIPLItems[m_iNumIPLItems].m_iActions & IPLACTION_IS_LOD)
             {
-                pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
+                pModelInfo = CModelInfo::GetModelInfo(mp_caccIPLItems[m_iNumIPLItems].m_iModelIndex);
                 pModelInfo->SetIsLod(true);
             }
 
-            if (item.m_iActions & IPLACTION_LOD_DISTANCE)
+            if (mp_caccIPLItems[m_iNumIPLItems].m_iActions & IPLACTION_LOD_DISTANCE)
             {
-                pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
+                pModelInfo = CModelInfo::GetModelInfo(mp_caccIPLItems[m_iNumIPLItems].m_iModelIndex);
                 pModelInfo->SetLodDistance(400.0f);
             }
 
-            if (item.m_iActions & IPLACTION_SHARE_LOD_COL)
+            if (mp_caccIPLItems[m_iNumIPLItems].m_iActions & IPLACTION_SHARE_LOD_COL)
             {
                 // pModelInfo first: the arm64 DWARF's inlined GetModelInfo calls (lines 359, then 361 with
                 // pLodModelInfo's declaration) and its registers
-                pModelInfo = CModelInfo::GetModelInfo(item.m_iModelIndex);
+                pModelInfo = CModelInfo::GetModelInfo(mp_caccIPLItems[m_iNumIPLItems].m_iModelIndex);
 
-                CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(item.m_iLodModelIndex);
+                CBaseModelInfo *pLodModelInfo =
+                    CModelInfo::GetModelInfo(mp_caccIPLItems[m_iNumIPLItems].m_iLodModelIndex);
 
                 pLodModelInfo->DeleteCollisionModel();
                 pLodModelInfo->SetColModel(&pModelInfo->GetColModel(), false);
