@@ -125,7 +125,11 @@ bool CTaskComplexGoToCarDoorAndStandStill::MakeAbortable(CPed *pPed, const int i
 
 bool CTaskComplexGoToCarDoorAndStandStill::IsVehicleInRange(const CPed &ped) const
 {
-    CVector vDiff = m_pTargetVehicle->GetPosition() - ped.GetPosition();
+    // the original's DWARF has both references (157, 158) and vDiff (159), and an inlined FromSubtract (160)
+    const CVector &vVehiclePos = m_pTargetVehicle->GetPosition();
+    const CVector &vPedPos = ped.GetPosition();
+    CVector vDiff;
+    vDiff.FromSubtract(vVehiclePos, vPedPos);
     return vDiff.MagnitudeSqr() < m_fMaxSeekDistance * m_fMaxSeekDistance;
 }
 
@@ -287,34 +291,33 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE:
+    {
+        // early breaks: the DWARF has blocked (429) and vDiff (437) in one block, the case's (from 418), and the
+        // tests at 420, 430 and 438 share a column (:8)
         vNewTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
         if (!IsVehicleInRange(*pPed))
         {
             m_vTarget = vNewTarget;
             pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+            break;
+        }
+        bool blocked = CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, vNewTarget);
+        if (!blocked)
+        {
+            m_vTarget = vNewTarget;
+            pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
+            break;
+        }
+        CVector vDiff = m_vTarget - vNewTarget;
+        if (vDiff.MagnitudeSqr() > ms_fSmallDistSq)
+        {
+            m_vTarget = vNewTarget;
+            pReturnTask = CreateFirstSubTask(pPed);
         }
         else
-        {
-            bool blocked =
-                CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, vNewTarget);
-            if (!blocked)
-            {
-                m_vTarget = vNewTarget;
-                pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
-            }
-            else
-            {
-                CVector vDiff = m_vTarget - vNewTarget;
-                if (vDiff.MagnitudeSqr() > ms_fSmallDistSq)
-                {
-                    m_vTarget = vNewTarget;
-                    pReturnTask = CreateFirstSubTask(pPed);
-                }
-                else
-                    pReturnTask = m_pSubTask;
-            }
-        }
-        break;
+            pReturnTask = m_pSubTask;
+    }
+    break;
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
         vNewTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
         if (!IsVehicleInRange(*pPed))
