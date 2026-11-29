@@ -322,49 +322,51 @@ CAEMP3BankLoader::~CAEMP3BankLoader()
 
 Bool8 CAEMP3BankLoader::Initialise()
 {
-    if (!CAEBankLoader::Initialise())
-        return false;
-
-    char pakFile[128];
-
-    for (int i = 0; i < m_nSfxPakCount; i++)
+    if (CAEBankLoader::Initialise())
     {
-        strcpy(pakFile, "AUDIO\\SFX\\");
-        strcat(pakFile, m_pSfxPakLookupData[i].BaseFilename);
-        strcat(pakFile, ".osw");
+        char pakFile[128];
 
-        ZIPFile *newFile = ZIP_FileCreate(pakFile);
-        zipFiles.Add(newFile);
+        for (int i = 0; i < m_nSfxPakCount; i++)
+        {
+            strcpy(pakFile, "AUDIO\\SFX\\");
+            strcat(pakFile, m_pSfxPakLookupData[i].BaseFilename);
+            strcat(pakFile, ".osw");
+
+            ZIPFile *newFile = ZIP_FileCreate(pakFile);
+            zipFiles.Add(newFile);
+        }
+
+        if (m_pSfxPakLookupData)
+            delete[] m_pSfxPakLookupData;
+        m_pSfxPakLookupData = NULL;
+
+        bankSlots.AddZeroed(m_nBankSlotCount);
+        for (unsigned int i = 0; i < m_nBankSlotCount; i++)
+            bankSlots[i].Bank = 0xffff;
+
+        soundInfoFile = CFileMgr::OpenFile("AUDIO/CONFIG/SOUNDINF.DAT", "rb");
+
+        unsigned int numBanks = 0;
+        CFileMgr::ReadEndian(soundInfoFile, &numBanks, 1);
+
+        unsigned int curOffset = sizeof(numBanks) + numBanks * sizeof(int);
+
+        bankInfo.Reserve(numBanks);
+        for (unsigned int i = 0; i < numBanks; i++)
+        {
+            BankData newData;
+
+            CFileMgr::ReadEndian(soundInfoFile, &newData.numSounds, 1);
+            newData.soundInfoOffset = curOffset;
+            bankInfo.Add(newData);
+
+            curOffset += newData.numSounds * sizeof(tSound);
+        }
+
+        return true;
     }
 
-    if (m_pSfxPakLookupData)
-        delete[] m_pSfxPakLookupData;
-    m_pSfxPakLookupData = NULL;
-
-    bankSlots.AddZeroed(m_nBankSlotCount);
-    for (unsigned int i = 0; i < m_nBankSlotCount; i++)
-        bankSlots[i].Bank = 0xffff;
-
-    soundInfoFile = CFileMgr::OpenFile("AUDIO/CONFIG/SOUNDINF.DAT", "rb");
-
-    unsigned int numBanks = 0;
-    CFileMgr::ReadEndian(soundInfoFile, &numBanks, 1);
-
-    unsigned int curOffset = sizeof(numBanks) + numBanks * sizeof(int);
-
-    bankInfo.Reserve(numBanks);
-    for (unsigned int i = 0; i < numBanks; i++)
-    {
-        BankData newData;
-
-        CFileMgr::ReadEndian(soundInfoFile, &newData.numSounds, 1);
-        newData.soundInfoOffset = curOffset;
-        bankInfo.Add(newData);
-
-        curOffset += newData.numSounds * sizeof(tSound);
-    }
-
-    return true;
+    return false;
 }
 
 void CAEMP3BankLoader::Service()
