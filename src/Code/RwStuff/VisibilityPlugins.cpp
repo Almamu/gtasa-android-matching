@@ -187,6 +187,12 @@ void CVisibilityPlugins::Shutdown()
 void CVisibilityPlugins::RenderWeaponPedsForPC()
 {
     CLink<CPed *> *pLink = ms_weaponPedsForPC.GetLast()->GetPrevious();
+    int32 boneTag;
+    CPed *pPed;
+    RwMatrix *pNodeMatrix;
+    RwFrame *pWeaponFrame;
+    RwMatrix *pWeaponMatrix;
+    RpHAnimHierarchy *pHierarchy;
 
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
@@ -198,55 +204,57 @@ void CVisibilityPlugins::RenderWeaponPedsForPC()
 
     for (; pLink != ms_weaponPedsForPC.GetFirst(); pLink = pLink->GetPrevious())
     {
-        CPed *pPed = pLink->item;
+        pPed = pLink->item;
 
-        if (pPed && pPed->m_pWeaponClump)
+        if (pPed == NULL || pPed->m_pWeaponClump == NULL)
+            continue;
+
+        pPed->SetupLighting();
+
+        // the weapon is held in the right hand; a parachute is worn on the back
+        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
+            boneTag = BONETAG_SPINE1;
+        else
+            boneTag = BONETAG_R_HAND;
+
+        pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
+        pNodeMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneTag)];
+
+        RwFrame *pWeaponFrame = RpClumpGetFrame(pPed->m_pWeaponClump);
+        RwMatrix *pWeaponMatrix = RwFrameGetMatrix(pWeaponFrame);
+
+        *pWeaponMatrix = *pNodeMatrix;
+
+        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
         {
-            pPed->SetupLighting();
-
-            // the weapon is held in the right hand; a parachute is worn on the back
-            int32 boneId = BONETAG_R_HAND;
-            if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
-                boneId = BONETAG_SPINE1;
-
-            RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
-            RwMatrix *pBoneMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneId)];
-
-            RwFrame *pFrame = RpClumpGetFrame(pPed->m_pWeaponClump);
-            RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
-
-            *pMatrix = *pBoneMatrix;
-
-            if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
-            {
-                static RwV3d parachuteOffset = {0.1f, -0.15f, 0.0f};
-                RwMatrixTranslate(pMatrix, &parachuteOffset, rwCOMBINEPRECONCAT);
-                RwMatrixRotate(pMatrix, &CPedIK::YaxisIK, 90.0f, rwCOMBINEPRECONCAT);
-            }
-
-            pPed->SetGunFlashAlpha(false);
-            RwFrameUpdateObjects(pFrame);
-            RpClumpRender(pPed->m_pWeaponClump);
-
-            if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill())
-                    ->IsWeaponFlagSet(WEAPONINFO_TWIN_PISTOL))
-            {
-                // the second pistol, in the left hand
-                *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_L_HAND)];
-
-                static RwV3d axis = {1.0f, 0.0f, 0.0f};
-                RwMatrixRotate(pMatrix, &axis, 180.0f, rwCOMBINEPRECONCAT);
-
-                static RwV3d trans = {0.04f, -0.05f, 0.0f};
-                RwMatrixTranslate(pMatrix, &trans, rwCOMBINEPRECONCAT);
-
-                pPed->SetGunFlashAlpha(true);
-                RwFrameUpdateObjects(pFrame);
-                RpClumpRender(pPed->m_pWeaponClump);
-            }
-
-            pPed->ResetGunFlashAlpha();
+            static RwV3d parachuteOffset = {0.1f, -0.15f, 0.0f};
+            RwMatrixTranslate(pWeaponMatrix, &parachuteOffset, rwCOMBINEPRECONCAT);
+            RwMatrixRotate(pWeaponMatrix, &CPedIK::YaxisIK, 90.0f, rwCOMBINEPRECONCAT);
         }
+
+        pPed->SetGunFlashAlpha(false);
+        RwFrameUpdateObjects(pWeaponFrame);
+        RpClumpRender(pPed->m_pWeaponClump);
+
+        if (CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill())
+                ->IsWeaponFlagSet(WEAPONINFO_TWIN_PISTOL))
+        {
+            // the second pistol, in the left hand
+            boneTag = BONETAG_L_HAND;
+            *pWeaponMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneTag)];
+
+            static RwV3d axis = {1.0f, 0.0f, 0.0f};
+            RwMatrixRotate(pWeaponMatrix, &axis, 180.0f, rwCOMBINEPRECONCAT);
+
+            static RwV3d trans = {0.04f, -0.05f, 0.0f};
+            RwMatrixTranslate(pWeaponMatrix, &trans, rwCOMBINEPRECONCAT);
+
+            pPed->SetGunFlashAlpha(true);
+            RwFrameUpdateObjects(pWeaponFrame);
+            RpClumpRender(pPed->m_pWeaponClump);
+        }
+
+        pPed->ResetGunFlashAlpha();
     }
 }
 
@@ -326,14 +334,14 @@ void CVisibilityPlugins::SetupVehicleVariables(RpClump *pClump)
     if (RwObjectGetType(pClump) != rpCLUMP)
         return;
 
-    RwFrame *pFrame = RpClumpGetFrame(pClump);
+    RwFrame *pCarFrame = RpClumpGetFrame(pClump);
+    RwV3d result;
 
-    gVehicleDistanceFromCamera = GetDistanceSquaredFromCamera(pFrame);
+    gVehicleDistanceFromCamera = GetDistanceSquaredFromCamera(pCarFrame);
 
-    RwV3d diff;
-    RwV3dSub(&diff, ms_pCameraPosn, RwMatrixGetPos(RwFrameGetMatrix(pFrame)));
+    RwV3dSub(&result, ms_pCameraPosn, RwMatrixGetPos(RwFrameGetMatrix(pCarFrame)));
 
-    gAngleWithHorizontal = CMaths::ATan2(diff.z, CMaths::Sqrt(diff.x * diff.x + diff.y * diff.y));
+    gAngleWithHorizontal = CMaths::ATan2(result.z, CMaths::Sqrt(result.x * result.x + result.y * result.y));
 }
 
 RpMaterial *SetAlphaCB(RpMaterial *pMaterial, void *pData)
@@ -344,6 +352,8 @@ RpMaterial *SetAlphaCB(RpMaterial *pMaterial, void *pData)
 
 RpAtomic *CVisibilityPlugins::RenderWheelAtomicCB(RpAtomic *pAtomic)
 {
+    CAtomicModelInfo *pModelInfo;
+
     AtomicDefaultRenderCallBack(pAtomic);
     return pAtomic;
 }
@@ -369,6 +379,8 @@ RpAtomic *CVisibilityPlugins::RenderObjNormalAtomic(RpAtomic *pAtomic)
 
 void CVisibilityPlugins::RenderAtomicWithAlpha(RpAtomic *pAtomic, int32 alpha)
 {
+    RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+
     emu_EnableAlphaModulate(alpha / 255.0f);
 
     AtomicDefaultRenderCallBack(pAtomic);
@@ -382,24 +394,28 @@ int32 CVisibilityPlugins::CalculateFadingAtomicAlpha(CBaseModelInfo *pModelInfo,
     float lodDist = CMaths::Min(pModelInfo->GetLodDistance(),
                                 CRenderer::ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius());
 
+    float ratio;
     if (!pEntity->GetLod())
     {
-        float distance = CMaths::Min(pModelInfo->GetLodDistanceUnscaled(), lodDist);
-        if (distance > 150.0f)
-            fadeDist = distance / 15.0f + 10.0f;
+        float lodDistUnscaled = CMaths::Min(pModelInfo->GetLodDistanceUnscaled(), lodDist);
+        if (lodDistUnscaled > 150.0f)
+            fadeDist = lodDistUnscaled / 15.0f + 10.0f;
 
         if (pEntity->m_nFlags.bIsBIGBuilding)
             lodDist *= CRenderer::GetLowLodDistanceScale();
     }
 
-    float alpha = (lodDist + GetFadeDistMult() * 22.0f - dist) / fadeDist * 0.8f;
-    alpha = CMaths::Min(alpha, 1.0f);
+    ratio = (lodDist + GetFadeDistMult() * 22.0f - dist) / fadeDist * 0.8f;
+    ratio = MIN(ratio, 1.0f);
 
-    return alpha * pModelInfo->GetAlpha();
+    return ratio * pModelInfo->GetAlpha();
 }
 
 void CVisibilityPlugins::SetupRenderFadingAtomic(CBaseModelInfo *pModelInfo, int32 alpha)
 {
+    uint32 newAlphaTest;
+    int32 alphaValue;
+
     if (pModelInfo->GetDrawAdditive())
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 }
@@ -438,7 +454,8 @@ RpAtomic *CVisibilityPlugins::RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic)
     {
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
-        uint32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
+        RpClump *pClump = RpAtomicGetClump(pAtomic);
+        uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -501,15 +518,16 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailCB(RpAtomic *pAtomic)
         RenderVehicleCB_ControlRenderMultiPassLOD(pAtomic, gVehicleDistanceFromCamera);
 
         RwFrame *pCarFrame = RpClumpGetFrame(RpAtomicGetClump(pAtomic));
-        uint32 flags = GetAtomicId(pAtomic);
+        int32 atomicId = GetAtomicId(pAtomic);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(atomicId & VEHICLE_ATOMIC_DONTCULL) &&
             gAngleWithHorizontal < 0.2f)
         {
             RwMatrix *pMatrix = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
-            float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
+            float dotProduct = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), atomicId);
 
-            if (dot > 0.0f && ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f))
+            if (dotProduct > 0.0f &&
+                ((atomicId & VEHICLE_ATOMIC_FLAT) || dotProduct * dotProduct > gVehicleDistanceFromCamera * 0.1f))
                 return pAtomic;
         }
 
@@ -530,24 +548,24 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailAlphaCB(RpAtomic *pAtomic)
         RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
 
         RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
-        uint32 flags = GetAtomicId(pAtomic);
-        float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
+        int32 atomicId = GetAtomicId(pAtomic);
+        float dotProduct = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), atomicId);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f && dot > 0.0f)
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(atomicId & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dotProduct > 0.0f)
         {
-            if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
+            if ((atomicId & VEHICLE_ATOMIC_FLAT) || dotProduct * dotProduct > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
         }
 
-        if (flags & VEHICLE_ATOMIC_ALPHA)
+        if (atomicId & VEHICLE_ATOMIC_ALPHA)
         {
             if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera - 0.0001f))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
         else
         {
-            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dot))
+            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dotProduct))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
     }
@@ -561,16 +579,17 @@ RpAtomic *CVisibilityPlugins::RenderHeliRotorAlphaCB(RpAtomic *pAtomic)
     {
         RpClump *pClump = RpAtomicGetClump(pAtomic);
         RwFrame *pCarFrame = RpClumpGetFrame(pClump);
+        RwV3d result;
+        float dotProduct;
         RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
 
         RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
         RwMatrix *pCarMatrix = RwFrameGetLTM(pCarFrame);
 
-        RwV3d camToObj;
-        RwV3dSub(&camToObj, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
-        float dot = RwV3dDotProduct(&camToObj, RwMatrixGetAt(pCarMatrix));
+        RwV3dSub(&result, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
+        dotProduct = RwV3dDotProduct(&result, RwMatrixGetAt(pCarMatrix));
 
-        if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dot * 20.0f))
+        if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dotProduct * 20.0f))
             AtomicDefaultRenderCallBack(pAtomic);
     }
 
@@ -583,17 +602,18 @@ RpAtomic *CVisibilityPlugins::RenderHeliTailRotorAlphaCB(RpAtomic *pAtomic)
     {
         RpClump *pClump = RpAtomicGetClump(pAtomic);
         RwFrame *pCarFrame = RpClumpGetFrame(pClump);
+        RwV3d result;
+        float dotProduct;
         RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
 
         RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
         RwMatrix *pCarMatrix = RwFrameGetLTM(pCarFrame);
 
-        RwV3d camToObj;
-        RwV3dSub(&camToObj, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
-        float dot = -RwV3dDotProduct(&camToObj, RwMatrixGetRight(pCarMatrix)) -
-                    RwV3dDotProduct(&camToObj, RwMatrixGetUp(pCarMatrix));
+        RwV3dSub(&result, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
+        dotProduct = -RwV3dDotProduct(&result, RwMatrixGetRight(pCarMatrix)) -
+                     RwV3dDotProduct(&result, RwMatrixGetUp(pCarMatrix));
 
-        if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dot))
+        if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dotProduct))
             AtomicDefaultRenderCallBack(pAtomic);
     }
 
@@ -607,15 +627,16 @@ RpAtomic *CVisibilityPlugins::RenderTrainHiDetailCB(RpAtomic *pAtomic)
         RenderVehicleCB_ControlRenderMultiPassLOD(pAtomic, gVehicleDistanceFromCamera);
 
         RwFrame *pCarFrame = RpClumpGetFrame(RpAtomicGetClump(pAtomic));
-        uint32 flags = GetAtomicId(pAtomic);
+        int32 atomicId = GetAtomicId(pAtomic);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(atomicId & VEHICLE_ATOMIC_DONTCULL) &&
             gAngleWithHorizontal < 0.2f)
         {
             RwMatrix *pMatrix = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
-            float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
+            float dotProduct = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), atomicId);
 
-            if (dot > 0.0f && ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f))
+            if (dotProduct > 0.0f &&
+                ((atomicId & VEHICLE_ATOMIC_FLAT) || dotProduct * dotProduct > gVehicleDistanceFromCamera * 0.1f))
                 return pAtomic;
         }
 
@@ -636,24 +657,24 @@ RpAtomic *CVisibilityPlugins::RenderTrainHiDetailAlphaCB(RpAtomic *pAtomic)
         RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
 
         RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
-        uint32 flags = GetAtomicId(pAtomic);
-        float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
+        int32 atomicId = GetAtomicId(pAtomic);
+        float dotProduct = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), atomicId);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f && dot > 0.0f)
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(atomicId & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dotProduct > 0.0f)
         {
-            if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
+            if ((atomicId & VEHICLE_ATOMIC_FLAT) || dotProduct * dotProduct > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
         }
 
-        if (flags & VEHICLE_ATOMIC_ALPHA)
+        if (atomicId & VEHICLE_ATOMIC_ALPHA)
         {
             if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
         else
         {
-            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dot))
+            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dotProduct))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
     }
@@ -704,24 +725,24 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic *
         RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
 
         RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
-        uint32 flags = GetAtomicId(pAtomic);
-        float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
+        int32 atomicId = GetAtomicId(pAtomic);
+        float dotProduct = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), atomicId);
 
-        if (gVehicleDistanceFromCamera > ms_cullBigCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f && dot > 0.0f)
+        if (gVehicleDistanceFromCamera > ms_cullBigCompsDist && !(atomicId & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dotProduct > 0.0f)
         {
-            if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
+            if ((atomicId & VEHICLE_ATOMIC_FLAT) || dotProduct * dotProduct > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
         }
 
-        if (flags & VEHICLE_ATOMIC_ALPHA)
+        if (atomicId & VEHICLE_ATOMIC_ALPHA)
         {
             if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera - 0.0001f))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
         else
         {
-            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dot))
+            if (!InsertAtomicIntoSortedList(pAtomic, gVehicleDistanceFromCamera + dotProduct))
                 AtomicDefaultRenderCallBack(pAtomic);
         }
     }
@@ -736,6 +757,8 @@ RpAtomic *CVisibilityPlugins::RenderVehicleLoDetailCB_Boat(RpAtomic *pAtomic)
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
         RpClump *pClump = RpAtomicGetClump(pAtomic);
+        RwFrame *pCarFrame = RpClumpGetFrame(pClump);
+
         uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
@@ -765,7 +788,8 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_Boat(RpAtomic *pAtomi
     {
         RenderVehicleCB_ControlRenderMultiPassLOD(pAtomic, gVehicleDistanceFromCamera);
 
-        if (GetAtomicId(pAtomic) & VEHICLE_ATOMIC_ALPHA)
+        int32 atomicId = GetAtomicId(pAtomic);
+        if (atomicId & VEHICLE_ATOMIC_ALPHA)
         {
             if (!InsertAtomicIntoBoatSortedList(pAtomic, gVehicleDistanceFromCamera))
                 AtomicDefaultRenderCallBack(pAtomic);
@@ -798,9 +822,9 @@ RpAtomic *CVisibilityPlugins::RenderPlayerCB(RpAtomic *pAtomic)
 RpAtomic *CVisibilityPlugins::RenderPedCB(RpAtomic *pAtomic)
 {
     RpClump *pClump = RpAtomicGetClump(pAtomic);
-    float dist = GetDistanceSquaredFromCamera(RpClumpGetFrame(pClump));
+    float len = GetDistanceSquaredFromCamera(RpClumpGetFrame(pClump));
 
-    if (dist < ms_pedLodDist)
+    if (len < ms_pedLodDist)
     {
         uint32 alpha = GetClumpAlpha(pClump);
 
@@ -909,7 +933,10 @@ RwBool CVisibilityPlugins::FrustumSphereCB(RpClump *pClump)
 
 RwBool CVisibilityPlugins::VehicleVisibilityCB(RpClump *pClump)
 {
-    if (GetDistanceSquaredFromCamera(RpClumpGetFrame(pClump)) > ms_vehicleLod1Dist)
+    RwFrame *pFrame = RpClumpGetFrame(pClump);
+
+    float len = GetDistanceSquaredFromCamera(pFrame);
+    if (len > ms_vehicleLod1Dist)
         return FALSE;
 
     return FrustumSphereCB(pClump);
@@ -917,18 +944,21 @@ RwBool CVisibilityPlugins::VehicleVisibilityCB(RpClump *pClump)
 
 RwBool CVisibilityPlugins::VehicleVisibilityCB_BigVehicle(RpClump *pClump)
 {
+    RwFrame *pFrame = RpClumpGetFrame(pClump);
+
     return FrustumSphereCB(pClump);
 }
 
 void CVisibilityPlugins::SetClumpModelInfo(RpClump *pClump, CClumpModelInfo *pModelInfo)
 {
-    SetFrameHierarchyId(RpClumpGetFrame(pClump), (u_native)pModelInfo);
+    RwFrame *pFrame = RpClumpGetFrame(pClump);
+
+    SetFrameHierarchyId(pFrame, (u_native)pModelInfo);
 
     if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
     {
-        VehicleType type = ((CVehicleModelInfo *)pModelInfo)->GetVehicleClass();
-
-        if (type == VEHICLE_TYPE_TRAIN || type == VEHICLE_TYPE_FAKE_PLANE)
+        if (((CVehicleModelInfo *)pModelInfo)->GetVehicleClass() == VEHICLE_TYPE_TRAIN ||
+            ((CVehicleModelInfo *)pModelInfo)->GetVehicleClass() == VEHICLE_TYPE_FAKE_PLANE)
             CLUMPPLGVISIBILITYCB(pClump) = VehicleVisibilityCB_BigVehicle;
         else
             CLUMPPLGVISIBILITYCB(pClump) = VehicleVisibilityCB;
@@ -937,7 +967,9 @@ void CVisibilityPlugins::SetClumpModelInfo(RpClump *pClump, CClumpModelInfo *pMo
 
 CClumpModelInfo *CVisibilityPlugins::GetClumpModelInfo(RpClump *pClump)
 {
-    return (CClumpModelInfo *)GetFrameHierarchyId(RpClumpGetFrame(pClump));
+    RwFrame *pFrame = RpClumpGetFrame(pClump);
+
+    return (CClumpModelInfo *)GetFrameHierarchyId(pFrame);
 }
 
 RwBool CVisibilityPlugins::IsClumpVisible(RpClump *pClump)
@@ -1066,12 +1098,13 @@ void CVisibilityPlugins::RenderAtomic(void *pObj, float dist)
 
 void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
 {
+    CBaseModelInfo *pModelInfo;
     CEntity *pEntity = (CEntity *)pObj;
 
     if (!pEntity->GetRwObject())
         return;
 
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+    pModelInfo = CModelInfo::GetModelInfo(pEntity->m_nModelIndex);
     if (pModelInfo->GetDontWriteZBuffer())
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
@@ -1079,6 +1112,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
     {
         RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
 
+        bool bResetColours;
         int32 alpha = CalculateFadingAtomicAlpha(pModelInfo, pEntity, dist);
 
         pEntity->m_nFlags.bImBeingRendered = true;
@@ -1086,14 +1120,14 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
         if (!pEntity->m_nFlags.bBackfaceCulled)
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
 
-        bool bLightingSetup = pEntity->SetupLighting();
+        bResetColours = pEntity->SetupLighting();
 
         if (RwObjectGetType(pEntity->GetRwObject()) == rpATOMIC)
             RenderFadingAtomic(pModelInfo, (RpAtomic *)pEntity->GetRwObject(), alpha);
         else
             RenderFadingClump(pModelInfo, (RpClump *)pEntity->GetRwObject(), alpha);
 
-        pEntity->RemoveLighting(bLightingSetup);
+        pEntity->RemoveLighting(bResetColours);
 
         pEntity->m_nFlags.bImBeingRendered = false;
 
@@ -1116,8 +1150,9 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
 
 void CVisibilityPlugins::RenderOrderedList(CLinkList<AlphaObjectInfo> &list)
 {
-    for (CLink<AlphaObjectInfo> *pLink = list.GetLast()->GetPrevious(); pLink != list.GetFirst();
-         pLink = pLink->GetPrevious())
+    CLink<AlphaObjectInfo> *pLink;
+
+    for (pLink = list.GetLast()->GetPrevious(); pLink != list.GetFirst(); pLink = pLink->GetPrevious())
         pLink->item.RenderFn(pLink->item.pObj, pLink->item.dist);
 }
 
@@ -1171,8 +1206,7 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects()
 
 float CVisibilityPlugins::GetDistanceSquaredFromCamera(RwFrame *pFrame)
 {
-    RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
-    RwV3d *pAtomPosn = RwMatrixGetPos(pMatrix);
+    RwV3d *pAtomPosn = RwMatrixGetPos(RwFrameGetLTM(pFrame));
     RwV3d result;
 
     RwV3dSub(&result, pAtomPosn, ms_pCameraPosn);

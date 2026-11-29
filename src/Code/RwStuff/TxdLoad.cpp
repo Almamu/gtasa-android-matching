@@ -72,18 +72,20 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream)
         texNumLoaded++;
     }
 
-    if (pTexture)
+    if (pTexture == NULL)
     {
-        uint32 texFilterMode = RwTextureGetFilterMode(pTexture);
+        return NULL;
+    }
 
-        if (texFilterMode == rwFILTERNEAREST)
-        {
-            RwTextureSetFilterMode(pTexture, rwFILTERLINEAR);
-        }
-        else if (texFilterMode == rwFILTERMIPNEAREST)
-        {
-            RwTextureSetFilterMode(pTexture, rwFILTERMIPLINEAR);
-        }
+    uint32 texFilterMode = RwTextureGetFilterMode(pTexture);
+
+    if (texFilterMode == rwFILTERNEAREST)
+    {
+        RwTextureSetFilterMode(pTexture, rwFILTERLINEAR);
+    }
+    else if (texFilterMode == rwFILTERMIPNEAREST)
+    {
+        RwTextureSetFilterMode(pTexture, rwFILTERMIPLINEAR);
     }
 
     return pTexture;
@@ -92,49 +94,48 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream)
 RwTexDictionary *RwTexDictionaryGtaStreamRead(RwStream *pStream)
 {
     RwUInt32 size, version;
-    rwStreamTexDictionary binTexDict;
-    RwTexDictionary *texDict;
-    RwTexture *texture;
 
     if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version))
     {
         return NULL;
     }
 
-    if (RwStreamRead(pStream, &binTexDict, size) != size)
     {
-        return NULL;
-    }
+        rwStreamTexDictionary binTexDict;
+        RwTexDictionary *texDict;
 
-    texDict = RwTexDictionaryCreate();
-    if (!texDict)
-    {
-        return NULL;
-    }
-
-    while (binTexDict.numTextures--)
-    {
-        texture = RwTextureGtaStreamRead(pStream);
-
-        if (!texture)
+        if (RwStreamRead(pStream, &binTexDict, size) != size)
         {
-            RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
-            RwTexDictionaryDestroy(texDict);
             return NULL;
         }
 
-        RwTexDictionaryAddTexture(texDict, texture);
-    }
+        texDict = RwTexDictionaryCreate();
+        if (!texDict)
+        {
+            return NULL;
+        }
 
-    return texDict;
+        while (binTexDict.numTextures--)
+        {
+            RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
+
+            if (!pTexture)
+            {
+                RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
+                RwTexDictionaryDestroy(texDict);
+                return NULL;
+            }
+
+            RwTexDictionaryAddTexture(texDict, pTexture);
+        }
+
+        return texDict;
+    }
 }
 
 RwTexDictionary *RwTexDictionaryGtaStreamRead1(RwStream *pStream)
 {
     RwUInt32 size, version;
-    rwStreamTexDictionary binTexDict;
-    RwTexDictionary *texDict;
-    RwTexture *texture;
 
     numberTextures = 0;
 
@@ -143,58 +144,61 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead1(RwStream *pStream)
         return NULL;
     }
 
-    if (RwStreamRead(pStream, &binTexDict, size) != size)
     {
-        return NULL;
-    }
+        rwStreamTexDictionary binTexDict;
+        RwTexDictionary *texDict;
 
-    texDict = RwTexDictionaryCreate();
-    if (!texDict)
-    {
-        return NULL;
-    }
-
-    numberTextures = binTexDict.numTextures / 2;
-
-    while (numberTextures < binTexDict.numTextures)
-    {
-        texture = RwTextureGtaStreamRead(pStream);
-
-        if (!texture)
+        if (RwStreamRead(pStream, &binTexDict, size) != size)
         {
-            RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
-            RwTexDictionaryDestroy(texDict);
             return NULL;
         }
 
-        RwTexDictionaryAddTexture(texDict, texture);
-        binTexDict.numTextures--;
+        texDict = RwTexDictionaryCreate();
+        if (!texDict)
+        {
+            return NULL;
+        }
+
+        numberTextures = binTexDict.numTextures / 2;
+
+        while (numberTextures < binTexDict.numTextures)
+        {
+            RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
+
+            if (!pTexture)
+            {
+                RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
+                RwTexDictionaryDestroy(texDict);
+                return NULL;
+            }
+
+            RwTexDictionaryAddTexture(texDict, pTexture);
+            binTexDict.numTextures--;
+        }
+
+        numberTextures = binTexDict.numTextures;
+        streamPosition = pStream->Type.memory.position;
+
+        return texDict;
     }
-
-    numberTextures = binTexDict.numTextures;
-    streamPosition = pStream->Type.memory.position;
-
-    return texDict;
 }
 
 RwTexDictionary *RwTexDictionaryGtaStreamRead2(RwStream *pStream, RwTexDictionary *texDict)
 {
-    RwTexture *texture;
-
     RwStreamSkip(pStream, streamPosition - pStream->Type.memory.position);
 
     while (numberTextures--)
     {
-        texture = RwTextureGtaStreamRead(pStream);
+        RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
 
-        if (!texture)
+        if (!pTexture)
         {
             RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
             RwTexDictionaryDestroy(texDict);
             return NULL;
         }
 
-        RwTexDictionaryAddTexture(texDict, texture);
+        RwTexDictionaryAddTexture(texDict, pTexture);
     }
 
     return texDict;
@@ -237,41 +241,41 @@ void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
 {
     float y = 80.0f;  // DWARF: 80.0f, unused
 
-    if (DoRWStuffStartOfFrame(0, 0, 0, 0, 0, 0, 255) == true)
-    {
-        CFont::InitPerFrame();
-        DefinedState2d();
+    if (DoRWStuffStartOfFrame(0, 0, 0, 0, 0, 0, 255) != true)
+        return;
 
-        CLoadingScreen::RenderSplash();
+    CFont::InitPerFrame();
+    DefinedState2d();
 
-        float barSize = (float)num / (float)total;
+    CLoadingScreen::RenderSplash();
 
-        CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
-                                  RsGlobal.screenWidth / 640.0f * 440.0f, RsGlobal.screenHeight / 448.0f * 248.0f),
-                            CRGBA(64, 64, 64, 255));
-        CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
-                                  RsGlobal.screenWidth / 640.0f * (200.0f + barSize * 240.0f),
-                                  RsGlobal.screenHeight / 448.0f * 248.0f),
-                            CRGBA(255, 217, 106, 255));
-        CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 120.0f, RsGlobal.screenHeight / 448.0f * 150.0f,
-                                  RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 120.0f,
-                                  RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 220.0f),
-                            CRGBA(50, 50, 50, 210));
+    float barSize = (float)num / (float)total;
 
-        CFont::SetBackground(false, false);
-        CFont::SetProportional(true);
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.7);
-        CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 170.0f);
-        CFont::SetOrientation(FO_LEFT);
-        CFont::SetColor(CRGBA(255, 217, 106, 255));
-        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
+    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
+                              RsGlobal.screenWidth / 640.0f * 440.0f, RsGlobal.screenHeight / 448.0f * 248.0f),
+                        CRGBA(64, 64, 64, 255));
+    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
+                              RsGlobal.screenWidth / 640.0f * (200.0f + barSize * 240.0f),
+                              RsGlobal.screenHeight / 448.0f * 248.0f),
+                        CRGBA(255, 217, 106, 255));
+    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 120.0f, RsGlobal.screenHeight / 448.0f * 150.0f,
+                              RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 120.0f,
+                              RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 220.0f),
+                        CRGBA(50, 50, 50, 210));
 
-        CFont::PrintString(RsGlobal.screenWidth / 640.0f * 170.0f, RsGlobal.screenHeight / 448.0f * 160.0f,
-                           TheText.Get(pMsg));
+    CFont::SetBackground(false, false);
+    CFont::SetProportional(true);
+    CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.7);
+    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 170.0f);
+    CFont::SetOrientation(FO_LEFT);
+    CFont::SetColor(CRGBA(255, 217, 106, 255));
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
-        CFont::RenderFontBuffer();
-        DoRWStuffEndOfFrame(false);
-    }
+    CFont::PrintString(RsGlobal.screenWidth / 640.0f * 170.0f, RsGlobal.screenHeight / 448.0f * 160.0f,
+                       TheText.Get(pMsg));
+
+    CFont::RenderFontBuffer();
+    DoRWStuffEndOfFrame(false);
 }
 
 void DealWithTxdWriteError(uint32 num, uint32 total, const char *pError)
@@ -296,6 +300,7 @@ bool CreateTxdImageForVideoCard()
     int32 i;
     char *pZero;
     CDirectory *pDirectory = new CDirectory(5000);
+    CDirectory::DirectoryInfo dirInfo;
 
     return true;
 }
