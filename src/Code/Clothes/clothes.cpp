@@ -52,10 +52,13 @@ void CPedClothesDesc::SetTextureAndModel(uint32 tex, uint32 model, int32 texType
 
 void CPedClothesDesc::SetTextureAndModel(const char *pTex, const char *pModel, int32 texType)
 {
-    uint32 model, tex;
+    uint32 tex = 0;
+    uint32 model = 0;
 
-    tex = pTex ? CKeyGen::GetUppercaseKey(pTex) : 0;
-    model = pModel ? CKeyGen::GetUppercaseKey(pModel) : 0;
+    if (pTex)
+        tex = CKeyGen::GetUppercaseKey(pTex);
+    if (pModel)
+        model = CKeyGen::GetUppercaseKey(pModel);
     SetTextureAndModel(tex, model, texType);
 }
 
@@ -66,7 +69,10 @@ void CPedClothesDesc::SetModel(uint32 model, int32 modelType)
 
 void CPedClothesDesc::SetModel(const char *pModel, int32 modelType)
 {
-    uint32 model = pModel ? CKeyGen::GetUppercaseKey(pModel) : 0;
+    uint32 model = 0;
+
+    if (pModel)
+        model = CKeyGen::GetUppercaseKey(pModel);
     SetModel(model, modelType);
 }
 

@@ -357,6 +357,8 @@ RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode *node)
 {
     if (0 == openglAllInOneInitRefCount)
     {
+        RwUInt8 texUnit;
+
         memset(_rwOpenGLPrimConvTbl, 0, sizeof(_rwOpenGLPrimConvTbl));
         _rwOpenGLPrimConvTbl[rwPRIMTYPELINELIST] = GL_LINES;
         _rwOpenGLPrimConvTbl[rwPRIMTYPEPOLYLINE] = GL_LINE_STRIP;
@@ -394,15 +396,17 @@ RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode *node)
         _rwOpenGLTexCoordArrayEnabled =
             (RwBool *)RwMalloc(sizeof(RwBool) * rwMAXTEXTURECOORDS, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
 
+        // one texture unit (the loop's bound is unconfirmed: the DWARF only has texUnit going from 0 to 1)
+        for (texUnit = 0; texUnit < 1; texUnit++)
         {
-            _rwOpenGLSetActiveTextureUnit(0);
+            _rwOpenGLSetActiveTextureUnit(texUnit);
             if (emu_glIsEnabled(GL_TEXTURE_COORD_ARRAY))
             {
-                _rwOpenGLTexCoordArrayEnabled[0] = TRUE;
+                _rwOpenGLTexCoordArrayEnabled[texUnit] = TRUE;
             }
             else
             {
-                _rwOpenGLTexCoordArrayEnabled[0] = FALSE;
+                _rwOpenGLTexCoordArrayEnabled[texUnit] = FALSE;
             }
         }
 
@@ -420,6 +424,8 @@ void _rxOpenGLAllInOnePipelineTerm(RxPipelineNode *node)
 
     if (0 == openglAllInOneInitRefCount)
     {
+        RwUInt8 texUnit;
+
         if (_rwOpenGLColorMaterialEnabled)
         {
             emu_glDisable(GL_COLOR_MATERIAL);
@@ -432,10 +438,11 @@ void _rxOpenGLAllInOnePipelineTerm(RxPipelineNode *node)
             _rwOpenGLLightingEnabled = FALSE;
         }
 
+        for (texUnit = 0; texUnit < 1; texUnit++)
         {
-            if (FALSE != _rwOpenGLTexCoordArrayEnabled[0])
+            if (FALSE != _rwOpenGLTexCoordArrayEnabled[texUnit])
             {
-                _rwOpenGLSetActiveTextureUnit(0);
+                _rwOpenGLSetActiveTextureUnit(texUnit);
             }
         }
 

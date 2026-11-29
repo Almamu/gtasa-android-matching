@@ -271,23 +271,21 @@ RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStr
 // translucent, and other textures (which may have alpha) last
 int GetMeshPriority(const RpMesh *mesh)
 {
-    int priority = 0;
-
     if (mesh->material)
     {
         if (mesh->material->texture)
         {
             if ((mesh->material->texture->raster->cFormat & (rwRASTERFORMATPIXELFORMATMASK >> 8)) ==
                 (rwRASTERFORMAT888 >> 8))
-                priority = mesh->material->color.alpha == 255 ? 1 : 3;
+                return mesh->material->color.alpha == 255 ? 1 : 3;
             else
-                priority = mesh->material->color.alpha == 255 ? 5 : 6;
+                return mesh->material->color.alpha == 255 ? 5 : 6;
         }
         else
-            priority = mesh->material->color.alpha == 255 ? 2 : 4;
+            return mesh->material->color.alpha == 255 ? 2 : 4;
     }
 
-    return priority;
+    return 0;
 }
 
 int MeshSorter(const void *a, const void *b)

@@ -80,9 +80,9 @@ void COctTree::RemoveChildren()
 
 Int32 COctTree::NoOfChildren()
 {
-    Int32 no = 0;
+    Int32 no = 0, i;
 
-    for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
+    for (i = 0; i < OCTTREE_NUM_CHILDREN; i++)
     {
         if (nextIndex[i] >= 0)
             no++;
@@ -183,6 +183,8 @@ bool COctTree::InsertTree(UInt8 r, UInt8 g, UInt8 b)
 // pPalette[ms_level * 4 + n] compiles differently
 void COctTree::FillPalette(UInt8 *pPalette)
 {
+    Int32 i;
+
     if (leaf)
     {
         *(pPalette + ms_level * 4 + 0) = red / (float)cc;
@@ -194,7 +196,7 @@ void COctTree::FillPalette(UInt8 *pPalette)
     }
     else
     {
-        for (Int32 i = 0; i < OCTTREE_NUM_CHILDREN; i++)
+        for (i = 0; i < OCTTREE_NUM_CHILDREN; i++)
         {
             if (nextIndex[i] >= 0)
                 gOctTreePool.GetSlot(nextIndex[i])->FillPalette(pPalette);
@@ -273,7 +275,7 @@ bool COctTreeBase::Insert(UInt8 r, UInt8 g, UInt8 b)
 }
 
 // Merge the tree's smallest reducible nodes until it fits in num colours (one more with the transparent entry)
-void COctTreeBase::ReduceBranches(Int32 num)
+void COctTreeBase::ReduceBranches(int32 num)
 {
     if (includeAlpha)
         num++;
