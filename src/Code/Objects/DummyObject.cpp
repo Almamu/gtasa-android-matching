@@ -11,8 +11,8 @@ CDummyObject::CDummyObject(CObject *pObject)
 {
     SetModelIndexNoCreate(pObject->GetModelIndex());
 
-    if (pObject->GetRwObject())
-        AttachToRwObject(pObject->GetRwObject(), true);
+    if (pObject->m_pRwObject)
+        AttachToRwObject(pObject->m_pRwObject, true);
     pObject->DetachFromRwObject();
 
     SetIplIndex(pObject->GetIplIndex());

@@ -51,7 +51,8 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft)
 
 void CHandObject::ProcessControl()
 {
-    RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pOwner->GetRwObject());
+    RpClump *pClump = (RpClump *)m_pOwner->GetRwObject();
+    RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
 
     RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[m_boneIndex];
     GetMatrix() = CMatrix(pMatrix, false);
