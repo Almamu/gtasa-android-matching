@@ -102,8 +102,9 @@ void CKeyArray::Update(GxtChar *pDataBuffer)
 
 GxtChar *CKeyArray::Search(const Char *pSearchKey, Bool8 *bFoundTheText)
 {
+    CKeyEntry *pFound;
     UInt32 hash_key = CKeyGen::GetUppercaseKey(pSearchKey);
-    CKeyEntry *pFound = BinarySearch(hash_key, pBuffer, 0, Count - 1);
+    pFound = BinarySearch(hash_key, pBuffer, 0, Count - 1);
 
     if (pFound == NULL)
     {
@@ -336,6 +337,7 @@ void CText::Load(bool8 bKeepMissionText)
     Bool8 bReadKeyChunk, bReadTextChunk;
     UInt16 IgnoreLoop;
     UInt32 NumOfCharactersRead;
+    Int32 SizeRead;
     Char CharacterFromFile;
     UInt16 TempUInt16;
 
@@ -676,6 +678,8 @@ void CText::LoadMissionText(char *pMissionTextStem)
 
 void CText::Unload(bool8 bKeepMissionText)
 {
+    UInt16 loop;
+
     CMessages::ClearAllMessagesDisplayedByGame(false);
 
     KeyArray.Unload();
@@ -689,7 +693,7 @@ void CText::Unload(bool8 bKeepMissionText)
         MissionTextData.Unload();
 
         bMissionTextIsLoaded = false;
-        for (Int32 loop = 0; loop < 8; loop++)
+        for (loop = 0; loop < 8; loop++)
             LoadedMissionTextName[loop] = 0;
     }
 }

@@ -2218,33 +2218,33 @@ void CPlayerPed::EvaluateTarget(CEntity *pTarget, CEntity **ppOldTarget, float *
                                 float fLookOrientation, bool bTargetMustBeOnScreen)
 {
     float fPedDistance = (pTarget->GetPosition() - GetPosition()).Magnitude();
-    if (fPedDistance > fWeaponRange)
-        return;
-
-    CVector ScreenCoords(0.0f, 0.0f, 0.0f);
-    if (bTargetMustBeOnScreen == false ||
-        CSprite::CalcScreenCoors(pTarget->GetPosition(), &ScreenCoords, NULL, NULL, true, true) == true)
+    if (fPedDistance <= fWeaponRange)
     {
-        if (!DoesTargetHaveToBeBroken(pTarget, GetWeapon()))
+        CVector ScreenCoords(0.0f, 0.0f, 0.0f);
+        if (bTargetMustBeOnScreen == false ||
+            CSprite::CalcScreenCoors(pTarget->GetPosition(), &ScreenCoords, NULL, NULL, true, true) == true)
         {
-            float fOrientationToPed = CGeneral::GetATanOfXY(pTarget->GetPosition().x - GetPosition().x,
-                                                            pTarget->GetPosition().y - GetPosition().y);
-            fOrientationToPed = CGeneral::LimitRadianAngle(fOrientationToPed);
-
-            float fOrientationDiff = ABS(fOrientationToPed - fLookOrientation);
-            float fTestTargetValue = CMaths::Max(1.0f - fOrientationDiff * (PI / 4.0f), 0.0f);
-
-            if (fPedDistance > 1.0f)
-                fTestTargetValue = 1.0f / CMaths::Sqrt(CMaths::Sqrt(fPedDistance)) * fTestTargetValue;
-
-            fTestTargetValue = fTestTargetValue * FindTargetPriority(pTarget);
-
-            if (fTestTargetValue > *pOldTargetValue)
+            if (!DoesTargetHaveToBeBroken(pTarget, GetWeapon()))
             {
-                if (!LOSBlockedBetweenPeds(this, pTarget))
+                float fOrientationToPed = CGeneral::GetATanOfXY(pTarget->GetPosition().x - GetPosition().x,
+                                                                pTarget->GetPosition().y - GetPosition().y);
+                fOrientationToPed = CGeneral::LimitRadianAngle(fOrientationToPed);
+
+                float fOrientationDiff = ABS(fOrientationToPed - fLookOrientation);
+                float fTestTargetValue = CMaths::Max(1.0f - fOrientationDiff * (PI / 4.0f), 0.0f);
+
+                if (fPedDistance > 1.0f)
+                    fTestTargetValue = 1.0f / CMaths::Sqrt(CMaths::Sqrt(fPedDistance)) * fTestTargetValue;
+
+                fTestTargetValue = fTestTargetValue * FindTargetPriority(pTarget);
+
+                if (fTestTargetValue > *pOldTargetValue)
                 {
-                    *ppOldTarget = pTarget;
-                    *pOldTargetValue = fTestTargetValue;
+                    if (!LOSBlockedBetweenPeds(this, pTarget))
+                    {
+                        *ppOldTarget = pTarget;
+                        *pOldTargetValue = fTestTargetValue;
+                    }
                 }
             }
         }
@@ -2565,13 +2565,15 @@ void CPlayerPed::KeepAreaAroundPlayerClear()
                 {
                     bool bHasAddedEvent = false;
 
-                    CTask *pTask =
-                        pNearbyPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY);
-                    if (pTask)
                     {
-                        CTaskComplexSmartFleeEntity *pTaskFlee = (CTaskComplexSmartFleeEntity *)pTask;
-                        if (pTaskFlee->GetFleeEntity() == this)
-                            bHasAddedEvent = true;
+                        CTask *pTask = pNearbyPed->GetPedIntelligence()->FindTaskByType(
+                            CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY);
+                        if (pTask)
+                        {
+                            CTaskComplexSmartFleeEntity *pTaskFlee = (CTaskComplexSmartFleeEntity *)pTask;
+                            if (pTaskFlee->GetFleeEntity() == this)
+                                bHasAddedEvent = true;
+                        }
                     }
 
                     if (!bHasAddedEvent)

@@ -2863,7 +2863,7 @@ bool CPedIntelligence::GetUsingParachute() const
     return false;
 }
 
-void CPedIntelligence::SetTaskDuckSecondary(const uint16 nTime)
+void CPedIntelligence::SetTaskDuckSecondary(uint16 nTime)
 {
     if (GetTaskDuck(true) && GetTaskDuck(true)->GetControlType() == DUCK_SCRIPT_CONTROLLED)
         return;

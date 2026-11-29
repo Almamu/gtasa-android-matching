@@ -31,7 +31,8 @@ CVector PlayerSniperBulletEnd;
 
 void CBulletInfo::Initialise()
 {
-    for (int32 i = 0; i < 8; i++)
+    int32 i;
+    for (i = 0; i < 8; i++)
     {
         gaBulletInfo[i].m_bBulletActive = false;
         gaBulletInfo[i].m_eBulletType = WEAPONTYPE_PISTOL;
