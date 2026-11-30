@@ -3,7 +3,6 @@
 // leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
 // outer header so the latch compares `cmp #6; blt`).
 // Also left:
-// - CPedGroupMembership::CPedGroupMembership has a FAKEMATCH reference to CPedGroups::ms_groups (#1268).
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
 //   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
 // - guesses, marked where they are: the d of ComputeDoDealResponse and ComputeGreetResponse, ComputeFleePedResponse's
@@ -60,14 +59,6 @@ const float CPedGroupMembership::ms_fPlayerGroupMaxSeparation = 120.0f;
 
 CPedGroupMembership::CPedGroupMembership()
 {
-    // FAKEMATCH: a reference to CPedGroups::ms_groups that leaves no code, only so that clang creates the global
-    // before the allocators (defined further down, where the DWARF puts them): the original's .bss has ms_groups
-    // first, so some function before the allocators referenced it in code the optimiser removed. Which one, and
-    // how, is unknown (nothing in the DWARF or the line table shows it). Cleanup: #1268. The .bss order is the
-    // module's global list order: clang's GetOrCreateLLVMGlobal appends a global at its first reference or definition
-    // (and appends it again at its definition if the initializer's type differs from the declaration's), and the
-    // AsmPrinter emits the globals in that order. Deferred bodies (inline, static, template) are emitted at the end.
-    (void)CPedGroups::ms_groups;
     for (int i = 0; i < MAX_NUM_MEMBERS; i++)
     {
         m_pMembers[i] = NULL;
@@ -390,6 +381,12 @@ void CPedGroupMembership::AddMember(CPed *pPed, const int iSlot)
 {
     m_pMembers[iSlot] = pPed;
     pPed->RegisterReference((CEntity **)&m_pMembers[iSlot]);
+
+    // Looks through the player group's followers and does nothing with the result (probably an assert): the PC
+    // executable keeps the loop (gta_sa.exe 1.0, 0x5f6afb), clang removes it here and leaves only the reference that
+    // puts ms_groups first in .bss (#1268).
+    if (this != CPedGroups::ms_groups[0].GetGroupMembership())
+        CPedGroups::ms_groups[0].GetGroupMembership()->IsFollower(pPed);
 
     if (!m_pMembers[iSlot]->IsPlayer())
     {
