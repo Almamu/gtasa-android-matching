@@ -122,7 +122,7 @@ RwBool _rpMTEffectOpen()
 RwBool _rpMTEffectClose()
 {
     Iterator iter;
-    RwBool effectDictsExistOnShutdown;
+    RwBool effectDictsExistOnShutdown;  // unused in this build (the DWARF gives it no location)
 
     if (RPMULTITEXTUREGLOBAL(effect.path))
     {
@@ -131,8 +131,6 @@ RwBool _rpMTEffectClose()
         RPMULTITEXTUREGLOBAL(effect.scratchMem) = NULL;
         RPMULTITEXTUREGLOBAL(effect.pathSize) = 0;
     }
-
-    effectDictsExistOnShutdown = FALSE;
 
     iter.cur = rwLinkListGetFirstLLLink(&RPMULTITEXTUREGLOBAL(effect.dictList));
     iter.end = rwLinkListGetTerminator(&RPMULTITEXTUREGLOBAL(effect.dictList));
@@ -147,8 +145,6 @@ RwBool _rpMTEffectClose()
             DummyDict = NULL;
             break;
         }
-
-        effectDictsExistOnShutdown = TRUE;
 
         iter.cur = rwLLLinkGetNext(iter.cur);
     }
@@ -212,8 +208,8 @@ RwChar *RpMTEffectGetPath()
 
 RwUInt32 RpMTEffectDictStreamGetSize(const RpMTEffectDict *dict)
 {
-    Iterator iter;
     RwUInt32 size;
+    Iterator iter;
 
     size = rwCHUNKHEADERSIZE + sizeof(BinaryEffectDict);
 

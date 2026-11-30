@@ -371,26 +371,30 @@ static RwInt32 SkinGeometrySize(const void *object, RwInt32 offset, RwInt32 byte
 {
     const RpGeometry *geometry;
     const RpSkin *skin;
-    RwInt32 size;
+    RwInt32 size = 0;
 
     geometry = (const RpGeometry *)object;
     skin = *RPSKINGEOMETRYGETCONSTDATA(geometry);
 
-    if (skin == NULL)
-        return 0;
-
-    if (RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE)
-        return _rpSkinGeometryNativeSize(geometry);
-
+    if (skin != NULL)
     {
-        RwUInt32 numVertices;
+        if (!(RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE))
+        {
+            RwUInt32 numVertices;
 
-        numVertices = RpGeometryGetNumVertices(geometry);
+            numVertices = RpGeometryGetNumVertices(geometry);
 
-        size = sizeof(RwUInt32) + skin->boneData.numUsedBones + sizeof(RwUInt32) * numVertices +
-               sizeof(RwMatrixWeights) * numVertices + sizeof(RwMatrix) * skin->boneData.numBones;
-
-        size += _rpSkinSplitDataStreamGetSize(skin);
+            size = sizeof(RwUInt32);
+            size += skin->boneData.numUsedBones;
+            size += sizeof(RwUInt32) * numVertices;
+            size += sizeof(RwMatrixWeights) * numVertices;
+            size += sizeof(RwMatrix) * skin->boneData.numBones;
+            size += _rpSkinSplitDataStreamGetSize(skin);
+        }
+        else
+        {
+            size = _rpSkinGeometryNativeSize(geometry);
+        }
     }
 
     return size;
@@ -756,11 +760,12 @@ extern "C" RpSkinType RpSkinAtomicGetType(RpAtomic *atomic)
     RpSkinType type;
 
     pipeline = atomic->pipeline;
-    type = rpNASKINTYPE;
 
     // the skin pipelines keep their RpSkinType in pluginData
     if (pipeline->pluginId == rwID_SKINPLUGIN)
         type = (RpSkinType)pipeline->pluginData;
+    else
+        type = rpNASKINTYPE;
 
     return type;
 }

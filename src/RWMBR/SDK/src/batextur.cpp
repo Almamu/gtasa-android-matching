@@ -572,17 +572,16 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
     RwImage *mipArray[16];
     RwInt32 rasterWidth;
     RwInt32 rasterHeight;
-    RwInt32 rasterDepth;
+    RwInt32 rasterDepth;  // unused (the DWARF gives it no location)
     RwUInt32 autoMipmap;
     RwRGBA MipPalette[256];
 
     rasterWidth = RwRasterGetWidth(raster);
     rasterHeight = RwRasterGetHeight(raster);
-    rasterDepth = 32;
 
     if (!sourceImage)
     {
-        mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
+        mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, 32);
         if (mipArray[0])
         {
             if (RwImageAllocatePixels(mipArray[0]) == NULL)
@@ -596,7 +595,7 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
     {
         if (RwImageGetDepth(sourceImage) != 32)
         {
-            mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
+            mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, 32);
             if (mipArray[0])
             {
                 if (RwImageAllocatePixels(mipArray[0]) == NULL)
@@ -1291,7 +1290,7 @@ void *_rwTextureClose(void *instance, RwInt32 offset, RwInt32 size)
     if (RWTEXTUREGLOBAL(textureFreeList) && RWTEXTUREGLOBAL(texDictFreeList))
     {
         RwLLLink *cur, *end;
-        RwBool texDictsExistOnShutdown = FALSE;  // set but unused in this build
+        RwBool texDictsExistOnShutdown;  // unused in this build (the DWARF gives it no location)
 
         cur = rwLinkListGetFirstLLLink(&RWTEXTUREGLOBAL(texDictList));
         end = rwLinkListGetTerminator(&RWTEXTUREGLOBAL(texDictList));
@@ -1308,7 +1307,6 @@ void *_rwTextureClose(void *instance, RwInt32 offset, RwInt32 size)
                 break;
             }
 
-            texDictsExistOnShutdown = TRUE;
             cur = next;
         }
     }

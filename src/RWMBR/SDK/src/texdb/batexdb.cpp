@@ -370,145 +370,143 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
         if (nextSpace)
             *(char *)nextSpace = '\0';
 
+        const char *equals = strchr(optionStart, '=');
+        unsigned int var;
+
+        if (isCategory)
         {
-            const char *equals = strchr(optionStart, '=');
-            unsigned int var;
+            if (!strncmp(optionStart, "name=", 5))
+                newCategory.name = strdup(optionStart + 5);
+            else if (ParseIntParam(optionStart, "onfoot=", &var))
+                newCategory.onFootPriority = var;
+            else if (ParseIntParam(optionStart, "slow=", &var))
+                newCategory.slowCarPriority = var;
+            else if (ParseIntParam(optionStart, "fast=", &var))
+                newCategory.fastCarPriority = var;
+            else if (ParseIntParam(optionStart, "defaultformat=", &var))
+                newCategory.defaultFormat = var;
+            else if (ParseIntParam(optionStart, "defaultstream=", &var))
+                newCategory.defaultStreamMode = var;
+        }
+        else if (!equals)
+        {
+            newEntry.name = strdup(optionStart);
+            newEntry.nameHash = HashString(optionStart);
+        }
+        else if (ParseIntParam(optionStart, "cat=", &var))
+        {
+            if (newEntry.name)
+                newEntry.category = var;
+            else
+                isCategory = true;
+        }
+        else if (ParseIntParam(optionStart, "format=", &var))
+        {
+            newEntry.format = var;
+            formatSpecified = true;
 
-            if (isCategory)
+            if (newEntry.format == F_RUNTIME)
+                newEntry.streamMode = SM_Immediate;
+        }
+        else if (ParseIntParam(optionStart, "mipmode=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_MIPMAPS;
+            else
+                newEntry.flags &= ~TDBFLAG_MIPMAPS;
+        }
+        else if (ParseIntParam(optionStart, "hassibling=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_HASSIBLING;
+            else
+                newEntry.flags &= ~TDBFLAG_HASSIBLING;
+        }
+        else if (ParseIntParam(optionStart, "hasbias=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_MIPBIAS;
+            else
+                newEntry.flags &= ~TDBFLAG_MIPBIAS;
+        }
+        else if (ParseIntParam(optionStart, "camnorm=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_CAMNORMALS;
+            else
+                newEntry.flags &= ~TDBFLAG_CAMNORMALS;
+        }
+        else if (ParseIntParam(optionStart, "forcez=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_FORCEZOFF;
+            else
+                newEntry.flags &= ~TDBFLAG_FORCEZOFF;
+        }
+        else if (ParseIntParam(optionStart, "decalz=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_DECALZ;
+            else
+                newEntry.flags &= ~TDBFLAG_DECALZ;
+        }
+        else if (ParseIntParam(optionStart, "noalphatest=", &var))
+        {
+            if (var)
+                newEntry.flags |= TDBFLAG_NOALPHATEST;
+            else
+                newEntry.flags &= ~TDBFLAG_NOALPHATEST;
+        }
+        else if (ParseIntParam(optionStart, "hasdetail=", &var))
+        {
+            if (var)
             {
-                if (!strncmp(optionStart, "name=", 5))
-                    newCategory.name = strdup(optionStart + 5);
-                else if (ParseIntParam(optionStart, "onfoot=", &var))
-                    newCategory.onFootPriority = var;
-                else if (ParseIntParam(optionStart, "slow=", &var))
-                    newCategory.slowCarPriority = var;
-                else if (ParseIntParam(optionStart, "fast=", &var))
-                    newCategory.fastCarPriority = var;
-                else if (ParseIntParam(optionStart, "defaultformat=", &var))
-                    newCategory.defaultFormat = var;
-                else if (ParseIntParam(optionStart, "defaultstream=", &var))
-                    newCategory.defaultStreamMode = var;
+                newEntry.flags |= TDBFLAG_HASDETAIL;
+                newEntry.detailTexture = var;
             }
-            else if (!equals)
+            else
             {
-                newEntry.name = strdup(optionStart);
-                newEntry.nameHash = HashString(optionStart);
+                newEntry.flags &= ~TDBFLAG_HASDETAIL;
             }
-            else if (ParseIntParam(optionStart, "cat=", &var))
+        }
+        else if (ParseIntParam(optionStart, "isdetail=", &var))
+        {
+            if (var)
             {
-                if (newEntry.name)
-                    newEntry.category = var;
-                else
-                    isCategory = true;
+                newEntry.flags |= TDBFLAG_ISDETAIL;
+                newEntry.detailTexture = var;
             }
-            else if (ParseIntParam(optionStart, "format=", &var))
+            else
             {
-                newEntry.format = var;
-                formatSpecified = true;
-
-                if (newEntry.format == F_RUNTIME)
-                    newEntry.streamMode = SM_Immediate;
+                newEntry.flags &= ~TDBFLAG_ISDETAIL;
             }
-            else if (ParseIntParam(optionStart, "mipmode=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_MIPMAPS;
-                else
-                    newEntry.flags &= ~TDBFLAG_MIPMAPS;
-            }
-            else if (ParseIntParam(optionStart, "hassibling=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_HASSIBLING;
-                else
-                    newEntry.flags &= ~TDBFLAG_HASSIBLING;
-            }
-            else if (ParseIntParam(optionStart, "hasbias=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_MIPBIAS;
-                else
-                    newEntry.flags &= ~TDBFLAG_MIPBIAS;
-            }
-            else if (ParseIntParam(optionStart, "camnorm=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_CAMNORMALS;
-                else
-                    newEntry.flags &= ~TDBFLAG_CAMNORMALS;
-            }
-            else if (ParseIntParam(optionStart, "forcez=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_FORCEZOFF;
-                else
-                    newEntry.flags &= ~TDBFLAG_FORCEZOFF;
-            }
-            else if (ParseIntParam(optionStart, "decalz=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_DECALZ;
-                else
-                    newEntry.flags &= ~TDBFLAG_DECALZ;
-            }
-            else if (ParseIntParam(optionStart, "noalphatest=", &var))
-            {
-                if (var)
-                    newEntry.flags |= TDBFLAG_NOALPHATEST;
-                else
-                    newEntry.flags &= ~TDBFLAG_NOALPHATEST;
-            }
-            else if (ParseIntParam(optionStart, "hasdetail=", &var))
-            {
-                if (var)
-                {
-                    newEntry.flags |= TDBFLAG_HASDETAIL;
-                    newEntry.detailTexture = var;
-                }
-                else
-                {
-                    newEntry.flags &= ~TDBFLAG_HASDETAIL;
-                }
-            }
-            else if (ParseIntParam(optionStart, "isdetail=", &var))
-            {
-                if (var)
-                {
-                    newEntry.flags |= TDBFLAG_ISDETAIL;
-                    newEntry.detailTexture = var;
-                }
-                else
-                {
-                    newEntry.flags &= ~TDBFLAG_ISDETAIL;
-                }
-            }
-            else if (ParseIntParam(optionStart, "detailtile=", &var))
-            {
-                if (var)
-                    newEntry.detailTiling = var;
-            }
-            else if (ParseIntParam(optionStart, "alphamode=", &var))
-            {
-                newEntry.alphaFormat = (TDBAlphaFormat)var;
-            }
-            else if (ParseIntParam(optionStart, "streammode=", &var))
-            {
-                newEntry.streamMode = var;
-                streamSpecified = true;
-            }
-            else if (ParseIntParam(optionStart, "width=", &var))
-            {
-                newEntry.width = var;
-            }
-            else if (ParseIntParam(optionStart, "height=", &var))
-            {
-                newEntry.height = var;
-            }
-            else if (!strncmp(optionStart, "affiliate=", 10))
-            {
-                newEntry.flags |= TDBFLAG_AFFILIATE;
-                newEntry.matchingName = strdup(optionStart + 10);
-            }
+        }
+        else if (ParseIntParam(optionStart, "detailtile=", &var))
+        {
+            if (var)
+                newEntry.detailTiling = var;
+        }
+        else if (ParseIntParam(optionStart, "alphamode=", &var))
+        {
+            newEntry.alphaFormat = (TDBAlphaFormat)var;
+        }
+        else if (ParseIntParam(optionStart, "streammode=", &var))
+        {
+            newEntry.streamMode = var;
+            streamSpecified = true;
+        }
+        else if (ParseIntParam(optionStart, "width=", &var))
+        {
+            newEntry.width = var;
+        }
+        else if (ParseIntParam(optionStart, "height=", &var))
+        {
+            newEntry.height = var;
+        }
+        else if (!strncmp(optionStart, "affiliate=", 10))
+        {
+            newEntry.flags |= TDBFLAG_AFFILIATE;
+            newEntry.matchingName = strdup(optionStart + 10);
         }
 
         optionStart = nextSpace + 1;
