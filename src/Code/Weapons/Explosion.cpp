@@ -28,8 +28,20 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_EXPLOSIONS 16
+#define EXPLOSION_TIME_MS 750  // how long an explosion lasts after its delay, by type
+#define MOLOTOV_EXPLOSION_TIME_MS 3000
+#define CAR_EXPLOSION_TIME_MS 4250
+#define BOAT_HELI_EXPLOSION_TIME_MS 3000
+#define EXPLOSION_FIRE_TIME_MS 7000.0f  // the fires an explosion starts, before a random 0.8 to 1.2 scale
+#define EXPLOSION_SHADOW_TIME_MS 30000
+#define EXPLOSION_PAD_SHAKE_DURATION 300  // CPad::StartShake_Distance's duration and frequency
+#define EXPLOSION_PAD_SHAKE_FREQUENCY 128
+#define HAPTIC_EFFECT_EXPLOSION 81
+
 CAEExplosionAudioEntity CExplosion::m_ExplosionAudioEntity;
-static CExplosion gaExplosion[16];
+static CExplosion gaExplosion[MAX_EXPLOSIONS];
 
 void CExplosion::Initialise()
 {
@@ -38,7 +50,7 @@ void CExplosion::Initialise()
 
 void CExplosion::ClearAllExplosions()
 {
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_EXPLOSIONS; i++)
     {
         gaExplosion[i].m_eExplosionType = EXP_TYPE_GRENADE;
         gaExplosion[i].m_vecExplosionPosition = CVector(0.0f, 0.0f, 0.0f);
@@ -113,12 +125,12 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
 
     // original bug: tests the slot before the bound, so a full table reads gaExplosion[16]
     int32 I = 0;
-    while (gaExplosion[I].m_cExplosionActive && I < 16)
+    while (gaExplosion[I].m_cExplosionActive && I < MAX_EXPLOSIONS)
     {
         I++;
     }
 
-    if (I == 16)
+    if (I == MAX_EXPLOSIONS)
         return false;
 
     CExplosion *pExplosion = &gaExplosion[I];
@@ -181,7 +193,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 9.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
@@ -217,7 +229,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 6.0f;
             pExplosion->m_fExplosionForce = 0.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + MOLOTOV_EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         float TempZ = CWorld::FindGroundZFor3DCoord(vecExplosionPosition.x, vecExplosionPosition.y,
@@ -267,7 +279,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         if (ExplosionType == EXP_TYPE_ROCKET_WEAK)
@@ -310,7 +322,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 9.0f;
             pExplosion->m_fExplosionForce = 300.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 4250;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + CAR_EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
         pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
 
@@ -352,7 +364,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 25.0f;
             pExplosion->m_fExplosionForce = 600.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 3000;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + BOAT_HELI_EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
         pExplosion->m_ParticleTimer = (int32)CTimer::GetTimeInMilliseconds();
 
@@ -389,7 +401,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         CVector Temp = vecExplosionPosition;
@@ -411,7 +423,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         if (pExplosion->m_bMakeSound)
@@ -430,7 +442,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 10.0f;
             pExplosion->m_fExplosionForce = 150.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
@@ -466,7 +478,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 3.0f;
             pExplosion->m_fExplosionForce = 90.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
@@ -502,7 +514,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             pExplosion->m_fExplosionRadius = 3.0f;
             pExplosion->m_fExplosionForce = 90.0f;
         }
-        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + 750;
+        pExplosion->m_TimeExpires = CTimer::GetTimeInMilliseconds() + ActivationDelay + EXPLOSION_TIME_MS;
         pExplosion->m_fExplosionPropagationRate = 0.5f;
 
         FxSystem_c *fxSysPtr = NULL;
@@ -570,7 +582,8 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
 
                 if (bFoundGround && dist < 10.0f)
                     gFireManager.StartFire(pos, 0.8f, i != 0, pExplosion->m_pEntExplosionOwner,
-                                           CGeneral::GetRandomNumberInRange(0.8f, 1.2f) * 7000.0f, 3, true);
+                                           CGeneral::GetRandomNumberInRange(0.8f, 1.2f) * EXPLOSION_FIRE_TIME_MS, 3,
+                                           true);
             }
 
             if (pEntExplosionOwner && pEntExplosionOwner->GetIsTypePed() &&
@@ -582,7 +595,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
             CVector TempCoors = vecExplosionPosition;
             TempCoors.z += 5.0f;
             CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpShadowHeliTex, &TempCoors, 8.0f, 0.0f, 0.0f, -8.0f, 200, 0,
-                                         0, 0, 10.0f, 30000, 1.0f);
+                                         0, 0, 10.0f, EXPLOSION_SHADOW_TIME_MS, 1.0f);
 
             if (pExplosion->m_fExplosionForce != 0.0f && !pExplosion->m_ActivationTime)
                 CWorld::TriggerExplosion(vecExplosionPosition, pExplosion->m_fExplosionRadius,
@@ -603,14 +616,16 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
                 if (fCamShake == -1.0f)
                     fCamShake = 0.6f;
                 TheCamera.CamShake(fCamShake, vecExplosionPosition.x, vecExplosionPosition.y, vecExplosionPosition.z);
-                CPad::GetPad(0)->StartShake_Distance(300, 128, vecExplosionPosition.x, vecExplosionPosition.y,
+                CPad::GetPad(0)->StartShake_Distance(EXPLOSION_PAD_SHAKE_DURATION, EXPLOSION_PAD_SHAKE_FREQUENCY,
+                                                     vecExplosionPosition.x, vecExplosionPosition.y,
                                                      vecExplosionPosition.z);
                 if (CGameLogic::IsCoopGameGoingOn() == true)
-                    CPad::GetPad(1)->StartShake_Distance(300, 128, vecExplosionPosition.x, vecExplosionPosition.y,
+                    CPad::GetPad(1)->StartShake_Distance(EXPLOSION_PAD_SHAKE_DURATION, EXPLOSION_PAD_SHAKE_FREQUENCY,
+                                                         vecExplosionPosition.x, vecExplosionPosition.y,
                                                          vecExplosionPosition.z);
             }
 
-            CHaptics::PlayEffect(1, 81);
+            CHaptics::PlayEffect(1, HAPTIC_EFFECT_EXPLOSION);
         }
     }
     else
@@ -623,7 +638,7 @@ void CExplosion::Update()
 {
     const CRGBA dummyColor(0, 0, 0, 0);
 
-    for (int32 I = 0; I < 16; I++)
+    for (int32 I = 0; I < MAX_EXPLOSIONS; I++)
     {
         CExplosion *pExplosion = &gaExplosion[I];
 
@@ -750,7 +765,7 @@ void CExplosion::Update()
 bool CExplosion::TestForExplosionInArea(Int32 TestExplosionType, float MinX, float MaxX, float MinY, float MaxY,
                                         float MinZ, float MaxZ)
 {
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_EXPLOSIONS; i++)
     {
         if (gaExplosion[i].m_cExplosionActive)
         {
@@ -777,7 +792,7 @@ void CExplosion::RemoveAllExplosionsInArea(CVector Centre, float Radius)
     int32 i;
     float DistSqr;
 
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_EXPLOSIONS; i++)
     {
         if (gaExplosion[i].m_cExplosionActive)
         {

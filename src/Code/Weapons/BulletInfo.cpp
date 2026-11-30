@@ -24,7 +24,13 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Vehicle.h"
 
-static CBulletInfo gaBulletInfo[8];
+// name ours, not the original's (unconfirmed)
+#define MAX_BULLETS 8
+#define BULLET_LIFETIME_MS 1000
+#define BULLET_WORLD_LIMIT 3000.0f  // a bullet past this on x or y is removed
+#define FLAME_FIRE_TIME_MS 7000  // the fire a flamethrower's hit starts
+
+static CBulletInfo gaBulletInfo[MAX_BULLETS];
 char *pTempStrings[7] = {"Head", "Chest", "MidSection", "UArmL", "UArmR", "LegL", "LegR"};
 CVector PlayerSniperBulletStart;
 CVector PlayerSniperBulletEnd;
@@ -32,7 +38,7 @@ CVector PlayerSniperBulletEnd;
 void CBulletInfo::Initialise()
 {
     int32 i;
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < MAX_BULLETS; i++)
     {
         gaBulletInfo[i].m_bBulletActive = false;
         gaBulletInfo[i].m_eBulletType = WEAPONTYPE_PISTOL;
@@ -51,12 +57,12 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
     int32 i = 0;
 
     // original bug: tests the slot before the bound, so a full table reads gaBulletInfo[8]
-    while (gaBulletInfo[i].m_bBulletActive && i < 8)
+    while (gaBulletInfo[i].m_bBulletActive && i < MAX_BULLETS)
     {
         i++;
     }
 
-    if (i == 8)
+    if (i == MAX_BULLETS)
         return false;
 
     gaBulletInfo[i].m_pEntBulletOwner = pEntBulletOwner;
@@ -65,7 +71,7 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
     gaBulletInfo[i].m_vecPosition = vecInitialPosition;
     gaBulletInfo[i].m_vecVelocity = vecInitialVelocity;
     // a bullet lives for a second (a time in milliseconds, kept as a float)
-    gaBulletInfo[i].m_fTimeExpires = (int32)(CTimer::GetTimeInMilliseconds() + 1000);
+    gaBulletInfo[i].m_fTimeExpires = (int32)(CTimer::GetTimeInMilliseconds() + BULLET_LIFETIME_MS);
     gaBulletInfo[i].m_bBulletActive = true;
 
     return true;
@@ -79,7 +85,7 @@ void CBulletInfo::Update()
     CVector vecStartCoord, vecEndCoord;
     CPed *pHitPed;
 
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < MAX_BULLETS; i++)
     {
         CBulletInfo *pBullet = &gaBulletInfo[i];
 
@@ -97,8 +103,8 @@ void CBulletInfo::Update()
         vecStartCoord = pBullet->m_vecPosition;
         vecEndCoord = pBullet->m_vecPosition + pBullet->m_vecVelocity * (CTimer::GetTimeStep() * 0.5f);
 
-        if (vecEndCoord.x <= -3000.0f || vecEndCoord.x >= 3000.0f || vecEndCoord.y <= -3000.0f ||
-            vecEndCoord.y >= 3000.0f)
+        if (vecEndCoord.x <= -BULLET_WORLD_LIMIT || vecEndCoord.x >= BULLET_WORLD_LIMIT ||
+            vecEndCoord.y <= -BULLET_WORLD_LIMIT || vecEndCoord.y >= BULLET_WORLD_LIMIT)
         {
             pBullet->m_bBulletActive = false;
             continue;
@@ -181,7 +187,8 @@ void CBulletInfo::Update()
                                             pBullet->m_nBulletDamage, colPoint.GetPosition());
 
                         if (pBullet->m_eBulletType == WEAPONTYPE_FLAMETHROWER)
-                            gFireManager.StartFire(pHitEntity, pBullet->m_pEntBulletOwner, 0.8f, 1, 7000, 100);
+                            gFireManager.StartFire(pHitEntity, pBullet->m_pEntBulletOwner, 0.8f, 1, FLAME_FIRE_TIME_MS,
+                                                   100);
                         else if (TheCamera.IsSphereVisible(colPoint.GetPosition(), 1.0f))
                         {
                             float lightMult = CColTriangle::CalculateLighting(colPoint.GetLightingB(), 0.5f);

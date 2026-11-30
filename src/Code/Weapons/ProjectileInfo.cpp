@@ -31,12 +31,21 @@
 #include "../Vehicles/Vehicle.h"
 #include "Weapon.h"
 
-CProjectileInfo gaProjectileInfo[32];
-CProjectile *CProjectileInfo::ms_apProjectile[32];
+// name ours, not the original's (unconfirmed)
+#define TEARGAS_LIFETIME_MS 20000
+#define TEARGAS_CHOKE_TIME_LEFT_MS 17500  // the gas chokes peds while it has less than this left
+#define GRENADE_FUSE_TIME_MS 2000  // grenades', satchel charges' and molotovs' time to expiry
+#define ROCKET_LIFETIME_MS 3000
+#define HS_ROCKET_LIFETIME_MS 10000
+#define FREEFALL_BOMB_LIFETIME_MS 2000000
+#define FLARE_LIFETIME_MS 10000
+
+CProjectileInfo gaProjectileInfo[MAX_PROJECTILES];
+CProjectile *CProjectileInfo::ms_apProjectile[MAX_PROJECTILES];
 
 void CProjectileInfo::Initialise()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_PROJECTILES; i++)
     {
         ms_apProjectile[i] = NULL;
 
@@ -64,7 +73,7 @@ void CProjectileInfo::RemoveFXSystem(bool8 instantly)
 
 void CProjectileInfo::Shutdown()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_PROJECTILES; i++)
     {
         if (gaProjectileInfo[i].m_fxSystem)
         {
@@ -94,7 +103,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     switch (ProjType)
     {
     case WEAPONTYPE_TEARGAS:
-        TimeExpires = CTimer::GetTimeInMilliseconds() + 20000;
+        TimeExpires = CTimer::GetTimeInMilliseconds() + TEARGAS_LIFETIME_MS;
 
         if (ThrowForce == 0.0f)
             fSpeed = 0.0f;
@@ -113,7 +122,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         break;
     case WEAPONTYPE_GRENADE:
     case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
-        TimeExpires = CTimer::GetTimeInMilliseconds() + 2000;
+        TimeExpires = CTimer::GetTimeInMilliseconds() + GRENADE_FUSE_TIME_MS;
 
         // Unused: the DWARF has fTransY/fTransZ as the constant 0 from this case's first instruction to the end, and
         // lists them after Elasticity (a zero at the declarations would come first).
@@ -147,7 +156,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         CollisionSpecial = OB_COL_GRENADE;
         break;
     case WEAPONTYPE_MOLOTOV:
-        TimeExpires = CTimer::GetTimeInMilliseconds() + 2000;
+        TimeExpires = CTimer::GetTimeInMilliseconds() + GRENADE_FUSE_TIME_MS;
 
         fSpeed = ThrowForce * 0.22f + 0.15f;
 
@@ -166,12 +175,12 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     case WEAPONTYPE_ROCKET_HS:
         if (ProjType == WEAPONTYPE_ROCKET)
         {
-            TimeExpires = CTimer::GetTimeInMilliseconds() + 3000;
+            TimeExpires = CTimer::GetTimeInMilliseconds() + ROCKET_LIFETIME_MS;
             fSpeed = 0.4f;
         }
         else
         {
-            TimeExpires = CTimer::GetTimeInMilliseconds() + 10000;
+            TimeExpires = CTimer::GetTimeInMilliseconds() + HS_ROCKET_LIFETIME_MS;
             fSpeed = 0.2f;
         }
 
@@ -212,7 +221,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         bDoGravity = false;
         break;
     case WEAPONTYPE_FREEFALL_BOMB:
-        TimeExpires = CTimer::GetTimeInMilliseconds() + 2000000;
+        TimeExpires = CTimer::GetTimeInMilliseconds() + FREEFALL_BOMB_LIFETIME_MS;
         if (pEntProjOwner->GetIsPhysical())
             vecMoveSpeed = ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
         else
@@ -222,7 +231,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         break;
     case WEAPONTYPE_FLARE:
         CStreaming::RequestModel(MI_FLARE, 0);
-        TimeExpires = CTimer::GetTimeInMilliseconds() + 10000;
+        TimeExpires = CTimer::GetTimeInMilliseconds() + FLARE_LIFETIME_MS;
         if (pEntProjOwner->GetIsPhysical())
             vecMoveSpeed = ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
         else
@@ -238,12 +247,12 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     {
         // original bug: tests the slot before the bound, so a full table reads gaProjectileInfo[32]
         int32 i = 0;
-        while (gaProjectileInfo[i].m_bProjectileActive && i < 32)
+        while (gaProjectileInfo[i].m_bProjectileActive && i < MAX_PROJECTILES)
         {
             i++;
         }
 
-        if (i == 32)
+        if (i == MAX_PROJECTILES)
             return false;
 
         switch (ProjType)
@@ -377,7 +386,7 @@ void CProjectileInfo::RemoveDetonatorProjectiles()
 {
     int32 i;
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < MAX_PROJECTILES; i++)
     {
         if (gaProjectileInfo[i].m_bProjectileActive)
         {
@@ -458,7 +467,7 @@ void CProjectileInfo::RemoveNotAdd(CEntity *pProjOwner, eWeaponType ProjType, CV
 
 void CProjectileInfo::Update()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_PROJECTILES; i++)
     {
         CProjectile *pProj = ms_apProjectile[i];
         CProjectileInfo *pProjInfo = &gaProjectileInfo[i];
@@ -489,7 +498,7 @@ void CProjectileInfo::Update()
                 float fz = 0.0f;
 
                 // the gas chokes peds once the canister has been out 2.5 s (it lasts 20 s, AddProjectile)
-                if (CTimer::GetTimeInMilliseconds() > pProjInfo->m_fTimeExpires - 17500)
+                if (CTimer::GetTimeInMilliseconds() > pProjInfo->m_fTimeExpires - TEARGAS_CHOKE_TIME_LEFT_MS)
                 {
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 10)
                         CWorld::SetPedsChoking(pProj->GetPosition().x, pProj->GetPosition().y, pProj->GetPosition().z,
@@ -643,7 +652,7 @@ void CProjectileInfo::Update()
                         float fBestFlareValue = 0.0f;
                         CEntity *pBestFlare = NULL;
 
-                        for (int32 f = 0; f < 32; f++)
+                        for (int32 f = 0; f < MAX_PROJECTILES; f++)
                         {
                             CProjectile *pFlare = ms_apProjectile[f];
                             CProjectileInfo *pFlareInfo = &gaProjectileInfo[f];
@@ -782,7 +791,7 @@ bool CProjectileInfo::IsProjectileInRange(float MinX, float MaxX, float MinY, fl
 {
     bool bReturnVal = false;
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_PROJECTILES; i++)
     {
         CProjectile *pProj = ms_apProjectile[i];
         CProjectileInfo *pProjInfo = &gaProjectileInfo[i];
@@ -821,7 +830,7 @@ void CProjectileInfo::RemoveAllProjectiles()
 {
     int32 i;
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < MAX_PROJECTILES; i++)
     {
         CProjectile *pProj = ms_apProjectile[i];
         CProjectileInfo *pProjInfo = &gaProjectileInfo[i];
@@ -842,7 +851,7 @@ void CProjectileInfo::RemoveAllProjectiles()
 
 bool CProjectileInfo::RemoveIfThisIsAProjectile(CObject *pObject)
 {
-    for (Int32 C = 0; C < 32; C++)
+    for (Int32 C = 0; C < MAX_PROJECTILES; C++)
     {
         if (ms_apProjectile[C] == pObject && gaProjectileInfo[C].m_bProjectileActive)
         {

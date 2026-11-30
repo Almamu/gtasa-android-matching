@@ -5,6 +5,8 @@
 #include "../Maths/Vector.h"
 #include "WeaponInfo.h"
 
+#define MAX_PROJECTILES 32  // name ours, not the original's (unconfirmed)
+
 class CEntity;
 class CObject;
 class CProjectile;
@@ -20,7 +22,7 @@ public:
     bool m_bProjectileActive;
     CVector OldCoors;
     FxSystem_c *m_fxSystem;
-    static CProjectile *ms_apProjectile[32];
+    static CProjectile *ms_apProjectile[MAX_PROJECTILES];
     static void Initialise();
     static void Shutdown();
     static CProjectileInfo *GetProjectileInfo(int32 i);
@@ -37,4 +39,4 @@ public:
     static bool RemoveIfThisIsAProjectile(CObject *pObject);
 };
 
-extern CProjectileInfo gaProjectileInfo[32];
+extern CProjectileInfo gaProjectileInfo[MAX_PROJECTILES];
