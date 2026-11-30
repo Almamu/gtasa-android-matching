@@ -508,10 +508,10 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     MinY = pPed->GetPosition().y - 10.0f;
                     MaxY = pPed->GetPosition().y + 10.0f;
 
-                    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
-                    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
-                    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
-                    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
+                    nLeft = CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+                    nBottom = CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+                    nRight = CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+                    nTop = CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                     CWorld::AdvanceCurrentScanCode();
 
@@ -1005,10 +1005,10 @@ CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed)
     float MinY = vecTargetPos.y - 1.5f;
     float MaxY = vecTargetPos.y + 1.5f;
 
-    Int32 nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
-    Int32 nBottom = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
-    Int32 nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
-    Int32 nTop = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+    Int32 nLeft = MAX((Int32)CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    Int32 nBottom = MAX((Int32)CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    Int32 nRight = MIN((Int32)CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    Int32 nTop = MIN((Int32)CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
 

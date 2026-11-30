@@ -176,10 +176,10 @@ void CPhysical::Add()
 
     CRect rect = GetBoundRect();
 
-    int32 nLeft = CMaths::Floor(rect.left / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(rect.bottom / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(rect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(rect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     if (nLeft < -120 || nLeft > 120 || nBottom < -120 || nBottom > 120 || nRight < -120 || nRight > 120 ||
         nTop < -120 || nTop > 120)
@@ -253,10 +253,10 @@ void CPhysical::RemoveAndAdd()
 
     CRect rect = GetBoundRect();
 
-    int32 nLeft = CMaths::Floor(rect.left / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(rect.bottom / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(rect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(rect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     for (int32 y = nBottom; y <= nTop; y++)
     {
@@ -1161,10 +1161,10 @@ bool CPhysical::CheckCollision()
     CWorld::AdvanceCurrentScanCode();
 
     CRect rect = GetBoundRect();
-    int32 nLeft = CMaths::Floor(rect.left / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(rect.bottom / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(rect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(rect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     for (int32 y = nBottom; y <= nTop; y++)
     {
@@ -1233,10 +1233,10 @@ void CPhysical::ProcessShift()
     if (GetIsTypeVehicle())
         m_nPhysicalFlags.bHalfSpeedCollision = true;
 
-    nLeft = CMaths::Floor(rect.left / 50.0f + 60.0f);
-    nBottom = CMaths::Floor(rect.bottom / 50.0f + 60.0f);
-    nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
-    nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
+    nLeft = CMaths::Floor(rect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nBottom = CMaths::Floor(rect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     for (int32 y = nBottom; y <= nTop; y++)
     {
@@ -1253,10 +1253,10 @@ void CPhysical::ProcessShift()
     {
         CWorld::AdvanceCurrentScanCode();
         bool bReturnLater = false;
-        int32 nLeft = CMaths::Floor(rect.left / 50.0f + 60.0f);
-        int32 nBottom = CMaths::Floor(rect.bottom / 50.0f + 60.0f);
-        int32 nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
-        int32 nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
+        int32 nLeft = CMaths::Floor(rect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nBottom = CMaths::Floor(rect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
         for (int32 y = nBottom; y <= nTop; y++)
         {

@@ -312,10 +312,10 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
 {
     AdvanceCurrentScanCode();
 
-    int32 nStartX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-    int32 nStartY = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-    int32 nEndX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-    int32 nEndY = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+    int32 nStartX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nStartY = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nEndX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nEndY = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     if (nStartX == nEndX && nStartY == nEndY)
     {
@@ -380,13 +380,13 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+            int32 StartTileX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
-            int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+            int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
             {
@@ -416,7 +416,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
                 YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
-                NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+                NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (NextYTile > CurrentYTile)
                 {
@@ -471,13 +471,13 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+            int32 StartTileX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
-            int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+            int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
             {
@@ -507,7 +507,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
                 YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
-                NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+                NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (NextYTile > CurrentYTile)
                 {
@@ -575,10 +575,10 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
     ms_iProcessLineNumCrossings = 0;
     refEntityPtr = NULL;
 
-    int32 nStartX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-    int32 nStartY = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-    int32 nEndX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-    int32 nEndY = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+    int32 nStartX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nStartY = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nEndX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nEndY = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     float fRatio = 1.0f;
 
@@ -644,13 +644,13 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+            int32 StartTileX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
-            int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+            int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
             {
@@ -678,7 +678,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
                 YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
-                NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+                NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (CurrentYTile < NextYTile)
                 {
@@ -731,13 +731,13 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
-            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
-            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
+            int32 StartTileX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
-            int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+            int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
             {
@@ -765,7 +765,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
                 YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
-                NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
+                NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (CurrentYTile < NextYTile)
                 {
@@ -1051,8 +1051,8 @@ bool CWorld::ProcessVerticalLine(const CVector &vecStart, float zEnd, CColPoint 
 
     ms_iProcessLineNumCrossings = 0;
 
-    int32 nStartX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-    int32 nStartY = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+    int32 nStartX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nStartY = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     bool ret = ProcessVerticalLineSector(GetSector(nStartX, nStartY), GetRepeatSector(nStartX, nStartY),
                                          CColLine(vecStart, CVector(vecStart.x, vecStart.y, zEnd)), colPoint,
@@ -1069,8 +1069,8 @@ bool CWorld::ProcessVerticalLine_FillGlobeColPoints(const CVector &vecStart, flo
 {
     AdvanceCurrentScanCode();
 
-    int32 nStartX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
-    int32 nStartY = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+    int32 nStartX = CMaths::Floor(vecStart.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nStartY = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     FilledColPointIndex = 0;
 
     return ProcessVerticalLineSector_FillGlobeColPoints(GetSector(nStartX, nStartY), GetRepeatSector(nStartX, nStartY),
@@ -1211,10 +1211,10 @@ void CWorld::TriggerExplosion(const CVector &vecPosition, float fEffectRadius, f
                               CEntity *pExplodingEntity, CEntity *pExplosionOwner, bool BlowUpQuick,
                               float DamagePercentage)
 {
-    int32 nLeft = CMaths::Floor((vecPosition.x - fEffectRadius) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((vecPosition.y - fEffectRadius) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((vecPosition.x + fEffectRadius) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((vecPosition.y + fEffectRadius) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((vecPosition.x - fEffectRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((vecPosition.y - fEffectRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((vecPosition.x + fEffectRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((vecPosition.y + fEffectRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     for (int32 y = nBottom; y <= nTop; y++)
     {
@@ -1533,10 +1533,10 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
 
 void CWorld::CastShadow(float xmin, float ymin, float xmax, float ymax)
 {
-    int32 nLeft = MAX((int32)CMaths::Floor(xmin / 50.0f + 60.0f), 0);
-    int32 nBottom = MAX((int32)CMaths::Floor(ymin / 50.0f + 60.0f), 0);
-    int32 nRight = MIN((int32)CMaths::Floor(xmax / 50.0f + 60.0f), 120);
-    int32 nTop = MIN((int32)CMaths::Floor(ymax / 50.0f + 60.0f), 120);
+    int32 nLeft = MAX((int32)CMaths::Floor(xmin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    int32 nBottom = MAX((int32)CMaths::Floor(ymin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    int32 nRight = MIN((int32)CMaths::Floor(xmax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 120);
+    int32 nTop = MIN((int32)CMaths::Floor(ymax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 120);
 
     AdvanceCurrentScanCode();
 
@@ -2061,10 +2061,10 @@ void CWorld::FindObjectsInRange(const CVector &Coors, float Range, bool Dist2D, 
                                 CEntity **ppResults, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds,
                                 bool bCheckObjects, bool bCheckDummies)
 {
-    int32 nLeft = CMaths::Floor((Coors.x - Range) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((Coors.y - Range) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((Coors.x + Range) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((Coors.y + Range) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((Coors.x - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((Coors.y - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((Coors.x + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((Coors.y + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2146,10 +2146,10 @@ void CWorld::FindObjectsOfTypeInRange(uint32 ModelIndx, const CVector &Coors, fl
                                       Int16 MaxNum, CEntity **ppResults, bool bCheckBuildings, bool bCheckVehicles,
                                       bool bCheckPeds, bool bCheckObjects, bool bCheckDummies)
 {
-    int32 nLeft = CMaths::Floor((Coors.x - Range) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((Coors.y - Range) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((Coors.x + Range) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((Coors.y + Range) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((Coors.x - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((Coors.y - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((Coors.x + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((Coors.y + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2256,10 +2256,10 @@ void CWorld::FindObjectsKindaColliding(const CVector &Coors, float Range, bool D
                                        CEntity **ppResults, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds,
                                        bool bCheckObjects, bool bCheckDummies)
 {
-    int32 nLeft = CMaths::Floor((Coors.x - Range) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((Coors.y - Range) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((Coors.x + Range) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((Coors.y + Range) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((Coors.x - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((Coors.y - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((Coors.x + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((Coors.y + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2345,10 +2345,10 @@ void CWorld::FindObjectsIntersectingCube(const CVector &CoorsMin, const CVector 
                                          CEntity **ppResults, bool bCheckBuildings, bool bCheckVehicles,
                                          bool bCheckPeds, bool bCheckObjects, bool bCheckDummies)
 {
-    int32 nLeft = CMaths::Floor(CoorsMin.x / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(CoorsMin.y / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(CoorsMax.x / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(CoorsMax.y / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(CoorsMin.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(CoorsMin.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(CoorsMax.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(CoorsMax.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2434,10 +2434,10 @@ void CWorld::FindObjectsIntersectingAngledCollisionBox(const CBox &Box, const CM
     int32 nLeft, nBottom, nRight, nTop;
     int32 y, x;
 
-    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
-    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
-    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
-    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
+    nLeft = CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nBottom = CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nRight = CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nTop = CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2522,10 +2522,10 @@ void CWorld::FindMissionEntitiesIntersectingCube(const CVector &CoorsMin, const 
                                                  Int16 MaxNum, CEntity **ppResults, bool bCheckVehicles,
                                                  bool bCheckPeds, bool bCheckObjects)
 {
-    int32 nLeft = CMaths::Floor(CoorsMin.x / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(CoorsMin.y / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(CoorsMax.x / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(CoorsMax.y / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(CoorsMin.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(CoorsMin.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(CoorsMax.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(CoorsMax.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -2619,10 +2619,10 @@ CEntity *CWorld::FindNearestObjectOfType(Int32 ModelIndex, const CVector &Coors,
                                          bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects,
                                          bool bCheckDummies)
 {
-    int32 nLeft = CMaths::Floor((Coors.x - Range) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((Coors.y - Range) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((Coors.x + Range) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((Coors.y + Range) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((Coors.x - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((Coors.y - Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((Coors.x + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((Coors.y + Range) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -3208,10 +3208,10 @@ CEntity *CWorld::TestSphereAgainstWorld(CVector Coors, float Radius, CEntity *pE
                                         bool bCamIgnoreCertainObjects)
 {
     CEntity *pColEnt;
-    int32 nLeft = CMaths::Floor((Coors.x - Radius) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((Coors.y - Radius) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((Coors.x + Radius) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((Coors.y + Radius) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((Coors.x - Radius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((Coors.y - Radius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((Coors.x + Radius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((Coors.y + Radius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
@@ -3826,10 +3826,10 @@ void CWorld::CallOffChaseForArea(float MinX, float MinY, float MaxX, float MaxY)
     BiggerMinY = MinY - 10.0f;
     BiggerMaxY = MaxY + 10.0f;
 
-    int32 nLeft = CMaths::Floor(BiggerMinX / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor(BiggerMinY / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor(BiggerMaxX / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor(BiggerMaxY / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor(BiggerMinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor(BiggerMinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor(BiggerMaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor(BiggerMaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     AdvanceCurrentScanCode();
 
