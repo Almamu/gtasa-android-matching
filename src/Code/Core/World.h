@@ -29,6 +29,12 @@ class CVehicle;
 #define WORLD_NUM_SECTORS_X 120
 #define WORLD_MAX_SECTOR_X 119
 #define WORLD_MAX_SECTOR_Y 119
+#define WORLD_NUM_SECTORS 14400  // ms_aSectors: WORLD_NUM_SECTORS_X by as many
+#define WORLD_ORIGIN_SECTOR 60  // the sector at coordinate 0 (sector * WORLD_SECTOR_SIZE back to coordinates)
+#define WORLD_NUM_REPEAT_SECTORS 256  // ms_aRepeatSectors: 16 by 16, repeating over the world
+#define WORLD_NUM_LOD_SECTORS 900  // ms_aLodPtrLists: 30 by 30...
+#define WORLD_LOD_SECTOR_SIZE 200.0f  // ...of this side
+#define WORLD_LOD_SECTOR_OFFSET 15.0f  // the LOD sector at the world's origin
 
 class CWorld
 {
@@ -48,9 +54,9 @@ public:
     static uint32 ms_iProcessLineNumCrossings;
     static CVector SnookerTableMax;
     static CVector SnookerTableMin;
-    static CSector ms_aSectors[14400];
-    static CRepeatSector ms_aRepeatSectors[256];
-    static CPtrListSingleLink ms_aLodPtrLists[900];
+    static CSector ms_aSectors[WORLD_NUM_SECTORS];
+    static CRepeatSector ms_aRepeatSectors[WORLD_NUM_REPEAT_SECTORS];
+    static CPtrListSingleLink ms_aLodPtrLists[WORLD_NUM_LOD_SECTORS];
     static CPtrListDoubleLink ms_listMovingEntityPtrs;
     static CPtrListDoubleLink ms_listObjectsWithControlCode;
     static uint16 ms_nCurrentScanCode;

@@ -1018,10 +1018,10 @@ void CEntity::Add(const CRect &unclippedRect)
 
     if (m_nFlags.bIsBIGBuilding)
     {
-        int32 nLeft = clippedRect.left / 200.0f + 15.0f;
-        int32 nBottom = clippedRect.bottom / 200.0f + 15.0f;
-        int32 nRight = clippedRect.right / 200.0f + 15.0f;
-        int32 nTop = clippedRect.top / 200.0f + 15.0f;
+        int32 nLeft = clippedRect.left / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+        int32 nBottom = clippedRect.bottom / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+        int32 nRight = clippedRect.right / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+        int32 nTop = clippedRect.top / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
 
         for (int32 y = nBottom; y <= nTop; y++)
         {

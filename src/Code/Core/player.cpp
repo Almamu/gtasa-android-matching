@@ -58,6 +58,12 @@
 #include "../Task/TaskTypes.h"
 #include "../Event/Events.h"
 
+// names ours, not the original's (unconfirmed):
+#define STUNT_MIN_TIME_MS 2000  // two wheels or a stoppie this long counts as a stunt
+#define WHEELIE_MIN_TIME_MS 5000  // a wheelie this long does
+#define STUNT_BUFFER_MS 500  // how long a stunt can be broken off and still go on
+#define UPSIDEDOWN_CHECKS_TO_DAMAGE 7  // checks with the player's car upside down (2 each fully) before it's damaged
+
 void CamShakeNoPos(CCamera *pCamera, float fStrength);
 
 static CRGBA COLMISSIONMARKER(255, 0, 0, 255);
@@ -208,11 +214,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     fCarTwoWheelDist += pCar->m_fTrueDistanceTravelled;
                     nTempBufferCounter = MAX(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
                 }
-                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < STUNT_BUFFER_MS)
                     nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
-                    if (nCarTwoWheelCounter >= 2000)
+                    if (nCarTwoWheelCounter >= STUNT_MIN_TIME_MS)
                     {
                         nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
                         fBestCarTwoWheelsDistM = fCarTwoWheelDist;
@@ -234,11 +240,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     fCarTwoWheelDist += pCar->m_fTrueDistanceTravelled;
                     nTempBufferCounter = MAX(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
                 }
-                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < STUNT_BUFFER_MS)
                     nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
-                    if (nCarTwoWheelCounter >= 2000)
+                    if (nCarTwoWheelCounter >= STUNT_MIN_TIME_MS)
                     {
                         nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
                         fBestCarTwoWheelsDistM = fCarTwoWheelDist;
@@ -252,7 +258,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             }
             else if (nCarTwoWheelCounter)
             {
-                if (nCarTwoWheelCounter >= 2000)
+                if (nCarTwoWheelCounter >= STUNT_MIN_TIME_MS)
                 {
                     nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
                     fBestCarTwoWheelsDistM = fCarTwoWheelDist;
@@ -284,11 +290,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     fBikeRearWheelDist += pBike->m_fTrueDistanceTravelled;
                     nTempBufferCounter = MAX(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
                 }
-                else if (nBikeRearWheelCounter > 0 && nTempBufferCounter < 500)
+                else if (nBikeRearWheelCounter > 0 && nTempBufferCounter < STUNT_BUFFER_MS)
                     nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
-                    if (nBikeRearWheelCounter >= 5000)
+                    if (nBikeRearWheelCounter >= WHEELIE_MIN_TIME_MS)
                     {
                         nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
                         fBestBikeWheelieDistM = fBikeRearWheelDist;
@@ -302,7 +308,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             }
             else if (nBikeRearWheelCounter)
             {
-                if (nBikeRearWheelCounter >= 5000)
+                if (nBikeRearWheelCounter >= WHEELIE_MIN_TIME_MS)
                 {
                     nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
                     fBestBikeWheelieDistM = fBikeRearWheelDist;
@@ -325,11 +331,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     fBikeFrontWheelDist += pBike->m_fTrueDistanceTravelled;
                     nTempBufferCounter = MAX(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
                 }
-                else if (nBikeFrontWheelCounter > 0 && nTempBufferCounter < 500)
+                else if (nBikeFrontWheelCounter > 0 && nTempBufferCounter < STUNT_BUFFER_MS)
                     nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
-                    if (nBikeFrontWheelCounter >= 2000)
+                    if (nBikeFrontWheelCounter >= STUNT_MIN_TIME_MS)
                     {
                         nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
                         fBestBikeStoppieDistM = fBikeFrontWheelDist;
@@ -343,7 +349,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             }
             else
             {
-                if (nBikeFrontWheelCounter >= 2000)
+                if (nBikeFrontWheelCounter >= STUNT_MIN_TIME_MS)
                 {
                     nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
                     fBestBikeStoppieDistM = fBikeFrontWheelDist;
@@ -748,7 +754,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             else
                 TimesUpsideDownInARow++;
 
-            if (TimesUpsideDownInARow >= 7)
+            if (TimesUpsideDownInARow >= UPSIDEDOWN_CHECKS_TO_DAMAGE)
             {
                 if (FindPlayerVehicle(-1, false)->m_nVehicleFlags.bCanBeDamaged)
                 {

@@ -8,6 +8,10 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../../RWMBR/SDK/include/mbr/rtquat.h"
 
+// names ours, not the original's (unconfirmed):
+#define GRAVITY 0.008f  // the speed gravity adds per time step
+#define MAX_COLLISION_RECORDS 6  // m_aCollisionRecordPtrs
+
 class CColPoint;
 class CEntity;
 class CMatrix;
@@ -77,7 +81,7 @@ public:
     uint8 m_nNoOfStaticFrames;
     uint8 m_nNoOfCollisionRecords;
     UInt8 m_LastMaterialToHaveBeenStandingOn;
-    CEntity *m_aCollisionRecordPtrs[6];
+    CEntity *m_aCollisionRecordPtrs[MAX_COLLISION_RECORDS];
     float m_fTrueDistanceTravelled;
     float m_fDamageImpulseMagnitude;
     CEntity *m_pDamageEntity;
