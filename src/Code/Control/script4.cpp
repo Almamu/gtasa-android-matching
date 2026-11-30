@@ -200,7 +200,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[3];
         NewY = *(float *)&ScriptParams[4];
         NewZ = *(float *)&ScriptParams[5];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
         // peeks at the return variable's old pickup without moving past it, and drops it: the old pickup stays
         PickupIndex = CPickups::GetActualPickupIndex(CollectNextParameterWithoutIncreasingPC());
@@ -683,7 +683,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         pPed->GetPedIntelligence()->FlushImmediately(true);
         NewZ += pPed->GetDistanceFromCentreOfMassToBaseOfModel();
@@ -695,7 +695,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         {
             Int16 NumOfEntities;
@@ -809,7 +809,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += 1.0f;
         TempCoors = CVector(NewX, NewY, NewZ);
@@ -1084,7 +1084,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CentreX = *(float *)&ScriptParams[0];
         CentreY = *(float *)&ScriptParams[1];
         CentreZ = *(float *)&ScriptParams[2];
-        if (CentreZ <= -100.0f)
+        if (CentreZ <= FIND_GROUND_Z_BELOW)
             CentreZ = CWorld::FindGroundZForCoord(CentreX, CentreY);
         CWorld::ClearExcitingStuffFromArea(CVector(CentreX, CentreY, CentreZ), *(float *)&ScriptParams[3],
                                            ScriptParams[4]);
@@ -1146,7 +1146,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
         // the marker's id is the script's and the command's address, so each DRAW_SPHERE of a script keeps its own
@@ -1250,7 +1250,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         {
             Int16 NumOfEntities;
@@ -1339,7 +1339,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TempCoors = CVector(NewX, NewY, NewZ);
         Radius = *(float *)&ScriptParams[3];
@@ -1539,7 +1539,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ResultNode =
             ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), 0, 999999.9f, false, true, false, false, false);
@@ -1857,7 +1857,7 @@ void CTheScripts::DrawScriptSpheres()
 {
     UInt32 loop;
 
-    for (loop = 0; loop < 16; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_SPHERES; loop++)
     {
         if (ScriptSphereArray[loop].bUsed)
         {
@@ -1994,7 +1994,7 @@ void CTheScripts::UndoBuildingSwaps()
     UInt16 loop;
     uint32 CurrentModelIndex;
 
-    for (loop = 0; loop < 25; loop++)
+    for (loop = 0; loop < MAX_BUILDING_SWAPS; loop++)
     {
         if (BuildingSwapArray[loop].pBuilding)
         {
@@ -2010,7 +2010,7 @@ void CTheScripts::UndoEntityInvisibilitySettings()
 {
     UInt16 loop;
 
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_INVISIBILITY_SETTINGS; loop++)
     {
         if (InvisibilitySettingArray[loop].pEntity)
         {

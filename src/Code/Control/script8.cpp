@@ -928,7 +928,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const float x = *(float *)&ScriptParams[2];
         const float y = *(float *)&ScriptParams[3];
         float z = *(float *)&ScriptParams[4];
-        if (z <= -100.0f)
+        if (z <= FIND_GROUND_Z_BELOW)
             z = CWorld::FindGroundZForCoord(x, y);
 
         CVector vTarget(x, y, z);

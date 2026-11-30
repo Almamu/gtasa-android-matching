@@ -360,7 +360,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
             float NewY = *(float *)&ScriptParams[1];
             float NewZ = *(float *)&ScriptParams[2];
 
-            if (NewZ > -100.0f)
+            if (NewZ > FIND_GROUND_Z_BELOW)
             {
                 NewZ += 0.015f;
             }

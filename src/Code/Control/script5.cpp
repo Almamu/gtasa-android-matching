@@ -2125,7 +2125,7 @@ void CTheScripts::HighlightImportantArea(u_native AreaID, float X1, float Y1, fl
     Temp.x = (MinX + MaxX) * 0.5f;
     Temp.y = (MinY + MaxY) * 0.5f;
 
-    if (CentreZ <= -100.0f)
+    if (CentreZ <= FIND_GROUND_Z_BELOW)
         CentreZ = CWorld::FindGroundZForCoord(Temp.x, Temp.y) + 2.0f;
     Temp.z = CentreZ;
 
@@ -2224,7 +2224,7 @@ void CTheScripts::HighlightImportantAngledArea(u_native AreaID, float X1, float 
     Temp.x = (MinX + MaxX) * 0.5f;
     Temp.y = (MinY + MaxY) * 0.5f;
 
-    if (CentreZ <= -100.0f)
+    if (CentreZ <= FIND_GROUND_Z_BELOW)
         CentreZ = CWorld::FindGroundZForCoord(Temp.x, Temp.y);
     Temp.z = CentreZ;
 
@@ -2307,7 +2307,7 @@ void CTheScripts::RemoveThisPed(CPed *pPed)
             }
         }
 
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < MAX_SCRIPT_EFFECT_SYSTEMS; i++)
         {
             if (ScriptEffectSystemArray[i].bUsed)
             {

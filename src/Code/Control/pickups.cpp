@@ -75,6 +75,33 @@
 #include <stdio.h>
 #include <string.h>
 
+// names ours, not the original's (unconfirmed):
+#define PICKUP_UPDATE_BATCHES 32  // Update goes through the pickups a 32nd per frame...
+#define PICKUP_COLLECT_BATCHES 6  // ...and the collision checks a 6th per frame
+#define PICKUP_REGEN_TIME_TIMEOUT_MS 20000  // a PICKUP_ONCE_TIMEOUT pickup disappears after this
+#define PICKUP_REGEN_TIME_TIMEOUT_SLOW_MS 120000  // a PICKUP_ONCE_TIMEOUT_SLOW one after this
+#define PICKUP_REGEN_TIME_MONEY_MS 30000  // a PICKUP_MONEY one after this
+#define PICKUP_REGEN_TIME_ON_STREET_MS 30000  // a PICKUP_ON_STREET pickup comes back after this
+#define PICKUP_REGEN_TIME_ON_STREET_SLOW_MS 360000  // a PICKUP_ON_STREET_SLOW one after this...
+#define PICKUP_REGEN_TIME_BRIBE_MS 300000  // ...or this for a bribe
+#define MINE_ARM_TIME_MS 1500  // a new mine's RegenerationTime
+#define MINE_ARMED_TIMEOUT_MS 10000  // the RegenerationTime a mine gets when it arms
+#define PICKUP_SAME_PLACE_DIST 5.5f  // a pickup this close with the same model is the same one
+#define PICKUP_GROUND_PROBE_HEIGHT 5.0f  // the ground under a pickup is looked for from this high above it
+#define PICKUP_HEIGHT_ABOVE_GROUND 0.6f  // and the pickup put this high above it
+#define WEAPON_PICKUP_FIRING_DELAY_MS 1500  // no weapon pickups this soon after the player fired
+#define ASSET_REVENUE_ACCRUE_DIST 10.0f  // an asset's revenue only grows with the player further than this
+#define ASSET_REVENUE_DAY_MS 1440000.0f  // MoneyPerDay accrues over this many ms
+#define ASSET_REVENUE_MIN_VALUE 10.0f  // less revenue than this can't be collected
+#define PICKUP_MESSAGE_DIST 14.0f  // a pickup's message shows within this distance of the camera
+#define COLLECTABLE_GLOW_DIST 14.0f  // a collectable glows within this distance
+#define MINE_GLOW_DIST 20.0f  // a mine glows within this distance
+#define PICKUP_SCATTER_RADIUS 1.5f  // dropped money and weapons land this far from the ped
+#define ADRENALINE_TIME_MS 20000  // how long the adrenaline pickup lasts
+#define COLLECTABLE_SCORE 100  // the score for a collectable...
+#define ALL_COLLECTABLES_SCORE 100000  // ...and for the last of them
+#define COLLECTABLE_MESSAGE_TIME_MS 5000  // how long the collectables' messages show
+
 typedef struct
 {
     uint8 r;
@@ -153,8 +180,9 @@ void CPickups::Update()
 {
     Int32 Batch, Index;
 
-    Batch = CTimer::m_FrameCounter % 32;
-    for (Index = Batch * NUMPICKUPS / 32; Index < (Batch + 1) * NUMPICKUPS / 32; Index++)
+    Batch = CTimer::m_FrameCounter % PICKUP_UPDATE_BATCHES;
+    for (Index = Batch * NUMPICKUPS / PICKUP_UPDATE_BATCHES; Index < (Batch + 1) * NUMPICKUPS / PICKUP_UPDATE_BATCHES;
+         Index++)
     {
         if (aPickUps[Index].Type != CPickup::PICKUP_NONE)
         {
@@ -193,8 +221,9 @@ void CPickups::Update()
     if (CWorld::Players[1].pPed)
         bPlayer1CanPickUp = CWorld::Players[1].pPed->PedCanPickUpPickUp();
 
-    Batch = CTimer::m_FrameCounter % 6;
-    for (Index = Batch * NUMPICKUPS / 6; Index < (Batch + 1) * NUMPICKUPS / 6; Index++)
+    Batch = CTimer::m_FrameCounter % PICKUP_COLLECT_BATCHES;
+    for (Index = Batch * NUMPICKUPS / PICKUP_COLLECT_BATCHES; Index < (Batch + 1) * NUMPICKUPS / PICKUP_COLLECT_BATCHES;
+         Index++)
     {
         if (aPickUps[Index].Type != CPickup::PICKUP_NONE && aPickUps[Index].bIsPickupNearby)
         {
@@ -270,26 +299,26 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
 
     if (Type == CPickup::PICKUP_ONCE_TIMEOUT)
     {
-        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 20000;
+        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_TIMEOUT_MS;
     }
     if (Type == CPickup::PICKUP_ONCE_TIMEOUT_SLOW)
     {
-        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 120000;
+        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_TIMEOUT_SLOW_MS;
     }
     if (Type == CPickup::PICKUP_MONEY)
     {
-        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 30000;
+        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_MONEY_MS;
     }
     if (Type == CPickup::PICKUP_MINE_INACTIVE || Type == CPickup::PICKUP_MINE_ARMED)
     {
         aPickUps[FreeSlot].Type = CPickup::PICKUP_MINE_INACTIVE;
-        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 1500;
+        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + MINE_ARM_TIME_MS;
     }
 
     if (Type == CPickup::PICKUP_NAUTICAL_MINE_INACTIVE || Type == CPickup::PICKUP_NAUTICAL_MINE_ARMED)
     {
         aPickUps[FreeSlot].Type = CPickup::PICKUP_NAUTICAL_MINE_INACTIVE;
-        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 1500;
+        aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + MINE_ARM_TIME_MS;
     }
 
     aPickUps[FreeSlot].MI = ModelIndex;
@@ -327,7 +356,7 @@ bool CPickups::TryToMerge_WeaponType(CVector Coors, eWeaponType WeaponType, UInt
     {
         if (aPickUps[C].Type == Type && aPickUps[C].MI == MI)
         {
-            if ((aPickUps[C].GetCoors() - Coors).Magnitude() < 5.5f)
+            if ((aPickUps[C].GetCoors() - Coors).Magnitude() < PICKUP_SAME_PLACE_DIST)
             {
                 aPickUps[C].MonetaryValue += Value;
                 return true;
@@ -427,13 +456,13 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
         UInt32 TimeExpired = CTimer::GetTimeInMilliseconds() - RegenerationTime;
         RegenerationTime = CTimer::GetTimeInMilliseconds();
 
-        if ((FindPlayerCoors(-1) - GetCoors()).Magnitude() > 10.0f)
-            CurrentValue += (MoneyPerDay * TimeExpired) / 1440000.0f;
+        if ((FindPlayerCoors(-1) - GetCoors()).Magnitude() > ASSET_REVENUE_ACCRUE_DIST)
+            CurrentValue += (MoneyPerDay * TimeExpired) / ASSET_REVENUE_DAY_MS;
 
         CurrentValue = CMaths::Min(CurrentValue, MonetaryValue);
         if (pObject)
         {
-            if (CurrentValue < 10.0f)
+            if (CurrentValue < ASSET_REVENUE_MIN_VALUE)
                 pObject->ObjectMessageAmount = 0;
             else
                 pObject->ObjectMessageAmount = CurrentValue / 5.0f;
@@ -463,14 +492,14 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                                                                  pObject->GetPosition().z, 2.0f))
                     {
                         Type = PICKUP_MINE_ARMED;
-                        RegenerationTime = CTimer::GetTimeInMilliseconds() + 10000;
+                        RegenerationTime = CTimer::GetTimeInMilliseconds() + MINE_ARMED_TIMEOUT_MS;
                     }
                     break;
                 case PICKUP_NAUTICAL_MINE_ARMED:
-                    if (CWaterLevel::GetWaterLevel(pObject->GetMatrix().GetTranslate().x,
-                                                   pObject->GetMatrix().GetTranslate().y,
-                                                   pObject->GetMatrix().GetTranslate().z + 5.0f, &TempZ, true, NULL))
-                        pObject->GetMatrix().GetTranslate().z = TempZ + 0.6f;
+                    if (CWaterLevel::GetWaterLevel(
+                            pObject->GetMatrix().GetTranslate().x, pObject->GetMatrix().GetTranslate().y,
+                            pObject->GetMatrix().GetTranslate().z + PICKUP_GROUND_PROBE_HEIGHT, &TempZ, true, NULL))
+                        pObject->GetMatrix().GetTranslate().z = TempZ + PICKUP_HEIGHT_ABOVE_GROUND;
 
                     pObject->UpdateRwMatrix();
                     pObject->UpdateRwFrame();
@@ -499,10 +528,10 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                 }
                 case PICKUP_NAUTICAL_MINE_INACTIVE:
                 {
-                    if (CWaterLevel::GetWaterLevel(pObject->GetMatrix().GetTranslate().x,
-                                                   pObject->GetMatrix().GetTranslate().y,
-                                                   pObject->GetMatrix().GetTranslate().z + 5.0f, &TempZ, true, NULL))
-                        pObject->GetMatrix().GetTranslate().z = TempZ + 0.6f;
+                    if (CWaterLevel::GetWaterLevel(
+                            pObject->GetMatrix().GetTranslate().x, pObject->GetMatrix().GetTranslate().y,
+                            pObject->GetMatrix().GetTranslate().z + PICKUP_GROUND_PROBE_HEIGHT, &TempZ, true, NULL))
+                        pObject->GetMatrix().GetTranslate().z = TempZ + PICKUP_HEIGHT_ABOVE_GROUND;
 
                     pObject->UpdateRwMatrix();
                     pObject->UpdateRwFrame();
@@ -521,7 +550,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                     if (!bTouchingSomeOne)
                     {
                         Type = PICKUP_NAUTICAL_MINE_ARMED;
-                        RegenerationTime = CTimer::GetTimeInMilliseconds() + 10000;
+                        RegenerationTime = CTimer::GetTimeInMilliseconds() + MINE_ARMED_TIMEOUT_MS;
                     }
                     break;
                 }
@@ -531,18 +560,20 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                     pObject->UpdateRwMatrix();
                     pObject->UpdateRwFrame();
 
-                    if (CWaterLevel::GetWaterLevel(
-                            pObject->GetMatrix().GetTranslate().x, pObject->GetMatrix().GetTranslate().y,
-                            pObject->GetMatrix().GetTranslate().z + 5.0f, &TempZ, true, NULL) == true)
+                    if (CWaterLevel::GetWaterLevel(pObject->GetMatrix().GetTranslate().x,
+                                                   pObject->GetMatrix().GetTranslate().y,
+                                                   pObject->GetMatrix().GetTranslate().z + PICKUP_GROUND_PROBE_HEIGHT,
+                                                   &TempZ, true, NULL) == true)
                     {
                         if (TempZ >= pObject->GetMatrix().GetTranslate().z)
                             Type = PICKUP_FLOATINGPACKAGE_FLOATING;
                     }
                     break;
                 case PICKUP_FLOATINGPACKAGE_FLOATING:
-                    if (CWaterLevel::GetWaterLevel(
-                            pObject->GetMatrix().GetTranslate().x, pObject->GetMatrix().GetTranslate().y,
-                            pObject->GetMatrix().GetTranslate().z + 5.0f, &TempZ, true, NULL) == true)
+                    if (CWaterLevel::GetWaterLevel(pObject->GetMatrix().GetTranslate().x,
+                                                   pObject->GetMatrix().GetTranslate().y,
+                                                   pObject->GetMatrix().GetTranslate().z + PICKUP_GROUND_PROBE_HEIGHT,
+                                                   &TempZ, true, NULL) == true)
                         pObject->GetMatrix().GetTranslate().z = TempZ;
 
                     pObject->UpdateRwMatrix();
@@ -646,7 +677,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                                 {
                                     if (CTimer::GetTimeInMilliseconds() -
                                                 pPlayerPed->GetPlayerData()->m_LastTimeFiring <
-                                            1500 ||
+                                            WEAPON_PICKUP_FIRING_DELAY_MS ||
                                         !CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(weaponType))
                                     {
                                         CPickups::PlayerOnWeaponPickup = 6;
@@ -691,7 +722,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
                                     if (CTimer::GetTimeInMilliseconds() -
                                             pPlayerPed->GetPlayerData()->m_LastTimeFiring <
-                                        1500)
+                                        WEAPON_PICKUP_FIRING_DELAY_MS)
                                         bPickedUp = false;
                                 }
                             }
@@ -711,7 +742,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                          (CTheScripts::IsPlayerOnAMission() || CDarkel::FrenzyOnGoing() ||
                           !CLocalisation::KillFrenzy())) ||
                         (ModelIndex == 370 && pPlayerPed->GetPedIntelligence()->GetTaskJetPack()) ||
-                        (Type == PICKUP_ASSET_REVENUE && CurrentValue < 10.0f) ||
+                        (Type == PICKUP_ASSET_REVENUE && CurrentValue < ASSET_REVENUE_MIN_VALUE) ||
                         (Type == PICKUP_2P && CTheScripts::IsPlayerOnAMission()))
                         bPickedUp = false;
                 }
@@ -775,13 +806,14 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         }
 
                         if (Type == PICKUP_ON_STREET)
-                            RegenerationTime = CTimer::GetTimeInMilliseconds() + 30000;
+                            RegenerationTime = CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_ON_STREET_MS;
                         else if (Type == PICKUP_ON_STREET_SLOW)
                         {
                             if (pObject->GetModelIndex() == MI_PICKUP_BRIBE)
-                                RegenerationTime = CTimer::GetTimeInMilliseconds() + 300000;
+                                RegenerationTime = CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_BRIBE_MS;
                             else
-                                RegenerationTime = CTimer::GetTimeInMilliseconds() + 360000;
+                                RegenerationTime =
+                                    CTimer::GetTimeInMilliseconds() + PICKUP_REGEN_TIME_ON_STREET_SLOW_MS;
                         }
 
                         GetRidOfObjects();
@@ -1115,7 +1147,7 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
                                     (TheCamera.GetPosition().x - pEntity->GetPosition().x) +
                                 (TheCamera.GetPosition().y - pEntity->GetPosition().y) *
                                     (TheCamera.GetPosition().y - pEntity->GetPosition().y));
-        if (Distance < 14.0f)
+        if (Distance < PICKUP_MESSAGE_DIST)
         {
             if (NumMessages < NUMPICKUPMESSAGES)
             {
@@ -1136,7 +1168,7 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
                     aMessages[NumMessages].R = aWeaponDisplay[Index].r;
                     aMessages[NumMessages].G = aWeaponDisplay[Index].g;
                     aMessages[NumMessages].B = aWeaponDisplay[Index].b;
-                    aMessages[NumMessages].A = (1.0f - Distance / 14.0f) * 255.0f;
+                    aMessages[NumMessages].A = (1.0f - Distance / PICKUP_MESSAGE_DIST) * 255.0f;
                     if (((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock)
                     {
                         aMessages[NumMessages].bOutOfStock = true;
@@ -1213,11 +1245,11 @@ void CPickups::DoCollectableEffects(CEntity *pEntity)
 
     DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
 
-    if (DistToPlayer < 14.0f)
+    if (DistToPlayer < COLLECTABLE_GLOW_DIST)
     {
         Brightness = 0.5f + 0.5f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 2047) *
                                                (6.28f / 2048.0f));
-        ColourMult = (14.0f - DistToPlayer) * Brightness / 14.0f;
+        ColourMult = (COLLECTABLE_GLOW_DIST - DistToPlayer) * Brightness / COLLECTABLE_GLOW_DIST;
         CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &Coors, 2.0f,
                                     0.0f, 0.0f, -2.0f, 0, (UInt8)(ColourMult * 255.0f), (UInt8)(ColourMult * 255.0f),
                                     (UInt8)(ColourMult * 255.0f), 4.0f, 1.0f, 40.0f, false, 0.0f);
@@ -1272,11 +1304,11 @@ void CPickups::DoMineEffects(CEntity *pEntity)
 
     DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
 
-    if (DistToPlayer < 20.0f)
+    if (DistToPlayer < MINE_GLOW_DIST)
     {
         Brightness = 0.5f + 0.5f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 511) *
                                                (6.28f / 512.0f));
-        ColourMult = (20.0f - DistToPlayer) * Brightness / 20.0f;
+        ColourMult = (MINE_GLOW_DIST - DistToPlayer) * Brightness / MINE_GLOW_DIST;
         CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &Coors, 2.0f,
                                     0.0f, 0.0f, -2.0f, 0, (UInt8)(ColourMult * 64.0f), 0, 0, 4.0f, 1.0f, 40.0f, false,
                                     0.0f);
@@ -1420,8 +1452,8 @@ void CPickups::CreateSomeMoney(CVector PickUpCoors, Int32 Amount)
 
     for (i = 0; i < Number; i++)
     {
-        PickUpCoors.x += CMaths::Sin((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * 1.5f;
-        PickUpCoors.y += CMaths::Cos((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * 1.5f;
+        PickUpCoors.x += CMaths::Sin((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * PICKUP_SCATTER_RADIUS;
+        PickUpCoors.y += CMaths::Cos((CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f)) * PICKUP_SCATTER_RADIUS;
         PickUpCoors.z =
             CWorld::FindGroundZFor3DCoord(PickUpCoors.x, PickUpCoors.y, PickUpCoors.z, &bOnGround, NULL) + 0.5f;
 
@@ -1498,8 +1530,8 @@ void CPickups::CreatePickupCoorsCloseToCoors(float InX, float InY, float InZ, fl
     {
         PickUpCoors = StartCoors;
         RandomAngle = (CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f);
-        PickUpCoors.x += 1.5f * CMaths::Sin(RandomAngle);
-        PickUpCoors.y += 1.5f * CMaths::Cos(RandomAngle);
+        PickUpCoors.x += PICKUP_SCATTER_RADIUS * CMaths::Sin(RandomAngle);
+        PickUpCoors.y += PICKUP_SCATTER_RADIUS * CMaths::Cos(RandomAngle);
 
         PickUpCoors.z = 0.5f + CWorld::FindGroundZFor3DCoord(PickUpCoors.x, PickUpCoors.y, InZ, &bOnGround, NULL);
 
@@ -1564,7 +1596,7 @@ bool CPickups::GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player)
     if (MI == MI_PICKUP_ADRENALINE)
     {
         pPlayerPed->GetPlayerData()->m_bAdrenaline = true;
-        pPlayerPed->GetPlayerData()->m_AdrenalineEndTime = CTimer::GetTimeInMilliseconds() + 20000;
+        pPlayerPed->GetPlayerData()->m_AdrenalineEndTime = CTimer::GetTimeInMilliseconds() + ADRENALINE_TIME_MS;
         pPlayerPed->ResetSprintEnergy();
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_ADRENALINE, 0.0f, 1.0f);
         return true;
@@ -1771,7 +1803,7 @@ void CPickups::PictureTaken()
     {
         aPickUps[PickUpToBeRemoved].Remove();
 
-        CWorld::Players[0].Score += 100;
+        CWorld::Players[0].Score += COLLECTABLE_SCORE;
 
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_COLLECTABLE1, 0.0f, 1.0f);
 
@@ -1779,12 +1811,12 @@ void CPickups::PictureTaken()
 
         if (CStats::GetStatValue(SNAPSHOTS_TAKEN) == CStats::GetStatValue(TOTAL_SNAPSHOTS))
         {
-            CGarages::TriggerMessage("SN_ALL", -1, 5000, -1);
-            CWorld::Players[CWorld::PlayerInFocus].Score += 100000;
+            CGarages::TriggerMessage("SN_ALL", -1, COLLECTABLE_MESSAGE_TIME_MS, -1);
+            CWorld::Players[CWorld::PlayerInFocus].Score += ALL_COLLECTABLES_SCORE;
         }
         else
         {
-            CGarages::TriggerMessage("SN_ONE", CStats::GetStatValue(SNAPSHOTS_TAKEN), 5000,
+            CGarages::TriggerMessage("SN_ONE", CStats::GetStatValue(SNAPSHOTS_TAKEN), COLLECTABLE_MESSAGE_TIME_MS,
                                      CStats::GetStatValue(TOTAL_SNAPSHOTS));
         }
     }
@@ -1796,16 +1828,16 @@ void CPickups::PickedUpOyster()
 
     CStats::IncrementStat(OYSTERS_COLLECTED, 1.0f);
 
-    CWorld::Players[0].Score += 100;
+    CWorld::Players[0].Score += COLLECTABLE_SCORE;
 
     if (CStats::GetStatValue(OYSTERS_COLLECTED) == CStats::GetStatValue(TOTAL_OYSTERS))
     {
-        CGarages::TriggerMessage("OY_ALL", -1, 5000, -1);
-        CWorld::Players[0].Score += 100000;
+        CGarages::TriggerMessage("OY_ALL", -1, COLLECTABLE_MESSAGE_TIME_MS, -1);
+        CWorld::Players[0].Score += ALL_COLLECTABLES_SCORE;
     }
     else
     {
-        CGarages::TriggerMessage("OY_ONE", CStats::GetStatValue(OYSTERS_COLLECTED), 5000,
+        CGarages::TriggerMessage("OY_ONE", CStats::GetStatValue(OYSTERS_COLLECTED), COLLECTABLE_MESSAGE_TIME_MS,
                                  CStats::GetStatValue(TOTAL_OYSTERS));
     }
 }
@@ -1817,16 +1849,16 @@ void CPickups::PickedUpHorseShoe()
     CStats::IncrementStat(HORSESHOES_COLLECTED, 1.0f);
     CStats::IncrementStat(LUCK, 1000.0f / CStats::GetStatValue(TOTAL_HORSESHOES));
 
-    CWorld::Players[0].Score += 100;
+    CWorld::Players[0].Score += COLLECTABLE_SCORE;
 
     if (CStats::GetStatValue(HORSESHOES_COLLECTED) == CStats::GetStatValue(TOTAL_HORSESHOES))
     {
-        CGarages::TriggerMessage("HO_ALL", -1, 5000, -1);
-        CWorld::Players[0].Score += 100000;
+        CGarages::TriggerMessage("HO_ALL", -1, COLLECTABLE_MESSAGE_TIME_MS, -1);
+        CWorld::Players[0].Score += ALL_COLLECTABLES_SCORE;
     }
     else
     {
-        CGarages::TriggerMessage("HO_ONE", CStats::GetStatValue(HORSESHOES_COLLECTED), 5000,
+        CGarages::TriggerMessage("HO_ONE", CStats::GetStatValue(HORSESHOES_COLLECTED), COLLECTABLE_MESSAGE_TIME_MS,
                                  CStats::GetStatValue(TOTAL_HORSESHOES));
     }
 }

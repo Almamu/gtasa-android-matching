@@ -156,7 +156,7 @@ void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)
 void CTheScripts::ClearAllSuppressedCarModels()
 {
     UInt8 loop;
-    for (loop = 0; loop < 40; loop++)
+    for (loop = 0; loop < MAX_SUPPRESSED_VEHICLE_MODELS; loop++)
         SuppressedVehicleModels[loop] = -1;
 }
 
@@ -186,7 +186,7 @@ void CTheScripts::AddToSuppressedCarModelArray(Int32 NewCarModel)
 void CTheScripts::RemoveFromSuppressedCarModelArray(Int32 CarModelToRemove)
 {
     UInt8 loop;
-    for (loop = 0; loop < 40; loop++)
+    for (loop = 0; loop < MAX_SUPPRESSED_VEHICLE_MODELS; loop++)
     {
         if (SuppressedVehicleModels[loop] == CarModelToRemove)
             SuppressedVehicleModels[loop] = -1;
@@ -196,7 +196,7 @@ void CTheScripts::RemoveFromSuppressedCarModelArray(Int32 CarModelToRemove)
 Bool8 CTheScripts::HasCarModelBeenSuppressed(Int32 CarModel)
 {
     UInt8 loop;
-    for (loop = 0; loop < 40; loop++)
+    for (loop = 0; loop < MAX_SUPPRESSED_VEHICLE_MODELS; loop++)
     {
         if (SuppressedVehicleModels[loop] == CarModel)
             return true;
@@ -207,7 +207,7 @@ Bool8 CTheScripts::HasCarModelBeenSuppressed(Int32 CarModel)
 void CTheScripts::ClearAllVehicleModelsBlockedByScript()
 {
     UInt8 loop;
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_VEHICLE_MODELS_BLOCKED; loop++)
         VehicleModelsBlockedByScript[loop] = -1;
 }
 
@@ -237,7 +237,7 @@ void CTheScripts::AddToVehicleModelsBlockedByScript(Int32 NewVehicleModel)
 void CTheScripts::RemoveFromVehicleModelsBlockedByScript(Int32 VehicleModelToRemove)
 {
     UInt8 loop;
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_VEHICLE_MODELS_BLOCKED; loop++)
     {
         if (VehicleModelsBlockedByScript[loop] == VehicleModelToRemove)
             VehicleModelsBlockedByScript[loop] = -1;
@@ -247,7 +247,7 @@ void CTheScripts::RemoveFromVehicleModelsBlockedByScript(Int32 VehicleModelToRem
 Bool8 CTheScripts::HasVehicleModelBeenBlockedByScript(Int32 VehicleModel)
 {
     UInt8 loop;
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_VEHICLE_MODELS_BLOCKED; loop++)
     {
         if (VehicleModelsBlockedByScript[loop] == VehicleModel)
             return true;
@@ -266,7 +266,7 @@ void CScriptsForBrains::Init()
 {
     UInt8 loop;
 
-    for (loop = 0; loop < 70; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_BRAINS; loop++)
     {
         ScriptBrainArray[loop].StreamedScriptIndex = -1;
 
@@ -285,7 +285,7 @@ void CScriptsForBrains::SwitchAllObjectBrainsWithThisID(Int8 object_grouping_id,
         return;
 
     UInt8 loop;
-    for (loop = 0; loop < 70; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_BRAINS; loop++)
     {
         if (ScriptBrainArray[loop].ObjectGroupingID == object_grouping_id)
             ScriptBrainArray[loop].bBrainActive = bBrainOn;
@@ -487,7 +487,7 @@ void CScriptsForBrains::StartNewStreamedScriptBrain(UInt8 ScriptBrainIndex, CEnt
 Int16 CScriptsForBrains::GetIndexOfScriptBrainWithThisName(const Char *pScriptName, const Int8 BrainType)
 {
     UInt16 loop;
-    for (loop = 0; loop < 70; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_BRAINS; loop++)
     {
         if (ScriptBrainArray[loop].TypeOfBrain == BrainType &&
             strcasecmp(ScriptBrainArray[loop].ScriptName, pScriptName) == 0)
@@ -587,7 +587,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 {
     Int16 loop, free_index = -1;
 
-    for (loop = 0; loop < 150; loop++)
+    for (loop = 0; loop < MAX_ENTITIES_WAITING_FOR_BRAIN; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == NULL)
             free_index = loop;
@@ -606,7 +606,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 void CTheScripts::RemoveFromWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainIndex)
 {
     Int16 loop;
-    for (loop = 0; loop < 150; loop++)
+    for (loop = 0; loop < MAX_ENTITIES_WAITING_FOR_BRAIN; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == pEntity)
         {
@@ -634,7 +634,7 @@ void CTheScripts::ProcessWaitingForScriptBrainArray()
 
     const CVector PlayerPos = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
 
-    for (loop = 0; loop < 150; loop++)
+    for (loop = 0; loop < MAX_ENTITIES_WAITING_FOR_BRAIN; loop++)
     {
         pEntity = EntitiesWaitingForScriptBrain[loop].pEntity;
         if (pEntity)
@@ -854,7 +854,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         Radius = *(float *)&ScriptParams[3];
         ModelIndex = ScriptParams[4];

@@ -310,7 +310,7 @@ Bool8 CTheScripts::IsEntityWithinAnySearchLight(CEntity *pEntityToCheck, Int32 *
 
     EntityPos = pEntityToCheck->GetPosition();
 
-    for (ArrayIndex = 0; ArrayIndex < 8; ArrayIndex++)
+    for (ArrayIndex = 0; ArrayIndex < MAX_SCRIPT_SEARCHLIGHTS; ArrayIndex++)
     {
         if (ScriptSearchLightArray[ArrayIndex].bUsed)
         {
@@ -480,7 +480,7 @@ void CTheScripts::ProcessAllSearchLights()
     CVector vecDiff, vecTranslation;
     float DistanceToPoint;
 
-    for (loop = 0; loop < 8; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_SEARCHLIGHTS; loop++)
     {
         pSearchLight = &ScriptSearchLightArray[loop];
         if (pSearchLight->bUsed)
@@ -586,7 +586,7 @@ void CTheScripts::RenderAllSearchLights()
     UInt8 loop;
     CEntity *pLightSource;
 
-    for (loop = 0; loop < 8; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_SEARCHLIGHTS; loop++)
     {
         if (ScriptSearchLightArray[loop].bUsed)
         {
@@ -859,7 +859,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1188,7 +1188,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1243,7 +1243,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1301,7 +1301,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1356,7 +1356,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1414,7 +1414,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1469,7 +1469,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -3126,7 +3126,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -3301,7 +3301,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
 
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();

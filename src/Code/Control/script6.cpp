@@ -860,7 +860,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CRemote::GivePlayerRemoteControlledCar(NewX, NewY, NewZ, *(float *)&ScriptParams[4] * PI / 180.0f,
                                                ScriptParams[5]);
@@ -1138,7 +1138,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
             NewZ += 0.5f;
