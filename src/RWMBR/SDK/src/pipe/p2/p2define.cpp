@@ -1104,7 +1104,7 @@ RxPipeline *RxPipelineLock(RxPipeline *pipeline)
         {
             if (lockedBlockSize > pipeline->superBlockSize)
             {
-                if (!ReallocAndFixupSuperBlock(pipeline, lockedBlockSize))
+                if (FALSE == ReallocAndFixupSuperBlock(pipeline, lockedBlockSize))
                 {
                     return NULL;
                 }
