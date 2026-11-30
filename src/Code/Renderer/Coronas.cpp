@@ -34,7 +34,7 @@
 // defined in Pad.cpp
 void LittleTest();
 
-RwTexture *gpCoronaTexture[10];
+RwTexture *gpCoronaTexture[NUM_CORONA_TEXTURES];
 
 float CCoronas::LightsMult = 1.0f;
 float CCoronas::ScreenMult = 1.0f;
@@ -68,10 +68,10 @@ CFlareDefinition HeadLightsFlareDef[27] = {
     {-2.0f, 5.0f, 50, 50, 50, 200, 4},   {-2.5f, 4.5f, 35, 35, 35, 200, 4},   {-3.0f, 14.0f, 50, 50, 50, 200, 4},
     {-6.0f, 24.0f, 70, 70, 70, 200, 4},  {-9.0f, 14.0f, 70, 50, 70, 200, 4},  {0.0f, 0.0f, 255, 255, 255, 255, 0},
 };
-static char aCoronaSpriteNames[10][26] = {
+static char aCoronaSpriteNames[NUM_CORONA_TEXTURES][26] = {
     "coronastar", "coronastar", "coronamoon", "coronareflect", "coronaheadlightline", "", "", "", "", "coronaringb",
 };
-static char aCoronaSpriteNamesm[10][26] = {
+static char aCoronaSpriteNamesm[NUM_CORONA_TEXTURES][26] = {
     "", "", "", "coronareflectm", "", "", "", "", "", "",
 };
 
@@ -683,7 +683,7 @@ void CCoronas::Init()
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"), NULL);
 
-    for (CoronaNum = 0; CoronaNum < 10; CoronaNum++)
+    for (CoronaNum = 0; CoronaNum < NUM_CORONA_TEXTURES; CoronaNum++)
     {
         if (gpCoronaTexture[CoronaNum] == NULL)
         {
@@ -703,7 +703,7 @@ void CCoronas::Init()
 
 void CCoronas::Shutdown()
 {
-    for (int32 i = 0; i < 10; i++)
+    for (int32 i = 0; i < NUM_CORONA_TEXTURES; i++)
     {
         if (gpCoronaTexture[i])
         {

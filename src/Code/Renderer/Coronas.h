@@ -142,4 +142,7 @@ public:
 };
 
 // defined in Coronas.cpp
-extern "C" RwTexture *gpCoronaTexture[10];
+// the corona textures (one per CCoronas::CORONATYPE_*, CORONATYPE_NONE excluded)
+// name ours, not the original's (unconfirmed)
+#define NUM_CORONA_TEXTURES 10
+extern "C" RwTexture *gpCoronaTexture[NUM_CORONA_TEXTURES];

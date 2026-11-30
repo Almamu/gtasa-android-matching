@@ -37,6 +37,13 @@ public:
     void SetName(const char *pName) { strncpy(m_name, pName, 16); }
 };
 
+// the animation block and association definition pools, and the length of an animation's (and its sequences')
+// names in the IFP files and the definitions' required animations
+// names ours, not the original's (unconfirmed)
+#define MAX_ANIM_BLOCKS 180
+#define MAX_ANIM_ASSOC_DEFINITIONS 145
+#define ANIM_NAME_LENGTH 24
+
 class CAnimManager
 {
 public:
@@ -120,8 +127,8 @@ public:
     static void RemoveAnimBlockRef(int32 index);
     static void RemoveAnimBlockRefWithoutDelete(int32 index);
     static int32 GetNumRefsToAnimBlock(int32 index);
-    static CAnimBlock ms_aAnimBlocks[180];
-    static CAnimManager::AnimAssocDefinition ms_aAnimAssocDefinitions[145];
+    static CAnimBlock ms_aAnimBlocks[MAX_ANIM_BLOCKS];
+    static CAnimManager::AnimAssocDefinition ms_aAnimAssocDefinitions[MAX_ANIM_ASSOC_DEFINITIONS];
     static CAnimBlendHierarchy ms_aAnimations[2500];
 protected:
     static CAnimBlendAssociation *AddAnimationAndSync(RpClump *pClump, CAnimBlendAssociation *pSyncAnim,
