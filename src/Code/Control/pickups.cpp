@@ -1473,7 +1473,7 @@ void CPed::CreateDeadPedWeaponPickups()
     if (m_nPedFlags.bInVehicle || m_nPedFlags.bDoesntDropWeaponsWhenDead)
         return;
 
-    for (WeaponIndex = 0; WeaponIndex < 13; WeaponIndex++)
+    for (WeaponIndex = 0; WeaponIndex < PED_NUM_WEAPON_SLOTS; WeaponIndex++)
     {
         if (m_WeaponSlots[WeaponIndex].m_eWeaponType != WEAPONTYPE_UNARMED &&
             m_WeaponSlots[WeaponIndex].m_eWeaponType != WEAPONTYPE_DETONATOR &&

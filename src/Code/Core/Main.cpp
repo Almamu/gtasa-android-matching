@@ -133,8 +133,10 @@ void ToggleDebugFPS()
     displayFrameRate = !displayFrameRate;
 }
 
-extern "C" unsigned int msCollected[40];
-unsigned int msCollected[40];
+#define FPS_SAMPLE_COUNT 40  // the frame times DisplayFPS keeps; name ours, not the original's (unconfirmed)
+
+extern "C" unsigned int msCollected[FPS_SAMPLE_COUNT];
+unsigned int msCollected[FPS_SAMPLE_COUNT];
 extern "C" unsigned int curMS;
 unsigned int curMS;
 extern "C" unsigned int maxIndex;
@@ -142,8 +144,8 @@ unsigned int maxIndex;
 
 float Diag_GetFPS()
 {
-    int totalMS = msCollected[(curMS - 1) % 40] - msCollected[curMS % 40];
-    return 39000.0f / totalMS;
+    int totalMS = msCollected[(curMS - 1) % FPS_SAMPLE_COUNT] - msCollected[curMS % FPS_SAMPLE_COUNT];
+    return 39000.0f / totalMS;  // the FPS_SAMPLE_COUNT - 1 frames between them, times 1000 ms
 }
 
 void DisplayFPS()
@@ -151,14 +153,14 @@ void DisplayFPS()
     GxtChar GxtTempString[200];
     char TempString[200];
 
-    msCollected[curMS++ % 40] = OS_TimeMS();
+    msCollected[curMS++ % FPS_SAMPLE_COUNT] = OS_TimeMS();
 
     CFont::SetBackground(false, false);
     CFont::SetBackgroundColor(CRGBA(0, 0, 0, 128));
     CFont::SetScale(1.12f);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
-    CFont::SetWrapx(640.0f);
+    CFont::SetWrapx(DEFAULT_SCREEN_WIDTH);
     CFont::SetProportional(false);
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetEdge(0);
@@ -166,7 +168,8 @@ void DisplayFPS()
 
     sprintf(TempString, "FPS: %.2f", Diag_GetFPS());
     AsciiToGxtChar(TempString, GxtTempString);
-    CFont::PrintString(RsGlobal.screenWidth / 640.0f * 4.0f, RsGlobal.screenHeight / 448.0f * 200.0f, GxtTempString);
+    CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 4.0f,
+                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 200.0f, GxtTempString);
 }
 
 void IdleThread(void *pData)
