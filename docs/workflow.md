@@ -163,14 +163,13 @@ The original can't be in the repository (it's copyrighted), so CI fetches it wit
 where those secrets or the original are.
 
 **Only pull requests from this repository's own branches run CI.** Both `verify.yml` jobs skip a fork's pull request
-(`if: github.event.pull_request.head.repo.full_name == github.repository`), so it never reaches the self-hosted
-runner or the secrets. The maintainer verifies a fork's pull request locally with `tools/verify-pr.sh` (below)
+(`if: github.event.pull_request.head.repo.full_name == github.repository`), so it never gets the
+secrets, which `pull_request_target` would otherwise give it. The maintainer verifies a fork's pull request locally with `tools/verify-pr.sh` (below)
 before merging it.
 
 - **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
-  cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
-  `[self-hosted, Linux, X64]` runner labels. They set up pinned rootless Nix Portable and static Git because the worker
-  has neither `sudo`, Nix nor Git; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
+  cannot replace the workflow steps that run with the secrets. Its jobs run on GitHub's `ubuntu-24.04` runners and
+  install Nix with `cachix/install-nix-action`; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
   `actions/download-artifact`, so these workflows don't need the `gh` CLI. Three jobs, each on a checkout of `main`
   (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/`, `config/nonmatching.csv` and
@@ -195,7 +194,7 @@ before merging it.
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
     `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
     the files to format in the run's summary ([Formatting](#formatting)).
-- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same self-hosted runner labels and
+- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same `ubuntu-24.04` runners and
   uploads the progress report (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
 
 The pull request cannot change the `verify.yml` workflow used for its own run; edits to that workflow take effect

@@ -74,8 +74,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   per function against `lib/arm64-v8a/libGTASA.so`; the dashboard's artifact setting must be `*` (or list both) for
   the GitHub App to import it.
 - **Pull request CI** runs only for pull requests from this repository's own branches; a fork's pull request never
-  reaches the self-hosted runner and is verified locally with `tools/verify-pr.sh` (`docs/workflow.md#ci`). `verify.yml`
-  uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
+  gets the APK secrets and is verified locally with `tools/verify-pr.sh` (`docs/workflow.md#ci`). `verify.yml`
+  uses `pull_request_target` so main's trusted workflow runs (on GitHub's `ubuntu-24.04` runners). It compiles the pull request's
   `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match` (armv7) and `verify / match arm64`.
   `.github/CODEOWNERS` covers everything else.
   Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap

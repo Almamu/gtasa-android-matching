@@ -4,8 +4,8 @@ Progress is published on [decompilati.onl](https://decompilati.onl). This docume
 how it gets reported.
 
 **Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
-(`.github/workflows/build.yml`) run on the repository's self-hosted Linux runner, with the APK fetched from a
-password-protected copy. The workflow sets up pinned, rootless Nix Portable and uses `nix-shell` for build tools. Live:
+(`.github/workflows/build.yml`) run on GitHub's `ubuntu-24.04` runners, with the APK fetched from a
+password-protected copy. The workflow installs Nix (`cachix/install-nix-action`) and uses `nix-shell` for build tools. Live:
 the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), fed by the GitHub App from `main`'s runs; its badges are at the top of the
 [README](../README.md) (`https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg`, and `/matching.svg`, `/functions.svg`, `/linked.svg`).
 
@@ -105,7 +105,7 @@ which the site turns back into bytes exactly.
    `build/arm64/report.json` as the `arm64_report` artifact ([arm64](#arm64)). The job is `continue-on-error`:
    decompilati.onl only imports successful runs, so this way a failure there never costs armv7's report.
 
-**Fallback, from a local tree:** use this if the self-hosted runner is unavailable,
+**Fallback, from a local tree:** use this if GitHub Actions is unavailable,
 `tools/post-reports.sh` posts the reports through the API instead (`POST https://decompilati.onl/api/v1/progress`
 with `Authorization: Bearer` and the key from `~/.config/gtadecomp-key`, never in the repository; user decision). It
 takes `main`'s commits newer than the last successful `build.yml` run, builds each with `make report` in a worktree

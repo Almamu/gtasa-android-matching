@@ -22,13 +22,13 @@ env:
 
 jobs:
   build:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up rootless Nix
-        run: tools/setup-nix-portable.sh
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
 
       - name: Fetch the original's library
         env:
@@ -74,14 +74,14 @@ jobs:
   # when that build is identical (docs/progress-tracking.md#arm64). decompilati.onl only imports successful runs, so
   # continue-on-error: a failure here costs arm64's report, never armv7's
   report-arm64:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up rootless Nix
-        run: tools/setup-nix-portable.sh
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
 
       # arm64's libraries (the arm64 build links against libSCAnd.so and libOpenAL64.so)
       - name: Fetch the original's library

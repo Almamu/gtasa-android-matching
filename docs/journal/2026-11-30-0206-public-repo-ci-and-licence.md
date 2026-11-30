@@ -17,3 +17,9 @@
 **Next**
 - Before switching visibility: `thirdparty/nvidia-tegra/VENDOR.md` still marks the NVIDIA helpers' licence
   unconfirmed, and the Windows NDK's `NOTICE` files aren't vendored (`thirdparty/ndk-r15c-windows/VENDOR.md`).
+
+**Later the same day**
+- The workflows run on GitHub's runners again (maintainer: "runners should be github's now"). Every job is
+  `runs-on: ubuntu-24.04` with `cachix/install-nix-action@v30`, as before #1094 (2026-11-01), and `git` instead of
+  the static Git the self-hosted worker needed. `tools/setup-nix-portable.sh` is no longer used by CI. The fork
+  guard stays, because `pull_request_target` would hand a fork's pull request the APK secrets.
