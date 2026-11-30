@@ -36,10 +36,13 @@ public:
     void CreateFxSysForStrength(RwV3d *vecPosition, RwMatrix *parentMat);
 };
 
+// name ours, not the original's (unconfirmed)
+#define MAX_FIRES 60  // m_Fires' size
+
 class CFireManager
 {
 public:
-    CFire m_Fires[60];
+    CFire m_Fires[MAX_FIRES];
     Int32 m_nMaxGenerationsAllowed;
     CFireManager();
     ~CFireManager();

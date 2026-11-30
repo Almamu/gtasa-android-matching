@@ -4,6 +4,12 @@
 #include "../skeleton/skeleton.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
+// names ours, not the original's (unconfirmed)
+#define TIMER_MS_PER_STEP 20.0f  // one time step: a frame at 50 frames a second
+#define TIMER_MAX_FRAME_MS 300  // the most a frame adds to the game's clock
+#define TIMER_MIN_STEP 0.01f  // the smallest time step while the game isn't paused
+#define TIMER_MAX_STEP 3.0f  // the largest time step
+
 uint32 CTimer::m_snTimeInMilliseconds;
 uint32 CTimer::m_snTimeInMillisecondsNonClipped;
 uint32 CTimer::m_snTimeInMillisecondsPauseMode;
@@ -120,15 +126,15 @@ void CTimer::UpdateVariables(float timeElapsed)
     float millisecondsElapsed = timeElapsed / timerDef.millisecondRatio;
 
     m_snTimeInMillisecondsNonClipped += millisecondsElapsed;
-    ms_fTimeStepNonClipped = millisecondsElapsed / 20.0f;
+    ms_fTimeStepNonClipped = millisecondsElapsed / TIMER_MS_PER_STEP;
 
-    m_snTimeInMilliseconds += MIN(300, (uint32)millisecondsElapsed);
+    m_snTimeInMilliseconds += MIN(TIMER_MAX_FRAME_MS, (uint32)millisecondsElapsed);
 
-    if (ms_fTimeStepNonClipped < 0.01f && !m_UserPause && !m_CodePause && !CSpecialFX::bSnapShotActive)
-        ms_fTimeStepNonClipped = 0.01f;
+    if (ms_fTimeStepNonClipped < TIMER_MIN_STEP && !m_UserPause && !m_CodePause && !CSpecialFX::bSnapShotActive)
+        ms_fTimeStepNonClipped = TIMER_MIN_STEP;
 
     ms_fOldTimeStep = ms_fTimeStep;
-    SetTimeStep(CMaths::Min(ms_fTimeStepNonClipped, 3.0f));
+    SetTimeStep(CMaths::Min(ms_fTimeStepNonClipped, TIMER_MAX_STEP));
 }
 
 void CTimer::Suspend()
@@ -159,7 +165,7 @@ uint32 CTimer::GetCyclesPerMillisecond()
 
 uint32 CTimer::GetCyclesPerFrame()
 {
-    return timerDef.millisecondRatio * 20.0f;
+    return timerDef.millisecondRatio * TIMER_MS_PER_STEP;
 }
 
 uint32 CTimer::GetCurrentTimeInCycles()
