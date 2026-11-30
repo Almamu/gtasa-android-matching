@@ -27,6 +27,7 @@ class CVehicle;
 #define WORLD_SECTOR_SIZE 50.0f  // a sector's side in metres
 #define WORLD_SECTOR_OFFSET 60.0f  // the sector at the world's origin (coordinate / WORLD_SECTOR_SIZE + this)
 #define WORLD_NUM_SECTORS_X 120
+#define WORLD_NUM_SECTORS_Y 120
 #define WORLD_MAX_SECTOR_X 119
 #define WORLD_MAX_SECTOR_Y 119
 #define WORLD_NUM_SECTORS 14400  // ms_aSectors: WORLD_NUM_SECTORS_X by as many

@@ -4374,13 +4374,13 @@ void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation
             CWorld::Players[CWorld::PlayerInFocus].pPed->SetPosition(Source.x, Source.y, Source.z);
     }
 
-    while (Source.x / 50.0f + 60.0f > 115.0f)
+    while (Source.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET > 115.0f)
         Source.x -= 1.0f;
-    while (Source.x / 50.0f + 60.0f < 5.0f)
+    while (Source.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET < 5.0f)
         Source.x += 1.0f;
-    while (Source.y / 50.0f + 60.0f > 115.0f)
+    while (Source.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET > 115.0f)
         Source.y -= 1.0f;
-    while (Source.y / 50.0f + 60.0f < 5.0f)
+    while (Source.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET < 5.0f)
         Source.y += 1.0f;
 
     GetVectorsReadyForRW();

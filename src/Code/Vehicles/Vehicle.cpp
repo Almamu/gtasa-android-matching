@@ -2894,10 +2894,12 @@ bool CVehicle::DoBladeCollision(CVector vecPos, CMatrix &mat, int16 nAxisDirn, f
     CVector vecCenterPos = mat * vecPos;
 
     bool bHitSomething = false;
-    int32 nLeft = MAX((Int32)CMaths::Floor((vecCenterPos.x - fRadius) / 50.0f + 60.0f), 0);
-    int32 nBottom = MAX((Int32)CMaths::Floor((vecCenterPos.y - fRadius) / 50.0f + 60.0f), 0);
-    int32 nRight = MIN((Int32)CMaths::Floor((vecCenterPos.x + fRadius) / 50.0f + 60.0f), 120);
-    int32 nTop = MIN((Int32)CMaths::Floor((vecCenterPos.y + fRadius) / 50.0f + 60.0f), 120);
+    int32 nLeft = MAX((Int32)CMaths::Floor((vecCenterPos.x - fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    int32 nBottom = MAX((Int32)CMaths::Floor((vecCenterPos.y - fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    int32 nRight = MIN((Int32)CMaths::Floor((vecCenterPos.x + fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+                       WORLD_NUM_SECTORS_X);
+    int32 nTop = MIN((Int32)CMaths::Floor((vecCenterPos.y + fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+                     WORLD_NUM_SECTORS_Y);
 
     CWorld::AdvanceCurrentScanCode();
 

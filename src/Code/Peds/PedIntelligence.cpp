@@ -329,10 +329,12 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
         fDistanceSqr[i] = FLT_MAX;
     }
 
-    const int iLeft = MAX((int32)CMaths::Floor((vCentre.x - fRadius) / 50.0f + 60.0f), 0);
-    const int iBottom = MAX((int32)CMaths::Floor((vCentre.y - fRadius) / 50.0f + 60.0f), 0);
-    const int iRight = MIN((int32)CMaths::Floor((vCentre.x + fRadius) / 50.0f + 60.0f), 119);
-    const int iTop = MIN((int32)CMaths::Floor((vCentre.y + fRadius) / 50.0f + 60.0f), 119);
+    const int iLeft = MAX((int32)CMaths::Floor((vCentre.x - fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    const int iBottom = MAX((int32)CMaths::Floor((vCentre.y - fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    const int iRight =
+        MIN((int32)CMaths::Floor((vCentre.x + fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    const int iTop =
+        MIN((int32)CMaths::Floor((vCentre.y + fRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
     ((CPed &)ped).SetScanCode(CWorld::GetCurrentScanCode());
@@ -534,15 +536,21 @@ void CAttractorScanner::ScanForAttractorsInRange(const CPed &ped)
         Clear();
 
         const int32 nLeft = MAX(
-            (int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
+            (int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            0);
         const int32 nBottom = MAX(
-            (int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
-        const int32 nRight =
-            MIN((int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f),
-                119);
-        const int32 nTop =
-            MIN((int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f),
-                119);
+            (int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            0);
+        const int32 nRight = MIN(
+            (int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_X);
+        const int32 nTop = MIN(
+            (int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_Y);
 
         for (int32 y = nBottom; y <= nTop; y++)
         {
@@ -3701,10 +3709,16 @@ void CInterestingEvents::ScanForNearbyEntities()
         m_ScanOrigin = pPlayerPed->GetPosition() + m_ViewVec * m_fEventRadius;
     }
 
-    const int iLeft = MAX((int32)CMaths::Floor((m_ScanOrigin.x - m_fEventRadius) / 50.0f + 60.0f), 0);
-    const int iBottom = MAX((int32)CMaths::Floor((m_ScanOrigin.y - m_fEventRadius) / 50.0f + 60.0f), 0);
-    const int iRight = MIN((int32)CMaths::Floor((m_ScanOrigin.x + m_fEventRadius) / 50.0f + 60.0f), 119);
-    const int iTop = MIN((int32)CMaths::Floor((m_ScanOrigin.y + m_fEventRadius) / 50.0f + 60.0f), 119);
+    const int iLeft =
+        MAX((int32)CMaths::Floor((m_ScanOrigin.x - m_fEventRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    const int iBottom =
+        MAX((int32)CMaths::Floor((m_ScanOrigin.y - m_fEventRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    const int iRight =
+        MIN((int32)CMaths::Floor((m_ScanOrigin.x + m_fEventRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_X);
+    const int iTop =
+        MIN((int32)CMaths::Floor((m_ScanOrigin.y + m_fEventRadius) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
     pPlayerPed->SetScanCode(CWorld::GetCurrentScanCode());
