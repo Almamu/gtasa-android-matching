@@ -49,6 +49,12 @@
 #include "../Task/TaskSeekEntity.h"
 #include "../Vehicles/Vehicle.h"
 
+// names ours, not the original's (unconfirmed)
+#define STARE_TIME_FOREVER 99999999  // a stare at a threat that lasts until something else happens
+#define GROUP_NEAR_LEADER_DIST_SQR 64.0f  // a group responds to a ped this close to its leader,
+#define GROUP_THREAT_MAX_DIST_SQR 144.0f  // or, for a threat it can hassle, this close
+#define PLACEMENT_MAX_HIT_OBJECTS 9  // the objects IsPositionClearForPed may report for a new gang member
+
 const float CPedGroupMembership::ms_fMaxSeparation = 60.0f;
 const float CPedGroupMembership::ms_fPlayerGroupMaxSeparation = 120.0f;
 
@@ -1668,7 +1674,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePedThreat(const CEvent &rEven
                 ComputeFleePedResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
                 break;
             case CTaskTypes::TASK_GROUP_STARE_AT_PED:
-                ComputeStareResponse(pPedGroup, pThreatPed, pOriginatorPed, 99999999, 0);
+                ComputeStareResponse(pPedGroup, pThreatPed, pOriginatorPed, STARE_TIME_FOREVER, 0);
                 break;
             case CTaskTypes::TASK_GROUP_HASSLE_THREAT:
                 ComputeHassleThreatResponse(pPedGroup, pThreatPed, pOriginatorPed, true);
@@ -2176,7 +2182,8 @@ CTaskAllocator *CGroupEventHandler::ComputeStareResponse(CPedGroup *pPedGroup, C
     CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
     if (membership.GetLeader() == NULL ||
-        (pPedToStareAt->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > 64.0f)
+        (pPedToStareAt->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() >
+            GROUP_NEAR_LEADER_DIST_SQR)
     {
         return NULL;
     }
@@ -2206,7 +2213,7 @@ CTaskAllocator *CGroupEventHandler::ComputeHassleThreatResponse(CPedGroup *pPedG
     CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
     if (membership.GetLeader() == NULL ||
-        (pThreatPed->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > 144.0f)
+        (pThreatPed->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > GROUP_THREAT_MAX_DIST_SQR)
     {
         return NULL;
     }
@@ -2289,7 +2296,7 @@ CTaskAllocator *CGroupEventHandler::ComputeFleePedResponse(CPedGroup *pPedGroup,
     CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
     if (membership.GetLeader() == NULL ||
-        (pThreatPed->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > 64.0f)
+        (pThreatPed->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > GROUP_NEAR_LEADER_DIST_SQR)
     {
         return NULL;
     }
@@ -3247,18 +3254,18 @@ bool CPedGroupPlacer::PlaceChatGroup(const ePedType eGroupType, const int iGroup
                 continue;
             }
 
-            CEntity *pHitObjects[9];
+            CEntity *pHitObjects[PLACEMENT_MAX_HIT_OBJECTS];
             int l;
-            for (l = 0; l < 9; l++)
+            for (l = 0; l < PLACEMENT_MAX_HIT_OBJECTS; l++)
             {
                 pHitObjects[l] = NULL;
             }
-            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
-                                                 pHitObjects, true, true, true);
+            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(),
+                                                 PLACEMENT_MAX_HIT_OBJECTS, pHitObjects, true, true, true);
 
             int k;
             bool bHitObject = false;
-            for (k = 0; k < 9; k++)
+            for (k = 0; k < PLACEMENT_MAX_HIT_OBJECTS; k++)
             {
                 CEntity *pHitEntity = pHitObjects[k];
                 if (pHitEntity)
@@ -3395,18 +3402,18 @@ bool CPedGroupPlacer::PlaceRandomGroup(const ePedType eGroupType, const int iGro
                 continue;
             }
 
-            CEntity *pHitObjects[9];
+            CEntity *pHitObjects[PLACEMENT_MAX_HIT_OBJECTS];
             int l;
-            for (l = 0; l < 9; l++)
+            for (l = 0; l < PLACEMENT_MAX_HIT_OBJECTS; l++)
             {
                 pHitObjects[l] = NULL;
             }
-            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
-                                                 pHitObjects, true, true, true);
+            CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(),
+                                                 PLACEMENT_MAX_HIT_OBJECTS, pHitObjects, true, true, true);
 
             int k;
             bool bHitObject = false;
-            for (k = 0; k < 9; k++)
+            for (k = 0; k < PLACEMENT_MAX_HIT_OBJECTS; k++)
             {
                 CEntity *pHitEntity = pHitObjects[k];
                 if (pHitEntity)

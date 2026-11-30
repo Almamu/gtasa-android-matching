@@ -52,6 +52,10 @@
 #include "../Vehicles/Bike.h"
 #include "../Clothes/clothes.h"
 
+// names ours, not the original's (unconfirmed)
+#define ATTRACTOR_SCAN_MAX_ENTITIES 1024  // the objects GetClosestAttractorOfType looks through
+#define DEAD_PED_WALKING_DAMAGE_INTERVAL_MS 2000  // a ped with no health still alive is damaged again this often
+
 CDecisionMakerTypes *CDecisionMakerTypes::m_pPedDecisionTypes;
 
 const int CEntityScanner::ms_iScanPeriod = 16;
@@ -757,9 +761,9 @@ bool CAttractorScanner::GetClosestAttractorOfType(const CVector &pos, const floa
     float closestDistSq = 100000000.0f;
 
     int16 numNearEntities = -1;
-    CEntity *pNearEntities[1024];
-    CWorld::FindObjectsInRange(pos, radius, false, &numNearEntities, 1024, pNearEntities, true, false, false, true,
-                               false);
+    CEntity *pNearEntities[ATTRACTOR_SCAN_MAX_ENTITIES];
+    CWorld::FindObjectsInRange(pos, radius, false, &numNearEntities, ATTRACTOR_SCAN_MAX_ENTITIES, pNearEntities, true,
+                               false, false, true, false);
 
     for (int32 i = 0; i < numNearEntities; i++)
     {
@@ -2521,7 +2525,7 @@ void CEventScanner::ScanForEvents(CPed &ped)
                 if (!ped.GetPedIntelligence()->HasEventOfType(&testEventDam))
                 {
                     CWeapon::GenerateDamageEvent(&ped, NULL, WEAPONTYPE_FALL, 10, PED_SPHERE_CHEST, 0);
-                    m_sDeadPedWalkingTimer = CTimer::GetTimeInMilliseconds() + 2000;
+                    m_sDeadPedWalkingTimer = CTimer::GetTimeInMilliseconds() + DEAD_PED_WALKING_DAMAGE_INTERVAL_MS;
                 }
             }
         }

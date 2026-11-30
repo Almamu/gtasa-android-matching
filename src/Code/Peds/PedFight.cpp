@@ -30,6 +30,13 @@
 // unconfirmed: not in the DWARF; the index the original reads
 #define PED_FRAME_HEAD 2
 
+// KillPedWithCar's nUDLR: which way the car sends the ped (0 when none applies yet) (names ours, not the original's
+// (unconfirmed))
+#define CAR_HIT_UP 1  // knocked up into the air, over the car
+#define CAR_HIT_DOWN 2  // run over
+#define CAR_HIT_LEFT 3  // off the car's left side
+#define CAR_HIT_RIGHT 4  // off its right side
+
 RpClump *pNastyClump;
 float gArse1 = 0.35f;
 float gOldArse = 300.0f;
@@ -99,13 +106,13 @@ uint8 CPed::DoesLOSBulletHitPed(CColPoint &colPoint)
     if (m_nPedState != PED_FALL)
     {
         if (colPoint.GetPosition().z < vec.z)
-            return 1;
+            return PED_BODY_HIT;
         else if (colPoint.GetPosition().z < vec.z + 0.2f)
-            return 2;
+            return PED_HEAD_HIT;
         else
-            return 0;
+            return PED_MISS_HIT;
     }
-    return 1;
+    return PED_BODY_HIT;
 }
 
 uint8 CPed::IsPedHeadAbovePos(float fTestHeight)
@@ -200,7 +207,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
 
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAIN)
         {
-            nUDLR = 2;
+            nUDLR = CAR_HIT_DOWN;
             m_vecMoveSpeed = pVehicle->m_vecMoveSpeed * 0.9f;
             m_vecMoveSpeed.z = 0.0f;
             if (dirOffset == 1 || dirOffset == 3)
@@ -219,9 +226,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
             if (CMaths::Abs(fPedSidePos) > fCarRightSize * 0.99f)
             {
                 if (fPedSidePos > 0.0f)
-                    nUDLR = 4;
+                    nUDLR = CAR_HIT_RIGHT;
                 else
-                    nUDLR = 3;
+                    nUDLR = CAR_HIT_LEFT;
 
                 if (ABS(DotProduct(vecDelta, pVehicle->GetMatrix().GetForward())) <
                     pVehicle->GetColModel().GetBoundBox().m_vecMax.y * 0.85f)
@@ -239,9 +246,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                     pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
             }
             else if ((nForceUD == 0 || (nForceUD != 1 && fPedRelativeHeight > 0.1f)) &&
-                     !(pVehicle->pHandling->mFlags & 8))
+                     !(pVehicle->pHandling->mFlags & MF_IS_BIG))
             {
-                nUDLR = 1;
+                nUDLR = CAR_HIT_UP;
                 float fVehicleFront = pVehicle->GetColModel().GetBoundBox().m_vecMax.y;
                 float fVehicleRear = pVehicle->GetColModel().GetBoundBox().m_vecMin.y;
                 float fVehicleTop = pVehicle->GetColModel().GetBoundBox().m_vecMax.z;
@@ -310,7 +317,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
             }
             else
             {
-                nUDLR = 2;
+                nUDLR = CAR_HIT_DOWN;
                 m_vecMoveSpeed = pVehicle->m_vecMoveSpeed * 0.9f;
                 m_vecMoveSpeed.z = 0.0f;
                 if (dirOffset == 1 || dirOffset == 3)
@@ -337,9 +344,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         switch (dirOffset)
         {
         case 0:
-            if (nUDLR == 3 && nRand > 1)
+            if (nUDLR == CAR_HIT_LEFT && nRand > 1)
                 nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-            else if (nUDLR == 4 && nRand > 1)
+            else if (nUDLR == CAR_HIT_RIGHT && nRand > 1)
                 nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
             else
                 nAnim = ANIM_STD_HIGHIMPACT_FRONT;
@@ -348,9 +355,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
             nAnim = ANIM_STD_SPINFORWARD_LEFT;
             break;
         case 2:
-            if (nUDLR == 3 && nRand > 1)
+            if (nUDLR == CAR_HIT_LEFT && nRand > 1)
                 nAnim = ANIM_STD_SPINFORWARD_LEFT;
-            else if (nUDLR == 4 && nRand > 1)
+            else if (nUDLR == CAR_HIT_RIGHT && nRand > 1)
                 nAnim = ANIM_STD_SPINFORWARD_RIGHT;
             else
                 nAnim = ANIM_STD_HIGHIMPACT_BACK;
@@ -384,7 +391,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
             if (m_pNOCollisionVehicle == NULL)
                 m_pNOCollisionVehicle = pVehicle;
 
-            if (nUDLR == 1)
+            if (nUDLR == CAR_HIT_UP)
                 m_nPedFlags.bKnockedUpIntoAir = true;
             else
                 m_nPedFlags.bKnockedUpIntoAir = false;
