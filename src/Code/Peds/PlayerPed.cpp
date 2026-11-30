@@ -66,6 +66,7 @@ extern "C" UInt8 gaGangColoursB[10];
 #include "../Control/entryexits.h"
 #include "../Core/ropes.h"
 #include "../FrontEnd/TouchInterface.h"
+#include "../FrontEnd/Frontend.h"
 
 // Names ours, not the original's (unconfirmed)
 // ProcessControl: the player says "keep up" when the nearest group member is between these distances
@@ -1709,9 +1710,9 @@ void CPlayerPed::DisplayTargettingDebug()
 {
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
-    CFont::SetScale(RsGlobal.screenHeight / 448.0f);
+    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
     CFont::SetOrientation(FO_CENTRE);
-    CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+    CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 640.0f);
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(255, 255, 255, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -1768,7 +1769,7 @@ void CPlayerPed::DisplayTargettingDebug()
                 {
                     GxtChar String[256];
                     AsciiToGxtChar(pPed->GetPedStateString(), String);
-                    CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.7f);
+                    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.7f);
 
                     float fTargetValues[2] = {0.0f, 0.0f};
                     for (int ndx = 0; ndx < 2; ndx++)

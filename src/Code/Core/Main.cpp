@@ -1171,8 +1171,8 @@ void TemporaryFPSVisualization()
 
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetBackground(false, false);
-        CFont::SetWrapx(RsGlobal.screenWidth / 640.0f * 640.0f);
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.66);
+        CFont::SetWrapx(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 640.0f);
+        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.66);
         CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 0, 200));

@@ -70,7 +70,8 @@ void UpdateMapArea(bool bForceTouch)
     else
         LIB_PointerGetCoordinates(lastDevice, &nX, &nY, NULL);
 
-    CVector2D vTouch(nX * 448.0f / RsGlobal.screenHeight, nY * 448.0f / RsGlobal.screenHeight);
+    CVector2D vTouch(nX * DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight,
+                     nY * DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight);
 
     CVector2D vRadar;
     CRadar::TransformScreenSpaceToRadarPoint(vTouch, vRadar);
@@ -131,13 +132,13 @@ void Menu_MapInitPause()
 
     if (map_limit_left > 0.0f)
         gMobileMenu.MAP_OFFSET_X -= map_limit_left;
-    if (map_limit_right < 640.0f)
-        gMobileMenu.MAP_OFFSET_X += 640.0f - map_limit_right;
+    if (map_limit_right < DEFAULT_SCREEN_WIDTH)
+        gMobileMenu.MAP_OFFSET_X += DEFAULT_SCREEN_WIDTH - map_limit_right;
 
     if (map_limit_top > 0.0f)
         gMobileMenu.MAP_OFFSET_Y -= map_limit_top;
-    if (map_limit_bottom < 448.0f)
-        gMobileMenu.MAP_OFFSET_Y += 448.0f - map_limit_bottom;
+    if (map_limit_bottom < DEFAULT_SCREEN_HEIGHT)
+        gMobileMenu.MAP_OFFSET_Y += DEFAULT_SCREEN_HEIGHT - map_limit_bottom;
 
     CRadar::SetMapCentreToPlayerCoords();
 
@@ -871,7 +872,7 @@ void Menu_MapUpdate(float deltaTime)
 
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_MAP, &vecTouch, 2) && CTouchInterface::GetNumTouches() <= 1)
     {
-        const float constant = 448.0f / RsGlobal.screenHeight;
+        const float constant = DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight;
         curTouch = vecTouch * constant;
     }
     else

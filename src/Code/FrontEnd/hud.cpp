@@ -974,11 +974,12 @@ void CHud::DrawScriptText(Bool8 bBeforeFade)
                                                 CTheScripts::IntroTextLines[loop].NumberToInsert2, -1, -1, -1, -1,
                                                 TempString);
 
-                CFont::PrintString(RsGlobal.screenWidth - (640.0f - CTheScripts::IntroTextLines[loop].ScriptTextAtX) *
-                                                              (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
-                                   RsGlobal.screenHeight - (448.0f - CTheScripts::IntroTextLines[loop].ScriptTextAtY) *
-                                                               (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT),
-                                   TempString);
+                CFont::PrintString(
+                    RsGlobal.screenWidth - (DEFAULT_SCREEN_WIDTH - CTheScripts::IntroTextLines[loop].ScriptTextAtX) *
+                                               (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
+                    RsGlobal.screenHeight - (DEFAULT_SCREEN_HEIGHT - CTheScripts::IntroTextLines[loop].ScriptTextAtY) *
+                                                (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT),
+                    TempString);
 
                 CFont::SetEdge(0);
             }

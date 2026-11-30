@@ -785,7 +785,7 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                             // quotient by -640 (its literal pool has -640.0; the division and the width's load share
                             // column 94, a macro's mark)
                             CSprite2d::DrawCircleAtNearClip(CVector2D(screenPt.x, screenPt.y),
-                                                            new_rad + RsGlobal.screenWidth / -640.0f,
+                                                            new_rad + RsGlobal.screenWidth / -DEFAULT_SCREEN_WIDTH,
                                                             CRGBA(220, 220, 220, 200), 15);
                         }
                     }

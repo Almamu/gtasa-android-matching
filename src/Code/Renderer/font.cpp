@@ -829,12 +829,13 @@ void CFont::RenderString(float x, float y, GxtChar *pCharacterStart, GxtChar *pC
 
         if (Details.Slope != 0.0f)
         {
-            Details.SlopeRefX += dropAmount * (RsGlobal.screenWidth / 640.0f);
-            Details.SlopeRefY += dropAmount * (RsGlobal.screenHeight / 448.0f);
+            Details.SlopeRefX += dropAmount * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+            Details.SlopeRefY += dropAmount * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
         }
 
-        RenderString(x + RsGlobal.screenWidth / 640.0f * dropAmount, y + RsGlobal.screenHeight / 448.0f * dropAmount,
-                     pCharacterStart, pCharacterEnd, PixelsToAdd);
+        RenderString(x + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * dropAmount,
+                     y + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * dropAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
 
         Details.Color = colour;
         Details.DropAmount = dropAmount;
@@ -852,23 +853,31 @@ void CFont::RenderString(float x, float y, GxtChar *pCharacterStart, GxtChar *pC
 
         if (Details.Slope != 0.0f)
         {
-            Details.SlopeRefX += edgeAmount * (RsGlobal.screenWidth / 640.0f);
-            Details.SlopeRefY += edgeAmount * (RsGlobal.screenHeight / 448.0f);
+            Details.SlopeRefX += edgeAmount * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+            Details.SlopeRefY += edgeAmount * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
         }
 
-        RenderString(x + RsGlobal.screenWidth / 640.0f * edgeAmount, y - RsGlobal.screenHeight / 448.0f * edgeAmount,
-                     pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x - RsGlobal.screenWidth / 640.0f * edgeAmount, y - RsGlobal.screenHeight / 448.0f * edgeAmount,
-                     pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x + RsGlobal.screenWidth / 640.0f * edgeAmount, y + RsGlobal.screenHeight / 448.0f * edgeAmount,
-                     pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x - RsGlobal.screenWidth / 640.0f * edgeAmount, y + RsGlobal.screenHeight / 448.0f * edgeAmount,
-                     pCharacterStart, pCharacterEnd, PixelsToAdd);
+        RenderString(x + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount,
+                     y - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount,
+                     y - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount,
+                     y + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount,
+                     y + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
 
-        RenderString(x + RsGlobal.screenWidth / 640.0f * edgeAmount, y, pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x - RsGlobal.screenWidth / 640.0f * edgeAmount, y, pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x, y + RsGlobal.screenHeight / 448.0f * edgeAmount, pCharacterStart, pCharacterEnd, PixelsToAdd);
-        RenderString(x, y - RsGlobal.screenHeight / 448.0f * edgeAmount, pCharacterStart, pCharacterEnd, PixelsToAdd);
+        RenderString(x + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount, y, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * edgeAmount, y, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x, y + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
+        RenderString(x, y - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * edgeAmount, pCharacterStart, pCharacterEnd,
+                     PixelsToAdd);
 
         Details.Color = colour;
         Details.EdgeAmount = edgeAmount;
