@@ -824,6 +824,21 @@ void *RxPipelineNodeGetInitData(RxPipelineNode *node)
     return node->initializationData;
 }
 
+// The unlock's block sizes are macros (names ours, unconfirmed): every instruction of topSortBlockSize's right-hand
+// side has its first column in the original (1761:32, the maxNodesPerPipe load, both products and their sum), and so
+// do the rxReq and cluster products in depChaseBlockSize's second sum (1767:34); written out, each product takes its
+// operator's column. The `* sizeof(RxPipelineNodeTopSortData)` term is a product of its own in the first macro: the
+// later `depChaseBlockSize = ... * sizeof(RxPipelineNodeTopSortData)` is CSE'd into it, which puts that product at
+// 1761:32 too, and InstCombine folds the two products of the sum into one multiply by 180 at the sum's location.
+// Factored (`maxNodes * (... + sizeof(RxPipelineNodeTopSortData))`, or the cluster terms as one product), the code
+// differs.
+#define RXUNLOCKSTARTBLOCKSIZE() \
+    (RXPIPELINEGLOBAL(maxNodesPerPipe) * (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32)) + \
+     RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData))
+#define RXUNLOCKDEPCHASEBLOCKSIZE(pipeline, numUniqueClusters) \
+    ((pipeline)->numNodes * sizeof(rxReq) + (pipeline)->numNodes * (numUniqueClusters) * sizeof(RwReqEntry) + \
+     (pipeline)->numNodes * (numUniqueClusters) * sizeof(RwScopeTrace))
+
 RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 {
     // FAKEMATCH (#1298): a stand-in for code the release build compiled out. The original's line table has no rows
@@ -876,20 +891,12 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             // These statements agree with the DWARF's location lists (topSortBlockSize is maxNodes * 180 in r11,
             // depChaseBlockSize starts as maxNodes * 12 in r4 and accumulates the rest, unlockEndBlockSize only holds
-            // the final realloc size). The two numNodes * numUniqueClusters terms stay apart so that the multiply has
-            // two users before Reassociate, which factors them and shares it with the inlined
-            // CalcUnlockPersistentMemSize on arm64. The original's rows put both products at 1761:32, topSortBlockSize's
-            // right-hand side, but topSortBlockSize written first moves arm64's scheduling (one `lsl` after a `mul`)
-            // and still gives each product its own operator column, so the original's text here isn't known (#1298)
+            // the final realloc size).
+            topSortBlockSize = RXUNLOCKSTARTBLOCKSIZE();
             depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
-            topSortBlockSize =
-                RXPIPELINEGLOBAL(maxNodesPerPipe) *
-                (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
 
             depChaseBlockSize += CalcNodesOutputsCompactedMemSize(pipeline);
-            depChaseBlockSize += pipeline->numNodes * sizeof(rxReq);
-            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * sizeof(RwReqEntry);
-            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * sizeof(RwScopeTrace);
+            depChaseBlockSize += RXUNLOCKDEPCHASEBLOCKSIZE(pipeline, numUniqueClusters);
             depChaseBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
 
             unlockStartBlockSize = topSortBlockSize;
@@ -900,7 +907,8 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             if (unlockStartBlockSize > pipeline->superBlockSize)
             {
-                if (!ReallocAndFixupSuperBlock(pipeline, unlockStartBlockSize))
+                // `FALSE ==`: the call's row is 9 columns past the test's (1783:30 and 1783:21; 1873:26 and 1873:17 below)
+                if (FALSE == ReallocAndFixupSuperBlock(pipeline, unlockStartBlockSize))
                 {
                     return NULL;
                 }
@@ -964,7 +972,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             unlockEndBlockSize = gMemoryLimits.StalacMiteBase - (RwUInt8 *)pipeline->superBlock;
 
-            if (!ReallocAndFixupSuperBlock(pipeline, unlockEndBlockSize))
+            if (FALSE == ReallocAndFixupSuperBlock(pipeline, unlockEndBlockSize))
             {
                 goto failed;
             }
