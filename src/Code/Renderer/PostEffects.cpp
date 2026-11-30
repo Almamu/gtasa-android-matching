@@ -48,13 +48,14 @@
 
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * (a))
-// FAKEMATCH: the redundant inner MIN is the one form that matches (armv7 and arm64, both functions, without any invented
-// function), but neither its macro nor why it's there is confirmed. Without it the first SimplifyCFG makes the outer
+// The redundant inner MIN is the one form that matches (armv7 and arm64, both functions), built from Maths.h's real
+// macros; how the original spelled it isn't shown by either binary. Without it the first SimplifyCFG makes the outer
 // MIN's two-entry phi a select, so jump threading never sees it as a branch; with it that phi has three predecessors and
 // stays one, and the re-clamps of a field's own value (Render 2711-2716) keep their branches until GVN. Spelled
 // otherwise it misses: MIN(hi, MIN(x, hi)), MIN(MIN(hi, x), hi), MAX(lo, ...), the nest in only one of the two clamp
-// groups, MAX(MAX(MIN(x, hi), lo), lo). The original's macro may well be a clamp around a MIN, CLAMP(MIN(x, 255.0f), ...).
-// Cleanup: #956.
+// groups, MAX(MAX(MIN(x, hi), lo), lo). The game's clamps are spelled differently from unit to unit (Maths.h's MIN/MAX
+// nested either way, Camera's and Transmission's own CLAMP macros, MobileMenu's Clamp inline), each a separate copy of
+// the same clamp, so this one is taken as PostEffects' own (maintainer's decision, #956).
 #define PE_CLAMP(x, lo, hi) MAX(MIN(MIN(x, hi), hi), lo)
 
 // defined in Globals.cpp
