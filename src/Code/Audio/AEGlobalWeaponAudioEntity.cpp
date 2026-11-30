@@ -86,7 +86,8 @@ void CAEGlobalWeaponAudioEntity::ProjectileFire(eWeaponType WeaponType, CPhysica
 
         ScratchSound.Initialise(SND_BANK_SLOT_WEAPON_GEN, SND_GENRL_WEAPONS_ROCKET_LAUNCH, this,
                                 pParentPhysical->GetPosition(), fEventVolume - 8.0f, 3.0f,
-                                gfRocketFrequencyVariations[MissileFrequencyIndex], 1.0f, 0, 0x80, 0.02f, 0);
+                                gfRocketFrequencyVariations[MissileFrequencyIndex], 1.0f, 0,
+                                SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.02f, 0);
         ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
         AESoundManager.RequestNewSound(&ScratchSound);
 
@@ -98,7 +99,8 @@ void CAEGlobalWeaponAudioEntity::ProjectileFire(eWeaponType WeaponType, CPhysica
 
         ScratchSound.Initialise(SND_BANK_SLOT_VEHICLE_GEN, SND_GENRL_VEHICLE_GEN_THRUST, this,
                                 pParentPhysical->GetPosition(), fEventVolume, 3.0f,
-                                gfRocketFrequencyVariations[MissileFrequencyIndex] * 1.25f, 1.0f, 0, 0x80, 0.02f, 0);
+                                gfRocketFrequencyVariations[MissileFrequencyIndex] * 1.25f, 1.0f, 0,
+                                SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.02f, 0);
         ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
         AESoundManager.RequestNewSound(&ScratchSound);
         break;
@@ -180,7 +182,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                                                           0, 0, 0.0f, 0);
                                     LocalSound.SetRelativeFrequency(AE_FOG_HORN_FREQ);
                                     LocalSound.SetRollOffFactor(AE_FOG_HORN_ROLL_OFF);
-                                    LocalSound.SetEnvironment(4);
+                                    LocalSound.SetEnvironment(SOUND_REQUEST_UPDATES);
                                     pFogHorn = AESoundManager.RequestNewSound(&LocalSound);
 
                                     LastTime = CTimer::GetTimeInMilliseconds();
@@ -206,7 +208,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                                               0);
                         LocalSound.SetRelativeFrequency(AE_WATERFALL_FREQ);
                         LocalSound.SetRollOffFactor(AE_WATERFALL_ROLL_OFF);
-                        LocalSound.SetEnvironment(4);
+                        LocalSound.SetEnvironment(SOUND_REQUEST_UPDATES);
                         pWaterfall[0] = AESoundManager.RequestNewSound(&LocalSound);
 
                         LocalSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_WATER_LOOP, this,
@@ -214,7 +216,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                                               0);
                         LocalSound.SetRelativeFrequency(AE_WATERFALL_FREQ + AE_WATERFALL_ANTIPHASE_FREQ);
                         LocalSound.SetRollOffFactor(AE_WATERFALL_ROLL_OFF);
-                        LocalSound.SetEnvironment(4);
+                        LocalSound.SetEnvironment(SOUND_REQUEST_UPDATES);
                         pWaterfall[1] = AESoundManager.RequestNewSound(&LocalSound);
 
                         LocalSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_WATER_LOOP, this,
@@ -222,7 +224,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                                               0);
                         LocalSound.SetRelativeFrequency(AE_WATERFALL_FREQ - AE_WATERFALL_ANTIPHASE_FREQ);
                         LocalSound.SetRollOffFactor(AE_WATERFALL_ROLL_OFF);
-                        LocalSound.SetEnvironment(4);
+                        LocalSound.SetEnvironment(SOUND_REQUEST_UPDATES);
                         pWaterfall[2] = AESoundManager.RequestNewSound(&LocalSound);
                         State = 5;
                     }
@@ -293,7 +295,7 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                                       AE_FOG_HORN_VOLUME, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
                 LocalSound.SetRelativeFrequency(AE_FOG_HORN_FREQ_2);
                 LocalSound.SetRollOffFactor(AE_FOG_HORN_ROLL_OFF);
-                LocalSound.SetEnvironment(4);
+                LocalSound.SetEnvironment(SOUND_REQUEST_UPDATES);
                 pFogHorn = AESoundManager.RequestNewSound(&LocalSound);
 
                 LastTime = CTimer::GetTimeInMilliseconds();

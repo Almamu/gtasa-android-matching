@@ -18,6 +18,17 @@
 #include "../Renderer/Streaming.h"
 #include "../Vehicles/Vehicle.h"
 
+// name ours, not the original's (unconfirmed)
+#define NUM_SCANNER_AREAS 194  // the rows of the crime-area lookups
+#define SCANNER_LOAD_DELAY_MS 2000  // a new dialogue plays no sooner than this after it starts loading,
+#define SCANNER_LOAD_TIMEOUT_MS 5000  // and is given up if a section takes longer than this to load
+#define SCANNER_SPEECH_DELAY_MS 300  // from the click and the noise to the speech
+#define SCANNER_DIALOGUE_INTERVAL_MS 10000  // between the end of one dialogue and the next
+#define SCANNER_NEXT_SOUND_OVERLAP_MS 40  // a sound hands over to the next one this long before its end
+#define SCANNER_STOP_FADE_STEP_DB 6.0f
+#define SCANNER_NOISE_VOLUME_OFFSET_DB 6.0f
+#define SCANNER_OUTSIDE_VEHICLE_VOLUME_OFFSET_DB -8.0f
+
 enum ePoliceScannerPlaybackState
 {
     AE_PS_IDLE,
@@ -61,7 +72,7 @@ static const short gnCrimeNumberLookup[23] = {
 };
 // the zones the scanner can name, by their text label; per zone, its sound in SND_BANK_SCRIPT_SCANNER_AREAS (-1: none)
 // and whether a direction (north, east...) is said with it
-static const char gszCrimeAreaNameLookup[194][8] = {
+static const char gszCrimeAreaNameLookup[NUM_SCANNER_AREAS][8] = {
     "ALDEA",  "ANGPI",  "ARCO",   "CUNTC",  "BACKO",  "BATTP",  "SUNNN",  "SUNMA",  "BYTUN",  "BEACO", "BFLD",
     "BFC",    "BINT",   "BLUAC",  "BLUEB",  "BONE",   "CALI",   "CALT",   "CALT",   "CITYS",  "LOT",   "COM",
     "CONF",   "CRANB",  "DILLI",  "DOH",    "SFDWT",  "LDT",    "ELS",    "EBE",    "EASB",   "SFAIR", "EBAY",
@@ -81,7 +92,7 @@ static const char gszCrimeAreaNameLookup[194][8] = {
     "GARV1",  "GARV2",  "MONT1",  "MTCHI1", "MTCHI2", "MTCHI3", "MTCHI4", "SHACA",  "REST",   "SANB2", "SFBAG1",
     "SFBAG2", "SFBAG3", "LVBAG",  "LBAG1",  "LBAG2",  "LBAG3",  "CONST1",
 };
-static const short gnCrimeAreaSoundLookup[194] = {
+static const short gnCrimeAreaSoundLookup[NUM_SCANNER_AREAS] = {
     0,   1,   2,   3,   4,   5,   6,   7,   8,   9,   10,  11,  12,  13,  14,  15,  16,  17,  18,  19,  20,  21,
     22,  23,  24,  25,  26,  27,  28,  29,  30,  31,  32,  33,  34,  35,  36,  37,  38,  39,  40,  41,  42,  43,
     44,  45,  46,  47,  48,  49,  50,  51,  52,  53,  54,  55,  56,  57,  58,  59,  60,  61,  62,  63,  64,  65,
@@ -92,7 +103,7 @@ static const short gnCrimeAreaSoundLookup[194] = {
     157, 158, 159, 160, 161, 162, 163, 78,  86,  128, -1,  -1,  86,  162, 162, 78,  -1,  3,   3,   3,   72,  72,
     54,  54,  97,  99,  99,  99,  99,  -1,  -1,  129, 31,  31,  31,  90,  88,  88,  88,  78,
 };
-static const Bool8 gbCrimeAreaWithDirectionsLookup[194] = {
+static const Bool8 gbCrimeAreaWithDirectionsLookup[NUM_SCANNER_AREAS] = {
     1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0,
     1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0,
     1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0,
@@ -123,9 +134,9 @@ uint32 CAEPoliceScannerAudioEntity::s_NextNewScannerDialogueTime;
 Bool8 CAEPoliceScannerAudioEntity::s_bScannerDisabled;
 Int16 CAEPoliceScannerAudioEntity::s_nScannerPlaybackState;
 CAEPoliceScannerAudioEntity *CAEPoliceScannerAudioEntity::s_pPSControlling;
-tScannerSlot CAEPoliceScannerAudioEntity::s_ScannerSlotFirst[5];
-tScannerSlot CAEPoliceScannerAudioEntity::s_ScannerSlotSecond[5];
-Int16 CAEPoliceScannerAudioEntity::s_SlotState[5];
+tScannerSlot CAEPoliceScannerAudioEntity::s_ScannerSlotFirst[NUM_SCANNER_SLOTS];
+tScannerSlot CAEPoliceScannerAudioEntity::s_ScannerSlotSecond[NUM_SCANNER_SLOTS];
+Int16 CAEPoliceScannerAudioEntity::s_SlotState[NUM_SCANNER_SLOTS];
 tScannerSlot *CAEPoliceScannerAudioEntity::s_pCurrentSlots;
 uint32 CAEPoliceScannerAudioEntity::s_nPlaybackStartTime;
 uint32 CAEPoliceScannerAudioEntity::s_nAbortPlaybackTime;
@@ -155,8 +166,8 @@ void CAEPoliceScannerAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, eCrimeTy
     CPlayerPed *pPlayerPed;
     CVehicle *pPlayerVehicle;
 
-    tScannerSlot CrimeSlots[5] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
-    tScannerSlot LastSeenSlots[5] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+    tScannerSlot CrimeSlots[NUM_SCANNER_SLOTS] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+    tScannerSlot LastSeenSlots[NUM_SCANNER_SLOTS] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
     if (AudioEvent != AUDIO_EVENT_CRIME_COMMITTED)
         return;
@@ -176,7 +187,7 @@ void CAEPoliceScannerAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, eCrimeTy
     // The line table puts the direction test (line 1021) inside the area test's block (1018-1019), so the rest of the
     // function is in the loop: that keeps the found branch as the original's "cmp #0; bge". The final call's column
     // (line 1179, five tabs) says it's nested deeper than here; which other blocks enclose it is unconfirmed.
-    for (i = 0; i < 194; i++)
+    for (i = 0; i < NUM_SCANNER_AREAS; i++)
     {
         if (pZone->TextLabel == *(UInt64 *)gszCrimeAreaNameLookup[i] && gnCrimeAreaSoundLookup[i] >= 0)
         {
@@ -310,11 +321,11 @@ void CAEPoliceScannerAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayT
             PlayLoadedDialogue();
     }
     else if (s_bStoppingScanner)
-        pSound->SetEmittedVolume(pSound->GetEmittedVolume() - 6.0f);
-    else if (pSound->GetLength() > 0 && PlayTime > pSound->GetLength() - 40 &&
+        pSound->SetEmittedVolume(pSound->GetEmittedVolume() - SCANNER_STOP_FADE_STEP_DB);
+    else if (pSound->GetLength() > 0 && PlayTime > pSound->GetLength() - SCANNER_NEXT_SOUND_OVERLAP_MS &&
              pSound->GetBankSlotID() != SND_BANK_SLOT_SCANNER_AREA)
     {
-        pSound->SetIndividualEnvironment(4, false);
+        pSound->SetIndividualEnvironment(SOUND_REQUEST_UPDATES, false);
         s_pSound = NULL;
         PlayLoadedDialogue();
     }
@@ -342,11 +353,12 @@ void CAEPoliceScannerAudioEntity::Service()
             FinishedPlayingScannerDialogue();
         else if (CTimer::GetTimeInMilliseconds() >= s_nPlaybackStartTime)
         {
-            s_fVolumeOffset = CAEVehicleAudioEntity::s_pPlayerAttachedForRadio ? 0.0f : -8.0f;
+            s_fVolumeOffset =
+                CAEVehicleAudioEntity::s_pPlayerAttachedForRadio ? 0.0f : SCANNER_OUTSIDE_VEHICLE_VOLUME_OFFSET_DB;
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_CLICK, s_fVolumeOffset + 0.0f, 1.0f);
-            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_START, s_fVolumeOffset - 6.0f,
-                                                 1.0f);
-            s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + 300;
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_START,
+                                                 s_fVolumeOffset - SCANNER_NOISE_VOLUME_OFFSET_DB, 1.0f);
+            s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + SCANNER_SPEECH_DELAY_MS;
             s_nScannerPlaybackState = AE_PS_WAITING_TO_PLAY_SPEECH;
         }
         break;
@@ -375,8 +387,8 @@ void CAEPoliceScannerAudioEntity::PlayPoliceScannerDialogue(tScannerSlot *pCrime
         s_pCurrentSlots = s_ScannerSlotFirst;
         PrepSlots();
         s_nScannerPlaybackState = AE_PS_LOADING;
-        s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + 2000;
-        s_nAbortPlaybackTime = CTimer::GetTimeInMilliseconds() + 5000;
+        s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + SCANNER_LOAD_DELAY_MS;
+        s_nAbortPlaybackTime = CTimer::GetTimeInMilliseconds() + SCANNER_LOAD_TIMEOUT_MS;
     }
 }
 
@@ -387,7 +399,7 @@ void CAEPoliceScannerAudioEntity::PopulateScannerDialogueLists(tScannerSlot *pSc
 
     if (s_nScannerPlaybackState == AE_PS_IDLE)
     {
-        for (i = 0; i < 5; i++)
+        for (i = 0; i < NUM_SCANNER_SLOTS; i++)
         {
             s_ScannerSlotFirst[i] = pScannerSlotFirst[i];
             s_ScannerSlotSecond[i] = pScannerSlotSecond[i];
@@ -401,7 +413,7 @@ void CAEPoliceScannerAudioEntity::PrepSlots()
 
     if (s_pCurrentSlots)
     {
-        for (i = 0; i < 5; i++)
+        for (i = 0; i < NUM_SCANNER_SLOTS; i++)
         {
             if (s_pCurrentSlots[i].BankID < 0 || s_pCurrentSlots[i].SoundID < 0)
                 s_SlotState[i] = AE_PS_SLOT_UNUSED;
@@ -434,16 +446,16 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
     CAESound newSound;
     CVector vFront(0.0f, 1.0f, 0.0f);
 
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < NUM_SCANNER_SLOTS; i++)
     {
         if (s_SlotState[i] == AE_PS_SLOT_PLAYING)
             break;
     }
 
-    if (i == 5)
+    if (i == NUM_SCANNER_SLOTS)
         i = 0;
 
-    for (; i < 5; i++)
+    for (; i < NUM_SCANNER_SLOTS; i++)
     {
         if (s_SlotState[i] == AE_PS_SLOT_LOADED)
         {
@@ -451,7 +463,7 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
 
             newSound.Initialise(i + SND_BANK_SLOT_SCANNER_INSTRUCTION, s_pCurrentSlots[i].SoundID, this, vFront,
                                 fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetEnvironment(263);
+            newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES | SOUND_UNDUCKABLE);
             newSound.SetAudioEvent(AUDIO_EVENT_CRIME_COMMITTED);
             newSound.SetClientVariable(i);
 
@@ -474,7 +486,7 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
         s_nSectionPlaying = 1;
         PrepSlots();
         s_nPlaybackStartTime = 0;
-        s_nAbortPlaybackTime = CTimer::GetTimeInMilliseconds() + 5000;
+        s_nAbortPlaybackTime = CTimer::GetTimeInMilliseconds() + SCANNER_LOAD_TIMEOUT_MS;
         s_nScannerPlaybackState = AE_PS_LOADING;
     }
     else
@@ -487,14 +499,14 @@ void CAEPoliceScannerAudioEntity::FinishedPlayingScannerDialogue()
 
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SCANNER_NOISE_STOP, 0.0f, 1.0f);
 
-    s_NextNewScannerDialogueTime = CTimer::GetTimeInMilliseconds() + 10000;
+    s_NextNewScannerDialogueTime = CTimer::GetTimeInMilliseconds() + SCANNER_DIALOGUE_INTERVAL_MS;
     s_nScannerPlaybackState = AE_PS_IDLE;
     s_pPSControlling = NULL;
     s_pCurrentSlots = NULL;
     s_bStoppingScanner = false;
     s_fVolumeOffset = 0.0f;
 
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < NUM_SCANNER_SLOTS; i++)
     {
         s_ScannerSlotFirst[i].BankID = s_ScannerSlotFirst[i].SoundID = -1;
         s_ScannerSlotSecond[i].BankID = s_ScannerSlotSecond[i].SoundID = -1;
@@ -512,7 +524,7 @@ void CAEPoliceScannerAudioEntity::LoadSlots()
 
     bAllLoaded = true;
 
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < NUM_SCANNER_SLOTS; i++)
     {
         switch (s_SlotState[i])
         {

@@ -32,6 +32,25 @@
 #include <stdio.h>
 #include <string.h>
 
+// name ours, not the original's (unconfirmed)
+#define RADIO_RANDOM_START_MAX_MS 300000  // a station with nothing to pick up starts this far into its tracks at most
+#define RADIO_AUTO_RETUNE_WINDOW_MS 60000  // back in a vehicle this soon after the last one, the radio retunes to its \
+// station
+#define RADIO_TRACKING_MAX_GAME_HOURS 5  // a station stopped longer ago than this starts afresh
+#define RADIO_TRACKING_MIN_MS 7000.0f
+#define RADIO_STATION_NAME_DISPLAY_MS 2500
+#define RADIO_VOLUME_DB -4.0f
+#define RADIO_WIDESCREEN_VOLUME_DB -16.0f
+#define RADIO_AMBIENCE_VOLUME_OFFSET_DB -20.0f
+#define RADIO_DUCKING_MISSION_AUDIO_RANGE 15.0f
+#define RADIO_DUCKING_RELEASE_UPDATES -50.0f  // the ducking is released over this many updates (negated)
+#define RADIO_RETUNE_DELAY_MS 1500  // the new station starts this long after the last press
+#define RADIO_RETUNE_MIN_PLAY_MS 2000  // and no sooner than this after the last one started playing,
+#define RADIO_RETUNE_MIN_PLAY_FAST_CAMERA_MS 4000  // or this when the camera moves fast
+#define RADIO_RETUNE_PAUSE_DELAY_MS 700
+#define DJ_BANTER_BRIDGE_OPEN_TIMEOUT_HOURS 24
+#define DJ_BANTER_NEWS_TIMEOUT_HOURS 168
+
 // m_nSpecialDJBanterIndex for DJ_BANTER_TYPE_NEWS: which mission the DJ talks about (from the DWARF, defined in the
 // original's AERadioTrackManager.cpp)
 enum eSpecificDJBanterTriggers
@@ -169,10 +188,10 @@ Int8 CAERadioTrackManager::m_nStatsStartedCrash1;
 Int8 CAERadioTrackManager::m_nStatsLastHitGameClockDays;
 Int8 CAERadioTrackManager::m_nStatsLastHitGameClockHours;
 UInt8 CAERadioTrackManager::m_nStatsLastHitTimeOutHours;
-Int8 CAERadioTrackManager::m_nMusicTrackIndexHistory[14][20];
-Int32 CAERadioTrackManager::m_nIdentIndexHistory[14][8];
-Int32 CAERadioTrackManager::m_nAdvertIndexHistory[14][40];
-Int32 CAERadioTrackManager::m_nDJBanterIndexHistory[14][15];
+Int8 CAERadioTrackManager::m_nMusicTrackIndexHistory[NUM_RADIO_STATIONS][RADIO_MUSIC_TRACK_HISTORY_SIZE];
+Int32 CAERadioTrackManager::m_nIdentIndexHistory[NUM_RADIO_STATIONS][RADIO_IDENT_HISTORY_SIZE];
+Int32 CAERadioTrackManager::m_nAdvertIndexHistory[NUM_RADIO_STATIONS][RADIO_ADVERT_HISTORY_SIZE];
+Int32 CAERadioTrackManager::m_nDJBanterIndexHistory[NUM_RADIO_STATIONS][RADIO_DJ_BANTER_HISTORY_SIZE];
 
 // The audio tracks (AudioTracks.h's IDs, in ranges) this release removed; ReplaceTrack gives the track that plays
 // instead of a removed one
@@ -283,7 +302,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
         break;
     case RADIO_WAITING_TO_PLAY:
         // Service's TrackPlayTime is the hardware's play time, or a stream status when the track isn't playing
-        // (AEStreamingChannel.h); -8 is the stream thread's own for a track it couldn't open
+        // (AEStreamingChannel.h)
         if (m_ActiveSettings.PlayTime == STREAM_STATUS_READY)
         {
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
@@ -293,7 +312,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
                 CTimer::GetCurrentTimeInPauseMode();
             m_nRadioStatus = RADIO_PLAYING;
         }
-        else if (m_ActiveSettings.PlayTime == -8)
+        else if (m_ActiveSettings.PlayTime == STREAM_STATUS_NO_TRACK)
         {
             if (m_ActiveSettings.PlayingTrackID == m_ActiveSettings.TrackIDs[1] ||
                 (m_ActiveSettings.PlayingTrackID == m_ActiveSettings.TrackIDs[0] && m_ActiveSettings.TrackIDs[1] == -1))
@@ -383,7 +402,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
     case RADIO_WAITING_TO_STOP:
         switch (m_ActiveSettings.PlayTime)
         {
-        case -8:
+        case STREAM_STATUS_NO_TRACK:
         case STREAM_STATUS_STOPPED:
             m_nRadioStatus = RADIO_STOPPED;
             break;
@@ -407,13 +426,13 @@ void CAERadioTrackManager::Reset()
 
     for (i = 0; i < NUM_RADIO_STATIONS; i++)
     {
-        for (i2 = 0; i2 < 20; i2++)
+        for (i2 = 0; i2 < RADIO_MUSIC_TRACK_HISTORY_SIZE; i2++)
             m_nMusicTrackIndexHistory[i][i2] = -1;
-        for (i2 = 0; i2 < 8; i2++)
+        for (i2 = 0; i2 < RADIO_IDENT_HISTORY_SIZE; i2++)
             m_nIdentIndexHistory[i][i2] = -1;
-        for (i2 = 0; i2 < 40; i2++)
+        for (i2 = 0; i2 < RADIO_ADVERT_HISTORY_SIZE; i2++)
             m_nAdvertIndexHistory[i][i2] = -1;
-        for (i2 = 0; i2 < 15; i2++)
+        for (i2 = 0; i2 < RADIO_DJ_BANTER_HISTORY_SIZE; i2++)
             m_nDJBanterIndexHistory[i][i2] = -1;
 
         m_StationTrackingList[i].GameTimeWhenStartedMs = -1;
@@ -574,7 +593,7 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float Bass
     else if (m_StationTrackingList[Station].GameTimeWhenStoppedMs < 0 || !TrackRadioStation(Station, bSkipTrack))
     {
         ChooseTracksForStation(m_RequestedSettings.StationID);
-        m_RequestedSettings.PlayTime = CAEAudioUtility::GetRandomNumberInRange(0, 300000);
+        m_RequestedSettings.PlayTime = CAEAudioUtility::GetRandomNumberInRange(0, RADIO_RANDOM_START_MAX_MS);
     }
 
     m_bStationChangePending = true;
@@ -605,7 +624,8 @@ void CAERadioTrackManager::StartRadio(tVehicleAudioSettings *pSettings)
         CurrentTimeMs = CTimer::GetTimeInMilliseconds();
         if (m_bUseRadioAutoRetune && m_nLastVehicleStationID >= 0 &&
             m_nLastVehicleStationID != pSettings->RadioStation && m_nLastVehicleStationID != RS_POLICE_BAND &&
-            m_nLastVehicleStationID != RS_OFF && CurrentTimeMs <= m_nLastVehicleExitTimeMs + 60000)
+            m_nLastVehicleStationID != RS_OFF &&
+            CurrentTimeMs <= m_nLastVehicleExitTimeMs + RADIO_AUTO_RETUNE_WINDOW_MS)
         {
             if (m_nLastVehicleExitGameClockHours >= 0 && m_nLastVehicleExitGameClockDays >= 0)
             {
@@ -619,7 +639,7 @@ void CAERadioTrackManager::StartRadio(tVehicleAudioSettings *pSettings)
                 }
                 GameClockHoursPassed =
                     CClock::GetGameClockHours() + GameClockDaysPassed * 24 - m_nLastVehicleExitGameClockHours;
-                if (GameClockHoursPassed <= 5)
+                if (GameClockHoursPassed <= RADIO_TRACKING_MAX_GAME_HOURS)
                 {
                     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_START, 0.0f, 1.0f);
                     StartRadio(m_nLastVehicleStationID, pSettings->BassSetting, pSettings->BassFactor, false);
@@ -887,7 +907,7 @@ void CAERadioTrackManager::DisplayRadioStationName()
     {
         if (m_bDisplayNewStationName && IsVehicleRadioActive())
         {
-            m_nStationNameDisplayEndTimeMs = CTimer::GetTimeInMilliseconds() + 2500;
+            m_nStationNameDisplayEndTimeMs = CTimer::GetTimeInMilliseconds() + RADIO_STATION_NAME_DISPLAY_MS;
             m_bDisplayNewStationName = false;
         }
 
@@ -950,17 +970,17 @@ void CAERadioTrackManager::StartTrackPlayback()
 void CAERadioTrackManager::UpdateRadioVolumes()
 {
     Bool8 bDialogueActive = FALSE, bInvertBass = TRUE;
-    float fRadioVolume = -4.0f, fBassVolume;
+    float fRadioVolume = RADIO_VOLUME_DB, fBassVolume;
     CVector *pvMissionAudioPosition, vRelativeMissionAudioPosition;
 
     if ((CTimer::m_UserPause || CTimer::m_CodePause) && m_bPlayRadioDuringPause)
-        fRadioVolume = -4.0f;
+        fRadioVolume = RADIO_VOLUME_DB;
     else
     {
         if (CTimer::GetIsSlowMotionActive())
             fRadioVolume = AE_VOLUME_SILENT_DB;
         else if (TheCamera.m_WideScreenOn)
-            fRadioVolume = -16.0f;
+            fRadioVolume = RADIO_WIDESCREEN_VOLUME_DB;
         else if (AEAudioHardware.GetEffectsMasterScalingFactor() > 0.0f &&
                  AEAudioHardware.GetMusicMasterScalingFactor() > 0.0f)
         {
@@ -983,7 +1003,7 @@ void CAERadioTrackManager::UpdateRadioVolumes()
                         }
                         CAEAudioEnvironment::GetPositionRelativeToCamera(&vRelativeMissionAudioPosition,
                                                                          pvMissionAudioPosition);
-                        if (vRelativeMissionAudioPosition.Magnitude() <= 15.0f)
+                        if (vRelativeMissionAudioPosition.Magnitude() <= RADIO_DUCKING_MISSION_AUDIO_RANGE)
                         {
                             bDialogueActive = TRUE;
                             break;
@@ -999,19 +1019,19 @@ void CAERadioTrackManager::UpdateRadioVolumes()
                                                       AEAudioHardware.GetMusicMasterScalingFactor()) -
                                     9.0f,
                                 0.0f);
-                m_fDialogueRadioDuckingReleaseStep = m_fDialogueRadioDuckingVolume / -50.0f;
-                fRadioVolume = m_fDialogueRadioDuckingVolume + -4.0f;
+                m_fDialogueRadioDuckingReleaseStep = m_fDialogueRadioDuckingVolume / RADIO_DUCKING_RELEASE_UPDATES;
+                fRadioVolume = m_fDialogueRadioDuckingVolume + RADIO_VOLUME_DB;
             }
             else if (m_fDialogueRadioDuckingVolume < 0.0f)
             {
                 m_fDialogueRadioDuckingVolume =
                     CMaths::Min(m_fDialogueRadioDuckingVolume + m_fDialogueRadioDuckingReleaseStep, 0.0f);
-                fRadioVolume = m_fDialogueRadioDuckingVolume + -4.0f;
+                fRadioVolume = m_fDialogueRadioDuckingVolume + RADIO_VOLUME_DB;
             }
         }
 
         if (AudioEngine.IsAmbienceRadioActive())
-            fRadioVolume += -20.0f;
+            fRadioVolume += RADIO_AMBIENCE_VOLUME_OFFSET_DB;
     }
 
     if (m_bUseBassEnhance)
@@ -1062,7 +1082,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 24;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_BRIDGE_OPEN_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_BRIDGE_OPEN;
             m_nSpecialDJBanterIndex = m_nStatsCitiesPassed - 1;
         }
@@ -1075,7 +1095,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO3;
         }
@@ -1088,7 +1108,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO6;
         }
@@ -1101,7 +1121,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CASINO10;
         }
@@ -1114,7 +1134,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_CAT1;
         }
@@ -1127,7 +1147,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT1;
         }
@@ -1140,7 +1160,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT3;
         }
@@ -1153,7 +1173,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT5;
         }
@@ -1166,7 +1186,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT8;
         }
@@ -1179,7 +1199,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_DESERT10;
         }
@@ -1192,7 +1212,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_FARLIE3;
         }
@@ -1205,7 +1225,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_LAFIN2;
         }
@@ -1218,7 +1238,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_MANSION2;
         }
@@ -1231,7 +1251,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_RYDER2;
         }
@@ -1244,7 +1264,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_RIOT1;
         }
@@ -1257,7 +1277,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_SCRASH1;
         }
@@ -1270,7 +1290,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_STRAP4;
         }
@@ -1283,7 +1303,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_SWEET2;
         }
@@ -1296,7 +1316,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_TRUTH2;
         }
@@ -1309,7 +1329,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_PASSED_VCRASH2;
         }
@@ -1322,7 +1342,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_BADLANDS;
         }
@@ -1335,7 +1355,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_CAT2;
         }
@@ -1348,7 +1368,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
         {
             m_nStatsLastHitGameClockDays = CClock::GetGameClockDays();
             m_nStatsLastHitGameClockHours = CClock::GetGameClockHours();
-            m_nStatsLastHitTimeOutHours = 168;
+            m_nStatsLastHitTimeOutHours = DJ_BANTER_NEWS_TIMEOUT_HOURS;
             m_nSpecialDJBanterPending = DJ_BANTER_TYPE_NEWS;
             m_nSpecialDJBanterIndex = SPECIFIC_DJ_BANTER_STARTED_CRASH1;
         }
@@ -1441,10 +1461,10 @@ void CAERadioTrackManager::CheckForStationRetune()
             // fast) after the last one started playing
             CurrentTimeMs = CTimer::GetTimeInMilliseconds();
             if (TheCamera.GetAverageCameraSpeed() > 0.9f)
-                PlayStartDelayTimeMs = 4000;
+                PlayStartDelayTimeMs = RADIO_RETUNE_MIN_PLAY_FAST_CAMERA_MS;
             else
-                PlayStartDelayTimeMs = 2000;
-            if (CurrentTimeMs > m_nLastRetuneTimeMs + 1500 &&
+                PlayStartDelayTimeMs = RADIO_RETUNE_MIN_PLAY_MS;
+            if (CurrentTimeMs > m_nLastRetuneTimeMs + RADIO_RETUNE_DELAY_MS &&
                 CurrentTimeMs > m_nLastPlayStartTimeMs + PlayStartDelayTimeMs)
             {
                 StartRadio(NewStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
@@ -1477,7 +1497,7 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
         else
             AudioEngine.StopRadio(NULL, true);
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_START, 0.0f, 1.0f);
-        if (CTimer::GetCurrentTimeInPauseMode() > m_nRetuneTimeMs + 700)
+        if (CTimer::GetCurrentTimeInPauseMode() > m_nRetuneTimeMs + RADIO_RETUNE_PAUSE_DELAY_MS)
         {
             StartRadio(m_nRetuneStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
             m_nRetuneStationID = -1;
@@ -1507,13 +1527,13 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
         }
         GameClockHoursPassed = CClock::GetGameClockHours() + GameClockDaysPassed * 24 -
                                m_StationTrackingList[Station].GameClockHoursWhenStopped;
-        if (GameClockHoursPassed > 5)
+        if (GameClockHoursPassed > RADIO_TRACKING_MAX_GAME_HOURS)
             return false;
     }
 
     CurrentTimeMs = CTimer::GetTimeInMilliseconds();
-    TrackingTimeMs =
-        CMaths::Max((float)(CurrentTimeMs - m_StationTrackingList[Station].GameTimeWhenStoppedMs), 7000.0f);
+    TrackingTimeMs = CMaths::Max((float)(CurrentTimeMs - m_StationTrackingList[Station].GameTimeWhenStoppedMs),
+                                 RADIO_TRACKING_MIN_MS);
     if (bSkipTrack)
         TrackingTimeMs =
             CMaths::Max((float)TrackingTimeMs, (float)(m_StationTrackingList[Station].TrackingPeriodsMs[0] + 1));

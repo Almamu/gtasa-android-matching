@@ -2,8 +2,15 @@
 #pragma once
 
 #include "AEVehicleAudioEntity.h"
+#include "RadioStations.h"
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
+
+// name ours, not the original's (unconfirmed): each station's history of recently played tracks, by track kind
+#define RADIO_MUSIC_TRACK_HISTORY_SIZE 20
+#define RADIO_IDENT_HISTORY_SIZE 8
+#define RADIO_ADVERT_HISTORY_SIZE 40
+#define RADIO_DJ_BANTER_HISTORY_SIZE 15
 
 enum eRadioStatus
 {
@@ -113,13 +120,13 @@ class CAERadioTrackManager
     static Int8 m_nStatsStartedBadlands;
     static Int8 m_nStatsStartedCat2;
     static Int8 m_nStatsStartedCrash1;
-    static Int8 m_nMusicTrackIndexHistory[14][20];
+    static Int8 m_nMusicTrackIndexHistory[NUM_RADIO_STATIONS][RADIO_MUSIC_TRACK_HISTORY_SIZE];
     Int8 m_nTracksSinceLastAdvertOrDJList[14];
     Int8 m_nLastVehicleExitGameClockDays;
     Int8 m_nLastVehicleExitGameClockHours;
-    static Int32 m_nIdentIndexHistory[14][8];
-    static Int32 m_nAdvertIndexHistory[14][40];
-    static Int32 m_nDJBanterIndexHistory[14][15];
+    static Int32 m_nIdentIndexHistory[NUM_RADIO_STATIONS][RADIO_IDENT_HISTORY_SIZE];
+    static Int32 m_nAdvertIndexHistory[NUM_RADIO_STATIONS][RADIO_ADVERT_HISTORY_SIZE];
+    static Int32 m_nDJBanterIndexHistory[NUM_RADIO_STATIONS][RADIO_DJ_BANTER_HISTORY_SIZE];
     Int32 m_nStationListenTimes[14];
     UInt32 m_nLastRetuneTimeMs;
     UInt32 m_nStationNameDisplayEndTimeMs;

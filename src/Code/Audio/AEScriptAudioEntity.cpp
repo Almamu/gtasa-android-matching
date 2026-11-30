@@ -81,12 +81,12 @@ void CAEScriptAudioEntity::PlayResidentSoundEvent(Int16 BankSlotID, Int16 BankID
     ScratchSound.Initialise(BankSlotID, SoundID, this, vSoundPosition, fEventVolume, fRolloff, fFrequencyScaling, 1.0f,
                             0, 0, 0.0f, 0);
     ScratchSound.SetPlayTime(StartPercentage);
-    ScratchSound.SetEnvironment(38);
-    ScratchSound.SetIndividualEnvironment(1, bFrontend);
+    ScratchSound.SetEnvironment(SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE);
+    ScratchSound.SetIndividualEnvironment(SOUND_FRONT_END, bFrontend);
 
     if (pPhysical)
     {
-        ScratchSound.SetIndividualEnvironment(128, true);
+        ScratchSound.SetIndividualEnvironment(SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, true);
         ScratchSound.RegisterWithPhysicalEntity(pPhysical);
     }
 
@@ -261,12 +261,12 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
 
     ScratchSound.Initialise(Slot + SND_BANK_SLOT_MISSION1, SoundID, this, vSoundPosition, fEventVolume, fRolloff,
                             fFrequencyScaling, 1.0f, 0, 0, 0.0f, 0);
-    ScratchSound.SetEnvironment(6);
-    ScratchSound.SetIndividualEnvironment(1, bFrontend);
+    ScratchSound.SetEnvironment(SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
+    ScratchSound.SetIndividualEnvironment(SOUND_FRONT_END, bFrontend);
 
     if (pPhysical)
     {
-        ScratchSound.SetIndividualEnvironment(128, true);
+        ScratchSound.SetIndividualEnvironment(SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, true);
         ScratchSound.RegisterWithPhysicalEntity(pPhysical);
     }
 
@@ -377,11 +377,11 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
 
         newSound.Initialise(Slot + SND_BANK_SLOT_MISSION1, m_MissionSlotSettings[Slot].SoundID, this, vPosition,
                             fEventVolume, 2.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-        newSound.SetEnvironment(14);
-        newSound.SetIndividualEnvironment(1, bFrontend);
-        newSound.SetIndividualEnvironment(256, bDialogue);
-        newSound.SetIndividualEnvironment(512, bDialogue);
-        newSound.SetIndividualEnvironment(2048, bDialogue);
+        newSound.SetEnvironment(SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES | SOUND_PLAY_PHYSICALLY);
+        newSound.SetIndividualEnvironment(SOUND_FRONT_END, bFrontend);
+        newSound.SetIndividualEnvironment(SOUND_UNDUCKABLE, bDialogue);
+        newSound.SetIndividualEnvironment(SOUND_UNCOMPRESSABLE, bDialogue);
+        newSound.SetIndividualEnvironment(SOUND_SMOOTH_DUCKING, bDialogue);
         m_MissionSlotSettings[Slot].pSound = AESoundManager.RequestNewSound(&newSound);
     }
 }

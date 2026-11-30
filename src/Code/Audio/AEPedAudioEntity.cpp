@@ -690,7 +690,7 @@ void CAEPedAudioEntity::HandleLandingEvent(tAudioEvent AudioEvent)
     }
 
     ScratchSound.Initialise(BankSlotID, SoundID, this, m_pParentPed->GetPosition(), fEventVolume, 1.0f, 1.0f, 1.0f, 0,
-                            160, 0.0588f, PlayPercentage);
+                            SOUND_START_PERCENTAGE | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0588f, PlayPercentage);
     ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
     AESoundManager.RequestNewSound(&ScratchSound);
 }

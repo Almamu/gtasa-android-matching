@@ -32,16 +32,18 @@ void CAEExplosionAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPo
             m_nLastExplosionFrequencyIndex = ExplosionFrequencyIndex;
 
             LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, SND_GENRL_EXPLOSIONS_NEAR_L, this, vPosition, fEventVolume,
-                                  2.0f, gfExplosionFrequencyVariations[ExplosionFrequencyIndex], 1.0f, 0, 4, 0.06f, 0);
+                                  2.0f, gfExplosionFrequencyVariations[ExplosionFrequencyIndex], 1.0f, 0,
+                                  SOUND_REQUEST_UPDATES, 0.06f, 0);
             AESoundManager.RequestNewSound(&LocalSound);
 
             LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, SND_GENRL_EXPLOSIONS_MAIN_L, this, vPosition, fEventVolume,
-                                  4.0f, gfExplosionFrequencyVariations[ExplosionFrequencyIndex], 1.0f, 0, 4, 0.06f, 0);
+                                  4.0f, gfExplosionFrequencyVariations[ExplosionFrequencyIndex], 1.0f, 0,
+                                  SOUND_REQUEST_UPDATES, 0.06f, 0);
             AESoundManager.RequestNewSound(&LocalSound);
 
             LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, SND_GENRL_EXPLOSIONS_LOWBEE_L, this, vPosition,
                                   fEventVolume, 7.5f, gfExplosionFrequencyVariations[ExplosionFrequencyIndex], 1.0f, 0,
-                                  4, 0.06f, 0);
+                                  SOUND_REQUEST_UPDATES, 0.06f, 0);
             AESoundManager.RequestNewSound(&LocalSound);
 
             CAEAudioEnvironment::GetPositionRelativeToCamera(&vRelativePosition, &vPosition);
@@ -61,11 +63,15 @@ void CAEExplosionAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPo
             }
 
             LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, SND_GENRL_EXPLOSIONS_DISTANT_L, this, vLeft,
-                                  fDistVolume - 3.0f, 12.0f, fFrequencyScalingFactorL, 1.0f, 0, 0x1405, 0.0f, 0);
+                                  fDistVolume - 3.0f, 12.0f, fFrequencyScalingFactorL, 1.0f, 0,
+                                  SOUND_FRONT_END | SOUND_REQUEST_UPDATES | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT, 0.0f,
+                                  0);
             AESoundManager.RequestNewSound(&LocalSound);
 
             LocalSound.Initialise(SND_BANK_SLOT_EXPLOSIONS, SND_GENRL_EXPLOSIONS_DISTANT_L, this, vRight,
-                                  fDistVolume - 3.0f, 12.0f, fFrequencyScalingFactorR, 1.0f, 0, 0x1405, 0.0f, 0);
+                                  fDistVolume - 3.0f, 12.0f, fFrequencyScalingFactorR, 1.0f, 0,
+                                  SOUND_FRONT_END | SOUND_REQUEST_UPDATES | SOUND_ROLLED_OFF | SOUND_FORCED_FRONT, 0.0f,
+                                  0);
             AESoundManager.RequestNewSound(&LocalSound);
         }
         else
