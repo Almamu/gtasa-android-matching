@@ -179,6 +179,15 @@
 extern uint8 gCurCamColVars;
 extern float gCurDistForCam;
 
+// the DW cinematic cameras (names ours, not the original's (unconfirmed)):
+#define CAM_LAMPPOST_MIN_UP_Z 0.9f  // an object counts as an upright lamp post with its up vector's z above this
+#define PLANESPOTTER_PROBE_DEPTH 100.0f  // Process_DW_PlaneSpotterCam looks for ground this far below the plane
+#define PLANESPOTTER_PROBE_OFFSET_MIN 50.0f  // and between these two distances away in x and in y
+#define PLANESPOTTER_PROBE_OFFSET_MAX 100.0f
+#define PLANESPOTTER_HEIGHT 2.0f  // the camera stands this far above the ground it hits
+#define PLANESPOTTER_MIN_DIST 5.0f  // and the camera ends when the plane is closer than this, across the ground
+#define DW_PLANECAM1_MIN_DIST_TO_GROUND 30.0f  // Process_DW_PlaneCam1 ends lower than this over the ground
+
 // (compiler-generated from the file-scope definitions below, in definition order; it matches with: gHandShaker's
 // CHandShaker() { SetDefaults(); } inline in Camera.h, currentPad = CPad::GetPad(0), CIdleCam() { Init(); },
 // vecPedPosEst/vecPedPosTrend/LookatOffset/vecHeadCamOffset/vecWheelCamBoatOffset(Alt) given their values,
@@ -12241,7 +12250,7 @@ bool CCam::GetLookFromLampPostPos(CEntity *pTargetEntity, CPed *pCopPed, CVector
 
     for (i = 0; i < nNum; i++)
     {
-        if (ppResults[i]->GetIsStatic() && ppResults[i]->GetMatrix().GetUp().z > 0.9f &&
+        if (ppResults[i]->GetIsStatic() && ppResults[i]->GetMatrix().GetUp().z > CAM_LAMPPOST_MIN_UP_Z &&
             bIsLampPost(ppResults[i]->GetModelIndex()))
         {
             Dist = (ppResults[i]->GetPosition() - vecTarget).Magnitude2D();
@@ -13766,7 +13775,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
 
             for (i = 0; i < nNum; i++)
             {
-                if (ppResults[i]->GetIsStatic() && ppResults[i]->GetMatrix().GetUp().z > 0.9f &&
+                if (ppResults[i]->GetIsStatic() && ppResults[i]->GetMatrix().GetUp().z > CAM_LAMPPOST_MIN_UP_Z &&
                     bIsLampPost(ppResults[i]->GetModelIndex()))
                 {
                     Dist = (ppResults[i]->GetPosition() - dst).Magnitude2D();
@@ -14099,9 +14108,9 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
         for (int32 i = 0; i < numAttemptsForPlaneSpotter; i++)
         {
             src = dst;
-            src.z -= 100.0f;
-            src.x += CGeneral::GetRandomNumberInRange(50.0f, 100.0f);
-            src.y += CGeneral::GetRandomNumberInRange(50.0f, 100.0f);
+            src.z -= PLANESPOTTER_PROBE_DEPTH;
+            src.x += CGeneral::GetRandomNumberInRange(PLANESPOTTER_PROBE_OFFSET_MIN, PLANESPOTTER_PROBE_OFFSET_MAX);
+            src.y += CGeneral::GetRandomNumberInRange(PLANESPOTTER_PROBE_OFFSET_MIN, PLANESPOTTER_PROBE_OFFSET_MAX);
 
             CColPoint colPoint;
             CEntity *pHitEntity;
@@ -14114,7 +14123,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
             if (bLineOfSightToVehicleIsClear)
             {
                 planeSpotterLocation = colPoint.GetPosition();
-                planeSpotterLocation.z += 2.0f;
+                planeSpotterLocation.z += PLANESPOTTER_HEIGHT;
                 break;
             }
         }
@@ -14135,7 +14144,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
     float newFOV = CAM_DEFAULT_FOV;
 
     CVector d = src - dst;
-    if (d.Magnitude2D() < 5.0f)
+    if (d.Magnitude2D() < PLANESPOTTER_MIN_DIST)
     {
         gbExitCam[camId] = true;
         return false;
@@ -14280,7 +14289,7 @@ bool CCam::Process_DW_PlaneCam1(bool bCheckValid)
     else
     {
         float theCameraRoughDistToGround = TheCamera.GetRoughDistanceToGround();
-        if (theCameraRoughDistToGround < 30.0f)
+        if (theCameraRoughDistToGround < DW_PLANECAM1_MIN_DIST_TO_GROUND)
         {
             gbExitCam[camId] = true;
             return false;
