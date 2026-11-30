@@ -348,9 +348,7 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
 
         CTimer::Resume();
 
-        DidSave = true;
-
-        return DidSave;
+        return true;
     }
 
     CTimer::Resume();

@@ -10,23 +10,27 @@ void CBugstarPC::Init()
 void CBugstarPC::ReadConfigData()
 {
     char *buff = new char[100];
-    const char *dir = "bugstar.cnf";
+    const char *dir;  // unused here (no location in the DWARF); what it held is unconfirmed
 
-    FILE *file = fopen(dir, "r");
+    FILE *file;
+
+    file = fopen("bugstar.cnf", "r");
+    char c;
+
     if (file)
     {
-        char c;
-
         // one line for each of ParseParameterLine's four settings
         for (int i = 0; i < 4; i++)
         {
+            c = 0;  // value unconfirmed (c has no location in the DWARF)
             int count = 0;
 
-            do
+            while (c != '\n')
             {
                 c = fgetc(file);
-                buff[count++] = c;
-            } while (c != '\n');
+                buff[count] = c;
+                count++;
+            }
 
             buff[count] = '\0';
             ParseParameterLine(buff);
