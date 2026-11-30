@@ -13,7 +13,7 @@ void CQuaternion::Set(const RwMatrix &mat)
         y = rs * (mat.at.x - mat.right.z);
         z = rs * (mat.right.y - mat.up.x);
     }
-    else if ((t = mat.right.x - mat.up.y - mat.at.z) >= 0.0f)
+    else if ((t = mat.right.x - mat.up.y - RwMatrixGetAt(&mat)->z) >= 0.0f)
     {
         rs = CMaths::Sqrt(t + 1.0f);
         x = rs * 0.5f;
@@ -22,7 +22,7 @@ void CQuaternion::Set(const RwMatrix &mat)
         z = rs * (mat.at.x + mat.right.z);
         w = rs * (mat.up.z - mat.at.y);
     }
-    else if ((t = mat.up.y - mat.right.x - mat.at.z) >= 0.0f)
+    else if ((t = mat.up.y - mat.right.x - RwMatrixGetAt(&mat)->z) >= 0.0f)
     {
         rs = CMaths::Sqrt(t + 1.0f);
         y = rs * 0.5f;
@@ -33,7 +33,7 @@ void CQuaternion::Set(const RwMatrix &mat)
     }
     else
     {
-        rs = CMaths::Sqrt(-mat.right.x - mat.up.y + mat.at.z + 1.0f);
+        rs = CMaths::Sqrt(-mat.right.x - mat.up.y + RwMatrixGetAt(&mat)->z + 1.0f);
         z = rs * 0.5f;
         rs = 0.5f / rs;
         w = rs * (mat.right.y - mat.up.x);
@@ -109,14 +109,14 @@ void CQuaternion::Get(float *pax, float *pay, float *paz) const
 
     Get(&mat);
 
-    *paz = CMaths::ATan2(mat.right.y, mat.up.y);
+    *paz = CMaths::ATan2(RwMatrixGetRight(&mat)->y, RwMatrixGetUp(&mat)->y);
     if (*paz < 0.0f)
         *paz += TWOPI;
 
     float saz = CMaths::Sin(*paz);
     float caz = CMaths::Cos(*paz);
 
-    *pax = CMaths::ATan2(-mat.at.y, mat.right.y * saz + mat.up.y * caz);
+    *pax = CMaths::ATan2(-RwMatrixGetAt(&mat)->y, RwMatrixGetRight(&mat)->y * saz + RwMatrixGetUp(&mat)->y * caz);
     if (*pax < 0.0f)
         *pax += TWOPI;
 

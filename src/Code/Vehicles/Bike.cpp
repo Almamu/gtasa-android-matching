@@ -316,8 +316,9 @@ void CBike::SetupSuspensionLines()
                             pFrame = NULL;
                     }
 
-                    m_fSwingArmLength = CMaths::Sqrt((posn.y - tempNodeMatrx.pos.y) * (posn.y - tempNodeMatrx.pos.y) +
-                                                     (posn.z - tempNodeMatrx.pos.z) * (posn.z - tempNodeMatrx.pos.z));
+                    m_fSwingArmLength =
+                        CMaths::Sqrt((posn.y - tempNodeMatrx.pos.y) * (posn.y - tempNodeMatrx.pos.y) +
+                                     (posn.z - tempNodeMatrx.pos.z) * (posn.z - RwMatrixGetPos(&tempNodeMatrx)->z));
                 }
                 else
                     m_fSwingArmLength = 0.0f;
@@ -3506,35 +3507,35 @@ void CBike::FixHandsToBars(CPed *pPed)
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        vecDelta = vecTempPos - CVector(pMatrix->pos);
-        *(CVector *)&pMatrix->pos = CVector(pMatrix->pos) + vecDelta;
+        vecDelta = vecTempPos - CVector(*RwMatrixGetPos(pMatrix));
+        *(CVector *)&pMatrix->pos = CVector(*RwMatrixGetPos(pMatrix)) + vecDelta;
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FINGERS);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FINGER01);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FOREARM);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = 0.667f * vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = 0.667f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_UPPERARM);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         if (pPed->IsPlayer())
         {
             nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_BREAST);
             pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
             TestMatrix(pMatrix);
-            *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(pMatrix->pos);
+            *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
         }
     }
 
@@ -3546,35 +3547,35 @@ void CBike::FixHandsToBars(CPed *pPed)
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_HAND);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        vecDelta = vecTempPos - CVector(pMatrix->pos);
-        *(CVector *)&pMatrix->pos = CVector(pMatrix->pos) + vecDelta;
+        vecDelta = vecTempPos - CVector(*RwMatrixGetPos(pMatrix));
+        *(CVector *)&pMatrix->pos = CVector(*RwMatrixGetPos(pMatrix)) + vecDelta;
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FINGERS);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FINGER01);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FOREARM);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = 0.75f * vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = 0.75f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_UPPERARM);
         pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
         TestMatrix(pMatrix);
-        *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(pMatrix->pos);
+        *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
 
         if (pPed->IsPlayer())
         {
             nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_BREAST);
             pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
             TestMatrix(pMatrix);
-            *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(pMatrix->pos);
+            *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(*RwMatrixGetPos(pMatrix));
         }
     }
 

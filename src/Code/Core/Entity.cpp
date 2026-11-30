@@ -1219,7 +1219,7 @@ void CEntity::ModifyMatrixForTreeInWind()
         pRwMatrix->at.x *= CWeather::WindDir.x;
         pRwMatrix->at.y *= CWeather::WindDir.y;
 
-        CWindModifiers::FindWindModifier(GetPosition(), &pRwMatrix->at.x, &pRwMatrix->at.y);
+        CWindModifiers::FindWindModifier(GetPosition(), &RwMatrixGetAt(pRwMatrix)->x, &RwMatrixGetAt(pRwMatrix)->y);
 
         UpdateRwFrame();
     }
