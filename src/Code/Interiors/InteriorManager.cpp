@@ -46,7 +46,7 @@ bool InteriorManager_c::Update()
     bool bCreatedInterior = false;
     CPlayerPed *pPlayer = FindPlayerPed(-1);
 
-    if (pPlayer->GetAreaCode() != 0 && m_active && pPlayer->GetPedIntelligence()->GetTaskActive() &&
+    if (pPlayer->GetAreaCode() != AREA_MAIN_MAP && m_active && pPlayer->GetPedIntelligence()->GetTaskActive() &&
         pPlayer->GetPedIntelligence()->GetTaskActive()->GetTaskType() != CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
     {
         numVisible2dEffects = GetVisibleEffects(visibleEffects, 32);

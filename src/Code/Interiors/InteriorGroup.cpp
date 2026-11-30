@@ -26,7 +26,7 @@ void InteriorGroup_c::Init(CEntity *pEntity, int32 groupId)
         m_pInteriors[i] = NULL;
     }
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
     {
         m_pPeds[i] = NULL;
         m_pPedsToRemove[i] = NULL;
@@ -54,7 +54,7 @@ void InteriorGroup_c::Exit()
         }
     }
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
     {
         if (m_pPeds[i])
         {
@@ -258,7 +258,7 @@ CPed *InteriorGroup_c::GetPed(int32 id)
 
 void InteriorGroup_c::MarkPedForRemoval(CPed *pPed)
 {
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
     {
         if (m_pPedsToRemove[i] == NULL)
         {
@@ -782,9 +782,11 @@ void InteriorGroup_c::SetupHousePeds()
         {
             m_numPeds++;
 
-            CTheScripts::ScriptsForBrains.StartOrRequestNewStreamedScriptBrainWithThisName("house", m_pPeds[pedId], 3);
+            CTheScripts::ScriptsForBrains.StartOrRequestNewStreamedScriptBrainWithThisName("house", m_pPeds[pedId],
+                                                                                           CScriptsForBrains::CODE_PED);
             m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
-            m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
+            m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(
+                CDecisionMakerTypes::DECISION_MAKER_PED_INDOORS);
             m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorBeInHouse(this), false);
         }
 
@@ -840,7 +842,8 @@ void InteriorGroup_c::SetupShopPeds()
             m_numPeds++;
 
             m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
-            m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
+            m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(
+                CDecisionMakerTypes::DECISION_MAKER_PED_INDOORS);
             if (i == 0)
                 m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorShopKeeper(this, false), false);
             else
@@ -851,7 +854,7 @@ void InteriorGroup_c::SetupShopPeds()
 
 void InteriorGroup_c::RemovePed(CPed *pPed)
 {
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
     {
         if (m_pPeds[i] && m_pPeds[i] == pPed)
         {
@@ -868,7 +871,7 @@ void InteriorGroup_c::UpdatePeds()
     if (m_pEntryExit == NULL || !g_interiorMan.m_activePeds)
         return;
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
     {
         if (m_pPedsToRemove[i])
         {
@@ -909,12 +912,12 @@ void InteriorGroup_c::UpdateOfficePeds()
         if (CClock::GetIsTimeInRange(9, 18))
         {
             int32 randNum = CGeneral::GetRandomNumberInRange(numDeskInfos / 2, numDeskInfos);
-            numPedsToCreate = MIN(randNum, 16);
+            numPedsToCreate = MIN(randNum, MAX_INTERIOR_GROUP_PEDS);
         }
         else if (CClock::GetIsTimeInRange(18, 22) || CClock::GetIsTimeInRange(6, 9))
         {
             int32 randNum = CGeneral::GetRandomNumberInRange(0, numDeskInfos / 2);
-            numPedsToCreate = MIN(randNum, 16);
+            numPedsToCreate = MIN(randNum, MAX_INTERIOR_GROUP_PEDS);
         }
         else
         {
@@ -936,14 +939,15 @@ void InteriorGroup_c::UpdateOfficePeds()
                 m_numPeds++;
 
                 m_pPeds[pedId]->SetCharCreatedBy(MISSION_CHAR);
-                m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(7);
+                m_pPeds[pedId]->GetPedIntelligence()->SetPedDecisionMakerType(
+                    CDecisionMakerTypes::DECISION_MAKER_PED_INDOORS);
                 m_pPeds[pedId]->GetPedIntelligence()->AddTaskDefault(new CTaskInteriorBeInOffice(this), false);
             }
         }
     }
     else if (!m_isVisible && m_lastIsVisible)
     {
-        for (int32 i = 0; i < 16; i++)
+        for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++)
         {
             if (m_pPeds[i])
             {

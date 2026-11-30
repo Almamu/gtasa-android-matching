@@ -17,6 +17,11 @@
 
 #include <stdlib.h>
 
+// name ours, not the original's (unconfirmed)
+#define FX_LOW_QUALITY_SKIP_PERCENT 50  // the share of particles low quality drops
+#define FX_MEDIUM_QUALITY_SKIP_PERCENT 25  // and medium quality
+#define FX_BBOX_EMPTY 999999.0f
+
 FxSphere_c::FxSphere_c()
 {
     m_lastPlaneRejected = 0;
@@ -215,10 +220,10 @@ void FxSystem_c::AddParticle(RwV3d *pos, RwV3d *vel, float timeSince, FxPrtMult_
 {
     int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-    if (g_fx.GetFxQuality() == FX_QUALITY_LOW && particleChance < 50)
+    if (g_fx.GetFxQuality() == FX_QUALITY_LOW && particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
         return;
 
-    if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM && particleChance < 25)
+    if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM && particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
         return;
 
     float prtBrightness = 1.0f;
@@ -237,10 +242,10 @@ void FxSystem_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince, FxPrtMu
 {
     int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-    if (g_fx.GetFxQuality() == FX_QUALITY_LOW && particleChance < 50)
+    if (g_fx.GetFxQuality() == FX_QUALITY_LOW && particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
         return;
 
-    if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM && particleChance < 25)
+    if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM && particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
         return;
 
     float prtBrightness = 1.0f;
@@ -568,8 +573,8 @@ void FxSystem_c::UpdateBoundingBoxCB(Particle_c *prtPtr, int32 type, void **user
 
 void FxSystem_c::GetBoundingBox(FxBox_c *bBox)
 {
-    bBox->minX = bBox->minY = bBox->minZ = 999999.0f;
-    bBox->maxX = bBox->maxY = bBox->maxZ = -999999.0f;
+    bBox->minX = bBox->minY = bBox->minZ = FX_BBOX_EMPTY;
+    bBox->maxX = bBox->maxY = bBox->maxZ = -FX_BBOX_EMPTY;
 
     int32 numPrt = ForAllParticles(UpdateBoundingBoxCB, bBox);
 

@@ -15,6 +15,13 @@
 #include "../Renderer/weather.h"
 #include <stdlib.h>
 
+// the camera distances that cull or thin out effects; names ours, not the original's (unconfirmed)
+#define FX_MAX_DIST 25.0f  // no effect beyond this
+#define FX_QUARTER_RATE_DIST 20.0f  // vehicle effects every fourth frame beyond this
+#define FX_HALF_RATE_DIST 8.0f  // and every other frame beyond this, or off the player's vehicle
+#define FX_SPARKS_MAX_DIST 150.0f  // sparks and bullet impacts beyond this are dropped
+#define FX_SPARKS_HALF_RATE_DIST 15.0f  // sparks every other frame beyond this
+
 Fx_c g_fx;
 
 RwV3d g_windDir = {1.0f, 0.0f, 0.0f};
@@ -121,7 +128,7 @@ void Fx_c::AddBlood(CVector &pos, CVector &dir, int32 num, float lightMult)
     }
 
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -162,7 +169,7 @@ void Fx_c::AddBlood(CVector &pos, CVector &dir, int32 num, float lightMult)
 void Fx_c::AddWood(CVector &pos, CVector &dir, int32 num, float lightMult)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -191,12 +198,12 @@ void Fx_c::AddSparks(CVector &pos, CVector &dir, float speed, int32 num, CVector
 {
     CVector vec = TheCamera.GetPosition() - pos;
     float magSqr = vec.MagnitudeSqr();
-    if (magSqr > 150.0f * 150.0f)
+    if (magSqr > FX_SPARKS_MAX_DIST * FX_SPARKS_MAX_DIST)
     {
         return;
     }
 
-    if (magSqr > 15.0f * 15.0f && (CTimer::m_FrameCounter & 1))
+    if (magSqr > FX_SPARKS_HALF_RATE_DIST * FX_SPARKS_HALF_RATE_DIST && (CTimer::m_FrameCounter & 1))
     {
         return;
     }
@@ -233,7 +240,7 @@ void Fx_c::AddSparks(CVector &pos, CVector &dir, float speed, int32 num, CVector
 void Fx_c::AddTyreBurst(CVector &pos, CVector &dir)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -253,7 +260,7 @@ void Fx_c::AddBulletImpact(CVector &pos, CVector &dir, int32 surfaceId, int32 nu
     CVector vec = TheCamera.GetPosition() - pos;
     float magSqr = vec.MagnitudeSqr();
 
-    if (bulletFx == BULLETFX_NONE || magSqr > 150.0f * 150.0f)
+    if (bulletFx == BULLETFX_NONE || magSqr > FX_SPARKS_MAX_DIST * FX_SPARKS_MAX_DIST)
     {
         return;
     }
@@ -314,7 +321,7 @@ void Fx_c::AddBulletImpact(CVector &pos, CVector &dir, int32 surfaceId, int32 nu
 void Fx_c::AddPunchImpact(CVector &pos, CVector &dir, int32 num)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -328,7 +335,7 @@ void Fx_c::AddPunchImpact(CVector &pos, CVector &dir, int32 num)
 void Fx_c::AddDebris(CVector &pos, RwRGBA &col, float sizeScale, int32 num)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -366,7 +373,7 @@ void Fx_c::AddDebris(CVector &pos, RwRGBA &col, float sizeScale, int32 num)
 void Fx_c::AddGlass(CVector &pos, RwRGBA &col, float sizeScale, int32 num)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -398,16 +405,16 @@ void Fx_c::AddWheelSpray(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, boo
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
-        if (distSqr > 20.0f * 20.0f)
+        if (distSqr > FX_QUARTER_RATE_DIST * FX_QUARTER_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
             {
                 return;
             }
         }
-        else if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+        else if (pPlayerVehicle == NULL || distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 1)
             {
@@ -474,16 +481,16 @@ void Fx_c::AddWheelGrass(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, flo
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
-        if (distSqr > 20.0f * 20.0f)
+        if (distSqr > FX_QUARTER_RATE_DIST * FX_QUARTER_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
             {
                 return;
             }
         }
-        else if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+        else if (pPlayerVehicle == NULL || distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 1)
             {
@@ -523,16 +530,16 @@ void Fx_c::AddWheelGravel(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, fl
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
-        if (distSqr > 20.0f * 20.0f)
+        if (distSqr > FX_QUARTER_RATE_DIST * FX_QUARTER_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
             {
                 return;
             }
         }
-        else if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+        else if (pPlayerVehicle == NULL || distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 1)
             {
@@ -572,16 +579,16 @@ void Fx_c::AddWheelMud(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, float
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
-        if (distSqr > 20.0f * 20.0f)
+        if (distSqr > FX_QUARTER_RATE_DIST * FX_QUARTER_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
             {
                 return;
             }
         }
-        else if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+        else if (pPlayerVehicle == NULL || distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST)
         {
             if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 1)
             {
@@ -616,7 +623,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
         if (GetFxQuality() >= FX_QUALITY_MEDIUM)
         {
@@ -625,7 +632,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
+            if (distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
                 {
@@ -640,7 +647,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
+            if (distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 7)
                 {
@@ -708,7 +715,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
     CVector vec = TheCamera.GetPosition() - pos;
     float distSqr = vec.MagnitudeSqr();
 
-    if (distSqr <= 25.0f * 25.0f)
+    if (distSqr <= FX_MAX_DIST * FX_MAX_DIST)
     {
         if (GetFxQuality() >= FX_QUALITY_MEDIUM)
         {
@@ -717,7 +724,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
+            if (distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
                 {
@@ -732,7 +739,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
+            if (distSqr > FX_HALF_RATE_DIST * FX_HALF_RATE_DIST || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 7)
                 {
@@ -796,7 +803,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
 void Fx_c::TriggerWaterHydrant(CVector &pos)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -811,7 +818,7 @@ void Fx_c::TriggerWaterHydrant(CVector &pos)
 void Fx_c::TriggerGunshot(CEntity *pEntity, CVector &pos, CVector &dir, bool bDoFlash)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -873,7 +880,7 @@ void Fx_c::TriggerGunshot(CEntity *pEntity, CVector &pos, CVector &dir, bool bDo
 void Fx_c::TriggerTankFire(CVector &pos, CVector &dir)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -896,7 +903,7 @@ void Fx_c::TriggerTankFire(CVector &pos, CVector &dir)
 void Fx_c::TriggerWaterSplash(CVector &pos)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -911,7 +918,7 @@ void Fx_c::TriggerWaterSplash(CVector &pos)
 void Fx_c::TriggerBulletSplash(CVector &pos)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }
@@ -926,7 +933,7 @@ void Fx_c::TriggerBulletSplash(CVector &pos)
 void Fx_c::TriggerFootSplash(CVector &pos)
 {
     CVector vec = TheCamera.GetPosition() - pos;
-    if (vec.MagnitudeSqr() > 25.0f * 25.0f)
+    if (vec.MagnitudeSqr() > FX_MAX_DIST * FX_MAX_DIST)
     {
         return;
     }

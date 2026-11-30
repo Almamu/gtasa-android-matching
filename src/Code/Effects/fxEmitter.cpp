@@ -18,6 +18,8 @@
 #include <math.h>
 #include <stdlib.h>
 
+#define FX_PRT_NO_ZROT 255  // m_zRot when a particle has no set rotation; name ours, not the original's (unconfirmed)
+
 RwRaster *g_pRaster;
 RwMatrix *g_pMatrix;
 RwIm3DVertex *g_pVertex3d;
@@ -433,7 +435,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
             prtAt = camMat->at;
         }
 
-        if (prtPtr->m_zRot != 255)
+        if (prtPtr->m_zRot != FX_PRT_NO_ZROT)
         {
             prtPtr->m_currRot = prtPtr->m_zRot * 2.0f;
         }
@@ -716,7 +718,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
             prtAt = camMat->at;
         }
 
-        if (prtPtr->m_zRot != 255)
+        if (prtPtr->m_zRot != FX_PRT_NO_ZROT)
         {
             prtPtr->m_currRot = (float)prtPtr->m_zRot * 2.0f;
         }
@@ -1166,7 +1168,7 @@ FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo, RwMatr
         prtPtr->m_brightness = brightness * 100.0f;
         prtPtr->m_currRot =
             emissionInfo->rot[0] + (0.0f + (rand() % 10000) * 0.0001f) * (emissionInfo->rot[1] - emissionInfo->rot[0]);
-        prtPtr->m_zRot = 255;
+        prtPtr->m_zRot = FX_PRT_NO_ZROT;
 
         if (prtPtr->m_localToSystem)
         {

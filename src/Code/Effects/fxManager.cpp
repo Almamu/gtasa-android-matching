@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define FX_MATRIX_LIMIT \
+    70000.0f  // a matrix with an element beyond this is broken; name ours, not the original's (unconfirmed)
+
 void LogTestMatrix(const char *format, const char *file, int line)
 {
 }
@@ -24,14 +27,18 @@ void TestMatrix(RwMatrix *pTempMatrix)
     // `x` out of arm64's merged `y`/`z` store and gives armv7 its constants' order.
     if (NULL != pTempMatrix)
     {
-        if (pTempMatrix->right.x < -70000.0f || pTempMatrix->right.x > 70000.0f || pTempMatrix->right.y < -70000.0f ||
-            pTempMatrix->right.y > 70000.0f || pTempMatrix->right.z < -70000.0f || pTempMatrix->right.z > 70000.0f ||
-            pTempMatrix->up.x < -70000.0f || pTempMatrix->up.x > 70000.0f || pTempMatrix->up.y < -70000.0f ||
-            pTempMatrix->up.y > 70000.0f || pTempMatrix->up.z < -70000.0f || pTempMatrix->up.z > 70000.0f ||
-            pTempMatrix->at.x < -70000.0f || pTempMatrix->at.x > 70000.0f || pTempMatrix->at.y < -70000.0f ||
-            pTempMatrix->at.y > 70000.0f || pTempMatrix->at.z < -70000.0f || pTempMatrix->at.z > 70000.0f ||
-            pTempMatrix->pos.x < -70000.0f || pTempMatrix->pos.x > 70000.0f || pTempMatrix->pos.y < -70000.0f ||
-            pTempMatrix->pos.y > 70000.0f || pTempMatrix->pos.z < -70000.0f || pTempMatrix->pos.z > 70000.0f)
+        if (pTempMatrix->right.x < -FX_MATRIX_LIMIT || pTempMatrix->right.x > FX_MATRIX_LIMIT ||
+            pTempMatrix->right.y < -FX_MATRIX_LIMIT || pTempMatrix->right.y > FX_MATRIX_LIMIT ||
+            pTempMatrix->right.z < -FX_MATRIX_LIMIT || pTempMatrix->right.z > FX_MATRIX_LIMIT ||
+            pTempMatrix->up.x < -FX_MATRIX_LIMIT || pTempMatrix->up.x > FX_MATRIX_LIMIT ||
+            pTempMatrix->up.y < -FX_MATRIX_LIMIT || pTempMatrix->up.y > FX_MATRIX_LIMIT ||
+            pTempMatrix->up.z < -FX_MATRIX_LIMIT || pTempMatrix->up.z > FX_MATRIX_LIMIT ||
+            pTempMatrix->at.x < -FX_MATRIX_LIMIT || pTempMatrix->at.x > FX_MATRIX_LIMIT ||
+            pTempMatrix->at.y < -FX_MATRIX_LIMIT || pTempMatrix->at.y > FX_MATRIX_LIMIT ||
+            pTempMatrix->at.z < -FX_MATRIX_LIMIT || pTempMatrix->at.z > FX_MATRIX_LIMIT ||
+            pTempMatrix->pos.x < -FX_MATRIX_LIMIT || pTempMatrix->pos.x > FX_MATRIX_LIMIT ||
+            pTempMatrix->pos.y < -FX_MATRIX_LIMIT || pTempMatrix->pos.y > FX_MATRIX_LIMIT ||
+            pTempMatrix->pos.z < -FX_MATRIX_LIMIT || pTempMatrix->pos.z > FX_MATRIX_LIMIT)
         {
             LogTestMatrix("Matrix out of range %s %d", __FILE__, __LINE__);
             RwMatrixSetIdentityMacro(pTempMatrix);
