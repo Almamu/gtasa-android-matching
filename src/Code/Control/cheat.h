@@ -4,6 +4,10 @@
 
 class CVehicle;
 
+// names ours, not the original's (unconfirmed):
+#define CHEAT_STRING_LENGTH 30  // m_CheatString: the last keys typed, newest first
+#define CHEAT_MIN_TESTED_LENGTH 5  // AddToCheatString tests the typed keys' prefixes longer than this
+
 typedef void (*CheatFunction)();
 
 class CCheat
@@ -15,7 +19,7 @@ public:
     static const char *CheatLabel[111];
 protected:
     static bool8 m_aCheatsActive[111];
-    static char m_CheatString[30];
+    static char m_CheatString[CHEAT_STRING_LENGTH];
     static uint32 m_aCheatHashKeys[111];
     static CheatFunction m_aCheatFunctions[111];
     static const char *m_aCheatStrings[111];

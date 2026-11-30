@@ -67,6 +67,11 @@ struct CNodesSwitchedOnOrOff
 #define EMPTY_NODE_REGION 0xffff
 #define EMPTY_LINK_ADDRESS 0xffff
 
+// names ours, not the original's (unconfirmed):
+#define PF_UNLIMITED_DIST 999999.9f  // a search distance that limits nothing
+#define PF_NO_PATH_DIST 100000.0f  // DoPathSearch's distance when there's no path
+#define PF_NO_INTERIOR 0xffffffff  // a free InteriorID slot
+
 class CNodeAddress
 {
     UInt16 Region;

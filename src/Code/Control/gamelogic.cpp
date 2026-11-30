@@ -54,6 +54,24 @@
 #include "../Weapons/WeaponEffects.h"
 #include "../Weapons/WeaponInfo.h"
 
+// names ours, not the original's (unconfirmed):
+#define RESTART_CLEAR_AREA_RADIUS 4000.0f  // ClearExcitingStuffFromArea's radius round the restart point
+#define RESTART_PASS_TIME_MINUTES 720  // the game time a restart passes, in minutes
+#define RESTART_COUNTDOWN_TO_CARS_AND_PEDS 10  // frames until the cars and peds are made after a restart
+#define RESTART_FADE_OUT_DELAY_MS 3000  // the fade out starts this long after the player died or was arrested
+#define BUSTED_RESTART_DELAY_MS 4000  // the arrested player restarts this long after it
+#define RESTART_FADE_IN_TIME 3.0f  // the fade in after a restart, in seconds
+#define BUSTED_MESSAGE_TIME_MS 5000  // how long BUSTED shows
+#define SCORE_PENALTY 100  // taken off the score
+#define TWO_PLAYER_MAX_DIST 100.0f  // two players further apart than this fail the mission
+#define TWO_PLAYER_WARNING_DIST 85.0f  // further apart than this they're warned
+#define FOCUS_HELP_FIRST_DELAY_MS 15000  // the focus help messages' delays
+#define FOCUS_HELP_REPEAT_DELAY_MS 60000
+#define FOCUS_HELP_DELAY_MS 30000
+#define SKIP_DESTINATION_DIST 25.0f  // a skip is ready to go within this distance of its destination
+#define SKIP_TIMEOUT_MS 35000  // a skip gives up after this
+#define ABOVE_MAP_Z 950.0f  // a player above this height is in none of the map's areas
+
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 #define RADTODEG(x) ((x) * 180.0f / PI)
 
@@ -87,7 +105,7 @@ float CGameLogic::f2PlayerStartHeading;
 uint32 CGameLogic::n2PlayerPedInFocus = 2;
 uint32 CGameLogic::nPrintFocusHelpTimer;
 uint32 CGameLogic::nPrintFocusHelpCounter;
-CWeapon CGameLogic::SavedWeaponSlots[13];
+CWeapon CGameLogic::SavedWeaponSlots[NUM_WEAPON_SLOTS];
 
 void CGameLogic::InitAtStartOfGame()
 {
@@ -110,8 +128,8 @@ void CGameLogic::ResetStuffUponResurrection()
 
     CMessages::ClearMessages(false);
     CCarCtrl::ClearInterestingVehicleList();
-    CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
-    PassTime(720);
+    CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), RESTART_CLEAR_AREA_RADIUS, true);
+    PassTime(RESTART_PASS_TIME_MINUTES);
     RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, pPlayerInfo->pPed->GetPosition(),
                                          RADTODEG(pPlayerInfo->pPed->m_fCurrentHeading));
     SortOutStreamingAndMemory(pPlayerInfo->pPed->GetPosition(), pPlayerInfo->pPed->GetHeading());
@@ -119,8 +137,8 @@ void CGameLogic::ResetStuffUponResurrection()
     TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
     CPad::GetPad(0)->StopShaking(0);
     CReferences::RemoveReferencesToPlayer();
-    CCarCtrl::CountDownToCarsAtStart = 10;
-    CPopulation::m_CountDownToPedsAtStart = 10;
+    CCarCtrl::CountDownToCarsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
+    CPopulation::m_CountDownToPedsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
     CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
     GameState = GAMESTATE_PLAYING;
     TimeOfLastEvent = 0;
@@ -150,7 +168,7 @@ void CGameLogic::Update()
             (CWorld::Players[0].pPed->GetPosition() - CWorld::Players[1].pPed->GetPosition()).Magnitude2D();
         static float OldDistBetweenPlayers;
 
-        if (DistBetweenPlayers > 100.0f)
+        if (DistBetweenPlayers > TWO_PLAYER_MAX_DIST)
         {
             if (GameState != GAMESTATE_FAILEDMISSION)
             {
@@ -158,7 +176,7 @@ void CGameLogic::Update()
                 TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
             }
         }
-        else if (DistBetweenPlayers > 85.0f && OldDistBetweenPlayers <= 85.0f)
+        else if (DistBetweenPlayers > TWO_PLAYER_WARNING_DIST && OldDistBetweenPlayers <= TWO_PLAYER_WARNING_DIST)
         {
             CHud::SetHelpMessage("WRN_2P", TheText.Get("WRN_2P"), false, false, false, 0);
         }
@@ -167,19 +185,19 @@ void CGameLogic::Update()
             if (OldDistBetweenPlayers <= MaxPlayerDistance && CTimer::GetTimeInMilliseconds() > nPrintFocusHelpTimer)
             {
                 CHud::SetHelpMessage("WRN1_2P", TheText.Get("WRN1_2P"), false, false, false, 0);
-                nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + 15000;
+                nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + FOCUS_HELP_FIRST_DELAY_MS;
                 nPrintFocusHelpCounter++;
             }
             else if (CTimer::GetTimeInMilliseconds() > nPrintFocusHelpTimer)
             {
                 CHud::SetHelpMessage("WRN2_2P", TheText.Get("WRN2_2P"), false, false, false, 0);
-                nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + 60000;
+                nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + FOCUS_HELP_REPEAT_DELAY_MS;
                 nPrintFocusHelpCounter++;
             }
         }
 
         if (n2PlayerPedInFocus != 2 && nPrintFocusHelpTimer != 0)
-            nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + 30000;
+            nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + FOCUS_HELP_DELAY_MS;
 
         OldDistBetweenPlayers = DistBetweenPlayers;
     }
@@ -211,7 +229,7 @@ void CGameLogic::Update()
                 if (P == 1 && CHud::m_BigMessage[BIG_MESSAGE_WASTED][0] == 0)
                 {
                     GxtChar *pText = TheText.Get("BUSTED");
-                    CMessages::AddBigMessage(pText, 5000, BIG_MESSAGE_WASTED);
+                    CMessages::AddBigMessage(pText, BUSTED_MESSAGE_TIME_MS, BIG_MESSAGE_WASTED);
                 }
             }
         }
@@ -229,13 +247,13 @@ void CGameLogic::Update()
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
         TimeSinceEvent = CTimer::GetTimeInMilliseconds() - TimeOfLastEvent;
 
-        if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
+        if (OldTimeSinceEvent <= RESTART_FADE_OUT_DELAY_MS && TimeSinceEvent > RESTART_FADE_OUT_DELAY_MS)
         {
             TheCamera.SetFadeColour(0, 0, 0);
             TheCamera.Fade(2.0f, CCamera::FADE_OUT);
         }
 
-        if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
+        if (TimeSinceEvent > RESTART_FADE_OUT_DELAY_MS && !TheCamera.m_bFading)
         {
             CVector Temp;
 
@@ -251,7 +269,7 @@ void CGameLogic::Update()
                     {
                         if (pPlayerInfo->Score > 0)
                         {
-                            pPlayerInfo->Score = MAX(0, pPlayerInfo->Score - 100);
+                            pPlayerInfo->Score = MAX(0, pPlayerInfo->Score - SCORE_PENALTY);
                         }
                     }
                 }
@@ -282,7 +300,7 @@ void CGameLogic::Update()
             CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), RESTART_CLEAR_AREA_RADIUS, true);
 
             vCurrentPos = pPlayerInfo->pPed->GetPosition();
             if (pPlayerInfo->pPed->m_pLastEntryExit)
@@ -300,7 +318,7 @@ void CGameLogic::Update()
             }
             Remove2ndPlayerIfPresent();
 
-            PassTime(720);
+            PassTime(RESTART_PASS_TIME_MINUTES);
 
             CWorld::Players[CWorld::PlayerInFocus].TimeLastEaten = 0;
 
@@ -313,8 +331,8 @@ void CGameLogic::Update()
 
             CReferences::RemoveReferencesToPlayer();
 
-            CCarCtrl::CountDownToCarsAtStart = 10;
-            CPopulation::m_CountDownToPedsAtStart = 10;
+            CCarCtrl::CountDownToCarsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
+            CPopulation::m_CountDownToPedsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
             CPopulation::m_bIsHospital = true;
 
             CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
@@ -322,7 +340,7 @@ void CGameLogic::Update()
             if (CRestart::bFadeInAfterNextDeath)
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(3.0f, CCamera::FADE_IN);
+                TheCamera.Fade(RESTART_FADE_IN_TIME, CCamera::FADE_IN);
             }
             else
             {
@@ -338,7 +356,7 @@ void CGameLogic::Update()
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
         TimeSinceEvent = CTimer::GetTimeInMilliseconds() - TimeOfLastEvent;
 
-        if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
+        if (OldTimeSinceEvent <= RESTART_FADE_OUT_DELAY_MS && TimeSinceEvent > RESTART_FADE_OUT_DELAY_MS)
         {
             TheCamera.SetFadeColour(0, 0, 0);
             TheCamera.Fade(2.0f, CCamera::FADE_OUT);
@@ -360,7 +378,7 @@ void CGameLogic::Update()
             }
         }
 
-        if (TimeSinceEvent >= 4000 && !TheCamera.m_bFading)
+        if (TimeSinceEvent >= BUSTED_RESTART_DELAY_MS && !TheCamera.m_bFading)
         {
             CVector Temp;
 
@@ -431,7 +449,7 @@ void CGameLogic::Update()
             CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), RESTART_CLEAR_AREA_RADIUS, true);
 
             vCurrentPos = pPlayerInfo->pPed->GetPosition();
             if (pPlayerInfo->pPed->m_pLastEntryExit)
@@ -449,7 +467,7 @@ void CGameLogic::Update()
             }
             Remove2ndPlayerIfPresent();
 
-            PassTime(720);
+            PassTime(RESTART_PASS_TIME_MINUTES);
 
             RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, Temp, NewHeading);
 
@@ -460,15 +478,15 @@ void CGameLogic::Update()
 
             CReferences::RemoveReferencesToPlayer();
 
-            CCarCtrl::CountDownToCarsAtStart = 10;
-            CPopulation::m_CountDownToPedsAtStart = 10;
+            CCarCtrl::CountDownToCarsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
+            CPopulation::m_CountDownToPedsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
 
             CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
 
             if (CRestart::bFadeInAfterNextArrest)
             {
                 TheCamera.SetFadeColour(0, 0, 0);
-                TheCamera.Fade(3.0f, CCamera::FADE_IN);
+                TheCamera.Fade(RESTART_FADE_IN_TIME, CCamera::FADE_IN);
             }
             else
             {
@@ -483,13 +501,13 @@ void CGameLogic::Update()
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
         TimeSinceEvent = CTimer::GetTimeInMilliseconds() - TimeOfLastEvent;
 
-        if (OldTimeSinceEvent <= 3000 && TimeSinceEvent > 3000)
+        if (OldTimeSinceEvent <= RESTART_FADE_OUT_DELAY_MS && TimeSinceEvent > RESTART_FADE_OUT_DELAY_MS)
         {
             TheCamera.SetFadeColour(0, 0, 0);
             TheCamera.Fade(2.0f, CCamera::FADE_OUT);
         }
 
-        if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
+        if (TimeSinceEvent > RESTART_FADE_OUT_DELAY_MS && !TheCamera.m_bFading)
         {
             CVector Temp;
 
@@ -517,7 +535,7 @@ void CGameLogic::Update()
             CMessages::ClearMessages(false);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), RESTART_CLEAR_AREA_RADIUS, true);
 
             vCurrentPos = pPlayerInfo->pPed->GetPosition();
             if (pPlayerInfo->pPed->m_pLastEntryExit)
@@ -544,13 +562,13 @@ void CGameLogic::Update()
 
             CReferences::RemoveReferencesToPlayer();
 
-            CCarCtrl::CountDownToCarsAtStart = 10;
-            CPopulation::m_CountDownToPedsAtStart = 10;
+            CCarCtrl::CountDownToCarsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
+            CPopulation::m_CountDownToPedsAtStart = RESTART_COUNTDOWN_TO_CARS_AND_PEDS;
 
             CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
 
             TheCamera.SetFadeColour(0, 0, 0);
-            TheCamera.Fade(3.0f, CCamera::FADE_IN);
+            TheCamera.Fade(RESTART_FADE_IN_TIME, CCamera::FADE_IN);
         }
         break;
     }
@@ -768,7 +786,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     pPlayerPed->SetHeading(DEGTORAD(NewHeading));
 
     CTheScripts::ClearSpaceForMissionEntity(NewCoors, pPlayerPed);
-    CWorld::ClearExcitingStuffFromArea(NewCoors, 4000.0f, true);
+    CWorld::ClearExcitingStuffFromArea(NewCoors, RESTART_CLEAR_AREA_RADIUS, true);
     pPlayerPed->RestoreHeadingRate();
 
     pPlayerPed->SetAreaCode(AREA_MAIN_MAP);
@@ -900,13 +918,13 @@ bool CGameLogic::SkipCanBeActivated()
 
 void CGameLogic::UpdateSkip()
 {
-    if (SkipState == SK_READY_TO_GO && (FindPlayerCoors(-1) - SkipDestination).Magnitude2D() < 25.0f)
+    if (SkipState == SK_READY_TO_GO && (FindPlayerCoors(-1) - SkipDestination).Magnitude2D() < SKIP_DESTINATION_DIST)
     {
         SkipState = SK_INACTIVE;
     }
 
     if ((SkipState == SK_READY_TO_GO || SkipState == SK_READY_TO_GO_AFTER_MISSION) &&
-        CTimer::GetTimeInMilliseconds() > SkipTimer + 35000)
+        CTimer::GetTimeInMilliseconds() > SkipTimer + SKIP_TIMEOUT_MS)
     {
         SkipState = SK_INACTIVE;
     }
@@ -1029,7 +1047,7 @@ void CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool bAlways)
 {
     if (bAlways || (CTimer::m_FrameCounter & 31) == 18)
     {
-        if (FindPlayerCoors(-1).z > 950.0f)
+        if (FindPlayerCoors(-1).z > ABOVE_MAP_Z)
             return;
 
         if (FindPlayerPed(-1)->GetPedIntelligence()->GetTaskSwim())
@@ -1136,7 +1154,7 @@ Int32 CGameLogic::FindCityClosestToPoint(CVector Point)
 
 bool CGameLogic::LaRiotsActiveHere()
 {
-    if (FindPlayerCoors(-1).z > 950.0f)
+    if (FindPlayerCoors(-1).z > ABOVE_MAP_Z)
         return false;
 
     if (CCheat::IsCheatActive(CCheat::RIOT_CHEAT))
@@ -1160,7 +1178,7 @@ void CGameLogic::DoWeaponStuffAtStartOf2PlayerGame(bool bGivePlayer2Weapons)
 
     if (bGivePlayer2Weapons == true)
     {
-        for (Int32 Slot = 0; Slot < 13; Slot++)
+        for (Int32 Slot = 0; Slot < NUM_WEAPON_SLOTS; Slot++)
         {
             if (FindPlayerPed(0)->m_WeaponSlots[Slot].m_eWeaponType)
             {
@@ -1176,7 +1194,7 @@ void CGameLogic::DoWeaponStuffAtStartOf2PlayerGame(bool bGivePlayer2Weapons)
 
 void CGameLogic::StorePedsWeapons(CPed *pPed)
 {
-    for (Int32 Slot = 0; Slot < 13; Slot++)
+    for (Int32 Slot = 0; Slot < NUM_WEAPON_SLOTS; Slot++)
         SavedWeaponSlots[Slot] = pPed->m_WeaponSlots[Slot];
 }
 
@@ -1186,7 +1204,7 @@ void CGameLogic::RestorePedsWeapons(CPed *pPed)
 
     Int32 Slot;
 
-    for (Slot = 0; Slot < 13; Slot++)
+    for (Slot = 0; Slot < NUM_WEAPON_SLOTS; Slot++)
     {
         int32 id = CWeaponInfo::GetWeaponInfo(SavedWeaponSlots[Slot].m_eWeaponType, WEAPONSKILL_STD)->GetModelId();
         int32 id2 = CWeaponInfo::GetWeaponInfo(SavedWeaponSlots[Slot].m_eWeaponType, WEAPONSKILL_STD)->GetModelId2();
