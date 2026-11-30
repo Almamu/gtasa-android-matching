@@ -18,8 +18,7 @@ CCurrentVehicle CUserDisplay::CurrentVehicle;
 
 CPlaceName::CPlaceName()
 {
-    pNavZone = NULL;
-    Timer = 0;
+    Init();
 }
 
 void CPlaceName::Init()
@@ -51,8 +50,14 @@ GxtChar *CPlaceName::GetForMap(float x, float y)
 
 void CPlaceName::Process()
 {
-    CPed *pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
+    CPed *pPlayerPed;
     CVector PlayerPos;
+
+    CZone *CurrNavZone;
+    Bool8 bNewZone = false;
+
+    pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
+
     if (pPlayerPed->m_nPedFlags.bInVehicle)
         PlayerPos = pPlayerPed->m_pMyVehicle->GetPosition();
     else
@@ -61,23 +66,28 @@ void CPlaceName::Process()
         CEntryExitManager::GetPositionRelativeToOutsideWorld(PlayerPos);
     }
 
-    CZone *CurrNavZone = CTheZones::FindSmallestZoneForPosition(&PlayerPos, false);
-    Bool8 bNewZone;
+    CurrNavZone = CTheZones::FindSmallestZoneForPosition(&PlayerPos, false);
 
     if (!CurrNavZone)
-        Init();
+    {
+        pNavZone = NULL;
+        Timer = 0;
+    }
 
     if (((CurrNavZone == pNavZone || CGame::currArea != AREA_MAIN_MAP) && pNavZone) ||
         (pNavZone && CurrNavZone && CurrNavZone->TextLabel == pNavZone->TextLabel))
     {
-        if (Timer)
-            Timer--;
+        bNewZone = false;
     }
     else
     {
         pNavZone = CurrNavZone;
         Timer = 250;
+        bNewZone = true;
     }
+
+    if (!bNewZone && Timer)
+        Timer--;
 
     Display();
 }
@@ -101,7 +111,7 @@ void CPlaceName::ProcessAfterFrontEndShutDown()
 
 CCurrentVehicle::CCurrentVehicle()
 {
-    pCurrentVehicle = NULL;
+    Init();
 }
 
 void CCurrentVehicle::Init()
@@ -121,11 +131,17 @@ void CCurrentVehicle::Process()
 
 void CCurrentVehicle::Display()
 {
+    const char *AsciiDisplayName;
+    GxtChar *DisplayName;
+
+    CBaseModelInfo *pModelInfo;
+
     if (pCurrentVehicle)
     {
-        const char *AsciiDisplayName =
-            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(pCurrentVehicle->GetModelIndex()))->GetGameName();
-        GxtChar *DisplayName = TheText.Get(AsciiDisplayName);
+        pModelInfo = CModelInfo::GetModelInfo(pCurrentVehicle->GetModelIndex());
+
+        AsciiDisplayName = ((CVehicleModelInfo *)pModelInfo)->GetGameName();
+        DisplayName = TheText.Get(AsciiDisplayName);
         CHud::SetVehicleName(DisplayName);
     }
     else

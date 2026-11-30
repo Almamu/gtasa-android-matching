@@ -708,7 +708,7 @@ void CMenuManager::DrawControllerSetupScreen()
 void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
 {
     int x_pos;
-    uint32 NumOptions;
+    uint32 NumOptions = 0;
     int OptionToDisplay;
     int CurrentYPos = StartingYPos;
     GxtChar *ControllerActionText;
@@ -773,8 +773,8 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
                 if (ColourSwitch)
                 {
                     CFont::SetColor(CRGBA(0, 0, 0, 255));
-                    ControllerActionText = TheText.Get("FEC_QUE");
-                    CFont::PrintString(x_pos, CurrentYPos, ControllerActionText);
+                    NoOptionSetText = TheText.Get("FEC_QUE");
+                    CFont::PrintString(x_pos, CurrentYPos, NoOptionSetText);
                     CFont::SetColor(CRGBA(74, 90, 107, 255));
                 }
             }
@@ -1240,7 +1240,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
     int NumOfKeyBoardSettingsAlreadyFound = 0;
     int NumOfMouseSettingsAlreadyFound = 0;
     int NumOfJoySettingsAlreadyFound = 0;
-    bool EnterSettingPart = false;
+    bool EnterSettingPart;
     bool EscapeKeyPressed = false;
     bool RestrictedKeyPressed = false;
 
@@ -1533,14 +1533,12 @@ void CMenuManager::SaveStatsToFile()
 
                 if (CStats::m_ThisStatIsABarChart)
                 {
-                    {
-                        float perc_value = atoi(StatsString);
-                        perc_value = CMaths::Min(perc_value / 1000.0f * 100.0f, 100.0f);
-                        sprintf(StatsString, "%0.0f%%", perc_value);
-                    }
-
-                    uint32 letter_count;
+                    float perc_value = atoi(StatsString);
+                    perc_value = CMaths::Min(perc_value / 1000.0f * 100.0f, 100.0f);
+                    sprintf(StatsString, "%0.0f%%", perc_value);
                 }
+
+                uint32 letter_count;
 
                 for (uint32 letter_count = 0; StatsString[letter_count] != '\0'; letter_count++)
                 {
@@ -1594,7 +1592,7 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
     GxtChar *pHelperString;
     static bool ColourSwitch = false;
     static UInt32 LastFlash = 0;
-    int fade_value;
+    int fade_value = 255;
 
     if (CurrentScreen != SCR_MAP)
         CFont::SetScale(StretchY(0.6f));

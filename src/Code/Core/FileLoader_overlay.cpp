@@ -267,14 +267,14 @@ void CFileLoader::AddTexDictionaries(RwTexDictionary *pMasterTxd, RwTexDictionar
 RpAtomic *CFileLoader::FindRelatedModelInfoCB(RpAtomic *pAtomic, void *data)
 {
     RpClump *pClump = (RpClump *)data;
-    RwFrame *pFrame;
+    RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
     RwFrame *pNewFrame;
     char objName[21];
     int32 index;
     CBaseModelInfo *pModel;
     bool bDamage;
 
-    GetNameAndDamage(GetFrameNodeName(RpAtomicGetFrame(pAtomic)), objName, bDamage);
+    GetNameAndDamage(GetFrameNodeName(pFrame), objName, bDamage);
     pModel = CModelInfo::GetModelInfo(objName, &index);
     if (pModel)
     {
@@ -860,7 +860,9 @@ int32 CFileLoader::LoadVehicleObject(const char *pLine)
         pModel->SetVehicleClass(VEHICLE_TYPE_TRAILER);
     }
 
-    pModel->SetHandlingId(mod_HandlingManager.GetHandlingId(handlingString));
+    handlingId = mod_HandlingManager.GetHandlingId(handlingString);
+
+    pModel->SetHandlingId(handlingId);
     pModel->SetWheelUpgradeClass(wheelClass);
 
     if (!strcmp(rating, "normal"))
@@ -1462,6 +1464,9 @@ void CFileLoader::LoadEntryExit(const char *pLine)
     int32 numRandomPeds = 2;
     int32 openTime = 0;
     int32 shutTime = 24;
+
+    posX = posY = posZ = 0.0f;
+    normX = normY = normZ = 0.0f;
 
     int32 iNumVals = sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %d %d %s %d %d %d %d", &px, &py, &pz, &prot, &wx,
                             &wy, &wz, &spawnx, &spawny, &spawnz, &spawnrot, &areacode, &flags, cTemp, &extracol,
