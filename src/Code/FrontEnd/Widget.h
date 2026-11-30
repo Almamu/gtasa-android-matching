@@ -18,6 +18,18 @@ inline bool IsWideAspect()
     return (float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight() > 1.9f;
 }
 
+// the button sizes the config files (Adjustable.cfg, the touch layouts) name, smaller on wide screens (names ours,
+// not the original's (unconfirmed))
+#define SCALE_WIDE_FACTOR (IsWideAspect() ? 0.85f : 1.0f)
+#define SCALE_LARGEST_PHONE (42.0f * SCALE_WIDE_FACTOR)
+#define SCALE_LARGEST (36.0f * SCALE_WIDE_FACTOR)
+#define SCALE_LARGER (32.0f * SCALE_WIDE_FACTOR)
+#define SCALE_LARGE (29.0f * SCALE_WIDE_FACTOR)
+#define SCALE_MEDIUM (24.0f * SCALE_WIDE_FACTOR)
+#define SCALE_SMALL (17.0f * SCALE_WIDE_FACTOR)
+#define SCALE_SMALLER (14.0f * SCALE_WIDE_FACTOR)
+#define SCALE_SMALLEST (11.5f * SCALE_WIDE_FACTOR)
+
 struct SDataCell
 {
     char m_szLabel[128];

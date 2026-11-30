@@ -80,7 +80,6 @@
 #define FIGHT_MAX_CLOSE_OBJECTS 16  // objects the player's strike looks for
 #define FIGHT_CLOSE_OBJECT_RANGE 5.0f
 #define THROW_BUTTON_HOLD_MAX_MS 533  // how long holding the throw button counts
-#define PAD_WALK_STICK_THRESHOLD 50  // a walk stick pushed this far moves the aiming ped
 #define LAST_SEEN_POS_NONE_Z (-9999.9f)  // CTaskComplexKillPedOnFootStealth hasn't seen its target
 #define STEALTH_TARGET_LOST_TIMEOUT_MS 5000
 
@@ -2620,7 +2619,8 @@ void CTaskSimpleUseGun::RemoveStanceAnims(CPed *pPed, float fBlendDelta)
         if (pPed->IsPlayer() && (pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer()) &&
             (pPad->GetPedWalkUpDown() > PAD_WALK_STICK_THRESHOLD ||
              pPad->GetPedWalkUpDown() < -PAD_WALK_STICK_THRESHOLD ||
-             pPad->GetPedWalkLeftRight() > PAD_WALK_STICK_THRESHOLD || pPad->GetPedWalkLeftRight() < -50))
+             pPad->GetPedWalkLeftRight() > PAD_WALK_STICK_THRESHOLD ||
+             pPad->GetPedWalkLeftRight() < -PAD_WALK_STICK_THRESHOLD))
         {
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_WALK, 8.0f)
                 ->SetFlag(ABA_FLAG_ISPLAYING);

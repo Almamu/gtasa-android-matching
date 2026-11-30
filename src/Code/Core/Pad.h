@@ -13,6 +13,7 @@
 #define PAD_BUTTON_PRESSED 255  // a button's value while it's down
 #define PAD_STICK_MAX 128  // a stick's value pushed all the way (-PAD_STICK_MAX the other way)
 #define PAD_TOUCH_STICK_DEADZONE 64.0f  // a touch stick's offset that starts to count
+#define PAD_WALK_STICK_THRESHOLD 50  // a walk stick pushed this far moves the aiming or fighting player
 
 class CAutomobile;
 class CControllerState;
