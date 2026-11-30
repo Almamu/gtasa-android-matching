@@ -51,6 +51,7 @@
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
 {
@@ -940,7 +941,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         if (iDesiredCarModel == 0)
             iDesiredCarModel = -1;
         else if (iDesiredCarModel == 1)
-            iDesiredCarModel = 415;  // the Cheetah
+            iDesiredCarModel = MODEL_CHEETAH;
 
         const int iDrivingStyle = ScriptParams[8];
 
@@ -1258,7 +1259,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
         {
             TempID = pPed->m_pMyVehicle->GetModelIndex();
-            if (TempID == 438 || TempID == 420)  // the Cabbie and the Taxi
+            if (TempID == MODEL_CABBIE || TempID == MODEL_TAXI)
                 LatestCmpFlagResult = true;
         }
         UpdateCompareFlag(LatestCmpFlagResult);

@@ -382,8 +382,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
                 ModelFilename[CharLoop] += 'a' - 'A';
         }
         CStreaming::RequestSpecialChar(ScriptParams[0], ModelFilename, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
-        // special characters are models 290 onwards
-        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0] + 290, SCRIPT_RESOURCE_MODEL, this);
+        CTheScripts::ScriptResourceManager.AddToResourceManager(ScriptParams[0] + MODEL_SPECIAL01,
+                                                                SCRIPT_RESOURCE_MODEL, this);
         return 0;
     case 573:  // COMMAND_HAS_SPECIAL_CHARACTER_LOADED
         CollectParameters(1);
@@ -516,8 +516,8 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
     case 662:  // COMMAND_UNLOAD_SPECIAL_CHARACTER
         CollectParameters(1);
         ScriptParams[0]--;
-        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ScriptParams[0] + 290, SCRIPT_RESOURCE_MODEL,
-                                                                         this))
+        if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(ScriptParams[0] + MODEL_SPECIAL01,
+                                                                         SCRIPT_RESOURCE_MODEL, this))
             CStreaming::SetMissionDoesntRequireSpecialChar(ScriptParams[0]);
         return 0;
     case 663:  // COMMAND_RESET_NUM_OF_MODELS_KILLED_BY_PLAYER
@@ -1207,7 +1207,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             CStreaming::RequestModel(MODEL_ZR350, STRFLAG_FORCE_LOAD);
             CStreaming::RequestVehicleUpgrade(MODEL_WHEEL_OR1, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
-            CVehicle *pVehicle = CCarCtrl::CreateCarForScript(477, CVector(-538.0f, -178.0f, 78.2f), false);
+            CVehicle *pVehicle = CCarCtrl::CreateCarForScript(MODEL_ZR350, CVector(-538.0f, -178.0f, 78.2f), false);
             pVehicle->m_colour1 = 0;
             pVehicle->m_colour2 = 0;
             pVehicle->m_colour3 = 0;

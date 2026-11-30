@@ -383,7 +383,7 @@ eWeaponType CPickups::WeaponForModel(Int32 MI)
     CBaseModelInfo *pModelInfo;
     if (MI != -1)
     {
-        if (MI == 370)  // the jetpack's model
+        if (MI == MODEL_JETPACK)
             return WEAPONTYPE_LAST_WEAPONTYPE;
 
         pModelInfo = CModelInfo::GetModelInfo(MI);
@@ -1037,7 +1037,7 @@ bool CPickup::PickUpShouldBeInvisible()
             return true;
     }
 
-    if (TheCamera.m_WideScreenOn && Type != PICKUP_ASSET_REVENUE && MI != 366)
+    if (TheCamera.m_WideScreenOn && Type != PICKUP_ASSET_REVENUE && MI != MODEL_FIRE_EX)
         return true;
 
     if (CGameLogic::IsCoopGameGoingOn() == true)
@@ -1638,7 +1638,7 @@ bool CPickups::GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player)
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_INFO, 0.0f, 1.0f);
         return true;
     }
-    else if (MI == 370)
+    else if (MI == MODEL_JETPACK)
     {
         CTask *pTask = new CTaskSimpleJetPack(NULL, 10.0f, 0, NULL);
         CEventScriptCommand cEvent(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);

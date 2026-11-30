@@ -99,6 +99,7 @@ int DoPrintCmd;
 #include "../Weapons/WeaponEffects.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed):
 #define UPSIDEDOWN_CAR_TIME_MS 2000  // a car upside down longer than this counts as upside down
@@ -3955,22 +3956,22 @@ void CRunningScript::GetCorrectPedModelIndexForEmergencyServiceType(Int32 PedTyp
     // a script creates a cop with the cop's model; CCopPed's constructor takes its eCopType instead
     switch (*pPedModelIndex)
     {
-    case 280:  // LAPD1
-    case 281:  // SFPD1
-    case 282:  // LVPD1
-    case 284:  // LAPDM1
+    case MODEL_LAPD1:
+    case MODEL_SFPD1:
+    case MODEL_LVPD1:
+    case MODEL_LAPDM1:
         if (PedType == PEDTYPE_COP)
             *pPedModelIndex = COPTYPE_NORMAL;
         break;
-    case 285:  // SWAT
+    case MODEL_SWAT:
         if (PedType == PEDTYPE_COP)
             *pPedModelIndex = COPTYPE_SWAT;
         break;
-    case 286:  // FBI
+    case MODEL_FBI:
         if (PedType == PEDTYPE_COP)
             *pPedModelIndex = COPTYPE_FBI;
         break;
-    case 287:  // ARMY
+    case MODEL_ARMY:
         if (PedType == PEDTYPE_COP)
             *pPedModelIndex = COPTYPE_ARMY;
         break;

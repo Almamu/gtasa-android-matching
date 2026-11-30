@@ -1128,7 +1128,6 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         LatestCmpFlagResult = false;
         if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
         {
-            // model 430 is the police boat (Predator)
             if (pPed->m_pMyVehicle->IsLawEnforcementVehicle() && pPed->m_pMyVehicle->GetModelIndex() != MODEL_PREDATOR)
                 LatestCmpFlagResult = true;
         }
