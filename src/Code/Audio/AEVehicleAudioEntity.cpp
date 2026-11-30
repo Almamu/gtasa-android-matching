@@ -1888,12 +1888,13 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
     float fVol = AE_VOLUME_SILENT_DB;
     Bool8 bBackwards = FALSE;
 
-    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
+    // The original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
     // evaluates ARM call arguments left to right, so an earlier read of the slot was reused for the argument. An `if`
     // whose body compiled to nothing is the likeliest statement: the first SimplifyCFG drops its branch but leaves the
     // compare, the pre-inline EarlyCSE keeps the compare's load as available, gives it to the argument, then deletes
     // the compare. That fits the empty lines above the call (`if`, braces, a commented-out or macro body) and leaves
-    // no row, since the load takes the call's. The test is a guess, the file's usual one: anything computed from the
+    // no row, since the load takes the call's. The test is the one the dummy functions' slot request opens with (a
+    // copy with its body removed, unconfirmed; maintainer's choice, #731): anything computed from the
     // slot gives the same code (so does a discarded `(void)(m_DummySlot != -1);`, `__builtin_assume`, or an empty
     // inline taking the slot as an int, not as an Int16). `if {} else {}`, `?:`, `(void)m_DummySlot;` and
     // `if (...) EmptyInline();` don't
@@ -5756,12 +5757,13 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
     static float s_VolumeSprintIncrease = 0.0f;
     float FreqShift, LeanAngle;
 
-    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
+    // The original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
     // evaluates ARM call arguments left to right, so an earlier read of the slot was reused for the argument. An `if`
     // whose body compiled to nothing is the likeliest statement: the first SimplifyCFG drops its branch but leaves the
     // compare, the pre-inline EarlyCSE keeps the compare's load as available, gives it to the argument, then deletes
     // the compare. That fits the empty lines above the call (`if`, braces, a commented-out or macro body) and leaves
-    // no row, since the load takes the call's. The test is a guess, the file's usual one: anything computed from the
+    // no row, since the load takes the call's. The test is the one the dummy functions' slot request opens with (a
+    // copy with its body removed, unconfirmed; maintainer's choice, #731): anything computed from the
     // slot gives the same code (so does a discarded `(void)(m_DummySlot != -1);`, `__builtin_assume`, or an empty
     // inline taking the slot as an int, not as an Int16). `if {} else {}`, `?:`, `(void)m_DummySlot;` and
     // `if (...) EmptyInline();` don't
