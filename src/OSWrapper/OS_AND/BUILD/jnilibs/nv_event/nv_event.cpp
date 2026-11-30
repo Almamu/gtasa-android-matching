@@ -19,6 +19,11 @@
 #include "OSWrapper/OS_BASE/OS/OSEvent.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.h"
 
+// Android's MotionEvent ACTION_POINTER_UP and ACTION_POINTER_2_UP, which the multitouch handler compares the action
+// with (names after Android's, not the original's (unconfirmed))
+#define NV_ACTION_POINTER_UP 6
+#define NV_ACTION_POINTER_2_UP 0x106
+
 // defined in OS_AND/ANDKeyboard.cpp and OS_AND/ANDMain.cpp, earlier in the unity build (they have no headers of
 // their own)
 void WarKeyboardInit(JNIEnv *env);
@@ -675,13 +680,13 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
         ev.m_data.m_multi.m_y2 = my2;
         // Android's ACTION_POINTER_UP (6: the first pointer lifted) and ACTION_POINTER_2_UP (0x106: the second),
         // which actionOnly doesn't catch: the event drops the lifted pointer's position
-        if (action == 6)
+        if (action == NV_ACTION_POINTER_UP)
         {
             ev.m_data.m_multi.m_action = (NVMultiTouchEventType)(maskOnly | NV_MULTITOUCH_UP);
             ev.m_data.m_multi.m_x1 = 0;
             ev.m_data.m_multi.m_y1 = 0;
         }
-        else if (action == 0x106)
+        else if (action == NV_ACTION_POINTER_2_UP)
         {
             ev.m_data.m_multi.m_action =
                 (NVMultiTouchEventType)((ev.m_data.m_multi.m_action & NV_MULTITOUCH_ACTION_MASK) |

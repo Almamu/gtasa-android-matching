@@ -5,6 +5,11 @@
 #include "OSWrapper/OS_BASE/OS/OSTime.h"
 #include "OSWrapper/OS_BASE/OS/OSThread.h"
 
+// names ours, not the original's (unconfirmed)
+// What OS_TimeAccurate advances by on a bad tv_usec (s), and how often it reaches its (compiled out) print (s)
+#define AND_TIME_BAD_USEC_STEP 0.00033
+#define AND_TIME_PRINT_INTERVAL 5.0
+
 double base_time;
 timeval last_tv;
 
@@ -31,13 +36,13 @@ double OS_TimeAccurate()
     // A bad tv_usec: the fraction of the last time returned, plus a third of a millisecond
     if (tv.tv_usec > 1000000 || tv.tv_usec < 0)
     {
-        double new_usec = last_current_time - (unsigned int)last_current_time + 0.00033;
+        double new_usec = last_current_time - (unsigned int)last_current_time + AND_TIME_BAD_USEC_STEP;
         usec = new_usec;
     }
     current_time += usec;
     last_current_time = current_time;
     static double lastPrint = 0;
-    if (current_time - lastPrint > 5.0)
+    if (current_time - lastPrint > AND_TIME_PRINT_INTERVAL)
     {
         // every 5 seconds (a debug print here is compiled out)
         lastPrint = current_time;

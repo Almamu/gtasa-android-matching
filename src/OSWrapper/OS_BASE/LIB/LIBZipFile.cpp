@@ -9,6 +9,16 @@
 #include "OSWrapper/OS_BASE/OS/OSTime.h"
 #include <stdio.h>
 
+// names ours, not the original's (unconfirmed)
+// The zip signatures: a local file header ("PK\3\4") and a data descriptor ("PK\7\8")
+#define ZIP_LOCAL_HEADER_SIG 0x04034b50
+#define ZIP_DATA_DESCRIPTOR_SIG 0x08074b50
+// An index file smaller than this is read into memory whole
+#define ZIP_INDEX_MEMORY_MAX 0x200000
+// ZIPFile::Open's tries at opening the archive, and the wait between them (ms)
+#define ZIP_OPEN_ATTEMPTS 20
+#define ZIP_OPEN_RETRY_MS 30
+
 bool UseAssetFile;
 
 inline ZIPFile::ZIPFile()
@@ -97,7 +107,7 @@ bool ZIPFile::Initialize(const char *withFilename)
         {
             int fileSize = OS_FileSize(indexFile);
             int startReadTime = OS_TimeMS();
-            if (readIntoMemory && fileSize < 0x200000)
+            if (readIntoMemory && fileSize < ZIP_INDEX_MEMORY_MAX)
             {
                 char *indexMemory = (char *)malloc(fileSize);
                 OS_FileRead(indexFile, indexMemory, fileSize);
@@ -156,7 +166,7 @@ bool ZIPFile::Initialize(const char *withFilename)
         OS_FileSetPosition(zipFile, buffPos);
         unsigned int headerSig;
         OS_FileRead(zipFile, &headerSig, 4);
-        if (headerSig != 0x04034b50)  // "PK\3\4", a local file header
+        if (headerSig != ZIP_LOCAL_HEADER_SIG)
             break;
         buffPos += 6;
         OS_FileSetPosition(zipFile, buffPos);
@@ -191,7 +201,7 @@ bool ZIPFile::Initialize(const char *withFilename)
         {
             OS_FileSetPosition(zipFile, buffPos);
             OS_FileRead(zipFile, &headerSig, 4);
-            if (headerSig == 0x08074b50)
+            if (headerSig == ZIP_DATA_DESCRIPTOR_SIG)
                 buffPos += 4;
             buffPos += 12;
         }
@@ -234,7 +244,7 @@ int ZIPFile::Find(const char *filename)
 // when every try fails, subFile is NULL and OS_FileSubHandle dereferences it
 OSFile ZIPFile::Open(int index, OSFileAccessType access, unsigned int *size)
 {
-    int attempts = 20;
+    int attempts = ZIP_OPEN_ATTEMPTS;
     OSFile subFile;
     OSFileError err;
     while (true)
@@ -242,7 +252,7 @@ OSFile ZIPFile::Open(int index, OSFileAccessType access, unsigned int *size)
         err = OS_FileOpen(OSFDA_Storage, &subFile, filename, access);
         if (err == OSFE_NoError)
             break;
-        OS_ThreadSleep(30);
+        OS_ThreadSleep(ZIP_OPEN_RETRY_MS);
         if (--attempts <= 0)
             break;
     }
