@@ -29,11 +29,14 @@ int32 Interior_c::Office_PlaceEdgeDesks(int32 type, int32 x, int32 y, int32 dir,
     int32 busyness = CGeneral::GetRandomNumberInRange(30, 70);
 
     int32 dir2;
-    dir2 = INTERIOR_DIR_POS_Y;
 
     if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
         dir2 = INTERIOR_DIR_POS_X;
+    }
+    else
+    {
+        dir2 = INTERIOR_DIR_POS_Y;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);
@@ -52,6 +55,8 @@ int32 Interior_c::Office_PlaceEdgeDesks(int32 type, int32 x, int32 y, int32 dir,
     for (int32 i = 0; i < numDesks; i++)
     {
         int32 deskDir = (dir + 2) & 3;
+        bool8 check1 = false;  // unused: the DWARF lists them, with no use
+        bool8 check2 = false;
 
         switch (wall)
         {
@@ -84,11 +89,14 @@ int32 Interior_c::Office_PlaceEdgeFillers(int32 type, int32 x, int32 y, int32 di
     int32 w, d;
 
     int32 dir2;
-    dir2 = INTERIOR_DIR_POS_Y;
 
     if (dir == INTERIOR_DIR_NEG_Y || dir == INTERIOR_DIR_POS_Y)
     {
         dir2 = INTERIOR_DIR_POS_X;
+    }
+    else
+    {
+        dir2 = INTERIOR_DIR_POS_Y;
     }
 
     int32 space = GetNumEmptyTiles(x, y, dir2, 1);

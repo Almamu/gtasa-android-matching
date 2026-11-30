@@ -211,10 +211,11 @@ FxPrim_c *FxEmitterBP_c::CreateInstance()
 int32 FxEmitterBP_c::Update(float deltaTime)
 {
     int32 numParticles = m_particleList.GetNumItems();
+    FxEmitterPrt_c *prtPtr;
 
     if (numParticles)
     {
-        FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)m_particleList.GetHead();
+        prtPtr = (FxEmitterPrt_c *)m_particleList.GetHead();
         while (prtPtr)
         {
             if (prtPtr->m_fxSysPtr->m_killStatus == FX_KILLED)
@@ -463,8 +464,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
         renderInfo.size.x = renderInfo.size.x + (prtPtr->m_randR / 255.0f - 0.5f) * renderInfo.sizeBias.x;
         renderInfo.size.y = renderInfo.size.y + (prtPtr->m_randG / 255.0f - 0.5f) * renderInfo.sizeBias.y;
 
-        const float fadeAreaStart = 2.0f;
-        const float fadeAreaEnd = 4.0f;
+        static float fadeAreaStart = 2.0f;
+        static float fadeAreaEnd = 4.0f;
         const float camDistSq = (CVector(prtPos) - CVector(pPrtMat->pos)).MagnitudeSqr();
         const float camArea = renderInfo.size.x * renderInfo.size.y / camDistSq;
         const float multAlpha = (fadeAreaEnd - camArea) / (fadeAreaEnd - fadeAreaStart) < 1.0f

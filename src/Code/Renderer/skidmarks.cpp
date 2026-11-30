@@ -31,21 +31,21 @@ void CSkidmarks::Init()
 
     CTxdStore::PopCurrentTxd();
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 C = 0; C < 32; C++)
     {
-        aSkidmarks[i].Status = CActiveSkidmark::EMPTY;
-        aSkidmarks[i].bUpdatedThisFrame = false;
+        aSkidmarks[C].Status = CActiveSkidmark::EMPTY;
+        aSkidmarks[C].bUpdatedThisFrame = false;
     }
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 C = 0; C < 16; C++)
     {
-        SkidmarkIndexList[i * 6 + 0] = i * 2;
-        SkidmarkIndexList[i * 6 + 1] = i * 2 + 2;
-        SkidmarkIndexList[i * 6 + 2] = i * 2 + 1;
+        SkidmarkIndexList[C * 6 + 0] = C * 2;
+        SkidmarkIndexList[C * 6 + 1] = C * 2 + 2;
+        SkidmarkIndexList[C * 6 + 2] = C * 2 + 1;
 
-        SkidmarkIndexList[i * 6 + 3] = i * 2 + 1;
-        SkidmarkIndexList[i * 6 + 4] = i * 2 + 2;
-        SkidmarkIndexList[i * 6 + 5] = i * 2 + 3;
+        SkidmarkIndexList[C * 6 + 3] = C * 2 + 1;
+        SkidmarkIndexList[C * 6 + 4] = C * 2 + 2;
+        SkidmarkIndexList[C * 6 + 5] = C * 2 + 3;
     }
 }
 
@@ -57,10 +57,10 @@ void CSkidmarks::Shutdown()
 
 void CSkidmarks::Clear()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 C = 0; C < 32; C++)
     {
-        aSkidmarks[i].Status = CActiveSkidmark::EMPTY;
-        aSkidmarks[i].bUpdatedThisFrame = false;
+        aSkidmarks[C].Status = CActiveSkidmark::EMPTY;
+        aSkidmarks[C].bUpdatedThisFrame = false;
     }
 }
 
@@ -148,7 +148,7 @@ void CSkidmarks::Render()
             skidColor.green = skidColor.green * colMult;
             skidColor.blue = skidColor.blue * colMult;
 
-            Int16 OverAllI;
+            int16 OverAllI;
 
             if (aSkidmarks[C].Status == CActiveSkidmark::ACTIVE ||
                 CTimer::GetTimeInMilliseconds() < aSkidmarks[C].FadeOutTime)
@@ -161,11 +161,11 @@ void CSkidmarks::Render()
                            (aSkidmarks[C].RemoveTime - aSkidmarks[C].FadeOutTime);
             }
 
-            int32 numPoints = aSkidmarks[C].NumPoints;
+            const int32 numPoints = aSkidmarks[C].NumPoints;
 
             for (int32 Point = 0; Point <= numPoints; Point++)
             {
-                Int16 Brightness = 128;
+                int16 Brightness = 128;
 
                 if (Point == 0 || (Point == numPoints && aSkidmarks[C].Status == CActiveSkidmark::INACTIVE))
                     Brightness = 0;
@@ -207,16 +207,16 @@ void CSkidmarks::Render()
 void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, bool *pMuddy,
                              bool *pBloody, float Width)
 {
-    eSkidmarkType Type;
+    eSkidmarkType type;
 
     if (*pBloody)
-        Type = SKIDMARKTYPE_BLOODY;
+        type = SKIDMARKTYPE_BLOODY;
     else if (*pMuddy)
-        Type = SKIDMARKTYPE_MUDDY;
+        type = SKIDMARKTYPE_MUDDY;
     else
-        Type = SKIDMARKTYPE_DEFAULT;
+        type = SKIDMARKTYPE_DEFAULT;
 
-    RegisterOne(ID, Coors, CarFrontX, CarFrontY, Type, pBloody, Width);
+    RegisterOne(ID, Coors, CarFrontX, CarFrontY, type, pBloody, Width);
 }
 
 void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type,

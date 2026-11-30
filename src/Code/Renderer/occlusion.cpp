@@ -41,18 +41,20 @@ bool CalcScreenCoors(const COccVector &In, COccVector *pResult, float *pScaleX, 
 
     if (pResult->z <= 1.0f)
         return false;
+    else
+    {
+        float recipZ = 1.0f / pResult->z;
+        pResult->x *= recipZ * RsGlobal.screenWidth;
+        pResult->y *= recipZ * RsGlobal.screenHeight;
 
-    float recipZ = 1.0f / pResult->z;
-    pResult->x *= recipZ * RsGlobal.screenWidth;
-    pResult->y *= recipZ * RsGlobal.screenHeight;
+        *pScaleX = recipZ * RsGlobal.screenWidth;
+        *pScaleY = recipZ * RsGlobal.screenHeight;
 
-    *pScaleX = recipZ * RsGlobal.screenWidth;
-    *pScaleY = recipZ * RsGlobal.screenHeight;
+        *pScaleX *= 70.0f / CDraw::GetFOV();
+        *pScaleY *= 70.0f / CDraw::GetFOV();
 
-    *pScaleX *= 70.0f / CDraw::GetFOV();
-    *pScaleY *= 70.0f / CDraw::GetFOV();
-
-    return true;
+        return true;
+    }
 }
 
 bool CalcScreenCoors(const COccVector &In, COccVector *pResult)
@@ -61,12 +63,14 @@ bool CalcScreenCoors(const COccVector &In, COccVector *pResult)
 
     if (pResult->z <= 1.0f)
         return false;
+    else
+    {
+        float recipZ = 1.0f / pResult->z;
+        pResult->x *= recipZ * RsGlobal.screenWidth;
+        pResult->y *= recipZ * RsGlobal.screenHeight;
 
-    float recipZ = 1.0f / pResult->z;
-    pResult->x *= recipZ * RsGlobal.screenWidth;
-    pResult->y *= recipZ * RsGlobal.screenHeight;
-
-    return true;
+        return true;
+    }
 }
 
 bool DoesInfiniteLineCrossFiniteLine(float Finite1X, float Finite1Y, float Finite2X, float Finite2Y, float BaseX,
@@ -571,7 +575,9 @@ bool COccluder::NearCamera()
 
 bool CActiveOccluder::IsPointWithinOcclusionArea(float PointX, float PointY, float Radius)
 {
-    for (Int32 Line = 0; Line < LinesUsed; Line++)
+    Int32 Line;
+
+    for (Line = 0; Line < LinesUsed; Line++)
     {
         if (!IsPointInsideLine(Lines[Line].BaseX, Lines[Line].BaseY, Lines[Line].DeltaX, Lines[Line].DeltaY, PointX,
                                PointY, Radius))
