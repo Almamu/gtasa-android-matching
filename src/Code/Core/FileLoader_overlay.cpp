@@ -67,9 +67,18 @@ typedef struct
     int32 size;
 } ColTag;
 
-// what the collision file loaders call on a tag they copy from a buffer (unconfirmed: see the FAKEMATCH below)
-static void SwapEndianness(ColTag *tag)
+// A tag's four characters as the little-endian word the collision file loaders switch on: names ours, not the
+// original's (unconfirmed). The reader takes `&tag`, which the original's code needs (see LoadCollisionFile); MakeColTag
+// builds the case labels from the strings at compile time.
+static uint32 GetTagId(const ColTag *tag)
 {
+    return *(const uint32 *)tag->tag;
+}
+
+static constexpr uint32 MakeColTag(const char *tag)
+{
+    return (uint32)(uint8)tag[0] | (uint32)(uint8)tag[1] << 8 | (uint32)(uint8)tag[2] << 16 |
+           (uint32)(uint8)tag[3] << 24;
 }
 
 // defined in ModelInfoAccel.cpp
@@ -1845,13 +1854,13 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level)
     {
         switch (*(uint32 *)tag.tag)
         {
-        case 0x4c4c4f43:  // "COLL"
+        case MakeColTag("COLL"):
             iCollType = COLLTYPE1;
             break;
-        case 0x324c4f43:  // "COL2"
+        case MakeColTag("COL2"):
             iCollType = COLLTYPE2;
             break;
-        case 0x334c4f43:  // "COL3"
+        case MakeColTag("COL3"):
             iCollType = COLLTYPE3;
             break;
         }
@@ -1907,24 +1916,23 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size, uint8 
 
     while (size > 8)
     {
-        // FAKEMATCH (#2025): the original copies the tag with one 64-bit load (arm64 keeps it in x27 and takes the size as
-        // `(tag - (24 << 32)) >> 32`), and its `tag` has no DWARF location: `&tag` escapes the first SROA and the
-        // copy only becomes an i64 load/store in InstCombine; without such a use SROA splits it into two 32-bit
-        // loads. The call that takes `&tag` left nothing to read: an empty swap fits (the file loader reads the same
-        // record with ReadEndian), but its name and signature are unconfirmed
+        // The original copies the tag with one 64-bit load (arm64 keeps it in x27 and takes the size as
+        // `(tag - (24 << 32)) >> 32`), and its `tag` has no DWARF location: `&tag` escapes the first SROA and the copy
+        // only becomes an i64 load/store in InstCombine; without such a use SROA splits it into two 32-bit loads. The
+        // inlined reader below is that use and leaves no code (an empty swap of the tag fits too; neither binary shows
+        // which). Maintainer's choice, unconfirmed (#2025).
         memcpy(&tag, pBuffer, sizeof(ColTag));
         pBuffer += sizeof(ColTag);
-        SwapEndianness(&tag);
 
-        switch (*(uint32 *)tag.tag)
+        switch (GetTagId(&tag))
         {
-        case 0x4c4c4f43:  // "COLL"
+        case MakeColTag("COLL"):
             iCollType = COLLTYPE1;
             break;
-        case 0x324c4f43:  // "COL2"
+        case MakeColTag("COL2"):
             iCollType = COLLTYPE2;
             break;
-        case 0x334c4f43:  // "COL3"
+        case MakeColTag("COL3"):
             iCollType = COLLTYPE3;
             break;
         default:
