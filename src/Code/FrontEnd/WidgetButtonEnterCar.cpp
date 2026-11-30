@@ -7,6 +7,7 @@
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PlayerPed.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Core/ModelIds.h"
 
 CWidgetButtonEnterCar::CWidgetButtonEnterCar(const char *pszSprite, const WidgetPosition &Position)
     : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_ENTER_CAR)
@@ -36,7 +37,7 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
 
     if (bEntering == true)
     {
-        if (nModelIndex == 539)  // the Vortex hovercraft
+        if (nModelIndex == MODEL_VORTEX)  // the Vortex hovercraft
             SetTexture(m_Sprite, (char *)"hud_boat", true);
         else
         {
@@ -119,7 +120,8 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
     {
         if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedIntelligence()->GetTaskJetPack())
             SetTexture(m_Sprite, (char *)"hud_drop_jetpack", true);
-        else if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() == 539)  // the Vortex
+        else if (FindPlayerVehicle(-1, false) &&
+                 FindPlayerVehicle(-1, false)->GetModelIndex() == MODEL_VORTEX)  // the Vortex
             SetTexture(m_Sprite, (char *)"hud_boat", true);
         else
         {

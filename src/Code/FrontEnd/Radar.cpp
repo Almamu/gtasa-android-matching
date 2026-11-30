@@ -44,6 +44,7 @@
 #include "../../RWMBR/SDK/src/batextur.h"
 #include "../../RWMBR/SDK/src/texdb/batexdb.h"
 #include <stdio.h>
+#include "../Core/ModelIds.h"
 
 RwTexture *gRadarTextures[RADAR_NUM_TILES * RADAR_NUM_TILES];
 CSprite2d circleTex;
@@ -228,7 +229,7 @@ void CRadar::DrawMap()
         float speed;
 
         if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE &&
-            FindPlayerVehicle(-1, false)->GetModelIndex() != 539)
+            FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_VORTEX)
         {
             speed = FindPlayerVehicle(-1, false)->GetPosition().z / 200.0f;
             if (speed < 0.3f)
@@ -446,7 +447,7 @@ void CRadar::DrawBlips(float circleSize)
             {
                 if (!FindPlayerVehicle(Player, false) ||
                     FindPlayerVehicle(Player, false)->GetVehicleType() != VEHICLE_TYPE_PLANE ||
-                    FindPlayerVehicle(Player, false)->GetModelIndex() == 539)
+                    FindPlayerVehicle(Player, false)->GetModelIndex() == MODEL_VORTEX)
                 {
                     // original bug: every player's arrow is drawn at player 0's position (0 here, not Player)
                     CVector PlayerCoors = FindPlayerCentreOfWorldForMap(0);
@@ -1089,7 +1090,7 @@ void CRadar::Draw3dMarkers()
                     float fArrowSize = 2.0f;
                     float fVehicleTop = pVehicle->GetColModel().GetBoundBoxMax().z;
                     CVector vecPos = pVehicle->GetPosition();
-                    fVehicleTop *= pVehicle->GetModelIndex() == 553 ? 0.6f : 1.2f;
+                    fVehicleTop *= pVehicle->GetModelIndex() == MODEL_NEVADA ? 0.6f : 1.2f;
                     vecPos.z += fVehicleTop + fArrowSize;
                     C3dMarkers::PlaceMarkerCone(nTrace | (ms_RadarTrace[nTrace].ReferenceIndex << 16), vecPos,
                                                 fArrowSize, BlipColour >> 24, BlipColour >> 16, BlipColour >> 8, 255,
@@ -1491,7 +1492,7 @@ void CRadar::ChangeBlipDisplay(int32 nIndex, eBlipDisplay DispFlag)
 void CRadar::SetupAirstripBlips()
 {
     if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE &&
-        FindPlayerVehicle(-1, false)->GetModelIndex() != 539)
+        FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_VORTEX)
     {
         if (CTimer::m_FrameCounter & 4)
         {
@@ -2373,7 +2374,7 @@ void CRadar::DrawRadarMap()
         DrawRadarGangOverlay(false);
 
         if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE &&
-            FindPlayerVehicle(-1, false)->GetModelIndex() != 539)
+            FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_VORTEX)
         {
             CVector vec2Pheight = FindPlayerCentreOfWorldForMap(0);
 

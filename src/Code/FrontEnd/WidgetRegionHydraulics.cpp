@@ -6,6 +6,7 @@
 #include "../Vehicles/Vehicle.h"
 #include <math.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 static bool bFirstTouchIsDown;
 static bool bSecondTouchIsDown;
@@ -63,19 +64,19 @@ void CWidgetRegionHydraulics::Update()
         {
             switch (pVeh->GetModelIndex())
             {
-            case 520:
-            case 530:
-            case 592:
+            case MODEL_HYDRA:
+            case MODEL_FORKLIFT:
+            case MODEL_ANDROM:
                 bUsesHydraulicRegion = true;
                 break;
-            case 406:
-            case 443:
-            case 486:
+            case MODEL_DUMPER:
+            case MODEL_PACKER:
+            case MODEL_DOZER:
                 bReverseHydraulics = true;
                 bUsesHydraulicRegion = true;
                 break;
-            case 525:
-            case 531:
+            case MODEL_TOWTRUCK:
+            case MODEL_TRACTOR:
                 bReverseHydraulics = true;
                 bUsesHydraulicRegion = true;
                 break;
