@@ -95,12 +95,13 @@ CPhysical::CPhysical()
         m_aCollisionRecordPtrs[loop] = NULL;
     }
 
-    // FAKEMATCH: arm64 needs a bitfield write (or any store of another value) between the collision record loop and
-    // m_fDamageImpulseMagnitude (lines 126-129 of the original, which the line table leaves empty): its load ends
-    // MemCpyOpt's run of zero stores there, so the damage fields' memset starts after the vectors' memset call and
-    // their address isn't kept across it. Which statement the original has there is unknown; this flag is moved here
-    // from the group below (the flag word's final store covers it on both builds). Cleanup: #2009
-    m_nPhysicalFlags.bUsesCollisionRecords = false;
+    // Something here (the original's lines 126-129, empty in the line table) left no code but ended MemCpyOpt's run
+    // of zero stores, which arm64 needs: the damage fields' memset then starts after the vectors' memset call and their
+    // address isn't kept across it. Any flag write (merged into the flag word's final store) or a non-zero store
+    // overwritten later fits (about 35 candidates give the same code on both builds), and the PC executable drops such
+    // a store. This setter, which the DWARF has, stands in for it; the flag is also cleared in its declared slot below.
+    // Maintainer's choice, unconfirmed (#2009).
+    SetUsesCollisionRecords(false);
 
     m_fDamageImpulseMagnitude = 0.0f;
     m_pDamageEntity = NULL;
@@ -141,6 +142,7 @@ CPhysical::CPhysical()
     m_nPhysicalFlags.bNeverGoStatic = false;
     m_nPhysicalFlags.bUsingSpecialColModel = false;
     m_nPhysicalFlags.bForceFullWaterCheck = false;
+    m_nPhysicalFlags.bUsesCollisionRecords = false;
     m_nPhysicalFlags.bRenderScorched = false;
     m_nPhysicalFlags.bDoorHitEndStop = false;
     m_nPhysicalFlags.bCarriedByRope = false;
