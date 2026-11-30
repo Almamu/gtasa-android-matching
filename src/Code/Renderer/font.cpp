@@ -20,6 +20,7 @@
 
 // name ours, not the original's (unconfirmed)
 #define MAX_FONT_METRICS 1800  // the characters a .met file can describe
+#define FONT_FIRST_CHARACTER 32  // ' ', a font's glyph 0: glyph indices are character codes less this
 
 // credits_overlay.cpp
 extern "C" bool printingCredits;
@@ -120,14 +121,14 @@ int GetJIndex(uint16 C)
         if (C & 0x8000)
             return C & 0x7fff;
 
-        if (C < jCount + 32)
-            return C - 32;
+        if (C < jCount + FONT_FIRST_CHARACTER)
+            return C - FONT_FIRST_CHARACTER;
         return 32;
     }
     else if (CFont::UsingRussianLanguage)
     {
-        if (C < jCount + 32)
-            return C - 32;
+        if (C < jCount + FONT_FIRST_CHARACTER)
+            return C - FONT_FIRST_CHARACTER;
         return 32;
     }
 
@@ -183,7 +184,7 @@ bool IsPunctuation(GxtChar chr)
     }
 
     if (CFont::UsingJapaneseLanguage)
-        return isJapanesePunctuation(chr - 32);
+        return isJapanesePunctuation(chr - FONT_FIRST_CHARACTER);
     return false;
 }
 
@@ -434,7 +435,7 @@ inline float CFont::GetRenderedCharacterWidth(GxtChar Character)
 {
     if (RenderState.Style == FO_FONT_STYLE_JAPAN &&
         (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
-        return GetJapaneseWidth(Character + 32, UsingJapaneseLanguage);
+        return GetJapaneseWidth(Character + FONT_FIRST_CHARACTER, UsingJapaneseLanguage);
 
     if (RenderState.Proportional == true)
         return Size[RenderState.Style].x[Character == 63 ? 0 : Character];
@@ -489,7 +490,7 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
 // vmul). Single expressions (`(call + edge) * scale`, `scale * (call + edge)`, the edge first, `+=`/`*=`) differ on
 // both builds (#669).
 #define JAPANESE_CHAR_WIDTH(Character) \
-    Width = GetJapaneseWidth((Character) + 32, UsingJapaneseLanguage); \
+    Width = GetJapaneseWidth((Character) + FONT_FIRST_CHARACTER, UsingJapaneseLanguage); \
     Width = (fromRenderState ? RenderState.ScaleX : Details.ScaleX) * \
             (Width + (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount))
 
@@ -639,7 +640,7 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
                 styleScale = 1.0f;
             static int ShowLog;
             float HeightBase = 32.0f;
-            int JIndex = GetJIndex(Character + 32);
+            int JIndex = GetJIndex(Character + FONT_FIRST_CHARACTER);
             CSprite2d::AddToBuffer(
                 CRect(x, y, x + Width * (RenderState.ScaleX * HeightBase * styleScale) * GLOBAL_FONT_SCALE,
                       y + RenderState.ScaleY * HeightBase * styleScale * 0.5f),

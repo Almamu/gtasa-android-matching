@@ -24,9 +24,9 @@ void WarKeyboardInit(JNIEnv *env)
 }
 
 OSKeyboardKey NVtoKK[255];
-unsigned char KKDown[100];
-char KKtoChar[100];
-char KKtoShiftedChar[100];
+unsigned char KKDown[KK_MAX];
+char KKtoChar[KK_MAX];
+char KKtoShiftedChar[KK_MAX];
 
 // The macros are a guess (the DWARF has a local CurrentKey, line 60): one line per key, in OSKeyboardKey order
 #define ADDKEY(nvKey, kkKey, ch, shiftedCh) \
