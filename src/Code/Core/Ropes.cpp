@@ -49,6 +49,13 @@
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 
+// names ours, not the original's (unconfirmed)
+#define ROPE_WINCH_MAX_HEIGHT 0.9f  // the winch's m_fWinchHeight limits
+#define ROPE_WINCH_MIN_HEIGHT 0.01f
+#define ROPE_HOOK_ATTACH_DIST 2.5f  // the hook picks up what comes this close
+#define ROPE_UPDATE_DIST 200.0f  // ropes further than this from the camera aren't simulated
+#define ROPE_DAMPING 0.8f  // the points' speeds keep this much per time step
+
 void DefinedState();
 
 CRope CRopes::aRopes[8];
@@ -144,7 +151,7 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
     aRopes[C].m_pWinchHookObject = NULL;
     aRopes[C].m_pWinchCarriedObject = NULL;
     if (pArgConnectedTo && pArgConnectedTo->GetIsTypeVehicle())
-        aRopes[C].m_fWinchHeight = 0.9f;
+        aRopes[C].m_fWinchHeight = ROPE_WINCH_MAX_HEIGHT;
     else
         aRopes[C].m_fWinchHeight = 0.5f;
     aRopes[C].m_WinchDisabled = 0;
@@ -182,12 +189,12 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool 
     if (aRopes[C].RopeType == ROPETYPE_CRANEDOCKS || aRopes[C].RopeType == ROPETYPE_CRANEBUILDINGSITE ||
         aRopes[C].RopeType == ROPETYPE_CRANEQUARRY || aRopes[C].RopeType == ROPETYPE_CRANELASVEGAS)
     {
-        for (Point = 1; Point < 32; Point++)
+        for (Point = 1; Point < NUM_ROPE_POINTS; Point++)
             aRopes[C].aCoors[Point] = aRopes[C].aCoors[Point - 1] - CVector(0.0f, 0.0f, aRopes[C].m_SegmentLength);
     }
     else
     {
-        for (Point = 1; Point < 32; Point++)
+        for (Point = 1; Point < NUM_ROPE_POINTS; Point++)
         {
             if (Point & 1)
                 aRopes[C].aCoors[Point] = aRopes[C].aCoors[Point - 1] + CVector(aRopes[C].m_SegmentLength, 0.0f, 0.0f);
@@ -296,7 +303,7 @@ bool CRope::UpdateWeightInRope(CVector WeightCoors, float RelativeWeight, CVecto
     }
 
     *pNewWeightCoors = RopeBase + Diff * (RopeLength / Dist);
-    for (i = FixedAtNode + 1; i < 32; i++)
+    for (i = FixedAtNode + 1; i < NUM_ROPE_POINTS; i++)
     {
         Diff.Normalise();
         Diff *= m_SegmentLength;
@@ -376,7 +383,7 @@ void CRope::Update()
 {
     Int32 Point;
     CVector OldCoors;
-    float DampingFactor = CMaths::Pow(0.8f, CTimer::GetTimeStep());
+    float DampingFactor = CMaths::Pow(ROPE_DAMPING, CTimer::GetTimeStep());
     CPhysical *pWeightPhys;
     float fMoveDistance, RelHookWeight, GapZ;
     CVector NewWeightCoors, CarriedObjectCoors, RoofCoors;
@@ -384,7 +391,7 @@ void CRope::Update()
     Int32 i;
 
     float DistToCam = (TheCamera.GetPosition() - aCoors[0]).Magnitude2D();
-    if (DistToCam < 200.0f)
+    if (DistToCam < ROPE_UPDATE_DIST)
     {
         if (!bUpdatedThisFrame && CTimer::GetTimeInMilliseconds() > TimeToBeKeptAliveTill)
         {
@@ -404,7 +411,7 @@ void CRope::Update()
         // the rope is 32 points hanging from aCoors[0] (the points up to FixedAtNode don't move): each free point gets
         // a little random sway, its parent's speed blended in and gravity, is pulled back to m_SegmentLength from its
         // parent, and keeps what it actually moved as its speed
-        for (Point = FixedAtNode + 1; Point < 32; Point++)
+        for (Point = FixedAtNode + 1; Point < NUM_ROPE_POINTS; Point++)
         {
             OldCoors = aCoors[Point];
             aSpeeds[Point].x += ((CGeneral::GetRandomNumber() & 15) - 8) * 0.001f;
@@ -460,7 +467,7 @@ void CRope::Update()
                              RopeType == ROPETYPE_CRANELASVEGAS || RopeType == ROPETYPE_CRANEQUARRY) &&
                             fMoveDistance > 0.0f)
                         {
-                            if (m_fWinchHeight + fMoveDistance < 0.9f)
+                            if (m_fWinchHeight + fMoveDistance < ROPE_WINCH_MAX_HEIGHT)
                                 AudioEngine.ReportMissionAudioEvent(AUDIO_EVENT_CRANE_WINCH_MOVE, pConnectedTo, 0.0f,
                                                                     1.0f);
                         }
@@ -480,7 +487,7 @@ void CRope::Update()
                              RopeType == ROPETYPE_CRANELASVEGAS || RopeType == ROPETYPE_CRANEQUARRY) &&
                             fMoveDistance > 0.0f)
                         {
-                            if (m_fWinchHeight - fMoveDistance > 0.01f)
+                            if (m_fWinchHeight - fMoveDistance > ROPE_WINCH_MIN_HEIGHT)
                                 AudioEngine.ReportMissionAudioEvent(AUDIO_EVENT_CRANE_WINCH_MOVE, pConnectedTo, 0.0f,
                                                                     1.0f);
                         }
@@ -488,8 +495,8 @@ void CRope::Update()
                     }
                 }
             }
-            m_fWinchHeight = CMaths::Max(0.01f, m_fWinchHeight);
-            m_fWinchHeight = CMaths::Min(0.9f, m_fWinchHeight);
+            m_fWinchHeight = CMaths::Max(ROPE_WINCH_MIN_HEIGHT, m_fWinchHeight);
+            m_fWinchHeight = CMaths::Min(ROPE_WINCH_MAX_HEIGHT, m_fWinchHeight);
 
             static float RelHookWeightHook = 0.06f;
             static float RelHookWeightCar = 0.13f / 1200.0f;
@@ -648,7 +655,7 @@ void CRope::Update()
                                         RoofCoors = pVehicle->GetMatrix() *
                                                     CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle));
                                         float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
-                                        if (Dist < 2.5f)
+                                        if (Dist < ROPE_HOOK_ATTACH_DIST)
                                         {
                                             m_pWinchCarriedObject = pVehicle;
                                             m_pWinchCarriedObject->RegisterReference(
@@ -665,7 +672,7 @@ void CRope::Update()
                                             {
                                                 m_fWinchHeight -= GapZ / m_RopeLength;
                                                 m_fWinchHeight -= m_SegmentLength / m_RopeLength;
-                                                m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                                m_fWinchHeight = CMaths::Max(m_fWinchHeight, ROPE_WINCH_MIN_HEIGHT);
                                             }
                                             break;
                                         }
@@ -688,7 +695,7 @@ void CRope::Update()
                             {
                                 CVector PickUpCoors = pPed->GetPosition();
                                 float Dist = (PickUpCoors - EndOfRopeCoors).Magnitude();
-                                if (Dist < 2.5f)
+                                if (Dist < ROPE_HOOK_ATTACH_DIST)
                                 {
                                     m_pWinchCarriedObject = pPed;
                                     m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
@@ -704,7 +711,7 @@ void CRope::Update()
                                     {
                                         m_fWinchHeight -= GapZ / m_RopeLength;
                                         m_fWinchHeight -= m_SegmentLength / m_RopeLength;
-                                        m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                        m_fWinchHeight = CMaths::Max(m_fWinchHeight, ROPE_WINCH_MIN_HEIGHT);
                                     }
                                     break;
                                 }
@@ -775,7 +782,7 @@ void CRope::Update()
                                         }
                                     }
                                     float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
-                                    if (Dist < 2.5f)
+                                    if (Dist < ROPE_HOOK_ATTACH_DIST)
                                     {
                                         m_pWinchCarriedObject = pObject;
                                         m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
@@ -795,7 +802,7 @@ void CRope::Update()
                                         {
                                             m_fWinchHeight -= GapZ / m_RopeLength;
                                             m_fWinchHeight -= m_SegmentLength / m_RopeLength;
-                                            m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                            m_fWinchHeight = CMaths::Max(m_fWinchHeight, ROPE_WINCH_MIN_HEIGHT);
                                         }
                                         while (Orientation > 0)
                                         {
