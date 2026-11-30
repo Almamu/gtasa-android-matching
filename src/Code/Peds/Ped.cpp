@@ -88,6 +88,16 @@
 // Name ours, not the original's (unconfirmed): m_fHitHeadHeight with no head collision recorded
 #define PED_NO_HIT_HEAD_HEIGHT 99999.99f
 
+// names ours, not the original's (unconfirmed)
+#define PED_RICH_CHANCE 3  // percent chance a ped carries PED_RICH_MONEY
+#define PED_RICH_MONEY 400
+#define INTERIOR_MIN_Z 950.0f  // the player this high up is in an interior
+#define PED_FADE_OUT_STEP 8  // a fading ped's alpha falls this much a frame
+#define PED_FADE_IN_STEP 16  // and rises this much otherwise
+#define PLAYER_WETTING_WATER_COVER 50  // the player gets wetter while this much under water,
+#define PLAYER_WETNESS_MAX 100  // up to this
+#define PED_BLEEDING_DRAW_DIST_SQR 2500.0f  // a bleeding ped drips within this of the camera
+
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
 int32 CPed::nCloseBlockedLosWaitTime = 1500;
@@ -470,8 +480,8 @@ void CPed::SetModelIndex(uint32 index)
     else
         m_MoneyCarried = CGeneral::GetRandomNumber() % 25;
 
-    if (CGeneral::GetRandomNumberInRange(0, 100) < 3)
-        m_MoneyCarried = 400;
+    if (CGeneral::GetRandomNumberInRange(0, 100) < PED_RICH_CHANCE)
+        m_MoneyCarried = PED_RICH_MONEY;
 
     m_motionAnimGroup = pModelInfo->GetMotionAnimGroup();
     CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_IDLE);
@@ -1709,7 +1719,7 @@ void CPed::ProcessControl()
         }
     }
 
-    if (m_nPedFlags.bPartOfAttackWave && (CGame::currArea != AREA_MAIN_MAP || FindPlayerCoors(-1).z > 950.0f))
+    if (m_nPedFlags.bPartOfAttackWave && (CGame::currArea != AREA_MAIN_MAP || FindPlayerCoors(-1).z > INTERIOR_MIN_Z))
         return;
 
     if (((CTimer::m_FrameCounter + RandomSeed) % 32) == 0)
@@ -1719,13 +1729,13 @@ void CPed::ProcessControl()
 
     if (m_nPedFlags.bFadeOut)
     {
-        alpha -= 8;
+        alpha -= PED_FADE_OUT_STEP;
         if (alpha < 0)
             alpha = 0;
     }
     else if (alpha < 255)
     {
-        alpha += 16;
+        alpha += PED_FADE_IN_STEP;
         if (alpha > 255)
             alpha = 255;
     }
@@ -1798,9 +1808,9 @@ void CPed::ProcessControl()
 
     if (GetPlayerData())
     {
-        if (m_nPhysicalFlags.bIsInWater && GetPlayerData()->m_waterCoverPerc > 50)
+        if (m_nPhysicalFlags.bIsInWater && GetPlayerData()->m_waterCoverPerc > PLAYER_WETTING_WATER_COVER)
         {
-            if (GetPlayerData()->m_wetness < 100)
+            if (GetPlayerData()->m_wetness < PLAYER_WETNESS_MAX)
                 GetPlayerData()->m_wetness++;
         }
         else
@@ -1867,7 +1877,8 @@ void CPed::ProcessControl()
         if (BleedingFrames)
             BleedingFrames--;
 
-        if ((CTimer::m_FrameCounter & 3) == 0 && (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() < 2500.0f)
+        if ((CTimer::m_FrameCounter & 3) == 0 &&
+            (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() < PED_BLEEDING_DRAW_DIST_SQR)
         {
             CVector vecTemp;
             float fSize = (CGeneral::GetRandomNumber() & 127) * 0.0015f + 0.15f;
