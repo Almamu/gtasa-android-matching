@@ -131,6 +131,11 @@ after decompiling the first unit of a chunk).
 - The DWARF has no names for some (stat indices, menu screen IDs, font styles) and leaves some types empty
   (`sMenuScreen`): those get names we choose from how they're used, marked
   `// name ours, not the original's (unconfirmed)` where they're defined (user decision).
+- **Model IDs** use `src/Code/Core/ModelIds.h`'s `MODEL_<NAME>` `#define`s (`MODEL_MOLOTOV` for `344`), generated from
+  the game's IDE files by `tools/model-ids.py` (don't edit it by hand; `--check` says whether it's current). They're
+  macros, so they add no DWARF. A literal is a model ID only where the code uses it as one (a `GetModelIndex()` or
+  `m_nModelIndex` comparison, a model-info, streaming or spawn call's argument, a table of models). The `MI_*`
+  variables (`ModelIndices.h`) stay: they're the original's, resolved by name at load time.
 - Enums and defines go in the header that owns the type or the function taking them.
 - Names don't change code: `make` stays identical.
 
