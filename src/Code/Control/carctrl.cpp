@@ -76,6 +76,64 @@
 #include "../Weapons/ProjectileInfo.h"
 #include <stdio.h>
 
+// names ours, not the original's (unconfirmed):
+// random cars' creation and removal
+#define MAX_RANDOM_CARS 45  // no more random cars are made beyond this many
+#define CARS_AT_START 100  // cars made at once when CountDownToCarsAtStart runs out
+#define CREATION_NODES_UPDATE_DIST 10.0f  // the stored creation nodes are looked up again past this distance...
+#define CREATION_NODES_UPDATE_TIME_MS 5000  // ...or this long after the last lookup
+#define CREATION_MAX_DIST_ALONG_ROAD 230.0f  // how far along the roads creation nodes are searched
+#define CREATION_DOT_WIDE 0.707f  // the creation point's least dot product with the direction looked in
+#define CREATION_DOT_NARROW 0.85f  // the same, on the frames that want a point straighter ahead
+#define CAR_CREATION_MIN_DIST_ON_SCREEN 150.0f  // a car made on screen is deleted closer than this to the player...
+#define CAR_CREATION_MIN_CAMERA_DIST_ON_SCREEN 120.0f  // ...or to the camera
+#define CAR_REMOVAL_DIST 170.0f  // cars further away are removed (scaled by ExtendedRemovalRange)
+#define CAR_REMOVAL_DIST_SMALL 45.0f  // the smaller removal range, for cars off screen
+#define CAR_REMOVAL_DIST_TOPDOWN 70.0f  // the removal range while the camera looks down
+#define TOPDOWN_CAMERA_FORWARD_Z -0.9f  // the camera's forward z below which it looks straight down
+#define STOPPED_CAR_REMOVAL_TIME_MS 5000  // a car stopped this long can be removed
+#define WRECK_REMOVAL_TIME_MS 60000  // a wreck is removed this long after it died
+#define CAR_TO_KEEP_TIME_MS 180000  // how long a car stays in apCarsToKeep
+#define MAD_DRIVER_CHASE_DELAY_MIN 600.0f  // seconds to the next mad driver chase
+#define MAD_DRIVER_CHASE_DELAY_MAX 1200.0f
+#define MAD_DRIVER_CHASE_DELAY_RIOT_MIN 240.0f  // the same during the riots
+#define MAD_DRIVER_CHASE_DELAY_RIOT_MAX 480.0f
+#define LAW_ENFORCER_CREATION_DELAY_WANTED3_MS 5000  // between cop cars, at wanted level 3
+#define LAW_ENFORCER_CREATION_DELAY_MS 8000  // between cop cars, otherwise
+#define EMERGENCY_CAR_GENERATION_PERIOD_MS 4096  // GenerateEmergencyServicesCar runs once per this many ms
+#define AMBULANCE_CREATION_DELAY_MS 30000  // between ambulances
+#define FIRE_TRUCK_CREATION_DELAY_MS 35000  // between fire trucks
+#define FIRES_FOR_FIRE_TRUCK 3  // non-script fires that call for a fire truck
+#define FIND_GROUND_Z_BELOW -100.0f  // a z at or below this asks for the ground's height
+// placing a car on the ground
+#define NO_GROUND_Z 1.0e9f  // ClosestZ before any ground is found
+#define GROUND_PROBE_DIST 1000.0f  // how far up and down the ground is looked for
+#define MAX_GROUND_Z_CORRECTION 7.0f  // a car is not made further than this from the ground found
+// driving
+#define LANE_OFFSET_IN_LANES 0.27f  // added to the lane offsets, in lanes
+#define LINK_DIRECTION_JITTER 0.009f  // a link direction's random offset per step of the car's RandomSeed
+#define AVOID_BLOCK_SIZE_PLAYER 44.0f  // the area searched for cars to avoid, for the player's car
+#define AVOID_BLOCK_SIZE 11.0f  // the same, for other cars
+#define AVOID_ANGLE_STEP 0.10471976f  // 6 degrees: each step turning the free angles outwards
+#define AVOID_ANGLE_TESTS 8  // the most steps
+#define PED_SLOWDOWN_DIST 13.0f  // a car slows down for a ped closer than this in front
+#define PED_WAIT_DIST 4.0f  // closer than this it waits
+#define PED_BRAKE_DIST 2.5f  // closer than this it brakes
+#define PED_TEMPACTION_TIME_MS 4000  // how long the wait or brake for a ped lasts
+#define STUCK_TOGETHER_TIME_MS 15000  // two cars not moving this long stop waiting for each other
+#define DELIVERIES_UNLOAD_WAIT_MS 10000  // the wait at a deliveries unloading node
+#define MAX_STEER_SPEED 0.7f  // FindMaxSteerAngle: at this speed and above the angle is MAX_STEER_ANGLE_FAST
+#define MAX_STEER_ANGLE_FAST 0.2f
+#define MAX_STEER_ANGLE 0.7f  // the largest steer angle at any speed
+#define BEND_MAX_ANGLE 0.4f  // FindSpeedMultiplier's angles and slowest speed for bends
+#define BEND_MIN_ANGLE 1.2f
+#define BEND_MIN_SPEED 0.4f
+#define BEND_SLOWDOWN_DIST 40.0f  // a bend further than this doesn't slow the car down yet
+// aircraft
+#define PLANE_TERRAIN_CHECK_PERIOD_MS 1000  // a plane looks at the terrain ahead once per this many ms
+#define HELI_TERRAIN_CHECK_PERIOD_MS 500  // the same for helis
+#define HELI_THROTTLE_JITTER 0.002f  // a heli's random throttle change per step
+
 CAutomobile *gpTestCar;
 CAutomobile *gpPhysicsCar;
 
@@ -119,7 +177,8 @@ void CCarCtrl::Init()
     NumFireTrucksOnDuty = 0;
     LastTimeAmbulanceCreated = 0;
     LastTimeFireTruckCreated = 0;
-    TimeNextMadDriverChaseCreated = CGeneral::GetRandomNumberInRange(600.0f, 1200.0f);
+    TimeNextMadDriverChaseCreated =
+        CGeneral::GetRandomNumberInRange(MAD_DRIVER_CHASE_DELAY_MIN, MAD_DRIVER_CHASE_DELAY_MAX);
     bAllowEmergencyServicesToBeCreated = true;
     bCarsGeneratedAroundCamera = false;
 
@@ -253,14 +312,15 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
     static CVector UpdateCoors;
     static UInt32 UpdateTime;
 
-    if ((Center - UpdateCoors).Magnitude2D() > 10.0f || CTimer::GetTimeInMilliseconds() > UpdateTime)
+    if ((Center - UpdateCoors).Magnitude2D() > CREATION_NODES_UPDATE_DIST ||
+        CTimer::GetTimeInMilliseconds() > UpdateTime)
     {
         ThePaths.Find2NodesForCarCreation(Center, &StoredNearestNode, &StoredSecondNearestNode, true);
         ThePaths.Find2NodesForCarCreation(Center, &StoredNearestNode_IncludingSwitchedOff,
                                           &StoredSecondNearestNode_IncludingSwitchedOff, false);
 
         UpdateCoors = Center;
-        UpdateTime = CTimer::GetTimeInMilliseconds() + 5000;
+        UpdateTime = CTimer::GetTimeInMilliseconds() + CREATION_NODES_UPDATE_TIME_MS;
 
         if (!StoredNearestNode.IsEmpty() && ThePaths.IsRegionLoaded(StoredNearestNode))
         {
@@ -322,7 +382,7 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
         Int32 NodesFoundSoFar = 1;
         DistanceAlongRoad = 0.0f;
 
-        while (NodesFoundSoFar < 30 && DistanceAlongRoad < 230.0f)
+        while (NodesFoundSoFar < 30 && DistanceAlongRoad < CREATION_MAX_DIST_ALONG_ROAD)
         {
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
@@ -482,20 +542,21 @@ void CCarCtrl::GenerateRandomCars()
         return;
     }
 
-    if (CGameLogic::LaRiotsActiveHere() && TimeNextMadDriverChaseCreated > 480.0f)
+    if (CGameLogic::LaRiotsActiveHere() && TimeNextMadDriverChaseCreated > MAD_DRIVER_CHASE_DELAY_RIOT_MAX)
     {
-        TimeNextMadDriverChaseCreated = CGeneral::GetRandomNumberInRange(240.0f, 480.0f);
+        TimeNextMadDriverChaseCreated =
+            CGeneral::GetRandomNumberInRange(MAD_DRIVER_CHASE_DELAY_RIOT_MIN, MAD_DRIVER_CHASE_DELAY_RIOT_MAX);
     }
     TimeNextMadDriverChaseCreated -= CTimer::GetTimeStepInSeconds();
 
-    if (NumRandomCars < 45)
+    if (NumRandomCars < MAX_RANDOM_CARS)
     {
         if (CountDownToCarsAtStart)
         {
             CountDownToCarsAtStart--;
             if (CountDownToCarsAtStart == 0)
             {
-                for (Tries = 0; Tries < 100; Tries++)
+                for (Tries = 0; Tries < CARS_AT_START; Tries++)
                 {
                     GenerateOneRandomCar();
                 }
@@ -513,7 +574,8 @@ void CCarCtrl::GenerateRandomCars()
     CTrain::DoTrainGenerationAndRemoval();
     CPlane::DoPlaneGenerationAndRemoval();
 
-    if (CTimer::GetTimeInMilliseconds() / 4096 != CTimer::GetPreviousTimeInMilliseconds() / 4096)
+    if (CTimer::GetTimeInMilliseconds() / EMERGENCY_CAR_GENERATION_PERIOD_MS !=
+        CTimer::GetPreviousTimeInMilliseconds() / EMERGENCY_CAR_GENERATION_PERIOD_MS)
     {
         GenerateEmergencyServicesCar();
     }
@@ -575,12 +637,12 @@ void CCarCtrl::GenerateOneRandomCar()
 
     if (FindPlayerWanted(-1)->GetWantedLevel() > WANTED_LEVEL1 &&
         NumLawEnforcerCars < FindPlayerWanted(-1)->m_nMaxCopCarsInPursuit &&
-        FindPlayerWanted(-1)->m_nCopsInPursuit < FindPlayerWanted(-1)->m_nMaxCopsInPursuit && CGame::currArea == 0 &&
-        !CGangWars::GangWarFightingGoingOn() &&
+        FindPlayerWanted(-1)->m_nCopsInPursuit < FindPlayerWanted(-1)->m_nMaxCopsInPursuit &&
+        CGame::currArea == AREA_MAIN_MAP && !CGangWars::GangWarFightingGoingOn() &&
         (FindPlayerWanted(-1)->GetWantedLevel() > WANTED_LEVEL3 ||
          (FindPlayerWanted(-1)->GetWantedLevel() > WANTED_LEVEL2 &&
-          CTimer::GetTimeInMilliseconds() > LastTimeLawEnforcerCreated + 5000) ||
-         CTimer::GetTimeInMilliseconds() > LastTimeLawEnforcerCreated + 8000))
+          CTimer::GetTimeInMilliseconds() > LastTimeLawEnforcerCreated + LAW_ENFORCER_CREATION_DELAY_WANTED3_MS) ||
+         CTimer::GetTimeInMilliseconds() > LastTimeLawEnforcerCreated + LAW_ENFORCER_CREATION_DELAY_MS))
     {
         CarModel = ChoosePoliceCarModel(false);
         CarRating = CARRATING_COPS;
@@ -604,7 +666,7 @@ void CCarCtrl::GenerateOneRandomCar()
         CarRating = CARRATING_COPS;
     }
 
-    if (TheCamera.GetMatrix().GetForward().z < -0.9f)
+    if (TheCamera.GetMatrix().GetForward().z < TOPDOWN_CAMERA_FORWARD_Z)
     {
         // top-down camera: cars can be created in any direction
         bTopDown = true;
@@ -634,15 +696,15 @@ void CCarCtrl::GenerateOneRandomCar()
                 {
                 case 0:
                 case 1:
-                    RequiredDotProduct = 0.85f;
+                    RequiredDotProduct = CREATION_DOT_NARROW;
                     bRequiredInside = true;
                     break;
                 case 2:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = true;
                     break;
                 case 3:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = false;
                     break;
                 }
@@ -655,16 +717,16 @@ void CCarCtrl::GenerateOneRandomCar()
                 switch (CTimer::m_FrameCounter & 3)
                 {
                 case 0:
-                    RequiredDotProduct = 0.85f;
+                    RequiredDotProduct = CREATION_DOT_NARROW;
                     bRequiredInside = true;
                     break;
                 case 1:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = true;
                     break;
                 case 2:
                 case 3:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = false;
                     break;
                 }
@@ -677,11 +739,11 @@ void CCarCtrl::GenerateOneRandomCar()
                 switch (CTimer::m_FrameCounter & 1)
                 {
                 case 0:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = true;
                     break;
                 case 1:
-                    RequiredDotProduct = 0.707f;
+                    RequiredDotProduct = CREATION_DOT_WIDE;
                     bRequiredInside = false;
                     break;
                 }
@@ -695,11 +757,11 @@ void CCarCtrl::GenerateOneRandomCar()
             switch (CTimer::m_FrameCounter & 1)
             {
             case 0:
-                RequiredDotProduct = 0.707f;
+                RequiredDotProduct = CREATION_DOT_WIDE;
                 bRequiredInside = true;
                 break;
             case 1:
-                RequiredDotProduct = 0.707f;
+                RequiredDotProduct = CREATION_DOT_WIDE;
                 bRequiredInside = false;
                 break;
             }
@@ -1072,8 +1134,8 @@ void CCarCtrl::GenerateOneRandomCar()
 
                     if (pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
                     {
-                        OldLaneOffset += 0.27f * LANE_WIDTH;
-                        NewLaneOffset += 0.27f * LANE_WIDTH;
+                        OldLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
+                        NewLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
                     }
 
                     pNewVehicle->AutoPilot.SpeedFromNodes =
@@ -1150,14 +1212,14 @@ void CCarCtrl::GenerateOneRandomCar()
                     }
                     else
                     {
-                        ClosestZ = 1.0e9f;
-                        if (CWorld::ProcessVerticalLine(SetCoors, 1000.0f, TestColPoint, TestEntity, true, false, false,
-                                                        false, true, false, NULL))
+                        ClosestZ = NO_GROUND_Z;
+                        if (CWorld::ProcessVerticalLine(SetCoors, GROUND_PROBE_DIST, TestColPoint, TestEntity, true,
+                                                        false, false, false, true, false, NULL))
                         {
                             ClosestZ = TestColPoint.m_vecPosition.z;
                         }
-                        if (CWorld::ProcessVerticalLine(SetCoors, -1000.0f, TestColPoint, TestEntity, true, false,
-                                                        false, false, true, false, NULL))
+                        if (CWorld::ProcessVerticalLine(SetCoors, -GROUND_PROBE_DIST, TestColPoint, TestEntity, true,
+                                                        false, false, false, true, false, NULL))
                         {
                             if (ABS(TestColPoint.m_vecPosition.z - SetCoors.z) < ABS(ClosestZ - SetCoors.z))
                             {
@@ -1166,7 +1228,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         }
                     }
 
-                    if (ClosestZ == 1.0e9f || ABS(ClosestZ - SetCoors.z) > 7.0f)
+                    if (ClosestZ == NO_GROUND_Z || ABS(ClosestZ - SetCoors.z) > MAX_GROUND_Z_CORRECTION)
                     {
                         delete pNewVehicle;
                         return;
@@ -1226,15 +1288,15 @@ void CCarCtrl::GenerateOneRandomCar()
                         // Three tests, each deleting (lines 1606/1607, 1612 and 1619: the `||` with bTopDown ends
                         // its own condition, compared with 1 on arm64).
                         // clang-format off
-                        if (Dist > (CMaths::Max(170.0f, (float)pNewVehicle->ExtendedRemovalRange) * TheCamera.GenerationDistMultiplier) ||
-                            !(Dist >= TheCamera.GenerationDistMultiplier * 150.0f))
+                        if (Dist > (CMaths::Max(CAR_REMOVAL_DIST, (float)pNewVehicle->ExtendedRemovalRange) * TheCamera.GenerationDistMultiplier) ||
+                            !(Dist >= TheCamera.GenerationDistMultiplier * CAR_CREATION_MIN_DIST_ON_SCREEN))
                         {
                             delete pNewVehicle;
                             return;
                         }
                         // clang-format on
                         if (!((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() >=
-                              TheCamera.GenerationDistMultiplier * 120.0f) ||
+                              TheCamera.GenerationDistMultiplier * CAR_CREATION_MIN_CAMERA_DIST_ON_SCREEN) ||
                             bTopDown)
                         {
                             delete pNewVehicle;
@@ -1249,7 +1311,9 @@ void CCarCtrl::GenerateOneRandomCar()
                     else
                     {
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
-                        if (Dist > CMaths::Max(pNewVehicle->ExtendedRemovalRange, 170.0f) / 170.0f * 45.0f && !bTopDown)
+                        if (Dist > CMaths::Max(pNewVehicle->ExtendedRemovalRange, CAR_REMOVAL_DIST) / CAR_REMOVAL_DIST *
+                                       CAR_REMOVAL_DIST_SMALL &&
+                            !bTopDown)
                         {
                             delete pNewVehicle;
                             return;
@@ -1347,9 +1411,12 @@ void CCarCtrl::GenerateOneRandomCar()
                             bPoliceChaseCreated = CreatePoliceChase(pNewVehicle, CarRating, FromNode);
                             if (bPoliceChaseCreated == true)
                             {
-                                TimeNextMadDriverChaseCreated = CGameLogic::LaRiotsActiveHere()
-                                                                    ? CGeneral::GetRandomNumberInRange(240.0f, 480.0f)
-                                                                    : CGeneral::GetRandomNumberInRange(600.0f, 1200.0f);
+                                TimeNextMadDriverChaseCreated =
+                                    CGameLogic::LaRiotsActiveHere()
+                                        ? CGeneral::GetRandomNumberInRange(MAD_DRIVER_CHASE_DELAY_RIOT_MIN,
+                                                                           MAD_DRIVER_CHASE_DELAY_RIOT_MAX)
+                                        : CGeneral::GetRandomNumberInRange(MAD_DRIVER_CHASE_DELAY_MIN,
+                                                                           MAD_DRIVER_CHASE_DELAY_MAX);
                             }
                         }
 
@@ -1482,7 +1549,7 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
     {
         pNewBoat = new CBoat(ModelIndex, MISSION_VEHICLE);
 
-        if (vecPosition.z <= -100.0f)
+        if (vecPosition.z <= FIND_GROUND_Z_BELOW)
         {
             vecPosition.z = CWorld::FindGroundZForCoord(vecPosition.x, vecPosition.y);
         }
@@ -1522,7 +1589,7 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
     {
         pNewVehicle = GetNewVehicleDependingOnCarModel(ModelIndex, MISSION_VEHICLE);
 
-        if (vecPosition.z <= -100.0f)
+        if (vecPosition.z <= FIND_GROUND_Z_BELOW)
         {
             vecPosition.z = CWorld::FindGroundZForCoord(vecPosition.x, vecPosition.y);
         }
@@ -1600,7 +1667,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
 {
     Int32 VehicleIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
 
-    if (NewZ <= -100.0f)
+    if (NewZ <= FIND_GROUND_Z_BELOW)
     {
         NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     }
@@ -1936,19 +2003,19 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
             CTimer::GetTimeInMilliseconds() < pVehicle->DontUseSmallerRemovalRange ||
             pVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange)
         {
-            VehicleBoxDeleteSize = 170.0f * TheCamera.GenerationDistMultiplier;
+            VehicleBoxDeleteSize = CAR_REMOVAL_DIST * TheCamera.GenerationDistMultiplier;
         }
         else
         {
-            VehicleBoxDeleteSize = 45.0f;
+            VehicleBoxDeleteSize = CAR_REMOVAL_DIST_SMALL;
         }
 
-        if (TheCamera.GetMatrix().GetForward().z < -0.9f)
+        if (TheCamera.GetMatrix().GetForward().z < TOPDOWN_CAMERA_FORWARD_Z)
         {
-            VehicleBoxDeleteSize = 70.0f;
+            VehicleBoxDeleteSize = CAR_REMOVAL_DIST_TOPDOWN;
         }
 
-        VehicleBoxDeleteSize *= CMaths::Max(pVehicle->ExtendedRemovalRange, 170.0f) / 170.0f;
+        VehicleBoxDeleteSize *= CMaths::Max(pVehicle->ExtendedRemovalRange, CAR_REMOVAL_DIST) / CAR_REMOVAL_DIST;
 
         if (Dist > VehicleBoxDeleteSize &&
             pVehicle->AutoPilot.Mission != CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE)
@@ -2005,7 +2072,7 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
              (pVehicle->GetStatus() == STATUS_PHYSICS &&
               (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS ||
                pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS))) &&
-            CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > 5000 &&
+            CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > STOPPED_CAR_REMOVAL_TIME_MS &&
             !pVehicle->DontUseSmallerRemovalRange &&
             CTimer::GetTimeInMilliseconds() > pVehicle->DontUseSmallerRemovalRange && !pVehicle->GetIsOnScreen() &&
             (pVehicle->GetPosition() - Player).Magnitude2D() > 22.0f && !IsThisVehicleInteresting(pVehicle) &&
@@ -2023,7 +2090,7 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
     }
 
     if (pVehicle->GetStatus() == STATUS_WRECKED && pVehicle->m_nTimeOfDeath &&
-        CTimer::GetTimeInMilliseconds() > pVehicle->m_nTimeOfDeath + 60000 &&
+        CTimer::GetTimeInMilliseconds() > pVehicle->m_nTimeOfDeath + WRECK_REMOVAL_TIME_MS &&
         CTimer::GetTimeInMilliseconds() > pVehicle->DontUseSmallerRemovalRange && !pVehicle->GetIsOnScreen() &&
         (pVehicle->GetPosition() - Player).MagnitudeSqr() > 6.5f * 6.5f)
     {
@@ -2107,20 +2174,22 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
 
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
         {
-            OldLaneOffset += 0.27f * LANE_WIDTH;
-            NewLaneOffset += 0.27f * LANE_WIDTH;
+            OldLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
+            NewLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
         }
 
         {
             // the curve's end directions, each given a small wobble (-3..4 steps of 0.009 per axis) from the car's
             // random seed and the link, so cars on one road don't all drive the same line
             CVector DirVec1, DirVec2;
-            DirVec1.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) & 7) - 3) * 0.009f;
-            DirVec1.y =
-                ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
-            DirVec2.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) & 7) - 3) * 0.009f;
-            DirVec2.y =
-                ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) >> 3) & 7) - 3) * 0.009f;
+            DirVec1.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) & 7) - 3) *
+                        LINK_DIRECTION_JITTER;
+            DirVec1.y = ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.OldLink.GetIndex()) >> 3) & 7) - 3) *
+                        LINK_DIRECTION_JITTER;
+            DirVec2.x = ((Int32)((pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) & 7) - 3) *
+                        LINK_DIRECTION_JITTER;
+            DirVec2.y = ((((Int32)(pVehicle->RandomSeed + pVehicle->AutoPilot.NewLink.GetIndex()) >> 3) & 7) - 3) *
+                        LINK_DIRECTION_JITTER;
             DirVec1.x += OldDirX;
             DirVec1.y += OldDirY;
             DirVec2.x += NewDirX;
@@ -2171,10 +2240,10 @@ float CCarCtrl::FindMaximumSpeedForThisCarInTraffic(CVehicle *pVehicle)
     MinY = pVehicle->GetPosition().y - 14.0f;
     MaxY = pVehicle->GetPosition().y + 14.0f;
 
-    nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
-    nTop = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
-    nBottom = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nTop = MAX((Int32)CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight = MIN((Int32)CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nBottom = MIN((Int32)CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
 
@@ -2218,7 +2287,7 @@ void CCarCtrl::ScanForPedDanger(CVehicle *pVehicle)
     Int32 nLeft, nTop, nRight, nBottom;
     Int32 LoopX, LoopY;
 
-    float fAvoidBlockSize = (FindPlayerVehicle(-1, false) == pVehicle) ? 44.0f : 11.0f;
+    float fAvoidBlockSize = (FindPlayerVehicle(-1, false) == pVehicle) ? AVOID_BLOCK_SIZE_PLAYER : AVOID_BLOCK_SIZE;
 
     bool8 bSlowFlag = pVehicle->AutoPilot.SlowingDownForPed;
 
@@ -2227,10 +2296,10 @@ void CCarCtrl::ScanForPedDanger(CVehicle *pVehicle)
     MinY = pVehicle->GetPosition().y - fAvoidBlockSize;
     MaxY = pVehicle->GetPosition().y + fAvoidBlockSize;
 
-    nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
-    nTop = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
-    nBottom = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nTop = MAX((Int32)CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight = MIN((Int32)CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nBottom = MIN((Int32)CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
 
@@ -2361,21 +2430,23 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                                 {
                                     CarRightSize *= 1.6f;
                                 }
-                                if (DotSide <= CarRightSize + 0.5f && DotFront - CarFrontSize < 13.0f)
+                                if (DotSide <= CarRightSize + 0.5f && DotFront - CarFrontSize < PED_SLOWDOWN_DIST)
                                 {
                                     *pMaxSpeed = MIN(*pMaxSpeed, MAX(1.0f, MAX(DotFront - CarFrontSize - 1.0f, 0.0f) /
-                                                                               13.0f * OriginalMaxSpeed));
+                                                                               PED_SLOWDOWN_DIST * OriginalMaxSpeed));
                                     pVehicle->AutoPilot.SlowingDownForPed = true;
 
-                                    if (DotFront - CarFrontSize < 4.0f)
+                                    if (DotFront - CarFrontSize < PED_WAIT_DIST)
                                     {
                                         pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
-                                        pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
+                                        pVehicle->AutoPilot.TempActionFinish =
+                                            CTimer::GetTimeInMilliseconds() + PED_TEMPACTION_TIME_MS;
                                     }
-                                    if (DotFront - CarFrontSize < 2.5f)
+                                    if (DotFront - CarFrontSize < PED_BRAKE_DIST)
                                     {
                                         pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_BRAKE;
-                                        pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 4000;
+                                        pVehicle->AutoPilot.TempActionFinish =
+                                            CTimer::GetTimeInMilliseconds() + PED_TEMPACTION_TIME_MS;
                                     }
                                 }
                             }
@@ -2543,8 +2614,9 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
     {
         if (pEntity->GetIsTypeVehicle())
         {
-            if (CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > 15000 &&
-                CTimer::GetTimeInMilliseconds() - ((CVehicle *)pEntity)->AutoPilot.LastTimeMoving > 15000)
+            if (CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving > STUCK_TOGETHER_TIME_MS &&
+                CTimer::GetTimeInMilliseconds() - ((CVehicle *)pEntity)->AutoPilot.LastTimeMoving >
+                    STUCK_TOGETHER_TIME_MS)
             {
                 DotPr = pVehicle->GetMatrix().GetForward().x * pEntity->GetMatrix().GetForward().x +
                         pVehicle->GetMatrix().GetForward().y * pEntity->GetMatrix().GetForward().y;
@@ -2903,10 +2975,10 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle *pVehicle, CPhysical *pE
     MinY = pVehicle->GetPosition().y - SpeedMult * 12.0f * CheckDistMult;
     MaxY = pVehicle->GetPosition().y + SpeedMult * 12.0f * CheckDistMult;
 
-    nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
-    nTop = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
-    nBottom = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nTop = MAX((Int32)CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight = MIN((Int32)CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nBottom = MIN((Int32)CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     LeftAngle = RightAngle = Direction;
 
@@ -3231,24 +3303,24 @@ inline void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle, flo
     // Turn each free angle outwards 6 degrees at a time (at most 8 times) until we'd miss the other car
     Int32 Tests;
     Tests = 0;
-    while (Tests < 8 &&
+    while (Tests < AVOID_ANGLE_TESTS &&
            TestForThisAngle(*pLeftAngle, &Line1Start, &Line1Delta, &Line2Start, &Line2Delta, &Line1Start_Other,
                             &Line1Delta_Other, &Line2Start_Other, &Line2Delta_Other, pOtherCar->m_vecMoveSpeed.x,
                             pOtherCar->m_vecMoveSpeed.y, OurMoveSpeed, bSwapRound))
     {
-        *pLeftAngle -= 0.10471976f;
+        *pLeftAngle -= AVOID_ANGLE_STEP;
         if (*pLeftAngle < 0.0f)
             *pLeftAngle += TWOPI;
         Tests++;
     }
 
     Tests = 0;
-    while (Tests < 8 &&
+    while (Tests < AVOID_ANGLE_TESTS &&
            TestForThisAngle(*pRightAngle, &Line1Start, &Line1Delta, &Line2Start, &Line2Delta, &Line1Start_Other,
                             &Line1Delta_Other, &Line2Start_Other, &Line2Delta_Other, pOtherCar->m_vecMoveSpeed.x,
                             pOtherCar->m_vecMoveSpeed.y, OurMoveSpeed, bSwapRound))
     {
-        *pRightAngle += 0.10471976f;
+        *pRightAngle += AVOID_ANGLE_STEP;
         if (*pRightAngle > TWOPI)
             *pRightAngle -= TWOPI;
         Tests++;
@@ -3858,7 +3930,7 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle *pVehicle)
         break;
     case CPathNode::SPECIAL_DELIVERIES_UNLOAD:
         pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_WAIT;
-        pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 10000;
+        pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + DELIVERIES_UNLOAD_WAIT_MS;
         if (pVehicle->GetStatus() == STATUS_SIMPLE)
         {
             pVehicle->AutoPilot.ModifySpeed(0.0f);
@@ -5710,12 +5782,12 @@ float CCarCtrl::FindMaxSteerAngle(CVehicle *pVehicle)
     float Speed = pVehicle->GetMoveSpeed().Magnitude();
     float MaxForSpeed, BaseVal;
 
-    if (Speed > 0.7f)
-        MaxForSpeed = 0.2f;
+    if (Speed > MAX_STEER_SPEED)
+        MaxForSpeed = MAX_STEER_ANGLE_FAST;
     else
         MaxForSpeed = 0.9f - Speed;
 
-    BaseVal = 0.7f;
+    BaseVal = MAX_STEER_ANGLE;
     return MIN(MaxForSpeed, BaseVal);
 }
 
@@ -5787,8 +5859,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
     {
-        OldLaneOffset += 0.27f * LANE_WIDTH;
-        NewLaneOffset += 0.27f * LANE_WIDTH;
+        OldLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
+        NewLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
     }
 
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY;
@@ -5912,7 +5984,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
     Target.x = OldLinkCoorsX - OldDirX * DistanceToLink * 0.35f;
     Target.y = OldLinkCoorsY - OldDirY * DistanceToLink * 0.35f;
 
-    if (DistanceToLink > 40.0f)
+    if (DistanceToLink > BEND_SLOWDOWN_DIST)
     {
         Target.x = OldLinkCoorsX;
         Target.y = OldLinkCoorsY;
@@ -5985,17 +6057,18 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle, float *pSteer
                                            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY() -
                                                OldLaneOffset * OldDirX - pVehicle->GetPosition().y);
 
-    SpeedMultiplier = FindSpeedMultiplier(CarToFirstNode - CarOrientation, 0.4f, 1.2f, 0.4f);
+    SpeedMultiplier =
+        FindSpeedMultiplier(CarToFirstNode - CarOrientation, BEND_MAX_ANGLE, BEND_MIN_ANGLE, BEND_MIN_SPEED);
 
     OrientationOldLink = CGeneral::GetATanOfXY(OldDirX, OldDirY);
     OrientationNewLink = CGeneral::GetATanOfXY(NewDirX, NewDirY);
     SpeedMultiplierBend = FindSpeedMultiplier(OrientationOldLink - OrientationNewLink, 0.1f, 1.2f, 0.4f);
 
-    if (DistanceToLink > 40.0f || pVehicle->AutoPilot.CruiseSpeed < 12)
+    if (DistanceToLink > BEND_SLOWDOWN_DIST || pVehicle->AutoPilot.CruiseSpeed < 12)
         SpeedMultiplierBend = 1.0f;
     else
         // The bend's factor first (line 8145: the `-`s at columns 30, 38 and 69, the `/` at 86).
-        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / 40.0f);
+        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / BEND_SLOWDOWN_DIST);
 
     SpeedMultiplier = MIN(MIN(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
 
@@ -6111,8 +6184,8 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
     {
-        OldLaneOffset += 0.27f * LANE_WIDTH;
-        NewLaneOffset += 0.27f * LANE_WIDTH;
+        OldLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
+        NewLaneOffset += LANE_OFFSET_IN_LANES * LANE_WIDTH;
     }
 
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX() + OldLaneOffset * OldDirY;
@@ -6236,7 +6309,7 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     Target.x = OldLinkCoorsX - OldDirX * DistanceToLink * 0.35f;
     Target.y = OldLinkCoorsY - OldDirY * DistanceToLink * 0.35f;
 
-    if (DistanceToLink > 40.0f)
+    if (DistanceToLink > BEND_SLOWDOWN_DIST)
     {
         Target.x = OldLinkCoorsX;
         Target.y = OldLinkCoorsY;
@@ -6309,17 +6382,18 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
                                            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY() -
                                                OldLaneOffset * OldDirX - pVehicle->GetPosition().y);
 
-    SpeedMultiplier = FindSpeedMultiplier(CarToFirstNode - CarOrientation, 0.4f, 1.2f, 0.4f);
+    SpeedMultiplier =
+        FindSpeedMultiplier(CarToFirstNode - CarOrientation, BEND_MAX_ANGLE, BEND_MIN_ANGLE, BEND_MIN_SPEED);
 
     OrientationOldLink = CGeneral::GetATanOfXY(OldDirX, OldDirY);
     OrientationNewLink = CGeneral::GetATanOfXY(NewDirX, NewDirY);
     SpeedMultiplierBend = FindSpeedMultiplier(OrientationOldLink - OrientationNewLink, 0.1f, 1.2f, 0.4f);
 
-    if (DistanceToLink > 40.0f || pVehicle->AutoPilot.CruiseSpeed < 12)
+    if (DistanceToLink > BEND_SLOWDOWN_DIST || pVehicle->AutoPilot.CruiseSpeed < 12)
         SpeedMultiplierBend = 1.0f;
     else
         // The bend's factor first (line 8145: the `-`s at columns 30, 38 and 69, the `/` at 86).
-        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / 40.0f);
+        SpeedMultiplierBend = 1.0f - (1.0f - SpeedMultiplierBend) * (1.0f - DistanceToLink / BEND_SLOWDOWN_DIST);
 
     SpeedMultiplier = MIN(MIN(SpeedMultiplier, SpeedMultiplierBend), SpeedMultiplierTraffic);
 
@@ -7196,7 +7270,7 @@ void CCarCtrl::SteerAICarWithPhysicsHeadingForTarget(CVehicle *pVehicle, CPhysic
 
     CarToTarget = CGeneral::GetATanOfXY(TargetX - pVehicle->GetPosition().x, TargetY - pVehicle->GetPosition().y);
 
-    SpeedMultiplier = FindSpeedMultiplier(CarToTarget - CarOrientation, 0.4f, 1.2f, 0.4f);
+    SpeedMultiplier = FindSpeedMultiplier(CarToTarget - CarOrientation, BEND_MAX_ANGLE, BEND_MIN_ANGLE, BEND_MIN_SPEED);
 
     ReqSpeed = SpeedMultiplier * pVehicle->AutoPilot.CruiseSpeed;
 
@@ -7912,8 +7986,9 @@ float FindFlightHeight(CPlane *pPlane, float Orientation)
 
 void CCarCtrl::FlyAIPlaneInCertainDirection(CPlane *pPlane)
 {
-    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pPlane->RandomSeed) % 1000;
-    UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pPlane->RandomSeed) % 1000;
+    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pPlane->RandomSeed) % PLANE_TERRAIN_CHECK_PERIOD_MS;
+    UInt32 TimeThingOld =
+        (CTimer::GetPreviousTimeInMilliseconds() + pPlane->RandomSeed) % PLANE_TERRAIN_CHECK_PERIOD_MS;
     // once a second (each plane at its own moment, from its random seed): pick a heading that clears the terrain
     if (TimeThingNew < TimeThingOld)
     {
@@ -8431,8 +8506,8 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
     // twice a second (each heli at its own moment, from its random seed): the height to fly at, from a line down and
     // ahead of where we'll be, then a look straight ahead; with something in the way, stop flying forward and roll
     // toward the side with more room
-    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pHeli->RandomSeed) % 500;
-    UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pHeli->RandomSeed) % 500;
+    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pHeli->RandomSeed) % HELI_TERRAIN_CHECK_PERIOD_MS;
+    UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pHeli->RandomSeed) % HELI_TERRAIN_CHECK_PERIOD_MS;
     if (TimeThingNew < TimeThingOld)
     {
         CColPoint colPoint;
@@ -8537,7 +8612,7 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
 
     pHeli->m_fThrottleControl = HeightDiff / (HeightDiff > 0.0f ? 10.0f : 5.0f) + 0.0f;
 
-    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * 0.002f;
+    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * HELI_THROTTLE_JITTER;
 
     float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;
 
@@ -8624,8 +8699,8 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
 void CCarCtrl::FlyAIHeliToTarget_FixedOrientation(CHeli *pHeli, float Orientation, CVector Target,
                                                   bool bSlowDownAtTarget)
 {
-    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pHeli->RandomSeed) % 500;
-    UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pHeli->RandomSeed) % 500;
+    UInt32 TimeThingNew = (CTimer::GetTimeInMilliseconds() + pHeli->RandomSeed) % HELI_TERRAIN_CHECK_PERIOD_MS;
+    UInt32 TimeThingOld = (CTimer::GetPreviousTimeInMilliseconds() + pHeli->RandomSeed) % HELI_TERRAIN_CHECK_PERIOD_MS;
     if (TimeThingNew < TimeThingOld)
     {
         CColPoint colPoint;
@@ -8650,7 +8725,7 @@ void CCarCtrl::FlyAIHeliToTarget_FixedOrientation(CHeli *pHeli, float Orientatio
 
     pHeli->m_fThrottleControl = HeightDiff / (HeightDiff > 0.0f ? 10.0f : 5.0f) + 0.0f;
 
-    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * 0.002f;
+    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * HELI_THROTTLE_JITTER;
 
     float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;  // unused (no location in the DWARF)
 
@@ -8953,7 +9028,7 @@ void CCarCtrl::SteerAIHeliToKeepEntityInView(CAutomobile *pVeh)
 
     pHeli->m_fThrottleControl = HeightDiff / (HeightDiff > 0.0f ? 10.0f : 5.0f) + 0.3f;
 
-    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * 0.002f;
+    pHeli->m_fThrottleControl += ((CGeneral::GetRandomNumber() & 15) - 7) * HELI_THROTTLE_JITTER;
 
     float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;  // unused (no location in the DWARF)
 
@@ -9091,7 +9166,7 @@ void CCarCtrl::PruneVehiclesOfInterest()
         {
             for (Int32 C = 0; C < 2; C++)
             {
-                if (apCarsToKeep[C] && CTimer::GetTimeInMilliseconds() > aCarsToKeepTime[C] + 180000)
+                if (apCarsToKeep[C] && CTimer::GetTimeInMilliseconds() > aCarsToKeepTime[C] + CAR_TO_KEEP_TIME_MS)
                 {
                     apCarsToKeep[C] = NULL;
                 }
@@ -9373,7 +9448,7 @@ void CCarCtrl::GenerateEmergencyServicesCar()
 
                 if (CStreaming::StreamAmbulanceAndMedic(true) == true)
                 {
-                    if (CTimer::GetTimeInMilliseconds() > LastTimeAmbulanceCreated + 30000)
+                    if (CTimer::GetTimeInMilliseconds() > LastTimeAmbulanceCreated + AMBULANCE_CREATION_DELAY_MS)
                     {
                         if (GenerateOneEmergencyServicesCar(CStreaming::GetDefaultAmbulanceModel(),
                                                             pAccident->m_pInjuredPed->GetPosition()))
@@ -9393,14 +9468,14 @@ void CCarCtrl::GenerateEmergencyServicesCar()
     if (NumFireTrucksOnDuty == 0)
     {
         // Check whether there are any fires for a fire engine to go to
-        if (gFireManager.GetNumOfNonScriptFires() >= 3)
+        if (gFireManager.GetNumOfNonScriptFires() >= FIRES_FOR_FIRE_TRUCK)
         {
             pFire = gFireManager.FindNearestFire(FindPlayerCoors(-1), true, true);
             if (pFire)
             {
                 if (CStreaming::StreamFireEngineAndFireman(true) == true)
                 {
-                    if (CTimer::GetTimeInMilliseconds() > LastTimeFireTruckCreated + 35000)
+                    if (CTimer::GetTimeInMilliseconds() > LastTimeFireTruckCreated + FIRE_TRUCK_CREATION_DELAY_MS)
                     {
                         if (GenerateOneEmergencyServicesCar(CStreaming::GetDefaultFireEngineModel(),
                                                             pFire->m_vLocation))
@@ -9488,19 +9563,19 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVecto
         SetCoors.z = ThePaths.FindNodePointer(FromNode)->GetCoors().z * (1.0f - Fraction) +
                      Fraction * ThePaths.FindNodePointer(ToNode)->GetCoors().z;
 
-        ClosestZ = 1.0e9f;
-        if (CWorld::ProcessVerticalLine(SetCoors, 1000.0f, TestColPoint, TestEntity, true, false, false, false, true,
-                                        false, NULL))
+        ClosestZ = NO_GROUND_Z;
+        if (CWorld::ProcessVerticalLine(SetCoors, GROUND_PROBE_DIST, TestColPoint, TestEntity, true, false, false,
+                                        false, true, false, NULL))
             ClosestZ = TestColPoint.GetPosition().z;
 
-        if (CWorld::ProcessVerticalLine(SetCoors, -1000.0f, TestColPoint, TestEntity, true, false, false, false, true,
-                                        false, NULL) == true)
+        if (CWorld::ProcessVerticalLine(SetCoors, -GROUND_PROBE_DIST, TestColPoint, TestEntity, true, false, false,
+                                        false, true, false, NULL) == true)
         {
             if (ABS(TestColPoint.GetPosition().z - SetCoors.z) < ABS(ClosestZ - SetCoors.z))
                 ClosestZ = TestColPoint.GetPosition().z;
         }
 
-        if (ClosestZ == 1.0e9f)
+        if (ClosestZ == NO_GROUND_Z)
         {
             delete pNewCar;
             return NULL;
@@ -9918,20 +9993,20 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
     copPos = ThePaths.FindNodePointer(FromNode)->GetCoors();
 
     // Find the height of the road at this point
-    ClosestZ = 1.0e9f;
-    if (CWorld::ProcessVerticalLine(copPos, 1000.0f, TestColPoint, pTestEntity, true, false, false, false, true, false,
-                                    NULL))
+    ClosestZ = NO_GROUND_Z;
+    if (CWorld::ProcessVerticalLine(copPos, GROUND_PROBE_DIST, TestColPoint, pTestEntity, true, false, false, false,
+                                    true, false, NULL))
     {
         ClosestZ = TestColPoint.GetPosition().z;
     }
-    if (CWorld::ProcessVerticalLine(copPos, -1000.0f, TestColPoint, pTestEntity, true, false, false, false, true, false,
-                                    NULL) == true)
+    if (CWorld::ProcessVerticalLine(copPos, -GROUND_PROBE_DIST, TestColPoint, pTestEntity, true, false, false, false,
+                                    true, false, NULL) == true)
     {
         if (ABS(TestColPoint.GetPosition().z - copPos.z) < ABS(ClosestZ - copPos.z))
             ClosestZ = TestColPoint.GetPosition().z;
     }
 
-    if (ClosestZ > 1.0e9f)
+    if (ClosestZ > NO_GROUND_Z)
     {
         delete pNewCopCar;
         return false;
@@ -10038,14 +10113,14 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
                      pLeader->m_pMat->GetForward() * (float)(veh + 1) * (radiusOfLeader * 2.0f + 2.5f);
 
             // Find the height of the road at this point
-            ClosestZ = 1.0e9f;
-            if (CWorld::ProcessVerticalLine(newPos, 1000.0f, TestColPoint, pTestEntity, true, false, false, false, true,
-                                            false, NULL))
+            ClosestZ = NO_GROUND_Z;
+            if (CWorld::ProcessVerticalLine(newPos, GROUND_PROBE_DIST, TestColPoint, pTestEntity, true, false, false,
+                                            false, true, false, NULL))
             {
                 ClosestZ = TestColPoint.GetPosition().z;
             }
-            if (CWorld::ProcessVerticalLine(newPos, -1000.0f, TestColPoint, pTestEntity, true, false, false, false,
-                                            true, false, NULL) == true)
+            if (CWorld::ProcessVerticalLine(newPos, -GROUND_PROBE_DIST, TestColPoint, pTestEntity, true, false, false,
+                                            false, true, false, NULL) == true)
             {
                 if (ABS(TestColPoint.GetPosition().z - newPos.z) < ABS(ClosestZ - newPos.z))
                     ClosestZ = TestColPoint.GetPosition().z;
@@ -10053,7 +10128,7 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 
             // original bug: ClosestZ is never above its 1.0e9f start (GenerateOneRandomCar tests `== 1.0e9f`), so a car
             // with no ground under it isn't deleted but put 1.0e9f up
-            if (ClosestZ > 1.0e9f)
+            if (ClosestZ > NO_GROUND_Z)
             {
                 delete pNewConvoyMember;
             }

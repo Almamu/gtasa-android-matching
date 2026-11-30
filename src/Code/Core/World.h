@@ -23,6 +23,13 @@ struct CStoredCollPoly;
 class CVector;
 class CVehicle;
 
+// names ours, not the original's (unconfirmed): the world's grid of sectors
+#define WORLD_SECTOR_SIZE 50.0f  // a sector's side in metres
+#define WORLD_SECTOR_OFFSET 60.0f  // the sector at the world's origin (coordinate / WORLD_SECTOR_SIZE + this)
+#define WORLD_NUM_SECTORS_X 120
+#define WORLD_MAX_SECTOR_X 119
+#define WORLD_MAX_SECTOR_Y 119
+
 class CWorld
 {
 public:
@@ -55,10 +62,10 @@ public:
     static CSector &GetSector(int32 x, int32 y)
     {
         x = x > 0 ? x : 0;
-        x = x < 119 ? x : 119;
+        x = x < WORLD_MAX_SECTOR_X ? x : WORLD_MAX_SECTOR_X;
         y = y > 0 ? y : 0;
-        y = y < 119 ? y : 119;
-        return ms_aSectors[x + y * 120];
+        y = y < WORLD_MAX_SECTOR_Y ? y : WORLD_MAX_SECTOR_Y;
+        return ms_aSectors[x + y * WORLD_NUM_SECTORS_X];
     }
     static CRepeatSector &GetRepeatSector(int32 x, int32 y)
     {

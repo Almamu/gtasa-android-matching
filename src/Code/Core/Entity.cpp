@@ -1034,10 +1034,10 @@ void CEntity::Add(const CRect &unclippedRect)
     }
     else
     {
-        int32 nLeft = CMaths::Floor(clippedRect.left / 50.0f + 60.0f);
-        int32 nBottom = CMaths::Floor(clippedRect.bottom / 50.0f + 60.0f);
-        int32 nRight = CMaths::Floor(clippedRect.right / 50.0f + 60.0f);
-        int32 nTop = CMaths::Floor(clippedRect.top / 50.0f + 60.0f);
+        int32 nLeft = CMaths::Floor(clippedRect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nBottom = CMaths::Floor(clippedRect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nRight = CMaths::Floor(clippedRect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nTop = CMaths::Floor(clippedRect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
         for (int32 y = nBottom; y <= nTop; y++)
         {
@@ -1104,10 +1104,10 @@ void CEntity::Remove()
     }
     else
     {
-        int32 nLeft = CMaths::Floor(clippedRect.left / 50.0f + 60.0f);
-        int32 nBottom = CMaths::Floor(clippedRect.bottom / 50.0f + 60.0f);
-        int32 nRight = CMaths::Floor(clippedRect.right / 50.0f + 60.0f);
-        int32 nTop = CMaths::Floor(clippedRect.top / 50.0f + 60.0f);
+        int32 nLeft = CMaths::Floor(clippedRect.left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nBottom = CMaths::Floor(clippedRect.bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nRight = CMaths::Floor(clippedRect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+        int32 nTop = CMaths::Floor(clippedRect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
         for (int32 y = nBottom; y <= nTop; y++)
         {
