@@ -19,6 +19,7 @@
 #include "../Vehicles/Automobile.h"
 #include "../../RWMBR/SDK/src/baframe.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
+#include "../Core/ModelIds.h"
 
 // name ours, not the original's (unconfirmed): the original's macros aren't in the DWARF
 #define DEGTORAD(x) ((x) * PI / 180.0f)
@@ -421,7 +422,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
             float fDesGunElevation = CMaths::ATan2(vecForward.z, vecForward.Magnitude2D());
 
             fDesGunElevation +=
-                (GetModelIndex() == 601) ? PLAYER_SWATVAN_GUN_ELEVATION : PLAYER_FIRETRUCK_GUN_ELEVATION;
+                (GetModelIndex() == MODEL_SWATVAN) ? PLAYER_SWATVAN_GUN_ELEVATION : PLAYER_FIRETRUCK_GUN_ELEVATION;
 
             if (fDesGunOrientation > GunOrientation + PI)
                 fDesGunOrientation -= TWOPI;
@@ -452,7 +453,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
 
         float fMin = PLAYER_FIRETRUCK_ELEVATION_MIN;
         float fMax = PLAYER_FIRETRUCK_ELEVATION_MAX;
-        if (GetModelIndex() == 601)
+        if (GetModelIndex() == MODEL_SWATVAN)
         {
             fMin = PLAYER_SWATVAN_ELEVATION_MIN;
             fMax = PLAYER_SWATVAN_ELEVATION_MAX;
@@ -522,7 +523,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
 
         if (m_aCarNodes[CAR_MISC_A])
         {
-            if (GetModelIndex() == 601)
+            if (GetModelIndex() == MODEL_SWATVAN)
                 XFormed += SWATVAN_NOZZLE_LENGTH * Speed;
             else
                 XFormed += FIRETRUCK_NOZZLE_LENGTH * Speed;
@@ -533,7 +534,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         }
 
         Speed.z += (CGeneral::GetRandomNumber() & 15) * 0.001f;
-        Speed *= (GetModelIndex() == 601) ? SWATVAN_JET_SPEED : FIRETRUCK_JET_SPEED;
+        Speed *= (GetModelIndex() == MODEL_SWATVAN) ? SWATVAN_JET_SPEED : FIRETRUCK_JET_SPEED;
 
         CVector vehSpeed = m_vecMoveSpeed;
         vehSpeed.z *= 0.3f;

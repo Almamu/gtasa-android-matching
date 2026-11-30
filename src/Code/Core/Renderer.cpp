@@ -41,6 +41,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
 #include <stdlib.h>
+#include "ModelIds.h"
 
 // names ours, not the original's (unconfirmed): an entity out of view still goes on the invisible list within these
 #define RENDERER_INVISIBLE_ENTITY_DIST 30.0f
@@ -976,7 +977,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                     {
                         if (lastCam == LOOKING_FORWARD)
                             return ENTITY_OFFSCREEN;
-                        if (pEntity->GetModelIndex() == 432 || pEntity->GetModelIndex() == 437 ||
+                        if (pEntity->GetModelIndex() == MODEL_RHINO || pEntity->GetModelIndex() == MODEL_COACH ||
                             TheCamera.m_bInATunnelAndABigVehicle)
                             return ENTITY_OFFSCREEN;
                         // Line 1728 has the lastCam test at an `&&` column with pHandling 25 columns later, and
@@ -987,8 +988,8 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                             return ENTITY_OFFSCREEN;
                         if (lastCam != LOOKING_BEHIND ||
                             ((CVehicle *)pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
-                            pEntity->GetModelIndex() == 430 || pEntity->GetModelIndex() == 453 ||
-                            pEntity->GetModelIndex() == 454 || pEntity->GetModelIndex() == 460)
+                            pEntity->GetModelIndex() == MODEL_PREDATOR || pEntity->GetModelIndex() == MODEL_REEFER ||
+                            pEntity->GetModelIndex() == MODEL_TROPIC || pEntity->GetModelIndex() == MODEL_SKIMMER)
                         {
                             m_pFirstPersonVehicle = pEntity;
                             return ENTITY_OFFSCREEN;

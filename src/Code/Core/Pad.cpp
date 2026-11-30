@@ -51,6 +51,7 @@
 #include "../../OSWrapper/OS_BASE/LIB/LIBInput.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 #include <string.h>
+#include "ModelIds.h"
 
 #define MAX_PADS 2
 
@@ -681,7 +682,7 @@ void CPad::Update(Int16 PadNum)
         // streak carriage (570), which also makes the player a passenger (no accelerating or braking)
         if (CVehicle *pVeh = FindPlayerVehicle(-1, false))
         {
-            if (pVeh->GetModelIndex() == 537 || pVeh->GetModelIndex() == 538)
+            if (pVeh->GetModelIndex() == MODEL_FREIGHT || pVeh->GetModelIndex() == MODEL_STREAK)
             {
                 if (!bSavedForTrain)
                 {
@@ -689,7 +690,7 @@ void CPad::Update(Int16 PadNum)
                     CheckPointSave();
                 }
             }
-            else if (pVeh->GetModelIndex() == 570)
+            else if (pVeh->GetModelIndex() == MODEL_STREAKC)
             {
                 if (!bSavedForTrain)
                 {
@@ -823,7 +824,7 @@ void CPad::Update(Int16 PadNum)
             // the mountain bike race (mtbiker) just ended without a replay: a mountain bike (model 510) at the top
             // of Mount Chiliad
             CVector vecPosition(-2309.23f, -1651.22f, 483.09f);
-            CStreaming::RequestModel(510, STRFLAG_FORCE_LOAD);
+            CStreaming::RequestModel(MODEL_MTBIKE, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
             CVehicle *pVehicle = CCarCtrl::CreateCarForScript(510, vecPosition, false);
             pVehicle->SetHeading(-2.6528976f);
@@ -863,8 +864,8 @@ Int16 CPad::GetCarGunFired(bool bCanShootFwd, bool bAir)
         if (!bAir)
         {
             // the drive-by buttons, but not in the fire truck (407) or the SWAT van (601), which have water cannons
-            if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() != 407 &&
-                FindPlayerVehicle(-1, false)->GetModelIndex() != 601 && FindPlayerPed(-1) &&
+            if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_FIRETRUK &&
+                FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_SWATVAN && FindPlayerPed(-1) &&
                 FindPlayerPed(-1)->GetWeapon()->m_nAmmoTotal > 0)
             {
                 bool bLeft = CTouchInterface::IsHeldDown(CTouchInterface::WIDGET_VEHICLE_SHOOT_LEFT, 1);
@@ -879,10 +880,10 @@ Int16 CPad::GetCarGunFired(bool bCanShootFwd, bool bAir)
             CPlayerPed *pPlayerPed = FindPlayerPed(-1);
             if (bAir && CTouchInterface::IsTouched(CTouchInterface::WIDGET_AIR_GUN, NULL, 1))
                 return 2;
-            else if (!bAir &&
-                     (((pPlayerPed && pPlayerPed->GetWeapon()->m_nAmmoTotal > 0) ||
-                       (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetModelIndex() == 407)) &&
-                      CTouchInterface::IsTouched(CTouchInterface::WIDGET_CAR_SHOOT, NULL, 1) == true))
+            else if (!bAir && (((pPlayerPed && pPlayerPed->GetWeapon()->m_nAmmoTotal > 0) ||
+                                (FindPlayerVehicle(-1, false) &&
+                                 FindPlayerVehicle(-1, false)->GetModelIndex() == MODEL_FIRETRUK)) &&
+                               CTouchInterface::IsTouched(CTouchInterface::WIDGET_CAR_SHOOT, NULL, 1) == true))
             {
                 if (pPlayerPed->m_pMyVehicle && pPlayerPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_BMX &&
                     CHID::IsPressed(HID_MAPPING_BUNNY_HOP, NULL))
@@ -1088,12 +1089,12 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
             uint32 nModelIndex = pAutomobile->GetModelIndex();
             switch (nModelIndex)
             {
-            case 406:
-            case 443:
-            case 486:
-            case 525:
-            case 530:
-            case 531:
+            case MODEL_DUMPER:
+            case MODEL_PACKER:
+            case MODEL_DOZER:
+            case MODEL_TOWTRUCK:
+            case MODEL_FORKLIFT:
+            case MODEL_TRACTOR:
                 if (CWidgetButton *pWidgetButton =
                         (CWidgetButton *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_AUTO_HYDRAULICS))
                 {

@@ -27,6 +27,7 @@
 #include "../Vehicles/Bike.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+#include "../Core/ModelIds.h"
 
 UInt32 Colours[8] = {0xffffffff, 0xff0000ff, 0x00ff00ff, 0x0000ffff, 0xffff00ff, 0xff00ffff, 0x00ffffff, 0x000000ff};
 
@@ -426,40 +427,40 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
 
             switch (ModelIndex)
             {
-            case 465:
-            case 501:
+            case MODEL_RCRAIDER:
+            case MODEL_RCGOBLIN:
                 ShadowLength *= 1.5f;
                 ShadowWidth *= 2.0f;
                 DisplaceScale = 0.2f;
                 break;
-            case 417:
-            case 425:
-            case 447:
-            case 469:
-            case 487:
-            case 497:
+            case MODEL_LEVIATHN:
+            case MODEL_HUNTER:
+            case MODEL_SEASPAR:
+            case MODEL_SPARROW:
+            case MODEL_MAVERICK:
+            case MODEL_POLMAV:
                 ShadowWidth *= 3.0f;
                 ShadowLength *= 1.4f;
                 DisplaceScale = 0.5f;
                 break;
-            case 448:
-            case 461:
-            case 462:
-            case 481:
-            case 509:
-            case 510:
-            case 521:
-            case 522:
+            case MODEL_PIZZABOY:
+            case MODEL_PCJ600:
+            case MODEL_FAGGIO:
+            case MODEL_BMX:
+            case MODEL_BIKE:
+            case MODEL_MTBIKE:
+            case MODEL_FCR900:
+            case MODEL_NRG500:
                 ShadowLength *= 1.2f;
                 DisplaceScale = 0.05f;
                 break;
-            case 463:
-            case 468:
-            case 523:
+            case MODEL_FREEWAY:
+            case MODEL_SANCHEZ:
+            case MODEL_COPBIKE:
                 ShadowLength *= 1.5f;
                 DisplaceScale = 0.03f;
                 break;
-            case 539:
+            case MODEL_VORTEX:
                 return;
             }
 
@@ -2133,7 +2134,7 @@ void CShadows::RenderExtraPlayerShadows()
         CVehicle *pVeh = FindPlayerVehicle(-1, false);
         if (pVeh)
         {
-            if (pVeh->m_nModelIndex != 441 && pVeh->GetVehicleAppearance() != APR_BIKE)
+            if (pVeh->m_nModelIndex != MODEL_RCBANDIT && pVeh->GetVehicleAppearance() != APR_BIKE)
             {
                 if (pVeh->GetBaseVehicleType() != VEHICLE_TYPE_BOAT &&
                     pVeh->GetBaseVehicleType() != VEHICLE_TYPE_FAKE_PLANE &&
