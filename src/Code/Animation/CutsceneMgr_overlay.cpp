@@ -52,10 +52,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// the unit of the cutscene directory's file positions and sizes (sectors of the archive)
-// name ours, not the original's (unconfirmed)
-#define CUTSCENE_DIR_SECTOR_SIZE 2048
-
 typedef struct
 {
     const char *pName;
@@ -246,8 +242,8 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     }
 
     // the directory gives the file's position and size in 2048-byte sectors
-    posn *= CUTSCENE_DIR_SECTOR_SIZE;
-    size *= CUTSCENE_DIR_SECTOR_SIZE;
+    posn *= CDSTREAM_SECTOR_SIZE;
+    size *= CDSTREAM_SECTOR_SIZE;
 
     p_cTempData = new char[size];
 
@@ -625,10 +621,10 @@ void CCutsceneMgr::LoadCutsceneData_postload()
 
         CStreaming::ImGonnaUseStreamingMemory();
 
-        RwStreamSkip(pStream, posn * CUTSCENE_DIR_SECTOR_SIZE);
+        RwStreamSkip(pStream, posn * CDSTREAM_SECTOR_SIZE);
 
         RwMemory memInfo;
-        memInfo.length = size * CUTSCENE_DIR_SECTOR_SIZE;
+        memInfo.length = size * CDSTREAM_SECTOR_SIZE;
         memInfo.start = (RwUInt8 *)malloc(memInfo.length);
         RwStreamRead(pStream, memInfo.start, memInfo.length);
 
@@ -659,7 +655,7 @@ void CCutsceneMgr::LoadCutsceneData_postload()
     if (ms_pCutsceneDir->FindItem(gString, posn, size) == true)
     {
         CStreaming::ImGonnaUseStreamingMemory();
-        CFileMgr::Seek(fid, posn * CUTSCENE_DIR_SECTOR_SIZE, 0);
+        CFileMgr::Seek(fid, posn * CDSTREAM_SECTOR_SIZE, 0);
         TheCamera.LoadPathSplines(fid);
         CStreaming::IHaveUsedStreamingMemory();
         bCameraAvailable = true;

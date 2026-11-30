@@ -3562,8 +3562,9 @@ void CPed::PreRenderAfterTest()
                     enteringCar = true;
             }
 
-            bool8 shouldUseRealTimeShadow = (MobileSettings::Get(MS_Shadows) == 2 || GetPedType() == PEDTYPE_PLAYER1) &&
-                                            GetAreaCode() == AREA_MAIN_MAP;
+            bool8 shouldUseRealTimeShadow =
+                (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH || GetPedType() == PEDTYPE_PLAYER1) &&
+                GetAreaCode() == AREA_MAIN_MAP;
             bool8 realTimeShadowFailed = false;
 
             if (shouldUseRealTimeShadow)
@@ -3580,7 +3581,8 @@ void CPed::PreRenderAfterTest()
 
                     if (!m_nPhysicalFlags.bIsInWater)
                     {
-                        if (!m_nPedFlags.bInVehicle || (MobileSettings::Get(MS_Shadows) == 2 && leavingCar))
+                        if (!m_nPedFlags.bInVehicle ||
+                            (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH && leavingCar))
                             shadowAllowed = true;
                         else
                         {
@@ -3591,7 +3593,7 @@ void CPed::PreRenderAfterTest()
                                 shadowAllowed = true;
                         }
 
-                        if (enteringCar && MobileSettings::Get(MS_Shadows) != 2)
+                        if (enteringCar && MobileSettings::Get(MS_Shadows) != MS_SHADOWS_HIGH)
                         {
                             shadowAllowed = false;
                             CVehicle *pTargetVehicle = pTaskEnterCar->GetTargetVehicle();
@@ -3603,7 +3605,7 @@ void CPed::PreRenderAfterTest()
 
                         CVector vecTorsoPos;
                         GetBonePosition(vecTorsoPos, BONETAG_SPINE1, false);
-                        if (MobileSettings::Get(MS_Shadows) != 2 &&
+                        if (MobileSettings::Get(MS_Shadows) != MS_SHADOWS_HIGH &&
                             (!IsAlive() || vecTorsoPos.z < GetPosition().z - 0.2f))
                         {
                             shadowAllowed = m_nPedFlags.bIsDucking;

@@ -19,10 +19,6 @@ int32 CloseFile(u_native id);
 // names ours, not the original's (unconfirmed)
 // The size of the line buffers the loaders read the file into
 #define FX_LOAD_LINE_SIZE 256
-// The fixed-point scales of FxSystemBP_c::m_cullDist_ui16 (fxSystem.cpp divides by it) and of FxEmitterBP_c's
-// m_lodStart_ui16 and m_lodEnd_ui16 (fxEmitter.cpp): they belong in fxSystem.h and fxEmitter.h
-#define FX_SYSTEM_CULL_DIST_SCALE 256.0f
-#define FX_EMITTER_LOD_SCALE 64.0f
 
 bool8 FxManager_c::LoadFxProject(char *filename)
 {

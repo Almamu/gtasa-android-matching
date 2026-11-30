@@ -1071,8 +1071,8 @@ void FxEmitter_c::CreateParticles(float currTime, float deltaTime)
         rateMult *= 0.75f;
 
     float fadeRatio;
-    float lodStart = ((FxEmitterBP_c *)m_bpPtr)->m_lodStart_ui16 / 64.0f;
-    float lodEnd = ((FxEmitterBP_c *)m_bpPtr)->m_lodEnd_ui16 / 64.0f;
+    float lodStart = ((FxEmitterBP_c *)m_bpPtr)->m_lodStart_ui16 / FX_EMITTER_LOD_SCALE;
+    float lodEnd = ((FxEmitterBP_c *)m_bpPtr)->m_lodEnd_ui16 / FX_EMITTER_LOD_SCALE;
 
     if (m_fxSysPtr->m_distToCam < lodStart)
     {

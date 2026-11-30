@@ -39,6 +39,9 @@ public:
     static void *operator new[](size_t nSize);
 };
 
+// FxEmitterBP_c::m_lodStart_ui16 and m_lodEnd_ui16.s fixed-point scale (name ours, not the original's (unconfirmed))
+#define FX_EMITTER_LOD_SCALE 64.0f
+
 class FxEmitterBP_c : public FxPrimBP_c
 {
     // FxSystemBP_c::Load sets the flat and heat haze flags; FxEmitter_c reads the LOD distances

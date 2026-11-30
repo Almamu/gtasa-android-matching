@@ -85,12 +85,6 @@ int32 CdStreamRead(int32 ch, void *pBuffer, uint32 posn, uint32 size);
 int32 CdStreamGetStatus(int32 ch);
 int32 CdStreamSync(int32 ch);
 int32 CdStreamGetLastPosn();
-// name ours, not the original's (unconfirmed): the unit of a model's CD size and offset (as eecdstream_osw.cpp's
-// CDSTREAM_SECTOR_SIZE)
-#define STREAMING_SECTOR_SIZE 2048
-// CdStreamGetStatus's codes, as eecdstream_osw.cpp names them
-#define CDSTREAM_STATUS_READING 255
-#define CDSTREAM_STATUS_QUEUED 250
 
 // defined in ClumpLoad.cpp
 void RpClumpGtaCancelStream();
@@ -263,7 +257,7 @@ const char *CStreaming::GetModelCDName(int32 index)
 
     if (ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
     {
-        int cd = posn >> 24;
+        int cd = posn >> CDSTREAM_IMAGE_SHIFT;
         static char name[64];
         strcpy(name, gCdImageNames[cd]);
         name[strlen(name) - 4] = '\0';
@@ -864,7 +858,7 @@ void CStreaming::RemoveModel(int32 index)
         else
             CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(index - RESOURCE_ID_SCM);
 
-        ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
+        ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
     }
 
     if (ms_aInfoForModel[index].InList())
@@ -941,7 +935,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     int32 size;
     bool fail = false, rt;
 
-    size = pHasLoaded->GetCdSize() * STREAMING_SECTOR_SIZE;
+    size = pHasLoaded->GetCdSize() * CDSTREAM_SECTOR_SIZE;
     memInfo.start = (RwUInt8 *)pBuffer;
     memInfo.length = size;
 
@@ -1081,7 +1075,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     if (pHasLoaded->GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
         pHasLoaded->SetStatus(STRINFO_LOADED);
-        ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
+        ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
     }
 
     return true;
@@ -1102,7 +1096,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
         return false;
     }
 
-    size = ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
+    size = ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
     memInfo.start = (RwUInt8 *)pBuffer;
     memInfo.length = size;
 
@@ -1130,7 +1124,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
     RwStreamClose(pStream, &memInfo);
 
     pHasLoaded->SetStatus(STRINFO_LOADED);
-    ms_memoryUsed += pHasLoaded->GetCdSize() * STREAMING_SECTOR_SIZE;
+    ms_memoryUsed += pHasLoaded->GetCdSize() * CDSTREAM_SECTOR_SIZE;
 
     if (!rt)
     {
@@ -1161,7 +1155,7 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
         {
             index = ms_channel[ch].currentLoading[0];
             ms_channel[ch].status = STATUS_IDLE;
-            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * STREAMING_SECTOR_SIZE],
+            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * CDSTREAM_SECTOR_SIZE],
                                    index);
             ms_channel[ch].currentLoading[0] = -1;
         }
@@ -1187,11 +1181,11 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
                     }
 
                     if (!(index >= RESOURCE_ID_IPL && index < RESOURCE_ID_DAT))
-                        MakeSpaceFor(size * STREAMING_SECTOR_SIZE);
+                        MakeSpaceFor(size * CDSTREAM_SECTOR_SIZE);
 
                     emu_ArraysShareResource(1);
                     ConvertBufferToObject(
-                        &ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * STREAMING_SECTOR_SIZE], index, ch);
+                        &ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * CDSTREAM_SECTOR_SIZE], index, ch);
                     emu_ArraysShareResource(0);
 
                     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING_LARGEFILE)
@@ -2630,8 +2624,8 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
     else
         pModelInfo->SetTexDictionary(pName, "gta3");
 
-    ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
-    ms_aInfoForModel[index].SetCdImage(posn >> 24);
+    ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
+    ms_aInfoForModel[index].SetCdImage(posn >> CDSTREAM_IMAGE_SHIFT);
     ms_aInfoForModel[index].SetNextModelOnCd(-1);
     RequestModel(index, flags);
 }
@@ -2648,8 +2642,8 @@ void CStreaming::RequestPlayerSection(int32 index, const char *pName, int32 flag
         pModelInfo->SetModelName(pName);
         pModelInfo->SetHasComplexHierarchy(true);
         rt = ms_pExtraObjectsDir->FindItem(pName, posn, size);
-        ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
-        ms_aInfoForModel[index].SetCdImage(posn >> 24);
+        ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
+        ms_aInfoForModel[index].SetCdImage(posn >> CDSTREAM_IMAGE_SHIFT);
     }
     RequestModel(index, flags);
 }
@@ -2659,7 +2653,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
     uint32 oldSize, oldPosn;
 
     // a CD position keeps its image's index in the top byte
-    posn |= image << 24;
+    posn |= image << CDSTREAM_IMAGE_SHIFT;
 
     if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize))
     {
@@ -2671,7 +2665,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
     }
 
     RemoveModel(index);
-    ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
+    ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
     ms_aInfoForModel[index].SetCdImage(image);
     RequestModel(index, flags);
 }
