@@ -902,7 +902,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
         // bone 24: the right hand
         RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND)];
-        CVector sparkDir(boneMat->at);
+        CVector sparkDir(*RwMatrixGetAt(boneMat));
         float sparkSpeed = 5.0f;
         g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, CHAINSAW_SPARK_COUNT, vecMoveSpeed, true, 0.3f, 1.0f);
         pHitCar->VehicleDamage(.00075f * pHitCar->pHandling->fMass * fStrikeDamage, nColPieceType, pPed, &vecHitPoint,

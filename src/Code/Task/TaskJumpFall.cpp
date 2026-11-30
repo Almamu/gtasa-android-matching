@@ -3368,7 +3368,7 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
         if (pNozzleFrame)
         {
             pNozzleMatrix = RwFrameGetMatrix(pNozzleFrame);
-            pos = pNozzleMatrix->pos;
+            pos = *RwMatrixGetPos(pNozzleMatrix);
             if (m_nThrustStop)
             {
                 fXRot = CMaths::Sin(CTimer::GetTimeInMilliseconds() / (JETPACK_STATIC_NOZZLE_ROTATE_PERIOD / TWOPI)) *
@@ -3383,14 +3383,14 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
             RwMatrixRotate(pNozzleMatrix, &CPedIK::YaxisIK, fYRot, rwCOMBINEPRECONCAT);
-            pNozzleMatrix->pos = pos;
+            *RwMatrixGetPos(pNozzleMatrix) = pos;
         }
 
         pNozzleFrame = CClumpModelInfo::GetFrameFromName(m_pJetPackClump, "jetball2");
         if (pNozzleFrame)
         {
             pNozzleMatrix = RwFrameGetMatrix(pNozzleFrame);
-            pos = pNozzleMatrix->pos;
+            pos = *RwMatrixGetPos(pNozzleMatrix);
             if (m_nThrustStop)
             {
                 fXRot = CMaths::Sin(CTimer::GetTimeInMilliseconds() / (JETPACK_STATIC_NOZZLE_ROTATE_PERIOD / TWOPI)) *
@@ -3405,7 +3405,7 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
             RwMatrixRotate(pNozzleMatrix, &CPedIK::YaxisIK, fYRot, rwCOMBINEPRECONCAT);
-            pNozzleMatrix->pos = pos;
+            *RwMatrixGetPos(pNozzleMatrix) = pos;
         }
 
         RwFrameUpdateObjects(pJetPackFrame);

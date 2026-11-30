@@ -295,7 +295,7 @@ void CBike::SetupSuspensionLines()
                 if (pFrame == pParentFrame)
                     pFrame = NULL;
             }
-            posn = tempNodeMatrx.pos;
+            posn = *RwMatrixGetPos(&tempNodeMatrx);
 
             if (i == 0)
                 m_aWheelOrigHeights[0] = posn.z;
@@ -352,7 +352,7 @@ void CBike::SetupSuspensionLines()
         }
 
         m_fForkYOffset = tempNodeMatrx.pos.y;
-        m_fForkZOffset = tempNodeMatrx.pos.z;
+        m_fForkZOffset = RwMatrixGetPos(&tempNodeMatrx)->z;
     }
 
     float fStart = pColData->m_pLineArray[0].m_vecStart.z;
@@ -397,7 +397,7 @@ void CBike::GetComponentWorldPosition(int32 component, CVector &posn)
         return;
 
     RwMatrix *pMatrix = RwFrameGetLTM(m_aBikeNodes[component]);
-    posn = pMatrix->pos;
+    posn = *RwMatrixGetPos(pMatrix);
 }
 
 bool CBike::IsComponentPresent(int32 component) const
@@ -2695,8 +2695,8 @@ bool CBike::SetUpWheelColModel(CColModel *pColModel)
         if (pFrame == pParentFrame)
             pFrame = NULL;
     }
-    pColData->m_pSphereArray[0].Set(pModelInfo->m_wheelScale * 0.5f, tempNodeMatrx.pos, SURFACE_TYPE_RUBBER,
-                                    COLPOINT_PIECETYPE_FRONTLEFTWHEEL, 255);
+    pColData->m_pSphereArray[0].Set(pModelInfo->m_wheelScale * 0.5f, *RwMatrixGetPos(&tempNodeMatrx),
+                                    SURFACE_TYPE_RUBBER, COLPOINT_PIECETYPE_FRONTLEFTWHEEL, 255);
 
     pFrame = m_aBikeNodes[BIKE_WHEEL_R];
 
@@ -2709,8 +2709,8 @@ bool CBike::SetUpWheelColModel(CColModel *pColModel)
         if (pFrame == pParentFrame)
             pFrame = NULL;
     }
-    pColData->m_pSphereArray[1].Set(pModelInfo->m_wheelScaleRear * 0.5f, tempNodeMatrx.pos, SURFACE_TYPE_RUBBER,
-                                    COLPOINT_PIECETYPE_REARLEFTWHEEL, 255);
+    pColData->m_pSphereArray[1].Set(pModelInfo->m_wheelScaleRear * 0.5f, *RwMatrixGetPos(&tempNodeMatrx),
+                                    SURFACE_TYPE_RUBBER, COLPOINT_PIECETYPE_REARLEFTWHEEL, 255);
     pColData->m_nNoOfSpheres = 2;
     return true;
 }

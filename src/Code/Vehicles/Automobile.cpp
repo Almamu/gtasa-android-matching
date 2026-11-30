@@ -979,23 +979,23 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl)
         if (GetModelIndex() == MODEL_DOZER && m_aCarNodes[CAR_MISC_A])
         {
             matRot.SetRotateX(DOZER_COL_ANGLEMULT * m_nSuspensionHydraulics);
-            vecPivot = m_aCarNodes[CAR_MISC_A]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_A]->modelling);
         }
         else if (GetModelIndex() == MODEL_DUMPER && GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK &&
                  m_aCarNodes[CAR_MISC_C])
         {
             matRot.SetRotateX(CMonsterTruck::DUMPER_COL_ANGLEMULT * m_nSuspensionHydraulics);
-            vecPivot = m_aCarNodes[CAR_MISC_C]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_C]->modelling);
         }
         else if (GetModelIndex() == MODEL_ANDROM && m_aCarNodes[CAR_MISC_E])
         {
             matRot.SetRotateX(CPlane::ANDROM_COL_ANGLE_MULT * m_nSuspensionHydraulics);
-            vecPivot = m_aCarNodes[CAR_MISC_E]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_E]->modelling);
         }
         else if (GetModelIndex() == MODEL_PACKER && m_aCarNodes[CAR_MISC_A])
         {
             matRot.SetRotateX(PACKER_COL_ANGLEMULT * m_nSuspensionHydraulics);
-            vecPivot = m_aCarNodes[CAR_MISC_A]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_A]->modelling);
         }
         else if (GetModelIndex() == MODEL_FORKLIFT && m_aCarNodes[CAR_MISC_A])
         {
@@ -1122,7 +1122,7 @@ CVector CAutomobile::AddMovingCollisionSpeed(CVector &vecOffset)
         if (GetModelIndex() == MODEL_DUMPER && m_aCarNodes[CAR_MISC_C])
         {
             fAngleMult = CMonsterTruck::DUMPER_COL_ANGLEMULT;
-            vecPivot = m_aCarNodes[CAR_MISC_C]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_C]->modelling);
         }
         else if (GetModelIndex() == MODEL_PACKER)
         {
@@ -1132,12 +1132,12 @@ CVector CAutomobile::AddMovingCollisionSpeed(CVector &vecOffset)
         else if (GetModelIndex() == MODEL_DOZER && m_aCarNodes[CAR_MISC_A])
         {
             fAngleMult = DOZER_COL_ANGLEMULT;
-            vecPivot = m_aCarNodes[CAR_MISC_A]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_A]->modelling);
         }
         else if (GetModelIndex() == MODEL_ANDROM && m_aCarNodes[CAR_MISC_E])
         {
             fAngleMult = CPlane::ANDROM_COL_ANGLE_MULT;
-            vecPivot = m_aCarNodes[CAR_MISC_E]->modelling.pos;
+            vecPivot = *RwMatrixGetPos(&m_aCarNodes[CAR_MISC_E]->modelling);
         }
 
         if (GetModelIndex() == MODEL_FORKLIFT)
@@ -1194,7 +1194,7 @@ void CAutomobile::GetComponentWorldPosition(int32 component, CVector &posn)
     if (m_aCarNodes[component])
     {
         pMatrix = RwFrameGetLTM(m_aCarNodes[component]);
-        posn = pMatrix->pos;
+        posn = *RwMatrixGetPos(pMatrix);
     }
 }
 
@@ -5213,7 +5213,7 @@ void CAutomobile::PreRender()
         // GetModelIndex() (its inlined copy indexes the table with the model test's register)
         CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
         RwFrame *pTempFrame = CClumpModelInfo::GetFrameFromId((RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
-        CVector vecMovedPos(RwFrameGetMatrix(pTempFrame)->pos);
+        CVector vecMovedPos(*RwMatrixGetPos(RwFrameGetMatrix(pTempFrame)));
         vecMovedPos.z += m_nSuspensionHydraulics * 0.0006f;
 
         matrix.Attach(RwFrameGetMatrix(m_aCarNodes[CAR_MISC_A]), false);
@@ -5368,7 +5368,7 @@ void CAutomobile::Render()
 
             if (nExtraWheel < 8)
             {
-                vecTempWheelOffset -= CVector(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LR])->pos);
+                vecTempWheelOffset -= CVector(*RwMatrixGetPos(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LR])));
                 RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LR]), &vecTempWheelOffset,
                                   rwCOMBINEPOSTCONCAT);
                 RwFrameUpdateObjects(m_aCarNodes[CAR_WHEEL_LR]);
@@ -5379,7 +5379,7 @@ void CAutomobile::Render()
             }
             else
             {
-                vecTempWheelOffset -= CVector(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RR])->pos);
+                vecTempWheelOffset -= CVector(*RwMatrixGetPos(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RR])));
                 RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RR]), &vecTempWheelOffset,
                                   rwCOMBINEPOSTCONCAT);
                 RwFrameUpdateObjects(m_aCarNodes[CAR_WHEEL_RR]);
@@ -6984,7 +6984,7 @@ void CAutomobile::TankControl()
                     CVector Offset;
                     if (m_aCarNodes[CAR_MISC_C])
                     {
-                        ShotOrigin = RwFrameGetLTM(m_aCarNodes[CAR_MISC_C])->pos;
+                        ShotOrigin = *RwMatrixGetPos(RwFrameGetLTM(m_aCarNodes[CAR_MISC_C]));
 
                         Offset = ShotOrigin - GetPosition();
                         Offset = GetSpeed(Offset);
@@ -7392,7 +7392,7 @@ bool CAutomobile::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle 
 
         if (bUseMiscA && m_aCarNodes[CAR_MISC_A])
         {
-            vecResult = RwFrameGetLTM(m_aCarNodes[CAR_MISC_A])->pos;
+            vecResult = *RwMatrixGetPos(RwFrameGetLTM(m_aCarNodes[CAR_MISC_A]));
             return true;
         }
 

@@ -245,7 +245,7 @@ void CPlane::ProcessControl()
 
         RwMatrix fireMat;
         m_fxSysFire->GetCompositeMatrix(&fireMat);
-        RwV3d *pFirePos = &fireMat.pos;
+        RwV3d *pFirePos = RwMatrixGetPos(&fireMat);
 
         CVector vel = -m_vecMoveSpeed * 5.0f;
 
@@ -643,7 +643,7 @@ void CPlane::ProcessFlyingCarStuff()
 
                 if ((distToVehSqr < PLANE_DAMAGE_SMOKE_DIST_SQR || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
                 {
-                    vecSmokePosn = CVector(RwFrameGetMatrix(m_aCarNodes[nComp])->pos);
+                    vecSmokePosn = CVector(*RwMatrixGetPos(RwFrameGetMatrix(m_aCarNodes[nComp])));
                     vecSmokePosn = GetMatrix() * vecSmokePosn;
 
                     FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, fDamageRatio);
@@ -1410,7 +1410,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
         {
             if (m_aCarNodes[i])
             {
-                vecComponentPos = CVector(RwFrameGetMatrix(m_aCarNodes[i])->pos);
+                vecComponentPos = CVector(*RwMatrixGetPos(RwFrameGetMatrix(m_aCarNodes[i])));
                 fComponentDist = (vecComponentPos - vecDamageLocal).MagnitudeSqr();
                 if (fComponentDist < fClosestDist * fClosestDist)
                 {
@@ -1457,7 +1457,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
 
             dmgDrawCarCollidingParticles(*pVecDamagePos, fAffectHealthMult * fImpulse, weaponType);
 
-            vecComponentPos = CVector(RwFrameGetMatrix(m_aCarNodes[nClosestComponent])->pos);
+            vecComponentPos = CVector(*RwMatrixGetPos(RwFrameGetMatrix(m_aCarNodes[nClosestComponent])));
 
             if (m_fxSysFire)
             {

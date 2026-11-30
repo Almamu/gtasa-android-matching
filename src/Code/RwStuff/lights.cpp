@@ -106,15 +106,15 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
         OtherVec2.Normalise();
         OtherVec1 = CrossProduct(OtherVec2, vecToSun);
 
-        Matrix.at.x = -vecToSun.x;
-        Matrix.at.y = -vecToSun.y;
-        Matrix.at.z = -vecToSun.z;
-        Matrix.right.x = OtherVec1.x;
-        Matrix.right.y = OtherVec1.y;
-        Matrix.right.z = OtherVec1.z;
-        Matrix.up.x = OtherVec2.x;
-        Matrix.up.y = OtherVec2.y;
-        Matrix.up.z = OtherVec2.z;
+        RwMatrixGetAt(&Matrix)->x = -vecToSun.x;
+        RwMatrixGetAt(&Matrix)->y = -vecToSun.y;
+        RwMatrixGetAt(&Matrix)->z = -vecToSun.z;
+        RwMatrixGetRight(&Matrix)->x = OtherVec1.x;
+        RwMatrixGetRight(&Matrix)->y = OtherVec1.y;
+        RwMatrixGetRight(&Matrix)->z = OtherVec1.z;
+        RwMatrixGetUp(&Matrix)->x = OtherVec2.x;
+        RwMatrixGetUp(&Matrix)->y = OtherVec2.y;
+        RwMatrixGetUp(&Matrix)->z = OtherVec2.z;
         RwFrameTransform(RpLightGetFrame(pDirect), &Matrix, rwCOMBINEREPLACE);
     }
 }
@@ -222,9 +222,9 @@ void AddAnExtraDirectionalLight(RpWorld *world, float DirX, float DirY, float Di
         pFrame = RpLightGetFrame(pExtraDirectionals[SlotToBeAdded]);
         pMatrix = RwFrameGetMatrix(pFrame);
 
-        pMatrix->at.x = -DirX;
-        pMatrix->at.y = -DirY;
-        pMatrix->at.z = -DirZ;
+        RwMatrixGetAt(pMatrix)->x = -DirX;
+        RwMatrixGetAt(pMatrix)->y = -DirY;
+        RwMatrixGetAt(pMatrix)->z = -DirZ;
 
         RwMatrixUpdate(pMatrix);
         RwFrameUpdateObjects(pFrame);

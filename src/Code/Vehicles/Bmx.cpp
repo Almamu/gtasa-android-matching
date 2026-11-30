@@ -72,7 +72,7 @@ CBmx::CBmx(int nModelIndex, UInt8 CreatedBy)
         if (pParentFrame == pFrame)
             pParentFrame = NULL;
     }
-    posnF = CVector(tempNodeMatrx.pos);
+    posnF = CVector(*RwMatrixGetPos(&tempNodeMatrx));
 
     pFrame = m_aBikeNodes[BMX_WHEEL_R];
     tempNodeMatrx = *RwFrameGetMatrix(pFrame);
@@ -84,7 +84,7 @@ CBmx::CBmx(int nModelIndex, UInt8 CreatedBy)
         if (pParentFrame == pFrame)
             pParentFrame = NULL;
     }
-    posnR = CVector(tempNodeMatrx.pos);
+    posnR = CVector(*RwMatrixGetPos(&tempNodeMatrx));
 
     m_fMidWheelDistY = posnF.y - posnR.y;
 
