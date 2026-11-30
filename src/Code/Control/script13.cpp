@@ -1004,9 +1004,8 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
         ReadTextLabelFromScript(TextLabel, 8);
         GxtChar *pString = TheText.Get(TextLabel);
 
-        CWidgetHelpText *pWidgetHelpText =
-            (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
-        if (pWidgetHelpText)
+        if (CWidgetHelpText *pWidgetHelpText =
+                (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT))
         {
             CMessages::GxtStringCopy(TestMessage, pString, 400);
 
@@ -1550,7 +1549,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
     {
         ReadTextLabelFromScript(TextLabel, 8);
 
-        float offsetX;
+        float offsetX = 100.0f;
         WidgetPosition WidgetPos(100.0f, 250.0f, 100.0f, 150.0f);
 
         if (strcasecmp(TextLabel, "IE09") == 0)

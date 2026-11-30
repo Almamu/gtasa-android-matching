@@ -28,10 +28,9 @@ float CCurves::DistForLineToCrossOtherLine(float LineBaseX, float LineBaseY, flo
 float CCurves::CalcSpeedVariationInBend(const CVector &startCoors, const CVector &endCoors, float StartDirX,
                                         float StartDirY, float EndDirX, float EndDirY)
 {
-    float DotProduct;
     float ReturnVal;
 
-    DotProduct = StartDirX * EndDirX + StartDirY * EndDirY;
+    float DotProduct = StartDirX * EndDirX + StartDirY * EndDirY;
 
     if (DotProduct <= 0.0f)
         ReturnVal = 0.3333333f;

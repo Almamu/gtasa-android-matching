@@ -2225,15 +2225,11 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand)
 
         if ((iGroupID >= 0) && (iGroupID < CPedGroups::MAX_NUM_GROUPS))
         {
-            int iDecisionMakerIndex;
+            int iDecisionMakerIndex = -1;
             if (ScriptParams[1] != -1)
             {
                 iDecisionMakerIndex =
                     CTheScripts::GetActualScriptThingIndex(ScriptParams[1], SCRIPT_THING_DECISION_MAKER);
-            }
-            else
-            {
-                iDecisionMakerIndex = -1;
             }
             CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetGroupDecisionMakerType(iDecisionMakerIndex);
         }

@@ -552,7 +552,9 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                 else
                     pVehicle->GetOutOfCarTimer = 0;
 
-                float fStaticTimeToGetOut = (pVehicle->GetModelIndex() == 523) ? 20000.0f : 2500.0f;
+                float fStaticTimeToGetOut = 2500.0f;
+                if (pVehicle->GetModelIndex() == 523)
+                    fStaticTimeToGetOut = 20000.0f;
 
                 // the original's & between two bools, not && (&& is 16 bytes longer on both builds): no side
                 // effects, so it means the same
@@ -738,12 +740,10 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
 
         if (Vel < 0.012f * 0.012f)
         {
-            Int32 StuckDur;
+            Int32 StuckDur = 1000;
             if (pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS ||
                 pVehicle->AutoPilot.DrivingMode == CAutoPilot::DRIVINGMODE_STOPFORCARS_IGNORELIGHTS)
                 StuckDur = (pVehicle->RandomSeed & 15) * 500 + 20000;
-            else
-                StuckDur = 1000;
 
             if ((Int32)(CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeNotStuck) > StuckDur)
             {
@@ -930,11 +930,9 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             pVehicle->m_cHorn = 45;
     }
 
-    float DesiredMultiplier, MaxChange;
+    float DesiredMultiplier = 1.0f, MaxChange;
     if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_CRUISE)
         DesiredMultiplier = CCarCtrl::FindSpeedMultiplierWithSpeedFromNodes(pVehicle->AutoPilot.SpeedFromNodes);
-    else
-        DesiredMultiplier = 1.0f;
 
     MaxChange = CTimer::GetTimeStep() * 0.01f;
     if (ABS(pVehicle->AutoPilot.SpeedMultiplier - DesiredMultiplier) < MaxChange)

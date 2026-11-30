@@ -55,7 +55,7 @@ void Menu_ShowNag();
 
 Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
 {
-    Bool8 LatestCmpFlagResult;
+    Bool8 LatestCmpFlagResult = FALSE;
     CVehicle *pVehicle;
     CPlayerInfo *pPlayer;
     CPed *pPed;
@@ -91,8 +91,6 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         vCarUp = pVehicle->GetMatrix().GetUp();
         if (vCarUp.z <= 0.3f)
             LatestCmpFlagResult = true;
-        else
-            LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 501:  // COMMAND_GET_PLAYER_CHAR
@@ -182,8 +180,6 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         vCarUp = pVehicle->GetMatrix().GetUp();
         if (vCarUp.z >= 0.0f)
             LatestCmpFlagResult = true;
-        else
-            LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 531:  // COMMAND_CREATE_PICKUP
@@ -492,7 +488,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
 
 Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
 {
-    Bool8 LatestCmpFlagResult;
+    Bool8 LatestCmpFlagResult = FALSE;
     CVehicle *pVehicle;
     CPed *pPed;
     Int32 GarageIndex;
@@ -579,8 +575,6 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (CTheScripts::IsPedStopped(pPed))
             LatestCmpFlagResult = true;
-        else
-            LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 675:  // COMMAND_SWITCH_WIDESCREEN

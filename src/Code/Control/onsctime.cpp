@@ -30,7 +30,7 @@ void COnscreenCounterEntry::ProcessForDisplayCounter(UInt16 CounterDisplayMethod
     if (CounterValue1 < 0)
         CounterValue1 = 0;
 
-    Int32 CounterValue2 = 0;
+    Int32 CounterValue2;
     if (CounterDisplayMethod == COUNTER_DISPLAY_NUMBER_NUMBER)
         CounterValue2 = *(Int32 *)&CTheScripts::ScriptSpace[CounterIndex2];
 
@@ -176,7 +176,7 @@ void COnscreenTimer::AddClock(UInt32 NewClockIndex, Char *pTextKey, bool bCountd
 
 void COnscreenTimer::AddCounter(UInt32 NewCounterIndex, UInt16 DisplayMethod, Char *pTextKey, UInt16 CounterSlot)
 {
-    UInt16 loop;
+    UInt16 loop = 0;
     COnscreenCounterEntry *pTempEntry = &CounterEntry[CounterSlot];
 
     if (pTempEntry->CounterIndex == 0)
@@ -196,7 +196,7 @@ void COnscreenTimer::AddCounter(UInt32 NewCounterIndex, UInt16 DisplayMethod, Ch
 void COnscreenTimer::AddCounterCounter(UInt32 NewCounterIndex1, UInt32 NewCounterIndex2, Char *pTextKey,
                                        UInt16 CounterSlot)
 {
-    UInt16 loop;
+    UInt16 loop = 0;
     COnscreenCounterEntry *pTempEntry = &CounterEntry[CounterSlot];
 
     if (pTempEntry->CounterIndex == 0)
