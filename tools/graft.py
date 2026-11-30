@@ -19,10 +19,16 @@ are already resolved); its source stays in the unit, as the best attempt so far.
 function used is kept when the piece has one of the same name and size, since the piece's code reaches it through
 offsets the split resolved.
 """
+import hashlib
 import os
 import sys
 
 import elfwriter as ew
+import orig
+
+
+def sha256(data):
+    return hashlib.sha256(bytes(data)).hexdigest()
 
 FROM_PIECE = (".comment", ".ARM.attributes")
 DROPPED = (".note.GNU-stack",)
@@ -173,12 +179,15 @@ def graft(compiled, piece, out, from_piece=()):
     piece_strings = {(sec.name, sec.size) for sec in p_secs} if from_piece else set()
     # strings nothing refers to are still the original's when the piece has them too, byte for byte: a memcpy from a
     # constant string that the backend lowered to immediate stores (strcat(Name, ".txd")) leaves its string behind
-    piece_string_data = {(sec.name, bytes(sec.data)) for sec in p_secs
-                         if sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS}
+    # (by SHA-256: the pieces committed under orig/ have no contents, and list their string sections' hashes in
+    # <piece>.strings, tools/orig.py)
+    piece_string_data = {(sec.name, sha256(sec.data)) for sec in p_secs
+                         if sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS and sec.type != ew.SHT_NOBITS}
+    piece_string_data |= orig.piece_strings(piece)
     unused_strings = {sec.index for sec in c_secs
                       if sec.flags & ew.SHF_ALLOC and sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS
                       and sec.index not in referenced and (sec.name, sec.size) not in piece_strings
-                      and (sec.name, bytes(sec.data)) not in piece_string_data}
+                      and (sec.name, sha256(sec.data)) not in piece_string_data}
 
     def keep(sec):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_REL) and not is_debug(sec.name) \

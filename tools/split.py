@@ -1170,7 +1170,8 @@ def main():
     for name, aligns in PATCHED_LIBS.items():
         patch_section_align(os.path.join(os.path.dirname(args.binary), name), os.path.join(libdir, name), aligns)
     out = os.path.abspath(os.path.join(args.out, "libGTASA.so"))
-    link_sh = write_link_script(os.path.join(args.out, "link.sh"), objdir, out, objs, libdir, args)
+    link_sh = write_link_script(os.path.join(args.out, "link.sh"), objdir, out, objs,
+                                [libdir, os.path.abspath(os.path.dirname(args.binary))], args.ld_option)
     if not args.link:
         return 0
     r = subprocess.run([link_sh], capture_output=True, text=True)
@@ -1185,19 +1186,19 @@ def main():
     return 0
 
 
-def write_link_script(path, objdir, out, objs, libdir, args):
+def write_link_script(path, objdir, out, objs, libdirs, ld_options=(), writer="tools/split.py"):
     """The original's link as a script: link.sh [OBJDIR [OUTPUT]]. The objects are named relative to OBJDIR, by their
     original paths (ld names a FILE symbol after the path it's given), so the Makefile links its own object tree
     (pieces and compiled units) with it."""
     import shlex
-    cmd = [LD, *args.ld_option, f"--sysroot={NDK}/platforms/android-24/arch-arm", "-X", "-m", "armelf_linux_eabi",
+    cmd = [LD, *ld_options, f"--sysroot={NDK}/platforms/android-24/arch-arm", "-X", "-m", "armelf_linux_eabi",
            "-shared", "--hash-style=sysv", "-z", "now", "-z", "relro", "-z", "noexecstack", "-soname", "libGTASA.so",
            "--exclude-libs", "libandroid_support.a", "-Map", "@OUT@.map", "-o", "@OUT@", f"{PLAT}/crtbegin_so.o", *objs,
-           f"-L{libdir}", f"-L{os.path.abspath(os.path.dirname(args.binary))}", f"-L{PLAT}", *LINK_LIBS,
+           *(f"-L{d}" for d in libdirs), f"-L{PLAT}", *LINK_LIBS,
            "late_commons.o", LIBGCC, "-ldl", "-lc", LIBGCC, "-ldl", f"{PLAT}/crtend_so.o"]
     line = " ".join(shlex.quote(c) for c in cmd).replace("@OUT@", '"$out"')
     with open(path, "w") as f:
-        f.write(f"#!/bin/sh\n# written by tools/split.py\nset -e\nobjdir=$(realpath \"${{1:-{objdir}}}\")\n"
+        f.write(f"#!/bin/sh\n# written by {writer}\nset -e\nobjdir=$(realpath \"${{1:-{objdir}}}\")\n"
                 f"out=$(realpath -m \"${{2:-{out}}}\")\ncd \"$objdir\"\n{line}\n")
     os.chmod(path, 0o755)
     return os.path.abspath(path)

@@ -6,7 +6,8 @@
 Every game object of the original link becomes build/obj/<its original path>
 (ARM-Android-NVIDIA/OSWFinalRelease/General.o): compiled with tools/cc.sh when its source exists under src/
 (src/Code/Core/General.cpp) into build/cc and given its piece's debug info by tools/graft.py, copied from its piece in
-build/split/obj otherwise. Each object depends on a mode file
+build/split/obj otherwise (only units with no code are left: the pieces tools/orig.py unpacks from orig/ have no code
+or data). Each object depends on a mode file
 (build/units/<object>.mode, "src", "thirdparty" or "piece") that's only rewritten when the mode changes, so adding or
 removing a source rebuilds just that object.
 
@@ -19,13 +20,9 @@ names one file and `path` one file. `flags` are extra compile flags (include dir
 and grafted like src/ ones and checked by `make diff`, but they aren't decompiled and the progress report doesn't
 count them (tools/report.py leaves the thirdparty area out).
 
-A unit with no source under src/ but one under wip/ (code that doesn't match yet) is also compiled, into
-build/cc/wip, for the progress report: its functions that match count as matching, though the unit is still linked
-from its piece (build/wip.txt, `make report`). A wip/ source that doesn't compile leaves an empty object.
-
-Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and linking need the original's pieces.
-CI compiles a pull request's src/ before the original is on the runner (docs/workflow.md#ci).
-config/nonmatching.csv may come from a pull request too, so its rows are checked before they reach a recipe.
+Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and linking need the pieces (orig/).
+config/nonmatching.csv's rows are checked before they reach a recipe; --from-piece needs pieces with their code,
+split from the original (make orig-data writes them into build/orig-split).
 
     python tools/configure.py --arch arm64 [config/units-arm64.csv] [-o build/arm64/units.mk]
 
@@ -43,7 +40,6 @@ import re
 import sys
 
 SRC = "src"
-WIP = "wip"
 BUILD = "build"
 THIRDPARTY = "thirdparty"
 # extra compile flags by source path prefix. Third-party headers the game's own sources include: the upstream trees
@@ -129,7 +125,7 @@ def main():
         bad = [f for f in funcs if not re.fullmatch(r"[A-Za-z0-9_]+", f)]
         if obj not in known or bad:
             sys.exit(f"config/nonmatching.csv: {obj}: unknown object or bad function name {bad}")
-    objs, rules, decompiled, ccobjs, wip, vendored = [], [], [], [], [], []
+    objs, rules, decompiled, ccobjs, vendored = [], [], [], [], []
     for u in units:
         obj = f"{BUILD}/obj/{u['object']}"
         mode_file = f"{BUILD}/units/{u['object']}.mode"
@@ -165,20 +161,6 @@ def main():
                          f"\t$(PY) tools/graft.py '$<' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
         else:
             write_if_changed(mode_file, "piece\n")
-            draft = f"{WIP}/{u['source']}" if u["source"] else None
-            if draft and os.path.isfile(draft):
-                compiled = f"{BUILD}/cc/wip/{u['object']}"
-                ccobjs.append(esc(compiled))
-                wip.append((compiled, u["object"]))
-                # its headers are under src/, next to where the source will go: quoted includes look there too.
-                # A draft that doesn't compile counts as nothing matching, without failing the build
-                here = os.path.dirname(f"{SRC}/{u['source']}")
-                # a relative include ("../../include/x.h") only resolves through a directory that exists
-                os.makedirs(here, exist_ok=True)
-                rules.append(f"{esc(compiled)}: {esc(draft)} tools/cc.sh tools/configure.py\n"
-                             f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -iquote '{here}' -I{SRC}{incs}"
-                             f" -MMD -MP -MF '$@.d' -MQ '$@'"
-                             f" || {{ echo \"$<: doesn't compile, not counted\" >&2; : > '$@'; }}\n")
             rules.append(f"{esc(obj)}: $(SPLIT_STAMP) {esc(mode_file)}\n\t@mkdir -p '$(@D)'\n"
                          f"\tcp '$(SPLIT)/obj/{u['object']}' '$@'\n")
     late = f"{BUILD}/obj/late_commons.o"
@@ -187,7 +169,6 @@ def main():
             "OBJS := \\\n" + "".join(f"  {o} \\\n" for o in objs + [late]) + "\n",
             "DECOMPILED := \\\n" + "".join(f"  {o} \\\n" for o in decompiled) + "\n",
             "CC_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in ccobjs) + "\n",
-            "WIP_OBJS := \\\n" + "".join(f"  {esc(o)} \\\n" for o, _ in wip) + "\n",
             *rules]
     write_if_changed(args.out, "\n".join(text))
     # the compiled objects (decompiled and third-party), for tools/funcdiff.py --list when the library doesn't match
@@ -196,11 +177,8 @@ def main():
     write_if_changed(os.path.join(os.path.dirname(args.out), "decompiled.txt"),
                      "".join(f"{BUILD}/cc/{u['object']}\t{' '.join(nonmatching.get(u['object'], ()))}\n"
                              for u in units if u["object"] in built))
-    # the compiled wip/ drafts and their objects, for the progress report (tools/funcdiff.py --matching)
-    write_if_changed(os.path.join(os.path.dirname(args.out), "wip.txt"),
-                     "".join(f"{o}\t{obj}\n" for o, obj in wip))
     print(f"{args.out}: {len(objs)} units, {len(decompiled) - len(vendored)} from {SRC}/, {len(vendored)} from"
-          f" {THIRDPARTY}/, {len(wip)} drafts in {WIP}/")
+          f" {THIRDPARTY}/")
 
 
 def nonmatching_arm64(path, known):

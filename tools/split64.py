@@ -1622,16 +1622,16 @@ def clang_comment():
     return o.section_data(o.sec[".comment"])
 
 
-def write_link_script(path, objdir, out, objs, binary, ld_options):
+def write_link_script(path, objdir, out, objs, libdirs, ld_options=(), writer="tools/split64.py"):
     """The original's link as a script: link.sh [OBJDIR [OUTPUT]] (objects relative to OBJDIR)."""
     cmd = [LD, *LD_OPTIONS, *ld_options, f"--sysroot={NDK}/platforms/android-24/arch-arm64", "-m",
            "aarch64linux", "-shared", "--eh-frame-hdr", "--hash-style=sysv", "-z", "now", "-z", "relro", "-z",
            "noexecstack", "-soname", "libGTASA.so", "-Map", "@OUT@.map", "-o", "@OUT@", f"{PLAT}/crtbegin_so.o",
-           *objs, f"-L{os.path.abspath(os.path.dirname(binary))}", f"-L{PLAT}", *LINK_LIBS, "late_commons.o",
+           *objs, *(f"-L{d}" for d in libdirs), f"-L{PLAT}", *LINK_LIBS, "late_commons.o",
            f"{PLAT}/crtend_so.o"]
     line = " ".join(shlex.quote(c) for c in cmd).replace("@OUT@", '"$out"')
     with open(path, "w") as fh:
-        fh.write(f"#!/bin/sh\n# written by tools/split64.py\nset -e\nobjdir=$(realpath \"${{1:-{objdir}}}\")\n"
+        fh.write(f"#!/bin/sh\n# written by {writer}\nset -e\nobjdir=$(realpath \"${{1:-{objdir}}}\")\n"
                  f"out=$(realpath -m \"${{2:-{out}}}\")\ncd \"$objdir\"\n{line}\n")
     os.chmod(path, 0o755)
     return os.path.abspath(path)
@@ -1713,7 +1713,8 @@ def main(argv=None):
     if len(m.problems) > 40:
         print(f"  ... {len(m.problems) - 40} more problems")
     out = os.path.abspath(os.path.join(args.out, "libGTASA.so"))
-    link_sh = write_link_script(os.path.join(args.out, "link.sh"), objdir, out, objs, args.binary, args.ld_option)
+    link_sh = write_link_script(os.path.join(args.out, "link.sh"), objdir, out, objs,
+                                [os.path.abspath(os.path.dirname(args.binary))], args.ld_option)
     if not args.link:
         return 0
     r = subprocess.run([link_sh], capture_output=True, text=True)
