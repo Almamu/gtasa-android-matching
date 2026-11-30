@@ -308,16 +308,16 @@ RxPipeline *RwIm3DSetTransformPipeline(RxPipeline *pipeline)
 {
     if (pipeline == NULL)
     {
-        // FAKEMATCH (#484): a read with no code, standing in for a statement neither binary can show. The original's
-        // store address is computed once before the branch, with no row of its own (a SimplifyCFG hoist from both
-        // arms), but at -O0 the `pipeline` arm starts `load pipeline, E, offset, address`, and a plain `X = P` arm
-        // doesn't. This read gives this arm the same start, so the first SimplifyCFG hoists up to the address; EarlyCSE
-        // gives both stores that one pointer, and InstCombine merges them (the row-less store), which only works with
-        // this arm order: it visits the else arm first, before the platform load below becomes an i32. The operands
-        // must be in this order (`X != pipeline` starts with `E`) and the read must come before the store. An empty
-        // `if (pipeline != X) { }`, `pipeline == X` and `__builtin_assume` give the same code. `pipeline` itself isn't
-        // assigned: its location list ends at the platform load, and `pipeline = X = P` lengthens it.
-        (void)(pipeline != RWIM3DGLOBAL(im3DTransformPipeline));
+        // Something here read `pipeline` and left no code: the original's store address is computed once before the
+        // branch, with no row of its own (a SimplifyCFG hoist from both arms), and at -O0 that needs this arm to start
+        // like the other one, with `pipeline`'s load (a plain `X = P` arm starts with RwEngineInstance's). EarlyCSE then
+        // gives both stores one pointer and InstCombine merges them (the row-less store); that needs this arm first and
+        // the read before the store. Neither binary shows what the read was (a `(void)` compare, `pipeline == X` and
+        // `__builtin_assume` give the same code); an empty test fits this arm's three code-less lines (1003-1005),
+        // e.g. a debug-only body compiled out. Maintainer's choice, unconfirmed (#484).
+        if (pipeline != RWIM3DGLOBAL(im3DTransformPipeline))
+        {
+        }
 
         RWIM3DGLOBAL(im3DTransformPipeline) = RWIM3DGLOBAL(platformIm3DTransformPipeline);
     }
