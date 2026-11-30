@@ -2,6 +2,7 @@
 #include "AEAudioEnvironment.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
+#include "AEStreamingChannel.h"
 #include "AERadioTrackManager.h"
 #include "AudioEngine.h"
 #include "AudioTracks.h"
@@ -19,6 +20,11 @@
 #include "../Maths/Vector.h"
 #include "../Renderer/weather.h"
 #include "../Renderer/zonecull.h"
+
+// name ours, not the original's (unconfirmed)
+#define AMBIENCE_RESUME_SKIP_MS 7000  // a resumed ambience picks up at least this far past where it stopped
+#define AMBIENCE_RANDOM_START_MAX_MS 600000
+#define AMBIENCE_MAX_VOLUME_DB -6.0f
 
 enum eAmbienceStreams
 {
@@ -50,11 +56,11 @@ void CAEAmbienceTrackManager::Service(int TrackPlayTime)
                 PlayTime = m_nPreviousAmbiencePlayTimeMs;
                 if (m_nPreviousAmbienceStopTimeMs)
                     PlayTime += CTimer::GetTimeInMilliseconds() - m_nPreviousAmbienceStopTimeMs;
-                PlayTime = MAX(PlayTime, m_nPreviousAmbiencePlayTimeMs + 7000);
+                PlayTime = MAX(PlayTime, m_nPreviousAmbiencePlayTimeMs + AMBIENCE_RESUME_SKIP_MS);
             }
             else
             {
-                PlayTime = CAEAudioUtility::GetRandomNumberInRange(0, 600000);
+                PlayTime = CAEAudioUtility::GetRandomNumberInRange(0, AMBIENCE_RANDOM_START_MAX_MS);
             }
             AEAudioHardware.PlayTrack(m_RequestedSettings.TrackID, -1, PlayTime, m_RequestedSettings.TrackFlags, false,
                                       false);
@@ -97,9 +103,9 @@ void CAEAmbienceTrackManager::Service(int TrackPlayTime)
         m_nAmbienceStatus = AMBIENCE_WAITING_TO_STOP;
         break;
     case AMBIENCE_WAITING_TO_STOP:
-        if (TrackPlayTime == -6)
+        if (TrackPlayTime == STREAM_STATUS_STOPPED)
             m_nAmbienceStatus = AMBIENCE_STOPPED;
-        else if (TrackPlayTime == -7 || TrackPlayTime == -2)
+        else if (TrackPlayTime == STREAM_STATUS_PAUSED || TrackPlayTime == STREAM_STATUS_READY)
             AEAudioHardware.StopTrack();
         break;
     }
@@ -196,7 +202,7 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
     Int8 AmbienceRadioStationLastFrame;
     Int16 AudioZoneSound = -1;
     int NewAmbienceTrackID = -1;
-    float fMaxAudioZoneVolume = -6.0f;
+    float fMaxAudioZoneVolume = AMBIENCE_MAX_VOLUME_DB;
     CVector vAudioZoneCentre, vRelativePosition;
 
     m_bOverrideRadio = false;
