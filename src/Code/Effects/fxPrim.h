@@ -16,6 +16,10 @@
 // (name ours, not the original's (unconfirmed))
 #define FX_PRIM_EMITTER 0
 
+// FxPrimBP_c::m_matVals_i16's fixed-point scale: each matrix value is stored as a 16-bit fraction of this (name ours,
+// not the original's (unconfirmed))
+#define FX_PRIM_MATRIX_SCALE 32767.0f
+
 class FxPrimBP_c;
 class FxPrim_c;
 class FxPrtMult_c;
