@@ -23,6 +23,9 @@
 #include "../../RWMBR/SDK/world/bageomet.h"
 #include <math.h>
 
+#define BREAK_BBOX_EMPTY \
+    9999999.0f  // a bounding box before any vertex is added; name ours, not the original's (unconfirmed)
+
 // the breakable plugin's ID (name ours, not the original's (unconfirmed))
 #define rwID_BREAKABLEPLUGIN 0x253F2FD
 
@@ -237,8 +240,8 @@ void BreakObject_c::CalcGroupCenter(BreakGroup_t *group)
 {
     RwV3d minVec, maxVec;
 
-    minVec.x = minVec.y = minVec.z = 9999999.0f;
-    maxVec.x = maxVec.y = maxVec.z = -9999999.0f;
+    minVec.x = minVec.y = minVec.z = BREAK_BBOX_EMPTY;
+    maxVec.x = maxVec.y = maxVec.z = -BREAK_BBOX_EMPTY;
 
     for (int32 i = 0; i < group->m_numTris; i++)
     {

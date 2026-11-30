@@ -22,6 +22,10 @@
 #include <stdio.h>
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+#define CLOTHES_MAX_BONES 64  // gBoneIndices' bones per model, -1 ending a shorter list
+#define IGNORE_LIST_EMPTY 0xffffffff  // an unused slot of the texture ignore list
+
 // defined in win/osw.cpp, FrontEnd/MobileMenu.cpp, RwStuff/NodeNamePlugin.cpp and driver/mbr/baintogl.cpp; which
 // headers declare them is unconfirmed
 extern "C" int PC_Scratch[16384];
@@ -69,7 +73,7 @@ static char directoryBuffer[17600];
 static CDirectory gPlayerImageDir;
 
 // each clothes model's bone IDs (StoreBoneArray), -1 after the last one
-int16 gBoneIndices[CLOTHES_MAX_MODELS][64];
+int16 gBoneIndices[CLOTHES_MAX_MODELS][CLOTHES_MAX_BONES];
 
 const CPedClothesDesc *CClothesBuilder::ms_pOldClothesState;
 bool CClothesBuilder::ms_ratiosHaveChanged = true;
@@ -200,7 +204,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
     int32 comp;
 
     for (i = 0; i < 8; i++)
-        ignoreList[i] = 0xffffffff;
+        ignoreList[i] = IGNORE_LIST_EMPTY;
 
     i = 0;
     while (i < CClothes::ms_numRuleTags)
@@ -213,7 +217,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
         case IGNORE_ADD:
             for (k = 0; k < 8; k++)
             {
-                if (ignoreList[k] == 0xffffffff)
+                if (ignoreList[k] == IGNORE_LIST_EMPTY)
                 {
                     ignoreList[k] = CClothes::ms_clothesRules[i++];
                     ignoreListState[k] = true;
@@ -228,7 +232,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
             {
                 if (ignoreList[k] == key)
                 {
-                    ignoreList[k] = 0xffffffff;
+                    ignoreList[k] = IGNORE_LIST_EMPTY;
                     ignoreListState[k] = true;
                     break;
                 }
@@ -238,7 +242,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
         case EXCLUSIVE_ADD:
             for (k = 0; k < 8; k++)
             {
-                if (ignoreList[k] == 0xffffffff)
+                if (ignoreList[k] == IGNORE_LIST_EMPTY)
                 {
                     ignoreList[k] = CClothes::ms_clothesRules[i++];
                     ignoreListState[k] = false;
@@ -253,7 +257,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
             {
                 if (ignoreList[k] == key)
                 {
-                    ignoreList[k] = 0xffffffff;
+                    ignoreList[k] = IGNORE_LIST_EMPTY;
                     ignoreListState[k] = false;
                     break;
                 }
@@ -290,7 +294,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc, bool b
 
             for (k = 0; k < 8; k++)
             {
-                if (ignoreList[k] != 0xffffffff &&
+                if (ignoreList[k] != IGNORE_LIST_EMPTY &&
                     (clothesDesc.GetModel(compToChange) == ignoreList[k]) == ignoreListState[k])
                 {
                     bIgnore = true;
@@ -653,7 +657,7 @@ void CClothesBuilder::StoreBoneArray(RpClump *pClump, int32 num)
         uint32 boneId = pHier->pNodeInfo[i].nodeID;
         gBoneIndices[num][i] = boneId;
     }
-    if (i < 64)
+    if (i < CLOTHES_MAX_BONES)
         gBoneIndices[num][i] = -1;
 }
 
