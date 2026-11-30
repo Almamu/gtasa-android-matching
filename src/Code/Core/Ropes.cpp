@@ -48,6 +48,7 @@
 #include "../Renderer/Sprite.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
+#include "ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define ROPE_WINCH_MAX_HEIGHT 0.9f  // the winch's m_fWinchHeight limits
@@ -504,7 +505,7 @@ void CRope::Update()
             {
                 pWeightPhys = m_pWinchCarriedObject;
                 float LoadMass = pWeightPhys->GetMass();
-                if (pWeightPhys->GetModelIndex() == 428)
+                if (pWeightPhys->GetModelIndex() == MODEL_SECURICA)
                     LoadMass = 750.0f;
                 RelHookWeight = CMaths::Min(0.5f, RelHookWeightHook + LoadMass * RelHookWeightCar);
                 m_pWinchCarriedObject->m_nNoOfStaticFrames = 0;
@@ -644,11 +645,12 @@ void CRope::Update()
                                 (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR ||
                                  pVehicle->GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK ||
                                  (pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && !pVehicle->pDriver) ||
-                                 pVehicle->GetModelIndex() == 539 || pVehicle->GetModelIndex() == 473) &&
+                                 pVehicle->GetModelIndex() == MODEL_VORTEX ||
+                                 pVehicle->GetModelIndex() == MODEL_DINGHY) &&
                                 !pVehicle->m_nPhysicalFlags.bRenderScorched &&
                                 pVehicle->m_nVehicleFlags.bWinchCanPickMeUp)
                             {
-                                if (!bPickUpRCTiger || pVehicle->GetModelIndex() == 564)
+                                if (!bPickUpRCTiger || pVehicle->GetModelIndex() == MODEL_RCTIGER)
                                 {
                                     if (pVehicle->WinchType == WINCHTYPE_NONE)
                                     {

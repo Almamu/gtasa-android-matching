@@ -17,6 +17,7 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
+#include "ModelIds.h"
 
 // names ours, not the original's (unconfirmed): wanted points (m_nWantedLevel) and timers
 #define WANTED_POINTS_DEFAULT_MAX 9200  // nMaximumWantedLevel's starting value
@@ -483,7 +484,7 @@ Int32 CWanted::WorkOutPolicePresence(CVector Coors, float Radius)
         pVehicle = Vpool.GetSlot(i);
         if (pVehicle)
         {
-            if ((pVehicle->GetIsLawEnforcer() || pVehicle->GetModelIndex() == 497 /* the police Maverick */) &&
+            if ((pVehicle->GetIsLawEnforcer() || pVehicle->GetModelIndex() == MODEL_POLMAV /* the police Maverick */) &&
                 pVehicle != FindPlayerVehicle(-1, false) && pVehicle->GetStatus() != STATUS_ABANDONED &&
                 pVehicle->GetStatus() != STATUS_WRECKED)
             {

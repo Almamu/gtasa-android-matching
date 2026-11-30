@@ -77,6 +77,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // defined in eecdstream_osw.cpp
 extern char gCdImageNames[32][64];
@@ -2678,9 +2679,9 @@ void CStreaming::LoadInitialPeds()
 
 void CStreaming::LoadInitialWeapons()
 {
-    RequestModel(346, STRFLAG_DONTDELETE);
-    RequestModel(334, STRFLAG_DONTDELETE);
-    RequestModel(345, STRFLAG_DONTDELETE);
+    RequestModel(MODEL_COLT45, STRFLAG_DONTDELETE);
+    RequestModel(MODEL_NITESTICK, STRFLAG_DONTDELETE);
+    RequestModel(MODEL_MISSILE, STRFLAG_DONTDELETE);
 }
 
 int32 CStreaming::GetDefaultCopModel()
@@ -3339,7 +3340,7 @@ void CStreaming::StreamOneNewCar()
             Int32 TaxiToLoad = -1;
 
             // the taxis (models 420 and 438, unnamed)
-            if (!HasModelLoaded(420) && !HasModelLoaded(438))
+            if (!HasModelLoaded(MODEL_TAXI) && !HasModelLoaded(MODEL_CABBIE))
             {
                 if (LastLoadedTaxi == 420)
                 {
@@ -3424,14 +3425,14 @@ void CStreaming::StreamVehiclesAndPeds()
 
     if (FindPlayerWanted(-1)->AreSwatRequired())
     {
-        RequestModel(427, STRFLAG_DONTDELETE);
-        RequestModel(285, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_ENFORCER, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_SWAT, STRFLAG_DONTDELETE);
     }
     else
     {
         SetModelIsDeletable(427);
         SetModelTxdIsDeletable(427);
-        if (!HasModelLoaded(427))
+        if (!HasModelLoaded(MODEL_ENFORCER))
         {
             SetModelIsDeletable(285);
             SetModelTxdIsDeletable(285);
@@ -3440,14 +3441,14 @@ void CStreaming::StreamVehiclesAndPeds()
 
     if (FindPlayerWanted(-1)->AreFbiRequired())
     {
-        RequestModel(490, STRFLAG_DONTDELETE);
-        RequestModel(286, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_FBIRANCH, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_FBI, STRFLAG_DONTDELETE);
     }
     else
     {
         SetModelIsDeletable(490);
         SetModelTxdIsDeletable(490);
-        if (!HasModelLoaded(490))
+        if (!HasModelLoaded(MODEL_FBIRANCH))
         {
             SetModelIsDeletable(286);
             SetModelTxdIsDeletable(286);
@@ -3456,9 +3457,9 @@ void CStreaming::StreamVehiclesAndPeds()
 
     if (FindPlayerWanted(-1)->AreArmyRequired())
     {
-        RequestModel(432, STRFLAG_DONTDELETE);
-        RequestModel(433, STRFLAG_DONTDELETE);
-        RequestModel(287, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_RHINO, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_BARRACKS, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_ARMY, STRFLAG_DONTDELETE);
     }
     else
     {
@@ -3466,7 +3467,7 @@ void CStreaming::StreamVehiclesAndPeds()
         SetModelTxdIsDeletable(433);
         SetModelIsDeletable(432);
         SetModelTxdIsDeletable(432);
-        if (!HasModelLoaded(433) && !HasModelLoaded(432))
+        if (!HasModelLoaded(MODEL_BARRACKS) && !HasModelLoaded(MODEL_RHINO))
         {
             SetModelIsDeletable(287);
             SetModelTxdIsDeletable(287);
@@ -3475,9 +3476,9 @@ void CStreaming::StreamVehiclesAndPeds()
 
     if (FindPlayerWanted(-1)->NumOfHelisRequired() > 0)
     {
-        RequestModel(497, STRFLAG_DONTDELETE);
+        RequestModel(MODEL_POLMAV, STRFLAG_DONTDELETE);
         if (FindPlayerWanted(-1)->NumOfHelisRequired() > 1 && CWanted::bUseNewsHeliInAdditionToPolice)
-            RequestModel(488, STRFLAG_DONTDELETE);
+            RequestModel(MODEL_VCNMAV, STRFLAG_DONTDELETE);
         else
         {
             SetModelIsDeletable(488);

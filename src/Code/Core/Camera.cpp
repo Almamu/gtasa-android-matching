@@ -98,6 +98,7 @@
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
 #include "../FrontEnd/Frontend.h"
+#include "ModelIds.h"
 
 // names ours, not the original's (unconfirmed):
 #define CAM_ZOOM_SMOOTH_SPEED 0.12f  // the car and ped zooms' smoothed values move this much per time step
@@ -448,7 +449,7 @@ void CCam::Process()
     if (gCrossHair[0].m_type == TARGET_FLIGHT)
     {
         CPlayerPed *player = FindPlayerPed(-1);
-        if (!player || !player->m_pMyVehicle || player->m_pMyVehicle->GetModelIndex() != 520)  // the Hydra
+        if (!player || !player->m_pMyVehicle || player->m_pMyVehicle->GetModelIndex() != MODEL_HYDRA)  // the Hydra
         {
             CWeaponEffects::ClearCrossHairImmediately(0);
         }
@@ -3348,10 +3349,10 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     TheCamera.ApplyVehicleCameraTweaks(pVehicle);
 
-    if (pVehicle->GetModelIndex() == 441 || pVehicle->GetModelIndex() == 464 || pVehicle->GetModelIndex() == 594 ||
-        pVehicle->GetModelIndex() == 564)
+    if (pVehicle->GetModelIndex() == MODEL_RCBANDIT || pVehicle->GetModelIndex() == MODEL_RCBARON ||
+        pVehicle->GetModelIndex() == MODEL_RCCAM || pVehicle->GetModelIndex() == MODEL_RCTIGER)
         nType = FOLLOW_CAR_RCCAR;
-    else if (pVehicle->GetModelIndex() == 465 || pVehicle->GetModelIndex() == 501)
+    else if (pVehicle->GetModelIndex() == MODEL_RCRAIDER || pVehicle->GetModelIndex() == MODEL_RCGOBLIN)
         nType = FOLLOW_CAR_RCHELI;
     else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE || pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
         nType = FOLLOW_CAR_ONBIKE;
@@ -3359,7 +3360,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         nType = FOLLOW_CAR_INHELI;
     else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
     {
-        if (pVehicle->GetModelIndex() == 539)
+        if (pVehicle->GetModelIndex() == MODEL_VORTEX)
             nType = FOLLOW_CAR_INCAR;
         else
             nType = FOLLOW_CAR_INPLANE;
@@ -3648,8 +3649,10 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     uint32 ModelIndex = pVehicle->GetModelIndex();
     bool bFixAlphaAngle;
-    if (ModelIndex == 406 || ModelIndex == 443 || ModelIndex == 486 || ModelIndex == 520 || ModelIndex == 524 ||
-        ModelIndex == 525 || ModelIndex == 530 || ModelIndex == 531 || ModelIndex == 564 || ModelIndex == 592)
+    if (ModelIndex == MODEL_DUMPER || ModelIndex == MODEL_PACKER || ModelIndex == MODEL_DOZER ||
+        ModelIndex == MODEL_HYDRA || ModelIndex == MODEL_CEMENT || ModelIndex == MODEL_TOWTRUCK ||
+        ModelIndex == MODEL_FORKLIFT || ModelIndex == MODEL_TRACTOR || ModelIndex == MODEL_RCTIGER ||
+        ModelIndex == MODEL_ANDROM)
         bFixAlphaAngle = true;
     else
         bFixAlphaAngle =
@@ -5542,7 +5545,7 @@ bool CCam::Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientati
             vecBoatFwdTemp += vecWheelCamBoatOffset.y * CamTargetEntity->GetMatrix().GetForward();
             vecBoatFwdTemp.z += vecWheelCamBoatOffset.z;
 
-            if (CamTargetEntity->GetModelIndex() == 430)
+            if (CamTargetEntity->GetModelIndex() == MODEL_PREDATOR)
             {
                 static float gThisCameraSucks1 = 0.0f;
                 static float gThisCameraSucks2 = 0.0f;
@@ -7491,7 +7494,7 @@ void CCamera::CamControl()
                     int32 iVehicleType = ((CVehicle *)pTargetEntity)->GetBaseVehicleType();
                     if (iVehicleType == VEHICLE_TYPE_BOAT)
                     {
-                        if (pTargetEntity->GetModelIndex() == 460 /* the skimmer */)
+                        if (pTargetEntity->GetModelIndex() == MODEL_SKIMMER /* the skimmer */)
                             iVehicleType = VEHICLE_TYPE_CAR;
                     }
                     switch (iVehicleType)
@@ -8688,7 +8691,7 @@ void CCamera::CamControl()
                                      pToGarageWeAreIn->Type == CGarage::GARAGE_BOMBSHOP3))
             {
                 // 423: the model checked by the original (no MI_ name for it in our headers yet)
-                if (pTargetEntity->GetIsTypeVehicle() && pTargetEntity->GetModelIndex() == 423)
+                if (pTargetEntity->GetIsTypeVehicle() && pTargetEntity->GetModelIndex() == MODEL_MRWHOOP)
                 {
                     if (ReqMode != Cams[ActiveCam].Mode)
                         NeedToDoAJumpCutForGameCam = true;
@@ -9228,11 +9231,11 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         {
             if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return true;
             }
 
-            if (pVehicle->GetModelIndex() == 432)
+            if (pVehicle->GetModelIndex() == MODEL_RHINO)
                 return true;
 
             if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), Cams[ActiveCam].Source, true, false, false,
@@ -9252,7 +9255,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return true;
             }
         }
@@ -9272,7 +9275,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return true;
             }
         }
@@ -9315,7 +9318,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return true;
             }
         }
@@ -9343,7 +9346,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return true;
             }
         }
@@ -11627,11 +11630,11 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
 
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
         {
-            if (pTargetEntity->GetModelIndex() != 460)
+            if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                 return false;
         }
 
-        if (pVehicle->GetModelIndex() == 432)
+        if (pVehicle->GetModelIndex() == MODEL_RHINO)
             return false;
 
         {
@@ -11660,7 +11663,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return false;
             }
         }
@@ -11694,7 +11697,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return false;
             }
         }
@@ -11792,7 +11795,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return false;
             }
         }
@@ -11842,7 +11845,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
-                if (pTargetEntity->GetModelIndex() != 460)
+                if (pTargetEntity->GetModelIndex() != MODEL_SKIMMER)
                     return false;
             }
         }
