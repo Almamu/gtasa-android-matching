@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../gl2toes2/stubbedgl.h"
 #include "baintogl.h"
 #include "bastdogl.h"
 #include "../../os/mbr/ostypes.h"
@@ -50,25 +51,24 @@ RwUInt32 GetNumLevels(RwUInt32 width, RwUInt32 height)
 
 RwUInt32 GetNumPixels(RwUInt32 width, RwUInt32 height)
 {
-    RwUInt32 numPixels = width * height;
+    RwUInt32 numPixels = 0;
     RwUInt32 curWidth = width;
     RwUInt32 curHeight = height;
 
-    while (curWidth != 1 || curHeight != 1)
+    while (true)
     {
-        curWidth >>= 1;
-        if (curWidth == 0)
-        {
-            curWidth = 1;
-        }
+        numPixels += curWidth * curHeight;
+
+        if (curWidth == 1 && curHeight == 1)
+            break;
 
         curHeight >>= 1;
-        if (curHeight == 0)
-        {
-            curHeight = 1;
-        }
+        curWidth >>= 1;
 
-        numPixels += curWidth * curHeight;
+        if (curWidth == 0)
+            curWidth = 1;
+        if (curHeight == 0)
+            curHeight = 1;
     }
 
     return numPixels;
@@ -283,7 +283,7 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
     RwUInt32 curMip = 0;
     RwUInt8 *curData = info.allPixelData;
 
-    RQTextureFormat destFormat;
+    RQTextureFormat destFormat = TF_RGB_565;
     if (rasExt->dxtFormat)
     {
         destFormat = TF_RGB_565;
@@ -307,6 +307,7 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream, RwBool makeCubeMa
     {
         if (rasExt->dxtFormat)
         {
+            GLenum compressedFormat;  // unused (the DWARF lists it, with no location)
             // the compressed data starts with a table of the mips' sizes
             RwUInt32 *mipSizes = (RwUInt32 *)info.allPixelData;
 
@@ -560,7 +561,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn)
             (nativeRaster.height == raster->height))
         {
             RwUInt32 numMipLevels = nativeRaster.numMipLevels;
-            RwUInt32 face;
+            RwUInt32 face = 1;
             RwUInt32 autoMipmap;
             RwUInt32 i;
 

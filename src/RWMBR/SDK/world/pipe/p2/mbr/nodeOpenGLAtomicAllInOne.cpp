@@ -340,7 +340,7 @@ void _rxOpenGLDefaultAllInOneAtomicLightingCB(void *object)
 
     if ((geomFlags & rpGEOMETRYLIGHT) && (NULL != RWSRCGLOBAL(curWorld)))
     {
-        RwBool lightingEnabled;
+        RwBool lightingEnabled = FALSE;
 
         RwLLLink *curSector;
 
@@ -631,23 +631,21 @@ static RwBool openglDefaultAtomicInstanceCB(void *object, RxOpenGLMeshInstanceDa
 
             if (!reinstance)
             {
-                curOffset = sizeof(RwV3d);
+                instanceData->vertexStride = sizeof(RwV3d);
 
                 if (geomFlags & rpGEOMETRYNORMALS)
                 {
-                    curOffset += sizeof(RwV3d);
+                    instanceData->vertexStride += sizeof(RwV3d);
                 }
 
                 if (geomFlags & rpGEOMETRYPRELIT)
                 {
-                    curOffset += sizeof(RwRGBA);
+                    instanceData->vertexStride += sizeof(RwRGBA);
                 }
 
                 // Each texture coordinate set takes 8 bytes (an RwTexCoords), or 4 (two 16-bit fixed-point
                 // values, see _rxOpenGLAllInOneAtomicInstanceVertexArray) when they are compressed
-                curOffset += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
-
-                instanceData->vertexStride = curOffset;
+                instanceData->vertexStride += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
 
                 instanceData->vertexDataSize = instanceData->vertexStride * instanceData->numVertices;
             }
