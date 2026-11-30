@@ -48,6 +48,21 @@
 #include "../Effects/fxSystem.h"
 #include "../Maths/Maths.h"
 
+// names ours, not the original's (unconfirmed)
+#define SEARCHLIGHT_SAMPLE_MS 1000  // the search light follows the target from samples this far apart
+#define SEARCHLIGHT_SAMPLE_TIME 1000.0f  // (the same as the interpolation's divisor)
+#define SEARCHLIGHT_FULL_BRIGHTNESS_DIST 40.0f  // the light fades from full brightness at this distance
+#define SEARCHLIGHT_MAX_DIST 60.0f  // to nothing at this one
+#define SEARCHLIGHT_ON_HOUR 19  // the search light is on from 19:00
+#define SEARCHLIGHT_OFF_HOUR 6  // to 6:00
+#define SEARCHLIGHT_CONE_SEGMENTS 40  // the light cone's segments
+#define HELI_NEVER_OPEN_FIRE 999999  // below wanted level 3 the police heli never opens fire
+#define HELI_GUN_DAMAGE 20  // a round from the police heli's gun
+#define HELI_GUN_PAUSE_MS 400  // a pause in its fire
+#define HELI_GUN_INTERVAL_MS 150  // and the time between rounds otherwise
+#define RANDOM_HELI_CHECK_MS 15000  // how often a random police or news heli is considered
+#define HELI_FLY_AWAY_REMOVE_DIST 170.0f  // a heli flying away from the player is removed this far away
+
 // defined in Weapon.cpp (the DWARF declares it there)
 void FireOneInstantHitRound(CVector *pStart, CVector *pEnd, Int32 Damage);
 
@@ -214,7 +229,7 @@ void CHeli::ProcessControl()
             // the light lags behind its target: once a second it samples where the target will be two seconds on,
             // and it shines between the samples taken one and two seconds ago
             TimePassed = CTimer::GetTimeInMilliseconds() - m_LastSearchLightSample;
-            while (TimePassed > 1000)
+            while (TimePassed > SEARCHLIGHT_SAMPLE_MS)
             {
                 for (int32 C = 4; C >= 0; C--)
                 {
@@ -224,11 +239,11 @@ void CHeli::ProcessControl()
 
                 m_OldSearchLightX[0] = TargetPos.x + TargetSpeed.x * 50.0f * 2.0f;
                 m_OldSearchLightY[0] = TargetPos.y + TargetSpeed.y * 50.0f * 2.0f;
-                TimePassed -= 1000;
-                m_LastSearchLightSample += 1000;
+                TimePassed -= SEARCHLIGHT_SAMPLE_MS;
+                m_LastSearchLightSample += SEARCHLIGHT_SAMPLE_MS;
             }
 
-            Interp = TimePassed / 1000.0f;
+            Interp = TimePassed / SEARCHLIGHT_SAMPLE_TIME;
             m_SearchLightX = m_OldSearchLightX[1] * Interp + m_OldSearchLightX[2] * (1.0f - Interp);
             m_SearchLightY = m_OldSearchLightY[1] * Interp + m_OldSearchLightY[2] * (1.0f - Interp);
             m_SearchLightZ = TargetPos.z;
@@ -236,12 +251,12 @@ void CHeli::ProcessControl()
             LightDist = CMaths::Sqrt((m_SearchLightX - GetPosition().x) * (m_SearchLightX - GetPosition().x) +
                                      (m_SearchLightY - GetPosition().y) * (m_SearchLightY - GetPosition().y));
 
-            if (LightDist > 60.0f)
+            if (LightDist > SEARCHLIGHT_MAX_DIST)
                 m_LightBrightness = 0.0f;
-            else if (LightDist < 40.0f)
+            else if (LightDist < SEARCHLIGHT_FULL_BRIGHTNESS_DIST)
                 m_LightBrightness = 1.0f;
             else
-                m_LightBrightness = 1.0f + (LightDist - 40.0f) / -20.0f;
+                m_LightBrightness = 1.0f + (LightDist - SEARCHLIGHT_FULL_BRIGHTNESS_DIST) / -20.0f;
 
             XDiff = TargetPos.x - m_SearchLightX;
             YDiff = TargetPos.y - m_SearchLightY;
@@ -279,7 +294,7 @@ void CHeli::ProcessControl()
                     WaitBeforeOpeningFire = 2000;
                     break;
                 default:
-                    WaitBeforeOpeningFire = 999999;
+                    WaitBeforeOpeningFire = HELI_NEVER_OPEN_FIRE;
                     break;
                 }
 
@@ -327,7 +342,7 @@ void CHeli::ProcessControl()
                         Temp = ShotOrigin;
                         Temp += ToExtendAWeeBit * 3.0f;
 
-                        FireOneInstantHitRound(&Temp, &TargetCoors, 20);
+                        FireOneInstantHitRound(&Temp, &TargetCoors, HELI_GUN_DAMAGE);
 
                         AudioEngine.ReportWeaponEvent(AUDIO_EVENT_WEAPON_FIRE, WEAPONTYPE_M4, this);
 
@@ -335,9 +350,9 @@ void CHeli::ProcessControl()
                         // unconfirmed: the DWARF lists it on the line before this test, whose only float is 0.15)
                         static float TWEAK_HELI_FIRE_PAUSE = 0.15f;
                         if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < TWEAK_HELI_FIRE_PAUSE)
-                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 400;
+                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + HELI_GUN_PAUSE_MS;
                         else
-                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 150;
+                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + HELI_GUN_INTERVAL_MS;
                     }
                 }
                 else
@@ -634,7 +649,8 @@ void CHeli::PreRender()
     CMatrix matrix;
     CVector posn;
 
-    if (m_bSearchLightOn && m_LightBrightness > 0.0f && CClock::GetIsTimeInRange(19, 6) == true)
+    if (m_bSearchLightOn && m_LightBrightness > 0.0f &&
+        CClock::GetIsTimeInRange(SEARCHLIGHT_ON_HOUR, SEARCHLIGHT_OFF_HOUR) == true)
     {
         CVector offsetVec(0.0f, 3.5f, -0.3f);
         AddHeliSearchLight(GetMatrix() * offsetVec, CVector(m_SearchLightX, m_SearchLightY, m_SearchLightZ), 20.0f,
@@ -861,7 +877,7 @@ void CHeli::UpdateHelis()
     if ((bCreateNewsHeli ? CStreaming::HasModelLoaded(488) : CStreaming::HasModelLoaded(497)) &&
         CTimer::GetTimeInMilliseconds() > TestForNewRandomHelisTimer)
     {
-        TestForNewRandomHelisTimer = CTimer::GetTimeInMilliseconds() + 15000;
+        TestForNewRandomHelisTimer = CTimer::GetTimeInMilliseconds() + RANDOM_HELI_CHECK_MS;
 
         if (NumRandomHelis < ReqNumHelis)
         {
@@ -904,7 +920,8 @@ void CHeli::UpdateHelis()
                 pHelis[C] = NULL;
             }
             else if (pHelis[C]->AutoPilot.Mission == CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER &&
-                     CMaths::Abs((FindPlayerCoors(-1) - pHelis[C]->GetPosition()).Magnitude()) > 170.0f)
+                     CMaths::Abs((FindPlayerCoors(-1) - pHelis[C]->GetPosition()).Magnitude()) >
+                         HELI_FLY_AWAY_REMOVE_DIST)
             {
                 CWorld::Remove(pHelis[C]);
                 delete pHelis[C];
@@ -1005,7 +1022,7 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
         TempBufferIndicesStored = 0;
         TempBufferVerticesStored = 0;
 
-        for (int32 i = 0; i <= 40; i++)
+        for (int32 i = 0; i <= SEARCHLIGHT_CONE_SEGMENTS; i++)
         {
             CVector vecZ(0.0f, 0.0f, 1.0f);
             CVector vecRight = CrossProduct(targetVec, vecZ);
@@ -1070,7 +1087,7 @@ void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos,
             vertexAlphas[TempBufferVerticesStored + 1] = alphaBot;
             vertexAlphaMults[TempBufferVerticesStored + 1] = dotProd;
 
-            if (i != 40)
+            if (i != SEARCHLIGHT_CONE_SEGMENTS)
             {
                 TempBufferRenderIndexList[TempBufferIndicesStored] = TempBufferVerticesStored;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 3;

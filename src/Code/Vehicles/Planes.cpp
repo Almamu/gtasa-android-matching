@@ -44,6 +44,11 @@
 #include "../Weapons/explosion.h"
 #include "../../RWMBR/SDK/world/baclump.h"
 
+// names ours, not the original's (unconfirmed)
+#define PLANE_GEAR_DOWN_HEIGHT 30.0f  // this close to the ground the landing gear comes down unless accelerating
+#define PAD_PEDAL_DEADZONE 10  // accelerate and brake below this count as released
+#define PLANE_DAMAGE_SMOKE_DIST_SQR 6400.0f  // damage smoke is drawn within this of the camera (always for the player)
+
 bool CPlane::GenPlane_Active = true;
 float CPlane::ANDROM_COL_ANGLE_MULT = 0.00015f;
 int16 CPlane::HARRIER_NOZZLE_ROTATE_LIMIT = 5000;
@@ -348,7 +353,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
         CWorld::FindGroundZFor3DCoord(GetPosition().x, GetPosition().y, GetPosition().z, &bGroundFound, NULL);
     float fHeightFromGround = GetPosition().z - landlevel;
 
-    if (bGroundFound && fHeightFromGround <= 30.0f)
+    if (bGroundFound && fHeightFromGround <= PLANE_GEAR_DOWN_HEIGHT)
     {
         if (!CPad::GetPad(CtrlNum)->GetAccelerate() && m_fLGearAngle == 1.0f)
             bToggleLandingGear = true;
@@ -442,8 +447,8 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
         else
             SetBrakePedal(CPad::GetPad(CtrlNum)->GetBrake() / 255.0f);
     }
-    else if (m_vecMoveSpeed.Magnitude() < 0.1f && CPad::GetPad(CtrlNum)->GetBrake() < 10 &&
-             CPad::GetPad(CtrlNum)->GetAccelerate() < 10)
+    else if (m_vecMoveSpeed.Magnitude() < 0.1f && CPad::GetPad(CtrlNum)->GetBrake() < PAD_PEDAL_DEADZONE &&
+             CPad::GetPad(CtrlNum)->GetAccelerate() < PAD_PEDAL_DEADZONE)
     {
         SetBrakePedal(0.5f);
     }
@@ -635,7 +640,7 @@ void CPlane::ProcessFlyingCarStuff()
                 CVector camToVeh = GetPosition() - TheCamera.GetPosition();
                 float distToVehSqr = camToVeh.MagnitudeSqr();
 
-                if ((distToVehSqr < 6400.0f || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
+                if ((distToVehSqr < PLANE_DAMAGE_SMOKE_DIST_SQR || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
                 {
                     vecSmokePosn = CVector(RwFrameGetMatrix(m_aCarNodes[nComp])->pos);
                     vecSmokePosn = GetMatrix() * vecSmokePosn;

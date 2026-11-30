@@ -6,6 +6,9 @@
 #include "../Effects/fxList.h"
 #include "../Maths/Vector.h"
 
+// WaterCreatureManager_c's pool of creatures (name ours, not the original's (unconfirmed))
+#define WATER_CREATURE_POOL_SIZE 128
+
 class CObject;
 
 // The DWARF's anonymous enum (WaterCreatures.h:37): the index into WaterCreatureManager_c::ms_waterCreatureInfos
@@ -67,7 +70,7 @@ class WaterCreatureManager_c
     friend class WaterCreature_c;
 
     static WaterCreatureInfo_t ms_waterCreatureInfos[MAX_WATER_CREATURE_MODELS];
-    WaterCreature_c m_waterCreatureItems[128];
+    WaterCreature_c m_waterCreatureItems[WATER_CREATURE_POOL_SIZE];
     List_c m_waterCreaturePool;
     List_c m_waterCreatureList;
     int32 m_lastUpdateTime;

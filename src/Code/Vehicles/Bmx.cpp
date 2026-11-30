@@ -23,6 +23,13 @@
 #include "../Core/Physical.h"
 #include <math.h>
 
+// m_fControlPedaling: above BMX_PEDALING_SPRINT the bike is sprinting; the player's sprint starts it just above, and
+// the sprint button held (or accelerating while tired) keeps it just below (names ours, not the original's
+// (unconfirmed))
+#define BMX_PEDALING_SPRINT 5.0f
+#define BMX_PEDALING_SPRINT_START 5.0001f
+#define BMX_PEDALING_SPRINT_READY 4.9f
+
 static TweakFloat BMX_LEAN_TO_PITCH_SCALE = -0.05f;
 
 CBmx::CBmx(int nModelIndex, UInt8 CreatedBy)
@@ -245,7 +252,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
             else if (bSprint)
             {
                 m_nBikeFlags.bPlayerBoost = true;
-                m_fControlPedaling = 5.0001f;
+                m_fControlPedaling = BMX_PEDALING_SPRINT_START;
             }
             else
             {
@@ -253,14 +260,14 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
                                                CMaths::Max(0.5f, 1.0f + 0.5f * (pPad->GetAccelerate() / -255.0f)));
                 if (pPlayerPed->GetButtonSprintResults(SPRINT_ON_BMX) > 0.0f)
                 {
-                    m_fControlPedaling = 4.9f;
+                    m_fControlPedaling = BMX_PEDALING_SPRINT_READY;
                     if (GetGasPedal() == 0.0f && GetBrakePedal() == 0.0f)
                         SetGasPedal(1.0f);
                 }
                 else if (pPlayerPed->GetPlayerData()->m_fSprintEnergy < 0.0f)
                 {
                     if (pPad->GetAccelerateJustDown())
-                        m_fControlPedaling = 4.9f;
+                        m_fControlPedaling = BMX_PEDALING_SPRINT_READY;
                     else
                         m_fControlPedaling = CMaths::Max(0.0f, m_fControlPedaling - BMX_SPRINT_TIRED_RELEASESUB);
                 }
@@ -322,7 +329,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
 
         if (m_fControlPedaling > 0.0f)
         {
-            if (m_fControlPedaling > 5.0f)
+            if (m_fControlPedaling > BMX_PEDALING_SPRINT)
                 m_fControlPedaling -= CTimer::GetTimeStep() * BMX_SPRINT_AI_SPRINTINGSUB;
             else if (m_nVehicleFlags.bUseCarCheats)
                 m_fControlPedaling -= CTimer::GetTimeStep() * BMX_SPRINT_AI_SPRINTINGSUB;
@@ -415,7 +422,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
              m_aWheelRatios[2] < BILLS_EXTENSION_LIMIT || m_aWheelRatios[3] < BILLS_EXTENSION_LIMIT))
             m_bIsFreewheeling = true;
     }
-    else if (m_fControlPedaling > 5.0f &&
+    else if (m_fControlPedaling > BMX_PEDALING_SPRINT &&
              (m_aWheelRatios[2] < BILLS_EXTENSION_LIMIT || m_aWheelRatios[3] < BILLS_EXTENSION_LIMIT))
     {
         float fBoostPercentage =
@@ -489,7 +496,8 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
         pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_BIKE_DRIVEBY_FORWARD);
 
     float fLeanBlendLimit;
-    fLeanBlendLimit = m_fControlPedaling > 5.0f ? BMX_PEDAL_BLENDOUTLIMIT_SPRINT : BMX_PEDAL_BLENDOUTLIMIT;
+    fLeanBlendLimit =
+        m_fControlPedaling > BMX_PEDALING_SPRINT ? BMX_PEDAL_BLENDOUTLIMIT_SPRINT : BMX_PEDAL_BLENDOUTLIMIT;
 
     if (CMaths::Abs(RideAnimData.m_fLeanAngle) < fLeanBlendLimit && RideAnimData.m_fLeanFwd < fLeanBlendLimit &&
         fForwardSpeed > BMX_PEDAL_SPEEDLOWLIM && pAnimDriveBy == NULL)
@@ -511,7 +519,7 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
         }
 
         bool bJustBlendedAnim;
-        if (m_fControlPedaling > 5.0f && fPedalSpeed < fSprintSpeedMax)
+        if (m_fControlPedaling > BMX_PEDALING_SPRINT && fPedalSpeed < fSprintSpeedMax)
         {
             if (pAnimSprint == NULL || (pAnimSprint->GetBlendAmount() < 1.0f && pAnimSprint->GetBlendDelta() <= 0.0f))
             {
@@ -735,7 +743,7 @@ void CBmx::ProcessBunnyHop()
         bool bPerformJump = pPad->GetBunnyHop();
         if (m_fControlJump > 0.0f || bPerformJump)
         {
-            CWidgetHelpText::ConditionSatisfied(32);
+            CWidgetHelpText::ConditionSatisfied(32);  // CWidgetHelpText::CONDITION_FLAG_BUNNY_HOP
 
             if (pPad->DisablePlayerControls)
             {
