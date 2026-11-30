@@ -55,6 +55,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+// names ours, not the original's (unconfirmed):
+#define PATH_NODE_LINES 12  // a path in the paths section is its header line and this many node lines
+#define MIN_LOD_DISTANCE \
+    4.0f  // a fourth field under this is the other line format's LOD count (1 to 3), not a distance
+#define STREAMING_SECTOR_SIZE 2048  // the image files' sector, in bytes
+
 typedef struct
 {
     char tag[4];
@@ -454,7 +460,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
                         LoadCarPathNode(pLine, pathId, pathNode, true);
                     pathNode++;
                     // a path is its header line and 12 node lines
-                    if (pathNode == 12)
+                    if (pathNode == PATH_NODE_LINES)
                         pathNode = -1;
                 }
                 break;
@@ -540,7 +546,7 @@ void CFileLoader::ReloadPaths(const char *pFilename)
                         else if (pathType == LOADING_WATER_PATH)
                             LoadCarPathNode(pLine, pathId, pathNode, true);
                         pathNode++;
-                        if (pathNode == 12)
+                        if (pathNode == PATH_NODE_LINES)
                             pathNode = -1;
                     }
                     break;
@@ -596,7 +602,8 @@ int32 CFileLoader::LoadObject(const char *pLine)
     float lodDist;
     uint32 flags;
 
-    if (sscanf(pLine, "%d %s %s %f %d", &modelIndex, name, txdName, &lodDist, &flags) != 5 || lodDist < 4.0f)
+    if (sscanf(pLine, "%d %s %s %f %d", &modelIndex, name, txdName, &lodDist, &flags) != 5 ||
+        lodDist < MIN_LOD_DISTANCE)
     {
         int32 numberLod;
         float lodDists[2];
@@ -644,7 +651,7 @@ int32 CFileLoader::LoadTimeObject(const char *pLine)
     int32 timeOn, timeOff;
 
     if (sscanf(pLine, "%d %s %s %f %d %d %d", &modelIndex, name, txdName, &lodDist, &flags, &timeOn, &timeOff) != 7 ||
-        lodDist < 4.0f)
+        lodDist < MIN_LOD_DISTANCE)
     {
         int32 numberLod;
         float lodDists[2];
@@ -1407,7 +1414,7 @@ void CFileLoader::LoadScene(const char *pFilename)
                         else if (pathType == LOADING_WATER_PATH)
                             LoadCarPathNode(pLine, -1, pathNode, true);
                         pathNode++;
-                        if (pathNode == 12)
+                        if (pathNode == PATH_NODE_LINES)
                             pathNode = -1;
                     }
                     break;
@@ -2509,9 +2516,10 @@ void CStreaming::Init2()
         ms_streamingBufferSize++;
 
     // two buffers (one per channel) of half the largest file's sectors each, rounded up to even; sectors are 2048 bytes
-    ms_pStreamingBuffer[0] = (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * 2048, 2048);
+    ms_pStreamingBuffer[0] =
+        (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * STREAMING_SECTOR_SIZE, STREAMING_SECTOR_SIZE);
     ms_streamingBufferSize /= 2;
-    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * 2048;
+    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * STREAMING_SECTOR_SIZE;
 
     if (IsLowSpecDevice())
     {
@@ -2551,7 +2559,7 @@ void CStreaming::LoadCdDirectory()
     }
 
     ms_lastImageRead = 0;
-    ms_imageSize /= 2048;
+    ms_imageSize /= STREAMING_SECTOR_SIZE;
 }
 
 void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)

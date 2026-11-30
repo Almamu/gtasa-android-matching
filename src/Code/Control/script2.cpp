@@ -596,7 +596,7 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand)
         }
         else
         {
-            for (WeaponSlot = 0; WeaponSlot < 13; WeaponSlot++)
+            for (WeaponSlot = 0; WeaponSlot < PED_NUM_WEAPON_SLOTS; WeaponSlot++)
             {
                 if (pPed->m_WeaponSlots[WeaponSlot].m_eWeaponType == ScriptParams[1])
                 {

@@ -291,6 +291,9 @@ const int NUM_OR_ORDER_STATES = 5;
 const int MAX_NO_POSSIBLE_BUTTON_RESPONSES = 17;
 const int MAX_WAYS_OF_CONTROL = 4;
 
+#define CONTROLLER_ACTION_NAME_LENGTH \
+    40  // an action name's GXT characters; name ours, not the original's (unconfirmed)
+
 enum eJOY_BUTTONS
 {
     NO_JOYBUTTONS,
@@ -341,7 +344,7 @@ public:
     bool m_bJoyJustInitialised;
     int m_OldJoyState;
     int m_NewJoyState;
-    GxtChar m_arrControllerActionName[NUM_OF_CONTROLLER_ACTIONS][40];
+    GxtChar m_arrControllerActionName[NUM_OF_CONTROLLER_ACTIONS][CONTROLLER_ACTION_NAME_LENGTH];
     bool m_arrJoyButtonState[2][MAX_NO_POSSIBLE_BUTTON_RESPONSES];
     CControllerConfig ConfigurationForAction[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
     bool m_bStickL_X_Rgh_Lft_MovementBothDown[MAX_WAYS_OF_CONTROL];

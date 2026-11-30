@@ -104,7 +104,6 @@
 #define AMBULANCE_CREATION_DELAY_MS 30000  // between ambulances
 #define FIRE_TRUCK_CREATION_DELAY_MS 35000  // between fire trucks
 #define FIRES_FOR_FIRE_TRUCK 3  // non-script fires that call for a fire truck
-#define FIND_GROUND_Z_BELOW -100.0f  // a z at or below this asks for the ground's height
 // placing a car on the ground
 #define NO_GROUND_Z 1.0e9f  // ClosestZ before any ground is found
 #define GROUND_PROBE_DIST 1000.0f  // how far up and down the ground is looked for

@@ -377,7 +377,7 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         ScriptParams[0] = 0;
-        for (loop = 0; loop < 13; loop++)
+        for (loop = 0; loop < PED_NUM_WEAPON_SLOTS; loop++)
         {
             if (pPed->m_WeaponSlots[loop].m_eWeaponType == ScriptParams[1])
                 ScriptParams[0] = pPed->m_WeaponSlots[loop].m_nAmmoTotal;
@@ -1009,7 +1009,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         LatestCmpFlagResult = FALSE;
-        for (loop = 0; loop < 13; loop++)
+        for (loop = 0; loop < PED_NUM_WEAPON_SLOTS; loop++)
         {
             if (pPed->m_WeaponSlots[loop].m_eWeaponType == ScriptParams[1])
             {
