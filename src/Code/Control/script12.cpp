@@ -76,6 +76,7 @@
 #include "../FrontEnd/Frontend.h"
 #include <string.h>
 #include <utility>
+#include "../Core/ModelIds.h"
 
 bool IsVecIn2dAngledArea(CVector &vecPos, float TargetX1, float TargetY1, float TargetX2, float TargetY2,
                          float DistanceFrom1To4);
@@ -2005,7 +2006,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         {
             ModelIndex = pVehicle->GetModelIndex();
             // FIRETRUK, FIRELA, AMBULAN
-            if (ModelIndex == 407 || ModelIndex == 544 || ModelIndex == 416)
+            if (ModelIndex == MODEL_FIRETRUK || ModelIndex == MODEL_FIRELA || ModelIndex == MODEL_AMBULAN)
                 LatestCmpFlagResult = TRUE;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
@@ -2689,7 +2690,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
             if (pVehicle)
             {
                 // any law enforcement vehicle but the PREDATOR boat
-                if (pVehicle->IsLawEnforcementVehicle() && pVehicle->GetModelIndex() != 430)
+                if (pVehicle->IsLawEnforcementVehicle() && pVehicle->GetModelIndex() != MODEL_PREDATOR)
                 {
                     VehiclePos = pVehicle->GetPosition();
                     if (VehiclePos.x >= fX1 && VehiclePos.x <= fX2 && VehiclePos.y >= fY1 && VehiclePos.y <= fY2 &&

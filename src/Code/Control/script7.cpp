@@ -49,6 +49,7 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Core/ModelIds.h"
 
 Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
 {
@@ -1128,7 +1129,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
         {
             // model 430 is the police boat (Predator)
-            if (pPed->m_pMyVehicle->IsLawEnforcementVehicle() && pPed->m_pMyVehicle->GetModelIndex() != 430)
+            if (pPed->m_pMyVehicle->IsLawEnforcementVehicle() && pPed->m_pMyVehicle->GetModelIndex() != MODEL_PREDATOR)
                 LatestCmpFlagResult = true;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
