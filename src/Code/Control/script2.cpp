@@ -63,7 +63,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
 
         CollectParameters(12);
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ > -100.0f)
+        if (NewZ > FIND_GROUND_Z_BELOW)
             NewZ += 0.015f;
         CarGeneratorIndex = CTheCarGenerators::CreateCarGenerator(
             *(float *)&ScriptParams[0], *(float *)&ScriptParams[1], NewZ, *(float *)&ScriptParams[3], ScriptParams[4],
@@ -174,7 +174,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         TheCamera.TakeControlNoEntity(CVector(NewX, NewY, NewZ), ScriptParams[3], 1);
         return 0;
@@ -204,7 +204,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         BlipIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
@@ -244,7 +244,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[2];
         NewHeading = *(float *)&ScriptParams[3];
         BlipIndex = ScriptParams[4];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CRestart::AddHospitalRestartPoint(CVector(NewX, NewY, NewZ), NewHeading, BlipIndex);
         return 0;
@@ -255,7 +255,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewZ = *(float *)&ScriptParams[2];
         NewHeading = *(float *)&ScriptParams[3];
         BlipIndex = ScriptParams[4];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CRestart::AddPoliceRestartPoint(CVector(NewX, NewY, NewZ), NewHeading, BlipIndex);
         return 0;
@@ -265,7 +265,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
         NewHeading = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CRestart::OverrideNextRestart(CVector(NewX, NewY, NewZ), NewHeading);
         return 0;
@@ -453,7 +453,7 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         BlipIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
@@ -625,7 +625,7 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand)
             NewX = *(float *)&ScriptParams[1];
             NewY = *(float *)&ScriptParams[2];
             NewZ = *(float *)&ScriptParams[3];
-            if (NewZ <= -100.0f)
+            if (NewZ <= FIND_GROUND_Z_BELOW)
                 NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
             pObj->Teleport(CVector(NewX, NewY, NewZ), false);
             CTheScripts::ClearSpaceForMissionEntity(CVector(NewX, NewY, NewZ), pObj);

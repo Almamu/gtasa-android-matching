@@ -306,7 +306,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ActualIndex = CollectNextParameterWithoutIncreasingPC();
         CRadar::GetActualBlipArrayIndex(ActualIndex);
@@ -349,7 +349,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ResultNode = ThePaths.FindNthNodeClosestToCoors(CVector(NewX, NewY, NewZ), 0, 999999.9f, false, true,
                                                         ScriptParams[3] - 1, false, false, NULL);
@@ -379,7 +379,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         CCoronas::RegisterCorona((u_native)this + (u_native)PCPointer, NULL, ScriptParams[6], ScriptParams[7],
                                  ScriptParams[8], 255, CVector(NewX, NewY, NewZ), *(float *)&ScriptParams[3], 150.0f,
@@ -746,7 +746,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
@@ -762,7 +762,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
         ReadTextLabelFromScript(TextLabel, 8);
         pString = TheText.Get(TextLabel);
@@ -1156,7 +1156,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ActualIndex = CollectNextParameterWithoutIncreasingPC();
         CRadar::GetActualBlipArrayIndex(ActualIndex);

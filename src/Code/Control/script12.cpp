@@ -101,7 +101,7 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(Int32 modelId
     int32 free_index = -1;
     int32 loop;
 
-    for (loop = 0; loop < 8; loop++)
+    for (loop = 0; loop < MAX_ATTACHED_ANIM_GROUPS; loop++)
     {
         if (ScriptAttachedAnimGroups[loop].CharModelIndex == modelId)
         {
@@ -1688,7 +1688,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
                 PickUpType = CPickup::PICKUP_ONCE;
             }
 
-            if (NewZ <= -100.0f)
+            if (NewZ <= FIND_GROUND_Z_BELOW)
                 NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
 
             int32 PickupIndex =
@@ -2154,7 +2154,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
 
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }

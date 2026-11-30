@@ -9,6 +9,43 @@
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 #include <string.h>
 
+// names ours, not the original's (unconfirmed): the scripts' array sizes
+#define MAX_MISSION_CLEANUP_ENTITIES 75  // CMissionCleanup::cleanup_entities
+#define MAX_SCRIPT_BRAINS 70  // CScriptsForBrains::ScriptBrainArray
+#define MAX_UPSIDEDOWN_CARS 6  // CUpsideDownCarCheck::Cars
+#define MAX_STUCK_CARS 16  // CStuckCarCheck::Cars
+#define MAX_GOSUB_STACK 8  // CRunningScript::PCStack
+#define NUM_SCRIPT_LOCALS 42  // CRunningScript::Locals
+#define SCRIPT_LOCAL_TIMERA 40  // the two locals that count up by the time step
+#define SCRIPT_LOCAL_TIMERB 41
+#define MAX_SCRIPT_RESOURCES 75  // CScriptResourceManager::ScriptResources
+#define MAX_STREAMED_SCRIPTS 82  // CStreamedScripts::ScriptStructures
+#define MAX_NUM_SCRIPTS 96  // CTheScripts::ScriptsArray
+#define SIZE_SCRIPT_SPACE 339000  // CTheScripts::ScriptSpace
+#define SIZE_MAIN_SCRIPT 270000  // the part of ScriptSpace main.scm is read into
+#define NUM_MISSION_LOCALS 1024  // CTheScripts::LocalVariablesForCurrentMission
+#define MAX_ENTITIES_WAITING_FOR_BRAIN 150  // CTheScripts::EntitiesWaitingForScriptBrain
+#define MAX_USED_OBJECTS 395  // CTheScripts::UsedObjectArray
+#define MAX_SCRIPT_SPHERES 16  // CTheScripts::ScriptSphereArray
+#define MAX_INTRO_TEXT_LINES 96  // CTheScripts::IntroTextLines
+#define MAX_INTRO_RECTANGLES 128  // CTheScripts::IntroRectangles
+#define MAX_SCRIPT_SPRITES 128  // CTheScripts::ScriptSprites
+#define MAX_BUILDING_SWAPS 25  // CTheScripts::BuildingSwapArray
+#define MAX_INVISIBILITY_SETTINGS 20  // CTheScripts::InvisibilitySettingArray
+#define MAX_SUPPRESSED_VEHICLE_MODELS 40  // CTheScripts::SuppressedVehicleModels
+#define MAX_VEHICLE_MODELS_BLOCKED 20  // CTheScripts::VehicleModelsBlockedByScript
+#define MAX_CONNECT_LODS_OBJECTS 10  // CTheScripts::ScriptConnectLodsObjects
+#define MAX_ATTACHED_ANIM_GROUPS 8  // CTheScripts::ScriptAttachedAnimGroups
+#define MAX_MULTI_SCRIPTS 200  // CTheScripts::MultiScriptArray
+#define CARD_STACK_SIZE 312  // CTheScripts::CardStack
+#define MAX_SCRIPT_EFFECT_SYSTEMS 32  // CTheScripts::ScriptEffectSystemArray
+#define MAX_SCRIPT_SEARCHLIGHTS 8  // CTheScripts::ScriptSearchLightArray
+#define MAX_SCRIPT_CHECKPOINTS 20  // CTheScripts::ScriptCheckpointArray
+#define MAX_SCRIPT_SEQUENCE_TASKS 64  // CTheScripts::ScriptSequenceTaskArray
+#define MAX_SWITCH_JUMP_TABLE_ENTRIES 75  // CTheScripts::SwitchJumpTable
+#define NUM_SCRIPT_PARAMS 32  // ScriptParams
+#define FIND_GROUND_Z_BELOW -100.0f  // a z at or below this asks for the ground's height
+
 class CBuilding;
 class CCheckpoint;
 class CEntity;
@@ -111,7 +148,7 @@ enum EScriptCrossHair
 
 class CMissionCleanup
 {
-    cleanup_entity_struct cleanup_entities[75];
+    cleanup_entity_struct cleanup_entities[MAX_MISSION_CLEANUP_ENTITIES];
     UInt8 Count;
     cleanup_entity_struct *FindFree();
 public:
@@ -158,7 +195,7 @@ public:
         CODE_ATTRACTOR_PED,
     };
 
-    script_brain_struct ScriptBrainArray[70];
+    script_brain_struct ScriptBrainArray[MAX_SCRIPT_BRAINS];
     CScriptsForBrains();
     void Init();
     void SwitchAllObjectBrainsWithThisID(Int8 object_grouping_id, bool bBrainOn);
@@ -186,7 +223,7 @@ struct upsidedown_car_data
 
 class CUpsideDownCarCheck
 {
-    upsidedown_car_data Cars[6];
+    upsidedown_car_data Cars[MAX_UPSIDEDOWN_CARS];
     Bool8 IsCarUpsideDown(Int32 CarToCheckID);
 public:
     Bool8 IsCarUpsideDown(const CVehicle *pVehicleToCheck);
@@ -215,7 +252,7 @@ struct stuck_car_data
 
 class CStuckCarCheck
 {
-    stuck_car_data Cars[16];
+    stuck_car_data Cars[MAX_STUCK_CARS];
     void ResetArrayElement(UInt16 Index);
     bool AttemptToWarpVehicle(CVehicle *pVehicle, CVector &NewCoords, float NewHeading);
 public:
@@ -245,9 +282,9 @@ public:
     Char ScriptName[8];
     UInt8 *BaseAddressOfThisScript;
     UInt8 *PCPointer;
-    UInt8 *PCStack[8];
+    UInt8 *PCStack[MAX_GOSUB_STACK];
     UInt16 StackDepth;
-    Int32 Locals[42];
+    Int32 Locals[NUM_SCRIPT_LOCALS];
     Bool8 bActive;
     Bool8 CmpFlag;
     Bool8 IsThisAMissionScript;
@@ -498,7 +535,7 @@ struct script_resource_struct
 
 class CScriptResourceManager
 {
-    script_resource_struct ScriptResources[75];
+    script_resource_struct ScriptResources[MAX_SCRIPT_RESOURCES];
 public:
     void Initialise();
     void Save();
@@ -519,7 +556,7 @@ struct streamed_script_struct
 
 class CStreamedScripts
 {
-    streamed_script_struct ScriptStructures[82];
+    streamed_script_struct ScriptStructures[MAX_STREAMED_SCRIPTS];
     UInt32 SizeOfLargestStreamedScript;
     UInt16 NumberOfStreamedScripts;
 public:
@@ -583,39 +620,39 @@ struct connect_lods_objects
 class CTheScripts
 {
 public:
-    static CRunningScript ScriptsArray[96];
+    static CRunningScript ScriptsArray[MAX_NUM_SCRIPTS];
     static CRunningScript *pActiveScripts;
     static CRunningScript *pIdleScripts;
-    static UInt8 ScriptSpace[339000];
-    static Int32 LocalVariablesForCurrentMission[1024];
+    static UInt8 ScriptSpace[SIZE_SCRIPT_SPACE];
+    static Int32 LocalVariablesForCurrentMission[NUM_MISSION_LOCALS];
     static CMissionCleanup MissionCleanUp;
     static CUpsideDownCarCheck UpsideDownCars;
     static CStuckCarCheck StuckCars;
     static CScriptsForBrains ScriptsForBrains;
     static CScriptResourceManager ScriptResourceManager;
     static CStreamedScripts StreamedScripts;
-    static entity_waiting_for_script_brain EntitiesWaitingForScriptBrain[150];
+    static entity_waiting_for_script_brain EntitiesWaitingForScriptBrain[MAX_ENTITIES_WAITING_FOR_BRAIN];
     static UInt32 OnAMissionFlag;
     static UInt32 LastMissionPassedTime;
     static Int32 LastRandomPedId;
-    static UsedObjects UsedObjectArray[395];
+    static UsedObjects UsedObjectArray[MAX_USED_OBJECTS];
     static UInt16 NumberOfUsedObjects;
-    static script_sphere_struct ScriptSphereArray[16];
-    static intro_text_line IntroTextLines[96];
+    static script_sphere_struct ScriptSphereArray[MAX_SCRIPT_SPHERES];
+    static intro_text_line IntroTextLines[MAX_INTRO_TEXT_LINES];
     static UInt16 NumberOfIntroTextLinesThisFrame;
     static UInt8 UseTextCommands;
     static Bool8 bUseMessageFormatting;
     static UInt16 MessageCentre;
     static UInt16 MessageWidth;
-    static intro_script_rectangle IntroRectangles[128];
+    static intro_script_rectangle IntroRectangles[MAX_INTRO_RECTANGLES];
     static UInt16 NumberOfIntroRectanglesThisFrame;
-    static CSprite2d ScriptSprites[128];
-    static building_swap_struct BuildingSwapArray[25];
-    static invisibility_setting_struct InvisibilitySettingArray[20];
-    static Int32 SuppressedVehicleModels[40];
-    static Int32 VehicleModelsBlockedByScript[20];
-    static connect_lods_objects ScriptConnectLodsObjects[10];
-    static anim_group_attached_to_char ScriptAttachedAnimGroups[8];
+    static CSprite2d ScriptSprites[MAX_SCRIPT_SPRITES];
+    static building_swap_struct BuildingSwapArray[MAX_BUILDING_SWAPS];
+    static invisibility_setting_struct InvisibilitySettingArray[MAX_INVISIBILITY_SETTINGS];
+    static Int32 SuppressedVehicleModels[MAX_SUPPRESSED_VEHICLE_MODELS];
+    static Int32 VehicleModelsBlockedByScript[MAX_VEHICLE_MODELS_BLOCKED];
+    static connect_lods_objects ScriptConnectLodsObjects[MAX_CONNECT_LODS_OBJECTS];
+    static anim_group_attached_to_char ScriptAttachedAnimGroups[MAX_ATTACHED_ANIM_GROUPS];
     static Int16 ScriptsUpdated;
     static Int16 CommandsExecuted;
     static Int16 NumScriptDebugLines;
@@ -642,7 +679,7 @@ public:
     static Bool8 bScriptHasFadedOut;
     static Bool8 bDrawOddJobTitleBeforeFade;
     static Bool8 bDrawSubtitlesBeforeFade;
-    static multi_script_struct MultiScriptArray[200];
+    static multi_script_struct MultiScriptArray[MAX_MULTI_SCRIPTS];
     static UInt32 MainScriptSize;
     static UInt32 LargestMissionScriptSize;
     static Int16 NumberOfMissionScripts;
@@ -653,12 +690,12 @@ public:
     static UInt32 ScriptPickupCycleIndex;
     static Bool8 bMiniGameInProgress;
     static Bool8 bDisplayNonMiniGameHelpMessages;
-    static Int16 CardStack[312];
+    static Int16 CardStack[CARD_STACK_SIZE];
     static Int16 CardStackPosition;
-    static script_effect_struct ScriptEffectSystemArray[32];
-    static script_searchlight_struct ScriptSearchLightArray[8];
+    static script_effect_struct ScriptEffectSystemArray[MAX_SCRIPT_EFFECT_SYSTEMS];
+    static script_searchlight_struct ScriptSearchLightArray[MAX_SCRIPT_SEARCHLIGHTS];
     static UInt16 NumberOfScriptSearchLights;
-    static script_checkpoint_struct ScriptCheckpointArray[20];
+    static script_checkpoint_struct ScriptCheckpointArray[MAX_SCRIPT_CHECKPOINTS];
     static UInt16 NumberOfScriptCheckpoints;
     static script_unique_thing_struct ScriptSequenceTaskArray[];
     static UInt16 NumberOfEntriesStillToReadForSwitch;
@@ -666,7 +703,7 @@ public:
     static Bool8 SwitchDefaultExists;
     static Int32 SwitchDefaultAddress;
     static UInt16 NumberOfEntriesInSwitchTable;
-    static jump_table_entry SwitchJumpTable[75];
+    static jump_table_entry SwitchJumpTable[MAX_SWITCH_JUMP_TABLE_ENTRIES];
     static uint8 m_nMenuIndex;
     static void PrintListSizes();
     static void RemoveScriptTextureDictionary();
@@ -812,7 +849,7 @@ inline Int8 CTheScripts::ReadInt8FromScript(UInt8 *&PC)
     return OneByte;
 }
 
-extern Int32 ScriptParams[32];
+extern Int32 ScriptParams[NUM_SCRIPT_PARAMS];
 
 // defined in script10.cpp
 void CorrectAspect(float &x, float &y, float &width, float &height);

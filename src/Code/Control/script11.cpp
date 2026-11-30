@@ -219,7 +219,7 @@ void CScriptResourceManager::Initialise()
 {
     int32 loop;
 
-    for (loop = 0; loop < 75; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
     {
         ScriptResources[loop].ResourceIndex = -1;
         ScriptResources[loop].ResourceType = SCRIPT_RESOURCE_NONE;
@@ -231,7 +231,7 @@ void CScriptResourceManager::AddToResourceManager(Int32 Index, UInt32 Type, CRun
 {
     int32 loop, free_index = -1;
 
-    for (loop = 0; loop < 75; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
     {
         if (ScriptResources[loop].ResourceIndex == Index && ScriptResources[loop].ResourceType == Type &&
             ScriptResources[loop].pUsedBy == pScriptUsingThisResource)
@@ -260,7 +260,7 @@ Bool8 CScriptResourceManager::RemoveFromResourceManager(Int32 Index, UInt32 Type
     Int32 found_index = -1;
     UInt32 number_of_other_scripts_using_this_resource = 0;
 
-    for (loop = 0; loop < 75; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
     {
         if (ScriptResources[loop].ResourceIndex == Index && ScriptResources[loop].ResourceType == Type)
         {
@@ -293,7 +293,7 @@ Bool8 CScriptResourceManager::HasResourceBeenRequested(Int32 Index, UInt32 Type)
 {
     UInt32 loop;
 
-    for (loop = 0; loop < 75; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
     {
         if (ScriptResources[loop].ResourceIndex == Index && ScriptResources[loop].ResourceType == Type)
         {
@@ -307,7 +307,7 @@ void CStreamedScripts::Initialise()
 {
     int32 i;
 
-    for (i = 0; i < 82; i++)
+    for (i = 0; i < MAX_STREAMED_SCRIPTS; i++)
     {
         ScriptStructures[i].pStreamedScriptMemory = NULL;
         ScriptStructures[i].NumberOfUsers = 0;
@@ -324,7 +324,7 @@ void CStreamedScripts::ReInitialise()
 {
     int32 i;
 
-    for (i = 0; i < 82; i++)
+    for (i = 0; i < MAX_STREAMED_SCRIPTS; i++)
     {
         ScriptStructures[i].NumberOfUsers = 0;
     }
@@ -410,7 +410,7 @@ Int16 CStreamedScripts::GetProperIndexFromIndexUsedByScript(Int16 IndexFromScrip
 {
     Int16 streamed_index;
 
-    for (streamed_index = 0; streamed_index < 82; streamed_index++)
+    for (streamed_index = 0; streamed_index < MAX_STREAMED_SCRIPTS; streamed_index++)
     {
         if (ScriptStructures[streamed_index].IndexUsedByScriptFile == IndexFromScriptFile)
         {
@@ -512,7 +512,7 @@ void CTheScripts::AddToListOfConnectedLodObjects(CObject *pObject1, CObject *pOb
     Int32 Obj1Id = CPools::GetObjectPool().GetIndex(pObject1);
     Int32 Obj2Id = CPools::GetObjectPool().GetIndex(pObject2);
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_CONNECT_LODS_OBJECTS; loop++)
     {
         if (ScriptConnectLodsObjects[loop].Object1ID == Obj1Id && ScriptConnectLodsObjects[loop].Object2ID == Obj2Id)
         {
@@ -521,7 +521,7 @@ void CTheScripts::AddToListOfConnectedLodObjects(CObject *pObject1, CObject *pOb
     }
 
     free_index = -1;
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_CONNECT_LODS_OBJECTS; loop++)
     {
         if (ScriptConnectLodsObjects[loop].Object1ID == -1)
         {
@@ -877,7 +877,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -1319,7 +1319,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }
@@ -2283,7 +2283,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
         {
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         }

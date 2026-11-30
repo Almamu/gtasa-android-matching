@@ -193,7 +193,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[2];
         NewY = *(float *)&ScriptParams[3];
         NewZ = *(float *)&ScriptParams[4];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
@@ -460,7 +460,7 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         UniqueID = (UInt32)((NewY + 3000.0f) * 12001.0f);
         UniqueID += NewX + 3000.0f;
@@ -554,7 +554,7 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         pObject->SetPosition(NewX, NewY, NewZ);
         pObject->SetOrientation(0.0f, 0.0f, 0.0f);
@@ -592,7 +592,7 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         BlipIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
@@ -606,7 +606,7 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         BlipIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
@@ -747,7 +747,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ResultNode = ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), PFGRAPH_PEDS, 999999.9f, true, false,
                                                      false, false, false);
@@ -776,7 +776,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ResultNode = ThePaths.FindNodeClosestToCoors(CVector(NewX, NewY, NewZ), PFGRAPH_CARS, 999999.9f, false, true,
                                                      false, false, false);
@@ -808,7 +808,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
         if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, CVector(NewX, NewY, NewZ), false, false))
@@ -847,7 +847,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
         ScriptParams[0] =
             gFireManager.StartScriptFire(CVector(NewX, NewY, NewZ), NULL, 0.8f, true, ScriptParams[3], ScriptParams[4]);
@@ -876,7 +876,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[1];
         NewY = *(float *)&ScriptParams[2];
         NewZ = *(float *)&ScriptParams[3];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             CWaterLevel::GetWaterLevel(NewX, NewY, NewZ, &WaterHeight, true, NULL);
         NewZ = WaterHeight;
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_GOTOCOORDINATES_ASTHECROWSWIMS);
@@ -1002,7 +1002,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         NewX = *(float *)&ScriptParams[0];
         NewY = *(float *)&ScriptParams[1];
         NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
+        if (NewZ <= FIND_GROUND_Z_BELOW)
             NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
         PickupIndex = CollectNextParameterWithoutIncreasingPC();
         ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
