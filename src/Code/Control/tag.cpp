@@ -41,7 +41,8 @@ void CTagManager::AddTag(CEntity *pEntity)
 
 CTagManager::TagDesc *CTagManager::FindTagDesc(CEntity *pEntity)
 {
-    for (int32 i = ms_numTags; i--;)
+    int32 i = ms_numTags;
+    while (i--)
     {
         if (ms_tagDesc[i].m_pEntity == pEntity)
             return &ms_tagDesc[i];
@@ -92,9 +93,11 @@ uint8 CTagManager::GetAlpha(CEntity *pEntity)
 {
     if (pEntity->GetRwObject())
         return GetAlpha((RpAtomic *)pEntity->GetRwObject());
-
-    TagDesc *pTag = FindTagDesc(pEntity);
-    return pTag->m_alpha;
+    else
+    {
+        TagDesc *pTag = FindTagDesc(pEntity);
+        return pTag->m_alpha;
+    }
 }
 
 uint8 CTagManager::GetAlpha(RpAtomic *pAtomic)
@@ -110,7 +113,8 @@ void CTagManager::ResetAlpha(CEntity *pEntity)
 
 void CTagManager::SetAlphaInArea(CRect &area, uint8 alpha)
 {
-    for (int32 i = ms_numTags; i--;)
+    int32 i = ms_numTags;
+    while (i--)
     {
         if (area.IsInside(ms_tagDesc[i].m_pEntity->GetPosition()))
         {
@@ -127,7 +131,8 @@ int CTagManager::GetPercentageTaggedInArea(CRect &area)
     int32 numTagsInside = 0;
     int32 numTaggedInside = 0;
 
-    for (int32 i = ms_numTags; i--;)
+    int32 i = ms_numTags;
+    while (i--)
     {
         if (area.IsInside(ms_tagDesc[i].m_pEntity->GetPosition()))
         {
@@ -148,7 +153,8 @@ int CTagManager::GetPercentageTagged()
 void CTagManager::UpdateNumTagged()
 {
     ms_numTagged = 0;
-    for (int32 i = ms_numTags; i--;)
+    int32 i = ms_numTags;
+    while (i--)
     {
         if (ms_tagDesc[i].m_alpha > TAG_SPRAYED_ALPHA)
             ms_numTagged++;

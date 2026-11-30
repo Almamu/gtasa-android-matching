@@ -299,7 +299,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
         {
             if (CWeather::TrafficLightsBrightness > 0.5f)
             {
-                float lightMult = 0.4f / 255.0f;
+                static float lightMult = 0.4f / 255.0f;
                 CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, CentralCoors, CVector(0.0f, 0.0f, 0.0f), 14.0f,
                                        lightMult * MAX(aTrafficLightColoursR[LightState], 50),
                                        lightMult * MAX(aTrafficLightColoursG[LightState], 50),
@@ -397,13 +397,15 @@ Int32 CTrafficLights::FindTrafficLightTypeFromOrientation(float Orientation)
 
 float CTrafficLights::FindOrientationForTrafficLightType(CEntity *pEntity)
 {
-    return (180.0f / PI) *
-           (CGeneral::GetATanOfXY(pEntity->GetMatrix().GetForward().x, pEntity->GetMatrix().GetForward().y));
+    float Orientation = (180.0f / PI) * (CGeneral::GetATanOfXY(pEntity->GetMatrix().GetForward().x,
+                                                               pEntity->GetMatrix().GetForward().y));
+    return Orientation;
 }
 
 Int32 CTrafficLights::FindTrafficLightType(CEntity *pEntity)
 {
-    return FindTrafficLightTypeFromOrientation(FindOrientationForTrafficLightType(pEntity));
+    float Orientation = FindOrientationForTrafficLightType(pEntity);
+    return FindTrafficLightTypeFromOrientation(Orientation);
 }
 
 bool CTrafficLights::IsMITrafficLight(Int32 MI)

@@ -438,7 +438,9 @@ int CCheat::FindCheatIndex(const char *label)
 
 void CCheat::DoCheats()
 {
-    for (int32 i = 0; i < 256; i++)
+    int32 i;
+
+    for (i = 0; i < 256; i++)
     {
         if (CPad::GetPad(0)->GetKeyJustDown(i))
         {
@@ -1837,8 +1839,7 @@ void CCheat::HandleAllCheats()
 
 void CCheat::ProcessDebugCarCheats()
 {
-    CWidget *pCarCheats = CTouchInterface::GetWidget(CTouchInterface::WIDGET_CAR_CHEATS);
-    if (pCarCheats)
+    if (CWidget *pCarCheats = CTouchInterface::GetWidget(CTouchInterface::WIDGET_CAR_CHEATS))
     {
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_CAR_CHEATS, NULL, 1) ||
             CHID::IsReleased(HID_MAPPING_ACCEPT))
@@ -1869,8 +1870,7 @@ void CCheat::ProcessDebugCarCheats()
 
 void CCheat::ProcessDebugMissionSkip()
 {
-    CWidget *pListText = CTouchInterface::GetWidget(CTouchInterface::WIDGET_MISSION_SKIP);
-    if (pListText)
+    if (CWidget *pListText = CTouchInterface::GetWidget(CTouchInterface::WIDGET_MISSION_SKIP))
     {
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_MISSION_SKIP, NULL, 1) ||
             CHID::IsReleased(HID_MAPPING_ACCEPT))
@@ -1897,8 +1897,7 @@ void CCheat::ProcessDebugMissionSkip()
 
 void CCheat::ProcessCheatMenu()
 {
-    CWidgetListText *pListText = (CWidgetListText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEAT_MENU);
-    if (pListText)
+    if (CWidgetListText *pListText = (CWidgetListText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEAT_MENU))
     {
         CPad::GetPad(0)->bHasCheated = true;
 
@@ -1937,8 +1936,7 @@ void CCheat::ProcessCheatMenu()
 
 bool CCheat::ProcessCheats()
 {
-    CWidget *pListText = CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEATS);
-    if (pListText)
+    if (CWidget *pListText = CTouchInterface::GetWidget(CTouchInterface::WIDGET_CHEATS))
     {
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_CHEATS, NULL, 1) ||
             CHID::IsReleased(HID_MAPPING_ACCEPT))
