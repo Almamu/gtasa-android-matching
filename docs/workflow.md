@@ -35,10 +35,10 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    otherwise). Draft PRs are welcome for work in progress. **Start the title with the issue number**
    (`#142: Code/Interiors InteriorOffice and InteriorInit_overlay from source`) so the PR list shows which issue each
    change belongs to (user decision, 2026-10-20).
-6. **Merge it**: a maintainer merges once `verify / match`, `verify / match arm64` and `verify / format` pass (or, while GitHub Actions
-   can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
-   2026-10-20); outside contributors open the PR (from a fork, which CI skips: the maintainer runs
-   `tools/verify-pr.sh` on it) and leave the merge to a maintainer.
+6. **Merge it**: a maintainer merges once the two CI checks, `armv7` and `arm64`, pass (or, while GitHub Actions
+   can't run, once `make`, `make ARCH=arm64` and `tools/format.sh --check` pass on the branch). The maintainer's own
+   agents merge their own PRs (user decision, 2026-10-20); outside contributors open the PR (from a fork: CI runs on
+   it like any other, [CI](#ci)) and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
    commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
    check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
@@ -104,11 +104,6 @@ New contributors working with agents: start with [contributing-with-agents.md](c
   as matching, the issue keeps the debt visible.
 - Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
   the shape that matches.
-- **No other draft loses a match.** A header change made for one unit can cost another `wip/` draft functions that
-  matched. `tools/wipcheck.py` compares the drafts' matching functions (`build/wip-matching.csv`) with `main`'s and
-  fails on a loss in a draft the change didn't touch; CI runs it ([CI](#ci)), and `tools/verify-pr.sh --ref HEAD`
-  runs it locally against a build of `main`. A branch behind `main` can show losses it didn't cause (`main`'s
-  headers moved on): rebase and check again.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).
 
 ## Naming
@@ -158,92 +153,49 @@ chunk.
 
 ## CI
 
-The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
-`APK_PASSWORD`). The repository is public, so pull requests are untrusted: nothing a pull request brings may run
-where those secrets or the original are.
+The build needs no game files (2026-11-30): the original's debug info and symbols are committed under `orig/`, with
+stub libraries for the link and the originals' SHA-256s ([source-layout.md](source-layout.md#the-build)). So CI has
+no secrets, and a pull request, from a fork too, builds exactly as `main` does.
 
-**Only pull requests from this repository's own branches run CI.** Both `verify.yml` jobs skip a fork's pull request
-(`if: github.event.pull_request.head.repo.full_name == github.repository`), so it never gets the
-secrets, which `pull_request_target` would otherwise give it. The maintainer verifies a fork's pull request locally with `tools/verify-pr.sh` (below)
-before merging it.
+**One workflow, `.github/workflows/ci.yml`**, on `pull_request`, on pushes to `main` and by hand
+(`workflow_dispatch`). Two jobs side by side on GitHub's `ubuntu-24.04` runners, each a clean build of the checkout
+in the pinned Nix shell (`nix/ci-shell.nix`, installed with `cachix/install-nix-action`):
 
-- **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
-  cannot replace the workflow steps that run with the secrets. Its jobs run on GitHub's `ubuntu-24.04` runners and
-  install Nix with `cachix/install-nix-action`; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
-  `actions/download-artifact`, so these workflows don't need the `gh` CLI. Three jobs, each on a checkout of `main`
-  (the Makefile, the tools, `config/units.csv`,
-  `.clang-format`) that takes from the pull request only `src/`, `wip/`, `config/nonmatching.csv` and
-  `config/nonmatching-arm64.csv`, as data
-  (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
-  the lists' rows, which end up in recipes):
-  - **match**, one job per architecture, side by side (a matrix, so one failing doesn't cancel the other):
-    1. drops the checkout's token and runs `make compile` (`make compile ARCH=arm64`) while the runner has no
-       original and no secrets: the compiler only reads the pull request's files. It then deletes the compiler's
-       dependency files (Makefile fragments written from those sources) and checks with `make -q compile` that
-       nothing is left to compile;
-    2. fetches that architecture's original and runs `make report` (`make compare ARCH=arm64`), which only split,
-       graft, link and compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
-       `config/nonmatching-arm64.csv`, which shows in the diff. Functions lost in a unit that's already listed aren't
-       caught (#1681);
-    3. on armv7, checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching
-       function, against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/`
-       as the `wip_matching` artifact); if no successful build artifact exists, it warns and skips the draft
-       comparison;
-    4. posts the result on the pull request's head commit as the **`verify / match`** (armv7) or
-       **`verify / match arm64`** commit status, with a link to the run and, on armv7, the progress summary.
-  - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
-    `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
-    the files to format in the run's summary ([Formatting](#formatting)).
-- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same `ubuntu-24.04` runners and
-  uploads the progress report (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
+- **`armv7`**: `tools/format.sh --check` ([Formatting](#formatting); the files to format are listed in the run's
+  summary), then `make report`, which compiles every unit, links, checks the hash (`identical to the original`)
+  and writes the progress report;
+- **`arm64`**: `make ARCH=arm64`, the same for arm64; on `main`, `make report-arm64`.
 
-The pull request cannot change the `verify.yml` workflow used for its own run; edits to that workflow take effect
-on later runs after they merge into the base branch.
+Each job's own check run is the result: a pull request shows two checks, **`armv7`** and **`arm64`**, and those are
+what it needs to merge. On pushes to `main` the jobs upload the reports as the `armv7_report` and `arm64_report`
+artifacts, which decompilati.onl's GitHub App imports ([progress-tracking.md](progress-tracking.md)).
 
-**Locally: `tools/verify-pr.sh`.** The same checks without GitHub Actions (the fallback while it can't run, and a
-way to check a branch before opening a pull request): `direnv exec . tools/verify-pr.sh 42` for pull request #42, or
-`--ref BRANCH`. It keeps a worktree of `origin/main` at `../gtasa-verify` (`VERIFY_DIR`) and follows `verify.yml`'s
-order: the pull request's `src/`, `wip/` and nonmatching lists come in as data (from the local clone, with the
-refusals of CI's `tools/ci-pr-files.sh`, which checks a separate checkout against the GitHub API and needs a token), then
-`make compile` runs inside a [bubblewrap](https://github.com/containers/bubblewrap) sandbox, and only then do `main`'s
-tools link, compare, report and run `tools/wipcheck.py` against a build of `main` (made once per `main` commit,
-outside the sandbox: it's `main`'s own code). It prints a verdict per check: compile, match, format, regressions.
+The workflow has `permissions: contents: read` (artifact uploads need no more), the checkout keeps no credentials,
+and runs are grouped per ref (a newer push to a pull request cancels the older run).
 
-What the sandbox guarantees for the compile, the only step where the pull request's files drive a program (the
-compiler, and `make` reading the dependency files they produce):
-- no network (`--unshare-all`), no other processes (new PID namespace), killed with the script;
-- the filesystem is only `/nix/store` and the worktree (`main`'s tree with the pull request's sources, including
-  `main`'s committed `thirdparty/`), read-only, plus a fresh, empty build directory, the one writable place. Not
-  `$HOME`, `~/.config` (the decompilati.onl key), the original in `lib/`, the split pieces or `build/.cache` (both
-  made from the original), nor this checkout (but its `thirdparty/`, read-only, for a `main` from before that was
-  committed: below);
-- a cleared environment: `PATH` limited to `/nix/store`, `HOME=/tmp` on a private tmpfs;
-- afterwards its dependency files are deleted before anything outside reads the build directory, `make -q compile`
-  checks nothing is left to compile, and the compiled objects are only read as data by `main`'s tools.
+**No fork guard.** The old `verify.yml` ran on `pull_request_target`, so that `main`'s copy of the workflow fetched
+the APK with secrets, and it skipped forks' pull requests, which would otherwise have been handed those secrets. On
+plain `pull_request` with no secrets there's nothing to hand over: a fork's run gets a read-only token, and GitHub
+asks the maintainer to approve the runs of first-time contributors. What runs is the pull request's own workflow and
+tools, on a throwaway runner.
 
-The compiler is the Windows NDK's `clang.exe` under wine (`docs/toolchain.md#the-windows-host`), `main`'s copy
-committed in `thirdparty/ndk-r15c-windows` (read-only; a `main` from before it was committed gets the verifying
-checkout's `thirdparty/` bound as `build/thirdparty`). Inside the sandbox wine makes its prefix in the fresh build
-directory and `wineserver`'s socket lives in the private `/tmp`; through its `Z:` drive it sees only the sandbox's
-filesystem. It needs no more than `ndk-clang` did: the bubblewrap flags are unchanged, and objects compiled inside
-are byte-identical to ones compiled outside.
+**What that means for review.** CI checks the pull request's own `Makefile`, tools, `orig/` and workflow. A pull
+request that changed `orig/originals.txt`, the check in `tools/orig.py` or `ci.yml` could make its own checks pass,
+so changes outside `src/` (and `docs/`) are the maintainer's to review: `.github/CODEOWNERS` makes the maintainer the
+owner of everything but `src/`, `docs/` and `config/nonmatching.csv`. `orig/` only changes through `make orig-data`
+from the original (the maintainer's).
 
-Its limits: the kernel is shared (a kernel or bubblewrap exploit would escape it), the sandbox can use as much CPU,
-memory and disk (in its build directory) as it likes, and the format check reads the pull request's files with
-`clang-format` outside it (it only parses them, as CI does). The `main` baseline build isn't sandboxed. bubblewrap
-comes from `devenv.nix`.
+**Locally** the same checks are `make`, `make ARCH=arm64` and `tools/format.sh --check` in a checkout of the pull
+request's branch (`gh pr checkout N`), with or without `lib/`.
 
-**Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
-`components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
-fetch a nixpkgs channel for its shell: about a minute of setup, then `make`. devenv keeps the whole NDK. (Caching
-the Nix store with `nix-community/cache-nix-action` was tried and didn't save anything: the NDK was rebuilt anyway.)
+**Speed.** CI's Nix shell unpacks only the NDK parts the build uses (577 MB of 3 GB; `components` in
+`nix/android-ndk-r15c.nix`), and the workflow sets `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't fetch a nixpkgs
+channel for its shell: about a minute of setup, then `make`. devenv keeps the whole NDK. (Caching the Nix store with
+`nix-community/cache-nix-action` was tried and didn't save anything: the NDK was rebuilt anyway.)
 
-**Ownership.** `.github/CODEOWNERS` makes the maintainer the owner of everything but `src/`, `wip/`, `docs/` and
-`config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
-`config/units.csv`, `CLAUDE.md`) only takes effect once merged, and the merge is what has to be reviewed.
-
-**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match`,
-`verify / match arm64` and `verify / format` as required statuses, and "Require review from Code Owners".
+**Repository settings that go with it** (by hand on GitHub, branch protection for `main`): the checks `armv7` and
+`arm64` as required (in place of the `verify / match`, `verify / match arm64` and `verify / format` statuses), and
+"Require review from Code Owners".
 
 ## Formatting
 
@@ -257,5 +209,5 @@ the files that aren't formatted.
 - Formatting only changes whitespace and splits long macros with line continuations: it doesn't sort includes,
   reflow comments or split string literals. The build doesn't change (the DWARF comes from the original, so moved
   lines don't matter). A table whose layout carries meaning can be kept with `// clang-format off` / `on`.
-- CI checks it as `verify / format` ([CI](#ci)).
+- CI checks it in the `armv7` job ([CI](#ci)).
 

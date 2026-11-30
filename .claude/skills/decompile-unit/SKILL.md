@@ -42,13 +42,13 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    of working states, and stop drafting new functions about 30 turns before your turn limit, to leave room for the
    wrap-up. If you're cut off, the next session resumes from the `wip/` file. Keep all scratch output (permutation
    files, backups, listings) outside the repository.
-8. **Done**: `make` prints `build/libGTASA.so: identical to the original`; header checks pass; no other draft lost
-   a match (`tools/wipcheck.py`, or `tools/verify-pr.sh --ref HEAD`, which also sandboxes the compile);
+8. **Done**: `make` prints `build/libGTASA.so: identical to the original`; `make ARCH=arm64` prints the same
+   for `build/arm64/libGTASA.so`; header checks pass;
    `tools/format.sh` has formatted the files you changed (CI checks it); general findings in `docs/headers.md` (or
    the doc they belong to) and a new `docs/journal/` entry (named with `date -u +%Y-%m-%d-%H%M`, never a date you work out) (new symptoms in `docs/symptoms/`, one file each, with a `Family: 4.x` line naming §4's section);
    commit (with the attribution lines the session requires), push and open the PR referencing the issue ("Part of
    #N" while units remain in `wip/`, "Closes #N" when the chunk is done). Merging is the maintainer's job, once
-   `verify / match`, `verify / match arm64` and `verify / format` pass (or `tools/verify-pr.sh` while Actions is down) (`docs/workflow.md`).
+   CI's two checks, `armv7` and `arm64`, pass (`docs/workflow.md#ci`).
 9. **Park what you leave**: if the chunk isn't closed and you (or the session) won't continue it now, release it
    once the PR has merged: `tools/release.py N --note "<the snag, or what you'd try next>" --post` (preview without
    `--post`). It tells the next person where each unit stands, and frees the chunk at once (`docs/workflow.md#claims`).

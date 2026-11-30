@@ -7,12 +7,15 @@ unit match); this page only puts them in order.
 
 ## 1. Set up
 
-The repository is public: fork it and open pull requests from your fork. CI doesn't run on a fork's pull request (it
-needs the game, on the maintainer's runner), so run `tools/verify-pr.sh --ref <your branch>` yourself and paste its
-result in the pull request; the maintainer reruns it before merging ([CI](workflow.md#ci)).
+The repository is public: fork it and open pull requests from your fork. CI runs on a fork's pull request like on
+any other (since 2026-11-30 the build needs no game files and CI has no secrets): its two checks, `armv7` and
+`arm64`, are what a pull request needs to merge ([CI](workflow.md#ci)). A first-time contributor's runs wait for the
+maintainer's approval.
 
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
-   own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
+   optionally your own copy of the game with its native libraries extracted into `lib/` (they never go into the
+   repository). `make` doesn't need it: the original's debug info and symbols are under `orig/`, and an identical
+   build is the original, so the inspection tools work on `build/libGTASA.so` too.
 2. Nothing to download besides the game: zlib, libjpeg, NVIDIA's helpers, the Windows NDK's `libgcc.a` the relink
    needs and its `clang.exe`, the compiler `tools/cc.sh` runs under wine (the shell has wine;
    [toolchain.md](toolchain.md#the-windows-host)), are committed under `thirdparty/`
@@ -55,16 +58,6 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
     had two copies, see [symptoms/check-repeated-in-both-branches-has-no-line.md](symptoms/check-repeated-in-both-branches-has-no-line.md)):
     #239, #501, #533, #609, #690, #697, #724, #732, #733.
   - **Others**: #206, #238, #254, #362, #372, #423, #440, #454, #728, #731, #807, #819 (findings on each issue: the line table and DWARF often say what the shape is not).
-- **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
-  and what's been tried. As of 2026-10-27, one function left in:
-  `wip/Code/Animation/MemoryHeap.cpp` (29 of 30), `wip/Code/Audio/AEPedAudioEntity.cpp` (18 of 19),
-  `wip/Code/Audio/AEStaticChannel_PC.cpp` (14 of 15), `wip/Code/Audio/AEStreamingChannel.cpp` (26 of 27),
-  `wip/Code/Core/Ropes.cpp` (19 of 20), `wip/Code/FrontEnd/WidgetRegionDriveHybrid.cpp` (24 of 25),
-  `wip/Code/Interiors/InteriorShop.cpp` (9 of 10), `wip/Code/Peds/PedDebugVisualiser.cpp` (15 of 16),
-  `wip/Code/Peds/PedFight.cpp` (10 of 11), `wip/Code/Peds/pedplacement.cpp` (3 of 4),
-  `wip/Code/Pipes/MBR/CustomCarEnvMapPipeline.cpp` (46 of 47), `wip/Code/Vehicles/Floater.cpp` (10 of 11).
-  Find more with `head -3 wip/**/*.cpp`. A function that ends up the original's size but still differs can go in
-  `config/nonmatching.csv` (one or two per unit), which moves the unit to `src/`.
 - **A function in `config/nonmatching.csv`**: each object with rows there has an open issue labelled `nonmatching`
   (`Nonmatching: <source>`), listing its functions with what differs and what was tried. They're the original's size
   already, so the work is codegen: register allocation, scheduling, block order. Claim the issue like a chunk.
@@ -80,8 +73,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   for a `Part of` chunk, at the `wip/` file to continue.
 - **One agent per chunk**, and one at a time per checkout: agents build in the tree, so two in one checkout
   overwrite each other's build. Use a separate worktree per agent if you run more (see below).
-- **Several agents in parallel** (one `git worktree` each, with `lib/` symlinked, and
-  its own `VERIFY_DIR` for `tools/verify-pr.sh`): the worktrees share the main checkout's `.git`, so
+- **Several agents in parallel** (one `git worktree` each, with `lib/` symlinked if you have it): the worktrees share the main checkout's `.git`, so
   - create branches with `git switch --no-track -c ...` and push with `git push origin HEAD:refs/heads/<branch>`:
     tracking writes the shared `.git/config`, and with several agents at it `could not lock config file` comes up
     often (one `git push -u` even left the remote branch at the wrong commit);
@@ -102,19 +94,12 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
 
 ## 4. Verify and open the pull request
 
-- `direnv exec . tools/verify-pr.sh --ref HEAD` runs what CI runs, with the compile in a sandbox: compile, match
-  (`build/libGTASA.so` identical), format, and the check that no other `wip/` draft lost a matching function
-  ([workflow.md#ci](workflow.md#ci)). All four should say ok.
-- **It compares with the latest `main`, not the one the branch started from.** When `main` moves during a run (merges
-  in quick succession), the regressions check reports drafts the change never touched as having lost functions
-  (they're new on `main` and missing on the branch). Merge the latest `main` into the branch and run it again.
+- `direnv exec . make`, `direnv exec . make ARCH=arm64` and `tools/format.sh --check` run what CI runs
+  ([workflow.md#ci](workflow.md#ci)): both builds should end with `identical to the original`.
 - **Two pull requests can each pass and still break `main` together.** A header declaration added by one and a local
   declaration added by another collided this way (#799: `gbLARiots` declared `extern "C"` in a draft and C++ in
   `gamelogic.h`), and two branches adding the same inline bodies to a class in different places gave duplicate
-  members. `make` can stay identical because drafts aren't linked, while a draft stops compiling and its matching
-  functions drop out of the count. The build deliberately tolerates a failed `wip/` compile by creating an empty
-  object, so its exit status alone doesn't catch this. After a burst of merges, run `make compile` and `make report`
-  on `main`, inspect the compile log for errors and `doesn't compile, not counted`, and check the draft-match totals.
+  members. After a burst of merges, run `make` and `make ARCH=arm64` on `main`.
 - Commit, push, and open the pull request: the title starts with the issue number (`#142: ...`), the body says
   `Part of #N` while units remain in `wip/` and `Closes #N` when the chunk is done. CI runs the same checks; a
   maintainer merges.

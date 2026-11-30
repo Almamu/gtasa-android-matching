@@ -27,7 +27,7 @@ touch "$posted_file"
 git -C "$repo" fetch -q origin main
 
 # main's commits newer than the last one a CI run reported, oldest first, minus the ones posted already
-reported=$(gh run list -R "$gh_repo" --workflow build.yml --branch main --status success -L 100 --json headSha \
+reported=$(gh run list -R "$gh_repo" --workflow ci.yml --branch main --status success -L 100 --json headSha \
     --jq '.[].headSha')
 pending=()
 for sha in $(git -C "$repo" rev-list --first-parent origin/main); do

@@ -433,7 +433,5 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   version, change the URL, sha256 or file list there, run it with `--update`, update the `VENDOR.md` and check with
   `make` and `tools/verify-thirdparty.sh`. Downloads are untrusted data: the script only unpacks, patches and
   compares them, and keeps them under `build/`.
-- **Pull requests can't change them for CI:** CI's verify workflow and `tools/verify-pr.sh` take only `src/`, `wip/`
-  and `config/nonmatching.csv` from a pull request, so the compiler and the libraries are always `main`'s
-  ([workflow.md](workflow.md#ci)). A change to `thirdparty/` is a change to the build, reviewed as such
-  (`.github/CODEOWNERS`).
+- **A change to them is a change to the build:** CI builds a pull request with its own `thirdparty/` (since
+  2026-11-30, [workflow.md](workflow.md#ci)), so a change there is reviewed as such (`.github/CODEOWNERS`).

@@ -113,16 +113,15 @@ memory of the CRT's sort, where `clang.exe` is the original's own program. How i
   a source under a deep directory (an agent's scratch directory under `/tmp/claude-.../scratchpad/...`) stops
   resolving its `#include`s. Compile experimental copies of `src/` from a short path, e.g. a copy of the tree under
   the worktree's `build/` (seen 2026-11-02, `docs/journal/2026-11-02-1320-fakematch-cleanup-r6.md`).
-- Deterministic: three runs gave identical objects, and objects compiled inside `tools/verify-pr.sh`'s bubblewrap
-  sandbox (another prefix, another `/tmp`) are byte-identical to ones compiled outside. Wine's `msvcrt.dll` is
+- Deterministic: three runs gave identical objects, and objects compiled inside the (since removed) `tools/verify-pr.sh`'s
+  bubblewrap sandbox (another prefix, another `/tmp`) are byte-identical to ones compiled outside. Wine's `msvcrt.dll` is
   Wine's own implementation, not Microsoft's; that its `qsort` orders equal elements as the original's host did is
   shown only by `UpdateWheelMatrix` matching (**unconfirmed** in general; a wine update could in principle change
   it, which is why the shells pin wine).
 - Cost (32 threads): a full `make compile` (628 objects) takes 33 s instead of 7 s; one unit 1.5 s instead of 0.9 s
   for `Automobile.cpp`, 0.2–0.4 s instead of 0.04 s for a small one (wine's start-up). Wine only runs where Unix
   sockets are allowed (`wineserver`): Claude Code's Bash sandbox blocks them with seccomp (`wineserver: socket:
-  Operation not permitted`, or "Bad system call"), so builds run outside it; bubblewrap without a seccomp filter (as
-  `tools/verify-pr.sh` uses it) is fine.
+  Operation not permitted`, or "Bad system call"), so builds run outside it; bubblewrap without a seccomp filter is fine.
 - `GTASA_CLANG=linux tools/cc.sh ...` (or `GTASA_CLANG=linux make`, after touching what should rebuild) uses the
   Linux `ndk-clang`/`ndk-clang++` instead: faster and without wine, for experiments and to tell a host difference
   from a source one. `Automobile.cpp` gets 130 of its 133 functions with it and `TaskCarAccessories.cpp` 372 of its
