@@ -4984,7 +4984,7 @@ RpAtomic *CVehicle::CreateUpgradeAtomic(CBaseModelInfo *pUpgradeModel, const Upg
     RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
     RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
     pUpgradeDesc->quat.Get(pMatrix);
-    pMatrix->pos = *(const RwV3d *)&pUpgradeDesc->posn;
+    *RwMatrixGetPos(pMatrix) = *(const RwV3d *)&pUpgradeDesc->posn;
     RwMatrixUpdate(pMatrix);
     RpClumpAddAtomic((RpClump *)m_pRwObject, pAtomic);
     RwFrameAddChild(pParentFrame, pFrame);

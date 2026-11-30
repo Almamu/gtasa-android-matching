@@ -1952,13 +1952,13 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
             {
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->GetRwObject());
                 int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
-                RwV3d *pRHandPos = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId].pos;
+                RwV3d *pRHandPos = RwMatrixGetPos(&RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId]);
                 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_HAND);
-                RwV3d *pLHandPos = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId].pos;
+                RwV3d *pLHandPos = RwMatrixGetPos(&RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId]);
                 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FOOT);
-                RwV3d *pRFootPos = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId].pos;
+                RwV3d *pRFootPos = RwMatrixGetPos(&RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId]);
                 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FOOT);
-                RwV3d *pLFootPos = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId].pos;
+                RwV3d *pLFootPos = RwMatrixGetPos(&RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId]);
 
                 float pedZ = pPed->GetPosition().z;
                 if (CMaths::Abs(pRHandPos->z - pedZ) < 0.05f)
@@ -2026,7 +2026,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
                     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
                     // node 3 of the skin hierarchy: the head (headPos), by index, not through RpHAnimIDGetIndex
                     RwMatrix *pNodeMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[3];
-                    CVector headPos(pNodeMatrix->pos);
+                    CVector headPos(*RwMatrixGetPos(pNodeMatrix));
                     static FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.25f, 0.3f, 0.0f, 0.5f);
                     CVector vel(0.0f, 0.0f, 2.0f);
                     g_fx.m_fxSysBubble->AddParticle(&headPos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);

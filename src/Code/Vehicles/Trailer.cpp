@@ -111,7 +111,7 @@ void CTrailer::SetupSuspensionLines()
             }
         }
 
-        posn = CVector(tempNodeMatrx.pos);
+        posn = CVector(*RwMatrixGetPos(&tempNodeMatrx));
 
         m_fSupportStartZ = posn.z;
 

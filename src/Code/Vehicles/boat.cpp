@@ -174,7 +174,7 @@ void CBoat::SetupModelNodes()
 void CBoat::GetComponentWorldPosition(int32 component, CVector &posn)
 {
     RwMatrix *pMatrix = RwFrameGetLTM(m_aBoatNodes[component]);
-    posn = pMatrix->pos;
+    posn = *RwMatrixGetPos(pMatrix);
 }
 
 bool CBoat::IsComponentPresent(int32 component) const
@@ -279,10 +279,10 @@ void CBoat::PreRender()
             {
                 CVector offset(0.0f, 0.0f, 0.0f);
 
-                propPos = RwFrameGetLTM(m_aBoatNodes[i * 2 + BOAT_STATIC_PROP])->pos;
+                propPos = *RwMatrixGetPos(RwFrameGetLTM(m_aBoatNodes[i * 2 + BOAT_STATIC_PROP]));
 
                 pParentMat->pos.x = propPos.x;
-                pParentMat->pos.y = propPos.y;
+                RwMatrixGetPos(pParentMat)->y = propPos.y;
                 pParentMat->pos.z = propPos.z;
                 RwMatrixUpdate(pParentMat);
 
@@ -308,10 +308,10 @@ void CBoat::PreRender()
                 if (m_fxSysProp[i]->GetPlayStatus() == FX_STOPPED)
                     m_fxSysProp[i]->Play();
 
-                propPos = RwFrameGetLTM(m_aBoatNodes[i * 2 + BOAT_STATIC_PROP])->pos;
+                propPos = *RwMatrixGetPos(RwFrameGetLTM(m_aBoatNodes[i * 2 + BOAT_STATIC_PROP]));
 
                 pParentMat->pos.x = propPos.x;
-                pParentMat->pos.y = propPos.y;
+                RwMatrixGetPos(pParentMat)->y = propPos.y;
                 pParentMat->pos.z = propPos.z;
                 RwMatrixUpdate(pParentMat);
 

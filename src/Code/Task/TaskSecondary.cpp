@@ -639,7 +639,7 @@ bool CTaskSimpleHoldEntity::SetPedPosition(CPed *pPed)
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
         int32 bone = RpHAnimIDGetIndex(pHierarchy, pPed->m_aPedFrames[m_nBoneId]->boneTag);
         RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[bone];
-        vec += CVector(pMatrix->pos);
+        vec += CVector(*RwMatrixGetPos(pMatrix));
         CMatrix OrientateMat(pPed->GetMatrix());
         OrientateMat.RotateZ(m_fHeadingOffset);
         m_pHoldEntity->GetMatrix() = OrientateMat;
