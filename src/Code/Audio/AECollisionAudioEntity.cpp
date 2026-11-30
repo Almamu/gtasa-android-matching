@@ -21,6 +21,7 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Core/ModelIds.h"
 
 // name ours, not the original's (unconfirmed)
 #define COLLISION_LOOP_STOP_DELAY_MS 100  // a looping collision sound stops this long after its last report
@@ -306,22 +307,22 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
                     continue;
                 }
             }
-            else if (pEntity->GetModelIndex() == 344)
+            else if (pEntity->GetModelIndex() == MODEL_MOLOTOV)
             {
                 if (i == 0)
                     SurfaceA = SURFACE_TYPE_GLASS;
                 else
                     SurfaceB = SURFACE_TYPE_GLASS;
             }
-            else if (pEntity->GetModelIndex() == 363)
+            else if (pEntity->GetModelIndex() == MODEL_SATCHEL)
             {
                 if (i == 0)
                     SurfaceA = AE_SURFACE_TYPE_SATCHEL_CHARGE;
                 else
                     SurfaceB = AE_SURFACE_TYPE_SATCHEL_CHARGE;
             }
-            else if (pEntity->GetModelIndex() == 342 || pEntity->GetModelIndex() == 343 ||
-                     pEntity->GetModelIndex() == 364)
+            else if (pEntity->GetModelIndex() == MODEL_GRENADE || pEntity->GetModelIndex() == MODEL_TEARGAS ||
+                     pEntity->GetModelIndex() == MODEL_BOMB)
             {
                 if (i == 0)
                     SurfaceA = AE_SURFACE_TYPE_GRENADE;
@@ -438,7 +439,7 @@ void CAECollisionAudioEntity::ReportObjectDestruction(CEntity *pEntity)
     if (!pEntity)
         return;
 
-    if (pEntity->GetModelIndex() == 344)
+    if (pEntity->GetModelIndex() == MODEL_MOLOTOV)
         Surface = SURFACE_TYPE_GLASS;
     else if (pEntity->GetModelIndex() == MI_GRASSHOUSE)
     {
