@@ -85,6 +85,9 @@ enum
     EE_JUST_ENTERED2,
 };
 
+// name ours, not the original's (unconfirmed)
+#define ENTRYEXIT_MAX_VISIBLE_ENTITIES 32  // ms_visibleEntityList's size
+
 // The DWARF makes the statics and the last few functions private; they're public here for the units that reach them
 class CEntryExitManager
 {
@@ -95,7 +98,7 @@ public:
     static CEntryExit *mp_CurrentWarpEntryExit;
     static CEntryExit *ms_entryExitStack[4];
     static int32 ms_entryExitStackPosn;
-    static CEntity *ms_visibleEntityList[32];
+    static CEntity *ms_visibleEntityList[ENTRYEXIT_MAX_VISIBLE_ENTITIES];
     static int32 ms_numVisibleEntities;
     static int32 ms_oldAreaCode;
     static int32 ms_exitEnterState;

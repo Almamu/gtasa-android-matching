@@ -33,6 +33,18 @@
 #include "../Event/Events.h"
 #include "../Weapons/WeaponInfo.h"
 
+// names ours, not the original's (unconfirmed)
+#define ROADBLOCK_CREATION_DIST 90.0f  // road blocks are made within this range of the player
+#define ROADBLOCK_PAIR_DIST 30.0f  // how close a second node must be to make one road block across both
+#define ROADBLOCK_PAIR_MIN_DOT 0.7f  // and how parallel the two roads must be
+#define ROADBLOCK_PED_KEEP_TIME 10000  // ms its peds use the normal removal range
+#define ROADBLOCK_CAR_KEEP_TIME 7000  // ms its cars use the normal removal range
+#define ROADBLOCK_OBJECT_LIFETIME 600000  // ms before the road block's objects are removed
+#define ROADBLOCK_FIRE_SIZE 2.8f  // the fires on a gang road block
+#define ROADBLOCK_FIRE_BURN_TIME 60000
+#define ROADBLOCK_FIRE_REMOVAL_DIST 92
+#define ROADBLOCK_CAR_MIN_UP_Z 0.94f  // a car tilted more than this is not added
+
 Int32 CRoadBlocks::NumRoadBlocks;
 CNodeAddress CRoadBlocks::RoadBlockNodes[MAXNUMROADBLOCKS];
 UInt8 CRoadBlocks::InOrOut[MAXNUMROADBLOCKS];
@@ -104,15 +116,15 @@ void CRoadBlocks::GenerateRoadBlocks()
 
             DiffX = FindPlayerCoors(-1).x - pNode->GetCoors().x;
 
-            if (DiffX > -90.0f && DiffX < 90.0f)
+            if (DiffX > -ROADBLOCK_CREATION_DIST && DiffX < ROADBLOCK_CREATION_DIST)
             {
                 DiffY = FindPlayerCoors(-1).y - pNode->GetCoors().y;
 
-                if (DiffY > -90.0f && DiffY < 90.0f)
+                if (DiffY > -ROADBLOCK_CREATION_DIST && DiffY < ROADBLOCK_CREATION_DIST)
                 {
                     Distance = CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY);
 
-                    if (Distance < 90.0f)
+                    if (Distance < ROADBLOCK_CREATION_DIST)
                     {
                         if (!InOrOut[ListNode])
                         {
@@ -147,16 +159,17 @@ void CRoadBlocks::GenerateRoadBlocks()
 
                                                 DiffX = pNode->GetCoors().x - pNode2->GetCoors().x;
 
-                                                if (DiffX > -30.0f && DiffX < 30.0f)
+                                                if (DiffX > -ROADBLOCK_PAIR_DIST && DiffX < ROADBLOCK_PAIR_DIST)
                                                 {
                                                     DiffY = pNode->GetCoors().y - pNode2->GetCoors().y;
 
-                                                    if (DiffY > -30.0f && DiffY < 30.0f)
+                                                    if (DiffY > -ROADBLOCK_PAIR_DIST && DiffY < ROADBLOCK_PAIR_DIST)
                                                     {
                                                         if (GetRoadBlockNodeInfo(Node2, Width2, VecAlongRoadBlock2) &&
                                                             Width == Width2 &&
-                                                            CMaths::Abs(DotProduct(VecAlongRoadBlock,
-                                                                                   VecAlongRoadBlock2)) > 0.7f)
+                                                            CMaths::Abs(
+                                                                DotProduct(VecAlongRoadBlock, VecAlongRoadBlock2)) >
+                                                                ROADBLOCK_PAIR_MIN_DOT)
                                                         {
                                                             v1 = pNode->GetCoors() + CVector(0.0f, 0.0f, 1.0f);
                                                             v2 = pNode2->GetCoors() + CVector(0.0f, 0.0f, 1.0f);
@@ -228,7 +241,7 @@ void CRoadBlocks::GenerateRoadBlocks()
 
         Distance = (Center - FindPlayerCoors(-1)).Magnitude();
 
-        if (Distance < 90.0f)
+        if (Distance < ROADBLOCK_CREATION_DIST)
         {
             if (aScriptRoadBlocks[ScriptRoadBlock].bSafeToCreate)
             {
@@ -376,7 +389,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
         pNewPed->GetPedIntelligence()->AddTaskDefault(new CTaskSimpleStandStill(0, true, false, 8.0f), false);
 
         pNewPed->m_nPedFlags.bStayInSamePlace = true;
-        pNewPed->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
+        pNewPed->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + ROADBLOCK_PED_KEEP_TIME;
         pNewPed->m_nPedFlags.bNotAllowedToDuck = true;
 
         if (!bCarIsVan || nOrientationToCar != 2)
@@ -693,15 +706,15 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
 
                 CObject::nNoTempObjects++;
                 pNewObj->ObjectCreatedBy = TEMP_OBJECT;
-                pNewObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 600000;
+                pNewObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + ROADBLOCK_OBJECT_LIFETIME;
 
                 CWorld::Add(pNewObj);
 
-                gFireManager.StartFire(pNewObj, NULL, 2.8f, true, 60000, 2);
+                gFireManager.StartFire(pNewObj, NULL, ROADBLOCK_FIRE_SIZE, true, ROADBLOCK_FIRE_BURN_TIME, 2);
 
                 if (pNewObj->m_pFire)
                 {
-                    pNewObj->m_pFire->m_RemovalDist = 92;
+                    pNewObj->m_pFire->m_RemovalDist = ROADBLOCK_FIRE_REMOVAL_DIST;
                 }
             }
             else
@@ -755,13 +768,13 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                     }
                 }
 
-                if (pNewCar->GetMatrix().GetUp().z > 0.94f)
+                if (pNewCar->GetMatrix().GetUp().z > ROADBLOCK_CAR_MIN_UP_Z)
                 {
                     CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewCar->GetRwObject(), 0);
                     CWorld::Add(pNewCar);
 
                     pNewCar->m_nVehicleFlags.bCreateRoadBlockPeds = true;
-                    pNewCar->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 7000;
+                    pNewCar->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + ROADBLOCK_CAR_KEEP_TIME;
                     pNewCar->NumPedsForRoadBlock = (NumCars > 3) ? 1 : 2;
 
                     // where GenerateRoadBlockPedsForCar puts the peds (its nOrientationToCar): 0 on the car's left,
@@ -797,11 +810,11 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
 
                     if (bStartFire == true)
                     {
-                        gFireManager.StartFire(pNewCar, NULL, 2.8f, true, 60000, 2);
+                        gFireManager.StartFire(pNewCar, NULL, ROADBLOCK_FIRE_SIZE, true, ROADBLOCK_FIRE_BURN_TIME, 2);
 
                         if (pNewCar->m_pFire)
                         {
-                            pNewCar->m_pFire->m_RemovalDist = 92;
+                            pNewCar->m_pFire->m_RemovalDist = ROADBLOCK_FIRE_REMOVAL_DIST;
                         }
                     }
                 }
@@ -877,7 +890,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
 
                     CObject::nNoTempObjects++;
                     pNewObj->ObjectCreatedBy = TEMP_OBJECT;
-                    pNewObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 600000;
+                    pNewObj->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + ROADBLOCK_OBJECT_LIFETIME;
 
                     CWorld::Add(pNewObj);
                 }

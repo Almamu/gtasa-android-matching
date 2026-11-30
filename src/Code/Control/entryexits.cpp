@@ -51,6 +51,13 @@
 #include <string.h>
 #include <strings.h>
 
+// names ours, not the original's (unconfirmed)
+#define ENTRYEXIT_SEARCH_DIST \
+    30.0f  // entry exits are looked for in a square this size, centred this far ahead of the camera
+#define ENTRYEXIT_MARKER_DIST 40.0f  // the markers show within this range of the camera
+#define ENTRYEXIT_ALWAYS_OPEN_SHUT_TIME 24  // with an open time of 0: open all day
+#define ENTRYEXIT_WARP_DIST 10.0f  // an exit further than this from the entrance warps the player
+
 // osw.cpp
 extern "C" int PC_Scratch[16384];
 
@@ -60,7 +67,7 @@ bool CEntryExit::ms_bWarping;
 CQuadTreeNode *CEntryExitManager::mp_QuadTree;
 CEntryExit *CEntryExitManager::mp_Active;
 CEntryExitPool *CEntryExitManager::mp_poolEntryExits;
-CEntity *CEntryExitManager::ms_visibleEntityList[32];
+CEntity *CEntryExitManager::ms_visibleEntityList[ENTRYEXIT_MAX_VISIBLE_ENTITIES];
 int32 CEntryExitManager::ms_numVisibleEntities;
 int32 CEntryExitManager::ms_oldAreaCode;
 int32 CEntryExitManager::ms_exitEnterState;
@@ -142,7 +149,8 @@ void CEntryExitManager::Update()
     if (ms_exitEnterState == EE_DOING_NOTHING)
     {
         CPtrListSingleLink Found;
-        CRect rect(TheCamera.GetPosition() + 30.0f * TheCamera.GetMatrix().GetForward(), 30.0f);
+        CRect rect(TheCamera.GetPosition() + ENTRYEXIT_SEARCH_DIST * TheCamera.GetMatrix().GetForward(),
+                   ENTRYEXIT_SEARCH_DIST);
 
         mp_QuadTree->GetAllMatching(rect, Found);
 
@@ -166,7 +174,7 @@ void CEntryExitManager::Update()
                 {
                     CVector camToEE = posn - TheCamera.GetPosition();
                     camToEE.z = 0.0f;
-                    if (camToEE.MagnitudeSqr() < 40.0f * 40.0f)
+                    if (camToEE.MagnitudeSqr() < ENTRYEXIT_MARKER_DIST * ENTRYEXIT_MARKER_DIST)
                     {
                         posn.z += 1.0f;
                         C3dMarkers::PlaceMarkerCone((u_native)pEntryExit, posn, 2.0f, 255, 255, 0, 255, 1024, 1.0f, 5,
@@ -276,7 +284,7 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
     if (flags & EEFLAG_BURGLARY_HOUSE)
     {
         openTime = 0;
-        shutTime = 24;
+        shutTime = ENTRYEXIT_ALWAYS_OPEN_SHUT_TIME;
     }
 
     if ((flags & (EEFLAG_BURGLARY_HOUSE | EEFLAG_RANDOMLY_CLOSED)) == EEFLAG_RANDOMLY_CLOSED)
@@ -411,7 +419,7 @@ void CEntryExitManager::LinkEntryExit(CEntryExit *pEntryExit)
             pOtherEE->pLink = pEntryExit;
 
         pOtherEE->openTime = 0;
-        pOtherEE->shutTime = 24;
+        pOtherEE->shutTime = ENTRYEXIT_ALWAYS_OPEN_SHUT_TIME;
     }
 }
 
@@ -636,7 +644,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
 
     if (!(flags & (EEFLAG_SKIP_WALK_IN | EEFLAG_NO_TELEPORT)) && !pPed->m_nPedFlags.bInVehicle)
     {
-        if (vec.Magnitude() > 10.0f)
+        if (vec.Magnitude() > ENTRYEXIT_WARP_DIST)
             ms_bWarping = true;
         else
             ms_bWarping = false;
@@ -691,7 +699,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed)
     }
     else
     {
-        if (vec.Magnitude() > 10.0f)
+        if (vec.Magnitude() > ENTRYEXIT_WARP_DIST)
             ms_bWarping = true;
     }
 
@@ -1271,7 +1279,7 @@ void CEntryExitManager::SetAreaCodeForVisibleObjects()
     CEntity *pPlayer = FindPlayerPed(-1);
 
     ms_numVisibleEntities = 0;
-    while (num-- && ms_numVisibleEntities < 32)
+    while (num-- && ms_numVisibleEntities < ENTRYEXIT_MAX_VISIBLE_ENTITIES)
     {
         if (*pSprEntities != pPlayer && (*pSprEntities)->GetAreaCode() == CGame::currArea)
         {

@@ -25,6 +25,12 @@ class CVehicle;
 #define STOREDCAR_HYDRAULICS 64
 #define STOREDCAR_NOS 128
 
+// names ours, not the original's (unconfirmed)
+#define MAX_NUM_GARAGES 50  // aGarages' size
+#define NUM_SAFE_HOUSES 20  // aCarsInSafeHouse's rows
+#define MAX_CARS_IN_SAFE_HOUSE 4  // and the cars each keeps
+#define NUM_STORED_CAR_MODS 15  // CStoredCar::CarMods' size
+
 class CStoredCar
 {
 public:
@@ -34,7 +40,7 @@ public:
     UInt32 FlagsLocal;
     UInt16 Bits;
     UInt16 ModelIndex;
-    int16 CarMods[15];
+    int16 CarMods[NUM_STORED_CAR_MODS];
     UInt8 Colour1;
     UInt8 Colour2;
     UInt8 Colour3;
@@ -206,7 +212,7 @@ public:
 class CGarages
 {
 public:
-    static CGarage aGarages[50];
+    static CGarage aGarages[MAX_NUM_GARAGES];
     static UInt32 NumGarages;
     static UInt32 MessageStartTime;
     static UInt32 MessageEndTime;
@@ -226,7 +232,7 @@ public:
     static UInt32 LastTimeHelpMessage;
     static Int32 LastGaragePlayerWasIn;
     static bool bDebugDisplayGarages;
-    static CStoredCar aCarsInSafeHouse[20][4];
+    static CStoredCar aCarsInSafeHouse[NUM_SAFE_HOUSES][MAX_CARS_IN_SAFE_HOUSE];
 
     static void Init();
     static void Shutdown();
