@@ -13,14 +13,18 @@
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PlayerPed.h"
 
-static CShotInfo gaShotInfo[100];
-float CShotInfo::ms_afRandTable[20];
+// name ours, not the original's (unconfirmed)
+#define MAX_SHOTS 100
+#define FLAME_FIRE_TIME_MS 7000  // the fire a flame shot starts on a ped
+
+static CShotInfo gaShotInfo[MAX_SHOTS];
+float CShotInfo::ms_afRandTable[SHOT_RAND_TABLE_SIZE];
 
 void CShotInfo::Initialise()
 {
     int32 i;
 
-    for (i = 0; i < 100; i++)
+    for (i = 0; i < MAX_SHOTS; i++)
     {
         gaShotInfo[i].m_bShotActive = false;
         gaShotInfo[i].m_bSprayPaintDone = false;
@@ -34,7 +38,7 @@ void CShotInfo::Initialise()
 
     // the spread table: 20 steps of 0.005 from -0.05
     float fRandValue = -0.05f;
-    for (i = 0; i < 20; i++)
+    for (i = 0; i < SHOT_RAND_TABLE_SIZE; i++)
     {
         ms_afRandTable[i] = fRandValue;
         fRandValue += 0.005f;
@@ -53,12 +57,12 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, WEAPONSKILL_STD);
 
     // original bug: tests the slot before the bound, so a full table reads gaShotInfo[100]
-    while (gaShotInfo[i].m_bShotActive && i < 100)
+    while (gaShotInfo[i].m_bShotActive && i < MAX_SHOTS)
     {
         i++;
     }
 
-    if (i == 100)
+    if (i == MAX_SHOTS)
         return false;
 
     gaShotInfo[i].m_bShotActive = true;
@@ -72,11 +76,11 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
 
     if (pWeaponInfo->GetWeaponSpread() != 0.0f)
     {
-        nRandTableIndex = CGeneral::GetRandomNumber() % 20;
+        nRandTableIndex = CGeneral::GetRandomNumber() % SHOT_RAND_TABLE_SIZE;
         gaShotInfo[i].m_vecShotVelocity.x += ms_afRandTable[nRandTableIndex] * pWeaponInfo->GetWeaponSpread();
-        nRandTableIndex = CGeneral::GetRandomNumber() % 20;
+        nRandTableIndex = CGeneral::GetRandomNumber() % SHOT_RAND_TABLE_SIZE;
         gaShotInfo[i].m_vecShotVelocity.y += ms_afRandTable[nRandTableIndex] * pWeaponInfo->GetWeaponSpread();
-        nRandTableIndex = CGeneral::GetRandomNumber() % 20;
+        nRandTableIndex = CGeneral::GetRandomNumber() % SHOT_RAND_TABLE_SIZE;
         gaShotInfo[i].m_vecShotVelocity.z += ms_afRandTable[nRandTableIndex];
     }
 
@@ -84,7 +88,7 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
 
     if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_RANDSPEED))
     {
-        nRandTableIndex = CGeneral::GetRandomNumber() % 20;
+        nRandTableIndex = CGeneral::GetRandomNumber() % SHOT_RAND_TABLE_SIZE;
         gaShotInfo[i].m_vecShotVelocity *= pWeaponInfo->GetWeaponSpeed() + ms_afRandTable[nRandTableIndex];
     }
     else
@@ -102,7 +106,7 @@ void CShotInfo::Update()
     CShotInfo *pShotInfo;
     int32 i, nNumNearbyPeds;
 
-    for (i = 0; i < 100; i++)
+    for (i = 0; i < MAX_SHOTS; i++)
     {
         pShotInfo = &gaShotInfo[i];
 
@@ -171,7 +175,7 @@ void CShotInfo::Update()
                         }
                     }
                     else
-                        gFireManager.StartFire(pThisPed, pShotInfo->m_pEntShotOwner, 0.8f, 1, 7000, 100);
+                        gFireManager.StartFire(pThisPed, pShotInfo->m_pEntShotOwner, 0.8f, 1, FLAME_FIRE_TIME_MS, 100);
                 }
             }
         }

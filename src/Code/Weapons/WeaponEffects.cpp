@@ -14,6 +14,8 @@
 #include "Code/skeleton/skeleton.h"
 #include "RWMBR/SDK/src/plcore/baimmedi.h"
 
+#define CROSSHAIR_CLEAR_DELAY_MS 400  // name ours, not the original's (unconfirmed)
+
 CWeaponEffects gCrossHair[2];
 RwTexture *gpCrossHairTex;
 RwTexture *gpCrossHairTexFlight[2];
@@ -83,7 +85,7 @@ void CWeaponEffects::MarkTarget(Int32 Index, CVector vecTargetPos, uint8 red, ui
 
 void CWeaponEffects::ClearCrossHair(Int32 Index)
 {
-    gCrossHair[Index].clearTargetTimer = CTimer::GetTimeInMilliseconds() + 400;
+    gCrossHair[Index].clearTargetTimer = CTimer::GetTimeInMilliseconds() + CROSSHAIR_CLEAR_DELAY_MS;
 }
 
 void CWeaponEffects::ClearCrossHairs()
