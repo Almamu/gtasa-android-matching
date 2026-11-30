@@ -757,10 +757,10 @@ bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float Coor
     MinY = CoorsY - 30.0f;
     MaxY = CoorsY + 30.0f;
 
-    nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
-    nTop = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
-    nBottom = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nTop = MAX((Int32)CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight = MIN((Int32)CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nBottom = MIN((Int32)CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
 

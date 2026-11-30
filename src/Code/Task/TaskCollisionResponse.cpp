@@ -136,14 +136,14 @@ bool CTaskSimpleEvasiveStep::ProcessPed(CPed *pPed)
 void CTaskSimpleEvasiveStep::StartAnim(CPed *pPed)
 {
     m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_EVADE_STEP, 8.0f);
-    m_pAnim->ClearFlag(ASSOC_DELETEFADEDOUT);
+    m_pAnim->ClearFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
     m_pAnim->SetFinishCallback(FinishAnimEvasiveStepCB, this);
 }
 
 void CTaskSimpleEvasiveStep::FinishAnimEvasiveStepCB(CAnimBlendAssociation *pAnim, void *pData)
 {
     CTaskSimpleEvasiveStep *p = (CTaskSimpleEvasiveStep *)pData;
-    p->m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+    p->m_pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
     if (p->m_pAnim->GetBlendDelta() >= 0.0f)
         p->m_pAnim->SetBlendDelta(-4.0f);
     p->m_bIsFinished = true;

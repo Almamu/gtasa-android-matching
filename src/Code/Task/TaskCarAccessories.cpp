@@ -1173,7 +1173,7 @@ bool CTaskSimpleCarGetIn::ProcessPed(CPed *pPed)
     }
     if (!m_pAnim)
         StartAnim(pPed);
-    if (m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_BMX && m_pAnim && m_pAnim->IsFlagSet(ASSOC_RUNNING) &&
+    if (m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_BMX && m_pAnim && m_pAnim->IsFlagSet(ABA_FLAG_ISPLAYING) &&
         (m_pAnim->GetAnimId() == ANIM_VEH_GETIN_FRONT_LHS || m_pAnim->GetAnimId() == ANIM_VEH_GETIN_FRONT_RHS ||
          m_pAnim->GetAnimId() == ANIM_VEH_GETIN_REAR_LHS || m_pAnim->GetAnimId() == ANIM_VEH_GETIN_REAR_RHS) &&
         m_pAnim->GetCurrentTime() > BMX_PUSHOFF_START_FRAME / 30.0f)

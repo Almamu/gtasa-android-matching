@@ -115,7 +115,7 @@ void CTaskSimpleArrestPed::FinishAnimArrestPedCB(CAnimBlendAssociation *pAnim, v
 void CTaskSimpleArrestPed::StartAnim(CPed *pPed)
 {
     m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_ARREST, 4.0f);
-    m_pAnim->SetFlag(ASSOC_RUNNING);
+    m_pAnim->SetFlag(ABA_FLAG_ISPLAYING);
     m_pAnim->SetDeleteCallback(FinishAnimArrestPedCB, this);
 
     if (m_pArrestedPed->IsPlayer() == true)

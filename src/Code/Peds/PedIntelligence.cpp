@@ -2864,7 +2864,7 @@ bool CPedIntelligence::GetUsingParachute() const
         !m_pPed->m_nPhysicalFlags.bIsInWater)
     {
         for (CAnimBlendAssociation *pAnim =
-                 RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, ASSOC_PARTIAL);
+                 RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pPed->m_pRwObject, ABA_FLAG_ISPARTIAL);
              pAnim; pAnim = RpAnimBlendGetNextAssociation(pAnim))
         {
             if (!strcasecmp(CAnimManager::GetAnimationBlock(pAnim->GetAnimHierarchy()->GetAnimBlock())->m_name,
