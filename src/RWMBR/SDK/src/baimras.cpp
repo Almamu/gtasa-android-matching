@@ -117,7 +117,7 @@ RwRaster *RwRasterReadMaskedRaster(const RwChar *filename, const RwChar *masknam
 {
     RwRaster *raster;
     RwImage *ipImage;
-    RwInt32 width, height, depth;
+    RwInt32 width, height, depth;  // depth is unused (the DWARF gives it no location)
 
     ipImage = RwImageReadMaskedImage(filename, maskname);
     if (!ipImage)
@@ -127,9 +127,8 @@ RwRaster *RwRasterReadMaskedRaster(const RwChar *filename, const RwChar *masknam
 
     width = ipImage->width;
     height = ipImage->height;
-    depth = 0;
 
-    raster = RwRasterCreate(width, height, depth, rwRASTERTYPENORMAL);
+    raster = RwRasterCreate(width, height, 0, rwRASTERTYPENORMAL);
     if (!raster)
     {
         RwImageDestroy(ipImage);

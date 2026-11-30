@@ -3,6 +3,7 @@
 #include "../../src/plcore/baerr.h"
 #include "../../src/plcore/bamath.h"
 #include "../../src/plcore/balibtyp.h"
+#include "../../src/plcore/bamatrix.h"
 #include "../../src/plcore/bavector.h"
 
 #define RwRealMin2(a, b) (((a) < (b)) ? (a) : (b))
@@ -125,6 +126,8 @@ RwMatrix *RtSlerpGetMatrix(RtSlerp *spSlerp, RwMatrix *mpResultMat, RwReal nDelt
 {
     if (nDelta <= ((RwReal)0))
     {
+        nDelta = ((RwReal)0);
+
         if (mpResultMat != spSlerp->startMat)
         {
             RwMatrixCopy(mpResultMat, spSlerp->startMat);
@@ -132,6 +135,8 @@ RwMatrix *RtSlerpGetMatrix(RtSlerp *spSlerp, RwMatrix *mpResultMat, RwReal nDelt
     }
     else if (nDelta >= ((RwReal)1))
     {
+        nDelta = ((RwReal)1);
+
         if (mpResultMat != spSlerp->endMat)
         {
             RwMatrixCopy(mpResultMat, spSlerp->endMat);
@@ -140,6 +145,8 @@ RwMatrix *RtSlerpGetMatrix(RtSlerp *spSlerp, RwMatrix *mpResultMat, RwReal nDelt
     else if (spSlerp->useLerp)
     {
         RwMatrix mLerpMat;
+
+        RwMatrixSetIdentityMacro(&mLerpMat);
 
         RwV3dSub(&mLerpMat.right, &spSlerp->endMat->right, &spSlerp->startMat->right);
         RwV3dSub(&mLerpMat.up, &spSlerp->endMat->up, &spSlerp->startMat->up);

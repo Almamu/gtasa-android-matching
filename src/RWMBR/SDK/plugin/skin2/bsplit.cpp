@@ -23,8 +23,8 @@ extern "C" RwUInt8 *_rpSkinGetMeshBoneRLE(RpSkin *skin)
 extern "C" RpSkin *_rpSkinSplitDataCreate(RpSkin *skin, RwUInt32 boneLimit, RwUInt32 numMatrices, RwUInt32 numMeshes,
                                           RwUInt32 numRLE)
 {
-    SkinSplitData *skinSplitData;
     RwUInt32 size;
+    SkinSplitData *skinSplitData;
 
     skinSplitData = &skin->skinSplitData;
 
