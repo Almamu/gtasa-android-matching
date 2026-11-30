@@ -4,6 +4,8 @@
 #include "../Core/dma.h"
 #include <stddef.h>
 
+#define NUM_PREVIOUS_BRIEFS 20  // name ours, not the original's (unconfirmed)
+
 class CQueuedMessage
 {
 public:
@@ -71,7 +73,7 @@ public:
 
     static CQueuedMessage BIGMessages[NUM_BIG_MESSAGE_ROWS][MAX_NUM_BIG_MESSAGES];
     static CQueuedMessage BriefMessages[MAX_NUM_BRIEF_MESSAGES];
-    static CPreviousMessage PreviousBriefs[20];
+    static CPreviousMessage PreviousBriefs[NUM_PREVIOUS_BRIEFS];
 
     static void Init();
     static UInt16 GetGxtStringLength(GxtChar *pGxtString);

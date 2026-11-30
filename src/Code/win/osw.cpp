@@ -121,7 +121,7 @@ bool IsCarTurret()
 
 CJoySticks::CJoySticks()
 {
-    for (int JoyNumber = 0; JoyNumber < 2; JoyNumber++)
+    for (int JoyNumber = 0; JoyNumber < NUM_OF_GAME_JOYS; JoyNumber++)
     {
         ClearJoyInfo(JoyNumber);
     }
@@ -601,7 +601,7 @@ bool DoesPadHaveInput(int padID)
 
         for (int i = 0; i < 6; i++)
         {
-            float val = fabsf(OS_GamepadAxis(padID, i + 64));
+            float val = fabsf(OS_GamepadAxis(padID, i + OSX360_AXIS_X1));
 
             if (val > 0.4f)
             {
@@ -640,12 +640,13 @@ int CapturePad(unsigned int padID)
     {
         if (!MarketingControllerEnabled)
         {
-            // The OS wrapper's numbering: axes 64-67 the two sticks, 68 and 69 the analogue triggers; buttons 0-13.
+            // The OS wrapper's numbering (OSGamepad.h): the second pad's buttons in the Xperia Play's names, the
+            // others' in the Xbox 360's (the original's DWARF has both enums; which branch used which is unconfirmed).
             // m_NewJoyState gets bit N - 1 for the controller config's joystick button N (eJOY_BUTTONS)
-            leftStickPos[padID].x = OS_GamepadAxis(padID, 64);
-            leftStickPos[padID].y = OS_GamepadAxis(padID, 65);
-            rightStickPos[padID].x = OS_GamepadAxis(padID, 66);
-            rightStickPos[padID].y = OS_GamepadAxis(padID, 67);
+            leftStickPos[padID].x = OS_GamepadAxis(padID, OSX360_AXIS_X1);
+            leftStickPos[padID].y = OS_GamepadAxis(padID, OSX360_AXIS_Y1);
+            rightStickPos[padID].x = OS_GamepadAxis(padID, OSX360_AXIS_X2);
+            rightStickPos[padID].y = OS_GamepadAxis(padID, OSX360_AXIS_Y2);
 
             GamepadType = type;
 
@@ -654,40 +655,40 @@ int CapturePad(unsigned int padID)
 
             if (padID == 1)
             {
-                joyState |= OS_GamepadButton(padID, 0) ? 2 : 0;
-                joyState |= OS_GamepadButton(padID, 2) ? 4 : 0;
-                joyState |= OS_GamepadButton(padID, 3) ? 8 : 0;
-                joyState |= OS_GamepadButton(padID, 1);
+                joyState |= OS_GamepadButton(padID, OSXP_X) ? 2 : 0;
+                joyState |= OS_GamepadButton(padID, OSXP_SQ) ? 4 : 0;
+                joyState |= OS_GamepadButton(padID, OSXP_TRI) ? 8 : 0;
+                joyState |= OS_GamepadButton(padID, OSXP_O);
 
-                joyState |= OS_GamepadButton(padID, 7) ? 0x20 : 0;
-                joyState |= OS_GamepadButton(padID, 6) ? 0x10 : 0;
+                joyState |= OS_GamepadButton(padID, OSXP_R1) ? 0x20 : 0;
+                joyState |= OS_GamepadButton(padID, OSXP_L1) ? 0x10 : 0;
             }
             else
             {
-                joyState |= OS_GamepadButton(padID, 1);
-                joyState |= OS_GamepadButton(padID, 0) ? 2 : 0;
-                joyState |= OS_GamepadButton(padID, 2) ? 4 : 0;
-                joyState |= OS_GamepadButton(padID, 3) ? 8 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_B);
+                joyState |= OS_GamepadButton(padID, OSX360_A) ? 2 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_X) ? 4 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_Y) ? 8 : 0;
 
-                bool L1State = OS_GamepadButton(padID, 6);
-                bool R1State = OS_GamepadButton(padID, 7);
+                bool L1State = OS_GamepadButton(padID, OSX360_L1);
+                bool R1State = OS_GamepadButton(padID, OSX360_R1);
                 joyState |= L1State ? 0x10 : 0;
                 joyState |= R1State ? 0x20 : 0;
 
-                bool L2State = OS_GamepadAxis(padID, 68) > 0.75f;
-                bool R2State = OS_GamepadAxis(padID, 69) > 0.75f;
+                bool L2State = OS_GamepadAxis(padID, OSX360_AXIS_L2) > 0.75f;
+                bool R2State = OS_GamepadAxis(padID, OSX360_AXIS_R2) > 0.75f;
                 joyState |= L2State ? 0x40 : 0;
                 joyState |= R2State ? 0x80 : 0;
 
-                joyState |= OS_GamepadButton(padID, 5) ? 0x100 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_BACK) ? 0x100 : 0;
 
-                joyState |= OS_GamepadButton(padID, 12) ? 0x200 : 0;
-                joyState |= OS_GamepadButton(padID, 13) ? 0x400 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_L3) ? 0x200 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_R3) ? 0x400 : 0;
 
-                joyState |= OS_GamepadButton(padID, 8) ? 0x1000 : 0;
-                joyState |= OS_GamepadButton(padID, 11) ? 0x2000 : 0;
-                joyState |= OS_GamepadButton(padID, 9) ? 0x4000 : 0;
-                joyState |= OS_GamepadButton(padID, 10) ? 0x8000 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_DPADUP) ? 0x1000 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_DPADRIGHT) ? 0x2000 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_DPADDOWN) ? 0x4000 : 0;
+                joyState |= OS_GamepadButton(padID, OSX360_DPADLEFT) ? 0x8000 : 0;
             }
         }
     }

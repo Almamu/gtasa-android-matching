@@ -22,6 +22,21 @@
 #include "../../RWMBR/SDK/world/bamesh.h"
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+// the marker colours a vehicle's materials are painted with: which light a lights material is (SetEditableMaterialsCB)
+#define LIGHT_COLOUR_FRONT_LEFT 0x00afff
+#define LIGHT_COLOUR_FRONT_RIGHT 0xc8ff00
+#define LIGHT_COLOUR_REAR_LEFT 0x00ffb9
+#define LIGHT_COLOUR_REAR_RIGHT 0x003cff
+// and which of the vehicle's four colours a body material takes
+#define BODY_COLOUR_1 0x00ff3c
+#define BODY_COLOUR_2 0xaf00ff
+#define BODY_COLOUR_3 0xffff00
+#define BODY_COLOUR_4 0xff00ff
+#define PINK_CAR_COLOUR 126  // the colour index the pink cars cheat paints every colour
+#define ENVMAP_DISABLE 0xffff  // SetEnvironmentMapAtomicCB's data: no material effects
+#define COMPONENT_NONE 15  // a component rule's empty four-bit slot
+
 // defined in NodeNamePlugin.cpp; which header declares it isn't in the DWARF
 const char *GetFrameNodeName(RwFrame *pFrame);
 
@@ -727,7 +742,7 @@ RwObject *CVehicleModelInfo::CreateInstance()
 void CVehicleModelInfo::DisableEnvMap()
 {
     if (m_pRwObject)
-        RpClumpForAllAtomics((RpClump *)m_pRwObject, SetEnvironmentMapAtomicCB, (void *)0xffff);
+        RpClumpForAllAtomics((RpClump *)m_pRwObject, SetEnvironmentMapAtomicCB, (void *)ENVMAP_DISABLE);
 }
 
 void CVehicleModelInfo::SetEnvMapCoeff(float coeff)
@@ -1302,8 +1317,8 @@ int32 GetListOfComponentsNotUsedByRules(uint32 mask, int32 numComps, int32 *pArr
         for (i = 0; i < 3; i++)
         {
             value = (mask >> (4 * i)) & 0xf;
-            if (value != 15)
-                array[value] = 15;
+            if (value != COMPONENT_NONE)
+                array[value] = COMPONENT_NONE;
         }
     }
 
@@ -1313,14 +1328,14 @@ int32 GetListOfComponentsNotUsedByRules(uint32 mask, int32 numComps, int32 *pArr
         for (i = 0; i < 3; i++)
         {
             value = (mask >> (4 * i + 16)) & 0xf;
-            if (value != 15)
-                array[value] = 15;
+            if (value != COMPONENT_NONE)
+                array[value] = COMPONENT_NONE;
         }
     }
 
     for (i = 0; i < numComps; i++)
     {
-        if (array[i] != 15)
+        if (array[i] != COMPONENT_NONE)
         {
             *pArray++ = i;
             count++;
@@ -1336,7 +1351,7 @@ int32 CountCompsInRule(int32 comps)
 
     while (comps)
     {
-        if ((comps & 0xf) != 15)
+        if ((comps & 0xf) != COMPONENT_NONE)
             count++;
         comps >>= 4;
     }
@@ -1451,16 +1466,16 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
         // a light: which one from its colour; it's drawn white, with the lit texture while the light is on
         switch (matCol)
         {
-        case 0x00afff:
+        case LIGHT_COLOUR_FRONT_LEFT:
             index = FRONT_LEFT_LIGHT;
             break;
-        case 0xc8ff00:
+        case LIGHT_COLOUR_FRONT_RIGHT:
             index = FRONT_RIGHT_LIGHT;
             break;
-        case 0x00ffb9:
+        case LIGHT_COLOUR_REAR_LEFT:
             index = REAR_LEFT_LIGHT;
             break;
-        case 0x003cff:
+        case LIGHT_COLOUR_REAR_RIGHT:
             index = REAR_RIGHT_LIGHT;
             break;
         default:
@@ -1491,16 +1506,16 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
         // a body colour: its four marker colours pick one of the vehicle's four colours (SetVehicleColour)
         switch (matCol)
         {
-        case 0x00ff3c:
+        case BODY_COLOUR_1:
             index = ms_currentCol[0];
             break;
-        case 0xaf00ff:
+        case BODY_COLOUR_2:
             index = ms_currentCol[1];
             break;
-        case 0xffff00:
+        case BODY_COLOUR_3:
             index = ms_currentCol[2];
             break;
-        case 0xff00ff:
+        case BODY_COLOUR_4:
             index = ms_currentCol[3];
             break;
         default:
@@ -1658,10 +1673,10 @@ void CVehicleModelInfo::ChooseVehicleColour(uint8 &col1, uint8 &col2, uint8 &col
 
     if (CCheat::IsCheatActive(CCheat::PINKCARS_CHEAT))
     {
-        col1 = 126;
-        col2 = 126;
-        col3 = 126;
-        col4 = 126;
+        col1 = PINK_CAR_COLOUR;
+        col2 = PINK_CAR_COLOUR;
+        col3 = PINK_CAR_COLOUR;
+        col4 = PINK_CAR_COLOUR;
         return;
     }
 
@@ -1777,7 +1792,7 @@ RpMaterial *CVehicleModelInfo::SetEnvironmentMapCB(RpMaterial *pMaterial, void *
     float coeff;  // unused
 
     // DisableEnvMap passes 0xffff: no effects at all
-    if ((u_native)pData == 0xffff)
+    if ((u_native)pData == ENVMAP_DISABLE)
     {
         RpMatFXMaterialSetEffects(pMaterial, rpMATFXEFFECTNULL);
     }

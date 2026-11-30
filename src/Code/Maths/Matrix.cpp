@@ -2,6 +2,9 @@
 #include "matrix.h"
 #include "Quaternion.h"
 
+#define COMPRESSED_MATRIX_SCALE \
+    127.0f  // a compressed axis component in signed bytes; name ours, not the original's (unconfirmed)
+
 // Definitions are in the original's source order (its DWARF line numbers): LLVM keeps functions in the order
 // they're first referenced, so the order decides the layout.
 
@@ -645,12 +648,12 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 {
     CVector ThirdVec;
 
-    Matrix.xx = Matrix_xx / 127.0f;
-    Matrix.yx = Matrix_yx / 127.0f;
-    Matrix.zx = Matrix_zx / 127.0f;
-    Matrix.xy = Matrix_xy / 127.0f;
-    Matrix.yy = Matrix_yy / 127.0f;
-    Matrix.zy = Matrix_zy / 127.0f;
+    Matrix.xx = Matrix_xx / COMPRESSED_MATRIX_SCALE;
+    Matrix.yx = Matrix_yx / COMPRESSED_MATRIX_SCALE;
+    Matrix.zx = Matrix_zx / COMPRESSED_MATRIX_SCALE;
+    Matrix.xy = Matrix_xy / COMPRESSED_MATRIX_SCALE;
+    Matrix.yy = Matrix_yy / COMPRESSED_MATRIX_SCALE;
+    Matrix.zy = Matrix_zy / COMPRESSED_MATRIX_SCALE;
 
     ThirdVec = CrossProduct(Matrix.GetRight(), Matrix.GetForward());
     Matrix.xz = ThirdVec.x;
@@ -666,12 +669,12 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 
 void CCompressedMatrixNotAligned::CompressFromFullMatrix(CMatrix &Matrix)
 {
-    Matrix_xx = (Int8)(Matrix.xx * 127.0f);
-    Matrix_yx = (Int8)(Matrix.yx * 127.0f);
-    Matrix_zx = (Int8)(Matrix.zx * 127.0f);
-    Matrix_xy = (Int8)(Matrix.xy * 127.0f);
-    Matrix_yy = (Int8)(Matrix.yy * 127.0f);
-    Matrix_zy = (Int8)(Matrix.zy * 127.0f);
+    Matrix_xx = (Int8)(Matrix.xx * COMPRESSED_MATRIX_SCALE);
+    Matrix_yx = (Int8)(Matrix.yx * COMPRESSED_MATRIX_SCALE);
+    Matrix_zx = (Int8)(Matrix.zx * COMPRESSED_MATRIX_SCALE);
+    Matrix_xy = (Int8)(Matrix.xy * COMPRESSED_MATRIX_SCALE);
+    Matrix_yy = (Int8)(Matrix.yy * COMPRESSED_MATRIX_SCALE);
+    Matrix_zy = (Int8)(Matrix.zy * COMPRESSED_MATRIX_SCALE);
     CoorX = Matrix.tx;
     CoorY = Matrix.ty;
     CoorZ = Matrix.tz;
