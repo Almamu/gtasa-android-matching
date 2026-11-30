@@ -83,7 +83,7 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
             {
                 CTask *pDefaultTask = pPed->GetPedIntelligence()->GetTaskDefault();
                 if (pDefaultTask && pDefaultTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER &&
-                    ((CTaskComplexWander *)pDefaultTask)->GetWanderType() == 0)
+                    ((CTaskComplexWander *)pDefaultTask)->GetWanderType() == CTaskComplexWander::WANDER_TYPE_STANDARD)
                 {
                     int32 newDir = CGeneral::GetNodeHeadingFromVector(-pPed->GetForward().x, -pPed->GetForward().y);
                     CTaskComplexWanderStandard *pTaskWander = new CTaskComplexWanderStandard(PEDMOVE_WALK, newDir);

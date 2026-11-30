@@ -13,7 +13,12 @@ public:
 
 class CPlayerRelationshipRecorder
 {
-    CPlayerRelationshipRecord m_records[16];
+    // the DWARF's anonymous enum, PlayerRelationships.h:24
+    enum
+    {
+        MAX_PLAYER_RELATIONSHIPS = 16,
+    };
+    CPlayerRelationshipRecord m_records[MAX_PLAYER_RELATIONSHIPS];
 public:
     ~CPlayerRelationshipRecorder();
     void RecordRelationshipWithPlayer(const CPed *pPed);

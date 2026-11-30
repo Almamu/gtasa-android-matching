@@ -27,22 +27,22 @@ CPlayerRelationshipRecorder::~CPlayerRelationshipRecorder()
 void CPlayerRelationshipRecorder::Flush()
 {
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_PLAYER_RELATIONSHIPS; i++)
     {
         m_records[i].m_pPed = NULL;
-        m_records[i].m_iType = 0;
+        m_records[i].m_iType = CTaskCategories::TASK_CATEGORY_NONE;
     }
 }
 
 void CPlayerRelationshipRecorder::ClearRelationshipWithPlayer(const CPed *pPed)
 {
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_PLAYER_RELATIONSHIPS; i++)
     {
         if (m_records[i].m_pPed == pPed)
         {
             m_records[i].m_pPed = NULL;
-            m_records[i].m_iType = 0;
+            m_records[i].m_iType = CTaskCategories::TASK_CATEGORY_NONE;
             return;
         }
     }
@@ -53,7 +53,7 @@ void CPlayerRelationshipRecorder::AddRelationship(const CPed *pPed, const int iT
     // original bug: meant to fill the first free record, it only looks at the first one, and overwrites it only
     // when it's taken (so the recorder never records anything: every record starts free)
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_PLAYER_RELATIONSHIPS; i++)
     {
         if (m_records[i].m_pPed)
         {
@@ -66,10 +66,10 @@ void CPlayerRelationshipRecorder::AddRelationship(const CPed *pPed, const int iT
 
 uint8 CPlayerRelationshipRecorder::GetRelationshipWithPlayer(const CPed *pPed) const
 {
-    uint8 iType = 0;
+    uint8 iType = CTaskCategories::TASK_CATEGORY_NONE;
     int i;
 
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < MAX_PLAYER_RELATIONSHIPS; i++)
     {
         if (m_records[i].m_pPed == pPed)
         {
@@ -94,7 +94,7 @@ void CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(const CPed *pPed)
     CTaskCategories::IsKillPedTask(pTaskActive, bIsKillPedTask, bIsKillPlayerTask);
     if (bIsKillPlayerTask)
     {
-        AddRelationship(pPed, 3);
+        AddRelationship(pPed, CTaskCategories::TASK_CATEGORY_PLAYER_FOLLOWER);
         return;
     }
 
@@ -103,7 +103,7 @@ void CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(const CPed *pPed)
     CTaskCategories::IsFollowPedTask(pTaskActive, bIsFollowPedTask, bIsFollowPlayerTask);
     if (bIsFollowPlayerTask)
     {
-        AddRelationship(pPed, 3);
+        AddRelationship(pPed, CTaskCategories::TASK_CATEGORY_PLAYER_FOLLOWER);
         return;
     }
 
@@ -113,6 +113,6 @@ void CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(const CPed *pPed)
     CTaskCategories::IsKillPedTask(pTaskActive, bIsFleePedTask, bIsFleePlayerTask);
     if (bIsFleePlayerTask)
     {
-        AddRelationship(pPed, 7);
+        AddRelationship(pPed, CTaskCategories::TASK_CATEGORY_PLAYER_FLEEER);
     }
 }

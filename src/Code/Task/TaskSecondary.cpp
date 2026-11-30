@@ -30,6 +30,19 @@
 #include "../RwStuff/handy.h"
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 
+// The original's tweak floats (its DWARF: TaskSecondary.cpp:708-717 and 1979)
+static TweakFloat DEFAULT_PICKUP_SLIDE_SPEED = 0.1f;
+static TweakFloat DEFAULT_PUTDOWN_TIME = 0.6f;
+static TweakFloat DEFAULT_PUTDOWN_TIME_05 = 11.0f / 30.0f;
+static TweakFloat DEFAULT_PUTDOWN_TIME_105 = 13.0f / 30.0f;
+static TweakFloat DEFAULT_PICKUP_ATTACH_XOFFSET = -0.2f;
+static TweakFloat DEFAULT_PICKUP_ATTACH_YOFFSET = 0.2f;
+static TweakFloat DEFAULT_PICKUP_GOTO_YOFFSET = 0.4f;
+static TweakFloat DEFAULT_PICKUP_ATTACH_TIME = 0.6f;
+static TweakFloat DEFAULT_PICKUP_ATTACH_TIME_05 = 8.0f / 30.0f;
+static TweakFloat DEFAULT_PICKUP_ATTACH_TIME_105 = 0.2f;
+static TweakFloat DUCK_MIN_MOVE_SPEED = 0.6f;
+
 CTaskSimpleShakeFist::CTaskSimpleShakeFist()
     : CTaskSimple(),
       m_bIsFinished(false),
@@ -107,26 +120,26 @@ bool CTaskSimpleFacial::MakeAbortable(CPed *pPed, const int iPriority, const CEv
     return true;
 }
 
-// facial types 4 and 5 share 2's and 3's animations; 6 has none
+// FACIAL_HAPPINESS and FACIAL_SADNESS share FACIAL_CURIOSITY's and FACIAL_ANGER's animations; MAX_NUM_EMOTIONS has none
 AnimationId CTaskSimpleFacial::GetAnimId(int32 type)
 {
     switch (type)
     {
-    case 0:
+    case FACIAL_SURPRISEPANIC:
         return ANIM_STD_FACIAL_SURPRISEPANIC;
-    case 1:
+    case FACIAL_SURPRISEMILD:
         return ANIM_STD_FACIAL_SURPRISEMILD;
-    case 2:
+    case FACIAL_CURIOSITY:
         return ANIM_STD_FACIAL_CURIOSITY;
-    case 3:
+    case FACIAL_ANGER:
         return ANIM_STD_FACIAL_ANGER;
-    case 4:
+    case FACIAL_HAPPINESS:
         return ANIM_STD_FACIAL_CURIOSITY;
-    case 5:
+    case FACIAL_SADNESS:
         return ANIM_STD_FACIAL_ANGER;
-    case 7:
+    case FACIAL_TALKING:
         return ANIM_STD_FACIAL_TALKING;
-    case 8:
+    case FACIAL_CHEWING:
         return ANIM_STD_FACIAL_CHEWING;
     }
     return (AnimationId)-1;
@@ -211,7 +224,7 @@ CTask *CTaskComplexFacial::CreateNextSubTask(CPed *pPed)
         return new CTaskSimplePause(5000);
 
     if (m_chews)
-        return new CTaskSimpleFacial(8, 5000);
+        return new CTaskSimpleFacial(CTaskSimpleFacial::FACIAL_CHEWING, 5000);
 
     return new CTaskSimplePause(5000);
 }
@@ -252,7 +265,7 @@ CTask *CTaskComplexFacial::ControlSubTask(CPed *pPed)
         m_request2 = -1;
         m_talkingLastFrame = true;
         if (!pTalkAnim)
-            return new CTaskSimpleFacial(7, 0);
+            return new CTaskSimpleFacial(CTaskSimpleFacial::FACIAL_TALKING, 0);
     }
     else
     {
@@ -548,9 +561,9 @@ bool CTaskSimpleHoldEntity::ProcessPed(CPed *pPed)
                 float fDotProd;
                 vecTargetPos -= pPed->GetPosition();
                 fDotProd = DotProduct(vecTargetPos, pPed->GetMatrix().GetRight());
-                pPed->m_extractedVelocity.x += fDotProd * 0.1f / CTimer::GetTimeStep();
+                pPed->m_extractedVelocity.x += fDotProd * DEFAULT_PICKUP_SLIDE_SPEED / CTimer::GetTimeStep();
                 fDotProd = DotProduct(vecTargetPos, pPed->GetMatrix().GetForward());
-                pPed->m_extractedVelocity.y += fDotProd * 0.1f / CTimer::GetTimeStep();
+                pPed->m_extractedVelocity.y += fDotProd * DEFAULT_PICKUP_SLIDE_SPEED / CTimer::GetTimeStep();
 
                 vecTargetPos = m_pHoldEntity->GetPosition() - pPed->GetPosition();
                 pPed->SetDesiredHeading(CMaths::ATan2(-vecTargetPos.x, vecTargetPos.y));
@@ -792,11 +805,11 @@ void CTaskSimpleHoldEntity::ChoosePutDownHeight(CPed *pPed)
     if (GetTaskType() == CTaskTypes::TASK_SIMPLE_PUTDOWN_ENTITY)
     {
         if (m_nAnimGroup == ANIM_CARRY_BOX_105)
-            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(13.0f / 30.0f);
+            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(DEFAULT_PUTDOWN_TIME_105);
         else if (m_nAnimGroup == ANIM_CARRY_BOX_05)
-            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(11.0f / 30.0f);
+            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(DEFAULT_PUTDOWN_TIME_05);
         else
-            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(0.6f);
+            ((CTaskSimplePutDownEntity *)this)->SetTimeToDrop(DEFAULT_PUTDOWN_TIME);
     }
 }
 
@@ -882,7 +895,7 @@ CTaskSimplePutDownEntity::CTaskSimplePutDownEntity(CEntity *pEntity, const CVect
 
 CTaskSimplePutDownEntity::CTaskSimplePutDownEntity()
     : CTaskSimpleHoldEntity(NULL, NULL, PED_HANDR, 1, ANIM_STD_NUM, ANIM_STD_PED, false),
-      m_fTimeToDrop(0.6f)
+      m_fTimeToDrop(DEFAULT_PUTDOWN_TIME)
 {
 }
 
@@ -925,8 +938,8 @@ CTask *CTaskComplexGoPickUpEntity::CreateFirstSubTask(CPed *pPed)
     CVector vecDelta = pPed->GetPosition() - m_pHoldEntity->GetPosition();
     CColModel &HoldCol = CModelInfo::GetColModel(m_pHoldEntity->GetModelIndex());
 
-    m_vecAttachOffset.x = -0.2f;
-    m_vecAttachOffset.y = -0.2f - HoldCol.GetBoundBoxMin().y;
+    m_vecAttachOffset.x = DEFAULT_PICKUP_ATTACH_XOFFSET;
+    m_vecAttachOffset.y = -DEFAULT_PICKUP_ATTACH_YOFFSET - HoldCol.GetBoundBoxMin().y;
     m_vecAttachOffset.z = -HoldCol.GetBoundBoxMin().z;
 
     if (HoldCol.GetBoundBoxMax().x > 2.0f * HoldCol.GetBoundBoxMax().y)
@@ -960,9 +973,9 @@ CTask *CTaskComplexGoPickUpEntity::CreateFirstSubTask(CPed *pPed)
     {
         m_vecGoTargetOffset.x = 0.0f;
         if (fFrontDot > 0.0f)
-            m_vecGoTargetOffset.y = HoldCol.GetBoundBoxMax().y + 0.4f;
+            m_vecGoTargetOffset.y = HoldCol.GetBoundBoxMax().y + DEFAULT_PICKUP_GOTO_YOFFSET;
         else
-            m_vecGoTargetOffset.y = HoldCol.GetBoundBoxMin().y - 0.4f;
+            m_vecGoTargetOffset.y = HoldCol.GetBoundBoxMin().y - DEFAULT_PICKUP_GOTO_YOFFSET;
     }
     m_vecGoTargetOffset.z = HoldCol.GetBoundBoxMin().z + 1.0f;
 
@@ -984,18 +997,18 @@ CTask *CTaskComplexGoPickUpEntity::CreateNextSubTask(CPed *pPed)
     }
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
     {
-        float fTimeToAttach = 0.6f;
+        float fTimeToAttach = DEFAULT_PICKUP_ATTACH_TIME;
         if (m_nAnimGroup == ANIM_CARRY_BOX)
         {
             float fHeight = m_pHoldEntity->GetPosition().z + m_pHoldEntity->GetColModel().GetBoundBoxMin().z;
             if (pPed->GetPosition().z < fHeight)
             {
-                fTimeToAttach = 0.2f;
+                fTimeToAttach = DEFAULT_PICKUP_ATTACH_TIME_105;
                 m_nAnimGroup = ANIM_CARRY_BOX_105;
             }
             else if (pPed->GetPosition().z < fHeight + 0.55f)
             {
-                fTimeToAttach = 8.0f / 30.0f;
+                fTimeToAttach = DEFAULT_PICKUP_ATTACH_TIME_05;
                 m_nAnimGroup = ANIM_CARRY_BOX_05;
             }
         }
@@ -1393,7 +1406,7 @@ void CTaskSimpleDuck::SetMoveAnim(CPed *pPed)
                                                        ANIM_STD_WEAPON_CROUCH_BACK, 8.0f);
             m_pMoveAnim->SetDeleteCallback(DeleteDuckAnimCB, this);
         }
-        m_pMoveAnim->SetSpeed(CMaths::Max(m_vecMoveCommand.y, 0.6f));
+        m_pMoveAnim->SetSpeed(CMaths::Max(m_vecMoveCommand.y, DUCK_MIN_MOVE_SPEED));
     }
     else if (m_vecMoveCommand.y < 0.0f)
     {
@@ -1405,7 +1418,7 @@ void CTaskSimpleDuck::SetMoveAnim(CPed *pPed)
                                                        ANIM_STD_WEAPON_CROUCH_FWD, 8.0f);
             m_pMoveAnim->SetDeleteCallback(DeleteDuckAnimCB, this);
         }
-        m_pMoveAnim->SetSpeed(CMaths::Max(-m_vecMoveCommand.y, 0.6f));
+        m_pMoveAnim->SetSpeed(CMaths::Max(-m_vecMoveCommand.y, DUCK_MIN_MOVE_SPEED));
     }
     else if (m_pMoveAnim && (m_pMoveAnim->GetAnimId() == ANIM_STD_WEAPON_CROUCH_FWD ||
                              m_pMoveAnim->GetAnimId() == ANIM_STD_WEAPON_CROUCH_BACK))

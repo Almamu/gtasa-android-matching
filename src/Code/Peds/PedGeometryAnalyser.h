@@ -10,6 +10,25 @@ class CVector;
 class CPedGeometryAnalyser
 {
 public:
+    // ComputeRouteRoundEntityBoundingBox's iForceDirection (the DWARF's anonymous enum, PedGeometryAnalyser.h:294)
+    enum
+    {
+        DIR_UNSPECIFIED,
+        DIR_ANTICLOCKWISE,
+        DIR_CLOCKWISE,
+    };
+
+    // the hit sides ComputePedHitSide and ComputeEntityHitSide return (the DWARF's anonymous enum, PedGeometryAnalyser.h:309)
+    enum
+    {
+        FRONT,
+        LEFT,
+        REAR,
+        RIGHT,
+        UP,
+        DOWN,
+    };
+
     static const float ms_fTargetRange;
     static const float ms_fInAirOffset;
     static const float ms_fClearTargetSearchDistance;

@@ -20,13 +20,13 @@
 CPointList CFormation::m_Destinations;
 CPedList CFormation::m_DestinationPeds;
 CPedList CFormation::m_Peds;
-Int32 CFormation::m_aPedLinkToDestinations[8];
-Int32 CFormation::m_aFinalPedLinkToDestinations[8];
+Int32 CFormation::m_aPedLinkToDestinations[CPedGroupMembership::MAX_NUM_MEMBERS];
+Int32 CFormation::m_aFinalPedLinkToDestinations[CPedGroupMembership::MAX_NUM_MEMBERS];
 
 void CPedList::Empty()
 {
     m_nMembers = 0;
-    for (Int32 i = 0; i < 30; i++)
+    for (Int32 i = 0; i < CPedList::MAX_NUM_PEDS; i++)
         m_aMembers[i] = NULL;
 }
 
@@ -45,7 +45,7 @@ void CPedList::BuildListFromGroup_NoLeader(CPedGroupMembership *pGroupMemberShip
         }
     }
 
-    for (i = m_nMembers; i < 30; i++)
+    for (i = m_nMembers; i < CPedList::MAX_NUM_PEDS; i++)
     {
         m_aMembers[i] = NULL;
     }
@@ -66,7 +66,7 @@ void CPedList::BuildListFromGroup_NotInCar_NoLeader(CPedGroupMembership *pGroupM
         }
     }
 
-    for (i = m_nMembers; i < 30; i++)
+    for (i = m_nMembers; i < CPedList::MAX_NUM_PEDS; i++)
     {
         m_aMembers[i] = NULL;
     }
@@ -89,7 +89,7 @@ void CPedList::BuildListOfPedsOfPedType(Int32 PedType)
         }
     }
 
-    for (i = m_nMembers; i < 30; i++)
+    for (i = m_nMembers; i < CPedList::MAX_NUM_PEDS; i++)
     {
         m_aMembers[i] = NULL;
     }
@@ -150,7 +150,7 @@ void CPedList::FillUpHoles()
 {
     Int32 ReadPos, WritePos = 0;
 
-    for (ReadPos = 0; ReadPos < 30; ReadPos++)
+    for (ReadPos = 0; ReadPos < CPedList::MAX_NUM_PEDS; ReadPos++)
     {
         if (m_aMembers[ReadPos])
         {
@@ -159,7 +159,7 @@ void CPedList::FillUpHoles()
         }
     }
 
-    for (ReadPos = WritePos; ReadPos < 30; ReadPos++)
+    for (ReadPos = WritePos; ReadPos < CPedList::MAX_NUM_PEDS; ReadPos++)
     {
         m_aMembers[ReadPos] = NULL;
     }
@@ -167,7 +167,7 @@ void CPedList::FillUpHoles()
 
 void CPedList::AddMember(CPed *pPed)
 {
-    if (m_nMembers < 30)
+    if (m_nMembers < CPedList::MAX_NUM_PEDS)
     {
         m_aMembers[m_nMembers] = pPed;
         m_nMembers++;
@@ -177,7 +177,7 @@ void CPedList::AddMember(CPed *pPed)
 void CPointList::Empty()
 {
     m_nPoints = 0;
-    for (Int32 C = 0; C < 24; C++)
+    for (Int32 C = 0; C < CPointList::MAX_NUM_POINTS; C++)
     {
         m_aPointHasBeenClaimed[C] = false;
     }
@@ -185,7 +185,7 @@ void CPointList::Empty()
 
 void CPointList::AddPoint(CVector NewPoint)
 {
-    if (m_nPoints < 24)
+    if (m_nPoints < CPointList::MAX_NUM_POINTS)
     {
         m_aPoints[m_nPoints++] = NewPoint;
     }
@@ -196,7 +196,7 @@ void CPointList::MergeListsRemovingDoubles(CPointList *pMainList, CPointList *pT
     Int32 PointToBeMergedIn = 0;
     CVector TestPoint;
 
-    while (PointToBeMergedIn < pToBeMergedList->m_nPoints && pMainList->m_nPoints < 24)
+    while (PointToBeMergedIn < pToBeMergedList->m_nPoints && pMainList->m_nPoints < CPointList::MAX_NUM_POINTS)
     {
         TestPoint = pToBeMergedList->m_aPoints[PointToBeMergedIn];
 
@@ -388,7 +388,7 @@ void CFormation::DistributeDestinations(CPedList *pPedList)
         {
             m_aPedLinkToDestinations[i] = -1;
         }
-        for (i = 0; i < 24; i++)
+        for (i = 0; i < CPointList::MAX_NUM_POINTS; i++)
         {
             m_Destinations.m_aPointHasBeenClaimed[i] = false;
         }
@@ -419,7 +419,7 @@ void CFormation::DistributeDestinations_CoverPoints(CPedList *pPedList, CVector 
     if (m_Peds.m_nMembers == 0)
         return;
 
-    for (Int32 C = 0; C < 8; C++)
+    for (Int32 C = 0; C < CPedGroupMembership::MAX_NUM_MEMBERS; C++)
     {
         m_aFinalPedLinkToDestinations[C] = -1;
     }
@@ -460,14 +460,14 @@ void CFormation::DistributeDestinations_CoverPoints(CPedList *pPedList, CVector 
 
 void CFormation::DistributeDestinations_PedsToAttack(CPedList *pPedList)
 {
-    Int32 NumAttackersAllowedForThisTarget[30];
+    Int32 NumAttackersAllowedForThisTarget[CPedList::MAX_NUM_PEDS];
 
     m_Peds = *pPedList;
 
     if (m_Peds.m_nMembers == 0)
         return;
 
-    for (Int32 C = 0; C < 8; C++)
+    for (Int32 C = 0; C < CPedGroupMembership::MAX_NUM_MEMBERS; C++)
     {
         m_aFinalPedLinkToDestinations[C] = -1;
     }
@@ -530,7 +530,7 @@ void CFormation::ReturnTargetPedForPed(CPed *pPed, CPed **ppTargetPed)
 
 bool CFormation::ReturnDestinationForPed(CPed *pPed, CVector &Dest)
 {
-    for (Int32 i = 0; i < 24; i++)
+    for (Int32 i = 0; i < CPointList::MAX_NUM_POINTS; i++)
     {
         if (m_Peds.m_aMembers[i] == pPed)
         {
@@ -635,7 +635,7 @@ void CFormation::FindCoverPointsBehindBox(CPointList *pPointList, CVector Target
     {
         if (C != NearestPoint && ((C + 2) & 3) != NearestPoint)
         {
-            if (pPointList->m_nPoints < 24)
+            if (pPointList->m_nPoints < CPointList::MAX_NUM_POINTS)
             {
                 if (aCornerDist[C] < CutoffDist)
                 {

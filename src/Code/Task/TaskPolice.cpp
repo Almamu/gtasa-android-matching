@@ -368,7 +368,7 @@ CTask *CTaskComplexArrestPed::CreateSubTask(int iSubTaskType, CPed *pPed)
         pSubTask = new CTaskComplexOpenDriverDoor(m_pTargetPed->m_pMyVehicle);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR:
-        pSubTask = new CTaskComplexOpenPassengerDoor(m_pTargetPed->m_pMyVehicle, 8);
+        pSubTask = new CTaskComplexOpenPassengerDoor(m_pTargetPed->m_pMyVehicle, CAR_DOOR_RF);
         break;
     case CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR:
         pSubTask = new CTaskComplexDragPedFromCar(m_pTargetPed, 100000);
@@ -377,7 +377,7 @@ CTask *CTaskComplexArrestPed::CreateSubTask(int iSubTaskType, CPed *pPed)
         if (m_pTargetPed->m_pMyVehicle && m_pTargetPed->m_pMyVehicle->IsDriver(m_pTargetPed) == true)
         {
             m_pTargetPed->m_pMyVehicle->SetIsHandbrakeOn(true);
-            m_pTargetPed->m_pMyVehicle->SetStatus(9);
+            m_pTargetPed->m_pMyVehicle->SetStatus(STATUS_PLAYER_DISABLED);
         }
         pSubTask = new CTaskSimpleArrestPed(m_pTargetPed);
         break;
@@ -492,8 +492,8 @@ CTask *CTaskComplexArrestPed::ControlSubTask(CPed *pPed)
                 newTaskType = CTaskTypes::TASK_SIMPLE_WAIT_UNTIL_PED_OUT_CAR;
             else if (m_pTargetPed->m_nPedFlags.bInVehicle)
             {
-                if (!CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, 10, NULL) &&
-                    CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, 8, NULL))
+                if (!CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, CAR_DOOR_LF, NULL) &&
+                    CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, CAR_DOOR_RF, NULL))
                     newTaskType = CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR;
             }
             else
@@ -510,9 +510,9 @@ CTask *CTaskComplexArrestPed::ControlSubTask(CPed *pPed)
                 newTaskType = CTaskTypes::TASK_SIMPLE_WAIT_UNTIL_PED_OUT_CAR;
             else if (!m_pTargetPed->m_nPedFlags.bInVehicle)
                 newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT;
-            else if (!CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, 8, NULL))
+            else if (!CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, CAR_DOOR_RF, NULL))
             {
-                if (CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, 10, NULL))
+                if (CCarEnterExit::IsRoomForPedToLeaveCar(*m_pTargetPed->m_pMyVehicle, CAR_DOOR_LF, NULL))
                     newTaskType = CTaskTypes::TASK_COMPLEX_CAR_OPEN_DRIVER_DOOR;
                 else
                 {
@@ -933,7 +933,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
     m_pCopPed->AddCriminalToKill(m_pCriminal);
 
     if (m_pCriminal->m_nPedFlags.bInVehicle)
-        m_pCriminal->GetPedIntelligence()->SetPedDecisionMakerType(6);
+        m_pCriminal->GetPedIntelligence()->SetPedDecisionMakerType(CDecisionMakerTypes::DECISION_MAKER_PED_EMPTY);
 
     if (m_pCopPed->m_nPedFlags.bInVehicle && m_pCopPed->m_pMyVehicle)
     {
@@ -1438,19 +1438,19 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
                 if (m_pCriminal->m_nPedFlags.bInVehicle && m_pCriminal->m_pMyVehicle)
                 {
                     pPed->m_pMyVehicle->SetStatus(STATUS_PHYSICS);
-                    pPed->m_pMyVehicle->AutoPilot.Mission = 53;
+                    pPed->m_pMyVehicle->AutoPilot.Mission = CAutoPilot::MISSION_FOLLOWCAR_CLOSE;
                     pPed->m_pMyVehicle->AutoPilot.CruiseSpeed = m_pCriminal->m_pMyVehicle->AutoPilot.CruiseSpeed + 10;
                     pPed->m_pMyVehicle->AutoPilot.ActualSpeed = pPed->m_pMyVehicle->AutoPilot.CruiseSpeed;
-                    pPed->m_pMyVehicle->AutoPilot.DrivingMode = 2;
+                    pPed->m_pMyVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     pPed->m_pMyVehicle->AutoPilot.pTargetEntity = m_pCriminal->m_pMyVehicle;
                 }
                 else
                 {
                     pPed->m_pMyVehicle->SetStatus(STATUS_PHYSICS);
-                    pPed->m_pMyVehicle->AutoPilot.Mission = 55;
+                    pPed->m_pMyVehicle->AutoPilot.Mission = CAutoPilot::MISSION_KILLPED_CLOSE;
                     pPed->m_pMyVehicle->AutoPilot.CruiseSpeed = 20;
                     pPed->m_pMyVehicle->AutoPilot.ActualSpeed = pPed->m_pMyVehicle->AutoPilot.CruiseSpeed;
-                    pPed->m_pMyVehicle->AutoPilot.DrivingMode = 2;
+                    pPed->m_pMyVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                     pPed->m_pMyVehicle->AutoPilot.pTargetEntity = m_pCriminal;
                 }
             }
@@ -1643,7 +1643,7 @@ bool CTaskComplexCopInCar::MakeAbortable(CPed *pPed, const int iPriority, const 
                 m_pCopVehicle->IsDriver(pPed) == true)
             {
                 m_pCopVehicle->SetStatus(STATUS_ABANDONED);
-                m_pCopVehicle->AutoPilot.Mission = 0;
+                m_pCopVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
                 m_pCopVehicle->AutoPilot.CruiseSpeed = 0;
             }
             return true;
@@ -1655,7 +1655,7 @@ bool CTaskComplexCopInCar::MakeAbortable(CPed *pPed, const int iPriority, const 
 
 CTask *CTaskComplexCopInCar::CreateFirstSubTask(CPed *pPed)
 {
-    pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
+    pPed->GetPedIntelligence()->SetPedDecisionMakerType(CDecisionMakerTypes::DECISION_MAKER_PED_EMPTY);
     if (m_pColleague == NULL)
         m_bIsDriver = true;
     return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, pPed);
@@ -1685,13 +1685,13 @@ CTask *CTaskComplexCopInCar::CreateSubTask(const int iSubTaskType, CPed *pPed) c
     }
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
     {
-        pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
+        pPed->GetPedIntelligence()->SetPedDecisionMakerType(CDecisionMakerTypes::DECISION_MAKER_PED_EMPTY);
         CTaskComplexEnterCarAsDriver *task = new CTaskComplexEnterCarAsDriver(m_pCopVehicle);
         return task;
     }
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER:
     {
-        pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
+        pPed->GetPedIntelligence()->SetPedDecisionMakerType(CDecisionMakerTypes::DECISION_MAKER_PED_EMPTY);
         CTaskComplexEnterCarAsPassenger *task = new CTaskComplexEnterCarAsPassenger(m_pCopVehicle, 0, false);
         return task;
     }
@@ -1750,7 +1750,7 @@ CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed)
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT, pPed);
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
-        m_pCopVehicle->AutoPilot.Mission = 0;
+        m_pCopVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     case CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT:
     {
@@ -1824,7 +1824,7 @@ CTask *CTaskComplexCopInCar::ControlSubTask(CPed *pPed)
     else
     {
         if (m_pCopVehicle && m_pCopVehicle->pDriver == NULL && m_pCopVehicle->AutoPilot.Mission)
-            m_pCopVehicle->AutoPilot.Mission = 0;
+            m_pCopVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
 
         if (!m_bIsDriver && (m_pColleague == NULL || m_pColleague->GetPedState() == PED_DEAD))
             m_bIsDriver = true;
