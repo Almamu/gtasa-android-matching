@@ -107,6 +107,24 @@
 #define CAM_FRONT_MIN_XY 0.0001f  // Front's x and y when it points straight up or down, so it keeps a heading
 #define CAM_DEFAULT_FOV 70.0f  // the field of view most modes set, return to and clamp zooms against
 #define CAM_STICK_FOV 80.0f  // the FOV the stick's turn rate is scaled to (FOV / CAM_STICK_FOV)
+#define CAM_DISTANCE_RESET 1000.0f  // Distance on a reset of the follow cameras, past any collision distance
+#define CAM_ANGLE_SPEED_MIN 0.0001f  // the follow cameras' Alpha and Beta speeds below this stop
+
+// Process_FollowCar_SA (names ours, not the original's (unconfirmed)):
+#define CAR_CAM_TARGET_HEIGHT 1.3f  // CARCAM_SET[FOLLOW_CAR_INCAR]'s target height
+#define CAR_CAM_TARGET_HEIGHT_RAISED 3.0f  // that, with the camera height setting on a vehicle that can use it
+#define CAR_CAM_HEIGHT_SETTING_COL_DROP 0.425f  // and the target is this lower for the collision tests
+#define CAR_CAM_ZOOM_ONE_FOLLOW_MULT 0.65f  // the minimum follow distance's scale at ZOOM_ONE in a car or on a bike
+#define CAR_CAM_MIN_DISTANCE 3.5f  // CA_MIN_DISTANCE
+#define CAR_CAM_MAX_FOV 100.0f  // the most the speed widens the FOV to
+#define CAR_CAM_HEADING_MIN_SPEED 0.02f  // the camera follows the direction of travel above this speed
+#define CAR_CAM_SLOW_SPEED 0.2f  // below this speed (on its wheels) the up limit comes from the bounds (STICK_DOWN_*)
+#define CAR_CAM_STICK_SENS 0.0006f  // the stick's turn rate
+
+// Process_FollowPedWithMouse (names ours, not the original's (unconfirmed)):
+#define MOUSECAM_ALPHA_RETURN_STEP 0.05f  // Alpha's step back to its default while the controls are faded or disabled
+#define MOUSECAM_NEAR_CLIP_MIN 0.1f  // the nearest its sphere tests pull the near clip plane
+#define MOUSECAM_NEAR_CLIP_MAX_TESTS 5  // how many times it repeats them
 
 // the movie cameras' limits (IsItTimeForNewcam ends a camera past them, TryToStartNewCamMode doesn't start one that
 // would be; MOVIECAM15 to MOVIECAM19 use the original's HELI_CAM_* constants above, whose values they share) and
@@ -2804,7 +2822,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         BetaSpeed = 0.0f;
         AlphaSpeed = 0.0f;
-        Distance = 1000.0f;
+        Distance = CAM_DISTANCE_RESET;
 
         if (fCamDistance == TheCamera.m_fPedZoomBase)
             fCamDistance = TheCamera.m_fPedZoomSmoothed = TheCamera.m_fPedZoomTotal;
@@ -3041,7 +3059,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     BetaSpeed = (1.0f - fDiffMult) * fCamControlBetaSpeed + fDiffMult * BetaSpeed;
 
-    if (CMaths::Abs(BetaSpeed) < 0.0001f)
+    if (CMaths::Abs(BetaSpeed) < CAM_ANGLE_SPEED_MIN)
         BetaSpeed = 0.0f;
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && !pPad->DisablePlayerControls)
@@ -3109,7 +3127,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
     else if (AlphaSpeed < -fDiffCap)
         AlphaSpeed = -fDiffCap;
 
-    if (CMaths::Abs(AlphaSpeed) < 0.0001f)
+    if (CMaths::Abs(AlphaSpeed) < CAM_ANGLE_SPEED_MIN)
         AlphaSpeed = 0.0f;
 
     fTargetAlpha += AlphaSpeed * (bTouchInputY ? 1.0f : CTimer::GetTimeStep());
@@ -3349,9 +3367,10 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     CPad *pPad = CPad::GetPad(0);
 
     if (MobileSettings::Get(MS_CamHeight))
-        CARCAM_SET[FOLLOW_CAR_INCAR].fTargetOffsetZ = pVehicle->CanUseCameraHeightSetting() ? 3.0f : 1.3f;
+        CARCAM_SET[FOLLOW_CAR_INCAR].fTargetOffsetZ =
+            pVehicle->CanUseCameraHeightSetting() ? CAR_CAM_TARGET_HEIGHT_RAISED : CAR_CAM_TARGET_HEIGHT;
     else
-        CARCAM_SET[FOLLOW_CAR_INCAR].fTargetOffsetZ = 1.3f;
+        CARCAM_SET[FOLLOW_CAR_INCAR].fTargetOffsetZ = CAR_CAM_TARGET_HEIGHT;
 
     if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_PLAYER2)
         pPad = CPad::GetPad(1);
@@ -3467,11 +3486,11 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     float fTempMinFollowDist = CARCAM_SET[nType].fMinFollowDist;
     if (TheCamera.m_nCarZoom == ZOOM_ONE && (nType == FOLLOW_CAR_INCAR || nType == FOLLOW_CAR_ONBIKE))
-        fTempMinFollowDist *= 0.65f;
+        fTempMinFollowDist *= CAR_CAM_ZOOM_ONE_FOLLOW_MULT;
     float fFollowDist = MAX(fCamDistance, fTempMinFollowDist);
 
     CA_MAX_DISTANCE = fCamDistance;
-    CA_MIN_DISTANCE = 3.5f;
+    CA_MIN_DISTANCE = CAR_CAM_MIN_DISTANCE;
 
     if (ResetStatics)
     {
@@ -3487,8 +3506,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         if (FOV > CAM_DEFAULT_FOV)
             FOV = CAM_DEFAULT_FOV + (FOV - CAM_DEFAULT_FOV) * CMaths::Pow(CAR_FOV_FADE_MULT, CTimer::GetTimeStep());
 
-        if (FOV > 100.0f)
-            FOV = 100.0f;
+        if (FOV > CAR_CAM_MAX_FOV)
+            FOV = CAR_CAM_MAX_FOV;
         else if (FOV < CAM_DEFAULT_FOV)
             FOV = CAM_DEFAULT_FOV;
     }
@@ -3510,7 +3529,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         BetaSpeed = 0.0f;
         AlphaSpeed = 0.0f;
-        Distance = 1000.0f;
+        Distance = CAM_DISTANCE_RESET;
 
         Front = CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Sin(Beta) * CMaths::Cos(Alpha),
                         CMaths::Sin(Alpha));
@@ -3539,7 +3558,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         fTargetBeta += TWOPI;
 
     float fHeadingBeta = 0.0f;
-    if (pVehicle->GetMoveSpeed().Magnitude2D() > 0.02f)
+    if (pVehicle->GetMoveSpeed().Magnitude2D() > CAR_CAM_HEADING_MIN_SPEED)
         fHeadingBeta = CMaths::ATan2(-pVehicle->GetMoveSpeed().x, pVehicle->GetMoveSpeed().y) - HALFPI;
     else
         fHeadingBeta = fTargetBeta;
@@ -3577,7 +3596,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     float fAlphaUpLimit = CARCAM_SET[nType].fUpLimit;
 
-    if (pVehicle->GetMoveSpeed().MagnitudeSqr() < 0.2f * 0.2f &&
+    if (pVehicle->GetMoveSpeed().MagnitudeSqr() < CAR_CAM_SLOW_SPEED * CAR_CAM_SLOW_SPEED &&
         (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE || ((CBike *)pVehicle)->nNoOfContactWheels >= 4) &&
         pVehicle->GetVehicleType() != VEHICLE_TYPE_HELI &&
         (pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE || ((CAutomobile *)pVehicle)->nNoOfContactWheels != 0))
@@ -3643,8 +3662,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
         StickAlphaOffset = 0.0f;
 
-    StickBetaOffset *= 0.0006f;
-    StickAlphaOffset *= 0.0006f;
+    StickBetaOffset *= CAR_CAM_STICK_SENS;
+    StickAlphaOffset *= CAR_CAM_STICK_SENS;
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
     {
@@ -3747,7 +3766,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     BetaSpeed = (1.0f - fDiffMult) * fCamControlBetaSpeed + fDiffMult * BetaSpeed;
 
-    if (CMaths::Abs(BetaSpeed) < 0.0001f)
+    if (CMaths::Abs(BetaSpeed) < CAM_ANGLE_SPEED_MIN)
         BetaSpeed = 0.0f;
 
     if (bUsingMouse)
@@ -3813,7 +3832,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     else if (AlphaSpeed < -fDiffCap)
         AlphaSpeed = -fDiffCap;
 
-    if (CMaths::Abs(AlphaSpeed) < 0.0001f)
+    if (CMaths::Abs(AlphaSpeed) < CAM_ANGLE_SPEED_MIN)
         AlphaSpeed = 0.0f;
 
     if (bUsingMouse)
@@ -3915,14 +3934,14 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         bool bChangeBack = false;
         if (pVehicle->CanUseCameraHeightSetting() && MobileSettings::Get(MS_CamHeight))
         {
-            vecTargetCoords.z += -0.425f;
+            vecTargetCoords.z += -CAR_CAM_HEIGHT_SETTING_COL_DROP;
             bChangeBack = true;
         }
 
         TheCamera.CameraColDetAndReact(&Source, &vecTargetCoords);
 
         if (bChangeBack && MobileSettings::Get(MS_CamHeight))
-            vecTargetCoords.z += 0.425f;
+            vecTargetCoords.z += CAR_CAM_HEIGHT_SETTING_COL_DROP;
 
         TheCamera.ImproveNearClip(pVehicle, NULL, &Source, &vecTargetCoords);
         CWorld::pIgnoreEntity = NULL;
@@ -4651,12 +4670,12 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
          CDraw::FadeValue > nFadeControlThreshhold) ||
         CDraw::FadeValue > 200 || CPad::GetPad(0)->DisablePlayerControls & 0x20)
     {
-        if (Alpha < fDefaultAlphaOrient - 0.05f)
-            StickAlphaOffset = 0.05f;
+        if (Alpha < fDefaultAlphaOrient - MOUSECAM_ALPHA_RETURN_STEP)
+            StickAlphaOffset = MOUSECAM_ALPHA_RETURN_STEP;
         else if (Alpha < fDefaultAlphaOrient)
             StickAlphaOffset = fDefaultAlphaOrient - Alpha;
-        else if (Alpha > fDefaultAlphaOrient + 0.05f)
-            StickAlphaOffset = -0.05f;
+        else if (Alpha > fDefaultAlphaOrient + MOUSECAM_ALPHA_RETURN_STEP)
+            StickAlphaOffset = -MOUSECAM_ALPHA_RETURN_STEP;
         else if (Alpha > fDefaultAlphaOrient)
             StickAlphaOffset = fDefaultAlphaOrient - Alpha;
         else
@@ -4714,7 +4733,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
                 fDistColToPed = (vecTargetCoords - colPoint.GetPosition()).Magnitude();
                 Source = colPoint.GetPosition();
                 if (fDistColToPed < 0.6f)
-                    RwCameraSetNearClipPlane(Scene.camera, MAX(fDistColToPed - 0.3f, 0.05f));
+                    RwCameraSetNearClipPlane(Scene.camera, MAX(fDistColToPed - 0.3f, CAM_NEAR_CLIP_CLOSE));
             }
             else
             {
@@ -4725,7 +4744,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
         {
             Source = colPoint.GetPosition();
             if (fDistColToPed < 0.6f)
-                RwCameraSetNearClipPlane(Scene.camera, MAX(fDistColToPed - 0.3f, 0.05f));
+                RwCameraSetNearClipPlane(Scene.camera, MAX(fDistColToPed - 0.3f, CAM_NEAR_CLIP_CLOSE));
         }
     }
 
@@ -4747,12 +4766,12 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
         vecTest = gaTempSphereColPoints[0].GetPosition() - Source - fTemp1 * Front;
 
         fTemp1 = vecTest.Magnitude() / fTanFOV;
-        fTemp1 = MAX(MIN(fNearClip, fTemp1), 0.1f);
+        fTemp1 = MAX(MIN(fNearClip, fTemp1), MOUSECAM_NEAR_CLIP_MIN);
 
         if (fTemp1 < fNearClip)
             RwCameraSetNearClipPlane(Scene.camera, fTemp1);
 
-        if (fTemp1 == 0.1f)
+        if (fTemp1 == MOUSECAM_NEAR_CLIP_MIN)
             Source = Source + 0.3f * (vecTargetCoords - Source);
 
         fNearClip = RwCameraGetNearClipPlane(Scene.camera);
@@ -4760,7 +4779,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
         pFindEntity = CWorld::TestSphereAgainstWorld(Source + fNearClip * Front, fNearClipWidth, NULL, true, true,
                                                      false, true, false, false);
 
-        if (++nCountLoop > 5)
+        if (++nCountLoop > MOUSECAM_NEAR_CLIP_MAX_TESTS)
             pFindEntity = NULL;
     }
 
@@ -4779,7 +4798,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
 
         float PlayCamDistWithCol = Distance - fRangePlayerRadius;
         if (PlayCamDistWithCol < RwCameraGetNearClipPlane(Scene.camera))
-            RwCameraSetNearClipPlane(Scene.camera, MAX(PlayCamDistWithCol, 0.1f));
+            RwCameraSetNearClipPlane(Scene.camera, MAX(PlayCamDistWithCol, MOUSECAM_NEAR_CLIP_MIN));
     }
 
     TheCamera.SetCamDirectlyBehind(false);
