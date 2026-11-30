@@ -5,16 +5,17 @@
 
 RwInt32 LastFiveKeyPresses[5];
 
-static RsEventStatus HandlePadDown(RwInt32 *pPadID)
+static RsEventStatus HandlePadDown(int *PadNumber)
 {
+    int PadID;
+    CPad *pPad;
     bool UsingDebugPad = false;
-    RwInt32 PadID;
     eJOY_BUTTONS JoyButtonPressed;
-    RwInt32 ButtonNum;
+    int ButtonNum;
 
-    PadID = *pPadID;
+    PadID = *PadNumber;
 
-    CPad::GetPad(PadID);
+    pPad = CPad::GetPad(PadID);
 
     if (CPad::GetMapPadOneToPadTwo())
     {
@@ -36,17 +37,18 @@ static RsEventStatus HandlePadDown(RwInt32 *pPadID)
     return rsEVENTPROCESSED;
 }
 
-static RsEventStatus HandlePadUp(RwInt32 *pPadID)
+static RsEventStatus HandlePadUp(int *PadNumber)
 {
-    bool InCutScene = false;
+    int PadID;
+    CPad *pPad;
     bool UsingDebugPad = false;
-    RwInt32 PadID;
+    bool InCutScene = false;
     eJOY_BUTTONS JoyButtonReleased;
-    RwInt32 ButtonNum;
+    int ButtonNum;
 
-    PadID = *pPadID;
+    PadID = *PadNumber;
 
-    CPad::GetPad(PadID);
+    pPad = CPad::GetPad(PadID);
 
     if (CPad::GetMapPadOneToPadTwo())
     {
@@ -73,12 +75,12 @@ static RsEventStatus PadHandler(RsEvent event, void *param)
     {
     case rsPADBUTTONDOWN:
     {
-        return HandlePadDown((RwInt32 *)param);
+        return HandlePadDown((int *)param);
     }
 
     case rsPADBUTTONUP:
     {
-        return HandlePadUp((RwInt32 *)param);
+        return HandlePadUp((int *)param);
     }
 
     default:

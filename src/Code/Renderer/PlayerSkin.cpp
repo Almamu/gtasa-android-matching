@@ -29,22 +29,25 @@ void CPlayerSkin::Shutdown()
 
 RwTexture *CPlayerSkin::GetSkinTexture(const char *pName)
 {
-    RwTexture *pTexture;
+    RwTexture *pSkin;
 
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(m_txdSlot, NULL);
-    pTexture = RwTextureRead(pName, NULL);
+    pSkin = RwTextureRead(pName, NULL);
     CTxdStore::PopCurrentTxd();
 
-    if (pTexture)
-        return pTexture;
+    if (pSkin == NULL)
+    {
+        if (!strcmp(pName, "$$\"\"") || pName[0] == '\0')
+            sprintf(gString, "models\\generic\\player.bmp", pName);
+        else
+            sprintf(gString, "skins\\%s.bmp", pName);
 
-    if (!strcmp(pName, "$$\"\"") || pName[0] == '\0')
-        sprintf(gString, "models\\generic\\player.bmp", pName);
-    else
-        sprintf(gString, "skins\\%s.bmp", pName);
+        // unused in this build (no location in the DWARF): whatever read the image into it is gone
+        RwImage *pImage;
+    }
 
-    return pTexture;
+    return pSkin;
 }
 
 void CPlayerSkin::BeginFrontendSkinEdit()

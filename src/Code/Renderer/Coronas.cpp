@@ -91,11 +91,11 @@ void CRegisteredCorona::Update()
                      CWorld::GetIsLineOfSightClear(Coordinates, CVector(TheCamera.GetPosition()), true, false, false,
                                                    false, false, false, false) != true))
     {
-        FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, 0.0f);
+        FadedIntensity = MAX(0.0f, FadedIntensity - CTimer::GetTimeStep() * FadeSpeed);
     }
     else if (OffScreen || (OnlyFromBelow && TheCamera.GetPosition().z > Coordinates.z))
     {
-        FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, 0.0f);
+        FadedIntensity = MAX(0.0f, FadedIntensity - CTimer::GetTimeStep() * FadeSpeed);
     }
     else
     {
@@ -266,7 +266,7 @@ void CCoronas::Render()
                             PullBack.Normalise();
                             Coordinates -= PullBack * aCoronas[Index].PullTowardsCam;
 
-                            const bool8 bUseClipper = false;
+                            const bool8 bUseClipper = true;
 
                             if (CSprite::CalcScreenCoors(Coordinates, &ShinyDudeScreen, &ScaleX, &ScaleY, true, true))
                             {

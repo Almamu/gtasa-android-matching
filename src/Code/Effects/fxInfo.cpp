@@ -727,7 +727,7 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len, bo
     CVector testCoords;
     CColPoint testColPoint;
     CEntity *testEntity;
-    bool isCollision;
+    bool isCollision = false;
     float groundLevel;
     RwV3d groundNormal;
 
@@ -735,10 +735,8 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len, bo
     testCoords.y = ((MovementInfo_t *)settings)->pos.y;
     testCoords.z = ((MovementInfo_t *)settings)->pos.z;
 
-    isCollision = CWorld::ProcessVerticalLine(testCoords, testCoords.z - ((MovementInfo_t *)settings)->vel.z,
-                                              testColPoint, testEntity, true, false, false, false, false, false, NULL);
-
-    if (isCollision == true)
+    if (CWorld::ProcessVerticalLine(testCoords, testCoords.z - ((MovementInfo_t *)settings)->vel.z, testColPoint,
+                                    testEntity, true, false, false, false, false, false, NULL))
     {
         groundLevel = testColPoint.GetPosition().z;
         groundNormal.x = testColPoint.GetNormal().x;

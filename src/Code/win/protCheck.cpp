@@ -31,7 +31,9 @@ UInt32 trapDisplay[32];
 
 void SecuromDisplayInit()
 {
-    for (UInt32 i = 0; i < 32; i++)
+    UInt32 i;
+
+    for (i = 0; i < 32; i++)
     {
         triggerDisplay[i] = 1000;
         trapDisplay[i] = 1000;
