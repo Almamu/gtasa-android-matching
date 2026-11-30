@@ -343,7 +343,7 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
         // a sample the script loaded with no audio event of its own: silent
         if (m_MissionSlotSettings[Slot].AudioEvent == 0xffff)
         {
-            fEventVolume = -100.0f;
+            fEventVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {

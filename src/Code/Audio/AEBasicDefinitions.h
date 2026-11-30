@@ -4,6 +4,11 @@ typedef int tAudioEvent;
 
 typedef short tSoundReference;
 
+// the volume (in dB) that means silent: what a sound or channel is set to when off, and the floor volumes are
+// compared with
+// name ours, not the original's (unconfirmed)
+#define AE_VOLUME_SILENT_DB -100.0f
+
 // the vehicle audio types (tVehicleAudioSettings::VehicleAudioType)
 enum
 {

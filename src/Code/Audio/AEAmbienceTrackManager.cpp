@@ -84,7 +84,7 @@ void CAEAmbienceTrackManager::Service(int TrackPlayTime)
             m_nPreviousAmbiencePlayTimeMs = TrackPlayTime;
             m_nPreviousAmbienceStopTimeMs = CTimer::GetTimeInMilliseconds();
         }
-        m_fAmbienceVolume = -100.0f;
+        m_fAmbienceVolume = AE_VOLUME_SILENT_DB;
         AEAudioHardware.StopTrack();
         m_nAmbienceStatus = AMBIENCE_WAITING_TO_STOP;
         break;
@@ -520,7 +520,7 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
             {
                 if (fWaterAmbienceVolume < -40.0f)
                     StopAmbienceTrack();
-                m_fAmbienceVolume = -100.0f;
+                m_fAmbienceVolume = AE_VOLUME_SILENT_DB;
             }
             else
             {

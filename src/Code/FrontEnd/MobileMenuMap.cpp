@@ -50,12 +50,12 @@ bool IsWideScreen()
 
 inline float StretchX(float x)
 {
-    return x / 448.0f * RsGlobal.screenHeight;
+    return x / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
 }
 
 inline float StretchY(float y)
 {
-    return y / 448.0f * RsGlobal.screenHeight;
+    return y / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
 }
 
 void UpdateMapArea(bool bForceTouch)
@@ -299,7 +299,7 @@ void Menu_MapRender()
         Int32 x_position = MAX(StretchX(10.0f), (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) * 2);
         Int32 y_position =
             MIN(StretchY(431.0f), RsGlobal.screenHeight - (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) -
-                                      RsGlobal.screenWidth / 640.0f * 16.0f);
+                                      RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f);
 
         int columnPoint = MAX((CRadar::MapLegendCounter + 2) / 3, 4);
 
@@ -510,8 +510,8 @@ void Menu_MapRender()
             if (width > StretchX(125.0f))
                 CFont::SetScale(StretchY(0.55f) * StretchX(125.0f) / width);
 
-            CFont::PrintString(RsGlobal.screenWidth / 640.0f * 20.0f + x_position,
-                               RsGlobal.screenHeight / 448.0f * 3.0f + y_position, pLegendString);
+            CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 20.0f + x_position,
+                               RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 3.0f + y_position, pLegendString);
 
             CRadar::DrawLegend(x_position, y_position, CRadar::MapLegendList[i]);
 
@@ -520,10 +520,10 @@ void Menu_MapRender()
                 x_position = StretchX(150.0f) + x_position;
                 y_position =
                     MIN(StretchY(431.0f), RsGlobal.screenHeight - (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) -
-                                              RsGlobal.screenWidth / 640.0f * 16.0f);
+                                              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f);
             }
             else
-                y_position -= RsGlobal.screenWidth / 640.0f * 16.0f;
+                y_position -= RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f;
         }
     }
 

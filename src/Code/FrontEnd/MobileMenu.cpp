@@ -784,7 +784,7 @@ bool MenuScreen::DoesTextWrap(GxtChar *text, int style, CVector2D bounds)
     CFont::SetFontStyle(style);
 
     float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / 480.0f;
-    bounds.x = bounds.x * SCREEN_WIDTH / 640.0f;
+    bounds.x = bounds.x * SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH;
     CFont::SetScale(ySize);
     CFont::SetWrapx(SCREEN_WIDTH);
 
@@ -2205,16 +2205,21 @@ public:
                      CVector2D(220.0f, 18.0f), true);
         }
 
-        float fScaleX = SCREEN_WIDTH / 640.0f * 70.0f;
-        float fScaleY = SCREEN_WIDTH / 640.0f * 18.0f;
+        float fScaleX = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 70.0f;
+        float fScaleY = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 18.0f;
 
-        m_RectOnFoot = CRect(SCREEN_WIDTH / 640.0f * 320.0f - fScaleX * 3.1f, SCREEN_HEIGHT / 448.0f * 70.0f - fScaleY,
-                             SCREEN_WIDTH / 640.0f * 320.0f - fScaleX * 0.1f, SCREEN_HEIGHT / 448.0f * 70.0f + fScaleY);
-        m_RectInCar = CRect(SCREEN_WIDTH / 640.0f * 320.0f + fScaleX * 0.1f, SCREEN_HEIGHT / 448.0f * 70.0f - fScaleY,
-                            SCREEN_WIDTH / 640.0f * 320.0f + fScaleX * 3.1f, SCREEN_HEIGHT / 448.0f * 70.0f + fScaleY);
-        m_RectRestoreDefaults =
-            CRect(SCREEN_WIDTH / 640.0f * 320.0f - fScaleX * 1.5f, SCREEN_HEIGHT / 448.0f * 30.0f - fScaleY,
-                  SCREEN_WIDTH / 640.0f * 320.0f + fScaleX * 1.5f, SCREEN_HEIGHT / 448.0f * 30.0f + fScaleY);
+        m_RectOnFoot = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 3.1f,
+                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
+                             SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 0.1f,
+                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
+        m_RectInCar = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 0.1f,
+                            SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
+                            SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 3.1f,
+                            SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
+        m_RectRestoreDefaults = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 1.5f,
+                                      SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f - fScaleY,
+                                      SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 1.5f,
+                                      SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f + fScaleY);
 
         if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
             CSprite2d::DrawRect(m_RectOnFoot, CRGBA(240, 240, 240, opacity * 102.0f),
@@ -2913,7 +2918,7 @@ public:
                 DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, alpha * 255.0f), true,
                                CVector2D(GetMenuLeft(), ScreenY), CVector2D(630.0f - GetMenuLeft(), 20.0f), true,
                                &nLines);
-                ScreenY += (nLines + 1.5f) * CFont::GetHeight(false) / (SCREEN_HEIGHT / 448.0f);
+                ScreenY += (nLines + 1.5f) * CFont::GetHeight(false) / (SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT);
             }
         }
         CharSelectScreen::Render(stackPos);
@@ -2935,7 +2940,7 @@ public:
             int nLines = 0;
             DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, 0), true, CVector2D(GetMenuLeft(), fHeight),
                            CVector2D(630.0f - GetMenuLeft(), 20.0f), true, &nLines);
-            fHeight += (nLines + 1.5f) * CFont::GetHeight(false) / (RsGlobal.screenHeight / 448.0f);
+            fHeight += (nLines + 1.5f) * CFont::GetHeight(false) / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
         }
         return fHeight;
     }

@@ -530,7 +530,7 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
 
     // The line table puts the z test first (the member at column 32); the other two tests' order is the one that
     // matches
-    if (pPhysical->m_vecMoveSpeed.z > -0.1f && fForcedVolumeOffsetdB == -100.0f && !bForceSplash)
+    if (pPhysical->m_vecMoveSpeed.z > -0.1f && fForcedVolumeOffsetdB == AE_VOLUME_SILENT_DB && !bForceSplash)
         return;
 
     // a splash's sounds carry their own event numbers: 1 the splash, 2 or 3 the "oosh" after it (light or heavy)
@@ -574,7 +574,7 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
         fEventVolume += -12.0f;
     }
 
-    if (fForcedVolumeOffsetdB > -100.0f)
+    if (fForcedVolumeOffsetdB > AE_VOLUME_SILENT_DB)
         fEventVolume += fForcedVolumeOffsetdB;
     else
         fEventVolume += MAX(CMaths::Log10(MIN(pPhysical->m_vecMoveSpeed.Magnitude(), 0.6f) / 0.6f) * 20.0f, -18.0f);
@@ -807,7 +807,7 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
             PlayPercentage = gCollisionLookup[Surface][AE_COLLISION_SURFACE_MAX_START_PERCENTAGE];
         }
 
-        if (fVolume > -100.0f)
+        if (fVolume > AE_VOLUME_SILENT_DB)
         {
             newSound.Initialise(BankSlotID, SoundID, this, vPosition, fVolume, 2.0f, 1.0f, 1.0f, 0, 0x424, 0.02f,
                                 PlayPercentage);
@@ -825,7 +825,7 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(CEntity *pEntityA, CEnti
                                                         Bool8 bForceLooping)
 {
     short SoundID;
-    float fRelSpeed = 0.0f, fScalingFactor = 0.0f, fVolume = -100.0f, fRelativeFrequency = 0.0f;
+    float fRelSpeed = 0.0f, fScalingFactor = 0.0f, fVolume = AE_VOLUME_SILENT_DB, fRelativeFrequency = 0.0f;
     CAESound newSound;
     CAESound *pSound;
 

@@ -14,7 +14,7 @@ CAEAudioChannel::CAEAudioChannel(UInt16 channelID, UInt32 frequency, UInt16 numC
     m_frequency = frequency;
     m_originalFrequency = frequency;
 
-    m_fVol = -100.0f;
+    m_fVol = AE_VOLUME_SILENT_DB;
 
     m_bPaused = false;
     m_bLooping = false;
@@ -112,7 +112,7 @@ void CAEAudioChannel::SetFrequencyScalingFactor(float fScalingFactor)
         {
             if (IsBufferPlaying())
             {
-                if (!AESmoothFadeThread.RequestFade(oalSource, -100.0f, -1, true))
+                if (!AESmoothFadeThread.RequestFade(oalSource, AE_VOLUME_SILENT_DB, -1, true))
                     oalSource->Stop();
             }
         }

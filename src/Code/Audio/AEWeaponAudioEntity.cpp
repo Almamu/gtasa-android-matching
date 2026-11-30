@@ -609,13 +609,13 @@ void CAEWeaponAudioEntity::PlayGunSounds(CPhysical *pParentPhysical, Int16 DryFi
         }
         else
         {
-            fStereoShotVolume = -100.0f;
+            fStereoShotVolume = AE_VOLUME_SILENT_DB;
             fMonoShotVolume = fEventVolume;
         }
     }
     else
     {
-        fStereoShotVolume = -100.0f;
+        fStereoShotVolume = AE_VOLUME_SILENT_DB;
         fMonoShotVolume = fEventVolume;
     }
 

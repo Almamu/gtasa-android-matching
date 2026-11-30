@@ -82,7 +82,7 @@ Bool8 CAEAudioHardware::Initialise()
         m_pPhysicalAudioChannels[i] = new CAEStaticChannel(i, m_bHardwareMixing, 16);
 
     m_pPhysicalAudioChannels[0] = m_pStreamingChannel;
-    m_pPhysicalAudioChannels[0]->SetVolume(-100.0f);
+    m_pPhysicalAudioChannels[0]->SetVolume(AE_VOLUME_SILENT_DB);
 
     m_nRequestedChannelSoundFlagsList[0] = 55;
 
@@ -320,7 +320,7 @@ void CAEAudioHardware::RescaleChannelVolumes()
             }
         }
         else
-            m_fRequestedChannelVolumeList[Channel] = -100.0f;
+            m_fRequestedChannelVolumeList[Channel] = AE_VOLUME_SILENT_DB;
     }
 
     if (fLoudest < m_fLoudestOverallSoundVolumeLastFrame)
@@ -431,7 +431,7 @@ void CAEAudioHardware::RescaleChannelVolumes()
         if (m_fLinearChannelVolumeList[Channel] == 0.0f)
         {
             if (m_pPhysicalAudioChannels[Channel])
-                m_pPhysicalAudioChannels[Channel]->SetVolume(-100.0f);
+                m_pPhysicalAudioChannels[Channel]->SetVolume(AE_VOLUME_SILENT_DB);
         }
         else
         {

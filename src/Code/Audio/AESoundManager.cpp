@@ -37,7 +37,7 @@ CAESound::CAESound(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudioEntity
     m_bCurrentlyInUse = TRUE;
     m_bPhysicallyPlaying = FALSE;
     m_nPlayTime = 0;
-    m_ListenerVolume = -100.0f;
+    m_ListenerVolume = AE_VOLUME_SILENT_DB;
     m_RelativePlaybackFrequency = 1.0f;
 
     m_fHeadroom = 0.0f;
@@ -170,7 +170,7 @@ void CAESound::Initialise(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudi
     m_nPlayTime = PlayTime;
 
     m_bPhysicallyPlaying = FALSE;
-    m_ListenerVolume = -100.0f;
+    m_ListenerVolume = AE_VOLUME_SILENT_DB;
 
     m_RelativePlaybackFrequency = 1.0f;
 
@@ -826,7 +826,7 @@ void CAESoundManager::Service()
                     }
                     else
                     {
-                        AEAudioHardware.SetChannelVolume(m_AudioHardwareHandle, i, -100.0f, FALSE);
+                        AEAudioHardware.SetChannelVolume(m_AudioHardwareHandle, i, AE_VOLUME_SILENT_DB, FALSE);
                         AEAudioHardware.SetChannelFrequencyScalingFactor(m_AudioHardwareHandle, i, 0.0f);
                     }
                 }
