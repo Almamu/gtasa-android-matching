@@ -857,7 +857,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         CollectParameters(1);
         ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
         LatestCmpFlagResult = false;
-        if (ActualIndex >= 0 && ActualIndex < 60)
+        if (ActualIndex >= 0 && ActualIndex < MAX_FIRES)
         {
             if (gFireManager.IsScriptFireExtinguished(ActualIndex))
                 LatestCmpFlagResult = true;
@@ -867,7 +867,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
     case 721:  // COMMAND_REMOVE_SCRIPT_FIRE
         CollectParameters(1);
         ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
-        if (ActualIndex >= 0 && ActualIndex < 60)
+        if (ActualIndex >= 0 && ActualIndex < MAX_FIRES)
             gFireManager.RemoveScriptFire(ActualIndex);
         return 0;
     case 723:  // COMMAND_BOAT_GOTO_COORDS

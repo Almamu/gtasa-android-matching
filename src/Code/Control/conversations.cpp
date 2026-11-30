@@ -526,7 +526,7 @@ void CPedToPlayerConversations::Update()
                         {
                             switch (m_Topic)
                             {
-                            case 0:
+                            case AE_CONV_CAR:
                                 if (pLastVehicle &&
                                     (pLastVehicle->GetPosition() - pPed->GetPosition()).Magnitude2D() < 20.0f)
                                 {
@@ -561,7 +561,7 @@ void CPedToPlayerConversations::Update()
                                     }
                                 }
                                 break;
-                            case 1:
+                            case AE_CONV_CLOTHES:
                             {
                                 Int32 RespectForClothes =
                                     CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 511) + -256.0f;
@@ -585,7 +585,7 @@ void CPedToPlayerConversations::Update()
                                 }
                                 break;
                             }
-                            case 2:
+                            case AE_CONV_HAIR:
                             {
                                 Int32 RespectForHair =
                                     CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 511) + -256.0f;
@@ -612,7 +612,7 @@ void CPedToPlayerConversations::Update()
                                 }
                                 break;
                             }
-                            case 3:
+                            case AE_CONV_PHYS:
                             {
                                 Int32 Muscle = CStats::GetStatValue(BODY_MUSCLE) + (UInt8)pPed->RandomSeed + -128.0f;
                                 Int32 Weight = CStats::GetStatValue(FAT) + (UInt8)pPed->RandomSeed + -128.0f;
@@ -636,7 +636,7 @@ void CPedToPlayerConversations::Update()
                                 }
                                 break;
                             }
-                            case 4:
+                            case AE_CONV_SHOES:
                             {
                                 Int32 RespectForShoes =
                                     CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 1023) + -512.0f;
@@ -660,7 +660,7 @@ void CPedToPlayerConversations::Update()
                                 }
                                 break;
                             }
-                            case 5:
+                            case AE_CONV_SMELL:
                             {
                                 Int32 RespectForSmell =
                                     CStats::GetStatValue(SEX_APPEAL) + (pPed->RandomSeed & 511) + -256.0f;
@@ -684,7 +684,7 @@ void CPedToPlayerConversations::Update()
                                 }
                                 break;
                             }
-                            case 6:
+                            case AE_CONV_TATTOO:
                                 if (FindPlayerPed(-1)->GetPlayerData()->m_pClothes->HasVisibleTattoo() == true)
                                 {
                                     Int32 RespectForTattoo = CGeneral::GetRandomNumberInRange(0, 1000);
@@ -708,7 +708,7 @@ void CPedToPlayerConversations::Update()
                                     }
                                 }
                                 break;
-                            case 7:
+                            case AE_CONV_WEATHER:
                                 if (CWeather::Wind < 0.1f)
                                 {
                                     if (CClock::GetGameClockHours() >= 7 && CClock::GetGameClockHours() <= 19)
@@ -731,7 +731,7 @@ void CPedToPlayerConversations::Update()
                                     }
                                 }
                                 break;
-                            case 8:
+                            case AE_CONV_WHERE_YOU_FROM:
                                 if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                 {
                                     pPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM, 0, 1.0f, true, false, false);
@@ -739,7 +739,7 @@ void CPedToPlayerConversations::Update()
                                     bConversationStarted = true;
                                 }
                                 break;
-                            case 9:
+                            case AE_CONV_GANGBANG:
                                 if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                 {
                                     pPed->Say(CONTEXT_GLOBAL_GANGBANG, 0, 1.0f, true, false, false);
@@ -806,31 +806,31 @@ void CPedToPlayerConversations::Update()
             {
                 switch (m_Topic)
                 {
-                case 0:
+                case AE_CONV_CAR:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_CAR_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 1:
+                case AE_CONV_CLOTHES:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_CLOTHES_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 2:
+                case AE_CONV_HAIR:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_HAIR_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 3:
+                case AE_CONV_PHYS:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_PHYS_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 4:
+                case AE_CONV_SHOES:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_SHOES_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 5:
+                case AE_CONV_SMELL:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_SMELL_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 6:
+                case AE_CONV_TATTOO:
                     pPlayerPed->Say(CONTEXT_GLOBAL_LIKE_TATTOO_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 7:
+                case AE_CONV_WEATHER:
                     pPlayerPed->Say(CONTEXT_GLOBAL_WEATHER_LIKE_REPLY, 0, 1.0f, true, false, false);
                     break;
-                case 8:
+                case AE_CONV_WHERE_YOU_FROM:
                     pPlayerPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM_POS, 0, 1.0f, true, false, false);
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 75)
                     {
@@ -844,7 +844,7 @@ void CPedToPlayerConversations::Update()
                     }
                     EndConversation();
                     return;
-                case 9:
+                case AE_CONV_GANGBANG:
                     pPlayerPed->Say(CONTEXT_GLOBAL_GANGBANG_YES, 0, 1.0f, true, false, false);
                     if (CGeneral::GetRandomNumberInRange(0, 100) < 75)
                     {
@@ -874,13 +874,13 @@ void CPedToPlayerConversations::Update()
         {
             if (m_bPositiveOpening)
             {
-                if (m_Topic == 8)
+                if (m_Topic == AE_CONV_WHERE_YOU_FROM)
                 {
                     pPlayerPed->Say(CONTEXT_GLOBAL_WHERE_YOU_FROM_NEG, 0, 1.0f, true, false, false);
                     EndConversation();
                     return;
                 }
-                if (m_Topic == 9)
+                if (m_Topic == AE_CONV_GANGBANG)
                 {
                     pPlayerPed->Say(CONTEXT_GLOBAL_GANGBANG_NO, 0, 1.0f, true, false, false);
                     EndConversation();

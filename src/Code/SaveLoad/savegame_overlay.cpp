@@ -100,7 +100,6 @@
 
 // names ours, not the original's (unconfirmed)
 #define SCRIPT_SAVE_CHUNK_SIZE 65000  // the main script space is saved in chunks of this many bytes
-#define MAIN_SCRIPT_SIZE 270000  // ScriptSpace's main script part; the mission's comes after it
 #define MISSION_SCRIPT_SAVE_HALF 34500  // a mission script is saved in two halves of this many bytes
 #define NUM_DUPLICATE_OBJECT_POSITIONS 23  // dupPos' entries
 #define MAX_LOADED_OBJECTS 300  // the objects a load tracks for removal
@@ -2480,8 +2479,8 @@ void CTheScripts::Save()
             // the mission's code and data after the main script's 270000 bytes of ScriptSpace, 69000 in two halves
             if (pCurrActiveScript->IsThisAMissionScript)
             {
-                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE], MISSION_SCRIPT_SAVE_HALF);
-                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE + MISSION_SCRIPT_SAVE_HALF],
+                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[SIZE_MAIN_SCRIPT], MISSION_SCRIPT_SAVE_HALF);
+                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[SIZE_MAIN_SCRIPT + MISSION_SCRIPT_SAVE_HALF],
                                                           MISSION_SCRIPT_SAVE_HALF);
                 CGenericGameStorage::SaveDataToWorkBuffer(LocalVariablesForCurrentMission,
                                                           sizeof(LocalVariablesForCurrentMission));
@@ -2685,12 +2684,12 @@ void CTheScripts::Load()
                 bAlreadyRunningAMissionScript = true;
                 break;
             }
-            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE], MISSION_SCRIPT_SAVE_HALF);
-            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE + MISSION_SCRIPT_SAVE_HALF],
+            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[SIZE_MAIN_SCRIPT], MISSION_SCRIPT_SAVE_HALF);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[SIZE_MAIN_SCRIPT + MISSION_SCRIPT_SAVE_HALF],
                                                         MISSION_SCRIPT_SAVE_HALF);
             CGenericGameStorage::LoadDataFromWorkBuffer(LocalVariablesForCurrentMission,
                                                         sizeof(LocalVariablesForCurrentMission));
-            pNewScript = StartNewScript(&ScriptSpace[MAIN_SCRIPT_SIZE], ScriptIndex);
+            pNewScript = StartNewScript(&ScriptSpace[SIZE_MAIN_SCRIPT], ScriptIndex);
         }
         else if (StreamedScriptIndex >= 0)
             pNewScript = StreamedScripts.StartNewStreamedScript(StreamedScriptIndex);
@@ -2713,7 +2712,7 @@ void CTheScripts::Load()
         bool SkipStackPointer = false;
         if (pNewScript->IsThisAMissionScript)
         {
-            pNewScript->BaseAddressOfThisScript = &ScriptSpace[MAIN_SCRIPT_SIZE];
+            pNewScript->BaseAddressOfThisScript = &ScriptSpace[SIZE_MAIN_SCRIPT];
             missionScript = pNewScript;
             bool DoMissionRetry = false;
             strncpy(CurrentScriptName, pNewScript->ScriptName, 8);

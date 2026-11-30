@@ -1983,8 +1983,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
     {
         CollectParameters(1);
         int32 ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], SCRIPT_THING_FIRE);
-        // gFireManager's 60 fires
-        if (ActualIndex >= 0 && ActualIndex < 60)
+        if (ActualIndex >= 0 && ActualIndex < MAX_FIRES)
             LatestCmpFlagResult = TRUE;
         else
             LatestCmpFlagResult = FALSE;
