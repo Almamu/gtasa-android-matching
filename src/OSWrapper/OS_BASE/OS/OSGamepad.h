@@ -45,6 +45,29 @@ enum
     OSX360_AXIS_R2,
 };
 
+// The Xperia Play's buttons (the DWARF's anonymous enum, OSGamepad.h:55)
+enum
+{
+    OSXP_X,
+    OSXP_O,
+    OSXP_SQ,
+    OSXP_TRI,
+    OSXP_START,
+    OSXP_SELECT,
+    OSXP_L1,
+    OSXP_R1,
+    OSXP_UP,
+    OSXP_DOWN,
+    OSXP_LEFT,
+    OSXP_RIGHT,
+    OSXP_MENU,
+    OSXP_SEARCH,
+    OSXP_BACK,
+    OSXP_GP_MENU,
+    OSXP_TOUCHPAD_1 = 128,
+    OSXP_TOUCHPAD_2,
+};
+
 typedef struct
 {
     int padId;

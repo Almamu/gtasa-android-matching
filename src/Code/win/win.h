@@ -11,6 +11,9 @@ typedef struct
     RwUInt32 lastRenderTime;
 } psGlobalType;
 
+// the original's (its DWARF: win.h:228, a constant)
+const int NUM_OF_GAME_JOYS = 2;
+
 struct JoyStruct
 {
     UINT wDeviceID;
@@ -24,7 +27,7 @@ struct JoyStruct
 class CJoySticks
 {
 public:
-    JoyStruct JoyStickNum[2];
+    JoyStruct JoyStickNum[NUM_OF_GAME_JOYS];
     CJoySticks();
     void ClearJoyInfo(int JoyNumber);
 };

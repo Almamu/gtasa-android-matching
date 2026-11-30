@@ -33,6 +33,16 @@ class CWeaponModelInfo;
 // name ours, not the original's (unconfirmed); a define, as no unit that uses it has an enum for it in its DWARF
 #define NUM_MODEL_INFOS 20000
 
+// the model info stores' sizes (CModelInfo's CStores); names ours, not the original's (unconfirmed)
+#define NUM_ATOMIC_MODEL_INFOS 14000
+#define NUM_DAMAGE_ATOMIC_MODEL_INFOS 70
+#define NUM_TIME_MODEL_INFOS 169
+#define NUM_WEAPON_MODEL_INFOS 51
+#define NUM_CLUMP_MODEL_INFOS 92
+#define NUM_VEHICLE_MODEL_INFOS 212
+#define NUM_PED_MODEL_INFOS 278
+#define NUM_2DEFFECTS 100
+
 class CModelInfo
 {
 private:
@@ -60,7 +70,7 @@ public:
     static CPedModelInfo *AddPedModel(int32 index);
     static void PrintModelInfoStoreUsage();
     static void ConstructMloClumps();
-    static CStore<C2dEffect, 100> &Get2dEffectStore();
+    static CStore<C2dEffect, NUM_2DEFFECTS> &Get2dEffectStore();
     static CColModel &GetColModel(int32 i);  // defined after the class: needs CBaseModelInfo
     static CBoundingBox &GetBoundingBox(int32 i);  // defined after the class: needs CBaseModelInfo
     static Bool8 IsCarModel(int32 index);

@@ -47,6 +47,13 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterCreatures.h"
 
+// names ours, not the original's (unconfirmed)
+#define OBJECT_FULL_HEALTH 1000.0f
+#define OBJECT_NO_ORIGINAL_ANGLE -1001.0f  // m_fOriginalAngle until a door's angle is stored
+#define OBJECT_ORIGINAL_ANGLE_SET -1000.0f  // above this, it is
+#define OBJECT_MISSILE_RANGE 120.0f  // ProcessSamSiteBehaviour: how near the target must be
+#define OBJECT_MISSILE_INTERVAL_MS 4000  // and the time between missiles
+
 uint16 CObject::nNoTempObjects;
 int16 CObject::nBodyCastHealth = 1000;
 float CObject::fDistToNearestTree = 999999.9f;
@@ -261,8 +268,8 @@ void CObject::Init()
             pColData->m_nNoOfSpheres = 0;
     }
 
-    m_fHealth = 1000.0f;
-    m_fOriginalAngle = -1001.0f;
+    m_fHealth = OBJECT_FULL_HEALTH;
+    m_fOriginalAngle = OBJECT_NO_ORIGINAL_ANGLE;
     m_nEndOfLifeTime = 0;
 
     ObjectMessage = 0;
@@ -486,7 +493,7 @@ void CObject::ProcessControl()
     static float DOOR_PHYSICS_SPRING_ROT_FORCE = 0.002f;
 
     // a swinging door springs back towards its original angle
-    if (m_nPhysicalFlags.bDoorPhysics && m_fOriginalAngle > -1000.0f)
+    if (m_nPhysicalFlags.bDoorPhysics && m_fOriginalAngle > OBJECT_ORIGINAL_ANGLE_SET)
     {
         float fSwingSpring = GetHeading();
         if (fSwingSpring > m_fOriginalAngle + PI)
@@ -903,7 +910,7 @@ void CObject::SetIsStatic(bool bIsStatic)
 {
     CEntity::SetIsStatic(bIsStatic);
 
-    if (m_nPhysicalFlags.bDoorPhysics && !bIsStatic && m_fOriginalAngle < -1000.0f)
+    if (m_nPhysicalFlags.bDoorPhysics && !bIsStatic && m_fOriginalAngle < OBJECT_ORIGINAL_ANGLE_SET)
         m_fOriginalAngle = GetHeading();
 
     m_nPhysicalFlags.bDoorHitEndStop = false;
@@ -987,8 +994,9 @@ void CObject::ProcessSamSiteBehaviour()
     {
         float Dist = (GetPosition() - pPotentialTarget->GetPosition()).Magnitude2D();
         // in range and aimed: fires once every 4 seconds
-        if (Dist < 120.0f && ABS(DeltaRot) < 0.1f &&
-            CTimer::GetTimeInMilliseconds() / 4000 != CTimer::GetPreviousTimeInMilliseconds() / 4000)
+        if (Dist < OBJECT_MISSILE_RANGE && ABS(DeltaRot) < 0.1f &&
+            CTimer::GetTimeInMilliseconds() / OBJECT_MISSILE_INTERVAL_MS !=
+                CTimer::GetPreviousTimeInMilliseconds() / OBJECT_MISSILE_INTERVAL_MS)
         {
             CVector Speed = GetMatrix().GetForward() + GetMatrix().GetUp();
             CProjectileInfo::AddProjectile(this, WEAPONTYPE_ROCKET_HS, GetMatrix() * CVector(0.0f, 2.0f, 4.0f), 0.0f,

@@ -17,7 +17,7 @@ UInt32 BrightTextColourTable[7] = {0xffffffff, 0xffff8080, 0xff80ff80, 0xff8080f
 // queue of subtitles, the first one shown; PreviousBriefs: the briefs shown, newest first
 CQueuedMessage CMessages::BIGMessages[NUM_BIG_MESSAGE_ROWS][MAX_NUM_BIG_MESSAGES];
 CQueuedMessage CMessages::BriefMessages[MAX_NUM_BRIEF_MESSAGES];
-CPreviousMessage CMessages::PreviousBriefs[20];
+CPreviousMessage CMessages::PreviousBriefs[NUM_PREVIOUS_BRIEFS];
 
 void CMessages::Init()
 {
@@ -389,7 +389,7 @@ void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32
     UInt16 NumberOfPreviousBriefs = 0;
     Int16 copy_loop;
 
-    while (NumberOfPreviousBriefs < 20 && PreviousBriefs[NumberOfPreviousBriefs].pMessage != NULL)
+    while (NumberOfPreviousBriefs < NUM_PREVIOUS_BRIEFS && PreviousBriefs[NumberOfPreviousBriefs].pMessage != NULL)
     {
         if (PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert == NumToInsert &&
             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert2 == NumToInsert2 &&
@@ -436,7 +436,7 @@ void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32
 void CMessages::ClearPreviousBriefArray()
 {
     Int16 C;
-    for (C = 0; C < 20; C++)
+    for (C = 0; C < NUM_PREVIOUS_BRIEFS; C++)
     {
         if (!SkipBriefsClear)
             PreviousBriefs[C].TextLabel[0] = 0;
@@ -449,7 +449,7 @@ void CMessages::ClearPreviousBriefArray()
 void CMessages::ReloadPreviousBriefArray()
 {
     Int16 C;
-    for (C = 0; C < 20; C++)
+    for (C = 0; C < NUM_PREVIOUS_BRIEFS; C++)
     {
         if (PreviousBriefs[C].TextLabel[0] != 0)
         {

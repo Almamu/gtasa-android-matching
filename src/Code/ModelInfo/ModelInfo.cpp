@@ -13,16 +13,16 @@
 #include "../RwStuff/handy.h"
 #include <string.h>
 
-static CStore<CAtomicModelInfo, 14000> ms_atomicModelStore;
-static CStore<CDamageAtomicModelInfo, 70> ms_damageAtomicModelStore;
+static CStore<CAtomicModelInfo, NUM_ATOMIC_MODEL_INFOS> ms_atomicModelStore;
+static CStore<CDamageAtomicModelInfo, NUM_DAMAGE_ATOMIC_MODEL_INFOS> ms_damageAtomicModelStore;
 static CStore<CLodAtomicModelInfo, 1> ms_lodModelStore;
-static CStore<CTimeModelInfo, 169> ms_timeModelStore;
+static CStore<CTimeModelInfo, NUM_TIME_MODEL_INFOS> ms_timeModelStore;
 static CStore<CLodTimeModelInfo, 1> ms_lodTimeModelStore;
-static CStore<CWeaponModelInfo, 51> ms_weaponModelStore;
-static CStore<CClumpModelInfo, 92> ms_clumpModelStore;
-static CStore<CVehicleModelInfo, 212> ms_vehicleModelStore;
-static CStore<CPedModelInfo, 278> ms_pedModelStore;
-static CStore<C2dEffect, 100> ms_2dEffectStore;
+static CStore<CWeaponModelInfo, NUM_WEAPON_MODEL_INFOS> ms_weaponModelStore;
+static CStore<CClumpModelInfo, NUM_CLUMP_MODEL_INFOS> ms_clumpModelStore;
+static CStore<CVehicleModelInfo, NUM_VEHICLE_MODEL_INFOS> ms_vehicleModelStore;
+static CStore<CPedModelInfo, NUM_PED_MODEL_INFOS> ms_pedModelStore;
+static CStore<C2dEffect, NUM_2DEFFECTS> ms_2dEffectStore;
 
 CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[NUM_MODEL_INFOS];
 int32 CModelInfo::ms_lastPositionSearched;
@@ -321,7 +321,7 @@ CPedModelInfo *CModelInfo::AddPedModel(int32 index)
     return pModel;
 }
 
-CStore<C2dEffect, 100> &CModelInfo::Get2dEffectStore()
+CStore<C2dEffect, NUM_2DEFFECTS> &CModelInfo::Get2dEffectStore()
 {
     return ms_2dEffectStore;
 }
