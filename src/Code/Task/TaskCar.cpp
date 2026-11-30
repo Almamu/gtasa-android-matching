@@ -55,6 +55,14 @@
 #include <float.h>
 #include "../Control/carai.h"
 
+// names ours, not the original's (unconfirmed)
+#define AIM_STICK_THRESHOLD 20.0f  // an aim stick pushed this far stops the camera turning with the ped getting in
+#define PAD_PEDAL_FULL 255  // the accelerate or brake button fully pressed
+#define ENTER_CAR_MAX_FAILS 15  // a ped that fails to get in this often gives up
+#define UPSIDE_DOWN_EVENT_TIME_MS 2000  // a car upside down this long gives its driver CEventCarUpsideDown
+#define BOP_CHANCE_ROLL 996  // a random 0 to 999 this high starts (or ends) a head or arm bop to the radio
+#define BOP_MIN_TIME_MS 5000  // which lasts at least this long
+
 // how the camera turns while the player gets in (m_nCamMovementChoice): slowly, to the front (braking), behind
 // (accelerating), or not at all (aiming); MOVEMENT_RATES and MOVEMENT_CAPS hold the first three's rates
 enum eMovementChoices
@@ -139,8 +147,8 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist, fl
                          GetSubTask()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_GET_IN ||
                          GetSubTask()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_SHUFFLE))
     {
-        if (CMaths::Abs(pPad->AimWeaponLeftRight(pPed, NULL)) > 20.0f ||
-            CMaths::Abs(pPad->AimWeaponUpDown(pPed, NULL)) > 20.0f)
+        if (CMaths::Abs(pPad->AimWeaponLeftRight(pPed, NULL)) > AIM_STICK_THRESHOLD ||
+            CMaths::Abs(pPad->AimWeaponUpDown(pPed, NULL)) > AIM_STICK_THRESHOLD)
             m_nCamMovementChoice = GETIN_ROT_STILL;
         else if (pPad->GetAccelerate())
             m_nCamMovementChoice = GETIN_ROT_BEHIND;
@@ -753,7 +761,7 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed)
                 m_pTargetVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
             {
                 // pedal to the floor: leave the door swinging rather than close it
-                if (Pads[0].GetAccelerate() >= 255 || Pads[0].GetBrake() >= 255)
+                if (Pads[0].GetAccelerate() >= PAD_PEDAL_FULL || Pads[0].GetBrake() >= PAD_PEDAL_FULL)
                 {
                     bSwingDoor = true;
                     if (((CAutomobile *)m_pTargetVehicle)->Damage.GetDoorStatus(m_iTargetDoor) == DT_DOOR_INTACT ||
@@ -1513,7 +1521,7 @@ CTask *CTaskComplexEnterCarAsPassengerWait::CreateNextSubTask(CPed *pPed)
         else
         {
             m_iEnterCarFails++;
-            if (m_iEnterCarFails > 15)
+            if (m_iEnterCarFails > ENTER_CAR_MAX_FAILS)
                 pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
             else
                 pNextSubTask = CreateSubTask(
@@ -2203,14 +2211,14 @@ CTask *CTaskComplexLeaveCar::CreateNextSubTask(CPed *pPed)
                 case CAR_DOOR_LF:
                     if (!(m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
                           m_pTargetVehicle->UsesTandemSeating()) &&
-                        (m_pTargetVehicle->pPassengers[0] || (m_pTargetVehicle->m_nGettingInFlags & 4)))
+                        (m_pTargetVehicle->pPassengers[0] || (m_pTargetVehicle->m_nGettingInFlags & CAR_DOOR_FLAG_RF)))
                         bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_RF;
                     break;
                 case CAR_DOOR_LR:
                     if (!(m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
                           m_pTargetVehicle->UsesTandemSeating()) &&
-                        (m_pTargetVehicle->pPassengers[2] || (m_pTargetVehicle->m_nGettingInFlags & 8)))
+                        (m_pTargetVehicle->pPassengers[2] || (m_pTargetVehicle->m_nGettingInFlags & CAR_DOOR_FLAG_RR)))
                         bPassengerBlocking = true;
                     iNewTargetDoor = CAR_DOOR_RR;
                     break;
@@ -2866,7 +2874,7 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
         if (!pPedGroup || pPedGroup->GetGroupMembership()->IsLeader(pPed) == true)
         {
             m_nUpsideDownCounter += CTimer::GetTimeElapsedInMilliseconds();
-            if (m_nUpsideDownCounter > 2000)
+            if (m_nUpsideDownCounter > UPSIDE_DOWN_EVENT_TIME_MS)
             {
                 CEventCarUpsideDown event(m_pTargetVehicle);
                 pPed->GetPedIntelligence()->AddEvent(event, false);
@@ -3199,7 +3207,7 @@ void CTaskSimpleCarDrive::ProcessHeadBopping(CPed *pPed, bool8 active, float dis
     {
         if (!m_isHeadBopActive)
         {
-            if (m_headBopBlend == 0.0f && CGeneral::GetRandomNumberInRange(0, 1000) >= 996)
+            if (m_headBopBlend == 0.0f && CGeneral::GetRandomNumberInRange(0, 1000) >= BOP_CHANCE_ROLL)
             {
                 if (!IsBopping())
                 {
@@ -3219,9 +3227,9 @@ void CTaskSimpleCarDrive::ProcessHeadBopping(CPed *pPed, bool8 active, float dis
         else
         {
             targetHeadBop = CMaths::Sin(m_currBop * PI);
-            if (CTimer::GetTimeInMilliseconds() - m_headBopStartTime > 5000)
+            if (CTimer::GetTimeInMilliseconds() - m_headBopStartTime > BOP_MIN_TIME_MS)
             {
-                if (CGeneral::GetRandomNumberInRange(0, 1000) >= 996)
+                if (CGeneral::GetRandomNumberInRange(0, 1000) >= BOP_CHANCE_ROLL)
                     active = false;
             }
         }
@@ -3305,7 +3313,7 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed *pPed, bool8 active, float dist
     {
         if (!m_isArmBopActive)
         {
-            if (CGeneral::GetRandomNumberInRange(0, 1000) >= 996)
+            if (CGeneral::GetRandomNumberInRange(0, 1000) >= BOP_CHANCE_ROLL)
             {
                 bool8 canDoArmBop = true;
                 if (m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
@@ -3367,15 +3375,16 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed *pPed, bool8 active, float dist
                 static const RwV3d xAxis = {1.0f, 0.0f, 0.0f};
                 static const RwV3d zAxis = {0.0f, 0.0f, 1.0f};
                 // frames 5 and 6: the hands (the frame enum isn't in the DWARF)
-                AnimBlendFrameData *pFrameData = pPed->m_aPedFrames[tapAnimId == ANIM_DRIVE_RELAXED_TAP_L ? 5 : 6];
+                AnimBlendFrameData *pFrameData =
+                    pPed->m_aPedFrames[tapAnimId == ANIM_DRIVE_RELAXED_TAP_L ? PED_HANDL : PED_HANDR];
                 RpHAnimBlendInterpFrame *iFrame = pFrameData->pStdKeyFrame;
                 RtQuatRotate(&iFrame->q, &zAxis, -angleWrist, rwCOMBINEPRECONCAT);
                 pPed->m_nPedFlags.bUpdateMatricesRequired = true;
             }
-            if (CTimer::GetTimeInMilliseconds() - m_armBopStartTime > 5000)
+            if (CTimer::GetTimeInMilliseconds() - m_armBopStartTime > BOP_MIN_TIME_MS)
             {
                 // arm64 compares `< 996` and branches on its negation (`cmp #0x3e4; b.ge`); `>= 996` becomes `> 995`
-                if (!(CGeneral::GetRandomNumberInRange(0, 1000) < 996))
+                if (!(CGeneral::GetRandomNumberInRange(0, 1000) < BOP_CHANCE_ROLL))
                     active = false;
             }
         }

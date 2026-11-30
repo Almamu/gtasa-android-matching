@@ -78,37 +78,37 @@ void CTaskInteriorBeInHouse::GetInfoForPedToUse(CPed *pPed, int32 *pTime)
     {
         if (CGeneral::GetRandomTrueFalse())
         {
-            if (!m_pInteriorGroup->FindInteriorInfo(3, &m_pCurrInteriorInfo, &m_pCurrInterior))
-                m_pInteriorGroup->FindInteriorInfo(4, &m_pCurrInteriorInfo, &m_pCurrInterior);
+            if (!m_pInteriorGroup->FindInteriorInfo(INTINFO_BED_LEFT, &m_pCurrInteriorInfo, &m_pCurrInterior))
+                m_pInteriorGroup->FindInteriorInfo(INTINFO_BED_RIGHT, &m_pCurrInteriorInfo, &m_pCurrInterior);
         }
         else
         {
-            if (!m_pInteriorGroup->FindInteriorInfo(4, &m_pCurrInteriorInfo, &m_pCurrInterior))
-                m_pInteriorGroup->FindInteriorInfo(3, &m_pCurrInteriorInfo, &m_pCurrInterior);
+            if (!m_pInteriorGroup->FindInteriorInfo(INTINFO_BED_RIGHT, &m_pCurrInteriorInfo, &m_pCurrInterior))
+                m_pInteriorGroup->FindInteriorInfo(INTINFO_BED_LEFT, &m_pCurrInteriorInfo, &m_pCurrInterior);
         }
         *pTime = -1;
     }
 
     if (m_pCurrInteriorInfo == NULL && randNum < 100 - probAtSink)
     {
-        m_pInteriorGroup->FindInteriorInfo(1, &m_pCurrInteriorInfo, &m_pCurrInterior);
+        m_pInteriorGroup->FindInteriorInfo(INTINFO_CHAIR, &m_pCurrInteriorInfo, &m_pCurrInterior);
         *pTime = -1;
     }
 
     if (m_pCurrInteriorInfo == NULL && randNum < 100)
     {
-        m_pInteriorGroup->FindInteriorInfo(5, &m_pCurrInteriorInfo, &m_pCurrInterior);
+        m_pInteriorGroup->FindInteriorInfo(INTINFO_SINK, &m_pCurrInteriorInfo, &m_pCurrInterior);
         *pTime = CGeneral::GetRandomNumberInRange(5000, 30000);
     }
 
     if (m_pCurrInteriorInfo == NULL)
     {
-        m_pInteriorGroup->FindInteriorInfo(1, &m_pCurrInteriorInfo, &m_pCurrInterior);
+        m_pInteriorGroup->FindInteriorInfo(INTINFO_CHAIR, &m_pCurrInteriorInfo, &m_pCurrInterior);
         *pTime = -1;
 
         if (m_pCurrInteriorInfo == NULL)
         {
-            m_pInteriorGroup->FindInteriorInfo(2, &m_pCurrInteriorInfo, &m_pCurrInterior);
+            m_pInteriorGroup->FindInteriorInfo(INTINFO_WALL, &m_pCurrInteriorInfo, &m_pCurrInterior);
             *pTime = -1;
         }
     }
@@ -156,13 +156,13 @@ void CTaskInteriorBeInOffice::GetInfoForPedToUse(int32 *pTime)
 {
     do
     {
-        int32 reqdInfoType = 6;
-        if (m_pCurrInteriorInfo && m_pCurrInteriorInfo->type == 6)
-            reqdInfoType = 7;
+        int32 reqdInfoType = INTINFO_DESK;
+        if (m_pCurrInteriorInfo && m_pCurrInteriorInfo->type == INTINFO_DESK)
+            reqdInfoType = INTINFO_OFFICE_UNIT;
 
         m_pInteriorGroup->FindInteriorInfo(reqdInfoType, &m_pCurrInteriorInfo, &m_pCurrInterior);
 
-        if (reqdInfoType == 7)
+        if (reqdInfoType == INTINFO_OFFICE_UNIT)
             *pTime = CGeneral::GetRandomNumberInRange(5000, 10000);
         else if (CGeneral::GetRandomNumberInRange(0, 100) > 20)
             *pTime = -1;
@@ -201,7 +201,7 @@ void CTaskInteriorBeInShop::ScanForStuff(CPed *pPed)
     if (m_pInteriorGroup->FindClosestInteriorInfo(-1, pPed->GetPosition(), 2.0f, &pInteriorInfo, &pInterior, &distSq) &&
         m_currInteriorInfo != pInteriorInfo)
     {
-        if (pInteriorInfo->type == 8)
+        if (pInteriorInfo->type == INTINFO_SHOP_SHELF)
         {
             int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
             if (randNum > 50)
@@ -213,7 +213,7 @@ void CTaskInteriorBeInShop::ScanForStuff(CPed *pPed)
                 g_ikChainMan.LookAt("TaskBeInShop", pPed, NULL, 3000, -1, &pInteriorInfo->pos, true, 0.25f, 500, 3,
                                     false);
         }
-        else if (pInteriorInfo->type == 9)
+        else if (pInteriorInfo->type == INTINFO_SHOP_COUNTER)
         {
             if (CGeneral::GetRandomNumberInRange(0, 100) > 80)
             {
@@ -259,7 +259,7 @@ CTask *CTaskInteriorShopKeeper::CreateNextSubTask(CPed *pPed)
 CTask *CTaskInteriorShopKeeper::CreateFirstSubTask(CPed *pPed)
 {
     if (m_pInteriorInfo == NULL)
-        m_pInteriorGroup->FindInteriorInfo(10, &m_pInteriorInfo, &m_pInterior);
+        m_pInteriorGroup->FindInteriorInfo(INTINFO_SHOPKEEPER, &m_pInteriorInfo, &m_pInterior);
     m_pInteriorInfo->beingUsed = true;
 
     if (m_isSetup)
@@ -402,15 +402,15 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
 
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_INTERIOR_GOTO_INFO)
     {
-        if (m_pInteriorInfo->type == 3)
+        if (m_pInteriorInfo->type == INTINFO_BED_LEFT)
             return new CTaskInteriorLieInBed(m_duration, m_pInteriorInfo, false, m_doInstantly);
-        else if (m_pInteriorInfo->type == 4)
+        else if (m_pInteriorInfo->type == INTINFO_BED_RIGHT)
             return new CTaskInteriorLieInBed(m_duration, m_pInteriorInfo, true, m_doInstantly);
-        else if (m_pInteriorInfo->type == 1)
+        else if (m_pInteriorInfo->type == INTINFO_CHAIR)
             return new CTaskInteriorSitInChair(m_duration, m_pInteriorInfo, m_doInstantly);
-        else if (m_pInteriorInfo->type == 2)
+        else if (m_pInteriorInfo->type == INTINFO_WALL)
             return new CTaskSimpleStandStill(9999999, false, false, 8.0f);
-        else if (m_pInteriorInfo->type == 5)
+        else if (m_pInteriorInfo->type == INTINFO_SINK)
         {
             if (g_interiorMan.AreAnimsLoaded(0))
             {
@@ -421,14 +421,14 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                                                    m_duration, false);
             }
         }
-        else if (m_pInteriorInfo->type == 6)
+        else if (m_pInteriorInfo->type == INTINFO_DESK)
             return new CTaskInteriorSitAtDesk(m_duration, m_pInteriorInfo, m_doInstantly);
-        else if (m_pInteriorInfo->type == 7)
+        else if (m_pInteriorInfo->type == INTINFO_OFFICE_UNIT)
         {
             if (g_interiorMan.AreAnimsLoaded(2))
                 return new CTaskSimpleStandStill(5000, false, false, 8.0f);
         }
-        else if (m_pInteriorInfo->type == 8)
+        else if (m_pInteriorInfo->type == INTINFO_SHOP_SHELF)
         {
             if (g_interiorMan.AreAnimsLoaded(1))
             {
@@ -436,7 +436,7 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                 return new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_SHELF, 4.0f, false);
             }
         }
-        else if (m_pInteriorInfo->type == 9)
+        else if (m_pInteriorInfo->type == INTINFO_SHOP_COUNTER)
         {
             if (g_interiorMan.AreAnimsLoaded(1))
             {
@@ -452,7 +452,7 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                 }
             }
         }
-        else if (m_pInteriorInfo->type == 10)
+        else if (m_pInteriorInfo->type == INTINFO_SHOPKEEPER)
             return new CTaskSimpleStandStill(0, true, false, 8.0f);
     }
 
@@ -641,7 +641,8 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
             InteriorInfo_t *pInteriorInfo = NULL;
             Interior_c *pInterior = NULL;
             float distSq;
-            pInteriorGroup->FindClosestInteriorInfo(0, pPed->GetPosition(), 10.0f, &pInteriorInfo, &pInterior, &distSq);
+            pInteriorGroup->FindClosestInteriorInfo(INTINFO_TV, pPed->GetPosition(), 10.0f, &pInteriorInfo, &pInterior,
+                                                    &distSq);
             if (pInteriorInfo)
             {
                 int32 timeToWatch = CGeneral::GetRandomNumberInRange(10000, 20000);

@@ -17,6 +17,10 @@
 #include "../Renderer/Streaming.h"
 #include <string.h>
 
+// name ours, not the original's (unconfirmed): a hand signal doesn't start (its task ends) while more temporary
+// objects than this exist
+#define TEMP_OBJECTS_MAX_FOR_HAND_SIGNAL 148
+
 int32 CTaskComplexPlayHandSignalAnim::ms_animBlock = -1;
 
 CTaskSimpleAnim::CTaskSimpleAnim(bool bHoldLastFrame)
@@ -249,7 +253,7 @@ void CTaskSimpleRunNamedAnim::FinishRunAnimMovePedCB(CAnimBlendAssociation *pAni
     pNode->GetCurrentTranslation(p->m_offsetAtEnd, 0.0f);
     p->m_bOffsetAvailable = true;
 
-    pAnim->SetFlag(0x2000);  // the DWARF's ABA_FLAG_IGNORE_ROOT_TRANSLATION: the ped is moved by the offset instead
+    pAnim->SetFlag(ABA_FLAG_IGNORE_ROOT_TRANSLATION);  // the ped is moved by the offset instead
 
     if (pAnim->IsFlagSet(ASSOC_FADEOUTWHENDONE) || pAnim->GetCallbackType() == ABCB_DELETE)
     {
@@ -436,7 +440,7 @@ bool CTaskSimplePlayHandSignalAnim::ProcessPed(CPed *pPed)
 
     if (m_pAnim == NULL)
     {
-        if (CObject::nNoTempObjects > 148)
+        if (CObject::nNoTempObjects > TEMP_OBJECTS_MAX_FOR_HAND_SIGNAL)
             return true;
 
         StartAnim(pPed);

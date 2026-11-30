@@ -9,6 +9,17 @@ class CTask;
 class CVector;
 class CVehicle;
 
+// CVehicle's m_nGettingInFlags and m_nGettingOutFlags bits, one per door (CCarEnterExit::ComputeDoorFlag), and
+// the pairs a bike's or tandem vehicle's seat, or a car with no passenger seats, takes (names ours, not the
+// original's (unconfirmed))
+#define CAR_DOOR_FLAG_LF 1
+#define CAR_DOOR_FLAG_LR 2
+#define CAR_DOOR_FLAG_LEFT 3  // LF and LR
+#define CAR_DOOR_FLAG_RF 4
+#define CAR_DOOR_FLAG_FRONT 5  // LF and RF
+#define CAR_DOOR_FLAG_RR 8
+#define CAR_DOOR_FLAG_REAR 10  // LR and RR
+
 class CCarEnterExit
 {
 public:
