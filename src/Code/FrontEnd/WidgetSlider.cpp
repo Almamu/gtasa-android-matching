@@ -45,7 +45,7 @@ void CWidgetSlider::Update()
     }
     else if (!(m_nSliderFlags & SLIDER_FLAGS_ALLOW_RANDOM_ACCESS))
     {
-        m_nCurrentNotch = floorf(m_fSliderPosition / fValuePerNotch + 0.5f);
+        m_nCurrentNotch = floor(m_fSliderPosition / fValuePerNotch + 0.5f);
 
         if (m_fSliderPosition - fValuePerNotch * m_nCurrentNotch >= fValuePerNotch * 0.5f)
             m_nCurrentNotch++;
@@ -59,15 +59,13 @@ void CWidgetSlider::Update()
     {
         float fButtonSize = m_RectScreen.Height() * 0.75f;
 
-        CWidget *pLeftButton = CTouchInterface::GetWidget(m_LeftControlButtonID);
-        if (pLeftButton)
+        if (CWidget *pLeftButton = CTouchInterface::GetWidget(m_LeftControlButtonID))
         {
             pLeftButton->SetScreenRect(CRect(m_RectBar.left, m_RectScreen.bottom, m_RectBar.left - fButtonSize,
                                              m_RectScreen.bottom + fButtonSize));
         }
 
-        CWidget *pRightButton = CTouchInterface::GetWidget(m_RightControlButtonID);
-        if (pRightButton)
+        if (CWidget *pRightButton = CTouchInterface::GetWidget(m_RightControlButtonID))
         {
             pRightButton->SetScreenRect(CRect(m_RectBar.right, m_RectScreen.bottom, m_RectBar.right + fButtonSize,
                                               m_RectScreen.bottom + fButtonSize));
@@ -89,96 +87,98 @@ void CWidgetSlider::Update()
 
 void CWidgetSlider::Draw()
 {
-    if (m_Color.alpha)
+    if (!m_Color.alpha)
+        return;
+
+    float fThumbSize = CMaths::Max(GetScreenWidth() * 0.0125f, 5.5f);
+
+    m_RectBar = CRect(m_RectScreen.left + fThumbSize, m_RectScreen.bottom - m_RectScreen.Height() * 0.2f,
+                      m_RectScreen.right - fThumbSize, m_RectScreen.top - m_RectScreen.Height() * 0.2f);
+
+    if (m_Sprite.mpTexture)
     {
-        float fThumbSize = CMaths::Max(GetScreenWidth() * 0.0125f, 5.5f);
-
-        m_RectBar = CRect(m_RectScreen.left + fThumbSize, m_RectScreen.bottom - m_RectScreen.Height() * 0.2f,
-                          m_RectScreen.right - fThumbSize, m_RectScreen.top - m_RectScreen.Height() * 0.2f);
-
-        if (m_Sprite.mpTexture)
-        {
-            CRGBA BackgroundColor(0, 0, 0, m_Color.alpha);
-            m_Sprite.Draw(
-                CRect(m_RectBar.left - 2.0f, m_RectBar.bottom - 2.0f, m_RectBar.right + 2.0f, m_RectBar.top + 2.0f),
-                BackgroundColor);
-
-            CRGBA BarColor(m_ColorBar.red, m_ColorBar.green, m_ColorBar.blue,
-                           m_ColorBar.alpha / 255.0f * m_Color.alpha);
-            m_Sprite.Draw(m_RectBar, BarColor);
-        }
-
-        if (m_nSliderFlags & SLIDER_FLAGS_SHOW_NOTCHES)
-        {
-            float fNotchDistance = m_RectBar.Width() / (m_nNotches - 1);
-            float fNotchWidth = 2.5f;
-
-            for (int ndx = 0; ndx < m_nNotches; ndx++)
-            {
-                CRect RectNotch(m_RectBar.left + fNotchDistance * ndx - fNotchWidth,
-                                m_RectBar.bottom - m_RectScreen.Height() * 0.2f,
-                                m_RectBar.left + fNotchDistance * ndx + fNotchWidth,
-                                m_RectBar.bottom + m_RectScreen.Height() * 0.2f);
-
-                m_SpriteNotch.Draw(RectNotch, m_Color);
-            }
-        }
-
-        float fOrigin = m_RectBar.left + m_fSliderPosition * m_RectBar.Width();
-
-        CRect RectThumb(fOrigin - fThumbSize, m_RectBar.bottom + m_RectBar.Height() * 0.5f, fOrigin + fThumbSize,
-                        m_RectBar.bottom + m_RectBar.Height() * 0.5f + fThumbSize * 2.0f);
-
         CRGBA BackgroundColor(0, 0, 0, m_Color.alpha);
-        m_SpriteThumb.Draw(
-            CRect(RectThumb.left - 2.0f, RectThumb.bottom - 2.0f, RectThumb.right + 2.0f, RectThumb.top + 2.0f),
+        m_Sprite.Draw(
+            CRect(m_RectBar.left - 2.0f, m_RectBar.bottom - 2.0f, m_RectBar.right + 2.0f, m_RectBar.top + 2.0f),
             BackgroundColor);
 
-        CRGBA ThumbColor(m_ColorThumb.red, m_ColorThumb.green, m_ColorThumb.blue,
-                         m_ColorThumb.alpha / 255.0f * m_Color.alpha);
-        m_SpriteThumb.Draw(RectThumb, ThumbColor);
+        CRGBA BarColor(m_ColorBar.red, m_ColorBar.green, m_ColorBar.blue, m_ColorBar.alpha / 255.0f * m_Color.alpha);
+        m_Sprite.Draw(m_RectBar, BarColor);
+    }
 
-        if (!(m_nSliderFlags & SLIDER_FLAGS_SHOW_NONE))
+    if (m_nSliderFlags & SLIDER_FLAGS_SHOW_NOTCHES)
+    {
+        float fNotchDistance = m_RectBar.Width() / (m_nNotches - 1);
+        float fNotchWidth = 2.5f;
+
+        for (int ndx = 0; ndx < m_nNotches; ndx++)
         {
-            CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
-            CFont::SetBackground(false, false);
-            CFont::SetScale(RsGlobal.screenHeight / 448.0f);
-            CFont::SetOrientation(FO_CENTRE);
-            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
-            CFont::SetProportional(true);
-            CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
-            CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
-            CFont::SetEdge(0);
+            // one argument per line, as in the original's line table
+            // clang-format off
+            CRect RectNotch(m_RectBar.left + fNotchDistance * ndx - fNotchWidth,
+                            m_RectBar.bottom - m_RectScreen.Height() * 0.2f,
+                            m_RectBar.left + fNotchDistance * ndx + fNotchWidth,
+                            m_RectBar.bottom + m_RectScreen.Height() * 0.2f);
+            // clang-format on
 
-            GxtChar String[256];
-            char szText[256];
-
-            if (m_nSliderFlags & SLIDER_FLAGS_ALLOW_RANDOM_ACCESS)
-            {
-                if (m_nSliderFlags & SLIDER_FLAGS_SHOW_PCT)
-                    sprintf(szText, "%d%%", (int)GetTweenedValue());
-                else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_FLOATS)
-                    sprintf(szText, "%.2f", GetTweenedValue());
-                else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_INTS)
-                    sprintf(szText, "%d", (int)GetTweenedValue());
-                else
-                    szText[0] = '\0';
-            }
-            else
-            {
-                if (m_nSliderFlags & SLIDER_FLAGS_SHOW_PCT)
-                    sprintf(szText, "%d%%", (int)GetNotchedValue());
-                else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_FLOATS)
-                    sprintf(szText, "%.2f", GetNotchedValue());
-                else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_INTS)
-                    sprintf(szText, "%d", (int)GetNotchedValue());
-                else
-                    szText[0] = '\0';
-            }
-
-            AsciiToGxtChar(szText, String);
-            CFont::PrintString(RectThumb.GetCenter().x, RectThumb.top, String);
+            m_SpriteNotch.Draw(RectNotch, m_Color);
         }
+    }
+
+    float fOrigin = m_RectBar.left + m_fSliderPosition * m_RectBar.Width();
+
+    CRect RectThumb(fOrigin - fThumbSize, m_RectBar.bottom + m_RectBar.Height() * 0.5f, fOrigin + fThumbSize,
+                    m_RectBar.bottom + m_RectBar.Height() * 0.5f + fThumbSize * 2.0f);
+
+    CRGBA BackgroundColor(0, 0, 0, m_Color.alpha);
+    m_SpriteThumb.Draw(
+        CRect(RectThumb.left - 2.0f, RectThumb.bottom - 2.0f, RectThumb.right + 2.0f, RectThumb.top + 2.0f),
+        BackgroundColor);
+
+    CRGBA ThumbColor(m_ColorThumb.red, m_ColorThumb.green, m_ColorThumb.blue,
+                     m_ColorThumb.alpha / 255.0f * m_Color.alpha);
+    m_SpriteThumb.Draw(RectThumb, ThumbColor);
+
+    if (!(m_nSliderFlags & SLIDER_FLAGS_SHOW_NONE))
+    {
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
+        CFont::SetBackground(false, false);
+        CFont::SetScale(RsGlobal.screenHeight / 448.0f);
+        CFont::SetOrientation(FO_CENTRE);
+        CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+        CFont::SetProportional(true);
+        CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
+        CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
+        CFont::SetEdge(0);
+
+        GxtChar String[256];
+        char szText[256];
+
+        if (m_nSliderFlags & SLIDER_FLAGS_ALLOW_RANDOM_ACCESS)
+        {
+            if (m_nSliderFlags & SLIDER_FLAGS_SHOW_PCT)
+                sprintf(szText, "%d%%", (int)GetTweenedValue());
+            else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_FLOATS)
+                sprintf(szText, "%.2f", GetTweenedValue());
+            else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_INTS)
+                sprintf(szText, "%d", (int)GetTweenedValue());
+            else
+                szText[0] = '\0';
+        }
+        else
+        {
+            if (m_nSliderFlags & SLIDER_FLAGS_SHOW_PCT)
+                sprintf(szText, "%d%%", (int)GetNotchedValue());
+            else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_FLOATS)
+                sprintf(szText, "%.2f", GetNotchedValue());
+            else if (m_nSliderFlags & SLIDER_FLAGS_SHOW_INTS)
+                sprintf(szText, "%d", (int)GetNotchedValue());
+            else
+                szText[0] = '\0';
+        }
+
+        AsciiToGxtChar(szText, String);
+        CFont::PrintString(RectThumb.GetCenter().x, RectThumb.top, String);
     }
 }
 

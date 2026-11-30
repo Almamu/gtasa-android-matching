@@ -8,16 +8,6 @@
 #include "../../OSWrapper/OS_BASE/OS/OSFile.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
-// HEADER-TEMP: CFileMgr::ReadNoEndian is an inline member template of fileMgr.h in the original
-template <typename T>
-static inline int32 ReadNoEndian(u_native id, T *pData, int32 count)
-{
-    int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
-    if (err != 0)
-        return 0;
-    return sizeof(T) * count;
-}
-
 // HEADER-TEMP: declared in the social club / profile stats code and OS_AND/ANDSystem.cpp
 extern "C" bool IsProfileStatsBusy();
 void ProfileStatsSend(const char *data, int length);
@@ -357,8 +347,8 @@ void LoadMenuStats(OSFile statsFile)
 {
     memset(MenuCounts, 0, sizeof(MenuCounts));
     int len = eMenuStatMax;
-    ReadNoEndian((u_native)statsFile, &len, 1);
-    ReadNoEndian((u_native)statsFile, MenuCounts, len);
+    CFileMgr::ReadNoEndian((u_native)statsFile, &len, 1);
+    CFileMgr::ReadNoEndian((u_native)statsFile, MenuCounts, len);
 }
 
 void LoadMenuValues(OSFile statsFile)
@@ -385,12 +375,12 @@ void LoadUsage(OSFile statsFile)
     char header[10];
     CFileMgr::ReadBytes((u_native)statsFile, header, 6);
     long long int curTime = getUnixTime();
-    ReadNoEndian((u_native)statsFile, &curTime, 1);
-    ReadNoEndian((u_native)statsFile, &firstStartTime, 1);
-    ReadNoEndian((u_native)statsFile, &currentDayindex, 1);
+    CFileMgr::ReadNoEndian((u_native)statsFile, &curTime, 1);
+    CFileMgr::ReadNoEndian((u_native)statsFile, &firstStartTime, 1);
+    CFileMgr::ReadNoEndian((u_native)statsFile, &currentDayindex, 1);
     // original bug: SaveUsage writes 30 days of each; reading 7 leaves TimeInBackground reading DailyUse's 8th-14th days
-    ReadNoEndian((u_native)statsFile, DailyUse, 7);
-    ReadNoEndian((u_native)statsFile, TimeInBackground, 7);
+    CFileMgr::ReadNoEndian((u_native)statsFile, DailyUse, 7);
+    CFileMgr::ReadNoEndian((u_native)statsFile, TimeInBackground, 7);
 }
 
 void SaveTelemetry()
