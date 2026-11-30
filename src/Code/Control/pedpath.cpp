@@ -68,10 +68,12 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
 
     CWorld::AdvanceCurrentScanCode();
 
-    nLeft = MAX((Int32)CMaths::Floor(TopLeftPoint.x / 50.0f + 60.0f), 0);
-    nTop = MAX((Int32)CMaths::Floor(TopLeftPoint.y / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(BottomRightPoint.x / 50.0f + 60.0f), 119);
-    nBottom = MIN((Int32)CMaths::Floor(BottomRightPoint.y / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(TopLeftPoint.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nTop = MAX((Int32)CMaths::Floor(TopLeftPoint.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight =
+        MIN((Int32)CMaths::Floor(BottomRightPoint.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nBottom =
+        MIN((Int32)CMaths::Floor(BottomRightPoint.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     if (Flag != PPFLG_CANJUMPCARS)
     {

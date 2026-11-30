@@ -69,13 +69,21 @@ void CPedDebugVisualiser::VisualiseNearbyAttractors(const CPed &ped) const
 {
     // the sectors within the attractor search distance (50 m sectors, 120 across, centred on the origin)
     const int32 nLeft =
-        MAX((int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
+        MAX((int32)CMaths::Floor((ped.GetPosition().x - CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            0);
     const int32 nBottom =
-        MAX((int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 0);
-    const int32 nRight = MIN(
-        (int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 119);
-    const int32 nTop = MIN(
-        (int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / 50.0f + 60.0f), 119);
+        MAX((int32)CMaths::Floor((ped.GetPosition().y - CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            0);
+    const int32 nRight =
+        MIN((int32)CMaths::Floor((ped.GetPosition().x + CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_X);
+    const int32 nTop =
+        MIN((int32)CMaths::Floor((ped.GetPosition().y + CPedAttractorManager::ms_fSearchDistance) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET),
+            WORLD_MAX_SECTOR_Y);
     for (int32 y = nBottom; y <= nTop; y++)
     {
         for (int32 x = nLeft; x <= nRight; x++)

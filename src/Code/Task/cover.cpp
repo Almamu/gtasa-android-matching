@@ -144,10 +144,12 @@ void CCover::Update()
             const float Right = FindPlayerCoors(-1).x + 30.0f;
             const float Top = FindPlayerCoors(-1).y + 30.0f;
 
-            const int32 nLeft = MAX((Int32)CMaths::Floor(Left / 50.0f + 60.0f), 0);
-            const int32 nBottom = MAX((Int32)CMaths::Floor(Bottom / 50.0f + 60.0f), 0);
-            const int32 nRight = MIN((Int32)CMaths::Floor(Right / 50.0f + 60.0f), 119);
-            const int32 nTop = MIN((Int32)CMaths::Floor(Top / 50.0f + 60.0f), 119);
+            const int32 nLeft = MAX((Int32)CMaths::Floor(Left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+            const int32 nBottom = MAX((Int32)CMaths::Floor(Bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+            const int32 nRight =
+                MIN((Int32)CMaths::Floor(Right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+            const int32 nTop =
+                MIN((Int32)CMaths::Floor(Top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
             CWorld::AdvanceCurrentScanCode();
 

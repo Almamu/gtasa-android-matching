@@ -2780,15 +2780,15 @@ bool CWaterLevel::GetGroundLevel_WS(const CVector &pos, float *groundZ, ColData 
 
 bool CWaterLevel::IsLocationOutOfWorldBounds_WS(const CVector &pos, int32 nBorderValue)
 {
-    const int32 nSectorX = CMaths::Floor(pos.x / 50.0f + 60.0f);
-    const int32 nSectorY = CMaths::Floor(pos.y / 50.0f + 60.0f);
+    const int32 nSectorX = CMaths::Floor(pos.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    const int32 nSectorY = CMaths::Floor(pos.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-    if (nSectorX < nBorderValue || nSectorX >= 120 - nBorderValue)
+    if (nSectorX < nBorderValue || nSectorX >= WORLD_NUM_SECTORS_X - nBorderValue)
     {
         return true;
     }
 
-    if (nSectorY < nBorderValue || nSectorY >= 120 - nBorderValue)
+    if (nSectorY < nBorderValue || nSectorY >= WORLD_NUM_SECTORS_Y - nBorderValue)
     {
         return true;
     }

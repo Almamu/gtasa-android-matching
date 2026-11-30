@@ -2751,18 +2751,20 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB)
     float rad = d.Magnitude() * 0.5f;
     bSph.Set(rad, c, 0, 0, 255);
 
-    const int32 nLeft = (int32)CMaths::Floor(bBox.m_vecMin.x / 50.0f + 60.0f) > 0
-                            ? (int32)CMaths::Floor(bBox.m_vecMin.x / 50.0f + 60.0f)
+    const int32 nLeft = (int32)CMaths::Floor(bBox.m_vecMin.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET) > 0
+                            ? (int32)CMaths::Floor(bBox.m_vecMin.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET)
                             : 0;
-    const int32 nBottom = (int32)CMaths::Floor(bBox.m_vecMin.y / 50.0f + 60.0f) > 0
-                              ? (int32)CMaths::Floor(bBox.m_vecMin.y / 50.0f + 60.0f)
+    const int32 nBottom = (int32)CMaths::Floor(bBox.m_vecMin.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET) > 0
+                              ? (int32)CMaths::Floor(bBox.m_vecMin.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET)
                               : 0;
-    const int32 nRight = (int32)CMaths::Floor(bBox.m_vecMax.x / 50.0f + 60.0f) < 119
-                             ? (int32)CMaths::Floor(bBox.m_vecMax.x / 50.0f + 60.0f)
-                             : 119;
-    const int32 nTop = (int32)CMaths::Floor(bBox.m_vecMax.y / 50.0f + 60.0f) < 119
-                           ? (int32)CMaths::Floor(bBox.m_vecMax.y / 50.0f + 60.0f)
-                           : 119;
+    const int32 nRight =
+        (int32)CMaths::Floor(bBox.m_vecMax.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET) < WORLD_MAX_SECTOR_X
+            ? (int32)CMaths::Floor(bBox.m_vecMax.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET)
+            : WORLD_MAX_SECTOR_X;
+    const int32 nTop =
+        (int32)CMaths::Floor(bBox.m_vecMax.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET) < WORLD_MAX_SECTOR_Y
+            ? (int32)CMaths::Floor(bBox.m_vecMax.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET)
+            : WORLD_MAX_SECTOR_Y;
 
     gnLeft = nLeft;
     gnBottom = nBottom;

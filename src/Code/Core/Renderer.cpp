@@ -708,7 +708,7 @@ void LimitFrustumVector(CVector &vec, const CVector &origin, float minZ)
 // world coordinates to sector indices on the two grids (50 unit sectors with the map's centre at 60, 200 unit ones with
 // it at 15): macros in the original, whose instructions share one column (#2679); names ours, not the original's
 // (unconfirmed): the PC repository's
-#define WORLD_TO_SECTOR(x) (((x) / 50.0f) + 60.0f)
+#define WORLD_TO_SECTOR(x) (((x) / WORLD_SECTOR_SIZE) + WORLD_SECTOR_OFFSET)
 #define WORLD_TO_LOD_SECTOR(x) (((x) / 200.0f) + 15.0f)
 
 // Scans the sectors the camera's view covers, on two grids: the map's sectors (50 units) up to 300 units away, and the
@@ -1143,7 +1143,7 @@ inline void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY)
     CRepeatSector *pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
     CPtrList **ppPtrList = (CPtrList **)PC_Scratch;
 
-    if (BlockX >= 0 && BlockY >= 0 && BlockX < 120 && BlockY < 120)
+    if (BlockX >= 0 && BlockY >= 0 && BlockX < WORLD_NUM_SECTORS_X && BlockY < WORLD_NUM_SECTORS_Y)
     {
         CSector *pSector = &CWorld::GetSector(BlockX, BlockY);
         ppPtrList[0] = &pSector->GetOverlapBuildingPtrList();
@@ -1172,8 +1172,8 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     bool bPrioritySector = false;
 
     // a sector near the camera or ahead of it (within about 20 degrees of its heading) gets its models streamed first
-    float sectorCentreX = (BlockX - 60) * 50.0f + 25.0f;
-    float sectorCentreY = (BlockY - 60) * 50.0f + 25.0f;
+    float sectorCentreX = (BlockX - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE + 25.0f;
+    float sectorCentreY = (BlockY - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE + 25.0f;
     float diffX = sectorCentreX - ms_vecCameraPosition.x;
     float diffY = sectorCentreY - ms_vecCameraPosition.y;
     float distSqr = diffX * diffX + diffY * diffY;
@@ -1328,7 +1328,7 @@ void CRenderer::ScanSectorList_RequestModels(Int32 BlockX, Int32 BlockY)
     CSector *pSector;
     CRepeatSector *pRSector;
 
-    if (BlockX >= 0 && BlockY >= 0 && BlockX < 120 && BlockY < 120)
+    if (BlockX >= 0 && BlockY >= 0 && BlockX < WORLD_NUM_SECTORS_X && BlockY < WORLD_NUM_SECTORS_Y)
     {
         pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
         pSector = &CWorld::GetSector(BlockX, BlockY);
@@ -1410,12 +1410,12 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
 
     RwV3dTransformPoints(frustumPoints, frustumPoints, 13, pMatrix);
 
-    frustumTri[0].x = frustumPoints[0].x / 50.0f + 60.0f;
-    frustumTri[0].y = frustumPoints[0].y / 50.0f + 60.0f;
-    frustumTri[1].x = frustumPoints[5].x / 50.0f + 60.0f;
-    frustumTri[1].y = frustumPoints[5].y / 50.0f + 60.0f;
-    frustumTri[2].x = frustumPoints[6].x / 50.0f + 60.0f;
-    frustumTri[2].y = frustumPoints[6].y / 50.0f + 60.0f;
+    frustumTri[0].x = frustumPoints[0].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[0].y = frustumPoints[0].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[1].x = frustumPoints[5].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[1].y = frustumPoints[5].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[2].x = frustumPoints[6].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[2].y = frustumPoints[6].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
 
     CWorldScan::ScanWorld(frustumTri, 3, ScanSectorList_RequestModels);
 }
@@ -1524,12 +1524,12 @@ int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMa
 
     RwV3dTransformPoints(frustumPoints, frustumPoints, 13, pMatrix2);
 
-    frustumTri[0].x = frustumPoints[0].x / 50.0f + 60.0f;
-    frustumTri[0].y = frustumPoints[0].y / 50.0f + 60.0f;
-    frustumTri[1].x = frustumPoints[1].x / 50.0f + 60.0f;
-    frustumTri[1].y = frustumPoints[1].y / 50.0f + 60.0f;
-    frustumTri[2].x = frustumPoints[2].x / 50.0f + 60.0f;
-    frustumTri[2].y = frustumPoints[2].y / 50.0f + 60.0f;
+    frustumTri[0].x = frustumPoints[0].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[0].y = frustumPoints[0].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[1].x = frustumPoints[1].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[1].y = frustumPoints[1].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[2].x = frustumPoints[2].x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
+    frustumTri[2].y = frustumPoints[2].y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET;
 
     gpEntityList = pEntityList;
 

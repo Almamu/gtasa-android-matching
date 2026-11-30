@@ -1145,7 +1145,7 @@ void CEntity::Remove()
 // name ours, not the original's (unconfirmed): the original's rows for each of the six sector lines are all at the
 // start of the right-hand side (CMaths::Floor inlined on the two midpoints), so a macro computes the sector; the PC
 // 1.0 build needs the bracket round its argument (#2617)
-#define SECTOR_FROM_COORD(f) CMaths::Floor((f) / 50.0f + 60.0f)
+#define SECTOR_FROM_COORD(f) CMaths::Floor((f) / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET)
 
 bool CEntity::LivesInThisNonOverlapSector(Int32 x, Int32 y)
 {

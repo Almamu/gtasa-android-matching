@@ -2528,10 +2528,14 @@ CEntity *CTaskSimpleClimb::ScanToGrab(CPed *pPed, CVector &vecTargetPos, float &
     CVector vecColCentre = pPed->GetMatrix() * ms_ClimbColModel.GetBoundSphere().m_vecCentre;
 
     // the sectors (50 units square, the map centred on sector 60, 60) the climb col model's bounding sphere covers
-    int32 nLeft = CMaths::Floor((vecColCentre.x - ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
-    int32 nBottom = CMaths::Floor((vecColCentre.y - ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
-    int32 nRight = CMaths::Floor((vecColCentre.x + ms_ClimbColModel.GetBoundSphere().m_fRadius) / 50.0f + 60.0f);
-    int32 nTop = CMaths::Floor((ms_ClimbColModel.GetBoundSphere().m_fRadius + vecColCentre.y) / 50.0f + 60.0f);
+    int32 nLeft = CMaths::Floor((vecColCentre.x - ms_ClimbColModel.GetBoundSphere().m_fRadius) / WORLD_SECTOR_SIZE +
+                                WORLD_SECTOR_OFFSET);
+    int32 nBottom = CMaths::Floor((vecColCentre.y - ms_ClimbColModel.GetBoundSphere().m_fRadius) / WORLD_SECTOR_SIZE +
+                                  WORLD_SECTOR_OFFSET);
+    int32 nRight = CMaths::Floor((vecColCentre.x + ms_ClimbColModel.GetBoundSphere().m_fRadius) / WORLD_SECTOR_SIZE +
+                                 WORLD_SECTOR_OFFSET);
+    int32 nTop = CMaths::Floor((ms_ClimbColModel.GetBoundSphere().m_fRadius + vecColCentre.y) / WORLD_SECTOR_SIZE +
+                               WORLD_SECTOR_OFFSET);
 
     CWorld::AdvanceCurrentScanCode();
 

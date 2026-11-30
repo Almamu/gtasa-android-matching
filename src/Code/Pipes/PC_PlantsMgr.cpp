@@ -277,10 +277,11 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
         const float Right = vecCentre.x + PLANTS_MAX_DIST;
         const float Top = vecCentre.y + PLANTS_MAX_DIST;
 
-        const int32 nLeft = MAX((int32)CMaths::Floor(Left / 50.0f + 60.0f), 0);
-        const int32 nBottom = MAX((int32)CMaths::Floor(Bottom / 50.0f + 60.0f), 0);
-        const int32 nRight = MIN((int32)CMaths::Floor(Right / 50.0f + 60.0f), 119);
-        const int32 nTop = MIN((int32)CMaths::Floor(Top / 50.0f + 60.0f), 119);
+        const int32 nLeft = MAX((int32)CMaths::Floor(Left / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+        const int32 nBottom = MAX((int32)CMaths::Floor(Bottom / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+        const int32 nRight =
+            MIN((int32)CMaths::Floor(Right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+        const int32 nTop = MIN((int32)CMaths::Floor(Top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
         CWorld::AdvanceCurrentScanCode();
 

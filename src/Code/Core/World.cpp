@@ -1547,8 +1547,8 @@ void CWorld::CastShadow(float xmin, float ymin, float xmax, float ymax)
 {
     int32 nLeft = MAX((int32)CMaths::Floor(xmin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
     int32 nBottom = MAX((int32)CMaths::Floor(ymin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
-    int32 nRight = MIN((int32)CMaths::Floor(xmax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 120);
-    int32 nTop = MIN((int32)CMaths::Floor(ymax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 120);
+    int32 nRight = MIN((int32)CMaths::Floor(xmax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_NUM_SECTORS_X);
+    int32 nTop = MIN((int32)CMaths::Floor(ymax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_NUM_SECTORS_Y);
 
     AdvanceCurrentScanCode();
 
@@ -3529,9 +3529,9 @@ void CWorld::TestForUnusedModels()
 
     AdvanceCurrentScanCode();
 
-    for (int32 y = 0; y < 120; y++)
+    for (int32 y = 0; y < WORLD_NUM_SECTORS_Y; y++)
     {
-        for (int32 x = 0; x < 120; x++)
+        for (int32 x = 0; x < WORLD_NUM_SECTORS_X; x++)
         {
             CSector &sector = GetSector(x, y);
             TestForUnusedModels(sector.GetOverlapBuildingPtrList(), modelCounts);
