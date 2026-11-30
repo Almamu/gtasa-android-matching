@@ -46,6 +46,7 @@
 #include "../Vehicles/Floater.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterCreatures.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define OBJECT_FULL_HEALTH 1000.0f
@@ -378,7 +379,8 @@ void CObject::ProcessControl()
 
     if (GetDamageImpulseMagnitude() > 0.0f && m_nObjectFlags.bLandedOnMovingCol && m_pAttachToEntity == NULL &&
         !IsMIMagnet(GetModelIndex()) && !m_nPhysicalFlags.bDoorPhysics && !m_nPhysicalFlags.bHangingPhysics &&
-        GetDamageEntity() && (GetDamageEntity()->GetModelIndex() == 530 || GetDamageEntity()->GetModelIndex() == 406) &&
+        GetDamageEntity() &&
+        (GetDamageEntity()->GetModelIndex() == MODEL_FORKLIFT || GetDamageEntity()->GetModelIndex() == MODEL_DUMPER) &&
         !CRopes::IsCarriedByRope(this))
     {
         if (m_nCollisionDamageEffect && GetDamageImpulseMagnitude() > 5.0f)
@@ -635,7 +637,7 @@ void CObject::PreRender()
     if (m_burnTimer > CTimer::GetTimeInMilliseconds())
         DoBurnEffect();
 
-    if ((m_nModelIndex == 1265 || m_nModelIndex == 1230) &&
+    if ((m_nModelIndex == MODEL_BLACKBAG2 || m_nModelIndex == MODEL_CARDBOARDBOX) &&
         (TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
     {
         static float scale = 0.6f;
@@ -752,8 +754,8 @@ void CObject::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingSh
         }
         else if (ObjectCreatedBy == TEMP_OBJECT || m_nObjectFlags.bHasExploded || !GetIsStatic())
         {
-            if (pPhysical->GetModelIndex() == 406 || pPhysical->GetModelIndex() == 530 ||
-                pPhysical->GetModelIndex() == 486)
+            if (pPhysical->GetModelIndex() == MODEL_DUMPER || pPhysical->GetModelIndex() == MODEL_FORKLIFT ||
+                pPhysical->GetModelIndex() == MODEL_DOZER)
             {
                 if (GetIsStuck() || pPhysical->GetIsStuck())
                     bForceSoftCol = true;
@@ -786,7 +788,7 @@ void CObject::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingSh
             }
         }
     }
-    else if (GetModelIndex() == 342 && pPhysical->GetIsTypePed())
+    else if (GetModelIndex() == MODEL_GRENADE && pPhysical->GetIsTypePed())
     {
         if (GetMatrix().tz < pPhysical->GetMatrix().tz)
             bSkipTestEntirely = true;
@@ -1113,7 +1115,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
             else if (pEntityResponsible->GetIsTypeVehicle())
                 pVehicleResponsible = (CVehicle *)pEntityResponsible;
 
-            if (pVehicleResponsible && pVehicleResponsible->GetModelIndex() == 601)
+            if (pVehicleResponsible && pVehicleResponsible->GetModelIndex() == MODEL_SWATVAN)
                 bContinue = true;
         }
 
@@ -1121,7 +1123,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
             return;
     }
 
-    if (pEntityResponsible && pEntityResponsible->GetModelIndex() == 530)
+    if (pEntityResponsible && pEntityResponsible->GetModelIndex() == MODEL_FORKLIFT)
         return;
 
     LastDamagedWeaponType = WeaponUsed;

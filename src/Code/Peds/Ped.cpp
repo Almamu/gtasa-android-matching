@@ -84,6 +84,7 @@
 #include "../Audio/PC/GameAudioEvents.h"
 #include "../Renderer/color.h"
 #include "../Vehicles/WaterLevel.h"
+#include "../Core/ModelIds.h"
 
 // Name ours, not the original's (unconfirmed): m_fHitHeadHeight with no head collision recorded
 #define PED_NO_HIT_HEAD_HEIGHT 99999.99f
@@ -4077,7 +4078,7 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
             m_nPhysicalFlags.bSkipLineCol = true;
         }
         // 342: a model index (no model ids in the DWARF)
-        else if (pObject->GetModelIndex() == 342 &&
+        else if (pObject->GetModelIndex() == MODEL_GRENADE &&
                  pObject->GetMatrix().GetTranslate().z < GetMatrix().GetTranslate().z)
         {
             bSkipCol = true;
@@ -4095,8 +4096,8 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
         }
     }
     // 441, 594, 564: model indices (no model ids in the DWARF)
-    else if (pPhysical->GetModelIndex() == 441 || pPhysical->GetModelIndex() == 594 ||
-             pPhysical->GetModelIndex() == 564)
+    else if (pPhysical->GetModelIndex() == MODEL_RCBANDIT || pPhysical->GetModelIndex() == MODEL_RCCAM ||
+             pPhysical->GetModelIndex() == MODEL_RCTIGER)
     {
         bSkipCol = true;
         m_nPhysicalFlags.bSkipLineCol = true;
@@ -4350,7 +4351,7 @@ void CPed::SetPedPositionInCar()
         Matrix = ((CBike *)m_pMyVehicle)->m_LeanMatrix;
     }
     // 532: a model index (no model ids in the DWARF); car node 1 (no names in the DWARF)
-    else if (m_pMyVehicle->GetModelIndex() == 532)
+    else if (m_pMyVehicle->GetModelIndex() == MODEL_COMBINE)
     {
         float fChassisZPos = 0.0f;
         if (((CAutomobile *)m_pMyVehicle)->m_aCarNodes[1])
@@ -4526,7 +4527,7 @@ CEntity *CPed::AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading,
             TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
         }
         // 338: a model index (no model ids in the DWARF)
-        else if (pEnt->GetModelIndex() == 338 &&
+        else if (pEnt->GetModelIndex() == MODEL_POOLCUE &&
                  !CWeaponInfo::GetWeaponInfo(nWeaponType, 1)->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON))
         {
             TheCamera.SetNewPlayerWeaponMode(CCam::MODE_AIMWEAPON_ATTACHED, 0, 0);
@@ -4605,7 +4606,7 @@ void CPed::PositionAttachedPed()
     CVector vecAttachOffset;
 
     // 544: a model index (no model ids in the DWARF); 21: a car node (no names in the DWARF)
-    if (m_pAttachToEntity->GetModelIndex() == 544 && ((CAutomobile *)m_pAttachToEntity)->m_aCarNodes[21] &&
+    if (m_pAttachToEntity->GetModelIndex() == MODEL_FIRELA && ((CAutomobile *)m_pAttachToEntity)->m_aCarNodes[21] &&
         m_vecAttachOffset.z < -900.0f)
     {
         newMatrix.Attach(RwFrameGetLTM(((CAutomobile *)m_pAttachToEntity)->m_aCarNodes[21]), false);

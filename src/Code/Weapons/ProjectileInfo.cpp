@@ -30,6 +30,7 @@
 #include "../RwStuff/MemoryMgr.h"
 #include "../Vehicles/Vehicle.h"
 #include "Weapon.h"
+#include "../Core/ModelIds.h"
 
 // name ours, not the original's (unconfirmed)
 #define TEARGAS_LIFETIME_MS 20000
@@ -148,7 +149,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
 
         vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
                                (0.4f + 0.4f * ThrowForce) * fSpeed);
-        if (pEntProjOwner->GetModelIndex() == 405)
+        if (pEntProjOwner->GetModelIndex() == MODEL_SENTINEL)
             vecMoveSpeed += ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
 
         if (ProjType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
@@ -592,7 +593,7 @@ void CProjectileInfo::Update()
                     {
                         if (!pProj->m_nNoOfCollisionRecords || !pProj->m_aCollisionRecordPtrs[0] ||
                             (pProj->m_aCollisionRecordPtrs[0] != pProjInfo->m_pEntProjectileOwner &&
-                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != 345))
+                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != MODEL_MISSILE))
                             RemoveProjectile(pProjInfo, pProj);
                     }
                     break;
@@ -763,7 +764,7 @@ void CProjectileInfo::Update()
                     {
                         if (!pProj->m_nNoOfCollisionRecords || !pProj->m_aCollisionRecordPtrs[0] ||
                             (pProj->m_aCollisionRecordPtrs[0] != pProjInfo->m_pEntProjectileOwner &&
-                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != 345))
+                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != MODEL_MISSILE))
                             RemoveProjectile(pProjInfo, pProj);
                     }
                     break;

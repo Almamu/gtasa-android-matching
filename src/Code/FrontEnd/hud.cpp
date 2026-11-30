@@ -45,6 +45,7 @@
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // one screen-height scale: DrawCrossHairs' ch_size_y loads, converts, divides and multiplies on the macro's column
 // (hud.cpp:1033:39 and 1049:22); name ours, not the original's (unconfirmed)
@@ -340,8 +341,8 @@ void CHud::DrawCrossHairs()
     if (CameraMode == CCam::MODE_1STPERSON)
     {
         // the Hydra (520) and the Hunter (425) aim from first person
-        if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == 520 ||
-                                             FindPlayerVehicle(-1, false)->GetModelIndex() == 425))
+        if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == MODEL_HYDRA ||
+                                             FindPlayerVehicle(-1, false)->GetModelIndex() == MODEL_HUNTER))
             bOrig1stPersonMode = true;
     }
     else if (CameraMode == CCam::MODE_SNIPER || CameraMode == CCam::MODE_ROCKETLAUNCHER ||
@@ -572,7 +573,7 @@ void CHud::DrawRadar()
                 int nAlpha = FrontEndMenuManager.GetCurrentScreen() == SCR_MAP ? 255 : pWidgetRadar->GetAlpha();
 
                 if (pPlayerVehicle && pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE &&
-                    pPlayerVehicle->GetModelIndex() != 539)
+                    pPlayerVehicle->GetModelIndex() != MODEL_VORTEX)
                 {
                     // a square round the radar, turned with the plane's roll: its corners an eighth of a turn off the
                     // roll and a quarter turn apart
@@ -595,7 +596,7 @@ void CHud::DrawRadar()
                 if ((pPlayerVehicle &&
                      (pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE ||
                       pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) &&
-                     pPlayerVehicle->GetModelIndex() != 539) ||
+                     pPlayerVehicle->GetModelIndex() != MODEL_VORTEX) ||
                     FindPlayerPed(-1)->GetPedIntelligence()->GetUsingParachute() == true)
                 {
                     float fCurrentHeight =
