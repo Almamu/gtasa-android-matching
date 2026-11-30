@@ -22,6 +22,15 @@ typedef struct
     char name[24];
 } ColTag;
 
+// the collision model formats a tag names (the original's anonymous enum, CollisionPlugin.cpp:78)
+enum
+{
+    COLLTYPE0,
+    COLLTYPE1,
+    COLLTYPE2,
+    COLLTYPE3
+};
+
 // a tag's four characters as the little-endian word the stream's tag is read as, built from the string at compile time
 // (as FileLoader.cpp's); name ours, not the original's (unconfirmed)
 static constexpr uint32 MakeColTag(const char *tag)
@@ -63,12 +72,28 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len, void *
     switch (*(int32 *)pColTag->tag)
     {
     case MakeColTag("COLL"):
-        CFileLoader::LoadCollisionModel(pBuffer + sizeof(ColTag), *pColModel, NULL);
+        iCollType = COLLTYPE1;
         break;
     case MakeColTag("COL2"):
-        CFileLoader::LoadCollisionModelVer2(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
+        iCollType = COLLTYPE2;
         break;
     case MakeColTag("COL3"):
+        iCollType = COLLTYPE3;
+        break;
+    default:
+        iCollType = COLLTYPE0;
+        break;
+    }
+
+    switch (iCollType)
+    {
+    case COLLTYPE1:
+        CFileLoader::LoadCollisionModel(pBuffer + sizeof(ColTag), *pColModel, NULL);
+        break;
+    case COLLTYPE2:
+        CFileLoader::LoadCollisionModelVer2(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
+        break;
+    case COLLTYPE3:
         CFileLoader::LoadCollisionModelVer3(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
         break;
     default:
