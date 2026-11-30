@@ -1285,7 +1285,7 @@ void CBike::ProcessControl()
                                       0.5f * pModelInfo->m_wheelScaleRear;
         vecResolvedWheelOffset[1] = Multiply3x3(GetMatrix(), vecResolvedWheelOffset[1]);
 
-        fAdhesiveScalar = m_fExtraTractionMult * (0.02f / 5.0f) * pHandling->fTractionMultiplier * 0.25f;
+        fAdhesiveScalar = m_fExtraTractionMult * G_fGravity * pHandling->fTractionMultiplier / nNumWheels;
 
         if (GetStatus() != STATUS_PLAYER && m_nBikeFlags.bOnSideStand && !m_nBikeFlags.bGettingPickedUp)
         {

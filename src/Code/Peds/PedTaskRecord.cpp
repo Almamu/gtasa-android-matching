@@ -10,10 +10,10 @@ CPedScriptedTaskRecordData::CPedScriptedTaskRecordData()
     m_pEvent = NULL;
     m_pTask = NULL;
     m_pPed = NULL;
-    m_iStage = 3;
+    m_iStage = VACANT_STAGE;
 }
 
-CPedScriptedTaskRecordData CPedScriptedTaskRecord::ms_scriptedTasks[128];
+CPedScriptedTaskRecordData CPedScriptedTaskRecord::ms_scriptedTasks[MAX_NUM_SCRIPTED_TASKS];
 
 void CPedScriptedTaskRecordData::Flush()
 {
@@ -25,7 +25,7 @@ void CPedScriptedTaskRecordData::Flush()
     m_pPed = NULL;
     m_pEvent = NULL;
     m_pTask = NULL;
-    m_iStage = 3;
+    m_iStage = VACANT_STAGE;
     m_iCommandType = -1;
 }
 
@@ -38,7 +38,7 @@ void CPedScriptedTaskRecordData::Set(CPed *pPed, const int iCommandType, const C
     m_iCommandType = iCommandType;
     m_pEvent = pEvent;
     m_pTask = NULL;
-    m_iStage = 0;
+    m_iStage = EVENT_STAGE;
 }
 
 void CPedScriptedTaskRecordData::Set(CPed *pPed, const int iCommandType, const CTask *pTask)
@@ -50,7 +50,7 @@ void CPedScriptedTaskRecordData::Set(CPed *pPed, const int iCommandType, const C
     m_iCommandType = iCommandType;
     m_pEvent = NULL;
     m_pTask = pTask;
-    m_iStage = 1;
+    m_iStage = ACTIVE_TASK_STAGE;
 }
 
 void CPedScriptedTaskRecordData::SetAsAttractorScriptTask(CPed *pPed, const int iCommandType, const CTask *pTask)
@@ -62,7 +62,7 @@ void CPedScriptedTaskRecordData::SetAsAttractorScriptTask(CPed *pPed, const int 
     m_iCommandType = iCommandType;
     m_pEvent = NULL;
     m_pTask = pTask;
-    m_iStage = 5;
+    m_iStage = ATTRACTOR_SCRIPT_TASK_STAGE;
 }
 
 void CPedScriptedTaskRecordData::SetAsGroupTask(CPed *pPed, const int iCommandType, const CTask *pTask)
@@ -74,20 +74,20 @@ void CPedScriptedTaskRecordData::SetAsGroupTask(CPed *pPed, const int iCommandTy
     m_iCommandType = iCommandType;
     m_pEvent = NULL;
     m_pTask = pTask;
-    m_iStage = 4;
+    m_iStage = GROUP_TASK_STAGE;
 }
 
 void CPedScriptedTaskRecordData::AssociateWithEvent(CEventScriptCommand *p)
 {
     m_pEvent = p;
-    m_iStage = 0;
+    m_iStage = EVENT_STAGE;
 }
 
 void CPedScriptedTaskRecordData::AssociateWithTask(CTask *p)
 {
     m_pEvent = NULL;
     m_pTask = p;
-    m_iStage = 1;
+    m_iStage = ACTIVE_TASK_STAGE;
 }
 
 int CPedScriptedTaskRecord::GetVacantSlot()
@@ -95,7 +95,7 @@ int CPedScriptedTaskRecord::GetVacantSlot()
     int iVacantSlot = -1;
 
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         if (ms_scriptedTasks[i].IsVacant())
         {
@@ -111,7 +111,7 @@ CPedScriptedTaskRecordData *CPedScriptedTaskRecord::GetRecordAssociatedWithEvent
 {
     CPedScriptedTaskRecordData *pRecord = NULL;
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         if (ms_scriptedTasks[i].m_pEvent == p)
         {
@@ -127,7 +127,7 @@ CPedScriptedTaskRecordData *CPedScriptedTaskRecord::GetRecordAssociatedWithTask(
 {
     CPedScriptedTaskRecordData *pRecord = NULL;
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         if (ms_scriptedTasks[i].m_pTask == p)
         {
@@ -142,7 +142,7 @@ CPedScriptedTaskRecordData *CPedScriptedTaskRecord::GetRecordAssociatedWithTask(
 void CPedScriptedTaskRecord::Process()
 {
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
 
@@ -156,7 +156,7 @@ void CPedScriptedTaskRecord::Process()
         else if (r.m_pEvent)
         {
             CPedIntelligence *pPedIntelligence = r.m_pPed->GetPedIntelligence();
-            r.m_iStage = 0;
+            r.m_iStage = CPedScriptedTaskRecordData::EVENT_STAGE;
             if (!pPedIntelligence->HasEvent((const CEvent *)r.m_pEvent))
                 r.Flush();
         }
@@ -164,11 +164,11 @@ void CPedScriptedTaskRecord::Process()
         {
             switch (r.m_iStage)
             {
-            case 5:
+            case CPedScriptedTaskRecordData::ATTRACTOR_SCRIPT_TASK_STAGE:
                 if (CScriptedBrainTaskStore::GetTask(r.m_pPed) != r.m_pTask)
                     r.Flush();
                 break;
-            case 4:
+            case CPedScriptedTaskRecordData::GROUP_TASK_STAGE:
             {
                 CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(r.m_pPed);
                 if (pPedGroup == NULL || pPedGroup->GetGroupIntelligence()->GetTaskScriptCommand(r.m_pPed) != r.m_pTask)
@@ -179,13 +179,13 @@ void CPedScriptedTaskRecord::Process()
             {
                 CPedIntelligence *pPedIntelligence = r.m_pPed->GetPedIntelligence();
                 if (pPedIntelligence->GetTaskActive() == r.m_pTask)
-                    r.m_iStage = 1;
+                    r.m_iStage = CPedScriptedTaskRecordData::ACTIVE_TASK_STAGE;
                 else if (pPedIntelligence->GetTaskEventResponse() == r.m_pTask ||
                          pPedIntelligence->GetTaskPrimary() == r.m_pTask ||
                          pPedIntelligence->GetTaskDefault() == r.m_pTask)
-                    r.m_iStage = 2;
+                    r.m_iStage = CPedScriptedTaskRecordData::DORMANT_TASK_STAGE;
                 else if (pPedIntelligence->HasTaskSecondary(r.m_pTask) == true)
-                    r.m_iStage = 6;
+                    r.m_iStage = CPedScriptedTaskRecordData::SECONDARY_TASK_STAGE;
                 else
                     r.Flush();
                 break;
@@ -200,7 +200,7 @@ int CPedScriptedTaskRecord::GetStatus(const CPed *pPed, const int iCommandType)
     int iStatus = -1;
 
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         const CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
         if ((iCommandType == -1 || r.m_iCommandType == iCommandType) && r.m_pPed == pPed)
@@ -218,7 +218,7 @@ int CPedScriptedTaskRecord::GetStatus(const CPed *pPed)
     bool bStatus = false;
 
     int i;
-    for (i = 0; i < 128; i++)
+    for (i = 0; i < MAX_NUM_SCRIPTED_TASKS; i++)
     {
         const CPedScriptedTaskRecordData &r = ms_scriptedTasks[i];
         if (r.m_pPed == pPed)

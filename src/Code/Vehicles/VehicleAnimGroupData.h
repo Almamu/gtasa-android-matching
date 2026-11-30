@@ -74,11 +74,11 @@ public:
         m_secondGroup = src.m_secondGroup;
         m_flags = src.m_flags;
         m_specialFlags = src.m_specialFlags;
-        for (i = 0; i < 5; i++)
+        for (i = 0; i < MAX_INOUT; i++)
             m_criticalBlendTimes[i] = src.m_criticalBlendTimes[i];
         // one loop for both door-time arrays: the original's copies are on consecutive lines (98, 99), and arm64's
         // LoadHandlingData interleaves their stores
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
         {
             m_processDoorStartTimes[i] = src.m_processDoorStartTimes[i];
             m_processDoorStopTimes[i] = src.m_processDoorStopTimes[i];
@@ -93,11 +93,11 @@ public:
         m_secondGroup = secondGroup;
         m_flags = flags;
         m_specialFlags = specialFlags;
-        for (i = 0; i < 5; i++)
+        for (i = 0; i < MAX_INOUT; i++)
             m_criticalBlendTimes[i] = pCriticalBlendTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStartTimes[i] = pProcessDoorStartTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStopTimes[i] = pProcessDoorStopTimes[i];
     }
     float ComputeCriticalBlendTime(const int index);
