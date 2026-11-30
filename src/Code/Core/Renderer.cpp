@@ -261,7 +261,7 @@ void CRenderer::PreRender()
         }
     }
 
-    if (MobileSettings::Get(MS_Shadows) != 2)
+    if (MobileSettings::Get(MS_Shadows) != MS_SHADOWS_HIGH)
         CShadows::RenderExtraPlayerShadows();
 }
 

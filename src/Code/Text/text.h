@@ -100,7 +100,9 @@ public:
 extern CText TheText;
 extern "C" GxtChar gGxtString[550];
 extern "C" GxtChar gGxtString2[550];
-extern "C" GxtChar GxtErrorString[25];
+// GxtErrorString's size, which CText clears (name ours, not the original's (unconfirmed))
+#define GXT_ERROR_STRING_SIZE 25
+extern "C" GxtChar GxtErrorString[GXT_ERROR_STRING_SIZE];
 Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift);
 char *GxtCharToAsciiForSaveLoad(GxtChar *pInString);
 void TextCopy(GxtChar *pOutStr, const GxtChar *pInStr);

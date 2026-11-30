@@ -399,7 +399,7 @@ bool8 FxSystem_c::Update(RwCamera *camPtr, float deltaTime)
         RwV3dSub(&fx2Cam, camPos, fxPos);
         m_distToCam = RwV3dLength(&fx2Cam);
 
-        float cullDist = m_bpPtr->m_cullDist_ui16 / 256.0f;
+        float cullDist = m_bpPtr->m_cullDist_ui16 / FX_SYSTEM_CULL_DIST_SCALE;
 
         bool8 culled = false;
 

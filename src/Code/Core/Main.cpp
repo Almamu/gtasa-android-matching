@@ -698,15 +698,15 @@ void RenderScene(bool setCamPos)
         {
             CShadows::UpdateStaticShadows();
 
-            if (MobileSettings::Get(MS_Shadows) == 2)
+            if (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH)
                 emu_BindShadowRenderTarget();
 
-            if (MobileSettings::Get(MS_Shadows) != 0)
+            if (MobileSettings::Get(MS_Shadows) != MS_SHADOWS_OFF)
             {
                 CShadows::RenderStaticShadows(false);
                 CShadows::RenderStoredShadows(false);
 
-                if (MobileSettings::Get(MS_Shadows) == 2)
+                if (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH)
                     emu_ResolveShadowTarget(CTimeCycle::GetShadowStrength() / 255.0f * 0.45f);
             }
 

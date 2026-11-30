@@ -3,6 +3,7 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 #include "../Templates/LinkList.h"
+#include "../IOP/cdstream/cdstream.h"
 
 class CDirectory;
 class CEntity;

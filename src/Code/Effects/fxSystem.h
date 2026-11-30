@@ -69,6 +69,9 @@ public:
     int32 IsCollision(FxSphere_c *sphere);
 };
 
+// FxSystemBP_c::m_cullDist_ui16.s fixed-point scale (name ours, not the original's (unconfirmed))
+#define FX_SYSTEM_CULL_DIST_SCALE 256.0f
+
 // FxSystemBP_c::m_playMode, what a system does at the end of its length (names ours, not the original's (unconfirmed))
 #define FX_PLAY_ONCE 0  // stops (and is never culled by distance)
 #define FX_PLAY_ONCE_HOLD 1  // stays on its last frame

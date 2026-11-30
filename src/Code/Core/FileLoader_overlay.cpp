@@ -59,7 +59,6 @@
 #define PATH_NODE_LINES 12  // a path in the paths section is its header line and this many node lines
 #define MIN_LOD_DISTANCE \
     4.0f  // a fourth field under this is the other line format's LOD count (1 to 3), not a distance
-#define STREAMING_SECTOR_SIZE 2048  // the image files' sector, in bytes
 
 typedef struct
 {
@@ -2517,9 +2516,9 @@ void CStreaming::Init2()
 
     // two buffers (one per channel) of half the largest file's sectors each, rounded up to even; sectors are 2048 bytes
     ms_pStreamingBuffer[0] =
-        (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * STREAMING_SECTOR_SIZE, STREAMING_SECTOR_SIZE);
+        (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE);
     ms_streamingBufferSize /= 2;
-    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * STREAMING_SECTOR_SIZE;
+    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE;
 
     if (IsLowSpecDevice())
     {
@@ -2559,7 +2558,7 @@ void CStreaming::LoadCdDirectory()
     }
 
     ms_lastImageRead = 0;
-    ms_imageSize /= STREAMING_SECTOR_SIZE;
+    ms_imageSize /= CDSTREAM_SECTOR_SIZE;
 }
 
 void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
@@ -2622,7 +2621,7 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
             gModelInfoAccelerator.GetEntry(&pModelInfo, &index, info.name);
             if (pModelInfo == NULL)
             {
-                info.posn |= imgIndex << 24;  // the image's index in the position's top byte
+                info.posn |= imgIndex << CDSTREAM_IMAGE_SHIFT;  // the image's index in the position's top byte
                 ms_pExtraObjectsDir->AddItem(info);
                 prevModel = -1;
                 continue;

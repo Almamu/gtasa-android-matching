@@ -2205,7 +2205,7 @@ void CScriptResourceManager::Save()
     UInt16 loop = 0, number_of_used_slots = 0;
     UInt16 ScriptIndex;
 
-    for (loop = 0; loop < 75; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
     {
         if (ScriptResources[loop].ResourceType != SCRIPT_RESOURCE_NONE)
         {
@@ -2220,7 +2220,7 @@ void CScriptResourceManager::Save()
 
     if (number_of_used_slots)
     {
-        for (loop = 0; loop < 75; loop++)
+        for (loop = 0; loop < MAX_SCRIPT_RESOURCES; loop++)
         {
             if (ScriptResources[loop].ResourceType != SCRIPT_RESOURCE_NONE)
             {
@@ -2294,7 +2294,7 @@ void CScriptResourceManager::Load()
 
 void CTheScripts::SaveAfter()
 {
-    for (int loop = 0; loop < 150; loop++)
+    for (int loop = 0; loop < MAX_ENTITIES_WAITING_FOR_BRAIN; loop++)
     {
         SAVE_ENTITY_POINTER(EntitiesWaitingForScriptBrain[loop].pEntity);
         if (UseDataFence)
@@ -2349,7 +2349,7 @@ void CTheScripts::Save()
     }
     CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[ScriptSpaceIndex], BytesToSave);
 
-    for (loop = 0; loop < 70; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_BRAINS; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&ScriptsForBrains.ScriptBrainArray[loop],
                                                   sizeof(script_brain_struct));
 
@@ -2358,7 +2358,7 @@ void CTheScripts::Save()
 
     // the swapped buildings and the invisible entities as a code (0 none, 2 a building, 3 an object, 4 a dummy: the
     // script's own, not ENTITY_TYPE_*) and their pool index + 1 (0 for none)
-    for (loop = 0; loop < 25; loop++)
+    for (loop = 0; loop < MAX_BUILDING_SWAPS; loop++)
     {
         if (BuildingSwapArray[loop].pBuilding)
         {
@@ -2376,7 +2376,7 @@ void CTheScripts::Save()
         CGenericGameStorage::SaveDataToWorkBuffer(&BuildingSwapArray[loop].OldModelIndex, sizeof(Int32));
     }
 
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_INVISIBILITY_SETTINGS; loop++)
     {
         if (InvisibilitySettingArray[loop].pEntity)
         {
@@ -2411,13 +2411,13 @@ void CTheScripts::Save()
         CGenericGameStorage::SaveDataToWorkBuffer(&EntityIndex, sizeof(EntityIndex));
     }
 
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_VEHICLE_MODELS_BLOCKED; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&VehicleModelsBlockedByScript[loop], sizeof(Int32));
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_CONNECT_LODS_OBJECTS; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&ScriptConnectLodsObjects[loop], sizeof(connect_lods_objects));
 
-    for (loop = 0; loop < 8; loop++)
+    for (loop = 0; loop < MAX_ATTACHED_ANIM_GROUPS; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&ScriptAttachedAnimGroups[loop], sizeof(anim_group_attached_to_char));
 
     CGenericGameStorage::SaveDataToWorkBuffer(&bUsingAMultiScriptFile, sizeof(bUsingAMultiScriptFile));
@@ -2527,7 +2527,7 @@ void CTheScripts::Save()
 
 void CTheScripts::LoadAfter()
 {
-    for (int loop = 0; loop < 150; loop++)
+    for (int loop = 0; loop < MAX_ENTITIES_WAITING_FOR_BRAIN; loop++)
     {
         LOAD_ENTITY_POINTER(EntitiesWaitingForScriptBrain[loop].pEntity);
         if (UseDataFence)
@@ -2576,14 +2576,14 @@ void CTheScripts::Load()
 
     *(Int32 *)&ScriptSpace[14368] = 0;
 
-    for (loop = 0; loop < 70; loop++)
+    for (loop = 0; loop < MAX_SCRIPT_BRAINS; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptsForBrains.ScriptBrainArray[loop],
                                                     sizeof(script_brain_struct));
 
     CGenericGameStorage::LoadDataFromWorkBuffer(&OnAMissionFlag, sizeof(OnAMissionFlag));
     CGenericGameStorage::LoadDataFromWorkBuffer(&LastMissionPassedTime, sizeof(LastMissionPassedTime));
 
-    for (loop = 0; loop < 25; loop++)
+    for (loop = 0; loop < MAX_BUILDING_SWAPS; loop++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&EntType, sizeof(EntType));
         CGenericGameStorage::LoadDataFromWorkBuffer(&BuildingIndex, sizeof(BuildingIndex));
@@ -2615,19 +2615,19 @@ void CTheScripts::Load()
     }
 
     // the invisible entities are read and dropped
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_INVISIBILITY_SETTINGS; loop++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&EntType, sizeof(EntType));
         CGenericGameStorage::LoadDataFromWorkBuffer(&EntityIndex, sizeof(EntityIndex));
     }
 
-    for (loop = 0; loop < 20; loop++)
+    for (loop = 0; loop < MAX_VEHICLE_MODELS_BLOCKED; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&VehicleModelsBlockedByScript[loop], sizeof(Int32));
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_CONNECT_LODS_OBJECTS; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptConnectLodsObjects[loop], sizeof(connect_lods_objects));
 
-    for (loop = 0; loop < 8; loop++)
+    for (loop = 0; loop < MAX_ATTACHED_ANIM_GROUPS; loop++)
     {
         CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptAttachedAnimGroups[loop],
                                                     sizeof(anim_group_attached_to_char));
@@ -2759,7 +2759,7 @@ void CTheScripts::DoScriptSetupAfterPoolsHaveLoaded()
 {
     UInt32 loop;
 
-    for (loop = 0; loop < 10; loop++)
+    for (loop = 0; loop < MAX_CONNECT_LODS_OBJECTS; loop++)
     {
         if (ScriptConnectLodsObjects[loop].Object1ID != -1 && ScriptConnectLodsObjects[loop].Object2ID != -1)
         {

@@ -11,13 +11,10 @@
 
 extern "C" char anytimeMissionScript[8];
 
-// GxtErrorString's size (text.h), which CText clears (name ours, not the original's (unconfirmed))
-#define GXT_ERROR_STRING_SIZE 25
-
 CText TheText;
 GxtChar gGxtString[550];
 GxtChar gGxtString2[550];
-GxtChar GxtErrorString[25];
+GxtChar GxtErrorString[GXT_ERROR_STRING_SIZE];
 
 // GetUpperCase's tables for the font's characters 128-255 (the accented letters): French capitals drop the accent
 static const GxtChar FrenchUpperCaseTable[128] = {
