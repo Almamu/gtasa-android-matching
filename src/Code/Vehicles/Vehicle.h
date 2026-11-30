@@ -103,6 +103,21 @@ enum eOrdnanceType
 // smoke and blow-up timer)
 #define VEHICLE_HEALTH_ON_FIRE 250.0f
 
+// CarAlarmState's values besides the time left (names ours, not the original's (unconfirmed))
+#define CAR_ALARM_PENDING 0xffff  // an armed alarm (a generated car's), set off when the car is hit or entered
+#define CAR_ALARM_DURATION_MS 15000  // and how long it then sounds
+
+// m_nGettingInFlags and m_nGettingOutFlags bits, one per door (CCarEnterExit::ComputeDoorFlag), and the pairs a
+// bike's or tandem vehicle's seat, or a car with no passenger seats, takes (names ours, not the original's
+// (unconfirmed))
+#define CAR_DOOR_FLAG_LF 1
+#define CAR_DOOR_FLAG_LR 2
+#define CAR_DOOR_FLAG_LEFT 3  // LF and LR
+#define CAR_DOOR_FLAG_RF 4
+#define CAR_DOOR_FLAG_FRONT 5  // LF and RF
+#define CAR_DOOR_FLAG_RR 8
+#define CAR_DOOR_FLAG_REAR 10  // LR and RR
+
 // who created the vehicle (anonymous in the DWARF, Vehicle.h:109)
 enum
 {
@@ -481,7 +496,10 @@ public:
     virtual bool CanPedJumpOutCar(CPed *pPed) const;  // vtable 59
     bool IsSphereTouchingVehicle(float CenterX, float CenterY, float CenterZ, float Radius);
     // one line, as the original's (Vehicle.h:638 has the definition and the GetStatus call)
-    bool IsAlarmActivated() const { return CarAlarmState && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED; }
+    bool IsAlarmActivated() const
+    {
+        return CarAlarmState && CarAlarmState != CAR_ALARM_PENDING && GetStatus() != STATUS_WRECKED;
+    }
     void ProcessCarAlarm();
     void DoFixedMachineGuns();
     bool IsVehicleNormal() const;

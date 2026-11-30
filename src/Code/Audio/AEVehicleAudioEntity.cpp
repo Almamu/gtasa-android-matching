@@ -4298,7 +4298,7 @@ void CAEVehicleAudioEntity::ProcessPlayerJet(cVehicleParams &vp)
     if (m_nStallCounter)
         m_nStalledCount = AE_MAX_STALL_COUNT;
 
-    if (vp.pVehicle->m_nHealth < 250.0f)
+    if (vp.pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         fStalledVolume = AE_STALLED_VOLUME_FIRE;
         fStalledFreqFactor = AE_STALLED_FREQ_FACTOR_FIRE;
@@ -4472,7 +4472,7 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(cVehicleParams &vp)
         fStalledVolume = AE_STALLED_VOLUME_STALLED;
         fStalledFreqFactor = AE_STALLED_FREQ_FACTOR_STALLED;
     }
-    else if (vp.pVehicle->m_nHealth < 250.0f)
+    else if (vp.pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         bEngineShagged = TRUE;
         fStalledVolume = AE_STALLED_VOLUME_FIRE;
@@ -4706,7 +4706,7 @@ void CAEVehicleAudioEntity::ProcessDummyProp(cVehicleParams &vp)
         m_nStalledCount = AE_MAX_STALL_COUNT;
     }
 
-    if (vp.pVehicle->m_nHealth < 250.0f)
+    if (vp.pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         bEngineShagged = TRUE;
         fStalledVolume = AE_STALLED_VOLUME_FIRE;
@@ -7280,7 +7280,7 @@ void CAEVehicleAudioEntity::ProcessEngineDamage(cVehicleParams &vp)
     Bool8 bEngineFucked;
     float fRatio;
 
-    if (vp.pVehicle->m_nHealth < 250.0f)
+    if (vp.pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         bEngineFucked = TRUE;
         bEngineSteaming = TRUE;

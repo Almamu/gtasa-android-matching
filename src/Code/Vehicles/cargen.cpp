@@ -361,7 +361,7 @@ void CCarGenerator::DoInternalProcessing()
 
     if (CGeneral::GetRandomNumberInRange(0, 100) < ChanceOfCarAlarm)
     {
-        pNewVehicle->CarAlarmState = 0xffff;
+        pNewVehicle->CarAlarmState = CAR_ALARM_PENDING;
     }
 
     if (CGeneral::GetRandomNumberInRange(0, 100) < ChanceOfCarLocked)

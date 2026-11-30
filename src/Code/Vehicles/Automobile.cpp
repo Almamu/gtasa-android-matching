@@ -6816,7 +6816,8 @@ void CAutomobile::SetBusDoorTimer(uint32 nTime, uint8 nStatus)
     m_nBusDoorTimer = m_nBusDoorStart + nTime;
 }
 
-// m_nGettingInFlags has a bit per door someone is getting in at: the front doors' 1 and 4 keep them as they are
+// m_nGettingInFlags has a bit per door someone is getting in at: the front doors' (CAR_DOOR_FLAG_LF, _RF) keep them as
+// they are
 void CAutomobile::ProcessAutoBusDoors()
 {
     if (m_nBusDoorTimer > CTimer::GetTimeInMilliseconds())
@@ -6825,7 +6826,7 @@ void CAutomobile::ProcessAutoBusDoors()
 
         if (CTimer::GetTimeInMilliseconds() > m_nBusDoorTimer - 500)
         {
-            if (!IsDoorMissing(FRONT_LEFT_DOOR) && !(m_nGettingInFlags & 1))
+            if (!IsDoorMissing(FRONT_LEFT_DOOR) && !(m_nGettingInFlags & CAR_DOOR_FLAG_LF))
             {
                 if (!IsDoorClosed(FRONT_LEFT_DOOR))
                     fRatioOpen = 1.0f - (CTimer::GetTimeInMilliseconds() + 500 - m_nBusDoorTimer) / 500.0f;
@@ -6838,7 +6839,7 @@ void CAutomobile::ProcessAutoBusDoors()
                 OpenDoor(NULL, CAR_DOOR_LF, FRONT_LEFT_DOOR, fRatioOpen, true);
             }
 
-            if (!IsDoorMissing(FRONT_RIGHT_DOOR) && !(m_nGettingInFlags & 4))
+            if (!IsDoorMissing(FRONT_RIGHT_DOOR) && !(m_nGettingInFlags & CAR_DOOR_FLAG_RF))
             {
                 if (!IsDoorClosed(FRONT_RIGHT_DOOR))
                     fRatioOpen = 1.0f - (CTimer::GetTimeInMilliseconds() + 500 - m_nBusDoorTimer) / 500.0f;
@@ -6854,9 +6855,9 @@ void CAutomobile::ProcessAutoBusDoors()
     }
     else if (m_nBusDoorStart)
     {
-        if (!IsDoorMissing(FRONT_LEFT_DOOR) && !(m_nGettingInFlags & 1))
+        if (!IsDoorMissing(FRONT_LEFT_DOOR) && !(m_nGettingInFlags & CAR_DOOR_FLAG_LF))
             OpenDoor(NULL, CAR_DOOR_LF, FRONT_LEFT_DOOR, 0.0f, true);
-        if (!IsDoorMissing(FRONT_RIGHT_DOOR) && !(m_nGettingInFlags & 4))
+        if (!IsDoorMissing(FRONT_RIGHT_DOOR) && !(m_nGettingInFlags & CAR_DOOR_FLAG_RF))
             OpenDoor(NULL, CAR_DOOR_RF, FRONT_RIGHT_DOOR, 0.0f, true);
 
         m_nBusDoorStart = 0;

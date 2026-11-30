@@ -2044,7 +2044,7 @@ bool CVehicle::CanPedJumpOutCar(CPed *pPed) const
 
 void CVehicle::ProcessCarAlarm()
 {
-    if (CarAlarmState == 0 || CarAlarmState == 0xffff)
+    if (CarAlarmState == 0 || CarAlarmState == CAR_ALARM_PENDING)
         return;
 
     if (CarAlarmState < CTimer::GetTimeElapsedInMilliseconds())

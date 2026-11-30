@@ -1818,7 +1818,7 @@ void CGarages::PrintMessages()
 
 bool CGarages::IsCarSprayable(CVehicle *pCar)
 {
-    if (pCar->m_nHealth < 250.0f)
+    if (pCar->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
         return false;
 
     if (pCar->IsLawEnforcementVehicle())
