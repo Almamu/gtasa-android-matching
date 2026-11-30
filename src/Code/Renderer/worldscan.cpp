@@ -179,16 +179,15 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
             tempRightValue = MAX((int32)CMaths::Floor(rightValue), tempRightValue);
     }
 
-    i = iLowestY;
-    while (i <= iHighestY)
+    while (iLowestY <= iHighestY)
     {
         for (C = tempLeftValue; C <= tempRightValue; C++)
         {
-            HitFunc(C, i);
+            HitFunc(C, iLowestY);
 
             for (Int32 Ex = 0; Ex < NumExtraBlocks; Ex++)
             {
-                if (C == ExtraBlocksX[Ex] && i == ExtraBlocksY[Ex])
+                if (C == ExtraBlocksX[Ex] && iLowestY == ExtraBlocksY[Ex])
                 {
                     for (Int32 R = Ex; R < NumExtraBlocks - 1; R++)
                     {
@@ -203,11 +202,11 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
 
         rightValue += rightDelta;
         leftValue += leftDelta;
-        i++;
+        iLowestY++;
 
-        if (i == (int32)CMaths::Floor(HullPoints[nextLeft].y))
+        if (iLowestY == (int32)CMaths::Floor(HullPoints[nextLeft].y))
         {
-            if (i != iHighestY)
+            if (iLowestY != iHighestY)
             {
                 if (leftDelta < 0.0f)
                     tempLeftValue = CMaths::Floor(HullPoints[nextLeft].x);
@@ -223,7 +222,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
                     leftValue = HullPoints[left].x;
                     if (tempLeftValue > (int32)CMaths::Floor(leftValue))
                         tempLeftValue = CMaths::Floor(leftValue);
-                } while ((int32)CMaths::Floor(HullPoints[nextLeft].y) == i);
+                } while ((int32)CMaths::Floor(HullPoints[nextLeft].y) == iLowestY);
 
                 leftDelta = CalcNewDeltaVal(&HullPoints[left], &HullPoints[nextLeft]);
                 difference = CMaths::Ceil(HullPoints[left].y) - HullPoints[left].y;
@@ -259,9 +258,9 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
                 tempLeftValue = CMaths::Floor(leftValue - leftDelta);
         }
 
-        if (i == (int32)CMaths::Floor(HullPoints[nextRight].y))
+        if (iLowestY == (int32)CMaths::Floor(HullPoints[nextRight].y))
         {
-            if (i != iHighestY)
+            if (iLowestY != iHighestY)
             {
                 if (rightDelta >= 0.0f)
                     tempRightValue = CMaths::Floor(HullPoints[nextRight].x);
@@ -277,7 +276,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints, void (*HitFunc)(Int32
                     rightValue = HullPoints[right].x;
                     if (tempRightValue < (int32)CMaths::Floor(rightValue))
                         tempRightValue = CMaths::Floor(rightValue);
-                } while ((int32)CMaths::Floor(HullPoints[nextRight].y) == i);
+                } while ((int32)CMaths::Floor(HullPoints[nextRight].y) == iLowestY);
 
                 rightDelta = CalcNewDeltaVal(&HullPoints[right], &HullPoints[nextRight]);
                 difference = CMaths::Ceil(HullPoints[right].y) - HullPoints[right].y;
