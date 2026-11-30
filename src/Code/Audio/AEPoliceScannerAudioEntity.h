@@ -5,6 +5,9 @@
 #include "../Core/Crime.h"
 #include "../Core/dma.h"
 
+// name ours, not the original's (unconfirmed)
+#define NUM_SCANNER_SLOTS 5  // the sounds in each of a dialogue's two sections
+
 class CAEPoliceScannerAudioEntity;
 class CAESound;
 class CVector;
@@ -21,9 +24,9 @@ class CAEPoliceScannerAudioEntity : public CAEAudioEntity
     static Bool8 s_bScannerDisabled;
     static Int16 s_nScannerPlaybackState;
     static CAEPoliceScannerAudioEntity *s_pPSControlling;
-    static tScannerSlot s_ScannerSlotFirst[5];
-    static tScannerSlot s_ScannerSlotSecond[5];
-    static Int16 s_SlotState[5];
+    static tScannerSlot s_ScannerSlotFirst[NUM_SCANNER_SLOTS];
+    static tScannerSlot s_ScannerSlotSecond[NUM_SCANNER_SLOTS];
+    static Int16 s_SlotState[NUM_SCANNER_SLOTS];
     static tScannerSlot *s_pCurrentSlots;
     static uint32 s_nPlaybackStartTime;
     static uint32 s_nAbortPlaybackTime;

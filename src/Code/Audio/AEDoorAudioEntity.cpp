@@ -155,8 +155,8 @@ void CAEDoorAudioEntity::PlayDoorSound(short SoundID, tAudioEvent AudioEvent, CV
     }
 
     LocalSound.Initialise(SND_BANK_SLOT_DOORS, SoundID, this, vSoundPosition, fEventVolume, 2.0f, fFrequencyScaling,
-                          1.0f, 0, 4, 0.0f, 0);
-    LocalSound.SetIndividualEnvironment(1, bFrontend);
+                          1.0f, 0, SOUND_REQUEST_UPDATES, 0.0f, 0);
+    LocalSound.SetIndividualEnvironment(SOUND_FRONT_END, bFrontend);
     LocalSound.SetAudioEvent(AudioEvent);
     AESoundManager.RequestNewSound(&LocalSound);
 }

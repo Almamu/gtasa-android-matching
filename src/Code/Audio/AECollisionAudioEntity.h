@@ -6,6 +6,9 @@
 #include "AudioCollisionTypes.h"
 #include "../Core/dma.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_COLLISION_SOUNDS 300  // the size of m_CollisionSoundList
+
 class CAESound;
 class CEntity;
 class CPhysical;
@@ -34,7 +37,7 @@ class CAECollisionAudioEntity : public CAEAudioEntity
     short m_CollisionSoundIDHistory[AE_SURFACE_TYPE_LAST];
     short m_nLastBulletHitSoundID;
     int m_nActiveCollisionSounds;
-    tCollisionSound m_CollisionSoundList[300];
+    tCollisionSound m_CollisionSoundList[MAX_COLLISION_SOUNDS];
 public:
     CAECollisionAudioEntity() {}
     ~CAECollisionAudioEntity() {}

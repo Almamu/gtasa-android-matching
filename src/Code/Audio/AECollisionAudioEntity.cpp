@@ -22,6 +22,19 @@
 #include "../Peds/PedIntelligence.h"
 #include "../Vehicles/Vehicle.h"
 
+// name ours, not the original's (unconfirmed)
+#define COLLISION_LOOP_STOP_DELAY_MS 100  // a looping collision sound stops this long after its last report
+// a water splash's two sounds carry their own audio events: the splash, then the "oosh" after it (light or heavy),
+// which waits at frequency 0 until its start time and then plays at its own frequency
+#define AUDIO_EVENT_SPLASH 1
+#define AUDIO_EVENT_SPLASH_OOSH_LIGHT 2
+#define AUDIO_EVENT_SPLASH_OOSH_HEAVY 3
+#define SPLASH_OOSH_LIGHT_DELAY_MS 166
+#define SPLASH_OOSH_HEAVY_DELAY_MS 248
+#define SPLASH_OOSH_LIGHT_FREQUENCY 1.26f
+#define SPLASH_OOSH_HEAVY_FREQUENCY 0.94f
+#define GLASS_HIT_GROUND_SLOW_FREQUENCY 0.56f
+
 // one row per surface: first sound ID, last sound ID, max start percentage, hardness
 // clang-format off
 int gCollisionLookup[195][4] = {
@@ -241,7 +254,7 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
     if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
         return;
 
-    if (m_nActiveCollisionSounds != 300 && fRelVelSqr > 0.0f)
+    if (m_nActiveCollisionSounds != MAX_COLLISION_SOUNDS && fRelVelSqr > 0.0f)
     {
         for (int i = 0; i < 2; i++)
         {
@@ -359,7 +372,8 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
             if (GetCollisionSoundStatus(pEntityA, pEntityB, SurfaceA, SurfaceB, &CollisionIndex) ==
                 COLLISION_SOUND_LOOPING)
             {
-                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs = CTimer::GetTimeInMilliseconds() + 100;
+                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs =
+                    CTimer::GetTimeInMilliseconds() + COLLISION_LOOP_STOP_DELAY_MS;
 
                 if (m_CollisionSoundList[CollisionIndex].pSound)
                     UpdateLoopingCollisionSound(
@@ -379,7 +393,8 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
                 PlayLoopingCollisionSound(pEntityA, pEntityB, SurfaceA, SurfaceB, fImpulseMagnitude, vPosition, false);
                 break;
             case COLLISION_SOUND_LOOPING:
-                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs = CTimer::GetTimeInMilliseconds() + 100;
+                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs =
+                    CTimer::GetTimeInMilliseconds() + COLLISION_LOOP_STOP_DELAY_MS;
 
                 if (m_CollisionSoundList[CollisionIndex].pSound)
                     UpdateLoopingCollisionSound(
@@ -501,7 +516,7 @@ void CAECollisionAudioEntity::ReportGlassCollisionEvent(tAudioEvent AudioEvent, 
     case AUDIO_EVENT_GLASS_HIT_GROUND_SLOW:
         SoundID = CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_COLLISIONS_COL_GLASS_TINK1,
                                                           SND_GENRL_COLLISIONS_COL_GLASS_TINK4);
-        fFrequencyScaling = 0.56f;
+        fFrequencyScaling = GLASS_HIT_GROUND_SLOW_FREQUENCY;
         break;
     default:
         return;
@@ -516,7 +531,7 @@ void CAECollisionAudioEntity::ReportGlassCollisionEvent(tAudioEvent AudioEvent, 
         ScratchSound.SetRelativeFrequency(0.0f);
         ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds() + PlayDelayMs);
         ScratchSound.SetAudioEvent(AudioEvent);
-        ScratchSound.SetEnvironment(4);
+        ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
     }
 
     AESoundManager.RequestNewSound(&ScratchSound);
@@ -533,10 +548,12 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
     if (pPhysical->m_vecMoveSpeed.z > -0.1f && fForcedVolumeOffsetdB == AE_VOLUME_SILENT_DB && !bForceSplash)
         return;
 
-    // a splash's sounds carry their own event numbers: 1 the splash, 2 or 3 the "oosh" after it (light or heavy)
-    if (!bForceSplash && (AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(1, this, pPhysical) ||
-                          AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(2, this, pPhysical) ||
-                          AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(3, this, pPhysical)))
+    if (!bForceSplash &&
+        (AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(AUDIO_EVENT_SPLASH, this, pPhysical) ||
+         AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(AUDIO_EVENT_SPLASH_OOSH_LIGHT, this,
+                                                                            pPhysical) ||
+         AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(AUDIO_EVENT_SPLASH_OOSH_HEAVY, this,
+                                                                            pPhysical)))
         return;
 
     if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS))
@@ -555,22 +572,22 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
             return;
         if (((CPed *)pPhysical)->GetPedIntelligence()->GetTaskSwim())
             return;
-        fFrequencyScaling = 1.26f;
-        OoshTimeMs += 166;
-        OsshCategory = 2;
+        fFrequencyScaling = SPLASH_OOSH_LIGHT_FREQUENCY;
+        OoshTimeMs += SPLASH_OOSH_LIGHT_DELAY_MS;
+        OsshCategory = AUDIO_EVENT_SPLASH_OOSH_LIGHT;
         fEventVolume += -6.0f;
     }
     else if (pPhysical->GetIsTypeVehicle())
     {
-        fFrequencyScaling = 0.94f;
-        OoshTimeMs += 248;
-        OsshCategory = 3;
+        fFrequencyScaling = SPLASH_OOSH_HEAVY_FREQUENCY;
+        OoshTimeMs += SPLASH_OOSH_HEAVY_DELAY_MS;
+        OsshCategory = AUDIO_EVENT_SPLASH_OOSH_HEAVY;
     }
     else
     {
-        fFrequencyScaling = 1.26f;
-        OoshTimeMs += 166;
-        OsshCategory = 2;
+        fFrequencyScaling = SPLASH_OOSH_LIGHT_FREQUENCY;
+        OoshTimeMs += SPLASH_OOSH_LIGHT_DELAY_MS;
+        OsshCategory = AUDIO_EVENT_SPLASH_OOSH_LIGHT;
         fEventVolume += -12.0f;
     }
 
@@ -580,13 +597,15 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
         fEventVolume += MAX(CMaths::Log10(MIN(pPhysical->m_vecMoveSpeed.Magnitude(), 0.6f) / 0.6f) * 20.0f, -18.0f);
 
     ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_SPLASH_START, this, pPhysical->GetPosition(),
-                            fEventVolume, 2.5f, fFrequencyScaling, 1.0f, 0, 132, 0.0f, 0);
+                            fEventVolume, 2.5f, fFrequencyScaling, 1.0f, 0,
+                            SOUND_REQUEST_UPDATES | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0f, 0);
     ScratchSound.RegisterWithPhysicalEntity(pPhysical);
-    ScratchSound.SetAudioEvent(1);
+    ScratchSound.SetAudioEvent(AUDIO_EVENT_SPLASH);
     AESoundManager.RequestNewSound(&ScratchSound);
 
     ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_SPLASH_END, this, pPhysical->GetPosition(),
-                            fEventVolume, 2.5f, 0.0f, 1.0f, 0, 132, 0.0f, 0);
+                            fEventVolume, 2.5f, 0.0f, 1.0f, 0,
+                            SOUND_REQUEST_UPDATES | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0f, 0);
     ScratchSound.RegisterWithPhysicalEntity(pPhysical);
     ScratchSound.SetAudioEvent(OsshCategory);
     ScratchSound.SetClientVariable(OoshTimeMs);
@@ -607,14 +626,14 @@ void CAECollisionAudioEntity::ReportWaterSplash(CVector vPosition, float fForced
     fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_WATER_SPLASH] + fForcedVolumeOffsetdB;
 
     ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_SPLASH_START, this, vPosition, fEventVolume,
-                            2.5f, 1.26f, 1.0f, 0, 4, 0.0f, 0);
-    ScratchSound.SetAudioEvent(1);
+                            2.5f, SPLASH_OOSH_LIGHT_FREQUENCY, 1.0f, 0, SOUND_REQUEST_UPDATES, 0.0f, 0);
+    ScratchSound.SetAudioEvent(AUDIO_EVENT_SPLASH);
     AESoundManager.RequestNewSound(&ScratchSound);
 
     ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_SPLASH_END, this, vPosition, fEventVolume,
-                            2.5f, 0.0f, 1.0f, 0, 4, 0.0f, 0);
-    ScratchSound.SetAudioEvent(2);
-    ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds() + 166);
+                            2.5f, 0.0f, 1.0f, 0, SOUND_REQUEST_UPDATES, 0.0f, 0);
+    ScratchSound.SetAudioEvent(AUDIO_EVENT_SPLASH_OOSH_LIGHT);
+    ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds() + SPLASH_OOSH_LIGHT_DELAY_MS);
     AESoundManager.RequestNewSound(&ScratchSound);
 }
 
@@ -622,7 +641,7 @@ void CAECollisionAudioEntity::Service()
 {
     UInt32 CurrentTimeMs = CTimer::GetTimeInMilliseconds();
 
-    for (int CollisionIndex = 0; CollisionIndex < 300; CollisionIndex++)
+    for (int CollisionIndex = 0; CollisionIndex < MAX_COLLISION_SOUNDS; CollisionIndex++)
     {
         if (m_CollisionSoundList[CollisionIndex].SoundStatus == COLLISION_SOUND_LOOPING &&
             CurrentTimeMs >= m_CollisionSoundList[CollisionIndex].LoopStopTimeMs)
@@ -645,7 +664,7 @@ void CAECollisionAudioEntity::Service()
 
 void CAECollisionAudioEntity::Reset()
 {
-    for (int CollisionIndex = 0; CollisionIndex < 300; CollisionIndex++)
+    for (int CollisionIndex = 0; CollisionIndex < MAX_COLLISION_SOUNDS; CollisionIndex++)
     {
         if (m_CollisionSoundList[CollisionIndex].SoundStatus == COLLISION_SOUND_LOOPING)
         {
@@ -668,36 +687,36 @@ void CAECollisionAudioEntity::Reset()
 void CAECollisionAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
     // a delayed sound starts at frequency 0 and gets its own once its start time (the client variable) has passed: the
-    // slow glass-on-ground hit, and the splashes' "oosh" (2 or 3; 1 is the splash itself)
+    // slow glass-on-ground hit, and the splashes' "oosh"
     switch (pSound->GetAudioEvent())
     {
     case AUDIO_EVENT_GLASS_HIT_GROUND_SLOW:
         if (PlayTime > -1)
         {
             if (CTimer::GetTimeInMilliseconds() >= (UInt32)pSound->GetClientVariable())
-                pSound->SetRelativeFrequency(0.56f);
+                pSound->SetRelativeFrequency(GLASS_HIT_GROUND_SLOW_FREQUENCY);
         }
         break;
-    case 1:
+    case AUDIO_EVENT_SPLASH:
         break;
-    case 2:
+    case AUDIO_EVENT_SPLASH_OOSH_LIGHT:
         if (PlayTime > -1)
         {
             if (CTimer::GetTimeInMilliseconds() >= (UInt32)pSound->GetClientVariable())
-                pSound->SetRelativeFrequency(1.26f);
+                pSound->SetRelativeFrequency(SPLASH_OOSH_LIGHT_FREQUENCY);
         }
         break;
-    case 3:
+    case AUDIO_EVENT_SPLASH_OOSH_HEAVY:
         if (PlayTime > -1)
         {
             if (CTimer::GetTimeInMilliseconds() >= (UInt32)pSound->GetClientVariable())
-                pSound->SetRelativeFrequency(0.94f);
+                pSound->SetRelativeFrequency(SPLASH_OOSH_HEAVY_FREQUENCY);
         }
         break;
     default:
         if (PlayTime == -1)
         {
-            for (int CollisionIndex = 0; CollisionIndex < 300; CollisionIndex++)
+            for (int CollisionIndex = 0; CollisionIndex < MAX_COLLISION_SOUNDS; CollisionIndex++)
             {
                 if (m_CollisionSoundList[CollisionIndex].pSound == pSound)
                 {
@@ -809,7 +828,8 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
 
         if (fVolume > AE_VOLUME_SILENT_DB)
         {
-            newSound.Initialise(BankSlotID, SoundID, this, vPosition, fVolume, 2.0f, 1.0f, 1.0f, 0, 0x424, 0.02f,
+            newSound.Initialise(BankSlotID, SoundID, this, vPosition, fVolume, 2.0f, 1.0f, 1.0f, 0,
+                                SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE | SOUND_ROLLED_OFF, 0.02f,
                                 PlayPercentage);
             pSound = AESoundManager.RequestNewSound(&newSound);
             AddCollisionSoundIDToHistory(Surface, SoundID);
@@ -869,7 +889,7 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(CEntity *pEntityA, CEnti
         SoundID = SND_GENRL_COLLISIONS_GRAVEL_SKID;
 
     newSound.Initialise(SND_BANK_SLOT_COLLISIONS, SoundID, this, vPosition, fVolume, 2.0f, fRelativeFrequency, 1.0f, 0,
-                        4, 0.0f, 0);
+                        SOUND_REQUEST_UPDATES, 0.0f, 0);
     pSound = AESoundManager.RequestNewSound(&newSound);
 
     if (pSound)
@@ -1008,7 +1028,7 @@ Int8 CAECollisionAudioEntity::GetCollisionSoundStatus(CEntity *pEntityA, CEntity
     Int8 SoundStatus = COLLISION_SOUND_INACTIVE;
     int CollisionIndex;
 
-    for (CollisionIndex = 0; CollisionIndex < 300; CollisionIndex++)
+    for (CollisionIndex = 0; CollisionIndex < MAX_COLLISION_SOUNDS; CollisionIndex++)
     {
         if ((m_CollisionSoundList[CollisionIndex].pEntityA == pEntityA &&
              m_CollisionSoundList[CollisionIndex].pEntityB == pEntityB) ||
@@ -1050,7 +1070,7 @@ void CAECollisionAudioEntity::AddCollisionSoundIDToHistory(UInt8 Surface, short 
 void CAECollisionAudioEntity::AddCollisionSoundToList(CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA,
                                                       UInt8 SurfaceB, CAESound *pSound, int SoundStatus)
 {
-    for (int CollisionIndex = 0; CollisionIndex < 300; CollisionIndex++)
+    for (int CollisionIndex = 0; CollisionIndex < MAX_COLLISION_SOUNDS; CollisionIndex++)
     {
         if (m_CollisionSoundList[CollisionIndex].pSound == NULL)
         {
@@ -1062,7 +1082,8 @@ void CAECollisionAudioEntity::AddCollisionSoundToList(CEntity *pEntityA, CEntity
             m_CollisionSoundList[CollisionIndex].SoundStatus = SoundStatus;
 
             if (SoundStatus == COLLISION_SOUND_LOOPING)
-                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs = CTimer::GetTimeInMilliseconds() + 100;
+                m_CollisionSoundList[CollisionIndex].LoopStopTimeMs =
+                    CTimer::GetTimeInMilliseconds() + COLLISION_LOOP_STOP_DELAY_MS;
             else
                 m_CollisionSoundList[CollisionIndex].LoopStopTimeMs = 0;
 

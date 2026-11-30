@@ -1706,13 +1706,14 @@ void CAEPedSpeechAudioEntity::PlayLoadedSound()
     {
         newSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, vFront, 3.0f, 1.0f, 1.0f, 1.0f,
                             0, 0, 0.0f, 0);
-        newSound.SetEnvironment(0x307);
+        newSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES | SOUND_UNDUCKABLE |
+                                SOUND_UNCOMPRESSABLE);
     }
     else
     {
         newSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, Position, m_fEventVolume, 1.0f,
                             1.0f, 1.0f, 0, 0, 0.0f, 0);
-        newSound.SetEnvironment(6);
+        newSound.SetEnvironment(SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES);
         if (CAEVehicleAudioEntity::s_pPlayerAttachedForRadio)
             newSound.SetRollOffFactor(3.0f);
         else
@@ -2111,14 +2112,16 @@ void CAEPedlessSpeechAudioEntity::PlayLoadedSound()
     {
         ScratchSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, CVector(0.0f, 1.0f, 0.0f),
                                 3.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-        ScratchSound.SetEnvironment(0x387);
+        ScratchSound.SetEnvironment(SOUND_FRONT_END | SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY | SOUND_UNDUCKABLE | SOUND_UNCOMPRESSABLE);
     }
     else
     {
         ScratchSound.Initialise(m_PedSpeechSlotID + SND_BANK_SLOT_SPEECH1, m_SoundID, this, Position, 12.0f, 1.0f, 1.0f,
                                 1.0f, 0, 0, 0.0f, 0);
         ScratchSound.SetRollOffFactor(3.5f);
-        ScratchSound.SetEnvironment(0x86);
+        ScratchSound.SetEnvironment(SOUND_UNCANCELLABLE | SOUND_REQUEST_UPDATES |
+                                    SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY);
     }
 
     if (m_bForceAudible)
