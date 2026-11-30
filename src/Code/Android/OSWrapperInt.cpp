@@ -13,7 +13,6 @@
 // NVIDIA's third-party helpers (not counted; docs/third-party.md): nv_glesutil/nv_images, nv_hhdds, nv_log, nv_math
 // (nv_math, nv_matrix, nv_quat) and nv_shader are the samples pack's files (SDK v10.10) with the game's changes,
 // committed in thirdparty/nvidia-tegra. nv_thread.cpp is decompiled.
-// FAKEMATCH: OS_ConvertUTF16toUTF8's 2-byte lead byte (LIBStringUtils.cpp, #1266).
 #include "../../OSWrapper/OS_AND/ANDDebug.cpp"
 #include "../../OSWrapper/OS_AND/ANDFile.cpp"
 #include "../../OSWrapper/OS_AND/ANDGamepad.cpp"
