@@ -46,6 +46,18 @@
 #include "../Weapons/WeaponEffects.h"
 #include "../Weapons/WeaponInfo.h"
 
+// names ours, not the original's (unconfirmed)
+#define PLAYER_AIMED_WEAPON_ACCURACY 95  // the player's shooting accuracy with a weapon that can aim (100 without)
+#define PAD_WALK_STICK_THRESHOLD 50.0f  // a walk stick pushed this far moves the fighting player
+#define IK_LOOK_AT_FOREVER 9999999  // a look-at time that never runs out
+#define PLAYER_IDLE_ANIMS_AFTER_MS 10000  // no input for this long starts the player's idle anims,
+#define PLAYER_IDLE_ANIM_INTERVAL_MS 20000  // one at most this often
+#define PLAYER_SINGING_AFTER_MS 1200000  // game time after which an idle anim can come with singing
+#define SWIM_PARTICLE_INTERVAL_MS 100  // the swimmer's wake and bubbles are added at most this often
+#define SWIM_AI_BUBBLE_CHANCE 5  // percent chance of a bubble for a swimmer that isn't the player
+#define SWIM_MAX_DIVE_ANGLE_DEG 80.0f  // the steepest dive angle, either way
+#define SWIM_MIN_Z (-69.0f)  // the lowest a swimmer goes
+
 float CTaskSimplePlayerOnFoot::FIGHTER_HEADING_CHANGE_RATE = -0.05f;
 float CTaskSimplePlayerOnFoot::DUCK_HEADING_CHANGE_RATE = 0.05f;
 float CTaskSimplePlayerOnFoot::SPRINT_THRESHOLD = 5.0f;
@@ -195,7 +207,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
     }
 
     if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM))
-        pPlayerPed->SetShootingAccuracy(95);
+        pPlayerPed->SetShootingAccuracy(PLAYER_AIMED_WEAPON_ACCURACY);
     else
         pPlayerPed->SetShootingAccuracy(100);
 
@@ -668,9 +680,10 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
 
         if (pPlayerPed->GetPedIntelligence()->GetTaskUseGun())
         {
-            if (!pPad->GetWeapon(pPlayerPed, false) &&
-                (pPad->GetPedWalkUpDown() > 50.0f || pPad->GetPedWalkUpDown() < -50.0f ||
-                 pPad->GetPedWalkLeftRight() > 50.0f || pPad->GetPedWalkLeftRight() < -50.0f))
+            if (!pPad->GetWeapon(pPlayerPed, false) && (pPad->GetPedWalkUpDown() > PAD_WALK_STICK_THRESHOLD ||
+                                                        pPad->GetPedWalkUpDown() < -PAD_WALK_STICK_THRESHOLD ||
+                                                        pPad->GetPedWalkLeftRight() > PAD_WALK_STICK_THRESHOLD ||
+                                                        pPad->GetPedWalkLeftRight() < -PAD_WALK_STICK_THRESHOLD))
                 pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->ControlGun(
                     pPlayerPed, pPlayerPed->GetWeaponLockOnTarget(), GCOMMAND_END_NOW);
             else
@@ -716,8 +729,8 @@ LOOK_AT:
                 int32 boneTag = -1;
                 if (currTarget->GetIsTypePed())
                     boneTag = BONETAG_HEAD;
-                g_ikChainMan.LookAt("ProcPlyrWeapon", pPlayerPed, currTarget, 9999999, boneTag, NULL, false, 0.25f, 500,
-                                    3, false);
+                g_ikChainMan.LookAt("ProcPlyrWeapon", pPlayerPed, currTarget, IK_LOOK_AT_FOREVER, boneTag, NULL, false,
+                                    0.25f, 500, 3, false);
             }
             m_lastLookAtEntity = currTarget;
             return;
@@ -755,7 +768,7 @@ void CTaskSimplePlayerOnFoot::PlayIdleAnimations(CPlayerPed *pPlayerPed)
     bool bFoundAnim;
     int32 howLongAgo = pPad->InputHowLongAgo();
 
-    if (howLongAgo > 10000)
+    if (howLongAgo > PLAYER_IDLE_ANIMS_AFTER_MS)
     {
         CStreaming::RequestAnimations(m_nPlayerIdlesAnimBlock, STRFLAG_DONTDELETE);
         if (pAnimBlock->m_loaded)
@@ -773,7 +786,7 @@ void CTaskSimplePlayerOnFoot::PlayIdleAnimations(CPlayerPed *pPlayerPed)
                 }
             }
             if (!bFoundAnim && !pPlayerPed->m_nPedFlags.bIsLooking && !pPlayerPed->m_nPedFlags.bIsRestoringLook &&
-                howLongAgo - timeLastIdlePlayed > 20000)
+                howLongAgo - timeLastIdlePlayed > PLAYER_IDLE_ANIM_INTERVAL_MS)
             {
                 int32 anim;
                 do
@@ -786,7 +799,8 @@ void CTaskSimplePlayerOnFoot::PlayIdleAnimations(CPlayerPed *pPlayerPed)
                 pAnim->SetFlag(ABA_FLAG_USER2);
                 timeLastIdlePlayed = howLongAgo;
                 lastIdlePlayed = anim;
-                if (CStats::GetStatValue(PASSED_STRAP3) != 0.0f && CTimer::GetTimeInMilliseconds() > 1200000)
+                if (CStats::GetStatValue(PASSED_STRAP3) != 0.0f &&
+                    CTimer::GetTimeInMilliseconds() > PLAYER_SINGING_AFTER_MS)
                     pPlayerPed->Say(CONTEXT_GLOBAL_SINGING, 0, 0.2f, 0, 0, 0);
             }
         }
@@ -1661,7 +1675,8 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
 
         m_fDiveAngle += CTimer::GetTimeStep() * SWIM_DIVE_GO_VERT;
 
-        m_fDiveAngle = MAX(-80.0f * PI / 180.0f, MIN(80.0f * PI / 180.0f, m_fDiveAngle));
+        m_fDiveAngle =
+            MAX(-SWIM_MAX_DIVE_ANGLE_DEG * PI / 180.0f, MIN(SWIM_MAX_DIVE_ANGLE_DEG * PI / 180.0f, m_fDiveAngle));
 
         if (pPlayerPed->GetPlayerData()->m_fSprintEnergy <= 0.0f)
             pPlayerPed->GetPlayerData()->m_fSprintEnergy = 0.1f;
@@ -1923,7 +1938,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
         m_playedDiveSplash = false;
         if (m_nSwimState == SWIM_BREAST || m_nSwimState == SWIM_CRAWL)
         {
-            if (CTimer::GetTimeInMilliseconds() - m_nLastParticleTime > 100)
+            if (CTimer::GetTimeInMilliseconds() - m_nLastParticleTime > SWIM_PARTICLE_INTERVAL_MS)
             {
                 m_nLastParticleTime = CTimer::GetTimeInMilliseconds();
                 CVector forward = pPed->GetMatrix().GetForward();
@@ -1996,7 +2011,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
         }
         else if (m_nSwimState == SWIM_UNDERWATER)
         {
-            if (CTimer::GetTimeInMilliseconds() - m_nLastParticleTime > 100)
+            if (CTimer::GetTimeInMilliseconds() - m_nLastParticleTime > SWIM_PARTICLE_INTERVAL_MS)
             {
                 m_nLastParticleTime = CTimer::GetTimeInMilliseconds();
                 int32 chance;
@@ -2007,7 +2022,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
                     chance = (100.0f - fBreathRatio * 100.0f) / 3.0f;
                 }
                 else
-                    chance = 5;
+                    chance = SWIM_AI_BUBBLE_CHANCE;
                 if (CGeneral::GetRandomNumberInRange(0, 100) < chance)
                 {
                     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
@@ -2174,7 +2189,7 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
                 if (m_fDiveSurfaceSpeed > -2.0f)
                     m_fDiveAngle = SWIM_DIVE_UNDER_ANGLE * PI / 180.0f;
                 else
-                    m_fDiveAngle = 80.0f * PI / 180.0f;
+                    m_fDiveAngle = SWIM_MAX_DIVE_ANGLE_DEG * PI / 180.0f;
                 m_fDiveSurfaceSpeed = 0.0f;
             }
         }
@@ -2372,9 +2387,9 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
         }
     }
 
-    if (pPed->GetPosition().z < -69.0f)
+    if (pPed->GetPosition().z < SWIM_MIN_Z)
     {
-        pPed->GetPosition().z = -69.0f;
+        pPed->GetPosition().z = SWIM_MIN_Z;
         pPed->m_vecMoveSpeed.z = CMaths::Max(0.0f, pPed->m_vecMoveSpeed.z);
     }
 }

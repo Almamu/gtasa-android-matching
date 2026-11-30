@@ -21,6 +21,9 @@
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 #include "../../RWMBR/SDK/world/baclump.h"
 
+// A ped's weapon slots (CPed::m_WeaponSlots), one per eWeaponSlot (name ours, not the original's (unconfirmed))
+#define PED_NUM_WEAPON_SLOTS 13
+
 struct AnimBlendFrameData;
 class CAccident;
 class CAnimBlendAssociation;
@@ -325,7 +328,7 @@ public:
     CAccident *m_pAccident;
     int32 m_nPedType;
     CPedStats *m_pPedStats;
-    CWeapon m_WeaponSlots[13];
+    CWeapon m_WeaponSlots[PED_NUM_WEAPON_SLOTS];
     eWeaponType m_eStoredWeapon;
     eWeaponType m_eDelayedWeapon;
     uint32 m_delayedAmmo;
@@ -578,7 +581,7 @@ public:
     float m_heading;
     float m_nHealth;
     float m_nArmour;
-    CWeaponSaveStructure m_WeaponSlots[13];
+    CWeaponSaveStructure m_WeaponSlots[PED_NUM_WEAPON_SLOTS];
     UInt8 m_CharCreatedBy;
     int8 m_nCurrentWeapon;
     uint8 m_nAreaCode;

@@ -53,6 +53,22 @@
 #include "../Control/entryexits.h"
 #include "../Objects/Object.h"
 
+// names ours, not the original's (unconfirmed)
+#define TARGET_SIDE_LOWER_X 1  // m_TargetSideFlags: the sides of the target the ped has been on
+#define TARGET_SIDE_HIGHER_X 2
+#define TARGET_SIDE_LOWER_Y 4
+#define TARGET_SIDE_HIGHER_Y 8
+#define TARGET_SIDE_ALL 15  // all four: it has gone round the target
+#define GOTO_LOOK_AT_MIN_DIST_SQR 9.0f  // a walking ped looks ahead at targets farther than this,
+#define GOTO_LOOK_AT_HEIGHT 0.61f  // at about head height above its feet,
+#define GOTO_LOOK_AT_TIME_MS 5000  // for this long
+#define SPRINT_DISTANCE_NEVER 100000000.0f  // SelectMoveState's sprint distance for a ped that only runs
+#define SPRINT_DISTANCE_SPRINTING 10.0f  // and for one sprinting
+#define GOTO_SHOOTING_GUN_CONTROL_TIME_MS 600000
+#define WANDER_NUM_DIRECTIONS 8  // a wander direction is an eighth of a turn
+#define EXPENSIVE_CAR_VALUE 40000  // a car worth more than this (its handling's nMonetaryValue)
+#define PUNTER_CAR_VALUE_ALWAYS 50000  // a punter's car worth this or more always gets solicited
+
 const float CTaskSimpleGoTo::ms_fTargetRadius = 0.5f;
 
 // the cosine of 22.5 degrees: a target further off the ped's heading than that makes it look (SetUpIK). Through
@@ -85,14 +101,14 @@ bool CTaskSimpleGoTo::HasCircledTarget(CPed *pPed)
     if (pPed->m_nPedFlags.bIgnoreHeightCheckOnGotoPointTask || CMaths::Abs(pos.z - m_vTarget.z) < 2.0f)
     {
         if (pos.x < m_vTarget.x)
-            m_TargetSideFlags |= 1;
+            m_TargetSideFlags |= TARGET_SIDE_LOWER_X;
         else if (pos.x > m_vTarget.x)
-            m_TargetSideFlags |= 2;
+            m_TargetSideFlags |= TARGET_SIDE_HIGHER_X;
         if (pos.y < m_vTarget.y)
-            m_TargetSideFlags |= 4;
+            m_TargetSideFlags |= TARGET_SIDE_LOWER_Y;
         else if (pos.y > m_vTarget.y)
-            m_TargetSideFlags |= 8;
-        if (m_TargetSideFlags == 15)
+            m_TargetSideFlags |= TARGET_SIDE_HIGHER_Y;
+        if (m_TargetSideFlags == TARGET_SIDE_ALL)
             return true;
     }
     return false;
@@ -111,7 +127,7 @@ void CTaskSimpleGoTo::SetUpIK(CPed *pPed)
         return;
     CVector vecToTarget = m_vTarget - pPed->GetPosition();
     float distToTargetSqr = vecToTarget.MagnitudeSqr();
-    if (distToTargetSqr > 9.0f)
+    if (distToTargetSqr > GOTO_LOOK_AT_MIN_DIST_SQR)
     {
         vecToTarget.Normalise();
         CMatrix &mat = pPed->GetMatrix();
@@ -122,9 +138,10 @@ void CTaskSimpleGoTo::SetUpIK(CPed *pPed)
             CVector lookAtPos = m_vTarget;
             lookAtPos.z = pPed->GetPosition().z;
             lookAtPos += vecToTarget * 2.0f;
-            lookAtPos.z += 0.61f;
+            lookAtPos.z += GOTO_LOOK_AT_HEIGHT;
             RwV3d offsetPos = lookAtPos;
-            g_ikChainMan.LookAt("TaskGoTo", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("TaskGoTo", pPed, NULL, GOTO_LOOK_AT_TIME_MS, -1, &offsetPos, false, 0.25f, 500, 3,
+                                false);
             m_bDoingIK = true;
         }
     }
@@ -343,9 +360,11 @@ void CTaskSimpleAchieveHeading::SetUpIK(CPed *pPed)
         return;
     // look 2 units ahead along the heading to achieve, at head height
     CVector lookAtPos(pPed->GetPosition().x + 2.0f * CMaths::Sin(m_fDesiredHeading),
-                      pPed->GetPosition().y + 2.0f * CMaths::Cos(m_fDesiredHeading), pPed->GetPosition().z + 0.61f);
+                      pPed->GetPosition().y + 2.0f * CMaths::Cos(m_fDesiredHeading),
+                      pPed->GetPosition().z + GOTO_LOOK_AT_HEIGHT);
     RwV3d offsetPos = lookAtPos;
-    g_ikChainMan.LookAt("TaskAchvHeading", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+    g_ikChainMan.LookAt("TaskAchvHeading", pPed, NULL, GOTO_LOOK_AT_TIME_MS, -1, &offsetPos, false, 0.25f, 500, 3,
+                        false);
     m_bDoingIK = true;
 }
 
@@ -457,9 +476,9 @@ CTask *CTaskComplexGoToPointAndStandStill::CreateSubTask(int iSubTaskType, CPed 
             if (m_bTrackingEntity)
                 p->SetDontCompleteThisFrame();
             if (m_iMoveState == PEDMOVE_RUN)
-                SelectMoveState(p, pPed, m_fSlowDownDistance, 100000000.0f);
+                SelectMoveState(p, pPed, m_fSlowDownDistance, SPRINT_DISTANCE_NEVER);
             else if (m_iMoveState == PEDMOVE_SPRINT)
-                SelectMoveState(p, pPed, m_fSlowDownDistance, 10.0f);
+                SelectMoveState(p, pPed, m_fSlowDownDistance, SPRINT_DISTANCE_SPRINTING);
         }
         break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
@@ -505,9 +524,9 @@ CTask *CTaskComplexGoToPointAndStandStill::ControlSubTask(CPed *pPed)
     {
         CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
         if (m_iMoveState == PEDMOVE_RUN)
-            SelectMoveState(p, pPed, m_fSlowDownDistance, 100000000.0f);
+            SelectMoveState(p, pPed, m_fSlowDownDistance, SPRINT_DISTANCE_NEVER);
         else if (m_iMoveState == PEDMOVE_SPRINT)
-            SelectMoveState(p, pPed, m_fSlowDownDistance, 10.0f);
+            SelectMoveState(p, pPed, m_fSlowDownDistance, SPRINT_DISTANCE_SPRINTING);
     }
     return m_pSubTask;
 }
@@ -654,9 +673,11 @@ CTask *CTaskComplexGoToPointAiming::CreateSubTask(int iSubTaskType) const
         break;
     case CTaskTypes::TASK_SIMPLE_GUN_CTRL:
         if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING)
-            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_FIRE_RANDOM_BURSTS, 1, 600000);
+            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_FIRE_RANDOM_BURSTS, 1,
+                                                 GOTO_SHOOTING_GUN_CONTROL_TIME_MS);
         else
-            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_AIM, 1, 600000);
+            pSubTask = new CTaskSimpleGunControl(m_pAimEntity, &m_vecAimPos, NULL, FTASK_AIM, 1,
+                                                 GOTO_SHOOTING_GUN_CONTROL_TIME_MS);
         break;
     }
     return pSubTask;
@@ -1845,19 +1866,24 @@ CTaskComplexWander *CTaskComplexWander::GetWanderTaskByPedType(const CPed &ped)
     switch (ped.GetPedType())
     {
     case PEDTYPE_COP:
-        pTaskWander = new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_MEDIC:
-        pTaskWander = new CTaskComplexWanderMedic(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderMedic(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_CRIMINAL:
-        pTaskWander = new CTaskComplexWanderCriminal(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderCriminal(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_PROSTITUTE:
-        pTaskWander = new CTaskComplexWanderProstitute(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8), true);
+        pTaskWander = new CTaskComplexWanderProstitute(
+            PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS), true);
         break;
     default:
-        pTaskWander = new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     }
     return pTaskWander;
@@ -1869,19 +1895,24 @@ CTaskComplexWander *CTaskComplexWander::GetWanderTaskByPedType(const int32 pedTy
     switch (pedType)
     {
     case PEDTYPE_COP:
-        pTaskWander = new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_MEDIC:
-        pTaskWander = new CTaskComplexWanderMedic(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderMedic(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_CRIMINAL:
-        pTaskWander = new CTaskComplexWanderCriminal(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderCriminal(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     case PEDTYPE_PROSTITUTE:
-        pTaskWander = new CTaskComplexWanderProstitute(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8), true);
+        pTaskWander = new CTaskComplexWanderProstitute(
+            PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS), true);
         break;
     default:
-        pTaskWander = new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        pTaskWander =
+            new CTaskComplexWanderStandard(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, WANDER_NUM_DIRECTIONS));
         break;
     }
     return pTaskWander;
@@ -2153,9 +2184,9 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
             // +6 and +2 are a quarter turn either way)
             UINT8 iRand = (CTimer::m_FrameCounter * 3 + pPed->RandomSeed) % 100;
             if (iRand > 90)
-                iDir = (iDir + 6) % 8;
+                iDir = (iDir + 6) % WANDER_NUM_DIRECTIONS;
             else if (iRand > 80)
-                iDir = (iDir + 2) % 8;
+                iDir = (iDir + 2) % WANDER_NUM_DIRECTIONS;
         }
     }
     // take the turn only if the way it leads is less than a right angle off the current direction
@@ -2167,7 +2198,7 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
         UpdatePathNodes(pPed, iDir, lastNode, nextNode, iNewDir);
         const uint8 iMax = (iNewDir > m_iDir) ? iNewDir : m_iDir;
         const uint8 iMin = (iMax == m_iDir) ? iNewDir : m_iDir;
-        const uint8 iDiff = (8 - iMin + iMax) % 8;
+        const uint8 iDiff = (WANDER_NUM_DIRECTIONS - iMin + iMax) % WANDER_NUM_DIRECTIONS;
         if (iDiff < 4)
             m_iDir = iDir;
     }
@@ -2421,7 +2452,7 @@ void CTaskComplexAvoidOtherPedWhileWandering::SetUpIK(CPed *pPed)
         return;
     CVector vecToTarget = m_vTarget - pPed->GetPosition();
     float distToTargetSqr = vecToTarget.MagnitudeSqr();
-    if (distToTargetSqr > 9.0f)
+    if (distToTargetSqr > GOTO_LOOK_AT_MIN_DIST_SQR)
     {
         vecToTarget.Normalise();
         CMatrix &mat = pPed->GetMatrix();
@@ -2432,9 +2463,10 @@ void CTaskComplexAvoidOtherPedWhileWandering::SetUpIK(CPed *pPed)
             CVector lookAtPos = m_vTarget;
             lookAtPos.z = pPed->GetPosition().z;
             lookAtPos += vecToTarget * 2.0f;
-            lookAtPos.z += 0.61f;
+            lookAtPos.z += GOTO_LOOK_AT_HEIGHT;
             RwV3d offsetPos = lookAtPos;
-            g_ikChainMan.LookAt("TaskAvoidOthPed", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("TaskAvoidOthPed", pPed, NULL, GOTO_LOOK_AT_TIME_MS, -1, &offsetPos, false, 0.25f, 500,
+                                3, false);
             m_bDoingIK = true;
         }
     }
@@ -2572,7 +2604,7 @@ void CTaskComplexAvoidEntity::SetUpIK(CPed *pPed)
         return;
     CVector vecToTarget = m_vTarget - pPed->GetPosition();
     float distToTargetSqr = vecToTarget.MagnitudeSqr();
-    if (distToTargetSqr > 9.0f)
+    if (distToTargetSqr > GOTO_LOOK_AT_MIN_DIST_SQR)
     {
         vecToTarget.Normalise();
         CMatrix &mat = pPed->GetMatrix();
@@ -2583,9 +2615,10 @@ void CTaskComplexAvoidEntity::SetUpIK(CPed *pPed)
             CVector lookAtPos = m_vTarget;
             lookAtPos.z = pPed->GetPosition().z;
             lookAtPos += vecToTarget * 2.0f;
-            lookAtPos.z += 0.61f;
+            lookAtPos.z += GOTO_LOOK_AT_HEIGHT;
             RwV3d offsetPos = lookAtPos;
-            g_ikChainMan.LookAt("TaskAvoidEntity", pPed, NULL, 5000, -1, &offsetPos, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("TaskAvoidEntity", pPed, NULL, GOTO_LOOK_AT_TIME_MS, -1, &offsetPos, false, 0.25f, 500,
+                                3, false);
             m_bDoingIK = true;
         }
     }
@@ -2882,7 +2915,7 @@ bool CTaskComplexWanderStandard::LookForSexyCars(CPed *pPed)
         {
             CVehicle *pVehicle = (CVehicle *)pEntity;
             // an expensive car in good shape
-            if (pVehicle->pHandling->nMonetaryValue > 40000 && pVehicle->m_nHealth > 500.0f)
+            if (pVehicle->pHandling->nMonetaryValue > EXPENSIVE_CAR_VALUE && pVehicle->m_nHealth > 500.0f)
             {
                 CVector vDiff;
                 const CVector &vVehiclePos = pVehicle->GetPosition();
@@ -3154,7 +3187,7 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed)
                 pNearbyPed->GetPlayerData()->m_pLastProstituteShagged != pPed)
             {
                 // the dearer the punter's car, the likelier (a sure thing from 50000 up)
-                int32 iRand = CGeneral::GetRandomNumberInRange(0, 50000);
+                int32 iRand = CGeneral::GetRandomNumberInRange(0, PUNTER_CAR_VALUE_ALWAYS);
                 if (pNearbyPed->m_pMyVehicle->pHandling->nMonetaryValue > (uint32)iRand)
                 {
                     float fVelSqr = (pNearbyPed->m_pMyVehicle->GetMoveSpeed() * 50.0f).MagnitudeSqr();
