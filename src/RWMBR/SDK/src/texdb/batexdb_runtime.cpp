@@ -62,10 +62,10 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
     // TDBAlphaFormat and TDBFormat (the line table has the test on its own line, with no code from the declaration)
     unsigned int flags = rwRASTERTYPETEXTURE;
 
-    if (forEntry.alphaFormat != AF_None || forEntry.format == F_RUNTIME)
-        flags |= rwRASTERFORMAT8888;
-    else
+    if (forEntry.alphaFormat == AF_None && forEntry.format != F_RUNTIME)
         flags |= rwRASTERFORMAT888;
+    else
+        flags |= rwRASTERFORMAT8888;
 
     if (forEntry.flags & TDBFLAG_MIPMAPS)
         flags |= rwRASTERFORMATMIPMAP;
@@ -89,7 +89,7 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
 
     RwUInt32 curWidth = listing.width;
     RwUInt32 curHeight = listing.height;
-    RwUInt32 curMip;
+    RwUInt32 curMip = 0;
     RwUInt8 *curData = (RwUInt8 *)data;
 
     if (forEntry.format == F_RUNTIME)
@@ -99,7 +99,6 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
         RQTexture::ConvertToRaw32(raster->cpPixels, (unsigned char *)data, curWidth, curHeight, destFormat);
     }
 
-    curMip = 0;
     do
     {
         int mipSize = listing.GetMipSize(curMip);
@@ -448,9 +447,12 @@ unsigned int TextureDatabaseRuntime::UpdateTextureStreaming(unsigned int toStrea
     const bool flushing = toStream == GetMaxStorage();
     unsigned int startTime = OS_TimeMS();
 
-    while (workArray->n())
+    while (true)
     {
         int index = -1;
+
+        if (!workArray->n())
+            break;
 
         if (priorityClass == 2)
         {
@@ -828,12 +830,10 @@ TextureDatabaseRuntime::~TextureDatabaseRuntime()
 
     DeleteTextures(GetMaxStorage());
 
-    {
-        int index = loaded.Find(this);
+    int index = loaded.Find(this);
 
-        if (index != -1)
-            loaded.Remove(index);
-    }
+    if (index != -1)
+        loaded.Remove(index);
 }
 
 TextureDatabaseRuntime *TextureDatabaseRuntime::Load(const char *withName, bool fullyLoad,

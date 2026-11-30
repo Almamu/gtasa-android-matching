@@ -69,16 +69,13 @@ static RwBool OpenGLNullStandard(void *out, void *inOut, RwInt32 in)
 void _rwOpenGLSetStandards(RwStandardFunc *funcs, RwInt32 numFuncs)
 {
     RwInt32 i;
-    RwStandard *standards;
-    RwInt32 numStandards;
+    RwStandard *standards = StandardFuncs;
+    RwInt32 numStandards = sizeof(StandardFuncs) / sizeof(RwStandard);
 
     for (i = 0; i < numFuncs; i++)
     {
         funcs[i] = OpenGLNullStandard;
     }
-
-    standards = StandardFuncs;
-    numStandards = sizeof(StandardFuncs) / sizeof(RwStandard);
 
     for (i = 0; i < numStandards; i++)
     {
