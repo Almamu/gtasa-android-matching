@@ -67,6 +67,22 @@ extern "C" UInt8 gaGangColoursB[10];
 #include "../Core/ropes.h"
 #include "../FrontEnd/TouchInterface.h"
 
+// Names ours, not the original's (unconfirmed)
+// ProcessControl: the player says "keep up" when the nearest group member is between these distances
+#define GROUP_KEEP_UP_MIN_DIST 20.0f
+#define GROUP_KEEP_UP_MAX_DIST 100.0f
+// HandleTapToTarget's score: a target's distance from the player (its score falls to 0 at TAP_TARGET_SCORE_RANGE)
+// weighs TAP_TARGET_DIST_WEIGHT, the tap's distance from it on screen (0 at TAP_TARGET_TOUCH_RANGE screen widths)
+// TAP_TARGET_TOUCH_WEIGHT
+#define TAP_TARGET_SCORE_RANGE 20.0f
+#define TAP_TARGET_TOUCH_RANGE 0.04f
+#define TAP_TARGET_DIST_WEIGHT 0.35f
+#define TAP_TARGET_TOUCH_WEIGHT 0.65f
+// FindPedToAttack: a ped further than this from the player counts as off the aim line by TARGET_FAR_DIST_PENALTY of
+// each metre past it
+#define TARGET_FAR_DIST 20.0f
+#define TARGET_FAR_DIST_PENALTY 0.2f
+
 // the minigun's barrel spin (CPlayerPedData::m_fGunSpinSpeed), per time step
 static TweakFloat CHAINGUN_SPINUP_RATE = 0.025f;
 static TweakFloat CHAINGUN_SPINDOWN_RATE = 0.003f;
@@ -619,8 +635,10 @@ void CPlayerPed::ProcessControl()
             CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->CountMembersExcludingLeader();
 
         if (NumMembers > 0 &&
-            CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].FindDistanceToNearestMember(NULL) > 20.0f &&
-            CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].FindDistanceToNearestMember(NULL) < 100.0f &&
+            CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].FindDistanceToNearestMember(NULL) >
+                GROUP_KEEP_UP_MIN_DIST &&
+            CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].FindDistanceToNearestMember(NULL) <
+                GROUP_KEEP_UP_MAX_DIST &&
             CGame::currArea == AREA_MAIN_MAP)
         {
             if (NumMembers == 1)
@@ -2041,9 +2059,10 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
             if (GetTouchDistance(bDebug, fTapX, fTapY, fMinTouchDistance, vecScreenCoorsHead, vecScreenCoorsFeet,
                                  &fTouchDistance))
             {
-                float fDistanceScore = 1.0f - CMaths::Min(fDistancePedToPlayer / 20.0f, 1.0f);
-                float fTouchScore = 1.0f - CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * 0.04f), 1.0f);
-                float fTotalScore = fDistanceScore * 0.35f + fTouchScore * 0.65f;
+                float fDistanceScore = 1.0f - CMaths::Min(fDistancePedToPlayer / TAP_TARGET_SCORE_RANGE, 1.0f);
+                float fTouchScore =
+                    1.0f - CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * TAP_TARGET_TOUCH_RANGE), 1.0f);
+                float fTotalScore = fDistanceScore * TAP_TARGET_DIST_WEIGHT + fTouchScore * TAP_TARGET_TOUCH_WEIGHT;
                 if (fTotalScore >= fBestScore)
                 {
                     fBestScore = fTotalScore;
@@ -2080,10 +2099,13 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
                         if (GetTouchDistance(bDebug, fTapX, fTapY, RsGlobal.screenHeight * 0.125f,
                                              vecScreenCoordsMiddle, vecScreenCoordsMiddle, &fTouchDistance))
                         {
-                            float fDistanceScore = 1.0f - CMaths::Min(fDistanceObjectToPlayer / 20.0f, 1.0f);
+                            float fDistanceScore =
+                                1.0f - CMaths::Min(fDistanceObjectToPlayer / TAP_TARGET_SCORE_RANGE, 1.0f);
                             float fTouchScore =
-                                1.0f - CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * 0.04f), 1.0f);
-                            float fTotalScore = fDistanceScore * 0.35f + fTouchScore * 0.65f;
+                                1.0f -
+                                CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * TAP_TARGET_TOUCH_RANGE), 1.0f);
+                            float fTotalScore =
+                                fDistanceScore * TAP_TARGET_DIST_WEIGHT + fTouchScore * TAP_TARGET_TOUCH_WEIGHT;
                             if (fTotalScore >= fBestScore)
                             {
                                 fBestScore = fTotalScore;
@@ -2122,10 +2144,13 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
                             if (GetTouchDistance(bDebug, fTapX, fTapY, RsGlobal.screenHeight * 0.04f,
                                                  vecScreenCoordsMiddle, vecScreenCoordsMiddle, &fTouchDistance))
                             {
-                                float fDistanceScore = 1.0f - CMaths::Min(fDistanceVehicleToPlayer / 20.0f, 1.0f);
+                                float fDistanceScore =
+                                    1.0f - CMaths::Min(fDistanceVehicleToPlayer / TAP_TARGET_SCORE_RANGE, 1.0f);
                                 float fTouchScore =
-                                    1.0f - CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * 0.04f), 1.0f);
-                                float fTotalScore = fDistanceScore * 0.35f + fTouchScore * 0.65f;
+                                    1.0f -
+                                    CMaths::Min(fTouchDistance / (RsGlobal.screenWidth * TAP_TARGET_TOUCH_RANGE), 1.0f);
+                                float fTotalScore =
+                                    fDistanceScore * TAP_TARGET_DIST_WEIGHT + fTouchScore * TAP_TARGET_TOUCH_WEIGHT;
                                 if (fTotalScore >= fBestScore)
                                 {
                                     fBestScore = fTotalScore;
@@ -2748,8 +2773,8 @@ CPed *CPlayerPed::FindPedToAttack()
 
             float Dist = CCollision::DistToLine(&Point1, &Point2, &CoorsPoint);
             float RealDist = (CoorsPoint - Point1).Magnitude2D();
-            if (RealDist > 20.0f)
-                Dist += (RealDist - 20.0f) * 0.2f;
+            if (RealDist > TARGET_FAR_DIST)
+                Dist += (RealDist - TARGET_FAR_DIST) * TARGET_FAR_DIST_PENALTY;
 
             if (pPed->GetPedType() >= PEDTYPE_GANG1 && pPed->GetPedType() <= PEDTYPE_GANG10)
                 Dist = MAX(Dist * 0.5f - 2.0f, 0.0f);
