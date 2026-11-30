@@ -4,6 +4,9 @@
 #include "../Core/Timer.h"
 #include "../../OSWrapper/OS_BASE/OS/OSThread.h"
 
+// name ours, not the original's (unconfirmed)
+#define CUTSCENE_TRACK_POST_LOADING_MS 30000
+
 // defined in AudioEngine.cpp
 void SetPostLoadingTimer(int Time);
 
@@ -84,7 +87,7 @@ void CAECutsceneTrackManager::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitFor
     m_RequestedSettings.TrackID = TrackID;
     m_nCutsceneStatus = CUTSCENE_STARTING;
 
-    SetPostLoadingTimer(30000);
+    SetPostLoadingTimer(CUTSCENE_TRACK_POST_LOADING_MS);
     AEAudioHardware.StopTrack();
     AEAudioHardware.Service();
 
@@ -98,7 +101,7 @@ void CAECutsceneTrackManager::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitFor
         }
     }
 
-    SetPostLoadingTimer(30000);
+    SetPostLoadingTimer(CUTSCENE_TRACK_POST_LOADING_MS);
 }
 
 void CAECutsceneTrackManager::PlayPreloadedCutsceneTrack()

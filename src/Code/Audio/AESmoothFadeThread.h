@@ -6,6 +6,9 @@
 #include "../MSVC PC files/msvc_pch_emu.h"
 #include "../../OSWrapper/OS_BASE/OS/OSThread.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_FADE_REQUESTS 64
+
 class OALSource;
 
 enum AE_FADE_STATE
@@ -31,7 +34,7 @@ typedef struct
 class CAESmoothFadeThread
 {
     OSThreadHandle m_Thread;
-    FadeRequest m_fadeRequests[64];
+    FadeRequest m_fadeRequests[MAX_FADE_REQUESTS];
     bool m_bInitialised;
     bool m_bActive;
     uint16 m_numRequests;

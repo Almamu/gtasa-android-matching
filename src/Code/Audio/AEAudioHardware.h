@@ -6,6 +6,10 @@
 #include "../Core/dma.h"
 #include "../../OSWrapper/OAL/Soft/AL/alc.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_HARDWARE_CHANNELS 30  // the physical channels, and the per-channel lists'
+#define MAX_VIRTUAL_CHANNELS 300
+
 class CAEAudioChannel;
 class CAEMP3BankLoader;
 class CAEMP3TrackLoader;
@@ -20,14 +24,14 @@ class CAEAudioHardware
     Bool8 m_bLoudestOverallSoundWasSmoothDucking;
     Bool8 m_bHardwareMixing;
     Int8 m_nReverbEnvironment;
-    Int16 m_nRequestedChannelSoundFlagsList[30];
+    Int16 m_nRequestedChannelSoundFlagsList[MAX_HARDWARE_CHANNELS];
     Int32 m_nReverbDepth;
     UInt16 m_nAvailableChannels;
     UInt16 m_nNumAudioChannels;
-    UInt16 m_ClientChannelAllocationList[30];
-    float m_fRequestedChannelVolumeList[30];
-    float m_fLinearChannelVolumeList[30];
-    float m_fRequestedChannelFrequencyScalingFactors[30];
+    UInt16 m_ClientChannelAllocationList[MAX_HARDWARE_CHANNELS];
+    float m_fRequestedChannelVolumeList[MAX_HARDWARE_CHANNELS];
+    float m_fLinearChannelVolumeList[MAX_HARDWARE_CHANNELS];
+    float m_fRequestedChannelFrequencyScalingFactors[MAX_HARDWARE_CHANNELS];
     float m_fMusicMasterScalingFactor;
     float m_fEffectsMasterScalingFactor;
     float m_fMusicFaderScalingFactor;
@@ -37,8 +41,8 @@ class CAEAudioHardware
     float m_fLoudestFrontendSoundVolumeLastFrame;
     float m_fLoudestOverallSoundVolumeLastFrame;
     tVirtualChannelSettings m_VirtualChannelSettings;
-    Int16 m_VirtualChannelLoopTimes[300];
-    Int16 m_VirtualChannelSoundLengths[300];
+    Int16 m_VirtualChannelLoopTimes[MAX_VIRTUAL_CHANNELS];
+    Int16 m_VirtualChannelSoundLengths[MAX_VIRTUAL_CHANNELS];
     int m_nBassSetting;
     float m_fBassFactor;
     CAEMP3BankLoader *m_pBankLoader;
@@ -47,7 +51,7 @@ class CAEAudioHardware
     ALCcontext *alContext;
     CAEStreamingChannel *m_pStreamingChannel;
     CAEStreamThread m_streamThread;
-    CAEAudioChannel *m_pPhysicalAudioChannels[30];
+    CAEAudioChannel *m_pPhysicalAudioChannels[MAX_HARDWARE_CHANNELS];
     tBeatInfo gBeatInfo;
     Int8 m_cTrackFlags;
 public:
