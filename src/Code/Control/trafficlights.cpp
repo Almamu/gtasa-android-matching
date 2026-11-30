@@ -356,7 +356,8 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                                      pEntity->GetMatrix() * CVector((V2.x + V1.x) * 0.5f, (V2.y + V1.y) * 0.5f, V2.z),
                                      pEntity->GetMatrix() * CVector(V1.x, V1.y, V1.z),
                                      pEntity->GetMatrix() * CVector((V2.x + V1.x) * 0.5f, (V2.y + V1.y) * 0.5f, V1.z),
-                                     0.5f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 1, 255, 0, 0, 60.0f);
+                                     0.5f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, CShinyText::HANDMAN, 255, 0, 0,
+                                     60.0f);
             break;
         default:
             // yellow: the walk sign flashes, falling through to green's draw every other 256 ms
@@ -367,7 +368,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                                      pEntity->GetMatrix() * CVector(V2.x, V2.y, V2.z),
                                      pEntity->GetMatrix() * CVector((V2.x + V1.x) * 0.5f, (V2.y + V1.y) * 0.5f, V1.z),
                                      pEntity->GetMatrix() * CVector(V2.x, V2.y, V1.z), 1.0f, 0.0f, 0.5f, 0.0f, 1.0f,
-                                     1.0f, 0.5f, 1.0f, 1, 255, 255, 255, 60.0f);
+                                     1.0f, 0.5f, 1.0f, CShinyText::HANDMAN, 255, 255, 255, 60.0f);
             break;
         }
     }

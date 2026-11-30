@@ -643,7 +643,7 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle)
     }
     else if (!pModelInfo->GetIsReplacementUpgrade() && pModelInfo->GetUpgradeId() == VEH_UPGRADE_STEREO)
     {
-        if (pVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.RadioType == 0 &&
+        if (pVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.RadioType == AE_RADIO &&
             (pVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.BassSetting != BASS_BOOST ||
              pVehicle->m_nVehicleFlags.bUpgradedStereo))
             return true;
@@ -716,22 +716,22 @@ void CShopping::Buy(uint32 key, int32 extraInfo)
     int32 price = GetPrice(key);
     CWorld::Players[CWorld::PlayerInFocus].Score -= price;
     UpdateStats(keyIndex, true);
-    CStats::ModifyStat(62, price);
+    CStats::ModifyStat(TOTAL_SHOPPING_BUDGET, price);
 
     ms_bHasBought[keyIndex] = true;
 
     switch (ms_priceSectionLoaded)
     {
     case CarModsPrices:
-        CStats::ModifyStat(55, price);
+        CStats::ModifyStat(CAR_MOD_BUDGET, price);
         BuyCarMod(key);
         break;
     case CarPaintJobPrices:
-        CStats::ModifyStat(55, price);
+        CStats::ModifyStat(CAR_MOD_BUDGET, price);
         break;
     case ClothesPrices:
     {
-        CStats::ModifyStat(14, price);
+        CStats::ModifyStat(FASHION_BUDGET, price);
 
         oldKey = pOldClothes->GetTexture(ms_prices[index].clothes.type);
         if (oldKey)
@@ -754,7 +754,7 @@ void CShopping::Buy(uint32 key, int32 extraInfo)
         break;
     }
     case HaircutPrices:
-        CStats::ModifyStat(31, price);
+        CStats::ModifyStat(HAIRDRESSING_BUDGET, price);
 
         oldKey = pOldClothes->GetTexture(ms_prices[index].clothes.type);
         if (oldKey)
@@ -765,7 +765,7 @@ void CShopping::Buy(uint32 key, int32 extraInfo)
         FindPlayerWanted(-1)->ClearWantedLevelAndGoOnParole();
         break;
     case TattoosPrices:
-        CStats::ModifyStat(30, price);
+        CStats::ModifyStat(TATTOO_BUDGET, price);
         pPlayer->GetPlayerData()->m_pClothes->SetTextureAndModel(key, 0, ms_prices[index].tattoos.type1);
         break;
     case GiftsPrices:
@@ -773,10 +773,10 @@ void CShopping::Buy(uint32 key, int32 extraInfo)
         break;
     case FoodPrices:
         CStats::ModifyStat(MEALS_EATEN, 1.0f);
-        CStats::ModifyStat(20, price);
+        CStats::ModifyStat(FOOD_BUDGET, price);
         break;
     case WeaponsPrices:
-        CStats::ModifyStat(13, price);
+        CStats::ModifyStat(WEAPON_BUDGET, price);
 
         if (key == WEAPONTYPE_ARMOUR)
         {

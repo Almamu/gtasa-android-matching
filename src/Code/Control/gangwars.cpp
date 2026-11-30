@@ -227,7 +227,7 @@ void CGangWars::DoStuffWhenPlayerVictorious()
     CMessages::AddToPreviousBriefArray("GW_YRS", TheText.Get("GW_YRS"), -1, -1, -1, -1, -1, -1, NULL);
     Provocation = 0.0f;
     TellGangMembersTo(1);  // back to wandering
-    CStats::IncrementStat(68, 45.0f);
+    CStats::IncrementStat(RESPECT, 45.0f);
     CTheZones::FillZonesWithGangColours(false);
 
     TimeTillNextAttack = CMaths::Max(TimeTillNextAttack - 240000.0f, 30000.0f);
@@ -429,7 +429,7 @@ void CGangWars::Update()
                 MakeEnemyGainInfluenceInZone(Gang1, 30);
                 CTheZones::FillZonesWithGangColours(false);
                 TimeTillNextAttack = CalculateTimeTillNextAttack();
-                CStats::DecrementStat(68, 30.0f);
+                CStats::DecrementStat(RESPECT, 30.0f);
             }
         }
         break;
@@ -456,7 +456,7 @@ void CGangWars::Update()
                 CMessages::AddToPreviousBriefArray("GW_SLOW", TheText.Get("GW_SLOW"), -1, -1, -1, -1, -1, -1, NULL);
                 MakeEnemyGainInfluenceInZone(Gang1, ReleasePedsInAttackWave(true, false) * 3);
                 CTheZones::FillZonesWithGangColours(false);
-                CStats::DecrementStat(68, 30.0f);
+                CStats::DecrementStat(RESPECT, 30.0f);
             }
         }
         break;
@@ -589,7 +589,9 @@ void CGangWars::TellGangMembersTo(Int32 ToDoWhat)
                 if (ToDoWhat == 0)
                 {
                     CPed *pTargetPed = FindPlayerPed(-1);
-                    CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pTargetPed, -1, 0, 0, 0, 2);
+                    CTaskComplexKillPedOnFoot *pTask =
+                        new CTaskComplexKillPedOnFoot(pTargetPed, -1, CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                      CTaskComplexKillPedOnFoot::COMPETENCE_GOOD);
                     CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                     pPed->GetPedIntelligence()->AddEvent(event, false);
                 }
@@ -803,7 +805,9 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
                     pPed->SetPosition(CreationCoors);
                     pPed->SetCharCreatedBy(MISSION_CHAR);
                     CWorld::Add(pPed);
-                    CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 2);
+                    CTaskComplexKillPedOnFoot *pTask =
+                        new CTaskComplexKillPedOnFoot(pPlayerPed, -1, CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                      CTaskComplexKillPedOnFoot::COMPETENCE_GOOD);
                     CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                     pPed->GetPedIntelligence()->AddEvent(event, false);
 
@@ -844,15 +848,17 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
             {
             case 0:
                 if (Group == 0)
-                    CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_HEALTH, 5, 0, 0, false, NULL);
+                    CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_HEALTH, CPickup::PICKUP_ONCE_TIMEOUT_SLOW, 0, 0,
+                                             false, NULL);
                 break;
             case 1:
                 if (Group == 0)
-                    CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_BODYARMOUR, 5, 0, 0, false, NULL);
+                    CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_BODYARMOUR, CPickup::PICKUP_ONCE_TIMEOUT_SLOW, 0, 0,
+                                             false, NULL);
                 break;
             case 2:
-                CPickups::GenerateNewOne(PickupCoors, Group == 0 ? MI_PICKUP_HEALTH : MI_PICKUP_BODYARMOUR, 5, 0, 0,
-                                         false, NULL);
+                CPickups::GenerateNewOne(PickupCoors, Group == 0 ? MI_PICKUP_HEALTH : MI_PICKUP_BODYARMOUR,
+                                         CPickup::PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, NULL);
                 break;
             }
 
@@ -893,7 +899,8 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
                 CCarCtrl::SetUpDriverAndPassengersForVehicle(pDriveByCar, Gang1 + 14, 1, false, false, 1);
 
                 if (pDriveByCar->pDriver)
-                    pDriveByCar->pDriver->GetPedIntelligence()->SetPedDecisionMakerType(-1);
+                    pDriveByCar->pDriver->GetPedIntelligence()->SetPedDecisionMakerType(
+                        CDecisionMakerTypes::DEFAULT_DECISION_MAKER);
 
                 for (Int32 Passenger = 0; Passenger < 8; Passenger++)
                 {
@@ -902,8 +909,8 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number)
                         pDriveByCar->pPassengers[Passenger]->GiveDelayedWeapon(WEAPONTYPE_MICRO_UZI, 1500);
                         pDriveByCar->pPassengers[Passenger]->SetCurrentWeapon(WEAPONTYPE_MICRO_UZI);
 
-                        CTask *pTask =
-                            new CTaskSimpleGangDriveBy(FindPlayerPed(-1), NULL, 100.0f, 50, 8, (Passenger & 1) == 0);
+                        CTask *pTask = new CTaskSimpleGangDriveBy(FindPlayerPed(-1), NULL, 100.0f, 50,
+                                                                  DRIVEBY_AI_ALL_DIRN, (Passenger & 1) == 0);
                         CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
                         CEvent *pEvent = &event;
                         pDriveByCar->pPassengers[Passenger]->GetPedIntelligence()->AddEvent(*pEvent, false);

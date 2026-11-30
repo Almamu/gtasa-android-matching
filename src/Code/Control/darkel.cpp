@@ -30,6 +30,17 @@
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
 
+// names ours, not the original's (unconfirmed)
+#define DARKEL_SECS_TO_START_BEEPING 12  // the countdown beeps each second under this many seconds left
+#define DARKEL_START_MESSAGE_DELAY 3000  // ms after the frenzy starts before its message shows
+#define DARKEL_START_MESSAGE_END 11000  // ms after the start the message stops being shown
+#define DARKEL_START_MESSAGE_END_NO_STANDARD 8000  // the same, without the standard sound and messages
+#define DARKEL_PASSED_MESSAGE_END 5000  // ms after passing the frenzy its message stops being shown
+#define DARKEL_BIG_MESSAGE_DURATION 3000  // ms each big message stays up
+#define DARKEL_TIMER_FLASH_TIME 4000  // ms left under which the timer flashes
+#define DARKEL_FADE_TIME 500  // CalcFade's fade in and fade out, in ms
+#define DARKEL_FRENZY_AMMO 30000  // the ammo the frenzy gives with its weapon
+
 UInt16 CDarkel::Status;
 eWeaponType CDarkel::WeaponType;
 Int32 CDarkel::ModelToKill;
@@ -83,7 +94,7 @@ void CDarkel::Update()
 
             if (NewTimeInSeconds != PreviousTime)
             {
-                if (PreviousTime < 12)
+                if (PreviousTime < DARKEL_SECS_TO_START_BEEPING)
                 {
                     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT, 0.0f, 1.0f);
                 }
@@ -127,19 +138,19 @@ void CDarkel::DrawMessages()
         if (bStandardSoundAndMessages)
         {
             TimeExpired -= TimeOfFrenzyStart;
-            if (TimeExpired >= 3000)
+            if (TimeExpired >= DARKEL_START_MESSAGE_DELAY)
             {
-                if (TimeExpired < 11000 && pStartMessage)
-                    CMessages::AddBigMessage(pStartMessage, 3000, BIG_MESSAGE_COMPLETE);
+                if (TimeExpired < DARKEL_START_MESSAGE_END && pStartMessage)
+                    CMessages::AddBigMessage(pStartMessage, DARKEL_BIG_MESSAGE_DURATION, BIG_MESSAGE_COMPLETE);
             }
         }
         else
         {
             TimeExpired -= TimeOfFrenzyStart;
-            if (TimeExpired < 8000)
+            if (TimeExpired < DARKEL_START_MESSAGE_END_NO_STANDARD)
             {
                 if (pStartMessage)
-                    CMessages::AddBigMessage(pStartMessage, 3000, BIG_MESSAGE_COMPLETE);
+                    CMessages::AddBigMessage(pStartMessage, DARKEL_BIG_MESSAGE_DURATION, BIG_MESSAGE_COMPLETE);
             }
         }
 
@@ -179,7 +190,7 @@ void CDarkel::DrawMessages()
             UInt32 TimeLeft = TimeLimit - (CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart);
             sprintf(gString, "%d:%02d", TimeLeft / 60000, TimeLeft % 60000 / 1000);
             AsciiToGxtChar(gString, gGxtString);
-            if (TimeLeft > 4000 || CTimer::m_FrameCounter & 1)
+            if (TimeLeft > DARKEL_TIMER_FLASH_TIME || CTimer::m_FrameCounter & 1)
             {
                 CFont::PrintString(RectScreen.right - fPadding,
                                    fTop + fCellHeight * 0.5f - CFont::GetHeight(false) * 0.5f, gGxtString);
@@ -203,9 +214,9 @@ void CDarkel::DrawMessages()
         if (bStandardSoundAndMessages)
         {
             TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
-            if (TimeExpired < 5000)
+            if (TimeExpired < DARKEL_PASSED_MESSAGE_END)
             {
-                CMessages::AddBigMessage(TheText.Get("KILLPA"), 3000, BIG_MESSAGE_COMPLETE);
+                CMessages::AddBigMessage(TheText.Get("KILLPA"), DARKEL_BIG_MESSAGE_DURATION, BIG_MESSAGE_COMPLETE);
             }
         }
         break;
@@ -640,7 +651,7 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit, UInt16 
         {
             if (FindPlayerPed(Player))
             {
-                FindPlayerPed(Player)->GiveWeapon(RealWeaponType, 30000, true);
+                FindPlayerPed(Player)->GiveWeapon(RealWeaponType, DARKEL_FRENZY_AMMO, true);
                 FindPlayerPed(Player)->SetCurrentWeapon(RealWeaponType);
                 FindPlayerPed(Player)->MakeChangesForNewWeapon(RealWeaponType);
             }
@@ -689,10 +700,10 @@ UInt8 CDarkel::CalcFade(UInt32 Time, UInt32 Start, UInt32 End)
 {
     if (Time >= Start && Time <= End)
     {
-        if (Time < Start + 500)
-            return 255 * (Time - Start) / 500;
-        if (Time > End - 500)
-            return 255 * (End - Time) / 500;
+        if (Time < Start + DARKEL_FADE_TIME)
+            return 255 * (Time - Start) / DARKEL_FADE_TIME;
+        if (Time > End - DARKEL_FADE_TIME)
+            return 255 * (End - Time) / DARKEL_FADE_TIME;
         return 255;
     }
     return 0;

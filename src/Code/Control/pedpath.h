@@ -7,6 +7,9 @@ class CEntity;
 class CPtrList;
 class CVector;
 
+// name ours, not the original's (unconfirmed)
+#define PEDPATH_GRID_NODES 40  // the route grid's nodes along each side
+
 class CPedPathNode
 {
 public:
@@ -47,8 +50,11 @@ public:
     static void PossiblyAddThisNode(CPedPathNode *pNode, Int16 Distance, CPedPathNode *pDistList);
     static void RemoveNodeFromList(CPedPathNode *pNode);
     static void AddNodeToList(CPedPathNode *pNode, Int16 Dist, CPedPathNode *pDistList);
-    static void AddBlockade(CEntity *pEntity, CPedPathNode (*aNodes)[40], CVector *pTopLeftPoint);
-    static void AddBlockadeSectorList(CPtrList &list, CPedPathNode (*aNodes)[40], CVector *pTopLeftPoint);
-    static void AddBuildingBlockade(CEntity *pEntity, CPedPathNode (*aNodes)[40], CVector *pTopLeftPoint);
-    static void AddBuildingBlockadeSectorList(CPtrList &list, CPedPathNode (*aNodes)[40], CVector *pTopLeftPoint);
+    static void AddBlockade(CEntity *pEntity, CPedPathNode (*aNodes)[PEDPATH_GRID_NODES], CVector *pTopLeftPoint);
+    static void AddBlockadeSectorList(CPtrList &list, CPedPathNode (*aNodes)[PEDPATH_GRID_NODES],
+                                      CVector *pTopLeftPoint);
+    static void AddBuildingBlockade(CEntity *pEntity, CPedPathNode (*aNodes)[PEDPATH_GRID_NODES],
+                                    CVector *pTopLeftPoint);
+    static void AddBuildingBlockadeSectorList(CPtrList &list, CPedPathNode (*aNodes)[PEDPATH_GRID_NODES],
+                                              CVector *pTopLeftPoint);
 };

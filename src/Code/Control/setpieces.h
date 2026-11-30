@@ -6,22 +6,23 @@
 class CAutomobile;
 class CCopPed;
 
-// CSetPiece::Type's values: what the set piece sends at the player. Names ours, not the original's (unconfirmed): the
-// DWARF has no enum (Type is a plain UInt8), the script (ADD_SET_PIECE) passes them as numbers, and CSetPiece::Update
-// says what each does
-#define SETPIECE_NONE 0
-#define SETPIECE_TWOCOPCARS_DRIVE_TO_PED 1  // two cop cars drive slowly at a player on foot
-#define SETPIECE_COPCAR_BLOCKS_PLAYER 2  // a cop car comes out to block the player's car
-#define SETPIECE_COPCAR_RAMS_PLAYER 3  // a cop car comes out to ram the player's car
-#define SETPIECE_COPPED_RUNS_TO_POINT 4  // a cop runs at a player on foot
-#define SETPIECE_TWOCOPPEDS_RUN_TO_POINT 5  // two cops run at a player on foot
-#define SETPIECE_TWOCOPCARS_BLOCK_PLAYER 6  // two cop cars come out to block the player's car
-#define SETPIECE_TWOCOPCARS_RAM_PLAYER 7  // two cop cars come out to ram the player's car
-#define SETPIECE_TWOCOPCARS_DRIVE_FAST_TO_PED 8  // as SETPIECE_TWOCOPCARS_DRIVE_TO_PED, faster
-
 class CSetPiece
 {
 public:
+    // Type's values: the DWARF's anonymous enum in the class (setpieces.h:34)
+    enum
+    {
+        SP_NONE,
+        SP_TWOCOPCARSINALLEY,  // two cop cars drive slowly at a player on foot
+        SP_CARBLOCKINGPLAYERFROMSIDE,  // a cop car comes out to block the player's car
+        SP_CARRAMMINGPLAYERFROMSIDE,  // a cop car comes out to ram the player's car
+        SP_CREATECOPPERONFOOT,  // a cop runs at a player on foot
+        SP_CREATETWOCOPPERSONFOOT,  // two cops run at a player on foot
+        SP_TWOCARSBLOCKINGPLAYERFROMSIDE,  // two cop cars come out to block the player's car
+        SP_TWOCARSRAMMINGPLAYERFROMSIDE,  // two cop cars come out to ram the player's car
+        SP_TWOFASTCOPCARSINALLEY,  // as SP_TWOCOPCARSINALLEY, faster
+    };
+
     UInt32 LastActivationTime;
     Int16 iActivationAreaMinX;
     Int16 iActivationAreaMinY;
@@ -86,7 +87,7 @@ public:
     // inline: the static initialiser's copies are at setpieces.h:71
     CSetPiece()
     {
-        Type = SETPIECE_NONE;
+        Type = SP_NONE;
         LastActivationTime = 0;
     }
     void Update();

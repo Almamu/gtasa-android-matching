@@ -563,7 +563,8 @@ void CPedToPlayerConversations::Update()
                                 break;
                             case 1:
                             {
-                                Int32 RespectForClothes = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
+                                Int32 RespectForClothes =
+                                    CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 511) + -256.0f;
                                 if (RespectForClothes > 500)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
@@ -586,7 +587,8 @@ void CPedToPlayerConversations::Update()
                             }
                             case 2:
                             {
-                                Int32 RespectForHair = CStats::GetStatValue(66) + (pPed->RandomSeed & 511) + -256.0f;
+                                Int32 RespectForHair =
+                                    CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 511) + -256.0f;
                                 if (FindPlayerPed(-1)->GetPlayerData()->m_pClothes->HasVisibleNewHairCut(0) == true)
                                 {
                                     if (RespectForHair > 500)
@@ -598,7 +600,7 @@ void CPedToPlayerConversations::Update()
                                             bConversationStarted = true;
                                         }
                                     }
-                                    else if (RespectForHair < 150 || CStats::GetStatValue(31) < 5.0f)
+                                    else if (RespectForHair < 150 || CStats::GetStatValue(HAIRDRESSING_BUDGET) < 5.0f)
                                     {
                                         if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
                                         {
@@ -612,8 +614,8 @@ void CPedToPlayerConversations::Update()
                             }
                             case 3:
                             {
-                                Int32 Muscle = CStats::GetStatValue(23) + (UInt8)pPed->RandomSeed + -128.0f;
-                                Int32 Weight = CStats::GetStatValue(21) + (UInt8)pPed->RandomSeed + -128.0f;
+                                Int32 Muscle = CStats::GetStatValue(BODY_MUSCLE) + (UInt8)pPed->RandomSeed + -128.0f;
+                                Int32 Weight = CStats::GetStatValue(FAT) + (UInt8)pPed->RandomSeed + -128.0f;
                                 if (Muscle > 400 && Weight < 250)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
@@ -636,7 +638,8 @@ void CPedToPlayerConversations::Update()
                             }
                             case 4:
                             {
-                                Int32 RespectForShoes = CStats::GetStatValue(66) + (pPed->RandomSeed & 1023) + -512.0f;
+                                Int32 RespectForShoes =
+                                    CStats::GetStatValue(RESPECT_CLOTHES) + (pPed->RandomSeed & 1023) + -512.0f;
                                 if (RespectForShoes > 700)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
@@ -659,7 +662,8 @@ void CPedToPlayerConversations::Update()
                             }
                             case 5:
                             {
-                                Int32 RespectForSmell = CStats::GetStatValue(25) + (pPed->RandomSeed & 511) + -256.0f;
+                                Int32 RespectForSmell =
+                                    CStats::GetStatValue(SEX_APPEAL) + (pPed->RandomSeed & 511) + -256.0f;
                                 if (RespectForSmell > 700)
                                 {
                                     if (CAEPedSpeechAudioEntity::RequestPlayerConversation(pPed))
@@ -752,10 +756,10 @@ void CPedToPlayerConversations::Update()
                                 m_pPed->RegisterReference((CEntity **)&m_pPed);
                                 m_StartTime = m_TimeOfLastPlayerConversation = CTimer::GetTimeInMilliseconds();
                                 pPed->DisablePedSpeech(false);
-                                g_ikChainMan.LookAt("Ped2Pl_Conversation", pPed, pPlayerPed, 100000, 5, NULL, false,
-                                                    0.25f, 500, 8, false);
-                                g_ikChainMan.LookAt("Ped2Pl_ConversationP", pPlayerPed, pPed, 100000, 5, NULL, false,
-                                                    0.25f, 500, 8, false);
+                                g_ikChainMan.LookAt("Ped2Pl_Conversation", pPed, pPlayerPed, 100000, BONETAG_HEAD, NULL,
+                                                    false, 0.25f, 500, 8, false);
+                                g_ikChainMan.LookAt("Ped2Pl_ConversationP", pPlayerPed, pPed, 100000, BONETAG_HEAD,
+                                                    NULL, false, 0.25f, 500, 8, false);
                                 return;
                             }
 
@@ -832,7 +836,9 @@ void CPedToPlayerConversations::Update()
                     {
                         CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                         pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1,
+                                                                    CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                                    CTaskComplexKillPedOnFoot::COMPETENCE_CRAP));
                         CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pSeq, false);
                         m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
@@ -844,7 +850,9 @@ void CPedToPlayerConversations::Update()
                     {
                         CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                         pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1,
+                                                                    CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                                    CTaskComplexKillPedOnFoot::COMPETENCE_CRAP));
                         CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pSeq, false);
                         m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
@@ -899,7 +907,9 @@ void CPedToPlayerConversations::Update()
                     {
                         CTaskComplexSequence *pSeq = new CTaskComplexSequence();
                         pSeq->AddTask(new CTaskSimpleStandStill(2000, false, false, 8.0f));
-                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1, 0, 0, 0, 0));
+                        pSeq->AddTask(new CTaskComplexKillPedOnFoot(pPlayerPed, -1,
+                                                                    CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                                    CTaskComplexKillPedOnFoot::COMPETENCE_CRAP));
                         CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pSeq, false);
                         m_pPed->GetPedIntelligence()->AddEvent(event, false);
                     }
