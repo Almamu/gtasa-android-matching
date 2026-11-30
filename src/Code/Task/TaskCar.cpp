@@ -2793,8 +2793,8 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
             m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP)
         {
             if (!g_ikChainMan.IsLooking(pPed) && CGeneral::GetRandomNumberInRange(0, 100) <= 4)
-                g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("DriveCar", pPed, FindPlayerPed(0), 3000, BONETAG_HEAD, NULL, false,
+                                    IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
         else if (m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMCAR_FARAWAY ||
                  m_pTargetVehicle->AutoPilot.Mission == CAutoPilot::MISSION_RAMCAR_CLOSE)
@@ -2807,10 +2807,11 @@ void CTaskSimpleCarDrive::TriggerIK(CPed *pPed)
                     if (((CVehicle *)m_pTargetVehicle->AutoPilot.pTargetEntity)->pDriver)
                         g_ikChainMan.LookAt("DriveCar", pPed,
                                             ((CVehicle *)m_pTargetVehicle->AutoPilot.pTargetEntity)->pDriver, 3000,
-                                            BONETAG_HEAD, NULL, false, 0.25f, 500, 3, false);
+                                            BONETAG_HEAD, NULL, false, IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME,
+                                            IK_LOOK_AT_PRIORITY, false);
                     else
                         g_ikChainMan.LookAt("DriveCar", pPed, m_pTargetVehicle->AutoPilot.pTargetEntity, 3000, -1, NULL,
-                                            false, 0.25f, 500, 3, false);
+                                            false, IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
                 }
             }
         }

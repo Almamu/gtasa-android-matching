@@ -49,7 +49,6 @@
 // names ours, not the original's (unconfirmed)
 #define PLAYER_AIMED_WEAPON_ACCURACY 95  // the player's shooting accuracy with a weapon that can aim (100 without)
 #define PAD_WALK_STICK_THRESHOLD 50.0f  // a walk stick pushed this far moves the fighting player
-#define IK_LOOK_AT_FOREVER 9999999  // a look-at time that never runs out
 #define PLAYER_IDLE_ANIMS_AFTER_MS 10000  // no input for this long starts the player's idle anims,
 #define PLAYER_IDLE_ANIM_INTERVAL_MS 20000  // one at most this often
 #define PLAYER_SINGING_AFTER_MS 1200000  // game time after which an idle anim can come with singing
@@ -730,7 +729,7 @@ LOOK_AT:
                 if (currTarget->GetIsTypePed())
                     boneTag = BONETAG_HEAD;
                 g_ikChainMan.LookAt("ProcPlyrWeapon", pPlayerPed, currTarget, IK_LOOK_AT_FOREVER, boneTag, NULL, false,
-                                    0.25f, 500, 3, false);
+                                    IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
             }
             m_lastLookAtEntity = currTarget;
             return;

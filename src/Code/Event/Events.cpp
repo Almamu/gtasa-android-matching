@@ -510,10 +510,10 @@ bool CEventEditableResponse::TriggerLookAt(CPed *pPed) const
     {
         if (pSourceEntity->GetIsTypePed())
             g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, BONETAG_HEAD, NULL, true,
-                                EVENT_LOOKAT_SPEED, EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
+                                IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         else
-            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, -1, NULL, true, EVENT_LOOKAT_SPEED,
-                                EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, -1, NULL, true, IK_LOOK_AT_SPEED,
+                                IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
     }
     return true;
 }
@@ -2664,8 +2664,8 @@ bool CEventAttractor::AffectsPed(CPed *pPed) const
         {
             int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
             CVector effectPos = m_pEntity->GetMatrix() * m_pEffect->m_posn;
-            g_ikChainMan.LookAt("CEventAttractor", pPed, NULL, time, -1, &effectPos, false, EVENT_LOOKAT_SPEED,
-                                EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
+            g_ikChainMan.LookAt("CEventAttractor", pPed, NULL, time, -1, &effectPos, false, IK_LOOK_AT_SPEED,
+                                IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
         return false;
     }

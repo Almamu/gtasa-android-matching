@@ -2995,7 +2995,8 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         if (DotProduct(playerForward, cameraForward) > 0.3f)
         {
             CVector lookAtPos = pPlayerPed->GetPosition() + 5.0f * cameraForward;
-            g_ikChainMan.LookAt("FollowPedSA", pPlayerPed, NULL, 1500, -1, &lookAtPos, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("FollowPedSA", pPlayerPed, NULL, 1500, -1, &lookAtPos, false, IK_LOOK_AT_SPEED,
+                                IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
     }
 

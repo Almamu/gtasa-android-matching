@@ -2385,8 +2385,8 @@ CTaskAllocator *CGroupEventHandler::ComputeDoDealResponse(CPedGroup *pPedGroup, 
         if (pMember && pMember != pMemberClosest)
         {
             const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
-            g_ikChainMan.LookAt("CompDoDealResp", pMember, pMemberClosest, time, BONETAG_HEAD, NULL, true, 0.25f, 500,
-                                3, false);
+            g_ikChainMan.LookAt("CompDoDealResp", pMember, pMemberClosest, time, BONETAG_HEAD, NULL, true,
+                                IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
     }
 
@@ -2464,8 +2464,8 @@ CTaskAllocator *CGroupEventHandler::ComputeGreetResponse(CPedGroup *pPedGroup, C
         if (pMember && pMember != pMemberClosest)
         {
             const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
-            g_ikChainMan.LookAt("CompGreetResp", pMember, pMemberClosest, time, BONETAG_HEAD, NULL, true, 0.25f, 500, 3,
-                                false);
+            g_ikChainMan.LookAt("CompGreetResp", pMember, pMemberClosest, time, BONETAG_HEAD, NULL, true,
+                                IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
     }
 
