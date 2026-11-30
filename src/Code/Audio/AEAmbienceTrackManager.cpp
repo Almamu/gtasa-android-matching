@@ -265,8 +265,8 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
                     fMaxAudioZoneVolume = fMaxAudioZoneVolume - ((1372.0f - TheCamera.GetPosition().z) * 9.0f);
                 break;
             case 37:
-                m_bStartAmbienceAtBeginning = true;
                 NewAmbienceTrackID = AUDIO_TRACK_AMBIENCE_BISTRO2;
+                m_bStartAmbienceAtBeginning = true;
                 break;
             case 8:
                 NewAmbienceTrackID = AUDIO_TRACK_AMBIENCE_REFINERY;
@@ -436,8 +436,8 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
     }
     else
     {
-        float fWaterAmbienceVolume;
-        float fWaterAmbienceFrequencyScalingFactor;
+        float fWaterAmbienceVolume = 0.0f;
+        float fWaterAmbienceFrequencyScalingFactor = 0.0f;
 
         if (CWeather::UnderWaterness >= 0.5f)
         {
@@ -492,14 +492,17 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
         }
         else if (CGameLogic::LaRiotsActiveHere() && CGame::currArea == AREA_MAIN_MAP)
         {
+            NewAmbienceTrackID = AUDIO_TRACK_AMBIENCE_RIOT;
+            fMaxAudioZoneVolume = -12.0f;
+
             if (!IsAmbienceTrackActive())
             {
-                m_RequestedSettings.TrackID = AUDIO_TRACK_AMBIENCE_RIOT;
+                m_RequestedSettings.TrackID = NewAmbienceTrackID;
                 m_nAmbienceStatus = AMBIENCE_STARTING;
                 m_fAmbienceVolume = -34.0f;
                 m_fAmbienceFrequencyScalingFactor = 1.0f;
             }
-            else if (m_RequestedSettings.TrackID != AUDIO_TRACK_AMBIENCE_RIOT)
+            else if (m_RequestedSettings.TrackID != NewAmbienceTrackID)
             {
                 if (m_fAmbienceVolume > -40.0f)
                     m_fAmbienceVolume -= 0.4f;
@@ -508,7 +511,7 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume()
             }
             else
             {
-                m_fAmbienceVolume = MIN(m_fAmbienceVolume + 1.0f, -12.0f);
+                m_fAmbienceVolume = MIN(m_fAmbienceVolume + 1.0f, fMaxAudioZoneVolume);
             }
         }
         else if (IsAmbienceTrackActive())

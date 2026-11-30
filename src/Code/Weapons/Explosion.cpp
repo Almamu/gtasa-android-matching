@@ -680,6 +680,9 @@ void CExplosion::Update()
         case EXP_TYPE_HELI:
         case EXP_TYPE_MINE:
         case EXP_TYPE_OBJECT:
+        {
+            uint8 nIntensity = 255;  // unused: the DWARF's constant (255), in this case's block
+
             if (CTimer::m_FrameCounter & 1)
                 CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, Temp, CVector(0.0f, 0.0f, 0.0f), 20.0f, 1.0f,
                                        1.0f, 0.5f, CPointLights::FOGEFF_OFF, true, NULL);
@@ -688,6 +691,7 @@ void CExplosion::Update()
                 AddExplosion(pExplosion->m_pExplodingEntity, pExplosion->m_pEntExplosionOwner, EXP_TYPE_ROCKET,
                              pExplosion->m_pExplodingEntity->GetPosition(), 0, true, -1.0f, false);
             break;
+        }
         case EXP_TYPE_MOLOTOV:
         {
             const CVector center;

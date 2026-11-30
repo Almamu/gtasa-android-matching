@@ -48,12 +48,11 @@ void CShotInfo::Shutdown()
 bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector vecInitialPosition,
                         CVector vecTargetPosition)
 {
-    int32 i;
+    int32 i = 0;
     int32 nRandTableIndex;
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, WEAPONSKILL_STD);
 
     // original bug: tests the slot before the bound, so a full table reads gaShotInfo[100]
-    i = 0;
     while (gaShotInfo[i].m_bShotActive && i < 100)
     {
         i++;
@@ -183,9 +182,8 @@ void CShotInfo::Update()
             if (!pShotInfo->m_bSprayPaintDone)
             {
                 CVector vecHitNormal;
-                int SprayResult = CWorld::SprayPaintWorld(pShotInfo->m_vecShotPosition, vecHitNormal,
-                                                          pShotInfo->m_fShotRadius * 1.5f, true);
-                if (SprayResult)
+                if (int SprayResult = CWorld::SprayPaintWorld(pShotInfo->m_vecShotPosition, vecHitNormal,
+                                                              pShotInfo->m_fShotRadius * 1.5f, true))
                 {
                     pShotInfo->m_bSprayPaintDone = true;
                     float fVelTowardTag = DotProduct(pShotInfo->m_vecShotVelocity, vecHitNormal);

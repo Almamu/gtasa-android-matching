@@ -90,7 +90,9 @@ UInt32 CAEAudioChannel::GetCurrentPlaybackPosition()
 
 Int16 CAEAudioChannel::ConvertFromBytesToMS(UInt32 dwBytes)
 {
-    Int32 ReturnVal = CAEAudioUtility::ConvertFromBytesToMS(dwBytes, m_originalFrequency, 1);
+    Int32 ReturnVal = -1;
+
+    ReturnVal = CAEAudioUtility::ConvertFromBytesToMS(dwBytes, m_originalFrequency, 1);
     return ReturnVal;
 }
 

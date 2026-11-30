@@ -57,7 +57,7 @@ void CAESmoothFadeThread::WaitForExit()
 
 bool CAESmoothFadeThread::RequestFade(OALSource *oalSource, float finishVolume, Int16 duration, bool shouldStop)
 {
-    bool foundSlot;
+    bool foundSlot = false;
     float currentVol;
     int slot;
 
@@ -76,8 +76,6 @@ bool CAESmoothFadeThread::RequestFade(OALSource *oalSource, float finishVolume, 
 
         return true;
     }
-
-    foundSlot = false;
 
     for (int i = 0; i < m_nSmoothFades; i++)
     {
