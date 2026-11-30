@@ -273,7 +273,7 @@ Most differences come from declarations rather than from the code. armv7 can't s
 {ARM64_STEPS}
 
 Rules:
-- **armv7 must stay identical**: `verify / match` and `verify / match arm64` check the two builds, so a change has to leave `make` and `make
+- **armv7 must stay identical**: CI's `armv7` and `arm64` checks build the two, so a change has to leave `make` and `make
   ARCH=arm64` identical.
 - **Both architectures come from one source.** Find how the original did it from the two DWARFs (a typedef such as
   `u_native`, the real pointer type). Don't add `#ifdef`s or `#pragma pack`s the original didn't have.
@@ -316,7 +316,7 @@ the fix is in how it's built rather than in a rewrite:
 
 {ARM64_STEPS}
 
-**armv7 must stay identical**: `verify / match` and `verify / match arm64` check the two builds, so a change has to leave `make` and `make
+**armv7 must stay identical**: CI's `armv7` and `arm64` checks build the two, so a change has to leave `make` and `make
 ARCH=arm64` identical. Not from gta-reversed or re3 (`CLAUDE.md`).
 
 {ARM64_WORKFLOW}"""

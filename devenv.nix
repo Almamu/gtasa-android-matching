@@ -25,6 +25,7 @@ in
 
     # archive / file inspection
     unzip
+    zstd  # tools/orig.py: orig/<arch>/pieces.tar.zst
     file
     binutils
 

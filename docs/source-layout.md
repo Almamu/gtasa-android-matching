@@ -170,22 +170,41 @@ right between two objects. `.bss` has no `$d`, so its ranges still run from anch
 ## The build
 
 **Done (2026-10-19).** The `Makefile` builds `build/libGTASA.so` from `build/obj/<original object path>` and
-compares it with the original:
+checks it against the original's SHA-256 and size:
 
 ```sh
-make                        # -> "build/libGTASA.so: identical to the original", or a per-section diff and an error
+make                        # -> "build/libGTASA.so: identical to the original", or an error
 ```
 
-- `make split` (also run by `make` when needed) runs `tools/split.py`, which writes the pieces into `build/split/obj`
-  and the original's link as `build/split/link.sh [OBJDIR [OUTPUT]]`. It reruns when the original, `units.csv` or the
-  split tools change (about a minute).
+**No game files needed (2026-11-30).** What the build takes from the original is committed under `orig/`, written by
+`tools/orig.py pack` (`make orig-data`, the maintainer's, with `lib/`) from the pieces `tools/split.py` writes:
+
+| From the original | Now | Size |
+|---|---|---|
+| The pieces' debug sections (DWARF slices, `.debug_str` parts), symbol tables, section headers and COMDAT groups, which `tools/graft.py` gives every compiled unit | `orig/<arch>/pieces.tar.zst`: the 715 pieces with every other section's contents dropped (code, data and unwind sections become `SHT_NOBITS` of the same size, relocation sections empty), `zstd -19` | armv7 13.5 MB, arm64 11.4 MB |
+| The four units with no code (`CustomPipelinesCommon.o`, `Particle.o`, `ParticleMgr.o`, `Ragdoll.o`: debug info only) and `late_commons.o` (`DisabledEffects`'s common), linked as they are | the same archive (`pack` refuses a linked piece that had contents to drop) | |
+| The bytes of string sections a compiled unit keeps when nothing references them but the piece has them (graft) | `<piece>.strings` in the archive: the sections' names and SHA-256s | |
+| The link order and the link line | `objects.txt` in the archive; the line is `tools/split.py`'s (`tools/split64.py`'s) `write_link_script` | |
+| `libSCAnd.so`, `libImmEmulatorJ.so`, `libOpenAL32.so` (armv7), `libSCAnd.so`, `libOpenAL64.so` (arm64), and the patched `libOpenAL32.so` (`.bss` aligned 4) | `orig/<arch>/<library>.txt`, from which `tools/orig.py unpack` writes stub shared objects: the ELF header's fields, `DT_NEEDED` and `DT_SONAME`, the section headers, the version references, `.ARM.attributes` and every `.dynsym` entry in order (name, value, size, type, binding, visibility, section, version). Sections keep their type and size but no contents: ld takes a library's data symbol in an `SHT_NOBITS` section for a common (`_bfd_elf_merge_symbol`'s `newdyncommon`), which made the game's common `RTPrioLevel` win over libOpenAL's, as it doesn't in the original | 0.2 to 0.35 MB each, text |
+| The comparison | `orig/originals.txt`: each original's SHA-256 and size; `tools/orig.py check` | |
+| `crtbegin_so.o`, `crtend_so.o`, `libandroid_support.a`, the platform libraries | the NDK, as before (`libgcc.a` from the committed Windows NDK); the hash check shows they're the bytes the original linked | |
+| `.comment`, `.ARM.attributes` of the pieces | a probe `tools/cc.sh` compiles (never the original's), carried in the archive | |
+
+- `make split` (also run by `make` when `orig/` changes) runs `tools/orig.py unpack`: the pieces into
+  `build/split/obj`, the stubs into `build/split/libs` and the original's link as `build/split/link.sh [OBJDIR
+  [OUTPUT]]` (a few seconds).
+- With `lib/` present the build is the same; on a mismatch `make` also diffs the sections (`tools/split.py --diff`)
+  and the functions (`tools/funcdiff.py`). The tools that take `lib/armeabi-v7a/libGTASA.so` take an identical
+  `build/libGTASA.so` as well: it is the original.
+- The pieces under `orig/` have no code, so a unit linked from its piece, and `tools/graft.py --from-piece`, need
+  pieces split from the original: `make orig-data` leaves them in `build/orig-split/<arch>`.
 - `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
   (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies; the game sources that include a
   third-party library's headers also get its configured tree under `thirdparty/` (committed), from `FLAGS` in
   `configure.py`: `Code/jpeg/` gets libjpeg's, the OS wrapper's unity build NVIDIA's helpers) into `build/cc/` and grafts it (below)
   when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode`
   ("src", "thirdparty" or "piece"), rewritten only when it changes, so adding or removing a source file rebuilds only
-  that unit. It's regenerated when `units.csv`, `config/thirdparty.csv` or the set of files under `src/`, `wip/` or
+  that unit. It's regenerated when `units.csv`, `config/thirdparty.csv` or the set of files under `src/` or
   `thirdparty/` changes.
 - **Third-party libraries with source** (2026-11-02: zlib, then libjpeg, libpng, mpg123 and OpenAL Soft) are built the same way from the upstream copies
   committed under `thirdparty/`: `config/thirdparty.csv` maps a unit's source in the original tree to its file there
@@ -195,8 +214,7 @@ make                        # -> "build/libGTASA.so: identical to the original",
   file under both `src/` and `thirdparty/` is an error. They compile with `--lib` and `-w` (no `-Isrc`), are grafted
   like decompiled units and are in `make diff`, but the progress report doesn't count them
   ([third-party.md](third-party.md#linked-from-source)).
-- Compiling and grafting are separate rules: `make compile` builds only `build/cc/` and needs neither the original nor
-  the pieces (CI compiles a pull request before the original is on the runner, [workflow.md](workflow.md#ci)).
+- Compiling and grafting are separate rules: `make compile` builds only `build/cc/` and needs no pieces.
 - One original file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`. The rules escape it.
 - With every unit from its piece, a rebuild is about 3 seconds.
 
@@ -290,8 +308,8 @@ What else it took:
 ## The arm64 build
 
 **Done (2026-11-03, #1680).** `make ARCH=arm64` builds `build/arm64/libGTASA.so` from the arm64 pieces
-(`build/arm64/split/obj`, `make split ARCH=arm64`) and the units that link from source, and compares it with
-`lib/arm64-v8a/libGTASA.so`, like armv7's:
+(`build/arm64/split/obj`, `make split ARCH=arm64`, from `orig/arm64` since 2026-11-30) and the units that link from
+source, and checks it against the arm64 original's hash, like armv7's:
 
 - `tools/configure.py --arch arm64` writes the rules (`build/arm64/units.mk`): every unit with an arm64 object
   (`src/` or `thirdparty/`, compiled into `build/arm64/cc`) is grafted onto its piece into `build/arm64/obj`, but
@@ -317,7 +335,7 @@ What else it took:
   `tools/arm64link.py --write`: it grafts each compiled unit and links it alone with the other pieces (a directory
   of links per worker, about a minute for all 711), and lists the ones whose library differs, with the sections
   that do. Units that only fail together would show in `make ARCH=arm64`. A source change that breaks an arm64 unit
-  needs the list rewritten (`verify / match arm64` reports it on pull requests).
+  needs the list rewritten (CI's `arm64` job reports it on pull requests).
 - First run: **288 of the 711 compiled units link from source** and the build is identical. Of the 423 others, 155
   have code of another size (everything after them moves), 64 differ only in `.text`, and most of the rest in
   `.rodata` (constants or strings the split still writes as plain `.rodata`, or that the unit emits differently).

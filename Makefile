@@ -1,26 +1,27 @@
-# The matching build: every unit of the original link, from its source under src/ when there is one (or, for the
-# third-party libraries config/thirdparty.csv maps, under thirdparty/) and from its piece (the original's bytes, split
-# by tools/split.py) otherwise, linked as the original was and compared with it.
+# The matching build: every unit of the original link from its source under src/ (or, for the third-party libraries
+# config/thirdparty.csv maps, under thirdparty/), given the original's debug info and symbols from its piece under
+# orig/, linked as the original was and checked against the original's SHA-256 (orig/originals.txt). No game files
+# are needed: the pieces under orig/ carry no code or data (tools/orig.py, docs/source-layout.md#the-build).
 #
-#   make            build build/libGTASA.so and compare it with the original
-#   make compile    only compile the decompiled and third-party units into build/cc (needs src/, thirdparty/ and the
-#                   NDK, not the original)
-#   make diff       check the compiled units' functions (decompiled and third-party) against the original's
+#   make            build build/libGTASA.so and check that it's identical to the original
+#   make compile    only compile the units into build/cc (needs src/, thirdparty/ and the NDK)
+#   make diff       check the compiled units' functions against the original's (needs lib/, or an identical build)
 #   make fakematches  list the workarounds marked FAKEMATCH in src/
-#   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md);
-#                   the wip/ drafts' functions that match count too
-#   make report-arm64  compile the arm64 objects (make compile ARCH=arm64), then write build/arm64/report.json, the
-#                   arm64 version's report: per function, build/arm64/cc against lib/arm64-v8a/libGTASA.so, and
-#                   the units linked from source as linked when the arm64 build (make ARCH=arm64) is identical
-#   make split      (re)write the pieces into build/split
+#   make report     after the check, write build/report.json for decompilati.onl (docs/progress-tracking.md), with
+#                   the built library as the reference (it is the original)
+#   make report-arm64  the same for arm64: build/arm64/report.json, per function build/arm64/cc against the arm64
+#                   build, and the units linked from source as linked
+#   make split      (re)write the pieces and stub libraries into build/split from orig/armv7
 #   make clean      remove the build's objects and output (not the pieces)
+#   make orig-data  maintainer, with lib/: split the original (tools/split.py) into build/orig-split/armv7 and
+#                   rewrite orig/armv7 from it (tools/orig.py pack)
 #
-#   make ARCH=arm64           build build/arm64/libGTASA.so from the arm64 pieces and the units that link from source
-#                             (all with an arm64 object but config/nonmatching-arm64.csv's) and compare it with
-#                             lib/arm64-v8a/libGTASA.so
+#   make ARCH=arm64           build build/arm64/libGTASA.so from the units (all from source but
+#                             config/nonmatching-arm64.csv's, from their pieces) and check it against arm64's hash
 #   make compile ARCH=arm64   compile the same units for arm64 into build/arm64/cc
 #   make diff ARCH=arm64      their functions against the arm64 original's (docs/toolchain.md#arm64-flags)
-#   make split ARCH=arm64     (re)write the arm64 pieces into build/arm64/split
+#   make split ARCH=arm64     (re)write the arm64 pieces and stubs into build/arm64/split from orig/arm64
+#   make orig-data ARCH=arm64 maintainer, with lib/: rewrite orig/arm64 from lib/arm64-v8a/libGTASA.so
 #
 # Run inside the devenv shell (direnv exec . make). See docs/source-layout.md.
 
@@ -30,13 +31,13 @@ SPLIT := build/split
 SPLIT_STAMP := $(SPLIT)/.stamp
 OUT   := build/libGTASA.so
 
-.PHONY: all compile compare diff fakematches report report-arm64 split clean FORCE
+.PHONY: all compile compare diff fakematches report report-arm64 split orig-data clean FORCE
 .DELETE_ON_ERROR:
 
 ARCH ?= armv7
 ifeq ($(ARCH),arm64)
-# the arm64 build: lib/arm64-v8a's pieces (tools/split64.py) and the units built from source (tools/configure.py
-# --arch arm64), linked and compared like armv7's (docs/source-layout.md#the-arm64-build)
+# the arm64 build: orig/arm64's pieces (tools/split64.py's, via tools/orig.py) and the units built from source
+# (tools/configure.py --arch arm64), linked and checked like armv7's (docs/source-layout.md#the-arm64-build)
 all: compare
 BIN64 := lib/arm64-v8a/libGTASA.so
 SPLIT64 := build/arm64/split
@@ -54,17 +55,19 @@ include build/arm64/units.mk
 -include $(ARM64_CC_OBJS:=.d)
 compile: $(ARM64_CC_OBJS)
 split: $(SPLIT64_STAMP)
-$(SPLIT64_STAMP): $(BIN64) config/units-arm64.csv tools/split.py tools/split64.py tools/elf64.py tools/elfwriter.py \
-		tools/dwarflayout.py
-	$(PY) tools/split.py $(BIN64) -o $(SPLIT64)
+$(SPLIT64_STAMP): $(wildcard orig/arm64/*) tools/orig.py
+	$(PY) tools/orig.py unpack --arch arm64 -o $(SPLIT64)
 	@touch $@
+orig-data:
+	$(PY) tools/split.py $(BIN64) -o build/orig-split/arm64
+	$(PY) tools/orig.py pack --arch arm64 build/orig-split/arm64
 $(OUT64): $(ARM64_OBJS) $(SPLIT64_STAMP)
 	$(SPLIT64)/link.sh build/arm64/obj $@
 compare: $(OUT64)
-	@if cmp -s $(BIN64) $(OUT64); then echo "$(OUT64): identical to the original"; \
-	else $(PY) tools/split.py $(BIN64) --diff $(OUT64); echo; \
-	echo "a unit linked from source doesn't match: tools/arm64link.py finds which (config/nonmatching-arm64.csv)"; \
-	exit 1; fi
+	@$(PY) tools/orig.py check --arch arm64 $(OUT64) || { if [ -f $(BIN64) ]; then \
+	  $(PY) tools/split.py $(BIN64) --diff $(OUT64); echo; fi; \
+	  echo "a unit linked from source doesn't match: tools/arm64link.py finds which (config/nonmatching-arm64.csv)"; \
+	  exit 1; }
 diff: build/arm64/units.mk $(ARM64_CC_OBJS)
 	$(PY) tools/funcdiff.py $(BIN64) --list build/arm64/decompiled.txt
 clean:
@@ -77,7 +80,7 @@ else
 all: compare
 
 # per-unit rules; regenerated when the units or the set of source files change
-SOURCES := $(shell find src wip thirdparty -type f 2>/dev/null | sort)
+SOURCES := $(shell find src thirdparty -type f 2>/dev/null | sort)
 build/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
@@ -91,38 +94,46 @@ include build/units.mk
 compile: $(CC_OBJS)
 
 split: $(SPLIT_STAMP)
-$(SPLIT_STAMP): $(BIN) config/units.csv tools/split.py tools/elfmodel.py tools/elfwriter.py tools/dwarflayout.py
-	$(PY) tools/split.py $(BIN) -o $(SPLIT)
+$(SPLIT_STAMP): $(wildcard orig/armv7/*) tools/orig.py
+	$(PY) tools/orig.py unpack --arch armv7 -o $(SPLIT)
 	@touch $@
+
+# maintainer: the committed pieces and stubs again, from the original (lib/)
+orig-data:
+	$(PY) tools/split.py $(BIN) -o build/orig-split/armv7
+	$(PY) tools/orig.py pack --arch armv7 build/orig-split/armv7
 
 $(OUT): $(OBJS) $(SPLIT_STAMP)
 	$(SPLIT)/link.sh build/obj $@
 
+# the original's SHA-256 and size (orig/originals.txt); with the original in lib/, a difference is shown per section
+# and per function
 compare: $(OUT)
-	@if cmp -s $(BIN) $(OUT); then echo "$(OUT): identical to the original"; \
-	else $(PY) tools/split.py $(BIN) --diff $(OUT); echo; \
-	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; exit 1; fi
+	@$(PY) tools/orig.py check --arch armv7 $(OUT) || { if [ -f $(BIN) ]; then \
+	  $(PY) tools/split.py $(BIN) --diff $(OUT); echo; $(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; \
+	  fi; exit 1; }
 
-# progress for decompilati.onl; only meaningful once the compare passed, so it depends on it
-# the wip/ drafts' functions that match the original's (compiled with the rest by `make compile`)
-build/wip-matching.csv: build/units.mk $(WIP_OBJS) tools/funcdiff.py
-	$(PY) tools/funcdiff.py $(BIN) --matching build/wip.txt > $@
-
-report: compare build/wip-matching.csv
-	$(PY) tools/report.py $(BIN) -o build/report.json --wip-matching build/wip-matching.csv --summary
+# progress for decompilati.onl; only meaningful once the compare passed, so it depends on it. The built library is
+# then the original, so it's the reference
+report: compare
+	$(PY) tools/report.py $(OUT) -o build/report.json --summary
 
 # arm64's progress for decompilati.onl (version arm64): each function of a unit with an arm64 object in build/arm64/cc
 # counts when its bytes match the original's, and the units the arm64 build links from source count whole (and
 # linked) when that build is identical. The arm64 objects first (all jobs unless make already runs in parallel); a
 # unit that doesn't compile is left out of the report rather than failing it
+# The reference is the arm64 build when it's identical (it is the original then), or lib/arm64-v8a's original when
+# it isn't and that's there
 report-arm64:
 	$(MAKE) -k ARCH=arm64 compile $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j$(shell nproc)) || \
 	  echo "report-arm64: some arm64 objects didn't compile; their functions count as unmatched" >&2
 	@if $(MAKE) ARCH=arm64 compare $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j$(shell nproc)); then \
-	  linked="--linked build/arm64/linked.txt"; \
-	else echo "report-arm64: the arm64 build isn't identical; nothing counts as linked" >&2; linked=; fi; \
-	$(PY) tools/report.py lib/arm64-v8a/libGTASA.so -o build/arm64/report.json --objects build/arm64/cc $$linked \
-	  --summary
+	  ref=build/arm64/libGTASA.so linked="--linked build/arm64/linked.txt"; \
+	elif [ -f lib/arm64-v8a/libGTASA.so ]; then ref=lib/arm64-v8a/libGTASA.so linked=; \
+	  echo "report-arm64: the arm64 build isn't identical; nothing counts as linked" >&2; \
+	else echo "report-arm64: the arm64 build isn't identical and there's no lib/arm64-v8a to compare with" >&2; \
+	  exit 1; fi; \
+	$(PY) tools/report.py $$ref -o build/arm64/report.json --objects build/arm64/cc $$linked --summary
 
 # workarounds that match but probably aren't the original's code (docs/workflow.md)
 fakematches:
@@ -133,5 +144,5 @@ diff: build/units.mk $(DECOMPILED)
 	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt
 
 clean:
-	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/wip.txt build/wip-matching.csv build/.sources $(OUT) $(OUT).map
+	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/.sources $(OUT) $(OUT).map
 endif

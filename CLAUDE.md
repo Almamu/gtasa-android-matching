@@ -50,7 +50,16 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It links the Windows NDK's `libgcc.a` (committed in `thirdparty/`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece; third-party units `config/thirdparty.csv` maps, all five libraries with source (zlib, libjpeg, libpng, mpg123 and OpenAL Soft), from their upstream copies under
-  `thirdparty/`, not counted in progress) and compares it with the original (`docs/source-layout.md#the-build`).
+  `thirdparty/`, not counted in progress) and checks it against the original's SHA-256 (`orig/originals.txt`,
+  `docs/source-layout.md#the-build`).
+- **No game files needed** (since 2026-11-30): what the build took from the original is committed under `orig/`
+  (`tools/orig.py`): `orig/<arch>/pieces.tar.zst` (the pieces with their DWARF slices, symbols and section headers
+  but no code or data, `zstd -19`, 13.5 MB armv7, 11.4 MB arm64), `orig/<arch>/<library>.txt` (the link's
+  `libSCAnd.so`, `libOpenAL32.so`/`libOpenAL64.so` and `libImmEmulatorJ.so` as text, written as stub shared objects
+  at build time) and `orig/originals.txt`. `make split` unpacks them into `build/split` (`build/arm64/split`).
+  `make orig-data [ARCH=arm64]` (the maintainer's, with `lib/`) rewrites them from the original via `tools/split.py`
+  into `build/orig-split/<arch>`. With `lib/` the build is the same; on a mismatch it also diffs sections and
+  functions. An identical `build/libGTASA.so` is the original, so the tools that take `lib/.../libGTASA.so` take it.
 - **Every unit with game code is decompiled** (since 2026-11-05): all chunk issues (#7–#200) are closed, `wip/`,
   `config/nonmatching.csv` and `config/nonmatching-arm64.csv` are empty, and both builds link every unit with code
   from `src/` (the rest are third-party copies under `thirdparty/`, the NDK's runtime objects and units with no
@@ -59,27 +68,25 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
   library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so
   inline copies are discarded as in the original). Progress: `make report` (and decompilati.onl's badges in
-  `README.md`). Unit code that doesn't match yet waits in `wip/` (not linked; `make compile` compiles it so the
-  report can count its matching functions); each file's first comment says what's left. Headers under `src/` are hand-written and partial. Header chunks: maths (#1) and RenderWare types (#2)
+  `README.md`). `wip/` is gone (empty since 2026-11-05; the build stopped compiling drafts on 2026-11-30). Headers under `src/` are hand-written and partial. Header chunks: maths (#1) and RenderWare types (#2)
   done; the entity hierarchy (#3), core systems (#4), tasks and events (#5) and audio (#6) have all their inline
   bodies (the headers #5 pulled in only partly), most confirmed through reproduced users or out-of-line copies
   (`docs/headers.md`).
-- **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
-  (`.github/workflows/build.yml`) builds `main`, compares and uploads it as the `armv7_report` artifact for
-  decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
-  `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
+- **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`, with the identical build as
+  the reference). CI (`.github/workflows/ci.yml`) builds `main` and uploads it as the `armv7_report` artifact for
+  decompilati.onl's GitHub App. Live on decompilati.onl as
   `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`). A
   second version, `arm64` (`make report-arm64`, artifact `arm64_report`, also posted by `tools/post-reports.sh`),
   counts the units the arm64 build links from source whole (and linked) when that build is identical, the others
-  per function against `lib/arm64-v8a/libGTASA.so`; the dashboard's artifact setting must be `*` (or list both) for
+  per function against the arm64 build (or `lib/arm64-v8a/libGTASA.so`); the dashboard's artifact setting must be `*` (or list both) for
   the GitHub App to import it.
-- **Pull request CI** runs only for pull requests from this repository's own branches; a fork's pull request never
-  gets the APK secrets and is verified locally with `tools/verify-pr.sh` (`docs/workflow.md#ci`). `verify.yml`
-  uses `pull_request_target` so main's trusted workflow runs (on GitHub's `ubuntu-24.04` runners). It compiles the pull request's
-  `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match` (armv7) and `verify / match arm64`.
-  `.github/CODEOWNERS` covers everything else.
-  Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
-  sandbox; both also fail a change that costs other `wip/` drafts matching functions (`tools/wipcheck.py`).
+- **CI** is one workflow, `.github/workflows/ci.yml`, on `pull_request` (forks' too), pushes to `main` and
+  `workflow_dispatch`, with no secrets and `contents: read`: two jobs on `ubuntu-24.04`, **`armv7`** (`tools/format.sh
+  --check`, then `make report`) and **`arm64`** (`make ARCH=arm64`, on `main` then `make report-arm64`), each a clean
+  build checked against the hash. Their check runs are a pull request's two checks, and what it needs to merge; on
+  `main` they upload `armv7_report` and `arm64_report`. CI runs the pull request's own tools and `orig/`, so changes
+  outside `src/` need review (`.github/CODEOWNERS`, `docs/workflow.md#ci`). Locally the same checks are `make`, `make
+  ARCH=arm64` and `tools/format.sh --check`.
 - **arm64 (#1677, #1680):** every unit with a source compiles for arm64 with the original's compiler: `make compile
   ARCH=arm64` (`tools/cc.sh --arch arm64`: armv7's flags plus `-ffp-contract=fast`, measured over the whole tree,
   `docs/toolchain.md#arm64-flags`); `make diff ARCH=arm64` or `tools/funcdiff.py lib/arm64-v8a/libGTASA.so --counts
@@ -91,7 +98,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   come from the same source tree: arm64 differences go in as the original's per-architecture conditionals
   (`u_native`, `Pools.h`'s pool sizes, `Arch64Serialize.h`; `#if defined(__aarch64__)`, the original's macro
   unconfirmed), and armv7's `make` must stay identical. A change that breaks an arm64 unit shows in `make ARCH=arm64`
-  (`verify / match arm64` runs it on pull requests): rerun `tools/arm64link.py --write`.
+  (CI's `arm64` job runs it on pull requests): rerun `tools/arm64link.py --write`.
 - **Linux port:** a native i386 build under `port/linux` (SDL2, the game's GLES2 renderer, system OpenAL), from the
   same `src/`, which it doesn't edit; see its README. The Windows PC port isn't started. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
@@ -125,16 +132,17 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
   builds use).
 - **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
-  permitted` or "Bad system call"), so anything that compiles (`make`, `tools/cc.sh`, `tools/verify-pr.sh`) runs
-  outside it. `tools/verify-pr.sh`'s bubblewrap sandbox is fine.
+  permitted` or "Bad system call"), so anything that compiles (`make`, `tools/cc.sh`) runs
+  outside it.
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
-  (native libraries extracted from the APK). Everything under `build/` is generated. Third-party sources and the
+  (native libraries extracted from the APK; optional: the build doesn't need them). Everything under `build/` is
+  generated. The original's debug info and symbols (no code or data) are in version control under `orig/`. Third-party sources and the
   Windows NDK binaries the build needs **are** in version control, under `thirdparty/` (nothing to fetch).
 - **CI** uses `nix/ci-shell.nix` (devenv's build tools without Ghidra and the like, same nixpkgs pin): `nix-shell
   nix/ci-shell.nix --run make`. Keep it in step with `devenv.nix`. Its format check uses `nix/format-shell.nix`
   (clang-format on the same pin).
-- **Formatting:** run `tools/format.sh` before committing changes under `src/` or `wip/`; CI checks it as
-  `verify / format` (`docs/workflow.md#formatting`).
+- **Formatting:** run `tools/format.sh` before committing changes under `src/`; CI's `armv7` job checks it
+  (`docs/workflow.md#formatting`).
 - Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (public, GPLv3: `LICENSE`), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
 
 ## Tools
@@ -149,6 +157,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache`. Loads `lib/arm64-v8a/libGTASA.so` too (`config/units-arm64.csv`, RELA relocations, the AArch64 PLT; cached as `elfmodel-arm64-*`) for the per-function tools; data ownership and GOT scans stay armv7's (`tools/split64.py` models the arm64 split) |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the compiled units' functions (decompiled and third-party); `make split`, `make clean`. `make compile ARCH=arm64` compiles the same units for arm64 into `build/arm64/cc`, `make diff ARCH=arm64` compares them with `lib/arm64-v8a` |
+| `tools/orig.py unpack\|check\|pack --arch armv7\|arm64 ...` | The committed original's data (`orig/`): `unpack` writes the pieces, stub libraries and `link.sh` into `build/split` (`make split`), `check LIBRARY` compares with `orig/originals.txt` (`make`'s last step), `pack SPLIT` rewrites `orig/<arch>` from `tools/split.py`'s pieces and `lib/` (`make orig-data`); `stub-dump`/`stub-write` for one library |
 | `tools/chunks.py [--naming \| --intent \| --arm64] [--show ID] [--create] [--update]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. `--naming`: the chunks' naming issues (magic numbers to name); `--intent`: their intent issues (code made to say what it means, bytes unchanged); both created once a chunk has a decompiled unit. `--arm64`: the chunks' arm64 issues (`Match on arm64: ...`), for chunks with a unit in `config/nonmatching-arm64.csv` and third-party libraries (`config/thirdparty.csv`'s `arm64_issue`), after `make report-arm64`; `--update` rewrites their bodies. See `docs/workflow.md` |
 | `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format native] --summary` | The decompilati.onl progress report, in objdiff's format (what its GitHub App imports) or the site's own: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
 | `make report-arm64` / `tools/report.py lib/arm64-v8a/libGTASA.so [-o build/arm64/report.json] [--objects build/arm64/cc] [--linked build/arm64/linked.txt]` | The `arm64` version's report: the same units and areas from the arm64 binary (functions to units through its DWARF compile units), matching per function against the arm64 objects in `build/arm64/cc`, which `make report-arm64` compiles first (`make compile ARCH=arm64`); the units `make ARCH=arm64` links from source count whole and linked when that build is identical (`docs/progress-tracking.md#arm64`) |
@@ -158,7 +167,6 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/units.py lib/arm64-v8a/libGTASA.so` | Regenerate `config/units-arm64.csv`: `config/units.csv`'s objects with their arm64 code ranges, link order checked against the arm64 `.debug_info` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`; `make compile` only compiles, without the original) |
 | `tools/post-reports.sh [-n]` | Post decompilati.onl reports for `main`'s commits CI didn't report (API key in `~/.config/gtadecomp-key`), built in a worktree; the fallback while Actions can't run (`docs/progress-tracking.md`) |
-| `tools/ci-pr-files.sh PR_CHECKOUT SHA` | CI: take a pull request's `src/`, `wip/` and nonmatching lists as data from a separate checkout, checked against the GitHub API's tree (`verify.yml`; needs `GH_TOKEN`). `tools/verify-pr.sh` takes them from the local clone instead |
 | `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`). arm64 objects too (the piece's FILE symbol and section count, mapping symbols renamed after the original's; no `--from-piece` yet) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
@@ -175,8 +183,6 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/idiff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED... [-C 2] [--all] [-n] [-m [-l]] [-b]` | Align our function with the original's instruction by instruction (ignoring PC-relative offsets) and show only where they differ, with a similarity ratio: for large functions, where funcdiff's first differing byte says little. `-m`: align by mnemonic only (registers and operands ignored, `movs`/`mov.w` folded, calls by callee), with each side's source lines and a table of the instructions only one side has per original line: missing or extra code against register allocation (a function bytes short with `0 only in the original, 0 only in ours` is registers only); `-l` only the table. `-b`: list the aligned branches (and `tbb`/`tbh` cases) whose targets don't correspond through the alignment, with the branch's and both targets' source lines: a statement in the wrong `if` when every instruction aligns (`docs/decompiling.md` §4.11). Takes `lib/arm64-v8a/libGTASA.so` and an arm64 object too (the linker's `adrp`/`:lo12:` immediates ignored, `b.cc`/`cbz`/`tbz` and each jump table case checked by `-b`) |
 | `tools/switchcases.py lib/armeabi-v7a/libGTASA.so MANGLED [--list] [--nth 0] [-l]` | Split a `tbb`/`tbh` switch (arm64: an offset table) of the original into its cases, each with the blocks it reaches (shared tails printed once): to draft big command handlers |
 | `tools/casediff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED [--cases 1602-1650] [-v CASE] [-a]` | Compare a big `switch` of ours with the original's case by case (both jump tables split as `switchcases.py` does): which cases differ and by how much; `-v CASE` aligns one case |
-| `tools/wipcheck.py BASE.csv NEW.csv --base-tree DIR` | Fail if a `wip/` draft the change didn't touch lost matching functions (`build/wip-matching.csv` against `main`'s); CI and `tools/verify-pr.sh` run it |
-| `tools/verify-pr.sh PR_NUMBER \| --ref REF` | Verify a pull request (or a branch) locally as `verify.yml` does, with its compile in a bubblewrap sandbox: compile, match, format and wip regressions against `main` (`docs/workflow.md#ci`) |
 | `tools/claims.py [--stale-days 7] [--stale \| --available]` | The claimed chunk and nonmatching issues with their claimant and last activity (comments, pull requests titled `#N: ...`), stale claims flagged (`docs/workflow.md#claims`); `--available`: the open chunks nobody holds, parked ones first. Read-only |
 | `tools/release.py N [--note "..."] [--post]` | Park (release) chunk N: a "Released." comment saying where each unit stands (`src/`, a `wip/` draft with its first comment and matching count, not started); for a nonmatching issue, the object's rows left. Run it whenever you stop a chunk with work left, after its PR merges |
 | `tools/nonmatching.py [--create] [-n]` | One `nonmatching` issue per object with functions in `config/nonmatching.csv` (`Nonmatching: <source>`, its functions and notes): lists objects without one and open issues with no rows left; `--create` opens the missing ones (`docs/workflow.md#claims`) |

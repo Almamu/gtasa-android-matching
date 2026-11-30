@@ -76,7 +76,11 @@ The shell provides:
 
 ### Game files
 
-The game files are copyrighted and are **not** part of this repository. Provide your own copy:
+The game files are copyrighted and are **not** part of this repository, and **the build doesn't need them**:
+`make` and `make ARCH=arm64` build `build/libGTASA.so` and `build/arm64/libGTASA.so` from `src/`, `thirdparty/` and the
+original's debug info and symbols (no code or data) committed under `orig/`, and check them against the originals'
+SHA-256 (`orig/originals.txt`). The result is byte-identical to the original, so the inspection commands below work
+on `build/libGTASA.so` as well. To play the game, or to compare with the original directly, provide your own copy:
 
 ```
 gtasa-v2.10.apk

@@ -36,6 +36,7 @@ pkgs.mkShell {
     wine64Packages.minimal
     util-linux
     unzip
+    zstd  # tools/orig.py: orig/<arch>/pieces.tar.zst
     binutils
     gnumake
     curl

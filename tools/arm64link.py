@@ -4,8 +4,9 @@ other unit's piece, must give the original byte for byte.
 
     python tools/arm64link.py [OBJECT...] [-j N] [--write]
 
-Needs the arm64 pieces (`make split ARCH=arm64`) and the compiled units (`make compile ARCH=arm64`). Each unit with
-an arm64 object is grafted (tools/graft.py) into build/arm64/check and linked with build/arm64/split/link.sh in a
+Needs the arm64 pieces split from the original, with their code (`make orig-data ARCH=arm64`, with lib/, writes
+them into build/orig-split/arm64; the ones `make split ARCH=arm64` unpacks from orig/ have none) and the compiled units (`make compile ARCH=arm64`). Each unit with
+an arm64 object is grafted (tools/graft.py) into build/arm64/check and linked with that split's link.sh in a
 directory of links to the pieces; about a second per unit, N at a time (default: all cores). It prints the units
 that don't link and the sections that differ. --write rewrites config/nonmatching-arm64.csv: one row per unit that
 doesn't link (an empty function: the whole unit comes from its piece), keeping the notes of the rows that stay.
@@ -24,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import elf64  # noqa: E402
 
 BIN = "lib/arm64-v8a/libGTASA.so"
-SPLIT = "build/arm64/split"
+SPLIT = "build/orig-split/arm64"
 CC = "build/arm64/cc"
 CHECK = "build/arm64/check"
 LIST = "config/nonmatching-arm64.csv"

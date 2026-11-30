@@ -8,6 +8,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=thirdparty out=build/obj/thirdparty orig=lib/armeabi-v7a/libGTASA.so
+# without the game files, an identical build of the library is the original
+[[ -f $orig ]] || orig=build/libGTASA.so
 export src out
 
 # file lists from the original's DWARF compile units

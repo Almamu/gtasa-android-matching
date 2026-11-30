@@ -4,13 +4,14 @@ Progress is published on [decompilati.onl](https://decompilati.onl). This docume
 how it gets reported.
 
 **Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
-(`.github/workflows/build.yml`) run on GitHub's `ubuntu-24.04` runners, with the APK fetched from a
-password-protected copy. The workflow installs Nix (`cachix/install-nix-action`) and uses `nix-shell` for build tools. Live:
+(`.github/workflows/ci.yml`) run on GitHub's `ubuntu-24.04` runners, from the repository alone (no APK since
+2026-11-30). The workflow installs Nix (`cachix/install-nix-action`) and uses `nix-shell` for build tools. Live:
 the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), fed by the GitHub App from `main`'s runs; its badges are at the top of the
 [README](../README.md) (`https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg`, and `/matching.svg`, `/functions.svg`, `/linked.svg`).
 
 There are two versions: **`armv7`**, the primary target (`lib/armeabi-v7a/libGTASA.so`, `make report`, artifact
-`armv7_report`), and **`arm64`** (`lib/arm64-v8a/libGTASA.so`, `make report-arm64`, artifact `arm64_report`), the
+`armv7_report`), and **`arm64`** (`lib/arm64-v8a/libGTASA.so`, `make report-arm64`, artifact `arm64_report`); both
+reports take the identical build (`build/libGTASA.so`, `build/arm64/libGTASA.so`) as the original, the
 same game code for AArch64: the units the arm64 build links from source count whole, the others per function
 ([below](#arm64)).
 
@@ -79,11 +80,8 @@ format instead, with the full three-level tree, for the API. What it counts:
   `thirdparty/` through `config/thirdparty.csv`: its wrapper includes the decompiled `alConfigMob.c` from `src/`) and
   it isn't listed in `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
   This is only true after `make` reported the library identical, so `make report` depends on the compare.
-- **Drafts in `wip/`:** a unit still linked from its piece counts the functions of its `wip/` draft that match the
-  original's (user decision, 2026-10-26). `make compile` compiles each draft into `build/cc/wip` with the unit's flags
-  (its headers come from `src/`); `tools/funcdiff.py --matching` lists the matching functions, the same comparison
-  as `make diff`, into `build/wip-matching.csv`; `tools/report.py --wip-matching` counts them as `matching`. A draft
-  that doesn't compile counts as nothing, and the build says so. They never count as linked.
+- **Drafts in `wip/`** (until 2026-11-30, when the build stopped compiling them: there are none left) counted their
+  matching functions (`tools/report.py --wip-matching`, still accepted).
 - **Linked:** `code.linked` counts the units built entirely from `src/`, with nothing taken from the original.
 - **Not counted yet:** `data`.
 
@@ -94,29 +92,31 @@ which the site turns back into bytes exactly.
 
 **Sending it: the GitHub App, no API key** (user decision). decompilati.onl's GitHub App imports every
 `<version>_report` artifact of each successful workflow run on the default branch, at the run's commit.
-`.github/workflows/build.yml` does this, in one job for each architecture, side by side:
+`.github/workflows/ci.yml` does this on pushes to `main`, in its two jobs, side by side, with no game files and no
+secrets (since 2026-11-30; [workflow.md](workflow.md#ci)):
 
-1. It downloads the APK from a password-protected location (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`).
-2. It keeps only `lib/armeabi-v7a/*.so`; the relink needs `libOpenAL32.so` and `libImmEmulatorJ.so` too.
-3. It runs `make report` in `nix/ci-shell.nix`: devenv's tools without Ghidra and the like, on devenv's pinned
-   nixpkgs.
-4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
-5. The arm64 job, also on `main`, fetches `lib/arm64-v8a/*.so`, runs `make report-arm64` and uploads
-   `build/arm64/report.json` as the `arm64_report` artifact ([arm64](#arm64)). The job is `continue-on-error`:
-   decompilati.onl only imports successful runs, so this way a failure there never costs armv7's report.
+1. `armv7` runs `make report` in `nix/ci-shell.nix` (devenv's tools without Ghidra and the like, on devenv's pinned
+   nixpkgs): the build from the repository alone, the hash check, then the report with the built library as the
+   reference (it is the original once the check passed), and uploads `build/report.json` as `armv7_report`.
+2. `arm64` runs `make ARCH=arm64`, then `make report-arm64`, and uploads `build/arm64/report.json` as
+   `arm64_report` ([arm64](#arm64)). Both jobs must pass now (they're the pull requests' checks too): a failure in
+   either costs the run, and so both reports, where `build.yml`'s arm64 job used to be `continue-on-error`.
+
+The reports from the built library are byte-identical to the ones `tools/report.py` wrote against `lib/` (checked
+2026-11-30 for both versions).
 
 **Fallback, from a local tree:** use this if GitHub Actions is unavailable,
 `tools/post-reports.sh` posts the reports through the API instead (`POST https://decompilati.onl/api/v1/progress`
 with `Authorization: Bearer` and the key from `~/.config/gtadecomp-key`, never in the repository; user decision). It
-takes `main`'s commits newer than the last successful `build.yml` run, builds each with `make report` in a worktree
+takes `main`'s commits newer than the last successful `ci.yml` run, builds each with `make report` in a worktree
 (`../gtasa-report`, with its own `build/`) and posts it as version `armv7` with the commit's hash, subject and date
 (`timestamp`, so the history lines up). Then, best effort, it runs `make report-arm64` in the worktree and posts
 `build/arm64/report.json` the same way as version `arm64`; a commit from before that target existed, or any failure
 there, only skips arm64 (armv7's posting and the record of posted commits are as before). Posted commits are kept in `~/.config/gtadecomp-posted`; `-n` lists what it
 would post. Run it after each merge until CI is back; the GitHub App then takes over again.
 
-It runs on `main` only. Pull requests are checked by `verify.yml` instead, which never runs a pull
-request's own scripts where the secrets are, and upload nothing ([workflow.md](workflow.md#ci)). A run whose library differs fails before the report
+The reports are uploaded on pushes to `main` only; pull requests run the same jobs and upload nothing
+([workflow.md](workflow.md#ci)). A run whose library differs fails before the report
 step, so a broken `main` reports nothing. Past runs can be imported from the project dashboard ("Import history from
 GitHub Actions") while GitHub keeps their artifacts (90 days).
 
@@ -153,8 +153,8 @@ functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binari
 - **`make report-arm64` compiles first**: it runs `make -k compile ARCH=arm64` (every unit with a source, into
   `build/arm64/cc`; with all cores unless make already runs in parallel), then the arm64 build and compare, then the
   report. A unit that doesn't compile is only warned about, and its functions count as unmatched. It doesn't depend
-  on armv7's compare; the arm64 build needs `lib/arm64-v8a`'s `libSCAnd.so` and `libOpenAL64.so` too (CI extracts
-  them). First
+  on armv7's compare. Its reference is `build/arm64/libGTASA.so` when that build is identical, else
+  `lib/arm64-v8a/libGTASA.so` if it's there (nothing counts as linked then), else it fails. First
   run (2026-11-03, #1677): 14,265 of 15,644 functions and 3,229,420 of 4,405,532 bytes matching (Game 2,882,928 of
   3,891,856 bytes, RenderWare 282,416 of 429,784, Platform 64,076 of 83,892); a clean compile under wine takes about
   a minute on 24 cores.
@@ -168,8 +168,8 @@ functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binari
 ## Setup checklist
 
 - [x] Write the report generator (`tools/report.py`, `make report`)
-- [x] Add the CI workflow (`.github/workflows/build.yml`)
-- [x] Host the APK behind a password (`https://gtasa.alma.mu/gtasa-v2.10.apk`, nginx basic auth on alexis.loading.es)
+- [x] Add the CI workflow (`.github/workflows/build.yml`; `ci.yml` since 2026-11-30)
+- [x] (Until 2026-11-30, when the build stopped needing it: the secrets can go.) Host the APK behind a password (`https://gtasa.alma.mu/gtasa-v2.10.apk`, nginx basic auth on alexis.loading.es)
   and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets. The first CI run built identical
 - [x] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
   name once the GitHub App is installed on it
