@@ -110,10 +110,6 @@
 #define HAPTIC_EFFECT_FLAMETHROWER 111
 #define HAPTIC_EFFECT_MP5 87
 #define HAPTIC_EFFECT_FIXED_MACHINE_GUNS 666
-// the vehicles whose guns spray less (CWeapon::Fire)
-#define MODELID_ACCURATE_GUN_VEHICLE_1 447
-#define MODELID_ACCURATE_GUN_VEHICLE_2 469
-#define MODELID_ACCURATE_GUN_VEHICLE_3 564
 // CVehicle::FireFixedMachineGuns
 #define FIXED_GUNS_CLIP_SIZE 20
 #define FIXED_GUNS_RELOAD_TIME_MS 1400
@@ -790,9 +786,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
 
             vecShotVector -= vecShotOrigin;
             vecShotVector.Normalise();
-            if (pEntity->GetModelIndex() == MODELID_ACCURATE_GUN_VEHICLE_1 ||
-                pEntity->GetModelIndex() == MODELID_ACCURATE_GUN_VEHICLE_2 ||
-                pEntity->GetModelIndex() == MODELID_ACCURATE_GUN_VEHICLE_3)
+            if (pEntity->GetModelIndex() == 447 || pEntity->GetModelIndex() == 469 || pEntity->GetModelIndex() == 564)
                 fHunterGunAccuracy = 0.1f;
             else
                 fHunterGunAccuracy = 0.3f;

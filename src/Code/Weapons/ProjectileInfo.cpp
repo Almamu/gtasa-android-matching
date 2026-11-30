@@ -39,8 +39,6 @@
 #define HS_ROCKET_LIFETIME_MS 10000
 #define FREEFALL_BOMB_LIFETIME_MS 2000000
 #define FLARE_LIFETIME_MS 10000
-#define MODELID_THROWER_ADDS_SPEED 405  // a projectile thrown from this model gets its speed too
-#define MODELID_PROJECTILE_IGNORES_HIT 345  // a projectile whose first collision is this model isn't removed
 
 CProjectileInfo gaProjectileInfo[MAX_PROJECTILES];
 CProjectile *CProjectileInfo::ms_apProjectile[MAX_PROJECTILES];
@@ -150,7 +148,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
 
         vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
                                (0.4f + 0.4f * ThrowForce) * fSpeed);
-        if (pEntProjOwner->GetModelIndex() == MODELID_THROWER_ADDS_SPEED)
+        if (pEntProjOwner->GetModelIndex() == 405)
             vecMoveSpeed += ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
 
         if (ProjType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
@@ -594,7 +592,7 @@ void CProjectileInfo::Update()
                     {
                         if (!pProj->m_nNoOfCollisionRecords || !pProj->m_aCollisionRecordPtrs[0] ||
                             (pProj->m_aCollisionRecordPtrs[0] != pProjInfo->m_pEntProjectileOwner &&
-                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != MODELID_PROJECTILE_IGNORES_HIT))
+                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != 345))
                             RemoveProjectile(pProjInfo, pProj);
                     }
                     break;
@@ -765,7 +763,7 @@ void CProjectileInfo::Update()
                     {
                         if (!pProj->m_nNoOfCollisionRecords || !pProj->m_aCollisionRecordPtrs[0] ||
                             (pProj->m_aCollisionRecordPtrs[0] != pProjInfo->m_pEntProjectileOwner &&
-                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != MODELID_PROJECTILE_IGNORES_HIT))
+                             pProj->m_aCollisionRecordPtrs[0]->GetModelIndex() != 345))
                             RemoveProjectile(pProjInfo, pProj);
                     }
                     break;
