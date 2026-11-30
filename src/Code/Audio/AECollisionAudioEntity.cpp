@@ -555,21 +555,21 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
             return;
         if (((CPed *)pPhysical)->GetPedIntelligence()->GetTaskSwim())
             return;
-        OoshTimeMs += 166;
         fFrequencyScaling = 1.26f;
+        OoshTimeMs += 166;
         OsshCategory = 2;
         fEventVolume += -6.0f;
     }
     else if (pPhysical->GetIsTypeVehicle())
     {
-        OoshTimeMs += 248;
         fFrequencyScaling = 0.94f;
+        OoshTimeMs += 248;
         OsshCategory = 3;
     }
     else
     {
-        OoshTimeMs += 166;
         fFrequencyScaling = 1.26f;
+        OoshTimeMs += 166;
         OsshCategory = 2;
         fEventVolume += -12.0f;
     }
@@ -754,6 +754,8 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
         if (Surface >= AE_SURFACE_TYPE_LAST)
             continue;
 
+        BankSlotID = SND_BANK_SLOT_COLLISIONS;
+
         if (Surface == AE_SURFACE_TYPE_POOL_BALL && OtherSurface == AE_SURFACE_TYPE_POOL_BALL)
         {
             if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_POOL_MINIGAME, SND_BANK_SLOT_MISSION4))
@@ -776,9 +778,6 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity *pEntityA, CEnti
                 if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_GYM, SND_BANK_SLOT_MISSION4))
                     return;
                 BankSlotID = SND_BANK_SLOT_MISSION4;
-                break;
-            default:
-                BankSlotID = SND_BANK_SLOT_COLLISIONS;
                 break;
             }
         }
@@ -826,7 +825,7 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(CEntity *pEntityA, CEnti
                                                         Bool8 bForceLooping)
 {
     short SoundID;
-    float fRelSpeed = 0.0f, fScalingFactor = 0.0f, fVolume = -100.0f, fRelativeFrequency;
+    float fRelSpeed = 0.0f, fScalingFactor = 0.0f, fVolume = -100.0f, fRelativeFrequency = 0.0f;
     CAESound newSound;
     CAESound *pSound;
 
@@ -880,7 +879,7 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(CEntity *pEntityA, CEnti
 void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVector &vPosition, float fAngleOfIncidence)
 {
     short SoundID = -1;
-    float fVolume, fRolloff;
+    float fVolume, fRolloff = 1.5f;
     CAESound newSound;
 
     if (HitSurface >= AE_SURFACE_TYPE_LAST)
@@ -890,7 +889,6 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
 
     if (HitSurface == SURFACE_TYPE_PED)
     {
-        fRolloff = 1.5f;
         do
             SoundID =
                 CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_BULLET_HITS_BULPED1L, SND_GENRL_BULLET_HITS_BULPED3L);
@@ -907,7 +905,6 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
     }
     else if (g_surfaceInfos.IsAudioWood(HitSurface))
     {
-        fRolloff = 1.5f;
         do
             SoundID =
                 CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_BULLET_HITS_BULWOD1L, SND_GENRL_BULLET_HITS_BULWOD3L);
@@ -915,7 +912,6 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
     }
     else if (g_surfaceInfos.IsAudioMetal(HitSurface))
     {
-        fRolloff = 1.5f;
         if (CAEAudioUtility::ResolveProbability((90.0f - fAngleOfIncidence) / 180.0f))
         {
             do
@@ -934,7 +930,6 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
     else if (g_surfaceInfos.IsAudioConcrete(HitSurface) || g_surfaceInfos.IsAudioGravel(HitSurface) ||
              g_surfaceInfos.IsAudioTile(HitSurface))
     {
-        fRolloff = 1.5f;
         do
             SoundID =
                 CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_BULLET_HITS_BULWAL1L, SND_GENRL_BULLET_HITS_BULWAL3L);
@@ -942,7 +937,6 @@ void CAECollisionAudioEntity::PlayBulletHitCollisionSound(UInt8 HitSurface, CVec
     }
     else
     {
-        fRolloff = 1.5f;
         do
             SoundID =
                 CAEAudioUtility::GetRandomNumberInRange(SND_GENRL_BULLET_HITS_BULDIR01, SND_GENRL_BULLET_HITS_BULDIR03);
@@ -962,7 +956,7 @@ void CAECollisionAudioEntity::UpdateLoopingCollisionSound(CAESound *pSound, CEnt
                                                           UInt8 SurfaceA, UInt8 SurfaceB, float fImpulseMagnitude,
                                                           CVector &vPosition, Bool8 bForceLooping)
 {
-    float fRelSpeed = 0.0f, fScalingFactor, fVolume, fCurrentVolume, fRelativeFrequency;
+    float fRelSpeed, fScalingFactor, fVolume, fCurrentVolume, fRelativeFrequency;
     float fCurrentRelativeFrequency;
 
     // the cars' relative speed: the larger of their move and turn speeds' differences; against anything but a ped,
@@ -979,6 +973,8 @@ void CAECollisionAudioEntity::UpdateLoopingCollisionSound(CAESound *pSound, CEnt
         fRelSpeed = CMaths::Sqrt(MAX(((CPhysical *)pEntityA)->m_vecMoveSpeed.MagnitudeSqr(),
                                      ((CPhysical *)pEntityA)->m_vecTurnSpeed.MagnitudeSqr()));
     }
+    else
+        fRelSpeed = 0.0f;
 
     fScalingFactor = fRelSpeed * ((float)gCollisionLookup[SurfaceA][AE_COLLISION_SURFACE_HARDNESS] *
                                   gCollisionLookup[SurfaceB][AE_COLLISION_SURFACE_HARDNESS] / 10000.0f);

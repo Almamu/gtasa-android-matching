@@ -234,140 +234,143 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         break;
     }
 
-    // original bug: tests the slot before the bound, so a full table reads gaProjectileInfo[32]
-    int32 i = 0;
-    while (gaProjectileInfo[i].m_bProjectileActive && i < 32)
+    // i and physical are in a block in the DWARF (its range runs from the slot search to the end)
     {
-        i++;
-    }
-
-    if (i == 32)
-        return false;
-
-    switch (ProjType)
-    {
-    case WEAPONTYPE_GRENADE:
-    case WEAPONTYPE_TEARGAS:
-    case WEAPONTYPE_MOLOTOV:
-    case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
-        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
-        if (ms_apProjectile[i])
+        // original bug: tests the slot before the bound, so a full table reads gaProjectileInfo[32]
+        int32 i = 0;
+        while (gaProjectileInfo[i].m_bProjectileActive && i < 32)
         {
-            CColModel &colModel = CModelInfo::GetColModel(ms_apProjectile[i]->GetModelIndex());
-            CCollisionData *pColData = colModel.GetCollisionData();
-            // a thrown weapon collides as one sphere, three quarters of its model's bounding sphere
-            if (!pColData)
-            {
-                colModel.AllocateData(1, 0, 0, 0, 0, false);
-                colModel.GetCollisionData()->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
-                                                                   colModel.GetBoundSphere().m_vecCentre,
-                                                                   SURFACE_TYPE_GIRDER, 0, 255);
-            }
-            else if (pColData->m_nNoOfSpheres == 0 && pColData->m_pSphereArray == NULL)
-            {
-                pColData->m_nNoOfSpheres = 1;
-                pColData->m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(sizeof(CColSphere));
-                pColData->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
-                                                colModel.GetBoundSphere().m_vecCentre, SURFACE_TYPE_GIRDER, 0, 255);
-            }
+            i++;
         }
-        break;
-    case WEAPONTYPE_ROCKET:
-    case WEAPONTYPE_ROCKET_HS:
-        ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
-        break;
-    case WEAPONTYPE_FREEFALL_BOMB:
-        ms_apProjectile[i] =
-            new CProjectile(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_FREEFALL_BOMB, WEAPONSKILL_STD)->GetModelId());
-        break;
-    case WEAPONTYPE_FLARE:
-        ms_apProjectile[i] = new CProjectile(MI_FLARE);
-        if (ms_apProjectile[i])
-            ms_apProjectile[i]->SetAirResistance(0.9f);
-        break;
-    default:
-        break;
-    }
 
-    if (!ms_apProjectile[i])
-        return false;
+        if (i == 32)
+            return false;
 
-    gaProjectileInfo[i].m_eProjectileType = ProjType;
-    gaProjectileInfo[i].m_pEntProjectileOwner = pEntProjOwner;
-    pEntProjOwner->RegisterReference(&gaProjectileInfo[i].m_pEntProjectileOwner);
-    ms_apProjectile[i]->SetMatrix(mat);
-    ms_apProjectile[i]->SetMoveSpeed(vecMoveSpeed);
-    ms_apProjectile[i]->m_nPhysicalFlags.bDoGravity = bDoGravity;
-    gaProjectileInfo[i].m_fTimeExpires = TimeExpires;
-    ms_apProjectile[i]->m_fElasticity = Elasticity;
-
-    // object info 4 is the built-in grenade entry (collision special OB_COL_GRENADE, set up by CObjectData::Initialise)
-    if (CollisionSpecial == OB_COL_GRENADE)
-        ms_apProjectile[i]->m_pObjectInfo = &CObjectData::ms_aObjectInfo[4];
-
-    gaProjectileInfo[i].m_pTargetEntity = pTargetEntity;
-    if (pTargetEntity)
-        pTargetEntity->RegisterReference(&gaProjectileInfo[i].m_pTargetEntity);
-
-    gaProjectileInfo[i].m_bProjectileActive = true;
-    CWorld::Add(ms_apProjectile[i]);
-    ms_apProjectile[i]->RegisterReference((CEntity **)&ms_apProjectile[i]);
-    gaProjectileInfo[i].OldCoors = ms_apProjectile[i]->GetPosition();
-
-    if (ProjType == WEAPONTYPE_TEARGAS)
-    {
-        RwV3d offset = {0.0f, 0.0f, 0.0f};
-        RwMatrix *pParentMat = ms_apProjectile[i]->GetRwMatrix();
-        if (pParentMat)
+        switch (ProjType)
         {
-            gaProjectileInfo[i].m_fxSystem = g_fxMan.CreateFxSystem("teargasAD", &offset, pParentMat, false);
-            if (gaProjectileInfo[i].m_fxSystem)
-                gaProjectileInfo[i].m_fxSystem->Play();
-        }
-    }
-
-    CPhysical *physical = ms_apProjectile[i];
-    physical->m_pNOCollisionVehicle = pEntProjOwner;
-    physical->SetUsesCollisionRecords(true);
-
-    // original bug (probably): the owner is made to ignore collisions with itself rather than with the projectile
-    // (every case alike).
-    // A switch: one GetType, every compare on the `switch` line and the three bodies tail-merged into line 0. The
-    // first case's block is the one switch lowering lets fall through, so it's tested last: OBJECT (type 4) is
-    // tested last in the original (VEHICLE first would test it last instead).
-    if (pEntProjOwner)
-        switch (pEntProjOwner->GetType())
-        {
-        case ENTITY_TYPE_OBJECT:
-            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        case WEAPONTYPE_GRENADE:
+        case WEAPONTYPE_TEARGAS:
+        case WEAPONTYPE_MOLOTOV:
+        case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
+            ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
+            if (ms_apProjectile[i])
+            {
+                CColModel &colModel = CModelInfo::GetColModel(ms_apProjectile[i]->GetModelIndex());
+                CCollisionData *pColData = colModel.GetCollisionData();
+                // a thrown weapon collides as one sphere, three quarters of its model's bounding sphere
+                if (!pColData)
+                {
+                    colModel.AllocateData(1, 0, 0, 0, 0, false);
+                    colModel.GetCollisionData()->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
+                                                                       colModel.GetBoundSphere().m_vecCentre,
+                                                                       SURFACE_TYPE_GIRDER, 0, 255);
+                }
+                else if (pColData->m_nNoOfSpheres == 0 && pColData->m_pSphereArray == NULL)
+                {
+                    pColData->m_nNoOfSpheres = 1;
+                    pColData->m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(sizeof(CColSphere));
+                    pColData->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
+                                                    colModel.GetBoundSphere().m_vecCentre, SURFACE_TYPE_GIRDER, 0, 255);
+                }
+            }
             break;
-        case ENTITY_TYPE_VEHICLE:
-            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        case WEAPONTYPE_ROCKET:
+        case WEAPONTYPE_ROCKET_HS:
+            ms_apProjectile[i] = new CProjectile(CWeaponInfo::GetWeaponInfo(ProjType, WEAPONSKILL_STD)->GetModelId());
             break;
-        case ENTITY_TYPE_PED:
-            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        case WEAPONTYPE_FREEFALL_BOMB:
+            ms_apProjectile[i] =
+                new CProjectile(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_FREEFALL_BOMB, WEAPONSKILL_STD)->GetModelId());
+            break;
+        case WEAPONTYPE_FLARE:
+            ms_apProjectile[i] = new CProjectile(MI_FLARE);
+            if (ms_apProjectile[i])
+                ms_apProjectile[i]->SetAirResistance(0.9f);
             break;
         default:
             break;
         }
 
-    if (ProjType == WEAPONTYPE_ROCKET_HS)
-    {
-        Int32 Blip = CRadar::SetEntityBlip(BLIPTYPE_OBJECT, CPools::GetObjectPool().GetIndex(ms_apProjectile[i]),
-                                           0xff0000ff, BLIPDISPLAY_BLIPONLY, "CODEPRJ");
-        CRadar::ChangeBlipScale(Blip, 1);
-        if (pEntProjOwner == FindPlayerPed(-1) || pEntProjOwner == FindPlayerVehicle(-1, false))
-            CRadar::ChangeBlipColour(Blip, 0xffffffff);
-        else
-            CRadar::ChangeBlipColour(Blip, 0xff0000ff);
+        if (!ms_apProjectile[i])
+            return false;
+
+        gaProjectileInfo[i].m_eProjectileType = ProjType;
+        gaProjectileInfo[i].m_pEntProjectileOwner = pEntProjOwner;
+        pEntProjOwner->RegisterReference(&gaProjectileInfo[i].m_pEntProjectileOwner);
+        ms_apProjectile[i]->SetMatrix(mat);
+        ms_apProjectile[i]->SetMoveSpeed(vecMoveSpeed);
+        ms_apProjectile[i]->m_nPhysicalFlags.bDoGravity = bDoGravity;
+        gaProjectileInfo[i].m_fTimeExpires = TimeExpires;
+        ms_apProjectile[i]->m_fElasticity = Elasticity;
+
+        // object info 4 is the built-in grenade entry (collision special OB_COL_GRENADE, set up by CObjectData::Initialise)
+        if (CollisionSpecial == OB_COL_GRENADE)
+            ms_apProjectile[i]->m_pObjectInfo = &CObjectData::ms_aObjectInfo[4];
+
+        gaProjectileInfo[i].m_pTargetEntity = pTargetEntity;
+        if (pTargetEntity)
+            pTargetEntity->RegisterReference(&gaProjectileInfo[i].m_pTargetEntity);
+
+        gaProjectileInfo[i].m_bProjectileActive = true;
+        CWorld::Add(ms_apProjectile[i]);
+        ms_apProjectile[i]->RegisterReference((CEntity **)&ms_apProjectile[i]);
+        gaProjectileInfo[i].OldCoors = ms_apProjectile[i]->GetPosition();
+
+        if (ProjType == WEAPONTYPE_TEARGAS)
+        {
+            RwV3d offset = {0.0f, 0.0f, 0.0f};
+            RwMatrix *pParentMat = ms_apProjectile[i]->GetRwMatrix();
+            if (pParentMat)
+            {
+                gaProjectileInfo[i].m_fxSystem = g_fxMan.CreateFxSystem("teargasAD", &offset, pParentMat, false);
+                if (gaProjectileInfo[i].m_fxSystem)
+                    gaProjectileInfo[i].m_fxSystem->Play();
+            }
+        }
+
+        CPhysical *physical = ms_apProjectile[i];
+        physical->m_pNOCollisionVehicle = pEntProjOwner;
+        physical->SetUsesCollisionRecords(true);
+
+        // original bug (probably): the owner is made to ignore collisions with itself rather than with the projectile
+        // (every case alike).
+        // A switch: one GetType, every compare on the `switch` line and the three bodies tail-merged into line 0. The
+        // first case's block is the one switch lowering lets fall through, so it's tested last: OBJECT (type 4) is
+        // tested last in the original (VEHICLE first would test it last instead).
+        if (pEntProjOwner)
+            switch (pEntProjOwner->GetType())
+            {
+            case ENTITY_TYPE_OBJECT:
+                if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                    ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+                break;
+            case ENTITY_TYPE_VEHICLE:
+                if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                    ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+                break;
+            case ENTITY_TYPE_PED:
+                if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                    ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+                break;
+            default:
+                break;
+            }
+
+        if (ProjType == WEAPONTYPE_ROCKET_HS)
+        {
+            Int32 Blip = CRadar::SetEntityBlip(BLIPTYPE_OBJECT, CPools::GetObjectPool().GetIndex(ms_apProjectile[i]),
+                                               0xff0000ff, BLIPDISPLAY_BLIPONLY, "CODEPRJ");
+            CRadar::ChangeBlipScale(Blip, 1);
+            if (pEntProjOwner == FindPlayerPed(-1) || pEntProjOwner == FindPlayerVehicle(-1, false))
+                CRadar::ChangeBlipColour(Blip, 0xffffffff);
+            else
+                CRadar::ChangeBlipColour(Blip, 0xff0000ff);
+        }
+
+        AudioEngine.ReportWeaponEvent(AUDIO_EVENT_PROJECTILE_FIRE, ProjType, ms_apProjectile[i]);
+
+        return true;
     }
-
-    AudioEngine.ReportWeaponEvent(AUDIO_EVENT_PROJECTILE_FIRE, ProjType, ms_apProjectile[i]);
-
-    return true;
 }
 
 void CProjectileInfo::RemoveDetonatorProjectiles()
@@ -678,7 +681,8 @@ void CProjectileInfo::Update()
 
                             if (pProjInfo->m_pEntProjectileOwner == FindPlayerPed(-1) ||
                                 pProjInfo->m_pEntProjectileOwner == FindPlayerVehicle(-1, false))
-                                bSuperMissiles = pVeh->GetVehicleType() == VEHICLE_TYPE_PLANE;
+                                if (pVeh->GetVehicleType() == VEHICLE_TYPE_PLANE)
+                                    bSuperMissiles = true;
                         }
 
                         CVector OurPosInFuture = pProj->GetPosition() + 100.0f * pProj->m_vecMoveSpeed;
@@ -711,8 +715,9 @@ void CProjectileInfo::Update()
                             Accel *= 1.2f;
                         if (bSuperMissiles)
                         {
-                            float A;
-                            float D;
+                            // unused: function scope and no location in the DWARF (block statics)
+                            static float A;
+                            static float D;
                             Friction = CMaths::Pow(0.95f, CTimer::GetTimeStep());
                             Accel = 0.15f;
                         }

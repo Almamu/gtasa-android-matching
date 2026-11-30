@@ -47,7 +47,7 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed)
         if (pVehicle->GetVehicleType() != VEHICLE_TYPE_CAR)
         {
             if (CCollision::ProcessColModels(pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()),
-                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->GetModelIndex()),
+                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->m_nModelIndex),
                                              aTempPedColPts, NULL, NULL, false) == 0)
                 return NULL;
             else
@@ -56,7 +56,7 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed)
         else if (pVehicle->m_nVehicleFlags.bIsBig)
         {
             if (CCollision::ProcessColModels(pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()),
-                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->GetModelIndex()),
+                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->m_nModelIndex),
                                              aTempPedColPts, NULL, NULL, false) == 0)
                 p = NULL;
         }
@@ -88,7 +88,7 @@ bool CPedPlacement::FindZCoorForPed(CVector *pCoors)
                                     false, true, false, NULL))
         Z2 = TestColPoint.GetPosition().z;
 
-    MaxZ = CMaths::Max(Z1, Z2);
+    MaxZ = MAX(Z1, Z2);
 
     if (MaxZ > -99.0f)
     {
