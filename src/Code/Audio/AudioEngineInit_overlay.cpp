@@ -37,8 +37,8 @@ signed char *CAEAudioEntity::m_pAudioEventVolumes;
 
 Bool8 CAudioEngine::Initialise()
 {
-    u_native hFile;
-    int BytesRead;
+    u_native hFile = 0;
+    int BytesRead = 0;
 
     CLoadingScreen::Pause();
 
@@ -100,13 +100,14 @@ Bool8 CAudioEngine::Initialise()
 
 Int16 CAEAudioHardware::AllocateChannels(UInt16 NumChannels)
 {
-    int ChannelsAllocated = -1;
+    int ChannelsAllocated;
 
     if (NumChannels <= m_nAvailableChannels && NumChannels > 0)
     {
-        for (int Channel = 0; Channel < 30; Channel += m_ClientChannelAllocationList[Channel])
+        for (int Channel = 0; Channel < 30; Channel += ChannelsAllocated)
         {
-            if (m_ClientChannelAllocationList[Channel] == 0)
+            ChannelsAllocated = m_ClientChannelAllocationList[Channel];
+            if (ChannelsAllocated == 0)
             {
                 m_ClientChannelAllocationList[Channel] = NumChannels;
                 m_nAvailableChannels -= NumChannels;
@@ -115,7 +116,7 @@ Int16 CAEAudioHardware::AllocateChannels(UInt16 NumChannels)
         }
     }
 
-    return ChannelsAllocated;
+    return -1;
 }
 
 Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)

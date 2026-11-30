@@ -95,6 +95,7 @@ void CPopCycle::Update()
     // the tables have one row per two hours
     m_nCurrentTimeIndex = CClock::GetGameClockHours() / 2;
 
+    CPlayerInfo *pPlayer;  // unused
     CVector PlayerPos = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
 
     // high up (an interior) the zone stays the one the player came from

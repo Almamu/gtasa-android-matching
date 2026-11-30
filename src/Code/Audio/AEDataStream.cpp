@@ -96,11 +96,10 @@ bool CAEDataStream::Initialise()
     {
         Seek(0, SEEK_SET);
         m_bInitialised = true;
+        ret = true;
 
         if (m_size == 0)
             m_size = OS_FileSize(m_File);
-
-        ret = true;
     }
 
     return ret;

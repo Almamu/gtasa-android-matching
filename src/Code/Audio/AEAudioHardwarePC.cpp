@@ -18,7 +18,9 @@ CAESmoothFadeThread AESmoothFadeThread;
 
 CAEAudioHardware::CAEAudioHardware()
 {
-    for (int i = 0; i < 30; i++)
+    int i;
+
+    for (i = 0; i < 30; i++)
     {
         m_ClientChannelAllocationList[i] = 0;
         m_fRequestedChannelVolumeList[i] = -1000.0f;
@@ -26,7 +28,7 @@ CAEAudioHardware::CAEAudioHardware()
         m_fRequestedChannelFrequencyScalingFactors[i] = 1.0f;
     }
 
-    for (int i = 0; i < 300; i++)
+    for (i = 0; i < 300; i++)
     {
         m_VirtualChannelSettings.BankSlotIDs[i] = -1;
         m_VirtualChannelSettings.SoundIDs[i] = -1;
@@ -190,35 +192,36 @@ void CAEAudioHardware::PlaySound(Int16 ClientHandle, UInt16 Channel, UInt16 Soun
     int loopStartOffset;
     long int SoundLengthMs;
 
-    if (ClientHandle >= 0 && Channel < m_ClientChannelAllocationList[ClientHandle])
+    if (ClientHandle < 0 || Channel >= m_ClientChannelAllocationList[ClientHandle])
+        return;
+
+    OALBuffer *oalBuffer = m_pBankLoader->GetSoundBuffer(SoundID, BankSlotID, &freq);
+    if (oalBuffer)
     {
-        OALBuffer *oalBuffer = m_pBankLoader->GetSoundBuffer(SoundID, BankSlotID, &freq);
-        if (oalBuffer)
+        loopStartOffset = m_pBankLoader->GetLoopOffset(SoundID, BankSlotID);
+
+        channel = ClientHandle + Channel;
+
+        if (channel <= 30)
         {
-            loopStartOffset = m_pBankLoader->GetLoopOffset(SoundID, BankSlotID);
-
-            channel = ClientHandle + Channel;
-
-            if (channel <= 30)
+            if (((CAEStaticChannel *)m_pPhysicalAudioChannels[channel])
+                    ->SetAudioBuffer(oalBuffer, SoundID, BankSlotID, loopStartOffset, freq))
             {
-                if (((CAEStaticChannel *)m_pPhysicalAudioChannels[channel])
-                        ->SetAudioBuffer(oalBuffer, SoundID, BankSlotID, loopStartOffset, freq))
-                {
-                    StartOffsetMs = StartOffsetMs > 0 ? StartOffsetMs : 0;
+                if (StartOffsetMs < 0)
+                    StartOffsetMs = 0;
 
-                    SoundLengthMs = m_pPhysicalAudioChannels[channel]->GetLength();
+                SoundLengthMs = m_pPhysicalAudioChannels[channel]->GetLength();
 
-                    if ((SoundFlags & 8) && StartOffsetMs > 0)
-                        StartOffsetMs = (Int16)CMaths::Floor((float)StartOffsetMs / 100.0f * SoundLengthMs);
+                if ((SoundFlags & 8) && StartOffsetMs > 0)
+                    StartOffsetMs = (Int16)CMaths::Floor((float)StartOffsetMs / 100.0f * SoundLengthMs);
 
-                    if (StartOffsetMs > SoundLengthMs)
-                        StartOffsetMs = SoundLengthMs;
+                if (StartOffsetMs > SoundLengthMs)
+                    StartOffsetMs = SoundLengthMs;
 
-                    m_pPhysicalAudioChannels[channel]->Play(StartOffsetMs, SoundFlags, FrequencyFac);
+                m_pPhysicalAudioChannels[channel]->Play(StartOffsetMs, SoundFlags, FrequencyFac);
 
-                    m_nRequestedChannelSoundFlagsList[ClientHandle + Channel] = SoundFlags;
-                    m_pPhysicalAudioChannels[channel]->SetFlags(SoundFlags);
-                }
+                m_nRequestedChannelSoundFlagsList[ClientHandle + Channel] = SoundFlags;
+                m_pPhysicalAudioChannels[channel]->SetFlags(SoundFlags);
             }
         }
     }

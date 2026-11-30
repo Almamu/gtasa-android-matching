@@ -224,7 +224,7 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
                                                 UInt8 Slot, Bool8 bInhibitOverlap, float fVolumeOffsetdB,
                                                 float fRolloff, float fFrequencyScaling)
 {
-    Bool8 bFrontend;
+    Bool8 bFrontend = false;
     float fEventVolume;
     CVector vSoundPosition;
 
@@ -243,7 +243,6 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
     if (pPhysical)
     {
         vSoundPosition = pPhysical->GetPosition();
-        bFrontend = false;
     }
     else if (vPosition == CVector(-1000.0f, -1000.0f, -1000.0f) || vPosition == CVector(0.0f, 0.0f, 0.0f))
     {
@@ -258,7 +257,6 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
     else
     {
         vSoundPosition = vPosition;
-        bFrontend = false;
     }
 
     ScratchSound.Initialise(Slot + SND_BANK_SLOT_MISSION1, SoundID, this, vSoundPosition, fEventVolume, fRolloff,
@@ -334,7 +332,7 @@ UInt8 CAEScriptAudioEntity::GetMissionAudioLoadingStatus(UInt8 Slot)
 
 void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
 {
-    Bool8 bDialogue, bFrontend;
+    Bool8 bDialogue = false, bFrontend;
     float fEventVolume;
     CVector vPosition;
     CAESound newSound;
@@ -346,7 +344,6 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
         if (m_MissionSlotSettings[Slot].AudioEvent == 0xffff)
         {
             fEventVolume = -100.0f;
-            bDialogue = false;
         }
         else
         {
@@ -359,8 +356,6 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
                     fEventVolume = 6.0f;
                 bDialogue = true;
             }
-            else
-                bDialogue = false;
         }
 
         if (m_MissionSlotSettings[Slot].pAttachedPhysical)
