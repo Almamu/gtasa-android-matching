@@ -116,7 +116,7 @@
 #define CAR_CAM_HEIGHT_SETTING_COL_DROP 0.425f  // and the target is this lower for the collision tests
 #define CAR_CAM_ZOOM_ONE_FOLLOW_MULT 0.65f  // the minimum follow distance's scale at ZOOM_ONE in a car or on a bike
 #define CAR_CAM_MIN_DISTANCE 3.5f  // CA_MIN_DISTANCE
-#define CAR_CAM_MAX_FOV 100.0f  // the most the speed widens the FOV to
+#define CAR_CAM_MAX_FOV 100.0f  // the most the speed widens the FOV to (also the two-player in-car camera)
 #define CAR_CAM_HEADING_MIN_SPEED 0.02f  // the camera follows the direction of travel above this speed
 #define CAR_CAM_SLOW_SPEED 0.2f  // below this speed (on its wheels) the up limit comes from the bounds (STICK_DOWN_*)
 #define CAR_CAM_STICK_SENS 0.0006f  // the stick's turn rate
@@ -177,38 +177,6 @@
 #define AIM_CAM_DIRECTION_NONE -101.0f  // CamDirection when nothing gives the ped a heading
 #define AIM_CAM_DIRECTION_SET_MIN -100.0f  // and a CamDirection above this was set
 #define CAM_TOUCH_STICK_SCALE -0.075f  // a touch on the ped move widget as stick movement (aim and 1st person modes)
-
-// the movie cameras' limits (IsItTimeForNewcam ends a camera past them, TryToStartNewCamMode doesn't start one that
-// would be; MOVIECAM15 to MOVIECAM19 use the original's HELI_CAM_* constants above, whose values they share) and
-// where TryToStartNewCamMode puts the fixed cameras, relative to the player's heading:
-// names ours, not the original's (unconfirmed):
-#define MOVIECAM0_DURATION_MS 5000
-#define MOVIECAM1_MAX_DIST 40.0f
-#define MOVIECAM1_MIN_DIST 4.5f
-#define MOVIECAM1_DIST_AHEAD 20.0f
-#define MOVIECAM1_DIST_SIDE 3.0f
-#define MOVIECAM1_HEIGHT 1.5f  // above the ground found under it
-#define MOVIECAM2_MAX_DIST 29.0f
-#define MOVIECAM2_MIN_DIST 2.0f  // also where IsItTimeForNewcam starts pulling the near clip plane in
-#define MOVIECAM2_DIST_AHEAD 16.0f
-#define MOVIECAM2_DIST_SIDE 2.5f
-#define MOVIECAM2_HEIGHT 0.5f
-#define MOVIECAM3_MAX_DIST 48.0f
-#define MOVIECAM3_DIST_AHEAD 30.0f
-#define MOVIECAM3_DIST_SIDE 8.0f
-#define MOVIECAM3_HEIGHT 16.0f  // above the player
-#define MOVIECAM4_DURATION_MS 3000
-#define MOVIECAM5_MAX_DIST 38.0f
-#define MOVIECAM5_DIST_AHEAD 30.0f
-#define MOVIECAM5_DIST_SIDE 6.0f  // on the other side from MOVIECAM1-3
-#define MOVIECAM5_HEIGHT 3.5f
-#define MOVIECAM6_DURATION_MS 3000
-#define MOVIECAM7_MIN_DURATION_MS 2000  // then it ends once the player's vehicle is off screen
-#define MOVIECAM8_DURATION_MS 1000
-#define MOVIECAM_LAST_RESORT_DURATION_MS 5000
-#define MOVIECAM_GROUND_PROBE_HEIGHT 5.0f  // the ground (or roof) under a fixed camera is searched from this above it
-#define MOVIECAM_COP_CAR_RANGE 30.0f  // MOVIECAM7 and 8 follow a police car closer than this to the player
-#define MOVIECAM_COP_CAR_MIN_ALIGNMENT 0.8f  // and heading the player's way (the dot product of their forwards)
 
 // Process_AimWeapon's lines 1961-1962 put every operation of `x * PI / 180.0f` at the expression's first column: a macro
 // (its name is unconfirmed; PedIK.cpp's has the same body)
@@ -6637,8 +6605,8 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     if (FOV > CAM_DEFAULT_FOV)
         FOV = CAM_DEFAULT_FOV + (FOV - CAM_DEFAULT_FOV) * CMaths::Pow(CAR_FOV_FADE_MULT, CTimer::GetTimeStep());
 
-    if (FOV > 100.0f)
-        FOV = 100.0f;
+    if (FOV > CAR_CAM_MAX_FOV)
+        FOV = CAR_CAM_MAX_FOV;
     else if (FOV < CAM_DEFAULT_FOV)
         FOV = CAM_DEFAULT_FOV;
 
