@@ -8,6 +8,12 @@
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
 
+// name ours, not the original's (unconfirmed)
+#define CREDITS_MS_PER_PIXEL 23.0f
+#define CREDITS_END_MARGIN -10.0f  // the credits end once their last line is this far past the top
+#define CREDITS_LINE_HEIGHT 20.0f  // a line's height and a blank space's, at scale 1
+#define CREDITS_SPACE_HEIGHT 25.0f
+
 void DefinedState2d();
 
 extern "C"
@@ -28,9 +34,9 @@ void CCredits::Render()
 void CCredits::RenderCredits()
 {
     DefinedState2d();
-    // the credits scroll up a pixel every 23 ms: each line sits PixelsDown below the bottom of the screen
+    // the credits scroll up a pixel every CREDITS_MS_PER_PIXEL: each line sits PixelsDown below the bottom of the screen
     UInt32 PixelsDown = 0;
-    float PixelsScrolled = (CTimer::GetTimeInMilliseconds() - CreditsStartTime) / 23.0f;
+    float PixelsScrolled = (CTimer::GetTimeInMilliseconds() - CreditsStartTime) / CREDITS_MS_PER_PIXEL;
     CFont::SetBackground(false, false);
     CFont::SetCentreSize(RsGlobal.screenWidth * 0.92f);
     CFont::SetOrientation(FO_CENTRE);
@@ -782,7 +788,7 @@ void CCredits::RenderCredits()
         pWidgetButtonSkipCutscene->RenderExplicitly();
     }
     // done once the last line has scrolled off the top
-    if (RsGlobal.screenHeight + PixelsDown - PixelsScrolled < -10.0f)
+    if (RsGlobal.screenHeight + PixelsDown - PixelsScrolled < CREDITS_END_MARGIN)
         bCreditsGoing = false;
 }
 
@@ -803,10 +809,10 @@ void CCredits::PrintCreditText(float ScaleX, float ScaleY, GxtChar *pString, UIn
             CFont::SetColor(CRGBA(210, 210, 210, 210));
         CFont::PrintString(RsGlobal.screenWidth / 2 - 1, OnScreenY - 1.0f, pString);
     }
-    PixelsDown += ScaleY * 20.0f;
+    PixelsDown += ScaleY * CREDITS_LINE_HEIGHT;
 }
 
 void CCredits::PrintCreditSpace(float ScaleY, UInt32 &PixelsDown)
 {
-    PixelsDown += ScaleY * 25.0f;
+    PixelsDown += ScaleY * CREDITS_SPACE_HEIGHT;
 }

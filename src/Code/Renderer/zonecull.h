@@ -3,6 +3,11 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_ATTRIBUTE_ZONES 1300
+#define MAX_TUNNEL_ATTRIBUTE_ZONES 40
+#define MAX_MIRROR_ATTRIBUTE_ZONES 72
+
 // The attribute zones' flags (cull.ipl's flags column), named after the accessors and code that test them (0x20 has
 // no user we know of). Names ours, not the original's (unconfirmed)
 #define ATTRZONE_CAMCLOSEIN 0x1
@@ -78,9 +83,9 @@ public:
     static Int32 CurrentFlags_Camera;
     static Int32 CurrentFlags_Player;
     static bool bMilitaryZonesDisabled;
-    static CAttributeZone aAttributeZones[1300];
-    static CAttributeZone aTunnelAttributeZones[40];
-    static CMirrorAttributeZone aMirrorAttributeZones[72];
+    static CAttributeZone aAttributeZones[MAX_ATTRIBUTE_ZONES];
+    static CAttributeZone aTunnelAttributeZones[MAX_TUNNEL_ATTRIBUTE_ZONES];
+    static CMirrorAttributeZone aMirrorAttributeZones[MAX_MIRROR_ATTRIBUTE_ZONES];
     static bool bRenderCullzones;
 
     static void Init();

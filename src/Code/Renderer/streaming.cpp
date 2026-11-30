@@ -85,6 +85,9 @@ int32 CdStreamRead(int32 ch, void *pBuffer, uint32 posn, uint32 size);
 int32 CdStreamGetStatus(int32 ch);
 int32 CdStreamSync(int32 ch);
 int32 CdStreamGetLastPosn();
+// name ours, not the original's (unconfirmed): the unit of a model's CD size and offset (as eecdstream_osw.cpp's
+// CDSTREAM_SECTOR_SIZE)
+#define STREAMING_SECTOR_SIZE 2048
 // CdStreamGetStatus's codes, as eecdstream_osw.cpp names them
 #define CDSTREAM_STATUS_READING 255
 #define CDSTREAM_STATUS_QUEUED 250
@@ -545,18 +548,18 @@ void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
     MinY = posn.y - radius;
     MaxY = posn.y + radius;
 
-    int32 visAreaSector = radius / 50.0f;
+    int32 visAreaSector = radius / WORLD_SECTOR_SIZE;
 
-    nMiddleX = CMaths::Floor(posn.x / 50.0f + 60.0f);
-    nMiddleY = CMaths::Floor(posn.y / 50.0f + 60.0f);
-    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
+    nMiddleX = CMaths::Floor(posn.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nMiddleY = CMaths::Floor(posn.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nLeft = CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     nLeft = nLeft > 0 ? nLeft : 0;
-    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
+    nBottom = CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     nBottom = nBottom > 0 ? nBottom : 0;
-    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
-    nRight = nRight < 119 ? nRight : 119;
-    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
-    nTop = nTop < 119 ? nTop : 119;
+    nRight = CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nRight = nRight < WORLD_MAX_SECTOR_X ? nRight : WORLD_MAX_SECTOR_X;
+    nTop = CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nTop = nTop < WORLD_MAX_SECTOR_Y ? nTop : WORLD_MAX_SECTOR_Y;
 
     CWorld::AdvanceCurrentScanCode();
 
@@ -683,13 +686,13 @@ void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag)
 
     int32 visAreaSector;
 
-    nLeft = MinX / 200.0f + 15.0f;
+    nLeft = MinX / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
     nLeft = nLeft > 0 ? nLeft : 0;
-    nBottom = MinY / 200.0f + 15.0f;
+    nBottom = MinY / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
     nBottom = nBottom > 0 ? nBottom : 0;
-    nRight = MaxX / 200.0f + 15.0f;
+    nRight = MaxX / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
     nRight = nRight < 29 ? nRight : 29;
-    nTop = MaxY / 200.0f + 15.0f;
+    nTop = MaxY / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
     nTop = nTop < 29 ? nTop : 29;
 
     CWorld::AdvanceCurrentScanCode();
@@ -719,14 +722,14 @@ void CStreaming::InstanceLoadedModels(const CVector &posn)
     MinY = posn.y - radius;
     MaxY = posn.y + radius;
 
-    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
+    nLeft = CMaths::Floor(MinX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     nLeft = nLeft > 0 ? nLeft : 0;
-    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
+    nBottom = CMaths::Floor(MinY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     nBottom = nBottom > 0 ? nBottom : 0;
-    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
-    nRight = nRight < 119 ? nRight : 119;
-    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
-    nTop = nTop < 119 ? nTop : 119;
+    nRight = CMaths::Floor(MaxX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nRight = nRight < WORLD_MAX_SECTOR_X ? nRight : WORLD_MAX_SECTOR_X;
+    nTop = CMaths::Floor(MaxY / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    nTop = nTop < WORLD_MAX_SECTOR_Y ? nTop : WORLD_MAX_SECTOR_Y;
 
     for (LoopY = nBottom; LoopY <= nTop; LoopY++)
     {
@@ -861,7 +864,7 @@ void CStreaming::RemoveModel(int32 index)
         else
             CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(index - RESOURCE_ID_SCM);
 
-        ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * 2048;
+        ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
     }
 
     if (ms_aInfoForModel[index].InList())
@@ -938,7 +941,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     int32 size;
     bool fail = false, rt;
 
-    size = pHasLoaded->GetCdSize() * 2048;
+    size = pHasLoaded->GetCdSize() * STREAMING_SECTOR_SIZE;
     memInfo.start = (RwUInt8 *)pBuffer;
     memInfo.length = size;
 
@@ -1078,7 +1081,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     if (pHasLoaded->GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
         pHasLoaded->SetStatus(STRINFO_LOADED);
-        ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * 2048;
+        ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
     }
 
     return true;
@@ -1099,7 +1102,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
         return false;
     }
 
-    size = ms_aInfoForModel[index].GetCdSize() * 2048;
+    size = ms_aInfoForModel[index].GetCdSize() * STREAMING_SECTOR_SIZE;
     memInfo.start = (RwUInt8 *)pBuffer;
     memInfo.length = size;
 
@@ -1127,7 +1130,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
     RwStreamClose(pStream, &memInfo);
 
     pHasLoaded->SetStatus(STRINFO_LOADED);
-    ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
+    ms_memoryUsed += pHasLoaded->GetCdSize() * STREAMING_SECTOR_SIZE;
 
     if (!rt)
     {
@@ -1158,7 +1161,8 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
         {
             index = ms_channel[ch].currentLoading[0];
             ms_channel[ch].status = STATUS_IDLE;
-            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * 2048], index);
+            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * STREAMING_SECTOR_SIZE],
+                                   index);
             ms_channel[ch].currentLoading[0] = -1;
         }
         else
@@ -1183,10 +1187,11 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
                     }
 
                     if (!(index >= RESOURCE_ID_IPL && index < RESOURCE_ID_DAT))
-                        MakeSpaceFor(size * 2048);
+                        MakeSpaceFor(size * STREAMING_SECTOR_SIZE);
 
                     emu_ArraysShareResource(1);
-                    ConvertBufferToObject(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * 2048], index, ch);
+                    ConvertBufferToObject(
+                        &ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * STREAMING_SECTOR_SIZE], index, ch);
                     emu_ArraysShareResource(0);
 
                     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING_LARGEFILE)
@@ -1805,9 +1810,9 @@ void CStreaming::DeleteAllRwObjects()
     int32 nLeft, nBottom, nRight, nTop;
     int32 i;
 
-    for (i = 0; i < 120; i++)
+    for (i = 0; i < WORLD_NUM_SECTORS_X; i++)
     {
-        for (int32 j = 0; j < 120; j++)
+        for (int32 j = 0; j < WORLD_NUM_SECTORS_X; j++)
         {
             DeleteRwObjectsInSectorList(CWorld::GetSector(i, j).GetOverlapBuildingPtrList());
             DeleteRwObjectsInSectorList(CWorld::GetRepeatSector(i, j).GetOverlapObjectPtrList());
@@ -1823,12 +1828,12 @@ void CStreaming::DeleteRwObjectsAfterDeath(const CVector &posn)
     int32 nLeft, nBottom, nRight, nTop;
     int32 i;
 
-    posnSectorX = CMaths::Floor(posn.x / 50.0f + 60.0f);
-    posnSectorY = CMaths::Floor(posn.y / 50.0f + 60.0f);
+    posnSectorX = CMaths::Floor(posn.x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    posnSectorY = CMaths::Floor(posn.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-    for (i = 0; i < 120; i++)
+    for (i = 0; i < WORLD_NUM_SECTORS_X; i++)
     {
-        for (int32 j = 0; j < 120; j++)
+        for (int32 j = 0; j < WORLD_NUM_SECTORS_X; j++)
         {
             if (CMaths::Abs(posnSectorX - i) > 3.0f && CMaths::Abs(posnSectorY - j) > 3.0f)
             {
@@ -2201,8 +2206,8 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
     if (ms_memoryUsed < memory)
         return;
 
-    posnSectorX = CMaths::Floor(TheCamera.GetPosition().x / 50.0f + 60.0f);
-    posnSectorY = CMaths::Floor(TheCamera.GetPosition().y / 50.0f + 60.0f);
+    posnSectorX = CMaths::Floor(TheCamera.GetPosition().x / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
+    posnSectorY = CMaths::Floor(TheCamera.GetPosition().y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
     dirX = TheCamera.m_cameraMatrix.GetForward().x;
     dirY = TheCamera.m_cameraMatrix.GetForward().y;
@@ -2210,7 +2215,7 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
     if (CMaths::Abs(dirX) > CMaths::Abs(dirY))
     {
         nBottom = posnSectorY - 10 > 0 ? posnSectorY - 10 : 0;
-        nTop = posnSectorY + 10 < 119 ? posnSectorY + 10 : 119;
+        nTop = posnSectorY + 10 < WORLD_MAX_SECTOR_Y ? posnSectorY + 10 : WORLD_MAX_SECTOR_Y;
 
         if (dirX > 0.0f)
         {
@@ -2220,8 +2225,8 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
         }
         else
         {
-            nEnd = posnSectorX + 2 < 119 ? posnSectorX + 2 : 119;
-            nStart = posnSectorX + 10 < 119 ? posnSectorX + 10 : 119;
+            nEnd = posnSectorX + 2 < WORLD_MAX_SECTOR_X ? posnSectorX + 2 : WORLD_MAX_SECTOR_X;
+            nStart = posnSectorX + 10 < WORLD_MAX_SECTOR_X ? posnSectorX + 10 : WORLD_MAX_SECTOR_X;
             direction = -1;
         }
 
@@ -2244,12 +2249,12 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
         if (dirX > 0.0f)
         {
             nEnd = posnSectorX - 2 > 0 ? posnSectorX - 2 : 0;
-            nStart = posnSectorX + 10 < 119 ? posnSectorX + 10 : 119;
+            nStart = posnSectorX + 10 < WORLD_MAX_SECTOR_X ? posnSectorX + 10 : WORLD_MAX_SECTOR_X;
             direction = 1;
         }
         else
         {
-            nEnd = posnSectorX + 2 < 119 ? posnSectorX + 2 : 119;
+            nEnd = posnSectorX + 2 < WORLD_MAX_SECTOR_X ? posnSectorX + 2 : WORLD_MAX_SECTOR_X;
             nStart = posnSectorX - 10 > 0 ? posnSectorX - 10 : 0;
             direction = -1;
         }
@@ -2289,7 +2294,7 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
     else
     {
         nLeft = posnSectorX - 10 > 0 ? posnSectorX - 10 : 0;
-        nRight = posnSectorX + 10 < 119 ? posnSectorX + 10 : 119;
+        nRight = posnSectorX + 10 < WORLD_MAX_SECTOR_X ? posnSectorX + 10 : WORLD_MAX_SECTOR_X;
 
         if (dirY > 0.0f)
         {
@@ -2299,8 +2304,8 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
         }
         else
         {
-            nEnd = posnSectorY + 2 < 119 ? posnSectorY + 2 : 119;
-            nStart = posnSectorY + 10 < 119 ? posnSectorY + 10 : 119;
+            nEnd = posnSectorY + 2 < WORLD_MAX_SECTOR_Y ? posnSectorY + 2 : WORLD_MAX_SECTOR_Y;
+            nStart = posnSectorY + 10 < WORLD_MAX_SECTOR_Y ? posnSectorY + 10 : WORLD_MAX_SECTOR_Y;
             direction = -1;
         }
 
@@ -2323,12 +2328,12 @@ void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
         if (dirY > 0.0f)
         {
             nEnd = posnSectorY - 2 > 0 ? posnSectorY - 2 : 0;
-            nStart = posnSectorY + 10 < 119 ? posnSectorY + 10 : 119;
+            nStart = posnSectorY + 10 < WORLD_MAX_SECTOR_Y ? posnSectorY + 10 : WORLD_MAX_SECTOR_Y;
             direction = 1;
         }
         else
         {
-            nEnd = posnSectorY + 2 < 119 ? posnSectorY + 2 : 119;
+            nEnd = posnSectorY + 2 < WORLD_MAX_SECTOR_Y ? posnSectorY + 2 : WORLD_MAX_SECTOR_Y;
             nStart = posnSectorY - 10 > 0 ? posnSectorY - 10 : 0;
             direction = -1;
         }

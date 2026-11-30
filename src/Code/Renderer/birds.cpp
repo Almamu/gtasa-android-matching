@@ -22,6 +22,15 @@
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 
+// name ours, not the original's (unconfirmed)
+#define BIRDS_FIRST_HOUR 6  // flocks appear from this game hour
+#define BIRDS_LAST_HOUR 22  // until this one
+#define SEAGULL_MAX_WATER_DISTANCE 30.0f  // the camera this near water gets seagulls
+#define MAX_NUM_VULTURES 3
+#define SEAGULL_RANGE 45.0f  // how far from the camera each kind is created and flies
+#define VULTURE_RANGE 80.0f
+#define PIGEON_RANGE 40.0f
+
 CBird CBirds::aBirds[MAX_NUM_BIRDS];
 Int32 CBirds::NumberOfBirds;
 bool CBirds::bHasBirdBeenShot;
@@ -50,8 +59,9 @@ void CBirds::Update()
     Int32 Type, Bird;
 
     // a new flock at most once every 512 frames, outside interiors and between 6:00 and 22:00
-    if (CGame::currArea == AREA_MAIN_MAP && NumberOfBirds < MAX_NUM_BIRDS && CClock::ms_nGameClockHours >= 6 &&
-        CClock::ms_nGameClockHours < 22 && (CTimer::m_FrameCounter & 511) == 6)
+    if (CGame::currArea == AREA_MAIN_MAP && NumberOfBirds < MAX_NUM_BIRDS &&
+        CClock::ms_nGameClockHours >= BIRDS_FIRST_HOUR && CClock::ms_nGameClockHours < BIRDS_LAST_HOUR &&
+        (CTimer::m_FrameCounter & 511) == 6)
     {
         Int32 NumBirdsToBeCreated, Random, Random2;
         float Range, HeightOffset, Angle;
@@ -59,7 +69,7 @@ void CBirds::Update()
 
         NumBirdsToBeCreated = CGeneral::GetRandomNumberInRange(0, MAX_NUM_BIRDS - NumberOfBirds) + 1;
 
-        if (TheCamera.DistanceToWater < 30.0f)
+        if (TheCamera.DistanceToWater < SEAGULL_MAX_WATER_DISTANCE)
         {
             Type = SEAGULL;
         }
@@ -67,7 +77,7 @@ void CBirds::Update()
         {
             Type = VULTURE;
             // no more than three vultures in the sky
-            NumBirdsToBeCreated = MIN(NumBirdsToBeCreated, 3 - NumberOfBirds);
+            NumBirdsToBeCreated = MIN(NumBirdsToBeCreated, MAX_NUM_VULTURES - NumberOfBirds);
         }
         else
         {
@@ -82,15 +92,15 @@ void CBirds::Update()
             switch (Type)
             {
             case SEAGULL:
-                Range = 45.0f;
+                Range = SEAGULL_RANGE;
                 HeightOffset = CGeneral::GetRandomNumberInRange(4.0f, 13.0f);
                 break;
             case VULTURE:
-                Range = 80.0f;
+                Range = VULTURE_RANGE;
                 HeightOffset = CGeneral::GetRandomNumberInRange(15.0f, 25.0f);
                 break;
             default:
-                Range = 40.0f;
+                Range = PIGEON_RANGE;
                 HeightOffset = CGeneral::GetRandomNumberInRange(2.0f, 10.0f);
                 break;
             }
@@ -189,13 +199,13 @@ void CBirds::CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int
     switch (Type)
     {
     case SEAGULL:
-        Range = 45.0f;
+        Range = SEAGULL_RANGE;
         break;
     case VULTURE:
-        Range = 80.0f;
+        Range = VULTURE_RANGE;
         break;
     default:
-        Range = 40.0f;
+        Range = PIGEON_RANGE;
         break;
     }
 

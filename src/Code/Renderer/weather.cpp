@@ -35,6 +35,14 @@
 // Names ours, not the original's (unconfirmed)
 #define WEATHER_LIST_LENGTH 64  // a region's weather list: one entry per game hour, so a cycle of 64 hours
 #define NUM_RAIN_STREAKS 128
+// name ours, not the original's (unconfirmed)
+#define WEATHER_CHANGE_MAX_CAMERA_Z 950.0f  // the weather moves on through its list only with the camera below this
+#define LIGHTNING_START_CHANCE 200  // a burst starts on a frame with this chance in 65536,
+#define LIGHTNING_END_CHANCE 24  // and ends with this chance in 256
+#define LIGHTNING_FLASH_TOGGLE_MS 50  // a burst's flash turns on or off at most this often
+#define THUNDER_DELAY_PER_FRAME_MS 150  // the thunder comes later the shorter the burst
+#define WEATHER_MAX_CHANGE_PER_STEP 0.005f  // rain and sandstorm move this much at most per time step
+#define NUM_WIND_VARIATIONS 16  // WindVariation's and DyingDown's entries
 
 float Windyness[23] = {0.0f, 0.25f, 0.0f, 0.2f, 0.7f, 0.25f, 0.0f, 0.7f, 1.0f, 0.0f, 0.2f, 0.0f,
                        0.4f, 0.0f,  0.3f, 0.7f, 1.0f, 0.0f,  0.3f, 1.5f, 0.0f, 0.0f, 0.0f};
@@ -151,7 +159,7 @@ void CWeather::Update()
 
         if (ForcedWeatherType < 0)
         {
-            if (TheCamera.GetPosition().z < 950.0f)
+            if (TheCamera.GetPosition().z < WEATHER_CHANGE_MAX_CAMERA_Z)
             {
                 WeatherTypeInList = (WeatherTypeInList + 1) % WEATHER_LIST_LENGTH;
 
@@ -172,16 +180,17 @@ void CWeather::Update()
     {
         if (LightningBurst)
         {
-            if ((CGeneral::GetRandomNumber() & 255) < 24)
+            if ((CGeneral::GetRandomNumber() & 255) < LIGHTNING_END_CHANCE)
             {
                 LightningBurst = false;
                 LightningDuration = WEATHER_MIN(CTimer::m_FrameCounter - LightningStart, 20u);
-                WhenToPlayLightningSound = CTimer::GetTimeInMilliseconds() + (20 - LightningDuration) * 150;
+                WhenToPlayLightningSound =
+                    CTimer::GetTimeInMilliseconds() + (20 - LightningDuration) * THUNDER_DELAY_PER_FRAME_MS;
                 LightningFlash = false;
             }
             else
             {
-                if (CTimer::GetTimeInMilliseconds() - LightningFlashLastChange > 50)
+                if (CTimer::GetTimeInMilliseconds() - LightningFlashLastChange > LIGHTNING_FLASH_TOGGLE_MS)
                 {
                     bool OldLightingFlash = LightningFlash;
                     LightningFlash = CGeneral::GetRandomNumber() & 1;
@@ -192,7 +201,7 @@ void CWeather::Update()
         }
         else
         {
-            if ((CGeneral::GetRandomNumber() & 0xffff) < 200)
+            if ((CGeneral::GetRandomNumber() & 0xffff) < LIGHTNING_START_CHANCE)
             {
                 LightningBurst = true;
                 LightningStart = CTimer::m_FrameCounter;
@@ -242,7 +251,7 @@ void CWeather::Update()
 
     DesiredRain *= 0.7f + 0.1f * ((CTimer::GetTimeInMilliseconds() >> 13) & 3);
 
-    float MaxRainChange = CTimer::GetTimeStep() * 0.005f;
+    float MaxRainChange = CTimer::GetTimeStep() * WEATHER_MAX_CHANGE_PER_STEP;
     float Diff = DesiredRain - Rain;
     if (CMaths::Abs(Diff) < MaxRainChange)
         Rain = DesiredRain;
@@ -259,7 +268,7 @@ void CWeather::Update()
 
     DesiredSandstorm *= 0.7f + 0.1f * ((CTimer::GetTimeInMilliseconds() >> 13) & 3);
 
-    float MaxSandstormChange = CTimer::GetTimeStep() * 0.005f;
+    float MaxSandstormChange = CTimer::GetTimeStep() * WEATHER_MAX_CHANGE_PER_STEP;
     Diff = DesiredSandstorm - Sandstorm;
     if (CMaths::Abs(Diff) < MaxSandstormChange)
         Sandstorm = DesiredSandstorm;
@@ -432,10 +441,10 @@ void CWeather::Update()
 
     WindClipped = WEATHER_MIN(Wind, 1.0f);
 
-    static float WindVariation[16] = {0.5f,  -0.3f, 0.8f, 0.0f, -0.4f, -0.8f, 0.3f, -0.1f,
-                                      -0.9f, -0.5f, 0.7f, 0.7f, 0.3f,  0.7f,  0.0f, -0.5f};
-    static float DyingDown[16] = {1.0f, 0.5f, 1.0f, 0.2f, 0.4f, 1.0f, 1.0f, 1.0f,
-                                  1.0f, 0.8f, 0.0f, 1.0f, 1.0f, 0.7f, 1.0f, 1.0f};
+    static float WindVariation[NUM_WIND_VARIATIONS] = {0.5f,  -0.3f, 0.8f, 0.0f, -0.4f, -0.8f, 0.3f, -0.1f,
+                                                       -0.9f, -0.5f, 0.7f, 0.7f, 0.3f,  0.7f,  0.0f, -0.5f};
+    static float DyingDown[NUM_WIND_VARIATIONS] = {1.0f, 0.5f, 1.0f, 0.2f, 0.4f, 1.0f, 1.0f, 1.0f,
+                                                   1.0f, 0.8f, 0.0f, 1.0f, 1.0f, 0.7f, 1.0f, 1.0f};
 
     WindDir.x = WindClipped * 0.7f;
     WindDir.y = WindClipped * 0.7f;
@@ -444,35 +453,36 @@ void CWeather::Update()
     Int32 VarIndex;
     float VarInterp, Erratic;
 
-    VarIndex = (CTimer::GetTimeInMilliseconds() >> 10) % 16;
+    VarIndex = (CTimer::GetTimeInMilliseconds() >> 10) % NUM_WIND_VARIATIONS;
     VarInterp = (CTimer::GetTimeInMilliseconds() & 1023) / 1024.0f;
     VarInterp = 0.5f - 0.5f * CMaths::Cos(VarInterp * PI);
     WindDir.x += WindClipped * 0.4f *
-                 (WindVariation[VarIndex] * (1.0f - VarInterp) + WindVariation[(VarIndex + 1) % 16] * VarInterp);
-    WindDir.y +=
-        WindClipped * 0.4f *
-        (WindVariation[(VarIndex + 3) % 16] * (1.0f - VarInterp) + WindVariation[(VarIndex + 4) % 16] * VarInterp);
-    WindDir.z +=
-        WindClipped * 0.2f *
-        (WindVariation[(VarIndex + 6) % 16] * (1.0f - VarInterp) + WindVariation[(VarIndex + 7) % 16] * VarInterp);
+                 (WindVariation[VarIndex] * (1.0f - VarInterp) +
+                  WindVariation[(VarIndex + 1) % NUM_WIND_VARIATIONS] * VarInterp);
+    WindDir.y += WindClipped * 0.4f *
+                 (WindVariation[(VarIndex + 3) % NUM_WIND_VARIATIONS] * (1.0f - VarInterp) +
+                  WindVariation[(VarIndex + 4) % NUM_WIND_VARIATIONS] * VarInterp);
+    WindDir.z += WindClipped * 0.2f *
+                 (WindVariation[(VarIndex + 6) % NUM_WIND_VARIATIONS] * (1.0f - VarInterp) +
+                  WindVariation[(VarIndex + 7) % NUM_WIND_VARIATIONS] * VarInterp);
 
     Erratic = (WindClipped - 0.5f) * 0.4f;
     if (Erratic > 0.0f)
     {
-        VarIndex = (CTimer::GetTimeInMilliseconds() >> 8) % 16;
+        VarIndex = (CTimer::GetTimeInMilliseconds() >> 8) % NUM_WIND_VARIATIONS;
         VarInterp = (CTimer::GetTimeInMilliseconds() & 255) / 256.0f;
-        WindDir.x +=
-            Erratic * (WindVariation[VarIndex] * (1.0f - VarInterp) + WindVariation[(VarIndex + 1) % 16] * VarInterp);
-        WindDir.y += Erratic * (WindVariation[(VarIndex + 3) % 16] * (1.0f - VarInterp) +
-                                WindVariation[(VarIndex + 4) % 16] * VarInterp);
-        WindDir.z += Erratic * (WindVariation[(VarIndex + 6) % 16] * (1.0f - VarInterp) +
-                                WindVariation[(VarIndex + 7) % 16] * VarInterp);
+        WindDir.x += Erratic * (WindVariation[VarIndex] * (1.0f - VarInterp) +
+                                WindVariation[(VarIndex + 1) % NUM_WIND_VARIATIONS] * VarInterp);
+        WindDir.y += Erratic * (WindVariation[(VarIndex + 3) % NUM_WIND_VARIATIONS] * (1.0f - VarInterp) +
+                                WindVariation[(VarIndex + 4) % NUM_WIND_VARIATIONS] * VarInterp);
+        WindDir.z += Erratic * (WindVariation[(VarIndex + 6) % NUM_WIND_VARIATIONS] * (1.0f - VarInterp) +
+                                WindVariation[(VarIndex + 7) % NUM_WIND_VARIATIONS] * VarInterp);
     }
 
-    VarIndex = (CTimer::GetTimeInMilliseconds() >> 11) % 16;
+    VarIndex = (CTimer::GetTimeInMilliseconds() >> 11) % NUM_WIND_VARIATIONS;
     VarInterp = (CTimer::GetTimeInMilliseconds() & 2047) / 2048.0f;
     VarInterp = 0.5f - 0.5f * CMaths::Cos(VarInterp * PI);
-    WindDir *= DyingDown[VarIndex] * (1.0f - VarInterp) + DyingDown[(VarIndex + 1) % 16] * VarInterp;
+    WindDir *= DyingDown[VarIndex] * (1.0f - VarInterp) + DyingDown[(VarIndex + 1) % NUM_WIND_VARIATIONS] * VarInterp;
 
     Wavyness = WEATHER_MIN(WindClipped + 0.3f, 1.0f);
 

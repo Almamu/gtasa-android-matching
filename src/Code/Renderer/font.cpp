@@ -18,6 +18,9 @@
 #include <stdio.h>
 #include <string.h>
 
+// name ours, not the original's (unconfirmed)
+#define MAX_FONT_METRICS 1800  // the characters a .met file can describe
+
 // credits_overlay.cpp
 extern "C" bool printingCredits;
 
@@ -95,7 +98,7 @@ extern "C"
         int height;
     };
 
-    jChar_st JMet[1800];
+    jChar_st JMet[MAX_FONT_METRICS];
     int jCount;
 
     const int JPNPunctCount = 9;
@@ -248,7 +251,7 @@ void ReadMetFile(char *filename, int textureSize)
             if (ForiegnCharFontStart <= 0 && JMet[index].unicode >= 128)
                 ForiegnCharFontStart = index;
 
-            if (++index >= 1800)
+            if (++index >= MAX_FONT_METRICS)
                 break;
         }
         else if (strncmp(jStr, "METRICS1", 8) != 0 && strncmp(jStr, "JapaneseFont", 12) != 0)
@@ -547,11 +550,11 @@ void CFont::LoadFontValues()
         {
             pLine = CFileLoader::LoadLine(fid);
             sscanf(pLine, "%d", &num[0]);
-            Size[font_number_in_use].x[208] = num[0];
+            Size[font_number_in_use].x[FONT_NUM_CHARACTERS] = num[0];
         }
         else if (strcmp(title, "[PROP]") == 0)
         {
-            for (uint16 char_num = 0; char_num < 208; char_num += 8)
+            for (uint16 char_num = 0; char_num < FONT_NUM_CHARACTERS; char_num += 8)
             {
                 pLine = CFileLoader::LoadLine(fid);
                 sscanf(pLine, "%d  %d  %d  %d  %d  %d  %d  %d", &num[0], &num[1], &num[2], &num[3], &num[4], &num[5],
