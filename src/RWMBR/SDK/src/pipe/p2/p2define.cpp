@@ -1,4 +1,4 @@
-// RxLockedPipeUnlock matches (with a FAKEMATCH at its start, see there). Its shape follows the line table's
+// RxLockedPipeUnlock matches (with a stand-in at its start, see there). Its shape follows the line table's
 // columns: the parameter checks are one `pipeline && pipeline->locked` test (the body is two levels in, line 1707's
 // numNodes test one), the locals are declared inside the numNodes block (their DWARF block starts after that test),
 // the errors come after the body (1995 and 1999), and the failures after the second ReallocAndFixupSuperBlock (1873)
@@ -841,24 +841,21 @@ void *RxPipelineNodeGetInitData(RxPipelineNode *node)
 
 RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 {
-    // FAKEMATCH (#1298): a stand-in for code the release build compiled out. The original's line table has no rows
-    // between the opening brace (1638) and the parameter test (1704), and its mem2reg needs one more alloca that
-    // isn't promoted on the quick path, created before totalOutputs's: with it, totalOutputs stays at the end of the
-    // alloca list and the outputs-compaction loop's phis come out as i, outputs, newOutputs, totalOutputs, which gives
-    // the original's r4/r6 there (docs/decompiling.md §4.9, tools/m2rorder.py --search). A local in a block that ends
-    // up with no code leaves no DWARF (its lexical scope has no instructions), so this matches both builds with the
-    // original's DWARF exactly; unlockEndBlockSize's earlier '= 0' did the same but left a constant 0 in its location
-    // list. Any such code-less local (a loop, two stores) declared before totalOutputs gives the same code and DWARF
-    // on armv7 and arm64, so the binary can't say what the original had here (a validation loop whose body was
-    // asserts, say). CalcUnlockPersistentMemSize's node local (in the PC form, #2421) and the PC draft's
-    // `totalOutputs = 0` at its declaration don't replace it: without it, armv7 still swaps r4 and r6. Nor does the
-    // outputs-compaction loop's `0 ==` test with the NULL arm first (the original's 1838:21/45), or
-    // topSortBlockSize's statement first
-    if (pipeline != NULL)
+    // A stand-in for code the release build compiled out (maintainer's decision, #1298). The original's line table
+    // has no rows between the opening brace (1638) and the parameter test (1704), and its mem2reg needs one more
+    // alloca that isn't promoted on the quick path, created before totalOutputs's: with it, totalOutputs stays at the
+    // end of the alloca list and the outputs-compaction loop's phis come out as i, outputs, newOutputs, totalOutputs,
+    // which gives the original's r4/r6 there (docs/decompiling.md §4.9, tools/m2rorder.py --search). A local in a
+    // block that ends up with no code leaves no DWARF, so any such code-less local gives the same code and DWARF on
+    // armv7 and arm64, and the binary can't say what the original had in those 65 lines. This one reads nothing
+    // (a loop over pipeline->numNodes behind a NULL test took the real test's row and merged the numNodes load's to
+    // line 0), so the rows are the original's. Without it armv7 swaps r4 and r6, as it does with
+    // CalcUnlockPersistentMemSize's PC-form local, `totalOutputs = 0` at its declaration, the outputs loop's
+    // `0 ==` test or topSortBlockSize's statement first; an if/else max needs none but the rows rule it out.
     {
         RwUInt32 n;
 
-        for (n = 0; n < pipeline->numNodes; n++)
+        for (n = 0; n < 2; n++)
         {
         }
     }
