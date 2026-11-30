@@ -927,7 +927,7 @@ void CGameLogic::UpdateSkip()
     case SK_FADEOUT:
         if (CTimer::GetTimeInMilliseconds() > SkipTimer)
         {
-            float Distance;
+            float Distance = 0.0f;
             CVector2D Temp;
 
             CTimer::Suspend();
@@ -1184,7 +1184,9 @@ void CGameLogic::RestorePedsWeapons(CPed *pPed)
 {
     pPed->ClearWeapons();
 
-    for (Int32 Slot = 0; Slot < 13; Slot++)
+    Int32 Slot;
+
+    for (Slot = 0; Slot < 13; Slot++)
     {
         int32 id = CWeaponInfo::GetWeaponInfo(SavedWeaponSlots[Slot].m_eWeaponType, WEAPONSKILL_STD)->GetModelId();
         int32 id2 = CWeaponInfo::GetWeaponInfo(SavedWeaponSlots[Slot].m_eWeaponType, WEAPONSKILL_STD)->GetModelId2();

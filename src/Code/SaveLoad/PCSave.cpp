@@ -154,7 +154,7 @@ bool C_PcSave::DeleteSlot(int8 SlotNumber)
     PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
     char FileToUse[260];
-    u_native FileHandle;
+    u_native FileHandle = 0;
     int AmountWritten = 0;  // DWARF: const 0, unused
     int AmountToGo = 300000;  // DWARF: const 300000, unused
 

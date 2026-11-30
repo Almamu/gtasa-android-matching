@@ -148,7 +148,7 @@ void CDarkel::DrawMessages()
         {
             CRect RectScreen = pWidget->GetScreenRect();
             float fGap = 1.0f;
-            float fAlpha;
+            float fAlpha = 1.0f;
             float fCellHeight = (RectScreen.Height() - fGap * 2.0f) / 3.0f;
             float fTop = RectScreen.bottom;
 
@@ -659,7 +659,9 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit, UInt16 
 
 void CDarkel::ResetModelsKilledByPlayer(Int32 PlayerIndex)
 {
-    for (Int16 MI = 0; MI < 800; MI++)
+    Int16 MI;
+
+    for (MI = 0; MI < 800; MI++)
     {
         RegisteredKills[MI][PlayerIndex] = 0;
     }

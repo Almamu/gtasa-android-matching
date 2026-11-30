@@ -623,13 +623,15 @@ bool CGenericGameStorage::_LoadDataFromWorkBuffer(void *pData, int32 SizeOfData)
 
 bool CGenericGameStorage::LoadWorkBuffer()
 {
-    UInt32 SizeOfData = SAVE_WORK_BUFFER_SIZE;
+    UInt32 SizeOfData;
 
     if (ms_bFailed)
         return false;
 
-    if (ms_FilePos + SizeOfData > ms_FileSize)
+    if (ms_FilePos + SAVE_WORK_BUFFER_SIZE > ms_FileSize)
         SizeOfData = ms_FileSize - ms_FilePos;
+    else
+        SizeOfData = SAVE_WORK_BUFFER_SIZE;
 
     if (SizeOfData == 0)
         return false;
