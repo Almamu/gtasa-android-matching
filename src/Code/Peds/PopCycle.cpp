@@ -20,6 +20,7 @@
 #include "../Renderer/Streaming.h"
 #include "../Renderer/weather.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Core/ModelIds.h"
 
 uint8 CPopCycle::m_nMaxNumPeds[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
 uint8 CPopCycle::m_nMaxNumCars[12][POPCYCLE_TIMESOFWEEK][POPCYCLE_ZONETYPES];
@@ -239,7 +240,7 @@ TryAgain:
     else if (HighestShortage == OtherShortage)
     {
         *pNewPedMI = CPopulation::ChooseCivilianOccupation(false, false, -1, -1, -1, false, true, false, NULL);
-        if (*pNewPedMI < 0 || *pNewPedMI == 7)
+        if (*pNewPedMI < 0 || *pNewPedMI == MODEL_MALE01)
             return false;
         *pNewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(*pNewPedMI))->GetDefaultPedType();
     }

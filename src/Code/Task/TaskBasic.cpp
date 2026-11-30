@@ -56,6 +56,7 @@
 #include "TaskCarUtils.h"
 #include <string.h>
 #include <float.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define BLOOD_POOL_DELAY_MS 2000  // a dead ped's blood pool starts this long after death,
@@ -3621,7 +3622,7 @@ CTaskComplexUseMobilePhone::~CTaskComplexUseMobilePhone()
 
 void CTaskComplexUseMobilePhone::RemovePhoneModel(CPed *pPed)
 {
-    pPed->RemoveWeaponModel(330);
+    pPed->RemoveWeaponModel(MODEL_CELLPHONE);
     pPed->SetCurrentWeapon(pPed->m_eStoredWeapon);
     pPed->m_eStoredWeapon = WEAPONTYPE_UNIDENTIFIED;
     if (pPed->GetPlayerData())
@@ -3745,7 +3746,7 @@ CTask *CTaskComplexUseMobilePhone::ControlSubTask(CPed *pPed)
         if (pStartAnim)
         {
             if (pStartAnim->GetCurrentTime() >= PHONE_IN_SHOW_MODEL_TIME)
-                pPed->AddWeaponModel(330);
+                pPed->AddWeaponModel(MODEL_CELLPHONE);
         }
         else if (pEndAnim)
         {

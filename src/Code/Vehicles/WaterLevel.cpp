@@ -2630,7 +2630,6 @@ void CWaterLevel::RenderBoatWakes()
             vec2dDirA = CVector2D(pBoat->GetMatrix().GetForward());
 
             fBoatWidth = pBoat->GetColModel().GetBoundBoxMax().x * 0.65f;
-            // 460 is the Skimmer's model index
             if (pBoat->GetModelIndex() == MODEL_SKIMMER)
             {
                 fBoatWidth *= 0.4f;

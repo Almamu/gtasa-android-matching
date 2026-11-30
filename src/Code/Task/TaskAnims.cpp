@@ -472,7 +472,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
         {
             if (m_useFatHands)
             {
-                m_pLeftHand = new CHandObject(396, pPed, true);
+                m_pLeftHand = new CHandObject(MODEL_FHANDL, pPed, true);
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
@@ -485,7 +485,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
             }
             else
             {
-                m_pLeftHand = new CHandObject(394, pPed, true);
+                m_pLeftHand = new CHandObject(MODEL_SHANDL, pPed, true);
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
@@ -508,7 +508,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
         {
             if (m_useFatHands)
             {
-                m_pLeftHand = new CHandObject(396, pPed, true);
+                m_pLeftHand = new CHandObject(MODEL_FHANDL, pPed, true);
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
@@ -521,7 +521,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
             }
             else
             {
-                m_pLeftHand = new CHandObject(394, pPed, true);
+                m_pLeftHand = new CHandObject(MODEL_SHANDL, pPed, true);
                 if (m_pLeftHand)
                 {
                     CWorld::Add(m_pLeftHand);
@@ -537,7 +537,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
             {
                 if (m_useFatHands)
                 {
-                    m_pRightHand = new CHandObject(397, pPed, false);
+                    m_pRightHand = new CHandObject(MODEL_FHANDR, pPed, false);
                     if (m_pRightHand)
                     {
                         CWorld::Add(m_pRightHand);
@@ -550,7 +550,7 @@ void CTaskSimplePlayHandSignalAnim::StartAnim(CPed *pPed)
                 }
                 else
                 {
-                    m_pRightHand = new CHandObject(395, pPed, false);
+                    m_pRightHand = new CHandObject(MODEL_SHANDR, pPed, false);
                     if (m_pRightHand)
                     {
                         CWorld::Add(m_pRightHand);

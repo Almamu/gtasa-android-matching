@@ -1845,7 +1845,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
         fImpulse = fAffectHealthMult * fImpulse;
 
-        if (m_nModelIndex == MODEL_SECURICA)  // securica
+        if (m_nModelIndex == MODEL_SECURICA)
         {
             if (GetDamageEntity() && GetDamageEntity()->GetStatus() == STATUS_PLAYER)
                 fImpulse *= 7.0f;
@@ -1856,7 +1856,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             fImpulse *= 30.0f;
         }
 
-        if (GetDamageEntity() && GetDamageEntity()->m_nModelIndex == MODEL_RHINO)  // rhino
+        if (GetDamageEntity() && GetDamageEntity()->m_nModelIndex == MODEL_RHINO)
             fImpulse *= 15.0f;
 
         if (fImpulse > 0.0f)
@@ -1965,7 +1965,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             {
                 m_nHealth = 1.0f;
 
-                if (GetDamageEntity() && GetDamageEntity()->m_nModelIndex == MODEL_RHINO &&  // rhino
+                if (GetDamageEntity() && GetDamageEntity()->m_nModelIndex == MODEL_RHINO &&
                     FindPlayerVehicle(-1, false) != this)
                     BlowUpCar(GetDamageEntity(), false);
             }
@@ -1997,7 +1997,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 pPassenger->Say(CONTEXT_GLOBAL_CAR_FIRE, 1500, 1.0f, false, false, false);
         }
     }
-    else if (m_nModelIndex == MODEL_BFINJECT)  // bfinject
+    else if (m_nModelIndex == MODEL_BFINJECT)
     {
         if (m_nHealth < 400.0f)
             Damage.SetEngineStatus(200);
@@ -5080,13 +5080,13 @@ void CAutomobile::PreRender()
             }
         }
 
-        // the frame that swings (model 544 swings its CAR_MISC_B); a one-armed if, as the original's
+        // the frame that swings (MODEL_FIRELA swings its CAR_MISC_B); a one-armed if, as the original's
         // DW_AT_const_value 21 shows (the speculated store's debug value is the one kept)
         uint32 nChassisComponent = CAR_CHASSIS;
         if (GetModelIndex() == MODEL_FIRELA)
             nChassisComponent = CAR_MISC_B;
 
-        // state 1 is set by the constructor (HF_SWINGING_CHASSIS cars, model 544) and a script command, not by Process
+        // state 1 is set by the constructor (HF_SWINGING_CHASSIS cars, MODEL_FIRELA) and a script command, not by Process
         // (DOOR_FLAG_KEEP_STATE)
         if (ChassisDoor.m_nDoorState == 1 && m_aCarNodes[nChassisComponent])
         {
@@ -6889,7 +6889,7 @@ static TweakFloat TANK_RECOIL_FORCE_MULT = -0.1f;
 
 void CAutomobile::TankControl()
 {
-    if (GetModelIndex() == MODEL_RCTIGER && GetStatus() == STATUS_PLAYER_REMOTE)  // rctiger
+    if (GetModelIndex() == MODEL_RCTIGER && GetStatus() == STATUS_PLAYER_REMOTE)
     {
         if (CPad::GetPad(0)->CarGunJustDown() &&
             CTimer::GetTimeInMilliseconds() > TimeOfLastShotFired + TIGER_GUNFIRE_RATE)
@@ -7051,7 +7051,7 @@ void CAutomobile::BlowUpCarsInPath()
             {
                 if (m_aCollisionRecordPtrs[Collision]->GetIsTypeVehicle())
                 {
-                    if (m_aCollisionRecordPtrs[Collision]->GetModelIndex() != MODEL_RHINO)  // rhino
+                    if (m_aCollisionRecordPtrs[Collision]->GetModelIndex() != MODEL_RHINO)
                     {
                         if (!((CVehicle *)m_aCollisionRecordPtrs[Collision])->m_nPhysicalFlags.bRenderScorched)
                         {
@@ -7348,8 +7348,8 @@ bool CAutomobile::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle 
 {
     switch (GetModelIndex())
     {
-    case MODEL_TOWTRUCK:  // towtruck
-    case MODEL_TRACTOR:  // tractor
+    case MODEL_TOWTRUCK:
+    case MODEL_TRACTOR:
     {
         float fOffsetY = TOWTRUCK_OFFSET_Y;
         float fOffsetZ = TOWTRUCK_OFFSET_Z;
@@ -7370,10 +7370,10 @@ bool CAutomobile::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle 
         vecResult = GetMatrix() * vecResult;
         return true;
     }
-    case MODEL_LINERUN:  // linerun
-    case MODEL_PETRO:  // petro
-    case MODEL_RDTRAIN:  // rdtrain
-    case MODEL_ARTICT3:  // artict3
+    case MODEL_LINERUN:
+    case MODEL_PETRO:
+    case MODEL_RDTRAIN:
+    case MODEL_ARTICT3:
     default:
     {
         bool bUseMiscA = false;
@@ -8366,7 +8366,7 @@ float CAutomobile::FindWheelWidth(bool bRear)
             fWidth *= 1.25f;
     }
 
-    if (m_nModelIndex == MODEL_KART)  // kart
+    if (m_nModelIndex == MODEL_KART)
         fWidth *= KART_WHEEL_SKID_MULT;
 
     return fWidth;

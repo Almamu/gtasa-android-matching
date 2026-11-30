@@ -2898,7 +2898,6 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
         }
     }
 
-    // 531: the tractor
     if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
         m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE ||
         m_pTargetVehicle->GetModelIndex() == MODEL_TRACTOR)
@@ -2919,7 +2918,6 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed *pPed)
             pPed->GetPedIntelligence()->AddEvent(eventScriptCommand, false);
         }
 
-        // 570: the Streak's carriage
         if (pPed->m_pMyVehicle->GetModelIndex() != MODEL_STREAKC &&
             pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN &&
             ((CTrain *)pPed->m_pMyVehicle)->Door[FRONT_LEFT_DOOR].IsClosed() != true)

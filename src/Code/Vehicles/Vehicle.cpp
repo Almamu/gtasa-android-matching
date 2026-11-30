@@ -810,15 +810,15 @@ void CVehicle::SetModelIndex(uint32 index)
 
     switch (GetModelIndex())
     {
-    case MODEL_RUSTLER:  // rustler
-    case MODEL_STUNT:  // stunt
+    case MODEL_RUSTLER:
+    case MODEL_STUNT:
         m_SelectedWeapon = SELECTEDWEAPON_GUNS;
         break;
-    case MODEL_BEAGLE:  // beagle
+    case MODEL_BEAGLE:
         m_SelectedWeapon = SELECTEDWEAPON_BOMBS;
         break;
-    case MODEL_HYDRA:  // hydra
-    case MODEL_TORNADO:  // tornado
+    case MODEL_HYDRA:
+    case MODEL_TORNADO:
         m_SelectedWeapon = SELECTEDWEAPON_HSMISSILES;
         break;
     }
@@ -984,7 +984,7 @@ void CVehicle::ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vec
                 fDriveDeceleration = 0.0f;
             else if (pHandling->fMass < 500.0f)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.1f / pHandling->fMass;
-            else if (GetModelIndex() == MODEL_RCBANDIT)  // rcbandit
+            else if (GetModelIndex() == MODEL_RCBANDIT)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
             else
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction / pHandling->fMass;
@@ -1183,7 +1183,7 @@ void CVehicle::ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector 
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.6f / (pHandling->fMass + 200.0f);
             else if (pHandling->fMass < 500.0f)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
-            else if (GetModelIndex() == MODEL_RCBANDIT)  // rcbandit
+            else if (GetModelIndex() == MODEL_RCBANDIT)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
             else
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction / pHandling->fMass;
@@ -1424,7 +1424,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
             if (nHitTyreChance > 0)
                 nHitTyreChance = 1;
         }
-        else if (GetModelIndex() == MODEL_COPBIKE && pDriver && pDriver->GetPedType() == PEDTYPE_COP)  // copbike
+        else if (GetModelIndex() == MODEL_COPBIKE && pDriver && pDriver->GetPedType() == PEDTYPE_COP)
         {
             nHitTyreChance = 0;
         }
@@ -1672,21 +1672,21 @@ void CVehicle::SetDriver(CPed *pPed)
             CStreaming::RequestModel(MODEL_CHROMEGUN, STRFLAG_DONTDELETE);
             m_nVehicleFlags.bFreebies = true;
             break;
-        case MODEL_TAXI:  // taxi
-        case MODEL_CABBIE:  // cabbie
+        case MODEL_TAXI:
+        case MODEL_CABBIE:
             CWorld::Players[CWorld::PlayerInFocus].Score += 12;
             break;
         case MODEL_AMBULAN:  // ambulance
             CWorld::Players[0].AddHealth(20);
             break;
-        case MODEL_ENFORCER:  // enforcer
+        case MODEL_ENFORCER:
             pPed->m_nArmour = MAX(pPed->m_nArmour, (float)CWorld::Players[0].MaxArmour);
             break;
-        case MODEL_CADDY:  // caddy
+        case MODEL_CADDY:
             if (!pPed->IsPlayer() || ((CPlayerPed *)pPed)->DoesPlayerWantNewWeapon(WEAPONTYPE_GOLFCLUB, true))
                 CStreaming::RequestModel(MODEL_GOLFCLUB, STRFLAG_DONTDELETE);
             break;
-        case MODEL_HOTDOG:  // hotdog
+        case MODEL_HOTDOG:
             CStats::IncrementStat(CALORIES, 40.0f);
             break;
         }
@@ -1727,7 +1727,7 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine)
                         pDriver->GrantAmmo(WEAPONTYPE_SHOTGUN, 5);
                     m_nVehicleFlags.bFreebies = false;
                 }
-                CStreaming::SetModelIsDeletable(349);
+                CStreaming::SetModelIsDeletable(MODEL_CHROMEGUN);
             }
             break;
         case MODEL_CADDY:
@@ -1735,7 +1735,7 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine)
             {
                 if (((CPlayerPed *)pDriver)->DoesPlayerWantNewWeapon(WEAPONTYPE_GOLFCLUB, true))
                     pDriver->GiveWeapon(WEAPONTYPE_GOLFCLUB, 1, true);
-                CStreaming::SetModelIsDeletable(333);
+                CStreaming::SetModelIsDeletable(MODEL_GOLFCLUB);
             }
             break;
         }
@@ -1763,10 +1763,10 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating, bool bMustBeMale
     if (pPassengers[seat_num])
         return pPassengers[seat_num];
 
-    bool bIsTaxi = GetModelIndex() == MODEL_CABBIE || GetModelIndex() == MODEL_TAXI;  // cabbie, taxi
+    bool bIsTaxi = GetModelIndex() == MODEL_CABBIE || GetModelIndex() == MODEL_TAXI;
 
     bool bIsLimo = false;
-    if (GetModelIndex() == MODEL_STRETCH)  // stretch
+    if (GetModelIndex() == MODEL_STRETCH)
         bIsLimo = true;
 
     if ((bIsTaxi || bIsLimo) && seat_num == 0)
@@ -1916,11 +1916,11 @@ Bool8 CVehicle::UsesSiren() const
 {
     switch (GetModelIndex())
     {
-    case MODEL_FIRETRUK:  // firetruk
-    case MODEL_AMBULAN:  // ambulan
-    case MODEL_MRWHOOP:  // mrwhoop
+    case MODEL_FIRETRUK:
+    case MODEL_AMBULAN:
+    case MODEL_MRWHOOP:
         return true;
-    case MODEL_RHINO:  // rhino
+    case MODEL_RHINO:
         return false;
     }
     return IsLawEnforcementVehicle();
@@ -4086,15 +4086,15 @@ void CVehicle::AddExhaustParticles()
 
         switch (GetModelIndex())
         {
-        case MODEL_FCR900:  // FCR-900
+        case MODEL_FCR900:
             if (m_comp1 == 1 || m_comp1 == 2)
                 bDoubleExhausts = true;
             break;
-        case MODEL_NRG500:  // NRG-500
+        case MODEL_NRG500:
             if (m_comp1 == 0 || m_comp1 == 1)
                 exhaustPos2 = pModelInfo->GetPosnOnVehicle(VEHICLE_MISC_C_POSN);
             break;
-        case MODEL_BF400:  // BF-400
+        case MODEL_BF400:
             if (m_comp1 == 2)
                 bDoubleExhausts = true;
             break;
@@ -4319,7 +4319,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == MODEL_QUAD)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4370,7 +4370,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == MODEL_QUAD)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4419,7 +4419,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == MODEL_QUAD)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4440,7 +4440,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == MODEL_QUAD)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -6094,17 +6094,17 @@ void CVehicle::FirePlaneGuns()
 
         switch (GetModelIndex())
         {
-        case MODEL_HUNTER:  // Hunter
-        case MODEL_CARGOBOB:  // Cargobob
+        case MODEL_HUNTER:
+        case MODEL_CARGOBOB:
             break;
         case MODEL_SEASPAR:  // Sea Sparrow
         case MODEL_RCBARON:  // RC Baron
-        case MODEL_MAVERICK:  // Maverick
+        case MODEL_MAVERICK:
         case MODEL_POLMAV:  // Police Maverick
             iWeaponType = WEAPONTYPE_M4;
             iShakeFreq = 92;
             break;
-        case MODEL_RUSTLER:  // Rustler
+        case MODEL_RUSTLER:
             iWeaponType = WEAPONTYPE_M4;
             iShakeFreq = 224;
             m_GunsCycleIndex++;
@@ -6112,8 +6112,8 @@ void CVehicle::FirePlaneGuns()
                 m_GunsCycleIndex = 0;
             bDualCannons = true;
             break;
-        case MODEL_HYDRA:  // Hydra
-        case MODEL_TORNADO:  // Tornado
+        case MODEL_HYDRA:
+        case MODEL_TORNADO:
             iShakeFreq = 128;
             bDualCannons = true;
             break;
@@ -6179,9 +6179,9 @@ void CVehicle::FireUnguidedMissile(eOrdnanceType iType, bool bUseFiringRate)
 
         switch (GetModelIndex())
         {
-        case MODEL_HUNTER:  // Hunter
-        case MODEL_HYDRA:  // Hydra
-        case MODEL_TORNADO:  // Tornado
+        case MODEL_HUNTER:
+        case MODEL_HYDRA:
+        case MODEL_TORNADO:
             bDualCannons = true;
             break;
         default:
@@ -6955,7 +6955,7 @@ void CVehicle::FillVehicleWithPeds(bool bBigPeds)
         MI = 0;
     }
     else
-        MI = 95;
+        MI = MODEL_WMOST;
     for (i = -1; i < m_nMaxPassengers; i++)
     {
         bAddOne = true;

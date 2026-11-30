@@ -1009,7 +1009,7 @@ void CPlane::PreRender()
         fSecondRetractAngleL = HARRIER_UNDERCARRIGE_ANGLE_F1;
         fSecondRetractAngleR = HARRIER_UNDERCARRIGE_ANGLE_F2;
         break;
-    // 592 before 553 (476 first, 553 last): the case blocks' order sets the coalescing of the phi copies
+    // MODEL_ANDROM before MODEL_NEVADA (MODEL_RUSTLER first, MODEL_NEVADA last): the case blocks' order sets the coalescing of the phi copies
     case MODEL_ANDROM:
         nMainGearAxis = ROT_AXIS_X;
         fRetractAngleL = ANDROM_UNDERCARRIGE_ANGLE;
@@ -1645,7 +1645,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                             if (NumPolicePlanes < 1 ||
                                 (NumPolicePlanes == 1 && FindPlayerPed(-1)->GetWantedLevel() >= 5))
                             {
-                                GenPlane_ModelIndex = 520;
+                                GenPlane_ModelIndex = MODEL_HYDRA;
                                 GenPlane_Status = PGEN_PLANEPENDING;
                             }
                         }
@@ -1670,18 +1670,18 @@ void CPlane::DoPlaneGenerationAndRemoval()
                             case 0:
                             case 1:
                             case 2:
-                                GenPlane_ModelIndex = 476;
+                                GenPlane_ModelIndex = MODEL_RUSTLER;
                                 break;
                             case 3:
                             case 4:
-                                GenPlane_ModelIndex = 512;
+                                GenPlane_ModelIndex = MODEL_CROPDUST;
                                 break;
                             case 5:
                             case 6:
-                                GenPlane_ModelIndex = 511;
+                                GenPlane_ModelIndex = MODEL_BEAGLE;
                                 break;
                             case 7:
-                                GenPlane_ModelIndex = 476;
+                                GenPlane_ModelIndex = MODEL_RUSTLER;
                                 break;
                             }
                             GenPlane_Status = PGEN_PLANEPENDING;
@@ -1695,7 +1695,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                             if (CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 350000)
                             {
                                 GenPlane_Status = PGEN_PLANEPENDING;
-                                GenPlane_ModelIndex = 497;
+                                GenPlane_ModelIndex = MODEL_POLMAV;
                             }
                         }
                     }
@@ -1705,7 +1705,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                         if (CGameLogic::LaRiotsActiveHere() == true)
                         {
                             GenPlane_Status = PGEN_PLANEPENDING;
-                            GenPlane_ModelIndex = 497;
+                            GenPlane_ModelIndex = MODEL_POLMAV;
                         }
                     }
                     if (GenPlane_Status == PGEN_NOPLANE)
@@ -1720,7 +1720,8 @@ void CPlane::DoPlaneGenerationAndRemoval()
                               (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI ||
                                FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE)))
                         {
-                            GenPlane_ModelIndex = (CGeneral::GetRandomNumber() & 1) == 0 ? 577 : 592;
+                            GenPlane_ModelIndex =
+                                (CGeneral::GetRandomNumber() & MODEL_CSPLAY) == MODEL_NULL ? MODEL_AT400 : MODEL_ANDROM;
                             GenPlane_Status = PGEN_PLANEPENDING;
                         }
                     }
@@ -1736,7 +1737,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
             }
             else
             {
-                if (GenPlane_ModelIndex == 497)
+                if (GenPlane_ModelIndex == MODEL_POLMAV)
                 {
                     CVector Coors, TargetCoors;
                     float PlaneOrientation, FlightHeight;
@@ -1815,7 +1816,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                 {
                     CVector Coors, TargetCoors;
                     float PlaneOrientation, FlightHeight;
-                    bool bBigPlane = GenPlane_ModelIndex == 577 || GenPlane_ModelIndex == 592;
+                    bool bBigPlane = GenPlane_ModelIndex == MODEL_AT400 || GenPlane_ModelIndex == MODEL_ANDROM;
                     FindPlaneCreationCoors(&Coors, &TargetCoors, &PlaneOrientation, &FlightHeight, bBigPlane);
 
                     CPlane *pPlane = new CPlane(GenPlane_ModelIndex, RANDOM_VEHICLE);
@@ -1836,7 +1837,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     pPlane->SetMoveSpeed(CMaths::Cos(PlaneOrientation) * FlightSpeed,
                                          CMaths::Sin(PlaneOrientation) * FlightSpeed, 0.0f);
                     pPlane->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
-                    if (bBigPlane || (GenPlane_ModelIndex == 520))
+                    if (bBigPlane || (GenPlane_ModelIndex == MODEL_HYDRA))
                     {
                         pPlane->ExtendedRemovalRange = 360;
                         if (bBigPlane)
@@ -1847,7 +1848,7 @@ void CPlane::DoPlaneGenerationAndRemoval()
                         pPlane->ExtendedRemovalRange = 150;
                     }
 
-                    if (GenPlane_ModelIndex == 520)
+                    if (GenPlane_ModelIndex == MODEL_HYDRA)
                     {
                         pPlane->AutoPilot.Mission = CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE;
                         pPlane->m_nSuspensionHydraulics = 0;

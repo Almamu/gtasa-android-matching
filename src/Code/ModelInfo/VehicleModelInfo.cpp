@@ -21,6 +21,7 @@
 #include "../../RWMBR/SDK/world/bamatlst.h"
 #include "../../RWMBR/SDK/world/bamesh.h"
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 // the marker colours a vehicle's materials are painted with: which light a lights material is (SetEditableMaterialsCB)
@@ -1894,11 +1895,11 @@ int32 CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(int32 mod
     case -1:
         num_of_doors = 3;
         break;
-    case 425:
+    case MODEL_HUNTER:
         num_of_doors = 1;
         break;
-    case 407:
-    case 508:
+    case MODEL_FIRETRUK:
+    case MODEL_JOURNEY:
         num_of_doors = 2;
         break;
     default:
@@ -1918,7 +1919,7 @@ int32 CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(int32 mod
             return 0;
         }
 
-        if (model_index == 441 || model_index == 564)
+        if (model_index == MODEL_RCBANDIT || model_index == MODEL_RCTIGER)
             return 0;
 
         return 1;
@@ -1927,7 +1928,7 @@ int32 CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(int32 mod
     if (pHandling->mFlags & MF_TANDEM_SEATING)
         return (num_of_doors - 2) / 2;
 
-    if (model_index == 431 || model_index == 437)
+    if (model_index == MODEL_BUS || model_index == MODEL_COACH)
         return 8;
 
     return num_of_doors - 1;
