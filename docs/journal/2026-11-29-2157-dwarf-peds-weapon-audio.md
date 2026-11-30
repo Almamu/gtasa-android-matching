@@ -12,7 +12,9 @@ the locals).
 
 **Learned.** On one line, the DWARF lists register locals in the order of their first `DBG_VALUE` in the code, not
 in the source's order, so `dwcmp`'s `order:` for locals on one line can't be fixed by reordering that line; on
-separate lines, the declaration lines decide. Declaring locals on one line that the original has on one line
+separate lines, the declaration lines decide. (**Corrected 2026-11-30:** separate lines don't change the rule; the
+listing follows each local's first value there too, and the declaration lines only decide when each local is first
+assigned at its declaration: `docs/symptoms/locals-are-listed-in-the-order-of-their-first-value.md`.) Declaring locals on one line that the original has on one line
 (`float ForwardX, ForwardY, Length;` in `FireFixedMachineGuns`) clears it. Swapping two address-taken locals
 (`BankID`/`SoundID`) or two loop counters' declarations can move stack slots or registers: check bytes after every
 reorder.
