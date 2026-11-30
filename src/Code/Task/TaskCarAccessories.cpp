@@ -1413,27 +1413,27 @@ void CTaskSimpleCarWaitForDoorNotToBeInUse::CheckDoorsFreeOfPeds(const CVehicle 
     switch (iTargetDoor)
     {
     case CAR_DOOR_LF:
-        if (vehicle.m_nGettingInFlags & 1)
+        if (vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_LF)
             bQuit = true;
-        if (vehicle.m_nGettingOutFlags & 1)
+        if (vehicle.m_nGettingOutFlags & CAR_DOOR_FLAG_LF)
             bWait = true;
         break;
     case CAR_DOOR_LR:
-        if (vehicle.m_nGettingInFlags & 2)
+        if (vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_LR)
             bQuit = true;
-        if (vehicle.m_nGettingOutFlags & 2)
+        if (vehicle.m_nGettingOutFlags & CAR_DOOR_FLAG_LR)
             bWait = true;
         break;
     case CAR_DOOR_RF:
-        if (vehicle.m_nGettingInFlags & 4)
+        if (vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RF)
             bQuit = true;
-        if (vehicle.m_nGettingOutFlags & 4)
+        if (vehicle.m_nGettingOutFlags & CAR_DOOR_FLAG_RF)
             bWait = true;
         break;
     case CAR_DOOR_RR:
-        if (vehicle.m_nGettingInFlags & 8)
+        if (vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RR)
             bQuit = true;
-        if (vehicle.m_nGettingOutFlags & 8)
+        if (vehicle.m_nGettingOutFlags & CAR_DOOR_FLAG_RR)
             bWait = true;
         break;
     }
