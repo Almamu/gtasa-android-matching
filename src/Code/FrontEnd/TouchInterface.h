@@ -3,6 +3,9 @@
 
 #include "../Maths/Vector2D.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_TOUCHES 4  // the touches tracked at once, each by its index
+
 class CWidget;
 struct TextureDatabaseRuntime;
 struct WidgetPosition;
@@ -356,9 +359,9 @@ private:
     static const char *m_pszWidgetPositionNames[138];
     static bool m_bPinchZoom;
     static int m_nMaxTouches;
-    static bool m_bTouchDown[4];
-    static CVector2D m_vecCachedPos[4];
-    static CVector2D m_vecCachedDelta[4];
+    static bool m_bTouchDown[MAX_TOUCHES];
+    static CVector2D m_vecCachedPos[MAX_TOUCHES];
+    static CVector2D m_vecCachedDelta[MAX_TOUCHES];
 
 public:
     static bool AnyWidgetsUsingAltBack();

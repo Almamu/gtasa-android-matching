@@ -1,4 +1,5 @@
 #include "WidgetHelpText.h"
+#include "Frontend.h"
 #include "TouchInterface.h"
 #include "WidgetButtonAnimated.h"
 #include "WidgetInfoFrame.h"
@@ -13,6 +14,11 @@
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
+
+// name ours, not the original's (unconfirmed)
+#define HELP_MESSAGE_PERIOD 5.0f  // seconds on screen
+#define HELP_MESSAGE_INFINITE_PERIOD 9.0f
+#define HELP_TEXT_FADE_TIME 0.325f  // seconds to fade the text in or out
 
 CWidgetHelpText *CWidgetHelpText::m_pInstance;
 
@@ -31,7 +37,7 @@ CWidgetHelpText::CWidgetHelpText(const char *pszSprite, const WidgetPosition &Po
     CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_HELP_TEXT, fOriginX, fOriginY, fScaleX,
                                        fScaleY);
 
-    m_fTextHeight = fScaleY * (RsGlobal.screenHeight / 448.0f);
+    m_fTextHeight = fScaleY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
 }
 
 CWidgetHelpText::~CWidgetHelpText()
@@ -44,18 +50,18 @@ CWidgetHelpText::~CWidgetHelpText()
 void CWidgetHelpText::AddMessageToQueue(GxtChar *pMessage, bool bInfinite, UInt16 nStatID, float fStatRate,
                                         float fStatMaxValue, unsigned int nConditionFlag)
 {
-    if (CMessages::GetGxtStringLength(m_messages[9].m_GxtString))
+    if (CMessages::GetGxtStringLength(m_messages[MAX_HELP_MESSAGES - 1].m_GxtString))
         return;
 
     if (!nStatID && IsStringQueued(pMessage))
         return;
 
-    for (int ndx = 0; ndx < 10; ndx++)
+    for (int ndx = 0; ndx < MAX_HELP_MESSAGES; ndx++)
     {
         if (CMessages::GetGxtStringLength(m_messages[ndx].m_GxtString) == 0)
         {
-            m_messages[ndx] =
-                QueuedMessage(pMessage, bInfinite ? 9.0f : 5.0f, nStatID, fStatRate, fStatMaxValue, nConditionFlag);
+            m_messages[ndx] = QueuedMessage(pMessage, bInfinite ? HELP_MESSAGE_INFINITE_PERIOD : HELP_MESSAGE_PERIOD,
+                                            nStatID, fStatRate, fStatMaxValue, nConditionFlag);
             return;
         }
     }
@@ -122,8 +128,8 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         break;
 
     case STATE_ANIMATING_IN:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = m_fTextAlpha;
 
         if (m_fTextAlpha == 1.0f)
@@ -153,8 +159,8 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         break;
 
     case STATE_TRANSITION_OUT:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = 1.0f;
 
         if (m_fTextAlpha == 0.0f)
@@ -165,15 +171,15 @@ void CWidgetHelpText::ProcessMidScreenStyle()
             for (int ndx = 0; ndx < 9; ndx++)
                 m_messages[ndx] = m_messages[ndx + 1];
 
-            m_messages[9].Clear();
+            m_messages[MAX_HELP_MESSAGES - 1].Clear();
 
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
     case STATE_TRANSITION_IN:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = 1.0f;
 
         if (m_fTextAlpha == 1.0f)
@@ -184,8 +190,8 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         break;
 
     case STATE_ANIMATING_OUT:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = m_fTextAlpha;
 
         if (m_fTextAlpha == 0.0f)
@@ -265,8 +271,8 @@ void CWidgetHelpText::ProcessTopStyle()
         break;
 
     case STATE_ANIMATING_IN:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = m_fTextAlpha;
         fTargetYOffset = nLines * m_fTextHeight;
 
@@ -298,8 +304,8 @@ void CWidgetHelpText::ProcessTopStyle()
         break;
 
     case STATE_TRANSITION_OUT:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = 1.0f;
         fTargetYOffset = nLines * m_fTextHeight;
 
@@ -311,15 +317,15 @@ void CWidgetHelpText::ProcessTopStyle()
             for (int ndx = 0; ndx < 9; ndx++)
                 m_messages[ndx] = m_messages[ndx + 1];
 
-            m_messages[9].Clear();
+            m_messages[MAX_HELP_MESSAGES - 1].Clear();
 
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
     case STATE_TRANSITION_IN:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = 1.0f;
         fTargetYOffset = nLines * m_fTextHeight;
 
@@ -331,8 +337,8 @@ void CWidgetHelpText::ProcessTopStyle()
         break;
 
     case STATE_ANIMATING_OUT:
-        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, HELP_TEXT_FADE_TIME);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / HELP_TEXT_FADE_TIME, 1.0f);
         m_fBackdropAlpha = m_fTextAlpha;
 
         if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
@@ -402,8 +408,8 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     else
         fStatValue = CStats::GetStatValue(m_messages[0].m_nStatID);
 
-    float fBarChartX =
-        fX + CFont::GetStringWidth(TheText.Get(gString), true, false) + RsGlobal.screenWidth / 640.0f * 5.0f;
+    float fBarChartX = fX + CFont::GetStringWidth(TheText.Get(gString), true, false) +
+                       RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 5.0f;
     float fBarChartY = m_RectScreen.GetCenter().y + m_fTextHeight * -0.7f * 0.5f;
 
     if (bMidScreenStyle == true)
@@ -413,8 +419,9 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
         fBarChartY = fSpacing + m_RectClient.GetCenter().y;
     }
 
-    float fBarChartWidth = CMaths::Min(RsGlobal.screenWidth / 640.0f * 75.0f,
-                                       m_RectScreen.right - fBarChartX + RsGlobal.screenWidth / 640.0f * -14.0f);
+    float fBarChartWidth =
+        CMaths::Min(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 75.0f,
+                    m_RectScreen.right - fBarChartX + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * -14.0f);
 
     // a message that is just "+" (a stat going up) draws the bar's change in HUD_COLOUR_GREEN, anything else in
     // HUD_COLOUR_RED: the bool is the colour's index
@@ -427,7 +434,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
                             HudColour.GetRGB(HUD_COLOUR_WHITE, m_fTextAlpha * 255.0f),
                             HudColour.GetRGB(bPlusSign, m_fTextAlpha * 255.0f));
 
-    CFont::PrintString(fBarChartX + fBarChartWidth + RsGlobal.screenWidth / 640.0f * 2.0f, fBarChartY,
+    CFont::PrintString(fBarChartX + fBarChartWidth + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 2.0f, fBarChartY,
                        m_messages[0].m_GxtString);
 }
 
@@ -441,7 +448,7 @@ int CWidgetHelpText::GetNumQueuedMessages()
 {
     int nNumQueuedMessages = 0;
 
-    for (int ndx = 0; ndx < 10; ndx++)
+    for (int ndx = 0; ndx < MAX_HELP_MESSAGES; ndx++)
     {
         if (CMessages::GetGxtStringLength(m_messages[ndx].m_GxtString))
             nNumQueuedMessages++;
@@ -452,7 +459,7 @@ int CWidgetHelpText::GetNumQueuedMessages()
 
 bool CWidgetHelpText::IsStringQueued(GxtChar *pMessage)
 {
-    for (int ndx = 0; ndx < 10; ndx++)
+    for (int ndx = 0; ndx < MAX_HELP_MESSAGES; ndx++)
     {
         if (CMessages::GxtStringCompare(pMessage, m_messages[ndx].m_GxtString, 400))
             return true;
@@ -469,10 +476,10 @@ void CWidgetHelpText::ConditionSatisfied(unsigned int nConditionFlag)
 
 void CWidgetHelpText::ConditionSatisfiedInstance(unsigned int nConditionFlag)
 {
-    for (int ndx = 0; ndx < 10; ndx++)
+    for (int ndx = 0; ndx < MAX_HELP_MESSAGES; ndx++)
     {
         if (m_messages[ndx].m_nConditionFlag == nConditionFlag)
-            m_messages[ndx].m_fDisplayPeriod = 5.0f;
+            m_messages[ndx].m_fDisplayPeriod = HELP_MESSAGE_PERIOD;
     }
 }
 
@@ -480,7 +487,7 @@ void CWidgetHelpText::ConditionSatisfiedInstance(unsigned int nConditionFlag)
 // fade out within an eighth of a second
 void CWidgetHelpText::ClearQueue(bool bHardReset)
 {
-    for (int ndx = 1; ndx < 10; ndx++)
+    for (int ndx = 1; ndx < MAX_HELP_MESSAGES; ndx++)
         m_messages[ndx].Clear();
 
     if (!bHardReset && CMessages::GetGxtStringLength(m_messages[0].m_GxtString))

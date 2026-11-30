@@ -6,6 +6,9 @@
 #include "../Renderer/font.h"
 #include "../Text/messages.h"
 
+// name ours, not the original's (unconfirmed)
+#define MAX_HELP_MESSAGES 10  // the queue's size
+
 struct QueuedMessage
 {
     GxtChar m_GxtString[400];
@@ -56,7 +59,7 @@ class CWidgetHelpText : public CWidget
     float m_fTextHeight;
     float m_fYOffset;
     CRect m_RectClient;
-    QueuedMessage m_messages[10];
+    QueuedMessage m_messages[MAX_HELP_MESSAGES];
 
 public:
     static const int CONDITION_FLAG_ENTER_CAR = 1;

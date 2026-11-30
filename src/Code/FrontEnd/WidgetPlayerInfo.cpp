@@ -34,6 +34,12 @@
 #include <stdio.h>
 #include <string.h>
 
+// name ours, not the original's (unconfirmed)
+#define SWIPE_ARROW_TIME 0.66f  // seconds a swipe's arrow stays lit
+#define MONEY_SMALL_TEXT_MIN 10000000  // money from this much up is printed smaller
+#define BREATH_BAR_LINGER_MS 500  // the breath bar stays this long after the player last lost breath
+#define AMMO_INFINITE 9999.0f  // a weapon with this much ammo or more shows no count
+
 // defined in ImplEnvMap.cpp
 void emu_GammaSet(unsigned char enabled);
 
@@ -98,10 +104,10 @@ void CWidgetPlayerInfo::Draw()
     if (this == m_pInitialTouchWidget[m_nTouchIndex])
     {
         if (CTouchInterface::GetTouchPosition(m_nTouchIndex).x < m_vecTouchAnchor[m_nTouchIndex].x - SWIPE_DISTANCE)
-            m_fSwipeLeftTime = 0.66f;
+            m_fSwipeLeftTime = SWIPE_ARROW_TIME;
 
         if (CTouchInterface::GetTouchPosition(m_nTouchIndex).x > m_vecTouchAnchor[m_nTouchIndex].x + SWIPE_DISTANCE)
-            m_fSwipeRightTime = 0.66f;
+            m_fSwipeRightTime = SWIPE_ARROW_TIME;
     }
 
     m_fSwipeLeftTime = CMaths::Max(m_fSwipeLeftTime - m_fElapsedTime, 0.0f);
@@ -204,7 +210,7 @@ void CWidgetPlayerInfo::Draw()
         sprintf(TempString, "$%d", CWorld::Players[CWorld::PlayerInFocus].DisplayScore);
         AsciiToGxtChar(TempString, GxtTempString);
 
-        if (CWorld::Players[CWorld::PlayerInFocus].DisplayScore >= 10000000)
+        if (CWorld::Players[CWorld::PlayerInFocus].DisplayScore >= MONEY_SMALL_TEXT_MIN)
             CFont::SetScale(m_RectScreen.Width() * 0.00485f);
 
         CFont::PrintString(fTextX, m_RectScreen.bottom + m_RectScreen.Height() * 0.255f, GxtTempString);
@@ -227,7 +233,7 @@ void CWidgetPlayerInfo::Draw()
              pPlayerPed->m_pMyVehicle->m_nVehicleFlags.bIsDrowning) ||
             (pPlayerPed->GetPlayerData()->m_fBreath <
                  CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER) &&
-             m_LastBreathTime + 500 > CTimer::GetTimeInMilliseconds()))
+             m_LastBreathTime + BREATH_BAR_LINGER_MS > CTimer::GetTimeInMilliseconds()))
         {
             RenderBreathBar(CWorld::PlayerInFocus, m_RectScreen.bottom + m_RectScreen.Height() * 0.675f);
             m_LastBreathTime = CTimer::GetTimeInMilliseconds();
@@ -308,7 +314,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
     Int32 nAmmo = pPlayerPed->GetWeapon()->m_nAmmoTotal;
 
     // no count for infinite ammo (9999 or more), in a frenzy, or for weapons without ammo
-    if (CMaths::Min(9999.0f, nAmmo - pPlayerPed->GetWeapon()->GetWeaponAmmoInClip()) == 9999.0f ||
+    if (CMaths::Min(AMMO_INFINITE, nAmmo - pPlayerPed->GetWeapon()->GetWeaponAmmoInClip()) == AMMO_INFINITE ||
         CDarkel::FrenzyOnGoing() || pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_UNARMED ||
         pPlayerPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_DETONATOR ||
         (pPlayerPed->GetWeapon()->m_eWeaponType >= WEAPONTYPE_DILDO1 &&

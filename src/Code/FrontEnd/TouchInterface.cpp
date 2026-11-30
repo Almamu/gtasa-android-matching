@@ -98,9 +98,9 @@ CWidget *CTouchInterface::m_pWidgets[NUM_WIDGETS];
 WidgetPosition CTouchInterface::m_WidgetPosition[NUM_WIDGET_POSITIONS];
 bool CTouchInterface::m_bPinchZoom;
 int CTouchInterface::m_nMaxTouches = 4;
-bool CTouchInterface::m_bTouchDown[4];
-CVector2D CTouchInterface::m_vecCachedPos[4] = {CVector2D(0.0f, 0.0f)};
-CVector2D CTouchInterface::m_vecCachedDelta[4] = {CVector2D(0.0f, 0.0f)};
+bool CTouchInterface::m_bTouchDown[MAX_TOUCHES];
+CVector2D CTouchInterface::m_vecCachedPos[MAX_TOUCHES] = {CVector2D(0.0f, 0.0f)};
+CVector2D CTouchInterface::m_vecCachedDelta[MAX_TOUCHES] = {CVector2D(0.0f, 0.0f)};
 char CTouchInterface::m_pszWidgetTextures[NUM_WIDGETS][128];
 const char *CTouchInterface::m_pszWidgetPositionNames[NUM_WIDGET_POSITIONS] = {
     "WIDGET_POSITION_ENTER_CAR",

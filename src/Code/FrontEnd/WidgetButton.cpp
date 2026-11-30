@@ -1,4 +1,5 @@
 #include "WidgetButton.h"
+#include "Frontend.h"
 #include "../Control/cheat.h"
 #include "../skeleton/skeleton.h"
 #include <math.h>
@@ -79,11 +80,12 @@ void CWidgetButton::Pulsate()
                         : m_fPulssateTime > 1.3f && m_fPulssateTime < 1.4f ? (m_fPulssateTime - 1.3f) * 1.45f + 1.0f
                                                                            : 1.0f;
 
-    float fScale = fPhaseScale * m_fScaleX * (RsGlobal.screenWidth / 640.0f);
+    float fScale = fPhaseScale * m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
 
-    m_RectScreen = CRect(
-        m_fOriginX * (RsGlobal.screenWidth / 640.0f) - fScale, m_fOriginY * (RsGlobal.screenHeight / 448.0f) - fScale,
-        m_fOriginX * (RsGlobal.screenWidth / 640.0f) + fScale, fScale + m_fOriginY * (RsGlobal.screenHeight / 448.0f));
+    m_RectScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScale,
+                         m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScale,
+                         m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScale,
+                         fScale + m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT));
 }
 
 void CWidgetButton::SetFillSprite(const char *pszSprite, float fTVTop, float fTVBottom)

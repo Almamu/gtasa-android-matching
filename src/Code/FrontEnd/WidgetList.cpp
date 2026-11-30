@@ -1,4 +1,5 @@
 #include "WidgetList.h"
+#include "Frontend.h"
 #include "HID.h"
 #include "TouchInterface.h"
 #include "../Core/Pad.h"
@@ -7,6 +8,13 @@
 #include "../skeleton/skeleton.h"
 #include <stdlib.h>
 #include <string.h>
+
+// name ours, not the original's (unconfirmed): scroll speeds in rows per second
+#define LIST_PRESS_REPEAT_TIME 0.25  // seconds between steps while the stick is held
+#define LIST_STEP_SPEED_ROWS 10.0f  // a step's (or a wheel notch's) scroll speed
+#define LIST_WHEEL_NOTCH 120.0f  // the wheel amount of one notch
+#define LIST_MAX_SPEED_ROWS 50.0f
+#define LIST_DECELERATION_ROWS 35.0f  // per second
 
 // defined in cheat.cpp (no header of theirs is known)
 bool IsCheatMenuOpen();
@@ -33,7 +41,7 @@ CWidgetList::CWidgetList(const char *pszSprite, const WidgetPosition &WidgetPos,
                 ItemData(pszEntries[ndx], NULL, CRect(0.0f, 0.0f, 1.0f, 1.0f), CRGBA(255, 255, 255, 255), false);
     }
 
-    m_fRowHeight = RsGlobal.screenHeight / 448.0f * 15.0f;
+    m_fRowHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 15.0f;
     m_fScroll = 0.0f;
     m_fScrollVelocity = 0.0f;
     m_nSelectedItem = -1;
@@ -68,15 +76,15 @@ void CWidgetList::Update()
 
     float fScrollable = CMaths::Max(m_fRowHeight * m_nEntries - m_RectScreen.Height() + 4.0f, 0.0f);
 
-    if (CHID::IsReleased(HID_MAPPING_MENU_DOWN) == true ||
-        (CHID::IsPressedPositive(HID_MAPPING_PED_MOVE_Y) == true && m_fTime - m_fLastPressTime > 0.25))
+    if (CHID::IsReleased(HID_MAPPING_MENU_DOWN) == true || (CHID::IsPressedPositive(HID_MAPPING_PED_MOVE_Y) == true &&
+                                                            m_fTime - m_fLastPressTime > LIST_PRESS_REPEAT_TIME))
     {
         m_fLastPressTime = m_fTime;
 
         m_nSelectedItem++;
 
         if (m_RectClient.bottom + m_fRowHeight * (m_nSelectedItem + 1) > m_RectScreen.top + 2.0f)
-            m_fScrollVelocity = m_fRowHeight * 10.0f;
+            m_fScrollVelocity = m_fRowHeight * LIST_STEP_SPEED_ROWS;
 
         if (m_nSelectedItem >= m_nEntries)
         {
@@ -86,15 +94,15 @@ void CWidgetList::Update()
         }
     }
 
-    if (CHID::IsReleased(HID_MAPPING_MENU_UP) == true ||
-        (CHID::IsPressedNegative(HID_MAPPING_PED_MOVE_Y) == true && m_fTime - m_fLastPressTime > 0.25))
+    if (CHID::IsReleased(HID_MAPPING_MENU_UP) == true || (CHID::IsPressedNegative(HID_MAPPING_PED_MOVE_Y) == true &&
+                                                          m_fTime - m_fLastPressTime > LIST_PRESS_REPEAT_TIME))
     {
         m_fLastPressTime = m_fTime;
 
         m_nSelectedItem--;
 
         if (m_RectClient.bottom + m_fRowHeight * m_nSelectedItem < m_RectScreen.bottom + 2.0f)
-            m_fScrollVelocity = m_fRowHeight * -10.0f;
+            m_fScrollVelocity = m_fRowHeight * -LIST_STEP_SPEED_ROWS;
 
         if (m_nSelectedItem < 0)
         {
@@ -124,7 +132,8 @@ void CWidgetList::Update()
     }
 
     if (CPad::GetPad(0)->GetAmountWheelMoved() != 0.0f)
-        m_fScrollVelocity += CPad::GetPad(0)->GetAmountWheelMoved() / -120.0f * m_fRowHeight * 10.0f;
+        m_fScrollVelocity +=
+            CPad::GetPad(0)->GetAmountWheelMoved() / -LIST_WHEEL_NOTCH * m_fRowHeight * LIST_STEP_SPEED_ROWS;
 
     if (CPad::GetPad(0)->GetUpArrowJustDown() ||
         (IsCheatMenuOpen() == true && CPad::GetPad(0)->LeftShoulder1JustDown()))
@@ -134,13 +143,15 @@ void CWidgetList::Update()
         (IsCheatMenuOpen() == true && CPad::GetPad(0)->RightShoulder1JustDown()))
         m_fScroll += m_RectScreen.Height() * 0.5f;
 
-    float fTerminalVelocity = m_fRowHeight * 50.0f;
+    float fTerminalVelocity = m_fRowHeight * LIST_MAX_SPEED_ROWS;
     m_fScrollVelocity = CMaths::Min(CMaths::Max(m_fScrollVelocity, -fTerminalVelocity), fTerminalVelocity);
 
     if (m_fScrollVelocity > 0.0f)
-        m_fScrollVelocity = CMaths::Max(m_fScrollVelocity - m_fRowHeight * 35.0f * m_fElapsedTime, 0.0f);
+        m_fScrollVelocity =
+            CMaths::Max(m_fScrollVelocity - m_fRowHeight * LIST_DECELERATION_ROWS * m_fElapsedTime, 0.0f);
     else if (m_fScrollVelocity < 0.0f)
-        m_fScrollVelocity = CMaths::Min(m_fScrollVelocity + m_fRowHeight * 35.0f * m_fElapsedTime, 0.0f);
+        m_fScrollVelocity =
+            CMaths::Min(m_fScrollVelocity + m_fRowHeight * LIST_DECELERATION_ROWS * m_fElapsedTime, 0.0f);
 
     m_fScroll += m_fScrollVelocity * m_fElapsedTime;
 

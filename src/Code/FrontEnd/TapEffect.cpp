@@ -1,4 +1,5 @@
 #include "TapEffect.h"
+#include "Frontend.h"
 #include "Widget.h"
 #include "../Maths/Maths.h"
 #include "../Renderer/color.h"
@@ -48,12 +49,12 @@ void CTapEffect::Update()
     m_fScale += CWidget::GetElapsedTime() * m_fRate;
     m_fRate = CMaths::Max(m_fRate - 250.0 * CWidget::GetElapsedTime(), 25.0f);
 
-    float fScale = RsGlobal.screenWidth / 640.0f * m_fScale;
+    float fScale = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * m_fScale;
 
-    m_RectScreen = CRect(m_vecScreen.x * (RsGlobal.screenWidth / 640.0f) - fScale,
-                         m_vecScreen.y * (RsGlobal.screenHeight / 448.0f) - fScale,
-                         m_vecScreen.x * (RsGlobal.screenWidth / 640.0f) + fScale,
-                         fScale + m_vecScreen.y * (RsGlobal.screenHeight / 448.0f));
+    m_RectScreen = CRect(m_vecScreen.x * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScale,
+                         m_vecScreen.y * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScale,
+                         m_vecScreen.x * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScale,
+                         fScale + m_vecScreen.y * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT));
 
     if (m_fScale > 60.0f)
         delete this;
