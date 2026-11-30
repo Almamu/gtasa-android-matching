@@ -70,6 +70,24 @@
 #include "../Core/Camera.h"
 #include "../Control/gamelogic.h"
 
+// names ours, not the original's (unconfirmed)
+#define FIGHT_IDLE_PERIOD_MAX 60000  // CTaskSimpleFight's idle period is capped at a minute
+#define HAPTIC_EFFECT_CHAINSAW 116  // CHaptics effects: the player's running chainsaw,
+#define HAPTIC_EFFECT_PUNCH 6  // an unarmed hit
+#define HAPTIC_EFFECT_MELEE_WEAPON_HIT 9  // and a hit with another melee weapon
+#define FIGHT_HIT_NOISE_RANGE 55.0f  // the quiet sound event a melee hit makes
+#define FIGHT_SWING_NOISE_RANGE 40.0f  // and the player's missed swing
+#define MELEE_BLOOD_COUNT_WEAPON 16  // blood particles from a hit with a weapon combo
+#define MELEE_BLOOD_COUNT_UNARMED 8  // and from the other combos
+#define CHAINSAW_SPARK_COUNT 32  // sparks from a chainsaw hitting a car
+#define FIGHT_MAX_CLOSE_OBJECTS 16  // objects the player's strike looks for
+#define FIGHT_CLOSE_OBJECT_RANGE 5.0f
+#define THROW_BUTTON_HOLD_MAX_MS 533  // how long holding the throw button counts
+#define PAD_WALK_STICK_THRESHOLD 50  // a walk stick pushed this far moves the aiming ped
+#define IK_LOOK_AT_FOREVER 9999999  // a look-at time that never runs out
+#define LAST_SEEN_POS_NONE_Z (-9999.9f)  // CTaskComplexKillPedOnFootStealth hasn't seen its target
+#define STEALTH_TARGET_LOST_TIMEOUT_MS 5000
+
 static const UInt32 AE_DOUBLE_HIT_DELAYS_MS[3] = {300, 400, 500};
 
 tMeleeComboSet CTaskSimpleFight::m_aComboData[MCOMBO_NUM - MCOMBO_UNARMED_1];
@@ -97,7 +115,7 @@ CTaskSimpleFight::CTaskSimpleFight(CEntity *pTargetEntity, int nCommand, uint32 
 {
     if (m_pTargetEntity)
         m_pTargetEntity->RegisterReference(&m_pTargetEntity);
-    m_nIdlePeriod = nIdlePeriod < 60000 ? nIdlePeriod : 60000;
+    m_nIdlePeriod = nIdlePeriod < FIGHT_IDLE_PERIOD_MAX ? nIdlePeriod : FIGHT_IDLE_PERIOD_MAX;
 }
 
 CTaskSimpleFight::~CTaskSimpleFight()
@@ -121,7 +139,8 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority, const CEve
 {
     if (iPriority == ABORT_PRIORITY_URGENT || iPriority == ABORT_PRIORITY_IMMEDIATE)
     {
-        if (pEvent && (pEvent->GetEventPriority() < 32 || pEvent->GetEventPriority() == 60))
+        if (pEvent && (pEvent->GetEventPriority() < E_PRIORITY_INTERIOR_LEAVE ||
+                       pEvent->GetEventPriority() == E_PRIORITY_PED_COLLISION_WITH_PED))
             return false;
         if (m_pAnim)
         {
@@ -228,7 +247,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
             pPed->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_CHAINSAW_ACTIVE);
         if (pPed == FindPlayerPed(-1) && pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-            CHaptics::StartContinuousEffect(2, 116);
+            CHaptics::StartContinuousEffect(2, HAPTIC_EFFECT_CHAINSAW);
 
         if (m_nComboSet <= MCOMBO_END)
         {
@@ -783,7 +802,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
         switch (eWeaponType)
         {
         case WEAPONTYPE_UNARMED:
-            CHaptics::PlayEffect(2, 6);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_PUNCH);
             break;
         // the other melee weapons (not the chainsaw)
         case WEAPONTYPE_BRASSKNUCKLE:
@@ -800,7 +819,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
         case WEAPONTYPE_VIBE2:
         case WEAPONTYPE_FLOWERS:
         case WEAPONTYPE_CANE:
-            CHaptics::PlayEffect(2, 9);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_MELEE_WEAPON_HIT);
             break;
         }
     }
@@ -838,7 +857,7 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     if (pPed->IsPlayer())
         pPed->Say(CONTEXT_GLOBAL_FIGHT, 0, 1.0f, 0, 0, 0);
 
-    CEventSoundQuiet eventNoise(pPed, 55.0f, -1, CVector(0.0f, 0.0f, 0.0f));
+    CEventSoundQuiet eventNoise(pPed, FIGHT_HIT_NOISE_RANGE, -1, CVector(0.0f, 0.0f, 0.0f));
     GetEventGlobalGroup()->Add(eventNoise, false);
 
     int32 bloodChance;
@@ -864,12 +883,12 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
         int32 numBlood;
         if (m_nComboSet >= MCOMBO_BBALLBAT && m_nComboSet <= MCOMBO_CHAINSAW)
         {
-            numBlood = 16;
+            numBlood = MELEE_BLOOD_COUNT_WEAPON;
             if (pHitPed->IsAlive())
                 bloodDir *= 1.5f;
         }
         else
-            numBlood = 8;
+            numBlood = MELEE_BLOOD_COUNT_UNARMED;
         g_fx.AddBlood(bloodPos, bloodDir, numBlood, pHitPed->m_lightingFromCollision);
     }
 
@@ -890,7 +909,7 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
         RwMatrix *boneMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND)];
         CVector sparkDir(boneMat->at);
         float sparkSpeed = 5.0f;
-        g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, 32, vecMoveSpeed, true, 0.3f, 1.0f);
+        g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, CHAINSAW_SPARK_COUNT, vecMoveSpeed, true, 0.3f, 1.0f);
         pHitCar->VehicleDamage(.00075f * pHitCar->pHandling->fMass * fStrikeDamage, nColPieceType, pPed, &vecHitPoint,
                                &vecDelta, WEAPONTYPE_CHAINSAW);
     }
@@ -1000,11 +1019,12 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
 
     CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
     CEntity **ppCloseCars = pPed->GetPedIntelligence()->GetNearbyVehicles();
-    CEntity *ppCloseObjects[16];
+    CEntity *ppCloseObjects[FIGHT_MAX_CLOSE_OBJECTS];
     int16 nNumObj = 0;
     CPed *pConnectWithPed = NULL;
     if (pPed->IsPlayer())
-        CWorld::FindObjectsInRange(vec, 5.0f, true, &nNumObj, 16, ppCloseObjects, false, false, false, true, false);
+        CWorld::FindObjectsInRange(vec, FIGHT_CLOSE_OBJECT_RANGE, true, &nNumObj, FIGHT_MAX_CLOSE_OBJECTS,
+                                   ppCloseObjects, false, false, false, true, false);
 
     FightSetUpCol(currentCombo.aRadius[m_nCurrentMove]);
     CMatrix matTestStrike(pPed->GetMatrix());
@@ -1111,7 +1131,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
     {
         if (pPed->IsPlayer())
         {
-            CEventSoundQuiet eventNoise(pPed, 40.0f, -1, CVector(0.0f, 0.0f, 0.0f));
+            CEventSoundQuiet eventNoise(pPed, FIGHT_SWING_NOISE_RANGE, -1, CVector(0.0f, 0.0f, 0.0f));
             GetEventGlobalGroup()->Add(eventNoise, false);
         }
     }
@@ -1492,7 +1512,7 @@ bool CTaskSimpleFightingControl::MakeAbortable(CPed *pPed, const int iPriority, 
         return true;
     if (iPriority == ABORT_PRIORITY_URGENT && pEvent)
     {
-        if (pEvent->GetEventPriority() < 22)
+        if (pEvent->GetEventPriority() < E_PRIORITY_PED_LIKE)
             return false;
         else if (pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PED ||
                  pEvent->GetEventType() == CEventTypes::EVENT_PED_COLLISION_WITH_PLAYER ||
@@ -2602,8 +2622,9 @@ void CTaskSimpleUseGun::RemoveStanceAnims(CPed *pPed, float fBlendDelta)
     {
         CPad *pPad;
         if (pPed->IsPlayer() && (pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer()) &&
-            (pPad->GetPedWalkUpDown() > 50 || pPad->GetPedWalkUpDown() < -50 || pPad->GetPedWalkLeftRight() > 50 ||
-             pPad->GetPedWalkLeftRight() < -50))
+            (pPad->GetPedWalkUpDown() > PAD_WALK_STICK_THRESHOLD ||
+             pPad->GetPedWalkUpDown() < -PAD_WALK_STICK_THRESHOLD ||
+             pPad->GetPedWalkLeftRight() > PAD_WALK_STICK_THRESHOLD || pPad->GetPedWalkLeftRight() < -50))
         {
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_WALK, 8.0f)
                 ->SetFlag(ABA_FLAG_ISPLAYING);
@@ -2741,8 +2762,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                 }
                 if (!m_lookIkInUse && m_pAnim->GetBlendAmount() > 0.98f)
                 {
-                    g_ikChainMan.LookAt("TaskUseGun", pPed, m_pTargetEntity, 9999999, offsetBoneTag, NULL, true, 0.25f,
-                                        250, 3, false);
+                    g_ikChainMan.LookAt("TaskUseGun", pPed, m_pTargetEntity, IK_LOOK_AT_FOREVER, offsetBoneTag, NULL,
+                                        true, 0.25f, 250, 3, false);
                     m_lookIkInUse = true;
                 }
                 if (!m_armIkInUse)
@@ -2772,7 +2793,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
             RwV3d offset;
             if (m_pAnim->GetBlendAmount() > 0.98f)
             {
-                g_ikChainMan.LookAt("TaskUseGun", pPed, NULL, 9999999, -1, &vecTarget, true, 0.25f, 250, 3, false);
+                g_ikChainMan.LookAt("TaskUseGun", pPed, NULL, IK_LOOK_AT_FOREVER, -1, &vecTarget, true, 0.25f, 250, 3,
+                                    false);
                 m_lookIkInUse = true;
             }
             g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, NULL, -1, &vecTarget, armIKAimRate, armIKBlendTime,
@@ -2788,8 +2810,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
             if (m_vecCoords.x != 0.0f && m_vecCoords.y != 0.0f)
             {
                 if (m_pAnim->GetBlendAmount() > 0.98f)
-                    g_ikChainMan.LookAt("TaskUseGun", pPed, NULL, 9999999, -1, &m_vecCoords, true, 0.25f, 250, 3,
-                                        false);
+                    g_ikChainMan.LookAt("TaskUseGun", pPed, NULL, IK_LOOK_AT_FOREVER, -1, &m_vecCoords, true, 0.25f,
+                                        250, 3, false);
                 g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, NULL, -1, &m_vecCoords, armIKAimRate,
                                       armIKBlendTime, 100.0f);
                 if ((m_pWeaponInfo->m_nFlags & WEAPONINFO_TWIN_PISTOL) && !pPed->m_nPedFlags.bLeftArmBlocked)
@@ -2801,8 +2823,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed)
                 RwV3d offset = {0.0f, 2.0f, 0.0f};
                 if (m_pAnim->GetBlendAmount() > 0.98f && !m_lookIkInUse)
                 {
-                    g_ikChainMan.LookAt("TaskUseGun", pPed, pPed, 9999999, BONETAG_R_UPPERARM, &offset, true, 0.25f,
-                                        250, 3, false);
+                    g_ikChainMan.LookAt("TaskUseGun", pPed, pPed, IK_LOOK_AT_FOREVER, BONETAG_R_UPPERARM, &offset, true,
+                                        0.25f, 250, 3, false);
                     m_lookIkInUse = true;
                 }
                 g_ikChainMan.PointArm("CTaskSimpleUseGun", 0, pPed, pPed, BONETAG_R_UPPERARM, &offset, armIKAimRate,
@@ -2876,8 +2898,9 @@ CTaskSimpleGunControl::~CTaskSimpleGunControl()
 bool CTaskSimpleGunControl::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
     if (iPriority == ABORT_PRIORITY_URGENT && pEvent &&
-        (pEvent->GetEventPriority() < 22 || (pEvent->GetEventType() >= CEventTypes::EVENT_VEHICLE_COLLISION &&
-                                             pEvent->GetEventType() <= CEventTypes::EVENT_BUILDING_COLLISION)))
+        (pEvent->GetEventPriority() < E_PRIORITY_PED_LIKE ||
+         (pEvent->GetEventType() >= CEventTypes::EVENT_VEHICLE_COLLISION &&
+          pEvent->GetEventType() <= CEventTypes::EVENT_BUILDING_COLLISION)))
         return false;
     if (pPed->GetPedIntelligence()->GetTaskUseGun())
     {
@@ -3173,8 +3196,8 @@ bool CTaskSimpleThrowProjectile::ProcessPed(CPed *pPed)
                 {
                     if (!m_bButtonReleased)
                         m_nButtonCounter = CTimer::GetTimeInMilliseconds() - m_nButtonCounter;
-                    if (m_nButtonCounter > 533)
-                        m_nButtonCounter = 533;
+                    if (m_nButtonCounter > THROW_BUTTON_HOLD_MAX_MS)
+                        m_nButtonCounter = THROW_BUTTON_HOLD_MAX_MS;
                     pPed->GetPlayerData()->m_fAttackButtonCounter = m_nButtonCounter * 50.0f / 1000.0f;
                 }
 
@@ -3599,7 +3622,7 @@ bool CTaskSimpleChoking::MakeAbortable(CPed *pPed, const int iPriority, const CE
 {
     if (iPriority == ABORT_PRIORITY_URGENT || iPriority == ABORT_PRIORITY_IMMEDIATE)
     {
-        if (pEvent && pEvent->GetEventPriority() < 57)
+        if (pEvent && pEvent->GetEventPriority() < E_PRIORITY_BUILDING_COLLISION)
             return false;
         if (m_pAnim)
         {
@@ -3724,7 +3747,7 @@ bool CTaskSimpleBeHit::MakeAbortable(CPed *pPed, const int iPriority, const CEve
 {
     if (iPriority == ABORT_PRIORITY_URGENT || iPriority == ABORT_PRIORITY_IMMEDIATE)
     {
-        if (pEvent && pEvent->GetEventPriority() < 62)
+        if (pEvent && pEvent->GetEventPriority() < E_PRIORITY_IN_WATER)
             return false;
         if (m_pAnim)
         {
@@ -4316,7 +4339,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                     else if (pPed->GetWeapon()->GetWeaponAmmoTotal() == 0 && !pPed->IsPlayer())
                     {
                         int i;
-                        for (i = 0; i < 13; i++)  // every weapon slot (CPed::m_WeaponSlots)
+                        for (i = 0; i < PED_NUM_WEAPON_SLOTS; i++)  // every weapon slot (CPed::m_WeaponSlots)
                         {
                             if (pPed->m_WeaponSlots[i].m_nAmmoTotal > 0)
                             {
@@ -4324,7 +4347,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
                                 break;
                             }
                         }
-                        if (i == 13)
+                        if (i == PED_NUM_WEAPON_SLOTS)
                         {
                             pPed->SetCurrentWeapon(WEAPONTYPE_UNARMED);
                             newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT_MELEE;
@@ -4417,7 +4440,7 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed)
 
 CTaskComplexKillPedOnFootStealth::CTaskComplexKillPedOnFootStealth(CPed *pTargetPed)
     : CTaskComplexKillPedOnFoot(pTargetPed, -1, 0, 0, 0, 1),
-      m_vecLastPositionSeen(0.0f, 0.0f, -9999.9f),
+      m_vecLastPositionSeen(0.0f, 0.0f, LAST_SEEN_POS_NONE_Z),
       m_iCantSeePedStartTime(-1)
 {
     if (pTargetPed)
@@ -4479,10 +4502,10 @@ CTask *CTaskComplexKillPedOnFootStealth::ControlSubTask(CPed *pPed)
     if (m_iCantSeePedStartTime != -1)
     {
         iTimeLapsed = CTimer::GetTimeInMilliseconds() - m_iCantSeePedStartTime;
-        if (iTimeLapsed > 5000)
+        if (iTimeLapsed > STEALTH_TARGET_LOST_TIMEOUT_MS)
         {
             pPed->Say(CONTEXT_GLOBAL_STEALTH_NOTHING_THERE, 0, 1.0f, false, false, false);
-            if (m_vecLastPositionSeen.z > -9999.9f && m_pSubTask &&
+            if (m_vecLastPositionSeen.z > LAST_SEEN_POS_NONE_Z && m_pSubTask &&
                 m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE &&
                 m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {
@@ -4490,7 +4513,7 @@ CTask *CTaskComplexKillPedOnFootStealth::ControlSubTask(CPed *pPed)
                     new CTaskComplexInvestigateDisturbance(m_vecLastPositionSeen, m_pTargetPed);
                 return p;
             }
-            if (m_vecLastPositionSeen.z <= -9999.9f && m_pSubTask &&
+            if (m_vecLastPositionSeen.z <= LAST_SEEN_POS_NONE_Z && m_pSubTask &&
                 m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_SEQUENCE &&
                 m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {
@@ -6334,7 +6357,7 @@ CTask *CTaskComplexDestroyCar::ControlSubTask(CPed *pPed)
         if (pPed->GetWeapon()->GetWeaponAmmoTotal() == 0 && !pPed->IsPlayer())
         {
             int i;
-            for (i = 0; i < 13; i++)  // every weapon slot (CPed::m_WeaponSlots)
+            for (i = 0; i < PED_NUM_WEAPON_SLOTS; i++)  // every weapon slot (CPed::m_WeaponSlots)
             {
                 if (pPed->m_WeaponSlots[i].m_nAmmoTotal > 0)
                 {
@@ -6342,7 +6365,7 @@ CTask *CTaskComplexDestroyCar::ControlSubTask(CPed *pPed)
                     break;
                 }
             }
-            if (i == 13)
+            if (i == PED_NUM_WEAPON_SLOTS)
             {
                 pPed->SetCurrentWeapon(WEAPONSLOT_TYPE_UNARMED);
                 newTaskType = CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE;

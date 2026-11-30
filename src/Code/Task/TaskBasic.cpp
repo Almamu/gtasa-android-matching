@@ -57,6 +57,22 @@
 #include <string.h>
 #include <float.h>
 
+// names ours, not the original's (unconfirmed)
+#define BLOOD_POOL_DELAY_MS 2000  // a dead ped's blood pool starts this long after death,
+#define BLOOD_POOL_GROW_TIME_MS 5000  // grows for this long
+#define BLOOD_POOL_FULL_TIME_MS 7000  // (full size this long after death)
+#define BLOOD_POOL_GROWTH_PER_MS 0.00015f  // by this much a millisecond
+#define BLOOD_POOL_LIFETIME_MS 40000  // and stays this long as a permanent shadow
+#define BLOODY_FOOTPRINTS_FROM_POOL 200  // the bloody footprints a ped standing in the pool leaves
+#define SUNBATHE_FIRST_HOUR 10  // sunbathers are out from 10:00
+#define SUNBATHE_END_HOUR 18  // until 18:00
+#define ATM_WITHDRAWAL_STEP 20  // an ATM pays out in twenties
+#define PIZZA_PRICE 10
+#define SIT_TIME_FOREVER 9999999  // a seat attractor's user that sits until it's told otherwise
+#define IK_TASK_TIME_FOREVER 999999  // an IK task's time that never runs out
+#define PHONE_IN_SHOW_MODEL_TIME 0.85f  // the phone model appears this far into the phone-in anim
+#define PHONE_OUT_HIDE_MODEL_TIME 1.566  // and goes this far into the phone-out anim
+
 const int CTaskSimpleStandStill::ms_iStandStillTime = 20000;
 
 CTaskSimpleStandStill::CTaskSimpleStandStill(const int iDuration, const bool bForever, const bool bTillStopped,
@@ -756,12 +772,12 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed)
     {
         UInt32 TimeSinceDeath = CTimer::GetTimeInMilliseconds() - m_iTimeOfDeath;
         float fBloodRadius;
-        if (TimeSinceDeath < 2000)
+        if (TimeSinceDeath < BLOOD_POOL_DELAY_MS)
             fBloodRadius = 0.0f;
-        else if (TimeSinceDeath > 7000)
-            fBloodRadius = 5000 * 0.00015f;
+        else if (TimeSinceDeath > BLOOD_POOL_FULL_TIME_MS)
+            fBloodRadius = BLOOD_POOL_GROW_TIME_MS * BLOOD_POOL_GROWTH_PER_MS;
         else
-            fBloodRadius = (TimeSinceDeath - 2000) * 0.00015f;
+            fBloodRadius = (TimeSinceDeath - BLOOD_POOL_DELAY_MS) * BLOOD_POOL_GROWTH_PER_MS;
         int i;
         const int N = CEntityScanner::MAX_NUM_ENTITIES;
         CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
@@ -777,15 +793,16 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed)
                 {
                     // a living ped's m_nTimeOfDeath counts its bloody footprints down (CPed's footprint code in
                     // Ped.cpp): standing in the pool starts 200 of them
-                    pNearbyPed->m_nTimeOfDeath = 200;
+                    pNearbyPed->m_nTimeOfDeath = BLOODY_FOOTPRINTS_FROM_POOL;
                     pNearbyPed->m_nPedFlags.bDoBloodyFootprints = true;
                 }
             }
         }
-        if (TimeSinceDeath > 2000 && !m_bBloodPuddleCreated)
+        if (TimeSinceDeath > BLOOD_POOL_DELAY_MS && !m_bBloodPuddleCreated)
         {
             CVector TempVec = pPed->GetPosition();
-            if (TimeSinceDeath - 2000 <= CTimer::GetTimeInMilliseconds() - CTimer::GetPreviousTimeInMilliseconds())
+            if (TimeSinceDeath - BLOOD_POOL_DELAY_MS <=
+                CTimer::GetTimeInMilliseconds() - CTimer::GetPreviousTimeInMilliseconds())
             {
                 float WaterZ;
                 if (CWaterLevel::GetWaterLevelNoWaves(pPed->GetPosition().x, pPed->GetPosition().y,
@@ -797,15 +814,18 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed)
             }
             if (!m_bBloodPuddleCreated && CLocalisation::Blood())
             {
-                if (TimeSinceDeath - 2000 < 5000)
+                if (TimeSinceDeath - BLOOD_POOL_DELAY_MS < BLOOD_POOL_GROW_TIME_MS)
                     CShadows::StoreStaticShadow((u_native)this + 17, SHAD_TYPE_DARK, gpBloodPoolTex, &TempVec,
-                                                0.00015f * (TimeSinceDeath - 2000), 0.0f, 0.0f,
-                                                -0.00015f * (TimeSinceDeath - 2000), 255, 200, 0, 0, 4.0f, 1.0f, 40.0f,
-                                                false, 0.0f);
+                                                BLOOD_POOL_GROWTH_PER_MS * (TimeSinceDeath - BLOOD_POOL_DELAY_MS), 0.0f,
+                                                0.0f,
+                                                -BLOOD_POOL_GROWTH_PER_MS * (TimeSinceDeath - BLOOD_POOL_DELAY_MS), 255,
+                                                200, 0, 0, 4.0f, 1.0f, 40.0f, false, 0.0f);
                 else
                 {
-                    CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &TempVec, 5000 * 0.00015f, 0.0f, 0.0f,
-                                                 -5000 * 0.00015f, 255, 200, 0, 0, 4.0f, 40000, 1.0f);
+                    CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &TempVec,
+                                                 BLOOD_POOL_GROW_TIME_MS * BLOOD_POOL_GROWTH_PER_MS, 0.0f, 0.0f,
+                                                 -BLOOD_POOL_GROW_TIME_MS * BLOOD_POOL_GROWTH_PER_MS, 255, 200, 0, 0,
+                                                 4.0f, BLOOD_POOL_LIFETIME_MS, 1.0f);
                     m_bBloodPuddleCreated = true;
                 }
             }
@@ -1633,7 +1653,7 @@ CTask *CTaskComplexSunbathe::CreateSubTask(const int iSubTaskType, CPed *pPed)
 
 bool CTaskComplexSunbathe::CanSunbathe()
 {
-    if (CClock::GetGameClockHours() >= 10 && CClock::GetGameClockHours() < 18)
+    if (CClock::GetGameClockHours() >= SUNBATHE_FIRST_HOUR && CClock::GetGameClockHours() < SUNBATHE_END_HOUR)
     {
         if (IsSunny(CWeather::NewWeatherType) || IsExtraSunny(CWeather::NewWeatherType))
             return true;
@@ -1891,14 +1911,14 @@ CTask *CTaskComplexUseAttractor::CreateNextSubTask(CPed *pPed)
     {
         // a withdrawal: 20 to 1000, in twenties
         const int iRandom = CGeneral::GetRandomNumberInRange(0, 50);
-        const int iMoney = iRandom * 20 + 20;
+        const int iMoney = iRandom * ATM_WITHDRAWAL_STEP + ATM_WITHDRAWAL_STEP;
         pPed->m_MoneyCarried += iMoney;
         break;
     }
     case QT_PIZZA:
         // pays for the pizza
-        if (pPed->m_MoneyCarried > 10)
-            pPed->m_MoneyCarried -= 10;
+        if (pPed->m_MoneyCarried > PIZZA_PRICE)
+            pPed->m_MoneyCarried -= PIZZA_PRICE;
         else
             pPed->m_MoneyCarried = 0;
         break;
@@ -1924,7 +1944,7 @@ CTask *CTaskComplexUseAttractor::CreateFirstSubTask(CPed *pPed)
     {
         int32 timeToSit;
         if (CGeneral::GetRandomNumberInRange(0, 100) > 40)
-            timeToSit = 9999999;
+            timeToSit = SIT_TIME_FOREVER;
         else
             timeToSit = CGeneral::GetRandomNumberInRange(15000, 60000);
         pFirstSubTask = new CTaskComplexSitDownThenIdleThenStandUp(timeToSit, m_pAttractor->GetType() == QT_STEP,
@@ -3363,7 +3383,7 @@ CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char *idString, int32 armId, CEntit
     m_offsetPos = offsetPos;
     m_speed = speed;
     m_blend = 0.0f;
-    m_time = 999999;
+    m_time = IK_TASK_TIME_FOREVER;
     m_isBlendingOut = false;
     if (m_pEntity)
     {
@@ -3424,7 +3444,7 @@ void CTaskSimpleIKPointArm::UpdatePointArmInfo(char *idString, CEntity *pEntity,
     m_speed = speed;
     m_blendTime = blendTime;
     int32 currTime = CTimer::GetTimeInMilliseconds();
-    m_endTime = currTime + 999999;
+    m_endTime = currTime + IK_TASK_TIME_FOREVER;
     m_targetBlend = 1.0f;
     m_targetTime = currTime + blendTime;
     m_isBlendingOut = false;
@@ -3724,12 +3744,13 @@ CTask *CTaskComplexUseMobilePhone::ControlSubTask(CPed *pPed)
             RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_PHONE_OUT);
         if (pStartAnim)
         {
-            if (pStartAnim->GetCurrentTime() >= 0.85f)
+            if (pStartAnim->GetCurrentTime() >= PHONE_IN_SHOW_MODEL_TIME)
                 pPed->AddWeaponModel(330);
         }
         else if (pEndAnim)
         {
-            if (pEndAnim->GetCurrentTime() >= 1.566 && pEndAnim->GetCurrentTime() - pEndAnim->GetTimeStep() < 1.566)
+            if (pEndAnim->GetCurrentTime() >= PHONE_OUT_HIDE_MODEL_TIME &&
+                pEndAnim->GetCurrentTime() - pEndAnim->GetTimeStep() < PHONE_OUT_HIDE_MODEL_TIME)
                 RemovePhoneModel(pPed);
         }
         else if (m_timer.IsOutOfTime())

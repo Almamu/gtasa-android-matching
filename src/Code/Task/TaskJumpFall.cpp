@@ -119,6 +119,20 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/WeaponInfo.h"
 
+// names ours, not the original's (unconfirmed)
+#define FALL_DOWN_TIME_FOREVER 99999999  // a CTaskSimpleFall that waits on the ground until it's aborted
+#define FALL_PLAYER_PAUSE_MAX_MS 500  // how long a controllable player stays down after a fall
+#define COLLAPSE_NOISE_RANGE 60.0f  // the quiet sound event the player makes collapsing after a fall,
+#define COLLAPSE_NOISE_RANGE_BALACLAVA 75.0f  // wearing a balaclava,
+#define LAND_NOISE_RANGE 55.0f  // landing on their feet
+#define LAND_NOISE_RANGE_BALACLAVA 70.0f  // and the same wearing a balaclava
+#define CLIMB_HEADING_NO_ROOM (-9999.9f)  // a grab heading saying there's no room to stand up at the edge,
+#define CLIMB_HEADING_NO_ROOM_BELOW (-1000.0f)  // as headings below this tell CTaskSimpleInAir
+#define CLIMB_GET_TO_POS_TIMEOUT_MS 1000  // a climb that can't reach its hold in this long is given up,
+#define CLIMB_IDLE_GET_TO_POS_TIMEOUT_MS 500  // and sooner while hanging idle
+#define VAULT_FALL_UNKNOWN 20  // m_nFallAfterVault (tenths of a metre) when no ground is found below
+#define VAULT_DROP_MIN_FALL 8  // a fall after the vault longer than this drops instead of standing
+
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 #define RADTODEG(x) ((x) * 180.0f / PI)
 
@@ -424,10 +438,10 @@ bool CTaskSimpleFall::ProcessPed(CPed *pPed)
             return true;
         }
 
-        if (m_nPauseCountdown > 500 && pPed->IsPlayer() && !pPed->m_nPedFlags.bIsBeingArrested &&
+        if (m_nPauseCountdown > FALL_PLAYER_PAUSE_MAX_MS && pPed->IsPlayer() && !pPed->m_nPedFlags.bIsBeingArrested &&
             pPed->GetPedState() != PED_ARRESTED && ((CPlayerPed *)pPed)->GetPadFromPlayer() &&
             !((CPlayerPed *)pPed)->GetPadFromPlayer()->DisablePlayerControls)
-            m_nPauseCountdown = 500 - CTimer::GetTimeElapsedInMilliseconds();
+            m_nPauseCountdown = FALL_PLAYER_PAUSE_MAX_MS - CTimer::GetTimeElapsedInMilliseconds();
         return false;
     }
 
@@ -718,7 +732,7 @@ CTask *CTaskComplexFallAndStayDown::CreateNextSubTask(CPed *pPed)
 
 CTask *CTaskComplexFallAndStayDown::CreateFirstSubTask(CPed *pPed)
 {
-    return new CTaskSimpleFall(m_animID, m_animGroup, 99999999);
+    return new CTaskSimpleFall(m_animID, m_animGroup, FALL_DOWN_TIME_FOREVER);
 }
 
 CTask *CTaskComplexFallAndStayDown::ControlSubTask(CPed *pPed)
@@ -732,7 +746,7 @@ CTask *CTaskComplexFallAndStayDown::CreateSubTask(const int iSubTaskType)
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_SIMPLE_FALL:
-        pSubTask = new CTaskSimpleFall(m_animID, m_animGroup, 99999999);
+        pSubTask = new CTaskSimpleFall(m_animID, m_animGroup, FALL_DOWN_TIME_FOREVER);
         break;
     }
     return pSubTask;
@@ -789,9 +803,9 @@ CTask *CTaskComplexInAirAndLand::CreateNextSubTask(CPed *pPed)
 
             if (pPed->GetPlayerData())
             {
-                float vol = 60.0f;
+                float vol = COLLAPSE_NOISE_RANGE;
                 if (pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
-                    vol = 75.0f;
+                    vol = COLLAPSE_NOISE_RANGE_BALACLAVA;
                 CEventSoundQuiet eventFootstepNoise(pPed, vol, -1, CVector(0.0f, 0.0f, 0.0f));
                 GetEventGlobalGroup()->Add(eventFootstepNoise, false);
             }
@@ -817,9 +831,9 @@ CTask *CTaskComplexInAirAndLand::CreateNextSubTask(CPed *pPed)
 
             if (pPed->GetPlayerData())
             {
-                float vol = 55.0f;
+                float vol = LAND_NOISE_RANGE;
                 if (pPed->GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
-                    vol = 70.0f;
+                    vol = LAND_NOISE_RANGE_BALACLAVA;
                 CEventSoundQuiet eventFootstepNoise(pPed, vol, -1, CVector(0.0f, 0.0f, 0.0f));
                 GetEventGlobalGroup()->Add(eventFootstepNoise, false);
             }
@@ -1064,7 +1078,7 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
             m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, false);
             if (m_pClimbEnt)
                 m_pClimbEnt->RegisterReference(&m_pClimbEnt);
-            else if (m_fEdgeHeading < -1000.0f && pParent)
+            else if (m_fEdgeHeading < CLIMB_HEADING_NO_ROOM_BELOW && pParent)
                 pParent->DisableClimb();
         }
     }
@@ -2086,8 +2100,9 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
             if (!m_pAnim->IsFlagSet(ABA_FLAG_ISPLAYING) || m_pAnim->GetAnimId() == ANIM_STD_CLIMB_IDLE)
             {
                 m_nGetToPosCounter += CTimer::GetTimeElapsedInMilliseconds();
-                if (m_nGetToPosCounter > 1000 ||
-                    (m_pAnim->GetAnimId() == ANIM_STD_CLIMB_IDLE && m_nGetToPosCounter > 500))
+                if (m_nGetToPosCounter > CLIMB_GET_TO_POS_TIMEOUT_MS ||
+                    (m_pAnim->GetAnimId() == ANIM_STD_CLIMB_IDLE &&
+                     m_nGetToPosCounter > CLIMB_IDLE_GET_TO_POS_TIMEOUT_MS))
                 {
                     m_bInvalidClimb = true;
                     MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
@@ -2402,11 +2417,11 @@ void CTaskSimpleClimb::GetCameraStickModifier(CPed *pPed, float &fAlpha, float &
                                             false, true, false, false, NULL))
                 m_nFallAfterVault = CMaths::Max(0.0f, vecTargetPos.z - colPointStand.GetPosition().z - 1.0f) * 10.0f;
             else
-                m_nFallAfterVault = 20;
+                m_nFallAfterVault = VAULT_FALL_UNKNOWN;
         }
 
         float fAlphaTarget = CLIMB_VAULT_STAND_DESIRED_ALPHA;
-        if (m_nFallAfterVault > 8)
+        if (m_nFallAfterVault > VAULT_DROP_MIN_FALL)
             fAlphaTarget = CLIMB_VAULT_DROP_DESIRED_ALPHA;
 
         if (fAlpha > fAlphaTarget)
@@ -2457,7 +2472,7 @@ CEntity *CTaskSimpleClimb::TestForClimb(CPed *pPed, CVector &vecTargetPos, float
         if (ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, true, false, &vecTempHoldPos))
         {
             // no room to stand up at the edge: a heading below -1000 tells CTaskSimpleInAir to stop trying to climb
-            fGrabHeading = -9999.9f;
+            fGrabHeading = CLIMB_HEADING_NO_ROOM;
             return NULL;
         }
     }
