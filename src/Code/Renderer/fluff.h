@@ -10,6 +10,11 @@ class CEscalator;
 class CObject;
 class CPlaneBanner;
 class CPlaneTrail;
+
+// the points a plane trail keeps and the escalator pool's size
+// names ours, not the original's (unconfirmed)
+#define NUM_PLANE_TRAIL_POINTS 16
+#define MAX_NUM_ESCALATORS 32
 class CVector;
 
 class CMovingThings
@@ -51,8 +56,8 @@ public:
 class CPlaneTrail
 {
 public:
-    CVector aPoints[16];
-    UInt32 aTimeWhenAdded[16];
+    CVector aPoints[NUM_PLANE_TRAIL_POINTS];
+    UInt32 aTimeWhenAdded[NUM_PLANE_TRAIL_POINTS];
     void Init();
     void Render(float WeatherAlpha);
     void RegisterPoint(CVector Coors);
@@ -126,7 +131,7 @@ public:
 class CEscalators
 {
 public:
-    static CEscalator aArray[32];
+    static CEscalator aArray[MAX_NUM_ESCALATORS];
     static void Init();
     static void Update();
     static void Shutdown();

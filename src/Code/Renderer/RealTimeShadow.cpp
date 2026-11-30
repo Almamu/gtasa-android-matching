@@ -802,7 +802,7 @@ RwTexture *CRealTimeShadow::Update()
 
     CPed *playerPed = NULL;
 
-    if (MobileSettings::Get(MS_Shadows) == 2 && m_pPhysical->GetType() == ENTITY_TYPE_PED &&
+    if (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH && m_pPhysical->GetType() == ENTITY_TYPE_PED &&
         ((CPed *)m_pPhysical)->IsPlayer() == true)
         playerPed = (CPed *)m_pPhysical;
 
@@ -824,7 +824,7 @@ RwTexture *CRealTimeShadow::Update()
     if (m_nNumBlurPass)
         shadowRaster = g_realTimeShadowMan.m_IPCameraMB.RasterBlur(shadowRaster, m_nNumBlurPass);
 
-    if (MobileSettings::Get(MS_Shadows) != 2 && m_bGradientDistDisappear)
+    if (MobileSettings::Get(MS_Shadows) != MS_SHADOWS_HIGH && m_bGradientDistDisappear)
         g_realTimeShadowMan.m_IPCameraGradient.RasterGradient(shadowRaster);
 
     return GetShadowRwTexture();
@@ -899,7 +899,7 @@ CRealTimeShadowManager::CRealTimeShadowManager()
 {
     m_initialised = false;
 
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         m_pRealTimeShadows[i] = NULL;
     }
@@ -921,7 +921,7 @@ void CRealTimeShadowManager::Init()
 
         bool bGradientDistDisappear = true;
 
-        for (int32 i = 0; i < 40; i++)
+        for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
         {
             m_pRealTimeShadows[i] = new CRealTimeShadow;
 
@@ -950,7 +950,7 @@ void CRealTimeShadowManager::Exit()
 {
     if (m_initialised)
     {
-        for (int32 i = 0; i < 40; i++)
+        for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
         {
             delete m_pRealTimeShadows[i];
             m_pRealTimeShadows[i] = NULL;
@@ -985,10 +985,10 @@ int CRealTimeShadowManager::CamDistComp(const void *a, const void *b)
 
 void CRealTimeShadowManager::Update()
 {
-    if (MobileSettings::Get(MS_Shadows) == 0)
+    if (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_OFF)
         return;
 
-    CShadowCamera *cameraObjs[40];
+    CShadowCamera *cameraObjs[MAX_REALTIME_SHADOWS];
 
     // the shadows' cameras by raster size: the big ones first (0-3), then the small (4-11) and the tiny (12-39)
     int numBig = 0;
@@ -996,7 +996,7 @@ void CRealTimeShadowManager::Update()
     int numSmall = 4;
     int numTiny = 12;
 
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         if (m_pRealTimeShadows[i]->GetShadowCamera())
         {
@@ -1014,7 +1014,7 @@ void CRealTimeShadowManager::Update()
 
     numBig = 0;
 
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         if (m_pRealTimeShadows[i]->m_pPhysical != NULL &&
             m_pRealTimeShadows[i]->m_pPhysical->GetType() == ENTITY_TYPE_VEHICLE && numBig < 4)
@@ -1024,7 +1024,7 @@ void CRealTimeShadowManager::Update()
     }
 
     // the others take the cameras left, in order: big ones the vehicles didn't use, then small, then tiny
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         if (m_pRealTimeShadows[i]->m_ShadowCamera == NULL)
             m_pRealTimeShadows[i]->m_ShadowCamera = cameraObjs[numBig++];
@@ -1032,7 +1032,7 @@ void CRealTimeShadowManager::Update()
 
     m_updatingShadows = true;
 
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         if (m_pRealTimeShadows[i]->m_pPhysical)
         {
@@ -1067,7 +1067,7 @@ void CRealTimeShadowManager::Update()
 
     m_updatingShadows = false;
 
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         m_pRealTimeShadows[i]->m_usedThisFrame = false;
     }
@@ -1075,7 +1075,7 @@ void CRealTimeShadowManager::Update()
 
 void CRealTimeShadowManager::ReInit()
 {
-    for (int32 i = 0; i < 40; i++)
+    for (int32 i = 0; i < MAX_REALTIME_SHADOWS; i++)
     {
         if (m_pRealTimeShadows[i]->m_ShadowCamera)
             m_pRealTimeShadows[i]->GetShadowCamera()->ReInitRasters();
@@ -1093,7 +1093,7 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical)
     if (pPhysical->GetIsTypePed())
         isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-    if (MobileSettings::Get(MS_Shadows) == 2 || isPlayer)
+    if (MobileSettings::Get(MS_Shadows) == MS_SHADOWS_HIGH || isPlayer)
     {
         if (pPhysical->m_pRealTimeShadow)
             pPhysical->m_pRealTimeShadow->m_usedThisFrame = true;
@@ -1119,7 +1119,7 @@ CRealTimeShadow *CRealTimeShadowManager::GetRealTimeShadow(CPhysical *pPhysical)
         }
         else
         {
-            for (int i = 1; i < 40; i++)
+            for (int i = 1; i < MAX_REALTIME_SHADOWS; i++)
             {
                 if (m_pRealTimeShadows[i]->m_pPhysical == NULL)
                     pRealTimeShadow = m_pRealTimeShadows[i];

@@ -7,6 +7,13 @@
 #include "../../RWMBR/SDK/src/batextur.h"
 #include "../../RWMBR/SDK/src/pipe/p2/mbr/pip2model.h"
 
+// the shadow pools' sizes (CShadows's arrays and the loops over them)
+// names ours, not the original's (unconfirmed)
+#define MAX_STORED_SHADOWS 48
+#define MAX_STATIC_SHADOWS 48
+#define MAX_PERMANENT_SHADOWS 48
+#define MAX_POLY_BUNCHES 360
+
 class CEntity;
 class CPhysical;
 class CPtrList;
@@ -116,11 +123,11 @@ class CShadows
 {
 public:
     static UInt16 ShadowsStoredToBeRendered;
-    static CStoredShadow asShadowsStored[48];
-    static CPolyBunch aPolyBunches[360];
-    static CStaticShadow aStaticShadows[48];
+    static CStoredShadow asShadowsStored[MAX_STORED_SHADOWS];
+    static CPolyBunch aPolyBunches[MAX_POLY_BUNCHES];
+    static CStaticShadow aStaticShadows[MAX_STATIC_SHADOWS];
     static CPolyBunch *pEmptyBunchList;
-    static CPermanentShadow aPermanentShadows[48];
+    static CPermanentShadow aPermanentShadows[MAX_PERMANENT_SHADOWS];
     static void Init();
     static void Shutdown();
     static void AddPermanentShadow(UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX, float ForwardY,

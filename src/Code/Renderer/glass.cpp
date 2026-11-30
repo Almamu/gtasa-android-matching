@@ -30,8 +30,8 @@ extern RwTexture *gpShadowHeadLightsTex;
 extern RwTexture *gpCrackedGlassTex;
 
 UInt32 CGlass::NumGlassEntities;
-CEntity *CGlass::apEntitiesToBeRendered[32];
-CFallingGlassPane CGlass::aGlassPanes[45];
+CEntity *CGlass::apEntitiesToBeRendered[MAX_GLASS_ENTITIES];
+CFallingGlassPane CGlass::aGlassPanes[MAX_FALLING_GLASS_PANES];
 
 static float CoorsWithTriangle[30] = {
     0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 0.4f, 0.5f, 0.0f, 0.0f, 0.4f,
@@ -53,7 +53,7 @@ void CGlass::Init()
     UInt32 Segment;
     float CenterX, CenterY;
 
-    for (C = 0; C < 45; C++)
+    for (C = 0; C < MAX_FALLING_GLASS_PANES; C++)
     {
         aGlassPanes[C].Active = false;
     }
@@ -76,7 +76,7 @@ void CGlass::Update()
 {
     Int32 C;
 
-    for (C = 0; C < 45; C++)
+    for (C = 0; C < MAX_FALLING_GLASS_PANES; C++)
     {
         if (aGlassPanes[C].Active)
         {
@@ -168,7 +168,7 @@ void CGlass::Render()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
-    for (int32 C = 0; C < 45; C++)
+    for (int32 C = 0; C < MAX_FALLING_GLASS_PANES; C++)
     {
         if (aGlassPanes[C].Active)
         {
@@ -189,7 +189,7 @@ void CGlass::Render()
 
 CFallingGlassPane *CGlass::FindFreePane()
 {
-    for (int32 C = 0; C < 45; C++)
+    for (int32 C = 0; C < MAX_FALLING_GLASS_PANES; C++)
     {
         if (!aGlassPanes[C].Active)
         {

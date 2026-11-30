@@ -11,6 +11,11 @@ class CPtrList;
 class CVector;
 class CVehicle;
 
+// CGlass's pools: the glass entities to render this frame and the falling panes
+// names ours, not the original's (unconfirmed)
+#define MAX_GLASS_ENTITIES 32
+#define MAX_FALLING_GLASS_PANES 45
+
 class CFallingGlassPane
 {
 public:
@@ -40,8 +45,8 @@ public:
     };
 
     static UInt32 NumGlassEntities;
-    static CEntity *apEntitiesToBeRendered[32];
-    static CFallingGlassPane aGlassPanes[45];
+    static CEntity *apEntitiesToBeRendered[MAX_GLASS_ENTITIES];
+    static CFallingGlassPane aGlassPanes[MAX_FALLING_GLASS_PANES];
     static void Init();
     static void Update();
     static CFallingGlassPane *FindFreePane();

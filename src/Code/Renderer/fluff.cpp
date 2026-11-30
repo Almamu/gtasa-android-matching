@@ -39,7 +39,7 @@ UInt8 ScrollCharSet[295] = {
 RwImVertexIndex TrailIndices[32] = {0, 1, 1, 2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,  8,
                                     8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16};
 
-CEscalator CEscalators::aArray[32];
+CEscalator CEscalators::aArray[MAX_NUM_ESCALATORS];
 Int32 CScrollBar::TonightsEvent;
 CPlaneTrail CPlaneTrails::aArray[3];
 bool deletingEscalator;
@@ -75,7 +75,7 @@ void CPlaneTrail::Init()
 {
     Int32 Point;
 
-    for (Point = 0; Point < 16; Point++)
+    for (Point = 0; Point < NUM_PLANE_TRAIL_POINTS; Point++)
         aTimeWhenAdded[Point] = 0;
 }
 
@@ -91,7 +91,7 @@ void CPlaneTrail::Render(float WeatherAlpha)
     Alpha = WeatherAlpha * 110.0f;
     if (Alpha)
     {
-        for (Segment = 0; Segment < 16; Segment++)
+        for (Segment = 0; Segment < NUM_PLANE_TRAIL_POINTS; Segment++)
         {
             Age = CTimer::GetTimeInMilliseconds() - aTimeWhenAdded[Segment];
             if (Age > 30000)
@@ -129,7 +129,7 @@ void CPlaneTrail::RegisterPoint(CVector Coors)
 
     if (aTimeWhenAdded[0] && CTimer::GetTimeInMilliseconds() - aTimeWhenAdded[0] > 2000)
     {
-        for (Int32 C = 15; C > 0; C--)
+        for (Int32 C = NUM_PLANE_TRAIL_POINTS - 1; C > 0; C--)
         {
             aPoints[C] = aPoints[C - 1];
             aTimeWhenAdded[C] = aTimeWhenAdded[C - 1];
@@ -260,13 +260,13 @@ void CPlaneBanners::RegisterPoint(CVector Coors, UInt32 ID)
 void CEscalators::Init()
 {
     Shutdown();
-    for (Int32 C = 0; C < 32; C++)
+    for (Int32 C = 0; C < MAX_NUM_ESCALATORS; C++)
         aArray[C].SwitchOff();
 }
 
 void CEntity::RemoveEscalatorsForEntity()
 {
-    for (Int32 C = 0; C < 32; C++)
+    for (Int32 C = 0; C < MAX_NUM_ESCALATORS; C++)
     {
         if (CEscalators::aArray[C].bUsed && CEscalators::aArray[C].pOwnerEntity == this)
         {
@@ -280,7 +280,7 @@ void CEscalators::Update()
 {
     Int32 C;
 
-    for (C = 0; C < 32; C++)
+    for (C = 0; C < MAX_NUM_ESCALATORS; C++)
     {
         if (aArray[C].bUsed)
             aArray[C].Update();
@@ -289,7 +289,7 @@ void CEscalators::Update()
 
 void CEscalators::Shutdown()
 {
-    for (Int32 C = 0; C < 32; C++)
+    for (Int32 C = 0; C < MAX_NUM_ESCALATORS; C++)
     {
         aArray[C].SwitchOff();
         aArray[C].bUsed = false;
@@ -299,7 +299,7 @@ void CEscalators::Shutdown()
 void CEscalators::AddOne(const CVector &Point1, const CVector &Point2, const CVector &Point3, const CVector &Point4,
                          bool ArgGoingDown, CEntity *pOwner)
 {
-    for (Int32 Slot = 0; Slot < 32; Slot++)
+    for (Int32 Slot = 0; Slot < MAX_NUM_ESCALATORS; Slot++)
     {
         if (!aArray[Slot].bUsed)
         {

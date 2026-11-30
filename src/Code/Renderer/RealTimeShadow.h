@@ -13,6 +13,10 @@
 #include "../../RWMBR/SDK/world/baclump.h"
 #include "../../RWMBR/SDK/world/balight.h"
 
+// CRealTimeShadowManager's shadow pool (and the shadow cameras it makes for them)
+// name ours, not the original's (unconfirmed)
+#define MAX_REALTIME_SHADOWS 40
+
 class CPed;
 class CPhysical;
 class CRealTimeShadow;
@@ -87,7 +91,7 @@ class CRealTimeShadowManager
 {
 public:
     bool8 m_initialised;
-    CRealTimeShadow *m_pRealTimeShadows[40];
+    CRealTimeShadow *m_pRealTimeShadows[MAX_REALTIME_SHADOWS];
     bool m_updatingShadows;
     CShadowCamera m_IPCameraMB;
     CShadowCamera m_IPCameraGradient;

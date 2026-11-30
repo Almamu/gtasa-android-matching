@@ -49,21 +49,21 @@
 #include "zonecull.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 
-CBulletTrace CBulletTraces::aTraces[16];
-CRegisteredMotionBlurStreak CMotionBlurStreaks::aStreaks[4];
+CBulletTrace CBulletTraces::aTraces[MAX_NUM_BULLETTRACES];
+CRegisteredMotionBlurStreak CMotionBlurStreaks::aStreaks[MAX_NUM_MOTIONBLUR_STREAKS];
 Int32 CBrightLights::NumBrightLights;
 CBrightLight CBrightLights::aBrightLights[MAX_NUM_BRIGHTLIGHTS];
 Int32 CShinyTexts::NumShinyTexts;
 CShinyText CShinyTexts::aShinyTexts[MAX_NUM_SHINYTEXTS];
 RpClump *C3dMarkers::m_pRpClumpArray[MARKER3D_NUM];
-C3dMarker C3dMarkers::m_aMarkerArray[32];
+C3dMarker C3dMarkers::m_aMarkerArray[MAX_NUM_3DMARKERS];
 int32 C3dMarkers::NumActiveMarkers;
 CRGBA C3dMarkers::m_colDiamond(255, 255, 255, 255);
 float C3dMarkers::m_angleDiamond;
 bool8 C3dMarkers::IgnoreRenderLimit;
-CCheckpoint CCheckpoints::m_aCheckPtArray[32];
+CCheckpoint CCheckpoints::m_aCheckPtArray[MAX_NUM_CHECKPOINTS];
 int32 CCheckpoints::NumActiveCPts;
-CLightFx CLightFxs::m_aLightFxArray[32];
+CLightFx CLightFxs::m_aLightFxArray[MAX_NUM_LIGHTFX];
 int32 CLightFxs::NumActiveLightFxs;
 RwRaster *CLightFxs::backBufferRas;
 bool CSpecialFX::bVideoCam;
@@ -82,12 +82,12 @@ void emu_SetRenderingSphere(float *direction, GLboolean with);
 void emu_SetCameraPosition(GLfloat *cameraPosition);
 void RenderScene(bool setCamPos);
 
-C3dMarkers::user3dMarkers C3dMarkers::ms_user3dMarkers[5];
+C3dMarkers::user3dMarkers C3dMarkers::ms_user3dMarkers[MAX_NUM_USER_3DMARKERS];
 RwRGBA C3dMarkers::m_user3dMarkerColor;
 
 Int32 C3dMarkers::User3dMarkerFindFirstFreeSlot()
 {
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_USER_3DMARKERS; i++)
     {
         if (!ms_user3dMarkers[i].bActive)
             return i;
@@ -124,7 +124,7 @@ void C3dMarkers::User3dMarkerDelete(Int32 n)
 
 void C3dMarkers::User3dMarkerDeleteAll()
 {
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_USER_3DMARKERS; i++)
         ms_user3dMarkers[i].bActive = false;
 }
 
@@ -134,7 +134,7 @@ void C3dMarkers::User3dMarkersDraw()
 
     bool bRenderStatesWereChanged = false;
 
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_USER_3DMARKERS; i++)
     {
         if (ms_user3dMarkers[i].bActive)
         {
@@ -191,17 +191,17 @@ RpAtomic *C3dMarkers::User3dMarkerAtomicCB(RpAtomic *pAtomic, void *pData)
     return NULL;
 }
 
-C3dMarkers::directionArrows C3dMarkers::ms_directionArrows[5];
+C3dMarkers::directionArrows C3dMarkers::ms_directionArrows[MAX_NUM_DIRECTION_ARROWS];
 
 void C3dMarkers::DirectionArrowsInit()
 {
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_DIRECTION_ARROWS; i++)
         ms_directionArrows[i].bActive = false;
 }
 
 Int32 C3dMarkers::DirectionArrowFindFirstFreeSlot()
 {
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_DIRECTION_ARROWS; i++)
     {
         if (!ms_directionArrows[i].bActive)
             return i;
@@ -238,7 +238,7 @@ void C3dMarkers::DirectionArrowsDraw()
 {
     bool bRenderStatesWereChanged = false;
 
-    for (Int32 i = 0; i < 5; i++)
+    for (Int32 i = 0; i < MAX_NUM_DIRECTION_ARROWS; i++)
     {
         if (ms_directionArrows[i].bActive)
         {
@@ -607,7 +607,7 @@ void CSpecialFX::Render2DFXs()
 
 void CBulletTraces::Init()
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_NUM_BULLETTRACES; C++)
         aTraces[C].bIsUsed = false;
 }
 
@@ -660,7 +660,7 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
     Int32 NumUsed;
 
     NumUsed = 0;
-    for (C = 0; C < 16; C++)
+    for (C = 0; C < MAX_NUM_BULLETTRACES; C++)
     {
         if (aTraces[C].bIsUsed)
             NumUsed++;
@@ -672,10 +672,10 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
         LifeTimeArg *= 0.5f;
 
     C = 0;
-    while (C < 16 && aTraces[C].bIsUsed)
+    while (C < MAX_NUM_BULLETTRACES && aTraces[C].bIsUsed)
         C++;
 
-    if (C < 16)
+    if (C < MAX_NUM_BULLETTRACES)
     {
         aTraces[C].Start = *pStart;
         aTraces[C].End = *pEnd;
@@ -747,7 +747,7 @@ void CBulletTraces::Render()
     RwImVertexIndex traceIndices[12] = {4, 1, 3, 1, 0, 3, 0, 2, 3, 3, 2, 5};
     RwIm3DVertex traceVertices[6];
 
-    for (int32 i = 0; i < 16; i++)
+    for (int32 i = 0; i < MAX_NUM_BULLETTRACES; i++)
     {
         if (aTraces[i].bIsUsed)
         {
@@ -806,7 +806,7 @@ void CBulletTraces::Render()
 
 void CBulletTraces::Update()
 {
-    for (Int32 C = 0; C < 16; C++)
+    for (Int32 C = 0; C < MAX_NUM_BULLETTRACES; C++)
     {
         if (aTraces[C].bIsUsed)
             aTraces[C].Update();
@@ -830,7 +830,7 @@ void CMotionBlurStreaks::Init()
 {
     Int32 i;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < MAX_NUM_MOTIONBLUR_STREAKS; i++)
         aStreaks[i].ID = 0;
 }
 
@@ -838,7 +838,7 @@ void CMotionBlurStreaks::Update()
 {
     Int32 i;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < MAX_NUM_MOTIONBLUR_STREAKS; i++)
     {
         if (aStreaks[i].ID)
             aStreaks[i].Update();
@@ -850,7 +850,7 @@ void CMotionBlurStreaks::Render()
     Int32 i;
     bool bModeSetAllready = false;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < MAX_NUM_MOTIONBLUR_STREAKS; i++)
     {
         if (aStreaks[i].ID)
         {
@@ -886,7 +886,7 @@ void CMotionBlurStreaks::RegisterStreak(u_native ID, UInt8 R, UInt8 G, UInt8 B, 
 {
     Int32 i, C;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < MAX_NUM_MOTIONBLUR_STREAKS; i++)
     {
         if (aStreaks[i].ID == ID)
         {
@@ -1477,7 +1477,7 @@ bool C3dMarker::IsZCoordinateUpToDate()
 
 void C3dMarkers::Init()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
     {
         m_aMarkerArray[i].m_pRwObject = NULL;
         m_aMarkerArray[i].m_nType = 257;
@@ -1542,7 +1542,7 @@ void RemoveRefsForAtomic(RpClump *pClump)
 
 void C3dMarkers::Shutdown()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
     {
         if (m_aMarkerArray[i].m_pRwObject)
             m_aMarkerArray[i].DeleteMarkerObject();
@@ -1571,7 +1571,7 @@ void C3dMarkers::Update()
 {
     m_angleDiamond += 5.0f * CTimer::GetTimeStep();
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
     {
         C3dMarker *pMarker = &m_aMarkerArray[i];
 
@@ -1598,7 +1598,7 @@ void C3dMarkers::Render()
 
     User3dMarkersDraw();
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
     {
         C3dMarker *pMarker = &m_aMarkerArray[i];
 
@@ -1698,7 +1698,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
         nType != MARKER3D_TORUS && nType != MARKER3D_CONE && nType != MARKER3D_CONE_NO_COLLISION)
         return NULL;
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
     {
         if (!m_aMarkerArray[i].m_bIsUsed && m_aMarkerArray[i].m_nIdentifier == nIdentifier)
         {
@@ -1709,7 +1709,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
 
     if (pMarker == NULL)
     {
-        for (int32 i = 0; i < 32; i++)
+        for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
         {
             if (m_aMarkerArray[i].m_nType == 257)
             {
@@ -1722,7 +1722,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
     if (pMarker == NULL && (nType == MARKER3D_ARROW || nType == MARKER3D_ARROW2 || nType == MARKER3D_CONE ||
                             nType == MARKER3D_CONE_NO_COLLISION))
     {
-        for (int32 i = 0; i < 32; i++)
+        for (int32 i = 0; i < MAX_NUM_3DMARKERS; i++)
         {
             if (fCamRange < m_aMarkerArray[i].m_fCameraRange &&
                 (m_aMarkerArray[i].m_nType == 0 || m_aMarkerArray[i].m_nType == 3 || m_aMarkerArray[i].m_nType == 5 ||
@@ -2053,7 +2053,7 @@ void CCheckpoint::Render()
 
 void CCheckpoints::Init()
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         m_aCheckPtArray[i].m_nType = 257;
         m_aCheckPtArray[i].m_bIsUsed = false;
@@ -2084,7 +2084,7 @@ void CCheckpoints::Update()
 {
     CVector playerPos = FindPlayerCoors(-1);
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_nType == 5)
         {
@@ -2154,7 +2154,7 @@ void CCheckpoints::Update()
 
 void CCheckpoints::UpdatePos(uint32 nIdentifier, CVector &newPos)
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_nIdentifier == nIdentifier)
         {
@@ -2178,7 +2178,7 @@ void CCheckpoints::UpdatePos(uint32 nIdentifier, CVector &newPos)
 
 void CCheckpoints::SetHeading(uint32 nIdentifier, float fHeading)
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_nIdentifier == nIdentifier)
         {
@@ -2198,7 +2198,7 @@ void CCheckpoints::Render()
 {
     CCheckpoint *pCP;
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_bIsUsed)
         {
@@ -2221,7 +2221,7 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
     float fCamRange = CMaths::Sqrt((vecPosition.x - vecTempPlayerPos.x) * (vecPosition.x - vecTempPlayerPos.x) +
                                    (vecPosition.y - vecTempPlayerPos.y) * (vecPosition.y - vecTempPlayerPos.y));
 
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_bIsUsed && m_aCheckPtArray[i].m_nIdentifier == nIdentifier)
         {
@@ -2246,7 +2246,7 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
 
     if (pCP == NULL)
     {
-        for (i = 0; i < 32; i++)
+        for (i = 0; i < MAX_NUM_CHECKPOINTS; i++)
         {
             if (m_aCheckPtArray[i].m_nType == 257)
             {
@@ -2257,7 +2257,7 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
 
         if (pCP == NULL)
         {
-            for (i = 0; i < 32; i++)
+            for (i = 0; i < MAX_NUM_CHECKPOINTS; i++)
             {
                 if (fCamRange < m_aCheckPtArray[i].m_fCameraRange)
                 {
@@ -2297,7 +2297,7 @@ void CCheckpoints::DeleteCP(uint32 nIdentifier, uint16 nType)
 {
     CCheckpoint *pCP;
 
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++)
     {
         if (m_aCheckPtArray[i].m_bIsUsed)
         {

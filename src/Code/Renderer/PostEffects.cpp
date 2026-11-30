@@ -42,6 +42,10 @@
 #include "../../RWMBR/SDK/gl2toes2/emuinternal.h"
 #include <stdio.h>
 
+// the heat haze's particles (their scan positions and speeds)
+// name ours, not the original's (unconfirmed)
+#define NUM_HEAT_HAZE_PARTICLES 180
+
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
 // FAKEMATCH: the redundant inner MIN is the one form that matches (armv7 and arm64, both functions, without any invented
@@ -1183,9 +1187,9 @@ void CPostEffects::InfraredVisionSetLightsForDefaultObjects()
         SetLightsForInfraredVisionDefaultObjects();
 }
 
-static Int32 hpX[180];
-static Int32 hpY[180];
-static Int32 hpS[180];
+static Int32 hpX[NUM_HEAT_HAZE_PARTICLES];
+static Int32 hpY[NUM_HEAT_HAZE_PARTICLES];
+static Int32 hpS[NUM_HEAT_HAZE_PARTICLES];
 
 void CPostEffects::HeatHazeFXInit()
 {
@@ -1248,7 +1252,7 @@ void CPostEffects::HeatHazeFXInit()
 
     m_HeatHazeFXTypeLast = m_HeatHazeFXType;
 
-    for (Int32 i = 0; i < 180; i++)
+    for (Int32 i = 0; i < NUM_HEAT_HAZE_PARTICLES; i++)
     {
         hpX[i] = CGeneral::GetRandomNumberInRange(0, RwRasterGetWidth(pRasterFrontBuffer) - m_HeatHazeFXScanSizeX);
         hpY[i] = CGeneral::GetRandomNumberInRange(0, RwRasterGetHeight(pRasterFrontBuffer) - m_HeatHazeFXScanSizeY);
@@ -1329,7 +1333,7 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode)
 
     if (!m_bHeatHazeMaskModeTest)
     {
-        Int32 numHeatParticles = 180;
+        Int32 numHeatParticles = NUM_HEAT_HAZE_PARTICLES;
         Int32 scanSizeX = m_HeatHazeFXScanSizeX;
         Int32 scanSizeY = m_HeatHazeFXScanSizeY;
         Int32 renderSizeX = m_HeatHazeFXRenderSizeX;

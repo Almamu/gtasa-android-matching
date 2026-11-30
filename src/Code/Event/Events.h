@@ -34,6 +34,12 @@
 #include "../Task/TaskGoTo.h"
 #include "../Task/TaskTypes.h"
 
+// the look-ats the event responses start (IKChainManager_c::LookAt's speed, blend time and priority)
+// names ours, not the original's (unconfirmed)
+#define EVENT_LOOKAT_SPEED 0.25f
+#define EVENT_LOOKAT_BLEND_TIME 500
+#define EVENT_LOOKAT_PRIORITY 3
+
 class C2dEffect;
 class CBuilding;
 class CEntity;
