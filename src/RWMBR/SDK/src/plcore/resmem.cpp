@@ -11,6 +11,13 @@ enum rwResHeapBlockFlags
 
 typedef rwResHeapBlockFlags rwResHeapBlockFlags;
 
+// names ours, not the original's (unconfirmed)
+// Blocks and sizes are aligned to this plus one (the mask); a heap needs room for one block this big
+#define rwRESHEAPALIGNMASK 31
+#define rwRESHEAPMINBLOCK 32
+// A block is split, or a reallocation moves, only with more than this left over
+#define rwRESHEAPMINSPLIT 64
+
 typedef struct rwResHeapBlockHeader rwResHeapBlockHeader;
 
 typedef struct rwResHeapHeader rwResHeapHeader;
@@ -65,12 +72,12 @@ RwBool _rwResHeapInit(void *resHeap, RwUInt32 size)
     rwResHeapBlockHeader *firstBlock;
     RwInt32 blockSize;
 
-    u_native start = ((u_native)resHeap + sizeof(rwResHeapHeader) + 31) & ~31;
-    u_native end = ((u_native)resHeap + size) & ~31;
+    u_native start = ((u_native)resHeap + sizeof(rwResHeapHeader) + rwRESHEAPALIGNMASK) & ~rwRESHEAPALIGNMASK;
+    u_native end = ((u_native)resHeap + size) & ~rwRESHEAPALIGNMASK;
 
     blockSize = end - start - sizeof(rwResHeapBlockHeader);
 
-    if (blockSize < 32)
+    if (blockSize < rwRESHEAPMINBLOCK)
     {
         return FALSE;
     }
@@ -137,7 +144,7 @@ void *_rwResHeapAlloc(void *resHeap, RwUInt32 size)
     rwResHeapHeader *heapInfo = (rwResHeapHeader *)resHeap;
     rwResHeapBlockHeader *curBlock, *targetBlock;
 
-    size = (size + 31) & ~31;
+    size = (size + rwRESHEAPALIGNMASK) & ~rwRESHEAPALIGNMASK;
 
     targetBlock = NULL;
     curBlock = heapInfo->firstFreeBlock;
@@ -160,7 +167,7 @@ void *_rwResHeapAlloc(void *resHeap, RwUInt32 size)
         return NULL;
     }
 
-    if (targetBlock->size > size + 64)
+    if (targetBlock->size > size + rwRESHEAPMINSPLIT)
     {
         splitBlock(targetBlock, size);
     }
@@ -197,11 +204,11 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
 {
     rwResHeapBlockHeader *block = (rwResHeapBlockHeader *)memory - 1;
 
-    size = (size + 31) & ~31;
+    size = (size + rwRESHEAPALIGNMASK) & ~rwRESHEAPALIGNMASK;
 
     if (size <= block->size)
     {
-        if (block->size > size + 64)
+        if (block->size > size + rwRESHEAPMINSPLIT)
         {
             rwResHeapHeader *heap = block->heap;
 
@@ -230,7 +237,7 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
         {
             rwResHeapHeader *heap = block->heap;
 
-            if (sizeNeeded + 64 >= sizeAfter)
+            if (sizeNeeded + rwRESHEAPMINSPLIT >= sizeAfter)
             {
                 if (block->next == heap->firstFreeBlock)
                 {

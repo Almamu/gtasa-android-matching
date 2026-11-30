@@ -11,6 +11,14 @@ RwBool _rwpathisabsolute(const RwChar *path);
 
 #define RWIMAGEGLOBAL(var) (RWPLUGINOFFSET(rwImageGlobals, RwEngineInstance, imageModule.globalsOffset)->var)
 
+// names ours, not the original's (unconfirmed)
+// The sizes the image path and the scratch memory start with
+#define RWIMAGEPATHINITSIZE 256
+#define RWIMAGESCRATCHINITSIZE 256
+// An image format's extension buffer (rwImageFormat's lcExtension and ucExtension): a '.', the extension and the
+// terminator
+#define RWIMAGEEXTENSIONSIZE 20
+
 static RwInt32 _rwImageFreeListBlockSize = 128;
 static RwInt32 _rwImageFreeListPreallocBlocks = 1;
 static RwFreeList _rwImageFreeList;
@@ -56,7 +64,7 @@ void *_rwImageOpen(void *instance, RwInt32 offset, RwInt32 size)
         return NULL;
     }
 
-    RWIMAGEGLOBAL(imagePathSize) = 256;
+    RWIMAGEGLOBAL(imagePathSize) = RWIMAGEPATHINITSIZE;
     RWIMAGEGLOBAL(imagePath) = (RwChar *)RwMalloc(RWIMAGEGLOBAL(imagePathSize), 0);
     if (!RWIMAGEGLOBAL(imagePath))
     {
@@ -75,7 +83,7 @@ void *_rwImageOpen(void *instance, RwInt32 offset, RwInt32 size)
 
     RWIMAGEGLOBAL(imageFormats) = NULL;
 
-    RWIMAGEGLOBAL(scratchMemSize) = 256;
+    RWIMAGEGLOBAL(scratchMemSize) = RWIMAGESCRATCHINITSIZE;
     RWIMAGEGLOBAL(scratchMem) = (RwUInt8 *)RwMalloc(RWIMAGEGLOBAL(scratchMemSize), 0);
     if (!RWIMAGEGLOBAL(scratchMem))
     {
@@ -716,7 +724,7 @@ const RwChar *RwImageFindFileType(const RwChar *imageName)
 {
     RwChar *extender = NULL;
 
-    ImagePathForAllFullNames(imageName, 20, ImageDetermineExtender, &extender);
+    ImagePathForAllFullNames(imageName, RWIMAGEEXTENSIONSIZE, ImageDetermineExtender, &extender);
 
     return extender;
 }
@@ -724,13 +732,13 @@ const RwChar *RwImageFindFileType(const RwChar *imageName)
 RwBool RwImageRegisterImageFormat(const RwChar *extension, RwImageCallBackRead imageRead,
                                   RwImageCallBackWrite imageWrite)
 {
-    RwChar lcExtension[20];
+    RwChar lcExtension[RWIMAGEEXTENSIONSIZE];
     rwImageFormat *imageFormat;
     rwImageFormat *newFormat;
 
     lcExtension[0] = '.';
-    rwstrncpy(&lcExtension[1], extension, 18);
-    lcExtension[19] = '\0';
+    rwstrncpy(&lcExtension[1], extension, RWIMAGEEXTENSIONSIZE - 2);
+    lcExtension[RWIMAGEEXTENSIONSIZE - 1] = '\0';
     rwstrlwr(lcExtension);
 
     imageFormat = RWIMAGEGLOBAL(imageFormats);
@@ -758,8 +766,8 @@ RwBool RwImageRegisterImageFormat(const RwChar *extension, RwImageCallBackRead i
         memcpy(newFormat->lcExtension, lcExtension, sizeof(lcExtension));
 
         newFormat->ucExtension[0] = '.';
-        rwstrncpy(&newFormat->ucExtension[1], extension, 18);
-        newFormat->ucExtension[19] = '\0';
+        rwstrncpy(&newFormat->ucExtension[1], extension, RWIMAGEEXTENSIONSIZE - 2);
+        newFormat->ucExtension[RWIMAGEEXTENSIONSIZE - 1] = '\0';
         rwstrupr(newFormat->ucExtension);
 
         newFormat->readImage = NULL;

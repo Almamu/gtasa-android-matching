@@ -4,6 +4,12 @@
 #include "../rq/RQMatrix.h"
 #include "../rq/RQVector.h"
 
+// names ours, not the original's (unconfirmed)
+// What the ambient light model colour and the lights' diffuse colours are scaled by
+#define EMU_LIGHT_BRIGHTNESS_SCALE 1.5f
+// The integer forms' colour scale: GL maps the full GLint range to [-1, 1]
+#define EMU_LIGHT_INT_COLOR_SCALE 2147483648.0f
+
 #define GL_BACK 0x0405
 #define GL_SPECULAR 0x1202
 #define GL_SHININESS 0x1601
@@ -88,7 +94,8 @@ void emu_glLightModelfv(GLenum pname, const GLfloat *params)
 {
     if (pname == GL_LIGHT_MODEL_AMBIENT)
     {
-        if (AmbientLightColor.Set(params[0] * 1.5f, params[1] * 1.5f, params[2] * 1.5f, params[3] * 1.5f))
+        if (AmbientLightColor.Set(params[0] * EMU_LIGHT_BRIGHTNESS_SCALE, params[1] * EMU_LIGHT_BRIGHTNESS_SCALE,
+                                  params[2] * EMU_LIGHT_BRIGHTNESS_SCALE, params[3] * EMU_LIGHT_BRIGHTNESS_SCALE))
             AmbientLightDirty = true;
     }
 }
@@ -104,7 +111,7 @@ void emu_glLightModeliv(GLenum pname, const GLint *params)
         GLfloat floatParams[4];
         // One line, as the line table has it (no loop counter in the DWARF)
         // clang-format off
-        floatParams[0] = params[0] / 2147483648.0f; floatParams[1] = params[1] / 2147483648.0f; floatParams[2] = params[2] / 2147483648.0f; floatParams[3] = params[3] / 2147483648.0f;
+        floatParams[0] = params[0] / EMU_LIGHT_INT_COLOR_SCALE; floatParams[1] = params[1] / EMU_LIGHT_INT_COLOR_SCALE; floatParams[2] = params[2] / EMU_LIGHT_INT_COLOR_SCALE; floatParams[3] = params[3] / EMU_LIGHT_INT_COLOR_SCALE;
         // clang-format on
         emu_glLightModelfv(pname, floatParams);
     }
@@ -137,10 +144,10 @@ void emu_glLightiv(GLenum light, GLenum pname, const GLint *params)
     case GL_AMBIENT:
     case GL_DIFFUSE:
     case GL_SPECULAR:
-        floatParams[3] = params[3] / 2147483648.0f;
-        floatParams[2] = params[2] / 2147483648.0f;
-        floatParams[1] = params[1] / 2147483648.0f;
-        floatParams[0] = params[0] / 2147483648.0f;
+        floatParams[3] = params[3] / EMU_LIGHT_INT_COLOR_SCALE;
+        floatParams[2] = params[2] / EMU_LIGHT_INT_COLOR_SCALE;
+        floatParams[1] = params[1] / EMU_LIGHT_INT_COLOR_SCALE;
+        floatParams[0] = params[0] / EMU_LIGHT_INT_COLOR_SCALE;
         break;
     case GL_POSITION:
         floatParams[3] = (GLfloat)params[3];
@@ -172,7 +179,9 @@ void emu_glLightfv(GLenum lightId, GLenum pname, const GLfloat *params)
         isDirty = light.ambientIntensity.Set(params[0], params[1], params[2], params[3]);
         break;
     case GL_DIFFUSE:
-        isDirty = light.diffuseIntensity.Set(params[0] * 1.5f, params[1] * 1.5f, params[2] * 1.5f, params[3] * 1.5f);
+        isDirty =
+            light.diffuseIntensity.Set(params[0] * EMU_LIGHT_BRIGHTNESS_SCALE, params[1] * EMU_LIGHT_BRIGHTNESS_SCALE,
+                                       params[2] * EMU_LIGHT_BRIGHTNESS_SCALE, params[3] * EMU_LIGHT_BRIGHTNESS_SCALE);
         break;
     case GL_SPECULAR:
         isDirty = light.specularIntensity.Set(params[0], params[1], params[2], params[3]);

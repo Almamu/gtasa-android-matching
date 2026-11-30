@@ -4,6 +4,18 @@
 
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+// How many free block entries the heap's table grows by
+#define RXHEAPFREEBLOCKSGROW 32
+// A super block's start is aligned to this plus one (the mask), and allocations are rounded up to this plus one
+#define RXHEAPSUPERBLOCKALIGNMASK 127
+#define RXHEAPALIGNMASK 31
+// The least left over that splits a free block in two
+#define RXHEAPMINSPLIT 256
+// The smallest heap RxHeapCreate makes, and the smallest allocation in it
+#define RXHEAPMINSIZE 1024
+#define RXHEAPMINBLOCK 32
+
 static rxHeapFreeBlock *HeapFreeBlocksNewEntry(RxHeap *heap)
 {
     rxHeapFreeBlock *freeBlocks;
@@ -14,13 +26,13 @@ static rxHeapFreeBlock *HeapFreeBlocksNewEntry(RxHeap *heap)
 
     if (heap->entriesAlloced <= entriesUsed)
     {
-        freeBlocks =
-            (rxHeapFreeBlock *)RwRealloc(freeBlocks, sizeof(rxHeapFreeBlock) * (heap->entriesAlloced += 32), 0);
+        freeBlocks = (rxHeapFreeBlock *)RwRealloc(
+            freeBlocks, sizeof(rxHeapFreeBlock) * (heap->entriesAlloced += RXHEAPFREEBLOCKSGROW), 0);
 
         if (freeBlocks == NULL)
         {
             RWERROR((E_RW_NOMEM, sizeof(rxHeapFreeBlock) * heap->entriesAlloced));
-            heap->entriesAlloced -= 32;
+            heap->entriesAlloced -= RXHEAPFREEBLOCKSGROW;
         }
         else
         {
@@ -65,11 +77,13 @@ static rxHeapSuperBlockDescriptor *HeapSuperBlockCreate(RwUInt32 size)
 {
     rxHeapSuperBlockDescriptor *superBlock;
 
-    superBlock = (rxHeapSuperBlockDescriptor *)RwMalloc(sizeof(rxHeapSuperBlockDescriptor) + size + 127, 0);
+    superBlock = (rxHeapSuperBlockDescriptor *)RwMalloc(
+        sizeof(rxHeapSuperBlockDescriptor) + size + RXHEAPSUPERBLOCKALIGNMASK, 0);
 
     if (superBlock != NULL)
     {
-        superBlock->start = (void *)(((uintptr_t)(superBlock + 1) + 127) & ~127);
+        superBlock->start =
+            (void *)(((uintptr_t)(superBlock + 1) + RXHEAPSUPERBLOCKALIGNMASK) & ~RXHEAPSUPERBLOCKALIGNMASK);
         superBlock->size = size;
         superBlock->next = NULL;
     }
@@ -180,7 +194,7 @@ static void *HeapAllocFrom(RxHeap *heap, rxHeapFreeBlock *freeEntry, RwUInt32 si
 
     // a free block is only split when at least 256 bytes would be left over (here, and when a block grows or
     // shrinks): a smaller remainder stays part of the allocation
-    if (delta < 256)
+    if (delta < RXHEAPMINSPLIT)
     {
         rxHeapBlockHeader *blockHdr = freeEntry->ptr;
 
@@ -224,7 +238,7 @@ static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHe
         RwUInt32 newBlockSize = blockHdr->size + blockHdr->next->size + sizeof(rxHeapBlockHeader);
         RwUInt32 xs = newBlockSize - newSize;
 
-        if (xs < 256)
+        if (xs < RXHEAPMINSPLIT)
         {
             HeapFreeBlocksDeleteEntry(heap, blockHdr->next->freeEntry);
 
@@ -281,7 +295,7 @@ static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHe
 // delta without a location, as in the original's DWARF (the PC 1.0 build negates it once in here instead, #2415)
 static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxHeapBlockHeader *blockHdr, RwInt32 delta)
 {
-    if (delta >= 256)
+    if (delta >= RXHEAPMINSPLIT)
     {
         rxHeapBlockHeader *newBlock;
         rxHeapFreeBlock *freeEntry = HeapFreeBlocksNewEntry(heap);
@@ -319,7 +333,7 @@ static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool all
     rxHeapBlockHeader *blockHdr = (rxHeapBlockHeader *)block - 1;
     RwInt32 delta;
 
-    newSize = (newSize + 31) & ~31;
+    newSize = (newSize + RXHEAPALIGNMASK) & ~RXHEAPALIGNMASK;
 
     delta = newSize - blockHdr->size;
 
@@ -400,7 +414,7 @@ void RxHeapFree(RxHeap *heap, void *block)
 
 void *RxHeapAlloc(RxHeap *heap, RwUInt32 size)
 {
-    size = (size + 31) & ~31;
+    size = (size + RXHEAPALIGNMASK) & ~RXHEAPALIGNMASK;
 
     {
         // searches the free blocks newest first; original bug: with none left (entriesUsed 0), it starts at
@@ -514,9 +528,9 @@ RxHeap *RxHeapCreate(RwUInt32 size)
 {
     RxHeap *heap;
 
-    if (size < 1024)
+    if (size < RXHEAPMINSIZE)
     {
-        size = 1024;
+        size = RXHEAPMINSIZE;
     }
 
     heap = (RxHeap *)RwMalloc(sizeof(RxHeap), 0);
@@ -525,13 +539,13 @@ RxHeap *RxHeapCreate(RwUInt32 size)
     {
         rxHeapSuperBlockDescriptor *superBlock;
 
-        size = (size + 31) & ~31;
+        size = (size + RXHEAPALIGNMASK) & ~RXHEAPALIGNMASK;
 
         // 128 on armv7, 176 on arm64: three block headers (HeapSuperBlockReset's begin, principal and end) and the
         // smallest allocation. The spelling is ours; it's the one that gives both builds' numbers.
-        if (size < 3 * sizeof(rxHeapBlockHeader) + 32)
+        if (size < 3 * sizeof(rxHeapBlockHeader) + RXHEAPMINBLOCK)
         {
-            size = 3 * sizeof(rxHeapBlockHeader) + 32;
+            size = 3 * sizeof(rxHeapBlockHeader) + RXHEAPMINBLOCK;
         }
 
         superBlock = HeapSuperBlockCreate(size);
