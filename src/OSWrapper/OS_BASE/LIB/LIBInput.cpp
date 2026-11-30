@@ -188,7 +188,7 @@ bool ButtonContainer<numButtons>::Update(bool clearInput)
 }
 
 ButtonContainer<3> pointers[4];
-ButtonContainer<100> keys(0.5f);
+ButtonContainer<KK_MAX> keys(0.5f);
 ButtonContainer<16> gamepads[4];
 bool inputUpdateFromApp;
 bool clearInputNextUpdate;

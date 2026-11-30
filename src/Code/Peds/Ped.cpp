@@ -97,6 +97,10 @@
 #define PLAYER_WETTING_WATER_COVER 50  // the player gets wetter while this much under water,
 #define PLAYER_WETNESS_MAX 100  // up to this
 #define PED_BLEEDING_DRAW_DIST_SQR 2500.0f  // a bleeding ped drips within this of the camera
+#define PLAYER_LOOK_AGAIN_DELAY 2000  // ms after the player stops looking before it may look at something again
+#define PED_LOOK_AGAIN_DELAY 4000  // and other peds
+#define PED_BUOYANCY 1.1f  // ProcessBuoyancy's buoyancy constant
+#define PED_DEAD_BUOYANCY 1.8f  // that of a dying or dead ped
 
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
@@ -723,10 +727,10 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
     }
     else if (bUseNodes)
     {
-        CNodeAddress ResultPedNode = ThePaths.FindNodeClosestToCoors(vecCarPosition, 1 /* ped nodes */, 999999.9f,
-                                                                     false, false, false, false, false);
-        CNodeAddress ResultCarNode = ThePaths.FindNodeClosestToCoors(vecCarPosition, 0 /* car nodes */, 999999.9f,
-                                                                     false, false, false, false, false);
+        CNodeAddress ResultPedNode = ThePaths.FindNodeClosestToCoors(
+            vecCarPosition, 1 /* ped nodes */, PF_UNLIMITED_DIST, false, false, false, false, false);
+        CNodeAddress ResultCarNode = ThePaths.FindNodeClosestToCoors(
+            vecCarPosition, 0 /* car nodes */, PF_UNLIMITED_DIST, false, false, false, false, false);
         bool bNearestCoors = false;
 
         if (!ResultPedNode.IsEmpty())
@@ -1113,9 +1117,9 @@ void CPed::ClearLookFlag()
             m_ik.ClearFlag(PEDIK_TORSO_USED);
 
         if (IsPlayer())
-            m_nLookTimer = CTimer::GetTimeInMilliseconds() + 2000;
+            m_nLookTimer = CTimer::GetTimeInMilliseconds() + PLAYER_LOOK_AGAIN_DELAY;
         else
-            m_nLookTimer = CTimer::GetTimeInMilliseconds() + 4000;
+            m_nLookTimer = CTimer::GetTimeInMilliseconds() + PED_LOOK_AGAIN_DELAY;
 
         if (m_nPedState == PED_LOOK_ENTITY || m_nPedState == PED_LOOK_HEADING)
             ClearLook();
@@ -1526,9 +1530,9 @@ void CPed::ProcessBuoyancy()
     if (m_nPedFlags.bInVehicle)
         return;
 
-    fBuoyancyConstant = 1.1f;
+    fBuoyancyConstant = PED_BUOYANCY;
     if (m_nPedState == PED_DIE || GetPedState() == PED_DEAD)
-        fBuoyancyConstant = 1.8f;
+        fBuoyancyConstant = PED_DEAD_BUOYANCY;
 
     if (mod_Buoyancy.ProcessBuoyancy(this, m_fMass * 0.008f * fBuoyancyConstant, &CentreOfBuoyancy, &BuoyancyForce))
     {

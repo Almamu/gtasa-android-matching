@@ -273,7 +273,7 @@ void Menu_MapRender()
             CTheZones::GetCurrentZoneLockedOrUnlocked(gMobileMenu.MAP_AREA_X, gMobileMenu.MAP_AREA_Y))
         {
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
-            CFont::SetWrapx(640.0f);
+            CFont::SetWrapx(DEFAULT_SCREEN_WIDTH);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetScale(StretchY(0.8f));
             CFont::SetColor(CRGBA(240, 240, 240, 255));
@@ -592,7 +592,7 @@ void Menu_MapUpdate(float deltaTime)
         float fEastMinZoom = fAspectDiff * 530.0f + -410.0f;
         float fEastMaxZoom = fAspectDiff * 1300.0f + -400.0f;
 
-        max_e = fEastMinZoom + fZoomPct * (fEastMaxZoom - fEastMinZoom) + 640.0f;
+        max_e = fEastMinZoom + fZoomPct * (fEastMaxZoom - fEastMinZoom) + DEFAULT_SCREEN_WIDTH;
     }
 
     float map_limit_top;
