@@ -55,9 +55,9 @@ CSprite2d CHud::Sprites[HUD_END];
 GxtChar *CHud::m_pZoneName;
 GxtChar *CHud::m_pLastZoneName;
 GxtChar *CHud::m_ZoneToPrint;
-GxtChar CHud::m_Message[400];
-GxtChar CHud::m_BigMessage[NUM_BIG_MESSAGE_ROWS][128];
-GxtChar LastBigMessage[NUM_BIG_MESSAGE_ROWS][128];
+GxtChar CHud::m_Message[HUD_MESSAGE_LENGTH];
+GxtChar CHud::m_BigMessage[NUM_BIG_MESSAGE_ROWS][HUD_BIG_MESSAGE_LENGTH];
+GxtChar LastBigMessage[NUM_BIG_MESSAGE_ROWS][HUD_BIG_MESSAGE_LENGTH];
 Int32 CHud::m_ZoneNameTimer;
 Int32 CHud::m_ZoneFadeTimer;
 Int32 CHud::m_ZoneState;
@@ -190,7 +190,7 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
     m_VehicleFadeTimer = 0;
     m_VehicleState = ZONE_OFF;
 
-    for (Counter = 0; Counter < 400; Counter++)
+    for (Counter = 0; Counter < HUD_MESSAGE_LENGTH; Counter++)
         m_Message[Counter] = 0;
 
     for (Counter = 0; Counter < NUM_BIG_MESSAGE_ROWS; Counter++)
@@ -198,7 +198,7 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
         if (BigMessageInUse[Counter] == 0.0f &&
             (!bIgnoreMissionTitle || (Counter != BIG_MESSAGE_TITLE && Counter != BIG_MESSAGE_5)))
         {
-            for (Counter2 = 0; Counter2 < 128; Counter2++)
+            for (Counter2 = 0; Counter2 < HUD_BIG_MESSAGE_LENGTH; Counter2++)
                 m_BigMessage[Counter][Counter2] = 0;
         }
     }
@@ -265,7 +265,7 @@ void CHud::SetMessage(GxtChar *pMessage)
 
     if (pMessage)
     {
-        while (loop < 400 && pMessage[loop] != 0)
+        while (loop < HUD_MESSAGE_LENGTH && pMessage[loop] != 0)
         {
             m_Message[loop] = pMessage[loop];
             loop++;
@@ -286,7 +286,7 @@ void CHud::SetBigMessage(GxtChar *pMessage, UInt16 Row)
         // a changed odd-job message restarts its slide-in
         if (Row == BIG_MESSAGE_6)
         {
-            while (loop < 128 && pMessage[loop] != 0)
+            while (loop < HUD_BIG_MESSAGE_LENGTH && pMessage[loop] != 0)
             {
                 if (pMessage[loop] != LastBigMessage[Row][loop])
                 {
@@ -301,7 +301,7 @@ void CHud::SetBigMessage(GxtChar *pMessage, UInt16 Row)
         }
         else
         {
-            while (loop < 128 && pMessage[loop] != 0)
+            while (loop < HUD_BIG_MESSAGE_LENGTH && pMessage[loop] != 0)
             {
                 m_BigMessage[Row][loop] = pMessage[loop];
                 loop++;

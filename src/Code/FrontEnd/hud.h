@@ -39,6 +39,11 @@ enum
 #define HUD_FLASH_RADAR 8
 #define HUD_FLASH_BREATH 10
 
+// the lengths (in characters) of CHud::m_Message and each m_BigMessage row
+// names ours, not the original's (unconfirmed)
+#define HUD_MESSAGE_LENGTH 400
+#define HUD_BIG_MESSAGE_LENGTH 128
+
 class CHud
 {
 public:
@@ -57,8 +62,8 @@ public:
     static GxtChar *m_pZoneName;
     static GxtChar *m_pLastZoneName;
     static GxtChar *m_ZoneToPrint;
-    static GxtChar m_Message[400];
-    static GxtChar m_BigMessage[8][128];
+    static GxtChar m_Message[HUD_MESSAGE_LENGTH];
+    static GxtChar m_BigMessage[8][HUD_BIG_MESSAGE_LENGTH];
     static Int32 m_ZoneNameTimer;
     static Int32 m_ZoneFadeTimer;
     static Int32 m_ZoneState;

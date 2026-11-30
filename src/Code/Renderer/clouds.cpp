@@ -30,6 +30,11 @@
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 
+// the low clouds and fluffy clouds drawn around the camera (the position tables below)
+// names ours, not the original's (unconfirmed)
+#define NUM_LOW_CLOUDS 12
+#define NUM_FLUFFY_CLOUDS 30
+
 float CClouds::m_fVolumetricCloudDensity = 1.0f;
 bool CClouds::m_bVolumetricCloudHeightSwitch = true;
 float CClouds::m_fVolumetricCloudWindMoveFactor = 0.1f;
@@ -51,9 +56,12 @@ float CClouds::m_fVolumetricCloudMaxDistance;
 CClouds::volumeClouds CClouds::ms_vc;
 CClouds::movingFog CClouds::ms_mf;
 
-static const float LowCloudsX[12] = {1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f, 0.0f, 0.7f, 0.8f, -0.8f, 0.4f, -0.4f};
-static const float LowCloudsY[12] = {0.0f, -0.7f, -1.0f, -0.7f, 0.0f, 0.7f, 1.0f, 0.7f, 0.4f, 0.4f, -0.8f, -0.8f};
-static const float LowCloudsZ[12] = {0.0f, 1.0f, 0.5f, 0.0f, 1.0f, 0.3f, 0.9f, 0.4f, 1.3f, 1.4f, 1.2f, 1.7f};
+static const float LowCloudsX[NUM_LOW_CLOUDS] = {1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f,
+                                                 0.0f, 0.7f, 0.8f, -0.8f, 0.4f,  -0.4f};
+static const float LowCloudsY[NUM_LOW_CLOUDS] = {0.0f, -0.7f, -1.0f, -0.7f, 0.0f,  0.7f,
+                                                 1.0f, 0.7f,  0.4f,  0.4f,  -0.8f, -0.8f};
+static const float LowCloudsZ[NUM_LOW_CLOUDS] = {0.0f, 1.0f, 0.5f, 0.0f, 1.0f, 0.3f,
+                                                 0.9f, 0.4f, 1.3f, 1.4f, 1.2f, 1.7f};
 
 static const float RandomArray[80] = {
     0.36f, 0.12f, 0.94f, 0.34f, 0.83f, 0.75f, 0.28f, 0.1f,  0.03f, 0.85f, 0.52f, 0.92f, 0.36f, 0.83f, 0.09f, 0.26f,
@@ -252,7 +260,7 @@ void CClouds::Render()
 
     ms_cameraRoll = TheCamera.GetRoll();
 
-    for (int32 C = 0; C < 12; C++)
+    for (int32 C = 0; C < NUM_LOW_CLOUDS; C++)
     {
         CVector Coors = TheCamera.GetPosition();
         Coors.x += LowCloudsX[C] * 800.0f;
@@ -599,16 +607,16 @@ void CClouds::RenderBottomFromHeight()
 
     if (Alpha2 > 0)
     {
-        static float FluffyCloudsX[30] = {100.0f, 50.0f,  156.0f, 123.0f, 232.0f, 12.0f,  76.0f,  203.0f,
-                                          164.0f, 120.0f, 64.0f,  164.0f, 94.0f,  195.0f, 125.0f, 71.0f,
-                                          243.0f, 123.0f, 176.0f, 65.0f,  132.0f, 54.0f,  94.0f,  12.0f,
-                                          234.0f, 167.0f, 165.0f, 200.0f, 100.0f, 40.0f};
-        static float FluffyCloudsY[30] = {54.0f,  105.0f, 203.0f, 65.0f,  213.0f, 154.0f, 169.0f, 54.0f,
-                                          76.0f,  10.0f,  119.0f, 204.0f, 176.0f, 154.0f, 132.0f, 190.0f,
-                                          200.0f, 37.0f,  193.0f, 154.0f, 71.0f,  111.0f, 234.0f, 12.0f,
-                                          195.0f, 165.0f, 104.0f, 94.0f,  23.0f,  222.0f};
+        static float FluffyCloudsX[NUM_FLUFFY_CLOUDS] = {100.0f, 50.0f,  156.0f, 123.0f, 232.0f, 12.0f,  76.0f,  203.0f,
+                                                         164.0f, 120.0f, 64.0f,  164.0f, 94.0f,  195.0f, 125.0f, 71.0f,
+                                                         243.0f, 123.0f, 176.0f, 65.0f,  132.0f, 54.0f,  94.0f,  12.0f,
+                                                         234.0f, 167.0f, 165.0f, 200.0f, 100.0f, 40.0f};
+        static float FluffyCloudsY[NUM_FLUFFY_CLOUDS] = {54.0f,  105.0f, 203.0f, 65.0f,  213.0f, 154.0f, 169.0f, 54.0f,
+                                                         76.0f,  10.0f,  119.0f, 204.0f, 176.0f, 154.0f, 132.0f, 190.0f,
+                                                         200.0f, 37.0f,  193.0f, 154.0f, 71.0f,  111.0f, 234.0f, 12.0f,
+                                                         195.0f, 165.0f, 104.0f, 94.0f,  23.0f,  222.0f};
 
-        for (Int32 C = 0; C < 30; C++)
+        for (Int32 C = 0; C < NUM_FLUFFY_CLOUDS; C++)
         {
             VecToX = FluffyCloudsX[C] + WindShift * 0.5f - TheCamera.GetPosition().x;
             VecToY = FluffyCloudsY[C] + WindShift * 0.5f - TheCamera.GetPosition().y;

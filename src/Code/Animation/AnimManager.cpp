@@ -15,7 +15,7 @@
 #include <string.h>
 
 CAnimBlendHierarchy CAnimManager::ms_aAnimations[2500];
-CAnimBlock CAnimManager::ms_aAnimBlocks[180];
+CAnimBlock CAnimManager::ms_aAnimBlocks[MAX_ANIM_BLOCKS];
 int32 CAnimManager::ms_numAnimations;
 int32 CAnimManager::ms_numAnimBlocks;
 CAnimBlendAssocGroup *CAnimManager::ms_aAnimAssocGroups;
@@ -25,7 +25,7 @@ int32 CAnimManager::ms_numAnimAssocDefinitions;
 void CAnimManager::Shutdown()
 {
     int32 i;
-    for (i = 0; i < 180; i++)
+    for (i = 0; i < MAX_ANIM_BLOCKS; i++)
         CStreaming::RemoveAnimations(i);
 
     for (i = 0; i < ms_numAnimations; i++)
@@ -424,15 +424,15 @@ CAnimManager::AnimAssocDefinition *CAnimManager::AddAnimAssocDefinition(const ch
     pDef->aAnimDesc = pAnimDescs;
 
     pDef->aReqAnims = new const char *[numAnims];
-    char *pAnimNames = new char[numAnims * 24];
+    char *pAnimNames = new char[numAnims * ANIM_NAME_LENGTH];
     for (int32 i = 0; i < numAnims; i++)
     {
-        pDef->aReqAnims[i] = &pAnimNames[i * 24];
+        pDef->aReqAnims[i] = &pAnimNames[i * ANIM_NAME_LENGTH];
         ((char *)pDef->aReqAnims[i])[0] = '\0';
     }
 
     ms_numAnimAssocDefinitions++;
-    if (ms_numAnimAssocDefinitions < 145)
+    if (ms_numAnimAssocDefinitions < MAX_ANIM_ASSOC_DEFINITIONS)
         ms_aAnimAssocDefinitions[ms_numAnimAssocDefinitions].pName[0] = '\0';
 
     return pDef;
@@ -609,12 +609,12 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
         if (!strncmp(anpkblock.tag, "ANP3", 4))
             bBlockAllocInfo = true;
 
-        char cNameBuffer[24];
+        char cNameBuffer[ANIM_NAME_LENGTH];
         int32 iNumAnims;
         int32 i, j;
         CAnimBlock *pAnimBlock;
 
-        RwStreamRead(pStream, cNameBuffer, 24);
+        RwStreamRead(pStream, cNameBuffer, ANIM_NAME_LENGTH);
         RwStreamReadInt32(pStream, &iNumAnims, sizeof(int32));
 
         pAnimBlock = GetAnimationBlock(cNameBuffer);
@@ -657,7 +657,7 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
 
             CAnimBlendHierarchy *pAnim = &ms_aAnimations[animIndex++];
 
-            RwStreamRead(pStream, cNameBuffer, 24);
+            RwStreamRead(pStream, cNameBuffer, ANIM_NAME_LENGTH);
             RwStreamReadInt32(pStream, &iNumNodes, sizeof(int32));
 
             if (bBlockAllocInfo)
@@ -690,7 +690,7 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                 // both declared on line 1134 (the DWARF lists locals out of declaration order, §4.11); this order gives the original stack slots
                 int32 iNumKeys, iType, iBoneTag;
 
-                RwStreamRead(pStream, cNameBuffer, 24);
+                RwStreamRead(pStream, cNameBuffer, ANIM_NAME_LENGTH);
                 RwStreamReadInt32(pStream, &iType, sizeof(int32));
                 RwStreamReadInt32(pStream, &iNumKeys, sizeof(int32));
                 RwStreamReadInt32(pStream, &iBoneTag, sizeof(int32));
