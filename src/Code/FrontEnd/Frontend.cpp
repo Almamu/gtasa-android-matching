@@ -365,21 +365,52 @@ void CMenuManager::DrawBackground()
 
     static uint8 backgroundToDraw;
 
-    // FAKEMATCH: the original's lines 738-772 leave no code but declare BackGroundBox (CRect, line 741, no location),
-    // and its function order has StretchX before StretchY and PrintMap before DrawStandardMenus (clang places a
-    // function where it is first referenced). This dead code stands in for what the original computed and threw away,
-    // referencing them in that order. backgroundToDraw above is confirmed as a static: its DIE has a global's attribute
-    // order and no guard variable exists, so its initialiser was constant, and the optimiser deleted it. A static both
-    // stored non-constant and read survives, so the original's block at most only wrote it or only read it, the latter
-    // a branch GlobalOpt folds: either reaches the IR, which `if (0)` doesn't, as EmitIfStmt drops a constant-false
-    // body without labels. Locals in a block of that dead code leave no DIE, so the DWARF can't show its shape.
-    // PrintMap's reference could equally be a `case SCR_MAP: PrintMap();` falling into `default:` on line 815, which
-    // leaves no code either (both builds match). Nothing left in the binary tells these apart (#1106).
-    CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(DEFAULT_SCREEN_WIDTH),
-                        StretchY(DEFAULT_SCREEN_HEIGHT));
-    PrintMap();
+    // The PC executable (1.0, DrawBackground at 0x57b750) still has this code. It picks backgroundToDraw from
+    // CurrentScreen (stored to the static at 0xba8298) and default-constructs BackGroundBox (the +-1e6 stores at
+    // 0x57b7ac). It then sets the box by this switch, StretchX before StretchY (0x57b7e8-0x57b846), and, after the
+    // DrawRect, calls PrintMap when CurrentScreen is SCR_MAP. Nothing writes the static here, so it folds to 0 and the
+    // switch leaves no code, as the original's lines 738-772 leave none. Its calls still give the original's function
+    // order: StretchX, StretchY, then PrintMap before DrawStandardMenus.
+    CRect BackGroundBox;
+    if (backgroundToDraw)
+    {
+        switch (backgroundToDraw)
+        {
+        case SPRITEI_MENU_BACKGROUND2:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(256.0f), 0.0f, RsGlobal.screenWidth, StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND3:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(256.0f), 0.0f, RsGlobal.screenWidth, StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND4:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(256.0f), 0.0f, RsGlobal.screenWidth, StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND5:
+            BackGroundBox = CRect(RsGlobal.screenWidth / 2 - StretchX(128.0f), 0.0f,
+                                  RsGlobal.screenWidth / 2 + StretchX(128.0f), StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND6:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(256.0f), 0.0f, RsGlobal.screenWidth, StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND7:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(256.0f), 0.0f, RsGlobal.screenWidth, StretchY(256.0f));
+            break;
+        case SPRITEI_MENU_BACKGROUND8:
+            BackGroundBox =
+                CRect(RsGlobal.screenWidth - StretchX(300.0f), 0.0f, RsGlobal.screenWidth, StretchY(200.0f));
+            break;
+        }
+    }
 
     CSprite2d::DrawRect(CRect(-5.0f, -5.0f, RsGlobal.screenWidth + 5, RsGlobal.screenHeight + 5), CRGBA(0, 0, 0, 255));
+
+    if (CurrentScreen == SCR_MAP)
+        PrintMap();
 
     if (CurrentScreen == SCR_MAINMENU)
     {
