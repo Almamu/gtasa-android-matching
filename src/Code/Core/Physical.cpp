@@ -53,8 +53,6 @@
 
 // names ours, not the original's (unconfirmed):
 #define NO_CROSS_TIME 1000.0f  // ApplySpeed's time to an x or y limit it doesn't cross
-#define CAR_ALARM_PENDING 0xffff  // CarAlarmState: an alarm that goes off when the car is hit
-#define CAR_ALARM_DURATION_MS 15000  // and how long it then sounds
 #define UPROOT_LIMIT_UNBREAKABLE 9999.0f  // an object's m_fUprootLimit at or above this never breaks off
 #define PROPERTY_DESTROYED_VALUE 30  // PROPERTY_DESTROYED grows by this plus up to as much again
 #define OBJECT_DAMAGE_MIN_IMPULSE 20.0f  // a collision softer than this does an object no damage

@@ -1566,9 +1566,9 @@ bool CTaskSimpleCarSetPedInAsPassenger::ProcessPed(CPed *pPed)
     pPed->SetMoveState(PEDMOVE_NONE);
     pPed->SetMoveAnim();
     pPed->SetUsesCollision(false);
-    // 0xffff: an armed alarm (a generated car's); getting in sets it off for 15 seconds
-    if (m_pTargetVehicle->CarAlarmState == 0xffff)
-        m_pTargetVehicle->CarAlarmState = 15000;
+    // an armed alarm (a generated car's): getting in sets it off
+    if (m_pTargetVehicle->CarAlarmState == CAR_ALARM_PENDING)
+        m_pTargetVehicle->CarAlarmState = CAR_ALARM_DURATION_MS;
     pPed->SetPedState(PED_DRIVING);
     if (m_nDoorFlagsToClear)
         m_pTargetVehicle->ClearGettingInFlags(m_nDoorFlagsToClear);
@@ -1657,9 +1657,9 @@ bool CTaskSimpleCarSetPedInAsDriver::ProcessPed(CPed *pPed)
     pPed->SetMoveState(PEDMOVE_NONE);
     pPed->SetMoveAnim();
     pPed->SetUsesCollision(false);
-    // 0xffff: an armed alarm (a generated car's); getting in sets it off for 15 seconds
-    if (m_pTargetVehicle->CarAlarmState == 0xffff)
-        m_pTargetVehicle->CarAlarmState = 15000;
+    // an armed alarm (a generated car's): getting in sets it off
+    if (m_pTargetVehicle->CarAlarmState == CAR_ALARM_PENDING)
+        m_pTargetVehicle->CarAlarmState = CAR_ALARM_DURATION_MS;
     m_pTargetVehicle->SetEngineOn(true);
     pPed->SetPedState(PED_DRIVING);
     if (pPed->IsPlayer())

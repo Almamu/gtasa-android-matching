@@ -1043,7 +1043,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
         LatestCmpFlagResult = pVehicle->m_pFire != NULL;
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
             LatestCmpFlagResult |= ((CAutomobile *)pVehicle)->Damage.GetEngineStatus() > 224;
-        LatestCmpFlagResult |= pVehicle->m_nHealth < 250.0f;
+        LatestCmpFlagResult |= pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1174:  // COMMAND_IS_CAR_TYRE_BURST
