@@ -1169,9 +1169,9 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
     Int8 PotentialHeliNumber = 0;  // unused
 
     if (bNewsHeli)
-        pNewHeli = new CHeli(488, PERMANENT_VEHICLE);
+        pNewHeli = new CHeli(MODEL_VCNMAV, PERMANENT_VEHICLE);
     else
-        pNewHeli = new CHeli(497, PERMANENT_VEHICLE);
+        pNewHeli = new CHeli(MODEL_POLMAV, PERMANENT_VEHICLE);
 
     Coors = pTargetPed->GetPosition();
 

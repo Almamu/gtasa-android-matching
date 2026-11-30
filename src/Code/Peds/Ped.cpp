@@ -2886,12 +2886,12 @@ void CPed::AddWeaponModel(int32 weaponId)
     if (IsPlayer())
     {
         CWeapon *pWeapon = GetWeapon();
-        // 344: the molotov's model (no model ids in the DWARF). The type test comes first and the effect's test is
+        // The type test comes first and the effect's test is
         // a nested `if` (line 6260's `&&` at column 52, after `GetWeaponType()==WEAPONTYPE_MOLOTOV` written without
         // spaces; line 6262's `if (` three tabs deep): SimplifyCFG folds the cheap model test into the type test's
         // block, and the split `and` keeps the two `this + slot * 32` apart on arm64 (MachineCSE doesn't reuse a cheap
         // value from a block that isn't an immediate predecessor).
-        if (pWeapon->GetWeaponType() == WEAPONTYPE_MOLOTOV && weaponId == 344)
+        if (pWeapon->GetWeaponType() == WEAPONTYPE_MOLOTOV && weaponId == MODEL_MOLOTOV)
         {
             if (pWeapon->m_pWeaponFxSys == NULL)
             {
@@ -4077,7 +4077,6 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
             bSkipCol = true;
             m_nPhysicalFlags.bSkipLineCol = true;
         }
-        // 342: a model index (no model ids in the DWARF)
         else if (pObject->GetModelIndex() == MODEL_GRENADE &&
                  pObject->GetMatrix().GetTranslate().z < GetMatrix().GetTranslate().z)
         {
@@ -4095,7 +4094,6 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
             bForceBuildingCol = true;
         }
     }
-    // 441, 594, 564: model indices (no model ids in the DWARF)
     else if (pPhysical->GetModelIndex() == MODEL_RCBANDIT || pPhysical->GetModelIndex() == MODEL_RCCAM ||
              pPhysical->GetModelIndex() == MODEL_RCTIGER)
     {
@@ -4350,7 +4348,7 @@ void CPed::SetPedPositionInCar()
         ((CBike *)m_pMyVehicle)->CalculateLeanMatrix();
         Matrix = ((CBike *)m_pMyVehicle)->m_LeanMatrix;
     }
-    // 532: a model index (no model ids in the DWARF); car node 1 (no names in the DWARF)
+    // car node 1 (no names in the DWARF)
     else if (m_pMyVehicle->GetModelIndex() == MODEL_COMBINE)
     {
         float fChassisZPos = 0.0f;
@@ -4526,7 +4524,6 @@ CEntity *CPed::AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading,
         {
             TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
         }
-        // 338: a model index (no model ids in the DWARF)
         else if (pEnt->GetModelIndex() == MODEL_POOLCUE &&
                  !CWeaponInfo::GetWeaponInfo(nWeaponType, 1)->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON))
         {
@@ -4605,7 +4602,7 @@ void CPed::PositionAttachedPed()
     CMatrix newMatrix, Matrix2;
     CVector vecAttachOffset;
 
-    // 544: a model index (no model ids in the DWARF); 21: a car node (no names in the DWARF)
+    // 21: a car node (no names in the DWARF)
     if (m_pAttachToEntity->GetModelIndex() == MODEL_FIRELA && ((CAutomobile *)m_pAttachToEntity)->m_aCarNodes[21] &&
         m_vecAttachOffset.z < -900.0f)
     {

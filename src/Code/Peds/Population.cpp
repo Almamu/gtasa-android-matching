@@ -909,14 +909,14 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                 {
                     if (NewPedOccupation == COPTYPE_FBI)
                     {
-                        if (!CStreaming::HasModelLoaded(MODEL_FBI))  // fbi
+                        if (!CStreaming::HasModelLoaded(MODEL_FBI))
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MP5, 1)->GetModelId()))
                             return bMorePedsNeeded;
                     }
                     else if (NewPedOccupation == COPTYPE_SWAT)
                     {
-                        if (!CStreaming::HasModelLoaded(MODEL_SWAT))  // swat
+                        if (!CStreaming::HasModelLoaded(MODEL_SWAT))
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(
                                 CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MICRO_UZI, 1)->GetModelId()))
@@ -924,7 +924,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                     }
                     else if (NewPedOccupation == COPTYPE_ARMY)
                     {
-                        if (!CStreaming::HasModelLoaded(MODEL_ARMY))  // army
+                        if (!CStreaming::HasModelLoaded(MODEL_ARMY))
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MP5, 1)->GetModelId()))
                             return bMorePedsNeeded;
@@ -1430,7 +1430,6 @@ bool CPopulation::PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain)
 
     ePedType PedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedType();
 
-    // the model indices are literals: the DWARF has no names for them
     if (!strcasecmp(pBrain, "COPSIT") || !strcasecmp(pBrain, "COPLOOK") || !strcasecmp(pBrain, "BROWSE"))
     {
         return PedType == PEDTYPE_COP;
@@ -1909,37 +1908,37 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
         // line table puts all of them before the ambulance (2948), the fire truck (2954) and 570
         switch (pVehicle->GetModelIndex())
         {
-        case MODEL_PREDATOR:  // predator
-        case MODEL_POLMAV:  // polmav
-        case MODEL_COPCARLA:  // copcarla
-        case MODEL_COPCARSF:  // copcarsf
-        case MODEL_COPCARVG:  // copcarvg
-        case MODEL_COPCARRU:  // copcarru
+        case MODEL_PREDATOR:
+        case MODEL_POLMAV:
+        case MODEL_COPCARLA:
+        case MODEL_COPCARSF:
+        case MODEL_COPCARVG:
+        case MODEL_COPCARRU:
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_NORMAL;
             break;
-        case MODEL_ENFORCER:  // enforcer
+        case MODEL_ENFORCER:
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_SWAT;
             break;
-        case MODEL_FBIRANCH:  // fbiranch
+        case MODEL_FBIRANCH:
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_FBI;
             break;
-        case MODEL_RHINO:  // rhino
-        case MODEL_BARRACKS:  // barracks
+        case MODEL_RHINO:
+        case MODEL_BARRACKS:
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_ARMY;
             break;
-        case MODEL_COPBIKE:  // copbike
+        case MODEL_COPBIKE:
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_MOTORCYCLE;
             break;
-        case MODEL_AMBULAN:  // ambulan
+        case MODEL_AMBULAN:
             NewPedType = PEDTYPE_MEDIC;
             NewPedOccupation = CStreaming::GetDefaultMedicModel();
             break;
-        case MODEL_FIRETRUK:  // firetruk
+        case MODEL_FIRETRUK:
             NewPedType = PEDTYPE_FIRE;
             NewPedOccupation = CStreaming::GetDefaultFiremanModel();
             break;
@@ -2269,30 +2268,29 @@ void CPopulation::PlaceCouple(const ePedType malePedType, const Int32 iMaleOccup
 
 void CPopulation::LoadSpecificDriverModelsForCar(Int32 CarMI)
 {
-    // the model indices are literals: the DWARF has no names for them
     switch (CarMI)
     {
-    case 481:
+    case MODEL_BMX:
         CStreaming::RequestModel(MODEL_WMYBMX, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 448:
+    case MODEL_PIZZABOY:
         CStreaming::RequestModel(MODEL_WMYPIZZ, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 420:
-    case 438:
+    case MODEL_TAXI:
+    case MODEL_CABBIE:
         CStreaming::RequestModel(CStreaming::GetDefaultCabDriverModel(), STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 463:
+    case MODEL_FREEWAY:
         CStreaming::RequestModel(MODEL_BIKERA, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         CStreaming::RequestModel(MODEL_BIKERB, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 409:
+    case MODEL_STRETCH:
         CStreaming::RequestModel(MODEL_WMYCH, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 423:
+    case MODEL_MRWHOOP:
         CStreaming::RequestModel(MODEL_WMOICE, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
-    case 428:
+    case MODEL_SECURICA:
         CStreaming::RequestModel(MODEL_WMYSGRD, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     }
@@ -2302,28 +2300,28 @@ Int32 CPopulation::FindSpecificDriverModelForCar_ToUse(Int32 CarMI)
 {
     switch (CarMI)
     {
-    case 481:
-        return 23;
-    case 448:
-        return 155;
-    case 420:
-    case 438:
+    case MODEL_BMX:
+        return MODEL_WMYBMX;
+    case MODEL_PIZZABOY:
+        return MODEL_WMYPIZZ;
+    case MODEL_TAXI:
+    case MODEL_CABBIE:
         return CStreaming::GetDefaultCabDriverModel();
-    case 463:
+    case MODEL_FREEWAY:
         switch (CGeneral::GetRandomNumberInRange(0, 3))
         {
-        case 0:
-            return 247;
-        case 1:
-            return 248;
+        case MODEL_NULL:
+            return MODEL_BIKERA;
+        case MODEL_CSPLAY:
+            return MODEL_BIKERB;
         }
         break;
-    case 409:
-        return 255;
-    case 423:
-        return 264;
-    case 428:
-        return 71;
+    case MODEL_STRETCH:
+        return MODEL_WMYCH;
+    case MODEL_MRWHOOP:
+        return MODEL_WMOICE;
+    case MODEL_SECURICA:
+        return MODEL_WMYSGRD;
     }
     return -1;
 }
@@ -2332,39 +2330,39 @@ void CPopulation::RemoveSpecificDriverModelsForCar(Int32 CarMI)
 {
     switch (CarMI)
     {
-    case 481:
-        CStreaming::SetModelIsDeletable(23);
-        CStreaming::SetModelTxdIsDeletable(23);
+    case MODEL_BMX:
+        CStreaming::SetModelIsDeletable(MODEL_WMYBMX);
+        CStreaming::SetModelTxdIsDeletable(MODEL_WMYBMX);
         break;
-    case 448:
-        CStreaming::SetModelIsDeletable(155);
-        CStreaming::SetModelTxdIsDeletable(155);
+    case MODEL_PIZZABOY:
+        CStreaming::SetModelIsDeletable(MODEL_WMYPIZZ);
+        CStreaming::SetModelTxdIsDeletable(MODEL_WMYPIZZ);
         break;
-    case 420:
-    case 438:
+    case MODEL_TAXI:
+    case MODEL_CABBIE:
     {
         int32 cabbie = CStreaming::GetDefaultCabDriverModel();
         CStreaming::SetModelIsDeletable(cabbie);
         CStreaming::SetModelTxdIsDeletable(cabbie);
         break;
     }
-    case 463:
-        CStreaming::SetModelIsDeletable(247);
-        CStreaming::SetModelTxdIsDeletable(247);
-        CStreaming::SetModelIsDeletable(248);
-        CStreaming::SetModelTxdIsDeletable(248);
+    case MODEL_FREEWAY:
+        CStreaming::SetModelIsDeletable(MODEL_BIKERA);
+        CStreaming::SetModelTxdIsDeletable(MODEL_BIKERA);
+        CStreaming::SetModelIsDeletable(MODEL_BIKERB);
+        CStreaming::SetModelTxdIsDeletable(MODEL_BIKERB);
         break;
-    case 409:
-        CStreaming::SetModelIsDeletable(255);
-        CStreaming::SetModelTxdIsDeletable(255);
+    case MODEL_STRETCH:
+        CStreaming::SetModelIsDeletable(MODEL_WMYCH);
+        CStreaming::SetModelTxdIsDeletable(MODEL_WMYCH);
         break;
-    case 423:
-        CStreaming::SetModelIsDeletable(264);
-        CStreaming::SetModelTxdIsDeletable(264);
+    case MODEL_MRWHOOP:
+        CStreaming::SetModelIsDeletable(MODEL_WMOICE);
+        CStreaming::SetModelTxdIsDeletable(MODEL_WMOICE);
         break;
-    case 428:
-        CStreaming::SetModelIsDeletable(71);
-        CStreaming::SetModelTxdIsDeletable(71);
+    case MODEL_SECURICA:
+        CStreaming::SetModelIsDeletable(MODEL_WMYSGRD);
+        CStreaming::SetModelTxdIsDeletable(MODEL_WMYSGRD);
         break;
     }
 }
@@ -2525,7 +2523,7 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad, float m
                             decisionMaker = 1;
                         }
 
-                        if (MI >= 1 && MI != 7)
+                        if (MI >= 1 && MI != MODEL_MALE01)
                         {
                             if (AddPedAtAttractor(MI, pEffect, effectPos, pNearEntities[i], decisionMaker))
                             {

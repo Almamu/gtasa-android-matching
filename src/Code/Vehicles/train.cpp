@@ -1320,25 +1320,25 @@ void CTrain::DisableRandomTrains(bool bDisable)
 }
 
 // Each configuration's model indices, engine first, zero-terminated: the random trains on the main track take
-// configurations 0-7 in turn, San Fierro's tram tracks 8 or 9 (449, the tram); 538 is the passenger engine (with
-// 570's carriages), 537 the freight one (569's).
+// configurations 0-7 in turn, San Fierro's tram tracks 8 or 9; MODEL_STREAK is the passenger engine (with
+// MODEL_STREAKC's carriages), MODEL_FREIGHT the freight one (MODEL_FREIFLAT's).
 static Int32 TrainConfigs[16][16] = {
-    {537, 569, 569, 569, 569},
-    {538, 570, 570},
-    {538, 570, 570},
-    {537, 569, 569, 569},
-    {538, 570, 570},
-    {538, 570, 570, 570},
-    {537, 569, 569},
-    {538, 570, 570},
-    {449, 449},
-    {449},
-    {537, 569},
-    {538, 570, 570},
-    {537, 569, 569, 569, 537},
-    {537, 569, 569, 569, 569, 569},
-    {449},
-    {538},
+    {MODEL_FREIGHT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_FREIGHT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_FREIGHT, MODEL_FREIFLAT, MODEL_FREIFLAT},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_TRAM, MODEL_TRAM},
+    {MODEL_TRAM},
+    {MODEL_FREIGHT, MODEL_FREIFLAT},
+    {MODEL_STREAK, MODEL_STREAKC, MODEL_STREAKC},
+    {MODEL_FREIGHT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIGHT},
+    {MODEL_FREIGHT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT, MODEL_FREIFLAT},
+    {MODEL_TRAM},
+    {MODEL_STREAK},
 };
 
 void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 TrainConfig, CTrain **ppEngine,

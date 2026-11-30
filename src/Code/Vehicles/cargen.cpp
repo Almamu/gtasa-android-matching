@@ -31,6 +31,7 @@
 #include "../Renderer/occlusion.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Renderer/Streaming.h"
+#include "../Core/ModelIndices.h"
 #include "../Core/ModelIds.h"
 
 CCarGenerator CTheCarGenerators::CarGeneratorArray[500];
@@ -193,7 +194,7 @@ void CCarGenerator::DoInternalProcessing()
         CStreaming::RequestModel(VisibleModel, STRFLAG_FORCE_LOAD);
         CarModelToUse = VisibleModel;
 
-        if (CarModelToUse == 588)
+        if (CarModelToUse == MODEL_HOTDOG)
         {
             CStreaming::RequestModel(MODEL_BMOCHIL, STRFLAG_FORCE_LOAD);
         }
@@ -202,10 +203,11 @@ void CCarGenerator::DoInternalProcessing()
     if (!CStreaming::HasModelLoaded(CarModelToUse))
         return;
 
-    if (CarModelToUse == 588 && VisibleModel == 588 && !CStreaming::HasModelLoaded(MODEL_BMOCHIL))
+    if (CarModelToUse == MODEL_HOTDOG && VisibleModel == MODEL_HOTDOG && !CStreaming::HasModelLoaded(MODEL_BMOCHIL))
         return;
 
-    if (CModelInfo::IsBoatModel(CarModelToUse) || CarModelToUse == 417 || CarModelToUse == 460 || CarModelToUse == 447)
+    if (CModelInfo::IsBoatModel(CarModelToUse) || CarModelToUse == MODEL_LEVIATHN || CarModelToUse == MODEL_SKIMMER ||
+        CarModelToUse == MODEL_SEASPAR)
     {
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))->GetVehicleClass())
         {
@@ -348,7 +350,7 @@ void CCarGenerator::DoInternalProcessing()
         CCarCtrl::SetUpDriverAndPassengersForVehicle(pNewVehicle, iSetDriver, 0, false, false, 99);
     }
 
-    if (CarModelToUse == 588 && VisibleModel == 588 && CStreaming::HasModelLoaded(MODEL_BMOCHIL))
+    if (CarModelToUse == MODEL_HOTDOG && VisibleModel == MODEL_HOTDOG && CStreaming::HasModelLoaded(MODEL_BMOCHIL))
     {
         CPed *pPed = CPopulation::AddPed(
             PEDTYPE_CIVMALE, 168, pNewVehicle->GetPosition() - 3.0f * pNewVehicle->GetMatrix().GetRight(), false);
@@ -612,7 +614,7 @@ Int32 CTheCarGenerators::CreateCarGenerator(const float x, const float y, const 
                                             const UInt16 imax_delay, const uint8 level,
                                             const Bool8 ignore_population_limit)
 {
-    if (VisMod != -1 && (VisMod < 400 || VisMod > 630))
+    if (VisMod != -1 && (VisMod < MODEL_VEHICLE_FIRST || VisMod > 630))
         return -1;
 
     int32 i;

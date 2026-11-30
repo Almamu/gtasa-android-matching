@@ -233,7 +233,7 @@ void CBoat::PreRender()
         fRotationDirn = -1.0f;
     }
 
-    // Model 484's door (BoatDoor) is the frame in the left flap's slot
+    // The Marquis's door (BoatDoor) is the frame in the left flap's slot
     if (GetModelIndex() == MODEL_MARQUIS)
     {
         if (m_aBoatNodes[BOAT_FLAP_LEFT])

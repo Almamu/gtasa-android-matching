@@ -33,7 +33,7 @@ class CVehicle;
 // m_nDoorState isn't updated: the owner sets it (ChassisDoor's state 1 makes the chassis swing; a script command sets it
 // too)
 #define DOOR_FLAG_KEEP_STATE 0x80
-// capped at a slower turn speed than DOOR_SPEED_MAX_CAPPED (ChassisDoor on model 544)
+// capped at a slower turn speed than DOOR_SPEED_MAX_CAPPED (ChassisDoor on MODEL_FIRELA)
 #define DOOR_FLAG_SLOW 0x100
 // m_nDoorState: what the door's last Process (or Open) did
 #define DOOR_STATE_SWINGING 0
