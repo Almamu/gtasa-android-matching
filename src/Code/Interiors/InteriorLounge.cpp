@@ -191,8 +191,8 @@ void Interior_c::FurnishLounge()
 void Interior_c::Lounge_AddTV(int32 wallId, int32 x, int32 y, int32 d)
 {
     int32 dir = wallId & 3;
-    float tileX;
-    float tileY;
+    float tileX = -1.0f;
+    float tileY = -1.0f;
     float posX, posY;
     float posXVid, posYVid;
 
@@ -279,7 +279,7 @@ void Interior_c::Lounge_AddChairInfo(int32 wallId, int32 pos, CEntity *pChairEnt
     int32 dir = (wallId + 2) & 3;
     int32 tileX = -1;  // the DWARF's const -1; unused (each case declares its own)
     int32 tileY = -1;
-    float offset;
+    float offset = 1.0f;  // unused (the DWARF's const 1.0f)
 
     switch (wallId)
     {

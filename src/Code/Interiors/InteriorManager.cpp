@@ -402,8 +402,8 @@ int32 InteriorManager_c::GetVisibleEffects(InteriorEffectInfo_t *pInteriorEffect
 
 bool8 InteriorManager_c::IsInteriorEffectVisible(C2dEffect *pEffect, CEntity *pEntity)
 {
-    CVector bbMinLcl = CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBoxMin();
-    CVector bbMaxLcl = CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBoxMax();
+    CVector bbMinLcl = CModelInfo::GetBoundingBox(pEntity->m_nModelIndex).GetBoundBoxMin();
+    CVector bbMaxLcl = CModelInfo::GetBoundingBox(pEntity->m_nModelIndex).GetBoundBoxMax();
 
     CVector corners[8];
     corners[0].x = corners[1].x = corners[4].x = corners[5].x = bbMinLcl.x;

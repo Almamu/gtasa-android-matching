@@ -174,7 +174,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     char *p_cTempData;
     const char *p_cTempCurr;
     char cTempLine[1024];
-    int32 iSpecialCharIndex;
+    int32 iSpecialCharIndex = 0;
     int32 iSpecialModelIndex;
     int32 i;
 
@@ -371,13 +371,14 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                     {
                         ms_iModelIndex[ms_numLoadObjectNames] = SPECIAL_MODEL;
                         ms_bRepeatObject[ms_numLoadObjectNames] = false;
-                        bFirst = false;
                     }
                     else
                     {
                         ms_bRepeatObject[ms_numLoadObjectNames] = true;
                         ms_iModelIndex[ms_numLoadObjectNames] = SPECIAL_REPEAT;
                     }
+
+                    bFirst = false;
 
                     ms_numLoadObjectNames++;
 
@@ -522,7 +523,6 @@ void CCutsceneMgr::LoadCutsceneData_preload()
         return;
     }
 
-    iSpecialCharIndex = 0;
     iSpecialModelIndex = 0;
 
     for (i = 0; i < ms_numLoadObjectNames; i++)
@@ -914,7 +914,8 @@ void UpdateCutsceneObjectBoundingBox(RpClump *pClump, int32 modelIndex)
 
     RpClumpForAllAtomics(pClump, CalculateBoundingSphereRadiusCB, &radius);
 
-    limit = MAX(limit, 20.0f);
+    if (limit < 20.0f)
+        limit = 20.0f;
 
     if (radius > limit)
         radius = limit;
