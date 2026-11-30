@@ -55,7 +55,7 @@ int32 Interior_c::Office_PlaceEdgeDesks(int32 type, int32 x, int32 y, int32 dir,
     for (int32 i = 0; i < numDesks; i++)
     {
         int32 deskDir = (dir + 2) & 3;
-        bool8 check1 = false; // unused: the DWARF lists them, with no use
+        bool8 check1 = false;  // unused: the DWARF lists them, with no use
         bool8 check2 = false;
 
         switch (wall)
