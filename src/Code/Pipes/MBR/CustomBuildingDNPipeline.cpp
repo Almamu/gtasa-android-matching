@@ -697,7 +697,7 @@ void SetNormalMatrix(float scaleX, float scaleY, RwV2d offset)
     RwMatrixCopy(tmpMatrix, camLTM);
     tmpMatrix->flags = 0;
     tmpMatrix->pos.x = offset.x;
-    tmpMatrix->pos.y = offset.y;
+    RwMatrixGetPos(tmpMatrix)->y = offset.y;
     tmpMatrix->pos.z = 0.0f;
 
     RwMatrixMultiply(result, tmpMatrix, &texMat);
