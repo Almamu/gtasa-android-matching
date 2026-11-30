@@ -942,8 +942,8 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList &list, const CColLine &line, 
                     if (pEntity8->GetUsesCollision() || ((CPed *)pEntity8)->m_pAttachToEntity ||
                         (bProcessDeadPeds && !((CPed *)pEntity8)->IsAlive()) ||
                         (bProcessBikers && ((CPed *)pEntity8)->m_nPedFlags.bTestForShotInVehicle))
-                        pColModel = ((CPedModelInfo *)CModelInfo::GetModelInfo(pEntity8->GetModelIndex()))
-                                        ->AnimatePedColModelSkinned((RpClump *)pEntity8->GetRwObject());
+                        pColModel = ((CPedModelInfo *)CModelInfo::GetModelInfo(pEntity8->m_nModelIndex))
+                                        ->AnimatePedColModelSkinned((RpClump *)pEntity8->m_pRwObject);
                     else
                         pColModel = NULL;
                 }
@@ -1291,7 +1291,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                 }
                             }
 
-                            if (pPhysical->GetModelIndex() == MI_ATM && pExplosionOwner == FindPlayerPed(-1))
+                            if (pPhysical->m_nModelIndex == MI_ATM && pExplosionOwner == FindPlayerPed(-1))
                             {
                                 // original bug: LocalStrength isn't set for this entity yet, so this is whatever the
                                 // last entity left in it, or garbage for the first
@@ -1313,7 +1313,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                         }
                     }
 
-                    if (pPhysical->m_nFlags.bUsesCollision && !pPhysical->GetIsStatic())
+                    if (!pPhysical->GetIsStatic() && pPhysical->m_nFlags.bUsesCollision)
                     {
                         LocalStrength = MIN(2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
                         float fForce = LocalStrength * fImpulseMagnitude * (pPhysical->m_fMass / 1400.0f);
@@ -1486,7 +1486,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
 
                             if (pExplosionOwner && pExplosionOwner->GetIsTypePed())
                             {
-                                if (pPed->GetPedType() == PEDTYPE_COP)
+                                if (pPed->m_nPedType == PEDTYPE_COP)
                                 {
                                     CCrime::ReportCrime(CRIME_SHOOT_COP, pPed, (CPed *)pExplosionOwner);
                                 }
@@ -2325,7 +2325,7 @@ void CWorld::FindObjectsKindaCollidingSectorList(CPtrList &list, const CVector &
                 Distance = Diff.Magnitude();
 
             {
-                float Temp;  // unused
+                float Temp = pEntity11->GetBoundRadius();
                 if (Distance < pEntity11->GetBoundRadius() + Range)
                 {
                     if (*pNum < MaxNum)
@@ -3367,13 +3367,12 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
 
             LocalLine = Line;
         }
+        KeepUsingThisEntity = false;
 
         if (pEntity9->GetScanCode() != GetCurrentScanCode() && pEntity9->GetUsesCollision())
         {
             pEntity9->SetScanCode(GetCurrentScanCode());
-
             fCollisionRatio = 1.0f;
-            KeepUsingThisEntity = false;
             if (CCollision::ProcessVerticalLine(LocalLine, pEntity9->GetMatrix(), pEntity9->GetColModel(), colPoint,
                                                 fCollisionRatio, bSeeThroughStuff, false, NULL))
             {
@@ -3405,8 +3404,6 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
                 }
             }
         }
-        else
-            KeepUsingThisEntity = false;
     }
 
     return FilledColPointIndex > 0;
@@ -3934,12 +3931,13 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
     while (pNode)
     {
         pEntity = (CEntity *)pNode->GetPtr();
-        pPed = (CPed *)pNode->GetPtr();
         pNode = pNode->GetNextPtr();
 
-        if (pPed->GetScanCode() != GetCurrentScanCode())
+        if (pEntity->GetScanCode() != GetCurrentScanCode())
         {
-            pPed->SetScanCode(GetCurrentScanCode());
+            pEntity->SetScanCode(GetCurrentScanCode());
+
+            pPed = (CPed *)pEntity;
 
             CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
             CPed *pLeader = pPedGroup ? pPedGroup->GetGroupMembership()->GetLeader() : NULL;

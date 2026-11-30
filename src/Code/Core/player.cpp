@@ -424,9 +424,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
     RoadDensityAroundPlayer = MAX(RoadDensityAroundPlayer, 0.5f);
     RoadDensityAroundPlayer = MIN(RoadDensityAroundPlayer, 1.45f);
 
-    bool CoopPassenger = false;
-    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-        CoopPassenger = pPed->m_pMyVehicle->IsPassenger(pPed);
+    bool CoopPassenger = pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle->IsPassenger(pPed);
 
     if ((!TheCamera.IsTargetingActive(pPed) || CoopPassenger) && pPed->m_nPedFlags.bCanExitCar &&
         !pPed->m_nPedFlags.bUsingMobilePhone)
@@ -610,8 +608,12 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                             CWorld::Players[OtherPlayer].pPed->GetPedIntelligence()->GetTaskDefault();
                                         CTask *pPrimaryTask =
                                             CWorld::Players[OtherPlayer].pPed->GetPedIntelligence()->GetTaskPrimary();
-                                        Int32 TaskType1 = pDefaultTask ? pDefaultTask->GetTaskType() : 0;
-                                        Int32 TaskType2 = pPrimaryTask ? pPrimaryTask->GetTaskType() : 0;
+                                        Int32 TaskType1 = 0;
+                                        Int32 TaskType2 = 0;
+                                        if (pDefaultTask)
+                                            TaskType1 = pDefaultTask->GetTaskType();
+                                        if (pPrimaryTask)
+                                            TaskType2 = pPrimaryTask->GetTaskType();
 
                                         switch (TaskType2)
                                         {
@@ -830,7 +832,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
         CurrentChaseValue = 0.0f;
     else
     {
-        float ReqChaseValue, Delta;
+        float ReqChaseValue = 0.0f, Delta;
         static bool bPlayerHasMoved = true;
         static bool bPlayerIsNearCarNodes = true;
         static CVector OldCoors;
@@ -1530,12 +1532,12 @@ void CPlayerCrossHair::Render(Int32 PlayerIndex)
             B = 255;
         }
 
-        for (Int32 C = 4; C > 0; C--)
+        for (Int32 C = 3; C >= 0; C--)
         {
-            OldTargetX[PlayerIndex][C] = OldTargetX[PlayerIndex][C - 1];
-            OldTargetY[PlayerIndex][C] = OldTargetY[PlayerIndex][C - 1];
+            OldTargetX[PlayerIndex][C + 1] = OldTargetX[PlayerIndex][C];
+            OldTargetY[PlayerIndex][C + 1] = OldTargetY[PlayerIndex][C];
             // original bug: reads row 2, past the end of OldTime (into the next static), not PlayerIndex's
-            OldTime[PlayerIndex][C] = OldTime[2][C - 1];
+            OldTime[PlayerIndex][C + 1] = OldTime[2][C];
         }
         OldTargetX[PlayerIndex][0] = TargetX;
         OldTargetY[PlayerIndex][0] = TargetY;

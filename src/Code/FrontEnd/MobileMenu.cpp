@@ -236,8 +236,8 @@ int CurrentDownloadingError;
 unsigned int DownloadThread(void *data)
 {
     int sizeleft;
-    int downloadState;
-    int lastDownloadBytes;
+    int downloadState = 0;
+    int lastDownloadBytes = 0;
     sizeDownloadedMB = 0;
     unsigned int startTime = OS_TimeMS();
     while (true)
@@ -245,8 +245,7 @@ unsigned int DownloadThread(void *data)
         downloadState = OS_ServiceAppCommandValue("GetDownloadState", "");
         if (downloadState == 1)
         {
-            lastDownloadBytes = OS_ServiceAppCommandValue("GetDownloadBytes", "");
-            sizeDownloadedMB = lastDownloadBytes / (1024 * 1024);
+            sizeDownloadedMB = OS_ServiceAppCommandValue("GetDownloadBytes", "") / (1024 * 1024);
             int downloadPercent = (TotalSizeDownloadedMB + sizeDownloadedMB) * 100 / TotalDownloadPayloadMB;
             if (downloadPercent > 100)
                 downloadPercent = 100;
@@ -1175,11 +1174,7 @@ public:
             float fDialogAlpha = 1.0f;
 
             if (bInputDialogActive == true)
-            {
-                fDialogAlpha = 0.0f;
-                if (i == selectedItem)
-                    fDialogAlpha = (sinf(OS_TimeAccurate() * 4.0) + 1.0f) * 0.5f * 0.67f + 0.33f;
-            }
+                fDialogAlpha = i == selectedItem ? (sinf(OS_TimeAccurate() * 4.0) + 1.0f) * 0.5f * 0.67f + 0.33f : 0.0f;
 
             if (selected[i] != 0.0f)
             {
@@ -3409,11 +3404,11 @@ public:
     virtual void Render(int stackPos)
     {
         const CVector2D circleCenter(320.0f, -700.0f);
-        const float circleInnerRadius = 1050.0f;
-        const float circleOuterRadius = 1130.0f;
-        const float itemAngle = 0.12f;
-        const float spacing = 0.1f;
-        const float thickness = 5.0f;
+        static const float circleInnerRadius = 1050.0f;
+        static const float circleOuterRadius = 1130.0f;
+        static const float itemAngle = 0.12f;
+        static const float spacing = 0.1f;
+        static const float thickness = 5.0f;
 
         if (!Menu_IsPlayingGame(true) || gMobileMenu.InitializedForSignOut)
         {
@@ -3505,8 +3500,7 @@ public:
                                     CVector2D(virtualX - 120.0f, atY - 25.0f), CVector2D(120.0f, 27.0f), false);
             CVector2D vecUVul(0.0f, 0.0f);
             CVector2D vecUVlr(1.0f, 1.0f);
-            CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr);
-            if (pSprite)
+            if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr))
                 DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY - 20.0f),
                            CVector2D(lr.x - 5.0f, atY), vecUVul, vecUVlr);
         }
@@ -3640,8 +3634,7 @@ public:
                                                      CVector2D(virtualX, fY), CVector2D(120.0f, 27.0f), false);
                         CVector2D vecUVul(0.0f, 0.0f);
                         CVector2D vecUVlr(1.0f, 1.0f);
-                        CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_MAP, &vecUVul, &vecUVlr);
-                        if (pSprite)
+                        if (CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_MAP, &vecUVul, &vecUVlr))
                             DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255),
                                        CVector2D(vecText.y + 5.0f, fY + 5.0f),
                                        CVector2D(vecText.y + 25.0f, 463.0f),  // 463: a constant in the original
