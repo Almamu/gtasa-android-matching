@@ -42,6 +42,10 @@
 #include "../Weapons/Weapon.h"
 #include <stdlib.h>
 
+// names ours, not the original's (unconfirmed): an entity out of view still goes on the invisible list within these
+#define RENDERER_INVISIBLE_ENTITY_DIST 30.0f
+#define RENDERER_INVISIBLE_SKIDMARKS_DIST 200.0f  // a vehicle that always leaves skid marks
+
 // Renderer.cpp.h
 struct EntityInfo
 {
@@ -69,10 +73,10 @@ int32 CRenderer::ms_nNoOfVisibleEntities;
 int32 CRenderer::ms_nNoOfVisibleLods;
 int32 CRenderer::ms_nNoOfInVisibleEntities;
 int32 CRenderer::ms_nNoOfVisibleSuperLods;
-u_native CRenderer::ms_aVisibleEntityPtrs[1000] __attribute__((aligned(64)));
-u_native CRenderer::ms_aVisibleLodPtrs[1000] __attribute__((aligned(64)));
-u_native CRenderer::ms_aVisibleSuperLodPtrs[50] __attribute__((aligned(64)));
-u_native CRenderer::ms_aInVisibleEntityPtrs[150] __attribute__((aligned(64)));
+u_native CRenderer::ms_aVisibleEntityPtrs[MAX_VISIBLE_ENTITY_PTRS] __attribute__((aligned(64)));
+u_native CRenderer::ms_aVisibleLodPtrs[MAX_VISIBLE_LOD_PTRS] __attribute__((aligned(64)));
+u_native CRenderer::ms_aVisibleSuperLodPtrs[MAX_VISIBLE_SUPERLOD_PTRS] __attribute__((aligned(64)));
+u_native CRenderer::ms_aInVisibleEntityPtrs[MAX_INVISIBLE_ENTITY_PTRS] __attribute__((aligned(64)));
 bool CRenderer::m_loadingPriority;
 bool CRenderer::ms_bInTheSky;
 CEntity *CRenderer::m_pFirstPersonVehicle;
@@ -1235,9 +1239,9 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
                     {
                         float DistNotVisible;
                         DiffX = ms_vecCameraPosition.x - pEntity->GetPosition().x;
-                        DistNotVisible = 30.0f;
+                        DistNotVisible = RENDERER_INVISIBLE_ENTITY_DIST;
                         if (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
-                            DistNotVisible = 200.0f;
+                            DistNotVisible = RENDERER_INVISIBLE_SKIDMARKS_DIST;
                         if (DiffX > -DistNotVisible && DiffX < DistNotVisible)
                         {
                             DiffY = ms_vecCameraPosition.y - pEntity->GetPosition().y;

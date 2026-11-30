@@ -34,11 +34,14 @@ enum
     CONTROL_QUARRYCRANE,
 };
 
+// name ours, not the original's (unconfirmed)
+#define NUM_ROPE_POINTS 32  // the points along a rope (aCoors' and aSpeeds' size)
+
 class CRope
 {
 public:
-    CVector aCoors[32];
-    CVector aSpeeds[32];
+    CVector aCoors[NUM_ROPE_POINTS];
+    CVector aSpeeds[NUM_ROPE_POINTS];
     u_native ID;
     float GroundHeight;
     float m_RopeLength;
