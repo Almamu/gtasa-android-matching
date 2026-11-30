@@ -44,12 +44,16 @@ struct CColDefAccelItem
 
 // the cache's fixed-size arrays; names ours, not the original's (unconfirmed)
 #define MAX_IPL_SECTIONS 64
-#define NUM_IPL_DEFS 256  // the IPL pool's size (CIplStore)
 #define MAX_COL_DEFS 256
 
 class CColAccel
 {
 public:
+    // the IPL pool's size (CIplStore); the original's name (its DWARF, ColAccel.h:100)
+    enum
+    {
+        MAX_IPLDEFS = 256
+    };
     enum CacheState
     {
         STATE_NONE,

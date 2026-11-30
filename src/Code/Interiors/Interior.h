@@ -8,6 +8,8 @@
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
+#define INTERIOR_MAX_TILES 30  // the most tiles across an interior; name ours, not the original's (unconfirmed)
+
 class CEntity;
 struct CInteriorAttr;
 class CVector;
@@ -80,7 +82,7 @@ public:
     RwMatrix m_mat;
     float m_distSq;
     List_c m_furnitureEntityList;
-    uint8 m_tiles[30][30];
+    uint8 m_tiles[INTERIOR_MAX_TILES][INTERIOR_MAX_TILES];
     CNodeAddress m_exitAddr;
     CNodeAddress m_doorAddr;
     RwV3d m_exitPos;

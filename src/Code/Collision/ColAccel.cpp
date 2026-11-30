@@ -25,7 +25,7 @@ void CColAccel::startCache()
     m_iCachingColSize = CPools::GetColModelPool().GetSize();
 
     m_iSectionSize = new int32[MAX_IPL_SECTIONS];
-    m_iplDefs = new IplDef[NUM_IPL_DEFS];
+    m_iplDefs = new IplDef[MAX_IPLDEFS];
     m_colBounds = new CColDefAccelItem[MAX_COL_DEFS];
 
     u_native fd = CFileMgr::OpenFile(mp_cCacheName, "r");
@@ -43,7 +43,7 @@ void CColAccel::startCache()
         return;
     }
 
-    int32 readSize = NUM_IPL_DEFS * sizeof(IplDef);  // DWARF: const 13312, unused
+    int32 readSize = MAX_IPLDEFS * sizeof(IplDef);  // DWARF: const 13312, unused
     int32 inputSize;
 
     CFileMgr::ReadEndian(fd, &m_iNumColItems, 1);
@@ -53,7 +53,7 @@ void CColAccel::startCache()
     CFileMgr::ReadEndian(fd, &m_iNumSections, 1);
     CFileMgr::ReadEndian(fd, m_iSectionSize, m_iNumSections);
 
-    CFileMgr::ReadEndian(fd, m_iplDefs, NUM_IPL_DEFS);
+    CFileMgr::ReadEndian(fd, m_iplDefs, MAX_IPLDEFS);
 
     CFileMgr::ReadEndian(fd, &m_iNumColBounds, 1);
     CFileMgr::ReadEndian(fd, m_colBounds, m_iNumColBounds);
@@ -92,7 +92,7 @@ void CColAccel::endCache()
         writeSize = m_iNumSections * sizeof(int32);
         outputSize = CFileMgr::Write(fd, (char *)m_iSectionSize, writeSize);
 
-        writeSize = NUM_IPL_DEFS * sizeof(IplDef);
+        writeSize = MAX_IPLDEFS * sizeof(IplDef);
         outputSize = CFileMgr::Write(fd, (char *)m_iplDefs, writeSize);
 
         CFileMgr::Write(fd, (char *)&m_iNumColBounds, sizeof(int32));

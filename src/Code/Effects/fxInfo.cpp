@@ -7,6 +7,10 @@
 
 #include <stdlib.h>
 
+// name ours, not the original's (unconfirmed)
+#define FX_INFO_MAX_VALUES 16  // the most values an info's interpolation gives
+#define FX_VERSION_SIZE_TWO_ATTRIBS 104  // the last file version whose size info has two attributes
+
 void FindClosestPtOnLine(RwV3d *res, RwV3d *lineA, RwV3d *lineB, RwV3d *pt)
 {
     RwV3d ab;
@@ -315,7 +319,7 @@ void FxInfoEmRate_c::Load(u_native fileId, int32 version)
 void FxInfoEmRate_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
     float startTime = st - dt;
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     if (useConst)
@@ -350,7 +354,7 @@ void FxInfoEmSize_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmSize_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->radius = values[0];
@@ -376,7 +380,7 @@ void FxInfoEmSpeed_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmSpeed_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->speed.x = values[0];
@@ -397,7 +401,7 @@ void FxInfoEmDir_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmDir_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->dir.x = values[0];
@@ -419,7 +423,7 @@ void FxInfoEmAngle_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmAngle_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->angle.x = values[0];
@@ -440,7 +444,7 @@ void FxInfoEmLife_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmLife_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->life.x = values[0];
@@ -461,7 +465,7 @@ void FxInfoEmPos_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmPos_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->pos.x = values[0];
@@ -483,7 +487,7 @@ void FxInfoEmWeather_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmWeather_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->weather[0] = values[0];
@@ -506,7 +510,7 @@ void FxInfoEmRotation_c::Load(u_native fileId, int32 version)
 
 void FxInfoEmRotation_c::GetValue(float st, float pt, float dt, float len, bool8 useConst, void *settings)
 {
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, st);
 
     ((EmissionInfo_t *)settings)->rot[0] = values[0];
@@ -533,7 +537,7 @@ void FxInfoNoise_c::GetValue(float st, float pt, float dt, float len, bool8 useC
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     RwV3d randomVec;
@@ -574,7 +578,7 @@ void FxInfoForce_c::GetValue(float st, float pt, float dt, float len, bool8 useC
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((MovementInfo_t *)settings)->vel.x += values[0] * dt;
@@ -602,7 +606,7 @@ void FxInfoFriction_c::GetValue(float st, float pt, float dt, float len, bool8 u
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     float scale = CMaths::Pow(values[0], dt * 50.0f);
@@ -630,7 +634,7 @@ void FxInfoAttractPt_c::GetValue(float st, float pt, float dt, float len, bool8 
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     RwV3d attPos;
@@ -673,7 +677,7 @@ void FxInfoAttractLine_c::GetValue(float st, float pt, float dt, float len, bool
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     RwV3d attPos;
@@ -748,7 +752,7 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len, bo
 
         if (((MovementInfo_t *)settings)->pos.z < groundLevel)
         {
-            float values[16];
+            float values[FX_INFO_MAX_VALUES];
             m_interpInfo.GetVal(values, time);
 
             RwV3d inRay;
@@ -806,7 +810,7 @@ void FxInfoWind_c::GetValue(float st, float pt, float dt, float len, bool8 useCo
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     float windFactor = *g_fxMan.m_windStrength * values[0] * dt;
@@ -836,7 +840,7 @@ void FxInfoJitter_c::GetValue(float st, float pt, float dt, float len, bool8 use
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     RwV3d randomVec;
@@ -870,7 +874,7 @@ void FxInfoRotSpeed_c::GetValue(float st, float pt, float dt, float len, bool8 u
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((MovementInfo_t *)settings)->rot[0] = values[0];
@@ -931,7 +935,7 @@ void FxInfoColour_c::GetValue(float st, float pt, float dt, float len, bool8 use
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->colour.red = (int32)values[0];
@@ -949,7 +953,7 @@ FxInfoSize_c::FxInfoSize_c()
 
 void FxInfoSize_c::Load(u_native fileId, int32 version)
 {
-    if (version <= 104)
+    if (version <= FX_VERSION_SIZE_TWO_ATTRIBS)
         m_interpInfo.m_numAttribs = 2;
 
     m_interpInfo.Load(fileId);
@@ -963,7 +967,7 @@ void FxInfoSize_c::GetValue(float st, float pt, float dt, float len, bool8 useCo
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->size.x = values[0];
@@ -1001,7 +1005,7 @@ void FxInfoSpriteRect_c::GetValue(float st, float pt, float dt, float len, bool8
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->spriteRect.x = values[0];
@@ -1046,7 +1050,7 @@ void FxInfoTrail_c::GetValue(float st, float pt, float dt, float len, bool8 useC
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->trailTime = values[0];
@@ -1076,7 +1080,7 @@ void FxInfoFlat_c::GetValue(float st, float pt, float dt, float len, bool8 useCo
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->isFlat = true;
@@ -1116,7 +1120,7 @@ void FxInfoDir_c::GetValue(float st, float pt, float dt, float len, bool8 useCon
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->hasDir = true;
@@ -1148,7 +1152,7 @@ void FxInfoAnimTexture_c::GetValue(float st, float pt, float dt, float len, bool
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->hasAnimTextures = true;
@@ -1176,7 +1180,7 @@ void FxInfoColourRange_c::GetValue(float st, float pt, float dt, float len, bool
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->colour.red = (RwUInt32)values[0];
@@ -1226,7 +1230,7 @@ void FxInfoColourBright_c::GetValue(float st, float pt, float dt, float len, boo
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->colour.red = (RwUInt32)values[0];
@@ -1258,7 +1262,7 @@ void FxInfoSmoke_c::GetValue(float st, float pt, float dt, float len, bool8 useC
     else
         time = st / len;
 
-    float values[16];
+    float values[FX_INFO_MAX_VALUES];
     m_interpInfo.GetVal(values, time);
 
     ((RenderInfo_t *)settings)->smokeType = (int8)values[0];

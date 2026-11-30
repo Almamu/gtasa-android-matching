@@ -841,7 +841,7 @@ bool CCollision::ProcessLineSphere(const CColLine &line, const CColSphere &spher
         colPoint.SetPosition(vecPosition);
         colPoint.SetNormal(vecNormal);
         colPoint.SetDataB(sphere.m_data);
-        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetSurfaceTypeA(SURFACE_TYPE_DEFAULT);
         colPoint.SetPieceTypeA(COLPOINT_PIECETYPE_DEFAULT);
         fCollisionRatio = fRatio;
         ms_iProcessLineNumCrossings += 2;
@@ -986,7 +986,7 @@ bool CCollision::ProcessLineBox(const CColLine &line, const CColBox &box, CColPo
             ms_iProcessLineNumCrossings++;
 
         CalculateColPointInsideBox(box, line.m_vecStart, colPoint);
-        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetSurfaceTypeA(SURFACE_TYPE_DEFAULT);
         colPoint.SetPieceTypeA(COLPOINT_PIECETYPE_DEFAULT);
         colPoint.SetDataB(box.m_data);
         fCollisionRatio = 0.0f;
@@ -1112,7 +1112,7 @@ bool CCollision::ProcessLineBox(const CColLine &line, const CColBox &box, CColPo
         colPoint.SetPosition(vecFinalPosition);
         colPoint.SetNormal(vecFinalNormal);
         colPoint.SetDataB(box.m_data);
-        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetSurfaceTypeA(SURFACE_TYPE_DEFAULT);
         colPoint.SetPieceTypeA(COLPOINT_PIECETYPE_DEFAULT);
         fCollisionRatio = fFinalRatio;
 
@@ -1142,6 +1142,10 @@ bool CCollision::Test2DLineAgainst2DLine(float Start1X, float Start1Y, float Del
     return true;
 }
 
+// the original's tweak floats (its DWARF: file-scope constants, Collision.cpp:2759 and 2760)
+static TweakFloat DISK_MOVEMENT_HIT = 0.35f;
+static TweakFloat DISK_NORM_DOTPROD_LIM = 0.77f;
+
 bool ProcessDiscCollision(CColPoint &tempTriCol, const CMatrix &matBA, const CColDisk &disk, CColPoint &colPoint,
                           bool &lineCollision, float &lineRatio, CColPoint &lineColPoint)
 {
@@ -1152,7 +1156,7 @@ bool ProcessDiscCollision(CColPoint &tempTriCol, const CMatrix &matBA, const CCo
     vecTempColPt = matBA * tempTriCol.GetPosition();
     vecTempColNorm = Multiply3x3(matBA, tempTriCol.GetNormal());
 
-    if (CMaths::Abs(DotProduct(vecTempColNorm, disk.m_vecThickness)) < 0.77f &&
+    if (CMaths::Abs(DotProduct(vecTempColNorm, disk.m_vecThickness)) < DISK_NORM_DOTPROD_LIM &&
         CMaths::Abs(DotProduct(disk.m_vecThickness, vecTempColPt - disk.m_vecCentre)) < disk.m_fThickness)
     {
         fWheelOffsetCalc = CMaths::Sqr(disk.m_fRadius) - CMaths::Sqr(vecTempColPt.y - disk.m_vecCentre.y) -
@@ -1171,7 +1175,7 @@ bool ProcessDiscCollision(CColPoint &tempTriCol, const CMatrix &matBA, const CCo
     {
         colPoint = tempTriCol;
         colPoint.SetDepth(tempTriCol.GetDepth());
-        colPoint.SetSurfaceTypeB(60);
+        colPoint.SetSurfaceTypeB(SURFACE_TYPE_WHEELBASE);
         bCollided = true;
     }
     return bCollided;
@@ -1384,7 +1388,7 @@ bool CCollision::ProcessLineTriangle(const CColLine &line, const CollisionVector
         colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
         colPoint.SetPieceTypeB(COLPOINT_PIECETYPE_DEFAULT);
         colPoint.SetLightingB(triangle.m_nLighting);
-        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetSurfaceTypeA(SURFACE_TYPE_DEFAULT);
         colPoint.SetPieceTypeA(COLPOINT_PIECETYPE_DEFAULT);
 
         if (pStoredPoly)
@@ -1648,7 +1652,7 @@ bool CCollision::ProcessVerticalLineTriangle(const CColLine &line, const Collisi
         colPoint.SetSurfaceTypeB(triangle.m_nSurfaceType);
         colPoint.SetPieceTypeB(COLPOINT_PIECETYPE_DEFAULT);
         colPoint.SetLightingB(triangle.m_nLighting);
-        colPoint.SetSurfaceTypeA(0);
+        colPoint.SetSurfaceTypeA(SURFACE_TYPE_DEFAULT);
         colPoint.SetPieceTypeA(COLPOINT_PIECETYPE_DEFAULT);
 
         if (pStoredPoly)
@@ -1885,21 +1889,27 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(const CVector &vecStart, flo
     }
 }
 
+// CCollision::ProcessColModels' work arrays; names ours, not the original's (unconfirmed)
+#define MAX_COL_SPHERES 128
+#define MAX_COL_BOXES 64
+#define MAX_COL_TRIANGLES 600
+#define MAX_COL_LINES 16
+
 int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB,
                                    CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios,
                                    bool bReturnAllCollisions)
 {
-    static CColSphere aSpheresA[128];
-    static CColSphere aSpheresB[128];
-    static CColLine aLinesA[16];
-    static int32 aSphereIndicesA[128];
-    static int32 aSphereIndicesB[128];
-    static int32 aBoxIndicesA[64];
-    static int32 aBoxIndicesB[64];
-    static int32 aTriangleIndicesA[600];
-    static int32 aTriangleIndicesB[600];
-    static int32 aLineIndicesA[16];
-    static bool aCollided[16];
+    static CColSphere aSpheresA[MAX_COL_SPHERES];
+    static CColSphere aSpheresB[MAX_COL_SPHERES];
+    static CColLine aLinesA[MAX_COL_LINES];
+    static int32 aSphereIndicesA[MAX_COL_SPHERES];
+    static int32 aSphereIndicesB[MAX_COL_SPHERES];
+    static int32 aBoxIndicesA[MAX_COL_BOXES];
+    static int32 aBoxIndicesB[MAX_COL_BOXES];
+    static int32 aTriangleIndicesA[MAX_COL_TRIANGLES];
+    static int32 aTriangleIndicesB[MAX_COL_TRIANGLES];
+    static int32 aLineIndicesA[MAX_COL_LINES];
+    static bool aCollided[MAX_COL_LINES];
     static CMatrix matAB;
     static CMatrix matBA;
 
@@ -1983,7 +1993,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
                 nNoOfSphereIndicesB++;
                 nNoOfDiskIndicesB++;
 
-                if (nNoOfSphereIndicesB >= 128)
+                if (nNoOfSphereIndicesB >= MAX_COL_SPHERES)
                     break;
             }
         }
@@ -1997,7 +2007,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
             aBoxIndicesB[nNoOfBoxIndicesB] = i;
             nNoOfBoxIndicesB++;
 
-            if (nNoOfBoxIndicesB >= 64)
+            if (nNoOfBoxIndicesB >= MAX_COL_BOXES)
                 break;
         }
     }
@@ -2202,7 +2212,8 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
 
                             if (fWheelOffsetCalc >= aLineRatios[i])
                             {
-                                if (fWheelOffsetCalc - aLineRatios[i] > pColDataA->m_pDiskArray[i].m_fRadius * 0.35f)
+                                if (fWheelOffsetCalc - aLineRatios[i] >
+                                    pColDataA->m_pDiskArray[i].m_fRadius * DISK_MOVEMENT_HIT)
                                 {
                                     fCollisionDistSqr = fDistanceSqr;
                                     aColPoints[nNoOfCollisions].SetDataA(pSphere->m_data);

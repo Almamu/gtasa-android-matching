@@ -24,6 +24,9 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../../RWMBR/SDK/src/plcore/bavector.h"
 
+#define INTERIOR_PICKUPS_REGEN_TIME_MS \
+    180000  // the time between pickup generations; name ours, not the original's (unconfirmed)
+
 Interior_c::Interior_c()
 {
 }
@@ -113,10 +116,10 @@ bool8 Interior_c::GetBoundingBox(FurnitureEntity_c *pFurnitureEntity, CVector *p
         int32 minY = pFurnitureEntity->m_tileY;
         int32 maxY = pFurnitureEntity->m_tileY;
 
-        int32 tileInfo[30][30];
-        for (int32 i = 0; i < 30; i++)
+        int32 tileInfo[INTERIOR_MAX_TILES][INTERIOR_MAX_TILES];
+        for (int32 i = 0; i < INTERIOR_MAX_TILES; i++)
         {
-            for (int32 j = 0; j < 30; j++)
+            for (int32 j = 0; j < INTERIOR_MAX_TILES; j++)
                 tileInfo[i][j] = 0;
         }
 
@@ -139,33 +142,33 @@ bool8 Interior_c::GetBoundingBox(FurnitureEntity_c *pFurnitureEntity, CVector *p
 // [30][30] array of the tiles already visited
 void Interior_c::FindBoundingBox(int32 x, int32 y, int32 *minX, int32 *maxX, int32 *minY, int32 *maxY, int32 *tileInfo)
 {
-    if (x > 0 && GetTileStatus(x - 1, y) == TILE_FURNITURE && tileInfo[(x - 1) * 30 + y] == 0)
+    if (x > 0 && GetTileStatus(x - 1, y) == TILE_FURNITURE && tileInfo[(x - 1) * INTERIOR_MAX_TILES + y] == 0)
     {
-        tileInfo[(x - 1) * 30 + y] = 1;
+        tileInfo[(x - 1) * INTERIOR_MAX_TILES + y] = 1;
         if (x - 1 < *minX)
             *minX = x - 1;
         FindBoundingBox(x - 1, y, minX, maxX, minY, maxY, tileInfo);
     }
 
-    if (y < 29 && GetTileStatus(x, y + 1) == TILE_FURNITURE && tileInfo[x * 30 + y + 1] == 0)
+    if (y < 29 && GetTileStatus(x, y + 1) == TILE_FURNITURE && tileInfo[x * INTERIOR_MAX_TILES + y + 1] == 0)
     {
-        tileInfo[x * 30 + y + 1] = 1;
+        tileInfo[x * INTERIOR_MAX_TILES + y + 1] = 1;
         if (y + 1 > *maxY)
             *maxY = y + 1;
         FindBoundingBox(x, y + 1, minX, maxX, minY, maxY, tileInfo);
     }
 
-    if (x < 29 && GetTileStatus(x + 1, y) == TILE_FURNITURE && tileInfo[(x + 1) * 30 + y] == 0)
+    if (x < 29 && GetTileStatus(x + 1, y) == TILE_FURNITURE && tileInfo[(x + 1) * INTERIOR_MAX_TILES + y] == 0)
     {
-        tileInfo[(x + 1) * 30 + y] = 1;
+        tileInfo[(x + 1) * INTERIOR_MAX_TILES + y] = 1;
         if (x + 1 > *maxX)
             *maxX = x + 1;
         FindBoundingBox(x + 1, y, minX, maxX, minY, maxY, tileInfo);
     }
 
-    if (y > 0 && GetTileStatus(x, y - 1) == TILE_FURNITURE && tileInfo[x * 30 + y - 1] == 0)
+    if (y > 0 && GetTileStatus(x, y - 1) == TILE_FURNITURE && tileInfo[x * INTERIOR_MAX_TILES + y - 1] == 0)
     {
-        tileInfo[x * 30 + y - 1] = 1;
+        tileInfo[x * INTERIOR_MAX_TILES + y - 1] = 1;
         if (y - 1 < *minY)
             *minY = y - 1;
         FindBoundingBox(x, y - 1, minX, maxX, minY, maxY, tileInfo);
@@ -835,9 +838,9 @@ CEntity *Interior_c::PlaceObject(bool8 isStealable, Furniture_c *pFurn, float x,
 
 void Interior_c::ResetTiles()
 {
-    for (int32 i = 0; i < 30; i++)
+    for (int32 i = 0; i < INTERIOR_MAX_TILES; i++)
     {
-        for (int32 j = 0; j < 30; j++)
+        for (int32 j = 0; j < INTERIOR_MAX_TILES; j++)
         {
             m_tiles[i][j] = TILE_EMPTY;
         }
@@ -1185,7 +1188,7 @@ void Interior_c::AddPickups()
     int32 count;
     int32 maxPickups;
 
-    if (CTimer::GetTimeInMilliseconds() - g_interiorMan.m_timeLastPickupsGenerated >= 180000)
+    if (CTimer::GetTimeInMilliseconds() - g_interiorMan.m_timeLastPickupsGenerated >= INTERIOR_PICKUPS_REGEN_TIME_MS)
     {
         numPickups = 0;
         count = 0;
@@ -1206,8 +1209,8 @@ void Interior_c::AddPickups()
                 int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
                 if (randNum < 75)
                 {
-                    CPickups::GenerateNewOne(pos, MI_MONEY, 8, CGeneral::GetRandomNumberInRange(10, 50), 0, false,
-                                             NULL);
+                    CPickups::GenerateNewOne(pos, MI_MONEY, CPickup::PICKUP_MONEY,
+                                             CGeneral::GetRandomNumberInRange(10, 50), 0, false, NULL);
                 }
                 else
                 {
@@ -1232,8 +1235,8 @@ void Interior_c::AddPickups()
                         weaponType = WEAPONTYPE_SHOTGUN;
                     }
 
-                    CPickups::GenerateNewOne_WeaponType(pos, weaponType, 3, CGeneral::GetRandomNumberInRange(3, 18),
-                                                        false, NULL);
+                    CPickups::GenerateNewOne_WeaponType(pos, weaponType, CPickup::PICKUP_ONCE,
+                                                        CGeneral::GetRandomNumberInRange(3, 18), false, NULL);
                 }
 
                 numPickups++;

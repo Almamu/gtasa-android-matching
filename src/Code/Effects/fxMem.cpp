@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#define FX_MEMORY_POOL_SIZE (512 * 1024)  // name ours, not the original's (unconfirmed)
+
 FxMemoryPool_c::FxMemoryPool_c()
 {
 }
@@ -13,7 +15,7 @@ FxMemoryPool_c::~FxMemoryPool_c()
 
 bool8 FxMemoryPool_c::Init()
 {
-    m_size = 512 * 1024;
+    m_size = FX_MEMORY_POOL_SIZE;
     m_currByte = 0;
 
     m_pMem = (uint8 *)CMemoryMgr::Malloc(m_size);

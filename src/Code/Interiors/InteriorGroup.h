@@ -5,6 +5,8 @@
 #include "../Core/dma.h"
 #include "../Effects/fxList.h"
 
+#define MAX_INTERIOR_GROUP_PEDS 16  // name ours, not the original's (unconfirmed)
+
 class CEntity;
 class CEntryExit;
 class CPed;
@@ -30,8 +32,8 @@ class InteriorGroup_c : public ListItem_c
     bool8 m_isVisible;
     bool8 m_lastIsVisible;
     int8 m_numPeds;
-    CPed *m_pPeds[16];
-    CPed *m_pPedsToRemove[16];
+    CPed *m_pPeds[MAX_INTERIOR_GROUP_PEDS];
+    CPed *m_pPedsToRemove[MAX_INTERIOR_GROUP_PEDS];
     bool8 m_pathsSetup;
     bool8 m_pedsSetup;
     bool8 m_animsReferenced;
