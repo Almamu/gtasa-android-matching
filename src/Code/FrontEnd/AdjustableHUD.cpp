@@ -38,9 +38,9 @@ extern int lastDevice;
 #define SCALE_SMALLEST (11.5f * SCALE_WIDE_FACTOR)
 // a tap on a selected button steps it to the next size up, from the largest back to the smallest
 #define NEXT_SCALE(cur, next) \
-    if (CMaths::Abs(fButtonWidth - (cur)) < fSmallestDiff) \
+    if (fabsf(fButtonWidth - (cur)) < fSmallestDiff) \
     { \
-        fSmallestDiff = CMaths::Abs(fButtonWidth - (cur)); \
+        fSmallestDiff = fabsf(fButtonWidth - (cur)); \
         fNewScale = (next) * SCREEN_SCALE_X; \
     }
 #define SCREEN_SCALE_SIZE \
@@ -566,13 +566,12 @@ bool CAdjustableHUD::IsValidPosition(const CVector2D &vecOrigin, float fScale, C
         if (ndx != m_nSelectedButton && m_AdjustableButtons[ndx].m_bEnabled &&
             (m_nAdjustmentMode & m_AdjustableButtons[ndx].m_nAdjustmentModeFlags))
         {
-            CVector2D vecCenter = m_AdjustableButtons[ndx].m_RectScreen.GetCenter();
-            float fOriginDistance = (vecCenter - vecOrigin).Magnitude();
+            float fOriginDistance = (m_AdjustableButtons[ndx].m_RectScreen.GetCenter() - vecOrigin).Magnitude();
             if (fOriginDistance < fScale * 0.5f + m_AdjustableButtons[ndx].m_RectScreen.Width() * 0.5f &&
                 fOriginDistance < fClosestButton)
             {
                 if (pvecObstruction)
-                    *pvecObstruction = vecCenter;
+                    *pvecObstruction = m_AdjustableButtons[ndx].m_RectScreen.GetCenter();
                 fClosestButton = fOriginDistance;
             }
         }
@@ -849,44 +848,44 @@ void CAdjustableHUD::SaveToDisk()
         float fSmallestDiff = 999.9f;
         char szScale[32];
         strcpy(szScale, "ERROR");
-        if (CMaths::Abs(fScale - SCALE_LARGEST_PHONE) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_LARGEST_PHONE) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_LARGEST_PHONE);
+            fSmallestDiff = fabsf(fScale - SCALE_LARGEST_PHONE);
             strcpy(szScale, "SCALE_LARGEST_PHONE");
         }
-        if (CMaths::Abs(fScale - SCALE_LARGEST) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_LARGEST) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_LARGEST);
+            fSmallestDiff = fabsf(fScale - SCALE_LARGEST);
             strcpy(szScale, "SCALE_LARGEST");
         }
-        if (CMaths::Abs(fScale - SCALE_LARGER) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_LARGER) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_LARGER);
+            fSmallestDiff = fabsf(fScale - SCALE_LARGER);
             strcpy(szScale, "SCALE_LARGER");
         }
-        if (CMaths::Abs(fScale - SCALE_LARGE) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_LARGE) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_LARGE);
+            fSmallestDiff = fabsf(fScale - SCALE_LARGE);
             strcpy(szScale, "SCALE_LARGE");
         }
-        if (CMaths::Abs(fScale - SCALE_MEDIUM) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_MEDIUM) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_MEDIUM);
+            fSmallestDiff = fabsf(fScale - SCALE_MEDIUM);
             strcpy(szScale, "SCALE_MEDIUM");
         }
-        if (CMaths::Abs(fScale - SCALE_SMALL) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_SMALL) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_SMALL);
+            fSmallestDiff = fabsf(fScale - SCALE_SMALL);
             strcpy(szScale, "SCALE_SMALL");
         }
-        if (CMaths::Abs(fScale - SCALE_SMALLER) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_SMALLER) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_SMALLER);
+            fSmallestDiff = fabsf(fScale - SCALE_SMALLER);
             strcpy(szScale, "SCALE_SMALLER");
         }
-        if (CMaths::Abs(fScale - SCALE_SMALLEST) < fSmallestDiff)
+        if (fabsf(fScale - SCALE_SMALLEST) < fSmallestDiff)
         {
-            fSmallestDiff = CMaths::Abs(fScale - SCALE_SMALLEST);
+            fSmallestDiff = fabsf(fScale - SCALE_SMALLEST);
             strcpy(szScale, "SCALE_SMALLEST");
         }
         sprintf(szLine, "PositionAndScale %d, %d, %s ; %s\n",

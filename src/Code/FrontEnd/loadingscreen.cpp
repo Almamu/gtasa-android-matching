@@ -130,13 +130,19 @@ void CLoadingScreen::RenderSplash()
     // The loading screens are 4:3. On a screen from 4:3 to 17:9 the picture fills the width and is cropped
     // vertically, each screen at its own height (cropPercent: 0 keeps its top edge, 1 its bottom, 0.5 its middle);
     // on any other screen (and for the title splash) it's drawn whole, centred, at the screen's height.
-    if (m_currDisplayedSplash && (float)RsGlobal.screenWidth / RsGlobal.screenHeight >= 4.0f / 3.0f &&
-        (float)RsGlobal.screenWidth / RsGlobal.screenHeight <= 17.0f / 9.0f)
+    if (!m_currDisplayedSplash || (float)RsGlobal.screenWidth / RsGlobal.screenHeight < 4.0f / 3.0f ||
+        (float)RsGlobal.screenWidth / RsGlobal.screenHeight > 17.0f / 9.0f)
+    {
+        float width = ScreenRect.Height() * 2.0f / 3.0f;
+        ScreenRect.left = RsGlobal.screenWidth * 0.5f - width;
+        ScreenRect.right = RsGlobal.screenWidth * 0.5f + width;
+    }
+    else
     {
         int screenNum = -1;
         sscanf(m_aSplashes[m_currDisplayedSplash].mpTexture->name, "mobilesc%d", &screenNum);
 
-        float cropPercent;
+        float cropPercent = 0.5f;
         switch (screenNum)
         {
         case 0:
@@ -151,21 +157,12 @@ void CLoadingScreen::RenderSplash()
         case 5:
             cropPercent = 1.0f;
             break;
-        default:
-            cropPercent = 0.5f;
-            break;
         }
 
         float imageHeight = ScreenRect.Width() * 3.0f / 4.0f;
         float screenHeight = ScreenRect.Height();
         ScreenRect.bottom = cropPercent * (screenHeight - imageHeight);
         ScreenRect.top = screenHeight + (cropPercent - 1.0f) * (screenHeight - imageHeight);
-    }
-    else
-    {
-        float width = ScreenRect.Height() * 2.0f / 3.0f;
-        ScreenRect.left = RsGlobal.screenWidth * 0.5f - width;
-        ScreenRect.right = RsGlobal.screenWidth * 0.5f + width;
     }
 
     CRGBA ScreenColor(255, 255, 255, 255);

@@ -179,8 +179,7 @@ void CWidgetListShop::Draw()
     m_fTextScale = m_fRowHeight * 0.08f;
     CFont::SetScale(m_fTextScale);
 
-    GxtChar *pString = TheText.Get(m_szTitle);
-    if (pString)
+    if (GxtChar *pString = TheText.Get(m_szTitle))
     {
         float fLength = CFont::GetStringWidth(pString, true, false);
 

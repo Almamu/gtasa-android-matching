@@ -42,7 +42,9 @@ float mapScroll;
 
 bool IsWideScreen()
 {
-    bool wideScreen = (float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight > 1.8f;
+    bool wideScreen = false;
+    if ((float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight > 1.8f)
+        wideScreen = true;
     return wideScreen;
 }
 
@@ -121,7 +123,10 @@ void Menu_MapUpdate(float deltaTime);
 
 void Menu_MapInitPause()
 {
-    float map_limit_top, map_limit_bottom, map_limit_left, map_limit_right;
+    float map_limit_top;
+    float map_limit_bottom;
+    float map_limit_left;
+    float map_limit_right;
     CalculateMapLimits(&map_limit_top, &map_limit_bottom, &map_limit_left, &map_limit_right);
 
     if (map_limit_left > 0.0f)
@@ -159,6 +164,8 @@ void Menu_MapRender()
             pWidgetMap->SetScreenRect(CRect(max_w, max_n, max_e, max_s));
     }
 
+    int32 i, j;
+
     float xxx = StretchX(gMobileMenu.MAP_OFFSET_X - gMobileMenu.NEW_MAP_SCALE);
     float yyy = StretchY(gMobileMenu.MAP_OFFSET_Y - gMobileMenu.NEW_MAP_SCALE);
 
@@ -174,7 +181,6 @@ void Menu_MapRender()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     emu_glEnable(0xbe2);  // GL_BLEND
 
-    int32 i, j;
     for (i = 0; i < 10; i++)
     {
         for (j = 0; j < 10; j++)
@@ -273,7 +279,7 @@ void Menu_MapRender()
             CFont::SetEdge(2);
             CFont::SetOrientation(FO_RIGHT);
 
-            CFont::PrintString(CMaths::Min(max_e - StretchX(18.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+            CFont::PrintString(MIN(max_e - StretchX(18.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
                                max_s - StretchY(90.0f), AreaName);
         }
     }
@@ -588,7 +594,10 @@ void Menu_MapUpdate(float deltaTime)
         max_e = fEastMinZoom + fZoomPct * (fEastMaxZoom - fEastMinZoom) + 640.0f;
     }
 
-    float map_limit_top, map_limit_bottom, map_limit_left, map_limit_right;
+    float map_limit_top;
+    float map_limit_bottom;
+    float map_limit_left;
+    float map_limit_right;
     CalculateMapLimits(&map_limit_top, &map_limit_bottom, &map_limit_left, &map_limit_right);
 
     static UInt32 LastMapPress;
@@ -646,11 +655,11 @@ void Menu_MapUpdate(float deltaTime)
         fStationaryTime = 0.0f;
     }
 
-    float zDirection;
+    float zDirection = 1.0f;
     static bool bZoomStarted;
     static float fStartingDistance;
     static float fPrevDistance;
-    float zoomPower = 1.0f;
+    static float zoomPower;  // unused: the DWARF's, with no location (a folded static; its value unconfirmed)
 
     if (CTouchInterface::IsPinchZooming(CTouchInterface::WIDGET_MAP, NULL, 1))
     {
@@ -664,7 +673,7 @@ void Menu_MapUpdate(float deltaTime)
             }
 
             if (fPrevDistance != pWidgetMap->GetPinchDistance())
-                zoomPower = powf(pWidgetMap->GetPinchDistance() / fPrevDistance, 0.5f);
+                zDirection = powf(pWidgetMap->GetPinchDistance() / fPrevDistance, 0.5f);
 
             fPrevDistance = pWidgetMap->GetPinchDistance();
         }
@@ -672,12 +681,12 @@ void Menu_MapUpdate(float deltaTime)
     else
         bZoomStarted = false;
 
-    if (zoomPower > 1.0f || LIB_PointerGetWheel(0) > 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_OUT, NULL))
+    if (zDirection > 1.0f || LIB_PointerGetWheel(0) > 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_OUT, NULL))
     {
-        if (zoomPower == 1.0f)
+        if (zDirection == 1.0f)
             gMobileMenu.NEW_MAP_SCALE += deltaTime * 7.0f * 100.0f;
         else
-            gMobileMenu.NEW_MAP_SCALE *= zoomPower;
+            gMobileMenu.NEW_MAP_SCALE *= zDirection;
 
         if (LIB_PointerGetWheel(0) > 0.0f)
             gMobileMenu.NEW_MAP_SCALE += 21.0f;
@@ -733,12 +742,12 @@ void Menu_MapUpdate(float deltaTime)
         }
     }
 
-    if (zoomPower < 1.0f || LIB_PointerGetWheel(0) < 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_IN, NULL))
+    if (zDirection < 1.0f || LIB_PointerGetWheel(0) < 0.0f || CHID::IsPressed(HID_MAPPING_MAP_ZOOM_IN, NULL))
     {
-        if (zoomPower == 1.0f)
+        if (zDirection == 1.0f)
             gMobileMenu.NEW_MAP_SCALE -= deltaTime * 7.0f * 100.0f;
         else
-            gMobileMenu.NEW_MAP_SCALE *= zoomPower;
+            gMobileMenu.NEW_MAP_SCALE *= zDirection;
 
         if (LIB_PointerGetWheel(0) < 0.0f)
             gMobileMenu.NEW_MAP_SCALE -= 21.0f;
@@ -867,7 +876,7 @@ void Menu_MapUpdate(float deltaTime)
     }
     else
     {
-        float decelSpeed = 1.0f - CMaths::Min(deltaTime * 4.0f, 1.0f);
+        float decelSpeed = 1.0f - MIN(deltaTime * 4.0f, 1.0f);
         curTouch *= decelSpeed;
 
         if (curTouch.x != 0.0f && curTouch.y != 0.0f && curTouch.Magnitude() < 0.01)

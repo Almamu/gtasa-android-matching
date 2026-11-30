@@ -486,7 +486,9 @@ Int32 CWanted::WorkOutPolicePresence(CVector Coors, float Radius)
 
 void CWanted::ClearQdCrimes()
 {
-    for (Int32 C = 0; C < MAX_CRIMES_QD; C++)
+    Int32 C;
+
+    for (C = 0; C < MAX_CRIMES_QD; C++)
     {
         CrimesBeingQd[C].CrimeType = CRIME_NONE;
     }
@@ -796,27 +798,29 @@ CCopPed *CWanted::ComputePursuitCopToDisplace(CCopPed *pCopPed, CCopPed **ppCops
 
 bool CWanted::SetPursuitCop(CCopPed *pCopPed)
 {
-    if (CanCopJoinPursuit(pCopPed) != true)
-        return false;
-
-    while (m_nCopsInPursuit >= m_nMaxCopsInPursuit)
+    if (CanCopJoinPursuit(pCopPed) == true)
     {
-        CCopPed *pCopToBeDisplaced = ComputePursuitCopToDisplace(pCopPed, m_pCopsInPursuit);
-        RemovePursuitCop(pCopToBeDisplaced, m_pCopsInPursuit, m_nCopsInPursuit);
-    }
-
-    int i;
-    for (i = 0; i < MAX_COPS_IN_PURSUIT; i++)
-    {
-        if (m_pCopsInPursuit[i] == NULL)
+        while (m_nCopsInPursuit >= m_nMaxCopsInPursuit)
         {
-            m_nCopsInPursuit++;
-            m_pCopsInPursuit[i] = pCopPed;
-            break;
+            CCopPed *pCopToBeDisplaced = ComputePursuitCopToDisplace(pCopPed, m_pCopsInPursuit);
+            RemovePursuitCop(pCopToBeDisplaced, m_pCopsInPursuit, m_nCopsInPursuit);
         }
+
+        int i;
+        for (i = 0; i < MAX_COPS_IN_PURSUIT; i++)
+        {
+            if (m_pCopsInPursuit[i] == NULL)
+            {
+                m_nCopsInPursuit++;
+                m_pCopsInPursuit[i] = pCopPed;
+                break;
+            }
+        }
+
+        return true;
     }
 
-    return true;
+    return false;
 }
 
 void CWanted::RemovePursuitCop(CCopPed *pCopPed)

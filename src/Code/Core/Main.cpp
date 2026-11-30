@@ -183,7 +183,7 @@ RwBool RwGrabScreen(RwCamera *camera, RwChar *filename)
 {
     char temp[255];
     RwImage *pImage = RsGrabScreen(camera);
-    RwBool rt;
+    RwBool rt = TRUE;
 
     if (pImage)
     {
@@ -420,7 +420,7 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y, void *data)
 
     RpWorld *CamTileWorld = RpWorldAddCamera(Scene.world, Scene.camera);
 
-    UInt8 alpha;
+    UInt8 alpha = 255;
     CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
     RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
