@@ -22,6 +22,14 @@ typedef struct
     char name[24];
 } ColTag;
 
+// a tag's four characters as the little-endian word the stream's tag is read as, built from the string at compile time
+// (as FileLoader.cpp's); name ours, not the original's (unconfirmed)
+static constexpr uint32 MakeColTag(const char *tag)
+{
+    return (uint32)(uint8)tag[0] | (uint32)(uint8)tag[1] << 8 | (uint32)(uint8)tag[2] << 16 |
+           (uint32)(uint8)tag[3] << 24;
+}
+
 void *ClumpCollisionConstructor(void *object, int32 offsetInObject, int32 sizeInObject)
 {
     return object;
@@ -54,13 +62,13 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len, void *
 
     switch (*(int32 *)pColTag->tag)
     {
-    case 0x4C4C4F43:  // "COLL"
+    case MakeColTag("COLL"):
         CFileLoader::LoadCollisionModel(pBuffer + sizeof(ColTag), *pColModel, NULL);
         break;
-    case 0x324C4F43:  // "COL2"
+    case MakeColTag("COL2"):
         CFileLoader::LoadCollisionModelVer2(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
         break;
-    case 0x334C4F43:  // "COL3"
+    case MakeColTag("COL3"):
         CFileLoader::LoadCollisionModelVer3(pBuffer + sizeof(ColTag), pColTag->size - 24, *pColModel, NULL);
         break;
     default:
