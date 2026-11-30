@@ -1080,7 +1080,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
                 {
                     pMatrix = RwFrameGetMatrix(pFrame);
 
-                    m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId] = CVector(pMatrix->pos);
+                    m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId] = CVector(*RwMatrixGetPos(pMatrix));
 
                     pFrame = RwFrameGetParent(pFrame);
                     if (pFrame)
@@ -1104,7 +1104,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
                     RwFrame *pParentFrame = RwFrameGetParent(pFrame);
                     const int32 parentId = CVisibilityPlugins::GetFrameHierarchyId(pParentFrame);
 
-                    m_pStructure->m_upgrades[id].posn = CVector(pMatrix->pos);
+                    m_pStructure->m_upgrades[id].posn = CVector(*RwMatrixGetPos(pMatrix));
                     m_pStructure->m_upgrades[id].quat.Set(*pMatrix);
                     m_pStructure->m_upgrades[id].parentCompId = parentId;
                 }
@@ -1218,7 +1218,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
                         RwMatrix *pExtraMatrix = RwFrameGetMatrix(pExtraFrame);
                         RwMatrixSetIdentityMacro(pExtraMatrix);
                         static float DOUBLE_WHEEL_POS_MULT = 1.15f;
-                        pExtraMatrix->pos.x = -0.25f * DOUBLE_WHEEL_POS_MULT;
+                        RwMatrixGetPos(pExtraMatrix)->x = -0.25f * DOUBLE_WHEEL_POS_MULT;
 
                         RpClumpAddAtomic((RpClump *)m_pRwObject, pAtomic);
 
@@ -1259,7 +1259,7 @@ void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransfo
         for (pFrame = RwFrameGetParent(pFrame); pFrame; pFrame = RwFrameGetParent(pFrame))
             RwMatrixTransform(pNodeLTM, RwFrameGetMatrix(pFrame), rwCOMBINEPOSTCONCAT);
 
-        posn = pNodeLTM->pos;
+        posn = *RwMatrixGetPos(pNodeLTM);
 
         RwMatrixDestroy(pNodeLTM);
     }

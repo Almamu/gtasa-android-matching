@@ -3825,7 +3825,7 @@ void CPed::PreRenderAfterTest()
         int32 nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_HEAD);
         RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
 
-        CVector pos(pMatrix->pos);
+        CVector pos(*RwMatrixGetPos(pMatrix));
         CVector vel = 0.6f * GetMatrix().GetUp();
 
         g_fx.AddBlood(pos, vel, 16, m_lightingFromCollision);
