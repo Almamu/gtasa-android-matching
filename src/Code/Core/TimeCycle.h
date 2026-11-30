@@ -7,6 +7,12 @@
 #include "../Renderer/color.h"
 #include "../../RWMBR/SDK/rq/RQVector.h"
 
+// names ours, not the original's (unconfirmed):
+#define TC_NUM_TIME_SAMPLES 8  // the colour tables' times of day (aTimeSamples)
+#define TC_NUM_WEATHER_TYPES 23  // the colour tables' weathers, the extra colours' included
+#define TC_MAX_BOXES 32  // m_aBoxes
+#define TC_NUM_STORED_VALUES 16  // m_VectorToSun and the shadow vectors, a ring of the last values
+
 class CBox;
 class CColourSet;
 class CRGBA;
@@ -92,69 +98,69 @@ public:
 class CTimeCycle
 {
 public:
-    static uint8 m_nAmbientRed[8][23];
-    static uint8 m_nAmbientGreen[8][23];
-    static uint8 m_nAmbientBlue[8][23];
-    static uint8 m_nAmbientRed_Obj[8][23];
-    static uint8 m_nAmbientGreen_Obj[8][23];
-    static uint8 m_nAmbientBlue_Obj[8][23];
-    static uint8 m_nSkyTopRed[8][23];
-    static uint8 m_nSkyTopGreen[8][23];
-    static uint8 m_nSkyTopBlue[8][23];
-    static uint8 m_nSkyBottomRed[8][23];
-    static uint8 m_nSkyBottomGreen[8][23];
-    static uint8 m_nSkyBottomBlue[8][23];
-    static uint8 m_nSunCoreRed[8][23];
-    static uint8 m_nSunCoreGreen[8][23];
-    static uint8 m_nSunCoreBlue[8][23];
-    static uint8 m_nSunCoronaRed[8][23];
-    static uint8 m_nSunCoronaGreen[8][23];
-    static uint8 m_nSunCoronaBlue[8][23];
-    static Int8 m_fSunSize[8][23];
-    static Int8 m_fSpriteSize[8][23];
-    static Int8 m_fSpriteBrightness[8][23];
-    static UInt8 m_nShadowStrength[8][23];
-    static UInt8 m_nLightShadowStrength[8][23];
-    static UInt8 m_nPoleShadowStrength[8][23];
-    static Int16 m_fFarClip[8][23];
-    static Int16 m_fFogStart[8][23];
-    static UInt8 m_fLightsOnGroundBrightness[8][23];
-    static uint8 m_nLowCloudsRed[8][23];
-    static uint8 m_nLowCloudsGreen[8][23];
-    static uint8 m_nLowCloudsBlue[8][23];
-    static uint8 m_nFluffyCloudsBottomRed[8][23];
-    static uint8 m_nFluffyCloudsBottomGreen[8][23];
-    static uint8 m_nFluffyCloudsBottomBlue[8][23];
-    static UInt8 m_fWaterRed[8][23];
-    static UInt8 m_fWaterGreen[8][23];
-    static UInt8 m_fWaterBlue[8][23];
-    static UInt8 m_fWaterAlpha[8][23];
-    static UInt8 m_fPostFx1Red[8][23];
-    static UInt8 m_fPostFx1Green[8][23];
-    static UInt8 m_fPostFx1Blue[8][23];
-    static UInt8 m_fPostFx1Alpha[8][23];
-    static UInt8 m_fPostFx2Red[8][23];
-    static UInt8 m_fPostFx2Green[8][23];
-    static UInt8 m_fPostFx2Blue[8][23];
-    static UInt8 m_fPostFx2Alpha[8][23];
-    static UInt8 m_fCloudAlpha[8][23];
-    static UInt8 m_nHighLightMinIntensity[8][23];
-    static UInt8 m_nWaterFogAlpha[8][23];
-    static UInt8 m_nDirectionalMult[8][23];
-    static RQVector m_vRedGrade[8][23];
-    static RQVector m_vGreenGrade[8][23];
-    static RQVector m_vBlueGrade[8][23];
+    static uint8 m_nAmbientRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nAmbientGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nAmbientBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nAmbientRed_Obj[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nAmbientGreen_Obj[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nAmbientBlue_Obj[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyTopRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyTopGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyTopBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyBottomRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyBottomGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSkyBottomBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoreRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoreGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoreBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoronaRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoronaGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nSunCoronaBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static Int8 m_fSunSize[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static Int8 m_fSpriteSize[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static Int8 m_fSpriteBrightness[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nShadowStrength[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nLightShadowStrength[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nPoleShadowStrength[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static Int16 m_fFarClip[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static Int16 m_fFogStart[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fLightsOnGroundBrightness[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nLowCloudsRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nLowCloudsGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nLowCloudsBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nFluffyCloudsBottomRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nFluffyCloudsBottomGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static uint8 m_nFluffyCloudsBottomBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fWaterRed[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fWaterGreen[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fWaterBlue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fWaterAlpha[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx1Red[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx1Green[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx1Blue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx1Alpha[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx2Red[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx2Green[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx2Blue[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fPostFx2Alpha[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_fCloudAlpha[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nHighLightMinIntensity[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nWaterFogAlpha[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static UInt8 m_nDirectionalMult[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static RQVector m_vRedGrade[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static RQVector m_vGreenGrade[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
+    static RQVector m_vBlueGrade[TC_NUM_TIME_SAMPLES][TC_NUM_WEATHER_TYPES];
     static CColourSet m_CurrentColours;
-    static CTimeCycleBox m_aBoxes[32];
+    static CTimeCycleBox m_aBoxes[TC_MAX_BOXES];
     static Int32 m_NumBoxes;
     static UInt32 m_CurrentStoredValue;
-    static CVector m_VectorToSun[16];
-    static float m_fShadowFrontX[16];
-    static float m_fShadowFrontY[16];
-    static float m_fShadowSideX[16];
-    static float m_fShadowSideY[16];
-    static float m_fShadowDisplacementX[16];
-    static float m_fShadowDisplacementY[16];
+    static CVector m_VectorToSun[TC_NUM_STORED_VALUES];
+    static float m_fShadowFrontX[TC_NUM_STORED_VALUES];
+    static float m_fShadowFrontY[TC_NUM_STORED_VALUES];
+    static float m_fShadowSideX[TC_NUM_STORED_VALUES];
+    static float m_fShadowSideY[TC_NUM_STORED_VALUES];
+    static float m_fShadowDisplacementX[TC_NUM_STORED_VALUES];
+    static float m_fShadowDisplacementY[TC_NUM_STORED_VALUES];
     static Int32 m_FogReduction;
     static Int32 m_ExtraColour;
     static Int32 m_ExtraColourWeatherType;

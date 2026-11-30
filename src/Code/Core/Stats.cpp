@@ -49,6 +49,10 @@
 
 extern char gString[];
 
+// names ours, not the original's (unconfirmed):
+#define INITIAL_MAX_HEALTH_STAT 569.0f  // MAX_HEALTH's value in a new game
+#define MAX_TIME_LAST_EATEN 36.0f  // the player's TimeLastEaten goes no higher
+
 sStatStruct StatsPlayerList[25] = {
     {FAT, NUMBER_IS_CHART, 1, 0},
     {STAMINA, NUMBER_IS_CHART, 1, 0},
@@ -74,7 +78,7 @@ sStatStruct StatsPlayerList[25] = {
     {TIMES_VISITED_PROSTITUTE, NUMBER_IS_INT, 0, 0},
     {MEALS_EATEN, NUMBER_IS_INT, 1, 0},
     {LUCK, NUMBER_IS_INT, 1, 0},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsMoneyList[20] = {
     {WAGE_BILL, NUMBER_IS_CASH, 0, 0},
@@ -96,12 +100,12 @@ sStatStruct StatsMoneyList[20] = {
     {BIGGEST_GAMBLING_LOSS, NUMBER_IS_CASH, 0, 0},
     {MONEY_MADE_BURGLARY, NUMBER_IS_CASH, 0, 0},
     {LARGEST_BURGLARY_SWAG, NUMBER_IS_CASH, 0, 0},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsWeaponList[6] = {
     {CURRENT_WEAPON_SKILL, NUMBER_IS_INT, 1, 1}, {WEAPON_SKILLS, NUMBER_IS_INT, 1, 1},
     {ROUNDS_FIRED, NUMBER_IS_INT, 1, 0},         {EXPLOSIVES_USED, NUMBER_IS_INT, 1, 0},
-    {BULLETS_HIT, NUMBER_IS_INT, 1, 0},          {-99, 0, 0, 0},
+    {BULLETS_HIT, NUMBER_IS_INT, 1, 0},          {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsCriminalList[25] = {
     {HOUSES_BURGLED, NUMBER_IS_INT, 0, 0},
@@ -128,7 +132,7 @@ sStatStruct StatsCriminalList[25] = {
     {FIRES_STARTED, NUMBER_IS_INT, 1, 0},
     {KILLS_SINCE_LAST_CHECKPOINT, NUMBER_IS_INT, 0, 0},
     {TOTAL_LEGITIMATE_KILLS, NUMBER_IS_INT, 1, 0},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsGangList[14] = {
     {LEAST_FAVORITE_GANG, NUMBER_IS_INT, 1, 1},
@@ -144,7 +148,7 @@ sStatStruct StatsGangList[14] = {
     {STRONGEST_GANG_1, NUMBER_IS_INT, 1, 1},
     {STRONGEST_GANG_2, NUMBER_IS_INT, 1, 1},
     {STRONGEST_GANG_3, NUMBER_IS_INT, 1, 1},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsAchievementList[50] = {
     {GIRLFRIEND_DENISE, NUMBER_IS_INT, 0, 1},
@@ -196,7 +200,7 @@ sStatStruct StatsAchievementList[50] = {
     {SNAPSHOTS_TAKEN, NUMBER_IS_INT, 1, 1},
     {OYSTERS_COLLECTED, NUMBER_IS_INT, 1, 1},
     {HORSESHOES_COLLECTED, NUMBER_IS_INT, 1, 1},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsMissionList[87] = {
     {MISSIONS_ATTEMPTED, NUMBER_IS_INT, 1, 0},
@@ -285,7 +289,7 @@ sStatStruct StatsMissionList[87] = {
     {RACETOUR_22_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
     {RACETOUR_23_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
     {RACETOUR_24_BEST_TIME, NUMBER_IS_SECONDS, 0, 0},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 sStatStruct StatsMiscList[13] = {
     {PROGRESS_MADE, NUMBER_IS_INT, 1, 1},
@@ -300,18 +304,18 @@ sStatStruct StatsMiscList[13] = {
     {WINS_IN_POOL, NUMBER_IS_INT, 0, 0},
     {LOSSES_IN_POOL, NUMBER_IS_INT, 0, 0},
     {VISITS_TO_GYM, NUMBER_IS_INT, 0, 0},
-    {-99, 0, 0, 0},
+    {STAT_LIST_END, 0, 0, 0},
 };
 
 UInt32 CStats::DebugStatValue;
 float CStats::StatTypesFloat[MAX_FLOAT_STATS];
-Int32 CStats::StatTypesInt[223];
+Int32 CStats::StatTypesInt[NUM_INT_STATS];
 float CStats::StatReactionValue[MAX_REACTION_STATS];
 uint16 CStats::m_ThisStatIsABarChart;
-UInt32 CStats::PedsKilledOfThisType[32];
+UInt32 CStats::PedsKilledOfThisType[NUM_PEDS_KILLED_TYPES];
 Int32 CStats::FavoriteRadioStationList[14];
-Int32 CStats::TimesMissionAttempted[100];
-Int32 CStats::FavouriteVehicle[100];
+Int32 CStats::TimesMissionAttempted[NUM_MISSIONS_ATTEMPTED];
+Int32 CStats::FavouriteVehicle[NUM_FAVOURITE_VEHICLES];
 Int32 CStats::FavouriteWeapon[57];
 float CStats::MoneySpent[4];
 float CStats::MoneyLost[4];
@@ -322,7 +326,7 @@ bool CStats::bShowSexAppealStat;
 bool8 CStats::bShowUpdateStats = true;
 bool8 CStats::ShowChaseStatOnScreen;
 Char CStats::LastMissionPassedName[8];
-sStatMessageStruct CStats::StatMessage[128];
+sStatMessageStruct CStats::StatMessage[NUM_STAT_MESSAGES];
 uint32 CStats::TotalNumStatMessages;
 bool CStats::usingSexCheat;
 bool CStats::usingRespectCheat;
@@ -352,18 +356,18 @@ void CStats::Init()
     for (C = 0; C < MAX_FLOAT_STATS; C++)
         StatTypesFloat[C] = 0.0f;
 
-    for (C = 0; C < 223; C++)
+    for (C = 0; C < NUM_INT_STATS; C++)
         StatTypesInt[C] = 0;
 
     CheckForStatsMessage(true);
 
-    SetStatValue(MAX_HEALTH, 569.0f);
+    SetStatValue(MAX_HEALTH, INITIAL_MAX_HEALTH_STAT);
     SetStatValue(STAMINA, 100.0f);
 
-    for (C = 0; C < 32; C++)
+    for (C = 0; C < NUM_PEDS_KILLED_TYPES; C++)
         PedsKilledOfThisType[C] = 0;
 
-    for (C = 0; C < 100; C++)
+    for (C = 0; C < NUM_MISSIONS_ATTEMPTED; C++)
         TimesMissionAttempted[C] = 0;
 
     memset(LastMissionPassedName, 0, 8);
@@ -408,7 +412,7 @@ float CStats::GetStatValue(UInt16 index)
 {
     if (index < MAX_FLOAT_STATS)
         return StatTypesFloat[index];
-    return (float)StatTypesInt[index - 120];
+    return (float)StatTypesInt[index - FIRST_INT_STAT];
 }
 
 void CStats::ModifyStat(UInt16 index, float amount)
@@ -428,7 +432,7 @@ void CStats::IncrementStat(UInt16 index, float amount)
     {
         StatTypesFloat[index] += amount;
         if (IsStatCapped(index))
-            StatTypesFloat[index] = CMaths::Min(StatTypesFloat[index], 1000.0f);
+            StatTypesFloat[index] = CMaths::Min(StatTypesFloat[index], MAX_STAT_VALUE);
     }
     else
     {
@@ -443,7 +447,8 @@ void CStats::IncrementStat(UInt16 index, float amount)
         }
         else if (index == HEALTH)
         {
-            pPlayer->TimeLastEaten = CMaths::Min(CMaths::Max(0.0f, pPlayer->TimeLastEaten + amount * -0.5f), 36.0f);
+            pPlayer->TimeLastEaten =
+                CMaths::Min(CMaths::Max(0.0f, pPlayer->TimeLastEaten + amount * -0.5f), MAX_TIME_LAST_EATEN);
             int32 healthNeeded = pPlayer->MaxHealth - pPlayer->pPed->m_nHealth;
             if (amount >= healthNeeded)
             {
@@ -455,9 +460,10 @@ void CStats::IncrementStat(UInt16 index, float amount)
         }
         else
         {
-            StatTypesInt[index - 120] += (Int32)amount;
+            StatTypesInt[index - FIRST_INT_STAT] += (Int32)amount;
             if (IsStatCapped(index))
-                StatTypesInt[index - 120] = CMaths::Min(StatTypesInt[index - 120], 1000.0f);
+                StatTypesInt[index - FIRST_INT_STAT] =
+                    CMaths::Min(StatTypesInt[index - FIRST_INT_STAT], MAX_STAT_VALUE);
         }
     }
 
@@ -476,8 +482,8 @@ void CStats::DecrementStat(UInt16 index, float amount)
     }
     else
     {
-        StatTypesInt[index - 120] -= (Int32)amount;
-        StatTypesInt[index - 120] = CMaths::Max(StatTypesInt[index - 120], 0.0f);
+        StatTypesInt[index - FIRST_INT_STAT] -= (Int32)amount;
+        StatTypesInt[index - FIRST_INT_STAT] = CMaths::Max(StatTypesInt[index - FIRST_INT_STAT], 0.0f);
     }
 
     ProcessReactionStatsOnDecrement(index);
@@ -500,7 +506,7 @@ void CStats::SetStatValue(UInt16 index, float NewValue)
     {
         // Through Int16: where an integer reaches here inlined (RegisterFastestTime's first SetStatValue), the
         // original stores it sign-extended from 16 bits (sxth), which only an int16 conversion folds to.
-        StatTypesInt[index - 120] = (Int16)NewValue;
+        StatTypesInt[index - FIRST_INT_STAT] = (Int16)NewValue;
         CheckForStatsMessage(false);
     }
 }
@@ -846,7 +852,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
     }
 
     uint16 co = 0;
-    while (pCurrent_category[co].stat_num != -99)
+    while (pCurrent_category[co].stat_num != STAT_LIST_END)
     {
         if (pCurrent_category[co].show || GetStatValue(pCurrent_category[co].stat_num) > 0.0f)
         {
