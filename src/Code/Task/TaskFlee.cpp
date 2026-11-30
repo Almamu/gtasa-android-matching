@@ -707,7 +707,8 @@ CTask *CTaskComplexFleeAnyMeans::CreateSubTask(const int iSubTaskType, CPed *pPe
         p = new CTaskComplexStealCar(m_pStealVehicle);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION:
-        p = new CTaskComplexCarDriveMission(pPed->m_pMyVehicle, NULL, 1, 3, 40.0f);
+        p = new CTaskComplexCarDriveMission(pPed->m_pMyVehicle, NULL, CAutoPilot::MISSION_CRUISE,
+                                            CAutoPilot::DRIVINGMODE_PLOUGHTHROUGH, 40.0f);
         break;
     }
     return p;

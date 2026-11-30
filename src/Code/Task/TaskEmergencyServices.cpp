@@ -414,7 +414,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed)
             CTaskComplexGoToPointAndStandStill *gotoTask = (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
             if (gotoTask->GetMoveState() != PEDMOVE_WALK && (m_vTarget - pPed->GetPosition()).MagnitudeSqr() < 25.0f)
             {
-                for (int e = 0; e < 16; e++)
+                for (int e = 0; e < CEntityScanner::MAX_NUM_ENTITIES; e++)
                 {
                     CEntity *vehicle = pPed->GetPedIntelligence()->GetNearbyVehicles()[e];
                     if (vehicle)
@@ -522,7 +522,8 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateSubTask(const int iSubTaskType)
         pSubTask = new CTaskComplexCarDriveWander(m_pAmbulance, 2, 30.0f);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT:
-        pSubTask = new CTaskComplexDriveToPoint(m_pAmbulance, m_vTarget, 30.0f, 0, -1, -1.0f, 2);
+        pSubTask = new CTaskComplexDriveToPoint(m_pAmbulance, m_vTarget, 30.0f, CTaskComplexDriveToPoint::MODE_NORMAL,
+                                                -1, -1.0f, CAutoPilot::DRIVINGMODE_AVOIDCARS);
         break;
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
         pSubTask = new CTaskSimpleCarDrive(m_pAmbulance, NULL, false);
@@ -751,7 +752,9 @@ CTask *CTaskComplexDriveFireTruck::CreateSubTask(const int iSubTaskType, CPed *p
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT:
-        pSubTask = new CTaskComplexDriveToPoint(m_pVehicle, m_pNearestFire->m_vLocation, 30.0f, 0, -1, 25.0f, 2);
+        pSubTask = new CTaskComplexDriveToPoint(m_pVehicle, m_pNearestFire->m_vLocation, 30.0f,
+                                                CTaskComplexDriveToPoint::MODE_NORMAL, -1, 25.0f,
+                                                CAutoPilot::DRIVINGMODE_AVOIDCARS);
         break;
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
         pSubTask = new CTaskSimpleCarDrive(m_pVehicle, NULL, false);
@@ -843,7 +846,8 @@ CTask *CTaskComplexUseSwatRope::ControlSubTask(CPed *pPed)
 {
     if (m_bAbseilingFromHeli)
     {
-        if (m_pHeli == NULL || m_pHeli->AutoPilot.Mission == 58 || m_pHeli->m_nHealth <= 0.0f)
+        if (m_pHeli == NULL || m_pHeli->AutoPilot.Mission == CAutoPilot::MISSION_HELI_CRASH_AND_BURN ||
+            m_pHeli->m_nHealth <= 0.0f)
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {

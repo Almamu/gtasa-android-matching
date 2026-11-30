@@ -3766,19 +3766,18 @@ CTask *CTaskComplexDriveToPoint::Drive(CPed *pPed)
         m_bAchievedTarget = true;
         return NULL;
     }
-    // m_iMode's values have no names in the DWARF
     switch (m_iMode)
     {
-    case 0:
+    case MODE_NORMAL:
         CCarAI::GetCarToGoToCoors(m_pVehicle, &m_vTarget, m_iDrivingStyle, false);
         break;
-    case 1:
+    case MODE_ACCURATE:
         CCarAI::GetCarToGoToCoorsAccurate(m_pVehicle, &m_vTarget, m_iDrivingStyle, false);
         break;
-    case 2:
+    case MODE_STRAIGHTLINE:
         CCarAI::GetCarToGoToCoorsStraightLine(m_pVehicle, &m_vTarget, m_iDrivingStyle, false);
         break;
-    case 3:
+    case MODE_RACING:
         CCarAI::GetCarToGoToCoorsRacing(m_pVehicle, &m_vTarget, m_iDrivingStyle, false);
         break;
     }

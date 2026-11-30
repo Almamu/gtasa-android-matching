@@ -20,7 +20,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Buildings/Building.h"
 
-CCoverPoint CCover::m_aPoints[100];
+CCoverPoint CCover::m_aPoints[NUM_COVERPOINTS];
 Int32 CCover::m_NumPoints;
 CPtrListDoubleLink CCover::m_ListOfProcessedBuildings;
 bool CCover::bRenderCoverPoints;
@@ -32,9 +32,9 @@ void CCover::Init()
     m_NumPoints = 0;
     m_ListOfProcessedBuildings.Flush();
 
-    for (Int32 C = 0; C < 100; C++)
+    for (Int32 C = 0; C < NUM_COVERPOINTS; C++)
     {
-        m_aPoints[C].m_Type = COVER_POINT_NONE;
+        m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
     }
 }
 
@@ -42,40 +42,40 @@ void CCover::Update()
 {
     Int32 i;
 
-    for (Int32 C = 0; C < 100; C++)
+    for (Int32 C = 0; C < NUM_COVERPOINTS; C++)
     {
         switch (m_aPoints[C].m_Type)
         {
-        case COVER_POINT_NONE:
+        case CCoverPoint::COVTYPE_NONE:
             break;
-        case COVER_POINT_VEHICLE:
+        case CCoverPoint::COVTYPE_VEHICLE:
             if (m_aPoints[C].m_pEntity == NULL)
             {
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_NumPoints--;
             }
             else if (((CPhysical *)m_aPoints[C].m_pEntity)->GetMoveSpeed().Magnitude() > 0.01f)
             {
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_NumPoints--;
             }
             break;
-        case COVER_POINT_OBJECT:
+        case CCoverPoint::COVTYPE_OBJECT:
             if (m_aPoints[C].m_pEntity == NULL)
             {
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_NumPoints--;
             }
             else if (m_aPoints[C].m_pEntity->GetMatrix().GetUp().z < 0.9f)
             {
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_NumPoints--;
             }
             break;
-        case COVER_POINT_BUILDING:
+        case CCoverPoint::COVTYPE_POINTONMAP:
             if (m_aPoints[C].m_pEntity == NULL)
             {
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_NumPoints--;
             }
             break;
@@ -95,7 +95,7 @@ void CCover::Update()
             {
                 if ((FindPlayerCoors(-1) - pVeh->GetPosition()).Magnitude2D() < 25.0f)
                 {
-                    AddCoverPoint(COVER_POINT_VEHICLE, pVeh, NULL, 0, 255);
+                    AddCoverPoint(CCoverPoint::COVTYPE_VEHICLE, pVeh, NULL, CCoverPoint::COVUSE_LOWCOVER, 255);
                 }
             }
         }
@@ -114,7 +114,7 @@ void CCover::Update()
                 {
                     if ((FindPlayerCoors(-1) - pObj->GetPosition()).Magnitude2D() < 25.0f)
                     {
-                        AddCoverPoint(COVER_POINT_OBJECT, pObj, NULL, 0, 255);
+                        AddCoverPoint(CCoverPoint::COVTYPE_OBJECT, pObj, NULL, CCoverPoint::COVUSE_LOWCOVER, 255);
                     }
                 }
             }
@@ -186,31 +186,31 @@ void CCover::Update()
 
 void CCover::AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 Usage, UInt8 CoverDir)
 {
-    if (m_NumPoints >= 100)
+    if (m_NumPoints >= NUM_COVERPOINTS)
         return;
 
-    for (Int32 C = 0; C < 100; C++)
+    for (Int32 C = 0; C < NUM_COVERPOINTS; C++)
     {
         if (m_aPoints[C].m_Type == Type)
         {
             switch (Type)
             {
-            case COVER_POINT_OBJECT:
+            case CCoverPoint::COVTYPE_OBJECT:
                 if (m_aPoints[C].m_pEntity == pEntity)
                     return;
                 break;
-            case COVER_POINT_VEHICLE:
+            case CCoverPoint::COVTYPE_VEHICLE:
                 if (m_aPoints[C].m_pEntity == pEntity)
                     return;
                 break;
-            case COVER_POINT_BUILDING:
+            case CCoverPoint::COVTYPE_POINTONMAP:
                 if (*pCoors == m_aPoints[C].m_Coors)
                     return;
                 break;
             }
         }
 
-        if (m_aPoints[C].m_Type != COVER_POINT_NONE)
+        if (m_aPoints[C].m_Type != CCoverPoint::COVTYPE_NONE)
         {
             CVector Coors;
             if (pCoors)
@@ -234,7 +234,7 @@ void CCover::AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 U
     }
 
     Int32 NewSlot = 0;
-    while (m_aPoints[NewSlot].m_Type != COVER_POINT_NONE)
+    while (m_aPoints[NewSlot].m_Type != CCoverPoint::COVTYPE_NONE)
         NewSlot++;
 
     m_aPoints[NewSlot].m_Type = Type;
@@ -266,15 +266,15 @@ void CCover::AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 U
 
 void CCover::RemoveCoverPointsForThisEntity(CEntity *pEntity)
 {
-    for (Int32 C = 0; C < 100; C++)
+    for (Int32 C = 0; C < NUM_COVERPOINTS; C++)
     {
-        if (m_aPoints[C].m_Type != COVER_POINT_NONE)
+        if (m_aPoints[C].m_Type != CCoverPoint::COVTYPE_NONE)
         {
             if (m_aPoints[C].m_pEntity == pEntity)
             {
                 if (m_aPoints[C].m_pEntity)
                     m_aPoints[C].m_pEntity->CleanUpOldReference(&m_aPoints[C].m_pEntity);
-                m_aPoints[C].m_Type = COVER_POINT_NONE;
+                m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_aPoints[C].m_pEntity = NULL;
                 m_NumPoints--;
             }
@@ -296,7 +296,7 @@ void CCover::FindCoverPointsForThisBuilding(CBuilding *pBuilding)
             CVector Temp(pEffect->attr.c.DirOfCoverX, pEffect->attr.c.DirOfCoverY, 0.0f);
             UInt8 Dir = FindDirFromVector(Multiply3x3(pBuilding->GetMatrix(), Temp));
             CVector Coors = pBuilding->GetMatrix() * pEffect->m_posn;
-            AddCoverPoint(COVER_POINT_BUILDING, pBuilding, &Coors, pEffect->attr.c.Usage, Dir);
+            AddCoverPoint(CCoverPoint::COVTYPE_POINTONMAP, pBuilding, &Coors, pEffect->attr.c.Usage, Dir);
         }
     }
 }
@@ -429,7 +429,7 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
     float Distance_PedToTarget;
     float Distance_PointToTarget;
 
-    for (Int32 C = 0; C < 100; C++)
+    for (Int32 C = 0; C < NUM_COVERPOINTS; C++)
     {
         RemoveCoverPointIfEntityLost(&m_aPoints[C]);
 
@@ -437,16 +437,16 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
         {
             switch (m_aPoints[C].m_Type)
             {
-            case COVER_POINT_OBJECT:
-            case COVER_POINT_VEHICLE:
+            case CCoverPoint::COVTYPE_OBJECT:
+            case CCoverPoint::COVTYPE_VEHICLE:
                 PointCoors = m_aPoints[C].m_pEntity->GetPosition();
                 break;
-            case COVER_POINT_BUILDING:
+            case CCoverPoint::COVTYPE_POINTONMAP:
                 PointCoors = m_aPoints[C].m_Coors;
                 break;
             }
 
-            if (m_aPoints[C].m_Type != COVER_POINT_BUILDING ||
+            if (m_aPoints[C].m_Type != CCoverPoint::COVTYPE_POINTONMAP ||
                 DotProduct(FindVectorFromDir(m_aPoints[C].m_CoverDirection), TargetCoors - m_aPoints[C].m_Coors) > 0.0f)
             {
                 if (ABS(pPed->GetPosition().z - PointCoors.z) < 4.0f)
@@ -503,7 +503,7 @@ bool CCover::FindCoordinatesCoverPoint(CCoverPoint *pCoverPoint, CPed *pPed, CVe
 
     switch (pCoverPoint->m_Type)
     {
-    case COVER_POINT_OBJECT:
+    case CCoverPoint::COVTYPE_OBJECT:
     {
         CObject *pObj = (CObject *)pCoverPoint->m_pEntity;
         if (pObj)
@@ -519,7 +519,7 @@ bool CCover::FindCoordinatesCoverPoint(CCoverPoint *pCoverPoint, CPed *pPed, CVe
         }
         return false;
     }
-    case COVER_POINT_VEHICLE:
+    case CCoverPoint::COVTYPE_VEHICLE:
     {
         CVehicle *pVeh = (CVehicle *)pCoverPoint->m_pEntity;
         if (pVeh)
@@ -544,7 +544,7 @@ bool CCover::FindCoordinatesCoverPoint(CCoverPoint *pCoverPoint, CPed *pPed, CVe
         return false;
     }
 
-    case COVER_POINT_BUILDING:
+    case CCoverPoint::COVTYPE_POINTONMAP:
         ResultCoors = pCoverPoint->m_Coors;
         return true;
     }
@@ -576,12 +576,12 @@ void CCover::RemoveCoverPointIfEntityLost(CCoverPoint *pPoint)
 {
     switch (pPoint->m_Type)
     {
-    case COVER_POINT_OBJECT:
-    case COVER_POINT_VEHICLE:
-    case COVER_POINT_BUILDING:
+    case CCoverPoint::COVTYPE_OBJECT:
+    case CCoverPoint::COVTYPE_VEHICLE:
+    case CCoverPoint::COVTYPE_POINTONMAP:
         if (pPoint->m_pEntity == NULL)
         {
-            pPoint->m_Type = COVER_POINT_NONE;
+            pPoint->m_Type = CCoverPoint::COVTYPE_NONE;
             m_NumPoints--;
         }
         break;
@@ -595,10 +595,10 @@ bool CCover::DoesCoverPointStillProvideCover(CCoverPoint *pPoint, CVector Target
 
     RemoveCoverPointIfEntityLost(pPoint);
 
-    if (pPoint->m_Type == COVER_POINT_NONE)
+    if (pPoint->m_Type == CCoverPoint::COVTYPE_NONE)
         return false;
 
-    if (pPoint->m_Type == COVER_POINT_BUILDING)
+    if (pPoint->m_Type == CCoverPoint::COVTYPE_POINTONMAP)
     {
         if (DotProduct(FindVectorFromDir(pPoint->m_CoverDirection), TargetCoors - pPoint->m_Coors) <= 0.0f)
             return false;
@@ -611,9 +611,9 @@ bool CCoverPoint::CanAccomodateAnotherPed()
 {
     switch (m_Type)
     {
-    case COVER_POINT_NONE:
+    case CCoverPoint::COVTYPE_NONE:
         return false;
-    case COVER_POINT_VEHICLE:
+    case CCoverPoint::COVTYPE_VEHICLE:
         if (m_pPedsUsingThisCover[0] == NULL)
             return true;
         // original bug: a car takes a second ped when the second slot is taken, not when it's free

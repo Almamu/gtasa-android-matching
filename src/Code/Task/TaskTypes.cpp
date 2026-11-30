@@ -5,27 +5,27 @@
 
 uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask)
 {
-    uint8 iTaskCategory = 1;
+    uint8 iTaskCategory = TASK_CATEGORY_AMBIENT;
 
     bool bIsKillPedTask = false;
     bool bIsKillPlayerTask = false;
     IsKillPedTask(pTask, bIsKillPedTask, bIsKillPlayerTask);
     if (bIsKillPedTask)
-        iTaskCategory = 4;
+        iTaskCategory = TASK_CATEGORY_PED_KILLER;
 
     // original bug: this and the flee test below call IsKillPedTask, not IsFollowPedTask and IsFleePedTask, so a
-    // kill task ends up in category 4 after passing through 2, and follow and flee tasks stay in 1
+    // kill task ends up in TASK_CATEGORY_PED_KILLER after passing through TASK_CATEGORY_PED_FOLLOWER, and follow and flee tasks stay in TASK_CATEGORY_AMBIENT
     bool bIsFollowPedTask = false;
     bool bIsFollowPlayerTask = false;
     IsKillPedTask(pTask, bIsFollowPedTask, bIsFollowPlayerTask);
     if (bIsFollowPedTask)
-        iTaskCategory = 2;
+        iTaskCategory = TASK_CATEGORY_PED_FOLLOWER;
 
     bool bIsFleePedTask = false;
     bool bIsFleePlayerTask = false;
     IsKillPedTask(pTask, bIsFleePedTask, bIsFleePlayerTask);
     if (bIsFleePedTask)
-        iTaskCategory = 4;
+        iTaskCategory = TASK_CATEGORY_PED_KILLER;
 
     return iTaskCategory;
 }

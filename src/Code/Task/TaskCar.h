@@ -1911,6 +1911,15 @@ public:
 class CTaskComplexDriveToPoint : public CTaskComplexCarDrive
 {
 public:
+    // m_iMode's values (the DWARF's anonymous enum, TaskCar.h:1677)
+    enum
+    {
+        MODE_NORMAL,
+        MODE_ACCURATE,
+        MODE_STRAIGHTLINE,
+        MODE_RACING,
+    };
+
     static const float ms_fSlowDownDistance;
     static const float ms_fBlockedTargetDistance;
 private:

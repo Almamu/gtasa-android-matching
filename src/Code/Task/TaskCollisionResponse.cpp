@@ -429,13 +429,13 @@ CTask *CTaskComplexHitPedWithCar::CreateSubTask(const int iSubTaskType)
         AnimationId animID;
         switch (m_iPedHitSide)
         {
-        case 1:
+        case CPedGeometryAnalyser::LEFT:
             animID = ANIM_STD_HIGHIMPACT_LEFT;
             break;
-        case 2:
+        case CPedGeometryAnalyser::REAR:
             animID = ANIM_STD_HIGHIMPACT_FRONT;
             break;
-        case 3:
+        case CPedGeometryAnalyser::RIGHT:
             animID = ANIM_STD_HIGHIMPACT_RIGHT;
             break;
         default:
@@ -497,18 +497,18 @@ CVector CTaskComplexHitPedWithCar::ComputeEvasiveStepMoveDir(const CPed &ped, CV
     int iVehicleHitSide = CPedGeometryAnalyser::ComputeEntityHitSide(ped, *pVehicle);
     switch (iVehicleHitSide)
     {
-    case 1:
+    case CPedGeometryAnalyser::LEFT:
         vecMoveDirn = pVehicle->GetMatrix().GetRight();
         vecMoveDirn *= -1.0f;
         break;
-    case 2:
+    case CPedGeometryAnalyser::REAR:
         vecMoveDirn = pVehicle->GetMatrix().GetForward();
         vecMoveDirn *= -1.0f;
         break;
-    case 3:
+    case CPedGeometryAnalyser::RIGHT:
         vecMoveDirn = pVehicle->GetMatrix().GetRight();
         break;
-    case 0:
+    case CPedGeometryAnalyser::FRONT:
         vecMoveDirn = pVehicle->GetMatrix().GetForward();
         break;
     }
@@ -579,8 +579,8 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
             pPed->m_vecMoveSpeed.z = 0.0f;
             if (CLocalisation::KnockDownPeds())
                 m_pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
-            if (iPedHitSide == 1 || iPedHitSide == 3)
-                iPedHitSide = 0;
+            if (iPedHitSide == CPedGeometryAnalyser::LEFT || iPedHitSide == CPedGeometryAnalyser::RIGHT)
+                iPedHitSide = CPedGeometryAnalyser::FRONT;
             eHitType = WEAPONTYPE_RUNOVERBYCAR;
         }
         else
@@ -646,8 +646,8 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
     {
         pPed->m_vecMoveSpeed = m_pVehicle->m_vecMoveSpeed * 0.9f;
         pPed->m_vecMoveSpeed.z = 0.0f;
-        if (iPedHitSide == 1 || iPedHitSide == 3)
-            iPedHitSide = 0;
+        if (iPedHitSide == CPedGeometryAnalyser::LEFT || iPedHitSide == CPedGeometryAnalyser::RIGHT)
+            iPedHitSide = CPedGeometryAnalyser::FRONT;
         if (CLocalisation::KnockDownPeds())
             m_pVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f);
         iPedPushDir = 5;
@@ -805,8 +805,9 @@ CTask *CTaskComplexWalkRoundCar::CreateRouteTask(CPed *pPed)
 {
     if (m_pPointRoute->GetSize())
     {
-        CTask *task = new CTaskComplexFollowPointRoute(
-            m_iMoveState, *m_pPointRoute, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius, 0.0f, true, false, false);
+        CTask *task =
+            new CTaskComplexFollowPointRoute(m_iMoveState, *m_pPointRoute, CTaskComplexFollowPointRoute::TICKET_SINGLE,
+                                             CTaskComplexFollowPointRoute::ms_fTargetRadius, 0.0f, true, false, false);
         return task;
     }
     return NULL;
@@ -1408,7 +1409,8 @@ CTask *CTaskComplexWalkRoundBuildingAttempt::CreateSubTask(const int iSubTaskTyp
     {
     case CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE:
         pSubTask =
-            new CTaskComplexFollowPointRoute(m_iMoveState, *m_pRoute, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius,
+            new CTaskComplexFollowPointRoute(m_iMoveState, *m_pRoute, CTaskComplexFollowPointRoute::TICKET_SINGLE,
+                                             CTaskComplexFollowPointRoute::ms_fTargetRadius,
                                              CTaskComplexFollowPointRoute::ms_fTargetRadius, false, false, true);
         break;
     case CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD:
@@ -1549,8 +1551,9 @@ CTask *CTaskComplexWalkRoundObject::CreateRouteTask(const CPed *pPed) const
 {
     if (m_pPointRoute->GetSize())
     {
-        CTask *task = new CTaskComplexFollowPointRoute(
-            m_iMoveState, *m_pPointRoute, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius, 0.0f, true, false, false);
+        CTask *task =
+            new CTaskComplexFollowPointRoute(m_iMoveState, *m_pPointRoute, CTaskComplexFollowPointRoute::TICKET_SINGLE,
+                                             CTaskComplexFollowPointRoute::ms_fTargetRadius, 0.0f, true, false, false);
         return task;
     }
     return NULL;

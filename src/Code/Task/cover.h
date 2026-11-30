@@ -11,18 +11,17 @@ class CEntity;
 class CPed;
 class CVector;
 
-// CCoverPoint::m_Type: what provides the cover. Name ours, not the original's (unconfirmed)
-enum eCoverPointType
-{
-    COVER_POINT_NONE,  // a free slot
-    COVER_POINT_OBJECT,  // an upright object (CObject::CanBeUsedToTakeCoverBehind)
-    COVER_POINT_VEHICLE,  // a parked car that provides cover
-    COVER_POINT_BUILDING,  // a building's 2d effect: m_Coors, covering towards m_CoverDirection
-};
-
 class CCoverPoint
 {
 public:
+    // m_Type's values: what provides the cover (the DWARF's anonymous enum, cover.h:35)
+    enum
+    {
+        COVTYPE_NONE,  // a free slot
+        COVTYPE_OBJECT,  // an upright object (CObject::CanBeUsedToTakeCoverBehind)
+        COVTYPE_VEHICLE,  // a parked car that provides cover
+        COVTYPE_POINTONMAP,  // a building's 2d effect: m_Coors, covering towards m_CoverDirection
+    };
     // m_Usage's values (the DWARF's anonymous enum, cover.h:36)
     enum
     {
@@ -44,7 +43,12 @@ public:
 class CCover
 {
 public:
-    static CCoverPoint m_aPoints[100];
+    // the DWARF's anonymous enum, cover.h:60
+    enum
+    {
+        NUM_COVERPOINTS = 100,
+    };
+    static CCoverPoint m_aPoints[NUM_COVERPOINTS];
     static Int32 m_NumPoints;
     static CPtrListDoubleLink m_ListOfProcessedBuildings;
     static bool bRenderCoverPoints;

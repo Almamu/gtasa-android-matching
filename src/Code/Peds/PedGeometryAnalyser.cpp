@@ -26,6 +26,9 @@
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/WaterLevel.h"
 
+// the original's file-scope constant (its DWARF: PedGeometryAnalyser.cpp:313)
+static const float ms_EntityIsTall = 6.0f;
+
 const bool CPedGeometryAnalyser::ms_bUseEntityBoundsCaching = false;
 const bool CPedGeometryAnalyser::ms_bUseLineOfSightCaching = false;
 const bool CPedGeometryAnalyser::ms_bDisplayProfilingInfo = false;
@@ -74,7 +77,7 @@ int CPedGeometryAnalyser::ComputePedHitSide(const CPed &ped, const CVector &vHit
     ComputeEntityDirs(ped, vPedDirs);
 
     float fBestDot = -1.0f;
-    int iDir = 0;
+    int iDir = FRONT;
     int i;
     for (i = 0; i < 4; i++)
     {
@@ -104,7 +107,7 @@ int CPedGeometryAnalyser::ComputeEntityHitSide(const CVector &vPos, CEntity &ent
 int CPedGeometryAnalyser::ComputeEntityHitSide(const CVector &vPos, const CVector *segmentplane_normals,
                                                const float *segmentplane_ds)
 {
-    int iDir = 0;
+    int iDir = FRONT;
     int i;
     for (i = 0; i < 4; i++)
     {
@@ -182,7 +185,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
         CColModel &colModel = CModelInfo::GetColModel(entity.GetModelIndex());
         CCollisionData *pColData = colModel.GetCollisionData();
 
-        bool is_tall = colModel.GetBoundBox().m_vecMax.z - colModel.GetBoundBox().m_vecMin.z > 6.0f;
+        bool is_tall = colModel.GetBoundBox().m_vecMax.z - colModel.GetBoundBox().m_vecMin.z > ms_EntityIsTall;
 
         if (entity.GetType() != ENTITY_TYPE_OBJECT || pColData == NULL || !is_tall ||
             (!pColData->m_nNoOfBoxes && !pColData->m_nNoOfSpheres))
@@ -584,7 +587,7 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
 
     int iChosenPath;
 
-    if (iForceDirection == 0)
+    if (iForceDirection == DIR_UNSPECIFIED)
     {
         CVector vCentre(0.0f, 0.0f, 0.0f);
         int k;
@@ -748,7 +751,7 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
                 iChosenPath = 2;
         }
     }
-    else if (iForceDirection == 1)
+    else if (iForceDirection == DIR_ANTICLOCKWISE)
         iChosenPath = 1;
     else
         iChosenPath = 2;
@@ -1212,7 +1215,7 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped, const CVector &vT
 
     {
         CEntity **ppVehicles = ped.GetPedIntelligence()->GetNearbyVehicles();
-        const int N = 16;
+        const int N = CEntityScanner::MAX_NUM_ENTITIES;
         int i;
         for (i = 0; i < N; i++)
         {
@@ -1242,7 +1245,7 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped, const CVector &vT
 
     {
         CEntity **ppPeds = ped.GetPedIntelligence()->GetNearbyPeds();
-        const int N = 16;
+        const int N = CEntityScanner::MAX_NUM_ENTITIES;
         int i;
         for (i = 0; i < N; i++)
         {

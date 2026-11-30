@@ -47,6 +47,9 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/VehicleAnimGroupData.h"
 
+// the original's tweak float (its DWARF: TaskCarAccessories.cpp:3601)
+static TweakFloat PLANE_ROLLOUT_TIME = 0.15f;
+
 bool SayJacked(CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay);
 bool SayJacking(CPed *pJacker, CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay);
 
@@ -261,9 +264,10 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::CreateSubTask(const int iSubTaskTyp
         pSubTask = new CTaskSimpleGoToPoint(m_iMoveState, m_vTarget, m_fTargetRadius, true, false);
         break;
     case CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE:
-        pSubTask = new CTaskComplexFollowPointRoute(
-            m_iMoveState, *m_RouteToDoor, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius,
-            CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, false, false);
+        pSubTask =
+            new CTaskComplexFollowPointRoute(m_iMoveState, *m_RouteToDoor, CTaskComplexFollowPointRoute::TICKET_SINGLE,
+                                             CTaskComplexFollowPointRoute::ms_fTargetRadius,
+                                             CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, false, false);
         break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         pSubTask = new CTaskSimpleStandStill(1, false, false, 8.0f);
@@ -614,7 +618,8 @@ bool CTaskSimpleCarOpenDoorFromOutside::ProcessPed(CPed *pPed)
     }
     float fTimeToBeginOpenDoor;
     float fTimeToEndOpenDoor;
-    CVehicleAnimGroupData::ComputeProcessDoorTimes(m_pTargetVehicle->pHandling->AnimGroup, 0, fTimeToBeginOpenDoor,
+    CVehicleAnimGroupData::ComputeProcessDoorTimes(m_pTargetVehicle->pHandling->AnimGroup,
+                                                   CVehicleAnimGroup::DOOR_TIME_OPEN_OUTSIDE, fTimeToBeginOpenDoor,
                                                    fTimeToEndOpenDoor);
     const float fCurrTime = m_pAnim->GetCurrentTime();
     if (fCurrTime < fTimeToBeginOpenDoor && m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -1330,7 +1335,7 @@ bool CTaskSimpleCarWaitToSlowDown::MakeAbortable(CPed *pPed, const int iPriority
     if (iPriority == ABORT_PRIORITY_URGENT && pEvent && pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE &&
         ((CEventDamage *)pEvent)->HasKilledPed() && ((CEventDamage *)pEvent)->m_bWitnessedFirstHand)
         return true;
-    m_iSlowType = 2;
+    m_iSlowType = DONT_WAIT;
     return false;
 }
 
@@ -1345,20 +1350,20 @@ bool CTaskSimpleCarWaitToSlowDown::ProcessPed(CPed *pPed)
 {
     if (!m_pTargetVehicle)
         return true;
-    if (m_iSlowType == 2)
+    if (m_iSlowType == DONT_WAIT)
         return true;
     if (m_pTargetVehicle->pDriver && !m_pTargetVehicle->pDriver->IsPlayer() && m_pTargetVehicle->pDriver == pPed)
     {
         m_pTargetVehicle->AutoPilot.CruiseSpeed = 0;
-        m_pTargetVehicle->AutoPilot.Mission = 0;
+        m_pTargetVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
     }
     bool bReturnValue = false;
     switch (m_iSlowType)
     {
-    case 0:
+    case SLOW_ENOUGH_TO_STEP_OR_JUMP:
         bReturnValue = m_pTargetVehicle->CanPedStepOutCar(false) || m_pTargetVehicle->CanPedJumpOutCar(pPed);
         break;
-    case 1:
+    case SLOW_ENOUGH_TO_STEP:
         bReturnValue = m_pTargetVehicle->CanPedStepOutCar(false);
         break;
     }
@@ -1909,7 +1914,7 @@ bool CTaskSimpleCarJumpOut::ProcessPed(CPed *pPed)
     {
         if (m_pTargetVehicle && m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         {
-            pPed->m_ik.SetFlag(8);
+            pPed->m_ik.SetFlag(PEDIK_SLOPE_PITCH);
             pPed->m_nPedFlags.bFallenDown = true;
         }
         return m_pAnim == NULL;
@@ -1924,7 +1929,7 @@ bool CTaskSimpleCarJumpOut::ProcessPed(CPed *pPed)
         m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
         fDetachTime = 0.35f;
     else if (m_pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
-        fDetachTime = 0.15f;
+        fDetachTime = PLANE_ROLLOUT_TIME;
     else
         fDetachTime = 0.07f;
     if (m_pAnim->GetCurrentTime() > fDetachTime)
@@ -2193,7 +2198,7 @@ bool CTaskSimpleCarSetPedOut::ProcessPed(CPed *pPed)
         CVector TempoVect = pPed->GetPosition();
         if (CGarages::IsPointWithinAnyGarage(TempoVect) == true)
         {
-            pPed->m_pMyVehicle->OverrideLights = 0;
+            pPed->m_pMyVehicle->OverrideLights = NO_CAR_LIGHT_OVERRIDE;
             pPed->m_pMyVehicle->m_nVehicleFlags.bLightsOn = false;
         }
     }
@@ -2552,9 +2557,11 @@ bool CTaskSimpleCarSetPedSlowDraggedOut::ProcessPed(CPed *pPed)
     CVector vecAnimPos;
     CVector vecAnimPos2 = CCarEnterExit::ms_vecPedGetUpAnimOffset;
     if (m_iTargetDoor == CAR_DOOR_RF || m_iTargetDoor == CAR_DOOR_RR)
-        vecAnimPos = CVehicleAnimGroupData::ComputeAnimDoorOffsets(m_pTargetVehicle->pHandling->AnimGroup, 6);
+        vecAnimPos = CVehicleAnimGroupData::ComputeAnimDoorOffsets(m_pTargetVehicle->pHandling->AnimGroup,
+                                                                   CVehicleAnimGroup::ANIM_OFFSET_JACKED_RHS);
     else
-        vecAnimPos = CVehicleAnimGroupData::ComputeAnimDoorOffsets(m_pTargetVehicle->pHandling->AnimGroup, 5);
+        vecAnimPos = CVehicleAnimGroupData::ComputeAnimDoorOffsets(m_pTargetVehicle->pHandling->AnimGroup,
+                                                                   CVehicleAnimGroup::ANIM_OFFSET_JACKED_LHS);
     vecAnimPos -= vecAnimPos2;
     vecAnimPos.z = 0.0f;
     CVector vecNewPosition = Multiply3x3(Matrix, vecAnimPos);
@@ -2679,9 +2686,8 @@ void CTaskComplexCarSlowBeDraggedOut::PrepareVehicleForPedExit(CPed *pPed)
 {
     if (m_iTargetDoor == CAR_DOOR_LF)
     {
-        // 9 isn't named in the status enum
         if (m_pTargetVehicle->pDriver && m_pTargetVehicle->pDriver->IsPlayer())
-            m_pTargetVehicle->SetStatus(9);
+            m_pTargetVehicle->SetStatus(STATUS_PLAYER_DISABLED);
         else
             m_pTargetVehicle->SetStatus(STATUS_ABANDONED);
     }
@@ -3068,7 +3074,7 @@ bool CTaskSimpleSetPedAsAutoDriver::ProcessPed(CPed *pPed)
 {
     CCarCtrl::JoinCarWithRoadSystem(m_pTargetVehicle);
     m_pTargetVehicle->SetStatus(STATUS_PHYSICS);
-    m_pTargetVehicle->AutoPilot.Mission = 1;
+    m_pTargetVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
     m_pTargetVehicle->AutoPilot.CruiseSpeed = 10;
     m_pTargetVehicle->SetEngineOn(true);
     return true;
@@ -3338,7 +3344,7 @@ bool CTaskSimpleWaitUntilPedIsInCar::ProcessPed(CPed *pPed)
 bool SayJacked(CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay)
 {
     Int16 nSpeechVariant;
-    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_CAR)
+    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_VEHICLE_AUDIO_TYPE_CAR)
         nSpeechVariant = CONTEXT_GLOBAL_JACKED_CAR;
     else
         nSpeechVariant = CONTEXT_GLOBAL_JACKED_GENERIC;
@@ -3348,9 +3354,9 @@ bool SayJacked(CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay)
 bool SayJacking(CPed *pJacker, CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay)
 {
     Int16 nSpeechVariant;
-    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_BIKE)
+    if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_VEHICLE_AUDIO_TYPE_BIKE)
         nSpeechVariant = CONTEXT_GLOBAL_JACKING_BIKE;
-    else if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_CAR)
+    else if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_VEHICLE_AUDIO_TYPE_CAR)
     {
         if (pJackee->m_PedSpeechAudioEntity.IsPedFemaleForAudio())
             nSpeechVariant = CONTEXT_GLOBAL_JACKING_CAR_FEM;

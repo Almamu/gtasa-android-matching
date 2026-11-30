@@ -400,6 +400,19 @@ public:
 class CTaskCategories
 {
 public:
+    // ComputeTaskCategory's and the player relationships' values (the DWARF's anonymous enum, TaskTypes.h:482)
+    enum
+    {
+        TASK_CATEGORY_NONE,
+        TASK_CATEGORY_AMBIENT,
+        TASK_CATEGORY_PED_FOLLOWER,
+        TASK_CATEGORY_PLAYER_FOLLOWER,
+        TASK_CATEGORY_PED_KILLER,
+        TASK_CATEGORY_PLAYER_KILLER,
+        TASK_CATEGORY_PED_FLEEER,
+        TASK_CATEGORY_PLAYER_FLEEER,
+    };
+
     CTaskCategories();
     ~CTaskCategories();
     static uint8 ComputeTaskCategory(const CTask *pTask);
