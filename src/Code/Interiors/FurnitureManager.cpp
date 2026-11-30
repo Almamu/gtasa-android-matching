@@ -24,7 +24,7 @@ Furniture_c *FurnitureSubGroup_c::GetFurniture(int16 refId, uint8 rating)
     else
     {
         int32 itemReqd;
-        int32 currItem;
+        int32 currItem = 0;
 
         // rating 255: any item, whatever its rating range
         if (rating == 255)

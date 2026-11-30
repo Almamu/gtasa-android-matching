@@ -73,9 +73,10 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName)
         CAnimBlendHierarchy *pHierarchy = CAnimManager::GetAnimation(i + m_pAnimBlock->m_animIndex);
 
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfoFromHashKey(pHierarchy->GetHashKey(), NULL);
+        RpClump *pClump;
         if (pModelInfo)
         {
-            RpClump *pClump = (RpClump *)pModelInfo->CreateInstance();
+            pClump = (RpClump *)pModelInfo->CreateInstance();
             RpAnimBlendClumpInit(pClump);
 
             m_aAssociationArray[i].Init(pClump, pHierarchy);
@@ -110,13 +111,16 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, const 
     m_aAssociationArray = new CAnimBlendStaticAssociation[m_pAnimBlock->m_numAnims];
     m_numAssociations = 0;
 
+    const char *pCurrModelName;
+    const char *pCurrAnimName;
+    int32 iCrossRefIndex;
+
     for (i = 0; i < m_pAnimBlock->m_numAnims; i++)
     {
         CAnimBlendHierarchy *pHierarchy = CAnimManager::GetAnimation(i + m_pAnimBlock->m_animIndex);
 
-        const char *pCurrModelName;
-        const char *pCurrAnimName = pAnimNames;
-        int32 iCrossRefIndex = -1;
+        pCurrAnimName = pAnimNames;
+        iCrossRefIndex = -1;
 
         for (j = 0; j < m_pAnimBlock->m_numAnims; j++)
         {
@@ -153,17 +157,16 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, const 
 
 void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, RpClump *pClump)
 {
-    int32 i;
-
     DestroyAssociations();
 
     m_pAnimBlock = CAnimManager::GetAnimationBlock(pAnimBlockName);
     m_aAssociationArray = new CAnimBlendStaticAssociation[m_pAnimBlock->m_numAnims];
     m_numAssociations = 0;
 
-    for (i = 0; i < m_pAnimBlock->m_numAnims; i++)
+    for (int32 i = 0; i < m_pAnimBlock->m_numAnims; i++)
     {
-        m_aAssociationArray[i].Init(pClump, CAnimManager::GetAnimation(i + m_pAnimBlock->m_animIndex));
+        CAnimBlendHierarchy *pHierarchy = CAnimManager::GetAnimation(i + m_pAnimBlock->m_animIndex);
+        m_aAssociationArray[i].Init(pClump, pHierarchy);
         m_aAssociationArray[i].SetAnimId(i + m_idOffset);
         m_aAssociationArray[i].SetAnimGrp(m_grpId);
 

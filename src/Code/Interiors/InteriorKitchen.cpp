@@ -65,11 +65,11 @@ void Interior_c::Kitchen_FurnishEdges()
         topRightCornerUnitValid = true;
     }
 
-    int32 leftTile;
+    int32 leftTile = 0;
     leftTile = MAX(m_box->m_lDoorEnd, m_box->m_lWindowEnd);
     leftTile = MAX(leftTile, 0);
 
-    int32 rightTile;
+    int32 rightTile = 0;
     rightTile = MAX(m_box->m_rDoorEnd, m_box->m_rWindowEnd);
     rightTile = MAX(rightTile, 0);
 
@@ -108,7 +108,9 @@ void Interior_c::Kitchen_FurnishEdges()
     pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_UNIT_R, m_style, m_box->m_status);
     PlaceFurniture(pFurn, right, rightMin, 0.0f, 1, 3, &w, &d, false);
 
-    int32 sinkPos = m_box->m_tWindowStart;
+    int32 sinkPos = -1;
+    if (m_box->m_tWindowStart != -1)  // folds away: sinkPos is the window start either way
+        sinkPos = m_box->m_tWindowStart;
 
     int32 wallId, startPos;
     if (PlaceFurnitureOnWall(IT_KITCHEN, KITCHEN_UNIT_SINKS, m_style, 0.0f, 1, 0, sinkPos, 0, &wallId, &startPos, NULL,
@@ -128,7 +130,7 @@ void Interior_c::Kitchen_FurnishEdges()
     int32 currX, currY;
     pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_UNIT_M, m_style, m_box->m_status);
 
-    int32 numUnitInfos;
+    int32 numUnitInfos = 0;
     float unitInfoX[32];
     float unitInfoY[32];
     float unitInfoR[32];
@@ -136,8 +138,6 @@ void Interior_c::Kitchen_FurnishEdges()
 
     for (int32 i = 0; i < 32; i++)
         unitInfoUsed[i] = 0.0f;
-
-    numUnitInfos = 0;
 
     for (currY = leftMin + 1; currY < top; currY++)
     {
@@ -180,8 +180,8 @@ void Interior_c::Kitchen_FurnishEdges()
     else if (topRightCornerUnitValid)
         PlaceObject(true, pFurnTv, m_box->m_width - 0.5f, m_box->m_depth - 0.5f, 1.05f, 315.0f);
 
-    int32 microwaveId;
-    int32 toasterId;
+    int32 microwaveId = -1;
+    int32 toasterId = -1;
 
     if (numUnitInfos > 0)
     {
@@ -224,17 +224,17 @@ void Interior_c::Kitchen_FurnishEdges()
                 }
             }
         }
+    }
 
-        if (microwaveId != -1)
-        {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_MICROWAVES, -1, m_box->m_status);
-            PlaceObject(true, pFurn, unitInfoX[microwaveId], unitInfoY[microwaveId], 1.05f, unitInfoR[microwaveId]);
-        }
+    if (microwaveId != -1)
+    {
+        Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_MICROWAVES, -1, m_box->m_status);
+        PlaceObject(true, pFurn, unitInfoX[microwaveId], unitInfoY[microwaveId], 1.05f, unitInfoR[microwaveId]);
+    }
 
-        if (toasterId != -1)
-        {
-            Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_TOASTERS, -1, m_box->m_status);
-            PlaceObject(true, pFurn, unitInfoX[toasterId], unitInfoY[toasterId], 1.05f, unitInfoR[toasterId]);
-        }
+    if (toasterId != -1)
+    {
+        Furniture_c *pFurn = g_furnitureMan.GetFurniture(IT_KITCHEN, KITCHEN_TOASTERS, -1, m_box->m_status);
+        PlaceObject(true, pFurn, unitInfoX[toasterId], unitInfoY[toasterId], 1.05f, unitInfoR[toasterId]);
     }
 }
