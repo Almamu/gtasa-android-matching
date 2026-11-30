@@ -6,6 +6,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+// The size of the buffers the listing and thumbnail file paths are formatted into
+#define TEXDB_PATH_SIZE 256
+// The detail texture tiling an entry starts with, before its options
+#define TEXDB_DEFAULT_DETAIL_TILING 80
+// Names this long or longer also get an affiliate entry under their first 31 characters
+#define TEXDB_HASHED_NAME_LENGTH 32
+
 unsigned int HashMem(const unsigned char *mem, unsigned int size)
 {
     // end and p are the DWARF's locals (end on the line after the signature, h and p three and four lines later);
@@ -337,7 +345,7 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
     memset(&newEntry, 0, sizeof(newEntry));
     newEntry.format = F_CMPHIGH;
     newEntry.flags = TDBFLAG_MIPMAPS;
-    newEntry.detailTiling = 80;
+    newEntry.detailTiling = TEXDB_DEFAULT_DETAIL_TILING;
 
     bool isCategory = false;
 
@@ -533,12 +541,12 @@ void TextureDatabase::LoadEntry(char *line, bool hashName)
 
 bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
 {
-    char buff[256];
+    char buff[TEXDB_PATH_SIZE];
 
     if (!fromBackup)
-        snprintf(buff, 256, "texdb/%s/%s.txt", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.txt", name, name);
     else
-        snprintf(buff, 256, "texdb/%s/%s.txt.bak", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.txt.bak", name, name);
 
     OSFile listFile;
     OSFileError err = OS_FileOpen(OSFDA_Storage, &listFile, buff, OSFAT_Read);
@@ -607,13 +615,13 @@ bool TextureDatabase::LoadEntries(bool hashNames, bool fromBackup)
         {
             const TextureDatabaseEntry &curEntry = entries[i];
 
-            if (strlen(curEntry.name) >= 32)
+            if (strlen(curEntry.name) >= TEXDB_HASHED_NAME_LENGTH)
             {
                 TextureDatabaseEntry newEntry;
 
                 memset(&newEntry, 0, sizeof(newEntry));
                 newEntry.name = strdup(curEntry.name);
-                ((char *)newEntry.name)[31] = '\0';
+                ((char *)newEntry.name)[TEXDB_HASHED_NAME_LENGTH - 1] = '\0';
                 newEntry.nameHash = HashString(newEntry.name);
                 newEntry.flags = TDBFLAG_AFFILIATE;
                 newEntry.matchingName = strdup(curEntry.IsAffiliate() ? curEntry.matchingName : curEntry.name);
@@ -708,27 +716,27 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
 
 bool TextureDatabase::LoadThumbs(TextureDatabaseFormat forFormat, bool setEntries)
 {
-    char buff[256];
+    char buff[TEXDB_PATH_SIZE];
 
     switch (forFormat)
     {
     case DF_UNC:
-        snprintf(buff, 256, "texdb/%s/%s.unc.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.unc.tmb", name, name);
         break;
     case DF_DXT:
-        snprintf(buff, 256, "texdb/%s/%s.dxt.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.dxt.tmb", name, name);
         break;
     case DF_360:
-        snprintf(buff, 256, "texdb/%s/%s.360.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.360.tmb", name, name);
         break;
     case DF_PS3:
-        snprintf(buff, 256, "texdb/%s/%s.ps3.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.ps3.tmb", name, name);
         break;
     case DF_PVR:
-        snprintf(buff, 256, "texdb/%s/%s.pvr.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.pvr.tmb", name, name);
         break;
     case DF_ETC:
-        snprintf(buff, 256, "texdb/%s/%s.etc.tmb", name, name);
+        snprintf(buff, TEXDB_PATH_SIZE, "texdb/%s/%s.etc.tmb", name, name);
         break;
     }
 

@@ -2,6 +2,7 @@
 #include "openglpipe.h"
 #include "opengllights.h"
 #include "../../../../gl2toes2/emuinternal.h"
+#include "../../../../src/pipe/p2/p2stdcls.h"
 #include "../../../../src/plcore/balibtyp.h"
 #include "../../../../src/plcore/baresour.h"
 #include "../../../basector.h"
@@ -236,7 +237,9 @@ static void openglDefaultWorldSectorLightingCB(void *object)
 
     worldFlags = RpWorldGetFlags((RpWorld *)RWSRCGLOBAL(curWorld));
 
-    if (worldFlags & rpWORLDLIGHT)
+    // RxGeometryFlag's name: the original's DWARF for this unit has that enum, emitted after RpWorldFlag and
+    // before RpLightFlag; that it was this test (and not an earlier world flag test) is unconfirmed
+    if (worldFlags & rxGEOMETRY_LIGHT)
     {
         RpWorldSector *sector;
 

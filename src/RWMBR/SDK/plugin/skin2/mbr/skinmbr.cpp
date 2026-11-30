@@ -471,7 +471,7 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
                         boneWeights++;
                     }
 
-                    skin4Weights = !(largestWeight < 0.07f);
+                    skin4Weights = !(largestWeight < rpSKINPRECISEWEIGHTMIN);
                 }
 
                 const int numWeights = skin4Weights ? 4 : 3;
