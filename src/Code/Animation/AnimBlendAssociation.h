@@ -42,7 +42,7 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 #define ASSOC_FACIAL 0x8000
 
 // the same bits as the DWARF names them: an anonymous enum (AnimBlendAssociation.h:49). The ASSOC_* macros above
-// came first; the units that use them haven't been moved to these names yet
+// came first; no unit uses them any more (each unit that tests the bits has this enum in its compile unit)
 enum
 {
     ABA_FLAG_ISPLAYING = 0x1,

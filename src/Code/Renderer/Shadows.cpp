@@ -885,10 +885,12 @@ void CShadows::RenderStoredShadows(bool renderAdditive)
                         float YMin = ShadowPos.y - MaxDeltaY;
                         float YMax = ShadowPos.y + MaxDeltaY;
 
-                        int32 nLeft = MAX((int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
-                        int32 nBottom = MAX((int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
-                        int32 nRight = MIN((int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
-                        int32 nTop = MIN((int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
+                        int32 nLeft = MAX((int32)CMaths::Floor(XMin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+                        int32 nBottom = MAX((int32)CMaths::Floor(YMin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+                        int32 nRight = MIN((int32)CMaths::Floor(XMax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+                                           WORLD_MAX_SECTOR_X);
+                        int32 nTop = MIN((int32)CMaths::Floor(YMax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET),
+                                         WORLD_MAX_SECTOR_Y);
 
                         CWorld::AdvanceCurrentScanCode();
 
@@ -1047,10 +1049,10 @@ void CShadows::GeneratePolysForStaticShadow(Int16 ShadowNum)
     YMin = ShadowPos.y - MaxDeltaY;
     YMax = ShadowPos.y + MaxDeltaY;
 
-    nLeft = MAX((Int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
-    nBottom = MAX((Int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
-    nTop = MIN((Int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
+    nLeft = MAX((Int32)CMaths::Floor(XMin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nBottom = MAX((Int32)CMaths::Floor(YMin / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), 0);
+    nRight = MIN((Int32)CMaths::Floor(XMax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_X);
+    nTop = MIN((Int32)CMaths::Floor(YMax / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET), WORLD_MAX_SECTOR_Y);
 
     CWorld::AdvanceCurrentScanCode();
 

@@ -500,8 +500,8 @@ void CPed::RemoveWeaponAnims(int32 nWeaponType, float fBlendDelta)
         pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_WEAPON_ATTACK);
         if (pAnim)
         {
-            pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-            if (pAnim->IsFlagSet(ASSOC_PARTIAL))
+            pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
+            if (pAnim->IsFlagSet(ABA_FLAG_ISPARTIAL))
                 pAnim->SetBlendDelta(fBlendDelta);
             else
                 bFoundNonPartial = true;
