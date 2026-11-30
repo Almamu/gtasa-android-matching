@@ -95,7 +95,8 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
             bFreeDoor = true;
         }
 
-        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285). This
+        // The else branches (re-storing the 999.0 default) and the inverted innermost test: kept as the final form
+        // (maintainer's decision, #1285), though the line table has this door written like the others. This
         // form matches arm64 too and the `&&` chain doesn't (an IR difference): the original's IR has one forwarding
         // block per failing test (each with its own bFreeDoor test), and the innermost test's fail block comes before
         // the body in block order (with the test written the natural way round, only `cmp r0, #1; bne` differs).
