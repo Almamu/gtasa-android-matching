@@ -2045,31 +2045,24 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     m_LastUsedGlobalSpeechContext = -1;
 
     for (i = 0; i < 19; i++)
+    {
         m_NextTimeCanSayPain[i] = 0;
+    }
 
-    // FAKEMATCH (#530): the five flags (m_bPlayingSpeech, m_bSpeechDisabled, m_bSpeechDisabledForScriptSpeech,
-    // m_bFrontEnd, m_bForceAudible, contiguous Bool8s) cleared by copying 5 bytes of a UInt64 temporary, and m_bFemale
-    // before m_PedType. The source is surely five `= false` statements from line 3089 and m_PedType (3096) before
-    // m_bFemale (3098), but no IR with them matches both builds (2026-11-05, wave 11; journal
-    // docs/journal/2026-11-05-0243-arm64-audio-w11.md):
-    // - the original's IR has one `store i40 0` at the flags (both originals put the word and the byte at 3089:19, the
-    //   first flag's `=`): kept whole through the first DAG combine, it's split into an i32 and an i8 store by type
-    //   legalization (armv7) or a truncating store's legalization (arm64), which orders word, byte on armv7 and byte,
-    //   word on arm64, as in the originals. MemCpyOpt's 5-byte memset (what five `= false` give) is split while the DAG
-    //   is built instead; the byte's address `(flags + 4)` then looks like it may alias m_PedType, m_bFemale and
-    //   b_Initialised, which the combiner chains after it, and armv7's bottom-up scheduler puts the word last;
-    // - with the i40 store, armv7's root TokenFactor follows the IR store order (the stores are emitted in it), so the
-    //   original order needs m_bFemale's store before m_PedType's in the IR (of the 120 orders of the pain memset, the
-    //   i40 and the three stores, only that one matches armv7; arm64 matches with either);
-    // - in this LLVM only SROA makes an i40 store from source (here, from the memcpy of a promoted UInt64); no local
-    //   but `i` is in the DWARF, and no 5-byte type is in the unit's.
-    // Ruled out earlier: all 5040 orders of the seven statements, the bools chained, separate or as a memset (any
-    // alignment, length type, GEP placement, a DSE-trimmed dest), the Windows clang.exe; a store of [5 x i8],
-    // <5 x i8>, {i8 x 5}, a memcpy from a zero constant, splitting the function into two blocks
-    memcpy(&m_bPlayingSpeech, &(const UInt64 &)UInt64(), 5);
+    // m_bFemale is cleared twice, after the flags and again after m_PedType: the first store is dead, but it is what
+    // makes the flags one `store i40` and puts m_bFemale's store before m_PedType's, as in both originals (#530). The
+    // line table fits it: the flags from 3089, the first m_bFemale on the free line 3094, m_PedType 3096, m_bFemale
+    // 3098, b_Initialised 3100, the same spacing as here; the braced loop puts its body at 3086, three lines above.
+    m_bPlayingSpeech = false;
+    m_bSpeechDisabled = false;
+    m_bSpeechDisabledForScriptSpeech = false;
+    m_bFrontEnd = false;
+    m_bForceAudible = false;
+    m_bFemale = false;
+
+    m_PedType = 4;
 
     m_bFemale = false;
-    m_PedType = 4;
 
     b_Initialised = true;
 }
