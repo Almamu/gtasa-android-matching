@@ -277,7 +277,7 @@ RwReal _rwV3dNormalize(RwV3d *out, const RwV3d *in)
 
 RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in)
 {
-    RwReal length;
+    RwReal length = 0.0f;
 
     {
         RwReal length2 = RwV3dDotProduct(in, in), recip;
@@ -299,7 +299,7 @@ RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in)
 
 RwReal RwV3dLength(const RwV3d *in)
 {
-    RwReal length;
+    RwReal length = 0.0f;
 
     length = _rwSqrt(RwV3dDotProduct(in, in));
 
@@ -350,7 +350,7 @@ RwReal _rwInvSqrt(const RwReal num)
 
 RwReal RwV2dLength(const RwV2d *in)
 {
-    RwReal length;
+    RwReal length = 0.0f;
 
     length = _rwSqrt(in->x * in->x + in->y * in->y);
 
@@ -359,7 +359,7 @@ RwReal RwV2dLength(const RwV2d *in)
 
 RwReal RwV2dNormalize(RwV2d *out, const RwV2d *in)
 {
-    RwReal length;
+    RwReal length = 0.0f;
 
     {
         RwReal length2 = in->x * in->x + in->y * in->y, recip;

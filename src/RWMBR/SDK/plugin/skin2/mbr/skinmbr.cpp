@@ -188,7 +188,8 @@ RwInt32 _rpSkinGeometryNativeSize(const RpGeometry *geometry)
 
     skin = *RPSKINGEOMETRYGETCONSTDATA(geometry);
 
-    size = rwCHUNKHEADERSIZE + sizeof(RwPlatformID) + sizeof(RwUInt32) + sizeof(RwMatrix) * skin->boneData.numBones;
+    size = rwCHUNKHEADERSIZE + sizeof(RwPlatformID) + sizeof(RwUInt32);
+    size += sizeof(RwMatrix) * skin->boneData.numBones;
 
     return size;
 }
@@ -312,8 +313,8 @@ RwMatrix *_rpSkinOpenGLPrepareAtomicMatrix(RpAtomic *atomic, RpSkin *skin, RpHAn
     if (_rpSkinGlobals.platform.lastHierarchyUsed != hierarchy ||
         _rpSkinGlobals.platform.lastRenderFrame != RWSRCGLOBAL(renderFrame))
     {
-        RwInt32 i;
         RwMatrix *matrix;
+        RwInt32 i;
 
         _rpSkinPrepareAtomicMatrix(atomic, skin, hierarchy);
 
@@ -473,20 +474,18 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
                     skin4Weights = !(largestWeight < 0.07f);
                 }
 
-                {
-                    const int numWeights = skin4Weights ? 4 : 3;
+                const int numWeights = skin4Weights ? 4 : 3;
 
-                    // Four 16-bit weights (GL_UNSIGNED_SHORT, 8 bytes) when the fourth weight matters, else three
-                    // bytes padded to 4 (GL_UNSIGNED_BYTE); then four byte bone indices
+                // Four 16-bit weights (GL_UNSIGNED_SHORT, 8 bytes) when the fourth weight matters, else three
+                // bytes padded to 4 (GL_UNSIGNED_BYTE); then four byte bone indices
 
-                    emu_ArraysVertexAttrib(4, numWeights, GL_UNSIGNED_BYTE + skin4Weights * 2, GL_TRUE,
-                                           instanceData->vertexStride);
-                    skinOffset = instanceData->vertexStride;
-                    instanceData->vertexStride += skin4Weights * 4 + 4;
+                emu_ArraysVertexAttrib(4, numWeights, GL_UNSIGNED_BYTE + skin4Weights * 2, GL_TRUE,
+                                       instanceData->vertexStride);
+                skinOffset = instanceData->vertexStride;
+                instanceData->vertexStride += skin4Weights * 4 + 4;
 
-                    emu_ArraysVertexAttrib(5, numWeights, GL_UNSIGNED_BYTE, GL_FALSE, instanceData->vertexStride);
-                    instanceData->vertexStride += 4;
-                }
+                emu_ArraysVertexAttrib(5, numWeights, GL_UNSIGNED_BYTE, GL_FALSE, instanceData->vertexStride);
+                instanceData->vertexStride += 4;
             }
 
             instanceData->vertexDataSize = instanceData->numVertices * instanceData->vertexStride;
@@ -535,6 +534,8 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
             }
             else
             {
+                RwUInt8 *data = baseVertexMem + skinOffset;
+
                 while (numVertices--)
                 {
                     if (boneWeights->w3 != 0.0f)
@@ -610,6 +611,11 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *res
     RxOpenGLResEntryHeader *resEntryHdr;
     RxOpenGLMeshInstanceData *instanceData;
     const RpSkin *skin;
+    const RpHAnimHierarchy *hierarchy;
+    const RwMatrix *matrixArray;
+    const RwMatrixWeights *boneWeights;
+    const RwUInt32 *boneIndices;
+    RwUInt32 numMeshes;
 
     atomic = (const RpAtomic *)object;
     geometry = RpAtomicGetGeometry(atomic);
@@ -628,14 +634,10 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *res
 
     if (skin)
     {
-        const RpHAnimHierarchy *hierarchy;
-
         hierarchy = RpSkinAtomicGetHAnimHierarchy(atomic);
 
         if (hierarchy)
         {
-            const RwMatrix *matrixArray;
-
             matrixArray =
                 _rpSkinOpenGLPrepareAtomicMatrix((RpAtomic *)atomic, (RpSkin *)skin, (RpHAnimHierarchy *)hierarchy);
 
@@ -645,10 +647,6 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *res
             }
             else
             {
-                const RwMatrixWeights *boneWeights;
-                const RwUInt32 *boneIndices;
-                RwUInt32 numMeshes;
-
                 boneWeights = RpSkinGetVertexBoneWeights((RpSkin *)skin);
                 boneIndices = RpSkinGetVertexBoneIndices((RpSkin *)skin);
 

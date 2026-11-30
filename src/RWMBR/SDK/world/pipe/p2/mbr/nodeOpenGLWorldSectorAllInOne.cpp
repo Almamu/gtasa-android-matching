@@ -170,7 +170,12 @@ static RwBool openglDefaultWorldSectorInstanceCB(void *object, RxOpenGLMeshInsta
 
     instanceData->vertexDesc = worldFlags;
 
-    numTexCoords = (worldFlags & rpWORLDTEXTURED) ? 1 : 0;
+    numTexCoords = 0;
+
+    if (worldFlags & rpWORLDTEXTURED)
+    {
+        numTexCoords = 1;
+    }
 
     if (worldFlags & rpWORLDTEXTURED2)
     {
@@ -235,7 +240,7 @@ static void openglDefaultWorldSectorLightingCB(void *object)
     {
         RpWorldSector *sector;
 
-        RwBool lightingEnabled;
+        RwBool lightingEnabled = FALSE;
 
         RwLLLink *curLight;
 
@@ -335,6 +340,8 @@ static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceDat
     {
         const RwRGBA *color;
 
+        const RwRGBA *materialColor;
+
         RwUInt8 *vertexData;
 
         RwUInt32 numVertices;
@@ -350,14 +357,14 @@ static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceDat
         if ((worldFlags & rpWORLDMODULATEMATERIALCOLOR) &&
             (0xFFFFFFFF != *((const RwUInt32 *)&instanceData->material->color)))
         {
-            const RwRGBA *matColor = &instanceData->material->color;
+            materialColor = &instanceData->material->color;
 
             while (numVertices--)
             {
-                *((RwUInt32 *)vertexData) = (((color->alpha * (matColor->alpha + 1)) & 0xFF00) << 16) |
-                                            (((color->blue * (matColor->blue + 1)) & 0xFF00) << 8) |
-                                            ((color->green * (matColor->green + 1)) & 0xFF00) |
-                                            (((color->red * (matColor->red + 1)) & 0xFF00) >> 8);
+                *((RwUInt32 *)vertexData) = (((color->alpha * (materialColor->alpha + 1)) & 0xFF00) << 16) |
+                                            (((color->blue * (materialColor->blue + 1)) & 0xFF00) << 8) |
+                                            ((color->green * (materialColor->green + 1)) & 0xFF00) |
+                                            (((color->red * (materialColor->red + 1)) & 0xFF00) >> 8);
 
                 alpha &= color->alpha;
 

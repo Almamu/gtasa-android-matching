@@ -100,7 +100,7 @@ SwizzledTextureFormat NativeFormat = STF_UNKNOWN;
 template <typename ValueIn>
 inline ValueIn Max(ValueIn x, ValueIn y)
 {
-    return x < y ? y : x;
+    return x > y ? x : y;
 }
 
 void dxtSwizzler_GetNativeFormat()
@@ -294,7 +294,9 @@ inline void dxtSwizzler_DXTCtoATCC(colorblock *block)
 {
     // ATC's first colour is 555
     u4 color0b = block->color0 & 0x1f;
-    block->color0 = ((block->color0 >> 1) & 0x7fe0) | color0b;
+    u4 color0g = (block->color0 & 0x7c0) >> 1;
+    u4 color0r = (block->color0 & 0xf800) >> 1;
+    block->color0 = color0r | color0g | color0b;
 
     block->d_c_b_a = dxtSwizzler_DXTbitstoATCbits(block->d_c_b_a);
     block->h_g_f_e = dxtSwizzler_DXTbitstoATCbits(block->h_g_f_e);
@@ -310,7 +312,7 @@ void dxtSwizzler_InlineSwizzleATC(GLenum format, GLuint width, GLuint height, co
     {
         newFormat = GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD;
 
-        int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+        int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
         DXT5block *blocks = (DXT5block *)data;
         for (int i = 0; i < s; i++)
         {
@@ -323,7 +325,7 @@ void dxtSwizzler_InlineSwizzleATC(GLenum format, GLuint width, GLuint height, co
     {
         newFormat = GL_ATC_RGBA_EXPLICIT_ALPHA_AMD;
 
-        int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+        int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
         DXT3block *blocks = (DXT3block *)data;
         for (int i = 0; i < s; i++)
         {
@@ -337,7 +339,7 @@ void dxtSwizzler_InlineSwizzleATC(GLenum format, GLuint width, GLuint height, co
     {
         newFormat = GL_ATC_RGB_AMD;
 
-        int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+        int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
         colorblock *blocks = (colorblock *)data;
         for (int i = 0; i < s; i++)
         {
@@ -378,8 +380,8 @@ inline void dxtSwizzler_DXTCtoPVRC(colorblock *block, pvrblock *destBlock)
 
 void dxtSwizzler_SwizzlePVR(GLuint width, GLuint height, const GLvoid *data)
 {
-    const int blockWidth = Max<unsigned int>(width / 4, 1);
-    const int blockHeight = Max<unsigned int>(height / 4, 1);
+    const int blockWidth = Max<unsigned int>(1, width / 4);
+    const int blockHeight = Max<unsigned int>(1, height / 4);
     int s = blockWidth * blockHeight;
 
     colorblock *scratch = (colorblock *)malloc(s * 8);
@@ -927,7 +929,7 @@ void wrapped_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalf
 
 void *ConvertDXTToRaw8888(const void *data, RQTextureFormat format, unsigned int w, unsigned int h)
 {
-    GLenum internalformat;
+    GLenum internalformat = GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
 
     switch (format)
     {
@@ -939,9 +941,6 @@ void *ConvertDXTToRaw8888(const void *data, RQTextureFormat format, unsigned int
         break;
     case TF_DXT3:
         internalformat = GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
-        break;
-    default:
-        internalformat = GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
         break;
     }
 

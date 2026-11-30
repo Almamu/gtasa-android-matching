@@ -59,17 +59,16 @@ struct DXT5block
     colorblock color;
 };
 
-// The DWARF places Max and the two dxtSwizzler helpers in driver/mbr/DXTTextureSwizzler.cpp (the unit shares them
-// with it somehow; unconfirmed how). They're written here, the helpers static: as plain inline functions clang
-// doesn't inline them.
+// This unit's own copies of Max and the two dxtSwizzler helpers (the DWARF declares them in this file, as plain
+// inline functions with external linkage), as in driver/mbr/DXTTextureSwizzler.cpp.
 template <typename ValueIn>
 inline ValueIn Max(ValueIn x, ValueIn y)
 {
-    return x < y ? y : x;
+    return x > y ? x : y;
 }
 
 // DXT's 2-bit colour indices to ATC's (DXT orders the colours 0, 1, 2/3 and 1/3; ATC 0, 1/3, 2/3, 1)
-static u32 dxtSwizzler_DXTbitstoATCbits(u32 bits)
+inline u32 dxtSwizzler_DXTbitstoATCbits(u32 bits)
 {
     u32 lut[4] = {0, 3, 1, 2};
 
@@ -81,7 +80,7 @@ static u32 dxtSwizzler_DXTbitstoATCbits(u32 bits)
     return a | (b << 2) | (c << 4) | (d << 6);
 }
 
-static void dxtSwizzler_DXTCtoATCC(colorblock *block)
+inline void dxtSwizzler_DXTCtoATCC(colorblock *block)
 {
     // ATC's first colour is 555
     u32 color0b = block->color0 & 0x1f;
@@ -97,7 +96,7 @@ static void dxtSwizzler_DXTCtoATCC(colorblock *block)
 
 void ATCConvertFromDXT1(int width, int height, void *imgData)
 {
-    int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+    int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
     colorblock *blocks = (colorblock *)imgData;
 
     for (int i = 0; i < s; i++)
@@ -106,7 +105,7 @@ void ATCConvertFromDXT1(int width, int height, void *imgData)
 
 void *ATCConvertFromDXT1A(int width, int height, void *imgData)
 {
-    int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+    int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
     DXT3block *destData = (DXT3block *)malloc(s * sizeof(DXT3block));
     colorblock *srcData = (colorblock *)imgData;
 
@@ -155,7 +154,7 @@ void *ATCConvertFromDXT1A(int width, int height, void *imgData)
 
 void ATCConvertFromDXT3(int width, int height, void *imgData)
 {
-    int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+    int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
     DXT3block *blocks = (DXT3block *)imgData;
 
     for (int i = 0; i < s; i++)
@@ -164,7 +163,7 @@ void ATCConvertFromDXT3(int width, int height, void *imgData)
 
 void ATCConvertFromDXT5(int width, int height, void *imgData)
 {
-    int s = Max<unsigned int>(width / 4, 1) * Max<unsigned int>(height / 4, 1);
+    int s = Max<unsigned int>(1, width / 4) * Max<unsigned int>(1, height / 4);
     DXT5block *blocks = (DXT5block *)imgData;
 
     for (int i = 0; i < s; i++)

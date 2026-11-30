@@ -42,8 +42,8 @@ static RwFrame *HAnimFramesLinkToHierarchy(RwFrame *rootFrame, void *pData)
 static RwFrame *HAnimFrameLinkToHierarchy(RwFrame *rootFrame, void *pData)
 {
     FrameLinkToHierarchyData *fdata = (FrameLinkToHierarchyData *)pData;
-    RwInt32 i;
     RpHAnimHierarchy *pHierarchy;
+    RwInt32 i;
 
     if (RpHAnimFrameGetID(rootFrame) == fdata->id)
     {
@@ -408,7 +408,7 @@ static RwInt32 HAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 siz
 
 RwBool RpHAnimPluginAttach()
 {
-    RwInt32 success;
+    RwInt32 success = 0;
 
     success = RwEngineRegisterPlugin(0, rwID_HANIMPLUGIN, HAnimOpen, HAnimClose);
 
@@ -433,8 +433,8 @@ RwBool RpHAnimPluginAttach()
 RpHAnimHierarchy *RpHAnimHierarchyCreate(RwInt32 numNodes, RwUInt32 *nodeFlags, RwInt32 *nodeIDs,
                                          RpHAnimHierarchyFlag flags, RwInt32 maxInterpKeyFrameSize)
 {
-    RpHAnimHierarchy *pHierarchy;
     void *ptr;
+    RpHAnimHierarchy *pHierarchy;
     int node;  // int, not RwInt32: the DWARF's type
 
     pHierarchy = (RpHAnimHierarchy *)RwFreeListAlloc(RpHAnimAtomicGlobals.HAnimFreeList, 0);
