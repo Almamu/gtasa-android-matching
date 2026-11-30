@@ -45,6 +45,10 @@ static float AE_GAS_INC = 6.0f;
 static float AE_THRUST_DEC = -5.0f;
 static float AE_THRUST_INC = 15.0f;
 
+// name ours, not the original's (unconfirmed)
+#define AE_PED_FREQUENCY_VARIANCE 0.0588f  // the frequency variance of footsteps, swings, hits and swimming
+#define AE_PED_SWIM_WAKE_VOLUME_OFFSET -20.0f  // the swim wake loop's volume below its event volume
+
 void CAEPedAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency,
                                       CPhysical *pTargetPhysical, UInt8 TargetSurfaceType,
                                       tAudioEvent SecondaryAudioEvent, UInt32 PlayDelayMs)
@@ -182,7 +186,7 @@ void CAEPedAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
             fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_PED_SWIM_WAKE];
             if (CTimer::GetTimeInMilliseconds() > m_nLastSwimWakeTriggerTimeMs + 100)
             {
-                fEventVolume += -20.0f;
+                fEventVolume += AE_PED_SWIM_WAKE_VOLUME_OFFSET;
                 if (pSound->GetEmittedVolume() > fEventVolume)
                 {
                     fOldEmittedVolume = pSound->GetEmittedVolume();
@@ -615,9 +619,9 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent, float fVolum
         BankSlotID = SND_BANK_SLOT_FOOTSTEPS_GENERIC;
     }
 
-    ScratchSound.Initialise(BankSlotID, SoundID, this, m_pParentPed->GetPosition(), fEventVolume, 1.0f,
-                            fRelativeFrequency, 1.0f, 0,
-                            SOUND_START_PERCENTAGE | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0588f, PlayPercentage);
+    ScratchSound.Initialise(
+        BankSlotID, SoundID, this, m_pParentPed->GetPosition(), fEventVolume, 1.0f, fRelativeFrequency, 1.0f, 0,
+        SOUND_START_PERCENTAGE | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, AE_PED_FREQUENCY_VARIANCE, PlayPercentage);
     ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
     AESoundManager.RequestNewSound(&ScratchSound);
 }
@@ -646,7 +650,8 @@ void CAEPedAudioEntity::HandleSkateEvent(tAudioEvent AudioEvent, float fVolumeOf
         SoundID = SND_FEET_GENERIC_SKATE2;
 
     ScratchSound.Initialise(SND_BANK_SLOT_FOOTSTEPS_GENERIC, SoundID, this, m_pParentPed->GetPosition(), fEventVolume,
-                            1.0f, fRelativeFrequency, 1.0f, 0, SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0588f, 0);
+                            1.0f, fRelativeFrequency, 1.0f, 0, SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY,
+                            AE_PED_FREQUENCY_VARIANCE, 0);
     ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
     AESoundManager.RequestNewSound(&ScratchSound);
 }
@@ -690,7 +695,8 @@ void CAEPedAudioEntity::HandleLandingEvent(tAudioEvent AudioEvent)
     }
 
     ScratchSound.Initialise(BankSlotID, SoundID, this, m_pParentPed->GetPosition(), fEventVolume, 1.0f, 1.0f, 1.0f, 0,
-                            SOUND_START_PERCENTAGE | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0588f, PlayPercentage);
+                            SOUND_START_PERCENTAGE | SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, AE_PED_FREQUENCY_VARIANCE,
+                            PlayPercentage);
     ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
     AESoundManager.RequestNewSound(&ScratchSound);
 }
@@ -863,7 +869,7 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetP
     fAttackedVolumeOffset = -3.0f;
     AttackedSoundID = -1;
     AttackedBankSlotID = SND_BANK_SLOT_WEAPON_GEN;
-    fFrequencyVariance = 0.0588f;
+    fFrequencyVariance = AE_PED_FREQUENCY_VARIANCE;
 
     switch (pWeapon->m_eWeaponType)
     {
@@ -1124,7 +1130,7 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetP
     {
         ScratchSound.Initialise(AttackedBankSlotID, AttackedSoundID, this, m_pParentPed->GetPosition(),
                                 fEventVolume + fAttackedVolumeOffset, 1.0f, 1.0f, 1.0f, 0,
-                                SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, 0.0588f, 0);
+                                SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, AE_PED_FREQUENCY_VARIANCE, 0);
         ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
         // A delayed sound starts silent (frequency 0); UpdateParameters starts it at the time in its client variable
         if (PlayDelayMs)
@@ -1253,7 +1259,7 @@ void CAEPedAudioEntity::HandleSwimSplash(tAudioEvent AudioEvent)
 
     ScratchSound.Initialise(SND_BANK_SLOT_SWIMMING, SoundID, this, m_pParentPed->GetPosition(), fEventVolume, 1.0f,
                             1.0f, 1.0f, 0, 0, 0.0f, 0);
-    ScratchSound.SetFrequencyVariance(0.0588f);
+    ScratchSound.SetFrequencyVariance(AE_PED_FREQUENCY_VARIANCE);
     ScratchSound.SetIndividualEnvironment(SOUND_LIFESPAN_TIED_TO_PHYSICAL_ENTITY, TRUE);
     ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
     AESoundManager.RequestNewSound(&ScratchSound);
@@ -1272,7 +1278,7 @@ void CAEPedAudioEntity::HandleSwimWake(tAudioEvent AudioEvent)
             return;
         }
 
-        fEventVolume = m_pAudioEventVolumes[AudioEvent] + -20.0f;
+        fEventVolume = m_pAudioEventVolumes[AudioEvent] + AE_PED_SWIM_WAKE_VOLUME_OFFSET;
 
         ScratchSound.Initialise(SND_BANK_SLOT_COLLISIONS, SND_GENRL_COLLISIONS_WATER_LOOP, this,
                                 m_pParentPed->GetPosition(), fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);

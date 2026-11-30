@@ -17,6 +17,11 @@
 #include "../Core/localisation.h"
 #include "../Peds/Ped.h"
 
+// name ours, not the original's (unconfirmed)
+#define AE_MISSION_ENVELOPE_FADE_IN 1.0f  // m_fMissionSoundEnvelopePhase: the gym loop fades in
+#define AE_MISSION_ENVELOPE_FADE_OUT 2.0f  // m_fMissionSoundEnvelopePhase: it fades out and stops
+#define AE_GYM_LOOP_FADE_DB 18.0f  // the gym loops start this far below their volume and fade out to it
+
 void CAEScriptAudioEntity::Reset()
 {
     for (int i = 0; i < 4; i++)
@@ -26,7 +31,7 @@ void CAEScriptAudioEntity::Reset()
     m_bMiniGameOneShotTriggered = false;
     m_pCrane = NULL;
 
-    m_fMissionSoundEnvelopePhase = 2.0f;
+    m_fMissionSoundEnvelopePhase = AE_MISSION_ENVELOPE_FADE_OUT;
 }
 
 void CAEScriptAudioEntity::ClearMissionAudio(UInt8 Slot)
@@ -36,13 +41,13 @@ void CAEScriptAudioEntity::ClearMissionAudio(UInt8 Slot)
         AESoundManager.CancelSoundsInBankSlot(Slot + SND_BANK_SLOT_MISSION1, true);
         m_MissionSlotSettings[Slot].pAttachedPhysical = NULL;
         m_MissionSlotSettings[Slot].pSound = NULL;
-        m_MissionSlotSettings[Slot].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
+        m_MissionSlotSettings[Slot].vAudioPosition = CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
     }
 }
 
 void CAEScriptAudioEntity::Service()
 {
-    CVector vNull(-1000.0f, -1000.0f, -1000.0f);
+    CVector vNull(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
 
     if (m_pCrane && !AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(SOUND_CRANE_ENTER, this))
         PlayResidentSoundEvent(SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P, SND_GENRL_CRANE_P_CRANE_ENGINE,
@@ -67,7 +72,8 @@ void CAEScriptAudioEntity::PlayResidentSoundEvent(Int16 BankSlotID, Int16 BankID
         vSoundPosition = pPhysical->GetPosition();
         bFrontend = false;
     }
-    else if (vPosition == CVector(-1000.0f, -1000.0f, -1000.0f) || vPosition == CVector(0.0f, 0.0f, 0.0f))
+    else if (vPosition == CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION) ||
+             vPosition == CVector(0.0f, 0.0f, 0.0f))
     {
         vSoundPosition = CVector(0.0f, 1.0f, 0.0f);
         bFrontend = true;
@@ -102,7 +108,7 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
 {
     Int32 CurrentTimeMs;
     float fEventVolume, fOldEmittedVolume, fOldFrequencyScaling;
-    CVector vNull(-1000.0f, -1000.0f, -1000.0f);
+    CVector vNull(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
 
     if (!pSound)
         return;
@@ -180,30 +186,32 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
                 break;
             case SOUND_GYM_BIKE_START:
                 fEventVolume = m_pAudioEventVolumes[SOUND_GYM_BIKE_START];
-                if (m_fMissionSoundEnvelopePhase == 1.0f)
+                if (m_fMissionSoundEnvelopePhase == AE_MISSION_ENVELOPE_FADE_IN)
                 {
                     if (pSound->GetEmittedVolume() < fEventVolume)
                         pSound->SetEmittedVolume(MIN(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
                 }
-                else if (m_fMissionSoundEnvelopePhase == 2.0f)
+                else if (m_fMissionSoundEnvelopePhase == AE_MISSION_ENVELOPE_FADE_OUT)
                 {
-                    if (pSound->GetEmittedVolume() > fEventVolume - 18.0f)
-                        pSound->SetEmittedVolume(MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
+                    if (pSound->GetEmittedVolume() > fEventVolume - AE_GYM_LOOP_FADE_DB)
+                        pSound->SetEmittedVolume(
+                            MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - AE_GYM_LOOP_FADE_DB));
                     else
                         pSound->StopSoundAndForget();
                 }
                 break;
             case SOUND_GYM_RUNNING_MACHINE_START:
                 fEventVolume = m_pAudioEventVolumes[SOUND_GYM_RUNNING_MACHINE_START];
-                if (m_fMissionSoundEnvelopePhase == 1.0f)
+                if (m_fMissionSoundEnvelopePhase == AE_MISSION_ENVELOPE_FADE_IN)
                 {
                     if (pSound->GetEmittedVolume() < fEventVolume)
                         pSound->SetEmittedVolume(MIN(pSound->GetEmittedVolume() + 0.1f, fEventVolume));
                 }
-                else if (m_fMissionSoundEnvelopePhase == 2.0f)
+                else if (m_fMissionSoundEnvelopePhase == AE_MISSION_ENVELOPE_FADE_OUT)
                 {
-                    if (pSound->GetEmittedVolume() > fEventVolume - 18.0f)
-                        pSound->SetEmittedVolume(MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - 18.0f));
+                    if (pSound->GetEmittedVolume() > fEventVolume - AE_GYM_LOOP_FADE_DB)
+                        pSound->SetEmittedVolume(
+                            MAX(pSound->GetEmittedVolume() - 0.1f, fEventVolume - AE_GYM_LOOP_FADE_DB));
                     else
                         pSound->StopSoundAndForget();
                 }
@@ -244,7 +252,8 @@ void CAEScriptAudioEntity::PlayMissionBankSound(UInt16 Event, CVector &vPosition
     {
         vSoundPosition = pPhysical->GetPosition();
     }
-    else if (vPosition == CVector(-1000.0f, -1000.0f, -1000.0f) || vPosition == CVector(0.0f, 0.0f, 0.0f))
+    else if (vPosition == CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION) ||
+             vPosition == CVector(0.0f, 0.0f, 0.0f))
     {
         vSoundPosition = CVector(0.0f, 1.0f, 0.0f);
         bFrontend = true;
@@ -292,7 +301,7 @@ void CAEScriptAudioEntity::PreloadMissionAudio(UInt8 Slot, tAudioEvent ScriptSlo
 
             m_MissionSlotSettings[Slot].AudioEvent = ScriptSlotAudioEvent;
             m_MissionSlotSettings[Slot].pAttachedPhysical = NULL;
-            m_MissionSlotSettings[Slot].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
+            m_MissionSlotSettings[Slot].vAudioPosition = CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
         }
     }
 }
@@ -363,7 +372,8 @@ void CAEScriptAudioEntity::PlayLoadedMissionAudio(UInt8 Slot)
             vPosition = m_MissionSlotSettings[Slot].pAttachedPhysical->GetPosition();
             bFrontend = false;
         }
-        else if (m_MissionSlotSettings[Slot].vAudioPosition == CVector(-1000.0f, -1000.0f, -1000.0f) ||
+        else if (m_MissionSlotSettings[Slot].vAudioPosition ==
+                     CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION) ||
                  m_MissionSlotSettings[Slot].vAudioPosition == CVector(0.0f, 0.0f, 0.0f))
         {
             vPosition = CVector(0.0f, 1.0f, 0.0f);
@@ -396,7 +406,7 @@ CVector *CAEScriptAudioEntity::GetMissionAudioPosition(UInt8 Slot)
     if (m_MissionSlotSettings[Slot].pAttachedPhysical)
         return &m_MissionSlotSettings[Slot].pAttachedPhysical->GetPosition();
 
-    if (m_MissionSlotSettings[Slot].vAudioPosition == CVector(-1000.0f, -1000.0f, -1000.0f))
+    if (m_MissionSlotSettings[Slot].vAudioPosition == CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION))
         return NULL;
 
     if (m_MissionSlotSettings[Slot].vAudioPosition == CVector(0.0f, 0.0f, 0.0f))
@@ -414,7 +424,7 @@ void CAEScriptAudioEntity::SetMissionAudioPosition(UInt8 Slot, CVector &vPositio
 void CAEScriptAudioEntity::AttachMissionAudioToPhysical(UInt8 Slot, CPhysical *pPhysical)
 {
     m_MissionSlotSettings[Slot].pAttachedPhysical = pPhysical;
-    m_MissionSlotSettings[Slot].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
+    m_MissionSlotSettings[Slot].vAudioPosition = CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
 }
 
 void CAEScriptAudioEntity::ReportMissionAudioEvent(UInt16 Event, CVector &vPosition)
@@ -953,9 +963,9 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
                                SOUND_WHEEL_OF_FORTUNE_CLACKER, vPosition, pPhysical, 0.0f, 1.0f, 70, 1.0f);
         break;
     case SOUND_GYM_BIKE_START:
-        PlayMissionBankSound(SOUND_GYM_BIKE_START, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_BIKE_LOOP, 3, true, -18.0f,
-                             2.0f, 1.0f);
-        m_fMissionSoundEnvelopePhase = 1.0f;
+        PlayMissionBankSound(SOUND_GYM_BIKE_START, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_BIKE_LOOP, 3, true,
+                             -AE_GYM_LOOP_FADE_DB, 2.0f, 1.0f);
+        m_fMissionSoundEnvelopePhase = AE_MISSION_ENVELOPE_FADE_IN;
         break;
     case SOUND_GYM_BOXING_BELL:
         PlayMissionBankSound(SOUND_GYM_BOXING_BELL, vPosition, pPhysical, SND_SCRIPT_GYM__GYM_BOXING_BELL, 3, false,
@@ -971,8 +981,8 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case SOUND_GYM_RUNNING_MACHINE_START:
         PlayMissionBankSound(SOUND_GYM_RUNNING_MACHINE_START, vPosition, pPhysical,
-                             SND_SCRIPT_GYM__RUNNING_MACHINE_LOOP, 3, true, -18.0f, 2.0f, 1.0f);
-        m_fMissionSoundEnvelopePhase = 1.0f;
+                             SND_SCRIPT_GYM__RUNNING_MACHINE_LOOP, 3, true, -AE_GYM_LOOP_FADE_DB, 2.0f, 1.0f);
+        m_fMissionSoundEnvelopePhase = AE_MISSION_ENVELOPE_FADE_IN;
         break;
     case SOUND_KEYPAD_BEEP:
         if (AEAudioHardware.IsSoundBankLoaded(SND_BANK_SCRIPT_KEYPAD, SND_BANK_SLOT_MISSION3))
@@ -1187,7 +1197,7 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case SOUND_GYM_BIKE_STOP:
     case SOUND_GYM_RUNNING_MACHINE_STOP:
-        m_fMissionSoundEnvelopePhase = 2.0f;
+        m_fMissionSoundEnvelopePhase = AE_MISSION_ENVELOPE_FADE_OUT;
         break;
     case SOUND_PICKUP_STANDARD:
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_PICKUP_MONEY, 0.0f, 1.0f);
@@ -1204,7 +1214,7 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
 void CAEScriptAudioEntity::ReportMissionAudioEvent(UInt16 Event, CPhysical *pPhysical, float fVolumeOffsetdB,
                                                    float fFrequencyScaling)
 {
-    CVector vPosition(-1000.0f, -1000.0f, -1000.0f);
+    CVector vPosition(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
 
     ProcessMissionAudioEvent(Event, vPosition, pPhysical, fVolumeOffsetdB, fFrequencyScaling);
 }

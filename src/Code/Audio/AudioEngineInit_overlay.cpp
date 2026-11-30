@@ -433,7 +433,7 @@ void CAEScriptAudioEntity::Initialise()
         m_MissionSlotSettings[i].AudioEvent = -1;
         m_MissionSlotSettings[i].BankID = -1;
         m_MissionSlotSettings[i].SoundID = -1;
-        m_MissionSlotSettings[i].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
+        m_MissionSlotSettings[i].vAudioPosition = CVector(AE_NO_POSITION, AE_NO_POSITION, AE_NO_POSITION);
         m_MissionSlotSettings[i].pAttachedPhysical = NULL;
         m_MissionSlotSettings[i].pSound = NULL;
     }

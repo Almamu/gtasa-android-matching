@@ -21,6 +21,10 @@
 #include "../../OSWrapper/OS_BASE/OS/OSThread.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
+// name ours, not the original's (unconfirmed)
+#define AE_MASTER_VOLUME_STEPS 64.0f  // the master volumes (the menu's settings) go from 0 to this
+#define AE_LOADING_TUNE_FADE_IN_STEP 0.005f  // how much the effects fader rises per call while the loading tune plays
+
 CAudioEngine AudioEngine;
 
 bool isPostLoading;
@@ -83,8 +87,9 @@ void CAudioEngine::ServiceLoadingTune(float fVolume)
     float fCurrentEffectsFaderScalingFactor = AEAudioHardware.GetEffectsFaderScalingFactor();
 
     if (fCurrentEffectsFaderScalingFactor < fVolume)
-        fVolume =
-            fCurrentEffectsFaderScalingFactor + 0.005f < fVolume ? fCurrentEffectsFaderScalingFactor + 0.005f : fVolume;
+        fVolume = fCurrentEffectsFaderScalingFactor + AE_LOADING_TUNE_FADE_IN_STEP < fVolume
+                      ? fCurrentEffectsFaderScalingFactor + AE_LOADING_TUNE_FADE_IN_STEP
+                      : fVolume;
     SetEffectsFaderScalingFactor(fVolume);
 
     AESoundManager.Service();
@@ -265,12 +270,12 @@ void CAudioEngine::Shutdown()
 
 void CAudioEngine::SetMusicMasterVolume(Int8 Volume)
 {
-    AEAudioHardware.SetMusicMasterScalingFactor(Volume * (1.0f / 64.0f));
+    AEAudioHardware.SetMusicMasterScalingFactor(Volume * (1.0f / AE_MASTER_VOLUME_STEPS));
 }
 
 void CAudioEngine::SetEffectsMasterVolume(Int8 Volume)
 {
-    AEAudioHardware.SetEffectsMasterScalingFactor(Volume * (1.0f / 64.0f));
+    AEAudioHardware.SetEffectsMasterScalingFactor(Volume * (1.0f / AE_MASTER_VOLUME_STEPS));
 }
 
 void CAudioEngine::SetMusicFaderScalingFactor(float fScalingFactor)
