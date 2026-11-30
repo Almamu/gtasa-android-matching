@@ -10,6 +10,7 @@
 #include "../Collision/Collision.h"
 #include "../Control/record.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Core/ModelIds.h"
 
 float CTrailer::m_fTrailerSuspensionForce = 1.5f;
 float CTrailer::m_fTrailerDampingForce = 0.1f;
@@ -26,7 +27,7 @@ CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy)
 
     // these two models have no support legs: an extension of -1000 marks that, and the support
     // code then leaves the trailer to CAutomobile
-    if (GetModelIndex() == 606 || GetModelIndex() == 607)
+    if (GetModelIndex() == MODEL_BAGBOXA || GetModelIndex() == MODEL_BAGBOXB)
     {
         m_fSupportExtension = -1000.0f;
     }
@@ -371,7 +372,7 @@ void CTrailer::PreRender()
         matrix.UpdateRW();
     }
 
-    if (GetModelIndex() == 610)
+    if (GetModelIndex() == MODEL_FARMTR1)
     {
         // Initialised: the original's location list has a constant 0 from the block's start (the PC 1.0 build declares
         // it bare, #2513)
@@ -412,7 +413,7 @@ bool CTrailer::GetTowHitchPos(CVector &vecResult, bool bGenericPosOk, CVehicle *
 
     vecResult = pModelInfo->GetPosnOnVehicle(VEHICLE_HOOKUP_POSN);
 
-    if (pVeh && pVeh->GetModelIndex() == 525)
+    if (pVeh && pVeh->GetModelIndex() == MODEL_TOWTRUCK)
     {
         return false;
     }
@@ -442,7 +443,7 @@ static TweakFloat TRAILER_TOWBAR_OFFSET_Y = -0.05f;
 
 bool CTrailer::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh)
 {
-    if (bGenericPosOk || GetModelIndex() == 606 || GetModelIndex() == 607)
+    if (bGenericPosOk || GetModelIndex() == MODEL_BAGBOXA || GetModelIndex() == MODEL_BAGBOXB)
     {
         vecResult.x = 0.0f;
         vecResult.y =
@@ -567,7 +568,7 @@ void CTrailer::ScanForTowLink()
         return;
     }
 
-    if (GetModelIndex() == 610)
+    if (GetModelIndex() == MODEL_FARMTR1)
     {
         return;
     }

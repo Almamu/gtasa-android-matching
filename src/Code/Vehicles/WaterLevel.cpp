@@ -38,6 +38,7 @@
 #include "../../RWMBR/SDK/src/plcore/bavector.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define WATER_BLOCK_SIZE 500.0f  // the water map's blocks, WATER_NUM_BLOCKS a side, cover the world from
@@ -2630,7 +2631,7 @@ void CWaterLevel::RenderBoatWakes()
 
             fBoatWidth = pBoat->GetColModel().GetBoundBoxMax().x * 0.65f;
             // 460 is the Skimmer's model index
-            if (pBoat->GetModelIndex() == 460)
+            if (pBoat->GetModelIndex() == MODEL_SKIMMER)
             {
                 fBoatWidth *= 0.4f;
             }

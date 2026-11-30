@@ -22,6 +22,7 @@
 #include "../Control/carctrl.h"
 #include "../Core/Physical.h"
 #include <math.h>
+#include "../Core/ModelIds.h"
 
 // m_fControlPedaling: above BMX_PEDALING_SPRINT the bike is sprinting; the player's sprint starts it just above, and
 // the sprint button held (or accelerating while tired) keeps it just below (names ours, not the original's
@@ -127,7 +128,7 @@ void CBmx::ProcessControl()
         if (pAnimSprint && pAnimSprint->GetBlendAmount() > 0.01f)
         {
             float fSprintMult = BMX_SPRINT_LEANMULT;
-            if (GetModelIndex() == 510)
+            if (GetModelIndex() == MODEL_MTBIKE)
                 fSprintMult = MTB_SPRINT_LEANMULT;
 
             m_fSprintLeanAngle =
@@ -137,7 +138,7 @@ void CBmx::ProcessControl()
         else
         {
             float fPedalLeanMult = BMX_PEDAL_LEANMULT;
-            if (GetModelIndex() == 510)
+            if (GetModelIndex() == MODEL_MTBIKE)
                 fPedalLeanMult = MTB_PEDAL_LEANMULT;
 
             pAnimSprint = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_PEDAL);
@@ -188,7 +189,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
 
                 if ((GetBrakePedal() == 0.0f && !GetIsHandbrakeOn()) || nNoOfContactWheels == 0)
                 {
-                    if (GetModelIndex() == 468)
+                    if (GetModelIndex() == MODEL_SANCHEZ)
                         fLeanForce = (0.3f + 0.7f * GetGasPedal()) * RideAnimData.m_fLeanFwd * m_fTurnMass *
                                      pBikeHandling->fLeanBakForceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
                     else
@@ -504,7 +505,7 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
     {
         float fPedalSpeed;
         float fSprintSpeedMax = BMX_PEDAL_SPRINTSPEEDLIMIT;
-        if (GetModelIndex() == 510)
+        if (GetModelIndex() == MODEL_MTBIKE)
         {
             fSprintSpeedMax = MTB_PEDAL_SPRINTSPEEDLIMIT;
             if (m_nCurrentGear == 0)
