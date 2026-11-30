@@ -175,6 +175,23 @@
 // (its name is unconfirmed; PedIK.cpp's has the same body)
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
+// the two-player cameras (names ours, not the original's (unconfirmed)):
+#define TWOPLAYER_CAM_ALPHA -0.5235988f  // Process_Cam_TwoPlayer's fixed Alpha
+#define TWOPLAYER_CAM_NUM_BETA_TESTS 21  // the Betas it tries for a clear line of sight, alternating either side
+#define TWOPLAYER_CAM_BETA_TEST_STEP 0.15f  // how far apart they are, and how far ahead a turn is tested
+#define TWOPLAYER_CAM_BETA_TEST_MIN 0.01f  // a turn bigger than this is tested first
+#define TWOPLAYER_FOCUS_HELP_INTERVAL_MS 60000  // the time between the "WRN2_2P" help messages
+#define TWOPLAYER_FOCUS_HELP_MAX_TIMES 6  // and how many are shown
+#define TWOPLAYER_CAM_DIST_MULT 0.67f  // the camera's distance: the players' distance apart times this
+#define TWOPLAYER_CAM_DIST_MIN 7.0f  // plus this
+#define TWOPLAYER_CAM_HEIGHT_MULT 0.1f  // and it's raised by that distance times this
+#define TWOPLAYER_TARGETTING_LIMIT 0.9f  // the second player's crosshair keeps within this; past it the camera turns
+#define TWOPLAYER_TARGETTING_Y_REST 0.4f  // the crosshair returns to this far below the middle when the stick is idle
+#define TWOPLAYER_TARGETTING_RETURN_RATE 0.002f  // that fast per time step
+#define TWOPLAYER_LOCKON_STICK_DEADZONE 0.1f  // a stick moved more than this drops the lock-on target
+#define TWOPLAYER_SEPARATE_CARS_FOV 80.0f  // the separate-cars cameras' FOV
+#define TWOPLAYER_SEPARATE_CARS_DIST_BEHIND 6.0f  // each car's camera position, this far behind it from the other car
+
 // defined further down (Camera.cpp:16228-16229), used earlier
 extern uint8 gCurCamColVars;
 extern float gCurDistForCam;
@@ -6264,18 +6281,18 @@ void CCam::Process_Cam_TwoPlayer()
         return;
     }
 
-    Alpha = -0.5235988f;
+    Alpha = TWOPLAYER_CAM_ALPHA;
     AlphaSpeed = 0.0f;
 
     float TestBeta = Beta;
 
     TestCount = 0;
-    while (TestCount < 21)
+    while (TestCount < TWOPLAYER_CAM_NUM_BETA_TESTS)
     {
         if (TestCount & 1)
-            TestBeta = Beta + ((TestCount + 1) / 2) * 0.15f;
+            TestBeta = Beta + ((TestCount + 1) / 2) * TWOPLAYER_CAM_BETA_TEST_STEP;
         else
-            TestBeta = Beta - ((TestCount + 1) / 2) * 0.15f;
+            TestBeta = Beta - ((TestCount + 1) / 2) * TWOPLAYER_CAM_BETA_TEST_STEP;
 
         Process_Cam_TwoPlayer_CalcSource(TestBeta, &TempSource, &TempFront, &m_cvecTargetCoorsForFudgeInter);
         if (Process_Cam_TwoPlayer_TestLOSs(TempSource))
@@ -6286,7 +6303,7 @@ void CCam::Process_Cam_TwoPlayer()
         TestCount++;
     }
 
-    if (TestCount == 21)
+    if (TestCount == TWOPLAYER_CAM_NUM_BETA_TESTS)
     {
         TestBeta = Beta;
     }
@@ -6339,12 +6356,12 @@ void CCam::Process_Cam_TwoPlayer()
                 fTargetDiff = -fDiffCap;
         }
 
-        if (fTargetDiff > 0.01f)
-            TestBeta += 0.15f;
-        else if (fTargetDiff < 0.01f)
-            TestBeta -= 0.15f;
+        if (fTargetDiff > TWOPLAYER_CAM_BETA_TEST_MIN)
+            TestBeta += TWOPLAYER_CAM_BETA_TEST_STEP;
+        else if (fTargetDiff < TWOPLAYER_CAM_BETA_TEST_MIN)
+            TestBeta -= TWOPLAYER_CAM_BETA_TEST_STEP;
 
-        if (CMaths::Abs(fTargetDiff) > 0.01f)
+        if (CMaths::Abs(fTargetDiff) > TWOPLAYER_CAM_BETA_TEST_MIN)
         {
             Process_Cam_TwoPlayer_CalcSource(TestBeta, &TempSource, &TempFront, &m_cvecTargetCoorsForFudgeInter);
             if (!Process_Cam_TwoPlayer_TestLOSs(TempSource))
@@ -6386,12 +6403,12 @@ void CCam::Process_Cam_TwoPlayer()
         StickBetaOffset = AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickBetaOffset) * StickBetaOffset *
                           ((1.0f / 14.0f) * (FOV / CAM_STICK_FOV));
 
-        if (StickBetaOffset > 0.01f)
-            TestBeta += 0.15f;
-        else if (StickBetaOffset < 0.01f)
-            TestBeta -= 0.15f;
+        if (StickBetaOffset > TWOPLAYER_CAM_BETA_TEST_MIN)
+            TestBeta += TWOPLAYER_CAM_BETA_TEST_STEP;
+        else if (StickBetaOffset < TWOPLAYER_CAM_BETA_TEST_MIN)
+            TestBeta -= TWOPLAYER_CAM_BETA_TEST_STEP;
 
-        if (CMaths::Abs(StickBetaOffset) > 0.01f)
+        if (CMaths::Abs(StickBetaOffset) > TWOPLAYER_CAM_BETA_TEST_MIN)
         {
             Process_Cam_TwoPlayer_CalcSource(TestBeta, &TempSource, &TempFront, &m_cvecTargetCoorsForFudgeInter);
             if (!Process_Cam_TwoPlayer_TestLOSs(TempSource))
@@ -6419,7 +6436,7 @@ void CCam::Process_Cam_TwoPlayer()
 
     Process_Cam_TwoPlayer_CalcSource(Beta, &Source, &Front, &m_cvecTargetCoorsForFudgeInter);
 
-    if (TestCount == 21)
+    if (TestCount == TWOPLAYER_CAM_NUM_BETA_TESTS)
     {
         if (CTimer::GetTimeInMilliseconds() - gLastTime2PlayerCameraWasOK > gTimeBeforeEmergency2PlayerModeKicksIn)
         {
@@ -6434,10 +6451,10 @@ void CCam::Process_Cam_TwoPlayer()
             }
 
             if (CTimer::GetTimeInMilliseconds() > CGameLogic::nPrintFocusHelpTimer &&
-                CGameLogic::nPrintFocusHelpCounter < 6)
+                CGameLogic::nPrintFocusHelpCounter < TWOPLAYER_FOCUS_HELP_MAX_TIMES)
             {
                 CHud::SetHelpMessage("WRN2_2P", TheText.Get("WRN2_2P"), false, false, false, 0);
-                CGameLogic::nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + 60000;
+                CGameLogic::nPrintFocusHelpTimer = CTimer::GetTimeInMilliseconds() + TWOPLAYER_FOCUS_HELP_INTERVAL_MS;
                 CGameLogic::nPrintFocusHelpCounter++;
             }
         }
@@ -6483,7 +6500,7 @@ void CCam::Process_Cam_TwoPlayer_CalcSource(float Beta, CVector *pSource, CVecto
     CamLookAtHor.Normalise();
 
     PlayersApart = (CWorld::Players[0].pPed->GetPosition() - CWorld::Players[1].pPed->GetPosition()).Magnitude();
-    CamDist = PlayersApart * 0.67f + 7.0f;
+    CamDist = PlayersApart * TWOPLAYER_CAM_DIST_MULT + TWOPLAYER_CAM_DIST_MIN;
 
     CVector Vec1To2 = CWorld::Players[0].pPed->GetPosition() - CWorld::Players[1].pPed->GetPosition();
     Vec1To2.z = 0.0f;
@@ -6496,7 +6513,7 @@ void CCam::Process_Cam_TwoPlayer_CalcSource(float Beta, CVector *pSource, CVecto
 
     *pSource = *pTarget - CamDist * *pLookAt;
 
-    pSource->z += CamDist * 0.1f;
+    pSource->z += CamDist * TWOPLAYER_CAM_HEIGHT_MULT;
 }
 
 static TweakFloat TWOPLAYER_INCARANDSHOOTING_DIST = 0.5f;
@@ -6590,7 +6607,8 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
         X_Targetting, Y_Targetting, 2.0f * pWeaponInfo->GetWeaponRange(), p2ndPed->GetPosition(), &X_TargettingLockOn,
         &Y_TargettingLockOn);
 
-    if (CMaths::Abs(fStickX) > 0.1f || CMaths::Abs(fStickY) > 0.1f)
+    if (CMaths::Abs(fStickX) > TWOPLAYER_LOCKON_STICK_DEADZONE ||
+        CMaths::Abs(fStickY) > TWOPLAYER_LOCKON_STICK_DEADZONE)
         pLockOnTarget = NULL;
 
     if (p2ndPed->GetWeapon()->GetWeaponAmmoTotal() == 0 && p2ndPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_UNARMED)
@@ -6616,39 +6634,41 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     }
 
     RotateCam = 0.0f;
-    if (X_Targetting > 0.9f)
+    if (X_Targetting > TWOPLAYER_TARGETTING_LIMIT)
     {
-        RotateCam = X_Targetting - 0.9f;
-        X_Targetting = 0.9f;
+        RotateCam = X_Targetting - TWOPLAYER_TARGETTING_LIMIT;
+        X_Targetting = TWOPLAYER_TARGETTING_LIMIT;
     }
-    else if (X_Targetting < -0.9f)
+    else if (X_Targetting < -TWOPLAYER_TARGETTING_LIMIT)
     {
-        RotateCam = X_Targetting + 0.9f;
-        X_Targetting = -0.9f;
+        RotateCam = X_Targetting + TWOPLAYER_TARGETTING_LIMIT;
+        X_Targetting = -TWOPLAYER_TARGETTING_LIMIT;
     }
 
-    if (Y_Targetting > 0.9f)
+    if (Y_Targetting > TWOPLAYER_TARGETTING_LIMIT)
     {
-        Alpha += (Y_Targetting - 0.9f) * -TWOPLAYER_INCARANDSHOOTING_ALPHA_STICK_RATE * CTimer::GetTimeStep();
-        Y_Targetting = 0.9f;
+        Alpha += (Y_Targetting - TWOPLAYER_TARGETTING_LIMIT) * -TWOPLAYER_INCARANDSHOOTING_ALPHA_STICK_RATE *
+                 CTimer::GetTimeStep();
+        Y_Targetting = TWOPLAYER_TARGETTING_LIMIT;
     }
-    else if (Y_Targetting < -0.9f)
+    else if (Y_Targetting < -TWOPLAYER_TARGETTING_LIMIT)
     {
-        Alpha += (Y_Targetting + 0.9f) * -TWOPLAYER_INCARANDSHOOTING_ALPHA_STICK_RATE * CTimer::GetTimeStep();
-        Y_Targetting = -0.9f;
+        Alpha += (Y_Targetting + TWOPLAYER_TARGETTING_LIMIT) * -TWOPLAYER_INCARANDSHOOTING_ALPHA_STICK_RATE *
+                 CTimer::GetTimeStep();
+        Y_Targetting = -TWOPLAYER_TARGETTING_LIMIT;
     }
 
     if (CMaths::Abs(fStickX) < 1.0f && CMaths::Abs(fStickY) < 1.0f && !pLockOnTarget)
     {
         float deltaX = X_Targetting;
-        float deltaY = Y_Targetting + 0.4f;
+        float deltaY = Y_Targetting + TWOPLAYER_TARGETTING_Y_REST;
         float Diff = CMaths::Sqrt(deltaX * deltaX + deltaY * deltaY);
-        float Step = 0.002f * CTimer::GetTimeStep();
+        float Step = TWOPLAYER_TARGETTING_RETURN_RATE * CTimer::GetTimeStep();
 
         if (Diff < Step)
         {
             X_Targetting = 0.0f;
-            Y_Targetting = -0.4f;
+            Y_Targetting = -TWOPLAYER_TARGETTING_Y_REST;
         }
         else
         {
@@ -6807,7 +6827,7 @@ void CCam::Process_Cam_TwoPlayer_Separate_Cars()
 {
     CVector Front0, Front1, InterSide, Source0, Source1;
 
-    FOV = 80.0f;
+    FOV = TWOPLAYER_SEPARATE_CARS_FOV;
 
     CVehicle *pCar0 = CWorld::Players[0].pPed->m_pMyVehicle;
     CVehicle *pCar1 = CWorld::Players[1].pPed->m_pMyVehicle;
@@ -6817,11 +6837,11 @@ void CCam::Process_Cam_TwoPlayer_Separate_Cars()
 
     Source0 = pCar0->GetPosition();
     Source0.z += CModelInfo::GetBoundingBox(pCar0->GetModelIndex()).GetBoundBoxMax().z + 1.0f;
-    Source0 -= VecTo2ndCar * 6.0f;
+    Source0 -= VecTo2ndCar * TWOPLAYER_SEPARATE_CARS_DIST_BEHIND;
 
     Source1 = pCar1->GetPosition();
     Source1.z += CModelInfo::GetBoundingBox(pCar1->GetModelIndex()).GetBoundBoxMax().z + 1.0f;
-    Source1 += VecTo2ndCar * 6.0f;
+    Source1 += VecTo2ndCar * TWOPLAYER_SEPARATE_CARS_DIST_BEHIND;
 
     Front0 = pCar1->GetPosition() - Source0;
     Front0.Normalise();
@@ -6894,7 +6914,7 @@ void CCam::Process_Cam_TwoPlayer_Separate_Cars_TopDown()
 {
     CVector TopDownVec;
 
-    FOV = 80.0f;
+    FOV = TWOPLAYER_SEPARATE_CARS_FOV;
 
     CPhysical *pCar0, *pCar1;
 
