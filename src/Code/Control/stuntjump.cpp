@@ -1,6 +1,7 @@
 #include "stuntjump.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/Camera.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
@@ -11,6 +12,16 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+
+// names ours, not the original's (unconfirmed)
+#define STUNTJUMP_MIN_SPEED 20.0f  // the speed (the move speed per frame times 50) a jump starts at
+#define STUNTJUMP_TIME_SCALE 0.3f  // the slow motion during the jump
+#define STUNTJUMP_MIN_AIR_TIME 100  // ms in the air before a collision ends the jump
+#define STUNTJUMP_PASSENGER_SPEECH_TIME 1000  // ms into the jump a passenger speaks
+#define STUNTJUMP_LANDED_WAIT 300  // ms after landing before the camera and time scale come back
+#define STUNTJUMP_ALL_DONE_REWARD 10000  // the score for completing the last jump
+#define STUNTJUMP_MESSAGE_DURATION 5000  // ms the jump message stays up
+#define STUNTJUMP_REWARD_MESSAGE_DURATION 6000  // ms the reward message stays up
 
 CStuntJumpPool *CStuntJumpManager::mp_poolStuntJumps;
 CStuntJump *CStuntJumpManager::mp_Active;
@@ -72,7 +83,7 @@ void CStuntJumpManager::Update()
         if (!m_bActive)
             return;
 
-        if (pPlayerInfo->PlayerState != 0)
+        if (pPlayerInfo->PlayerState != CPlayerInfo::PLAYERSTATE_PLAYING)
             return;
 
         // The flag first: its 32-bit load and `ands` sit in the second, predicated block (the line table's columns
@@ -94,7 +105,7 @@ void CStuntJumpManager::Update()
 
         float fCarSpeed = pVehicle->GetMoveSpeed().Magnitude() * 50.0f;
 
-        if (fCarSpeed >= 20.0f)
+        if (fCarSpeed >= STUNTJUMP_MIN_SPEED)
         {
             for (int32 i = 0; i < NUM_STUNT_JUMPS; i++)
             {
@@ -115,9 +126,9 @@ void CStuntJumpManager::Update()
                             CStats::IncrementStat(UNIQUE_JUMPS_FOUND, 1.0f);
                         }
 
-                        CTimer::SetTimeScale(0.3f);
+                        CTimer::SetTimeScale(STUNTJUMP_TIME_SCALE);
                         TheCamera.SetCamPositionForFixedMode(mp_Active->m_vecCamera, CVector(0.0f, 0.0f, 0.0f));
-                        TheCamera.TakeControl(pVehicle, CCam::MODE_FIXED, 2, 1);
+                        TheCamera.TakeControl(pVehicle, CCam::MODE_FIXED, CCamera::TRANS_JUMP_CUT, 1);
                     }
                 }
             }
@@ -139,9 +150,9 @@ void CStuntJumpManager::Update()
         // `orn`). JumpThreading then copies the branch on that phi into the block after the inlined IsPointWithin, so
         // the hit block keeps a test of its own, which is what arm64 lays out after the function. The lines the line
         // table leaves between this arm and the test are the `else`.
-        if (pVehicle->m_nNoOfCollisionRecords == 0 || m_iTimer < 100)
+        if (pVehicle->m_nNoOfCollisionRecords == 0 || m_iTimer < STUNTJUMP_MIN_AIR_TIME)
         {
-            if (pPlayerInfo->PlayerState != 0)
+            if (pPlayerInfo->PlayerState != CPlayerInfo::PLAYERSTATE_PLAYING)
                 bRestore = true;
 
             // The null test leaves no code (pVehicle was dereferenced on every path here), but the columns have it:
@@ -170,11 +181,12 @@ void CStuntJumpManager::Update()
         Int32 OldTimer = m_iTimer;
         m_iTimer += CTimer::GetTimeElapsedInMilliseconds();
 
-        if (OldTimer <= 1000 && m_iTimer > 1000 && FindPlayerVehicle(-1, false))
+        if (OldTimer <= STUNTJUMP_PASSENGER_SPEECH_TIME && m_iTimer > STUNTJUMP_PASSENGER_SPEECH_TIME &&
+            FindPlayerVehicle(-1, false))
         {
             CPed *pPassenger = FindPlayerVehicle(-1, false)->PickRandomPassenger();
             if (pPassenger)
-                pPassenger->Say(37, 0, 1.0f, false, false, false);  // CONTEXT_GLOBAL_CAR_JUMP (GlobalSpeechContexts)
+                pPassenger->Say(CONTEXT_GLOBAL_CAR_JUMP, 0, 1.0f, false, false, false);
         }
         break;
     }
@@ -182,7 +194,7 @@ void CStuntJumpManager::Update()
     {
         m_iTimer += CTimer::GetTimeElapsedInMilliseconds();
 
-        if (m_iTimer < 300)
+        if (m_iTimer < STUNTJUMP_LANDED_WAIT)
             return;
 
         CTimer::SetTimeScale(1.0f);
@@ -197,7 +209,7 @@ void CStuntJumpManager::Update()
             CStats::IncrementStat(UNIQUE_JUMPS_DONE, 1.0f);
 
             if (m_iNumCompleted == m_iNumJumps)
-                iScore = 10000;
+                iScore = STUNTJUMP_ALL_DONE_REWARD;
             else
                 iScore = mp_Active->m_iScore;
 
@@ -207,7 +219,7 @@ void CStuntJumpManager::Update()
 
             GxtChar *pString = TheText.Get("USJ");
             if (pString)
-                CMessages::AddBigMessageQ(pString, 5000, 4);
+                CMessages::AddBigMessageQ(pString, STUNTJUMP_MESSAGE_DURATION, 4);
 
             if (m_iNumCompleted == m_iNumJumps)
             {
@@ -218,7 +230,8 @@ void CStuntJumpManager::Update()
 
             pString = TheText.Get("REWARD");
             if (pString)
-                CMessages::AddBigMessageWithNumber(pString, 6000, 5, iScore, -1, -1, -1, -1, -1);
+                CMessages::AddBigMessageWithNumber(pString, STUNTJUMP_REWARD_MESSAGE_DURATION, 5, iScore, -1, -1, -1,
+                                                   -1, -1);
         }
 
         m_jumpState = JUMP_INACTIVE;

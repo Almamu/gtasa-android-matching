@@ -3,6 +3,12 @@
 #include "../Maths/Maths.h"
 #include "../Maths/Vector.h"
 
+// names ours, not the original's (unconfirmed)
+#define CURVE_MAX_SPEED_VARIATION 0.3333333f  // CalcSpeedVariationInBend's result for a turn of 90 degrees or more
+#define CURVE_GENTLE_BEND_DOT \
+    0.7f  // above this dot product of the two directions a bend's variation comes from its side distance
+#define CURVE_MAX_BEND_SEGMENT 5.0f  // the longest each half of a bend gets
+
 void CCurves::TestCurves()
 {
 }
@@ -33,18 +39,18 @@ float CCurves::CalcSpeedVariationInBend(const CVector &startCoors, const CVector
     float DotProduct = StartDirX * EndDirX + StartDirY * EndDirY;
 
     if (DotProduct <= 0.0f)
-        ReturnVal = 0.3333333f;
-    else if (DotProduct > 0.7f)
+        ReturnVal = CURVE_MAX_SPEED_VARIATION;
+    else if (DotProduct > CURVE_GENTLE_BEND_DOT)
     {
         float SideDist =
             CCollision::DistToMathematicalLine2D(endCoors.x, endCoors.y, EndDirX, EndDirY, startCoors.x, startCoors.y);
         float LengthDist = (startCoors - endCoors).Magnitude2D();
         float Fraction = SideDist / LengthDist;
-        ReturnVal = Fraction * 0.3333333f;
+        ReturnVal = Fraction * CURVE_MAX_SPEED_VARIATION;
     }
     else
     {
-        ReturnVal = (1.0f - DotProduct / 0.7f) * 0.3333333f;
+        ReturnVal = (1.0f - DotProduct / CURVE_GENTLE_BEND_DOT) * CURVE_MAX_SPEED_VARIATION;
     }
 
     return ReturnVal;
@@ -64,7 +70,7 @@ float CCurves::CalcSpeedScaleFactor(const CVector &startCoors, const CVector &en
     if (DistToPoint1 > 0.0f && DistToPoint2 > 0.0f)
     {
         BendDistOneSegment = CMaths::Min(DistToPoint1, DistToPoint2);
-        BendDistOneSegment = CMaths::Min(5.0f, BendDistOneSegment);
+        BendDistOneSegment = CMaths::Min(CURVE_MAX_BEND_SEGMENT, BendDistOneSegment);
         StraightDist1 = DistToPoint1 - BendDistOneSegment;
         StraightDist2 = DistToPoint2 - BendDistOneSegment;
         BendDist = BendDistOneSegment * 2.0f;
@@ -105,7 +111,7 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
     if (DistToPoint1 > 0.0f && DistToPoint2 > 0.0f)
     {
         BendDistOneSegment = CMaths::Min(DistToPoint1, DistToPoint2);
-        BendDistOneSegment = CMaths::Min(5.0f, BendDistOneSegment);
+        BendDistOneSegment = CMaths::Min(CURVE_MAX_BEND_SEGMENT, BendDistOneSegment);
         StraightDist1 = DistToPoint1 - BendDistOneSegment;
         StraightDist2 = DistToPoint2 - BendDistOneSegment;
 

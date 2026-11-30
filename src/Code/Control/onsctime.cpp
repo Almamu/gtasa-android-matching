@@ -11,6 +11,12 @@
 #include "../FrontEnd/hud_colour.h"
 #include "../FrontEnd/hud.h"
 
+// the DWARF's anonymous enum in this file (onsctime.cpp:34)
+enum
+{
+    DEFAULT_SECS_TO_START_BEEPING = 12,
+};
+
 void COnscreenTimerEntry::ProcessForDisplayClock()
 {
     Int32 TotalSeconds, Minutes, Seconds;
@@ -106,7 +112,7 @@ void COnscreenTimer::Init()
             TimerEntry[loop].ClockTextKey[loop2] = 0;
         TimerEntry[loop].Clock = false;
         TimerEntry[loop].bCountDown = true;
-        TimerEntry[loop].SecsToStartBeeping = 12;
+        TimerEntry[loop].SecsToStartBeeping = DEFAULT_SECS_TO_START_BEEPING;
     }
 }
 

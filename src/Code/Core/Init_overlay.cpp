@@ -1806,6 +1806,10 @@ void CPopCycle::Initialise()
     CFileMgr::CloseFile(fid);
 }
 
+// the DWARF's file-scope constants (Init_overlay.cpp:3937 and :3939)
+const float MIN_REAL_GROUND_DIST = 1.85f;
+const float INIT_TARGET_ZM_CLOSE_IN = 2.08378f;
+
 void CCamera::Init()
 {
     // a byte pointer: the original clears it with __aeabi_memclr (alignment 1), where a member's address gives
@@ -1836,8 +1840,8 @@ void CCamera::Init()
 
     m_bVehicleSuspenHigh = false;
 
-    Cams[0].m_fMinRealGroundDist = 1.85f;
-    Cams[0].m_fTargetCloseInDist = 0.233780026f;
+    Cams[0].m_fMinRealGroundDist = MIN_REAL_GROUND_DIST;
+    Cams[0].m_fTargetCloseInDist = INIT_TARGET_ZM_CLOSE_IN - MIN_REAL_GROUND_DIST;
     Cams[0].m_fTargetZoomGroundOne = -0.55f;
     Cams[0].m_fTargetZoomGroundTwo = 1.5f;
     Cams[0].m_fTargetZoomGroundThree = 3.6f;

@@ -16,6 +16,16 @@
 #include "../Text/messages.h"
 #include "../Vehicles/Vehicle.h"
 
+// names ours, not the original's (unconfirmed)
+#define PHONE_MESSAGE_DURATION 3000  // ms each of a call's messages stays up
+#define PHONE_SAFE_RANGE 10000.0f  // MakePlayerSafe's range while on the phone
+#define PHONE_RING_PERIOD 1880  // ms per half cycle of a ringing phone (on, then off)
+#define PHONE_RING_SHAKE_SCALE 16000.0f  // divides the random wobble a ringing phone's matrix gets
+#define PHONE_PICKUP_FACING_DOT -0.85f  // how squarely the player must face the phone to pick it up
+#define PHONE_RING_AGAIN_TIME 60000  // ms a repeating message stays quiet before ringing again
+#define PHONE_NEARBY_OFF_DIST_SQR 10000.0f  // a phone stops being nearby past 100 m from the camera
+#define PHONE_NEARBY_ON_DIST_SQR 6400.0f  // and becomes nearby within 80 m
+
 static UInt32 PhoneEnableControlsTimer;
 static bool bDisplayingPhoneMessage;
 static CPhone *pPhoneDisplayingMessages;
@@ -33,8 +43,8 @@ void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData)
     {
         if (pPhone->apMessages[Message])
         {
-            CMessages::AddMessage("", pPhone->apMessages[Message], 3000, 0, true);
-            TotalPhoneMessageTime += 3000;
+            CMessages::AddMessage("", pPhone->apMessages[Message], PHONE_MESSAGE_DURATION, 0, true);
+            TotalPhoneMessageTime += PHONE_MESSAGE_DURATION;
         }
     }
 
@@ -67,7 +77,7 @@ void PhonePutDownCB(CAnimBlendAssociation *pAnim, void *pData)
 {
     CPed *pPed = (CPed *)pData;
 
-    pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+    pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
     pAnim->SetBlendDelta(-1000.0f);
     CPad::GetPad(0)->EnableControlsPhones();
 
@@ -176,7 +186,7 @@ void CPhoneInfo::Update()
     if (bDisplayingPhoneMessage && CTimer::GetTimeInMilliseconds() > PhoneEnableControlsTimer)
     {
         pAnim = NULL;
-        pPlayer->MakePlayerSafe(false, 10000.0f);
+        pPlayer->MakePlayerSafe(false, PHONE_SAFE_RANGE);
 
         TheCamera.SetWideScreenOff();
 
@@ -188,7 +198,7 @@ void CPhoneInfo::Update()
         {
             pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_PHONE_OUT,
                                                  8.0f);
-            pAnim->ClearFlag(ASSOC_DELETEFADEDOUT);
+            pAnim->ClearFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
             pAnim->SetFinishCallback(PhonePutDownCB, pPlayerPed);
         }
         else
@@ -236,13 +246,14 @@ void CPhoneInfo::Update()
                 // bIsRinging is cleared here doesn't show either (`NewVal = 0;` in the else builds the same)
                 if (!bPickingUpPhone)
                 {
-                    NewVal = CTimer::GetTimeInMilliseconds() / 1880;
+                    NewVal = CTimer::GetTimeInMilliseconds() / PHONE_RING_PERIOD;
                     bIsRinging = NewVal & 1;
                 }
                 else
                     bIsRinging = false;
                 if (bIsRinging)
-                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                    ms_aPhone[i].pEntity->GetMatrix().zz =
+                        1.0f + (CGeneral::GetRandomNumber() & 1023) / PHONE_RING_SHAKE_SCALE;
                 else
                     ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
@@ -258,7 +269,7 @@ void CPhoneInfo::Update()
                         if ((vecDiff.x * ms_aPhone[i].pEntity->GetMatrix().xy +
                              vecDiff.y * ms_aPhone[i].pEntity->GetMatrix().yy) /
                                 vecDiff.Magnitude() <
-                            -0.85f)
+                            PHONE_PICKUP_FACING_DOT)
                         {
                             NewHeading = CGeneral::GetATanOfXY(PlayerX - ms_aPhone[i].pEntity->GetPosition().x,
                                                                PlayerY - ms_aPhone[i].pEntity->GetPosition().y);
@@ -272,7 +283,7 @@ void CPhoneInfo::Update()
                             pPlayerPed->SetPedState(PED_MAKE_PHONECALL);
                             CPad::GetPad(0)->DisableControlsPhones();
                             TheCamera.SetWideScreenOn();
-                            pPlayer->MakePlayerSafe(true, 10000.0f);
+                            pPlayer->MakePlayerSafe(true, PHONE_SAFE_RANGE);
                             pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
                                                                  ANIM_STD_PHONE_IN, 4.0f);
                             pAnim->SetFinishCallback(PhonePickUpCB, &ms_aPhone[i]);
@@ -285,14 +296,15 @@ void CPhoneInfo::Update()
             case SCRIPT_QUIET_MESSAGEONCE:
                 break;
             case SCRIPT_QUIET_MESSAGEREPEATEDLY:
-                if (CTimer::GetTimeInMilliseconds() - ms_aPhone[i].TimeStuffHappened > 60000)
+                if (CTimer::GetTimeInMilliseconds() - ms_aPhone[i].TimeStuffHappened > PHONE_RING_AGAIN_TIME)
                     ms_aPhone[i].nState = SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY;
                 break;
             case SCRIPT_RINGING_NOMESSAGE:
-                NewVal = CTimer::GetTimeInMilliseconds() / 1880;
+                NewVal = CTimer::GetTimeInMilliseconds() / PHONE_RING_PERIOD;
                 bIsRinging = NewVal & 1;
                 if (bIsRinging)
-                    ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                    ms_aPhone[i].pEntity->GetMatrix().zz =
+                        1.0f + (CGeneral::GetRandomNumber() & 1023) / PHONE_RING_SHAKE_SCALE;
                 else
                     ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
@@ -304,7 +316,7 @@ void CPhoneInfo::Update()
                           (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) +
                       (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y) *
                           (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y);
-            if (DistSqr > 10000.0f)
+            if (DistSqr > PHONE_NEARBY_OFF_DIST_SQR)
                 ms_aPhone[i].bNearBy = false;
         }
         else
@@ -316,7 +328,7 @@ void CPhoneInfo::Update()
                               (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) +
                           (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y) *
                               (TheCamera.GetPosition().y - ms_aPhone[i].vecPosition.y);
-                if (DistSqr < 6400.0f)
+                if (DistSqr < PHONE_NEARBY_ON_DIST_SQR)
                     ms_aPhone[i].bNearBy = true;
             }
         }
