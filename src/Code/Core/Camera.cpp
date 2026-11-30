@@ -105,6 +105,38 @@
 #define CAM_NEAR_CLIP_CLOSE 0.05f  // the closest
 #define CAM_FRONT_MIN_XY 0.0001f  // Front's x and y when it points straight up or down, so it keeps a heading
 
+// the movie cameras' limits (IsItTimeForNewcam ends a camera past them, TryToStartNewCamMode doesn't start one that
+// would be; MOVIECAM15 to MOVIECAM19 use the original's HELI_CAM_* constants above, whose values they share) and
+// where TryToStartNewCamMode puts the fixed cameras, relative to the player's heading:
+// names ours, not the original's (unconfirmed):
+#define MOVIECAM0_DURATION_MS 5000
+#define MOVIECAM1_MAX_DIST 40.0f
+#define MOVIECAM1_MIN_DIST 4.5f
+#define MOVIECAM1_DIST_AHEAD 20.0f
+#define MOVIECAM1_DIST_SIDE 3.0f
+#define MOVIECAM1_HEIGHT 1.5f  // above the ground found under it
+#define MOVIECAM2_MAX_DIST 29.0f
+#define MOVIECAM2_MIN_DIST 2.0f  // also where IsItTimeForNewcam starts pulling the near clip plane in
+#define MOVIECAM2_DIST_AHEAD 16.0f
+#define MOVIECAM2_DIST_SIDE 2.5f
+#define MOVIECAM2_HEIGHT 0.5f
+#define MOVIECAM3_MAX_DIST 48.0f
+#define MOVIECAM3_DIST_AHEAD 30.0f
+#define MOVIECAM3_DIST_SIDE 8.0f
+#define MOVIECAM3_HEIGHT 16.0f  // above the player
+#define MOVIECAM4_DURATION_MS 3000
+#define MOVIECAM5_MAX_DIST 38.0f
+#define MOVIECAM5_DIST_AHEAD 30.0f
+#define MOVIECAM5_DIST_SIDE 6.0f  // on the other side from MOVIECAM1-3
+#define MOVIECAM5_HEIGHT 3.5f
+#define MOVIECAM6_DURATION_MS 3000
+#define MOVIECAM7_MIN_DURATION_MS 2000  // then it ends once the player's vehicle is off screen
+#define MOVIECAM8_DURATION_MS 1000
+#define MOVIECAM_LAST_RESORT_DURATION_MS 5000
+#define MOVIECAM_GROUND_PROBE_HEIGHT 5.0f  // the ground (or roof) under a fixed camera is searched from this above it
+#define MOVIECAM_COP_CAR_RANGE 30.0f  // MOVIECAM7 and 8 follow a police car closer than this to the player
+#define MOVIECAM_COP_CAR_MIN_ALIGNMENT 0.8f  // and heading the player's way (the dot product of their forwards)
+
 // Process_AimWeapon's lines 1961-1962 put every operation of `x * PI / 180.0f` at the expression's first column: a macro
 // (its name is unconfirmed; PedIK.cpp's has the same body)
 #define DEGTORAD(x) ((x) * PI / 180.0f)
@@ -9129,7 +9161,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
                                                false, false, false, false))
                 return true;
         }
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 5000)
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM0_DURATION_MS)
             return true;
 
         RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
@@ -9151,7 +9183,8 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 40.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 4.5f)
+        if ((Diff.Magnitude() > MOVIECAM1_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < MOVIECAM1_MIN_DIST)
             return true;
         break;
     case MOVIECAM2:
@@ -9170,13 +9203,14 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() < 2.0f)
+        if (Diff.Magnitude() < MOVIECAM2_MIN_DIST)
         {
             float TempNearClip = Diff.Magnitude() * 0.5f;
-            TempNearClip = MAX(TempNearClip, 0.05f);
+            TempNearClip = MAX(TempNearClip, CAM_NEAR_CLIP_CLOSE);
             SetNearClipScript(TempNearClip);
         }
-        if ((Diff.Magnitude() > 29.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > MOVIECAM2_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < MOVIECAM2_MIN_DIST)
             return true;
         RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         break;
@@ -9188,12 +9222,12 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 48.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
+        if (Diff.Magnitude() > MOVIECAM3_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
             return true;
         RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         break;
     case MOVIECAM4:
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 3000)
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM4_DURATION_MS)
             return true;
         break;
     case MOVIECAM5:
@@ -9212,15 +9246,16 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 38.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
+        if (Diff.Magnitude() > MOVIECAM5_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
             return true;
         break;
     case MOVIECAM6:
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 3000)
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM6_DURATION_MS)
             return true;
         break;
     case MOVIECAM7:
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 2000 && !FindPlayerVehicle(-1, false)->GetIsOnScreen())
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM7_MIN_DURATION_MS &&
+            !FindPlayerVehicle(-1, false)->GetIsOnScreen())
             return true;
         break;
     case MOVIECAM8:
@@ -9237,7 +9272,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), Cams[ActiveCam].Source, true, false, false,
                                            false, false, false, false))
             return true;
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 1000)
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM8_DURATION_MS)
             return true;
         SetNearClipScript(NearClipWheelCam);
         break;
@@ -9261,7 +9296,8 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 44.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 3.0f)
+        if ((Diff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_ONE && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_ONE)
             return true;
         break;
     case MOVIECAM16:
@@ -9274,7 +9310,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 50.0f || Diff.Magnitude() < 3.0f)
+        if (Diff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_TWO || Diff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_TWO)
             return true;
         break;
     case MOVIECAM17:
@@ -9287,7 +9323,8 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 50.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_THREE && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_THREE)
             return true;
         break;
     case MOVIECAM18:
@@ -9297,7 +9334,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
                                            false, false))
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
-        if (Diff.Magnitude() > 57.0f || Diff.Magnitude() < 1.0f)
+        if (Diff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_FOUR || Diff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_FOUR)
             return true;
         break;
     case MOVIECAM19:
@@ -9308,7 +9345,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
         Diff.z = 0.0f;
-        if (Diff.Magnitude() > 36.0f || Diff.Magnitude() < 2.0f)
+        if (Diff.Magnitude() > HELI_CAM_MAX_DIST_AWAY_FIVE || Diff.Magnitude() < HELI_CAM_DIST_TOO_CLOSE_FIVE)
             return true;
         break;
     case MOVIECAM20:
@@ -9348,7 +9385,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
             return true;
         break;
     case CAM_ON_A_STRING_LAST_RESORT:
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 5000)
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + MOVIECAM_LAST_RESORT_DURATION_MS)
             return true;
         break;
     }
@@ -11539,8 +11576,8 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        FixedCoors += Speed * 20.0f;
-        FixedCoors += CVector(Speed.y * 3.0f, -Speed.x * 3.0f, 0.0f);
+        FixedCoors += Speed * MOVIECAM1_DIST_AHEAD;
+        FixedCoors += CVector(Speed.y * MOVIECAM1_DIST_SIDE, -Speed.x * MOVIECAM1_DIST_SIDE, 0.0f);
         if (FindPlayerVehicle(-1, false))
         {
             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
@@ -11549,20 +11586,23 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
                     return false;
             }
         }
-        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + 5.0f, &bIs, NULL);
+        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + MOVIECAM_GROUND_PROBE_HEIGHT,
+                                             &bIs, NULL);
         if (!bIs)
         {
-            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - 5.0f, &bIs);
+            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - MOVIECAM_GROUND_PROBE_HEIGHT,
+                                               &bIs);
         }
         if (bIs)
-            FixedCoors.z = NewZ + 1.5f;
+            FixedCoors.z = NewZ + MOVIECAM1_HEIGHT;
 
         if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), FixedCoors, true, false, false, false, false, false,
                                            false))
             return false;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 40.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 4.5f)
+        if ((Diff.Magnitude() > MOVIECAM1_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < MOVIECAM1_MIN_DIST)
             return false;
 
         SetCamPositionForFixedMode(FixedCoors, CVector(0.0f, 0.0f, 0.0f));
@@ -11584,22 +11624,25 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        FixedCoors += Speed * 16.0f;
-        FixedCoors += CVector(Speed.y * 2.5f, -Speed.x * 2.5f, 0.0f);
-        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + 5.0f, &bIs, NULL);
+        FixedCoors += Speed * MOVIECAM2_DIST_AHEAD;
+        FixedCoors += CVector(Speed.y * MOVIECAM2_DIST_SIDE, -Speed.x * MOVIECAM2_DIST_SIDE, 0.0f);
+        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + MOVIECAM_GROUND_PROBE_HEIGHT,
+                                             &bIs, NULL);
         if (!bIs)
         {
-            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - 5.0f, &bIs);
+            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - MOVIECAM_GROUND_PROBE_HEIGHT,
+                                               &bIs);
         }
         if (bIs)
-            FixedCoors.z = NewZ + 0.5f;
+            FixedCoors.z = NewZ + MOVIECAM2_HEIGHT;
 
         if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), FixedCoors, true, false, false, false, false, false,
                                            false))
             return false;
         Diff = FindPlayerCoors(-1) - FixedCoors;
         Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 29.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
+        if ((Diff.Magnitude() > MOVIECAM2_MAX_DIST && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) ||
+            Diff.Magnitude() < MOVIECAM2_MIN_DIST)
             return false;
 
         SetCamPositionForFixedMode(FixedCoors, CVector(0.0f, 0.0f, 0.0f));
@@ -11614,9 +11657,9 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        FixedCoors += Speed * 30.0f;
-        FixedCoors += CVector(Speed.y * 8.0f, -Speed.x * 8.0f, 0.0f);
-        FixedCoors.z += 16.0f;
+        FixedCoors += Speed * MOVIECAM3_DIST_AHEAD;
+        FixedCoors += CVector(Speed.y * MOVIECAM3_DIST_SIDE, -Speed.x * MOVIECAM3_DIST_SIDE, 0.0f);
+        FixedCoors.z += MOVIECAM3_HEIGHT;
 
         if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), FixedCoors, true, false, false, false, false, false,
                                            false))
@@ -11635,15 +11678,17 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         Speed = FindPlayerSpeed(-1);
         Speed.z = 0.0f;
         Speed.Normalise();
-        FixedCoors += Speed * 30.0f;
-        FixedCoors += CVector(-Speed.y * 6.0f, Speed.x * 6.0f, 0.0f);
-        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + 5.0f, &bIs, NULL);
+        FixedCoors += Speed * MOVIECAM5_DIST_AHEAD;
+        FixedCoors += CVector(-Speed.y * MOVIECAM5_DIST_SIDE, Speed.x * MOVIECAM5_DIST_SIDE, 0.0f);
+        NewZ = CWorld::FindGroundZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z + MOVIECAM_GROUND_PROBE_HEIGHT,
+                                             &bIs, NULL);
         if (!bIs)
         {
-            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - 5.0f, &bIs);
+            NewZ = CWorld::FindRoofZFor3DCoord(FixedCoors.x, FixedCoors.y, FixedCoors.z - MOVIECAM_GROUND_PROBE_HEIGHT,
+                                               &bIs);
         }
         if (bIs)
-            FixedCoors.z = NewZ + 3.5f;
+            FixedCoors.z = NewZ + MOVIECAM5_HEIGHT;
 
         if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), FixedCoors, true, false, false, false, false, false,
                                            false))
@@ -11687,14 +11732,14 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
                 DiffX = pVeh->GetPosition().x - FindPlayerCoors(-1).x;
                 DiffY = pVeh->GetPosition().y - FindPlayerCoors(-1).y;
 
-                if ((FindPlayerCoors(-1) - pVeh->GetPosition()).Magnitude() < 30.0f &&
+                if ((FindPlayerCoors(-1) - pVeh->GetPosition()).Magnitude() < MOVIECAM_COP_CAR_RANGE &&
                     DiffX * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().x +
                             DiffY * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().y <
                         0.0f &&
                     pVeh->GetMatrix().GetForward().x * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().x +
                             pVeh->GetMatrix().GetForward().y *
                                 FindPlayerVehicle(-1, false)->GetMatrix().GetForward().y >
-                        0.8f)
+                        MOVIECAM_COP_CAR_MIN_ALIGNMENT)
                 {
                     TakeControl(pVeh, CCam::MODE_CAM_ON_A_STRING, TRANS_JUMP_CUT, OBBE_CAM_CONTROL);
 
@@ -11734,7 +11779,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
                 DiffX = pVeh->GetPosition().x - FindPlayerCoors(-1).x;
                 DiffY = pVeh->GetPosition().y - FindPlayerCoors(-1).y;
 
-                if ((FindPlayerCoors(-1) - pVeh->GetPosition()).Magnitude() < 30.0f)
+                if ((FindPlayerCoors(-1) - pVeh->GetPosition()).Magnitude() < MOVIECAM_COP_CAR_RANGE)
                     if (DiffX * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().x +
                             DiffY * FindPlayerVehicle(-1, false)->GetMatrix().GetForward().y <
                         0.0f)
@@ -11742,7 +11787,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
                                     FindPlayerVehicle(-1, false)->GetMatrix().GetForward().x +
                                 pVeh->GetMatrix().GetForward().y *
                                     FindPlayerVehicle(-1, false)->GetMatrix().GetForward().y >
-                            0.8f)
+                            MOVIECAM_COP_CAR_MIN_ALIGNMENT)
                         {
                             CVector TempSource, TempFront;
                             float Angle = 0.0f;
