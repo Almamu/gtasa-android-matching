@@ -98,6 +98,13 @@
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
 
+// names ours, not the original's (unconfirmed):
+#define CAM_ZOOM_SMOOTH_SPEED 0.12f  // the car and ped zooms' smoothed values move this much per time step
+#define CAM_NEAR_CLIP_DEFAULT 0.3f  // the near clip plane Process starts each frame with
+#define CAM_NEAR_CLIP_SMALL 0.15f  // a closer near clip plane
+#define CAM_NEAR_CLIP_CLOSE 0.05f  // the closest
+#define CAM_FRONT_MIN_XY 0.0001f  // Front's x and y when it points straight up or down, so it keeps a heading
+
 // Process_AimWeapon's lines 1961-1962 put every operation of `x * PI / 180.0f` at the expression's first column: a macro
 // (its name is unconfirmed; PedIK.cpp's has the same body)
 #define DEGTORAD(x) ((x) * PI / 180.0f)
@@ -831,8 +838,8 @@ void CCam::GetVectorsReadyForRW()
     Front.Normalise();
     if (Front.x == 0.0f && Front.y == 0.0f)
     {
-        Front.x = 0.0001f;
-        Front.y = 0.0001f;
+        Front.x = CAM_FRONT_MIN_XY;
+        Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(Front, Up);
@@ -979,7 +986,7 @@ bool CCam::LookBehind()
         LookingBehind = true;
 
         float DistanceInFront;
-        RwCameraSetNearClipPlane(Scene.camera, 0.05f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_CLOSE);
 
         Front = CamTargetEntity->GetMatrix().GetForward();
         Front.Normalise();
@@ -1069,7 +1076,7 @@ bool CCam::LookBehind()
         float nc = RwCameraGetNearClipPlane(Scene.camera);
         if (nc > 0.05f && TheCamera.m_nPedZoom == ZOOM_ONE)
         {
-            RwCameraSetNearClipPlane(Scene.camera, 0.05f);
+            RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_CLOSE);
         }
     }
 
@@ -1190,7 +1197,7 @@ bool CCam::LookRight(bool bIsRight)
             LookingRight = true;
 
         float fpClipInCar;
-        RwCameraSetNearClipPlane(Scene.camera, 0.05f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_CLOSE);
 
         if (((CVehicle *)CamTargetEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
         {
@@ -2254,8 +2261,8 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleZ, float shakeD
 
     if (pCam->Front.x == 0.0f && pCam->Front.y == 0.0f)
     {
-        pCam->Front.x = 0.0001f;
-        pCam->Front.y = 0.0001f;
+        pCam->Front.x = CAM_FRONT_MIN_XY;
+        pCam->Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(pCam->Front, pCam->Up);
@@ -2266,8 +2273,8 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleZ, float shakeD
     pCam->Front.Normalise();
     if (pCam->Front.x == 0.0f && pCam->Front.y == 0.0f)
     {
-        pCam->Front.x = 0.0001f;
-        pCam->Front.y = 0.0001f;
+        pCam->Front.x = CAM_FRONT_MIN_XY;
+        pCam->Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(pCam->Front, pCam->Up);
@@ -4252,7 +4259,7 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
 
         ResetStatics = false;
 
-        RwCameraSetNearClipPlane(Scene.camera, 0.05f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_CLOSE);
     }
 }
 
@@ -4276,7 +4283,7 @@ void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation
     }
     ResetStatics = false;
 
-    RwCameraSetNearClipPlane(Scene.camera, 0.3f);
+    RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_DEFAULT);
     FOV = 70.0f;
 
     XValues = CPad::GetPad(1)->GetLeftStickX();
@@ -5117,7 +5124,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
         {
             if (!CWorld::GetIsLineOfSightClear(TargetCoors, Source, true, true, false, true, false, true, true))
             {
-                RwCameraSetNearClipPlane(Scene.camera, 0.3f);
+                RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_DEFAULT);
                 FailedTestTwelveFramesAgo = true;
             }
             else
@@ -5129,7 +5136,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
                                             CMaths::Sin(Alpha - 0.34906587f));
                 if (!CWorld::GetIsLineOfSightClear(TestTarget, Source, true, true, false, true, false, true, true))
                 {
-                    RwCameraSetNearClipPlane(Scene.camera, 0.3f);
+                    RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_DEFAULT);
                     FailedTestTwelveFramesAgo = true;
                 }
                 else
@@ -5140,7 +5147,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
                                                 CMaths::Sin(Alpha - 0.34906587f));
                     if (!CWorld::GetIsLineOfSightClear(TestTarget, Source, true, true, false, true, false, true, true))
                     {
-                        RwCameraSetNearClipPlane(Scene.camera, 0.3f);
+                        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_DEFAULT);
                         FailedTestTwelveFramesAgo = true;
                     }
                     else
@@ -7611,12 +7618,14 @@ void CCamera::CamControl()
                         if (m_fCarZoomSmoothed < m_fCarZoomValueScript)
                         {
                             m_fCarZoomSmoothed =
-                                MIN(m_fCarZoomValueScript, m_fCarZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                                MIN(m_fCarZoomValueScript,
+                                    m_fCarZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         else
                         {
                             m_fCarZoomSmoothed =
-                                MAX(m_fCarZoomValueScript, m_fCarZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                                MAX(m_fCarZoomValueScript,
+                                    m_fCarZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         CarTargetCloseHeightOffset = 0.0f;
                     }
@@ -7625,11 +7634,13 @@ void CCamera::CamControl()
                         float ZoomedInVal = -0.65f;
                         if (m_fCarZoomSmoothed < ZoomedInVal)
                         {
-                            m_fCarZoomSmoothed = MIN(ZoomedInVal, m_fCarZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                            m_fCarZoomSmoothed =
+                                MIN(ZoomedInVal, m_fCarZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         else
                         {
-                            m_fCarZoomSmoothed = MAX(ZoomedInVal, m_fCarZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                            m_fCarZoomSmoothed =
+                                MAX(ZoomedInVal, m_fCarZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         CarTargetCloseHeightOffset = 0.65f;
                     }
@@ -7638,12 +7649,12 @@ void CCamera::CamControl()
                         if (m_fCarZoomSmoothed < m_fCarZoomBase)
                         {
                             m_fCarZoomSmoothed =
-                                MIN(m_fCarZoomBase, m_fCarZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                                MIN(m_fCarZoomBase, m_fCarZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         else
                         {
                             m_fCarZoomSmoothed =
-                                MAX(m_fCarZoomBase, m_fCarZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                                MAX(m_fCarZoomBase, m_fCarZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                         }
                         if (m_nCarZoom == ZOOM_THREE && m_fCarZoomBase == 0.0f)
                             m_fCarZoomSmoothed = m_fCarZoomBase;
@@ -7744,13 +7755,13 @@ void CCamera::CamControl()
                 {
                     if (m_fPedZoomSmoothed < m_fPedZoomValueScript)
                     {
-                        m_fPedZoomSmoothed =
-                            MIN(m_fPedZoomValueScript, m_fPedZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed = MIN(m_fPedZoomValueScript,
+                                                 m_fPedZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     else
                     {
-                        m_fPedZoomSmoothed =
-                            MAX(m_fPedZoomValueScript, m_fPedZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed = MAX(m_fPedZoomValueScript,
+                                                 m_fPedZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     PedTargetCloseHeightOffset = 0.0f;
                 }
@@ -7759,11 +7770,13 @@ void CCamera::CamControl()
                     static float PedZoomedInVal = 0.5f;
                     if (m_fPedZoomSmoothed < PedZoomedInVal)
                     {
-                        m_fPedZoomSmoothed = MIN(PedZoomedInVal, m_fPedZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed =
+                            MIN(PedZoomedInVal, m_fPedZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     else
                     {
-                        m_fPedZoomSmoothed = MAX(PedZoomedInVal, m_fPedZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed =
+                            MAX(PedZoomedInVal, m_fPedZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     PedTargetCloseHeightOffset = 0.7f;
                 }
@@ -7771,11 +7784,13 @@ void CCamera::CamControl()
                 {
                     if (m_fPedZoomSmoothed < m_fPedZoomBase)
                     {
-                        m_fPedZoomSmoothed = MIN(m_fPedZoomBase, m_fPedZoomSmoothed + CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed =
+                            MIN(m_fPedZoomBase, m_fPedZoomSmoothed + CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     else
                     {
-                        m_fPedZoomSmoothed = MAX(m_fPedZoomBase, m_fPedZoomSmoothed - CTimer::GetTimeStep() * 0.12f);
+                        m_fPedZoomSmoothed =
+                            MAX(m_fPedZoomBase, m_fPedZoomSmoothed - CTimer::GetTimeStep() * CAM_ZOOM_SMOOTH_SPEED);
                     }
                     if (m_nPedZoom == ZOOM_THREE && m_fPedZoomBase == 0.0f)
                         m_fPedZoomSmoothed = m_fPedZoomBase;
@@ -9117,7 +9132,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 5000)
             return true;
 
-        RwCameraSetNearClipPlane(Scene.camera, 0.15f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         break;
     }
     case MOVIECAM1:
@@ -9163,7 +9178,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         }
         if ((Diff.Magnitude() > 29.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f) || Diff.Magnitude() < 2.0f)
             return true;
-        RwCameraSetNearClipPlane(Scene.camera, 0.15f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         break;
     case MOVIECAM3:
         if (tExpired > aNewReasonableMaxTimeForSomeCams)
@@ -9175,7 +9190,7 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         Diff.z = 0.0f;
         if (Diff.Magnitude() > 48.0f && DotProduct(FindPlayerSpeed(-1), Diff) > 0.0f)
             return true;
-        RwCameraSetNearClipPlane(Scene.camera, 0.15f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         break;
     case MOVIECAM4:
         if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 3000)
@@ -9452,7 +9467,7 @@ void CCamera::Process()
     if (m_WideScreenOn)
         ProcessWideScreenOn();
 
-    RwCameraSetNearClipPlane(Scene.camera, 0.3f);
+    RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_DEFAULT);
 
     if (Cams[ActiveCam].Front.x == 0.0f && Cams[ActiveCam].Front.y == 0.0f)
         BetaBefore = 0.0f;
@@ -9677,7 +9692,7 @@ void CCamera::Process()
                                        false, false, true, false, true, true, false) == true)
         {
             FinalSource = CollisionPoint.GetPosition();
-            RwCameraSetNearClipPlane(Scene.camera, 0.05f);
+            RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_CLOSE);
         }
     }
 
@@ -11589,7 +11604,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
 
         SetCamPositionForFixedMode(FixedCoors, CVector(0.0f, 0.0f, 0.0f));
         TakeControl(FindPlayerEntity(-1), CCam::MODE_FIXED, TRANS_JUMP_CUT, OBBE_CAM_CONTROL);
-        RwCameraSetNearClipPlane(Scene.camera, 0.15f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
 
         if (CameraObscuredByWaterLevel())
             return false;
@@ -11613,7 +11628,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
         if (CameraObscuredByWaterLevel())
             return false;
 
-        RwCameraSetNearClipPlane(Scene.camera, 0.15f);
+        RwCameraSetNearClipPlane(Scene.camera, CAM_NEAR_CLIP_SMALL);
         return true;
     case MOVIECAM5:
         FixedCoors = FindPlayerCoors(-1);
@@ -12893,8 +12908,8 @@ void CCamera::ProcessShake(float time)
 
     if (pCam->Front.x == 0.0f && pCam->Front.y == 0.0f)
     {
-        pCam->Front.x = 0.0001f;
-        pCam->Front.y = 0.0001f;
+        pCam->Front.x = CAM_FRONT_MIN_XY;
+        pCam->Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(pCam->Front, pCam->Up);
@@ -13238,7 +13253,7 @@ void CCam::Finalise_DW_CineyCams(CVector *pSrc, CVector *pDst, float roll, float
 
     if (Front.x == 0.0f && Front.y == 0.0f)
     {
-        Front.x = Front.y = 0.0001f;
+        Front.x = Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(Front, Up);
@@ -13270,7 +13285,7 @@ void CCam::Finalise_DW_CineyCams(CVector *pSrc, CVector *pDst, float roll, float
 
     if (Front.x == 0.0f && Front.y == 0.0f)
     {
-        Front.x = Front.y = 0.0001f;
+        Front.x = Front.y = CAM_FRONT_MIN_XY;
     }
 
     TempRight = CrossProduct(Front, Up);

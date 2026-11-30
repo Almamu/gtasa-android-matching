@@ -131,7 +131,7 @@
 #include <string.h>
 
 // defined in handlingMgr.cpp
-extern "C" char VehicleNames[210][14];
+extern "C" char VehicleNames[210][MAX_KEYWORD_LENGTH];
 // defined in Main.cpp
 extern "C" char version_name[64];
 void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName);
@@ -924,7 +924,7 @@ void cHandlingDataMgr::LoadHandlingData()
                 switch (count)
                 {
                 case 1:
-                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH, 210);
                     pBikeHand = &m_aBikeHandlingData[veh - VT_BIKE];
                     pBikeHand->nVehicleID = (tVehicleType)veh;
                     break;
@@ -992,7 +992,7 @@ void cHandlingDataMgr::LoadHandlingData()
                 switch (count)
                 {
                 case 1:
-                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH, 210);
                     pFlyingHand = &m_aFlyingHandlingData[veh - VT_SEAPLANE];
                     pFlyingHand->nVehicleID = (tVehicleType)veh;
                     break;
@@ -1077,7 +1077,7 @@ void cHandlingDataMgr::LoadHandlingData()
                 switch (count)
                 {
                 case 1:
-                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH, 210);
                     pBoatHand = GetBoatPointer(veh);
                     pBoatHand->nVehicleID = (tVehicleType)veh;
                     break;
@@ -1314,7 +1314,7 @@ void cHandlingDataMgr::LoadHandlingData()
                 switch (count)
                 {
                 case 0:
-                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH, 210);
                     pHand = &m_aHandlingData[veh];
                     pHand->nVehicleID = (tVehicleType)veh;
                     break;
