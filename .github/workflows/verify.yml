@@ -11,6 +11,9 @@
 #      compares (nothing is compiled any more)
 #
 # pull_request_target only uses the copy of this file on the base branch: changes to it take effect once merged.
+#
+# The repository is public, so both jobs skip pull requests from forks (their `if:`): a fork's pull request never
+# reaches the self-hosted runner or the APK secrets. The maintainer verifies those locally with tools/verify-pr.sh.
 name: verify
 
 on:
@@ -30,6 +33,7 @@ env:
 jobs:
   match:
     name: match (${{ matrix.arch }})
+    if: github.event.pull_request.head.repo.full_name == github.repository  # never a fork's (see the header)
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     strategy:
@@ -180,6 +184,7 @@ jobs:
 
   format:
     # main's .clang-format and tools/format.sh on the pull request's src/ and wip/; clang-format only reads them
+    if: github.event.pull_request.head.repo.full_name == github.repository  # never a fork's (see the header)
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     permissions:

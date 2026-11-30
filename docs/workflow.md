@@ -37,7 +37,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    change belongs to (user decision, 2026-10-20).
 6. **Merge it**: a maintainer merges once `verify / match`, `verify / match arm64` and `verify / format` pass (or, while GitHub Actions
    can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
-   2026-10-20); invited contributors open the PR and leave the merge to a maintainer.
+   2026-10-20); outside contributors open the PR (from a fork, which CI skips: the maintainer runs
+   `tools/verify-pr.sh` on it) and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
    commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
    check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
@@ -158,8 +159,13 @@ chunk.
 ## CI
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
-`APK_PASSWORD`). The repository is private and the maintainer invites contributors, but their pull requests are
-treated as untrusted all the same: nothing a pull request brings may run where those secrets or the original are.
+`APK_PASSWORD`). The repository is public, so pull requests are untrusted: nothing a pull request brings may run
+where those secrets or the original are.
+
+**Only pull requests from this repository's own branches run CI.** Both `verify.yml` jobs skip a fork's pull request
+(`if: github.event.pull_request.head.repo.full_name == github.repository`), so it never reaches the self-hosted
+runner or the secrets. The maintainer verifies a fork's pull request locally with `tools/verify-pr.sh` (below)
+before merging it.
 
 - **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
   cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's

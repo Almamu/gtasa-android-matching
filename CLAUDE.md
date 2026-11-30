@@ -73,7 +73,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   counts the units the arm64 build links from source whole (and linked) when that build is identical, the others
   per function against `lib/arm64-v8a/libGTASA.so`; the dashboard's artifact setting must be `*` (or list both) for
   the GitHub App to import it.
-- **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `verify.yml`
+- **Pull request CI** runs only for pull requests from this repository's own branches; a fork's pull request never
+  reaches the self-hosted runner and is verified locally with `tools/verify-pr.sh` (`docs/workflow.md#ci`). `verify.yml`
   uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
   `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match` (armv7) and `verify / match arm64`.
   `.github/CODEOWNERS` covers everything else.
@@ -134,7 +135,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (clang-format on the same pin).
 - **Formatting:** run `tools/format.sh` before committing changes under `src/` or `wip/`; CI checks it as
   `verify / format` (`docs/workflow.md#formatting`).
-- Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (private), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
+- Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (public, GPLv3: `LICENSE`), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
 
 ## Tools
 

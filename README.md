@@ -139,3 +139,9 @@ Most of the game logic should be shared between the two versions. The major diff
 
 Projects such as [gta-reversed](https://github.com/gta-reversed/gta-reversed-modern) and
 [re3](https://github.com/halpz/re3) are useful references for PC behaviour.
+
+## Licence
+
+This repository is licensed under the [GNU General Public License v3.0](LICENSE). The vendored third-party code under
+[`thirdparty/`](thirdparty/) keeps its own licences; each copy's `VENDOR.md` names it. No game files are included:
+you need your own copy of the game (see [Getting started](#getting-started)).
