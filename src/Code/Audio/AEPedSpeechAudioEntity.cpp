@@ -1138,32 +1138,32 @@ Bool8 CAEPedSpeechAudioEntity::WillPedChatAboutTopic(Int16 ConversationTopic)
 
     switch (ConversationTopic)
     {
-    case 0:
+    case AE_CONV_CAR:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_CAR;
         break;
-    case 1:
+    case AE_CONV_CLOTHES:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_CLOTHES;
         break;
-    case 2:
+    case AE_CONV_HAIR:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_HAIR;
         break;
-    case 3:
+    case AE_CONV_PHYS:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_PHYS;
         break;
-    case 4:
+    case AE_CONV_SHOES:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_SHOES;
         break;
-    case 5:
+    case AE_CONV_SMELL:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_SMELL;
         break;
-    case 6:
+    case AE_CONV_TATTOO:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_TATTOO;
         break;
-    case 7:
+    case AE_CONV_WEATHER:
         SampleGlobalSpeechContext = CONTEXT_GLOBAL_CONV_DISL_WEATHER;
         break;
-    case 8:
-    case 9:
+    case AE_CONV_WHERE_YOU_FROM:
+    case AE_CONV_GANGBANG:
         return true;
     default:
         return false;

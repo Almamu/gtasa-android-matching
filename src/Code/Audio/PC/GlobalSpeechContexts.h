@@ -1,6 +1,22 @@
 // The global speech contexts (CPed::Say's phrase, CAEPedSpeechAudioEntity's contexts), from the DWARF.
 #pragma once
 
+// the conversation topics (CPedToPlayerConversations::m_Topic, CAEPedSpeechAudioEntity::WillPedChatAboutTopic's
+// argument): the DWARF's anonymous enum, GlobalSpeechContexts.h:6
+enum
+{
+    AE_CONV_CAR,
+    AE_CONV_CLOTHES,
+    AE_CONV_HAIR,
+    AE_CONV_PHYS,
+    AE_CONV_SHOES,
+    AE_CONV_SMELL,
+    AE_CONV_TATTOO,
+    AE_CONV_WEATHER,
+    AE_CONV_WHERE_YOU_FROM,
+    AE_CONV_GANGBANG,
+};
+
 // CJ's moods (CAEPedSpeechAudioEntity::SetCJMood's first argument): the DWARF's anonymous enum,
 // GlobalSpeechContexts.h:21
 enum
