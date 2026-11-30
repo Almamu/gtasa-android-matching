@@ -10,6 +10,9 @@
 #include "../skeleton/skeleton.h"
 #include "../../RWMBR/SDK/driver/mbr/drvmodel.h"
 
+// name ours, not the original's (unconfirmed)
+#define NUM_OCCLUDER_CORNERS 8  // an occluder's box
+
 typedef CVector COccVector;
 
 COccluder COcclusion::aOccluders[NUM_OCCLUDERS];
@@ -25,11 +28,11 @@ Int16 COcclusion::PreviousListWalkThroughFA = -1;
 bool COcclusion::bRenderShadows;
 
 bool bDispayOccDebugStuff;
-bool gFaceFacingCamera[8];
-COccVector gOccluderCoors[8];
+bool gFaceFacingCamera[NUM_OCCLUDER_CORNERS];
+COccVector gOccluderCoors[NUM_OCCLUDER_CORNERS];
 COccVector gCenterOnScreen;
-COccVector gOccluderCoorsOnScreen[8];
-bool gOccluderCoorsValid[8];
+COccVector gOccluderCoorsOnScreen[NUM_OCCLUDER_CORNERS];
+bool gOccluderCoorsValid[NUM_OCCLUDER_CORNERS];
 float gMinXInOccluder;
 float gMaxXInOccluder;
 float gMinYInOccluder;
@@ -440,7 +443,7 @@ bool COccluder::ProcessOneOccluder(CActiveOccluder *pActive)
         gOccluderCoors[6] = Pos + VecX - VecY - VecZ;
         gOccluderCoors[7] = Pos - VecX - VecY - VecZ;
 
-        for (C = 0; C < 8; C++)
+        for (C = 0; C < NUM_OCCLUDER_CORNERS; C++)
             gOccluderCoorsValid[C] =
                 CalcScreenCoors(CVector(gOccluderCoors[C]), &gOccluderCoorsOnScreen[C], &ScaleX, &ScaleY);
 

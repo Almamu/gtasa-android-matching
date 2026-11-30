@@ -12,9 +12,9 @@ Int32 CCullZones::CurrentFlags_Camera;
 Int32 CCullZones::CurrentFlags_Player;
 bool CCullZones::bRenderCullzones;
 bool CCullZones::bMilitaryZonesDisabled;
-CAttributeZone CCullZones::aAttributeZones[1300];
-CAttributeZone CCullZones::aTunnelAttributeZones[40];
-CMirrorAttributeZone CCullZones::aMirrorAttributeZones[72];
+CAttributeZone CCullZones::aAttributeZones[MAX_ATTRIBUTE_ZONES];
+CAttributeZone CCullZones::aTunnelAttributeZones[MAX_TUNNEL_ATTRIBUTE_ZONES];
+CMirrorAttributeZone CCullZones::aMirrorAttributeZones[MAX_MIRROR_ATTRIBUTE_ZONES];
 
 void CCullZones::Init()
 {

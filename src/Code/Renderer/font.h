@@ -4,6 +4,9 @@
 #include "../Core/dma.h"
 #include "color.h"
 
+// name ours, not the original's (unconfirmed)
+#define FONT_NUM_CHARACTERS 208  // the proportional widths in a font's [PROP] table; the replacement space's follows
+
 struct CFontDetails;
 struct CFontRenderState;
 class CFontSize;
@@ -14,7 +17,7 @@ class CSprite2d;
 class CFontSize
 {
 public:
-    uint8 x[209];
+    uint8 x[FONT_NUM_CHARACTERS + 1];
     uint8 NonProportionalWidth;
 };
 
