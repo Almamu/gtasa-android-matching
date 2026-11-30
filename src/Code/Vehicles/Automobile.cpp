@@ -1394,7 +1394,7 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode)
 
     // ... 2482-2524
 
-    if (m_nHealth < 250.0f && GetStatus() != STATUS_WRECKED && !m_nVehicleFlags.bIsDrowning)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE && GetStatus() != STATUS_WRECKED && !m_nVehicleFlags.bIsDrowning)
     {
         int32 triggerFire = 0;  // 1: start the small "fire_car" effect, 2: the bigger "fire_large"
 
@@ -1544,7 +1544,7 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode)
         }
     }
 
-    if (EngineDamage > 225 && m_nHealth > 250.0f)
+    if (EngineDamage > ENGINE_STATUS_ON_FIRE && m_nHealth > VEHICLE_HEALTH_ON_FIRE)
     {
         m_nHealth -= 2.0f;
     }
@@ -1975,11 +1975,11 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
         }
     }
 
-    if (m_nHealth < 250.0f)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
-        if (Damage.GetEngineStatus() < 225)
+        if (Damage.GetEngineStatus() < ENGINE_STATUS_ON_FIRE)
         {
-            Damage.SetEngineStatus(225);
+            Damage.SetEngineStatus(ENGINE_STATUS_ON_FIRE);
             m_BlowUpTimer = 0.0f;
 
             pEntityThatSetUsOnFire = GetDamageEntity();
@@ -2864,7 +2864,8 @@ void CAutomobile::ProcessControl()
     {
         if (AutoPilot.Mission == CAutoPilot::MISSION_PLANE_CRASH_AND_BURN ||
             AutoPilot.Mission == CAutoPilot::MISSION_HELI_CRASH_AND_BURN ||
-            (GetStatus() == STATUS_PLAYER && m_nHealth < 250.0f && m_statusWhenEngineBlown == 2 /* in the air */))
+            (GetStatus() == STATUS_PLAYER && m_nHealth < VEHICLE_HEALTH_ON_FIRE &&
+             m_statusWhenEngineBlown == 2 /* in the air */))
         {
             if (GetStatus() != STATUS_WRECKED)
             {
