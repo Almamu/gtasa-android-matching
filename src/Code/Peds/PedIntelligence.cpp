@@ -2133,10 +2133,6 @@ void CMentalState::Process(const CPed &ped)
     m_iLastAngerAtPlayer = m_iAngerAtPlayer;
 }
 
-// ScanForCollisionEvents matches only with the FAKEMATCH in the player's fHitSpeed chain (cleanup #1126): without
-// it clang sinks the three DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block (ratio 0.966).
-// A compare and KillPedWithCar call in each arm (tail-merged) gets 0.997, but the 3306 clamp then stays before the
-// chain (the original's sits at the one call) and the line table has one compare (3360).
 const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
 const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
 
@@ -2199,15 +2195,14 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                         else
                         {
                             fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
-                            // FAKEMATCH (cleanup #1126): the mechanism fits, the statement is unknown. The original
-                            // likely had an unused inline float expression after a DotProduct: no code and no DWARF.
-                            // Once inlined, EarlyCSE erases only its last instruction (one forward walk), so the rest
-                            // is still at the arm's end for the next SimplifyCFG, where it stops the z term sinking
-                            // (docs/symptoms/dead-inline-call-stops-simplifycfg-sinking.md); InstCombine then drops
-                            // it. Any of the three arms works, and so does `if (x.MagnitudeSqr() > k) { }` or an
-                            // assignment to nForceStep as its body (its DWARF stays const 0), so this line is a
-                            // stand-in. Lines 3346-3350 and 3354-3358 are free, room for one such test per side arm.
-                            pVehicle->m_vecMoveSpeed.MagnitudeSqr();
+                            // The tests are the PC executable's (1.0, 0x6048a7-0x6048d5); the body leaves no code on
+                            // either target here and is unknown (on PC, a dead store of &pVehicle->m_vecMoveSpeed)
+                            if (fVehicleSpeedSqr > 0.1f * 0.1f && fHitSpeed < 0.1f)
+                            {
+                                if (DotProduct(pVehicle->GetMatrix().GetRight(), ped.GetMatrix().GetForward()) < 0.0f)
+                                {
+                                }
+                            }
                         }
 
                         if (fHitSpeed > 0.1f)
