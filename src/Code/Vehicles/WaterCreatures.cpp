@@ -15,6 +15,12 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
 
+// names ours, not the original's (unconfirmed)
+#define WATER_CREATURE_MAX_TEMP_OBJECTS 150  // no creature is added while this many temporary objects exist
+#define WATER_CREATURE_REMOVE_DIST_SQR 3600.0f  // a creature farther than this from the camera leaves its group
+#define WATER_CREATURES_MIN_WATER_COVER 50  // creatures are added while the player is this much under water,
+#define WATER_CREATURE_SPAWN_INTERVAL_MS 1000  // at most this often
+
 WaterCreatureManager_c g_waterCreatureMan;
 
 WaterCreatureInfo_t WaterCreatureManager_c::ms_waterCreatureInfos[MAX_WATER_CREATURE_MODELS] = {
@@ -38,7 +44,7 @@ WaterCreature_c::~WaterCreature_c()
 
 bool8 WaterCreature_c::Init(int32 id, CVector *pos, WaterCreature_c *pLeader, float waterLevel, float waterDepth)
 {
-    if (CObject::nNoTempObjects >= 150)
+    if (CObject::nNoTempObjects >= WATER_CREATURE_MAX_TEMP_OBJECTS)
         return false;
 
     WaterCreatureInfo_t creatureInfo = WaterCreatureManager_c::ms_waterCreatureInfos[id];
@@ -275,7 +281,7 @@ void WaterCreature_c::Update(float deltaTime)
 
     CVector vec = m_pObject->GetPosition() - TheCamera.GetPosition();
     float distToPlayerSqr = vec.MagnitudeSqr();
-    if (distToPlayerSqr > 3600.0f)
+    if (distToPlayerSqr > WATER_CREATURE_REMOVE_DIST_SQR)
         g_waterCreatureMan.TryToExitGroup(this);
 }
 
@@ -289,7 +295,7 @@ WaterCreatureManager_c::~WaterCreatureManager_c()
 
 bool8 WaterCreatureManager_c::Init()
 {
-    for (int32 i = 0; i < 128; i++)
+    for (int32 i = 0; i < WATER_CREATURE_POOL_SIZE; i++)
         m_waterCreaturePool.AddItem(&m_waterCreatureItems[i]);
 
     m_lastUpdateTime = 0;
@@ -313,11 +319,11 @@ void WaterCreatureManager_c::Exit()
 
 void WaterCreatureManager_c::Update(float deltaTime)
 {
-    if (FindPlayerPed(0)->GetPlayerData()->m_waterCoverPerc > 50)
+    if (FindPlayerPed(0)->GetPlayerData()->m_waterCoverPerc > WATER_CREATURES_MIN_WATER_COVER)
     {
         int32 currTime = CTimer::GetTimeInMilliseconds();
 
-        if (currTime - m_lastUpdateTime > 1000 && m_waterCreaturePool.GetNumItems() > 0)
+        if (currTime - m_lastUpdateTime > WATER_CREATURE_SPAWN_INTERVAL_MS && m_waterCreaturePool.GetNumItems() > 0)
         {
             m_lastUpdateTime = currTime;
 
@@ -459,7 +465,7 @@ void WaterCreatureManager_c::TryToExitGroup(WaterCreature_c *pWaterCreature)
     {
         CVector vec = pCreaturesInGroup[i]->m_pObject->GetPosition() - TheCamera.GetPosition();
         float distToPlayerSqr = vec.MagnitudeSqr();
-        if (distToPlayerSqr <= 3600.0f)
+        if (distToPlayerSqr <= WATER_CREATURE_REMOVE_DIST_SQR)
             return;
     }
 
