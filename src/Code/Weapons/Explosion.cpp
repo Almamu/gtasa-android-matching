@@ -38,7 +38,6 @@
 #define EXPLOSION_SHADOW_TIME_MS 30000
 #define EXPLOSION_PAD_SHAKE_DURATION 300  // CPad::StartShake_Distance's duration and frequency
 #define EXPLOSION_PAD_SHAKE_FREQUENCY 128
-#define HAPTIC_EFFECT_EXPLOSION 81
 
 CAEExplosionAudioEntity CExplosion::m_ExplosionAudioEntity;
 static CExplosion gaExplosion[MAX_EXPLOSIONS];

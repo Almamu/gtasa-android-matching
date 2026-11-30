@@ -72,9 +72,6 @@
 
 // names ours, not the original's (unconfirmed)
 #define FIGHT_IDLE_PERIOD_MAX 60000  // CTaskSimpleFight's idle period is capped at a minute
-#define HAPTIC_EFFECT_CHAINSAW 116  // CHaptics effects: the player's running chainsaw,
-#define HAPTIC_EFFECT_PUNCH 6  // an unarmed hit
-#define HAPTIC_EFFECT_MELEE_WEAPON_HIT 9  // and a hit with another melee weapon
 #define FIGHT_HIT_NOISE_RANGE 55.0f  // the quiet sound event a melee hit makes
 #define FIGHT_SWING_NOISE_RANGE 40.0f  // and the player's missed swing
 #define MELEE_BLOOD_COUNT_WEAPON 16  // blood particles from a hit with a weapon combo

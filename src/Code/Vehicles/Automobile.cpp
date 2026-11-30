@@ -1258,7 +1258,7 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRat
 
             if (FindPlayerVehicle(-1, false) == this)
             {
-                CHaptics::PlayEffect(2, 14);
+                CHaptics::PlayEffect(2, HAPTIC_EFFECT_CAR_DOOR_SLAM);
             }
 
             if (pPed)
@@ -1340,11 +1340,11 @@ void CAutomobile::dmgDrawCarCollidingParticles(const CVector &DamagePosition, fl
 
         if (fImpulse > 45.0f)
         {
-            CHaptics::PlayEffect(1, 94);
+            CHaptics::PlayEffect(1, HAPTIC_EFFECT_CAR_HARD_HIT);
         }
         else
         {
-            CHaptics::PlayEffect(2, 97);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_CAR_SOFT_HIT);
         }
 
         if (weaponType != WEAPONTYPE_UNARMED && weaponType != WEAPONTYPE_FLOWERS)

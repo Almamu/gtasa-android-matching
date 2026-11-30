@@ -15,7 +15,6 @@
 
 // name ours, not the original's (unconfirmed)
 #define MAX_SHOTS 100
-#define FLAME_FIRE_TIME_MS 7000  // the fire a flame shot starts on a ped
 
 static CShotInfo gaShotInfo[MAX_SHOTS];
 float CShotInfo::ms_afRandTable[SHOT_RAND_TABLE_SIZE];
