@@ -140,7 +140,7 @@ void RotateVecIntoVec(RwV3d *vecRes, RwV3d *vec, RwV3d *vecAlign)
     pMat->at.z = vecOrth2.z;
 
     pMat->pos.x = 0.0f;
-    pMat->pos.y = 0.0f;
+    RwMatrixGetPos(pMat)->y = 0.0f;
     pMat->pos.z = 0.0f;
 
     RwMatrixUpdate(pMat);
@@ -356,7 +356,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
         {
             if (renderInfo.trailId == FX_TRAIL_CAMERA_RELATIVE)
             {
-                CVector vecCurrOffset = CVector(prtPtr->m_pos) - CVector(camMat->pos);
+                CVector vecCurrOffset = CVector(prtPtr->m_pos) - CVector(*RwMatrixGetPos(camMat));
                 CVector vecPrevOffset =
                     CVector(prtPtr->m_pos) - CVector(prtPtr->m_vel) * CTimer::GetTimeStepInSeconds();
                 vecPrevOffset -= TheCamera.m_cameraMatrixOld.GetTranslate();
@@ -385,14 +385,14 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
             }
 
             RwV3d camToPrt;
-            RwV3dSub(&camToPrt, &prtPtr->m_pos, &camMat->pos);
+            RwV3dSub(&camToPrt, &prtPtr->m_pos, RwMatrixGetPos(camMat));
             RwV3dNormalize(&camToPrt, &camToPrt);
             RwV3dCrossProduct(&prtRight, &prtUp, &camToPrt);
             RwV3dCrossProduct(&prtAt, &prtUp, &prtRight);
 
-            pPrtMat->right = prtRight;
-            pPrtMat->up = prtUp;
-            pPrtMat->at = prtAt;
+            *RwMatrixGetRight(pPrtMat) = prtRight;
+            *RwMatrixGetUp(pPrtMat) = prtUp;
+            *RwMatrixGetAt(pPrtMat) = prtAt;
         }
         else if (renderInfo.hasDir)
         {
@@ -415,24 +415,24 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
             RwV3dNormalize(&prtUp, &prtUp);
 
             RwV3d camToPrt;
-            RwV3dSub(&camToPrt, &prtPos, &camMat->pos);
+            RwV3dSub(&camToPrt, &prtPos, RwMatrixGetPos(camMat));
             RwV3dNormalize(&camToPrt, &camToPrt);
             RwV3dCrossProduct(&prtRight, &prtUp, &camToPrt);
             RwV3dCrossProduct(&prtAt, &prtUp, &prtRight);
 
-            pPrtMat->right = prtRight;
-            pPrtMat->up = prtUp;
-            pPrtMat->at = prtAt;
+            *RwMatrixGetRight(pPrtMat) = prtRight;
+            *RwMatrixGetUp(pPrtMat) = prtUp;
+            *RwMatrixGetAt(pPrtMat) = prtAt;
         }
         else if (renderInfo.isFlat)
         {
             *pPrtMat = renderInfo.flatMat;
-            prtAt = renderInfo.flatMat.at;
+            prtAt = *RwMatrixGetAt(&renderInfo.flatMat);
         }
         else
         {
             *pPrtMat = *camMat;
-            prtAt = camMat->at;
+            prtAt = *RwMatrixGetAt(camMat);
         }
 
         if (prtPtr->m_zRot != FX_PRT_NO_ZROT)
@@ -452,13 +452,13 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
 
         if (prtPtr->m_currRot > 0.0f)
         {
-            RotateVecAboutVec(&prtRight, &pPrtMat->right, &prtAt, prtPtr->m_currRot * (3.14159f / 180.0f));
+            RotateVecAboutVec(&prtRight, RwMatrixGetRight(pPrtMat), &prtAt, prtPtr->m_currRot * (3.14159f / 180.0f));
             RwV3dCrossProduct(&prtUp, &prtAt, &prtRight);
         }
         else
         {
-            prtRight = pPrtMat->right;
-            prtUp = pPrtMat->up;
+            prtRight = *RwMatrixGetRight(pPrtMat);
+            prtUp = *RwMatrixGetUp(pPrtMat);
         }
 
         g_fxMan.FxRwMatrixDestroy(pPrtMat);
@@ -468,7 +468,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
 
         static float fadeAreaStart = 2.0f;
         static float fadeAreaEnd = 4.0f;
-        const float camDistSq = (CVector(prtPos) - CVector(pPrtMat->pos)).MagnitudeSqr();
+        const float camDistSq = (CVector(prtPos) - CVector(*RwMatrixGetPos(pPrtMat))).MagnitudeSqr();
         const float camArea = renderInfo.size.x * renderInfo.size.y / camDistSq;
         const float multAlpha = (fadeAreaEnd - camArea) / (fadeAreaEnd - fadeAreaStart) < 1.0f
                                     ? (fadeAreaEnd - camArea) / (fadeAreaEnd - fadeAreaStart)
@@ -698,7 +698,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
             RwV3dNormalize(&prtUp, &prtUp);
 
             RwV3d camToPrt;
-            RwV3dSub(&camToPrt, &prtPos, &camMat->pos);
+            RwV3dSub(&camToPrt, &prtPos, RwMatrixGetPos(camMat));
             RwV3dNormalize(&camToPrt, &camToPrt);
             RwV3dCrossProduct(&prtRight, &prtUp, &camToPrt);
             RwV3dCrossProduct(&prtAt, &prtUp, &prtRight);
@@ -710,12 +710,12 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
         else if (renderInfo.isFlat)
         {
             *pPrtMat = renderInfo.flatMat;
-            prtAt = renderInfo.flatMat.at;
+            prtAt = *RwMatrixGetAt(&renderInfo.flatMat);
         }
         else
         {
             *pPrtMat = *camMat;
-            prtAt = camMat->at;
+            prtAt = *RwMatrixGetAt(camMat);
         }
 
         if (prtPtr->m_zRot != FX_PRT_NO_ZROT)
@@ -735,13 +735,13 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
 
         if (prtPtr->m_currRot > 0.0f)
         {
-            RotateVecAboutVec(&prtRight, &pPrtMat->right, &prtAt, prtPtr->m_currRot * (3.14159f / 180.0f));
+            RotateVecAboutVec(&prtRight, RwMatrixGetRight(pPrtMat), &prtAt, prtPtr->m_currRot * (3.14159f / 180.0f));
             RwV3dCrossProduct(&prtUp, &prtAt, &prtRight);
         }
         else
         {
-            prtRight = pPrtMat->right;
-            prtUp = pPrtMat->up;
+            prtRight = *RwMatrixGetRight(pPrtMat);
+            prtUp = *RwMatrixGetUp(pPrtMat);
         }
 
         g_fxMan.FxRwMatrixDestroy(pPrtMat);

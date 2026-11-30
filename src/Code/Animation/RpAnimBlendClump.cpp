@@ -189,7 +189,7 @@ static RwFrame *FrameForAllChildrenCountCBnonskin(RwFrame *pFrame, void *pData)
 static void FrameInitCBnonskin(AnimBlendFrameData *pFrameData, void *pData)
 {
     pFrameData->Flags = 0;
-    pFrameData->posn = RwFrameGetMatrix(pFrameData->pFrame)->pos;
+    pFrameData->posn = *RwMatrixGetPos(RwFrameGetMatrix(pFrameData->pFrame));
     pFrameData->boneTag = -1;
 }
 

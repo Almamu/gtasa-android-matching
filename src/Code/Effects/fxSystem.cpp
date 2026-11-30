@@ -390,8 +390,8 @@ bool8 FxSystem_c::Update(RwCamera *camPtr, float deltaTime)
         GetCompositeMatrix(pCompositeMat);
 
         float prevDistToCam = m_distToCam;
-        RwV3d *camPos = &RwFrameGetMatrix(RwCameraGetFrame(camPtr))->pos;
-        RwV3d *fxPos = &pCompositeMat->pos;
+        RwV3d *camPos = RwMatrixGetPos(RwFrameGetMatrix(RwCameraGetFrame(camPtr)));
+        RwV3d *fxPos = RwMatrixGetPos(pCompositeMat);
 
         g_fxMan.FxRwMatrixDestroy(pCompositeMat);
 

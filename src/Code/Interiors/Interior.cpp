@@ -85,7 +85,7 @@ int32 Interior_c::Init(RwV3d *pos)
 
 void Interior_c::Exit()
 {
-    CVector center(m_mat.pos);
+    CVector center(*RwMatrixGetPos(&m_mat));
     CPickups::RemovePickUpsInArea(center.x - 50.0f, center.x + 50.0f, center.y - 50.0f, center.y + 50.0f,
                                   center.z - 50.0f, center.z + 50.0f);
 
@@ -178,11 +178,11 @@ void Interior_c::FindBoundingBox(int32 x, int32 y, int32 *minX, int32 *maxX, int
 bool8 Interior_c::IsPtInside(RwV3d *pos, float widthBias, float depthBias, float heightBias)
 {
     RwV3d vec;
-    RwV3dSub(&vec, pos, &m_mat.pos);
+    RwV3dSub(&vec, pos, RwMatrixGetPos(&m_mat));
 
-    float dotWidth = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.right));
-    float dotDepth = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.up));
-    float dotHeight = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.at));
+    float dotWidth = CMaths::Abs(RwV3dDotProduct(&vec, RwMatrixGetRight(&m_mat)));
+    float dotDepth = CMaths::Abs(RwV3dDotProduct(&vec, RwMatrixGetUp(&m_mat)));
+    float dotHeight = CMaths::Abs(RwV3dDotProduct(&vec, RwMatrixGetAt(&m_mat)));
 
     if (dotWidth > m_box->m_width * 0.5f + widthBias || dotDepth > m_box->m_depth * 0.5f + depthBias ||
         dotHeight > m_box->m_height * 0.5f + heightBias)

@@ -42,17 +42,17 @@ void FxPrimBP_c::GetRWMatrix(RwMatrix *mat)
     if (m_matVals_i16 == NULL)
     {
         mat->right.x = 1.0f;
-        mat->right.y = 0.0f;
+        RwMatrixGetRight(mat)->y = 0.0f;
         mat->right.z = 0.0f;
         mat->up.x = 0.0f;
-        mat->up.y = 1.0f;
+        RwMatrixGetUp(mat)->y = 1.0f;
         mat->up.z = 0.0f;
         mat->at.x = 0.0f;
-        mat->at.y = 0.0f;
+        RwMatrixGetAt(mat)->y = 0.0f;
         mat->at.z = 1.0f;
         mat->pos.x = 0.0f;
-        mat->pos.y = 0.0f;
-        mat->pos.z = 0.0f;
+        RwMatrixGetPos(mat)->y = 0.0f;
+        RwMatrixGetPos(mat)->z = 0.0f;
     }
     else
     {

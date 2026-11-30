@@ -225,7 +225,7 @@ void CSimpleTransform::UpdateRwMatrix(RwMatrix *pMatrix) const
     pMatrix->up.y = c;
     pMatrix->up.z = 0.0f;
     pMatrix->at.x = 0.0f;
-    pMatrix->at.y = 0.0f;
+    RwMatrixGetAt(pMatrix)->y = 0.0f;
     pMatrix->at.z = 1.0f;
     pMatrix->pos.x = m_translate.x;
     pMatrix->pos.y = m_translate.y;

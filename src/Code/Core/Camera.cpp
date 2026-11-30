@@ -5775,7 +5775,7 @@ bool CCam::ProcessDWBustedCam1(CPed *pHandyCopPointer, bool bIsFirstTime)
             RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pHandyCopPointer->m_pRwObject);
             RwMatrix *boneMat =
                 &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_HEAD)];
-            lookAt = boneMat->pos;
+            lookAt = *RwMatrixGetPos(boneMat);
             lookAt.z += headZOff;
             static float tScale = -0.5f;
             lookAt.z += t * tScale;
@@ -10015,26 +10015,26 @@ void CCamera::CopyCameraMatrixToRWCam(bool bMirrorCam)
     static float clampRot = 0.00001f;
     {
         CVector d;
-        d = gLastRWCameraTrans - CVector(cameraMatrix->pos);
+        d = gLastRWCameraTrans - CVector(*RwMatrixGetPos(cameraMatrix));
         if (d.MagnitudeSqr() < clampTrans * clampTrans)
             cameraMatrix->pos = gLastRWCameraTrans;
 
-        d = gLastRWCameraAt - CVector(cameraMatrix->at);
+        d = gLastRWCameraAt - CVector(*RwMatrixGetAt(cameraMatrix));
         if (d.MagnitudeSqr() < clampRot * clampRot)
             cameraMatrix->at = gLastRWCameraAt;
 
-        d = gLastRWCameraUp - CVector(cameraMatrix->up);
+        d = gLastRWCameraUp - CVector(*RwMatrixGetUp(cameraMatrix));
         if (d.MagnitudeSqr() < clampRot * clampRot)
             cameraMatrix->up = gLastRWCameraUp;
 
-        d = gLastRWCameraRight - CVector(cameraMatrix->right);
+        d = gLastRWCameraRight - CVector(*RwMatrixGetRight(cameraMatrix));
         if (d.MagnitudeSqr() < clampRot * clampRot)
             cameraMatrix->right = gLastRWCameraRight;
 
-        gLastRWCameraTrans = cameraMatrix->pos;
-        gLastRWCameraAt = cameraMatrix->at;
-        gLastRWCameraUp = cameraMatrix->up;
-        gLastRWCameraRight = cameraMatrix->right;
+        gLastRWCameraTrans = *RwMatrixGetPos(cameraMatrix);
+        gLastRWCameraAt = *RwMatrixGetAt(cameraMatrix);
+        gLastRWCameraUp = *RwMatrixGetUp(cameraMatrix);
+        gLastRWCameraRight = *RwMatrixGetRight(cameraMatrix);
     }
 
     RwMatrixUpdate(cameraMatrix);

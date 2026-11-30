@@ -963,9 +963,9 @@ void Fx_c::CreateMatFromVec(RwMatrix *resMat, CVector *pos, CVector *dir)
     resMat->up.x = dir->x;
     resMat->up.y = dir->y;
     resMat->up.z = dir->z;
-    RwV3dNormalize(&resMat->up, &resMat->up);
-    RwV3dCrossProduct(&resMat->right, &randVec, &resMat->up);
-    RwV3dCrossProduct(&resMat->at, &resMat->right, &resMat->up);
+    RwV3dNormalize(RwMatrixGetUp(resMat), RwMatrixGetUp(resMat));
+    RwV3dCrossProduct(RwMatrixGetRight(resMat), &randVec, RwMatrixGetUp(resMat));
+    RwV3dCrossProduct(RwMatrixGetAt(resMat), RwMatrixGetRight(resMat), RwMatrixGetUp(resMat));
     RwMatrixUpdate(resMat);
 }
 

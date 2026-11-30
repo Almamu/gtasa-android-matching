@@ -57,7 +57,7 @@ void CAEFireAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
         if (m_pParentEffectSystem)
         {
             m_pParentEffectSystem->GetCompositeMatrix(&mFireMatrix);
-            pSound->SetPosition(CVector(mFireMatrix.pos));
+            pSound->SetPosition(CVector(*RwMatrixGetPos(&mFireMatrix)));
         }
 
         // the sounds' own event numbers, set by PlayFireSounds and PlayWaterSounds: 1 the thrust layer rising to its

@@ -1391,7 +1391,7 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags)
         pMatrix = RwFrameGetMatrix(pFrame);
     }
 
-    ms_vecCameraPosition = pMatrix->pos;
+    ms_vecCameraPosition = *RwMatrixGetPos(pMatrix);
     ms_fFarClipPlane = 300.0f;
     gStreamingFlags = flags;
 
