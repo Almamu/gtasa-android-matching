@@ -51,6 +51,15 @@
 #include "../Control/pickups.h"
 #include "../Control/cheat.h"
 
+// names ours, not the original's (unconfirmed):
+#define NO_CROSS_TIME 1000.0f  // ApplySpeed's time to an x or y limit it doesn't cross
+#define CAR_ALARM_PENDING 0xffff  // CarAlarmState: an alarm that goes off when the car is hit
+#define CAR_ALARM_DURATION_MS 15000  // and how long it then sounds
+#define UPROOT_LIMIT_UNBREAKABLE 9999.0f  // an object's m_fUprootLimit at or above this never breaks off
+#define PROPERTY_DESTROYED_VALUE 30  // PROPERTY_DESTROYED grows by this plus up to as much again
+#define OBJECT_DAMAGE_MIN_IMPULSE 20.0f  // a collision softer than this does an object no damage
+#define MAX_SUSPENSION_TIME_STEP 3.0f  // the suspension's forces use at most this time step
+
 static TweakFloat POOL_BALL_TABLE_ADHESIVE_LIMIT = 0.001f;
 static TweakFloat POOL_BALL_CUSHION_ADHESIVE_LIMIT = 10.0f;
 static TweakFloat POOL_BALL_POCKET_WIDTH = 0.06f;
@@ -82,7 +91,7 @@ CPhysical::CPhysical()
     m_nNoOfCollisionRecords = 0;
     m_LastMaterialToHaveBeenStandingOn = 0;
 
-    for (loop = 0; loop < 6; loop++)
+    for (loop = 0; loop < MAX_COLLISION_RECORDS; loop++)
     {
         m_aCollisionRecordPtrs[loop] = NULL;
     }
@@ -181,8 +190,9 @@ void CPhysical::Add()
     int32 nRight = CMaths::Floor(rect.right / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
     int32 nTop = CMaths::Floor(rect.top / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-    if (nLeft < -120 || nLeft > 120 || nBottom < -120 || nBottom > 120 || nRight < -120 || nRight > 120 ||
-        nTop < -120 || nTop > 120)
+    if (nLeft < -WORLD_NUM_SECTORS_X || nLeft > WORLD_NUM_SECTORS_X || nBottom < -WORLD_NUM_SECTORS_X ||
+        nBottom > WORLD_NUM_SECTORS_X || nRight < -WORLD_NUM_SECTORS_X || nRight > WORLD_NUM_SECTORS_X ||
+        nTop < -WORLD_NUM_SECTORS_X || nTop > WORLD_NUM_SECTORS_X)
         return;
 
     for (int32 y = nBottom; y <= nTop; y++)
@@ -508,8 +518,8 @@ void CPhysical::ApplySpeed()
         }
         else
         {
-            float fCrossTimeX = 1000.0f;
-            float fCrossTimeY = 1000.0f;
+            float fCrossTimeX = NO_CROSS_TIME;
+            float fCrossTimeY = NO_CROSS_TIME;
 
             if (GetMatrix().tx + m_vecMoveSpeed.x * CTimer::GetTimeStep() > CWorld::SnookerTableMax.x &&
                 m_vecMoveSpeed.x > 0.0f)
@@ -533,7 +543,7 @@ void CPhysical::ApplySpeed()
             float fHitSpeed = 0.0f;
             CVector vecHitNormal;
 
-            if (fCrossTimeX < 1000.0f && fCrossTimeX < fCrossTimeY)
+            if (fCrossTimeX < NO_CROSS_TIME && fCrossTimeX < fCrossTimeY)
             {
                 fHitSpeed = CMaths::Abs(m_vecMoveSpeed.x);
                 if (m_vecMoveSpeed.x > 0.0f)
@@ -564,7 +574,7 @@ void CPhysical::ApplySpeed()
 
                 CTimer::SetTimeStep(fTimeStep - fCrossTimeX);
             }
-            else if (fCrossTimeY < 1000.0f)
+            else if (fCrossTimeY < NO_CROSS_TIME)
             {
                 fHitSpeed = CMaths::Abs(m_vecMoveSpeed.y);
                 if (m_vecMoveSpeed.y > 0.0f)
@@ -693,12 +703,12 @@ void CPhysical::ApplyGravity()
     {
         if (m_nPhysicalFlags.bHangingPhysics)
         {
-            CVector vecGrav(0.0f, 0.0f, CTimer::GetTimeStep() * -0.008f * m_fMass);
+            CVector vecGrav(0.0f, 0.0f, CTimer::GetTimeStep() * -GRAVITY * m_fMass);
             CVector vecPos = Multiply3x3(GetMatrix(), m_vecCOM);
             ApplyForce(vecGrav, vecPos, true);
         }
         else if (GetUsesCollision())
-            m_vecMoveSpeed.z -= CTimer::GetTimeStep() * 0.008f;
+            m_vecMoveSpeed.z -= CTimer::GetTimeStep() * GRAVITY;
     }
 }
 
@@ -1326,10 +1336,10 @@ void CPhysical::AddCollisionRecord(CEntity *pEntity)
     // a car crash sets off an armed car alarm (0xffff: armed, not sounding) for 15 seconds
     if (GetType() == ENTITY_TYPE_VEHICLE && pEntity->GetType() == ENTITY_TYPE_VEHICLE)
     {
-        if (((CVehicle *)this)->CarAlarmState == 0xffff)
-            ((CVehicle *)this)->CarAlarmState = 15000;
-        if (((CVehicle *)pEntity)->CarAlarmState == 0xffff)
-            ((CVehicle *)pEntity)->CarAlarmState = 15000;
+        if (((CVehicle *)this)->CarAlarmState == CAR_ALARM_PENDING)
+            ((CVehicle *)this)->CarAlarmState = CAR_ALARM_DURATION_MS;
+        if (((CVehicle *)pEntity)->CarAlarmState == CAR_ALARM_PENDING)
+            ((CVehicle *)pEntity)->CarAlarmState = CAR_ALARM_DURATION_MS;
     }
 
     if (m_nPhysicalFlags.bUsesCollisionRecords)
@@ -1340,7 +1350,7 @@ void CPhysical::AddCollisionRecord(CEntity *pEntity)
                 return;
         }
 
-        if (m_nNoOfCollisionRecords < 6)
+        if (m_nNoOfCollisionRecords < MAX_COLLISION_RECORDS)
         {
             m_aCollisionRecordPtrs[m_nNoOfCollisionRecords] = pEntity;
             m_nNoOfCollisionRecords++;
@@ -1533,7 +1543,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     fImpulseMagnitudeB = fImpulseMagnitudeA;
 
                     if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
-                        pObject->m_pObjectInfo->m_fUprootLimit < 9999.0f &&
+                        pObject->m_pObjectInfo->m_fUprootLimit < UPROOT_LIMIT_UNBREAKABLE &&
                         fImpulseMagnitudeA > pObject->m_pObjectInfo->m_fUprootLimit)
                     {
                         if (CGlass::IsObjectGlass(pObject))
@@ -1543,7 +1553,9 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                         {
                             pPhysical->SetIsStatic(false);
                             CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                            CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
+                            CStats::IncrementStat(PROPERTY_DESTROYED,
+                                                  CGeneral::GetRandomNumber() % PROPERTY_DESTROYED_VALUE +
+                                                      PROPERTY_DESTROYED_VALUE);
                         }
                     }
                     else
@@ -1569,7 +1581,9 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     {
                         pPhysical->SetIsStatic(false);
                         CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                        CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
+                        CStats::IncrementStat(PROPERTY_DESTROYED,
+                                              CGeneral::GetRandomNumber() % PROPERTY_DESTROYED_VALUE +
+                                                  PROPERTY_DESTROYED_VALUE);
                     }
                     else
                         return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
@@ -1592,7 +1606,8 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     if (GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_BIKE)
                         fSmashMult = 3.0f;
 
-                    if (pObject->m_nCollisionDamageEffect && fSmashMult * fImpulseMagnitudeA > 20.0f)
+                    if (pObject->m_nCollisionDamageEffect &&
+                        fSmashMult * fImpulseMagnitudeA > OBJECT_DAMAGE_MIN_IMPULSE)
                     {
                         pObject->ObjectDamage(fSmashMult * fImpulseMagnitudeA, &colPoint.m_vecPosition,
                                               &colPoint.GetNormal(), this, WEAPONTYPE_UNIDENTIFIED);
@@ -1614,7 +1629,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                     }
 
                     if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
-                        pObject->m_pObjectInfo->m_fUprootLimit < 9999.0f &&
+                        pObject->m_pObjectInfo->m_fUprootLimit < UPROOT_LIMIT_UNBREAKABLE &&
                         (fImpulseMagnitudeA > pObject->m_pObjectInfo->m_fUprootLimit ||
                          (GetIsStuck() && m_nFlags.bHasHitWall)))
                     {
@@ -2081,7 +2096,7 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
             float fMass = 1.0f / (1.0f / m_fMass +
                                   CrossProduct(vecOffset - vecCOM, vecCollisionNormal).MagnitudeSqr() / m_fTurnMass);
 
-            float fSpeedLimit = CTimer::GetTimeStep() * 0.008f;
+            float fSpeedLimit = CTimer::GetTimeStep() * GRAVITY;
             int16 nMaybeDoLessBouncyCollision = 0;
             if (GetIsTypeObject())
             {
@@ -2224,7 +2239,7 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float 
         colPoint.GetPieceTypeA() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
         colPoint.GetPieceTypeA() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL)
     {
-        fImpulseMagnitude = colPoint.GetDepth() * SOFTCOL_DEPTH_MULT * fMass * 0.008f * CTimer::GetTimeStep();
+        fImpulseMagnitude = colPoint.GetDepth() * SOFTCOL_DEPTH_MULT * fMass * GRAVITY * CTimer::GetTimeStep();
         if (fSpeedAlongNormal < 0.0f)
             fImpulseMagnitude -= fSpeedAlongNormal * SOFTCOL_CARLINE_SPEED_MULT * fMass;
 
@@ -2234,7 +2249,7 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float 
     else
     {
         fImpulseMagnitude =
-            MIN(SOFTCOL_DEPTH_MIN, colPoint.GetDepth()) * SOFTCOL_DEPTH_MULT * fMass * 0.008f * CTimer::GetTimeStep();
+            MIN(SOFTCOL_DEPTH_MIN, colPoint.GetDepth()) * SOFTCOL_DEPTH_MULT * fMass * GRAVITY * CTimer::GetTimeStep();
         if (fSpeedAlongNormal < 0.0f)
             fImpulseMagnitude -= SPEED_MULT * fSpeedAlongNormal * fMass;
         else
@@ -2346,7 +2361,8 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 {
                     pPhysical->SetIsStatic(false);
                     CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
-                    CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 30 + 30);
+                    CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % PROPERTY_DESTROYED_VALUE +
+                                                                  PROPERTY_DESTROYED_VALUE);
                 }
             }
             else
@@ -2363,7 +2379,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 fImpulseMagnitudeA = -fSpeedAlongNormal * fMass;
                 fImpulseMagnitudeB = fImpulseMagnitudeA;
 
-                if (pObject->m_nCollisionDamageEffect && fImpulseMagnitudeA > 20.0f)
+                if (pObject->m_nCollisionDamageEffect && fImpulseMagnitudeA > OBJECT_DAMAGE_MIN_IMPULSE)
                 {
                     pObject->ObjectDamage(fImpulseMagnitudeA, &colPoint.m_vecPosition, &colPoint.GetNormal(), this,
                                           WEAPONTYPE_UNIDENTIFIED);
@@ -2742,8 +2758,8 @@ bool CPhysical::ApplySpringCollision(float fSpringStrength, CVector &vecDirectio
     if (fCompression <= 0.0f)
         return true;
 
-    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
-    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
+    float timeStep = MIN(CTimer::GetTimeStep(), MAX_SUSPENSION_TIME_STEP);
+    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * GRAVITY * 2.0f * fSpringStrength)) * fSuspensionBias;
 
     CVector vecForce = vecDirection * -fImpulseMagnitude;
     ApplyForce(vecForce, vecOffset, true);
@@ -2762,8 +2778,8 @@ bool CPhysical::ApplySpringCollisionAlt(float fSpringStrength, CVector &vecDirec
     if (DotProduct(vecDirection, vecColNormal) > 0.0f)
         vecColNormal *= -1.0f;
 
-    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
-    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) * fSuspensionBias;
+    float timeStep = MIN(CTimer::GetTimeStep(), MAX_SUSPENSION_TIME_STEP);
+    fImpulseMagnitude = timeStep * (fCompression * (m_fMass * GRAVITY * 2.0f * fSpringStrength)) * fSuspensionBias;
     if (m_nPhysicalFlags.bExtraHeavy)
         fImpulseMagnitude *= 0.75f;
 
@@ -2779,7 +2795,7 @@ bool CPhysical::ApplySpringDampening(float fDampeningScalar, float fSpringForce,
     float fSpeedAlongDirection = DotProduct(vecSpeed, vecDirection);
     float trueSpeed = DotProduct(GetSpeed(vecOffset), vecDirection);
 
-    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
+    float timeStep = MIN(CTimer::GetTimeStep(), MAX_SUSPENSION_TIME_STEP);
     float fImpulseMagnitude = fDampeningScalar * timeStep;
 
     if (m_nPhysicalFlags.bExtraHeavy)
@@ -2824,7 +2840,7 @@ bool CPhysical::ApplySpringDampeningOld(float fDampeningScalar, float fSpringFor
     float trueSpeed = DotProduct(GetSpeed(vecOffset), vecDirection);
     fSpeedAlongDirection = (fSpeedAlongDirection + trueSpeed) * 0.5f;
 
-    float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
+    float timeStep = MIN(CTimer::GetTimeStep(), MAX_SUSPENSION_TIME_STEP);
     float fImpulseMagnitude = m_fMass * (fSpeedAlongDirection * fDampeningScalar) * timeStep * -0.53f;
 
     if (m_nPhysicalFlags.bExtraHeavy)

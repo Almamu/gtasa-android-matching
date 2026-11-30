@@ -65,6 +65,10 @@
 #include "Crime.h"
 #include <stdio.h>
 
+// names ours, not the original's (unconfirmed):
+#define GROUND_PROBE_HEIGHT 1000.0f  // the ground is looked for down from this height (or up from below it)
+#define GROUND_Z_NOT_FOUND 20.0f  // FindGroundZ*'s answer when there's no ground
+
 extern uint8 gCurCamColVars;
 
 CPlayerInfo CWorld::Players[2];
@@ -86,9 +90,9 @@ CVector CWorld::SnookerTableMin(2495.8525f, -1671.4099f, 12.9f);
 // for buildings and dummies, clamped at the edge; 16x16 repeat sectors for vehicles, peds and objects, wrapping so that
 // every 16th sector shares a list; 30x30 LOD lists of 200 units. An entity is in the list of every sector it overlaps,
 // so a search stamps what it visits with the current scan code, to look at each entity once.
-CSector CWorld::ms_aSectors[14400];
-CRepeatSector CWorld::ms_aRepeatSectors[256];
-CPtrListSingleLink CWorld::ms_aLodPtrLists[900];
+CSector CWorld::ms_aSectors[WORLD_NUM_SECTORS];
+CRepeatSector CWorld::ms_aRepeatSectors[WORLD_NUM_REPEAT_SECTORS];
+CPtrListSingleLink CWorld::ms_aLodPtrLists[WORLD_NUM_LOD_SECTORS];
 CPtrListDoubleLink CWorld::ms_listMovingEntityPtrs;
 CPtrListDoubleLink CWorld::ms_listObjectsWithControlCode;
 uint16 CWorld::ms_nCurrentScanCode;
@@ -127,7 +131,7 @@ void CWorld::ShutDown()
 
     CIplStore::Shutdown();
 
-    for (int32 i = 0; i < 900; i++)
+    for (int32 i = 0; i < WORLD_NUM_LOD_SECTORS; i++)
     {
         pNode = ms_aLodPtrLists[i].GetHeadPtr();
         while (pNode)
@@ -139,7 +143,7 @@ void CWorld::ShutDown()
         }
     }
 
-    for (int32 i = 0; i < 256; i++)
+    for (int32 i = 0; i < WORLD_NUM_REPEAT_SECTORS; i++)
     {
         CRepeatSector &sector = ms_aRepeatSectors[i];
 
@@ -171,7 +175,7 @@ void CWorld::ShutDown()
         }
     }
 
-    for (int32 i = 0; i < 14400; i++)
+    for (int32 i = 0; i < WORLD_NUM_SECTORS; i++)
     {
         CSector &sector = ms_aSectors[i];
 
@@ -197,40 +201,42 @@ void CWorld::ShutDown()
         sector.GetOverlapDummyPtrList().Flush();
     }
 
-    for (int32 i = 0; i < 14400; i++)
+    for (int32 i = 0; i < WORLD_NUM_SECTORS; i++)
     {
         CSector &sector = ms_aSectors[i];
 
         if (sector.GetOverlapBuildingPtrList().GetHeadPtr())
         {
-            sprintf(gString, "Building overlap list %d,%d not empty\n", i % 120, i / 120);
+            sprintf(gString, "Building overlap list %d,%d not empty\n", i % WORLD_NUM_SECTORS_X,
+                    i / WORLD_NUM_SECTORS_X);
             sector.GetOverlapBuildingPtrList().Flush();
         }
         if (sector.GetOverlapDummyPtrList().GetHeadPtr())
         {
-            sprintf(gString, "Dummy overlap list %d,%d not empty\n", i % 120, i / 120);
+            sprintf(gString, "Dummy overlap list %d,%d not empty\n", i % WORLD_NUM_SECTORS_X, i / WORLD_NUM_SECTORS_X);
             sector.GetOverlapDummyPtrList().Flush();
         }
     }
 
-    for (int32 i = 0; i < 256; i++)
+    for (int32 i = 0; i < WORLD_NUM_REPEAT_SECTORS; i++)
     {
         CRepeatSector &sector = ms_aRepeatSectors[i];
 
         if (sector.GetOverlapVehiclePtrList().GetHeadPtr())
         {
             // original bug: these three use the sector grid's 120 for the 16x16 repeat sectors
-            sprintf(gString, "Vehicle overlap list %d,%d not empty\n", i % 120, i / 120);
+            sprintf(gString, "Vehicle overlap list %d,%d not empty\n", i % WORLD_NUM_SECTORS_X,
+                    i / WORLD_NUM_SECTORS_X);
             sector.GetOverlapVehiclePtrList().Flush();
         }
         if (sector.GetOverlapPedPtrList().GetHeadPtr())
         {
-            sprintf(gString, "Ped overlap list %d,%d not empty\n", i % 120, i / 120);
+            sprintf(gString, "Ped overlap list %d,%d not empty\n", i % WORLD_NUM_SECTORS_X, i / WORLD_NUM_SECTORS_X);
             sector.GetOverlapPedPtrList().Flush();
         }
         if (sector.GetOverlapObjectPtrList().GetHeadPtr())
         {
-            sprintf(gString, "Object overlap list %d,%d not empty\n", i % 120, i / 120);
+            sprintf(gString, "Object overlap list %d,%d not empty\n", i % WORLD_NUM_SECTORS_X, i / WORLD_NUM_SECTORS_X);
             sector.GetOverlapObjectPtrList().Flush();
         }
     }
@@ -256,7 +262,7 @@ void CWorld::ClearForRestart()
     CObject::DeleteAllMissionObjects();
     CPopulation::ConvertAllObjectsToDummyObjects();
 
-    for (int32 i = 0; i < 256; i++)
+    for (int32 i = 0; i < WORLD_NUM_REPEAT_SECTORS; i++)
     {
         CRepeatSector &sector = ms_aRepeatSectors[i];
 
@@ -385,7 +391,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
             int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
             int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-            float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
+            float YWithThisX =
+                vecStart.y + ((StartTileX + 1 - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
@@ -415,7 +422,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
 
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
-                YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
+                YWithThisX =
+                    vecStart.y + ((LoopXTile + 1 - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (NextYTile > CurrentYTile)
@@ -476,7 +484,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
             int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
             int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-            float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
+            float YWithThisX =
+                vecStart.y + ((StartTileX - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
@@ -506,7 +515,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
 
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
-                YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
+                YWithThisX = vecStart.y + ((LoopXTile - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (NextYTile > CurrentYTile)
@@ -649,7 +658,8 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
             int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
             int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-            float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
+            float YWithThisX =
+                vecStart.y + ((StartTileX + 1 - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
@@ -677,7 +687,8 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
 
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
-                YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
+                YWithThisX =
+                    vecStart.y + ((LoopXTile + 1 - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (CurrentYTile < NextYTile)
@@ -736,7 +747,8 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
             int32 CurrentYTile = CMaths::Floor(vecStart.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
             int32 LastYTile = CMaths::Floor(vecEnd.y / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
-            float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
+            float YWithThisX =
+                vecStart.y + ((StartTileX - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
             if (NextYTile > CurrentYTile)
@@ -764,7 +776,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
 
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
-                YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
+                YWithThisX = vecStart.y + ((LoopXTile - WORLD_ORIGIN_SECTOR) * WORLD_SECTOR_SIZE - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / WORLD_SECTOR_SIZE + WORLD_SECTOR_OFFSET);
 
                 if (CurrentYTile < NextYTile)
@@ -1460,7 +1472,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPositi
                                     }
                                     else
                                     {
-                                        vecForce.z += pPed->m_fMass * 0.008f * CTimer::GetTimeStep();
+                                        vecForce.z += pPed->m_fMass * GRAVITY * CTimer::GetTimeStep();
                                     }
 
                                     pPed->ApplyMoveForce(vecForce);
@@ -1944,7 +1956,7 @@ void CWorld::ProcessPedsAfterPreRender()
 // For when the scan code wraps (AdvanceCurrentScanCode), so that an old stamp can't pass for the new code
 void CWorld::ClearScanCodes()
 {
-    for (int32 i = 0; i < 14400; i++)
+    for (int32 i = 0; i < WORLD_NUM_SECTORS; i++)
     {
         CSector &sector = ms_aSectors[i];
 
@@ -1963,7 +1975,7 @@ void CWorld::ClearScanCodes()
         }
     }
 
-    for (int32 i = 0; i < 256; i++)
+    for (int32 i = 0; i < WORLD_NUM_REPEAT_SECTORS; i++)
     {
         CRepeatSector &rsector = ms_aRepeatSectors[i];
 
@@ -2194,10 +2206,10 @@ void CWorld::FindObjectsOfTypeInRange(uint32 ModelIndx, const CVector &Coors, fl
 void CWorld::FindLodOfTypeInRange(uint32 ModelIndx, const CVector &Coors, float Range, bool Dist2D, Int16 *pNum,
                                   Int16 MaxNum, CEntity **ppResults)
 {
-    int32 nLeft = (Coors.x - Range) / 200.0f + 15.0f;
-    int32 nBottom = (Coors.y - Range) / 200.0f + 15.0f;
-    int32 nRight = (Coors.x + Range) / 200.0f + 15.0f;
-    int32 nTop = (Coors.y + Range) / 200.0f + 15.0f;
+    int32 nLeft = (Coors.x - Range) / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+    int32 nBottom = (Coors.y - Range) / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+    int32 nRight = (Coors.x + Range) / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
+    int32 nTop = (Coors.y + Range) / WORLD_LOD_SECTOR_SIZE + WORLD_LOD_SECTOR_OFFSET;
 
     AdvanceCurrentScanCode();
 
@@ -2711,13 +2723,13 @@ float CWorld::FindGroundZForCoord(float x, float y)
 
     TestCoors.x = x;
     TestCoors.y = y;
-    TestCoors.z = 1000.0f;
+    TestCoors.z = GROUND_PROBE_HEIGHT;
 
-    ReturnValue = ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint, TestEntity, true, false, false, false, true,
-                                      false, NULL);
+    ReturnValue = ProcessVerticalLine(TestCoors, -GROUND_PROBE_HEIGHT, TestColPoint, TestEntity, true, false, false,
+                                      false, true, false, NULL);
 
     if (ReturnValue == false)
-        return 20.0f;
+        return GROUND_Z_NOT_FOUND;
 
     return TestColPoint.m_vecPosition.z;
 }
@@ -2731,8 +2743,8 @@ float CWorld::FindGroundZFor3DCoord(float x, float y, float z, bool *pBool, CEnt
 
     TestCoors = CVector(x, y, z);
 
-    ReturnValue = ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint, TestEntity, true, false, false, false, false,
-                                      false, NULL);
+    ReturnValue = ProcessVerticalLine(TestCoors, -GROUND_PROBE_HEIGHT, TestColPoint, TestEntity, true, false, false,
+                                      false, false, false, NULL);
 
     if (ReturnValue == false)
     {
@@ -2762,14 +2774,14 @@ float CWorld::FindRoofZFor3DCoord(float x, float y, float z, bool *pBool)
 
     TestCoors = CVector(x, y, z);
 
-    ReturnValue =
-        ProcessVerticalLine(TestCoors, 1000.0f, TestColPoint, TestEntity, true, false, false, false, true, false, NULL);
+    ReturnValue = ProcessVerticalLine(TestCoors, GROUND_PROBE_HEIGHT, TestColPoint, TestEntity, true, false, false,
+                                      false, true, false, NULL);
 
     if (ReturnValue == false)
     {
         if (pBool)
             *pBool = false;
-        return 20.0f;
+        return GROUND_Z_NOT_FOUND;
     }
     else
     {
@@ -2789,13 +2801,13 @@ float CWorld::FindLowestZForCoord(float x, float y)
 
     TestCoors.x = x;
     TestCoors.y = y;
-    TestCoors.z = -1000.0f;
+    TestCoors.z = -GROUND_PROBE_HEIGHT;
 
-    ReturnValue =
-        ProcessVerticalLine(TestCoors, 1000.0f, TestColPoint, TestEntity, true, false, false, false, true, false, NULL);
+    ReturnValue = ProcessVerticalLine(TestCoors, GROUND_PROBE_HEIGHT, TestColPoint, TestEntity, true, false, false,
+                                      false, true, false, NULL);
 
     if (ReturnValue == false)
-        return 20.0f;
+        return GROUND_Z_NOT_FOUND;
 
     return TestColPoint.m_vecPosition.z;
 }
