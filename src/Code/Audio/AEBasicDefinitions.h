@@ -9,6 +9,10 @@ typedef short tSoundReference;
 // name ours, not the original's (unconfirmed)
 #define AE_VOLUME_SILENT_DB -100.0f
 
+// each coordinate of the position that means a sound has none (played in the frontend instead)
+// name ours, not the original's (unconfirmed)
+#define AE_NO_POSITION -1000.0f
+
 // the vehicle audio types (tVehicleAudioSettings::VehicleAudioType)
 enum
 {

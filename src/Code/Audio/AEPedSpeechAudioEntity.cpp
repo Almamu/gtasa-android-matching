@@ -36,6 +36,10 @@
 #include "../Renderer/weather.h"
 #include "../Task/TaskSecondary.h"
 
+// the squared distance from the camera beyond which peds don't speak (40 units)
+// name ours, not the original's (unconfirmed)
+#define AE_PED_SPEECH_RANGE_SQR 1600.0f
+
 // ModelToVoice's tables, from the original's data
 #include "AEPedSpeechAudioEntityData.inl"
 
@@ -165,7 +169,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     }
 
     CVector RelativePosition = m_pGameEntity->GetPosition() - TheCamera.GetPosition();
-    if (RelativePosition.MagnitudeSqr() > 1600.0f)
+    if (RelativePosition.MagnitudeSqr() > AE_PED_SPEECH_RANGE_SQR)
         return -1;
 
     if (m_PedType == PED_TYPE_PLAYER)
@@ -557,10 +561,10 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
     if (pPed1->GetPedTalking() || pPed2->GetPedTalking())
         return false;
 
-    if ((pPed1->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > 1600.0f)
+    if ((pPed1->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > AE_PED_SPEECH_RANGE_SQR)
         return false;
 
-    if ((pPed2->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > 1600.0f)
+    if ((pPed2->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > AE_PED_SPEECH_RANGE_SQR)
         return false;
 
     if (!ReservePedConversationSpeechSlots())
