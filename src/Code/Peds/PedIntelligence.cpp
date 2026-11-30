@@ -172,15 +172,15 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 }
             }
             else
-                // FAKEMATCH: nSolution as a flag applied after the else-if is our reading (cleanup #1127). What the
-                // bytes need: the m_nStuck = 1 block after the m_nStuck = 2 one in IR order, so that
-                // BranchFolder::TryTailMergeBlocks (first run, before block placement) doesn't give the stores' common
-                // strh tail to the = 2 block and that block is still tail-duplicated into SetOrientation's matrix path.
-                // `else m_nStuck = PED_STUCK_STAND_FOR_JUMP;` here is 4 bytes short on both builds. The flag gives that
-                // order, matches armv7 and arm64, and uses the local the DWARF lists at line 87 (unused otherwise); the
-                // DWARF still has it `const 0`, as the original's does (the 1 leaves no location; `m_nStuck = nSolution` would keep one). Left: the original's
-                // movs #1 has no row (a store merged from two lines, or a branch with no location before it), and ours,
-                // like every form tried, carries the store's line
+                // nSolution as a flag applied after the else-if (maintainer's decision, #1127). The bytes need the
+                // m_nStuck = 1 store after the m_nStuck = 2 block in IR order, so that BranchFolder::TryTailMergeBlocks
+                // doesn't give the stores' common strh tail to the = 2 block and that block is still tail-duplicated into
+                // SetOrientation's matrix path: `else m_nStuck = PED_STUCK_STAND_FOR_JUMP;` here is 4 bytes short on
+                // both builds, with or without nSolution set beside it. nSolution is the original's local (line 87,
+                // DWARF `const 0`): only compared, never copied (`m_nStuck = nSolution` matches the bytes but gives it
+                // a location the original lacks). Unexplained: the original's `movs #1` has no row, as a merge of two
+                // `= 1` stores on different lines would give, and its arm spans lines 141-149 (the PC's arm also copies
+                // m_pPlayerData into pEntity's slot), so it likely held more than this.
                 nSolution = 1;
         }
         else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
