@@ -4,6 +4,16 @@
 #include "Endianness.h"
 #include "dma.h"
 
+// names ours, not the original's (unconfirmed):
+#define FIRST_INT_STAT 120  // the int stats' indices start here (StatTypesInt[index - FIRST_INT_STAT])
+#define NUM_INT_STATS 223  // StatTypesInt
+#define NUM_PEDS_KILLED_TYPES 32  // PedsKilledOfThisType
+#define NUM_MISSIONS_ATTEMPTED 100  // TimesMissionAttempted
+#define NUM_FAVOURITE_VEHICLES 100  // FavouriteVehicle
+#define NUM_STAT_MESSAGES 128  // StatMessage
+#define MAX_STAT_VALUE 1000.0f  // a capped stat's highest value
+#define STAT_LIST_END -99  // ends the stats screen's lists
+
 class CBike;
 class CBmx;
 class CVehicle;
@@ -474,18 +484,18 @@ enum eStatModAbilities
 class CStats
 {
 public:
-    static sStatMessageStruct StatMessage[128];
+    static sStatMessageStruct StatMessage[NUM_STAT_MESSAGES];
     static uint32 TotalNumStatMessages;
     static bool usingSexCheat;
     static bool usingRespectCheat;
     static UInt32 DebugStatValue;
     static float StatTypesFloat[MAX_FLOAT_STATS];
-    static Int32 StatTypesInt[223];
+    static Int32 StatTypesInt[NUM_INT_STATS];
     static float StatReactionValue[MAX_REACTION_STATS];
-    static UInt32 PedsKilledOfThisType[32];
+    static UInt32 PedsKilledOfThisType[NUM_PEDS_KILLED_TYPES];
     static Int32 FavoriteRadioStationList[14];
-    static Int32 TimesMissionAttempted[100];
-    static Int32 FavouriteVehicle[100];
+    static Int32 TimesMissionAttempted[NUM_MISSIONS_ATTEMPTED];
+    static Int32 FavouriteVehicle[NUM_FAVOURITE_VEHICLES];
     static Int32 FavouriteWeapon[57];
     static float MoneySpent[4];
     static float MoneyLost[4];

@@ -9,6 +9,11 @@
 #include "../skeleton/skeleton.h"
 #include "Timer.h"
 
+// names ours, not the original's (unconfirmed):
+#define PAD_BUTTON_PRESSED 255  // a button's value while it's down
+#define PAD_STICK_MAX 128  // a stick's value pushed all the way (-PAD_STICK_MAX the other way)
+#define PAD_TOUCH_STICK_DEADZONE 64.0f  // a touch stick's offset that starts to count
+
 class CAutomobile;
 class CControllerState;
 class CKeyboardState;

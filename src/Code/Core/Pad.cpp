@@ -354,37 +354,37 @@ CControllerState CPad::ReconcileTwoControllersInput(const CControllerState &From
     ReconState.Clear();
 
     if (From1rstController.LeftShoulder1 || From2ndController.LeftShoulder1)
-        ReconState.LeftShoulder1 = 255;
+        ReconState.LeftShoulder1 = PAD_BUTTON_PRESSED;
     if (From1rstController.LeftShoulder2 || From2ndController.LeftShoulder2)
-        ReconState.LeftShoulder2 = 255;
+        ReconState.LeftShoulder2 = PAD_BUTTON_PRESSED;
     if (From1rstController.RightShoulder1 || From2ndController.RightShoulder1)
-        ReconState.RightShoulder1 = 255;
+        ReconState.RightShoulder1 = PAD_BUTTON_PRESSED;
     if (From1rstController.RightShoulder2 || From2ndController.RightShoulder2)
-        ReconState.RightShoulder2 = 255;
+        ReconState.RightShoulder2 = PAD_BUTTON_PRESSED;
     if (From1rstController.Start || From2ndController.Start)
-        ReconState.Start = 255;
+        ReconState.Start = PAD_BUTTON_PRESSED;
     if (From1rstController.Select || From2ndController.Select)
-        ReconState.Select = 255;
+        ReconState.Select = PAD_BUTTON_PRESSED;
     if (From1rstController.ButtonSquare || From2ndController.ButtonSquare)
-        ReconState.ButtonSquare = 255;
+        ReconState.ButtonSquare = PAD_BUTTON_PRESSED;
     if (From1rstController.ButtonTriangle || From2ndController.ButtonTriangle)
-        ReconState.ButtonTriangle = 255;
+        ReconState.ButtonTriangle = PAD_BUTTON_PRESSED;
     if (From1rstController.ButtonCross || From2ndController.ButtonCross)
-        ReconState.ButtonCross = 255;
+        ReconState.ButtonCross = PAD_BUTTON_PRESSED;
     if (From1rstController.ButtonCircle || From2ndController.ButtonCircle)
-        ReconState.ButtonCircle = 255;
+        ReconState.ButtonCircle = PAD_BUTTON_PRESSED;
     if (From1rstController.ShockButtonL || From2ndController.ShockButtonL)
-        ReconState.ShockButtonL = 255;
+        ReconState.ShockButtonL = PAD_BUTTON_PRESSED;
     if (From1rstController.ShockButtonR || From2ndController.ShockButtonR)
-        ReconState.ShockButtonR = 255;
+        ReconState.ShockButtonR = PAD_BUTTON_PRESSED;
     if (From1rstController.m_bChatIndicated || From2ndController.m_bChatIndicated)
-        ReconState.m_bChatIndicated = 255;
+        ReconState.m_bChatIndicated = PAD_BUTTON_PRESSED;
     if (From1rstController.m_bPedWalk || From2ndController.m_bPedWalk)
-        ReconState.m_bPedWalk = 255;
+        ReconState.m_bPedWalk = PAD_BUTTON_PRESSED;
     if (From1rstController.m_bRadioTrackSkip || From2ndController.m_bRadioTrackSkip)
-        ReconState.m_bRadioTrackSkip = 255;
+        ReconState.m_bRadioTrackSkip = PAD_BUTTON_PRESSED;
     if (From1rstController.m_bVehicleMouseLook || From2ndController.m_bVehicleMouseLook)
-        ReconState.m_bVehicleMouseLook = 255;
+        ReconState.m_bVehicleMouseLook = PAD_BUTTON_PRESSED;
 
     if (From1rstController.LeftStickX >= 0 && From2ndController.LeftStickX >= 0)
         ReconState.LeftStickX = MAX(From1rstController.LeftStickX, From2ndController.LeftStickX);
@@ -419,13 +419,13 @@ CControllerState CPad::ReconcileTwoControllersInput(const CControllerState &From
         ReconState.RightStickY = 0;
 
     if (From1rstController.DPadUp || From2ndController.DPadUp)
-        ReconState.DPadUp = 255;
+        ReconState.DPadUp = PAD_BUTTON_PRESSED;
     if (From1rstController.DPadDown || From2ndController.DPadDown)
-        ReconState.DPadDown = 255;
+        ReconState.DPadDown = PAD_BUTTON_PRESSED;
     if (From1rstController.DPadLeft || From2ndController.DPadLeft)
-        ReconState.DPadLeft = 255;
+        ReconState.DPadLeft = PAD_BUTTON_PRESSED;
     if (From1rstController.DPadRight || From2ndController.DPadRight)
-        ReconState.DPadRight = 255;
+        ReconState.DPadRight = PAD_BUTTON_PRESSED;
 
     if ((ReconState.DPadUp || ReconState.LeftStickY < 0) && (ReconState.DPadDown || ReconState.LeftStickY > 0))
     {
@@ -973,7 +973,7 @@ int16 CPad::GetSteeringLeftRight()
     case MobileSettings::SM_ANALOG:
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_ANALOG, &vecTouch, 1) == true)
         {
-            if (ABS(vecTouch.x) > 64.0f)
+            if (ABS(vecTouch.x) > PAD_TOUCH_STICK_DEADZONE)
                 CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
 
             float fLowRange = MobileSettings::Get(MS_TweakAnalogLow) / 100.0f;
@@ -998,7 +998,7 @@ int16 CPad::GetSteeringLeftRight()
                 (CWidgetRegionFlick *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_VEHICLE_FLICK);
             if (pWidget && CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_FLICK, &vecTouch, 1) == true)
             {
-                if (ABS(vecTouch.x) > 64.0f)
+                if (ABS(vecTouch.x) > PAD_TOUCH_STICK_DEADZONE)
                     CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
                 FinalVal = vecTouch.x + nAccelerometerModifier;
             }
@@ -1009,7 +1009,7 @@ int16 CPad::GetSteeringLeftRight()
     if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && GetLeftStickX())
         FinalVal = GetLeftStickX();
 
-    FinalVal = MAX(-128, MIN(FinalVal, 128));
+    FinalVal = MAX(-PAD_STICK_MAX, MIN(FinalVal, PAD_STICK_MAX));
 
     return FinalVal;
 }
@@ -1028,7 +1028,7 @@ int16 CPad::GetSteeringUpDown()
 
         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_VEHICLE_STEER_ANALOG, &vecTouch, 1) == true)
         {
-            if (ABS(vecTouch.y) > 64.0f)
+            if (ABS(vecTouch.y) > PAD_TOUCH_STICK_DEADZONE)
                 CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
 
             float fLowRange = MobileSettings::Get(MS_TweakAnalogLow) / 100.0f;
@@ -1051,7 +1051,7 @@ int16 CPad::GetSteeringUpDown()
         FinalVal = fBikeStickY + nAccelerometerModifier;
     }
 
-    FinalVal = MAX(-128, MIN(FinalVal, 128));
+    FinalVal = MAX(-PAD_STICK_MAX, MIN(FinalVal, PAD_STICK_MAX));
 
     return FinalVal;
 }
@@ -1063,16 +1063,16 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
         if (CHID::MappingIsAnalog(HID_MAPPING_RHYTHM_UP) == true)
         {
             if (CHID::IsPressedPositive(HID_MAPPING_RHYTHM_UP))
-                return 128;
+                return PAD_STICK_MAX;
             if (CHID::IsPressedNegative(HID_MAPPING_RHYTHM_UP))
-                return -128;
+                return -PAD_STICK_MAX;
         }
         else
         {
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_RHYTHM_UP, NULL, 1))
-                return -128;
+                return -PAD_STICK_MAX;
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_RHYTHM_DOWN, NULL, 1))
-                return 128;
+                return PAD_STICK_MAX;
         }
     }
 
@@ -1117,9 +1117,9 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
                     // always 0: the part moves until it reaches the button's value
                     float fThreshold = fLimit * 0.0f;
                     if (pAutomobile->m_nSuspensionHydraulics > pWidgetButton->GetWidgetValue() + fThreshold)
-                        return -128;
+                        return -PAD_STICK_MAX;
                     else if (pAutomobile->m_nSuspensionHydraulics < pWidgetButton->GetWidgetValue() - fThreshold)
-                        return 128;
+                        return PAD_STICK_MAX;
                     return 0;
                 }
                 break;
@@ -1141,11 +1141,11 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
                 if (eSuspensionState == CWidgetButtonHydraulics::FRONT_2_ACTIVE ||
                     eSuspensionState == CWidgetButtonHydraulics::FRONT_LEFT_ACTIVE ||
                     eSuspensionState == CWidgetButtonHydraulics::FRONT_RIGHT_ACTIVE)
-                    return -128;
+                    return -PAD_STICK_MAX;
                 else if (eSuspensionState == CWidgetButtonHydraulics::BACK_2_ACTIVE ||
                          eSuspensionState == CWidgetButtonHydraulics::BACK_LEFT_ACTIVE ||
                          eSuspensionState == CWidgetButtonHydraulics::BACK_RIGHT_ACTIVE)
-                    return 128;
+                    return PAD_STICK_MAX;
             }
         }
     }
@@ -1163,16 +1163,16 @@ int16 CPad::GetCarGunLeftRight(bool bCheckHydraulics, bool bPoop)
         if (CHID::MappingIsAnalog(HID_MAPPING_RHYTHM_LEFT) == true)
         {
             if (CHID::IsPressedPositive(HID_MAPPING_RHYTHM_LEFT))
-                return 128;
+                return PAD_STICK_MAX;
             if (CHID::IsPressedNegative(HID_MAPPING_RHYTHM_LEFT))
-                return -128;
+                return -PAD_STICK_MAX;
         }
         else
         {
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_RHYTHM_LEFT, NULL, 1))
-                return -128;
+                return -PAD_STICK_MAX;
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_RHYTHM_RIGHT, NULL, 1))
-                return 128;
+                return PAD_STICK_MAX;
         }
     }
 
@@ -1192,11 +1192,11 @@ int16 CPad::GetCarGunLeftRight(bool bCheckHydraulics, bool bPoop)
             if (eSuspensionState == CWidgetButtonHydraulics::LEFT_2_ACTIVE ||
                 eSuspensionState == CWidgetButtonHydraulics::FRONT_LEFT_ACTIVE ||
                 eSuspensionState == CWidgetButtonHydraulics::BACK_LEFT_ACTIVE)
-                return -128;
+                return -PAD_STICK_MAX;
             else if (eSuspensionState == CWidgetButtonHydraulics::RIGHT_2_ACTIVE ||
                      eSuspensionState == CWidgetButtonHydraulics::FRONT_RIGHT_ACTIVE ||
                      eSuspensionState == CWidgetButtonHydraulics::BACK_RIGHT_ACTIVE)
-                return 128;
+                return PAD_STICK_MAX;
         }
     }
 
@@ -1246,7 +1246,7 @@ int16 CPad::GetPedWalkLeftRight()
     CVector2D vecTouch(0.0f, 0.0f);
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1) == true)
     {
-        if (ABS(vecTouch.x) > 64.0f)
+        if (ABS(vecTouch.x) > PAD_TOUCH_STICK_DEADZONE)
             CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
         return vecTouch.x;
     }
@@ -1268,7 +1268,7 @@ int16 CPad::GetPedWalkUpDown()
     CVector2D vecTouch(0.0f, 0.0f);
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1) == true)
     {
-        if (ABS(vecTouch.y) > 64.0f)
+        if (ABS(vecTouch.y) > PAD_TOUCH_STICK_DEADZONE)
             CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_MOVE_CARL);
         return vecTouch.y;
     }
@@ -1525,7 +1525,7 @@ int16 CPad::GetHandBrake()
             return 0;
         }
 
-        return 255;
+        return PAD_BUTTON_PRESSED;
     }
 
     if (bUsingOverride == true)
@@ -1553,11 +1553,11 @@ int16 CPad::GetBrake()
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_BRAKE, NULL, 1) || bApplyBrake)
     {
         CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_BRAKE);
-        return 255;
+        return PAD_BUTTON_PRESSED;
     }
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && GetButtonSquare())
-        return 255;
+        return PAD_BUTTON_PRESSED;
 
     return 0;
 }
@@ -1642,12 +1642,12 @@ Int32 CPad::GetWeapon(CPed *pPed, bool bShoulderPossible)
             if (nUsesAttackButton == 1)
             {
                 if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_ATTACK, NULL, 1))
-                    return 255;
+                    return PAD_BUTTON_PRESSED;
             }
             else if (nUsesAttackButton == 2)
             {
                 if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_ATTACK, NULL, 1))
-                    return 255;
+                    return PAD_BUTTON_PRESSED;
             }
         }
         else if (TheCamera.IsTargetingActive() == true)
@@ -1662,14 +1662,14 @@ Int32 CPad::GetWeapon(CPed *pPed, bool bShoulderPossible)
                         bJetpackButton = true;
 
                     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_ATTACK, NULL, 1) || bJetpackButton)
-                        return 255;
+                        return PAD_BUTTON_PRESSED;
                 }
                 else if (WeaponUsesTargetingButton())
                 {
                     bool bVCPressed = CTouchInterface::IsReleased(CTouchInterface::WIDGET_VC_SHOOT, NULL, 1);
                     bool bVCAltPressed = CTouchInterface::IsReleased(CTouchInterface::WIDGET_VC_SHOOT_ALT, NULL, 1);
                     if (bVCPressed || bVCAltPressed)
-                        return 255;
+                        return PAD_BUTTON_PRESSED;
                 }
             }
             else if (MobileSettings::IsFreeAimMode() == true)
@@ -1681,7 +1681,7 @@ Int32 CPad::GetWeapon(CPed *pPed, bool bShoulderPossible)
                                          ? CTouchInterface::IsReleased(CTouchInterface::WIDGET_VC_SHOOT_ALT, NULL, 1)
                                          : CTouchInterface::IsTouched(CTouchInterface::WIDGET_VC_SHOOT_ALT, NULL, 1);
                 if ((bVCPressed | bVCAltPressed) == true)
-                    return 255;
+                    return PAD_BUTTON_PRESSED;
             }
         }
     }
@@ -1883,18 +1883,18 @@ int16 CPad::GetAccelerate()
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_DRIVE_HYBRID, NULL, 1) == true)
     {
         CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ACCELERATE);
-        return 255;
+        return PAD_BUTTON_PRESSED;
     }
 
     if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE &&
         bApplyGas)
     {
         CWidgetHelpText::ConditionSatisfied(CWidgetHelpText::CONDITION_FLAG_ACCELERATE);
-        return 255;
+        return PAD_BUTTON_PRESSED;
     }
 
     if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH && GetButtonCross())
-        return 255;
+        return PAD_BUTTON_PRESSED;
 
     return 0;
 }
