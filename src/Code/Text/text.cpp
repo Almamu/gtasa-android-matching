@@ -11,6 +11,9 @@
 
 extern "C" char anytimeMissionScript[8];
 
+// GxtErrorString's size (text.h), which CText clears (name ours, not the original's (unconfirmed))
+#define GXT_ERROR_STRING_SIZE 25
+
 CText TheText;
 GxtChar gGxtString[550];
 GxtChar gGxtString2[550];
@@ -709,7 +712,7 @@ GxtChar *CText::Get(const char *Ident)
 
     if (Ident[0] == 0 || Ident[0] == ' ')
     {
-        for (loop = 0; loop < 25; loop++)
+        for (loop = 0; loop < GXT_ERROR_STRING_SIZE; loop++)
             GxtErrorString[loop] = 0;
 
         return GxtErrorString;
@@ -725,7 +728,7 @@ GxtChar *CText::Get(const char *Ident)
 
     if (!Found)
     {
-        for (loop = 0; loop < 25; loop++)
+        for (loop = 0; loop < GXT_ERROR_STRING_SIZE; loop++)
             GxtErrorString[loop] = 0;
 
         return GxtErrorString;
@@ -743,7 +746,7 @@ CText::CText()
     for (UInt16 loop = 0; loop < 8; loop++)
         LoadedMissionTextName[loop] = 0;
 
-    for (Int32 i = 0; i < 25; i++)
+    for (Int32 i = 0; i < GXT_ERROR_STRING_SIZE; i++)
         GxtErrorString[i] = 0;
 }
 

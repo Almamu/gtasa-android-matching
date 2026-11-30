@@ -21,6 +21,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+// The sector the env map's offset wraps in, in multiples of the material's translation scale
+#define ENVMAP_SECTOR_SCALE 50.0f
+// The faint reflection a specular-only material gets on the higher settings: below this shininess, unless a channel
+// is at least this bright or red is 0, at this shininess
+#define CARFX_FAINT_REFL_MAX_SHININESS 0.9
+#define CARFX_FAINT_REFL_WHITE 240
+#define CARFX_FAINT_REFL_SHININESS 0.2f
+// The reflection's shininess on a blown-up car, the scale of a second env map pass's, the divisor of a light
+// material's colour sum, and the scale with vertex alpha on the higher settings
+#define CARFX_BLOWNUP_SHININESS 0.05f
+#define CARFX_ENVMAP2_SHININESS_SCALE 0.125f
+#define CARFX_LIGHT_COLOUR_DIVISOR 600.0f
+#define CARFX_VERTEX_ALPHA_SHININESS_SCALE 5.0f
+// A blown-up car's material is still drawn when its alpha is above this
+#define CARFX_BLOWNUP_MIN_ALPHA 192
+// The pipeline's data pools' sizes: material env map and spec map data, atomic data
+#define ENVMAP_MATERIAL_POOL_SIZE 4096
+#define ENVMAP_ATOMIC_POOL_SIZE 1024
+
 // defined in PipelinePlugin.cpp
 uint32 SetPipelineID(RpAtomic *pAtomic, uint32 pipelineID);
 // defined in lights.cpp
@@ -232,8 +252,8 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMesh
 // material's translation scale wide, negated
 static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMaterialData *pEnvMatData, RwV2d *outVec)
 {
-    const float WIDTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclX() * 50.0f;
-    const float DEPTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclY() * 50.0f;
+    const float WIDTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclX() * ENVMAP_SECTOR_SCALE;
+    const float DEPTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclY() * ENVMAP_SECTOR_SCALE;
 
     RpClump *currentClump = RpAtomicGetClump(pAtomic);
     RwMatrix *atomicLtm;
@@ -363,15 +383,17 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
         // a specular-only material that isn't white nor black nor an interior gets a faint reflection on the higher
         // settings
-        if ((shininess < 0.9) & (matPassMask == CARFX_SPECMAP_PASS_BIT) & allowReflections &&
+        if ((shininess < CARFX_FAINT_REFL_MAX_SHININESS) & (matPassMask == CARFX_SPECMAP_PASS_BIT) & allowReflections &&
             MobileSettings::Get(MS_CarReflections) > 1)
         {
-            if ((matColor->red < 240 || matColor->green < 240 || matColor->blue < 240) && matColor->red != 0)
+            if ((matColor->red < CARFX_FAINT_REFL_WHITE || matColor->green < CARFX_FAINT_REFL_WHITE ||
+                 matColor->blue < CARFX_FAINT_REFL_WHITE) &&
+                matColor->red != 0)
             {
                 if (instanceData->material->texture == NULL ||
                     strstr(instanceData->material->texture->name, "interior") == NULL)
                 {
-                    shininess = 0.2f;
+                    shininess = CARFX_FAINT_REFL_SHININESS;
                     useEnvMap = true;
                 }
             }
@@ -391,15 +413,17 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
                 _rpMatFXSyncEnvMap1Data(pAtomic, pEnvMatData, &envOffset);
 
                 if (bRenderBlownUpAtomic)
-                    shininess = 0.05f;
+                    shininess = CARFX_BLOWNUP_SHININESS;
                 else if (matPassMask == CARFX_ENVMAP2_PASS_BIT)
-                    shininess *= 0.125f;
+                    shininess *= CARFX_ENVMAP2_SHININESS_SCALE;
                 else if (!vertexAlphaEnabled)
                 {
                     float totalColor = matColor->red + matColor->green + matColor->blue;
                     float mult = RQMax((255.0f - totalColor) * 2.0f / 255.0f, 1.0f);
                     if (matColor->red != 255 && mult == 1.0f)
-                        mult = RQMax((totalColor / 600.0f) * (totalColor / 600.0f), 1.0f);
+                        mult =
+                            RQMax((totalColor / CARFX_LIGHT_COLOUR_DIVISOR) * (totalColor / CARFX_LIGHT_COLOUR_DIVISOR),
+                                  1.0f);
                     shininess *= mult;
                 }
 
@@ -411,7 +435,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
                 if (MobileSettings::Get(MS_CarReflections) > 1)
                 {
                     if (vertexAlphaEnabled)
-                        shininess *= 5.0f;
+                        shininess *= CARFX_VERTEX_ALPHA_SHININESS_SCALE;
 
                     SetReflMap(shininess);
                 }
@@ -480,7 +504,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
         if (!renderingShadows || !vertexAlphaEnabled)
         {
-            if (matColor->alpha > 192 || !bRenderBlownUpAtomic)
+            if (matColor->alpha > CARFX_BLOWNUP_MIN_ALPHA || !bRenderBlownUpAtomic)
                 instanceData->DrawStored();
         }
 
@@ -534,9 +558,12 @@ RwBool CCustomCarEnvMapPipeline::CreatePipe()
     if (!ObjPipeline)
         return FALSE;
 
-    m_gEnvMapPipeMatDataPool = new CustomEnvMapPipeMaterialDataPool(4096, "CustomEnvMapPipeMatDataPool");
-    m_gEnvMapPipeAtmDataPool = new CustomEnvMapPipeAtomicDataPool(1024, "CustomEnvMapPipeAtmDataPool");
-    m_gSpecMapPipeMatDataPool = new CustomSpecMapPipeMaterialDataPool(4096, "CustomSpecMapPipeMatDataPool");
+    m_gEnvMapPipeMatDataPool =
+        new CustomEnvMapPipeMaterialDataPool(ENVMAP_MATERIAL_POOL_SIZE, "CustomEnvMapPipeMatDataPool");
+    m_gEnvMapPipeAtmDataPool =
+        new CustomEnvMapPipeAtomicDataPool(ENVMAP_ATOMIC_POOL_SIZE, "CustomEnvMapPipeAtmDataPool");
+    m_gSpecMapPipeMatDataPool =
+        new CustomSpecMapPipeMaterialDataPool(ENVMAP_MATERIAL_POOL_SIZE, "CustomSpecMapPipeMatDataPool");
 
     return TRUE;
 }

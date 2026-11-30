@@ -10,6 +10,27 @@
 #include "../../RWMBR/SDK/src/baframe.h"
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 
+// names ours, not the original's (unconfirmed)
+// What the frame's directional light and the peds', cars' and objects' ambient light are scaled by
+#define LIGHTS_FRAME_BRIGHTNESS_MULT 1.5f
+// The day's directional colour: the sky top colour moved by these fractions towards these values (red, then green
+// and blue)
+#define LIGHTS_DAY_TARGET_RED 0.33f
+#define LIGHTS_DAY_TARGET_GREEN_BLUE 0.23f
+#define LIGHTS_DAY_BLEND_RED 0.65f
+#define LIGHTS_DAY_BLEND_GREEN_BLUE 0.75f
+// The timer bit the flashing colours follow: on for 256 ms, off for the next 256
+#define LIGHTS_FLASH_PERIOD_BIT 256
+// What the flashing colours use while dim: SetFlashyColours' multiplier, SetFlashyColours_Mild's bright ambient and
+// its multiplier
+#define LIGHTS_FLASH_DIM_MULT 0.75f
+#define LIGHTS_FLASH_MILD_AMBIENT 0.65f
+#define LIGHTS_FLASH_MILD_DIM_MULT 0.9f
+// SetBrightMarkerColours' ambient light
+#define LIGHTS_BRIGHT_MARKER_AMBIENT 0.6f
+// The least ambient light anywhere but the main map
+#define LIGHTS_INTERIOR_MIN_AMBIENT 0.2f
+
 RwBool Lighting;
 RpLight *pAmbient;
 RpLight *pDirect;
@@ -38,11 +59,11 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
         AmbientLightColourForFrame.blue = CMaths::MultNorm(CTimeCycle::GetAmbientBlue(), CCoronas::LightsMult);
 
         AmbientLightColourForFrame_PedsCarsAndObjects.red =
-            CMaths::MultNorm(CTimeCycle::GetAmbientRed_Obj(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetAmbientRed_Obj(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
         AmbientLightColourForFrame_PedsCarsAndObjects.green =
-            CMaths::MultNorm(CTimeCycle::GetAmbientGreen_Obj(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetAmbientGreen_Obj(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
         AmbientLightColourForFrame_PedsCarsAndObjects.blue =
-            CMaths::MultNorm(CTimeCycle::GetAmbientBlue_Obj(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetAmbientBlue_Obj(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
 
         if (CWeather::LightningFlash)
         {
@@ -60,18 +81,21 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
     {
         // MultNorm's operands: the timecycle value first (the LightsMult load at column 98, the `* 1.5f` at 120)
         DirectionalLightColourForFrame.red =
-            CMaths::MultNorm(CTimeCycle::GetDirectionalRed(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalRed(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
         DirectionalLightColourForFrame.green =
-            CMaths::MultNorm(CTimeCycle::GetDirectionalGreen(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalGreen(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
         DirectionalLightColourForFrame.blue =
-            CMaths::MultNorm(CTimeCycle::GetDirectionalBlue(), CCoronas::LightsMult) * 1.5f;
+            CMaths::MultNorm(CTimeCycle::GetDirectionalBlue(), CCoronas::LightsMult) * LIGHTS_FRAME_BRIGHTNESS_MULT;
 
         DirectionalLightColourFromDay.red =
-            CTimeCycle::GetSkyTopRed() / 255.0f + (0.33f - CTimeCycle::GetSkyTopRed() / 255.0f) * 0.65f;
+            CTimeCycle::GetSkyTopRed() / 255.0f +
+            (LIGHTS_DAY_TARGET_RED - CTimeCycle::GetSkyTopRed() / 255.0f) * LIGHTS_DAY_BLEND_RED;
         DirectionalLightColourFromDay.green =
-            CTimeCycle::GetSkyTopGreen() / 255.0f + (0.23f - CTimeCycle::GetSkyTopGreen() / 255.0f) * 0.75f;
+            CTimeCycle::GetSkyTopGreen() / 255.0f +
+            (LIGHTS_DAY_TARGET_GREEN_BLUE - CTimeCycle::GetSkyTopGreen() / 255.0f) * LIGHTS_DAY_BLEND_GREEN_BLUE;
         DirectionalLightColourFromDay.blue =
-            CTimeCycle::GetSkyTopBlue() / 255.0f + (0.23f - CTimeCycle::GetSkyTopBlue() / 255.0f) * 0.75f;
+            CTimeCycle::GetSkyTopBlue() / 255.0f +
+            (LIGHTS_DAY_TARGET_GREEN_BLUE - CTimeCycle::GetSkyTopBlue() / 255.0f) * LIGHTS_DAY_BLEND_GREEN_BLUE;
 
         RpLightSetColor(pDirect, &DirectionalLightColourForFrame);
 
@@ -239,7 +263,7 @@ void SetAmbientAndDirectionalColours(float Mult)
 // flashes: bright for 256 ms, normal for the next 256
 void SetFlashyColours(float Mult)
 {
-    if (CTimer::GetTimeInMilliseconds() & 256)
+    if (CTimer::GetTimeInMilliseconds() & LIGHTS_FLASH_PERIOD_BIT)
     {
         AmbientLightColour.red = 1.0f;
         AmbientLightColour.green = 1.0f;
@@ -253,17 +277,17 @@ void SetFlashyColours(float Mult)
     }
     else
     {
-        SetAmbientAndDirectionalColours(Mult * 0.75f);
+        SetAmbientAndDirectionalColours(Mult * LIGHTS_FLASH_DIM_MULT);
     }
 }
 
 void SetFlashyColours_Mild(float Mult)
 {
-    if (CTimer::GetTimeInMilliseconds() & 256)
+    if (CTimer::GetTimeInMilliseconds() & LIGHTS_FLASH_PERIOD_BIT)
     {
-        AmbientLightColour.red = 0.65f;
-        AmbientLightColour.green = 0.65f;
-        AmbientLightColour.blue = 0.65f;
+        AmbientLightColour.red = LIGHTS_FLASH_MILD_AMBIENT;
+        AmbientLightColour.green = LIGHTS_FLASH_MILD_AMBIENT;
+        AmbientLightColour.blue = LIGHTS_FLASH_MILD_AMBIENT;
         DirectionalLightColour.red = DirectionalLightColourForFrame.red;
         DirectionalLightColour.green = DirectionalLightColourForFrame.green;
         DirectionalLightColour.blue = DirectionalLightColourForFrame.blue;
@@ -273,15 +297,15 @@ void SetFlashyColours_Mild(float Mult)
     }
     else
     {
-        SetAmbientAndDirectionalColours(Mult * 0.9f);
+        SetAmbientAndDirectionalColours(Mult * LIGHTS_FLASH_MILD_DIM_MULT);
     }
 }
 
 void SetBrightMarkerColours(float Mult)
 {
-    AmbientLightColour.red = 0.6f;
-    AmbientLightColour.green = 0.6f;
-    AmbientLightColour.blue = 0.6f;
+    AmbientLightColour.red = LIGHTS_BRIGHT_MARKER_AMBIENT;
+    AmbientLightColour.green = LIGHTS_BRIGHT_MARKER_AMBIENT;
+    AmbientLightColour.blue = LIGHTS_BRIGHT_MARKER_AMBIENT;
 
     DirectionalLightColour.red = 1.0f;
     DirectionalLightColour.green = 1.0f;
@@ -356,9 +380,9 @@ void SetLightColoursForPedsCarsAndObjects(float Mult)
 
     if (CGame::currArea != AREA_MAIN_MAP)
     {
-        AmbientLightColour.red = MAX(AmbientLightColour.red, 0.2f);
-        AmbientLightColour.green = MAX(AmbientLightColour.green, 0.2f);
-        AmbientLightColour.blue = MAX(AmbientLightColour.blue, 0.2f);
+        AmbientLightColour.red = MAX(AmbientLightColour.red, LIGHTS_INTERIOR_MIN_AMBIENT);
+        AmbientLightColour.green = MAX(AmbientLightColour.green, LIGHTS_INTERIOR_MIN_AMBIENT);
+        AmbientLightColour.blue = MAX(AmbientLightColour.blue, LIGHTS_INTERIOR_MIN_AMBIENT);
     }
 
     RpLightSetColor(pAmbient, &AmbientLightColour);

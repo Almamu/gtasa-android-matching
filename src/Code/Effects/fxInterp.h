@@ -5,6 +5,14 @@
 #include "../Core/dma.h"
 #include "../../OSWrapper/arch64define.h"
 
+// names ours, not the original's (unconfirmed)
+// The fixed-point scales the keys are stored with (FxInterpInfo*_c::Load multiplies, GetVal divides): the times (all
+// classes), then each class's values
+#define FX_INTERP_TIME_SCALE 256.0f
+#define FX_INTERP_U255_SCALE 256.0f
+#define FX_INTERP_32_SCALE 1000.0f
+#define FX_INTERP_255_SCALE 128.0f
+
 class FxInterpInfo_c
 {
 public:

@@ -56,21 +56,21 @@ void FxPrimBP_c::GetRWMatrix(RwMatrix *mat)
     }
     else
     {
-        mat->right.x = m_matVals_i16[0] / 32767.0f;
-        mat->right.y = m_matVals_i16[1] / 32767.0f;
-        mat->right.z = m_matVals_i16[2] / 32767.0f;
+        mat->right.x = m_matVals_i16[0] / FX_PRIM_MATRIX_SCALE;
+        mat->right.y = m_matVals_i16[1] / FX_PRIM_MATRIX_SCALE;
+        mat->right.z = m_matVals_i16[2] / FX_PRIM_MATRIX_SCALE;
 
-        mat->up.x = m_matVals_i16[3] / 32767.0f;
-        mat->up.y = m_matVals_i16[4] / 32767.0f;
-        mat->up.z = m_matVals_i16[5] / 32767.0f;
+        mat->up.x = m_matVals_i16[3] / FX_PRIM_MATRIX_SCALE;
+        mat->up.y = m_matVals_i16[4] / FX_PRIM_MATRIX_SCALE;
+        mat->up.z = m_matVals_i16[5] / FX_PRIM_MATRIX_SCALE;
 
-        mat->at.x = m_matVals_i16[6] / 32767.0f;
-        mat->at.y = m_matVals_i16[7] / 32767.0f;
-        mat->at.z = m_matVals_i16[8] / 32767.0f;
+        mat->at.x = m_matVals_i16[6] / FX_PRIM_MATRIX_SCALE;
+        mat->at.y = m_matVals_i16[7] / FX_PRIM_MATRIX_SCALE;
+        mat->at.z = m_matVals_i16[8] / FX_PRIM_MATRIX_SCALE;
 
-        mat->pos.x = m_matVals_i16[9] / 32767.0f;
-        mat->pos.y = m_matVals_i16[10] / 32767.0f;
-        mat->pos.z = m_matVals_i16[11] / 32767.0f;
+        mat->pos.x = m_matVals_i16[9] / FX_PRIM_MATRIX_SCALE;
+        mat->pos.y = m_matVals_i16[10] / FX_PRIM_MATRIX_SCALE;
+        mat->pos.z = m_matVals_i16[11] / FX_PRIM_MATRIX_SCALE;
     }
 }
 

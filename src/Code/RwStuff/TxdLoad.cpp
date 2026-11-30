@@ -16,6 +16,25 @@
 #include "../../RWMBR/SDK/src/plcore/balibtyp.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 
+// names ours, not the original's (unconfirmed)
+// ConvertingTexturesScreen's layout, on a 640x448 screen scaled to the real one: the progress bar, the panel behind
+// the message (its sides and bottom as margins from the screen's edges) and the message
+#define CONVERT_SCREEN_WIDTH 640.0f
+#define CONVERT_SCREEN_HEIGHT 448.0f
+#define CONVERT_BAR_LEFT 200.0f
+#define CONVERT_BAR_RIGHT 440.0f
+#define CONVERT_BAR_WIDTH 240.0f
+#define CONVERT_BAR_TOP 240.0f
+#define CONVERT_BAR_BOTTOM 248.0f
+#define CONVERT_PANEL_MARGIN_X 120.0f
+#define CONVERT_PANEL_TOP 150.0f
+#define CONVERT_PANEL_MARGIN_BOTTOM 220.0f
+#define CONVERT_TEXT_MARGIN_X 170.0f
+#define CONVERT_TEXT_Y 160.0f
+#define CONVERT_TEXT_SCALE 0.7
+// The entries CreateTxdImageForVideoCard's directory has room for
+#define TXD_IMAGE_DIRECTORY_SIZE 5000
+
 // defined elsewhere in the game (no header of theirs is known)
 extern uint32 gGameState;
 bool DoRWStuffStartOfFrame(Int16 TopRed, Int16 TopGreen, Int16 TopBlue, Int16 BottomRed, Int16 BottomGreen,
@@ -251,28 +270,34 @@ void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
 
     float barSize = (float)num / (float)total;
 
-    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
-                              RsGlobal.screenWidth / 640.0f * 440.0f, RsGlobal.screenHeight / 448.0f * 248.0f),
+    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
+                              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
+                              RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_RIGHT,
+                              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
                         CRGBA(64, 64, 64, 255));
-    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 200.0f, RsGlobal.screenHeight / 448.0f * 240.0f,
-                              RsGlobal.screenWidth / 640.0f * (200.0f + barSize * 240.0f),
-                              RsGlobal.screenHeight / 448.0f * 248.0f),
-                        CRGBA(255, 217, 106, 255));
-    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / 640.0f * 120.0f, RsGlobal.screenHeight / 448.0f * 150.0f,
-                              RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 120.0f,
-                              RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 220.0f),
-                        CRGBA(50, 50, 50, 210));
+    CSprite2d::DrawRect(
+        CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
+              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
+              RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * (CONVERT_BAR_LEFT + barSize * CONVERT_BAR_WIDTH),
+              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
+        CRGBA(255, 217, 106, 255));
+    CSprite2d::DrawRect(
+        CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
+              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_PANEL_TOP,
+              RsGlobal.screenWidth - RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
+              RsGlobal.screenHeight - RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_PANEL_MARGIN_BOTTOM),
+        CRGBA(50, 50, 50, 210));
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.7);
-    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 170.0f);
+    CFont::SetScale(RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_TEXT_SCALE);
+    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetColor(CRGBA(255, 217, 106, 255));
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
-    CFont::PrintString(RsGlobal.screenWidth / 640.0f * 170.0f, RsGlobal.screenHeight / 448.0f * 160.0f,
-                       TheText.Get(pMsg));
+    CFont::PrintString(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X,
+                       RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_TEXT_Y, TheText.Get(pMsg));
 
     CFont::RenderFontBuffer();
     DoRWStuffEndOfFrame(false);
@@ -299,7 +324,7 @@ bool CreateTxdImageForVideoCard()
     char filename[64];
     int32 i;
     char *pZero;
-    CDirectory *pDirectory = new CDirectory(5000);
+    CDirectory *pDirectory = new CDirectory(TXD_IMAGE_DIRECTORY_SIZE);
     CDirectory::DirectoryInfo dirInfo;
 
     return true;
