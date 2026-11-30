@@ -291,19 +291,19 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
         case MODEL_ENFORCER:
             bCarIsVan = true;
             copType = COPTYPE_SWAT;
-            modelId = 285;
+            modelId = MODEL_SWAT;
             break;
 
         case MODEL_FBIRANCH:
             bCarIsVan = true;
             copType = COPTYPE_FBI;
-            modelId = 286;
+            modelId = MODEL_FBI;
             break;
 
         case MODEL_BARRACKS:
             bCarIsVan = true;
             copType = COPTYPE_ARMY;
-            modelId = 287;
+            modelId = MODEL_ARMY;
             break;
 
         case MODEL_COPCARRU:
@@ -503,15 +503,15 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
     {
         if (FindPlayerWanted(-1)->AreArmyRequired())
         {
-            ModelIndex = 433;
+            ModelIndex = MODEL_BARRACKS;
         }
         else if (FindPlayerWanted(-1)->AreFbiRequired())
         {
-            ModelIndex = 490;
+            ModelIndex = MODEL_FBIRANCH;
         }
         else if (FindPlayerWanted(-1)->AreSwatRequired())
         {
-            ModelIndex = 427;
+            ModelIndex = MODEL_ENFORCER;
         }
         else
         {

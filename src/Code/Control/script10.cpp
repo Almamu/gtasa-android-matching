@@ -1295,7 +1295,6 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         ((CPlane *)pVehicle)->IsAlreadyFlying();
-        // 520 is the Hydra's model index (the DWARF has no name for it; VT_HYDRA, 193, is its handling index)
         if (pVehicle->GetModelIndex() == MODEL_HYDRA)
             ((CAutomobile *)pVehicle)->m_nSuspensionHydraulics = 0;
         return 0;

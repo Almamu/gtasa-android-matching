@@ -787,9 +787,9 @@ void CCarCtrl::GenerateOneRandomCar()
                 if (CarRating == CARRATING_COPS)
                 {
                     CarRating = CARRATING_POLICEBOAT;
-                    if (CStreaming::HasModelLoaded(MODEL_PREDATOR))  // MI_PREDATOR
+                    if (CStreaming::HasModelLoaded(MODEL_PREDATOR))
                     {
-                        CarModel = 430;
+                        CarModel = MODEL_PREDATOR;
                     }
                     else
                     {
@@ -841,7 +841,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     return;
 
                 // no buses and coaches on the small roads
-                if (TempLanesOurWay < 2 && (CarModel == 431 || CarModel == 437))  // MI_BUS, MI_COACH
+                if (TempLanesOurWay < 2 && (CarModel == MODEL_BUS || CarModel == MODEL_COACH))
                     return;
 
                 if (TempLanesOurWay != 0)
@@ -893,7 +893,7 @@ void CCarCtrl::GenerateOneRandomCar()
                             pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
                         }
 
-                        if (CarModel == 490)  // MI_FBIRANCH
+                        if (CarModel == MODEL_FBIRANCH)
                         {
                             pNewVehicle->m_colour1 = pNewVehicle->m_colour2 = 0;
                         }
@@ -931,7 +931,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         {
                             if (pNewVehicle->GetModelIndex() == MODEL_SQUALO ||
                                 pNewVehicle->GetModelIndex() == MODEL_JETMAX ||
-                                pNewVehicle->GetModelIndex() == MODEL_SPEEDER)  // MI_SQUALO, MI_JETMAX, MI_SPEEDER
+                                pNewVehicle->GetModelIndex() == MODEL_SPEEDER)
                             {
                                 pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(25.0f, 35.0f);
                             }
@@ -946,7 +946,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                     }
 
-                    if (pNewVehicle->GetModelIndex() == MODEL_MRWHOOP)  // MI_MRWHOOP
+                    if (pNewVehicle->GetModelIndex() == MODEL_MRWHOOP)
                     {
                         pNewVehicle->m_nVehicleFlags.bSirenOrAlarm = true;
                     }
@@ -1303,7 +1303,7 @@ void CCarCtrl::GenerateOneRandomCar()
                             delete pNewVehicle;
                             return;
                         }
-                        if (pNewVehicle->GetModelIndex() == MODEL_MARQUIS)  // MI_MARQUIS
+                        if (pNewVehicle->GetModelIndex() == MODEL_MARQUIS)
                         {
                             delete pNewVehicle;
                             return;
@@ -1340,7 +1340,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     // tractors, combines and BMXs are slow
                     if (pNewVehicle->GetModelIndex() == MODEL_TRACTOR ||
                         pNewVehicle->GetModelIndex() == MODEL_COMBINE ||
-                        pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)  // MI_TRACTOR, MI_COMBINE
+                        pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
                     {
                         pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.CruiseSpeed / 3;
                     }
@@ -1355,7 +1355,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         LastTimeLawEnforcerCreated = CTimer::GetTimeInMilliseconds();
                     }
 
-                    if (pNewVehicle->GetModelIndex() == MODEL_CADDY)  // MI_CADDY
+                    if (pNewVehicle->GetModelIndex() == MODEL_CADDY)
                     {
                         pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
@@ -1855,28 +1855,25 @@ int32 CCarCtrl::ChooseBoatModel()
 
 int32 CCarCtrl::ChoosePoliceCarModel(Bool bNoBikes)
 {
-    // 427: the SWAT van (enforcer), 285: the SWAT ped
     if (FindPlayerWanted(-1)->AreSwatRequired() && CStreaming::HasModelLoaded(MODEL_ENFORCER) &&
         CStreaming::HasModelLoaded(MODEL_SWAT))
     {
         if (CGeneral::GetRandomNumberInRange(0, 3) == 2)
         {
-            return 427;
+            return MODEL_ENFORCER;
         }
     }
-    // 490: the FBI rancher, 286: the FBI ped
     else if (FindPlayerWanted(-1)->AreFbiRequired() && CStreaming::HasModelLoaded(MODEL_FBIRANCH) &&
              CStreaming::HasModelLoaded(MODEL_FBI))
     {
-        return 490;
+        return MODEL_FBIRANCH;
     }
-    // 432: the Rhino, 433: the Barracks, 287: the army ped
     else if (FindPlayerWanted(-1)->AreArmyRequired() && CStreaming::HasModelLoaded(MODEL_RHINO) &&
              CStreaming::HasModelLoaded(MODEL_BARRACKS) && CStreaming::HasModelLoaded(MODEL_ARMY))
     {
         if (CGeneral::GetRandomTrueFalse())
-            return 433;
-        return 432;
+            return MODEL_BARRACKS;
+        return MODEL_RHINO;
     }
 
     return CStreaming::GetDefaultCopCarModel(bNoBikes);
@@ -3599,7 +3596,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
     pCandidateNode = ThePaths.FindNodePointer(CandidateNode);
     if (pOldNode->WaterNode != pCandidateNode->WaterNode)
     {
-        if (pVehicle->GetModelIndex() != MODEL_VORTEX)  // MI_VORTEX, the hovercraft, crosses between land and water
+        if (pVehicle->GetModelIndex() != MODEL_VORTEX)  // the hovercraft crosses between land and water
             return false;
     }
 
@@ -4351,15 +4348,15 @@ bool CCarCtrl::ThisVehicleShouldTryNotToTurn(CVehicle *pVehicle)
 {
     switch (pVehicle->GetModelIndex())
     {
-    case MODEL_LINERUN:  // linerun
-    case MODEL_DUMPER:  // dumper
-    case MODEL_BUS:  // bus
-    case MODEL_COACH:  // coach
-    case MODEL_PACKER:  // packer
-    case MODEL_FLATBED:  // flatbed
-    case MODEL_PETRO:  // petro
-    case MODEL_RDTRAIN:  // rdtrain
-    case MODEL_CEMENT:  // cement
+    case MODEL_LINERUN:
+    case MODEL_DUMPER:
+    case MODEL_BUS:
+    case MODEL_COACH:
+    case MODEL_PACKER:
+    case MODEL_FLATBED:
+    case MODEL_PETRO:
+    case MODEL_RDTRAIN:
+    case MODEL_CEMENT:
         return true;
     }
     return false;
@@ -4458,7 +4455,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
 
     ThePaths.DoPathSearch(PFGRAPH_CARS, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode,
                           CVector(CarX, CarY, CarZ), NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f,
-                          false, EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);  // vortex
+                          false, EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);
 
     if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
     {
@@ -4646,7 +4643,7 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
                               pVehicle->AutoPilot.aPathNodeList, &pVehicle->AutoPilot.NumPathNodes,
                               CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
                               pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress,
-                              pVehicle->GetModelIndex() == MODEL_VORTEX, false);  // vortex
+                              pVehicle->GetModelIndex() == MODEL_VORTEX, false);
         if (pVehicle->AutoPilot.NumPathNodes < 2)
             return true;
 
@@ -5408,7 +5405,7 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
     pVehicle->SetGasPedal(GasPedal);
     pVehicle->SetBrakePedal(BrakePedal);
 
-    if (pVehicle->GetModelIndex() == MODEL_VORTEX)  // MI_VORTEX
+    if (pVehicle->GetModelIndex() == MODEL_VORTEX)
     {
         ((CPlane *)pVehicle)->m_fThrottleControl = GasPedal;
         ((CPlane *)pVehicle)->m_fYawControl = SteerAngle;
@@ -7858,7 +7855,7 @@ void CCarCtrl::SteerAIBoatWithPhysicsAttackingPlayer(CVehicle *pVehicle, float *
     *pSteerAngle = AngleDiff;
     *pHandBrake = false;
 
-    if (pVehicle->GetModelIndex() == MODEL_PREDATOR)  // predator
+    if (pVehicle->GetModelIndex() == MODEL_PREDATOR)
     {
         // original bug (most likely): no ABS on AngleDiff, so the guns also fire whenever the player is to the right
         if (TargetDist < 40.0f && AngleDiff < 0.15f)
@@ -9597,24 +9594,24 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVecto
 
         switch (ModelIndex)
         {
-        case MODEL_AMBULAN:  // ambulan
+        case MODEL_AMBULAN:
             pNewCar->m_nVehicleFlags.bIsAmbulanceOnDuty = true;
             NumAmbulancesOnDuty++;
             CCarAI::AddAmbulanceOccupants(pNewCar);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
-        case MODEL_FIRETRUK:  // firetruk
+        case MODEL_FIRETRUK:
             pNewCar->m_nVehicleFlags.bIsFireTruckOnDuty = true;
             NumFireTrucksOnDuty++;
             CCarAI::AddFiretruckOccupants(pNewCar);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
-        case MODEL_ENFORCER:  // enforcer
-        case MODEL_COPBIKE:  // copbike
-        case MODEL_COPCARLA:  // copcarla
-        case MODEL_COPCARSF:  // copcarsf
-        case MODEL_COPCARVG:  // copcarvg
-        case MODEL_COPCARRU:  // copcarru
+        case MODEL_ENFORCER:
+        case MODEL_COPBIKE:
+        case MODEL_COPCARLA:
+        case MODEL_COPCARSF:
+        case MODEL_COPCARVG:
+        case MODEL_COPCARRU:
             CCarAI::AddPoliceCarOccupants(pNewCar, false);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
@@ -9742,8 +9739,8 @@ bool CCarCtrl::BoatWithTallMast(UInt32 MI)
 {
     switch (MI)
     {
-    case 454:  // tropic
-    case 484:  // marquis
+    case MODEL_TROPIC:
+    case MODEL_MARQUIS:
         return true;
     }
     return false;

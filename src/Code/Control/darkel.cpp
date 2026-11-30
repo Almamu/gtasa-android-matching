@@ -29,6 +29,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
+#include "../Core/ModelIndices.h"
 #include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
@@ -559,7 +560,7 @@ void CDarkel::RegisterCarBlownUpByPlayer(CVehicle *pDestroyedAuto, Int32 Player)
 
     if (Status == DARKSTAT_FRENZYONGOING || Status == DARKSTAT_2PFRENZYONGOING)
     {
-        if (pDestroyedAuto->GetModelIndex() == MODEL_RHINO)  // rhino
+        if (pDestroyedAuto->GetModelIndex() == MODEL_RHINO)
         {
             CStats::IncrementStat(HIGHEST_TANKS_DESTROYED_ON_SPREE, 1.0f);
         }
@@ -688,8 +689,8 @@ Int32 CDarkel::FindTotalPedsKilledByPlayer(Int32 PlayerIndex)
 {
     Int32 Result = 0;
 
-    // the ped models come before the vehicles' (400 on)
-    for (Int32 MI = 0; MI < 400; MI++)
+    // the ped models come before the vehicles'
+    for (Int32 MI = 0; MI < MODEL_VEHICLE_FIRST; MI++)
     {
         Result += RegisteredKills[MI][PlayerIndex];
     }

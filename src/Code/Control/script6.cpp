@@ -45,6 +45,7 @@
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // defined in GameState.cpp (no header declares it)
 extern "C" int missionReplaySetting;
@@ -99,26 +100,25 @@ void LoadMissionScript(int scriptIndex)
 bool CRunningScript::ThisIsAValidRandomCop(uint32 PedModelIndex, Int32 CopFlag, Int32 SwatFlag, Int32 FBIFlag,
                                            Int32 ArmyFlag, Int32 MiamiViceFlag)
 {
-    // ped model ids: 280-282 the city cops, 284 the bike cop, 285 SWAT, 286 FBI, 287 army (the rural cop, 283,
-    // isn't a random cop)
+    // the rural cop, MODEL_CSHER, isn't a random cop
     switch (PedModelIndex)
     {
-    case 280:
-    case 281:
-    case 282:
-    case 284:
+    case MODEL_LAPD1:
+    case MODEL_SFPD1:
+    case MODEL_LVPD1:
+    case MODEL_LAPDM1:
         if (CopFlag)
             return true;
         break;
-    case 285:
+    case MODEL_SWAT:
         if (SwatFlag)
             return true;
         break;
-    case 286:
+    case MODEL_FBI:
         if (FBIFlag)
             return true;
         break;
-    case 287:
+    case MODEL_ARMY:
         if (ArmyFlag)
             return true;
         break;

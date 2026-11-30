@@ -642,16 +642,16 @@ void CCheat::WeaponCheat1()
         FindPlayerPed(1)->GiveWeapon(WEAPONTYPE_SPRAYCAN, 200, true);
     }
 
-    // original bug: 346 (the pistol) is requested above but never made deletable again
-    CStreaming::SetModelIsDeletable(331);
-    CStreaming::SetModelIsDeletable(352);
-    CStreaming::SetModelIsDeletable(336);
-    CStreaming::SetModelIsDeletable(344);
-    CStreaming::SetModelIsDeletable(349);
-    CStreaming::SetModelIsDeletable(355);
-    CStreaming::SetModelIsDeletable(357);
-    CStreaming::SetModelIsDeletable(359);
-    CStreaming::SetModelIsDeletable(365);
+    // original bug: MODEL_COLT45 is requested above but never made deletable again
+    CStreaming::SetModelIsDeletable(MODEL_BRASSKNUCKLE);
+    CStreaming::SetModelIsDeletable(MODEL_MICRO_UZI);
+    CStreaming::SetModelIsDeletable(MODEL_BAT);
+    CStreaming::SetModelIsDeletable(MODEL_MOLOTOV);
+    CStreaming::SetModelIsDeletable(MODEL_CHROMEGUN);
+    CStreaming::SetModelIsDeletable(MODEL_AK47);
+    CStreaming::SetModelIsDeletable(MODEL_CUNTGUN);
+    CStreaming::SetModelIsDeletable(MODEL_ROCKETLA);
+    CStreaming::SetModelIsDeletable(MODEL_SPRAYCAN);
 }
 
 void CCheat::WeaponCheat2()
@@ -691,15 +691,15 @@ void CCheat::WeaponCheat2()
         FindPlayerPed(1)->GiveWeapon(WEAPONTYPE_EXTINGUISHER, 200, true);
     }
 
-    CStreaming::SetModelIsDeletable(335);
-    CStreaming::SetModelIsDeletable(342);
-    CStreaming::SetModelIsDeletable(348);
-    CStreaming::SetModelIsDeletable(350);
-    CStreaming::SetModelIsDeletable(372);
-    CStreaming::SetModelIsDeletable(356);
-    CStreaming::SetModelIsDeletable(358);
-    CStreaming::SetModelIsDeletable(361);
-    CStreaming::SetModelIsDeletable(366);
+    CStreaming::SetModelIsDeletable(MODEL_KNIFECUR);
+    CStreaming::SetModelIsDeletable(MODEL_GRENADE);
+    CStreaming::SetModelIsDeletable(MODEL_DESERT_EAGLE);
+    CStreaming::SetModelIsDeletable(MODEL_SAWNOFF);
+    CStreaming::SetModelIsDeletable(MODEL_TEC9);
+    CStreaming::SetModelIsDeletable(MODEL_M4);
+    CStreaming::SetModelIsDeletable(MODEL_SNIPER);
+    CStreaming::SetModelIsDeletable(MODEL_FLAME);
+    CStreaming::SetModelIsDeletable(MODEL_FIRE_EX);
 }
 
 void CCheat::WeaponCheat3()
@@ -734,21 +734,21 @@ void CCheat::WeaponCheat3()
         FindPlayerPed(1)->GiveWeapon(WEAPONTYPE_ROCKETLAUNCHER_HS, 200, true);
     }
 
-    CStreaming::SetModelIsDeletable(341);
-    CStreaming::SetModelIsDeletable(347);
-    CStreaming::SetModelIsDeletable(351);
-    CStreaming::SetModelIsDeletable(353);
-    CStreaming::SetModelIsDeletable(356);
-    CStreaming::SetModelIsDeletable(360);
-    CStreaming::SetModelIsDeletable(363);
-    CStreaming::SetModelIsDeletable(364);
+    CStreaming::SetModelIsDeletable(MODEL_CHNSAW);
+    CStreaming::SetModelIsDeletable(MODEL_SILENCED);
+    CStreaming::SetModelIsDeletable(MODEL_SHOTGSPA);
+    CStreaming::SetModelIsDeletable(MODEL_MP5LNG);
+    CStreaming::SetModelIsDeletable(MODEL_M4);
+    CStreaming::SetModelIsDeletable(MODEL_HEATSEEK);
+    CStreaming::SetModelIsDeletable(MODEL_SATCHEL);
+    CStreaming::SetModelIsDeletable(MODEL_BOMB);
 }
 
 void CCheat::WeaponCheat4()
 {
     static bool bNVGoggles = false;
 
-    CStreaming::RequestModel(bNVGoggles ? 368 : 369, STRFLAG_DONTDELETE);
+    CStreaming::RequestModel(bNVGoggles ? MODEL_NVGOGGLES : MODEL_IRGOGGLES, STRFLAG_DONTDELETE);
     CStreaming::RequestModel(MODEL_MINIGUN, STRFLAG_DONTDELETE);
     CStreaming::RequestModel(MODEL_GUN_DILDO2, STRFLAG_DONTDELETE);
 
@@ -1035,47 +1035,47 @@ void CCheat::ShowMappingsCheat()
 
 void CCheat::TankCheat()
 {
-    VehicleCheat(432);
+    VehicleCheat(MODEL_RHINO);
 }
 
 void CCheat::StockCarCheat()
 {
-    VehicleCheat(504);
+    VehicleCheat(MODEL_BLOODRA);
 }
 
 void CCheat::StockCar2Cheat()
 {
-    VehicleCheat(505);
+    VehicleCheat(MODEL_RNCHLURE);
 }
 
 void CCheat::StockCar3Cheat()
 {
-    VehicleCheat(502);
+    VehicleCheat(MODEL_HOTRINA);
 }
 
 void CCheat::StockCar4Cheat()
 {
-    VehicleCheat(503);
+    VehicleCheat(MODEL_HOTRINB);
 }
 
 void CCheat::HearseCheat()
 {
-    VehicleCheat(442);
+    VehicleCheat(MODEL_ROMERO);
 }
 
 void CCheat::LovefistCheat()
 {
-    VehicleCheat(409);
+    VehicleCheat(MODEL_STRETCH);
 }
 
 void CCheat::TrashmasterCheat()
 {
-    VehicleCheat(408);
+    VehicleCheat(MODEL_TRASH);
 }
 
 void CCheat::GolfcartCheat()
 {
-    VehicleCheat(457);
+    VehicleCheat(MODEL_CADDY);
 }
 
 void CCheat::BlowUpCarsCheat()
@@ -1171,7 +1171,7 @@ void CCheat::ElvisLivesCheat()
 
     if (m_aCheatsActive[ELVISLIVES_CHEAT])
     {
-        Int32 Array[8] = {82, 83, 84, -2, -2, -2, -2, -2};
+        Int32 Array[8] = {MODEL_VHMYELV, MODEL_VBMYELV, MODEL_VIMYELV, -2, -2, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
     }
 }
@@ -1182,7 +1182,7 @@ void CCheat::VillagePeopleCheat()
 
     if (m_aCheatsActive[VILLAGEPEOPLE_CHEAT])
     {
-        Int32 Array[8] = {27, 161, 287, 284, 248, -2, -2, -2};
+        Int32 Array[8] = {MODEL_WMYCON, MODEL_CWMYFR, MODEL_ARMY, MODEL_LAPDM1, MODEL_BIKERB, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         EverybodyAttacksPlayerCheat();
@@ -1202,7 +1202,7 @@ void CCheat::BeachPartyCheat()
 
     if (m_aCheatsActive[BEACHPARTY_CHEAT])
     {
-        Int32 Array[8] = {18, 45, 138, 139, 140, -2, -2, -2};
+        Int32 Array[8] = {MODEL_BMYBE, MODEL_HMYBE, MODEL_WFYBE, MODEL_BFYBE, MODEL_HFYBE, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", NULL, CLOTHES_TEX_SHIRT);
@@ -1231,7 +1231,8 @@ void CCheat::GangsCheat()
 
     if (m_aCheatsActive[GANGS_CHEAT])
     {
-        Int32 Array[8] = {102, 103, 104, 105, 106, 108, 109, 110};
+        Int32 Array[8] = {MODEL_BALLAS1, MODEL_BALLAS2, MODEL_BALLAS3, MODEL_FAM1,
+                          MODEL_FAM2,    MODEL_LSV1,    MODEL_LSV2,    MODEL_LSV3};
         CStreaming::StreamPedsIntoRandomSlots(Array);
     }
 }
@@ -1248,7 +1249,7 @@ void CCheat::NinjaCheat()
 
     if (m_aCheatsActive[NINJA_CHEAT])
     {
-        Int32 Array[8] = {117, 118, 120, -2, -2, -2, -2, -2};
+        Int32 Array[8] = {MODEL_TRIADA, MODEL_TRIADB, MODEL_TRIBOSS, -2, -2, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         ClearVehiclePopulationCheats(NINJA_CHEAT);
@@ -1281,7 +1282,8 @@ void CCheat::LoveConquersAllCheat()
 
     if (m_aCheatsActive[LOVECONQUERSALL_CHEAT])
     {
-        Int32 Array[8] = {249, 63, 64, 75, 238, 85, 207, -2};
+        Int32 Array[8] = {MODEL_BMYPIMP, MODEL_BFYPRO,  MODEL_HFYPRO,  MODEL_SWFOPRO,
+                          MODEL_SBFYPRO, MODEL_VWFYPRO, MODEL_VHFYPRO, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("gimpleg", "gimpleg", CLOTHES_TEX_EXTRA1);
@@ -1317,12 +1319,12 @@ void CCheat::AllCarsAreGreatCheat()
 
 void CCheat::FlyboyCheat()
 {
-    VehicleCheat(520);
+    VehicleCheat(MODEL_HYDRA);
 }
 
 void CCheat::VortexCheat()
 {
-    VehicleCheat(539);
+    VehicleCheat(MODEL_VORTEX);
 }
 
 void CCheat::MidnightCheat()
@@ -1406,7 +1408,7 @@ void CCheat::FunhouseCheat()
 
     if (m_aCheatsActive[FUNHOUSE_CHEAT])
     {
-        Int32 Array[8] = {167, 205, 264, -2, -2, -2, -2, -2};
+        Int32 Array[8] = {MODEL_WMYBELL, MODEL_WFYBURG, MODEL_WMOICE, -2, -2, -2, -2, -2};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("torso", "torso", CLOTHES_TEX_SHIRT);
@@ -1467,7 +1469,8 @@ void CCheat::CountrysideInvasionCheat()
 
     if (m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT])
     {
-        Int32 Array[8] = {196, 197, 198, 157, 158, 159, 160, 161};
+        Int32 Array[8] = {MODEL_CWFOFR, MODEL_CWFOHB,  MODEL_CWFYFR1, MODEL_CWFYHB,
+                          MODEL_CWMOFR, MODEL_CWMOHB1, MODEL_CWMOHB2, MODEL_CWMYFR};
         CStreaming::StreamPedsIntoRandomSlots(Array);
 
         FindPlayerPed(-1)->GetPlayerData()->m_pClothes->SetTextureAndModel("timberfawn", "bask1", CLOTHES_TEX_SHOES);
@@ -1517,17 +1520,17 @@ void CCheat::VehicleSkillsCheat()
 
 void CCheat::ApacheCheat()
 {
-    VehicleCheat(425);
+    VehicleCheat(MODEL_HUNTER);
 }
 
 void CCheat::QuadCheat()
 {
-    VehicleCheat(471);
+    VehicleCheat(MODEL_QUAD);
 }
 
 void CCheat::TankerCheat()
 {
-    CVehicle *pTanker = VehicleCheat(514);
+    CVehicle *pTanker = VehicleCheat(MODEL_PETRO);
 
     if (pTanker)
     {
@@ -1536,7 +1539,7 @@ void CCheat::TankerCheat()
 
         if (CStreaming::HasModelLoaded(MODEL_PETROTR))
         {
-            CVehicle *pNewVehicle = new CTrailer(584, RANDOM_VEHICLE);
+            CVehicle *pNewVehicle = new CTrailer(MODEL_PETROTR, RANDOM_VEHICLE);
 
             if (pNewVehicle)
             {
@@ -1554,17 +1557,17 @@ void CCheat::TankerCheat()
 
 void CCheat::DozerCheat()
 {
-    VehicleCheat(486);
+    VehicleCheat(MODEL_DOZER);
 }
 
 void CCheat::StuntPlaneCheat()
 {
-    VehicleCheat(513);
+    VehicleCheat(MODEL_STUNT);
 }
 
 void CCheat::MonsterTruckCheat()
 {
-    VehicleCheat(556);
+    VehicleCheat(MODEL_MONSTERA);
 }
 
 void CCheat::WeaponSlotCheat()
@@ -1726,7 +1729,7 @@ void CCheat::HandleCarCheat()
     {
         int nEntries = 0;
         const char *pszEntries[256];
-        for (int ndx = 400; ndx < 612; ndx++)
+        for (int ndx = MODEL_VEHICLE_FIRST; ndx <= MODEL_VEHICLE_LAST; ndx++)
         {
             CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ndx);
             if (pModelInfo)
@@ -1851,7 +1854,7 @@ void CCheat::ProcessDebugCarCheats()
             if (nSelectedEntry != -1)
             {
                 int ndx;
-                for (ndx = 400; ndx < 630; ndx++)
+                for (ndx = MODEL_VEHICLE_FIRST; ndx < 630; ndx++)
                 {
                     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ndx);
                     if (pModelInfo && !strcasecmp(((CVehicleModelInfo *)pModelInfo)->GetGameName(), szEntry))

@@ -66,6 +66,7 @@
 #include "../FrontEnd/Frontend.h"
 #include <string.h>
 #include <strings.h>
+#include "../Core/ModelIds.h"
 
 void CRunningScript::PlayAnimScriptCommand(Int32 CurrCommand)
 {
@@ -823,7 +824,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         }
         else if (iDesiredCarModel == 1)
         {
-            iDesiredCarModel = 415;
+            iDesiredCarModel = MODEL_CHEETAH;
         }
         const int iDrivingStyle = ScriptParams[5];
         CTask *pTask = new CTaskComplexDrivePointRoute(pVehicle, CTaskComplexFollowPointRoute::ms_pointRoute,
