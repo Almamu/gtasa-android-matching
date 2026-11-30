@@ -33,6 +33,11 @@
 #include <string.h>
 #include <strings.h>
 
+// names ours, not the original's (unconfirmed)
+#define NUM_IPL_FILES 256  // the IPL pool's size (CColAccel::MAX_IPLDEFS, not in this unit's DWARF)
+#define IPL_NO_FIRST_INDEX 32767  // an IPL's first and last building and dummy before it has any
+#define IPL_NO_LAST_INDEX -32768
+
 CPool<IplDef, IplDef> *CIplStore::ms_pPool;
 bool CIplStore::m_onlyBB;
 CQuadTreeNode *CIplStore::ms_pQuadTree;
@@ -50,7 +55,7 @@ void CIplStore::Initialise()
 
     gCheckIplPosn = false;
     if (ms_pPool == NULL)
-        ms_pPool = new CPool<IplDef, IplDef>(256, "IPL Files");
+        ms_pPool = new CPool<IplDef, IplDef>(NUM_IPL_FILES, "IPL Files");
 
     AddIplSlot("generic");
 
@@ -64,7 +69,7 @@ void CIplStore::Shutdown()
 {
     RemoveAllIpls();
 
-    for (int32 i = 0; i < 256; i++)
+    for (int32 i = 0; i < NUM_IPL_FILES; i++)
     {
         if (IsValidSlot(i))
             RemoveIplSlot(i);
@@ -88,10 +93,10 @@ int32 CIplStore::AddIplSlot(const char *pName)
 
     pIplDef->required = false;
     pIplDef->bb.Init();
-    pIplDef->firstBuilding = 32767;
-    pIplDef->lastBuilding = -32768;
-    pIplDef->firstDummy = 32767;
-    pIplDef->lastDummy = -32768;
+    pIplDef->firstBuilding = IPL_NO_FIRST_INDEX;
+    pIplDef->lastBuilding = IPL_NO_LAST_INDEX;
+    pIplDef->firstDummy = IPL_NO_FIRST_INDEX;
+    pIplDef->lastDummy = IPL_NO_LAST_INDEX;
     pIplDef->staticIplIndex = -1;
     pIplDef->interior = false;
     pIplDef->loaded = false;
@@ -726,7 +731,7 @@ void CIplStore::LoadIpls(CVector posn, bool bLoadScene)
         }
     }
 
-    for (int32 i = 1; i < 256; i++)
+    for (int32 i = 1; i < NUM_IPL_FILES; i++)
     {
         if (IsValidSlot(i))
         {
@@ -769,7 +774,7 @@ void CIplStore::EnsureIplsAreInMemory(const CVector &posn)
 
     SetIplsRequired(posn, -1);
 
-    for (int32 i = 1; i < 256; i++)
+    for (int32 i = 1; i < NUM_IPL_FILES; i++)
     {
         IplDef *pIplDef = ms_pPool->GetSlot(i);
 

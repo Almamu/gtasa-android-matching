@@ -18,6 +18,12 @@
 #include "../../RWMBR/SDK/src/plcore/bavector.h"
 #include "../RwStuff/MemoryMgr.h"
 
+// names ours, not the original's (unconfirmed)
+#define RESOURCE_ARENA_SIZE 0x400000  // RenderWare's resource arena: 4 MB
+#define DEFAULT_SCREEN_WIDTH 640  // RsGlobal's defaults before the video mode is chosen
+#define DEFAULT_SCREEN_HEIGHT 480
+#define DEFAULT_MAX_FPS 30
+
 static RwUInt16 KeysNormal[256] = {
     rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, 13,     rsNULL, rsNULL,
     rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
@@ -312,8 +318,7 @@ RwBool RsRwInitialize(void *displayID)
 {
     RwEngineOpenParams openParams;
 
-    // a 4 MB resource arena
-    if (!RwEngineInit(psGetMemoryFunctions(), 0, 0x400000))
+    if (!RwEngineInit(psGetMemoryFunctions(), 0, RESOURCE_ARENA_SIZE))
         return FALSE;
 
     RsEventHandler(rsINITDEBUG, NULL);
@@ -368,9 +373,9 @@ RwBool RsInitialize()
     RwBool result;
 
     RsGlobal.appName = "GTA: San Andreas";
-    RsGlobal.screenWidth = 640;
-    RsGlobal.screenHeight = 480;
-    RsGlobal.maxFPS = 30;
+    RsGlobal.screenWidth = DEFAULT_SCREEN_WIDTH;
+    RsGlobal.screenHeight = DEFAULT_SCREEN_HEIGHT;
+    RsGlobal.maxFPS = DEFAULT_MAX_FPS;
 
     RsGlobal.quit = FALSE;
 

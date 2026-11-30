@@ -23,6 +23,10 @@
 #include "../RwStuff/TxdStore.h"
 #include "../VU/CustomGrassPipe/PlantSurfPropMgr.h"
 
+// names ours, not the original's (unconfirmed)
+#define PLANTS_MAX_DIST 340.0f  // the entities whose plants are kept, around the camera
+#define PLANTS_NEAR_DIST 100.0f  // the triangles that get plants, around the camera
+
 // Defined in Entity.cpp; which header declares it isn't in the DWARF
 extern float WindTabel[16];
 
@@ -252,7 +256,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
             if (pEntry->m_pEntity)
             {
                 const float distSqr = _CalcDistanceSqrToEntity(pEntry->m_pEntity, camPos);
-                if (distSqr > 340.0f * 340.0f || !pEntry->m_pEntity->IsInCurrentArea())
+                if (distSqr > PLANTS_MAX_DIST * PLANTS_MAX_DIST || !pEntry->m_pEntity->IsInCurrentArea())
                     pEntry->ReleaseEntry();
             }
             else
@@ -268,10 +272,10 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
 
     {
         const CVector vecCentre = camPos;
-        const float Left = vecCentre.x - 340.0f;
-        const float Bottom = vecCentre.y - 340.0f;
-        const float Right = vecCentre.x + 340.0f;
-        const float Top = vecCentre.y + 340.0f;
+        const float Left = vecCentre.x - PLANTS_MAX_DIST;
+        const float Bottom = vecCentre.y - PLANTS_MAX_DIST;
+        const float Right = vecCentre.x + PLANTS_MAX_DIST;
+        const float Top = vecCentre.y + PLANTS_MAX_DIST;
 
         const int32 nLeft = MAX((int32)CMaths::Floor(Left / 50.0f + 60.0f), 0);
         const int32 nBottom = MAX((int32)CMaths::Floor(Bottom / 50.0f + 60.0f), 0);
@@ -313,7 +317,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
                         if (!pEntry)
                         {
                             const float distSqr = _CalcDistanceSqrToEntity(pEntity, camPos);
-                            if (distSqr <= 340.0f * 340.0f)
+                            if (distSqr <= PLANTS_MAX_DIST * PLANTS_MAX_DIST)
                             {
                                 _ColEntityCache_Add(pEntity, false);
                                 if (!m_UnusedColEntListHead)
@@ -400,7 +404,7 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
             CBox sectionBBox;
             sectionBBox.Set(tBB[0], tBB[1]);
             sectionBBox.Recalc();
-            rangeCamSphere.Set(100.0f, camPos);
+            rangeCamSphere.Set(PLANTS_NEAR_DIST, camPos);
 
             if (CCollision::TestSphereBox(rangeCamSphere, sectionBBox) == true)
                 _ProcessEntryCollisionDataSections_AddLocTris(pEntry, camPos, iTriProcessSkipMask, section.startIndex,
@@ -460,9 +464,13 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
             const float colDistSqr6 = colDistMV23.MagnitudeSqr();
             const float colDistSqr7 = colDistMV31.MagnitudeSqr();
 
-            if (colDistSqr1 >= 100.0f * 100.0f && colDistSqr2 >= 100.0f * 100.0f && colDistSqr3 >= 100.0f * 100.0f &&
-                colDistSqr4 >= 100.0f * 100.0f && colDistSqr5 >= 100.0f * 100.0f && colDistSqr6 >= 100.0f * 100.0f &&
-                colDistSqr7 >= 100.0f * 100.0f)
+            if (colDistSqr1 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr2 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr3 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr4 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr5 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr6 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST &&
+                colDistSqr7 >= PLANTS_NEAR_DIST * PLANTS_NEAR_DIST)
             {
                 pLocTri->Release();
                 pEntry->m_LocTriArray[i] = NULL;
@@ -526,9 +534,10 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
         const float colDistSqr6 = colDistMV23.MagnitudeSqr();
         const float colDistSqr7 = colDistMV31.MagnitudeSqr();
 
-        if (colDistSqr1 < 100.0f * 100.0f || colDistSqr2 < 100.0f * 100.0f || colDistSqr3 < 100.0f * 100.0f ||
-            colDistSqr4 < 100.0f * 100.0f || colDistSqr5 < 100.0f * 100.0f || colDistSqr6 < 100.0f * 100.0f ||
-            colDistSqr7 < 100.0f * 100.0f)
+        if (colDistSqr1 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST || colDistSqr2 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST ||
+            colDistSqr3 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST || colDistSqr4 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST ||
+            colDistSqr5 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST || colDistSqr6 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST ||
+            colDistSqr7 < PLANTS_NEAR_DIST * PLANTS_NEAR_DIST)
         {
             bool8 createsPlants = g_surfaceInfos.CreatesPlants(pColTri->m_nSurfaceType);
             bool8 createsObjects = g_surfaceInfos.CreatesObjects(pColTri->m_nSurfaceType);

@@ -107,7 +107,7 @@ void CHandObject::PreRender()
 
 void CHandObject::Render()
 {
-    if (CMirrors::TypeOfMirror == 3)
+    if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_SPHEREMAP)
         return;
 
     RpAtomic *pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);

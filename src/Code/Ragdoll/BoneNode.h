@@ -7,6 +7,10 @@
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
+// names ours, not the original's (unconfirmed)
+#define MAX_BONE_NODES 128  // BoneNodeManager_c's pool
+#define NUM_BONE_INFOS 32  // the bones ms_boneInfos describes
+
 class BoneNode_c;
 struct RpHAnimBlendInterpFrame;
 
@@ -58,9 +62,9 @@ private:
 
 class BoneNodeManager_c
 {
-    BoneNode_c m_boneNodes[128];
+    BoneNode_c m_boneNodes[MAX_BONE_NODES];
     List_c m_boneNodePool;
-    static BoneInfo_t ms_boneInfos[32];
+    static BoneInfo_t ms_boneInfos[NUM_BONE_INFOS];
 public:
     BoneNodeManager_c();
     ~BoneNodeManager_c();

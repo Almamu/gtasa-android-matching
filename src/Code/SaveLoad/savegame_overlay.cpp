@@ -98,6 +98,13 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
 
+// names ours, not the original's (unconfirmed)
+#define SCRIPT_SAVE_CHUNK_SIZE 65000  // the main script space is saved in chunks of this many bytes
+#define MAIN_SCRIPT_SIZE 270000  // ScriptSpace's main script part; the mission's comes after it
+#define MISSION_SCRIPT_SAVE_HALF 34500  // a mission script is saved in two halves of this many bytes
+#define NUM_DUPLICATE_OBJECT_POSITIONS 23  // dupPos' entries
+#define MAX_LOADED_OBJECTS 300  // the objects a load tracks for removal
+
 int skipMissionStartCount;
 bool IsMissionLoad;
 bool IsMissionSave;
@@ -1394,7 +1401,7 @@ bool CPools::SaveObjectPool()
 }
 
 // Mission objects at these positions may share them with another object (LoadObjectPool's isDup)
-static CVector dupPos[23] = {
+static CVector dupPos[NUM_DUPLICATE_OBJECT_POSITIONS] = {
     CVector(-2080.441f, 256.015f, 66.869f),     CVector(-2080.441f, 256.007f, 99.408f),
     CVector(-1582.4269f, 89.073135f, 26.9332f), CVector(-1582.4269f, 89.073135f, 26.9332f),
     CVector(-1582.4269f, 89.073135f, 26.9332f), CVector(-1582.1239f, 91.23703f, 35.4432f),
@@ -1429,10 +1436,10 @@ bool CPools::LoadObjectPool()
     }
 
     int removalIDsSize = 0;
-    int removalIDs[300];
+    int removalIDs[MAX_LOADED_OBJECTS];
     int objectsLoadedSize = 0;
-    CObject *objectsLoaded[300];
-    for (unsigned int curObj = 0; curObj < 300; curObj++)
+    CObject *objectsLoaded[MAX_LOADED_OBJECTS];
+    for (unsigned int curObj = 0; curObj < MAX_LOADED_OBJECTS; curObj++)
     {
         removalIDs[curObj] = -1;
         objectsLoaded[curObj] = NULL;
@@ -1456,7 +1463,7 @@ bool CPools::LoadObjectPool()
         pNewObject->Load();
 
         bool isDup = false;
-        for (unsigned int curDup = 0; curDup < 23; curDup++)
+        for (unsigned int curDup = 0; curDup < NUM_DUPLICATE_OBJECT_POSITIONS; curDup++)
         {
             if ((pNewObject->GetPosition() - dupPos[curDup]).Magnitude() < 0.01f)
             {
@@ -2334,11 +2341,11 @@ void CTheScripts::Save()
 
     ScriptSpaceIndex = 0;
     BytesToSave = NumberOfBytesForGlobalVariables;
-    while (BytesToSave > 65000)
+    while (BytesToSave > SCRIPT_SAVE_CHUNK_SIZE)
     {
-        CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[ScriptSpaceIndex], 65000);
-        ScriptSpaceIndex += 65000;
-        BytesToSave -= 65000;
+        CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[ScriptSpaceIndex], SCRIPT_SAVE_CHUNK_SIZE);
+        ScriptSpaceIndex += SCRIPT_SAVE_CHUNK_SIZE;
+        BytesToSave -= SCRIPT_SAVE_CHUNK_SIZE;
     }
     CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[ScriptSpaceIndex], BytesToSave);
 
@@ -2473,8 +2480,9 @@ void CTheScripts::Save()
             // the mission's code and data after the main script's 270000 bytes of ScriptSpace, 69000 in two halves
             if (pCurrActiveScript->IsThisAMissionScript)
             {
-                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[270000], 34500);
-                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[270000 + 34500], 34500);
+                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE], MISSION_SCRIPT_SAVE_HALF);
+                CGenericGameStorage::SaveDataToWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE + MISSION_SCRIPT_SAVE_HALF],
+                                                          MISSION_SCRIPT_SAVE_HALF);
                 CGenericGameStorage::SaveDataToWorkBuffer(LocalVariablesForCurrentMission,
                                                           sizeof(LocalVariablesForCurrentMission));
                 SaveMissionArea = true;
@@ -2549,11 +2557,11 @@ void CTheScripts::Load()
 
     ScriptSpaceIndex = 0;
     BytesToLoad = NumberOfBytesForGlobalVariables;
-    while (BytesToLoad > 65000)
+    while (BytesToLoad > SCRIPT_SAVE_CHUNK_SIZE)
     {
-        CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[ScriptSpaceIndex], 65000);
-        ScriptSpaceIndex += 65000;
-        BytesToLoad -= 65000;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[ScriptSpaceIndex], SCRIPT_SAVE_CHUNK_SIZE);
+        ScriptSpaceIndex += SCRIPT_SAVE_CHUNK_SIZE;
+        BytesToLoad -= SCRIPT_SAVE_CHUNK_SIZE;
     }
     CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[ScriptSpaceIndex], BytesToLoad);
 
@@ -2677,11 +2685,12 @@ void CTheScripts::Load()
                 bAlreadyRunningAMissionScript = true;
                 break;
             }
-            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[270000], 34500);
-            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[270000 + 34500], 34500);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE], MISSION_SCRIPT_SAVE_HALF);
+            CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptSpace[MAIN_SCRIPT_SIZE + MISSION_SCRIPT_SAVE_HALF],
+                                                        MISSION_SCRIPT_SAVE_HALF);
             CGenericGameStorage::LoadDataFromWorkBuffer(LocalVariablesForCurrentMission,
                                                         sizeof(LocalVariablesForCurrentMission));
-            pNewScript = StartNewScript(&ScriptSpace[270000], ScriptIndex);
+            pNewScript = StartNewScript(&ScriptSpace[MAIN_SCRIPT_SIZE], ScriptIndex);
         }
         else if (StreamedScriptIndex >= 0)
             pNewScript = StreamedScripts.StartNewStreamedScript(StreamedScriptIndex);
@@ -2704,7 +2713,7 @@ void CTheScripts::Load()
         bool SkipStackPointer = false;
         if (pNewScript->IsThisAMissionScript)
         {
-            pNewScript->BaseAddressOfThisScript = &ScriptSpace[270000];
+            pNewScript->BaseAddressOfThisScript = &ScriptSpace[MAIN_SCRIPT_SIZE];
             missionScript = pNewScript;
             bool DoMissionRetry = false;
             strncpy(CurrentScriptName, pNewScript->ScriptName, 8);

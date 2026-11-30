@@ -208,7 +208,7 @@ void BoneNode_c::BlendKeyframe(float blend)
 
 int32 BoneNode_c::GetIdFromBoneTag(int32 boneTag)
 {
-    for (int32 i = 0; i < 32; i++)
+    for (int32 i = 0; i < NUM_BONE_INFOS; i++)
     {
         if (BoneNodeManager_c::ms_boneInfos[i].boneTag == boneTag)
             return i;
@@ -302,7 +302,7 @@ void BoneNode_c::EulerToQuat(RwV3d *euler, RtQuat *quat)
     quat->real /= magnitude;
 }
 
-BoneInfo_t BoneNodeManager_c::ms_boneInfos[32] = {
+BoneInfo_t BoneNodeManager_c::ms_boneInfos[NUM_BONE_INFOS] = {
     {BONETAG_ROOT, -1, {-0.2f, 0.4f, 87.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
     {BONETAG_PELVIS, BONETAG_ROOT, {-1.8e+02f, -88.5f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
     {BONETAG_SPINE, BONETAG_PELVIS, {2.1f, 0.0f, -0.8f}, {3e+01f, 3e+01f}, {2e+01f, 2e+01f}, {5.0f, 6e+01f}},
@@ -349,7 +349,7 @@ BoneNodeManager_c::~BoneNodeManager_c()
 
 bool8 BoneNodeManager_c::Init()
 {
-    for (int32 i = 0; i < 128; i++)
+    for (int32 i = 0; i < MAX_BONE_NODES; i++)
         m_boneNodePool.AddItem(&m_boneNodes[i]);
 
     return true;
