@@ -7,6 +7,7 @@
 #include "../Maths/Maths.h"
 #include "../Maths/matrix.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Core/ModelIds.h"
 
 static TweakFloat DOOR_SPEED_MIN_LIMIT = 0.001f;
 static TweakFloat DOOR_SPEED_MIN_LIMIT_TRAIN = 0.002f;
@@ -112,7 +113,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     {
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             m_fAngVel *= DOOR_DAMP_RATE_BOAT;
-        else if (pVehicle->GetModelIndex() == 544)
+        else if (pVehicle->GetModelIndex() == MODEL_FIRELA)
             m_fAngVel =
                 m_fAngVel * DOOR_DAMP_RATE_FIRETRUCK + m_fAngle * -DOOR_SPRING_RATE_FIRETRUCK * CTimer::GetTimeStep();
         else

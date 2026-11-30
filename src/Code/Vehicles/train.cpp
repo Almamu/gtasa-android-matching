@@ -50,6 +50,7 @@
 #include "../Task/TaskTypes.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define NUM_TRAIN_STATIONS 6
@@ -129,7 +130,7 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
 
     SetModelIndex(nModelIndex);
 
-    if (GetModelIndex() == 570)
+    if (GetModelIndex() == MODEL_STREAKC)
     {
         Door[FRONT_LEFT_DOOR].Init(1.25f, 0.25f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
         Door[FRONT_RIGHT_DOOR].Init(1.25f, 0.25f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
@@ -226,7 +227,7 @@ void CTrain::PreRender()
 
     if (m_nTrainFlags.bEngine)
     {
-        if (GetModelIndex() == 449)
+        if (GetModelIndex() == MODEL_TRAM)
             DoVehicleLights(GetMatrix(), 5);
         else
             DoVehicleLights(GetMatrix(), 37);
@@ -624,7 +625,7 @@ void CTrain::ProcessControl()
             }
 
             if (m_nTrainFlags.bDoorsReady && m_nTrainFlags.bAtStation && !m_nTrainFlags.bEngine &&
-                m_nModelIndex == 570 && !m_nTrainFlags.bMissionTrain)
+                m_nModelIndex == MODEL_STREAKC && !m_nTrainFlags.bMissionTrain)
             {
                 if (m_PassengersMode == EReadyToDisembark)
                 {
@@ -969,7 +970,7 @@ void CTrain::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, b
         }
     }
 
-    if (GetModelIndex() != 570)
+    if (GetModelIndex() != MODEL_STREAKC)
     {
         orien[Door[DoorID].m_nAxis] = Door[DoorID].RetDoorAngle();
         matrix.SetRotate(orien[0], orien[1], orien[2]);
@@ -1433,7 +1434,7 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 Trai
         CWorld::Add(pTrainsToBeAdded[C]);
     }
 
-    if ((*ppEngine)->GetModelIndex() != 449)
+    if ((*ppEngine)->GetModelIndex() != MODEL_TRAM)
     {
         CPopulation::AddPedInCar(*ppEngine, true, -1, 0, false, false);
         if (*ppEngine && (*ppEngine)->pDriver)
@@ -1445,7 +1446,7 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 Trai
     CTrain *pHead = *ppEngine;
     while (pHead)
     {
-        if (pHead->GetModelIndex() == 538)
+        if (pHead->GetModelIndex() == MODEL_STREAK)
         {
             bPassenger = true;
             break;

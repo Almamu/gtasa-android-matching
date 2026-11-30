@@ -9,6 +9,7 @@
 #include "../Core/Timer.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Core/ModelIds.h"
 
 float CMonsterTruck::DUMPER_COL_ANGLEMULT = 0.0002f;
 float fWheelExtensionRate = 0.1f;
@@ -306,7 +307,7 @@ void CMonsterTruck::PreRender()
     SetTransmissionRotation(m_aCarNodes[TRUCK_TRANSMISSION_R], m_aWheelSuspensionHeights[1],
                             m_aWheelSuspensionHeights[3], posn, false);
 
-    if (GetModelIndex() == 406 && m_aCarNodes[TRUCK_MISC_A])
+    if (GetModelIndex() == MODEL_DUMPER && m_aCarNodes[TRUCK_MISC_A])
     {
         SetComponentRotation(m_aCarNodes[TRUCK_MISC_A], ROT_AXIS_X, DUMPER_COL_ANGLEMULT * m_nSuspensionHydraulics,
                              true);

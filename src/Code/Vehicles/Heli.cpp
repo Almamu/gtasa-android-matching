@@ -47,6 +47,7 @@
 #include "../FrontEnd/MobileSettings.h"
 #include "../Effects/fxSystem.h"
 #include "../Maths/Maths.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define SEARCHLIGHT_SAMPLE_MS 1000  // the search light follows the target from samples this far apart
@@ -93,7 +94,7 @@ CHeli::CHeli(int nModelIndex, UInt8 CreatedBy)
 
     m_nPhysicalFlags.bFlyer = true;
 
-    if (nModelIndex == 425)
+    if (nModelIndex == MODEL_HUNTER)
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.3f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
@@ -191,7 +192,7 @@ void CHeli::ProcessControl()
             bDoSearchLight = true;
             bFireSearchLightGun = false;
         }
-        else if (GetStatus() == STATUS_PLAYER && GetModelIndex() == 497)
+        else if (GetStatus() == STATUS_PLAYER && GetModelIndex() == MODEL_POLMAV)
         {
             pSearchLightTarget = NULL;
             bDoSearchLight = m_bSearchLightOn;
@@ -531,7 +532,7 @@ void CHeli::ProcessFlyingCarStuff()
         // m_aWheelAngularVelocity[1] is the rotor's speed: it spins up to 0.22, and the heli flies above 0.15
         if (m_aWheelAngularVelocity[1] < 0.22f && !m_nPhysicalFlags.bIsInWater)
         {
-            if (GetModelIndex() == 501 || GetModelIndex() == 465)
+            if (GetModelIndex() == MODEL_RCGOBLIN || GetModelIndex() == MODEL_RCRAIDER)
                 m_aWheelAngularVelocity[1] += 0.003f;
             else
                 m_aWheelAngularVelocity[1] += 0.001f;
@@ -540,7 +541,8 @@ void CHeli::ProcessFlyingCarStuff()
         if (m_aWheelAngularVelocity[1] > 0.15f)
         {
             bool bSittingOnWater = false;
-            if (m_nPhysicalFlags.bForceFullWaterCheck && (GetModelIndex() == 447 || GetModelIndex() == 417))
+            if (m_nPhysicalFlags.bForceFullWaterCheck &&
+                (GetModelIndex() == MODEL_SEASPAR || GetModelIndex() == MODEL_LEVIATHN))
                 bSittingOnWater = true;
 
             if (m_nVehicleFlags.bIsRCVehicle)
@@ -571,11 +573,11 @@ void CHeli::ProcessFlyingCarStuff()
                 if (fRotorRadius > 0.1f)
                 {
                     float fRotorImpactMult = 1.0f;
-                    if (GetModelIndex() == 465 || GetModelIndex() == 501)
+                    if (GetModelIndex() == MODEL_RCRAIDER || GetModelIndex() == MODEL_RCGOBLIN)
                         fRotorImpactMult = 0.9f;
-                    else if (GetModelIndex() == 447 || GetModelIndex() == 469)
+                    else if (GetModelIndex() == MODEL_SEASPAR || GetModelIndex() == MODEL_SPARROW)
                         fRotorImpactMult = 0.8f;
-                    else if (GetModelIndex() == 425)
+                    else if (GetModelIndex() == MODEL_HUNTER)
                         fRotorImpactMult = 0.5f;
 
                     if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE)
@@ -593,8 +595,8 @@ void CHeli::ProcessFlyingCarStuff()
                 CWindModifiers::RegisterOne(GetPosition(), CWindModifier::HELI, 1.0f);
         }
 
-        if (GetModelIndex() != 465 && GetModelIndex() != 501 && m_aWheelAngularVelocity[1] < 0.154f &&
-            m_aWheelAngularVelocity[1] > 0.0044f)
+        if (GetModelIndex() != MODEL_RCRAIDER && GetModelIndex() != MODEL_RCGOBLIN &&
+            m_aWheelAngularVelocity[1] < 0.154f && m_aWheelAngularVelocity[1] > 0.0044f)
             bDoRotorWooop = true;
     }
     else if (pHandling->mFlags & MF_IS_HELI)
@@ -611,8 +613,8 @@ void CHeli::ProcessFlyingCarStuff()
             m_aWheelAngularVelocity[1] = 0.0f;
         }
 
-        if (GetModelIndex() != 465 && GetModelIndex() != 501 && m_aWheelAngularVelocity[1] < 0.154f &&
-            m_aWheelAngularVelocity[1] > 0.0044f)
+        if (GetModelIndex() != MODEL_RCRAIDER && GetModelIndex() != MODEL_RCGOBLIN &&
+            m_aWheelAngularVelocity[1] < 0.154f && m_aWheelAngularVelocity[1] > 0.0044f)
             bDoRotorWooop = true;
     }
 
@@ -688,14 +690,14 @@ void CHeli::PreRender()
     UpdateWheelMatrix(CAR_WHEEL_RF, nWheelOptions);
     UpdateWheelMatrix(CAR_WHEEL_LF, nWheelOptions);
 
-    if (GetModelIndex() != 465 && GetModelIndex() != 501)
+    if (GetModelIndex() != MODEL_RCRAIDER && GetModelIndex() != MODEL_RCGOBLIN)
     {
         DoHeliDustEffect(1.0f, 1.0f);
     }
 
     static float EXTRA_HELI_ROTOR_SPIN_SPEED_MULT = 1.66f;
-    if (GetModelIndex() == 469 || GetModelIndex() == 487 || GetModelIndex() == 488 || GetModelIndex() == 497 ||
-        GetModelIndex() == 447)
+    if (GetModelIndex() == MODEL_SPARROW || GetModelIndex() == MODEL_MAVERICK || GetModelIndex() == MODEL_VCNMAV ||
+        GetModelIndex() == MODEL_POLMAV || GetModelIndex() == MODEL_SEASPAR)
         m_fMainRotorAngle -= m_aWheelAngularVelocity[1] * EXTRA_HELI_ROTOR_SPIN_SPEED_MULT * CTimer::GetTimeStep();
     else
         m_fMainRotorAngle -= m_aWheelAngularVelocity[1] * CTimer::GetTimeStep();
@@ -704,7 +706,7 @@ void CHeli::PreRender()
 
     // the PC 1.0 build has GetTimeStep() * m_aWheelAngularVelocity[1] * 2.0f in each arm (#2609); Android's code needs
     // the product grouped (vmul w, c, then vmul timestep, that)
-    if (GetModelIndex() == 417)
+    if (GetModelIndex() == MODEL_LEVIATHN)
         m_fRearRotorAngle -= CTimer::GetTimeStep() * (m_aWheelAngularVelocity[1] * 2.0f);
     else
         m_fRearRotorAngle -= CTimer::GetTimeStep() * (m_aWheelAngularVelocity[1] * 2.3f);
@@ -847,7 +849,7 @@ void CHeli::UpdateHelis()
         if (pHelis[C])
         {
             NumRandomHelis++;
-            if (pHelis[C]->GetModelIndex() == 497 && !pHelis[C]->m_nPhysicalFlags.bRenderScorched &&
+            if (pHelis[C]->GetModelIndex() == MODEL_POLMAV && !pHelis[C]->m_nPhysicalFlags.bRenderScorched &&
                 !pHelis[C]->m_nVehicleFlags.bIsDrowning)
             {
                 bWeHaveAPoliceHeli = true;
@@ -867,14 +869,14 @@ void CHeli::UpdateHelis()
     bool bCreateNewsHeli = bWeHaveAPoliceHeli;
     for (Int32 C = 0; C < 2; C++)
     {
-        if (pHelis[C] && pHelis[C]->GetModelIndex() == 488)
+        if (pHelis[C] && pHelis[C]->GetModelIndex() == MODEL_VCNMAV)
             bCreateNewsHeli = false;
     }
 
     if (!CWanted::bUseNewsHeliInAdditionToPolice)
         bCreateNewsHeli = false;
 
-    if ((bCreateNewsHeli ? CStreaming::HasModelLoaded(488) : CStreaming::HasModelLoaded(497)) &&
+    if ((bCreateNewsHeli ? CStreaming::HasModelLoaded(MODEL_VCNMAV) : CStreaming::HasModelLoaded(MODEL_POLMAV)) &&
         CTimer::GetTimeInMilliseconds() > TestForNewRandomHelisTimer)
     {
         TestForNewRandomHelisTimer = CTimer::GetTimeInMilliseconds() + RANDOM_HELI_CHECK_MS;
@@ -1299,7 +1301,7 @@ bool CHeli::SendDownSwat()
     if (m_nSwatOnBoard == 0)
         return false;
 
-    if (m_nPhysicalFlags.bIsInWater || !CStreaming::HasModelLoaded(285))
+    if (m_nPhysicalFlags.bIsInWater || !CStreaming::HasModelLoaded(MODEL_SWAT))
         return false;
 
     if (CGeneral::GetRandomNumber() & 127)
@@ -1377,7 +1379,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
         return;
 
     if (GetStatus() != STATUS_PLAYER && AutoPilot.Mission != CAutoPilot::MISSION_HELI_CRASH_AND_BURN &&
-        GetModelIndex() != 465 && GetModelIndex() != 501)
+        GetModelIndex() != MODEL_RCRAIDER && GetModelIndex() != MODEL_RCGOBLIN)
     {
         AutoPilot.Mission = CAutoPilot::MISSION_HELI_CRASH_AND_BURN;
         m_nHealth = 0.0f;
@@ -1391,7 +1393,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
         CStats::IncrementStat(PROPERTY_DESTROYED, CGeneral::GetRandomNumber() % 6000 + 4000);
     }
 
-    if (GetModelIndex() == 488)
+    if (GetModelIndex() == MODEL_VCNMAV)
     {
         CWanted::bUseNewsHeliInAdditionToPolice = false;
     }
@@ -1412,7 +1414,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     Damage.FuckCarCompletely(false);
 
-    if (m_nModelIndex != 465 && m_nModelIndex != 501)
+    if (m_nModelIndex != MODEL_RCRAIDER && m_nModelIndex != MODEL_RCGOBLIN)
     {
         SetBumperDamage(FRONT_BUMPER, false);
         SetBumperDamage(REAR_BUMPER, false);
@@ -1469,7 +1471,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     CDarkel::RegisterCarBlownUpByPlayer(this, 0);
 
-    if (m_nModelIndex == 501 || m_nModelIndex == 465)
+    if (m_nModelIndex == MODEL_RCGOBLIN || m_nModelIndex == MODEL_RCRAIDER)
         CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_TINY, GetPosition(), 0, true, -1.0f, false);
     else
         CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_HELI, GetPosition(), 0, true, -1.0f, false);

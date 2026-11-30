@@ -31,6 +31,7 @@
 #include "../Renderer/occlusion.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Renderer/Streaming.h"
+#include "../Core/ModelIds.h"
 
 CCarGenerator CTheCarGenerators::CarGeneratorArray[500];
 Int32 CTheCarGenerators::NumOfCarGenerators;
@@ -194,14 +195,14 @@ void CCarGenerator::DoInternalProcessing()
 
         if (CarModelToUse == 588)
         {
-            CStreaming::RequestModel(168, STRFLAG_FORCE_LOAD);
+            CStreaming::RequestModel(MODEL_BMOCHIL, STRFLAG_FORCE_LOAD);
         }
     }
 
     if (!CStreaming::HasModelLoaded(CarModelToUse))
         return;
 
-    if (CarModelToUse == 588 && VisibleModel == 588 && !CStreaming::HasModelLoaded(168))
+    if (CarModelToUse == 588 && VisibleModel == 588 && !CStreaming::HasModelLoaded(MODEL_BMOCHIL))
         return;
 
     if (CModelInfo::IsBoatModel(CarModelToUse) || CarModelToUse == 417 || CarModelToUse == 460 || CarModelToUse == 447)
@@ -312,7 +313,7 @@ void CCarGenerator::DoInternalProcessing()
     // The DWARF gives iSetDriver -1 and 4: the occupants' setting passed below, not a flag
     int32 iSetDriver = -1;
 
-    if (!bAtNight && (pNewVehicle->GetModelIndex() == 531 || pNewVehicle->GetModelIndex() == 532))
+    if (!bAtNight && (pNewVehicle->GetModelIndex() == MODEL_TRACTOR || pNewVehicle->GetModelIndex() == MODEL_COMBINE))
     {
         CNodeAddress NearestNode =
             ThePaths.FindNodeClosestToCoors(pNewVehicle->GetPosition(), 0, 20.0f, false, false, false, false, true);
@@ -347,7 +348,7 @@ void CCarGenerator::DoInternalProcessing()
         CCarCtrl::SetUpDriverAndPassengersForVehicle(pNewVehicle, iSetDriver, 0, false, false, 99);
     }
 
-    if (CarModelToUse == 588 && VisibleModel == 588 && CStreaming::HasModelLoaded(168))
+    if (CarModelToUse == 588 && VisibleModel == 588 && CStreaming::HasModelLoaded(MODEL_BMOCHIL))
     {
         CPed *pPed = CPopulation::AddPed(
             PEDTYPE_CIVMALE, 168, pNewVehicle->GetPosition() - 3.0f * pNewVehicle->GetMatrix().GetRight(), false);
