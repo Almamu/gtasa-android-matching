@@ -17,6 +17,10 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 
+// names ours, not the original's (unconfirmed)
+#define PED_FLOAT_DEPTH_RANGE 1.9f  // a ped goes from not floating to fully under water over this depth
+#define FLOATER_NUM_SAMPLES 9.0f  // the water level is sampled on a 3 by 3 grid
+
 bool cBuoyancy::ProcessBuoyancy(CPhysical *pPhysical, float fBouyConst, CVector *pCentreOfBuoyancy,
                                 CVector *pBuoyancyForce)
 {
@@ -34,7 +38,7 @@ bool cBuoyancy::ProcessBuoyancy(CPhysical *pPhysical, float fBouyConst, CVector 
             CColModel &pedCol = pPhysical->GetColModel();
             VolumeUnderWater = fWaterLevel - pPhysical->GetPosition().z + 1.0f;
 
-            VolumeUnderWater /= 1.9f;
+            VolumeUnderWater /= PED_FLOAT_DEPTH_RANGE;
 
             bBuoyancyCalcValid = true;
             if (VolumeUnderWater > 1.0f)
@@ -312,7 +316,7 @@ void cBuoyancy::SimpleCalcBuoyancy(CPhysical *pPhysical)
         }
     }
 
-    VolumeUnderWater /= (MaxLimits.z - MinLimits.z) * 9.0f;
+    VolumeUnderWater /= (MaxLimits.z - MinLimits.z) * FLOATER_NUM_SAMPLES;
 
     float zThresh = MinLimits.z + (MaxLimits.z - MinLimits.z) * 0.5f;
 
@@ -429,7 +433,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
         float x, y;
         int16 i, j;
         float fCurrentVolume = 0.0f;
-        float fVolumeMult = 1.0f / ((MaxLimits.z - MinLimits.z) * 9.0f);
+        float fVolumeMult = 1.0f / ((MaxLimits.z - MinLimits.z) * FLOATER_NUM_SAMPLES);
 
         for (x = MinLimits.x, i = 0; i < 3; i++, x += xstep)
         {
