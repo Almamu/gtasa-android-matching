@@ -640,7 +640,7 @@ void CBoat::ProcessControl()
     }
 
     float fImpulse = GetDamageImpulseMagnitude() * pHandling->fCollisionDamageMultiplier;
-    if (fImpulse > 25.0f && GetStatus() != STATUS_WRECKED && m_nHealth >= 250.0f)
+    if (fImpulse > 25.0f && GetStatus() != STATUS_WRECKED && m_nHealth >= VEHICLE_HEALTH_ON_FIRE)
     {
         float OldHealth = m_nHealth;
 
@@ -693,7 +693,7 @@ void CBoat::ProcessControl()
                 break;
             }
 
-            if (m_nHealth < 250.0f)
+            if (m_nHealth < VEHICLE_HEALTH_ON_FIRE)
             {
                 if (m_fxSysEngFire == NULL)
                 {

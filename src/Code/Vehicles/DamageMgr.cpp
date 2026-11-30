@@ -187,8 +187,8 @@ uint32 CDamageManager::GetDoorStatus(int32 iDoorIndex) const
 
 void CDamageManager::SetEngineStatus(uint32 Status)
 {
-    if (Status > 250)
-        m_Engine = 250;
+    if (Status > ENGINE_STATUS_MAX)
+        m_Engine = ENGINE_STATUS_MAX;
     else
         m_Engine = Status;
 }
@@ -362,7 +362,7 @@ void CDamageManager::FuckCarCompletely(bool bKeepWheels)
 
     m_Lights = 0;
     m_Panels = 0;
-    m_Engine = 250;
+    m_Engine = ENGINE_STATUS_MAX;
 }
 
 int32 CDamageManager::GetCarNodeIndexFromPanel(ePanels PanelIndex)

@@ -1287,7 +1287,7 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
             if (m_pCriminal->m_nPedFlags.bInVehicle && m_pCriminal->m_pMyVehicle)
             {
                 bool bEvacuateCar = false;
-                if (m_pCriminal->m_pMyVehicle->m_nHealth < 250.0f)
+                if (m_pCriminal->m_pMyVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
                     bEvacuateCar = true;
 
                 if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
@@ -1356,7 +1356,7 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
                 if (bEvacuateCar)
                 {
                     CEventAcquaintancePedHate event(pPed);
-                    event.SetResponseTaskType(m_pCriminal->m_pMyVehicle->m_nHealth < 250.0f
+                    event.SetResponseTaskType(m_pCriminal->m_pMyVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE
                                                   ? CTaskTypes::TASK_COMPLEX_LEAVE_CAR
                                                   : CTaskTypes::TASK_COMPLEX_KILL_PED_AND_REENTER_CAR);
                     m_pCriminal->GetPedIntelligence()->AddEvent(event, false);

@@ -99,6 +99,10 @@ enum eOrdnanceType
     ORDNANCE_TYPE_SECONDARY,
 };
 
+// Name ours, not the original's (unconfirmed): a vehicle with less health than this is on fire (its engine fire,
+// smoke and blow-up timer)
+#define VEHICLE_HEALTH_ON_FIRE 250.0f
+
 // who created the vehicle (anonymous in the DWARF, Vehicle.h:109)
 enum
 {

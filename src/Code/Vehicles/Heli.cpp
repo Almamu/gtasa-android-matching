@@ -500,7 +500,7 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum)
     }
 
     // badly damaged: it sinks and spins
-    if (m_nHealth < 250.0f)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         m_fThrottleControl = -0.1f;
         m_fYawControl += 0.5f;

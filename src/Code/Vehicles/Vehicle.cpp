@@ -393,7 +393,7 @@ CVehicle::~CVehicle()
         CRopes::aRopes[RopeIndex].Remove();
     }
 
-    if (!m_nPhysicalFlags.bRenderScorched && m_nHealth < 250.0f)
+    if (!m_nPhysicalFlags.bRenderScorched && m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     {
         CDarkel::RegisterCarBlownUpByPlayer(this, 0);
     }
@@ -1358,7 +1358,7 @@ Bool8 CVehicle::CanVehicleBeDamaged(CEntity *pInflictor, eWeaponType WeaponUsed,
     if (!CanPhysicalBeDamaged(WeaponUsed, pBeingShotAt))
         return false;
 
-    if (*pBeingShotAt && GetStatus() == STATUS_PLAYER && m_nHealth < 250.0f)
+    if (*pBeingShotAt && GetStatus() == STATUS_PLAYER && m_nHealth < VEHICLE_HEALTH_ON_FIRE)
         return false;
 
     return true;
@@ -1505,11 +1505,11 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
                 break;
             }
 
-            if (OldHealth >= 250.0f && m_nHealth < 250.0f)
+            if (OldHealth >= VEHICLE_HEALTH_ON_FIRE && m_nHealth < VEHICLE_HEALTH_ON_FIRE)
             {
                 if (GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                 {
-                    ((CAutomobile *)this)->Damage.SetEngineStatus(225);
+                    ((CAutomobile *)this)->Damage.SetEngineStatus(ENGINE_STATUS_ON_FIRE);
                     ((CAutomobile *)this)->pEntityThatSetUsOnFire = pInflictor;
                     if (pInflictor)
                         pInflictor->RegisterReference(&((CAutomobile *)this)->pEntityThatSetUsOnFire);
@@ -2204,8 +2204,8 @@ void CVehicle::ExtinguishCarFire()
 
     if (GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     {
-        if (((CAutomobile *)this)->Damage.GetEngineStatus() >= 225)
-            ((CAutomobile *)this)->Damage.SetEngineStatus(215);
+        if (((CAutomobile *)this)->Damage.GetEngineStatus() >= ENGINE_STATUS_ON_FIRE)
+            ((CAutomobile *)this)->Damage.SetEngineStatus(ENGINE_STATUS_FIRE_OUT);
         ((CAutomobile *)this)->m_BlowUpTimer = 0.0f;
     }
 }
@@ -3916,7 +3916,7 @@ void CVehicle::AddDamagedVehicleParticles()
         if (pHandling->Transmission.m_nEngineType == 'E')
             bElectric = true;
 
-        if (m_nHealth >= 250.0f && !m_nPhysicalFlags.bIsInWater)
+        if (m_nHealth >= VEHICLE_HEALTH_ON_FIRE && !m_nPhysicalFlags.bIsInWater)
         {
             RwMatrix *pParentMat = GetRwMatrix();
             if (pParentMat)
@@ -3938,7 +3938,7 @@ void CVehicle::AddDamagedVehicleParticles()
             if (m_fxSysEngOverheat)
             {
                 // the smoke thickens as the health falls from 650 to 250
-                float ratio = 1.0f + (m_nHealth - 250.0f) / -400.0f;
+                float ratio = 1.0f + (m_nHealth - VEHICLE_HEALTH_ON_FIRE) / -400.0f;
                 m_fxSysEngOverheat->SetConstTime(true, ratio);
                 RwV3d velAdd = m_vecMoveSpeed * 50.0f;
                 m_fxSysEngOverheat->SetVelAdd(&velAdd);

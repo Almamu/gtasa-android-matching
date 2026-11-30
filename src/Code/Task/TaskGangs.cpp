@@ -50,6 +50,24 @@
 #include "../Collision/ColPoint.h"
 #include "../Audio/PC/GameAudioEvents.h"
 
+// CTaskComplexProstituteSolicit's timings. Names ours, not the original's (unconfirmed)
+#define SHAG_FIRST_TIME_MS 15000  // m_iShagTimeLeft when the first session starts
+#define SHAG_RESUME_TIME_MS 8000  // m_iShagTimeLeft after an interruption, or the script taking the camera
+#define SHAG_MIN_TIME_LEFT_MS 3000  // interrupted with less left than this, the session ends
+#define SHAG_END_WAIT_MS 3000  // m_iShagTimeLeft once a session runs out: the wait before the punter speaks
+#define SHAG_FREQ_SLOW_ABOVE_MS 10000  // m_iShagTimeLeft above this bounces at ms_iShagFreqSlow
+#define SHAG_FREQ_MID_ABOVE_MS 5000  // above this, ms_iShagFreqMid
+#define SHAG_FREQ_FAST_ABOVE_MS 1000  // above this, ms_iShagFreqFast; below it, a last slow bounce and a pad shake
+#define SECLUDED_STOP_TIME_MS 4000  // how long the car must stand still before a secluded spot counts
+#define AFTER_SEX_MOOD_TIME_MS 120000  // the CJ mood set once the punter has had enough
+
+// CTaskComplexGangLeader::ScanForStuff's lean-on-a-car test. Names ours, not the original's (unconfirmed)
+#define LEAN_VEHICLE_MAX_DIST_SQR 300.0f
+#define LEAN_VEHICLE_MAX_HEIGHT_DIFF 5.0f
+#define LEAN_TIME_MIN_MS 10000
+#define LEAN_TIME_MAX_MS 25000
+#define LEAN_RESCAN_TIME_MS 60000  // the scan timer once a lean event is sent
+
 // defined in Entity.cpp
 bool IsEntityPointerValid(CEntity *pEntity);
 
@@ -298,14 +316,14 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                 if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
                     !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE)
                 {
-                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
-                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
+                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < LEAN_VEHICLE_MAX_DIST_SQR &&
+                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < LEAN_VEHICLE_MAX_HEIGHT_DIFF)
                     {
-                        int32 timeToLean = CGeneral::GetRandomNumberInRange(10000, 25000);
+                        int32 timeToLean = CGeneral::GetRandomNumberInRange(LEAN_TIME_MIN_MS, LEAN_TIME_MAX_MS);
                         CEventLeanOnVehicle *pEvent = new CEventLeanOnVehicle(pVehicle, timeToLean);
                         CEventGroupEvent groupEvent(pPed, pEvent);
                         m_pPedGroup->GetGroupIntelligence()->AddEvent(groupEvent);
-                        m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 60000);
+                        m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), LEAN_RESCAN_TIME_MS);
                     }
                 }
             }
@@ -1478,7 +1496,7 @@ CTask *CTaskGangHassleVehicle::CreateNextSubTask(CPed *pPed)
 
     if (m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY)
         return NULL;
-    else if (m_pVehicle->m_nHealth < 250.0f)
+    else if (m_pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
         return new CTaskComplexSmartFleeEntity(m_pVehicle, false, 30.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
                                                CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
                                                CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
@@ -1602,7 +1620,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
     if (m_pSubTask && (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY ||
                        m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE))
     {
-        if (m_pVehicle->m_nHealth < 250.0f)
+        if (m_pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
                 return CreateNextSubTask(pPed);
@@ -3058,7 +3076,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             if (m_iShagTimeLeft > 0)
                 return m_pSubTask;
 
-            CAEPedSpeechAudioEntity::SetCJMood(MOOD_WR, 120000, -1, -1, -1);
+            CAEPedSpeechAudioEntity::SetCJMood(MOOD_WR, AFTER_SEX_MOOD_TIME_MS, -1, -1, -1);
 
             m_pPunterPed->Say(CONTEXT_GLOBAL_AFTER_SEX, 0, 1.0f, false, false, false);
 
@@ -3101,7 +3119,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             m_bWaitAfterEnteringCar = true;
             m_bSexCamModeEnabled = false;
             m_bNoMoreHealth = true;
-            m_iShagTimeLeft = 8000;
+            m_iShagTimeLeft = SHAG_RESUME_TIME_MS;
 
             return m_pSubTask;
         }
@@ -3161,7 +3179,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
 
         if (m_bWaitingToStopInSecludedSpot)
         {
-            if (bCarIsStopped && iTimeInMs - m_iLastTimeCarMoving > 4000)
+            if (bCarIsStopped && iTimeInMs - m_iLastTimeCarMoving > SECLUDED_STOP_TIME_MS)
             {
                 if (!m_bPedsNearby)
                 {
@@ -3184,7 +3202,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
             if (m_bFirstTime)
             {
                 m_bFirstTime = false;
-                m_iShagTimeLeft = 15000;
+                m_iShagTimeLeft = SHAG_FIRST_TIME_MS;
                 CStats::IncrementStat(TIMES_VISITED_PROSTITUTE, 1.0f);
             }
 
@@ -3205,14 +3223,14 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                 m_bWaitingToStopInSecludedSpot = true;
                 m_bNoMoreHealth = true;
 
-                if (bPadQuitPressed && (iRand < RAND_MAX / 4 || m_iShagTimeLeft < 3000))
+                if (bPadQuitPressed && (iRand < RAND_MAX / 4 || m_iShagTimeLeft < SHAG_MIN_TIME_LEFT_MS))
                 {
                     m_bHadEnough = true;
                     m_iShagTimeLeft = 0;
                     GxtChar *pString = TheText.Get("PROS_09");
                     CMessages::AddMessage("PROS_09", pString, 3000, 1, true);
                 }
-                else if (m_iShagTimeLeft < 3000)
+                else if (m_iShagTimeLeft < SHAG_MIN_TIME_LEFT_MS)
                 {
                     m_bHadEnough = true;
                     m_iShagTimeLeft = 0;
@@ -3221,10 +3239,10 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                 {
                     GxtChar *pString = TheText.Get("PROS_01");
                     CMessages::AddMessage("PROS_01", pString, 3000, 1, true);
-                    m_iShagTimeLeft = 8000;
+                    m_iShagTimeLeft = SHAG_RESUME_TIME_MS;
                 }
                 else
-                    m_iShagTimeLeft = 8000;
+                    m_iShagTimeLeft = SHAG_RESUME_TIME_MS;
             }
             else
             {
@@ -3233,11 +3251,11 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                 {
                     float fRand = CGeneral::GetRandomNumberInRange(-0.5f, -0.9f);
 
-                    if (m_iShagTimeLeft > 10000)
+                    if (m_iShagTimeLeft > SHAG_FREQ_SLOW_ABOVE_MS)
                         m_iShaggingFreq = ms_iShagFreqSlow;
-                    else if (m_iShagTimeLeft > 5000)
+                    else if (m_iShagTimeLeft > SHAG_FREQ_MID_ABOVE_MS)
                         m_iShaggingFreq = ms_iShagFreqMid;
-                    else if (m_iShagTimeLeft > 1000)
+                    else if (m_iShagTimeLeft > SHAG_FREQ_FAST_ABOVE_MS)
                         m_iShaggingFreq = ms_iShagFreqFast;
                     else
                     {
@@ -3273,7 +3291,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                 m_iShagTimeLeft -= iTimeDeltaInMs;
                 if (m_iShagTimeLeft <= 0)
                 {
-                    m_iShagTimeLeft = 3000;
+                    m_iShagTimeLeft = SHAG_END_WAIT_MS;
                     m_bHavingSex = false;
                     m_bHadEnough = true;
                 }

@@ -9,6 +9,11 @@ class CAutomobile;
 // Name ours, not the original's (unconfirmed): GetComponentGroup leaves this number on lookup failure.
 #define DAMAGE_COMPONENT_NONE 254
 
+// Engine status values (GetEngineStatus, SetEngineStatus). Names ours, not the original's (unconfirmed)
+#define ENGINE_STATUS_MAX 250  // SetEngineStatus' clamp, the fully damaged engine a repair starts from
+#define ENGINE_STATUS_ON_FIRE 225  // the status a car's engine is set to when its health drops into the fire range
+#define ENGINE_STATUS_FIRE_OUT 215  // ExtinguishCarFire's status for a burning engine
+
 // wheel status (anonymous in the DWARF)
 enum
 {

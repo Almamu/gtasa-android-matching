@@ -483,7 +483,7 @@ void CPlane::ProcessFlyingCarStuff()
     float fApplyPitchControl = m_fPitchControl;
     float fApplyRollControl = m_fRollControl;
 
-    if (m_nHealth < 250.0f && GetStatus() == STATUS_PLAYER)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE && GetStatus() == STATUS_PLAYER)
     {
         Damage.SetAeroplaneCompStatus(PLANE_STATIC_PROP, DT_PLANE_MISSING);
         Damage.SetAeroplaneCompStatus(PLANE_MOVING_PROP, DT_PLANE_MISSING);

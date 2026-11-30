@@ -636,7 +636,7 @@ void CBike::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEnt
         }
     }
 
-    if (m_nHealth < 250.0f && !m_nBikeFlags.bEngineOnFire)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE && !m_nBikeFlags.bEngineOnFire)
     {
         m_nBikeFlags.bEngineOnFire = true;
         m_BlowUpTimer = 0.0f;
@@ -1654,7 +1654,7 @@ void CBike::ProcessControl()
             ReduceHornCounter();
     }
 
-    if (m_nHealth < 250.0f && GetStatus() != STATUS_WRECKED)
+    if (m_nHealth < VEHICLE_HEALTH_ON_FIRE && GetStatus() != STATUS_WRECKED)
     {
         if (GetVehicleType() != VEHICLE_TYPE_BMX)
         {
