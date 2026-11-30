@@ -1,4 +1,5 @@
 #include "AdjustableHUD.h"
+#include "Frontend.h"
 #include "Widget.h"
 #include "MobileSettings.h"
 #include "../Core/fileMgr.h"
@@ -24,8 +25,8 @@ extern int lastDevice;
 
 // the touch layout's 640x448 virtual screen: wide screens lose 30 units of width, and sizes on screens wider than
 // 1.8 average the two scales
-#define SCREEN_SCALE_X ((RsGlobal.screenWidth - (IsWideAspect() ? 30.0f : 0.0f)) / 640.0f)
-#define SCREEN_SCALE_Y (RsGlobal.screenHeight / 448.0f)
+#define SCREEN_SCALE_X ((RsGlobal.screenWidth - (IsWideAspect() ? 30.0f : 0.0f)) / DEFAULT_SCREEN_WIDTH)
+#define SCREEN_SCALE_Y (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT)
 // the button sizes Adjustable.cfg names, smaller on wide screens
 #define SCALE_WIDE_FACTOR (IsWideAspect() ? 0.85f : 1.0f)
 #define SCALE_LARGEST_PHONE (42.0f * SCALE_WIDE_FACTOR)

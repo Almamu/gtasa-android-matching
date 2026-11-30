@@ -62,6 +62,16 @@
 #define SCREEN_WIDTH ((float)RsGlobal.screenWidth)
 #define SCREEN_HEIGHT ((float)RsGlobal.screenHeight)
 
+// name ours, not the original's (unconfirmed): the menus draw in a virtual space MENU_HEIGHT high, centred on the
+// screen (MenuToScreen, ScreenToMenu)
+#define MENU_WIDTH 640.0f
+#define MENU_HEIGHT 480.0f
+#define MENU_HALF_WIDTH 320.0f
+#define MENU_HALF_HEIGHT 240.0f
+#define MENU_SCREEN_MARGIN 12.5f  // the right-hand buttons' distance from the screen's right edge
+#define NUM_CHAR_ARTWORKS 8  // the menu_char%d textures
+#define CHAR_ART_COUNTDOWN 5.0f  // each artwork's time on screen, at the countdown's rate
+
 // defined in other units (MobileMenuImpl.cpp, GameState.cpp, the OS_AND service glue, ...); where the original
 // declared them is unconfirmed
 bool OS_ServiceAppCommand(const char *cmd, const char *args);
@@ -327,14 +337,14 @@ int lastSaveForResume = -1;
 
 CVector2D MenuToScreen(const CVector2D &coord)
 {
-    return CVector2D(SCREEN_WIDTH * 0.5f + (coord.x - 320.0f) * SCREEN_HEIGHT / 480.0f,
-                     coord.y * SCREEN_HEIGHT / 480.0f);
+    return CVector2D(SCREEN_WIDTH * 0.5f + (coord.x - MENU_HALF_WIDTH) * SCREEN_HEIGHT / MENU_HEIGHT,
+                     coord.y * SCREEN_HEIGHT / MENU_HEIGHT);
 }
 
 CVector2D ScreenToMenu(const CVector2D &coord)
 {
-    return CVector2D((coord.x * 480.0f - SCREEN_WIDTH * 240.0f) / SCREEN_HEIGHT + 320.0f,
-                     coord.y * 480.0f / SCREEN_HEIGHT);
+    return CVector2D((coord.x * MENU_HEIGHT - SCREEN_WIDTH * MENU_HALF_HEIGHT) / SCREEN_HEIGHT + MENU_HALF_WIDTH,
+                     coord.y * MENU_HEIGHT / SCREEN_HEIGHT);
 }
 
 bool VectorInBox(CVector2D toCheck, CVector2D ul, CVector2D lr)
@@ -389,9 +399,11 @@ bool BackPressed()
     if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
     {
         // the back button DrawBack draws in the bottom right corner, with some margin
-        float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, 12.5f), 0.0f)).x + 16.0f;
+        float virtualX =
+            ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, MENU_SCREEN_MARGIN), 0.0f)).x + 16.0f;
 
-        float fBottomY = MIN(ScreenToMenu(CVector2D(0.0f, SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f)).y + 10.0f, 480.0f);
+        float fBottomY =
+            MIN(ScreenToMenu(CVector2D(0.0f, SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f)).y + 10.0f, MENU_HEIGHT);
 
         if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], CVector2D(virtualX - 100.0f, fBottomY - 50.0f),
                         CVector2D(virtualX, fBottomY)))
@@ -581,7 +593,7 @@ void MenuScreen::Update(float deltaTime)
 
 float GetTitleSafeFontTop()
 {
-    float ySize = SCREEN_HEIGHT * 1.35f / 480.0f;
+    float ySize = SCREEN_HEIGHT * 1.35f / MENU_HEIGHT;
     CFont::SetScale(ySize);
 
     return ScreenToMenu(CVector2D(0.0f, SCREEN_HEIGHT - SCREEN_HEIGHT * 0.0f - CFont::GetHeight(false))).y;
@@ -589,7 +601,7 @@ float GetTitleSafeFontTop()
 
 void MenuScreen::DrawBack(bool showAcceptButton)
 {
-    float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, 12.5f), 0.0f)).x;
+    float virtualX = ScreenToMenu(CVector2D(SCREEN_WIDTH - MAX(SCREEN_WIDTH * 0.0f, MENU_SCREEN_MARGIN), 0.0f)).x;
 
     float atY = GetTitleSafeFontTop() < 440.5f ? GetTitleSafeFontTop() : 440.5f;
 
@@ -783,7 +795,7 @@ bool MenuScreen::DoesTextWrap(GxtChar *text, int style, CVector2D bounds)
 {
     CFont::SetFontStyle(style);
 
-    float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / 480.0f;
+    float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / MENU_HEIGHT;
     bounds.x = bounds.x * SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH;
     CFont::SetScale(ySize);
     CFont::SetWrapx(SCREEN_WIDTH);
@@ -808,8 +820,8 @@ CVector2D MenuScreen::DrawTextDirect(GxtChar *text, TextAlign alignment, int sty
     CFont::SetColor(CRGBA(color.red, color.green, color.blue, color.alpha * opacity));
     CFont::SetFontStyle(style);
 
-    float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / 480.0f;
-    bounds.x = bounds.x * SCREEN_HEIGHT / 480.0f;
+    float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / MENU_HEIGHT;
+    bounds.x = bounds.x * SCREEN_HEIGHT / MENU_HEIGHT;
     CFont::SetScale(ySize);
 
     float width = CFont::GetStringWidth(text, true, false);
@@ -1107,8 +1119,8 @@ public:
                     CRect RectScissor = GetScissorRect();
                     if (RectScissor != CRect(0.0f, 0.0f, 0.0f, 0.0f))
                     {
-                        if (yCoord + GetYSize(i) * 0.5f < RectScissor.bottom * (480.0f / OS_ScreenGetHeight()) ||
-                            yCoord + GetYSize(i) * 0.5f > RectScissor.top * (480.0f / OS_ScreenGetHeight()))
+                        if (yCoord + GetYSize(i) * 0.5f < RectScissor.bottom * (MENU_HEIGHT / OS_ScreenGetHeight()) ||
+                            yCoord + GetYSize(i) * 0.5f > RectScissor.top * (MENU_HEIGHT / OS_ScreenGetHeight()))
                             bInsideScissor = false;
                     }
 
@@ -1426,13 +1438,13 @@ protected:
             DestroyTexture(newCharTex);
             newCharTex = GetCharTex();
         } while (newCharTex == curCharTex);
-        charCountdown = 5.0f;
+        charCountdown = CHAR_ART_COUNTDOWN;
         panelFlip = rand() % 3;
     }
     RwTexture *GetCharTex()
     {
         char buffer[256];
-        sprintf(buffer, "menu_char%d", rand() % 8);
+        sprintf(buffer, "menu_char%d", rand() % NUM_CHAR_ARTWORKS);
         RwTexture *ret = GetTexture(buffer);
         return ret;
     }
@@ -1444,7 +1456,7 @@ public:
         if (charCountdown < 0.0f)
         {
             panelFlip = rand() % 3;
-            charCountdown = 5.0f;
+            charCountdown = CHAR_ART_COUNTDOWN;
             DestroyTexture(curCharTex);
             curCharTex = newCharTex;
             newCharTex = NULL;
@@ -1589,7 +1601,9 @@ public:
             CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
             float virtualX =
-                ScreenToMenu(CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
+                ScreenToMenu(
+                    CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, MENU_SCREEN_MARGIN), 0.0f))
+                    .x;
             // The DWARF gives atY 456.0f (as FlowScreen::Render's); the offsets from it are a guess
             float atY = 456.0f;
             CVector2D lr = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
@@ -1967,17 +1981,17 @@ public:
         if (m_bAutoScroll && selectedItem != -1)
         {
             float yCoord = GetStartY() + GetScrollY() + GetYSize(0) * selectedItem;
-            if (yCoord < RectScissor.bottom * (480.0f / OS_ScreenGetHeight()))
+            if (yCoord < RectScissor.bottom * (MENU_HEIGHT / OS_ScreenGetHeight()))
                 m_fScrollY += GetYSize(0) * fDeltaTime * 7.5f;
-            if (yCoord + GetYSize(0) > RectScissor.top * (480.0f / OS_ScreenGetHeight()))
+            if (yCoord + GetYSize(0) > RectScissor.top * (MENU_HEIGHT / OS_ScreenGetHeight()))
                 m_fScrollY -= GetYSize(0) * fDeltaTime * 7.5f;
         }
 
         static CVector2D lastMouseCoords = gMobileMenu.pointerCoords[lastDevice];
 
         if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonPressed &&
-            gMobileMenu.pointerCoords[lastDevice].y > RectScissor.bottom * (480.0f / OS_ScreenGetHeight()) &&
-            gMobileMenu.pointerCoords[lastDevice].y < RectScissor.top * (480.0f / OS_ScreenGetHeight()))
+            gMobileMenu.pointerCoords[lastDevice].y > RectScissor.bottom * (MENU_HEIGHT / OS_ScreenGetHeight()) &&
+            gMobileMenu.pointerCoords[lastDevice].y < RectScissor.top * (MENU_HEIGHT / OS_ScreenGetHeight()))
             m_fAnchorY = gMobileMenu.pointerCoords[lastDevice].y;
         else if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonDown && m_fAnchorY != 0.0f)
             m_fScrollY += gMobileMenu.pointerCoords[lastDevice].y - lastMouseCoords.y;
@@ -1995,8 +2009,8 @@ public:
 
     virtual CRect GetScissorRect()
     {
-        float fTop = GetStartY() / 480.0f * OS_ScreenGetHeight();
-        float fBottom = fTop + (GetEndY() - GetStartY()) / 480.0f * OS_ScreenGetHeight();
+        float fTop = GetStartY() / MENU_HEIGHT * OS_ScreenGetHeight();
+        float fBottom = fTop + (GetEndY() - GetStartY()) / MENU_HEIGHT * OS_ScreenGetHeight();
         return CRect(0.0f, fTop, OS_ScreenGetWidth(), fBottom);
     }
 
@@ -2208,17 +2222,17 @@ public:
         float fScaleX = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 70.0f;
         float fScaleY = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 18.0f;
 
-        m_RectOnFoot = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 3.1f,
+        m_RectOnFoot = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 3.1f,
                              SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
-                             SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 0.1f,
+                             SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 0.1f,
                              SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
-        m_RectInCar = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 0.1f,
+        m_RectInCar = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 0.1f,
                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
-                            SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 3.1f,
+                            SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 3.1f,
                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
-        m_RectRestoreDefaults = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f - fScaleX * 1.5f,
+        m_RectRestoreDefaults = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 1.5f,
                                       SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f - fScaleY,
-                                      SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 320.0f + fScaleX * 1.5f,
+                                      SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 1.5f,
                                       SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f + fScaleY);
 
         if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
@@ -3190,7 +3204,7 @@ protected:
                 DestroyTexture(newCharTex);
                 newCharTex = GetCharTex();
             } while (newCharTex == curCharTex);
-            charCountdown = 5.0f;
+            charCountdown = CHAR_ART_COUNTDOWN;
             panelFlip = rand() % 3;
         }
         else
@@ -3371,7 +3385,7 @@ public:
             if (charCountdown < 0.0f)
             {
                 panelFlip = rand() % 3;
-                charCountdown = 5.0f;
+                charCountdown = CHAR_ART_COUNTDOWN;
                 RwTextureDestroy(curCharTex);
                 curCharTex = newCharTex;
                 newCharTex = NULL;
@@ -3389,8 +3403,8 @@ public:
     // the quad twice at two thirds of its alpha, a quarter pixel up-left and down-right: softened edges
     void DrawFeatheredQuad(CVector2D *coords, CRGBA *colors)
     {
-        float halfPixelX = 640.0f / OS_ScreenGetWidth() * 0.25f;
-        float halfPixelY = 480.0f / OS_ScreenGetHeight() * 0.25f;
+        float halfPixelX = MENU_WIDTH / OS_ScreenGetWidth() * 0.25f;
+        float halfPixelY = MENU_HEIGHT / OS_ScreenGetHeight() * 0.25f;
         for (int i = 0; i < 4; i++)
         {
             colors[i].alpha = colors[i].alpha * 2 / 3;
@@ -3408,7 +3422,7 @@ public:
     }
     virtual void Render(int stackPos)
     {
-        const CVector2D circleCenter(320.0f, -700.0f);
+        const CVector2D circleCenter(MENU_HALF_WIDTH, -700.0f);
         static const float circleInnerRadius = 1050.0f;
         static const float circleOuterRadius = 1130.0f;
         static const float itemAngle = 0.12f;
@@ -3460,7 +3474,7 @@ public:
             float fPaddingY = 0.0f;
             float fPaddingX = 0.0f;
             CVector2D startXY(fPaddingX, fPaddingY);
-            CVector2D sizeXY(640.0f - fPaddingX * 2.0f, 360.0f);
+            CVector2D sizeXY(MENU_WIDTH - fPaddingX * 2.0f, 360.0f);
 
             for (int i = 0; i < 6; i++)
             {
@@ -3498,7 +3512,9 @@ public:
             CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
             float virtualX =
-                ScreenToMenu(CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
+                ScreenToMenu(
+                    CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, MENU_SCREEN_MARGIN), 0.0f))
+                    .x;
             // The DWARF gives atY 456.0f; the offsets from it are a guess
             float atY = 456.0f;
             CVector2D lr = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
@@ -3599,7 +3615,7 @@ public:
                 float fadeAmt = (1.0f - iconAbsAmt * 2.0f) * (1.0f - iconAbsAmt * 2.0f);
                 float fY = MIN(GetTitleSafeFontTop(), 438.0f);
                 DrawText(items[i].text, TA_Center, 0, CRGBA(240, 240, 240, fadeAmt * 255.0f), false,
-                         CVector2D(0.0f, fY), CVector2D(640.0f, 27.0f), false);
+                         CVector2D(0.0f, fY), CVector2D(MENU_WIDTH, 27.0f), false);
             }
         }
 
@@ -3622,11 +3638,11 @@ public:
             {
                 if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH)
                     DrawText("MOB_VWM", TA_Center, 2, CRGBA(224, 224, 224, 255), true,
-                             CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(640.0f, 21.0f),
+                             CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(MENU_WIDTH, 21.0f),
                              false);
                 else if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD)
                     DrawText("MOB_VW2", TA_Center, 2, CRGBA(224, 224, 224, 255), true,
-                             CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(640.0f, 21.0f),
+                             CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(MENU_WIDTH, 21.0f),
                              false);
                 else if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
                 {
@@ -3647,8 +3663,8 @@ public:
                     }
                     else
                         DrawText("MOB_VWM", TA_Center, 2, CRGBA(224, 224, 224, 255), true,
-                                 CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)), CVector2D(640.0f, 21.0f),
-                                 false);
+                                 CVector2D(0.0f, MAX(RsGlobal.screenHeight * 0.0f, 15.0f)),
+                                 CVector2D(MENU_WIDTH, 21.0f), false);
                 }
             }
             opacity = tempOpacity;
@@ -3883,7 +3899,7 @@ MobileMenu::MobileMenu()
     bgTex = NULL;
     WantsToLoad = false;
     NEW_MAP_SCALE = 1100.0f;
-    MAP_OFFSET_X = 320.0f;
+    MAP_OFFSET_X = MENU_HALF_WIDTH;
     MAP_OFFSET_Y = 224.0f;
     isMapMode = false;
     CurrentGameNotResumable = false;
@@ -3955,7 +3971,7 @@ void MobileMenu::Render()
     if (CAdjustableHUD::GetInstance())
     {
         CVector2D ul = MenuToScreen(CVector2D(-107.0f, 0.0f));
-        CVector2D lr = MenuToScreen(CVector2D(747.0f, 480.0f));
+        CVector2D lr = MenuToScreen(CVector2D(747.0f, MENU_HEIGHT));
         ul.y = CAdjustableHUD::GetTopAreaHeight();
         lr.y = RsGlobal.screenHeight - RsGlobal.screenHeight * 0.067f;
 

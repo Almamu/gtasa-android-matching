@@ -1,4 +1,5 @@
 #include "WidgetRegion.h"
+#include "Frontend.h"
 #include "../skeleton/skeleton.h"
 
 CWidgetRegion::CWidgetRegion(const char *pszSprite, const WidgetPosition &Position, int nFlags, HIDMapping Mapping)
@@ -23,7 +24,7 @@ float CWidgetRegion::StretchX(float x)
         return x;
     else
     {
-        float new_size = x / 640.0f * RsGlobal.screenWidth;
+        float new_size = x / DEFAULT_SCREEN_WIDTH * RsGlobal.screenWidth;
         return new_size;
     }
 }
@@ -34,7 +35,7 @@ float CWidgetRegion::StretchY(float y)
         return y;
     else
     {
-        float new_size = y / 448.0f * RsGlobal.screenHeight;
+        float new_size = y / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
         return new_size;
     }
 }

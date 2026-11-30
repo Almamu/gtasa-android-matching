@@ -1,4 +1,5 @@
 #include "loadingscreen.h"
+#include "Frontend.h"
 #include "hud_colour.h"
 #include "Widget.h"
 #include "../Audio/AudioEngine.h"
@@ -281,10 +282,11 @@ void CLoadingScreen::RenderLoadingBar()
     BarColor.blue = HudColour.GetRGBA(HUD_COLOUR_WHITE).blue;
     BarColor.alpha = 255;
 
-    float barXPos = RsGlobal.screenWidth * 0.0f + RsGlobal.screenHeight / 448.0f * 10.0f;
-    float barYPos = RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - RsGlobal.screenHeight / 448.0f * 14.0f;
-    int32 barWidth = RsGlobal.screenWidth / 640.0f * 640.0f - barXPos * 2.0f;
-    int32 barHeight = RsGlobal.screenHeight / 448.0f * 10.0f;
+    float barXPos = RsGlobal.screenWidth * 0.0f + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
+    float barYPos =
+        RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 14.0f;
+    int32 barWidth = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH - barXPos * 2.0f;
+    int32 barHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
 
     CWidget::DrawTitleSafeArea();
 

@@ -1,4 +1,5 @@
 #include "WidgetRegionLook.h"
+#include "Frontend.h"
 #include "HoldEffect.h"
 #include "TouchInterface.h"
 #include "../Control/script.h"
@@ -71,7 +72,7 @@ void CWidgetRegionLook::Update()
         else
             m_pHoldEffect->SetProgress(!m_bLookBack && m_bEnabled ? fProgress : 0.0f);
 
-        float fScale = RsGlobal.screenWidth / 640.0f * 20.0f;
+        float fScale = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 20.0f;
         CVector2D vecOrigin = CTouchInterface::GetTouchPosition(m_nTouchIndex);
         m_pHoldEffect->SetScreenCoords(
             CRect(vecOrigin.x - fScale, vecOrigin.y - fScale, vecOrigin.x + fScale, vecOrigin.y + fScale));

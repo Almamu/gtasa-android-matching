@@ -1,4 +1,5 @@
 #include "WidgetListText.h"
+#include "Frontend.h"
 #include "../Renderer/font.h"
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
@@ -10,7 +11,7 @@ CWidgetListText::CWidgetListText(const char *pszSprite, const WidgetPosition &Wi
                                  int nNumEntries, bool bAlphabetize, bool bLocalize, bool bShowNumbers)
     : CWidgetList(pszSprite, WidgetPos, pszEntries, nNumEntries, bAlphabetize, bLocalize, bShowNumbers)
 {
-    m_fRowHeight = RsGlobal.screenHeight / 448.0f * 22.0f;
+    m_fRowHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 22.0f;
     m_fScroll = m_fLastScroll;
     m_fTextScale = m_fRowHeight * 0.045f;
 }
@@ -39,7 +40,7 @@ void CWidgetListText::Draw()
             CFont::SetBackground(false, false);
             CFont::SetScale(m_fTextScale);
             CFont::SetOrientation(FO_LEFT);
-            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
             CFont::SetProportional(true);
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * m_Color.alpha));
             CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * m_Color.alpha));

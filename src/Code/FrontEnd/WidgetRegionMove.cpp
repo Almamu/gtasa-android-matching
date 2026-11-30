@@ -1,4 +1,5 @@
 #include "WidgetRegionMove.h"
+#include "Frontend.h"
 #include "TouchInterface.h"
 #include "../Core/Pad.h"
 #include "../skeleton/skeleton.h"
@@ -34,9 +35,9 @@ void CWidgetRegionMove::Update()
     // the nub follows the touch, held within the stick's radius (m_fTouchLimit of the widget's scaled size)
     CVector2D vecMouseToAnchor = CTouchInterface::GetTouchPosition(m_nTouchIndex) - m_vecTouchAnchorInternal;
 
-    if (vecMouseToAnchor.Magnitude() > m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit)
+    if (vecMouseToAnchor.Magnitude() > m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * m_fTouchLimit)
         vecMouseToAnchor /=
-            vecMouseToAnchor.Magnitude() / (m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit);
+            vecMouseToAnchor.Magnitude() / (m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * m_fTouchLimit);
 
     if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true)
         m_vecIndicatorOrigin =
@@ -59,13 +60,13 @@ void CWidgetRegionMove::Draw()
 {
     if (m_Color.alpha)
     {
-        float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit;
+        float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * m_fTouchLimit;
         m_Sprite.Draw(
             CRect(m_vecTouchAnchorInternal.x - fBackgroundScale, m_vecTouchAnchorInternal.y - fBackgroundScale,
                   m_vecTouchAnchorInternal.x + fBackgroundScale, m_vecTouchAnchorInternal.y + fBackgroundScale),
             m_Color);
 
-        float fIndicatorScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * 0.15f;
+        float fIndicatorScale = m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * 0.15f;
         m_SpriteIndicator.Draw(CRect(m_vecIndicatorOrigin.x - fIndicatorScale, m_vecIndicatorOrigin.y - fIndicatorScale,
                                      m_vecIndicatorOrigin.x + fIndicatorScale,
                                      m_vecIndicatorOrigin.y + fIndicatorScale),
@@ -93,7 +94,7 @@ bool CWidgetRegionMove::IsTouched(CVector2D *pVecOut)
 
     if (pVecOut)
         *pVecOut = (m_vecIndicatorOrigin - m_vecTouchAnchorInternal) /
-                   (m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit) * 128.0f;
+                   (m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * m_fTouchLimit) * 128.0f;
 
     return CWidget::IsTouched(pVecOut);
 }
@@ -134,7 +135,7 @@ void CWidgetRegionMove::OnInitialTouch()
 // keeps the stick's base on screen: at least its radius from the left and bottom edges
 void CWidgetRegionMove::ClampInternalTouchAnchor()
 {
-    float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * m_fTouchLimit;
+    float fBackgroundScale = m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * m_fTouchLimit;
     m_vecTouchAnchorInternal =
         CVector2D(CMaths::Max(m_vecTouchAnchor[m_nTouchIndex].x, fBackgroundScale),
                   CMaths::Min(m_vecTouchAnchor[m_nTouchIndex].y, RsGlobal.screenHeight - fBackgroundScale));

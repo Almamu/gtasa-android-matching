@@ -2,6 +2,7 @@
 #pragma once
 
 #include "HID.h"
+#include "TouchInterface.h"
 #include "../Maths/Rect.h"
 #include "../Maths/Vector2D.h"
 #include "../Renderer/color.h"
@@ -91,11 +92,11 @@ class CWidget
 protected:
     HIDMapping m_HIDMapping;
     static float SWIPE_DISTANCE;
-    static CWidget *m_pInitialTouchWidget[4];
-    static CWidget *m_pReleasedWidget[4];
-    static CWidget *m_pSwipedWidget[4];
+    static CWidget *m_pInitialTouchWidget[MAX_TOUCHES];
+    static CWidget *m_pReleasedWidget[MAX_TOUCHES];
+    static CWidget *m_pSwipedWidget[MAX_TOUCHES];
     static CWidget *m_pPinchZoomWidget;
-    static CVector2D m_vecTouchAnchor[4];
+    static CVector2D m_vecTouchAnchor[MAX_TOUCHES];
     static double m_fTime;
     static double m_fElapsedTime;
     static bool m_bInsidePause;

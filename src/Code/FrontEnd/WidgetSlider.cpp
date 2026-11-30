@@ -1,4 +1,5 @@
 #include "WidgetSlider.h"
+#include "Frontend.h"
 #include "../Renderer/font.h"
 #include "../skeleton/skeleton.h"
 #include <math.h>
@@ -143,9 +144,9 @@ void CWidgetSlider::Draw()
     {
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetBackground(false, false);
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f);
+        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
         CFont::SetOrientation(FO_CENTRE);
-        CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+        CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));

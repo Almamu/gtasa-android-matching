@@ -1,4 +1,5 @@
 #include "HIDKeyboard.h"
+#include "Frontend.h"
 #include "TouchInterface.h"
 #include "../Control/cheat.h"
 #include "../Core/FileLoader.h"
@@ -159,7 +160,7 @@ void CHIDKeyboard::InternalFlushQueuedText()
     {
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_CENTRE);
-        CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+        CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
         CFont::SetProportional(true);
         CFont::SetEdge(1);
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
