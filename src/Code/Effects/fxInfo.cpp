@@ -1086,16 +1086,16 @@ void FxInfoFlat_c::GetValue(float st, float pt, float dt, float len, bool8 useCo
     ((RenderInfo_t *)settings)->isFlat = true;
 
     ((RenderInfo_t *)settings)->flatMat.right.x = values[0];
-    ((RenderInfo_t *)settings)->flatMat.right.y = values[1];
-    ((RenderInfo_t *)settings)->flatMat.right.z = values[2];
+    RwMatrixGetRight(&((RenderInfo_t *)settings)->flatMat)->y = values[1];
+    RwMatrixGetRight(&((RenderInfo_t *)settings)->flatMat)->z = values[2];
 
     ((RenderInfo_t *)settings)->flatMat.up.x = values[3];
-    ((RenderInfo_t *)settings)->flatMat.up.y = values[4];
-    ((RenderInfo_t *)settings)->flatMat.up.z = values[5];
+    RwMatrixGetUp(&((RenderInfo_t *)settings)->flatMat)->y = values[4];
+    RwMatrixGetUp(&((RenderInfo_t *)settings)->flatMat)->z = values[5];
 
     ((RenderInfo_t *)settings)->flatMat.at.x = values[6];
-    ((RenderInfo_t *)settings)->flatMat.at.y = values[7];
-    ((RenderInfo_t *)settings)->flatMat.at.z = values[8];
+    RwMatrixGetAt(&((RenderInfo_t *)settings)->flatMat)->y = values[7];
+    RwMatrixGetAt(&((RenderInfo_t *)settings)->flatMat)->z = values[8];
 
     RwMatrixUpdate(&((RenderInfo_t *)settings)->flatMat);
 }
