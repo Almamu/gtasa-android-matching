@@ -8,6 +8,10 @@
 #include "../../src/plcore/bamatrix.h"
 #include "../../src/plcore/bamemory.h"
 
+// A four-weight skin whose largest fourth weight reaches this keeps its weights as 16-bit values, else 8-bit
+// (native.cpp's stream layout, skinmbr.cpp's instancing) (name ours, not the original's (unconfirmed))
+#define rpSKINPRECISEWEIGHTMIN 0.07f
+
 enum SkinPipeline
 {
     rpNASKINPIPELINE,

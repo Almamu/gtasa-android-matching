@@ -16,8 +16,9 @@ struct RpOpenGLLightAttentuation
 };
 
 // RenderWare's (macros, not in the DWARF)
-// The plugin ID RpLightRegisterPlugin gets (name ours, value from the call)
-#define rwID_OPENGLLIGHTPLUGIN 0x505
+// The plugin ID RpLightRegisterPlugin gets (name ours, value from the call): 0x505, RwCriterionWorldID's
+// rwID_LIGHTMODULE, which the original's DWARF for opengllights.cpp lists (the unit's only value of that enum)
+#define rwID_OPENGLLIGHTPLUGIN rwID_LIGHTMODULE
 
 // The emulator's lights, GL_LIGHT0 to GL_LIGHT7; light 0 is kept for the main light (RpLight::isMainLight) (name
 // ours, not the original's (unconfirmed))

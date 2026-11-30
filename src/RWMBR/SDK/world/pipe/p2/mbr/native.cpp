@@ -10,6 +10,15 @@
 #include "../../../baworld.h"
 #include "../../../../src/plcore/babinary.h"
 
+// names ours, not the original's (unconfirmed)
+// Texture coordinates are stored as 16-bit fixed point in steps of 1/512
+#define NATIVE_TEXCOORD_SCALE 512.0f
+// What a geometry with both prelight sets has added to each colour channel of both
+#define NATIVE_PRELIT_BOOST 18
+// What the night prelight colours get added when the model asks for the night boost: red and green, then blue
+#define NATIVE_NIGHT_BOOST_RG 12
+#define NATIVE_NIGHT_BOOST_BLUE 16
+
 // defined in CustomBuildingDNPipeline.cpp
 RwRGBA *GetExtraColorPtr(RpGeometry *pGeom);
 
@@ -75,7 +84,7 @@ void RegisterStream(RQVertexAttributeType type, unsigned int count, RQVertexAttr
 // Whether a set has coordinates too large for 16-bit fixed point (1/512 steps), which then stay floats
 bool _rpGeometryNeedsPrecideUVs(const RpGeometry *geometry, int texCoordIndex)
 {
-    const float maxUV = 32767.0f / 512.0f;
+    const float maxUV = 32767.0f / NATIVE_TEXCOORD_SCALE;
 
     for (int vert = 0; vert < geometry->numVertices; vert++)
     {
@@ -104,7 +113,7 @@ bool _rpGeometryNeedsPreciseSkin(const RpGeometry *geometry, RpSkin *skin)
             boneWeights++;
         }
 
-        return !(largestWeight < 0.07f);
+        return !(largestWeight < rpSKINPRECISEWEIGHTMIN);
     }
 
     return false;
@@ -136,7 +145,7 @@ RwInt8 _rpGeometryNativeCompressNormal(float val)
 
 RwInt16 _rpGeometryNativeCompressTexCoord(float val)
 {
-    return (RwInt16)(val * 512.0f);
+    return (RwInt16)(val * NATIVE_TEXCOORD_SCALE);
 }
 
 RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
@@ -205,16 +214,16 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
         {
             RwRGBA *extraColor = GetExtraColorPtr((RpGeometry *)geometry);
 
-            // A geometry with both prelight sets (day and night) has both brightened by 18, clamped, in the geometry
+            // A geometry with both prelight sets (day and night) has both brightened by NATIVE_PRELIT_BOOST, clamped, in the geometry
             // itself: the streams registered above point at its arrays
             for (unsigned int i = 0; i < (unsigned int)geometry->numVertices; i++)
             {
-                geometry->preLitLum[i].red = RQMin(geometry->preLitLum[i].red + 18, 255);
-                geometry->preLitLum[i].green = RQMin(geometry->preLitLum[i].green + 18, 255);
-                geometry->preLitLum[i].blue = RQMin(geometry->preLitLum[i].blue + 18, 255);
-                extraColor[i].red = RQMin(extraColor[i].red + 18, 255);
-                extraColor[i].green = RQMin(extraColor[i].green + 18, 255);
-                extraColor[i].blue = RQMin(extraColor[i].blue + 18, 255);
+                geometry->preLitLum[i].red = RQMin(geometry->preLitLum[i].red + NATIVE_PRELIT_BOOST, 255);
+                geometry->preLitLum[i].green = RQMin(geometry->preLitLum[i].green + NATIVE_PRELIT_BOOST, 255);
+                geometry->preLitLum[i].blue = RQMin(geometry->preLitLum[i].blue + NATIVE_PRELIT_BOOST, 255);
+                extraColor[i].red = RQMin(extraColor[i].red + NATIVE_PRELIT_BOOST, 255);
+                extraColor[i].green = RQMin(extraColor[i].green + NATIVE_PRELIT_BOOST, 255);
+                extraColor[i].blue = RQMin(extraColor[i].blue + NATIVE_PRELIT_BOOST, 255);
             }
         }
 
@@ -475,9 +484,9 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
                 RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
 
                 // original bug: not clamped, so a channel above 243 (239 for blue) wraps around to a dark value
-                nightColor->red += 12;
-                nightColor->green += 12;
-                nightColor->blue += 16;
+                nightColor->red += NATIVE_NIGHT_BOOST_RG;
+                nightColor->green += NATIVE_NIGHT_BOOST_RG;
+                nightColor->blue += NATIVE_NIGHT_BOOST_BLUE;
                 baseData += builder.desc.stride;
             }
         }

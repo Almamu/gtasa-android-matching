@@ -3,6 +3,7 @@
 #include "opengllights.h"
 #include "../../../../gl2toes2/emuinternal.h"
 #include "../../../../src/baframe.h"
+#include "../../../../src/pipe/p2/p2stdcls.h"
 #include "../../../../src/plcore/balibtyp.h"
 #include "../../../../src/plcore/bamatrix.h"
 #include "../../../../src/plcore/baresour.h"
@@ -338,7 +339,9 @@ void _rxOpenGLDefaultAllInOneAtomicLightingCB(void *object)
 
     geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
 
-    if ((geomFlags & rpGEOMETRYLIGHT) && (NULL != RWSRCGLOBAL(curWorld)))
+    // RxGeometryFlag's name: the original's DWARF for this unit has that enum, emitted just before this function's
+    // RWSRCGLOBAL; that it was this test (and not an earlier geometry flag test) is unconfirmed
+    if ((geomFlags & rxGEOMETRY_LIGHT) && (NULL != RWSRCGLOBAL(curWorld)))
     {
         RwBool lightingEnabled = FALSE;
 

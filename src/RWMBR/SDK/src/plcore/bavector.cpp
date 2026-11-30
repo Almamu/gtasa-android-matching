@@ -10,6 +10,13 @@
 
 static RwModuleInfo vectorModule;
 
+// names ours, not the original's (unconfirmed)
+// The square root tables' entries, and those of each half ([1, 2) and [2, 4))
+#define SQRTTABLESIZE 4096
+#define SQRTTABLEHALFSIZE 2048
+// One step of the top 11 mantissa bits an entry stands for, in a float's bits
+#define SQRTTABLESTEP 0x1000
+
 static void SqrtTableDestroy()
 {
     if (RWVECTORGLOBAL(SqrtTab))
@@ -29,32 +36,32 @@ static RwBool SqrtTableCreate()
     RwSplitBits *SqrtTab1to2;
     RwSplitBits spIn, spOut;
 
-    SqrtTab2to4 = (RwSplitBits *)RwMalloc(4096 * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
+    SqrtTab2to4 = (RwSplitBits *)RwMalloc(SQRTTABLESIZE * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
 
     if (!SqrtTab2to4)
     {
-        RWERROR((E_RW_NOMEM, 4096 * sizeof(RwSplitBits)));
+        RWERROR((E_RW_NOMEM, SQRTTABLESIZE * sizeof(RwSplitBits)));
         return FALSE;
     }
 
-    SqrtTab1to2 = &SqrtTab2to4[2048];
+    SqrtTab1to2 = &SqrtTab2to4[SQRTTABLEHALFSIZE];
 
     spIn.nReal = 1.0f;
 
-    for (i = 0; i < 2048; i++)
+    for (i = 0; i < SQRTTABLEHALFSIZE; i++)
     {
         spOut.nReal = (RwReal)sqrt(spIn.nReal);
         spOut.nInt -= 0x1FC00000;
         SqrtTab1to2[i].nInt = spOut.nInt;
-        spIn.nInt += 0x1000;
+        spIn.nInt += SQRTTABLESTEP;
     }
 
-    for (i = 0; i < 2048; i++)
+    for (i = 0; i < SQRTTABLEHALFSIZE; i++)
     {
         spOut.nReal = (RwReal)sqrt(spIn.nReal);
         spOut.nInt -= 0x20000000;
         SqrtTab2to4[i].nInt = spOut.nInt;
-        spIn.nInt += 0x1000;
+        spIn.nInt += SQRTTABLESTEP;
     }
 
     RWVECTORGLOBAL(SqrtTab) = SqrtTab2to4;
@@ -78,32 +85,32 @@ static RwBool InvSqrtTableCreate()
     RwSplitBits *InvSqrtTab2to4;
     RwSplitBits spIn, spOut;
 
-    InvSqrtTab2to4 = (RwSplitBits *)RwMalloc(4096 * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
+    InvSqrtTab2to4 = (RwSplitBits *)RwMalloc(SQRTTABLESIZE * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
 
     if (!InvSqrtTab2to4)
     {
-        RWERROR((E_RW_NOMEM, 4096 * sizeof(RwSplitBits)));
+        RWERROR((E_RW_NOMEM, SQRTTABLESIZE * sizeof(RwSplitBits)));
         return FALSE;
     }
 
-    InvSqrtTab1to2 = &InvSqrtTab2to4[2048];
+    InvSqrtTab1to2 = &InvSqrtTab2to4[SQRTTABLEHALFSIZE];
 
     spIn.nReal = 1.0f;
 
-    for (i = 0; i < 2048; i++)
+    for (i = 0; i < SQRTTABLEHALFSIZE; i++)
     {
         spOut.nReal = (RwReal)(1.0f / sqrt(spIn.nReal));
         spOut.nInt -= 0x20000000;
         InvSqrtTab1to2[i].nInt = spOut.nInt;
-        spIn.nInt += 0x1000;
+        spIn.nInt += SQRTTABLESTEP;
     }
 
-    for (i = 0; i < 2048; i++)
+    for (i = 0; i < SQRTTABLEHALFSIZE; i++)
     {
         spOut.nReal = (RwReal)(1.0f / sqrt(spIn.nReal));
         spOut.nInt -= 0x1FC00000;
         InvSqrtTab2to4[i].nInt = spOut.nInt;
-        spIn.nInt += 0x1000;
+        spIn.nInt += SQRTTABLESTEP;
     }
 
     RWVECTORGLOBAL(InvSqrtTab) = InvSqrtTab2to4;
