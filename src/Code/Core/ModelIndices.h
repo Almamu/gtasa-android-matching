@@ -183,3 +183,7 @@ inline bool IsMIMagnet(UInt32 MI)
 {
     return MI == MI_CRANE_MAGNET || MI == MI_CRANE_HARNESS || MI == MI_MINI_MAGNET || MI == MI_WRECKING_BALL;
 }
+
+// The vehicles' fixed model IDs (ModelIds.h)
+#define MODEL_VEHICLE_FIRST MODEL_LANDSTAL  // name ours, not the original's (unconfirmed)
+#define MODEL_VEHICLE_LAST MODEL_UTILTR1  // name ours, not the original's (unconfirmed)

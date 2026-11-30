@@ -1,5 +1,6 @@
-// The model ids are literals (539 the Vortex hovercraft, which the radar doesn't treat as a plane; 553 the Nevada);
-// the blip colour indices are our BLIP_COLOUR_* defines (Radar.h), the DWARF has no enum for them.
+// The radar doesn't treat the Vortex hovercraft as a plane. The blip colour indices are our BLIP_COLOUR_* defines
+// (Radar.h), the DWARF has no enum for them.
+
 // DrawCoordBlip passes false as GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0
 // there, so it can't read bFriendly). Three shapes rest on indirect evidence: the empty cases in Draw3dMarkers, the
 // toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their comments).

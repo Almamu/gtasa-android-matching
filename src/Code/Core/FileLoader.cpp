@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ModelIds.h"
 
 extern int PC_Scratch[16384];
 void CheckForPump();
@@ -317,8 +318,7 @@ bool CFileLoader::LoadClumpFile(RwStream *pStream, uint32 index)
 
         pModelInfo->SetClump(pClump);
 
-        // model 508, the Journey in vehicles.ide (model ids stay numbers for now)
-        if (index == 508)
+        if (index == MODEL_JOURNEY)
             ((CVehicleModelInfo *)pModelInfo)->SetNumberOfDoors(2);
     }
 

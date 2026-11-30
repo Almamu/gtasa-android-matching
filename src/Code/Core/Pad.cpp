@@ -678,8 +678,8 @@ void CPad::Update(Int16 PadNum)
 
         bHasJetPack = FindPlayerPed(-1) && FindPlayerPed(-1)->GetPedIntelligence()->GetTaskJetPack();
 
-        // a checkpoint save once the player gets on a train: the freight or streak train (models 537, 538), or a
-        // streak carriage (570), which also makes the player a passenger (no accelerating or braking)
+        // a checkpoint save once the player gets on a train: the freight or streak train, or a streak carriage,
+        // which also makes the player a passenger (no accelerating or braking)
         if (CVehicle *pVeh = FindPlayerVehicle(-1, false))
         {
             if (pVeh->GetModelIndex() == MODEL_FREIGHT || pVeh->GetModelIndex() == MODEL_STREAK)
@@ -821,12 +821,12 @@ void CPad::Update(Int16 PadNum)
         }
         else if (bIsMTBikerActive && AllowMissionReplay == 0)
         {
-            // the mountain bike race (mtbiker) just ended without a replay: a mountain bike (model 510) at the top
+            // the mountain bike race (mtbiker) just ended without a replay: a mountain bike at the top
             // of Mount Chiliad
             CVector vecPosition(-2309.23f, -1651.22f, 483.09f);
             CStreaming::RequestModel(MODEL_MTBIKE, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
-            CVehicle *pVehicle = CCarCtrl::CreateCarForScript(510, vecPosition, false);
+            CVehicle *pVehicle = CCarCtrl::CreateCarForScript(MODEL_MTBIKE, vecPosition, false);
             pVehicle->SetHeading(-2.6528976f);
             bIsMTBikerActive = false;
         }
@@ -1084,8 +1084,8 @@ int16 CPad::GetCarGunUpDown(bool bCheckHydraulics, CAutomobile *pAutomobile, flo
     {
         if (pAutomobile)
         {
-            // the vehicles whose special part the hydraulics button moves: the dumper (406), packer (443), dozer
-            // (486), tow truck (525), forklift (530) and tractor (531)
+            // the vehicles whose special part the hydraulics button moves: the dumper, packer, dozer, tow truck,
+            // forklift and tractor
             uint32 nModelIndex = pAutomobile->GetModelIndex();
             switch (nModelIndex)
             {

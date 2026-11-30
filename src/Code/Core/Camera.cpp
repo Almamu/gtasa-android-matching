@@ -3272,7 +3272,7 @@ void CCamera::InitCameraVehicleTweaks()
         for (int32 i = 0; i < 5; i++)
             m_VehicleTweaks[i].Set(-1, 1.0f, 1.0f, 0.0f);
 
-        m_VehicleTweaks[0].Set(501, 1.0f, 1.0f, 0.178997f);
+        m_VehicleTweaks[0].Set(MODEL_RCGOBLIN, 1.0f, 1.0f, 0.178997f);
 
         m_bInitedVehicleCamTweaks = true;
     }
@@ -8690,7 +8690,6 @@ void CCamera::CamControl()
                                      pToGarageWeAreIn->Type == CGarage::GARAGE_BOMBSHOP2 ||
                                      pToGarageWeAreIn->Type == CGarage::GARAGE_BOMBSHOP3))
             {
-                // 423: the model checked by the original (no MI_ name for it in our headers yet)
                 if (pTargetEntity->GetIsTypeVehicle() && pTargetEntity->GetModelIndex() == MODEL_MRWHOOP)
                 {
                     if (ReqMode != Cams[ActiveCam].Mode)

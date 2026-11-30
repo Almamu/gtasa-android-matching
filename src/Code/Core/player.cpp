@@ -538,7 +538,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                         if (pWidgetButtonEnterCar)
                         {
                             CVector vecVehicle;
-                            pWidgetButtonEnterCar->SetEnterCarVehicleType(-1, 0, false, vecVehicle, 370);
+                            pWidgetButtonEnterCar->SetEnterCarVehicleType(-1, 0, false, vecVehicle, MODEL_JETPACK);
                         }
                         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_ENTER_CAR, NULL, 1) == true)
                             pPed->GetPedIntelligence()->GetTaskJetPack()->DropJetPack(pPed);
@@ -1450,7 +1450,7 @@ void CPlayerInfo::StreamParachuteWeapon(bool bAllowParachute)
 
     if (m_bParachuteReferenced)
     {
-        CStreaming::SetModelIsDeletable(371);
+        CStreaming::SetModelIsDeletable(MODEL_GUN_PARA);
         m_bParachuteReferenced = false;
         m_nRequireParachuteTimer = 0;
     }

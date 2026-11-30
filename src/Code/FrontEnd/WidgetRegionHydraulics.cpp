@@ -53,9 +53,7 @@ void CWidgetRegionHydraulics::Update()
         bool bReverseHydraulics = false;
         bool bUsesHydraulicRegion = false;
 
-        // a car with hydraulics, or a vehicle whose special controls use this region (model ids: 520 the Hydra, 530
-        // the forklift, 592 the Andromada; reversed, 406 the dumper, 443 the packer, 486 the dozer, 525 the tow truck
-        // and 531 the tractor)
+        // a car with hydraulics, or a vehicle whose special controls use this region (some reversed)
         if (pVeh->hFlagsLocal & HF_HYDRAULICS_INSTALLED)
         {
             bUsesHydraulicRegion = true;

@@ -9,9 +9,8 @@
 // tests into the a > end block (a cast on b would be one bitcast used by both, which stops the fold), and Reassociate's
 // operand ranking turns or(or(a > end, b < sorted), b > end) into the original's test order (a < sorted, then b > end,
 // b < sorted, a > end; #1381).
-// The model flags and load states are the DWARF's STRFLAG_* and STRINFO_* (this compile unit has both enums). Names the
-// DWARF doesn't have are commented literals: model 7, car group 29 (boats), ped groups 28-32, special characters at 290,
-// the emergency and taxi models.
+// The model flags and load states are the DWARF's STRFLAG_* and STRINFO_* (this compile unit has both enums). The
+// group numbers the DWARF doesn't name are commented literals: car group 29 (boats), ped groups 28-32.
 #include "Streaming.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
@@ -154,13 +153,14 @@ static CLink<CEntity *> *pCurrentRenderLink;
 // gCopList's and gCopCarList's entry after the levels' (LEVEL_*): the bike cop (name ours, not the original's
 // (unconfirmed))
 #define COPS_ON_BIKES 4
-static const int32 gCopCarList[5] = {599, 596, 597, 598, 523};
-static const int32 gCopList[5] = {283, 280, 281, 282, 284};
-static const int32 gAmbulanceList[4] = {-1, 416, 416, 416};
-static const int32 gMedicList[4] = {-1, 274, 276, 275};
-static const int32 gFireEngineList[4] = {-1, 407, 407, 407};
-static const int32 gFiremanList[4] = {-1, 277, 279, 278};
-static const int32 gCabDriverList[6] = {262, 261, 220, 234, 182, 206};
+static const int32 gCopCarList[5] = {MODEL_COPCARRU, MODEL_COPCARLA, MODEL_COPCARSF, MODEL_COPCARVG, MODEL_COPBIKE};
+static const int32 gCopList[5] = {MODEL_CSHER, MODEL_LAPD1, MODEL_SFPD1, MODEL_LVPD1, MODEL_LAPDM1};
+static const int32 gAmbulanceList[4] = {-1, MODEL_AMBULAN, MODEL_AMBULAN, MODEL_AMBULAN};
+static const int32 gMedicList[4] = {-1, MODEL_LAEMT1, MODEL_SFEMT1, MODEL_LVEMT1};
+static const int32 gFireEngineList[4] = {-1, MODEL_FIRETRUK, MODEL_FIRETRUK, MODEL_FIRETRUK};
+static const int32 gFiremanList[4] = {-1, MODEL_LAFD1, MODEL_SFFD1, MODEL_LVFD1};
+static const int32 gCabDriverList[6] = {MODEL_BMOCD,  MODEL_WMYCD1, MODEL_SBMOCD,
+                                        MODEL_SWMOCD, MODEL_VBMOCD, MODEL_VWMYCD};
 
 void CStreamingInfo::Init()
 {
@@ -333,17 +333,17 @@ void CStreaming::ReInit()
     gDisableCopsOnBikes = false;
     gTimeBeforeChangeVehicles = 0;
 
-    for (int32 i = 290; i < 300; i++)
+    for (int32 i = MODEL_SPECIAL01; i <= MODEL_SPECIAL10; i++)
     {
         RemoveModel(i);
         CModelInfo::GetModelInfo(i)->SetModelName("");
     }
-    for (int32 i = 384; i < 394; i++)
+    for (int32 i = MODEL_CLOTHES01; i <= MODEL_CLOTHES01_393; i++)
     {
         RemoveModel(i);
         CModelInfo::GetModelInfo(i)->SetModelName("");
     }
-    for (int32 i = 300; i < 320; i++)
+    for (int32 i = MODEL_CUTOBJ01; i <= MODEL_CUTOBJ20; i++)
     {
         RemoveModel(i);
         CModelInfo::GetModelInfo(i)->SetModelName("");
@@ -947,8 +947,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         pModelInfo = CModelInfo::GetModelInfo(index);
         int32 animBlockIndex = pModelInfo->GetAnimFileIndex();
 
-        modelNightBoost = index == 16757 || index == 17003 || index == 17198;
-        modelForceColorAlpha = index == 13675;
+        modelNightBoost = index == MODEL_DES_CN2_DETAIL4 || index == MODEL_CUNTWCRIDGE || index == MODEL_CUNTWROAD29;
+        modelForceColorAlpha = index == MODEL_CUNTELUNGRDJ;
 
         if (animBlockIndex == -1 || CAnimManager::GetAnimationBlock(animBlockIndex)->m_loaded)
         {
@@ -1278,8 +1278,8 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
         }
         else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
         {
-            // model 7: its anims wait for it (unnamed)
-            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STRINFO_LOADED)
+            // the anims wait for MODEL_MALE01
+            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[MODEL_MALE01].GetStatus() != STRINFO_LOADED)
             {
                 pRequest = pNextRequest;
                 continue;
@@ -1443,7 +1443,8 @@ void CStreaming::RequestModelStream(int32 ch)
             }
             else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
             {
-                if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STRINFO_LOADED)
+                if (CCutsceneMgr::IsCutsceneProcessing() ||
+                    ms_aInfoForModel[MODEL_MALE01].GetStatus() != STRINFO_LOADED)
                     break;
             }
             // a non-model resource over 200 sectors counts as a large file, as a vehicle does
@@ -2673,7 +2674,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
 
 void CStreaming::LoadInitialPeds()
 {
-    RequestModel(7, STRFLAG_DONTDELETE);
+    RequestModel(MODEL_MALE01, STRFLAG_DONTDELETE);
     StreamCopModels(LEVEL_LOSANGELES);
 }
 
@@ -3188,7 +3189,7 @@ void CStreaming::RemoveCurrentZonesModels()
     }
     ms_numPedsLoaded = 0;
 
-    RequestModel(7, STRFLAG_DONTDELETE);
+    RequestModel(MODEL_MALE01, STRFLAG_DONTDELETE);
 
     for (i = 0; i < 10; i++)
     {
@@ -3268,22 +3269,22 @@ void CStreaming::RemoveInappropriatePedModels()
 
 void CStreaming::RequestSpecialChar(int32 index, const char *pName, int32 flags)
 {
-    RequestSpecialModel(index + 290, pName, flags);
+    RequestSpecialModel(index + MODEL_SPECIAL01, pName, flags);
 }
 
 bool CStreaming::HasSpecialCharLoaded(int32 index)
 {
-    return HasModelLoaded(index + 290);
+    return HasModelLoaded(index + MODEL_SPECIAL01);
 }
 
 void CStreaming::SetSpecialCharIsDeletable(int32 index)
 {
-    SetModelIsDeletable(index + 290);
+    SetModelIsDeletable(index + MODEL_SPECIAL01);
 }
 
 void CStreaming::SetMissionDoesntRequireSpecialChar(int32 index)
 {
-    SetMissionDoesntRequireModel(index + 290);
+    SetMissionDoesntRequireModel(index + MODEL_SPECIAL01);
 }
 
 void CStreaming::LoadInitialVehicles()
@@ -3339,22 +3340,21 @@ void CStreaming::StreamOneNewCar()
             static UInt32 LastLoadedTaxi;
             Int32 TaxiToLoad = -1;
 
-            // the taxis (models 420 and 438, unnamed)
             if (!HasModelLoaded(MODEL_TAXI) && !HasModelLoaded(MODEL_CABBIE))
             {
-                if (LastLoadedTaxi == 420)
+                if (LastLoadedTaxi == MODEL_TAXI)
                 {
-                    if (IsCarModelNeededInCurrentZone(438))
-                        TaxiToLoad = 438;
-                    else if (IsCarModelNeededInCurrentZone(420))
-                        TaxiToLoad = 420;
+                    if (IsCarModelNeededInCurrentZone(MODEL_CABBIE))
+                        TaxiToLoad = MODEL_CABBIE;
+                    else if (IsCarModelNeededInCurrentZone(MODEL_TAXI))
+                        TaxiToLoad = MODEL_TAXI;
                 }
                 else
                 {
-                    if (IsCarModelNeededInCurrentZone(420))
-                        TaxiToLoad = 420;
-                    else if (IsCarModelNeededInCurrentZone(438))
-                        TaxiToLoad = 438;
+                    if (IsCarModelNeededInCurrentZone(MODEL_TAXI))
+                        TaxiToLoad = MODEL_TAXI;
+                    else if (IsCarModelNeededInCurrentZone(MODEL_CABBIE))
+                        TaxiToLoad = MODEL_CABBIE;
                 }
 
                 if (TaxiToLoad != -1)
@@ -3419,8 +3419,7 @@ void CStreaming::StreamVehiclesAndPeds()
     int32 modelQualityClass;
     int32 time;
 
-    // models (unnamed): 427 enforcer, 285 swat, 490 fbi rancher, 286 fbi, 432 rhino, 433 barracks, 287 army,
-    // 497 police maverick, 488 news chopper; ped group 28: the dealers
+    // ped group 28: the dealers
     StreamCopModels(CTheZones::GetLevelPlayerIsIn());
 
     if (FindPlayerWanted(-1)->AreSwatRequired())
@@ -3430,12 +3429,12 @@ void CStreaming::StreamVehiclesAndPeds()
     }
     else
     {
-        SetModelIsDeletable(427);
-        SetModelTxdIsDeletable(427);
+        SetModelIsDeletable(MODEL_ENFORCER);
+        SetModelTxdIsDeletable(MODEL_ENFORCER);
         if (!HasModelLoaded(MODEL_ENFORCER))
         {
-            SetModelIsDeletable(285);
-            SetModelTxdIsDeletable(285);
+            SetModelIsDeletable(MODEL_SWAT);
+            SetModelTxdIsDeletable(MODEL_SWAT);
         }
     }
 
@@ -3446,12 +3445,12 @@ void CStreaming::StreamVehiclesAndPeds()
     }
     else
     {
-        SetModelIsDeletable(490);
-        SetModelTxdIsDeletable(490);
+        SetModelIsDeletable(MODEL_FBIRANCH);
+        SetModelTxdIsDeletable(MODEL_FBIRANCH);
         if (!HasModelLoaded(MODEL_FBIRANCH))
         {
-            SetModelIsDeletable(286);
-            SetModelTxdIsDeletable(286);
+            SetModelIsDeletable(MODEL_FBI);
+            SetModelTxdIsDeletable(MODEL_FBI);
         }
     }
 
@@ -3463,14 +3462,14 @@ void CStreaming::StreamVehiclesAndPeds()
     }
     else
     {
-        SetModelIsDeletable(433);
-        SetModelTxdIsDeletable(433);
-        SetModelIsDeletable(432);
-        SetModelTxdIsDeletable(432);
+        SetModelIsDeletable(MODEL_BARRACKS);
+        SetModelTxdIsDeletable(MODEL_BARRACKS);
+        SetModelIsDeletable(MODEL_RHINO);
+        SetModelTxdIsDeletable(MODEL_RHINO);
         if (!HasModelLoaded(MODEL_BARRACKS) && !HasModelLoaded(MODEL_RHINO))
         {
-            SetModelIsDeletable(287);
-            SetModelTxdIsDeletable(287);
+            SetModelIsDeletable(MODEL_ARMY);
+            SetModelTxdIsDeletable(MODEL_ARMY);
         }
     }
 
@@ -3481,16 +3480,16 @@ void CStreaming::StreamVehiclesAndPeds()
             RequestModel(MODEL_VCNMAV, STRFLAG_DONTDELETE);
         else
         {
-            SetModelIsDeletable(488);
-            SetModelTxdIsDeletable(488);
+            SetModelIsDeletable(MODEL_VCNMAV);
+            SetModelTxdIsDeletable(MODEL_VCNMAV);
         }
     }
     else
     {
-        SetModelIsDeletable(488);
-        SetModelTxdIsDeletable(488);
-        SetModelIsDeletable(497);
-        SetModelTxdIsDeletable(497);
+        SetModelIsDeletable(MODEL_VCNMAV);
+        SetModelTxdIsDeletable(MODEL_VCNMAV);
+        SetModelIsDeletable(MODEL_POLMAV);
+        SetModelTxdIsDeletable(MODEL_POLMAV);
     }
 
     Int32 WhichDealer = -1;
@@ -3715,14 +3714,13 @@ void CStreaming::RemoveDodgyPedsFromRandomSlots()
 {
     for (Int32 i = 0; i < 8; i++)
     {
-        // models 87, 244, 246, 256 and 257 (unnamed)
         switch (ms_pedsLoaded[i])
         {
-        case 87:
-        case 244:
-        case 246:
-        case 256:
-        case 257:
+        case MODEL_VWFYST1:
+        case MODEL_VBFYST2:
+        case MODEL_VHFYST3:
+        case MODEL_SBFYSTR:
+        case MODEL_SWFYSTR:
             SetModelIsDeletable(ms_pedsLoaded[i]);
             SetModelTxdIsDeletable(ms_pedsLoaded[i]);
             ms_pedsLoaded[i] = -1;
