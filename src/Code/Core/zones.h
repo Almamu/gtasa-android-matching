@@ -78,17 +78,22 @@ public:
     GxtChar *GetTranslatedName();
 };
 
+// names ours, not the original's (unconfirmed)
+#define MAX_NUM_NAVIGATION_ZONES 380  // also ZoneInfoArray's size
+#define MAX_NUM_MAP_ZONES 39
+#define ZONES_VISITED_GRID_SIZE 10  // ZonesVisited's squares along each side of the map
+
 class CTheZones
 {
 public:
     static eLevelName m_CurrLevel;
-    static CZone NavigationZoneArray[380];
-    static CZoneInfo ZoneInfoArray[380];
+    static CZone NavigationZoneArray[MAX_NUM_NAVIGATION_ZONES];
+    static CZoneInfo ZoneInfoArray[MAX_NUM_NAVIGATION_ZONES];
     static UInt16 TotalNumberOfNavigationZones;
     static UInt16 TotalNumberOfZoneInfos;
-    static CZone MapZoneArray[39];
+    static CZone MapZoneArray[MAX_NUM_MAP_ZONES];
     static UInt16 TotalNumberOfMapZones;
-    static bool8 ZonesVisited[10][10];
+    static bool8 ZonesVisited[ZONES_VISITED_GRID_SIZE][ZONES_VISITED_GRID_SIZE];
     static uint32 ZonesRevealed;
 private:
     static Bool8 ZoneIsEntirelyContainedWithinOtherZone(CZone *pSmallZone, CZone *pBigZone);

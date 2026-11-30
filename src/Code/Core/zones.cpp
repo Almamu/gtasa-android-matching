@@ -9,6 +9,10 @@
 #include "../Text/text.h"
 #include <string.h>
 
+// names ours, not the original's (unconfirmed)
+#define ZONES_UNLOCK_CHECK_INTERVAL 5000  // ms between checks of the square the player is in
+#define ZONES_VISITED_SQUARE_SIZE 600.0f  // the side of each ZonesVisited square
+
 // defined in Peds/Gangs.cpp (its header isn't in the DWARF)
 extern "C" UInt8 gaGangColoursR[10];
 extern "C" UInt8 gaGangColoursG[10];
@@ -16,13 +20,13 @@ extern "C" UInt8 gaGangColoursB[10];
 
 CVector FindPlayerCoors(int32 playerId);
 
-CZone CTheZones::NavigationZoneArray[380];
+CZone CTheZones::NavigationZoneArray[MAX_NUM_NAVIGATION_ZONES];
 UInt16 CTheZones::TotalNumberOfNavigationZones;
-bool8 CTheZones::ZonesVisited[10][10];
+bool8 CTheZones::ZonesVisited[ZONES_VISITED_GRID_SIZE][ZONES_VISITED_GRID_SIZE];
 uint32 CTheZones::ZonesRevealed;
-CZoneInfo CTheZones::ZoneInfoArray[380];
+CZoneInfo CTheZones::ZoneInfoArray[MAX_NUM_NAVIGATION_ZONES];
 UInt16 CTheZones::TotalNumberOfZoneInfos;
-CZone CTheZones::MapZoneArray[39];
+CZone CTheZones::MapZoneArray[MAX_NUM_MAP_ZONES];
 UInt16 CTheZones::TotalNumberOfMapZones;
 eLevelName CTheZones::m_CurrLevel;
 
@@ -36,7 +40,7 @@ void CTheZones::Init()
     UInt16 loop;
     float MaxZCoord;
 
-    for (loop = 0; loop < 380; loop++)
+    for (loop = 0; loop < MAX_NUM_NAVIGATION_ZONES; loop++)
     {
         NavigationZoneArray[loop].InfoLabel = 0;
         NavigationZoneArray[loop].TextLabel = 0;
@@ -57,9 +61,9 @@ void CTheZones::Init()
 
     ZonesRevealed = 0;
 
-    for (int32 i = 0; i < 10; i++)
+    for (int32 i = 0; i < ZONES_VISITED_GRID_SIZE; i++)
     {
-        for (int32 j = 0; j < 10; j++)
+        for (int32 j = 0; j < ZONES_VISITED_GRID_SIZE; j++)
         {
             ZonesVisited[i][j] = false;
         }
@@ -80,7 +84,7 @@ void CTheZones::Init()
 
     m_CurrLevel = LEVEL_GENERIC;
 
-    for (loop = 0; loop < 39; loop++)
+    for (loop = 0; loop < MAX_NUM_MAP_ZONES; loop++)
     {
         MapZoneArray[loop].InfoLabel = 0;
         MapZoneArray[loop].TextLabel = 0;
@@ -109,7 +113,7 @@ void CTheZones::Init()
 
 void CTheZones::InitZonesPopulationSettings()
 {
-    for (Int32 loop = 0; loop < 380; loop++)
+    for (Int32 loop = 0; loop < MAX_NUM_NAVIGATION_ZONES; loop++)
     {
         // the order is the line table's: the bit fields' merged store takes the first statement's line (a 38-character
         // member: ZonePopulationType or ZonePopulationRace) and the last's (bNoCops), and the zeroed strengths the
@@ -130,11 +134,11 @@ void CTheZones::InitZonesPopulationSettings()
 
 void CTheZones::Update()
 {
-    static uint32 CountSeconds = CTimer::GetTimeInMilliseconds() - 5000;
+    static uint32 CountSeconds = CTimer::GetTimeInMilliseconds() - ZONES_UNLOCK_CHECK_INTERVAL;
 
     if (CGame::currArea == AREA_MAIN_MAP)
     {
-        if (CTimer::GetTimeInMilliseconds() - CountSeconds > 5000)
+        if (CTimer::GetTimeInMilliseconds() - CountSeconds > ZONES_UNLOCK_CHECK_INTERVAL)
         {
             SetCurrentZoneAsUnlocked();
             CountSeconds = CTimer::GetTimeInMilliseconds();
@@ -150,9 +154,9 @@ void CTheZones::ResetZonesRevealed()
 {
     ZonesRevealed = 0;
 
-    for (int32 i = 0; i < 10; i++)
+    for (int32 i = 0; i < ZONES_VISITED_GRID_SIZE; i++)
     {
-        for (int32 j = 0; j < 10; j++)
+        for (int32 j = 0; j < ZONES_VISITED_GRID_SIZE; j++)
         {
             ZonesVisited[i][j] = false;
         }
@@ -172,8 +176,8 @@ void CTheZones::SetCurrentZoneAsUnlocked()
             newPlayerPosn.x = CMaths::Max(CMaths::Min(playerPosn.x, 2999.0f), -2999.0f);
             newPlayerPosn.y = CMaths::Max(CMaths::Min(playerPosn.y, 2999.0f), -2999.0f);
 
-            UInt8 i = (newPlayerPosn.x + 3000.0f) / 600.0f;
-            UInt8 j = 9 - (UInt8)((newPlayerPosn.y + 3000.0f) / 600.0f);
+            UInt8 i = (newPlayerPosn.x + 3000.0f) / ZONES_VISITED_SQUARE_SIZE;
+            UInt8 j = 9 - (UInt8)((newPlayerPosn.y + 3000.0f) / ZONES_VISITED_SQUARE_SIZE);
 
             ZonesVisited[i][j] = true;
             ZonesRevealed++;
@@ -186,7 +190,8 @@ bool8 CTheZones::GetCurrentZoneLockedOrUnlocked(float x, float y)
     x = CMaths::Max(CMaths::Min(x, 2999.0f), -2999.0f);
     y = CMaths::Max(CMaths::Min(y, 2999.0f), -2999.0f);
 
-    return ZonesVisited[(UInt8)((x + 3000.0f) / 600.0f)][9 - (UInt8)((y + 3000.0f) / 600.0f)] != false;
+    return ZonesVisited[(UInt8)((x + 3000.0f) / ZONES_VISITED_SQUARE_SIZE)]
+                       [9 - (UInt8)((y + 3000.0f) / ZONES_VISITED_SQUARE_SIZE)] != false;
 }
 
 void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType, float NewX1, float NewY1, float NewZ1,

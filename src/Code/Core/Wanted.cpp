@@ -18,8 +18,22 @@
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 
+// names ours, not the original's (unconfirmed): wanted points (m_nWantedLevel) and timers
+#define WANTED_POINTS_DEFAULT_MAX 9200  // nMaximumWantedLevel's starting value
+#define WANTED_POINTS_LEVEL1 50  // the points each star starts at
+#define WANTED_POINTS_LEVEL2 180
+#define WANTED_POINTS_LEVEL3 550
+#define WANTED_POINTS_LEVEL4 1200
+#define WANTED_POINTS_LEVEL5 2400
+#define WANTED_POINTS_LEVEL6 4600
+#define WANTED_PAROLE_TIME 20000  // ms after clearing the wanted level that the old one can come back
+#define WANTED_DECREASE_INTERVAL 1000  // ms between drops in the points (and chase time ticks)
+#define WANTED_POLICE_PRESENCE_RADIUS 18.0f  // no police within this range lets the points drop
+#define WANTED_CRIME_REPORT_DELAY 500  // ms after a crime is queued it gets reported
+#define WANTED_CRIME_FORGET_TIME 10000  // ms after a crime is queued it leaves the queue
+
 eWantedLevel CWanted::MaximumWantedLevel = WANTED_LEVEL6;
-int32 CWanted::nMaximumWantedLevel = 9200;
+int32 CWanted::nMaximumWantedLevel = WANTED_POINTS_DEFAULT_MAX;
 bool CWanted::bUseNewsHeliInAdditionToPolice;
 
 // statements in the order of the line table's lines and columns (both builds): lines 61-69 the counters (62:29 is
@@ -62,7 +76,7 @@ void CWanted::Initialise()
 void CWanted::InitialiseStaticVariables()
 {
     MaximumWantedLevel = WANTED_LEVEL6;
-    nMaximumWantedLevel = 9200;
+    nMaximumWantedLevel = WANTED_POINTS_DEFAULT_MAX;
     bUseNewsHeliInAdditionToPolice = false;
 }
 
@@ -83,7 +97,7 @@ void CWanted::Update()
             m_bTimeCounting = true;
         }
 
-        if (CTimer::GetTimeInMilliseconds() - current_chase_time_counter > 1000)
+        if (CTimer::GetTimeInMilliseconds() - current_chase_time_counter > WANTED_DECREASE_INTERVAL)
         {
             current_chase_time++;
             current_chase_time_counter = CTimer::GetTimeInMilliseconds();
@@ -96,7 +110,7 @@ void CWanted::Update()
         m_bTimeCounting = false;
     }
 
-    if (CTimer::GetTimeInMilliseconds() > m_TimeOfParole + 20000)
+    if (CTimer::GetTimeInMilliseconds() > m_TimeOfParole + WANTED_PAROLE_TIME)
     {
         m_nWantedLevelBeforeParole = 0;
         m_WantedLevelBeforeParole = WANTED_CLEAN;
@@ -105,7 +119,7 @@ void CWanted::Update()
     // once a second: the wanted points drop (twice as fast in the countryside) while no police are within 18 units and
     // the player isn't in a police vehicle, a plane or a helicopter (outside the countryside only at one star or less),
     // and the pursuing cops are counted and packed to the front of the list
-    if (CTimer::GetTimeInMilliseconds() - m_LastTimeWantedDecreased > 1000)
+    if (CTimer::GetTimeInMilliseconds() - m_LastTimeWantedDecreased > WANTED_DECREASE_INTERVAL)
     {
         bool bInCountrySide =
             CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT;
@@ -116,7 +130,7 @@ void CWanted::Update()
               FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE &&
               FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_HELI)))
         {
-            if (WorkOutPolicePresence(FindPlayerCoors(-1), 18.0f) == 0)
+            if (WorkOutPolicePresence(FindPlayerCoors(-1), WANTED_POLICE_PRESENCE_RADIUS) == 0)
             {
                 m_LastTimeWantedDecreased = CTimer::GetTimeInMilliseconds();
                 if (bInCountrySide)
@@ -207,7 +221,7 @@ void CWanted::UpdateWantedLevel()
         m_nWantedLevel = nMaximumWantedLevel;
     }
 
-    if (m_nWantedLevel >= 4600)
+    if (m_nWantedLevel >= WANTED_POINTS_LEVEL6)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL6 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL6;
@@ -215,7 +229,7 @@ void CWanted::UpdateWantedLevel()
         m_nMaxCopsInPursuit = 10;
         m_nChanceOnRoadBlock = 30;
     }
-    else if (m_nWantedLevel >= 2400)
+    else if (m_nWantedLevel >= WANTED_POINTS_LEVEL5)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL5 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL5;
@@ -223,7 +237,7 @@ void CWanted::UpdateWantedLevel()
         m_nMaxCopsInPursuit = 8;
         m_nChanceOnRoadBlock = 24;
     }
-    else if (m_nWantedLevel >= 1200)
+    else if (m_nWantedLevel >= WANTED_POINTS_LEVEL4)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL4 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL4;
@@ -231,7 +245,7 @@ void CWanted::UpdateWantedLevel()
         m_nMaxCopsInPursuit = 6;
         m_nChanceOnRoadBlock = 18;
     }
-    else if (m_nWantedLevel >= 550)
+    else if (m_nWantedLevel >= WANTED_POINTS_LEVEL3)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL3 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL3;
@@ -239,7 +253,7 @@ void CWanted::UpdateWantedLevel()
         m_nMaxCopsInPursuit = 4;
         m_nChanceOnRoadBlock = 12;
     }
-    else if (m_nWantedLevel >= 180)
+    else if (m_nWantedLevel >= WANTED_POINTS_LEVEL2)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL2 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL2;
@@ -247,7 +261,7 @@ void CWanted::UpdateWantedLevel()
         m_nMaxCopsInPursuit = 3;
         m_nChanceOnRoadBlock = 0;
     }
-    else if (m_nWantedLevel >= 50)
+    else if (m_nWantedLevel >= WANTED_POINTS_LEVEL1)
     {
         CStats::IncrementStat(WANTED_STARS_ATTAINED, WANTED_LEVEL1 - OldWantedLevel);
         m_WantedLevel = WANTED_LEVEL1;
@@ -535,7 +549,7 @@ void CWanted::UpdateCrimesQ()
     {
         if (CrimesBeingQd[C].CrimeType != CRIME_NONE)
         {
-            if (CTimer::GetTimeInMilliseconds() > CrimesBeingQd[C].TimeOfQing + 500)
+            if (CTimer::GetTimeInMilliseconds() > CrimesBeingQd[C].TimeOfQing + WANTED_CRIME_REPORT_DELAY)
             {
                 if (!CrimesBeingQd[C].bAlreadyReported)
                 {
@@ -545,7 +559,7 @@ void CWanted::UpdateCrimesQ()
                 }
             }
 
-            if (CTimer::GetTimeInMilliseconds() > CrimesBeingQd[C].TimeOfQing + 10000)
+            if (CTimer::GetTimeInMilliseconds() > CrimesBeingQd[C].TimeOfQing + WANTED_CRIME_FORGET_TIME)
             {
                 CrimesBeingQd[C].CrimeType = CRIME_NONE;
             }
