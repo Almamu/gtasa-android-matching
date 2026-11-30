@@ -21,6 +21,16 @@ inline float GetDriverViewMult()
     return MobileSettings::Get(MS_Visuals) == 0 ? 0.65f : MobileSettings::Get(MS_Visuals) == 1 ? 0.83f : 1.0f;
 }
 
+// The ped creation and removal distances, all scaled by PedCreationDistMultiplier(). Names ours, not the original's
+// (unconfirmed)
+#define PED_CREATION_MIN_RADIUS \
+    42.5f  // AddToPopulation's fMinRad: no ped is created (or a group kept) nearer the player
+#define PED_CREATION_MAX_RADIUS 50.5f  // AddToPopulation's fMaxRad
+#define PED_CREATION_CLOSE_RADIUS 25.0f  // fMaxRadClose; and peds beyond it may go when off screen
+#define PED_CREATION_CLOSE_DEPTH 10.0f  // fMinRadClose is this much inside PED_CREATION_CLOSE_RADIUS
+#define PED_CULL_EXTRA_FAR_RADIUS 105.0f  // beyond this (times the camera's GenerationDistMultiplier) any ped goes
+#define PED_CULL_RADIUS 75.5f  // and beyond this one without bCullExtraFarAway
+
 // The DWARF's anonymous enum (population.h:44): the world zones CPopulation's ped groups have models for
 // (CPopulation::CurrentWorldZone, the WorldZone arguments)
 enum

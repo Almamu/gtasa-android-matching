@@ -190,18 +190,20 @@ void CPopulation::Update(bool bAddPeds)
 
         if (!CCutsceneMgr::IsCutsceneProcessing() && bAddPeds)
         {
-            bool bMorePedsNeeded =
-                AddToPopulation(TheCamera.GenerationDistMultiplier * 42.5f * PedCreationDistMultiplier(),
-                                TheCamera.GenerationDistMultiplier * 50.5f * PedCreationDistMultiplier(),
-                                25.0f * PedCreationDistMultiplier() - 10.0f, 25.0f * PedCreationDistMultiplier());
+            bool bMorePedsNeeded = AddToPopulation(
+                TheCamera.GenerationDistMultiplier * PED_CREATION_MIN_RADIUS * PedCreationDistMultiplier(),
+                TheCamera.GenerationDistMultiplier * PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier(),
+                PED_CREATION_CLOSE_RADIUS * PedCreationDistMultiplier() - PED_CREATION_CLOSE_DEPTH,
+                PED_CREATION_CLOSE_RADIUS * PedCreationDistMultiplier());
 
             if (bMorePedsNeeded)
             {
-                GeneratePedsAtAttractors(FindPlayerCentreOfWorld(CWorld::PlayerInFocus),
-                                         TheCamera.GenerationDistMultiplier * 42.5f * PedCreationDistMultiplier(),
-                                         TheCamera.GenerationDistMultiplier * 50.5f * PedCreationDistMultiplier(),
-                                         25.0f * PedCreationDistMultiplier() - 10.0f,
-                                         25.0f * PedCreationDistMultiplier(), !CGame::currArea ? -1 : 7, 1);
+                GeneratePedsAtAttractors(
+                    FindPlayerCentreOfWorld(CWorld::PlayerInFocus),
+                    TheCamera.GenerationDistMultiplier * PED_CREATION_MIN_RADIUS * PedCreationDistMultiplier(),
+                    TheCamera.GenerationDistMultiplier * PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier(),
+                    PED_CREATION_CLOSE_RADIUS * PedCreationDistMultiplier() - PED_CREATION_CLOSE_DEPTH,
+                    PED_CREATION_CLOSE_RADIUS * PedCreationDistMultiplier(), !CGame::currArea ? -1 : 7, 1);
             }
         }
     }
@@ -222,13 +224,15 @@ void CPopulation::GeneratePedsAtStartOfGame()
         ms_nTotalPeds =
             ms_nTotalCivPeds + ms_nTotalGangPeds + ms_nNumCop + ms_nNumEmergency - ms_nTotalCarPassengerPeds;
 
-        AddToPopulation(10.0f, 50.5f * PedCreationDistMultiplier(), 10.0f, 50.5f * PedCreationDistMultiplier());
+        AddToPopulation(10.0f, PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier(), 10.0f,
+                        PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier());
     }
 
     m_bIsHospital = false;
 
-    GeneratePedsAtAttractors(FindPlayerCentreOfWorld(CWorld::PlayerInFocus), 10.0f, 50.5f * PedCreationDistMultiplier(),
-                             10.0f, 50.5f * PedCreationDistMultiplier(), -1, 1);
+    GeneratePedsAtAttractors(FindPlayerCentreOfWorld(CWorld::PlayerInFocus), 10.0f,
+                             PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier(), 10.0f,
+                             PED_CREATION_MAX_RADIUS * PedCreationDistMultiplier(), -1, 1);
 }
 
 float CPopulation::FindDummyDistForModel(Int32 ModelIndex)
@@ -370,16 +374,17 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre)
                     if (TheCamera.GenerationDistMultiplier <= 0.0001f)
                         return;
 
-                    if (fDist > 105.0f * TheCamera.GenerationDistMultiplier * PedCreationDistMultiplier())
+                    if (fDist >
+                        PED_CULL_EXTRA_FAR_RADIUS * TheCamera.GenerationDistMultiplier * PedCreationDistMultiplier())
                     {
                         bRemovePed = true;
                     }
                     else if (!pPed->m_nPedFlags.bCullExtraFarAway &&
-                             fDist > 75.5f * PedCreationDistMultiplier() * TheCamera.GenerationDistMultiplier)
+                             fDist > PED_CULL_RADIUS * PedCreationDistMultiplier() * TheCamera.GenerationDistMultiplier)
                     {
                         bRemovePed = true;
                     }
-                    else if (fDist > 25.0f * PedCreationDistMultiplier())
+                    else if (fDist > PED_CREATION_CLOSE_RADIUS * PedCreationDistMultiplier())
                     {
                         bool bPedIsOnScreen = pPed->GetIsOnScreen();
 
@@ -776,8 +781,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                  CCarCtrl::NumAmbulancesOnDuty + CCarCtrl::NumFireTrucksOnDuty >=
              CCarCtrl::MaxNumberOfCarsInUse))
     {
-        fMinRad = PedCreationDistMultiplier() * 42.5f;
-        fMaxRad = PedCreationDistMultiplier() * 50.5f;
+        fMinRad = PedCreationDistMultiplier() * PED_CREATION_MIN_RADIUS;
+        fMaxRad = PedCreationDistMultiplier() * PED_CREATION_MAX_RADIUS;
         bMoreCopsNeeded = true;
     }
     else
@@ -954,7 +959,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
 
                 bool bGoAhead = true;
                 if (TheCamera.IsSphereVisible(vecResult, 2.0f) &&
-                    (vecResult - PlayerPos).Magnitude2D() < PedCreationDistMultiplier() * 42.5f)
+                    (vecResult - PlayerPos).Magnitude2D() < PedCreationDistMultiplier() * PED_CREATION_MIN_RADIUS)
                     bGoAhead = false;
                 else if (((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))->GetDefaultPedStats() ==
                          PEDSTAT_SKATER)
@@ -1296,7 +1301,8 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos, CVehicle *pVeh
     const float fRadius = 2.0f;
     if (TheCamera.IsSphereVisible(vPedPos, fRadius) == true)
     {
-        if ((vPedPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() < 42.5f * PedCreationDistMultiplier())
+        if ((vPedPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
+            PED_CREATION_MIN_RADIUS * PedCreationDistMultiplier())
             return NULL;
     }
 
@@ -2157,7 +2163,8 @@ void CPopulation::PlaceCouple(const ePedType malePedType, const Int32 iMaleOccup
         const float fRadius = 1.5f;
         if (TheCamera.IsSphereVisible(vManPos, fRadius) == true)
         {
-            if ((vManPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() < 42.5f * PedCreationDistMultiplier())
+            if ((vManPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
+                PED_CREATION_MIN_RADIUS * PedCreationDistMultiplier())
                 return;
         }
 

@@ -3080,7 +3080,7 @@ bool CPedGroupPlacer::PlaceFormationGroup(const ePedType eGroupType, const int i
     if (TheCamera.IsSphereVisible(vLeaderPos, fRadius) == true)
     {
         if ((vLeaderPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
-            CPopulation::PedCreationDistMultiplier() * 42.5f)
+            CPopulation::PedCreationDistMultiplier() * PED_CREATION_MIN_RADIUS)
         {
             return false;
         }
@@ -3204,7 +3204,7 @@ bool CPedGroupPlacer::PlaceChatGroup(const ePedType eGroupType, const int iGroup
     if (TheCamera.IsSphereVisible(vCentrePos, fRadius) == true)
     {
         if ((vCentrePos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
-            CPopulation::PedCreationDistMultiplier() * 42.5f)
+            CPopulation::PedCreationDistMultiplier() * PED_CREATION_MIN_RADIUS)
         {
             return false;
         }
@@ -3352,7 +3352,7 @@ bool CPedGroupPlacer::PlaceRandomGroup(const ePedType eGroupType, const int iGro
     if (TheCamera.IsSphereVisible(vCentrePos, fRadius) == true)
     {
         if ((vCentrePos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
-            CPopulation::PedCreationDistMultiplier() * 42.5f)
+            CPopulation::PedCreationDistMultiplier() * PED_CREATION_MIN_RADIUS)
         {
             return false;
         }
