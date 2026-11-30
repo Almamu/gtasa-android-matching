@@ -531,8 +531,9 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     nextIsLast = FALSE;
     otherIsLast = FALSE;
 
-    // FAKEMATCH (#1068): the two "is last" tests are written as `?:` conditions of their `if`s. This matches armv7 and
-    // arm64, and dwcmp (--loclists --scopes --inlined --types --frame) is clean: nextIsLast and otherIsLast are const 0,
+    // The two "is last" tests are written as `?:` conditions of their `if`s (maintainer's decision, #1068: kept as the
+    // final form, as no other spelling found matches both bytes and DWARF). This matches armv7 and arm64, and dwcmp
+    // (--loclists --scopes --inlined --types --frame) is clean: nextIsLast and otherIsLast are const 0,
     // only these FALSE stores, which also gives mem2reg's quick path the header phi order arm64 needs. The line table
     // disagrees: rows 942:36/942:40 and 947:36/947:40 fit `nextIsLast = !nextEdge || !EDGEFREE2(nextEdge);` at depth 3
     // in an `if (currentAttempt <= 3)`/`else` (940:13), and the original's tests have line-0 rows where this form
