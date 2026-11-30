@@ -140,6 +140,26 @@
 #define MOVIECAM_COP_CAR_RANGE 30.0f  // MOVIECAM7 and 8 follow a police car closer than this to the player
 #define MOVIECAM_COP_CAR_MIN_ALIGNMENT 0.8f  // and heading the player's way (the dot product of their forwards)
 
+// Process_AimWeapon (names ours, not the original's (unconfirmed)): AIMWEAPON_SETTINGS's columns
+#define AIMWEAPON_SETTING_DIST 0  // the camera's distance behind the aim point (and the most added for the target)
+#define AIMWEAPON_SETTING_DIST_ALPHA 1  // added to it, scaled by the cosine of Alpha
+#define AIMWEAPON_SETTING_ALPHA_DIST_MULT 2  // Alpha's multiplier in that cosine when the camera looks up
+#define AIMWEAPON_SETTING_ALPHA_DEFAULT 3  // the Alpha a reset starts with, and added to a vehicle's
+#define AIMWEAPON_SETTING_HEIGHT 4  // the aim point's height over the ped's position (plus 0.5f)
+#define AIMWEAPON_SETTING_ALPHA_MAX 5  // Alpha's limits: up to this
+#define AIMWEAPON_SETTING_ALPHA_MIN 6  // and down to minus this
+// and its other values:
+#define AIMWEAPON_SIDE_OFFSET 0.2f  // how far to the camera's right the aim point moves
+#define AIMWEAPON_SIDE_OFFSET_HAIRCUT 0.3f  // that, aiming without the arm with a visible new haircut
+#define AIMWEAPON_ZOOM_EXTRA_OFFSET 0.1f  // the most a rifle zoom adds to the aim point's height and side offset
+#define FREEAIM_PEDHEADING_NONE -1001.0f  // ACQUIRED_FREEAIM_PEDHEADING without a heading
+#define FREEAIM_PEDHEADING_SET_MIN -1000.0f  // a heading below this is FREEAIM_PEDHEADING_NONE
+#define FREEAIM_INCAR_IDLE_COUNTER_RESET 60000  // a reset counts as idle longer than both ACQUIRED_FREEAIM_STATIC_LIMs
+#define MELEE_LOS_RECHECK_TIME 100.0f  // time steps before the melee line of sight is tested again (its sign: clear)
+#define AIM_CAM_DIRECTION_NONE -101.0f  // CamDirection when nothing gives the ped a heading
+#define AIM_CAM_DIRECTION_SET_MIN -100.0f  // and a CamDirection above this was set
+#define CAM_TOUCH_STICK_SCALE -0.075f  // a touch on the ped move widget as stick movement (aim and 1st person modes)
+
 // the movie cameras' limits (IsItTimeForNewcam ends a camera past them, TryToStartNewCamMode doesn't start one that
 // would be; MOVIECAM15 to MOVIECAM19 use the original's HELI_CAM_* constants above, whose values they share) and
 // where TryToStartNewCamMode puts the fixed cameras, relative to the player's heading:
@@ -1405,7 +1425,7 @@ static bool ACQUIRED_FREEAIM_DIRECTION;
 
 static int32 ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER;
 
-static float ACQUIRED_FREEAIM_PEDHEADING = -1001.0f;
+static float ACQUIRED_FREEAIM_PEDHEADING = FREEAIM_PEDHEADING_NONE;
 
 // uint32 FREEAIM_INCAR_TARGET_TAP_TIME; (in the DWARF without a location or value: unused, or folded away)
 
@@ -1524,9 +1544,9 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
                 vecOffset *= 2.0f / CMaths::Max(0.7f, vecOffset.Magnitude());
                 if (CWorld::GetIsLineOfSightClear(vecTestPos, vecTestPos + vecOffset, true, true, false, true, false,
                                                   true, true))
-                    sAimWeaponMeleeLOSCounter = 100.0f;
+                    sAimWeaponMeleeLOSCounter = MELEE_LOS_RECHECK_TIME;
                 else
-                    sAimWeaponMeleeLOSCounter = -100.0f;
+                    sAimWeaponMeleeLOSCounter = -MELEE_LOS_RECHECK_TIME;
             }
 
             if (sAimWeaponMeleeLOSCounter >= 0.0f)
@@ -1580,15 +1600,15 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         Rotating = false;
         m_bCollisionChecksOn = true;
         ACQUIRED_FREEAIM_DIRECTION = true;
-        ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = 60000;
-        ACQUIRED_FREEAIM_PEDHEADING = -1001.0f;
+        ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = FREEAIM_INCAR_IDLE_COUNTER_RESET;
+        ACQUIRED_FREEAIM_PEDHEADING = FREEAIM_PEDHEADING_NONE;
 
         AlphaSpeed = 0.0f;
         BetaSpeed = 0.0f;
 
         if (CHID::GetInputType() != HID_INPUT_TYPE_KEYBOARD || pPed->GetWeaponLockOnTarget())
         {
-            Alpha = AIMWEAPON_SETTINGS[nAimType][3];
+            Alpha = AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_DEFAULT];
 
             if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
             {
@@ -1641,10 +1661,11 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     pPed->UpdateRpHAnim();
 
-    vecCamTargetPosZ.z = (pPed->GetPosition() + CVector(0.0f, 0.0f, 0.5f)).z + AIMWEAPON_SETTINGS[nAimType][4];
+    vecCamTargetPosZ.z =
+        (pPed->GetPosition() + CVector(0.0f, 0.0f, 0.5f)).z + AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_HEIGHT];
     if (FOV < CAM_DEFAULT_FOV)
-        vecCamTargetPosZ.z +=
-            CMaths::Min(1.0f, (CAM_DEFAULT_FOV - FOV) / (CAM_DEFAULT_FOV - AIMWEAPON_RIFLE1_ZOOM)) * 0.1f;
+        vecCamTargetPosZ.z += CMaths::Min(1.0f, (CAM_DEFAULT_FOV - FOV) / (CAM_DEFAULT_FOV - AIMWEAPON_RIFLE1_ZOOM)) *
+                              AIMWEAPON_ZOOM_EXTRA_OFFSET;
 
     vecTargetCoords.z = vecCamTargetPosZ.z;
 
@@ -1652,11 +1673,13 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     float fSide;
     if (!(pWeaponInfo->m_nFlags & WEAPONINFO_AIMWITHARM) && pPed->GetPlayerData()->m_pClothes->HasVisibleNewHairCut(1))
-        fSide = 0.3f;
+        fSide = AIMWEAPON_SIDE_OFFSET_HAIRCUT;
     else if (FOV < CAM_DEFAULT_FOV)
-        fSide = CMaths::Min(1.0f, (CAM_DEFAULT_FOV - FOV) / (CAM_DEFAULT_FOV - AIMWEAPON_RIFLE2_ZOOM)) * 0.1f + 0.2f;
+        fSide = CMaths::Min(1.0f, (CAM_DEFAULT_FOV - FOV) / (CAM_DEFAULT_FOV - AIMWEAPON_RIFLE2_ZOOM)) *
+                    AIMWEAPON_ZOOM_EXTRA_OFFSET +
+                AIMWEAPON_SIDE_OFFSET;
     else
-        fSide = 0.2f;
+        fSide = AIMWEAPON_SIDE_OFFSET;
 
     static bool TEST_POSITION_AIM_CAM_USING_CAM = true;
     if (TEST_POSITION_AIM_CAM_USING_CAM)
@@ -1715,7 +1738,8 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         }
         else
         {
-            float fDistToCam = MIN((vecTargetCoords - Source).Magnitude(), AIMWEAPON_SETTINGS[nAimType][0]);
+            float fDistToCam =
+                MIN((vecTargetCoords - Source).Magnitude(), AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_DIST]);
             float fDistToPed = vecDelta.Magnitude();
             float fDistCamToPed = fDistToPed + fDistToCam;
 
@@ -1771,8 +1795,8 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             CVector2D vecTouch(0.0f, 0.0f);
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
             {
-                fStickX = vecTouch.x * -0.075f;
-                fStickY = vecTouch.y * -0.075f;
+                fStickX = vecTouch.x * CAM_TOUCH_STICK_SCALE;
+                fStickY = vecTouch.y * CAM_TOUCH_STICK_SCALE;
             }
         }
 
@@ -1873,7 +1897,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         if (!ACQUIRED_FREEAIM_DIRECTION)
         {
             float fTargetBeta = pPed->m_fCurrentHeading - HALFPI;
-            if (ACQUIRED_FREEAIM_PEDHEADING < -1000.0f)
+            if (ACQUIRED_FREEAIM_PEDHEADING < FREEAIM_PEDHEADING_SET_MIN)
                 ACQUIRED_FREEAIM_PEDHEADING = fTargetBeta;
             else
                 fTargetBeta = ACQUIRED_FREEAIM_PEDHEADING;
@@ -1925,7 +1949,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             {
                 float fTargetAlpha =
                     CMaths::ASin(MAX(-1.0f, MIN(1.0f, pPed->m_pMyVehicle->GetMatrix().GetForward().z)));
-                fTargetAlpha += AIMWEAPON_SETTINGS[nAimType][3];
+                fTargetAlpha += AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_DEFAULT];
                 if (fTargetAlpha - Alpha > PI)
                     fTargetAlpha -= TWOPI;
                 else if (fTargetAlpha - Alpha < -PI)
@@ -1953,7 +1977,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         }
         else
         {
-            ACQUIRED_FREEAIM_PEDHEADING = -1001.0f;
+            ACQUIRED_FREEAIM_PEDHEADING = FREEAIM_PEDHEADING_NONE;
             Beta += StickBetaOffset;
             Alpha += StickAlphaOffset;
         }
@@ -1961,17 +1985,18 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     ClipBeta();
 
-    if (Alpha > AIMWEAPON_SETTINGS[nAimType][5])
-        Alpha = AIMWEAPON_SETTINGS[nAimType][5];
-    else if (Alpha < -AIMWEAPON_SETTINGS[nAimType][6])
-        Alpha = -AIMWEAPON_SETTINGS[nAimType][6];
+    if (Alpha > AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_MAX])
+        Alpha = AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_MAX];
+    else if (Alpha < -AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_MIN])
+        Alpha = -AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_MIN];
 
-    float fDefaultDistFromPed = AIMWEAPON_SETTINGS[nAimType][0];
+    float fDefaultDistFromPed = AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_DIST];
     if (Alpha > 0.0f)
         fDefaultDistFromPed +=
-            AIMWEAPON_SETTINGS[nAimType][1] * CMaths::Cos(MIN(Alpha * AIMWEAPON_SETTINGS[nAimType][2], HALFPI));
+            AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_DIST_ALPHA] *
+            CMaths::Cos(MIN(Alpha * AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_ALPHA_DIST_MULT], HALFPI));
     else
-        fDefaultDistFromPed += AIMWEAPON_SETTINGS[nAimType][1] * CMaths::Cos(Alpha);
+        fDefaultDistFromPed += AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SETTING_DIST_ALPHA] * CMaths::Cos(Alpha);
 
     Front =
         CVector(-CMaths::Cos(Beta) * CMaths::Cos(Alpha), -CMaths::Sin(Beta) * CMaths::Cos(Alpha), CMaths::Sin(Alpha));
@@ -2006,7 +2031,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     if ((!(pWeaponInfo->m_nFlags & WEAPONINFO_AIMWITHARM) || pPed->m_nPedFlags.bIsDucking) &&
         pWeaponInfo->GetWeaponFireType() != FIRETYPE_MELEE && !pPed->m_nPedFlags.bInVehicle)
     {
-        float CamDirection = -101.0f;
+        float CamDirection = AIM_CAM_DIRECTION_NONE;
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_SPRAYCAN)
             CamDirection = CMaths::ATan2(-Front.x, Front.y) - fAimAngleBeta;
         else if (pPed->GetWeaponLockOnTarget())
@@ -2017,7 +2042,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         else if (ACQUIRED_FREEAIM_DIRECTION == true)
             CamDirection = CMaths::ATan2(-Front.x, Front.y) - fAimAngleBeta;
 
-        if (CamDirection > -100.0f)
+        if (CamDirection > AIM_CAM_DIRECTION_SET_MIN)
         {
             pPed->m_fCurrentHeading = CamDirection + fTweakPedAimDirn;
             pPed->m_fDesiredHeading = CamDirection + fTweakPedAimDirn;
@@ -4929,8 +4954,8 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
 
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
             {
-                fStickX = vecTouch.x * -0.075f;
-                fStickY = vecTouch.y * -0.075f;
+                fStickX = vecTouch.x * CAM_TOUCH_STICK_SCALE;
+                fStickY = vecTouch.y * CAM_TOUCH_STICK_SCALE;
             }
 
             if (CPad::GetPad(0)->IsDisabled() || CPad::GetPad(0)->JustOutOfFrontEnd || CTimer::GetTimeStep() <= 0.0f)
@@ -5337,8 +5362,8 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
 
             if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1))
             {
-                fStickX = vecTouch.x * -0.075f;
-                fStickY = vecTouch.y * -0.075f;
+                fStickX = vecTouch.x * CAM_TOUCH_STICK_SCALE;
+                fStickY = vecTouch.y * CAM_TOUCH_STICK_SCALE;
             }
 
             if (MobileSettings::Get(MS_InvertLook))
