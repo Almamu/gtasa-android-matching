@@ -97,6 +97,7 @@
 #include "../Vehicles/train.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define SCRIPT_SAVE_CHUNK_SIZE 65000  // the main script space is saved in chunks of this many bytes
@@ -1487,7 +1488,8 @@ bool CPools::LoadObjectPool()
             for (int curPoint = 0; curPoint < objectsLoadedSize; curPoint++)
             {
                 bool skipShareTest = false;
-                if (pNewObject->GetModelIndex() == 3077 || pNewObject->GetModelIndex() == 3085)
+                if (pNewObject->GetModelIndex() == MODEL_NF_BLACKBOARD ||
+                    pNewObject->GetModelIndex() == MODEL_NF_LIST_1)
                     skipShareTest = true;
                 if (!skipShareTest && objectsLoaded[curPoint]->GetPosition() == pNewObject->GetPosition())
                 {
@@ -1862,7 +1864,7 @@ bool CPools::SavePedPool()
             CGenericGameStorage::SaveDataToWorkBuffer(&PedType, sizeof(PedType));
 
             // a special character's model (290-299): save its name too, to stream it again on load
-            if (ModelIndex >= 290 && ModelIndex <= 299)
+            if (ModelIndex >= MODEL_SPECIAL01 && ModelIndex <= MODEL_SPECIAL10)
             {
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ModelIndex);
                 char modelname[9];
@@ -1894,7 +1896,7 @@ bool CPools::LoadPedPool()
         CGenericGameStorage::LoadDataFromWorkBuffer(&ModelIndex, sizeof(ModelIndex));
         CGenericGameStorage::LoadDataFromWorkBuffer(&PedType, sizeof(PedType));
 
-        if (ModelIndex >= 290 && ModelIndex <= 299)
+        if (ModelIndex >= MODEL_SPECIAL01 && ModelIndex <= MODEL_SPECIAL10)
         {
             char modelname[9];
             CGenericGameStorage::LoadDataFromWorkBuffer(modelname, 9);

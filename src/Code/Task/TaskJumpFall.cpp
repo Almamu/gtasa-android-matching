@@ -118,6 +118,7 @@
 #include "../Peds/pedplacement.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define FALL_DOWN_TIME_FOREVER 99999999  // a CTaskSimpleFall that waits on the ground until it's aborted
@@ -2986,17 +2987,17 @@ bool CTaskSimpleJetPack::ProcessPed(CPed *pPed)
 
 bool CTaskSimpleJetPack::ProcessAnims(CPed *pPed)
 {
-    if (CStreaming::HasModelLoaded(370))
+    if (CStreaming::HasModelLoaded(MODEL_JETPACK))
     {
         if (!m_pJetPackClump)
         {
-            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(370);
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(MODEL_JETPACK);
             m_pJetPackClump = (RpClump *)pModelInfo->CreateInstance();
             pModelInfo->AddRef();
         }
     }
     else
-        CStreaming::RequestModel(370, STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_JETPACK, STRFLAG_FORCE_LOAD);
 
     if (m_pJetPackClump)
     {

@@ -48,6 +48,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../FrontEnd/Frontend.h"
 #include "gamelogic.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define GARAGE_MESSAGE_DURATION 4000  // ms a garage's message stays up
@@ -412,7 +413,7 @@ void CGarage::Update(Int32 MyIndex)
 
                     if (FindPlayerPed(-1)->m_nPedFlags.bInVehicle && FindPlayerPed(-1)->m_pMyVehicle)
                     {
-                        if (FindPlayerPed(-1)->m_pMyVehicle->GetModelIndex() == 571)
+                        if (FindPlayerPed(-1)->m_pMyVehicle->GetModelIndex() == MODEL_KART)
                         {
                             pEntityToTest = FindPlayerPed(-1)->m_pMyVehicle;
                         }
@@ -431,7 +432,7 @@ void CGarage::Update(Int32 MyIndex)
                             TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = this;
                         }
 
-                        if (PlayerVehicle->GetModelIndex() == 423)
+                        if (PlayerVehicle->GetModelIndex() == MODEL_MRWHOOP)
                         {
                             bool VehicleEnteredGarageCameraZone = false;
                             CVector PlayPos = PlayerVehicle->GetPosition();
@@ -774,13 +775,13 @@ void CGarage::Update(Int32 MyIndex)
                 TimeOfNextEvent = CTimer::GetTimeInMilliseconds() + GARAGE_EVENT_DELAY;
             }
             if (Type == GARAGE_BOMBSHOP3)
-                CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
+                CStreaming::RequestModel(MODEL_BOMB, STRFLAG_DONTDELETE);
             break;
 
         case GSTATE_CLOSED:
             if (CTimer::GetTimeInMilliseconds() > TimeOfNextEvent)
             {
-                if (Type != GARAGE_BOMBSHOP3 || CStreaming::HasModelLoaded(364))
+                if (Type != GARAGE_BOMBSHOP3 || CStreaming::HasModelLoaded(MODEL_BOMB))
                 {
                     switch (Type)
                     {
@@ -837,7 +838,7 @@ void CGarage::Update(Int32 MyIndex)
                 }
                 else
                 {
-                    CStreaming::RequestModel(364, STRFLAG_DONTDELETE);
+                    CStreaming::RequestModel(MODEL_BOMB, STRFLAG_DONTDELETE);
                 }
             }
             break;
@@ -1833,10 +1834,10 @@ bool CGarages::IsCarSprayable(CVehicle *pCar)
     switch (pCar->GetModelIndex())
     {
     // model ids (the DWARF has no names for them): fire truck, ambulance, bus, coach
-    case 407:
-    case 416:
-    case 431:
-    case 437:
+    case MODEL_FIRETRUK:
+    case MODEL_AMBULAN:
+    case MODEL_BUS:
+    case MODEL_COACH:
         return false;
     }
     return true;

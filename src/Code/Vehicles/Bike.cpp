@@ -66,6 +66,7 @@
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 #include "../Renderer/specialfx.h"
 #include "../../RWMBR/SDK/world/baclump.h"
+#include "../Core/ModelIds.h"
 
 // Name ours, not the original's (unconfirmed): a wheel line's start z before the suspension lines are first set up
 #define BIKE_LINE_UNSET_Z 99999.99f
@@ -469,7 +470,7 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
             fScaledFront = BIKE_TOP_UPSIDEDOWN_MULT;
 
         float fScaledBottom = BIKE_BOTTOM_MULT;
-        if (pVehicle->GetModelIndex() == 468)
+        if (pVehicle->GetModelIndex() == MODEL_SANCHEZ)
         {
             fScaledFront *= DIRTBIKE_FRONT_MULT;
             fScaledBottom *= DIRTBIKE_BOTTOM_MULT;
@@ -2197,7 +2198,7 @@ void CBike::PreRender()
 
     AddDamagedVehicleParticles();
 
-    if (GetModelIndex() == 523 && m_nVehicleFlags.bEngineOn && m_nVehicleFlags.bSirenOrAlarm &&
+    if (GetModelIndex() == MODEL_COPBIKE && m_nVehicleFlags.bEngineOn && m_nVehicleFlags.bSirenOrAlarm &&
         !m_nPhysicalFlags.bRenderScorched)
     {
         CVector SirenCoorsL(0.28f, 0.6f, 0.3f);
@@ -2876,7 +2877,7 @@ void CBike::DoBurstAndSoftGroundRatios()
     {
         if (aWheelOk[i] && m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT &&
             g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].GetSurfaceTypeB()) == ADHESION_GROUP_SAND &&
-            GetModelIndex() != 432)
+            GetModelIndex() != MODEL_RHINO)
         {
             float fSinkRatio = BIKE_RATIO_SINK_IN_SAND;
             if (hFlagsLocal & HF_OFFROAD_ABILITIES_X2)
@@ -3475,9 +3476,9 @@ void CBike::FixHandsToBars(CPed *pPed)
         ((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))->GetPosnOnVehicle(VEHICLE_PEDARM_POSN);
     if (vecBarPos.x == 0.0f && vecBarPos.y == 0.0f && vecBarPos.z == 0.0f)
     {
-        if (GetModelIndex() == 510)
+        if (GetModelIndex() == MODEL_MTBIKE)
             vecBarPos = vecMtbHandleBarPos;
-        else if (GetModelIndex() == 509)
+        else if (GetModelIndex() == MODEL_BIKE)
             vecBarPos = vecChopperHandleBarPos;
         else
             vecBarPos = vecBmxHandleBarPos;

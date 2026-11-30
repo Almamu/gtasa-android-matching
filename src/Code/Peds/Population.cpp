@@ -63,6 +63,7 @@
 #include <float.h>
 #include <string.h>
 #include <strings.h>
+#include "../Core/ModelIds.h"
 
 int32 CPopulation::ms_nNumCivMale;
 int32 CPopulation::ms_nNumCivFemale;
@@ -908,14 +909,14 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                 {
                     if (NewPedOccupation == COPTYPE_FBI)
                     {
-                        if (!CStreaming::HasModelLoaded(286))  // fbi
+                        if (!CStreaming::HasModelLoaded(MODEL_FBI))  // fbi
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MP5, 1)->GetModelId()))
                             return bMorePedsNeeded;
                     }
                     else if (NewPedOccupation == COPTYPE_SWAT)
                     {
-                        if (!CStreaming::HasModelLoaded(285))  // swat
+                        if (!CStreaming::HasModelLoaded(MODEL_SWAT))  // swat
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(
                                 CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MICRO_UZI, 1)->GetModelId()))
@@ -923,7 +924,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                     }
                     else if (NewPedOccupation == COPTYPE_ARMY)
                     {
-                        if (!CStreaming::HasModelLoaded(287))  // army
+                        if (!CStreaming::HasModelLoaded(MODEL_ARMY))  // army
                             return bMorePedsNeeded;
                         if (!CStreaming::HasModelLoaded(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_MP5, 1)->GetModelId()))
                             return bMorePedsNeeded;
@@ -1908,41 +1909,41 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
         // line table puts all of them before the ambulance (2948), the fire truck (2954) and 570
         switch (pVehicle->GetModelIndex())
         {
-        case 430:  // predator
-        case 497:  // polmav
-        case 596:  // copcarla
-        case 597:  // copcarsf
-        case 598:  // copcarvg
-        case 599:  // copcarru
+        case MODEL_PREDATOR:  // predator
+        case MODEL_POLMAV:  // polmav
+        case MODEL_COPCARLA:  // copcarla
+        case MODEL_COPCARSF:  // copcarsf
+        case MODEL_COPCARVG:  // copcarvg
+        case MODEL_COPCARRU:  // copcarru
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_NORMAL;
             break;
-        case 427:  // enforcer
+        case MODEL_ENFORCER:  // enforcer
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_SWAT;
             break;
-        case 490:  // fbiranch
+        case MODEL_FBIRANCH:  // fbiranch
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_FBI;
             break;
-        case 432:  // rhino
-        case 433:  // barracks
+        case MODEL_RHINO:  // rhino
+        case MODEL_BARRACKS:  // barracks
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_ARMY;
             break;
-        case 523:  // copbike
+        case MODEL_COPBIKE:  // copbike
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_MOTORCYCLE;
             break;
-        case 416:  // ambulan
+        case MODEL_AMBULAN:  // ambulan
             NewPedType = PEDTYPE_MEDIC;
             NewPedOccupation = CStreaming::GetDefaultMedicModel();
             break;
-        case 407:  // firetruk
+        case MODEL_FIRETRUK:  // firetruk
             NewPedType = PEDTYPE_FIRE;
             NewPedOccupation = CStreaming::GetDefaultFiremanModel();
             break;
-        case 570:
+        case MODEL_STREAKC:
             NewPedOccupation = ChooseCivilianOccupation(false, false, -1, -1, -1, false, true, false, NULL);
             if (NewPedOccupation == -1)
                 NewPedOccupation = defaultPed;
@@ -2272,27 +2273,27 @@ void CPopulation::LoadSpecificDriverModelsForCar(Int32 CarMI)
     switch (CarMI)
     {
     case 481:
-        CStreaming::RequestModel(23, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_WMYBMX, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 448:
-        CStreaming::RequestModel(155, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_WMYPIZZ, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 420:
     case 438:
         CStreaming::RequestModel(CStreaming::GetDefaultCabDriverModel(), STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 463:
-        CStreaming::RequestModel(247, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
-        CStreaming::RequestModel(248, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_BIKERA, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_BIKERB, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 409:
-        CStreaming::RequestModel(255, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_WMYCH, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 423:
-        CStreaming::RequestModel(264, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_WMOICE, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 428:
-        CStreaming::RequestModel(71, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(MODEL_WMYSGRD, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     }
 }

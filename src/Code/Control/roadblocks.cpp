@@ -32,6 +32,7 @@
 #include "../Task/TaskGoTo.h"
 #include "../Event/Events.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define ROADBLOCK_CREATION_DIST 90.0f  // road blocks are made within this range of the player
@@ -287,25 +288,25 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
     {
         switch (pVehicle->GetModelIndex())
         {
-        case 427:
+        case MODEL_ENFORCER:
             bCarIsVan = true;
             copType = COPTYPE_SWAT;
             modelId = 285;
             break;
 
-        case 490:
+        case MODEL_FBIRANCH:
             bCarIsVan = true;
             copType = COPTYPE_FBI;
             modelId = 286;
             break;
 
-        case 433:
+        case MODEL_BARRACKS:
             bCarIsVan = true;
             copType = COPTYPE_ARMY;
             modelId = 287;
             break;
 
-        case 599:
+        case MODEL_COPCARRU:
             bCarIsVan = true;
             copType = COPTYPE_NORMAL;
             break;
@@ -522,7 +523,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
             ModelIndex = CStreaming::GetDefaultCopCarModel(false);
         }
 
-        if (ModelIndex == 523)
+        if (ModelIndex == MODEL_COPBIKE)
         {
             return;
         }
@@ -544,7 +545,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
 
     for (Num = 0; Num < 5; Num++)
     {
-        if (bGangRoadBlock || ModelIndex == 433)
+        if (bGangRoadBlock || ModelIndex == MODEL_BARRACKS)
         {
             aCarsFacingPlayer[Num] = false;
         }

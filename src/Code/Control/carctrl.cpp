@@ -75,6 +75,7 @@
 #include "../Vehicles/train.h"
 #include "../Weapons/ProjectileInfo.h"
 #include <stdio.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed):
 // random cars' creation and removal
@@ -786,13 +787,13 @@ void CCarCtrl::GenerateOneRandomCar()
                 if (CarRating == CARRATING_COPS)
                 {
                     CarRating = CARRATING_POLICEBOAT;
-                    if (CStreaming::HasModelLoaded(430))  // MI_PREDATOR
+                    if (CStreaming::HasModelLoaded(MODEL_PREDATOR))  // MI_PREDATOR
                     {
                         CarModel = 430;
                     }
                     else
                     {
-                        CStreaming::RequestModel(430, STRFLAG_FORCE_LOAD);
+                        CStreaming::RequestModel(MODEL_PREDATOR, STRFLAG_FORCE_LOAD);
                         return;
                     }
                 }
@@ -928,8 +929,9 @@ void CCarCtrl::GenerateOneRandomCar()
 
                         if (bIsBoat)
                         {
-                            if (pNewVehicle->GetModelIndex() == 446 || pNewVehicle->GetModelIndex() == 493 ||
-                                pNewVehicle->GetModelIndex() == 452)  // MI_SQUALO, MI_JETMAX, MI_SPEEDER
+                            if (pNewVehicle->GetModelIndex() == MODEL_SQUALO ||
+                                pNewVehicle->GetModelIndex() == MODEL_JETMAX ||
+                                pNewVehicle->GetModelIndex() == MODEL_SPEEDER)  // MI_SQUALO, MI_JETMAX, MI_SPEEDER
                             {
                                 pNewVehicle->AutoPilot.CruiseSpeed = CGeneral::GetRandomNumberInRange(25.0f, 35.0f);
                             }
@@ -944,7 +946,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         pNewVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
                     }
 
-                    if (pNewVehicle->GetModelIndex() == 423)  // MI_MRWHOOP
+                    if (pNewVehicle->GetModelIndex() == MODEL_MRWHOOP)  // MI_MRWHOOP
                     {
                         pNewVehicle->m_nVehicleFlags.bSirenOrAlarm = true;
                     }
@@ -1301,7 +1303,7 @@ void CCarCtrl::GenerateOneRandomCar()
                             delete pNewVehicle;
                             return;
                         }
-                        if (pNewVehicle->GetModelIndex() == 484)  // MI_MARQUIS
+                        if (pNewVehicle->GetModelIndex() == MODEL_MARQUIS)  // MI_MARQUIS
                         {
                             delete pNewVehicle;
                             return;
@@ -1336,7 +1338,8 @@ void CCarCtrl::GenerateOneRandomCar()
                     CWorld::Add(pNewVehicle);
 
                     // tractors, combines and BMXs are slow
-                    if (pNewVehicle->GetModelIndex() == 531 || pNewVehicle->GetModelIndex() == 532 ||
+                    if (pNewVehicle->GetModelIndex() == MODEL_TRACTOR ||
+                        pNewVehicle->GetModelIndex() == MODEL_COMBINE ||
                         pNewVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)  // MI_TRACTOR, MI_COMBINE
                     {
                         pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.CruiseSpeed / 3;
@@ -1352,7 +1355,7 @@ void CCarCtrl::GenerateOneRandomCar()
                         LastTimeLawEnforcerCreated = CTimer::GetTimeInMilliseconds();
                     }
 
-                    if (pNewVehicle->GetModelIndex() == 457)  // MI_CADDY
+                    if (pNewVehicle->GetModelIndex() == MODEL_CADDY)  // MI_CADDY
                     {
                         pNewVehicle->SetStatus(STATUS_PHYSICS);  // first: the inlined call's line comes before
                         pNewVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
@@ -1423,10 +1426,12 @@ void CCarCtrl::GenerateOneRandomCar()
                         {
                             if (bMadDriver == true)
                             {
-                                if ((pNewVehicle->GetModelIndex() == 461 || pNewVehicle->GetModelIndex() == 463 ||
-                                     pNewVehicle->GetModelIndex() == 521 || pNewVehicle->GetModelIndex() == 522 ||
-                                     pNewVehicle->GetModelIndex() == 581 ||
-                                     pNewVehicle->GetModelIndex() == 586) &&  // the bikes ride in convoys
+                                if ((pNewVehicle->GetModelIndex() == MODEL_PCJ600 ||
+                                     pNewVehicle->GetModelIndex() == MODEL_FREEWAY ||
+                                     pNewVehicle->GetModelIndex() == MODEL_FCR900 ||
+                                     pNewVehicle->GetModelIndex() == MODEL_NRG500 ||
+                                     pNewVehicle->GetModelIndex() == MODEL_BF400 ||
+                                     pNewVehicle->GetModelIndex() == MODEL_WAYFARER) &&  // the bikes ride in convoys
                                     !gbLARiots &&
                                     CGeneral::GetRandomNumberInRange(0, 7) == 0 &&
                                     CreateConvoy(pNewVehicle, CarRating) == true)
@@ -1851,7 +1856,8 @@ int32 CCarCtrl::ChooseBoatModel()
 int32 CCarCtrl::ChoosePoliceCarModel(Bool bNoBikes)
 {
     // 427: the SWAT van (enforcer), 285: the SWAT ped
-    if (FindPlayerWanted(-1)->AreSwatRequired() && CStreaming::HasModelLoaded(427) && CStreaming::HasModelLoaded(285))
+    if (FindPlayerWanted(-1)->AreSwatRequired() && CStreaming::HasModelLoaded(MODEL_ENFORCER) &&
+        CStreaming::HasModelLoaded(MODEL_SWAT))
     {
         if (CGeneral::GetRandomNumberInRange(0, 3) == 2)
         {
@@ -1859,14 +1865,14 @@ int32 CCarCtrl::ChoosePoliceCarModel(Bool bNoBikes)
         }
     }
     // 490: the FBI rancher, 286: the FBI ped
-    else if (FindPlayerWanted(-1)->AreFbiRequired() && CStreaming::HasModelLoaded(490) &&
-             CStreaming::HasModelLoaded(286))
+    else if (FindPlayerWanted(-1)->AreFbiRequired() && CStreaming::HasModelLoaded(MODEL_FBIRANCH) &&
+             CStreaming::HasModelLoaded(MODEL_FBI))
     {
         return 490;
     }
     // 432: the Rhino, 433: the Barracks, 287: the army ped
-    else if (FindPlayerWanted(-1)->AreArmyRequired() && CStreaming::HasModelLoaded(432) &&
-             CStreaming::HasModelLoaded(433) && CStreaming::HasModelLoaded(287))
+    else if (FindPlayerWanted(-1)->AreArmyRequired() && CStreaming::HasModelLoaded(MODEL_RHINO) &&
+             CStreaming::HasModelLoaded(MODEL_BARRACKS) && CStreaming::HasModelLoaded(MODEL_ARMY))
     {
         if (CGeneral::GetRandomTrueFalse())
             return 433;
@@ -1997,8 +2003,9 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
         if (pVehicle->GetIsOnScreen() || TheCamera.Cams[TheCamera.ActiveCam].LookingLeft ||
             TheCamera.Cams[TheCamera.ActiveCam].LookingRight || TheCamera.Cams[TheCamera.ActiveCam].LookingBehind ||
             TheCamera.GetLookDirection() == LOOKING_BEHIND || pVehicle->GetVehicleCreatedBy() == PARKED_VEHICLE ||
-            pVehicle->GetModelIndex() == 407 /* fire truck */ || pVehicle->GetModelIndex() == 416 /* ambulance */ ||
-            pVehicle->GetIsLawEnforcer() || pVehicle->m_nVehicleFlags.bIsCarParkVehicle ||
+            pVehicle->GetModelIndex() == MODEL_FIRETRUK /* fire truck */ ||
+            pVehicle->GetModelIndex() == MODEL_AMBULAN /* ambulance */ || pVehicle->GetIsLawEnforcer() ||
+            pVehicle->m_nVehicleFlags.bIsCarParkVehicle ||
             CTimer::GetTimeInMilliseconds() < pVehicle->DontUseSmallerRemovalRange ||
             pVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange)
         {
@@ -3592,7 +3599,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldN
     pCandidateNode = ThePaths.FindNodePointer(CandidateNode);
     if (pOldNode->WaterNode != pCandidateNode->WaterNode)
     {
-        if (pVehicle->GetModelIndex() != 539)  // MI_VORTEX, the hovercraft, crosses between land and water
+        if (pVehicle->GetModelIndex() != MODEL_VORTEX)  // MI_VORTEX, the hovercraft, crosses between land and water
             return false;
     }
 
@@ -4344,15 +4351,15 @@ bool CCarCtrl::ThisVehicleShouldTryNotToTurn(CVehicle *pVehicle)
 {
     switch (pVehicle->GetModelIndex())
     {
-    case 403:  // linerun
-    case 406:  // dumper
-    case 431:  // bus
-    case 437:  // coach
-    case 443:  // packer
-    case 455:  // flatbed
-    case 514:  // petro
-    case 515:  // rdtrain
-    case 524:  // cement
+    case MODEL_LINERUN:  // linerun
+    case MODEL_DUMPER:  // dumper
+    case MODEL_BUS:  // bus
+    case MODEL_COACH:  // coach
+    case MODEL_PACKER:  // packer
+    case MODEL_FLATBED:  // flatbed
+    case MODEL_PETRO:  // petro
+    case MODEL_RDTRAIN:  // rdtrain
+    case MODEL_CEMENT:  // cement
         return true;
     }
     return false;
@@ -4451,7 +4458,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
 
     ThePaths.DoPathSearch(PFGRAPH_CARS, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode,
                           CVector(CarX, CarY, CarZ), NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f,
-                          false, EmptyNodeAddress, pVehicle->GetModelIndex() == 539, false);  // vortex
+                          false, EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);  // vortex
 
     if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
     {
@@ -4639,7 +4646,7 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
                               pVehicle->AutoPilot.aPathNodeList, &pVehicle->AutoPilot.NumPathNodes,
                               CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
                               pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress,
-                              pVehicle->GetModelIndex() == 539, false);  // vortex
+                              pVehicle->GetModelIndex() == MODEL_VORTEX, false);  // vortex
         if (pVehicle->AutoPilot.NumPathNodes < 2)
             return true;
 
@@ -5401,7 +5408,7 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle)
     pVehicle->SetGasPedal(GasPedal);
     pVehicle->SetBrakePedal(BrakePedal);
 
-    if (pVehicle->GetModelIndex() == 539)  // MI_VORTEX
+    if (pVehicle->GetModelIndex() == MODEL_VORTEX)  // MI_VORTEX
     {
         ((CPlane *)pVehicle)->m_fThrottleControl = GasPedal;
         ((CPlane *)pVehicle)->m_fYawControl = SteerAngle;
@@ -6532,7 +6539,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
                                   pVehicle->AutoPilot.TargetCoors, pVehicle->AutoPilot.aPathNodeList,
                                   &pVehicle->AutoPilot.NumPathNodes, CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL,
                                   999999.9f, NULL, 999999.9f, pVehicle->AutoPilot.bDontGoAgainstTraffic,
-                                  EmptyNodeAddress, pVehicle->GetModelIndex() == 539, false);
+                                  EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);
 
             if (pVehicle->AutoPilot.NumPathNodes > 0)
             {
@@ -7851,7 +7858,7 @@ void CCarCtrl::SteerAIBoatWithPhysicsAttackingPlayer(CVehicle *pVehicle, float *
     *pSteerAngle = AngleDiff;
     *pHandBrake = false;
 
-    if (pVehicle->GetModelIndex() == 430)  // predator
+    if (pVehicle->GetModelIndex() == MODEL_PREDATOR)  // predator
     {
         // original bug (most likely): no ABS on AngleDiff, so the guns also fire whenever the player is to the right
         if (TargetDist < 40.0f && AngleDiff < 0.15f)
@@ -9301,7 +9308,7 @@ UInt8 CCarCtrl::JoinCarWithRoadSystemGotoCoors(CVehicle *pVehicle, const CVector
     ThePaths.DoPathSearch(
         PFGRAPH_CARS, pVehicle->GetPosition(), EmptyNodeAddress, TargetCoors, pVehicle->AutoPilot.aPathNodeList,
         &pVehicle->AutoPilot.NumPathNodes, CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
-        pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress, pVehicle->GetModelIndex() == 539, bBoat);
+        pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, bBoat);
 
     ThePaths.RemoveBadStartNode(pVehicle->GetPosition(), pVehicle->AutoPilot.aPathNodeList,
                                 &pVehicle->AutoPilot.NumPathNodes);
@@ -9590,24 +9597,24 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVecto
 
         switch (ModelIndex)
         {
-        case 416:  // ambulan
+        case MODEL_AMBULAN:  // ambulan
             pNewCar->m_nVehicleFlags.bIsAmbulanceOnDuty = true;
             NumAmbulancesOnDuty++;
             CCarAI::AddAmbulanceOccupants(pNewCar);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
-        case 407:  // firetruk
+        case MODEL_FIRETRUK:  // firetruk
             pNewCar->m_nVehicleFlags.bIsFireTruckOnDuty = true;
             NumFireTrucksOnDuty++;
             CCarAI::AddFiretruckOccupants(pNewCar);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
-        case 427:  // enforcer
-        case 523:  // copbike
-        case 596:  // copcarla
-        case 597:  // copcarsf
-        case 598:  // copcarvg
-        case 599:  // copcarru
+        case MODEL_ENFORCER:  // enforcer
+        case MODEL_COPBIKE:  // copbike
+        case MODEL_COPCARLA:  // copcarla
+        case MODEL_COPCARSF:  // copcarsf
+        case MODEL_COPCARVG:  // copcarvg
+        case MODEL_COPCARRU:  // copcarru
             CCarAI::AddPoliceCarOccupants(pNewCar, false);
             pNewCar->m_nVehicleFlags.bSirenOrAlarm = true;
             break;
@@ -9808,7 +9815,7 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
 
                 ThePaths.DoPathSearch(PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors, NULL, &Temp, 0,
                                       &Dist, 999999.9f, NULL, 999999.9f, pVeh->AutoPilot.bDontGoAgainstTraffic,
-                                      pVeh->AutoPilot.OldNode, pVeh->GetModelIndex() == 539, false);
+                                      pVeh->AutoPilot.OldNode, pVeh->GetModelIndex() == MODEL_VORTEX, false);
 
                 if (Dist < 90000.0f && Temp >= 2)
                 {
@@ -9820,7 +9827,7 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh)
                                           pVeh->AutoPilot.aPathNodeList, &pVeh->AutoPilot.NumPathNodes,
                                           CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, 999999.9f, NULL, 999999.9f,
                                           pVeh->AutoPilot.bDontGoAgainstTraffic, pVeh->AutoPilot.OldNode,
-                                          pVeh->GetModelIndex() == 539, false);
+                                          pVeh->GetModelIndex() == MODEL_VORTEX, false);
 
                     pVeh->AutoPilot.RemoveOnePathNode();
                 }

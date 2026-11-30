@@ -90,6 +90,7 @@
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../Renderer/Sprite.h"
 #include "../Renderer/HierarchyIds.h"
+#include "../Core/ModelIds.h"
 
 float CVehicle::WHEELSPIN_TARGET_RATE = 1.0f;
 float CVehicle::WHEELSPIN_INAIR_TARGET_RATE = 10.0f;
@@ -668,7 +669,7 @@ void CVehicle::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingS
         else if (pObject->ObjectCreatedBy == TEMP_OBJECT || pObject->m_nObjectFlags.bHasExploded ||
                  !pObject->GetIsStatic())
         {
-            if (GetModelIndex() == 406 || GetModelIndex() == 530 || GetModelIndex() == 486)
+            if (GetModelIndex() == MODEL_DUMPER || GetModelIndex() == MODEL_FORKLIFT || GetModelIndex() == MODEL_DOZER)
             {
                 if (GetIsStuck() || pObject->GetIsStuck())
                     bForceSoftCol = true;
@@ -698,9 +699,10 @@ void CVehicle::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingS
         if (!bSkipCol && !bSkipTestEntirely && !bForceSoftCol && pObject->GetIsStuck())
             bForceBuildingCol = true;
     }
-    else if (pPhysical->GetModelIndex() == 441 || pPhysical->GetModelIndex() == 564 ||
-             pPhysical->GetModelIndex() == 594 ||
-             ((GetModelIndex() == 441 || GetModelIndex() == 564 || GetModelIndex() == 594) &&
+    else if (pPhysical->GetModelIndex() == MODEL_RCBANDIT || pPhysical->GetModelIndex() == MODEL_RCTIGER ||
+             pPhysical->GetModelIndex() == MODEL_RCCAM ||
+             ((GetModelIndex() == MODEL_RCBANDIT || GetModelIndex() == MODEL_RCTIGER ||
+               GetModelIndex() == MODEL_RCCAM) &&
               (pPhysical->GetIsTypeVehicle() || pPhysical->GetIsTypePed())))
     {
         bSkipCol = true;
@@ -796,8 +798,8 @@ void CVehicle::SetModelIndex(uint32 index)
     m_nMaxPassengers = CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(index);
 
     // the RC vehicles (rcbandit, rcbaron, rcraider, rcgoblin, rctiger)
-    if (GetModelIndex() == 441 || GetModelIndex() == 464 || GetModelIndex() == 465 || GetModelIndex() == 564 ||
-        GetModelIndex() == 501)
+    if (GetModelIndex() == MODEL_RCBANDIT || GetModelIndex() == MODEL_RCBARON || GetModelIndex() == MODEL_RCRAIDER ||
+        GetModelIndex() == MODEL_RCTIGER || GetModelIndex() == MODEL_RCGOBLIN)
     {
         m_nVehicleFlags.bIsRCVehicle = true;
     }
@@ -808,15 +810,15 @@ void CVehicle::SetModelIndex(uint32 index)
 
     switch (GetModelIndex())
     {
-    case 476:  // rustler
-    case 513:  // stunt
+    case MODEL_RUSTLER:  // rustler
+    case MODEL_STUNT:  // stunt
         m_SelectedWeapon = SELECTEDWEAPON_GUNS;
         break;
-    case 511:  // beagle
+    case MODEL_BEAGLE:  // beagle
         m_SelectedWeapon = SELECTEDWEAPON_BOMBS;
         break;
-    case 520:  // hydra
-    case 576:  // tornado
+    case MODEL_HYDRA:  // hydra
+    case MODEL_TORNADO:  // tornado
         m_SelectedWeapon = SELECTEDWEAPON_HSMISSILES;
         break;
     }
@@ -982,7 +984,7 @@ void CVehicle::ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vec
                 fDriveDeceleration = 0.0f;
             else if (pHandling->fMass < 500.0f)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.1f / pHandling->fMass;
-            else if (GetModelIndex() == 441)  // rcbandit
+            else if (GetModelIndex() == MODEL_RCBANDIT)  // rcbandit
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
             else
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction / pHandling->fMass;
@@ -1181,7 +1183,7 @@ void CVehicle::ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector 
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.6f / (pHandling->fMass + 200.0f);
             else if (pHandling->fMass < 500.0f)
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
-            else if (GetModelIndex() == 441)  // rcbandit
+            else if (GetModelIndex() == MODEL_RCBANDIT)  // rcbandit
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction * 0.2f / pHandling->fMass;
             else
                 fDriveDeceleration = mod_HandlingManager.m_fWheelFriction / pHandling->fMass;
@@ -1333,9 +1335,10 @@ bool CVehicle::CanUseCameraHeightSetting()
     {
         if (m_nVehicleFlags.bIsVan || m_nVehicleFlags.bIsBus || m_nVehicleFlags.bIsBig)
             return false;
-        if (GetModelIndex() == 407 || GetModelIndex() == 416 || GetModelIndex() == 427 || GetModelIndex() == 432 ||
-            GetModelIndex() == 490 || GetModelIndex() == 528 || GetModelIndex() == 530 || GetModelIndex() == 544 ||
-            GetModelIndex() == 601 || GetModelIndex() == 583)
+        if (GetModelIndex() == MODEL_FIRETRUK || GetModelIndex() == MODEL_AMBULAN ||
+            GetModelIndex() == MODEL_ENFORCER || GetModelIndex() == MODEL_RHINO || GetModelIndex() == MODEL_FBIRANCH ||
+            GetModelIndex() == MODEL_FBITRUCK || GetModelIndex() == MODEL_FORKLIFT || GetModelIndex() == MODEL_FIRELA ||
+            GetModelIndex() == MODEL_SWATVAN || GetModelIndex() == MODEL_TUG)
             return false;
         return true;
     }
@@ -1421,7 +1424,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
             if (nHitTyreChance > 0)
                 nHitTyreChance = 1;
         }
-        else if (GetModelIndex() == 523 && pDriver && pDriver->GetPedType() == PEDTYPE_COP)  // copbike
+        else if (GetModelIndex() == MODEL_COPBIKE && pDriver && pDriver->GetPedType() == PEDTYPE_COP)  // copbike
         {
             nHitTyreChance = 0;
         }
@@ -1662,28 +1665,28 @@ void CVehicle::SetDriver(CPed *pPed)
         m_nVehicleFlags.bFreebies = false;
         switch (GetModelIndex())
         {
-        case 596:
-        case 597:
-        case 598:
-        case 599:
-            CStreaming::RequestModel(349, STRFLAG_DONTDELETE);
+        case MODEL_COPCARLA:
+        case MODEL_COPCARSF:
+        case MODEL_COPCARVG:
+        case MODEL_COPCARRU:
+            CStreaming::RequestModel(MODEL_CHROMEGUN, STRFLAG_DONTDELETE);
             m_nVehicleFlags.bFreebies = true;
             break;
-        case 420:  // taxi
-        case 438:  // cabbie
+        case MODEL_TAXI:  // taxi
+        case MODEL_CABBIE:  // cabbie
             CWorld::Players[CWorld::PlayerInFocus].Score += 12;
             break;
-        case 416:  // ambulance
+        case MODEL_AMBULAN:  // ambulance
             CWorld::Players[0].AddHealth(20);
             break;
-        case 427:  // enforcer
+        case MODEL_ENFORCER:  // enforcer
             pPed->m_nArmour = MAX(pPed->m_nArmour, (float)CWorld::Players[0].MaxArmour);
             break;
-        case 457:  // caddy
+        case MODEL_CADDY:  // caddy
             if (!pPed->IsPlayer() || ((CPlayerPed *)pPed)->DoesPlayerWantNewWeapon(WEAPONTYPE_GOLFCLUB, true))
-                CStreaming::RequestModel(333, STRFLAG_DONTDELETE);
+                CStreaming::RequestModel(MODEL_GOLFCLUB, STRFLAG_DONTDELETE);
             break;
-        case 588:  // hotdog
+        case MODEL_HOTDOG:  // hotdog
             CStats::IncrementStat(CALORIES, 40.0f);
             break;
         }
@@ -1710,11 +1713,11 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine)
     {
         switch (GetModelIndex())
         {
-        case 596:
-        case 597:
-        case 598:
-        case 599:
-            if (CStreaming::HasModelLoaded(349))
+        case MODEL_COPCARLA:
+        case MODEL_COPCARSF:
+        case MODEL_COPCARVG:
+        case MODEL_COPCARRU:
+            if (CStreaming::HasModelLoaded(MODEL_CHROMEGUN))
             {
                 if (m_nVehicleFlags.bFreebies)
                 {
@@ -1727,8 +1730,8 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine)
                 CStreaming::SetModelIsDeletable(349);
             }
             break;
-        case 457:
-            if (CStreaming::HasModelLoaded(333))
+        case MODEL_CADDY:
+            if (CStreaming::HasModelLoaded(MODEL_GOLFCLUB))
             {
                 if (((CPlayerPed *)pDriver)->DoesPlayerWantNewWeapon(WEAPONTYPE_GOLFCLUB, true))
                     pDriver->GiveWeapon(WEAPONTYPE_GOLFCLUB, 1, true);
@@ -1760,10 +1763,10 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating, bool bMustBeMale
     if (pPassengers[seat_num])
         return pPassengers[seat_num];
 
-    bool bIsTaxi = GetModelIndex() == 438 || GetModelIndex() == 420;  // cabbie, taxi
+    bool bIsTaxi = GetModelIndex() == MODEL_CABBIE || GetModelIndex() == MODEL_TAXI;  // cabbie, taxi
 
     bool bIsLimo = false;
-    if (GetModelIndex() == 409)  // stretch
+    if (GetModelIndex() == MODEL_STRETCH)  // stretch
         bIsLimo = true;
 
     if ((bIsTaxi || bIsLimo) && seat_num == 0)
@@ -1913,11 +1916,11 @@ Bool8 CVehicle::UsesSiren() const
 {
     switch (GetModelIndex())
     {
-    case 407:  // firetruk
-    case 416:  // ambulan
-    case 423:  // mrwhoop
+    case MODEL_FIRETRUK:  // firetruk
+    case MODEL_AMBULAN:  // ambulan
+    case MODEL_MRWHOOP:  // mrwhoop
         return true;
-    case 432:  // rhino
+    case MODEL_RHINO:  // rhino
         return false;
     }
     return IsLawEnforcementVehicle();
@@ -2167,18 +2170,18 @@ Bool8 CVehicle::IsLawEnforcementVehicle() const
 {
     switch (GetModelIndex())
     {
-    case 427:
-    case 430:
-    case 432:
-    case 433:
-    case 490:
-    case 523:
-    case 528:
-    case 596:
-    case 597:
-    case 598:
-    case 599:
-    case 601:
+    case MODEL_ENFORCER:
+    case MODEL_PREDATOR:
+    case MODEL_RHINO:
+    case MODEL_BARRACKS:
+    case MODEL_FBIRANCH:
+    case MODEL_COPBIKE:
+    case MODEL_FBITRUCK:
+    case MODEL_COPCARLA:
+    case MODEL_COPCARSF:
+    case MODEL_COPCARVG:
+    case MODEL_COPCARRU:
+    case MODEL_SWATVAN:
         return true;
     default:
         return false;
@@ -2414,16 +2417,17 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         bool bInAir = false;
         if (GetBaseVehicleType() != VEHICLE_TYPE_CAR ||
-            (GetModelIndex() != 539 && ((CAutomobile *)this)->m_aWheelRatios[0] == BILLS_EXTENSION_LIMIT &&
+            (GetModelIndex() != MODEL_VORTEX && ((CAutomobile *)this)->m_aWheelRatios[0] == BILLS_EXTENSION_LIMIT &&
              ((CAutomobile *)this)->m_aWheelRatios[1] == BILLS_EXTENSION_LIMIT &&
              ((CAutomobile *)this)->m_aWheelRatios[2] == BILLS_EXTENSION_LIMIT &&
              ((CAutomobile *)this)->m_aWheelRatios[3] == BILLS_EXTENSION_LIMIT &&
-             (GetModelIndex() != 460 || !m_nPhysicalFlags.bIsInWater || fForwardSpd > 0.2f || fThrottleControl > 0.0f)))
+             (GetModelIndex() != MODEL_SKIMMER || !m_nPhysicalFlags.bIsInWater || fForwardSpd > 0.2f ||
+              fThrottleControl > 0.0f)))
             bInAir = true;
 
         if (bInAir || fThrottleControl > 0.0f)
         {
-            if (GetModelIndex() == 539)
+            if (GetModelIndex() == MODEL_VORTEX)
                 fThrottleControl = pFlyingHandling->fThrust * fThrottleControl;
             else
                 fThrottleControl = pFlyingHandling->fThrust * 0.5f * (fThrottleControl + 1.0f);
@@ -2451,7 +2455,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             fThrottleControl *= 0.1f;
 
         CVector vecThrust = GetMatrix().GetForward();
-        if (GetModelIndex() == 520)
+        if (GetModelIndex() == MODEL_HYDRA)
         {
             float fNozzleAngle =
                 ((CAutomobile *)this)->m_nSuspensionHydraulics * HALFPI / CPlane::HARRIER_NOZZLE_ROTATE_LIMIT;
@@ -2466,7 +2470,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         vecRudderForce = GetMatrix().GetRight();
         fSideSlipAngle = -DotProduct(GetSpeed(vecTailOffset), GetMatrix().GetRight());
-        if (GetModelIndex() == 539)
+        if (GetModelIndex() == MODEL_VORTEX)
         {
             float fTempFwdSpd = MAX(fForwardSpd, fThrottleControl);
             if (fForwardSpd <= 0.0f)
@@ -2608,7 +2612,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
                 vecLift.y = CMaths::Sin(CMaths::ASin(vecLift.y) * fTempModLift);
                 vecLift.z = CMaths::Cos(CMaths::ACos(vecLift.z) * fTempModLift);
             }
-            else if (GetModelIndex() == 520)
+            else if (GetModelIndex() == MODEL_HYDRA)
             {
                 float fNozzleAngle =
                     ((CAutomobile *)this)->m_nSuspensionHydraulics * HALFPI / CPlane::HARRIER_NOZZLE_ROTATE_LIMIT;
@@ -3041,7 +3045,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatr
                             g_fx.AddBlood(vecBloodPos, vecBloodVel, magBlood, pPed->m_lightingFromCollision);
                     }
                 }
-                else if (nNoOfCollisions > 0 && pEntity8->GetModelIndex() != 345)
+                else if (nNoOfCollisions > 0 && pEntity8->GetModelIndex() != MODEL_MISSILE)
                 {
                     float fUnwantedVertOffset = 0.0f, fUnwantedHorizOffset = 0.0f;
                     float fImpulseMag = 0.0f;
@@ -3289,7 +3293,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
         float fVolumeUnderWater = mod_Buoyancy.VolumeUnderWater;
         CVector vecCentreOfBuoyancy = CentreOfBuoyancy;
 
-        if (GetModelIndex() == 460 && GetMatrix().GetUp().z < -0.5f && CMaths::Abs(m_vecMoveSpeed.x) < 0.2f &&
+        if (GetModelIndex() == MODEL_SKIMMER && GetMatrix().GetUp().z < -0.5f && CMaths::Abs(m_vecMoveSpeed.x) < 0.2f &&
             CMaths::Abs(m_vecMoveSpeed.y) < 0.2f)
             ApplyMoveForce(SEAPLANE_UDOWN_MULT * BuoyancyForce);
         else
@@ -3298,7 +3302,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
         if (bBoatHasHitWall)
             ApplyTurnForce(BOAT_COLLISION_TURFORCEMULT * BuoyancyForce, vecCentreOfBuoyancy);
 
-        if (GetModelIndex() == 460 &&
+        if (GetModelIndex() == MODEL_SKIMMER &&
             (m_f2ndSteerAngle != 0.0f ||
              (GetMatrix().GetForward().z < SEAPLANE_H_ANGLE_LIMIT && GetMatrix().GetUp().z > -0.5f &&
               m_vecMoveSpeed.z < SEAPLANE_H_SPEED_LIMIT &&
@@ -3325,7 +3329,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
             float fAquaplaneForce = pBoatHandling->fAquaplaneForce * BuoyancyForce.z * m_vecMoveSpeed.MagnitudeSqr() *
                                     CTimer::GetTimeStep() * 0.5f;
 
-            if (GetModelIndex() == 460)
+            if (GetModelIndex() == MODEL_SKIMMER)
                 fAquaplaneForce *= m_fGasPedal + 1.0f;
             else if (GetGasPedal() > 0.05f)
                 fAquaplaneForce *= GetGasPedal();
@@ -3403,7 +3407,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
                     pBoat->m_nBoatFlags.bBoatEngineInWater = true;
 
                 bool bDoRudderSteering = true;
-                if (CMaths::Abs(m_fGasPedal) > 0.01f && GetModelIndex() != 460)
+                if (CMaths::Abs(m_fGasPedal) > 0.01f && GetModelIndex() != MODEL_SKIMMER)
                 {
                     if (CMaths::Abs(GetGasPedal()) >= 0.5f)
                         bDoRudderSteering = false;
@@ -3510,7 +3514,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrev
         if (bBoatInWater && !bBoatGrounded && !bBoatHasHitWall)
             ApplyBoatWaterResistance(pBoatHandling, fVolumeUnderWater);
 
-        if ((GetModelIndex() != 460 || m_f2ndSteerAngle == 0.0f) && !bBoatHasHitWall)
+        if ((GetModelIndex() != MODEL_SKIMMER || m_f2ndSteerAngle == 0.0f) && !bBoatHasHitWall)
         {
             CVector TurnResistance;
             TurnResistance.x = CMaths::Pow(pBoatHandling->vecTurnResistance.x, CTimer::GetTimeStep());
@@ -3579,7 +3583,7 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float 
     // m_fMass last: its load and the last product are at columns 98 and 97
     float fWaterResistance = pHandling->fSuspensionForce * 0.001f * fVolumeUnderWater * fVolumeUnderWater * m_fMass;
 
-    if (m_nModelIndex == 460)
+    if (m_nModelIndex == MODEL_SKIMMER)
         fWaterResistance *= fSeaPlaneWaterResistance;
 
     float fDragDv = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
@@ -3632,7 +3636,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
         {
             fForceMag *= CMaths::Sqrt(fMoveSpeed) * BOAT_SPLASH_FORCE_MULT;
 
-            if (GetModelIndex() == 460)
+            if (GetModelIndex() == MODEL_SKIMMER)
             {
                 fForceMag *= SEAPLANE_SPLASH_FORCE_MULT;
                 if (fForceMag > SEAPLANE_SPLASH_FORCE_CAP)
@@ -3672,7 +3676,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
                 CVector bbMax = GetColModel().GetBoundBoxMax();
                 float fSidePosMultX = 0.7f;
                 float fSidePosMultZ = 0.0f;
-                if (GetModelIndex() == 460)
+                if (GetModelIndex() == MODEL_SKIMMER)
                 {
                     static float SEAPLANE_SPLASH_SIDE_POS_MULT_X = 0.25f;
                     static float SEAPLANE_SPLASH_SIDE_POS_MULT_Z = 0.85f;
@@ -4082,15 +4086,15 @@ void CVehicle::AddExhaustParticles()
 
         switch (GetModelIndex())
         {
-        case 521:  // FCR-900
+        case MODEL_FCR900:  // FCR-900
             if (m_comp1 == 1 || m_comp1 == 2)
                 bDoubleExhausts = true;
             break;
-        case 522:  // NRG-500
+        case MODEL_NRG500:  // NRG-500
             if (m_comp1 == 0 || m_comp1 == 1)
                 exhaustPos2 = pModelInfo->GetPosnOnVehicle(VEHICLE_MISC_C_POSN);
             break;
-        case 581:  // BF-400
+        case MODEL_BF400:  // BF-400
             if (m_comp1 == 2)
                 bDoubleExhausts = true;
             break;
@@ -4315,7 +4319,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == 471)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)  // Quad
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4366,7 +4370,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == 471)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)  // Quad
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4415,7 +4419,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         if (nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == 471)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)  // Quad
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -4436,7 +4440,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             nWheelStatus != DT_WHEEL_BURST)
         {
             CVector wheelPos = *pVecPos;
-            if (GetModelIndex() == 471)  // Quad
+            if (GetModelIndex() == MODEL_QUAD)  // Quad
             {
                 if (nWheelIndex < 2)
                     wheelPos += GetMatrix().GetRight() * 0.15f;
@@ -5360,7 +5364,7 @@ void CVehicle::UpdateTrailerLink(bool bApplyFullVelocityAtHookUp, bool bApplyDis
         return;
     }
 
-    if ((m_pTowingVehicle->GetModelIndex() == 531 || m_pTowingVehicle->GetModelIndex() == 525) &&
+    if ((m_pTowingVehicle->GetModelIndex() == MODEL_TRACTOR || m_pTowingVehicle->GetModelIndex() == MODEL_TOWTRUCK) &&
         ((CAutomobile *)m_pTowingVehicle)->m_nSuspensionHydraulics > TOWTRUCK_HOIST_DOWN_LIMIT - 100)
         return;
 
@@ -5401,7 +5405,7 @@ void CVehicle::UpdateTractorLink(bool bApplyFullVelocityAtHookUp, bool bApplyDis
 
     CVector vecDelta = vecTowHitchPos - vecTowBarPos;
 
-    if ((GetModelIndex() == 531 || GetModelIndex() == 525) &&
+    if ((GetModelIndex() == MODEL_TRACTOR || GetModelIndex() == MODEL_TOWTRUCK) &&
         ((CAutomobile *)this)->m_nSuspensionHydraulics > TOWTRUCK_HOIST_DOWN_LIMIT - 100)
         return;
 
@@ -5492,7 +5496,7 @@ void CVehicle::ProcessWeapons()
         bFireGun = true;
         iFireOrdnance = ORDNANCE_TYPE_PRIMARY;
 
-        if (GetModelIndex() == 520 && m_SelectedWeapon == SELECTEDWEAPON_HSMISSILES)
+        if (GetModelIndex() == MODEL_HYDRA && m_SelectedWeapon == SELECTEDWEAPON_HSMISSILES)
         {
             iFireOrdnance = ORDNANCE_TYPE_SECONDARY;
         }
@@ -5582,25 +5586,25 @@ float CVehicle::GetPlaneGunsAutoAimAngle()
 {
     switch (GetModelIndex())
     {
-    case 447:
+    case MODEL_SEASPAR:
         return s_SeaSparrowAutoAimAngle;
-    case 476:
+    case MODEL_RUSTLER:
         return s_MustangAutoAimAngle;
-    case 520:
+    case MODEL_HYDRA:
         return s_HarrierAutoAimAngle;
-    case 576:
+    case MODEL_TORNADO:
         return s_TornadoAutoAimAngle;
-    case 487:
+    case MODEL_MAVERICK:
         return s_MaverickAutoAimAngle;
-    case 497:
+    case MODEL_POLMAV:
         return s_PoliceMaverickAutoAimAngle;
-    case 548:
+    case MODEL_CARGOBOB:
         return s_CargoBobAutoAimAngle;
-    case 564:
+    case MODEL_RCTIGER:
         return s_RcTigerAutoAimAngle;
-    case 425:
+    case MODEL_HUNTER:
         return s_HunterAutoAimAngle;
-    case 464:
+    case MODEL_RCBARON:
         return s_RcBaronAutoAimAngle;
     default:
         return 0.0f;
@@ -5611,17 +5615,17 @@ int CVehicle::GetPlaneNumGuns()
 {
     switch (GetModelIndex())
     {
-    case 425:
-    case 447:
-    case 464:
-    case 487:
-    case 497:
-    case 548:
+    case MODEL_HUNTER:
+    case MODEL_SEASPAR:
+    case MODEL_RCBARON:
+    case MODEL_MAVERICK:
+    case MODEL_POLMAV:
+    case MODEL_CARGOBOB:
         return 1;
-    case 476:
+    case MODEL_RUSTLER:
         return 6;
-    case 520:
-    case 576:
+    case MODEL_HYDRA:
+    case MODEL_TORNADO:
         return 2;
     default:
         return 0;
@@ -5681,31 +5685,31 @@ uint32 CVehicle::GetPlaneGunsRateOfFire()
     default:
         iMillisecs = 60;
         break;
-    case 425:
+    case MODEL_HUNTER:
         iMillisecs = 60;
         break;
-    case 447:
+    case MODEL_SEASPAR:
         iMillisecs = 40;
         break;
-    case 520:
+    case MODEL_HYDRA:
         iMillisecs = 17;
         break;
-    case 464:
+    case MODEL_RCBARON:
         iMillisecs = 40;
         break;
-    case 576:
+    case MODEL_TORNADO:
         iMillisecs = 45;
         break;
-    case 476:
+    case MODEL_RUSTLER:
         iMillisecs = 80;
         break;
-    case 487:
+    case MODEL_MAVERICK:
         iMillisecs = 60;
         break;
-    case 497:
+    case MODEL_POLMAV:
         iMillisecs = 60;
         break;
-    case 548:
+    case MODEL_CARGOBOB:
         iMillisecs = 100;
         break;
     }
@@ -5732,31 +5736,31 @@ CVector CVehicle::GetPlaneGunsPosition(int num)
     {
         switch (GetModelIndex())
         {
-        case 425:
+        case MODEL_HUNTER:
             pos = s_HunterGunPos;
             break;
-        case 487:
+        case MODEL_MAVERICK:
             pos = s_MaverickGunPos;
             break;
-        case 497:
+        case MODEL_POLMAV:
             pos = s_PoliceMaverickGunPos;
             break;
-        case 548:
+        case MODEL_CARGOBOB:
             pos = s_CargoBobGunPos;
             break;
-        case 447:
+        case MODEL_SEASPAR:
             pos = s_SeaSparrowGunPos;
             break;
-        case 476:
+        case MODEL_RUSTLER:
             pos = s_MustangGunPos1;
             break;
-        case 520:
+        case MODEL_HYDRA:
             pos = s_HarrierGunPos;
             break;
-        case 576:
+        case MODEL_TORNADO:
             pos = s_TornadoGunPos;
             break;
-        case 464:
+        case MODEL_RCBARON:
             pos = s_RCBaronGunPos;
             break;
         default:
@@ -5765,7 +5769,7 @@ CVector CVehicle::GetPlaneGunsPosition(int num)
         }
     }
 
-    if (GetModelIndex() == 476)
+    if (GetModelIndex() == MODEL_RUSTLER)
         pos += s_MustangGunOffset * (float)(num - 1);
     return pos;
 }
@@ -5776,14 +5780,14 @@ uint32 CVehicle::GetPlaneOrdnanceRateOfFire(eOrdnanceType iType)
     int iMillisecs;
     switch (GetModelIndex())
     {
-    case 425:
+    case MODEL_HUNTER:
         iMillisecs = 500;
         break;
-    case 447:
-    case 476:
+    case MODEL_SEASPAR:
+    case MODEL_RUSTLER:
         iMillisecs = 1000;
         break;
-    case 520:
+    case MODEL_HYDRA:
         iMillisecs = iType == ORDNANCE_TYPE_PRIMARY ? 500 : 1000;
         break;
     default:
@@ -5809,25 +5813,25 @@ CVector CVehicle::GetPlaneOrdnancePosition(eOrdnanceType iType)
     {
         switch (GetModelIndex())
         {
-        case 425:
+        case MODEL_HUNTER:
             pos = s_HunterOrdnancePos;
             break;
-        case 447:
+        case MODEL_SEASPAR:
             pos = s_SeaSparrowOrdnancePos;
             break;
-        case 476:
+        case MODEL_RUSTLER:
             pos = s_MustangOrdnancePos;
             break;
-        case 520:
+        case MODEL_HYDRA:
             if (iType == ORDNANCE_TYPE_PRIMARY)
                 pos = s_HarrierOrdnancePos1;
             else if (iType == ORDNANCE_TYPE_SECONDARY)
                 pos = s_HarrierOrdnancePos2;
             break;
-        case 576:
+        case MODEL_TORNADO:
             pos = s_TornadoOrdnancePos;
             break;
-        case 464:
+        case MODEL_RCBARON:
             pos = s_RCBaronOrdnancePos;
             break;
         default:
@@ -5846,25 +5850,25 @@ void CVehicle::SelectPlaneWeapon(bool bFireGun, eOrdnanceType iFireOrdnance)
 {
     switch (GetModelIndex())
     {
-    case 425:
+    case MODEL_HUNTER:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? SELECTEDWEAPON_MISSILES : m_SelectedWeapon;
         break;
-    case 576:
+    case MODEL_TORNADO:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? SELECTEDWEAPON_MISSILES : m_SelectedWeapon;
         break;
-    case 447:
+    case MODEL_SEASPAR:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         break;
-    case 464:
+    case MODEL_RCBARON:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         break;
-    case 476:
+    case MODEL_RUSTLER:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? SELECTEDWEAPON_BOMBS : m_SelectedWeapon;
         break;
-    case 520:
+    case MODEL_HYDRA:
         m_SelectedWeapon = bFireGun ? SELECTEDWEAPON_GUNS : m_SelectedWeapon;
         switch (iFireOrdnance)
         {
@@ -5886,7 +5890,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
 
     switch (GetModelIndex())
     {
-    case 476:
+    case MODEL_RUSTLER:
         if (pad->GetCarGunFired(true, true) == 2)
         {
             CHaptics::PlayEffect(2, HAPTIC_EFFECT_PISTOL);
@@ -5894,8 +5898,8 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
         }
         iFireOrdnance = ORDNANCE_TYPE_NONE;
         break;
-    case 425:
-    case 576:
+    case MODEL_HUNTER:
+    case MODEL_TORNADO:
     {
         bool bUsingWeapon = false;
         if (pad->GetCarGunFired(true, true) == 2)
@@ -5917,7 +5921,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
         }
         break;
     }
-    case 520:
+    case MODEL_HYDRA:
     {
         iFireOrdnance = ORDNANCE_TYPE_NONE;
         uint32 time_ms = CTimer::GetTimeInMilliseconds();
@@ -6002,13 +6006,13 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
         }
         break;
     }
-    case 447:
-    case 464:
+    case MODEL_SEASPAR:
+    case MODEL_RCBARON:
         if (pad->GetCarGunFired(true, true) == 2)
             bFireGun = true;
 
-        if (GetModelIndex() == 464 && bDisableRemoteDetonation && CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD &&
-            pad->GetCarGunFired(false, false) == 1)
+        if (GetModelIndex() == MODEL_RCBARON && bDisableRemoteDetonation &&
+            CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && pad->GetCarGunFired(false, false) == 1)
         {
             CHaptics::PlayEffect(2, HAPTIC_EFFECT_PISTOL);
             bFireGun = true;
@@ -6090,17 +6094,17 @@ void CVehicle::FirePlaneGuns()
 
         switch (GetModelIndex())
         {
-        case 425:  // Hunter
-        case 548:  // Cargobob
+        case MODEL_HUNTER:  // Hunter
+        case MODEL_CARGOBOB:  // Cargobob
             break;
-        case 447:  // Sea Sparrow
-        case 464:  // RC Baron
-        case 487:  // Maverick
-        case 497:  // Police Maverick
+        case MODEL_SEASPAR:  // Sea Sparrow
+        case MODEL_RCBARON:  // RC Baron
+        case MODEL_MAVERICK:  // Maverick
+        case MODEL_POLMAV:  // Police Maverick
             iWeaponType = WEAPONTYPE_M4;
             iShakeFreq = 92;
             break;
-        case 476:  // Rustler
+        case MODEL_RUSTLER:  // Rustler
             iWeaponType = WEAPONTYPE_M4;
             iShakeFreq = 224;
             m_GunsCycleIndex++;
@@ -6108,8 +6112,8 @@ void CVehicle::FirePlaneGuns()
                 m_GunsCycleIndex = 0;
             bDualCannons = true;
             break;
-        case 520:  // Hydra
-        case 576:  // Tornado
+        case MODEL_HYDRA:  // Hydra
+        case MODEL_TORNADO:  // Tornado
             iShakeFreq = 128;
             bDualCannons = true;
             break;
@@ -6175,9 +6179,9 @@ void CVehicle::FireUnguidedMissile(eOrdnanceType iType, bool bUseFiringRate)
 
         switch (GetModelIndex())
         {
-        case 425:  // Hunter
-        case 520:  // Hydra
-        case 576:  // Tornado
+        case MODEL_HUNTER:  // Hunter
+        case MODEL_HYDRA:  // Hydra
+        case MODEL_TORNADO:  // Tornado
             bDualCannons = true;
             break;
         default:
@@ -6467,7 +6471,7 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         dotProd = CMaths::Sqrt(dotProd);
 
         float dotProdTest = 0.9f;
-        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
+        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != MODEL_TRAM)
             dotProdTest = 0.85f;
 
         if (lightToCamDist < 40.0f && dotProd > dotProdTest)
@@ -6483,7 +6487,7 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
                 colB = 140;
             }
             float lightSize = 0.075f;
-            if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
+            if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != MODEL_TRAM)
                 lightSize = 0.3f;
             CCoronas::RegisterCorona(lightFxId1, this, colR, colG, colB, 255, lightPos, lightSize,
                                      150.0f * TheCamera.LODDistMultiplier, 4, 0, 0, 0, 0, dotProd, false, 0.3f, false,
@@ -6495,7 +6499,7 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         // it does block-scope statics that are optimised away; its initial value isn't recoverable
         static float lightSizeMult;
         float lightSize = (dotProd * 0.4f) * (lightToCamDist / -150.0f + 1.0f);
-        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
+        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != MODEL_TRAM)
         {
             lightIntensity = MIN(lightIntensity * 2.0f, 1.0f);
             lightSize *= 4.0f;
@@ -6550,7 +6554,7 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix &matVehicle, bool8 isRight
     uint8 col = (1.0f - CMaths::Abs(dotProd)) * 32.0f;
 
     float tilt = 0.15f;
-    if (GetModelIndex() == 530)
+    if (GetModelIndex() == MODEL_FORKLIFT)
         tilt = 0.5f;
 
     CVector lightForward = matVehicle.GetForward() - tilt * matVehicle.GetUp();
@@ -6635,7 +6639,7 @@ void CVehicle::DoHeadLightReflectionSingle(CMatrix &matVehicle, bool8 isRight)
     float lightWidth, lightDepth, lightShift;
     RwTexture *pTexture = gpShadowHeadLightsTex2;
     lightWidth = CMaths::Abs(lightPos.x) * 4.0f;
-    if (GetVehicleType() == VEHICLE_TYPE_BIKE || GetModelIndex() == 471)
+    if (GetVehicleType() == VEHICLE_TYPE_BIKE || GetModelIndex() == MODEL_QUAD)
         lightWidth = 1.25f;
     lightDepth = lightWidth * 2.0f;
     lightShift = lightDepth + 1.0f;
@@ -6685,7 +6689,7 @@ void CVehicle::DoHeadLightReflection(CMatrix &matVehicle, uint32 nLightFlags, bo
         else if (doRight)
             DoHeadLightReflectionSingle(matVehicle, true);
     }
-    else if (GetModelIndex() == 532)
+    else if (GetModelIndex() == MODEL_COMBINE)
         DoHeadLightReflectionTwin(matVehicle);
     else
         DoHeadLightReflectionSingle(matVehicle, true);
@@ -6699,7 +6703,7 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
     bool8 isLightOn = false;
     if (!MobileSettings::Get(MS_Visuals))
         return false;
-    if (GetModelIndex() == 475 || GetModelIndex() == 439)
+    if (GetModelIndex() == MODEL_SABRE || GetModelIndex() == MODEL_STALLION)
     {
         CAutomobile *pAuto = (CAutomobile *)this;
         if (pAuto->Damage.GetPanelStatus(REAR_BUMPER) != DT_PANEL_INTACT)
@@ -6726,7 +6730,7 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         float lightIntensity = dotProd * 0.5f + 0.2f;
         static float lightSizeMult;  // unused, as in DoHeadLightEffect
         float lightSize = (dotProd * 0.2f) * (lightToCamDist / -150.0f + 1.0f);
-        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
+        if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != MODEL_TRAM)
         {
             lightIntensity = MIN(lightIntensity * 3.0f, 1.0f);
             lightSize *= 4.0f;
@@ -6823,7 +6827,7 @@ void CVehicle::DoVehicleLights(CMatrix &matVehicle, uint32 nLightFlags)
         }
     }
 
-    if (GetModelIndex() == 477 && GetStatus() != STATUS_WRECKED && m_nVehicleFlags.bEngineOn)
+    if (GetModelIndex() == MODEL_ZR350 && GetStatus() != STATUS_WRECKED && m_nVehicleFlags.bEngineOn)
     {
         if (m_nVehicleFlags.bLightsOn || bForcedOn || IsAlarmActivated())
         {

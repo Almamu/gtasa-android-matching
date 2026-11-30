@@ -49,6 +49,7 @@
 #include "../Collision/Collision.h"
 #include "../Collision/ColPoint.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Core/ModelIds.h"
 
 // CTaskComplexProstituteSolicit's timings. Names ours, not the original's (unconfirmed)
 #define SHAG_FIRST_TIME_MS 15000  // m_iShagTimeLeft when the first session starts
@@ -410,8 +411,8 @@ AnimationId CTaskComplexGangLeader::GetDrinkAnim(CPed *pPed)
 {
     switch (pPed->GetModelIndex())
     {
-    case 103:
-    case 105:
+    case MODEL_BALLAS2:
+    case MODEL_FAM1:
         return ANIM_GANG_DRINK_FAT;
     }
     return ANIM_GANG_DRINK;
@@ -421,8 +422,8 @@ AnimationId CTaskComplexGangLeader::GetSmokeAnim(CPed *pPed)
 {
     switch (pPed->GetModelIndex())
     {
-    case 103:
-    case 105:
+    case MODEL_BALLAS2:
+    case MODEL_FAM1:
         return ANIM_GANG_SMOKE_FAT;
     }
     return ANIM_GANG_SMOKE;

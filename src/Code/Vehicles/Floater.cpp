@@ -16,6 +16,7 @@
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define PED_FLOAT_DEPTH_RANGE 1.9f  // a ped goes from not floating to fully under water over this depth
@@ -101,40 +102,40 @@ void cBuoyancy::PreCalcSetup(CPhysical *pPhysical, float fBouyConst)
     {
         switch (pPhysical->GetModelIndex())
         {
-        case 452:
+        case MODEL_SPEEDER:
             MaxLimits.y *= 1.25f;
             MinLimits.y *= 0.83f;
             break;
-        case 453:
+        case MODEL_REEFER:
             MinLimits.y *= 0.9f;
             break;
-        case 446:
+        case MODEL_SQUALO:
             MaxLimits.y *= 0.9f;
             MinLimits.y *= 0.9f;
             break;
-        case 454:
+        case MODEL_TROPIC:
             MaxLimits.y *= 1.3f;
             MinLimits.y *= 0.82f;
             MinLimits.z -= 0.2f;
             break;
-        case 472:
+        case MODEL_COASTG:
             MaxLimits.y *= 1.1f;
             MinLimits.y *= 0.9f;
             MinLimits.z -= 0.3f;
             break;
-        case 473:
+        case MODEL_DINGHY:
             MaxLimits.y *= 1.3f;
             MinLimits.y *= 0.9f;
             MinLimits.z -= 0.2f;
             break;
-        case 484:
+        case MODEL_MARQUIS:
             MaxLimits.y *= 1.1f;
             MinLimits.y *= 0.9f;
             break;
-        case 493:
+        case MODEL_JETMAX:
             MinLimits.y *= 0.9f;
             break;
-        case 595:
+        case MODEL_LAUNCH:
             MaxLimits.y *= 1.25f;
             MinLimits.y *= 0.8f;
             MinLimits.z -= 0.1f;
@@ -149,11 +150,11 @@ void cBuoyancy::PreCalcSetup(CPhysical *pPhysical, float fBouyConst)
     {
         switch (pPhysical->GetModelIndex())
         {
-        case 417:
+        case MODEL_LEVIATHN:
             MaxLimits.y *= 1.15f;
             MinLimits.y *= 0.4f;
             break;
-        case 460:
+        case MODEL_SKIMMER:
             MinLimits.y = MaxLimits.y * -0.6f;
             MaxLimits.y *= 1.4f;
             MaxLimits.x *= 0.3f;
@@ -449,17 +450,17 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
 
                 switch (pVehicle->GetModelIndex())
                 {
-                case 484:
+                case MODEL_MARQUIS:
                     fVolMultiplier = fBoatVolumeDistributionSail[j][i];
                     break;
-                case 472:
-                case 473:
+                case MODEL_COASTG:
+                case MODEL_DINGHY:
                     fVolMultiplier = fBoatVolumeDistributionDinghy[j][i];
                     break;
-                case 446:
-                case 452:
-                case 493:
-                case 595:
+                case MODEL_SQUALO:
+                case MODEL_SPEEDER:
+                case MODEL_JETMAX:
+                case MODEL_LAUNCH:
                     fVolMultiplier = fBoatVolumeDistributionSpeed[j][i];
                     break;
                 default:

@@ -29,6 +29,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define DARKEL_SECS_TO_START_BEEPING 12  // the countdown beeps each second under this many seconds left
@@ -558,7 +559,7 @@ void CDarkel::RegisterCarBlownUpByPlayer(CVehicle *pDestroyedAuto, Int32 Player)
 
     if (Status == DARKSTAT_FRENZYONGOING || Status == DARKSTAT_2PFRENZYONGOING)
     {
-        if (pDestroyedAuto->GetModelIndex() == 432)  // rhino
+        if (pDestroyedAuto->GetModelIndex() == MODEL_RHINO)  // rhino
         {
             CStats::IncrementStat(HIGHEST_TANKS_DESTROYED_ON_SPREE, 1.0f);
         }

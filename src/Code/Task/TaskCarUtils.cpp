@@ -34,6 +34,7 @@
 #include "../Vehicles/VehicleAnimGroupData.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/handlingMgr.h"
+#include "../Core/ModelIds.h"
 
 // name ours, not the original's (unconfirmed): an angry enough ped running at a car can go in by the windscreen
 #define WINDSCREEN_ENTRY_MIN_TEMPER 65
@@ -289,7 +290,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle, const int iD
     bool bTestBuildings = vehicle.GetBaseVehicleType() != VEHICLE_TYPE_TRAIN;
     CEntity *pHitEntity = CWorld::TestSphereAgainstWorld(ExitPoint, 0.35f, (CEntity *)&vehicle, bTestBuildings, true,
                                                          false, true, false, false);
-    if (pHitEntity && !(pHitEntity->GetModelIndex() == 608 && vehicle.GetModelIndex() == 577))
+    if (pHitEntity && !(pHitEntity->GetModelIndex() == MODEL_TUGSTAIR && vehicle.GetModelIndex() == MODEL_AT400))
     {
         if (pHitEntity != vehicle.m_pAttachToEntity)
             return false;
@@ -305,8 +306,9 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle, const int iD
     else
         ZCeiling = TestColPoint.GetPosition().z;
 
-    if (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BOAT || vehicle.GetModelIndex() == 417 ||
-        vehicle.GetModelIndex() == 447 || vehicle.GetModelIndex() == 460 || vehicle.GetModelIndex() == 539)
+    if (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BOAT || vehicle.GetModelIndex() == MODEL_LEVIATHN ||
+        vehicle.GetModelIndex() == MODEL_SEASPAR || vehicle.GetModelIndex() == MODEL_SKIMMER ||
+        vehicle.GetModelIndex() == MODEL_VORTEX)
     {
         ZFloor = ZCeiling - 1.0f;
     }
@@ -1166,7 +1168,7 @@ bool CCarEnterExit::IsPlayerToQuitCarEnter(const CPed &ped, const CVehicle &vehi
 bool CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(const CPed &ped, CVehicle &vehicle,
                                                                const CVector &door_pos)
 {
-    if (vehicle.GetModelIndex() == 577)
+    if (vehicle.GetModelIndex() == MODEL_AT400)
         return false;
 
     CColModel &cm = vehicle.GetColModel();
@@ -1465,7 +1467,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
                         fZBlend = (t - fMod) / (1.0f - fMod);
                 }
             }
-            if (pVehicle->GetModelIndex() == 577)
+            if (pVehicle->GetModelIndex() == MODEL_AT400)
                 fZBlend = 1.0f;
             break;
         }
@@ -1489,7 +1491,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
                 fZBlend = 1.0f;
             else
                 fZBlend = 0.0f;
-            if (pVehicle->GetModelIndex() == 577)
+            if (pVehicle->GetModelIndex() == MODEL_AT400)
                 fZBlend = 1.0f;
             break;
         }
@@ -1523,7 +1525,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
             }
             else
                 fZBlend = 1.0f;
-            if (pVehicle->GetModelIndex() == 577)
+            if (pVehicle->GetModelIndex() == MODEL_AT400)
                 fZBlend = 1.0f;
             break;
         }

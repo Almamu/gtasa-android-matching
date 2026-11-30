@@ -74,6 +74,7 @@
 #include "../skeleton/skeleton.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed):
 #define PICKUP_UPDATE_BATCHES 32  // Update goes through the pickups a 32nd per frame...
@@ -640,7 +641,8 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                 if (pObject->m_nObjectFlags.bDoPreRenderButDontRender)
                     bPickedUp = false;
 
-                if (pPlayerPed->GetPadFromPlayer() && pPlayerPed->GetPadFromPlayer()->IsDisabled() && ModelIndex == 370)
+                if (pPlayerPed->GetPadFromPlayer() && pPlayerPed->GetPadFromPlayer()->IsDisabled() &&
+                    ModelIndex == MODEL_JETPACK)
                     bPickedUp = false;
 
                 if (bPickedUp)
@@ -741,7 +743,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         (ModelIndex == MI_PICKUP_KILLFRENZY &&
                          (CTheScripts::IsPlayerOnAMission() || CDarkel::FrenzyOnGoing() ||
                           !CLocalisation::KillFrenzy())) ||
-                        (ModelIndex == 370 && pPlayerPed->GetPedIntelligence()->GetTaskJetPack()) ||
+                        (ModelIndex == MODEL_JETPACK && pPlayerPed->GetPedIntelligence()->GetTaskJetPack()) ||
                         (Type == PICKUP_ASSET_REVENUE && CurrentValue < ASSET_REVENUE_MIN_VALUE) ||
                         (Type == PICKUP_2P && CTheScripts::IsPlayerOnAMission()))
                         bPickedUp = false;
@@ -1217,7 +1219,7 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
     if (1.2f / Size >= 1.0f)
         Scale = (1.2f / Size - 1.0f) * 0.6f + 1.0f;
 
-    if (pEntity->GetModelIndex() == 362)
+    if (pEntity->GetModelIndex() == MODEL_MINIGUN)
         Scale = 1.2f;
 
     a = (CTimer::GetTimeInMilliseconds() & 2047) * (6.26f / 2048.0f);

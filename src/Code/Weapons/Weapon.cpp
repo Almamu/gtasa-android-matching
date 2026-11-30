@@ -87,6 +87,7 @@
 #include "../Objects/ObjectData.h"
 #include "../Renderer/glass.h"
 #include "../Core/LoadMonitor.h"
+#include "../Core/ModelIds.h"
 
 // name ours, not the original's (unconfirmed)
 #define WEAPON_MAX_AMMO 99999  // the most ammo a weapon holds
@@ -775,7 +776,8 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
 
             vecShotVector -= vecShotOrigin;
             vecShotVector.Normalise();
-            if (pEntity->GetModelIndex() == 447 || pEntity->GetModelIndex() == 469 || pEntity->GetModelIndex() == 564)
+            if (pEntity->GetModelIndex() == MODEL_SEASPAR || pEntity->GetModelIndex() == MODEL_SPARROW ||
+                pEntity->GetModelIndex() == MODEL_RCTIGER)
                 fHunterGunAccuracy = 0.1f;
             else
                 fHunterGunAccuracy = 0.3f;

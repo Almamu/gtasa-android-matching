@@ -51,6 +51,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 typedef struct
 {
@@ -1171,7 +1172,7 @@ void CCutsceneMgr::Update_overlay()
             CObject *pObject = ms_pCutsceneObjects[i];
             int32 modelIndex = pObject->GetModelIndex();
 
-            if (modelIndex >= 300 && modelIndex < 320)
+            if (modelIndex >= MODEL_CUTOBJ01 && modelIndex <= MODEL_CUTOBJ20)
                 UpdateCutsceneObjectBoundingBox((RpClump *)pObject->GetRwObject(), modelIndex);
         }
 

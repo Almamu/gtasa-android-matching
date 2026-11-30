@@ -48,6 +48,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/explosion.h"
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // HEADER-TEMP: declared in MobileMenuImpl.cpp (MobileMenuImpl.cpp.h in the DWARF)
 void Menu_ShowNag();
@@ -730,7 +731,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
         {
             if (pVehicle->m_nPhysicalFlags.bIsInWater)
                 LatestCmpFlagResult = true;
-            else if (pVehicle->GetModelIndex() == 539)  // the Vortex hovercraft
+            else if (pVehicle->GetModelIndex() == MODEL_VORTEX)  // the Vortex hovercraft
             {
                 if (((CAutomobile *)pVehicle)->m_aWheelRatios[0] < 1.0f)
                 {
@@ -1203,8 +1204,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             Menu_ShowNag();
         if (!strcmp(MissionName, "BCESAR4"))
         {
-            CStreaming::RequestModel(477, STRFLAG_FORCE_LOAD);
-            CStreaming::RequestVehicleUpgrade(1025, STRFLAG_FORCE_LOAD);
+            CStreaming::RequestModel(MODEL_ZR350, STRFLAG_FORCE_LOAD);
+            CStreaming::RequestVehicleUpgrade(MODEL_WHEEL_OR1, STRFLAG_FORCE_LOAD);
             CStreaming::LoadAllRequestedModels(false);
             CVehicle *pVehicle = CCarCtrl::CreateCarForScript(477, CVector(-538.0f, -178.0f, 78.2f), false);
             pVehicle->m_colour1 = 0;

@@ -43,6 +43,7 @@
 #include "../RwStuff/handy.h"
 #include "../Weapons/explosion.h"
 #include "../../RWMBR/SDK/world/baclump.h"
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define PLANE_GEAR_DOWN_HEIGHT 30.0f  // this close to the ground the landing gear comes down unless accelerating
@@ -95,7 +96,7 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     m_OnGroundTimer = 0;
     m_fPreviousRoll = 0.0f;
 
-    if (GetModelIndex() != 539)
+    if (GetModelIndex() != MODEL_VORTEX)
         m_nPhysicalFlags.bFlyer = true;
 
     ExtendedRemovalRange = 255;
@@ -105,13 +106,13 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
 
     switch (nModelIndex)
     {
-    case 476:
-    case 512:
-    case 520:
+    case MODEL_RUSTLER:
+    case MODEL_CROPDUST:
+    case MODEL_HYDRA:
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.6f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
         break;
-    case 519:
+    case MODEL_SHAMAL:
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(-PI * 0.75f, 0.0f, DOOR_DIRN_POS_Z, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
@@ -120,15 +121,15 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
         pRwObject->flags = 0;
         break;
     }
-    case 553:
+    case MODEL_NEVADA:
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(-PI * 0.4f, 0.0f, DOOR_DIRN_NEG_Y, DOOR_AXIS_Z, DOOR_FLAG_LATCHES);
         break;
-    case 539:
+    case MODEL_VORTEX:
         if (BouncingPanels[0].GetCompIndex() == -1)
             BouncingPanels[0].SetPanel(21, 1, -0.25f);
         break;
-    case 513:
+    case MODEL_STUNT:
     {
         Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_INTACT);
         Door[FRONT_LEFT_DOOR].Init(PI * 0.6f, 0.0f, DOOR_DIRN_NEG_X, DOOR_AXIS_Y, DOOR_FLAG_LATCHES);
@@ -158,7 +159,7 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
         m_fxSysNozzle[i] = NULL;
     m_fxSysFire = NULL;
 
-    if (GetModelIndex() == 520)
+    if (GetModelIndex() == MODEL_HYDRA)
         m_nSuspensionHydraulics = HARRIER_NOZZLE_ROTATE_LIMIT;
 
     m_fxActive = false;
@@ -201,7 +202,7 @@ CPlane::~CPlane()
 
 void CPlane::ProcessControl()
 {
-    if (GetStatus() == STATUS_PLAYER && (GetModelIndex() == 512 || GetModelIndex() == 513))
+    if (GetStatus() == STATUS_PLAYER && (GetModelIndex() == MODEL_CROPDUST || GetModelIndex() == MODEL_STUNT))
     {
         int32 playerId = 0;
         if (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2)
@@ -218,7 +219,7 @@ void CPlane::ProcessControl()
             m_fxActive = false;
     }
 
-    if (GetModelIndex() == 460)
+    if (GetModelIndex() == MODEL_SKIMMER)
     {
         for (int i = 0; i < 4; i++)
             Damage.SetWheelStatus(i, DT_WHEEL_MISSING);
@@ -232,7 +233,7 @@ void CPlane::ProcessControl()
 
     ProcessWeapons();
 
-    if (GetModelIndex() == 539)
+    if (GetModelIndex() == MODEL_VORTEX)
     {
         for (int i = 0; i < 4; i++)
             m_aWheelState[i] = WS_ROLLING;
@@ -291,7 +292,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
         fRollControl = fStickX * fSensitivityX;
         fPitchControl = fStickY * fSensitivityY;
 
-        if (GetModelIndex() == 513)
+        if (GetModelIndex() == MODEL_STUNT)
         {
             fRollControl *= 0.75f;
             fPitchControl *= 0.75f;
@@ -305,7 +306,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
     m_fPitchControl = MIN(MAX(m_fPitchControl, -1.0f), 1.0f);
 
     float fYawControl = CPad::GetPad(CtrlNum)->GetSteeringLeftRight() / 128.0f;
-    if (GetModelIndex() == 539)
+    if (GetModelIndex() == MODEL_VORTEX)
     {
         m_fYawControl = m_fYawControl + (CTimer::GetTimeStep() * 0.02f) * (fYawControl - m_fYawControl);
         m_fYawControl +=
@@ -320,7 +321,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * MAX(0.1f, 1.0f - fSpeed));
 
-    if (GetModelIndex() == 539 && CPad::GetPad(CtrlNum)->GetHandBrake())
+    if (GetModelIndex() == MODEL_VORTEX && CPad::GetPad(CtrlNum)->GetHandBrake())
     {
         SetSteerAngle(GetSteerAngle() * 1.5f);
         m_fYawControl *= 1.5f;
@@ -366,7 +367,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     if ((CHID::IsReleased(HID_MAPPING_TOGGLE_LANDING_GEAR) == true || bToggleLandingGear) &&
         m_aWheelRatios[0] == 1.0f && m_aWheelRatios[1] == 1.0f && m_aWheelRatios[2] == 1.0f &&
-        m_aWheelRatios[3] == 1.0f && pFlyingHandling->fGearUpResMult < 1.0f && GetModelIndex() != 464)
+        m_aWheelRatios[3] == 1.0f && pFlyingHandling->fGearUpResMult < 1.0f && GetModelIndex() != MODEL_RCBARON)
     {
         if (m_fLGearAngle == 0.0f)
         {
@@ -398,7 +399,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     static int nKeyboardSuspensionDirection = 1;
 
-    if (GetModelIndex() == 520)
+    if (GetModelIndex() == MODEL_HYDRA)
     {
         if (CHID::GetInputType() == HID_INPUT_TYPE_TOUCH || CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
@@ -500,7 +501,7 @@ void CPlane::ProcessFlyingCarStuff()
             fApplyPitchControl += 0.5f;
     }
 
-    if (GetModelIndex() != 464)
+    if (GetModelIndex() != MODEL_RCBARON)
     {
         for (int nComp = PLANE_STATIC_PROP; nComp < MAX_PLANE_NODES; nComp++)
         {
@@ -671,7 +672,7 @@ void CPlane::ProcessFlyingCarStuff()
 
         if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE)
         {
-            eFlightModel nType = m_nModelIndex == 464 ? FLIGHTMODEL_RCPLANE : FLIGHTMODEL_PLANE;
+            eFlightModel nType = m_nModelIndex == MODEL_RCBARON ? FLIGHTMODEL_RCPLANE : FLIGHTMODEL_PLANE;
             if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
             {
                 fDesEngineSpeed *= CMaths::Max(0.0f, HeightAboveCeiling(GetPosition().z, nType) / 50.0f);
@@ -689,7 +690,7 @@ void CPlane::ProcessFlyingCarStuff()
             m_nVehicleFlags.bEngineOn = false;
         }
 
-        if (m_nModelIndex == 464)
+        if (m_nModelIndex == MODEL_RCBARON)
         {
             if (m_nVehicleFlags.bEngineOn && !m_nVehicleFlags.bIsDrowning)
                 FlyingControl(FLIGHTMODEL_RCPLANE, fApplyYawControl, fApplyPitchControl, fApplyRollControl,
@@ -698,11 +699,11 @@ void CPlane::ProcessFlyingCarStuff()
         else if (m_nVehicleFlags.bEngineOn &&
                  (m_fEngineSpeed > PLANE_MIN_PROP_SPEED || m_vecMoveSpeed.MagnitudeSqr() > 0.05))
         {
-            if (GetModelIndex() == 520 && GetStatus() == STATUS_PLAYER &&
+            if (GetModelIndex() == MODEL_HYDRA && GetStatus() == STATUS_PLAYER &&
                 m_nSuspensionHydraulics >= HARRIER_NOZZLE_SWITCH_LIMIT)
             {
                 tFlyingHandlingData *pPlaneHandling = pFlyingHandling;
-                CVehicleModelInfo *pHeliModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(425);
+                CVehicleModelInfo *pHeliModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(MODEL_HUNTER);
                 pFlyingHandling = mod_HandlingManager.GetFlyingPointer(pHeliModelInfo->m_handlingId);
 
                 static float HARRIER_HOVER_THRUST_MULT = 0.25f;
@@ -769,7 +770,7 @@ void CPlane::PreRender()
 
     CVehicle::PreRender();
 
-    if (GetModelIndex() == 539)
+    if (GetModelIndex() == MODEL_VORTEX)
         DoHoverSuspensionRatios();
 
     if (m_nVehicleFlags.bVehicleColProcessed)
@@ -793,7 +794,7 @@ void CPlane::PreRender()
             else
                 m_aWheelSuspensionHeights[i] += (fHeight - m_aWheelSuspensionHeights[i]) * 0.75f;
 
-            if (GetModelIndex() == 592)
+            if (GetModelIndex() == MODEL_ANDROM)
             {
                 if (m_aWheelRatios[i] < 1.0f)
                 {
@@ -810,7 +811,7 @@ void CPlane::PreRender()
     UpdateWheelMatrix(CAR_WHEEL_RR, nWheelOptions);
     UpdateWheelMatrix(CAR_WHEEL_LR, nWheelOptions);
     UpdateWheelMatrix(CAR_WHEEL_RF, nWheelOptions);
-    if (GetModelIndex() == 520)
+    if (GetModelIndex() == MODEL_HYDRA)
         nWheelOptions = 3;
     UpdateWheelMatrix(CAR_WHEEL_LF, nWheelOptions);
 
@@ -839,7 +840,7 @@ void CPlane::PreRender()
             quat.Set((RwV3d *)&vecDirn, fAngle);
             quat.Get(matrix.GetRwMatrix());
 
-            if (GetModelIndex() == 539 && m_aCarNodes[PLANE_MISC_B])
+            if (GetModelIndex() == MODEL_VORTEX && m_aCarNodes[PLANE_MISC_B])
             {
                 matrix.Attach(RwFrameGetMatrix(m_aCarNodes[PLANE_MISC_B]), false);
                 matrix.UpdateRW();
@@ -986,13 +987,13 @@ void CPlane::PreRender()
     float fSecondRetractAngleR = 0.0f;
     switch (GetModelIndex())
     {
-    case 476:
+    case MODEL_RUSTLER:
         nMainGearAxis = ROT_AXIS_Y;
         fRetractAngleL = -MUSTANG_UNDERCARRIGE_ANGLE;
         fRetractAngleR = MUSTANG_UNDERCARRIGE_ANGLE;
         break;
-    case 519:
-    case 577:
+    case MODEL_SHAMAL:
+    case MODEL_AT400:
         nMainGearAxis = ROT_AXIS_Y;
         fRetractAngleL = -MUSTANG_UNDERCARRIGE_ANGLE;
         fRetractAngleR = MUSTANG_UNDERCARRIGE_ANGLE;
@@ -1000,7 +1001,7 @@ void CPlane::PreRender()
         // 130 degrees: ANDROM_ or HARRIER_UNDERCARRIGE_ANGLE_F2, which (unconfirmed)
         fSecondRetractAngleL = ANDROM_UNDERCARRIGE_ANGLE;
         break;
-    case 520:
+    case MODEL_HYDRA:
         nMainGearAxis = ROT_AXIS_X;
         fRetractAngleL = HARRIER_UNDERCARRIGE_ANGLE;
         fRetractAngleR = HARRIER_UNDERCARRIGE_ANGLE;
@@ -1009,14 +1010,14 @@ void CPlane::PreRender()
         fSecondRetractAngleR = HARRIER_UNDERCARRIGE_ANGLE_F2;
         break;
     // 592 before 553 (476 first, 553 last): the case blocks' order sets the coalescing of the phi copies
-    case 592:
+    case MODEL_ANDROM:
         nMainGearAxis = ROT_AXIS_X;
         fRetractAngleL = ANDROM_UNDERCARRIGE_ANGLE;
         fRetractAngleR = ANDROM_UNDERCARRIGE_ANGLE;
         nSecondaryGearAxis = ROT_AXIS_X;
         fSecondRetractAngleL = -ANDROM_UNDERCARRIGE_ANGLE;
         break;
-    case 553:
+    case MODEL_NEVADA:
         nMainGearAxis = ROT_AXIS_X;
         fRetractAngleL = NEVADA_UNDERCARRIGE_ANGLE;
         fRetractAngleR = NEVADA_UNDERCARRIGE_ANGLE;
@@ -1039,12 +1040,12 @@ void CPlane::PreRender()
                                  fSecondRetractAngleR * CMaths::Abs(m_fLGearAngle), true);
     }
 
-    if (GetModelIndex() == 592)
+    if (GetModelIndex() == MODEL_ANDROM)
     {
         SetComponentRotation(m_aCarNodes[PLANE_MISC_B], ROT_AXIS_X, ANDROM_COL_ANGLE_MULT * m_nSuspensionHydraulics,
                              true);
     }
-    else if (GetModelIndex() == 520)
+    else if (GetModelIndex() == MODEL_HYDRA)
     {
         float fNozzleAngle = m_nSuspensionHydraulics * HALFPI / HARRIER_NOZZLE_ROTATE_LIMIT;
 
@@ -1140,7 +1141,7 @@ void CPlane::PreRender()
             }
         }
     }
-    else if (GetModelIndex() == 539)
+    else if (GetModelIndex() == MODEL_VORTEX)
     {
         if (m_aCarNodes[PLANE_MISC_A])
         {
@@ -1216,14 +1217,14 @@ void CPlane::PreRender()
     m_vecOldMoveSpeed = m_vecMoveSpeed + m_vecMoveFriction;
     m_vecOldTurnSpeed = m_vecTurnSpeed + m_vecTurnFriction;
 
-    if (GetModelIndex() == 539)
+    if (GetModelIndex() == MODEL_VORTEX)
         CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_CAR);
-    else if (GetModelIndex() == 577 || GetModelIndex() == 592)
+    else if (GetModelIndex() == MODEL_AT400 || GetModelIndex() == MODEL_ANDROM)
         CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_HUGEPLANE);
     else
         CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_PLANE);
 
-    if (!m_nVehicleFlags.bIsDrowning && GetModelIndex() != 464 && GetModelIndex() != 539)
+    if (!m_nVehicleFlags.bIsDrowning && GetModelIndex() != MODEL_RCBARON && GetModelIndex() != MODEL_VORTEX)
     {
         float dotProd = DotProduct(m_vecMoveSpeed, GetMatrix().GetUp()) * (pFlyingHandling->fAttackLiftMult * 6400.0f);
         dotProd = CMaths::Abs(dotProd) - 32.0f;
@@ -1247,7 +1248,7 @@ void CPlane::PreRender()
 
     if (m_fxActive)
     {
-        if (GetModelIndex() == 512)
+        if (GetModelIndex() == MODEL_CROPDUST)
         {
             FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.4f, 1.0f, 1.0f, 0.2f);
             CVector cropSprayOffset(0.0f, -0.5f, -0.5f);
@@ -1256,7 +1257,7 @@ void CPlane::PreRender()
             vel.z -= 3.0f;
             g_fx.m_fxSysSmokeHuge->AddParticle((RwV3d *)&pos, (RwV3d *)&vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
         }
-        else if (GetModelIndex() == 513)
+        else if (GetModelIndex() == MODEL_STUNT)
         {
             FxPrtMult_c fxMults(1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 1.0f, 0.3f);
             CVector smokeOffset(0.0f, -5.0f, 0.0f);
@@ -1266,7 +1267,7 @@ void CPlane::PreRender()
         }
     }
 
-    if (GetModelIndex() == 460 && m_nPhysicalFlags.bIsInWater)
+    if (GetModelIndex() == MODEL_SKIMMER && m_nPhysicalFlags.bIsInWater)
         DoBoatSplashes(GunElevation);
 }
 
@@ -1315,7 +1316,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
     float fDamageThreshhold = PLANE_DAMAGE_THRESHHOLD;
     float fDestroyThreshhold = PLANE_DAMAGE_DESTROY_THRESHHOLD;
 
-    if (GetModelIndex() == 539)
+    if (GetModelIndex() == MODEL_VORTEX)
     {
         CAutomobile::VehicleDamage(fImpulse, nPieceType, pDamageEntity, pVecDamagePos, pVecDamageNormal, weaponType);
         return;
@@ -1622,8 +1623,8 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
                      FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI))
                 {
-                    if (FindPlayerVehicle(-1, false)->GetModelIndex() != 577 &&
-                        FindPlayerVehicle(-1, false)->GetModelIndex() != 592)
+                    if (FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_AT400 &&
+                        FindPlayerVehicle(-1, false)->GetModelIndex() != MODEL_ANDROM)
                     {
                         if (CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 60000)
                         {
@@ -1907,7 +1908,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (GetStatus() != STATUS_PLAYER)
     {
-        if (AutoPilot.Mission != CAutoPilot::MISSION_PLANE_CRASH_AND_BURN && GetModelIndex() != 464)
+        if (AutoPilot.Mission != CAutoPilot::MISSION_PLANE_CRASH_AND_BURN && GetModelIndex() != MODEL_RCBARON)
         {
             AutoPilot.Mission = CAutoPilot::MISSION_PLANE_CRASH_AND_BURN;
             m_nHealth = 0.0f;
@@ -1948,7 +1949,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     Damage.FuckCarCompletely(false);
 
-    if (m_nModelIndex != 464)
+    if (m_nModelIndex != MODEL_RCBARON)
     {
         SetBumperDamage(FRONT_BUMPER, false);
         SetBumperDamage(REAR_BUMPER, false);
@@ -2008,7 +2009,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     CDarkel::RegisterCarBlownUpByPlayer(this, 0);
 
-    if (GetModelIndex() == 464)
+    if (GetModelIndex() == MODEL_RCBARON)
         CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_TINY, GetPosition(), 0, true, -1.0f, false);
     else
         CExplosion::AddExplosion(this, pCulprit, EXP_TYPE_HELI, GetPosition(), 0, true, -1.0f, false);

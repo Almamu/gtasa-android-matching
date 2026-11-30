@@ -46,6 +46,7 @@
 #include "../Vehicles/DamageMgr.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/VehicleAnimGroupData.h"
+#include "../Core/ModelIds.h"
 
 // the original's tweak float (its DWARF: TaskCarAccessories.cpp:3601)
 static TweakFloat PLANE_ROLLOUT_TIME = 0.15f;
@@ -1678,7 +1679,7 @@ bool CTaskSimpleCarSetPedInAsDriver::ProcessPed(CPed *pPed)
     CCarEnterExit::RemoveGetInAnims(*pPed);
     CCarEnterExit::AddInCarAnim(*m_pTargetVehicle, pPed, true);
     pPed->RemoveWeaponWhenEnteringVehicle(0);
-    if (m_pTargetVehicle->m_nVehicleFlags.bIsBus && m_pTargetVehicle->GetModelIndex() != 431)  // the bus model
+    if (m_pTargetVehicle->m_nVehicleFlags.bIsBus && m_pTargetVehicle->GetModelIndex() != MODEL_BUS)  // the bus model
         pPed->m_nPedFlags.bRenderPedInCar = false;
     else
         pPed->m_nPedFlags.bRenderPedInCar = true;
