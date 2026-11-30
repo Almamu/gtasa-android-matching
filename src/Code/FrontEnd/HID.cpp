@@ -389,9 +389,12 @@ void CHID::CheckForInputChange()
             if (!m_pInstance[gamepadID] || GamepadType != m_GamepadType[gamepadID])
             {
                 bool bAxis = false;
-                if (fabsf(OS_GamepadAxis(gamepadID, 0x40)) > 0.75f || fabsf(OS_GamepadAxis(gamepadID, 0x41)) > 0.75f ||
-                    fabsf(OS_GamepadAxis(gamepadID, 0x42)) > 0.75f || fabsf(OS_GamepadAxis(gamepadID, 0x43)) > 0.75f ||
-                    fabsf(OS_GamepadAxis(gamepadID, 0x44)) > 0.75f || fabsf(OS_GamepadAxis(gamepadID, 0x45)) > 0.75f)
+                if (fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_X1)) > 0.75f ||
+                    fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_Y1)) > 0.75f ||
+                    fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_X2)) > 0.75f ||
+                    fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_Y2)) > 0.75f ||
+                    fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_L2)) > 0.75f ||
+                    fabsf(OS_GamepadAxis(gamepadID, OSX360_AXIS_R2)) > 0.75f)
                     bAxis = true;
 
                 for (int ndx = 0; ndx < 16; ndx++)

@@ -44,7 +44,7 @@ bool CCoronas::SunBlockedByClouds;
 Int32 CCoronas::bChangeBrightnessImmediately;
 UInt32 CCoronas::MoonSize = 3;
 Int32 CCoronas::NumCoronas;
-CRegisteredCorona CCoronas::aCoronas[NUM_CORONAS];
+CRegisteredCorona CCoronas::aCoronas[MAX_NUM_CORONAS];
 
 CFlareDefinition SunFlareDef[27] = {
     {4.0f, 8.0f, 36, 30, 24, 200, 4},    {3.0f, 11.2f, 24, 18, 15, 200, 4},        {2.0f, 8.0f, 24, 12, 12, 200, 4},
@@ -87,7 +87,7 @@ void CRegisteredCorona::Update()
         return;
     }
 
-    if (LOSCheck && ((CCoronas::SunBlockedByClouds && Identifier == CORONA_ID_SUN) ||
+    if (LOSCheck && ((CCoronas::SunBlockedByClouds && Identifier == CCoronas::SPECIALCORONA_SUNCORONA) ||
                      CWorld::GetIsLineOfSightClear(Coordinates, CVector(TheCamera.GetPosition()), true, false, false,
                                                    false, false, false, false) != true))
     {
@@ -112,7 +112,7 @@ void CRegisteredCorona::Update()
                 FadedIntensity = Intensity;
         }
 
-        if (Identifier == CORONA_ID_SUN)
+        if (Identifier == CCoronas::SPECIALCORONA_SUNCORONA)
             CCoronas::ScreenMult = MAX(CCoronas::ScreenMult - CTimer::GetTimeStep() * 0.06f, 0.6f);
     }
 
@@ -141,7 +141,7 @@ void CCoronas::Update()
         CamLook |= 2;
     if (TheCamera.Cams[TheCamera.ActiveCam].LookingBehind)
         CamLook |= 4;
-    if (TheCamera.GetLookDirection() == 0)
+    if (TheCamera.GetLookDirection() == LOOKING_BEHIND)
         CamLook |= 8;
 
     if (CamLook == LastCamLook)
@@ -151,7 +151,7 @@ void CCoronas::Update()
 
     LastCamLook = CamLook;
 
-    for (Index = 0; Index < NUM_CORONAS; Index++)
+    for (Index = 0; Index < MAX_NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier)
             aCoronas[Index].Update();
@@ -183,7 +183,7 @@ void CCoronas::Render()
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     bCurrentZTest = true;
 
-    for (Index = 0; Index < NUM_CORONAS; Index++)
+    for (Index = 0; Index < MAX_NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
         {
@@ -255,7 +255,7 @@ void CCoronas::Render()
                         {
                             float FogEffect = CWeather::Foggyness * MIN(ShinyDudeScreen.z, 40.0f) / 40.0f + 1.0f;
 
-                            if (aCoronas[Index].Identifier == CORONA_ID_SUNCORE)
+                            if (aCoronas[Index].Identifier == SPECIALCORONA_SUNCORE)
                                 ShinyDudeScreen.z = RwCameraGetFarClipPlane(Scene.camera) * 0.95f;
 
                             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
@@ -328,7 +328,7 @@ void CCoronas::Render()
                             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
 
                             if (aCoronas[Index].FlareType == FLARETYPE_HEADLIGHTS &&
-                                CWeather::HeadLightsSpectrum != 0.0f && CGame::currArea == 0)
+                                CWeather::HeadLightsSpectrum != 0.0f && CGame::currArea == AREA_MAIN_MAP)
                             {
                                 pFlareDef = HeadLightsFlareDef;
                                 while (pFlareDef->Sprite)
@@ -391,7 +391,7 @@ void CCoronas::RenderReflections()
 
     if (CWeather::WetRoads <= 0.0f)
     {
-        for (int32 Index = 0; Index < NUM_CORONAS; Index++)
+        for (int32 Index = 0; Index < MAX_NUM_CORONAS; Index++)
         {
             aCoronas[Index].bHasValidHeightAboveGround = false;
         }
@@ -408,7 +408,7 @@ void CCoronas::RenderReflections()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[CORONATYPE_REFLECTION]));
 
-    for (int32 Index = 0; Index < NUM_CORONAS; Index++)
+    for (int32 Index = 0; Index < MAX_NUM_CORONAS; Index++)
     {
         if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
         {
@@ -695,7 +695,7 @@ void CCoronas::Init()
 
     CTxdStore::PopCurrentTxd();
 
-    for (C = 0; C < NUM_CORONAS; C++)
+    for (C = 0; C < MAX_NUM_CORONAS; C++)
         aCoronas[C].Identifier = 0;
 
     NumCoronas = 0;
@@ -755,19 +755,19 @@ void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, 
     }
 
     Index = 0;
-    while (Index < NUM_CORONAS && aCoronas[Index].Identifier != ID)
+    while (Index < MAX_NUM_CORONAS && aCoronas[Index].Identifier != ID)
         Index++;
 
-    if (Index == NUM_CORONAS)
+    if (Index == MAX_NUM_CORONAS)
     {
         if (Intensity == 0)
             return;
 
         Index = 0;
-        while (Index < NUM_CORONAS && aCoronas[Index].Identifier)
+        while (Index < MAX_NUM_CORONAS && aCoronas[Index].Identifier)
             Index++;
 
-        if (Index == NUM_CORONAS)
+        if (Index == MAX_NUM_CORONAS)
             return;
 
         if (bFullBrightAtStart)
@@ -829,10 +829,10 @@ void CCoronas::UpdateCoronaCoors(UInt32 ID, const CVector &Coors, float Range, f
         return;
 
     Index = 0;
-    while (Index < NUM_CORONAS && aCoronas[Index].Identifier != ID)
+    while (Index < MAX_NUM_CORONAS && aCoronas[Index].Identifier != ID)
         Index++;
 
-    if (Index != NUM_CORONAS)
+    if (Index != MAX_NUM_CORONAS)
     {
         aCoronas[Index].Coordinates = Coors;
         aCoronas[Index].NormalAngle = fNormalAngle;
@@ -852,17 +852,18 @@ void CCoronas::DoSunAndMoon()
     {
         if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.1f)
         {
-            RegisterCorona(CORONA_ID_SUNCORE, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
+            RegisterCorona(SPECIALCORONA_SUNCORE, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
                            CTimeCycle::GetSunCoreBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 27.335f,
-                           999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, 0, LOSCHECK_OFF, TRAIL_OFF, 0.0f, false,
-                           1.5f, false, 15.0f, false, false);
+                           999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, CORREFL_NONE, LOSCHECK_OFF, TRAIL_OFF,
+                           0.0f, false, 1.5f, false, 15.0f, false, false);
 
             if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > 0.0f && !CGame::currArea)
             {
-                RegisterCorona(CORONA_ID_SUN, NULL, CTimeCycle::GetSunCoronaRed(), CTimeCycle::GetSunCoronaGreen(),
-                               CTimeCycle::GetSunCoronaBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 60.0f,
-                               999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_SUN, 0, LOSCHECK_ON, TRAIL_OFF, 0.0f, false,
-                               1.5f, false, 15.0f, false, false);
+                RegisterCorona(SPECIALCORONA_SUNCORONA, NULL, CTimeCycle::GetSunCoronaRed(),
+                               CTimeCycle::GetSunCoronaGreen(), CTimeCycle::GetSunCoronaBlue(), 255, SunOffset,
+                               CTimeCycle::GetSunSize() / 10.0f * 60.0f, 999999.88f, CORONATYPE_SHINYSTAR,
+                               FLARETYPE_SUN, CORREFL_NONE, LOSCHECK_ON, TRAIL_OFF, 0.0f, false, 1.5f, false, 15.0f,
+                               false, false);
             }
         }
 
@@ -1238,8 +1239,8 @@ void CEntity::ProcessLightsForEntity()
                     if (pEffect->attr.l.m_colour.red || pEffect->attr.l.m_colour.green || pEffect->attr.l.m_colour.blue)
                     {
                         float ColourMultL = LightFade * ColourMult / 256.0f;
-                        CPointLights::AddLight(0, Pos, CVector(0.0f, 0.0f, 0.0f), pEffect->attr.l.m_size,
-                                               ColourMultL * pEffect->attr.l.m_colour.red,
+                        CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, Pos, CVector(0.0f, 0.0f, 0.0f),
+                                               pEffect->attr.l.m_size, ColourMultL * pEffect->attr.l.m_colour.red,
                                                ColourMultL * pEffect->attr.l.m_colour.green,
                                                ColourMultL * pEffect->attr.l.m_colour.blue,
                                                (pEffect->attr.l.m_flags >> 1) & 3, true, NULL);
@@ -1247,8 +1248,8 @@ void CEntity::ProcessLightsForEntity()
                     }
                     else
                     {
-                        CPointLights::AddLight(2, Pos, CVector(0.0f, 0.0f, 0.0f), pEffect->attr.l.m_size, 0.0f, 0.0f,
-                                               0.0f, 0, true, NULL);
+                        CPointLights::AddLight(CPointLights::PLTYPE_ANTILIGHT, Pos, CVector(0.0f, 0.0f, 0.0f),
+                                               pEffect->attr.l.m_size, 0.0f, 0.0f, 0.0f, 0, true, NULL);
                     }
                 }
 
@@ -1256,14 +1257,14 @@ void CEntity::ProcessLightsForEntity()
                 {
                     if (pEffect->attr.l.m_flags & 4)
                     {
-                        CPointLights::AddLight(3, Pos, CVector(0.0f, 0.0f, 0.0f), 0.0f,
-                                               pEffect->attr.l.m_colour.red / 256.0f,
+                        CPointLights::AddLight(CPointLights::PLTYPE_ONLYFOGEFFECT_ALWAYS, Pos,
+                                               CVector(0.0f, 0.0f, 0.0f), 0.0f, pEffect->attr.l.m_colour.red / 256.0f,
                                                pEffect->attr.l.m_colour.green / 256.0f,
                                                pEffect->attr.l.m_colour.blue / 256.0f, 2, true, NULL);
                     }
                     else if ((pEffect->attr.l.m_flags & 2) && ApplyOnVersion && pEffect->attr.l.m_size == 0.0f)
                     {
-                        CPointLights::AddLight(4, Pos, CVector(0.0f, 0.0f, 0.0f), 0.0f,
+                        CPointLights::AddLight(CPointLights::PLTYPE_ONLYFOGEFFECT, Pos, CVector(0.0f, 0.0f, 0.0f), 0.0f,
                                                pEffect->attr.l.m_colour.red / 256.0f,
                                                pEffect->attr.l.m_colour.green / 256.0f,
                                                pEffect->attr.l.m_colour.blue / 256.0f, 1, true, NULL);
@@ -1301,9 +1302,9 @@ void CEntity::ProcessLightsForEntity()
                     // one line in the original: the size's `*`s at columns 117 and 124, `0.5f` between them
                     CCoronas::RegisterCorona((u_native)this + (UInt32)C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
                                              CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint), 120.0f,
-                                             CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE, 0,
-                                             CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false,
-                                             15.0f, false, false);
+                                             CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE,
+                                             CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f,
+                                             false, 1.5f, false, 15.0f, false, false);
                 }
             }
             break;

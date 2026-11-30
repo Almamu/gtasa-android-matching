@@ -190,8 +190,8 @@ void CPlaneTrails::Update()
     {
         if (CTimer::GetTimeInMilliseconds() & 0x200)
             CCoronas::RegisterCorona(101, NULL, 255, 0, 0, 255, Coors, 5.0f, 2000.0f, CCoronas::CORONATYPE_HEADLIGHT,
-                                     CCoronas::FLARETYPE_NONE, 0, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f,
-                                     false, 1.5f, false, 15.0f, false, false);
+                                     CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF,
+                                     CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false, 15.0f, false, false);
         else
             CCoronas::UpdateCoronaCoors(101, Coors, 2000.0f, 0.0f);
     }
@@ -203,7 +203,7 @@ void CPlaneTrails::Update()
     {
         if ((CTimer::GetTimeInMilliseconds() + 350) & 0x200)
             CCoronas::RegisterCorona(102, NULL, 255, 255, 128, 255, Coors, 5.0f, 2000.0f,
-                                     CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, 0,
+                                     CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE,
                                      CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false, 15.0f,
                                      false, false);
         else
@@ -217,7 +217,7 @@ void CPlaneTrails::Update()
     {
         if ((CTimer::GetTimeInMilliseconds() + 200) & 0x200)
             CCoronas::RegisterCorona(103, NULL, 255, 255, 255, 255, Coors, 5.0f, 2000.0f,
-                                     CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, 0,
+                                     CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE,
                                      CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false, 15.0f,
                                      false, false);
         else
@@ -385,7 +385,7 @@ void CEscalator::Update()
                     {
                         pSteps[C]->SetPosition(Point2);
                         CWorld::Add(pSteps[C]);
-                        pSteps[C]->ObjectCreatedBy = 5;
+                        pSteps[C]->ObjectCreatedBy = GAME_OBJECT;
                     }
                 }
                 for (C = 0; C < NumBiggerStepsNeeded1 + NumBiggerStepsNeeded2; C++)
@@ -395,7 +395,7 @@ void CEscalator::Update()
                     {
                         pSteps[NumNormalStepsNeeded + C]->SetPosition(Point2);
                         CWorld::Add(pSteps[NumNormalStepsNeeded + C]);
-                        pSteps[NumNormalStepsNeeded + C]->ObjectCreatedBy = 5;
+                        pSteps[NumNormalStepsNeeded + C]->ObjectCreatedBy = GAME_OBJECT;
                     }
                 }
             }

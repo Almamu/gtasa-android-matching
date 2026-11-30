@@ -68,7 +68,7 @@ void CWidgetRegionSteeringSelection::Draw()
         CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
         CFont::SetEdge(1);
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
 
         CFont::SetFontStyle(FO_FONT_STYLE_BANK);
 

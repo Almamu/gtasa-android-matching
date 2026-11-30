@@ -2518,7 +2518,7 @@ void CMirrors::RenderReflections()
         }
         else
         {
-            FindPlayerPed(-1)->GetBonePosition(reflPosition, 4, false);
+            FindPlayerPed(-1)->GetBonePosition(reflPosition, BONETAG_NECK, false);
             reflPosition.z -= 2.0f;
         }
 
