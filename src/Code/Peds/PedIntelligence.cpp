@@ -3158,8 +3158,8 @@ void CPedIntelligence::ProcessAfterPreRender()
 
             RwMatrix fxMat = *m_pPed->GetRwMatrix();
             fxMat.pos.x = newOffsetPos.x;
-            fxMat.pos.y = newOffsetPos.y;
-            fxMat.pos.z = newOffsetPos.z;
+            RwMatrixGetPos(&fxMat)->y = newOffsetPos.y;
+            RwMatrixGetPos(&fxMat)->z = newOffsetPos.z;
 
             RwMatrixUpdate(&fxMat);
             pWeapon->m_pWeaponFxSys->SetMatrix(&fxMat);

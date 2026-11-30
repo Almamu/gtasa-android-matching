@@ -372,7 +372,8 @@ void SkinGetBonePositions(RpClump *pClump)
         SkinGetBoneToSkinMatrix(&currentBoneToSkin, pSkin, currentIndex);
         SkinGetSkinToBoneMatrix(&parentSkinToBone, pSkin, parentIndex);
 
-        RwV3dTransformPoints(&BoneTranslations[currentIndex].offset, &currentBoneToSkin.pos, 1, &parentSkinToBone);
+        RwV3dTransformPoints(&BoneTranslations[currentIndex].offset, RwMatrixGetPos(&currentBoneToSkin), 1,
+                             &parentSkinToBone);
 
         BoneTranslations[currentIndex].parent = parentIndex;
 
@@ -431,7 +432,7 @@ void SkinGetBonePositionsToTable(RpClump *pClump, RwV3d *TransTable)
         SkinGetBoneToSkinMatrix(&currentBoneToSkin, pSkin, currentIndex);
         SkinGetSkinToBoneMatrix(&parentSkinToBone, pSkin, parentIndex);
 
-        RwV3dTransformPoints(&TransTable[currentIndex], &currentBoneToSkin.pos, 1, &parentSkinToBone);
+        RwV3dTransformPoints(&TransTable[currentIndex], RwMatrixGetPos(&currentBoneToSkin), 1, &parentSkinToBone);
 
         uint32 flags = pHierarchy->pNodeInfo[currentIndex].flags;
 

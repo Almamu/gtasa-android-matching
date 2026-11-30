@@ -134,10 +134,10 @@ void IKChain_c::MoveBonesToTarget()
     {
         BoneNode_c *pCurrNode = m_ppBoneNodes[i];
 
-        RwV3d bonePos = pCurrNode->m_wldMat.pos;
+        RwV3d bonePos = *RwMatrixGetPos(&pCurrNode->m_wldMat);
 
         RwV3d boneToEffector;
-        RwV3d effectorPos = pEffectorNode->m_wldMat.pos;
+        RwV3d effectorPos = *RwMatrixGetPos(&pEffectorNode->m_wldMat);
         RwV3d effectorVec;
         RwV3dTransformVector(&effectorVec, &m_effectorVec, &pEffectorNode->m_wldMat);
         RwV3dAdd(&effectorPos, &effectorPos, &effectorVec);
@@ -320,7 +320,7 @@ void IKChain_c::UpdateTarget(bool8 update)
 
 bool8 IKChain_c::IsFacingTarget()
 {
-    RwV3d bonePos = m_ppBoneNodes[0]->m_wldMat.pos;
+    RwV3d bonePos = *RwMatrixGetPos(&m_ppBoneNodes[0]->m_wldMat);
     RwV3d effectorVec;
     RwV3dTransformVector(&effectorVec, &m_effectorVec, &m_ppBoneNodes[0]->m_wldMat);
     RwV3dNormalize(&effectorVec, &effectorVec);
@@ -339,7 +339,7 @@ bool8 IKChain_c::IsFacingTarget()
 
 bool8 IKChain_c::IsAtTarget(float range, float *dist)
 {
-    RwV3d effectorPos = m_ppBoneNodes[0]->m_wldMat.pos;
+    RwV3d effectorPos = *RwMatrixGetPos(&m_ppBoneNodes[0]->m_wldMat);
     RwV3d effectorToTargetVec;
     RwV3dSub(&effectorToTargetVec, &m_targetPos, &effectorPos);
 

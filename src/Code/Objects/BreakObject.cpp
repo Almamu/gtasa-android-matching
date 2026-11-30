@@ -296,7 +296,7 @@ void BreakObject_c::CalcGroupCenter(BreakGroup_t *group)
 
     RwV3d wldCenterOffset;
     RwV3dTransformVector(&wldCenterOffset, &centerOffset, &group->m_mat);
-    RwV3dAdd(&group->m_mat.pos, &group->m_mat.pos, &wldCenterOffset);
+    RwV3dAdd(RwMatrixGetPos(&group->m_mat), RwMatrixGetPos(&group->m_mat), &wldCenterOffset);
 
     float lenX = maxVec.x - minVec.x;
     float lenY = maxVec.y - minVec.y;
@@ -506,7 +506,7 @@ bool8 BreakObject_c::Init(CObject *pObj, RwV3d *vel, float error, int32 breakSty
 
         CColPoint testColPoint;
         CEntity *testEntity;
-        RwV3d *origPos = &objMat->pos;
+        RwV3d *origPos = RwMatrixGetPos(objMat);
 
         CVector objPos;
 
@@ -629,7 +629,7 @@ void BreakObject_c::DoCollisionResponse(BreakGroup_t *group, float timeStep, RwV
 
         for (int32 i = 0; i < 4; i++)
         {
-            CVector pos = CVector(group->m_mat.pos);
+            CVector pos = CVector(*RwMatrixGetPos(&group->m_mat));
             pos.x += CGeneral::GetRandomNumberInRange(-0.5f, 0.5f);
             pos.y += CGeneral::GetRandomNumberInRange(-0.5f, 0.5f);
 
@@ -644,7 +644,7 @@ void BreakObject_c::DoCollisionResponse(BreakGroup_t *group, float timeStep, RwV
         if (m_produceSparks)
         {
             float speedOfObj = RwV3dLength(&group->m_vel);
-            CVector pos = CVector(group->m_mat.pos);
+            CVector pos = CVector(*RwMatrixGetPos(&group->m_mat));
             CVector dir = CVector(0.0f, 0.0f, 1.0f);
             CVector vecMoveSpeed;
             vecMoveSpeed.x = 0.0f;
@@ -689,13 +689,13 @@ void BreakObject_c::Update(float timeStep)
                 switch (m_groups[j].m_restAxisId)
                 {
                 case BREAK_REST_AXIS_RIGHT:
-                    objVec = &m_groups[j].m_mat.right;
+                    objVec = RwMatrixGetRight(&m_groups[j].m_mat);
                     break;
                 case BREAK_REST_AXIS_UP:
-                    objVec = &m_groups[j].m_mat.up;
+                    objVec = RwMatrixGetUp(&m_groups[j].m_mat);
                     break;
                 case BREAK_REST_AXIS_AT:
-                    objVec = &m_groups[j].m_mat.at;
+                    objVec = RwMatrixGetAt(&m_groups[j].m_mat);
                     break;
                 default:
                     objVec = NULL;
@@ -713,7 +713,7 @@ void BreakObject_c::Update(float timeStep)
                     RwV3dCrossProduct(&rotAxis, objVec, &upAlignVec);
                     RwV3dNormalize(&rotAxis, &rotAxis);
 
-                    RwV3d objPos = m_groups[j].m_mat.pos;
+                    RwV3d objPos = *RwMatrixGetPos(&m_groups[j].m_mat);
                     RwMatrixRotate(&m_groups[j].m_mat, &rotAxis, angle, rwCOMBINEPOSTCONCAT);
                     m_groups[j].m_mat.pos = objPos;
                 }

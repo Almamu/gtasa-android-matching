@@ -509,7 +509,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
 
         if (m_aCarNodes[CAR_MISC_A])
         {
-            XFormed = RwFrameGetLTM(m_aCarNodes[CAR_MISC_A])->pos;
+            XFormed = *RwMatrixGetPos(RwFrameGetLTM(m_aCarNodes[CAR_MISC_A]));
         }
         else
         {

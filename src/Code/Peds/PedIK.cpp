@@ -87,24 +87,24 @@ void CPedIK::ExtractYawAndPitchWorld(RwMatrix *pMatrix, float &yaw, float &pitch
 {
     float dotp;
 
-    dotp = DotProduct(CVector(pMatrix->up), CVector(0.0f, 1.0f, 0.0f));
+    dotp = DotProduct(CVector(*RwMatrixGetUp(pMatrix)), CVector(0.0f, 1.0f, 0.0f));
     if (dotp < -1.0f)
         dotp = -1.0f;
     else if (dotp > 1.0f)
         dotp = 1.0f;
 
     yaw = CMaths::ACos(dotp);
-    if (pMatrix->up.x > 0.0f)
+    if (RwMatrixGetUp(pMatrix)->x > 0.0f)
         yaw = -yaw;
 
-    dotp = DotProduct(CVector(pMatrix->right), CVector(0.0f, 0.0f, 1.0f));
+    dotp = DotProduct(CVector(*RwMatrixGetRight(pMatrix)), CVector(0.0f, 0.0f, 1.0f));
     if (dotp < -1.0f)
         dotp = -1.0f;
     else if (dotp > 1.0f)
         dotp = 1.0f;
 
     pitch = CMaths::ACos(dotp);
-    if (pMatrix->up.z > 0.0f)
+    if (RwMatrixGetUp(pMatrix)->z > 0.0f)
         pitch = -pitch;
 }
 
@@ -254,7 +254,7 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch, float 
 
     float fHipYaw = 0.0f;
 
-    fHipYaw = CMaths::ATan2(-pMatrix->at.y, -pMatrix->at.x);
+    fHipYaw = CMaths::ATan2(-RwMatrixGetAt(pMatrix)->y, -RwMatrixGetAt(pMatrix)->x);
     fHipYaw = fHipYaw - m_pPed->m_fCurrentHeading;
     fHipYaw = CGeneral::LimitRadianAngle(fHipYaw);
     fHipYaw = -fHipYaw;
@@ -416,7 +416,7 @@ void CPedIK::PitchForSlope()
 
                 RwMatrix *pMatrix =
                     &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_THIGH)];
-                fHipAngle = CMaths::ASin(pMatrix->up.z);
+                fHipAngle = CMaths::ASin(RwMatrixGetUp(pMatrix)->z);
 
                 fApplyAngle = fHipAngle * IK_APPLY_ROT_HIPS_MULT * m_fSlopePitch;
                 iFrame =
@@ -434,7 +434,7 @@ void CPedIK::PitchForSlope()
                 RtQuatRotate(&iFrame->q, &ZaxisIK, fApplyAngle, rwCOMBINEPOSTCONCAT);
 
                 pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_L_THIGH)];
-                fHipAngle = CMaths::ASin(pMatrix->up.z);
+                fHipAngle = CMaths::ASin(RwMatrixGetUp(pMatrix)->z);
 
                 fApplyAngle = fHipAngle * IK_APPLY_ROT_HIPS_MULT * m_fSlopePitch;
                 iFrame =
@@ -474,7 +474,7 @@ void CPedIK::PitchForSlope()
             int32 boneIndex = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FOOT);
             RpHAnimBlendInterpFrame *iFrame = pAnimBlendClump->GetFrameDataArray()[boneIndex].pStdKeyFrame;
             RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneIndex];
-            float fFootYaw = CMaths::ATan2(pMatrix->at.y, pMatrix->at.x);
+            float fFootYaw = CMaths::ATan2(RwMatrixGetAt(pMatrix)->y, RwMatrixGetAt(pMatrix)->x);
             fFootYaw = fFootYaw - m_pPed->m_fCurrentHeading;
             fFootYaw = CGeneral::LimitRadianAngle(fFootYaw);
 
@@ -484,7 +484,7 @@ void CPedIK::PitchForSlope()
             boneIndex = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FOOT);
             iFrame = pAnimBlendClump->GetFrameDataArray()[boneIndex].pStdKeyFrame;
             pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneIndex];
-            fFootYaw = CMaths::ATan2(pMatrix->at.y, pMatrix->at.x);
+            fFootYaw = CMaths::ATan2(RwMatrixGetAt(pMatrix)->y, RwMatrixGetAt(pMatrix)->x);
             fFootYaw = fFootYaw - m_pPed->m_fCurrentHeading;
             fFootYaw = CGeneral::LimitRadianAngle(fFootYaw);
 

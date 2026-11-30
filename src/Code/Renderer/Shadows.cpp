@@ -731,7 +731,7 @@ bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
         float elevation = CMaths::ATan2(sunVec.y, sunVec.z) * 180.0f / PI;
         RwFrame *pLightFrame = pRealTimeShadow->SetLightProperties(azimuth, -elevation, true);
 
-        CVector dir(RwFrameGetMatrix(pLightFrame)->at);
+        CVector dir(*RwMatrixGetAt(RwFrameGetMatrix(pLightFrame)));
         dir.Normalise();
 
         CalcPedShadowValues(dir, &ShadowFrontX, &ShadowFrontY, &ShadowSideX, &ShadowSideY, &ShadowDisplacementX,
@@ -1810,7 +1810,7 @@ inline void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
 
     ProjectionParam param;
 
-    param.at = shadowMatrix.at;
+    param.at = *RwMatrixGetAt(&shadowMatrix);
     pEntity->GetMatrix().CopyToRwMatrix(&param.AtomicLTM);
 
     param.invShdMatrix = shadowMatrix;

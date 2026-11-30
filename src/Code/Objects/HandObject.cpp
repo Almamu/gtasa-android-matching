@@ -87,9 +87,9 @@ void CHandObject::PreRender()
             pMatrix++;
 
             RwV3d zeroScale = {0.0f, 0.0f, 0.0f};
-            pMatrix->at = zeroScale;
-            pMatrix->up = zeroScale;
-            pMatrix->right = zeroScale;
+            *RwMatrixGetAt(pMatrix) = zeroScale;
+            *RwMatrixGetUp(pMatrix) = zeroScale;
+            *RwMatrixGetRight(pMatrix) = zeroScale;
 
             if (pHierarchy->pNodeInfo[index].flags & rpHANIMPUSHPARENTMATRIX)
                 stackDepth++;

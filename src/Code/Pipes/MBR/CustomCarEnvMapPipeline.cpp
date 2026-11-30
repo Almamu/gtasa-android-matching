@@ -263,7 +263,7 @@ static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMateria
     else
         atomicLtm = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
 
-    const RwV3d MapPos = atomicLtm->pos;
+    const RwV3d MapPos = *RwMatrixGetPos(atomicLtm);
     float CoordU = (MapPos.x - WIDTH_OF_SECTOR * (int)(MapPos.x / WIDTH_OF_SECTOR)) / WIDTH_OF_SECTOR;
     float CoordV = (MapPos.y - DEPTH_OF_SECTOR * (int)(MapPos.y / DEPTH_OF_SECTOR)) / DEPTH_OF_SECTOR;
 
