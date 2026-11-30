@@ -153,7 +153,7 @@ CAnimBlendAssociation::~CAnimBlendAssociation()
 
     RemoveListLink(&m_list);
 
-    if (IsFlagSet(ASSOC_REFERENCED_ANIM_BLOCK))
+    if (IsFlagSet(ABA_FLAG_REFERENCE_BLOCK))
         CAnimManager::RemoveAnimBlockRef(m_pAnimBlendHierarchy->GetAnimBlock());
 }
 
@@ -244,11 +244,11 @@ void CAnimBlendAssociation::FreeAnimBlendNodeArray()
 
 void CAnimBlendAssociation::ReferenceAnimBlock()
 {
-    if (IsFlagSet(ASSOC_REFERENCED_ANIM_BLOCK))
+    if (IsFlagSet(ABA_FLAG_REFERENCE_BLOCK))
         return;
 
     CAnimManager::AddAnimBlockRef(m_pAnimBlendHierarchy->GetAnimBlock());
-    SetFlag(ASSOC_REFERENCED_ANIM_BLOCK);
+    SetFlag(ABA_FLAG_REFERENCE_BLOCK);
 }
 
 void CAnimBlendAssociation::SetCurrentTime(float fCurrentTime)
@@ -257,7 +257,7 @@ void CAnimBlendAssociation::SetCurrentTime(float fCurrentTime)
 
     while (m_fCurrentTime >= m_pAnimBlendHierarchy->GetTotalTime())
     {
-        if (!IsFlagSet(ASSOC_REPEAT))
+        if (!IsFlagSet(ABA_FLAG_ISLOOPED))
         {
             m_fCurrentTime = m_pAnimBlendHierarchy->GetTotalTime();
             break;
@@ -299,7 +299,7 @@ CAnimBlendNode *CAnimBlendAssociation::GetNode(int32 iNodeNum)
 
 void CAnimBlendAssociation::Start(float fStartTime)
 {
-    SetFlag(ASSOC_RUNNING);
+    SetFlag(ABA_FLAG_ISPLAYING);
     SetCurrentTime(fStartTime);
 }
 

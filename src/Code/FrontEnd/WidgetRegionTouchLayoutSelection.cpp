@@ -89,12 +89,12 @@ void CWidgetRegionTouchLayoutSelection::Draw()
             CFont::SetScale(fTextScale);
         }
 
-        CFont::SetOrientation(0);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::PrintString(mTitle.GetCenter().x, mTitle.GetCenter().y - CFont::GetHeight(false) * 0.5f,
                            TheText.Get("TOU_HEA"));
         CFont::RenderFontBuffer();
 
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
 
         CFont::PrintString(mClassicSelection.left + mClassicSelection.Width() * 0.05f,
                            mClassicSelection.bottom + mClassicSelection.Height() * 0.1f, TheText.Get("TOU_C"));

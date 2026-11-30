@@ -52,6 +52,10 @@ CPermanentShadow CShadows::aPermanentShadows[48];
 
 static RwImVertexIndex ShadowIndexList[24];
 
+// the original's name (its DWARF's file-scope constant); that it is what the fog render state is set from is ours
+// (unconfirmed)
+static const bool bUseFogForShadows = false;
+
 void CShadows::Init()
 {
     CTxdStore::PushCurrentTxd();
@@ -472,7 +476,7 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                 float scale = 1.0f;
                 scale += CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad;
                 // status 4: the original's value; its name is unconfirmed
-                if (pVehicle->GetStatus() == 4)
+                if (pVehicle->GetStatus() == STATUS_ABANDONED)
                 {
                     float fZet = CMaths::Abs(pVehicle->GetMatrix().GetRight().z);
                     if (fZet > 0.6f)
@@ -651,7 +655,7 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
                 ShadowStrength = ShadowStrength *
                                  (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f));
 
-            if (CGame::currArea != 0)
+            if (CGame::currArea != AREA_MAIN_MAP)
             {
                 ShadowStrength = ShadowStrength * 0.65f;
                 ShadowDisplacementX *= 0.5f;
@@ -825,7 +829,7 @@ void CShadows::RenderStoredShadows(bool renderAdditive)
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)bUseFogForShadows);
     RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
     RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
     RwRenderStateSet((RwRenderState)30, (void *)0);
@@ -834,7 +838,8 @@ void CShadows::RenderStoredShadows(bool renderAdditive)
     for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
         asShadowsStored[ShadowNum].bRendered = false;
 
-    const bool useFullAlpha = MobileSettings::Get(MS_Shadows) == 2 && CGame::currArea == 0 && !renderAdditive;
+    const bool useFullAlpha =
+        MobileSettings::Get(MS_Shadows) == 2 && CGame::currArea == AREA_MAIN_MAP && !renderAdditive;
 
     for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
     {
@@ -951,7 +956,7 @@ void CShadows::RenderStaticShadows(bool renderAdditive)
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)bUseFogForShadows);
     RwRenderStateSet((RwRenderState)30, (void *)0);
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
 
@@ -2133,7 +2138,7 @@ void CShadows::RenderExtraPlayerShadows()
                 {
                     for (int32 Light = 0; Light < CPointLights::NumLights; Light++)
                     {
-                        if (CPointLights::aLights[Light].Type == 0 &&
+                        if (CPointLights::aLights[Light].Type == CPointLights::PLTYPE_POINTLIGHT &&
                             CPointLights::aLights[Light].bCastsShadowFromPlayerCarAndPed)
                         {
                             if (CPointLights::aLights[Light].Red != 0.0f ||

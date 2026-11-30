@@ -303,7 +303,7 @@ Bool8 CAEScriptAudioEntity::IsMissionAudioSampleFinished(UInt8 Slot)
         return true;
 
     if (Slot >= 2)
-        return !AESoundManager.AreSoundsPlayingInBankSlot(Slot + SND_BANK_SLOT_MISSION1);
+        return AESoundManager.AreSoundsPlayingInBankSlot(Slot + SND_BANK_SLOT_MISSION1) == AE_SOUND_NOT_PLAYING;
 
     return m_MissionSlotSettings[Slot].pSound == NULL;
 }

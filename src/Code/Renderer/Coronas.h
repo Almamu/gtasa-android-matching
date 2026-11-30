@@ -53,15 +53,26 @@ public:
     void Update();
 };
 
-// Names ours, not the original's (unconfirmed)
+// Names ours, not the original's (unconfirmed): CCoronas::MAX_NUM_CORONAS's value, for the array below
 #define NUM_CORONAS 64
-// The coronas' IDs are usually their owner's address; these two small ones are the sun's
-#define CORONA_ID_SUNCORE 1
-#define CORONA_ID_SUN 2
 
 class CCoronas
 {
 public:
+    // the corona count, as the DWARF names it (an anonymous enum at the original's Coronas.h:90)
+    enum
+    {
+        MAX_NUM_CORONAS = 64,
+    };
+    // the coronas' IDs are usually their owner's address; these small ones are the sun's and moon's: the DWARF's
+    // (an anonymous enum at the original's Coronas.h:97)
+    enum
+    {
+        SPECIALCORONA_NONE,
+        SPECIALCORONA_SUNCORE,
+        SPECIALCORONA_SUNCORONA,
+        SPECIALCORONA_SUNMOON,
+    };
     // The DWARF's (anonymous, in the original's Coronas.h at lines 92, 94, 95, 102 and 104)
     enum
     {

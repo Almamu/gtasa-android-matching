@@ -116,9 +116,9 @@ void AddSCCloudWatch()
 
         // A cloud slot without a good local copy (anything but SLOT_FILLED) forgets the cloud file's date, so the next
         // check downloads it again
-        if (CGenericGameStorage::GetSlot(6))
+        if (CGenericGameStorage::GetSlot(6) != SLOT_FILLED)
             memset(&myCloudSaves[0], 0, sizeof(cloudMod));
-        if (CGenericGameStorage::GetSlot(7))
+        if (CGenericGameStorage::GetSlot(7) != SLOT_FILLED)
             memset(&myCloudSaves[1], 0, sizeof(cloudMod));
     }
 

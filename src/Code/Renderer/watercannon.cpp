@@ -242,6 +242,10 @@ void CWaterCannon::Render()
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 }
 
+// the original's names (its DWARF's file-scope tweak floats)
+static TweakFloat WATER_CANNON_SPEED_FRACTION = 0.1f;
+static TweakFloat WATER_CANNON_PUSH_FRACTION = 0.1f;
+
 void CWaterCannon::PushPeds()
 {
     Int32 i, Point;
@@ -297,11 +301,13 @@ void CWaterCannon::PushPeds()
 
                             pPed->ApplyMoveForce(CVector(0.0f, 0.0f, CTimer::GetTimeStep()));
 
-                            float fPush = (vWaterSpeed.x * 0.1f - pPed->m_vecMoveSpeed.x) * 0.1f;
+                            float fPush = (vWaterSpeed.x * WATER_CANNON_SPEED_FRACTION - pPed->m_vecMoveSpeed.x) *
+                                          WATER_CANNON_PUSH_FRACTION;
                             if (vWaterSpeed.x * fPush > 0.0f)
                                 pPed->m_vecMoveSpeed.x += fPush;
 
-                            fPush = (vWaterSpeed.y * 0.1f - pPed->m_vecMoveSpeed.y) * 0.1f;
+                            fPush = (vWaterSpeed.y * WATER_CANNON_SPEED_FRACTION - pPed->m_vecMoveSpeed.y) *
+                                    WATER_CANNON_PUSH_FRACTION;
                             if (vWaterSpeed.y * fPush > 0.0f)
                                 pPed->m_vecMoveSpeed.y += fPush;
 
@@ -384,6 +390,20 @@ void CWaterCannons::Render()
     }
 }
 
+// the original's names (its DWARF's file-scope tweak floats)
+static TweakFloat PLAYER_FIRETRUCK_ELEVATION_MAX = DEGTORAD(20.0f);
+static TweakFloat PLAYER_FIRETRUCK_ELEVATION_MIN = DEGTORAD(-20.0f);
+static TweakFloat PLAYER_FIRETRUCK_GUN_ELEVATION = DEGTORAD(15.0f);
+static TweakFloat PLAYER_SWATVAN_ELEVATION_MAX = DEGTORAD(35.0f);
+static TweakFloat PLAYER_SWATVAN_ELEVATION_MIN = DEGTORAD(-10.0f);
+static TweakFloat PLAYER_SWATVAN_GUN_ELEVATION = DEGTORAD(22.0f);
+static TweakFloat PLAYER_FIRETRUCK_ROTATE_RATE = 0.05f;
+static TweakFloat PLAYER_FIRETRUCK_ELEVATE_RATE = 0.02f;
+static TweakFloat FIRETRUCK_NOZZLE_LENGTH = 1.2f;
+static TweakFloat SWATVAN_NOZZLE_LENGTH = 2.0f;
+static TweakFloat FIRETRUCK_JET_SPEED = 0.5f;
+static TweakFloat SWATVAN_JET_SPEED = 0.4f;
+
 void CAutomobile::FireTruckControl(CFire *pFire)
 {
     bool bFireWaterCannon = false;
@@ -400,7 +420,8 @@ void CAutomobile::FireTruckControl(CFire *pFire)
             float fDesGunOrientation = CMaths::ATan2(-vecForward.x, vecForward.y);
             float fDesGunElevation = CMaths::ATan2(vecForward.z, vecForward.Magnitude2D());
 
-            fDesGunElevation += (GetModelIndex() == 601) ? DEGTORAD(22.0f) : DEGTORAD(15.0f);
+            fDesGunElevation +=
+                (GetModelIndex() == 601) ? PLAYER_SWATVAN_GUN_ELEVATION : PLAYER_FIRETRUCK_GUN_ELEVATION;
 
             if (fDesGunOrientation > GunOrientation + PI)
                 fDesGunOrientation -= TWOPI;
@@ -408,18 +429,18 @@ void CAutomobile::FireTruckControl(CFire *pFire)
                 fDesGunOrientation += TWOPI;
 
             float fMove = fDesGunOrientation - GunOrientation;
-            if (fMove > CTimer::GetTimeStep() * 0.05f)
-                GunOrientation += CTimer::GetTimeStep() * 0.05f;
-            else if (fMove < CTimer::GetTimeStep() * -0.05f)
-                GunOrientation -= CTimer::GetTimeStep() * 0.05f;
+            if (fMove > CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ROTATE_RATE)
+                GunOrientation += CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ROTATE_RATE;
+            else if (fMove < CTimer::GetTimeStep() * -PLAYER_FIRETRUCK_ROTATE_RATE)
+                GunOrientation -= CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ROTATE_RATE;
             else
                 GunOrientation = fDesGunOrientation;
 
             fMove = fDesGunElevation - GunElevation;
-            if (fMove > CTimer::GetTimeStep() * 0.02f)
-                GunElevation += CTimer::GetTimeStep() * 0.02f;
-            else if (fMove < CTimer::GetTimeStep() * -0.02f)
-                GunElevation -= CTimer::GetTimeStep() * 0.02f;
+            if (fMove > CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ELEVATE_RATE)
+                GunElevation += CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ELEVATE_RATE;
+            else if (fMove < CTimer::GetTimeStep() * -PLAYER_FIRETRUCK_ELEVATE_RATE)
+                GunElevation -= CTimer::GetTimeStep() * PLAYER_FIRETRUCK_ELEVATE_RATE;
             else
                 GunElevation = fDesGunElevation;
         }
@@ -429,12 +450,12 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         else if (GunOrientation > PI)
             GunOrientation -= TWOPI;
 
-        float fMin = DEGTORAD(-20.0f);
-        float fMax = DEGTORAD(20.0f);
+        float fMin = PLAYER_FIRETRUCK_ELEVATION_MIN;
+        float fMax = PLAYER_FIRETRUCK_ELEVATION_MAX;
         if (GetModelIndex() == 601)
         {
-            fMin = DEGTORAD(-10.0f);
-            fMax = DEGTORAD(35.0f);
+            fMin = PLAYER_SWATVAN_ELEVATION_MIN;
+            fMax = PLAYER_SWATVAN_ELEVATION_MAX;
         }
 
         if (GunElevation < fMin)
@@ -502,9 +523,9 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         if (m_aCarNodes[CAR_MISC_A])
         {
             if (GetModelIndex() == 601)
-                XFormed += 2.0f * Speed;
+                XFormed += SWATVAN_NOZZLE_LENGTH * Speed;
             else
-                XFormed += 1.2f * Speed;
+                XFormed += FIRETRUCK_NOZZLE_LENGTH * Speed;
 
             Offset = XFormed - GetPosition();
             Offset = GetSpeed(Offset);
@@ -512,7 +533,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         }
 
         Speed.z += (CGeneral::GetRandomNumber() & 15) * 0.001f;
-        Speed *= (GetModelIndex() == 601) ? 0.4f : 0.5f;
+        Speed *= (GetModelIndex() == 601) ? SWATVAN_JET_SPEED : FIRETRUCK_JET_SPEED;
 
         CVector vehSpeed = m_vecMoveSpeed;
         vehSpeed.z *= 0.3f;
