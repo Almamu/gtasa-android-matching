@@ -1,7 +1,7 @@
 # Check a pull request's decompiled units against the original and report the result on it as commit statuses, one job
 # for each architecture ("verify / match", armv7, and "verify / match arm64"), and its sources' format as
 # "verify / format" (docs/workflow.md#ci). pull_request_target uses the
-# base branch's workflow, so this trusted copy runs on the self-hosted runner. It takes only src/, wip/,
+# base branch's workflow, so this trusted copy is what runs (on GitHub's ubuntu-24.04 runners). It takes only src/, wip/,
 # config/nonmatching.csv and config/nonmatching-arm64.csv from the pull request, as data (tools/ci-pr-files.sh). Nothing from the pull request's
 # workflow or scripts runs here, and the order keeps its files away from what's worth protecting:
 #
@@ -11,6 +11,9 @@
 #      compares (nothing is compiled any more)
 #
 # pull_request_target only uses the copy of this file on the base branch: changes to it take effect once merged.
+#
+# The repository is public, so both jobs skip pull requests from forks (their `if:`): pull_request_target would give
+# a fork's pull request the APK secrets. The maintainer verifies those locally with tools/verify-pr.sh.
 name: verify
 
 on:
@@ -30,7 +33,8 @@ env:
 jobs:
   match:
     name: match (${{ matrix.arch }})
-    runs-on: [self-hosted, Linux, X64]
+    if: github.event.pull_request.head.repo.full_name == github.repository  # never a fork's (see the header)
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false  # each architecture reports its own result
@@ -70,8 +74,8 @@ jobs:
           path: pr-source
           persist-credentials: false
 
-      - name: Set up rootless Nix
-        run: tools/setup-nix-portable.sh
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
 
       - name: Take the pull request's sources
         env:
@@ -85,7 +89,7 @@ jobs:
       # the compiler reads the pull request's files: leave it no credentials to read
       - name: Drop the checkout's credentials
         run: |
-          "$NP_GIT" config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all http.https://github.com/.extraheader || true
 
       # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
       # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
@@ -180,7 +184,8 @@ jobs:
 
   format:
     # main's .clang-format and tools/format.sh on the pull request's src/ and wip/; clang-format only reads them
-    runs-on: [self-hosted, Linux, X64]
+    if: github.event.pull_request.head.repo.full_name == github.repository  # never a fork's (see the header)
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -203,8 +208,8 @@ jobs:
           path: pr-source
           persist-credentials: false
 
-      - name: Set up rootless Nix
-        run: tools/setup-nix-portable.sh
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
 
       - name: Take the pull request's sources
         env:
@@ -217,7 +222,7 @@ jobs:
 
       - name: Drop the checkout's credentials
         run: |
-          "$NP_GIT" config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all http.https://github.com/.extraheader || true
 
       - name: Check the format
         run: |

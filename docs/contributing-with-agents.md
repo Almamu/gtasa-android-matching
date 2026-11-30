@@ -7,7 +7,9 @@ unit match); this page only puts them in order.
 
 ## 1. Set up
 
-The repository is private: the maintainer invites contributors (ask for access first).
+The repository is public: fork it and open pull requests from your fork. CI doesn't run on a fork's pull request (it
+needs the game, on the maintainer's runner), so run `tools/verify-pr.sh --ref <your branch>` yourself and paste its
+result in the pull request; the maintainer reruns it before merging ([CI](workflow.md#ci)).
 
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
    own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).

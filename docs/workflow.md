@@ -37,7 +37,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    change belongs to (user decision, 2026-10-20).
 6. **Merge it**: a maintainer merges once `verify / match`, `verify / match arm64` and `verify / format` pass (or, while GitHub Actions
    can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
-   2026-10-20); invited contributors open the PR and leave the merge to a maintainer.
+   2026-10-20); outside contributors open the PR (from a fork, which CI skips: the maintainer runs
+   `tools/verify-pr.sh` on it) and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
    commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
    check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
@@ -158,13 +159,17 @@ chunk.
 ## CI
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
-`APK_PASSWORD`). The repository is private and the maintainer invites contributors, but their pull requests are
-treated as untrusted all the same: nothing a pull request brings may run where those secrets or the original are.
+`APK_PASSWORD`). The repository is public, so pull requests are untrusted: nothing a pull request brings may run
+where those secrets or the original are.
+
+**Only pull requests from this repository's own branches run CI.** Both `verify.yml` jobs skip a fork's pull request
+(`if: github.event.pull_request.head.repo.full_name == github.repository`), so it never gets the
+secrets, which `pull_request_target` would otherwise give it. The maintainer verifies a fork's pull request locally with `tools/verify-pr.sh` (below)
+before merging it.
 
 - **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
-  cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
-  `[self-hosted, Linux, X64]` runner labels. They set up pinned rootless Nix Portable and static Git because the worker
-  has neither `sudo`, Nix nor Git; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
+  cannot replace the workflow steps that run with the secrets. Its jobs run on GitHub's `ubuntu-24.04` runners and
+  install Nix with `cachix/install-nix-action`; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
   `actions/download-artifact`, so these workflows don't need the `gh` CLI. Three jobs, each on a checkout of `main`
   (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/`, `config/nonmatching.csv` and
@@ -189,7 +194,7 @@ treated as untrusted all the same: nothing a pull request brings may run where t
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
     `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
     the files to format in the run's summary ([Formatting](#formatting)).
-- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same self-hosted runner labels and
+- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same `ubuntu-24.04` runners and
   uploads the progress report (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
 
 The pull request cannot change the `verify.yml` workflow used for its own run; edits to that workflow take effect
