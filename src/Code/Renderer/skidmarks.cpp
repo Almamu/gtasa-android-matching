@@ -12,7 +12,11 @@
 // defined in Pad.cpp; where the original declared it is unknown
 void LittleTest();
 
-CActiveSkidmark CSkidmarks::aSkidmarks[32];
+// how long a skidmark waits before it stores its next point
+// name ours, not the original's (unconfirmed)
+#define SKIDMARK_POINT_INTERVAL_MS 100
+
+CActiveSkidmark CSkidmarks::aSkidmarks[MAX_NUM_SKIDMARKS];
 
 CRGBA SKID_COLOR_DEFAULT(0, 0, 0, 255);
 CRGBA SKID_COLOR_SAND(69, 69, 61, 255);
@@ -20,7 +24,7 @@ CRGBA SKID_COLOR_MUD(45, 31, 4, 255);
 CRGBA SKID_COLOR_BLOOD(32, 0, 0, 255);
 
 static RwTexture *gpSkidTex;
-static RwImVertexIndex SkidmarkIndexList[96];
+static RwImVertexIndex SkidmarkIndexList[MAX_SKIDMARK_POINTS * 6];
 
 void CSkidmarks::Init()
 {
@@ -31,13 +35,13 @@ void CSkidmarks::Init()
 
     CTxdStore::PopCurrentTxd();
 
-    for (int32 C = 0; C < 32; C++)
+    for (int32 C = 0; C < MAX_NUM_SKIDMARKS; C++)
     {
         aSkidmarks[C].Status = CActiveSkidmark::EMPTY;
         aSkidmarks[C].bUpdatedThisFrame = false;
     }
 
-    for (int32 C = 0; C < 16; C++)
+    for (int32 C = 0; C < MAX_SKIDMARK_POINTS; C++)
     {
         SkidmarkIndexList[C * 6 + 0] = C * 2;
         SkidmarkIndexList[C * 6 + 1] = C * 2 + 2;
@@ -57,7 +61,7 @@ void CSkidmarks::Shutdown()
 
 void CSkidmarks::Clear()
 {
-    for (int32 C = 0; C < 32; C++)
+    for (int32 C = 0; C < MAX_NUM_SKIDMARKS; C++)
     {
         aSkidmarks[C].Status = CActiveSkidmark::EMPTY;
         aSkidmarks[C].bUpdatedThisFrame = false;
@@ -66,7 +70,7 @@ void CSkidmarks::Clear()
 
 void CSkidmarks::Update()
 {
-    for (int32 C = 0; C < 32; C++)
+    for (int32 C = 0; C < MAX_NUM_SKIDMARKS; C++)
     {
         CActiveSkidmark *pSkidmark = &aSkidmarks[C];
 
@@ -115,7 +119,7 @@ void CSkidmarks::Render()
 
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)RwTextureGetRaster(gpSkidTex));
 
-    for (int32 C = 0; C < 32; C++)
+    for (int32 C = 0; C < MAX_NUM_SKIDMARKS; C++)
     {
         CActiveSkidmark *pSkidmark = &aSkidmarks[C];
 
@@ -227,10 +231,10 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
     // both searches are whiles with the test in their condition (each loop's exit branch is at its keyword's column,
     // 598:2 and 704:3, and the second's C++ is on a line of its own, 706:5), as in the PC 1.0 build (#2551)
     C = 0;
-    while (C < 32 && !(aSkidmarks[C].Status == CActiveSkidmark::ACTIVE && aSkidmarks[C].ID == ID))
+    while (C < MAX_NUM_SKIDMARKS && !(aSkidmarks[C].Status == CActiveSkidmark::ACTIVE && aSkidmarks[C].ID == ID))
         C++;
 
-    if (C < 32)
+    if (C < MAX_NUM_SKIDMARKS)
     {
         CActiveSkidmark *pSkidmark = &aSkidmarks[C];
 
@@ -244,11 +248,11 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
         {
             pSkidmark->bUpdatedThisFrame = true;
 
-            if (CTimer::GetTimeInMilliseconds() - pSkidmark->LastPointStoredTime > 100)
+            if (CTimer::GetTimeInMilliseconds() - pSkidmark->LastPointStoredTime > SKIDMARK_POINT_INTERVAL_MS)
             {
                 pSkidmark->LastPointStoredTime = CTimer::GetTimeInMilliseconds();
 
-                if (pSkidmark->NumPoints < 15)
+                if (pSkidmark->NumPoints < MAX_SKIDMARK_POINTS - 1)
                 {
                     pSkidmark->NumPoints++;
                     pSkidmark->aPoints[pSkidmark->NumPoints] = Coors;
@@ -321,17 +325,17 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
     {
         int32 C = 0;
 
-        while (C < 32 && aSkidmarks[C].Status != CActiveSkidmark::EMPTY)
+        while (C < MAX_NUM_SKIDMARKS && aSkidmarks[C].Status != CActiveSkidmark::EMPTY)
         {
             C++;
         }
 
-        if (C >= 32)
+        if (C >= MAX_NUM_SKIDMARKS)
         {
             Int32 Test, BestTest = -1;
             UInt32 BestTime = 0xFFFFFFFF;
 
-            for (Test = 0; Test < 32; Test++)
+            for (Test = 0; Test < MAX_NUM_SKIDMARKS; Test++)
             {
                 if (!aSkidmarks[Test].bUpdatedThisFrame)
                 {
@@ -354,7 +358,7 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
                 C = BestTest;
         }
 
-        if (C < 32)
+        if (C < MAX_NUM_SKIDMARKS)
         {
             CActiveSkidmark *pSkidmark = &aSkidmarks[C];
 

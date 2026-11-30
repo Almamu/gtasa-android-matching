@@ -11,6 +11,16 @@
 
 class CEntity;
 
+// the effect pools' sizes (the arrays below and the loops over them)
+// names ours, not the original's (unconfirmed)
+#define MAX_NUM_BULLETTRACES 16
+#define MAX_NUM_MOTIONBLUR_STREAKS 4
+#define MAX_NUM_3DMARKERS 32
+#define MAX_NUM_USER_3DMARKERS 5
+#define MAX_NUM_DIRECTION_ARROWS 5
+#define MAX_NUM_CHECKPOINTS 32
+#define MAX_NUM_LIGHTFX 32
+
 struct CBulletTrace
 {
     CVector Start;
@@ -26,7 +36,7 @@ struct CBulletTrace
 class CBulletTraces
 {
 public:
-    static CBulletTrace aTraces[16];
+    static CBulletTrace aTraces[MAX_NUM_BULLETTRACES];
     static void Init();
     static void AddTrace(CVector *pStart, CVector *pEnd, Int32 WeaponType, CEntity *pFiredByEntity);
     static void AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt32 LifeTimeArg, UInt8 OpaquenessArg);
@@ -52,7 +62,7 @@ public:
 class CMotionBlurStreaks
 {
 public:
-    static CRegisteredMotionBlurStreak aStreaks[4];
+    static CRegisteredMotionBlurStreak aStreaks[MAX_NUM_MOTIONBLUR_STREAKS];
     static void RegisterStreak(u_native ID, UInt8 R, UInt8 G, UInt8 B, UInt8 A, CVector FirstPoint,
                                CVector SecondPoint);
     static void Init();
@@ -233,7 +243,7 @@ public:
         Int32 g;
         Int32 b;
     };
-    static C3dMarkers::user3dMarkers ms_user3dMarkers[5];
+    static C3dMarkers::user3dMarkers ms_user3dMarkers[MAX_NUM_USER_3DMARKERS];
     static RwRGBA m_user3dMarkerColor;
     static Int32 User3dMarkerFindFirstFreeSlot();
     static Int32 User3dMarkerSet(float x, float y, float z, Int32 colID);
@@ -254,14 +264,14 @@ public:
         Int32 b;
         Int32 a;
     };
-    static C3dMarkers::directionArrows ms_directionArrows[5];
+    static C3dMarkers::directionArrows ms_directionArrows[MAX_NUM_DIRECTION_ARROWS];
     static void DirectionArrowsInit();
     static Int32 DirectionArrowFindFirstFreeSlot();
     static void DirectionArrowSet(CVector pos, float fSize, Int32 r, Int32 g, Int32 b, Int32 a, float normalX,
                                   float normalY, float normalZ);
     static void DirectionArrowsDraw();
     static RpClump *m_pRpClumpArray[MARKER3D_NUM];
-    static C3dMarker m_aMarkerArray[32];
+    static C3dMarker m_aMarkerArray[MAX_NUM_3DMARKERS];
     static int32 NumActiveMarkers;
     static CRGBA m_colDiamond;
     static CRGBA m_colDiamondMat;
@@ -318,7 +328,7 @@ public:
 class CCheckpoints
 {
 public:
-    static CCheckpoint m_aCheckPtArray[32];
+    static CCheckpoint m_aCheckPtArray[MAX_NUM_CHECKPOINTS];
     static int32 NumActiveCPts;
     static void Init();
     static void Shutdown();
@@ -359,7 +369,7 @@ public:
 class CLightFxs
 {
 public:
-    static CLightFx m_aLightFxArray[32];
+    static CLightFx m_aLightFxArray[MAX_NUM_LIGHTFX];
     static int32 NumActiveLightFxs;
     static RwRaster *backBufferRas;
     static void Init();

@@ -6,6 +6,11 @@
 class CActiveSkidmark;
 class CVector;
 
+// the skidmark pool's size and the points one skidmark holds
+// names ours, not the original's (unconfirmed)
+#define MAX_NUM_SKIDMARKS 32
+#define MAX_SKIDMARK_POINTS 16
+
 enum eSkidmarkType
 {
     SKIDMARKTYPE_DEFAULT,
@@ -17,9 +22,9 @@ enum eSkidmarkType
 class CActiveSkidmark
 {
 public:
-    CVector aPoints[16];
-    float SidesX[16];
-    float SidesY[16];
+    CVector aPoints[MAX_SKIDMARK_POINTS];
+    float SidesX[MAX_SKIDMARK_POINTS];
+    float SidesY[MAX_SKIDMARK_POINTS];
     UInt32 ID;
     UInt32 LastPointStoredTime;
     UInt32 FadeOutTime;
@@ -42,7 +47,7 @@ public:
 class CSkidmarks
 {
 public:
-    static CActiveSkidmark aSkidmarks[32];
+    static CActiveSkidmark aSkidmarks[MAX_NUM_SKIDMARKS];
     static void Init();
     static void Shutdown();
     static void Clear();

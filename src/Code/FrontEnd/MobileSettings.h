@@ -4,6 +4,12 @@
 #include "../Core/dma.h"
 #include "../../OSWrapper/arch64define.h"
 
+// MS_Shadows's values (see below)
+// names ours, not the original's (unconfirmed)
+#define MS_SHADOWS_OFF 0
+#define MS_SHADOWS_LOW 1
+#define MS_SHADOWS_HIGH 2
+
 enum MobileSetting
 {
     MS_Visuals,  // 0-3: the visual quality levels MOB_VS0..MOB_VS3, higher draws more effects

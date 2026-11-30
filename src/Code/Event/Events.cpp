@@ -25,6 +25,11 @@
 #include "../Vehicles/Bike.h"
 #include "../Task/TaskCarUtils.h"
 
+// the damage a ped takes from a friend or group member: scaled down, and capped
+// names ours, not the original's (unconfirmed)
+#define FRIENDLY_FIRE_DAMAGE_MULT 0.1f
+#define FRIENDLY_FIRE_DAMAGE_MAX 12.5f
+
 CEvent::CEvent()
 {
     m_iAccumulatedTime = 0;
@@ -504,11 +509,11 @@ bool CEventEditableResponse::TriggerLookAt(CPed *pPed) const
     if (pSourceEntity)
     {
         if (pSourceEntity->GetIsTypePed())
-            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, BONETAG_HEAD, NULL, true, 0.25f,
-                                500, 3, false);
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, BONETAG_HEAD, NULL, true,
+                                EVENT_LOOKAT_SPEED, EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
         else
-            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, -1, NULL, true, 0.25f, 500, 3,
-                                false);
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity, 2000, -1, NULL, true, EVENT_LOOKAT_SPEED,
+                                EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
     }
     return true;
 }
@@ -1043,15 +1048,15 @@ void CPedDamageResponseCalculator::AccountForPedDamageStats(CPed *pVictim, CPedD
     {
         if (CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER &&
             m_eWeaponUsed != WEAPONTYPE_EXPLOSION && !bStealthKill)
-            m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
+            m_fRawDamage = CMaths::Min(FRIENDLY_FIRE_DAMAGE_MAX, m_fRawDamage * FRIENDLY_FIRE_DAMAGE_MULT);
     }
     else if (pVictim && pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() &&
              CPedIntelligence::AreFriends(*pVictim, *(CPed *)m_pInflictor))
-        m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
+        m_fRawDamage = CMaths::Min(FRIENDLY_FIRE_DAMAGE_MAX, m_fRawDamage * FRIENDLY_FIRE_DAMAGE_MULT);
     else if (m_pInflictor && m_pInflictor->GetIsTypePed() && pVictim->GetCharCreatedBy() == MISSION_CHAR &&
              CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER &&
              m_eWeaponUsed != WEAPONTYPE_EXPLOSION)
-        m_fRawDamage = CMaths::Min(12.5f, m_fRawDamage * 0.1f);
+        m_fRawDamage = CMaths::Min(FRIENDLY_FIRE_DAMAGE_MAX, m_fRawDamage * FRIENDLY_FIRE_DAMAGE_MULT);
 }
 
 void CPedDamageResponseCalculator::AccountForPedArmour(CPed *pVictim, CPedDamageResponse &damageResponse)
@@ -2659,7 +2664,8 @@ bool CEventAttractor::AffectsPed(CPed *pPed) const
         {
             int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
             CVector effectPos = m_pEntity->GetMatrix() * m_pEffect->m_posn;
-            g_ikChainMan.LookAt("CEventAttractor", pPed, NULL, time, -1, &effectPos, false, 0.25f, 500, 3, false);
+            g_ikChainMan.LookAt("CEventAttractor", pPed, NULL, time, -1, &effectPos, false, EVENT_LOOKAT_SPEED,
+                                EVENT_LOOKAT_BLEND_TIME, EVENT_LOOKAT_PRIORITY, false);
         }
         return false;
     }
