@@ -1,6 +1,7 @@
 #include "mblur.h"
 #include "color.h"
 #include "../Core/Timer.h"
+#include "../Maths/Maths.h"
 
 bool CMBlur::BlurOn = true;
 RwRaster *CMBlur::pFrontBuffer;
@@ -59,10 +60,8 @@ RwBool CMBlur::MotionBlurClose()
 // value is clamped to [0, 1]
 void CMBlur::SetDrunkBlur(float value)
 {
-    if (value > 1.0f)
-        value = 1.0f;
-    if (value < 0.0f)
-        value = 0.0f;
+    value = MIN(value, 1.0f);
+    value = MAX(value, 0.0f);
 
     Drunkness = value;
 }

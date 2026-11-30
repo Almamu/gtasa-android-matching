@@ -15,7 +15,7 @@ float CalcNewDeltaVal(RwV2d *pStartPoint, RwV2d *pEndPoint)
     float delta = (pEndPoint->x - pStartPoint->x) / (pEndPoint->y - pStartPoint->y);
 
     if (!isfinite(delta))
-        delta = 0.0f;
+        return 0.0f;
 
     return delta;
 }

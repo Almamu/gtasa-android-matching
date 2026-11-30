@@ -775,10 +775,12 @@ void CCredits::RenderCredits()
     CFont::RenderFontBuffer();
     if (TheCamera.m_WideScreenOn)
         TheCamera.DrawBordersForWideScreen();
-    CWidgetButtonSkipCutscene *pWidgetButtonSkipCutscene =
-        (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE);
-    if (pWidgetButtonSkipCutscene)
+    // the original's block is declared at TouchInterface.h:524, a macro there (its name unconfirmed)
+    if (CWidgetButtonSkipCutscene *pWidgetButtonSkipCutscene =
+            (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE))
+    {
         pWidgetButtonSkipCutscene->RenderExplicitly();
+    }
     // done once the last line has scrolled off the top
     if (RsGlobal.screenHeight + PixelsDown - PixelsScrolled < -10.0f)
         bCreditsGoing = false;

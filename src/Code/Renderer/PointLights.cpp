@@ -104,7 +104,7 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                         {
                             if (aLights[Light].Type == PLTYPE_ANTILIGHT)
                             {
-                                LightMult *= Distance / Range;
+                                LightMult = CMaths::MultNorm(LightMult, Distance / Range);
                             }
                             else
                             {
@@ -114,12 +114,12 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                                 if (pPointLightsTotal)
                                 {
                                     const float inv3 = 1.0f / 3.0f;
-                                    *pPointLightsTotal += CMaths::MultNorm(Multiplier, aLights[Light].Red) * inv3;
-                                    *pPointLightsTotal += CMaths::MultNorm(Multiplier, aLights[Light].Green) * inv3;
-                                    *pPointLightsTotal += CMaths::MultNorm(Multiplier, aLights[Light].Blue) * inv3;
+                                    *pPointLightsTotal += Multiplier * aLights[Light].Red * inv3;
+                                    *pPointLightsTotal += Multiplier * aLights[Light].Green * inv3;
+                                    *pPointLightsTotal += Multiplier * aLights[Light].Blue * inv3;
                                 }
 
-                                Multiplier = CMaths::MultNorm(Multiplier, Multiplier);
+                                Multiplier = Multiplier * Multiplier;
 
                                 if (Distance != 0.0f)
                                 {
@@ -134,15 +134,16 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors, float *
                                         DotPr = CMaths::MultNorm(DirX, aLights[Light].Dir.x) +
                                                 CMaths::MultNorm(DirY, aLights[Light].Dir.y) +
                                                 CMaths::MultNorm(DirZ, aLights[Light].Dir.z);
-                                        Multiplier *= CMaths::Max((-0.5f - DotPr) * 2.0f, 0.0f);
+                                        Multiplier = CMaths::MultNorm(
+                                            Multiplier, CMaths::Max(0.0f, CMaths::MultNorm(-0.5f - DotPr, 2.0f)));
                                     }
 
                                     if (Multiplier > 0.0f)
                                     {
                                         AddAnExtraDirectionalLight(Scene.world, DirX, DirY, DirZ,
-                                                                   CMaths::MultNorm(Multiplier, aLights[Light].Red),
-                                                                   CMaths::MultNorm(Multiplier, aLights[Light].Green),
-                                                                   CMaths::MultNorm(Multiplier, aLights[Light].Blue));
+                                                                   CMaths::MultNorm(aLights[Light].Red, Multiplier),
+                                                                   CMaths::MultNorm(aLights[Light].Green, Multiplier),
+                                                                   CMaths::MultNorm(aLights[Light].Blue, Multiplier));
                                     }
                                 }
                             }
@@ -185,16 +186,16 @@ float CPointLights::GetLightMultiplier(const CVector *pCoors)
                             DistScaled = Distance / Range;
                             if (aLights[Light].Type == PLTYPE_ANTILIGHT)
                             {
-                                lightMult *= DistScaled;
+                                lightMult = CMaths::MultNorm(lightMult, DistScaled);
                             }
                             else
                             {
                                 Multiplier = 1.0f - DistScaled;
 
                                 const float inv3 = 1.0f / 3.0f;
-                                lightTotal += CMaths::MultNorm(Multiplier, aLights[Light].Red) * inv3;
-                                lightTotal += CMaths::MultNorm(Multiplier, aLights[Light].Green) * inv3;
-                                lightTotal += CMaths::MultNorm(Multiplier, aLights[Light].Blue) * inv3;
+                                lightTotal += Multiplier * aLights[Light].Red * inv3;
+                                lightTotal += Multiplier * aLights[Light].Green * inv3;
+                                lightTotal += Multiplier * aLights[Light].Blue * inv3;
                             }
                         }
                     }
@@ -213,19 +214,20 @@ void CPointLights::RemoveLightsAffectingObject()
 
 void CPointLights::RenderFogEffect()
 {
-    Int32 Light, X, Y;
-    Int16 Index;
-    // The DWARF declares the original's temporaries at function scope (lines 367-371), before Strength (372) and Size
-    // (378), so they're early in mem2reg's list: the first SROA then processes Size before Strength, and Strength's phi
-    // comes first (arm64's select order). Declared in the inner scopes, they pull Strength ahead of Size (#1961).
-    RwV3d ScreenPos;
+    // The DWARF declares these at function scope (lines 367-378), so they're early in mem2reg's list: the first SROA
+    // then processes EFFECTSIZERADIUS before OurFoggyness, and OurFoggyness's phi comes first (arm64's select order).
+    // Declared in the inner scopes, they pull OurFoggyness ahead of EFFECTSIZERADIUS (#1961).
+    CVector EndPoint, ScreenCoors;
     float MinX, MaxX, MinY, MaxY;
-    float DiffX, DiffY, DotP, DistSq, DiffX2, DiffY2, DiffZ2, DotP2, LenSq, PerpSq, Dist, CamDist;
-    float Intensity, LengthRel;
-    float Strength;
+    float RelX, RelY, Dot, RelZ, I, Dist;
+    float LengthRelSqr, LengthSideSqr, LengthRel;
+    float CamDist;
+    float OurFoggyness;
     CColPoint TestColPoint;
     CEntity *TestEntity;
-    float Size;
+
+    uint32 decreaseFogTexBanding = 0;  // unused here (the DWARF's const 0)
+    float EFFECTSIZERADIUS;
 
     if (CCutsceneMgr::IsCutsceneRunning())
         return;
@@ -240,48 +242,48 @@ void CPointLights::RenderFogEffect()
 
     CSprite::InitSpriteBuffer();
 
-    for (Light = 0; Light < NumLights; Light++)
+    for (int32 Light = 0; Light < NumLights; Light++)
     {
         if (aLights[Light].FogEffect == FOGEFF_ON || aLights[Light].FogEffect == FOGEFF_ALWAYS)
         {
             if (aLights[Light].FogEffect == FOGEFF_ON)
             {
-                Strength = CWeather::Foggyness;
-                Size = 9.0f;
+                OurFoggyness = CWeather::Foggyness;
+                EFFECTSIZERADIUS = 9.0f;
             }
             else
             {
-                Strength = 0.4f;
-                Size = 3.0f;
+                OurFoggyness = 0.4f;
+                EFFECTSIZERADIUS = 3.0f;
             }
 
-            if (Strength != 0.0f)
+            if (OurFoggyness != 0.0f)
             {
                 switch (aLights[Light].Type)
                 {
                 case PLTYPE_DIRECTIONAL:
                 {
-                    CVector LightEnd = aLights[Light].Coors + aLights[Light].Dir * 12.0f;
+                    EndPoint = aLights[Light].Coors + aLights[Light].Dir * 12.0f;
 
-                    if (LightEnd.x < aLights[Light].Coors.x)
+                    if (EndPoint.x < aLights[Light].Coors.x)
                     {
-                        MinX = LightEnd.x;
+                        MinX = EndPoint.x;
                         MaxX = aLights[Light].Coors.x;
                     }
                     else
                     {
                         MinX = aLights[Light].Coors.x;
-                        MaxX = LightEnd.x;
+                        MaxX = EndPoint.x;
                     }
-                    if (LightEnd.y < aLights[Light].Coors.y)
+                    if (EndPoint.y < aLights[Light].Coors.y)
                     {
-                        MinY = LightEnd.y;
+                        MinY = EndPoint.y;
                         MaxY = aLights[Light].Coors.y;
                     }
                     else
                     {
                         MinY = aLights[Light].Coors.y;
-                        MaxY = LightEnd.y;
+                        MaxY = EndPoint.y;
                     }
 
                     MinX -= 5.0f;
@@ -289,62 +291,62 @@ void CPointLights::RenderFogEffect()
                     MinY -= 5.0f;
                     MaxY += 5.0f;
 
-                    for (X = (Int32)MinX / 4 * 4; X <= (Int32)MaxX + 4; X += 4)
+                    for (int32 LoopX = (Int32)MinX / 4 * 4; LoopX <= (Int32)MaxX + 4; LoopX += 4)
                     {
-                        for (Y = (Int32)MinY / 4 * 4; Y <= (Int32)MaxY + 4; Y += 4)
+                        for (int32 LoopY = (Int32)MinY / 4 * 4; LoopY <= (Int32)MaxY + 4; LoopY += 4)
                         {
-                            if ((X ^ Y) & 4)
+                            if ((LoopX ^ LoopY) & 4)
                             {
-                                Index = ((X ^ Y) >> 3) & 7;
+                                Int16 RandomKey = ((LoopX ^ LoopY) >> 3) & 7;
 
-                                DiffX = X - aLights[Light].Coors.x;
-                                DiffY = Y - aLights[Light].Coors.y;
-                                DotP = DiffX * aLights[Light].Dir.x + DiffY * aLights[Light].Dir.y;
-                                if (DotP > 0.0f && DotP < 12.0f)
+                                RelX = LoopX - aLights[Light].Coors.x;
+                                RelY = LoopY - aLights[Light].Coors.y;
+                                Dot = RelX * aLights[Light].Dir.x + RelY * aLights[Light].Dir.y;
+                                if (Dot > 0.0f && Dot < 12.0f)
                                 {
-                                    DistSq = DiffX * DiffX + DiffY * DiffY;
-                                    DistSq -= DotP * DotP;
+                                    LengthRelSqr = RelX * RelX + RelY * RelY;
+                                    LengthSideSqr = LengthRelSqr - Dot * Dot;
 
-                                    if (DistSq < 25.0f)
+                                    if (LengthSideSqr < 25.0f)
                                     {
-                                        CVector FogPos(X, Y, aLights[Light].Coors.z + 10.0f);
-                                        if (CWorld::ProcessVerticalLine(FogPos, FogPos.z - 20.0f, TestColPoint,
+                                        CVector WorldCoors(LoopX, LoopY, aLights[Light].Coors.z + 10.0f);
+                                        if (CWorld::ProcessVerticalLine(WorldCoors, WorldCoors.z - 20.0f, TestColPoint,
                                                                         TestEntity, true, false, false, false, true,
                                                                         false, NULL))
                                         {
-                                            FogPos.z = TestColPoint.GetPosition().z + 1.3f;
+                                            WorldCoors.z = TestColPoint.GetPosition().z + 1.3f;
 
-                                            DiffX2 = X - aLights[Light].Coors.x;
-                                            DiffY2 = Y - aLights[Light].Coors.y;
-                                            DiffZ2 = FogPos.z - aLights[Light].Coors.z;
-                                            DotP2 = DiffX2 * aLights[Light].Dir.x + DiffY2 * aLights[Light].Dir.y +
-                                                    DiffZ2 * aLights[Light].Dir.z;
-                                            if (DotP2 > 0.0f && DotP2 < 12.0f)
+                                            RelX = LoopX - aLights[Light].Coors.x;
+                                            RelY = LoopY - aLights[Light].Coors.y;
+                                            RelZ = WorldCoors.z - aLights[Light].Coors.z;
+                                            Dot = RelX * aLights[Light].Dir.x + RelY * aLights[Light].Dir.y +
+                                                  RelZ * aLights[Light].Dir.z;
+                                            if (Dot > 0.0f && Dot < 12.0f)
                                             {
-                                                LenSq = DiffX2 * DiffX2 + DiffY2 * DiffY2 + DiffZ2 * DiffZ2;
-                                                PerpSq = LenSq - DotP2 * DotP2;
+                                                LengthRelSqr = RelX * RelX + RelY * RelY + RelZ * RelZ;
+                                                LengthSideSqr = LengthRelSqr - Dot * Dot;
 
-                                                if (PerpSq < 25.0f)
+                                                if (LengthSideSqr < 25.0f)
                                                 {
-                                                    LengthRel = CMaths::Sqrt(LenSq);
-                                                    Intensity = Strength * 50.0f * DotP2 / LengthRel;
-                                                    Intensity *= 1.0f - (DotP2 / 12.0f) * (DotP2 / 12.0f);
-                                                    Intensity *= 1.0f - (CMaths::Sqrt(PerpSq) / 5.0f) *
-                                                                            (CMaths::Sqrt(PerpSq) / 5.0f);
+                                                    LengthRel = CMaths::Sqrt(LengthRelSqr);
+                                                    I = OurFoggyness * 50.0f * Dot / LengthRel;
+                                                    I *= 1.0f - (Dot / 12.0f) * (Dot / 12.0f);
+                                                    I *= 1.0f - (CMaths::Sqrt(LengthSideSqr) / 5.0f) *
+                                                                    (CMaths::Sqrt(LengthSideSqr) / 5.0f);
 
                                                     // Declared here, as the DWARF's scope for them (line 524) says: their lifetime
                                                     // markers decide where the light pointers are reloaded.
                                                     float ScaleX, ScaleY;
-                                                    if (CSprite::CalcScreenCoors(CVector(X, Y, FogPos.z), &ScreenPos,
-                                                                                 &ScaleX, &ScaleY, true, true))
+                                                    if (CSprite::CalcScreenCoors(CVector(LoopX, LoopY, WorldCoors.z),
+                                                                                 &ScreenCoors, &ScaleX, &ScaleY, true,
+                                                                                 true))
                                                     {
-                                                        const float RecipZ = 1.0f / ScreenPos.z;
+                                                        const float RecipZ = 1.0f / ScreenCoors.z;
                                                         CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
-                                                            ScreenPos.x, ScreenPos.y, ScreenPos.z,
-                                                            FogSizes[Index] * ScaleX, FogSizes[Index] * ScaleY,
-                                                            Intensity * aLights[Light].Red,
-                                                            Intensity * aLights[Light].Green,
-                                                            Intensity * aLights[Light].Blue, Intensity, RecipZ,
+                                                            ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
+                                                            FogSizes[RandomKey] * ScaleX, FogSizes[RandomKey] * ScaleY,
+                                                            I * aLights[Light].Red, I * aLights[Light].Green,
+                                                            I * aLights[Light].Blue, I, RecipZ,
                                                             (CTimer::GetTimeInMilliseconds() & 8191) * (6.28 / 8192.0),
                                                             255);
                                                     }
@@ -362,52 +364,56 @@ void CPointLights::RenderFogEffect()
                 case PLTYPE_ONLYFOGEFFECT_ALWAYS:
                 case PLTYPE_ONLYFOGEFFECT:
                 {
-                    float GroundZ;
-                    if (ProcessVerticalLineUsingCache(aLights[Light].Coors, &GroundZ))
+                    float ZVal;
+                    if (ProcessVerticalLineUsingCache(aLights[Light].Coors, &ZVal))
                     {
-                        MinX = aLights[Light].Coors.x - Size;
-                        MaxX = Size + aLights[Light].Coors.x;
-                        MinY = aLights[Light].Coors.y - Size;
-                        MaxY = Size + aLights[Light].Coors.y;
+                        MinX = aLights[Light].Coors.x - EFFECTSIZERADIUS;
+                        MaxX = EFFECTSIZERADIUS + aLights[Light].Coors.x;
+                        MinY = aLights[Light].Coors.y - EFFECTSIZERADIUS;
+                        MaxY = EFFECTSIZERADIUS + aLights[Light].Coors.y;
 
-                        for (X = (Int32)MinX / 2 * 2; X <= (Int32)MaxX + 2; X += 2)
+                        for (int32 LoopX = (Int32)MinX / 2 * 2; LoopX <= (Int32)MaxX + 2; LoopX += 2)
                         {
-                            for (Y = (Int32)MinY / 2 * 2; Y <= (Int32)MaxY + 2; Y += 2)
+                            for (int32 LoopY = (Int32)MinY / 2 * 2; LoopY <= (Int32)MaxY + 2; LoopY += 2)
                             {
-                                if (((X / 2) ^ (Y / 2)) & 1)
+                                if (((LoopX / 2) ^ (LoopY / 2)) & 1)
                                 {
-                                    Index = (((X / 2) ^ (Y / 2)) >> 1) & 7;
+                                    Int16 RandomKey = (((LoopX / 2) ^ (LoopY / 2)) >> 1) & 7;
 
-                                    Dist = CMaths::Sqrt((X - aLights[Light].Coors.x) * (X - aLights[Light].Coors.x) +
-                                                        (Y - aLights[Light].Coors.y) * (Y - aLights[Light].Coors.y));
-                                    if (Dist < Size)
+                                    Dist = CMaths::Sqrt(
+                                        (LoopX - aLights[Light].Coors.x) * (LoopX - aLights[Light].Coors.x) +
+                                        (LoopY - aLights[Light].Coors.y) * (LoopY - aLights[Light].Coors.y));
+                                    if (Dist < EFFECTSIZERADIUS)
                                     {
                                         CamDist = CMaths::Sqrt(
-                                            (X - TheCamera.GetPosition().x) * (X - TheCamera.GetPosition().x) +
-                                            (Y - TheCamera.GetPosition().y) * (Y - TheCamera.GetPosition().y));
+                                            (LoopX - TheCamera.GetPosition().x) * (LoopX - TheCamera.GetPosition().x) +
+                                            (LoopY - TheCamera.GetPosition().y) * (LoopY - TheCamera.GetPosition().y));
                                         if (CamDist < 15.0f)
                                         {
-                                            float CamFade;
+                                            // I holds the camera fade first (the DWARF has no other local for it)
                                             if (CamDist < 7.5f)
-                                                CamFade = 1.0f;
-                                            else
-                                                CamFade = 1.0f - (CamDist - 7.5f) / 7.5f;
-
-                                            Intensity =
-                                                Strength * 37.0f * (1.0f - (Dist / Size) * (Dist / Size)) * CamFade;
-
-                                            CVector FogPos(X, Y, GroundZ + 1.6f);
-                                            float ScaleX, ScaleY;
-                                            if (CSprite::CalcScreenCoors(FogPos, &ScreenPos, &ScaleX, &ScaleY, true,
-                                                                         true))
                                             {
-                                                const float RecipZ = 1.0f / ScreenPos.z;
+                                                I = 1.0f;
+                                            }
+                                            else
+                                            {
+                                                I = 1.0f - (CamDist - 7.5f) / 7.5f;
+                                            }
+
+                                            I = OurFoggyness * 37.0f *
+                                                (1.0f - (Dist / EFFECTSIZERADIUS) * (Dist / EFFECTSIZERADIUS)) * I;
+
+                                            float ScaleX, ScaleY;
+                                            if (CSprite::CalcScreenCoors(CVector(LoopX, LoopY, ZVal + 1.6f),
+                                                                         &ScreenCoors, &ScaleX, &ScaleY, true, true))
+                                            {
+                                                const float RecipZ = 1.0f / ScreenCoors.z;
                                                 CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
-                                                    ScreenPos.x, ScreenPos.y, ScreenPos.z, FogSizes[Index] * ScaleX,
-                                                    FogSizes[Index] * ScaleY * 0.7f, Intensity * aLights[Light].Red,
-                                                    Intensity * aLights[Light].Green, Intensity * aLights[Light].Blue,
-                                                    Intensity, RecipZ,
-                                                    ((CTimer::GetTimeInMilliseconds() + Index * 2300) & 32767) *
+                                                    ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
+                                                    FogSizes[RandomKey] * ScaleX, FogSizes[RandomKey] * ScaleY * 0.7f,
+                                                    I * aLights[Light].Red, I * aLights[Light].Green,
+                                                    I * aLights[Light].Blue, I, RecipZ,
+                                                    ((CTimer::GetTimeInMilliseconds() + RandomKey * 2300) & 32767) *
                                                         (6.28 / 32768.0),
                                                     255);
                                             }

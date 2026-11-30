@@ -464,8 +464,8 @@ void CAnimManager::CreateAnimAssocGroups()
         if (modelId != -1)
         {
             pModelInfo = CModelInfo::GetModelInfo(modelId);
-            RwObject *pObj = pModelInfo->CreateInstance();
-            pClump = (RpClump *)pObj;
+            RwObject *pObj;  // unused here (no location in the DWARF)
+            pClump = (RpClump *)pModelInfo->CreateInstance();
             RpAnimBlendClumpInit(pClump);
         }
         else
