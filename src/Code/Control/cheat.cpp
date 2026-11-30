@@ -52,7 +52,7 @@
 bool8 CCheat::m_aCheatsActive[NUM_CHEATS];
 bool8 CCheat::m_bHasPlayerCheated;
 int CCheat::m_nLastScriptBypasstime;
-char CCheat::m_CheatString[30];
+char CCheat::m_CheatString[CHEAT_STRING_LENGTH];
 bool CCheat::m_bShowMappings;
 
 bool DoMissionCleanup;
@@ -538,26 +538,26 @@ void CCheat::AddToCheatString(char NewChar)
 {
     int32 i, j;
     uint32 len, hashKey;
-    char testStr[30];
+    char testStr[CHEAT_STRING_LENGTH];
 
     if (CCutsceneMgr::IsCutsceneRunning())
     {
         return;
     }
 
-    for (i = 28; i >= 0; i--)
+    for (i = CHEAT_STRING_LENGTH - 2; i >= 0; i--)
     {
         m_CheatString[i + 1] = m_CheatString[i];
     }
 
     m_CheatString[0] = NewChar;
-    m_CheatString[29] = 0;
+    m_CheatString[CHEAT_STRING_LENGTH - 1] = 0;
 
     len = strlen(m_CheatString);
 
-    if (len > 5)
+    if (len > CHEAT_MIN_TESTED_LENGTH)
     {
-        for (j = len; j > 5; j--)
+        for (j = len; j > CHEAT_MIN_TESTED_LENGTH; j--)
         {
             strncpy(testStr, m_CheatString, j);
             testStr[j] = 0;

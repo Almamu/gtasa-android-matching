@@ -3,6 +3,8 @@
 
 #include "../Core/dma.h"
 
+#define NUM_WEAPON_SLOTS 13  // SavedWeaponSlots: name ours, not the original's (unconfirmed)
+
 class CPed;
 class CPlayerPed;
 class CVector;
@@ -60,7 +62,7 @@ public:
     static uint32 n2PlayerPedInFocus;
     static uint32 nPrintFocusHelpTimer;
     static uint32 nPrintFocusHelpCounter;
-    static CWeapon SavedWeaponSlots[13];
+    static CWeapon SavedWeaponSlots[NUM_WEAPON_SLOTS];
     static void InitAtStartOfGame();
     static void ResetStuffUponResurrection();
     static void Update();
