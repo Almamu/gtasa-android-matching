@@ -358,12 +358,11 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)
             if (bFoundValidDoor)
             {
                 pReturnTask = m_pSubTask;
-                // FAKEMATCH: something passed vPreviousTarget to an inline here (DWARF lines 513-518 are empty): that
-                // keeps its copy, and with it line 483's address of m_vTarget, past SROA, for EarlyCSE to give every
-                // later access (arm64's x22). What the test was can't be read from either binary. #2023
-                if (iNewTargetDoor != iPreviousTargetDoor || vNewTarget != vPreviousTarget)
-                {
-                }
+                // Something read vPreviousTarget here (DWARF lines 513-518 are empty): that keeps its copy, and with it
+                // line 483's address of m_vTarget, past SROA, for EarlyCSE to give every later access (arm64's x22).
+                // Neither binary shows what; this uses the function's vDiff (396), which the DWARF declares and nothing
+                // else uses, as the seat != 0 branch does with its own (566-567). Maintainer's choice, unconfirmed (#2023).
+                vDiff.FromSubtract(vNewTarget, vPreviousTarget);
                 {
                     m_vTarget = vNewTarget;
                     m_iTargetDoor = iNewTargetDoor;
