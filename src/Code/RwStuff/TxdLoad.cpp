@@ -3,6 +3,7 @@
 #include "../Core/Pad.h"
 #include "../Core/Timer.h"
 #include "../Core/fileMgr.h"
+#include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/loadingscreen.h"
 #include "../Maths/Rect.h"
 #include "../Renderer/color.h"
@@ -17,10 +18,8 @@
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 
 // names ours, not the original's (unconfirmed)
-// ConvertingTexturesScreen's layout, on a 640x448 screen scaled to the real one: the progress bar, the panel behind
+// ConvertingTexturesScreen's layout, on the DEFAULT_SCREEN_WIDTH x HEIGHT screen scaled to the real one: the progress bar, the panel behind
 // the message (its sides and bottom as margins from the screen's edges) and the message
-#define CONVERT_SCREEN_WIDTH 640.0f
-#define CONVERT_SCREEN_HEIGHT 448.0f
 #define CONVERT_BAR_LEFT 200.0f
 #define CONVERT_BAR_RIGHT 440.0f
 #define CONVERT_BAR_WIDTH 240.0f
@@ -270,34 +269,34 @@ void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
 
     float barSize = (float)num / (float)total;
 
-    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
-                              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
-                              RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_RIGHT,
-                              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
+    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
+                              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
+                              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_RIGHT,
+                              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
                         CRGBA(64, 64, 64, 255));
     CSprite2d::DrawRect(
-        CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
-              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
-              RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * (CONVERT_BAR_LEFT + barSize * CONVERT_BAR_WIDTH),
-              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
+        CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
+              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
+              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * (CONVERT_BAR_LEFT + barSize * CONVERT_BAR_WIDTH),
+              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
         CRGBA(255, 217, 106, 255));
     CSprite2d::DrawRect(
-        CRect(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
-              RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_PANEL_TOP,
-              RsGlobal.screenWidth - RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
-              RsGlobal.screenHeight - RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_PANEL_MARGIN_BOTTOM),
+        CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
+              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_PANEL_TOP,
+              RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
+              RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_PANEL_MARGIN_BOTTOM),
         CRGBA(50, 50, 50, 210));
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetScale(RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_TEXT_SCALE);
-    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X);
+    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_TEXT_SCALE);
+    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetColor(CRGBA(255, 217, 106, 255));
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
-    CFont::PrintString(RsGlobal.screenWidth / CONVERT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X,
-                       RsGlobal.screenHeight / CONVERT_SCREEN_HEIGHT * CONVERT_TEXT_Y, TheText.Get(pMsg));
+    CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X,
+                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_TEXT_Y, TheText.Get(pMsg));
 
     CFont::RenderFontBuffer();
     DoRWStuffEndOfFrame(false);

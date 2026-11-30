@@ -19,7 +19,7 @@ CAEMP3Decoder::CAEMP3Decoder(CAEDataStream *dataStream, bool bEnforceMinLength)
       mh(NULL)
 {
     m_pStream = dataStream;
-    dataBuffer = (unsigned char *)malloc(STREAM_BUFFER_SIZE);
+    dataBuffer = (unsigned char *)malloc(MP3_DECODER_BUFFER_SIZE);
 }
 
 CAEMP3Decoder::~CAEMP3Decoder()
@@ -89,7 +89,7 @@ void *CAEMP3Decoder::DecodeEntireFile(unsigned char *data, unsigned int size, un
         return NULL;
 
     Resizeable ret(size * 6);
-    const int streamSize = STREAM_BUFFER_SIZE;
+    const int streamSize = MP3_DECODER_BUFFER_SIZE;
     char stream[streamSize];
     size_t done;
 
@@ -133,7 +133,7 @@ long CAEMP3Decoder::FillBuffer(void *dest, unsigned long destSize, int *done)
 
         if (err == MPG123_NEED_MORE)
         {
-            if (Feed(STREAM_BUFFER_SIZE) == 0)
+            if (Feed(MP3_DECODER_BUFFER_SIZE) == 0)
             {
                 *done = 1;
                 break;

@@ -79,16 +79,6 @@
 #include <stdio.h>
 #include <string.h>
 
-// the button sizes the config files name, smaller on wide screens (as in AdjustableHUD.cpp)
-#define SCALE_WIDE_FACTOR (IsWideAspect() ? 0.85f : 1.0f)
-#define SCALE_LARGEST_PHONE (42.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGEST (36.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGER (32.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGE (29.0f * SCALE_WIDE_FACTOR)
-#define SCALE_MEDIUM (24.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALL (17.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALLER (14.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALLEST (11.5f * SCALE_WIDE_FACTOR)
 // the offset LoadFromFile moves edge widgets and the radar by; 0 in this build (x + 0.0f is kept, x - 0.0f folds
 // away). Its name and that it's a constant at all are unconfirmed
 #define WIDGET_EDGE_OFFSET 0.0f

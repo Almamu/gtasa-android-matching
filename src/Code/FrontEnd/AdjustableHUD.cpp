@@ -27,16 +27,6 @@ extern int lastDevice;
 // 1.8 average the two scales
 #define SCREEN_SCALE_X ((RsGlobal.screenWidth - (IsWideAspect() ? 30.0f : 0.0f)) / DEFAULT_SCREEN_WIDTH)
 #define SCREEN_SCALE_Y (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT)
-// the button sizes Adjustable.cfg names, smaller on wide screens
-#define SCALE_WIDE_FACTOR (IsWideAspect() ? 0.85f : 1.0f)
-#define SCALE_LARGEST_PHONE (42.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGEST (36.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGER (32.0f * SCALE_WIDE_FACTOR)
-#define SCALE_LARGE (29.0f * SCALE_WIDE_FACTOR)
-#define SCALE_MEDIUM (24.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALL (17.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALLER (14.0f * SCALE_WIDE_FACTOR)
-#define SCALE_SMALLEST (11.5f * SCALE_WIDE_FACTOR)
 // a tap on a selected button steps it to the next size up, from the largest back to the smallest
 #define NEXT_SCALE(cur, next) \
     if (fabsf(fButtonWidth - (cur)) < fSmallestDiff) \

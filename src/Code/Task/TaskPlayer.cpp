@@ -48,7 +48,6 @@
 
 // names ours, not the original's (unconfirmed)
 #define PLAYER_AIMED_WEAPON_ACCURACY 95  // the player's shooting accuracy with a weapon that can aim (100 without)
-#define PAD_WALK_STICK_THRESHOLD 50.0f  // a walk stick pushed this far moves the fighting player
 #define PLAYER_IDLE_ANIMS_AFTER_MS 10000  // no input for this long starts the player's idle anims,
 #define PLAYER_IDLE_ANIM_INTERVAL_MS 20000  // one at most this often
 #define PLAYER_SINGING_AFTER_MS 1200000  // game time after which an idle anim can come with singing
