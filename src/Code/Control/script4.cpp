@@ -61,6 +61,7 @@
 #include "../Vehicles/Trailer.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/explosion.h"
+#include "../FrontEnd/Frontend.h"
 #include <string.h>
 
 // Camera.cpp
@@ -312,9 +313,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
                     CorrectAspect(x, y, width, height);
 
                     CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                        x / (RsGlobal.screenWidth / 640.0f);
+                        x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
                     CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                        y / (RsGlobal.screenHeight / 448.0f);
+                        y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
                 }
                 strncpy(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextLabel,
                         TextLabel, 8);

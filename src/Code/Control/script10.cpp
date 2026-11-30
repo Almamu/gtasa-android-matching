@@ -69,6 +69,7 @@
 #include <string.h>
 #include <strings.h>
 #include "../Audio/AudioEngine.h"
+#include "../FrontEnd/Frontend.h"
 
 // defined in the save game code (no header declares it)
 extern "C" bool IsMissionLoad;
@@ -82,10 +83,11 @@ void CorrectAspect(float &x, float &y, float &width, float &height)
     f = OS_ScreenGetHeight();
 
     float widthAdjust = (4.0f / 3.0f) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
-    width *= (RsGlobal.screenWidth / 640.0f) * widthAdjust;
-    height *= RsGlobal.screenHeight / 448.0f;
-    x = x * widthAdjust * (RsGlobal.screenWidth / 640.0f) + (OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
-    y *= RsGlobal.screenHeight / 448.0f;
+    width *= (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * widthAdjust;
+    height *= RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT;
+    x = x * widthAdjust * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) +
+        (OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
+    y *= RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT;
 }
 
 void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)

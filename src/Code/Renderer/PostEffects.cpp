@@ -46,8 +46,8 @@
 // name ours, not the original's (unconfirmed)
 #define NUM_HEAT_HAZE_PARTICLES 180
 
-#define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
-#define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
+#define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * (a))
+#define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * (a))
 // FAKEMATCH: the redundant inner MIN is the one form that matches (armv7 and arm64, both functions, without any invented
 // function), but neither its macro nor why it's there is confirmed. Without it the first SimplifyCFG makes the outer
 // MIN's two-entry phi a select, so jump threading never sees it as a branch; with it that phi has three predecessors and
@@ -796,8 +796,9 @@ void CPostEffects::Render()
 
         fXoffsetFactor = gfWaterGreen / fWaterGreenMax;
 
-        UnderWaterRipple(col, m_xoffset * fXoffsetFactor * (RsGlobal.screenWidth / 640.0f),
-                         m_yoffset * (RsGlobal.screenHeight / 448.0f), m_waterStrength, m_waterSpeed, m_waterFreq);
+        UnderWaterRipple(col, m_xoffset * fXoffsetFactor * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
+                         m_yoffset * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT), m_waterStrength, m_waterSpeed,
+                         m_waterFreq);
     }
     else
         gfWaterGreen = 0.0f;

@@ -375,7 +375,8 @@ void CMenuManager::DrawBackground()
     // body without labels. Locals in a block of that dead code leave no DIE, so the DWARF can't show its shape.
     // PrintMap's reference could equally be a `case SCR_MAP: PrintMap();` falling into `default:` on line 815, which
     // leaves no code either (both builds match). Nothing left in the binary tells these apart (#1106).
-    CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(640.0f), StretchY(448.0f));
+    CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(DEFAULT_SCREEN_WIDTH),
+                        StretchY(DEFAULT_SCREEN_HEIGHT));
     PrintMap();
 
     CSprite2d::DrawRect(CRect(-5.0f, -5.0f, RsGlobal.screenWidth + 5, RsGlobal.screenHeight + 5), CRGBA(0, 0, 0, 255));
@@ -1337,7 +1338,7 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
 
     if (DisplayTheMouse)
     {
-        if (!CheckHover(0, StretchX(640.0f), StretchY(y_pos), StretchY(y_pos + 25)))
+        if (!CheckHover(0, StretchX(DEFAULT_SCREEN_WIDTH), StretchY(y_pos), StretchY(y_pos + 25)))
             return;
     }
     if (ProcessPCMenuOptions(LeftRight, EnterMenuOption))

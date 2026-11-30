@@ -48,6 +48,7 @@
 #include "Shadows.h"
 #include "zonecull.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../FrontEnd/Frontend.h"
 
 CBulletTrace CBulletTraces::aTraces[MAX_NUM_BULLETTRACES];
 CRegisteredMotionBlurStreak CMotionBlurStreaks::aStreaks[MAX_NUM_MOTIONBLUR_STREAKS];
@@ -498,7 +499,7 @@ void CSpecialFX::Render2DFXs()
     {
         Int32 ScanLine, BarPos;
 
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.5f);
+        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.5f);
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
         CFont::SetOrientation(FO_LEFT);
@@ -535,7 +536,7 @@ void CSpecialFX::Render2DFXs()
     {
         Int32 ScanLine, BarPos;
 
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.5f);
+        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.5f);
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);

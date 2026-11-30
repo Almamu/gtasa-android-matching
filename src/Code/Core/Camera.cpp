@@ -97,6 +97,7 @@
 #include "../Task/TaskPlayer.h"
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
+#include "../FrontEnd/Frontend.h"
 
 // names ours, not the original's (unconfirmed):
 #define CAM_ZOOM_SMOOTH_SPEED 0.12f  // the car and ped zooms' smoothed values move this much per time step
@@ -8901,10 +8902,10 @@ void CCamera::GetScreenRect(CRect &rect)
     rect.right = RsGlobal.screenWidth;
     if (m_WideScreenOn)
     {
-        rect.top =
-            m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) - RsGlobal.screenHeight / 448.0f * 22.0f;
+        rect.top = m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) -
+                   RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 22.0f;
         rect.bottom = RsGlobal.screenHeight - m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) -
-                      RsGlobal.screenHeight / 448.0f * 14.0f;
+                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 14.0f;
     }
     else
     {

@@ -63,6 +63,7 @@
 #include "../Vehicles/train.h"
 #include "../skeleton/skeleton.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
+#include "../FrontEnd/Frontend.h"
 #include <string.h>
 #include <strings.h>
 
@@ -1056,9 +1057,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
                 float width = 1.0f, height = 1.0f;
                 CorrectAspect(x, y, width, height);
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                    x / (RsGlobal.screenWidth / 640.0f);
+                    x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                    y / (RsGlobal.screenHeight / 448.0f);
+                    y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
             }
             CollectParameters(2);
             temp_float = *(float *)&ScriptParams[0];

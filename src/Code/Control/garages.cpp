@@ -46,6 +46,7 @@
 #include "../Vehicles/Trailer.h"
 #include "../Vehicles/handlingMgr.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../FrontEnd/Frontend.h"
 #include "gamelogic.h"
 
 // names ours, not the original's (unconfirmed)
@@ -1781,10 +1782,10 @@ void CGarages::PrintMessages()
         GxtChar *pString;
 
         // the screen-scaling expressions are written out: no macro names for them reach the DWARF
-        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
+        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.4f);
         CFont::SetProportional(true);
         CFont::SetBackground(false, false);
-        CFont::SetCentreSize(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 230.0f);
+        CFont::SetCentreSize(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 230.0f);
         CFont::SetOrientation(FO_CENTRE);
         CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
@@ -1796,17 +1797,19 @@ void CGarages::PrintMessages()
             pString = TheText.Get(MessageIDString);
             CMessages::InsertNumberInString(pString, MessageNumberInString, MessageNumberInString2, -1, -1, -1, -1,
                                             gGxtString);
-            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, gGxtString);
+            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 155.0f,
+                               gGxtString);
         }
         else if (MessageNumberInString >= 0)
         {
             pString = TheText.Get(MessageIDString);
             CMessages::InsertNumberInString(pString, MessageNumberInString, -1, -1, -1, -1, -1, gGxtString);
-            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, gGxtString);
+            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 155.0f,
+                               gGxtString);
         }
         else
         {
-            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f,
+            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 155.0f,
                                TheText.Get(MessageIDString));
         }
     }

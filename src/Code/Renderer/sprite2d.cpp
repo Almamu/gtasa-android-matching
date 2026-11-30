@@ -8,6 +8,7 @@
 #include "../../RWMBR/SDK/src/baimage.h"
 #include "../../RWMBR/SDK/src/baimras.h"
 #include "../../RWMBR/SDK/src/baraster.h"
+#include "../FrontEnd/Frontend.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -289,7 +290,7 @@ void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value, i
 
     if (border)
     {
-        float fBorderWidth = MAX(RsGlobal.screenHeight / 448.0f, 1.0f);
+        float fBorderWidth = MAX(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT, 1.0f);
 
         DrawRect(CRect(x, y, x + w, y + fBorderWidth), CRGBA(0, 0, 0, c.alpha));
         DrawRect(CRect(x, y + h, x + w, y + h - fBorderWidth), CRGBA(0, 0, 0, c.alpha));

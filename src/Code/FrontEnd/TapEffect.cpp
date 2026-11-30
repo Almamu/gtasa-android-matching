@@ -21,7 +21,8 @@ CTapEffect::CTapEffect(const char *pszSprite, CVector2D vecScreen)
     m_pChainTail = this;
 
     // Kept in the 640x448 base screen, scaled to the real one when drawn.
-    m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * 640.0f, vecScreen.y / RsGlobal.screenHeight * 448.0f);
+    m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * DEFAULT_SCREEN_WIDTH,
+                            vecScreen.y / RsGlobal.screenHeight * DEFAULT_SCREEN_HEIGHT);
     m_fScale = 0.0f;
     m_fRate = 200.0f;
 
