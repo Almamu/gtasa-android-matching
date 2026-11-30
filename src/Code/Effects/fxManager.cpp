@@ -19,6 +19,12 @@ void LogTestMatrix(const char *format, const char *file, int line)
 {
 }
 
+// A stand-in, not the original's (#2034): something before each zero test read the row's y and z and left no code.
+// name ours, not the original's
+static inline void TestMatrixComponents(float y, float z)
+{
+}
+
 void TestMatrix(RwMatrix *pTempMatrix)
 {
     // Nothing returns early: every `bx lr` is on the function's last line (119:47). The range test's block falls into
@@ -44,28 +50,35 @@ void TestMatrix(RwMatrix *pTempMatrix)
             RwMatrixSetIdentityMacro(pTempMatrix);
         }
 
-        // FAKEMATCH: `&` stands in for `&&` (#2034). The stores' addresses have to end up in the `if`'s block, and
-        // with `&&` the `y` test's address is left in its own block, which stops the tests folding into one `and`.
-        // The line table has `&&`: the first test's row is at the first `&&` (72:50, 89:47, 106:47), with one row
-        // name before it. A statement before each test that uses `y` and `z` also matches, so the real source
-        // may be that (nothing shows which); those columns are also 15 past this spelling.
-        if ((pTempMatrix->right.x == 0.0f) & (pTempMatrix->right.y == 0.0f) & (pTempMatrix->right.z == 0.0f))
+        // Something before each zero test read the row's y and z and left no code: the original's third compare
+        // sits in a block that also loads y (`x == 0.0f && y == 0.0f && y == z` gives every instruction but that
+        // compare), and plain `&&` tests are 56 bytes longer on armv7. The tests are `&&` (each row's line-table row is
+        // at its first `&&`) through RenderWare's row getters, whose columns fit the original's exactly (72:50, 89:47,
+        // 106:47). Neither binary shows what the read was; the empty TestMatrixComponents call stands in for it.
+        // Maintainer's choice, unconfirmed (#2034).
+        TestMatrixComponents(RwMatrixGetRight(pTempMatrix)->y, RwMatrixGetRight(pTempMatrix)->z);
+        if ((RwMatrixGetRight(pTempMatrix)->x == 0.0f) && (RwMatrixGetRight(pTempMatrix)->y == 0.0f) &&
+            (RwMatrixGetRight(pTempMatrix)->z == 0.0f))
         {
             pTempMatrix->right.x = 1.0f;
             pTempMatrix->right.y = 0.0f;
             pTempMatrix->right.z = 0.0f;
         }
 
-        // FAKEMATCH: as for right (#2034).
-        if ((pTempMatrix->up.x == 0.0f) & (pTempMatrix->up.y == 0.0f) & (pTempMatrix->up.z == 0.0f))
+        // As for right (#2034).
+        TestMatrixComponents(RwMatrixGetUp(pTempMatrix)->y, RwMatrixGetUp(pTempMatrix)->z);
+        if ((RwMatrixGetUp(pTempMatrix)->x == 0.0f) && (RwMatrixGetUp(pTempMatrix)->y == 0.0f) &&
+            (RwMatrixGetUp(pTempMatrix)->z == 0.0f))
         {
             pTempMatrix->up.x = 0.0f;
             pTempMatrix->up.y = 1.0f;
             pTempMatrix->up.z = 0.0f;
         }
 
-        // FAKEMATCH: as for right (#2034).
-        if ((pTempMatrix->at.x == 0.0f) & (pTempMatrix->at.y == 0.0f) & (pTempMatrix->at.z == 0.0f))
+        // As for right (#2034).
+        TestMatrixComponents(RwMatrixGetAt(pTempMatrix)->y, RwMatrixGetAt(pTempMatrix)->z);
+        if ((RwMatrixGetAt(pTempMatrix)->x == 0.0f) && (RwMatrixGetAt(pTempMatrix)->y == 0.0f) &&
+            (RwMatrixGetAt(pTempMatrix)->z == 0.0f))
         {
             pTempMatrix->at.x = 0.0f;
             pTempMatrix->at.y = 0.0f;
