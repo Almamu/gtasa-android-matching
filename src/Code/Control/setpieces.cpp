@@ -45,8 +45,9 @@ void CSetPieces::Update()
 {
     // an eighth of the set pieces each frame
     Int32 Batch = CTimer::m_FrameCounter % 8;
+    Int32 C;
 
-    for (Int32 C = Batch * NumSetPieces / 8; C < (Batch + 1) * NumSetPieces / 8; C++)
+    for (C = Batch * NumSetPieces / 8; C < (Batch + 1) * NumSetPieces / 8; C++)
     {
         aSetPieces[C].Update();
     }
@@ -212,23 +213,27 @@ void CSetPiece::Update()
                 pCopPed1->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeCop(PEDMOVE_WALK, 0, pTask), false);
 
                 pCopPed2 = TryToGenerateCopPed(GetGenerationCoors2());
-                if (!pCopPed2)
+                if (pCopPed2)
+                {
+                    HeightZ = CWorld::FindGroundZForCoord(GetHelperPoint2X(), GetHelperPoint2Y());
+                    pCopPed2->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
+                    pCopPed2->m_nPedFlags.bCullExtraFarAway = true;
+
+                    // original bug (probably): the second cop runs to HelperPoint1, at the ground height of
+                    // HelperPoint2
+                    CTask *pTask = new CTaskComplexGoToPointAndStandStill(
+                        PEDMOVE_RUN, CVector(GetHelperPoint1X(), GetHelperPoint1Y(), HeightZ),
+                        CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
+                        CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false);
+                    pCopPed2->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeCop(PEDMOVE_WALK, 0, pTask),
+                                                                   false);
+                }
+                else
                 {
                     CWorld::Remove(pCopPed1);
                     delete pCopPed1;
                     return;
                 }
-
-                HeightZ = CWorld::FindGroundZForCoord(GetHelperPoint2X(), GetHelperPoint2Y());
-                pCopPed2->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 10000;
-                pCopPed2->m_nPedFlags.bCullExtraFarAway = true;
-
-                // original bug (probably): the second cop runs to HelperPoint1, at the ground height of HelperPoint2
-                pTask = new CTaskComplexGoToPointAndStandStill(
-                    PEDMOVE_RUN, CVector(GetHelperPoint1X(), GetHelperPoint1Y(), HeightZ),
-                    CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
-                    CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false);
-                pCopPed2->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeCop(PEDMOVE_WALK, 0, pTask), false);
 
                 LastActivationTime = CTimer::GetTimeInMilliseconds();
                 break;

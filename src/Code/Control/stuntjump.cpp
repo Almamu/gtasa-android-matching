@@ -235,9 +235,11 @@ void CStuntJumpManager::Render()
 int32 CStuntJumpManager::AddOne(const CBoundBox &r_bbStart, const CBoundBox &r_bbEnd, const CVector &r_vecCamera,
                                 int32 iScore)
 {
+    CStuntJump *p_newStuntJump;
+
     if (mp_poolStuntJumps)
     {
-        CStuntJump *p_newStuntJump = mp_poolStuntJumps->New();
+        p_newStuntJump = mp_poolStuntJumps->New();
 
         if (p_newStuntJump)
         {

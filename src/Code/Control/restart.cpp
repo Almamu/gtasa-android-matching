@@ -84,50 +84,51 @@ void CRestart::FindClosestHospitalRestartPoint(CVector TestPoint, CVector *Close
         *ClosestPoint = OverridePosition;
         *pHeading = OverrideHeading;
         bOverrideRestart = false;
-        return;
     }
-
-    if (bOverrideRespawnBasePointForMission)
+    else
     {
-        TestPoint = OverrideRespawnBasePointForMission;
-        bOverrideRespawnBasePointForMission = false;
-    }
-
-    if (ExtraHospitalRestartRadius > 0.0f &&
-        (TestPoint - ExtraHospitalRestartCoors).Magnitude2D() < ExtraHospitalRestartRadius)
-    {
-        *ClosestPoint = ExtraHospitalRestartCoors;
-        *pHeading = ExtraHospitalRestartHeading;
-        return;
-    }
-
-    eLevelName LevelForTestPoint = CTheZones::GetLevelFromPosition(&TestPoint);
-
-    ClosestMag = 10000000.0f;
-    ClosestIndex = -1;
-    for (loop = 0; loop < NumberOfHospitalRestarts; loop++)
-    {
-        if (HospitalRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
+        if (bOverrideRespawnBasePointForMission)
         {
-            DiffDist = (TestPoint - HospitalRestartPoints[loop]).Magnitude();
+            TestPoint = OverrideRespawnBasePointForMission;
+            bOverrideRespawnBasePointForMission = false;
+        }
 
-            if (LevelForTestPoint != LEVEL_GENERIC &&
-                LevelForTestPoint != CTheZones::GetLevelFromPosition(&HospitalRestartPoints[loop]))
-                DiffDist *= 6.0f;  // a point in another level counts as six times as far
+        if (ExtraHospitalRestartRadius > 0.0f &&
+            (TestPoint - ExtraHospitalRestartCoors).Magnitude2D() < ExtraHospitalRestartRadius)
+        {
+            *ClosestPoint = ExtraHospitalRestartCoors;
+            *pHeading = ExtraHospitalRestartHeading;
+            return;
+        }
 
-            if (DiffDist < ClosestMag)
+        eLevelName LevelForTestPoint = CTheZones::GetLevelFromPosition(&TestPoint);
+
+        ClosestMag = 10000000.0f;
+        ClosestIndex = -1;
+        for (loop = 0; loop < NumberOfHospitalRestarts; loop++)
+        {
+            if (HospitalRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
             {
-                ClosestMag = DiffDist;
-                ClosestIndex = loop;
+                DiffDist = (TestPoint - HospitalRestartPoints[loop]).Magnitude();
+
+                if (LevelForTestPoint != LEVEL_GENERIC &&
+                    LevelForTestPoint != CTheZones::GetLevelFromPosition(&HospitalRestartPoints[loop]))
+                    DiffDist *= 6.0f;  // a point in another level counts as six times as far
+
+                if (DiffDist < ClosestMag)
+                {
+                    ClosestMag = DiffDist;
+                    ClosestIndex = loop;
+                }
             }
         }
+
+        if (ClosestIndex < 0)
+            return;
+
+        *ClosestPoint = HospitalRestartPoints[ClosestIndex];
+        *pHeading = HospitalRestartHeadings[ClosestIndex];
     }
-
-    if (ClosestIndex < 0)
-        return;
-
-    *ClosestPoint = HospitalRestartPoints[ClosestIndex];
-    *pHeading = HospitalRestartHeadings[ClosestIndex];
 }
 
 void CRestart::FindClosestPoliceRestartPoint(CVector TestPoint, CVector *ClosestPoint, float *pHeading)
@@ -142,50 +143,51 @@ void CRestart::FindClosestPoliceRestartPoint(CVector TestPoint, CVector *Closest
         *ClosestPoint = OverridePosition;
         *pHeading = OverrideHeading;
         bOverrideRestart = false;
-        return;
     }
-
-    if (bOverrideRespawnBasePointForMission)
+    else
     {
-        TestPoint = OverrideRespawnBasePointForMission;
-        bOverrideRespawnBasePointForMission = false;
-    }
-
-    if (ExtraPoliceStationRestartRadius > 0.0f &&
-        (TestPoint - ExtraPoliceStationRestartCoors).Magnitude2D() < ExtraPoliceStationRestartRadius)
-    {
-        *ClosestPoint = ExtraPoliceStationRestartCoors;
-        *pHeading = ExtraPoliceStationRestartHeading;
-        return;
-    }
-
-    eLevelName LevelForTestPoint = CTheZones::GetLevelFromPosition(&TestPoint);
-
-    ClosestMag = 99999.9f;
-    ClosestIndex = -1;
-    for (loop = 0; loop < NumberOfPoliceRestarts; loop++)
-    {
-        if (PoliceRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
+        if (bOverrideRespawnBasePointForMission)
         {
-            DiffDist = (TestPoint - PoliceRestartPoints[loop]).Magnitude();
+            TestPoint = OverrideRespawnBasePointForMission;
+            bOverrideRespawnBasePointForMission = false;
+        }
 
-            if (LevelForTestPoint != LEVEL_GENERIC &&
-                LevelForTestPoint != CTheZones::GetLevelFromPosition(&PoliceRestartPoints[loop]))
-                DiffDist *= 6.0f;  // a point in another level counts as six times as far
+        if (ExtraPoliceStationRestartRadius > 0.0f &&
+            (TestPoint - ExtraPoliceStationRestartCoors).Magnitude2D() < ExtraPoliceStationRestartRadius)
+        {
+            *ClosestPoint = ExtraPoliceStationRestartCoors;
+            *pHeading = ExtraPoliceStationRestartHeading;
+            return;
+        }
 
-            if (DiffDist < ClosestMag)
+        eLevelName LevelForTestPoint = CTheZones::GetLevelFromPosition(&TestPoint);
+
+        ClosestMag = 99999.9f;
+        ClosestIndex = -1;
+        for (loop = 0; loop < NumberOfPoliceRestarts; loop++)
+        {
+            if (PoliceRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
             {
-                ClosestMag = DiffDist;
-                ClosestIndex = loop;
+                DiffDist = (TestPoint - PoliceRestartPoints[loop]).Magnitude();
+
+                if (LevelForTestPoint != LEVEL_GENERIC &&
+                    LevelForTestPoint != CTheZones::GetLevelFromPosition(&PoliceRestartPoints[loop]))
+                    DiffDist *= 6.0f;  // a point in another level counts as six times as far
+
+                if (DiffDist < ClosestMag)
+                {
+                    ClosestMag = DiffDist;
+                    ClosestIndex = loop;
+                }
             }
         }
+
+        if (ClosestIndex < 0)
+            return;
+
+        *ClosestPoint = PoliceRestartPoints[ClosestIndex];
+        *pHeading = PoliceRestartHeadings[ClosestIndex];
     }
-
-    if (ClosestIndex < 0)
-        return;
-
-    *ClosestPoint = PoliceRestartPoints[ClosestIndex];
-    *pHeading = PoliceRestartHeadings[ClosestIndex];
 }
 
 void CRestart::OverrideNextRestart(const CVector &OverridePoint, const float OverrideHdng)

@@ -214,7 +214,9 @@ void CGenericGameStorage::DoGameSpecificStuffAfterSucessLoad()
     CStreaming::RemoveInappropriatePedModels();
     CGangWars::ClearSpecificZonesToTriggerGangWar();
     CGangWars::bTrainingMission = false;
-    CTheZones::FillZonesWithGangColours(CGangWars::bGangWarsActive != true);
+
+    bool bSwitchOff = CGangWars::bGangWarsActive != true;
+    CTheZones::FillZonesWithGangColours(bSwitchOff);
 }
 
 void CGenericGameStorage::DoGameSpecificStuffBeforeSave()
