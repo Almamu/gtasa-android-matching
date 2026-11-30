@@ -17,6 +17,11 @@
 #include "../Task/TaskGoTo.h"
 #include "../Task/TaskTypes.h"
 
+// names ours, not the original's (unconfirmed)
+#define ATTRACTOR_GOTO_MOVE_STATE 4  // a queued ped goes to its slot at this move state (PEDMOVE_WALK's value)
+#define ATTRACTOR_QUEUE_STEP_WAIT_MS 2000  // moving up the queue, each ped waits this long per place behind
+#define SHELTER_NUM_DISPLACEMENTS 5  // the random positions CPedShelterAttractor's peds stand at
+
 SArray<const CTask *> CPedAttractor::ms_tasks;
 
 void CPedTaskPair::Flush()
@@ -366,7 +371,8 @@ bool CPedAttractor::BroadcastArrival(CPed *pPed)
             ComputeAttractHeading(iSlot, fHeading);
             float fTime;
             ComputeAttractTime(iSlot, false, fTime);
-            SetTaskForPed(p, new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, 4));
+            SetTaskForPed(p,
+                          new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, ATTRACTOR_GOTO_MOVE_STATE));
         }
     }
 
@@ -459,8 +465,9 @@ bool CPedAttractor::BroadcastDeparture(CPed *pLeavingPed)
         float fTime;
         ComputeAttractTime(iSlot, true, fTime);
         CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence;
-        pTaskSeq->AddTask(new CTaskSimpleStandStill(2000 * i, false, false, 8.0f));
-        pTaskSeq->AddTask(new CTaskComplexGoToAttractor(this, vAttractPos, fAttractHeading, fTime, iSlot, 4));
+        pTaskSeq->AddTask(new CTaskSimpleStandStill(ATTRACTOR_QUEUE_STEP_WAIT_MS * i, false, false, 8.0f));
+        pTaskSeq->AddTask(
+            new CTaskComplexGoToAttractor(this, vAttractPos, fAttractHeading, fTime, iSlot, ATTRACTOR_GOTO_MOVE_STATE));
         SetTaskForPed(pArrivedPed, pTaskSeq);
     }
 
@@ -489,7 +496,8 @@ bool CPedAttractor::BroadcastDeparture(CPed *pLeavingPed)
             ComputeAttractHeading(iSlot, fHeading);
             float fTime;
             ComputeAttractTime(iSlot, false, fTime);
-            SetTaskForPed(pAttractPed, new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, 4));
+            SetTaskForPed(pAttractPed,
+                          new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, ATTRACTOR_GOTO_MOVE_STATE));
         }
     }
 
@@ -562,7 +570,7 @@ const CVector &CPedShelterAttractor::GetDisplacement(const int iSlot)
 {
     if (ms_displacements.n() == 0)
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < SHELTER_NUM_DISPLACEMENTS; i++)
         {
             bool bDegeneratePoint = true;
             CVector v;
@@ -638,7 +646,8 @@ bool CPedShelterAttractor::BroadcastDeparture(CPed *pLeavingPed)
             float fHeading;
             ComputeAttractHeading(iSlot, fHeading);
             float fTime = m_fAchieveQueueTime;
-            SetTaskForPed(pAttractPed, new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, 4));
+            SetTaskForPed(pAttractPed,
+                          new CTaskComplexGoToAttractor(this, vPos, fHeading, fTime, iSlot, ATTRACTOR_GOTO_MOVE_STATE));
         }
     }
     return true;
