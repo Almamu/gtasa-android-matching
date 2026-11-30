@@ -1,9 +1,12 @@
 #include <stdio.h>
 #include "BugstarPC.h"
 
+// The port used until the config file sets one (name ours, not the original's (unconfirmed))
+#define BUGSTAR_DEFAULT_PORT 3490
+
 void CBugstarPC::Init()
 {
-    m_port = 3490;
+    m_port = BUGSTAR_DEFAULT_PORT;
     ReadConfigData();
 }
 

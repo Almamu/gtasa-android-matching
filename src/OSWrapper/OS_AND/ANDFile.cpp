@@ -12,6 +12,18 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_util/nv_util.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.h"
 
+// names ours, not the original's (unconfirmed)
+// AND_FileUpdate's async read budget: the least frame time it counts (s), the kilobytes per second and the
+// least it reads per file
+#define AND_ASYNC_MIN_DELTA 0.1
+#define AND_ASYNC_READ_KB_PER_S 768.0
+#define AND_ASYNC_MIN_READ 0x1400
+// The room the full paths get on top of their parts' lengths
+#define AND_PATH_SLACK 10
+// The directory listing: the most entries it returns and the size of the buffer their names go into
+#define AND_DIR_MAX_ENTRIES 256
+#define AND_DIR_NAMES_SIZE 0x10000
+
 int MaxAsyncReadMultiply = 1;
 
 void OS_FileSetAsyncReadMultiple(int val)
@@ -187,13 +199,13 @@ void AND_FileUpdate(double deltaTime)
 {
     AsyncFileLock();
     AndroidFile *curFile = AndroidFile::firstAsyncFile;
-    if (deltaTime <= 0.1)
-        deltaTime = 0.1;
+    if (deltaTime <= AND_ASYNC_MIN_DELTA)
+        deltaTime = AND_ASYNC_MIN_DELTA;
     if (curFile && deltaTime > 0)
     {
-        int maxRead = (int)(deltaTime * 768.0 * 1024.0) * MaxAsyncReadMultiply;
-        if (maxRead < 0x1400)
-            maxRead = 0x1400;
+        int maxRead = (int)(deltaTime * AND_ASYNC_READ_KB_PER_S * 1024.0) * MaxAsyncReadMultiply;
+        if (maxRead < AND_ASYNC_MIN_READ)
+            maxRead = AND_ASYNC_MIN_READ;
         curFile->UpdateRead(maxRead);
         while ((curFile = curFile->nextAsyncFile))
             curFile->UpdateRead(maxRead);
@@ -236,7 +248,7 @@ OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filen
         BasePath = strdup("");
     int strSize = strlen(filename) + strlen(BasePath);
     int basepathLen = strlen(BasePath);
-    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
+    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + AND_PATH_SLACK);
     if (useStorage)
     {
         basepathLen = strlen(StorageRootBuffer) + basepathLen + 1;
@@ -466,7 +478,7 @@ OSDate OS_FileGetDate(OSFileDataArea area, const char *filename)
     // malloc would be sign-extended on arm64, where the original adds the size_t lengths)
     int strSize = strlen(filename) + strlen(BasePath);
     int basepathLen = strlen(BasePath);
-    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
+    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + AND_PATH_SLACK);
     if (area == OSFDA_User)
     {
         sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
@@ -499,9 +511,9 @@ const char **OS_FileListUserFiles()
     char newPath[512];
     sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
     DIR *dir = opendir(newPath);
-    const char **ret = (const char **)malloc(256 * sizeof(char *) + 0x10000);
-    memset(ret, 0, 256 * sizeof(char *));
-    char *retBuffer = (char *)(ret + 256);
+    const char **ret = (const char **)malloc(AND_DIR_MAX_ENTRIES * sizeof(char *) + AND_DIR_NAMES_SIZE);
+    memset(ret, 0, AND_DIR_MAX_ENTRIES * sizeof(char *));
+    char *retBuffer = (char *)(ret + AND_DIR_MAX_ENTRIES);
     int found = 0;
     if (dir)
     {

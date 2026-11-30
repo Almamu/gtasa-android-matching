@@ -9,6 +9,16 @@
 #include <string.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_syscaps/nv_syscaps.h"
 
+// names ours, not the original's (unconfirmed)
+// The most characters kept of the GL vendor, renderer and version strings (their arrays' size less the terminator)
+#define SYSCAPS_GL_STRING_MAX 255
+// How long the NV system time test waits between its two reads (us)
+#define SYSCAPS_NVTIME_WAIT_US 2000
+// A system file holding one number is read only when shorter than this
+#define SYSCAPS_NUMBER_FILE_MAX 16
+// The GPU heap sizes' bytes per megabyte
+#define SYSCAPS_BYTES_PER_MB 0x100000
+
 typedef khronos_uint64_t EGLuint64NV;
 typedef EGLuint64NV (*PFNEGLGETSYSTEMTIMEFREQUENCYNVPROC)();
 typedef EGLuint64NV (*PFNEGLGETSYSTEMTIMENVPROC)();
@@ -210,14 +220,14 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
         logExtensionsStrings(exts);
 
         tmps = glGetString(GL_VENDOR);
-        strncpy(syscaps->gl_vendor, (const char *)tmps, 255);
-        syscaps->gl_vendor[255] = '\0';
+        strncpy(syscaps->gl_vendor, (const char *)tmps, SYSCAPS_GL_STRING_MAX);
+        syscaps->gl_vendor[SYSCAPS_GL_STRING_MAX] = '\0';
         tmps = glGetString(GL_RENDERER);
-        strncpy(syscaps->gl_renderer, (const char *)tmps, 255);
-        syscaps->gl_renderer[255] = '\0';
+        strncpy(syscaps->gl_renderer, (const char *)tmps, SYSCAPS_GL_STRING_MAX);
+        syscaps->gl_renderer[SYSCAPS_GL_STRING_MAX] = '\0';
         tmps = glGetString(GL_VERSION);
-        strncpy(syscaps->gl_version, (const char *)tmps, 255);
-        syscaps->gl_version[255] = '\0';
+        strncpy(syscaps->gl_version, (const char *)tmps, SYSCAPS_GL_STRING_MAX);
+        syscaps->gl_version[SYSCAPS_GL_STRING_MAX] = '\0';
 
         PFNEGLGETSYSTEMTIMEFREQUENCYNVPROC m_eglGetSystemTimeFrequencyNVProc =
             (PFNEGLGETSYSTEMTIMEFREQUENCYNVPROC)eglGetProcAddress("eglGetSystemTimeFrequencyNV");
@@ -230,7 +240,7 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
             {
                 EGLuint64NV time1, time2;
                 time1 = m_eglGetSystemTimeNVProc();
-                usleep(2000);
+                usleep(SYSCAPS_NVTIME_WAIT_US);
                 time2 = m_eglGetSystemTimeNVProc();
                 if (time1 != time2)
                     syscaps->has_nvtime = 1;
@@ -255,7 +265,7 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
     // order and the clamp's and the test's spelling left no trace
     int cpuCount = 0;
     dataLen = readDataFile("/sys/devices/system/cpu/present", databuf, sizeof(databuf));
-    if (dataLen > 1 && dataLen < 16)
+    if (dataLen > 1 && dataLen < SYSCAPS_NUMBER_FILE_MAX)
     {
         const char *findstr = findDataNextToken(databuf);
         int fcount = strlen(findstr);
@@ -271,7 +281,7 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
         syscaps->cpu_num_cores = cpuCount;
 
     dataLen = readDataFile("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", databuf, sizeof(databuf));
-    if (dataLen > 3 && dataLen < 16)
+    if (dataLen > 3 && dataLen < SYSCAPS_NUMBER_FILE_MAX)
     {
         int mhz = atoi(databuf);
         syscaps->cpu_max_mhz = (mhz < 1000) ? 0 : mhz / 1000;
@@ -365,19 +375,19 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
                            sizeof(databuf));
     if (dataLen < 0)
         dataLen = readDataFile("/sys/devices/virtual/misc/nvmap/heap-generic-0/total_size", databuf, sizeof(databuf));
-    if (dataLen > 3 && dataLen < 16)
+    if (dataLen > 3 && dataLen < SYSCAPS_NUMBER_FILE_MAX)
     {
         int size = atoi(databuf);
-        syscaps->gpu_mem_total_mb = (size < 0x100000) ? 0 : size / 0x100000;
+        syscaps->gpu_mem_total_mb = (size < SYSCAPS_BYTES_PER_MB) ? 0 : size / SYSCAPS_BYTES_PER_MB;
     }
 
     dataLen =
         readDataFile("/sys/devices/platform/tegra-nvmap/misc/nvmap/heap-generic-0/free_size", databuf, sizeof(databuf));
     if (dataLen < 0)
         dataLen = readDataFile("/sys/devices/virtual/misc/nvmap/heap-generic-0/free_size", databuf, sizeof(databuf));
-    if (dataLen > 3 && dataLen < 16)
+    if (dataLen > 3 && dataLen < SYSCAPS_NUMBER_FILE_MAX)
     {
         int size = atoi(databuf);
-        syscaps->gpu_mem_free_mb = (size < 0x100000) ? 0 : size / 0x100000;
+        syscaps->gpu_mem_free_mb = (size < SYSCAPS_BYTES_PER_MB) ? 0 : size / SYSCAPS_BYTES_PER_MB;
     }
 }

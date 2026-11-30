@@ -10,6 +10,13 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
 
+// names ours, not the original's (unconfirmed)
+// The effect priorities a new TouchSense starts with, and its delay before a delayed effect plays (ms)
+#define TOUCHSENSE_DEFAULT_PRIORITY 100
+#define TOUCHSENSE_DEFAULT_DELAY_MS 100
+// The priority a delayed effect plays at once its delay is up
+#define TOUCHSENSE_DELAYED_PRIORITY 20
+
 bool UseTouchSense = true;
 TouchSense *g_touchSense;
 pthread_t g_thread;
@@ -62,11 +69,11 @@ TouchSense::TouchSense()
 {
     m_hapticsLevel = 2;
     m_ivtLoaded = false;
-    m_currentEffectPriority = 100;
-    m_continuousEffectPriority = 100;
+    m_currentEffectPriority = TOUCHSENSE_DEFAULT_PRIORITY;
+    m_continuousEffectPriority = TOUCHSENSE_DEFAULT_PRIORITY;
     m_delayedEffect = -1;
     m_delayedBuiltinEffect = -1;
-    m_delayLength = 100;
+    m_delayLength = TOUCHSENSE_DEFAULT_DELAY_MS;
     m_stopThread = false;
     m_ivtBytes = NULL;
     m_currentEffect = -1;
@@ -333,12 +340,12 @@ void TouchSense::run()
             {
                 if (m_delayedEffect >= 0)
                 {
-                    playEffectInternal(m_delayedEffect, 20);
+                    playEffectInternal(m_delayedEffect, TOUCHSENSE_DELAYED_PRIORITY);
                     m_delayedEffect = -1;
                 }
                 else if (m_delayedBuiltinEffect >= 0)
                 {
-                    playBuiltinEffectInternal(m_delayedBuiltinEffect, 20);
+                    playBuiltinEffectInternal(m_delayedBuiltinEffect, TOUCHSENSE_DELAYED_PRIORITY);
                     m_delayedBuiltinEffect = -1;
                 }
             }

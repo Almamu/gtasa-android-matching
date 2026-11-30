@@ -13,6 +13,15 @@
 #include "OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "OSWrapper/OS_BASE/OS/OSThread.h"
 
+// names ours, not the original's (unconfirmed)
+// A second pointer lifted within the screen's width over this of the first one's position counts as the first's
+#define AND_POINTER_LIFT_DIVISOR 10
+// A device with less memory than this (MB) counts as low-memory
+#define AND_LOW_MEMORY_MB 250
+// The waits while the app is paused: the main loop's (usleep) and OS_SystemCheckPause's (OS_ThreadSleep), in microseconds
+#define AND_PAUSED_LOOP_SLEEP_US 25000
+#define AND_PAUSED_CHECK_SLEEP_US 100000
+
 // defined in other files of the unity build; where the original declared them is unknown
 void AND_KeyboardEvent(bool pressed, int keyCode, int metaState, bool forceHandle);
 void AND_TouchEvent(int actionType, int trackNum, int x, int y);
@@ -189,7 +198,7 @@ bool ProcessEvents(bool hasInput)
             // a second pointer lifted at the first one's position: the first pointer is the one that went up
             if (x[1] == 0 && y[1] == 0 && (lastX[1] != 0 || lastY[1] != 0))
             {
-                if (abs(lastX[1] - x[0]) + abs(lastY[1] - y[0]) < OS_ScreenGetWidth() / 10)
+                if (abs(lastX[1] - x[0]) + abs(lastY[1] - y[0]) < OS_ScreenGetWidth() / AND_POINTER_LIFT_DIVISOR)
                 {
                     pAction[1] = pAction[0];
                     x[1] = x[0];
@@ -300,7 +309,7 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
     int procs = (val >> 1) & 1;
     int mem = val >> 6;
 
-    isLowMemoryDevice = mem < 250 || procs == 0;
+    isLowMemoryDevice = mem < AND_LOW_MEMORY_MB || procs == 0;
 
     AND_BillingInit();
     AND_GameServiceInit();
@@ -344,7 +353,7 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
         while (IsAndroidPaused && !IsAndroidInMultiplayer && !quit)
         {
             quit = ProcessEvents(false);
-            usleep(25000);
+            usleep(AND_PAUSED_LOOP_SLEEP_US);
         }
 
         double current_time = OS_TimeAccurate();
@@ -390,7 +399,7 @@ bool OS_SystemCheckPause(int sleepTime)
             return IsAndroidPaused != 0;
         }
         while (IsAndroidPaused && !IsAndroidInMultiplayer)
-            OS_ThreadSleep(100000);
+            OS_ThreadSleep(AND_PAUSED_CHECK_SLEEP_US);
     }
     return false;
 }
