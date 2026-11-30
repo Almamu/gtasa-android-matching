@@ -54,6 +54,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ModelIds.h"
 
 // names ours, not the original's (unconfirmed):
 #define PATH_NODE_LINES 12  // a path in the paths section is its header line and this many node lines
@@ -1587,154 +1588,154 @@ void CFileLoader::LoadPickup(const char *pLine)
     int32 iModeID = -1;
 
     // unconfirmed: the original's first case goes to the default (its lookup table's holes hold the last case's
-    // 371: SimplifyCFG removes that case and moves the last one into its slot); its value is a guess
+    // MODEL_GUN_PARA: SimplifyCFG removes that case and moves the last one into its slot); its value is a guess
     switch (type)
     {
     case 0:
         break;
     case 4:
-        iModeID = 331;
+        iModeID = MODEL_BRASSKNUCKLE;
         break;
     case 5:
-        iModeID = 334;
+        iModeID = MODEL_NITESTICK;
         break;
     case 6:
-        iModeID = 335;
+        iModeID = MODEL_KNIFECUR;
         break;
     case 9:
-        iModeID = 333;
+        iModeID = MODEL_GOLFCLUB;
         break;
     case 10:
-        iModeID = 336;
+        iModeID = MODEL_BAT;
         break;
     case 11:
-        iModeID = 337;
+        iModeID = MODEL_SHOVEL;
         break;
     case 12:
-        iModeID = 338;
+        iModeID = MODEL_POOLCUE;
         break;
     case 13:
-        iModeID = 339;
+        iModeID = MODEL_KATANA;
         break;
     case 14:
-        iModeID = 341;
+        iModeID = MODEL_CHNSAW;
         break;
     case 15:
-        iModeID = 344;
+        iModeID = MODEL_MOLOTOV;
         break;
     case 16:
-        iModeID = 342;
+        iModeID = MODEL_GRENADE;
         break;
     case 17:
-        iModeID = 363;
+        iModeID = MODEL_SATCHEL;
         break;
     case 18:
-        iModeID = 346;
+        iModeID = MODEL_COLT45;
         break;
     case 19:
-        iModeID = 347;
+        iModeID = MODEL_SILENCED;
         break;
     case 20:
-        iModeID = 348;
+        iModeID = MODEL_DESERT_EAGLE;
         break;
     case 21:
-        iModeID = 349;
+        iModeID = MODEL_CHROMEGUN;
         break;
     case 22:
-        iModeID = 351;
+        iModeID = MODEL_SHOTGSPA;
         break;
     case 23:
-        iModeID = 372;
+        iModeID = MODEL_TEC9;
         break;
     case 24:
-        iModeID = 352;
+        iModeID = MODEL_MICRO_UZI;
         break;
     case 25:
-        iModeID = 353;
+        iModeID = MODEL_MP5LNG;
         break;
     case 26:
-        iModeID = 355;
+        iModeID = MODEL_AK47;
         break;
     case 27:
-        iModeID = 356;
+        iModeID = MODEL_M4;
         break;
     case 28:
-        iModeID = 357;
+        iModeID = MODEL_CUNTGUN;
         break;
     case 29:
-        iModeID = 358;
+        iModeID = MODEL_SNIPER;
         break;
     case 31:
-        iModeID = 361;
+        iModeID = MODEL_FLAME;
         break;
     case 32:
-        iModeID = 362;
+        iModeID = MODEL_MINIGUN;
         break;
     case 33:
-        iModeID = 321;
+        iModeID = MODEL_GUN_DILDO1;
         break;
     case 34:
-        iModeID = 322;
+        iModeID = MODEL_GUN_DILDO2;
         break;
     case 35:
-        iModeID = 323;
+        iModeID = MODEL_GUN_VIBE1;
         break;
     case 36:
-        iModeID = 324;
+        iModeID = MODEL_GUN_VIBE2;
         break;
     case 37:
-        iModeID = 325;
+        iModeID = MODEL_FLOWERA;
         break;
     case 38:
-        iModeID = 326;
+        iModeID = MODEL_GUN_CANE;
         break;
     case 39:
-        iModeID = 327;
+        iModeID = MODEL_GUN_BOXWEE;
         break;
     case 40:
-        iModeID = 328;
+        iModeID = MODEL_GUN_BOXBIG;
         break;
     case 41:
-        iModeID = 330;
+        iModeID = MODEL_CELLPHONE;
         break;
     case 43:
-        iModeID = 343;
+        iModeID = MODEL_TEARGAS;
         break;
     case 44:
-        iModeID = 362;
+        iModeID = MODEL_MINIGUN;
         break;
     case 45:
-        iModeID = 351;
+        iModeID = MODEL_SHOTGSPA;
         break;
     case 46:
-        iModeID = 359;
+        iModeID = MODEL_ROCKETLA;
         break;
     case 47:
-        iModeID = 360;
+        iModeID = MODEL_HEATSEEK;
         break;
     case 48:
-        iModeID = 364;
+        iModeID = MODEL_BOMB;
         break;
     case 49:
-        iModeID = 365;
+        iModeID = MODEL_SPRAYCAN;
         break;
     case 50:
-        iModeID = 366;
+        iModeID = MODEL_FIRE_EX;
         break;
     case 51:
-        iModeID = 367;
+        iModeID = MODEL_CAMERA;
         break;
     case 52:
-        iModeID = 368;
+        iModeID = MODEL_NVGOGGLES;
         break;
     case 53:
-        iModeID = 369;
+        iModeID = MODEL_IRGOGGLES;
         break;
     case 54:
-        iModeID = 370;
+        iModeID = MODEL_JETPACK;
         break;
     case 55:
-        iModeID = 371;
+        iModeID = MODEL_GUN_PARA;
         break;
     }
 
@@ -2744,7 +2745,7 @@ void CVehicleModelInfo::SetupCommonData()
 
     for (int i = 0; i < 36; i++)
     {
-        CBaseModelInfo *pModel = CModelInfo::GetModelInfo(infos[i].name, 400, 630);
+        CBaseModelInfo *pModel = CModelInfo::GetModelInfo(infos[i].name, MODEL_VEHICLE_FIRST, 630);
         ((CVehicleModelInfo *)pModel)->AddRemap(infos[i].texture);
     }
 }

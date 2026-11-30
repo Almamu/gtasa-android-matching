@@ -29,6 +29,7 @@
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Renderer/zonecull.h"
 #include "RadioStations.h"
+#include "../Core/ModelIndices.h"
 #include "../Core/ModelIds.h"
 
 enum
@@ -70,7 +71,7 @@ enum
     AE_SOUND_AIRCRAFT_JET_DISTANT
 };
 
-// Each vehicle model's audio settings, model 400 on (GetVehicleAudioSettings). The columns are tVehicleAudioSettings'
+// Each vehicle model's audio settings, MODEL_VEHICLE_FIRST on (GetVehicleAudioSettings). The columns are tVehicleAudioSettings'
 // members, and their values belong to these enums:
 // - VehicleAudioType: AE_CAR..
 // - PlayerBank and DummyBank: SND_BANK_* (-1 for none)
@@ -1581,7 +1582,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject)
     VehicleParams.pVehicle = (CVehicle *)pObject;
     pHandlingData = VehicleParams.pVehicle->pHandling;
     VehicleParams.pTransmission = pHandlingData ? &pHandlingData->Transmission : NULL;
-    VehicleParams.nModelIndexMinusOffset = pObject->GetModelIndex() - 400;
+    VehicleParams.nModelIndexMinusOffset = pObject->GetModelIndex() - MODEL_VEHICLE_FIRST;
 
     if (pObject->GetStatus() == STATUS_SIMPLE)
     {
@@ -3310,14 +3311,14 @@ void CAEVehicleAudioEntity::JustWreckedVehicle()
 
 tVehicleAudioSettings CAEVehicleAudioEntity::GetVehicleAudioSettings(Int16 ModelId)
 {
-    return gVehicleAudioSettings[ModelId - 400];
+    return gVehicleAudioSettings[ModelId - MODEL_VEHICLE_FIRST];
 }
 
 Bool8 CAEVehicleAudioEntity::CopHeli()
 {
     Int16 ModelID = m_pGameEntity->GetModelIndex();
 
-    return ModelID == 487 || ModelID == 488;
+    return ModelID == MODEL_MAVERICK || ModelID == MODEL_VCNMAV;
 }
 
 float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp, Int16 SoundType)
@@ -3761,7 +3762,8 @@ void CAEVehicleAudioEntity::ProcessVehicleFlatTyre(cVehicleParams &VehicleParams
         }
         break;
     case AE_SPECIAL:
-        // the golf cart (model 457) has car wheels
+        // the golf cart has car wheels
+
         if (VehicleParams.pVehicle->GetModelIndex() == MODEL_CADDY)
         {
             for (i = 0; i < MAX_WHEELS; i++)
@@ -4196,7 +4198,6 @@ void CAEVehicleAudioEntity::ProcessAircraft(cVehicleParams &vp)
 
     switch (vp.pVehicle->GetModelIndex())
     {
-    // shamal, hydra, at400, androm
     case MODEL_SHAMAL:
     case MODEL_HYDRA:
     case MODEL_AT400:
@@ -5499,7 +5500,7 @@ void CAEVehicleAudioEntity::ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &v
 
     switch (vp.pVehicle->GetModelIndex())
     {
-    case MODEL_SHAMAL:  // shamal
+    case MODEL_SHAMAL:
         fFrontMaxVol = AE_LEARJET_FRONT_MAX_VOL;
         fRearMaxVol = AE_LEARJET_REAR_MAX_VOL;
         fThrustMaxVol = AE_LEARJET_THRUST_MAX_VOL;
@@ -5507,7 +5508,7 @@ void CAEVehicleAudioEntity::ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &v
         fFadedOutRadius = AM_LEARJET_FAR_FADED_OUT_RADIUS;
         fDistantMaxVol = AE_LEARJET_DISTANT_MAX_VOL;
         break;
-    case MODEL_HYDRA:  // hydra
+    case MODEL_HYDRA:
         fFrontMaxVol = AE_HARRIER_FRONT_MAX_VOL;
         fRearMaxVol = AE_HARRIER_REAR_MAX_VOL;
         fThrustMaxVol = AE_HARRIER_THRUST_MAX_VOL;
@@ -5515,7 +5516,7 @@ void CAEVehicleAudioEntity::ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &v
         fFadedOutRadius = AM_HARRIER_FAR_FADED_OUT_RADIUS;
         fDistantMaxVol = AE_HARRIER_DISTANT_MAX_VOL;
         break;
-    case MODEL_AT400:  // at400
+    case MODEL_AT400:
         fFrontMaxVol = AE_JUMBO_FRONT_MAX_VOL;
         fRearMaxVol = AE_JUMBO_REAR_MAX_VOL;
         fThrustMaxVol = AE_JUMBO_THRUST_MAX_VOL;
@@ -5523,7 +5524,7 @@ void CAEVehicleAudioEntity::ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &v
         fFadedOutRadius = AM_JUMBO_FAR_FADED_OUT_RADIUS;
         fDistantMaxVol = AE_JUMBO_DISTANT_MAX_VOL;
         break;
-    case MODEL_ANDROM:  // androm
+    case MODEL_ANDROM:
         fFrontMaxVol = AE_ANDROM_FRONT_MAX_VOL;
         fRearMaxVol = AE_ANDROM_REAR_MAX_VOL;
         fThrustMaxVol = AE_ANDROM_THRUST_MAX_VOL;
@@ -6796,23 +6797,23 @@ void CAEVehicleAudioEntity::ProcessSpecialVehicle(cVehicleParams &VehicleParams)
 {
     switch (VehicleParams.pVehicle->GetModelIndex())
     {
-    case MODEL_RCRAIDER:  // rcraider
-    case MODEL_RCGOBLIN:  // rcgoblin
+    case MODEL_RCRAIDER:
+    case MODEL_RCGOBLIN:
         ProcessDummyRCHeli(VehicleParams);
         break;
-    case MODEL_RCBANDIT:  // rcbandit
-    case MODEL_RCTIGER:  // rctiger
+    case MODEL_RCBANDIT:
+    case MODEL_RCTIGER:
         ProcessDummyRCCar(VehicleParams);
         break;
-    case MODEL_RCBARON:  // rcbaron
+    case MODEL_RCBARON:
         ProcessDummyRCPlane(VehicleParams);
         break;
-    case MODEL_VORTEX:  // vortex
+    case MODEL_VORTEX:
         ProcessDummyHovercraft(VehicleParams);
         ProcessRainOnVehicle(VehicleParams);
         ProcessVehicleSirenAlarmHorn(VehicleParams);
         break;
-    case MODEL_CADDY:  // caddy
+    case MODEL_CADDY:
         ProcessVehicleRoadNoise(VehicleParams);
         ProcessVehicleSkidding(VehicleParams);
         ProcessVehicleFlatTyre(VehicleParams);
@@ -6822,10 +6823,10 @@ void CAEVehicleAudioEntity::ProcessSpecialVehicle(cVehicleParams &VehicleParams)
         if (VehicleParams.pVehicle->GetStatus() != STATUS_SIMPLE)
             ProcessEngineDamage(VehicleParams);
         break;
-    case MODEL_ARTICT1:  // artict1
-    case MODEL_ARTICT2:  // artict2
-    case MODEL_PETROTR:  // petrotr
-    case MODEL_ARTICT3:  // artict3
+    case MODEL_ARTICT1:
+    case MODEL_ARTICT2:
+    case MODEL_PETROTR:
+    case MODEL_ARTICT3:
         ProcessVehicleRoadNoise(VehicleParams);
         ProcessRainOnVehicle(VehicleParams);
         break;
@@ -7463,11 +7464,11 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
 
     switch (pAutomobile->GetModelIndex())
     {
-    case MODEL_DUMPER:  // dumper
-    case MODEL_PACKER:  // packer
-    case MODEL_DOZER:  // dozer
+    case MODEL_DUMPER:
+    case MODEL_PACKER:
+    case MODEL_DOZER:
     case MODEL_CEMENT:  // cement truck
-    case MODEL_FORKLIFT:  // forklift
+    case MODEL_FORKLIFT:
     case MODEL_ANDROM:  // andromada
         break;
     default:
@@ -7489,7 +7490,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
     fFrequency = 1.0f;
     switch (nModelIndex)
     {
-    case MODEL_PACKER:  // packer
+    case MODEL_PACKER:
         nSlotID = SND_BANK_SLOT_VEHICLE_GEN;
         nBankID = SND_BANK_GENRL_VEHICLE_GEN;
         nSoundID = SND_GENRL_VEHICLE_GEN_LIFT_LOOP;
@@ -7504,7 +7505,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
             fFrequency = AE_MOVING_PART_PACKER_DOWN_FREQ;
         }
         break;
-    case MODEL_DOZER:  // dozer
+    case MODEL_DOZER:
         nSlotID = SND_BANK_SLOT_VEHICLE_GEN;
         nBankID = SND_BANK_GENRL_VEHICLE_GEN;
         nSoundID = SND_GENRL_VEHICLE_GEN_LIFT_LOOP;
@@ -7519,7 +7520,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
             fFrequency = AE_MOVING_PART_DOZER_DOWN_FREQ;
         }
         break;
-    case MODEL_DUMPER:  // dumper
+    case MODEL_DUMPER:
         nSlotID = SND_BANK_SLOT_VEHICLE_GEN;
         nBankID = SND_BANK_GENRL_VEHICLE_GEN;
         nSoundID = SND_GENRL_VEHICLE_GEN_LIFT_LOOP;
@@ -7549,7 +7550,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
             fFrequency = AE_MOVING_PART_ANDROM_DOWN_FREQ;
         }
         break;
-    case MODEL_FORKLIFT:  // forklift
+    case MODEL_FORKLIFT:
         nSlotID = m_DummySlot;
         nBankID = SND_BANK_GENRL_FORKLIFT_D;
         nSoundID = SND_GENRL_FORKLIFT_D_FOR_LIFT;

@@ -21,6 +21,7 @@
 #include "../../RWMBR/SDK/tool/png/rtpng.h"
 #include <stdio.h>
 #include <string.h>
+#include "../Core/ModelIds.h"
 
 // names ours, not the original's (unconfirmed)
 #define CLOTHES_MAX_BONES 64  // gBoneIndices' bones per model, -1 ending a shorter list
@@ -488,7 +489,7 @@ void CClothesBuilder::ReleaseGeometry(int32 num)
 {
     // the clothes models' streaming slots (ConstructGeometryArray)
     while (num--)
-        CStreaming::SetModelIsDeletable(num + 384);
+        CStreaming::SetModelIsDeletable(num + MODEL_CLOTHES01);
 }
 
 void AddPlayerTexture(RwTexDictionary *pTargetTxd, RwTexture *pTexture)
@@ -957,17 +958,17 @@ void CClothesBuilder::ConstructGeometryArray(RpGeometry **ppGeometry, uint32 *pM
     {
         if (pModelKeys[i])
         {
-            RequestGeometry(i + 384, pModelKeys[i]);
+            RequestGeometry(i + MODEL_CLOTHES01, pModelKeys[i]);
             CStreaming::LoadAllRequestedModels(true);
             if (i < CLOTHES_MAX_MODELS - 1 && pModelKeys[i + 1])
             {
-                RequestGeometry(i + 385, pModelKeys[i + 1]);
+                RequestGeometry(i + MODEL_CLOTHES01_385, pModelKeys[i + 1]);
                 CStreaming::LoadRequestedModels();
             }
-            CClumpModelInfo *pModelInfo = (CClumpModelInfo *)CModelInfo::GetModelInfo(i + 384);
+            CClumpModelInfo *pModelInfo = (CClumpModelInfo *)CModelInfo::GetModelInfo(i + MODEL_CLOTHES01);
             ppGeometry[i] = BlendGeometry(pModelInfo->GetClump(), "normal", "fat", "ripped", normal, fatness, strength);
             StoreBoneArray(pModelInfo->GetClump(), i);
-            CStreaming::RemoveModel(i + 384);
+            CStreaming::RemoveModel(i + MODEL_CLOTHES01);
         }
         else
             ppGeometry[i] = NULL;

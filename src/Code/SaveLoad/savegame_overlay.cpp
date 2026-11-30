@@ -1862,7 +1862,7 @@ bool CPools::SavePedPool()
             CGenericGameStorage::SaveDataToWorkBuffer(&ModelIndex, sizeof(ModelIndex));
             CGenericGameStorage::SaveDataToWorkBuffer(&PedType, sizeof(PedType));
 
-            // a special character's model (290-299): save its name too, to stream it again on load
+            // a special character's model: save its name too, to stream it again on load
             if (ModelIndex >= MODEL_SPECIAL01 && ModelIndex <= MODEL_SPECIAL10)
             {
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ModelIndex);
@@ -1900,7 +1900,8 @@ bool CPools::LoadPedPool()
             char modelname[9];
             CGenericGameStorage::LoadDataFromWorkBuffer(modelname, 9);
 
-            CStreaming::RequestSpecialChar(ModelIndex - 290, modelname, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
+            CStreaming::RequestSpecialChar(ModelIndex - MODEL_SPECIAL01, modelname,
+                                           STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
             CTheScripts::ScriptResourceManager.AddToResourceManager(ModelIndex, SCRIPT_RESOURCE_MODEL, missionScript);
         }
 
@@ -2237,8 +2238,9 @@ void CScriptResourceManager::Save()
 
                     if (ScriptResources[loop].ResourceType == SCRIPT_RESOURCE_MODEL)
                     {
-                        // a special character's model (290-299): save its name too, to stream it again on load
-                        if (ScriptResources[loop].ResourceIndex >= 290 && ScriptResources[loop].ResourceIndex <= 299)
+                        // a special character's model: save its name too, to stream it again on load
+                        if (ScriptResources[loop].ResourceIndex >= MODEL_SPECIAL01 &&
+                            ScriptResources[loop].ResourceIndex <= MODEL_SPECIAL10)
                         {
                             CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(ScriptResources[loop].ResourceIndex);
                             const char *name = pModelInfo->GetModelName();
@@ -2274,14 +2276,15 @@ void CScriptResourceManager::Load()
             CStreaming::RequestAnimations(ScriptResources[array_entry].ResourceIndex, STRFLAG_MISSION_REQUIRED);
             break;
         case SCRIPT_RESOURCE_MODEL:
-            if (ScriptResources[array_entry].ResourceIndex >= 290 && ScriptResources[array_entry].ResourceIndex <= 299)
+            if (ScriptResources[array_entry].ResourceIndex >= MODEL_SPECIAL01 &&
+                ScriptResources[array_entry].ResourceIndex <= MODEL_SPECIAL10)
             {
                 char ModelFilename[64] = {0};
                 int len;
                 CGenericGameStorage::LoadDataFromWorkBuffer(&len, sizeof(len));
                 CGenericGameStorage::LoadDataFromWorkBuffer(ModelFilename, len);
-                CStreaming::RequestSpecialChar(ScriptResources[array_entry].ResourceIndex - 290, ModelFilename,
-                                               STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
+                CStreaming::RequestSpecialChar(ScriptResources[array_entry].ResourceIndex - MODEL_SPECIAL01,
+                                               ModelFilename, STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
             }
             else
                 CStreaming::RequestModel(ScriptResources[array_entry].ResourceIndex,

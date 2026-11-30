@@ -187,7 +187,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
             AudioEngine.PreloadCutsceneTrack(TrackID, true);
     }
 
-    for (i = 300; i < 320; i++)
+    for (i = MODEL_CUTOBJ01; i <= MODEL_CUTOBJ20; i++)
     {
         if (CModelInfo::GetModelInfo(i)->GetNumRefs() > 0)
             continue;
@@ -546,13 +546,13 @@ void CCutsceneMgr::LoadCutsceneData_preload()
                 }
                 else
                 {
-                    ms_iModelIndex[i] = iSpecialModelIndex + 300;
+                    ms_iModelIndex[i] = iSpecialModelIndex + MODEL_CUTOBJ01;
                     CStreaming::RequestSpecialModel(ms_iModelIndex[i], ms_cLoadObjectName[i],
                                                     STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD |
                                                         STRFLAG_PRIORITY_LOAD);
                     iSpecialModelIndex++;
 
-                    while (CStreaming::HasModelLoaded(iSpecialModelIndex + 300))
+                    while (CStreaming::HasModelLoaded(iSpecialModelIndex + MODEL_CUTOBJ01))
                         iSpecialModelIndex++;
                 }
                 break;
@@ -680,7 +680,7 @@ void CCutsceneMgr::LoadCutsceneData_loading()
 
     for (i = 0; i < ms_numLoadObjectNames; i++)
     {
-        if (ms_iModelIndex[i] >= 300 && ms_iModelIndex[i] < 320)
+        if (ms_iModelIndex[i] >= MODEL_CUTOBJ01 && ms_iModelIndex[i] <= MODEL_CUTOBJ20)
         {
             if (!CStreaming::HasModelLoaded(ms_iModelIndex[i]))
                 return;
@@ -910,7 +910,7 @@ RpAtomic *CalculateBoundingSphereRadiusCB(RpAtomic *pAtomic, void *data)
 
 void UpdateCutsceneObjectBoundingBox(RpClump *pClump, int32 modelIndex)
 {
-    float radius = CTempColModels::ms_colModelCutObj[modelIndex - 300].GetBoundRadius();
+    float radius = CTempColModels::ms_colModelCutObj[modelIndex - MODEL_CUTOBJ01].GetBoundRadius();
     float limit = radius;
 
     RpClumpForAllAtomics(pClump, CalculateBoundingSphereRadiusCB, &radius);
@@ -921,21 +921,21 @@ void UpdateCutsceneObjectBoundingBox(RpClump *pClump, int32 modelIndex)
     if (radius > limit)
         radius = limit;
 
-    CTempColModels::ms_colModelCutObj[modelIndex - 300].SetBoundRadius(radius);
-    CTempColModels::ms_colModelCutObj[modelIndex - 300].SetBoundBoxMin(CVector(-radius, -radius, -radius));
-    CTempColModels::ms_colModelCutObj[modelIndex - 300].SetBoundBoxMax(CVector(radius, radius, radius));
+    CTempColModels::ms_colModelCutObj[modelIndex - MODEL_CUTOBJ01].SetBoundRadius(radius);
+    CTempColModels::ms_colModelCutObj[modelIndex - MODEL_CUTOBJ01].SetBoundBoxMin(CVector(-radius, -radius, -radius));
+    CTempColModels::ms_colModelCutObj[modelIndex - MODEL_CUTOBJ01].SetBoundBoxMax(CVector(radius, radius, radius));
 }
 
 CObject *CCutsceneMgr::CreateCutsceneObject(int32 id)
 {
     CStreaming::ImGonnaUseStreamingMemory();
 
-    if (id >= 300 && id < 320)
+    if (id >= MODEL_CUTOBJ01 && id <= MODEL_CUTOBJ20)
     {
-        CModelInfo::GetModelInfo(id)->SetColModel(&CTempColModels::ms_colModelCutObj[id - 300], false);
+        CModelInfo::GetModelInfo(id)->SetColModel(&CTempColModels::ms_colModelCutObj[id - MODEL_CUTOBJ01], false);
         RpClump *pClump = (RpClump *)CModelInfo::GetModelInfo(id)->GetRwObject();
         float radius = 0.0f;
-        CTempColModels::ms_colModelCutObj[id - 300].SetBoundRadius(radius);
+        CTempColModels::ms_colModelCutObj[id - MODEL_CUTOBJ01].SetBoundRadius(radius);
         UpdateCutsceneObjectBoundingBox(pClump, id);
     }
 

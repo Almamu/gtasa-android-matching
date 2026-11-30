@@ -2126,7 +2126,6 @@ void CShadows::CalcPedShadowValues(CVector UnitVecToLight, float *pShadowFrontX,
     *pShadowDisplacementY *= SHADOW_SCALE_FACTOR;
 }
 
-// model 441's name isn't confirmed
 void CShadows::RenderExtraPlayerShadows()
 {
     if (CTimeCycle::GetLightShadowStrength() != 0)
