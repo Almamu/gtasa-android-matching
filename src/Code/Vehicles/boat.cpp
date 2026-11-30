@@ -29,6 +29,9 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Weapons/explosion.h"
 
+// Name ours, not the original's (unconfirmed): fLockedHeading until bLockedToXY first takes the boat's heading
+#define BOAT_HEADING_NOT_LOCKED -9999.99f
+
 // Beyond this distance from the player an abandoned or wrecked boat stops dead
 static const float SECOND_LOD_DISTANCE = 150.0f;
 
@@ -109,7 +112,7 @@ CBoat::CBoat(int nModelIndex, UInt8 CreatedBy)
 
     m_nBoatFlags.bBoatEngineInWater = true;
     m_nBoatFlags.bLockedToXY = true;
-    fLockedHeading = -9999.99f;
+    fLockedHeading = BOAT_HEADING_NOT_LOCKED;
 
     m_nPhysicalFlags.bIsInWater = true;
     m_BlowUpTimer = 0.0f;
@@ -559,7 +562,7 @@ void CBoat::ProcessControl()
     {
     case STATUS_PLAYER:
         m_nBoatFlags.bLockedToXY = false;
-        fLockedHeading = -9999.99f;
+        fLockedHeading = BOAT_HEADING_NOT_LOCKED;
 
         // the player peds' types (PEDTYPE_PLAYER1/2) are their pads' numbers
         if (pDriver)
@@ -572,7 +575,7 @@ void CBoat::ProcessControl()
         break;
     case STATUS_SIMPLE:
         m_nBoatFlags.bLockedToXY = false;
-        fLockedHeading = -9999.99f;
+        fLockedHeading = BOAT_HEADING_NOT_LOCKED;
 
         CCarAI::UpdateCarAI(this);
         CPhysical::ProcessControl();
@@ -582,7 +585,7 @@ void CBoat::ProcessControl()
         return;
     case STATUS_PHYSICS:
         m_nBoatFlags.bLockedToXY = false;
-        fLockedHeading = -9999.99f;
+        fLockedHeading = BOAT_HEADING_NOT_LOCKED;
 
         CCarAI::UpdateCarAI(this);
         CCarCtrl::SteerAICarWithPhysics(this);
@@ -738,18 +741,20 @@ void CBoat::ProcessControl()
     if (GetModelIndex() == 460)
     {
         if (m_fEngineSpeed > CPlane::PLANE_MIN_PROP_SPEED || m_vecMoveSpeed.MagnitudeSqr() > 0.05)
-            FlyingControl(FLIGHTMODEL_PLANE, -9999.99f, -9999.99f, -9999.99f, -9999.99f);
+            FlyingControl(FLIGHTMODEL_PLANE, FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD,
+                          FLYING_CONTROL_FROM_PAD);
     }
     else if (CCheat::IsCheatActive(CCheat::FLYINGFISH_CHEAT))
     {
-        FlyingControl(FLIGHTMODEL_PLANE_GLIDER, -9999.99f, -9999.99f, -9999.99f, -9999.99f);
+        FlyingControl(FLIGHTMODEL_PLANE_GLIDER, FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD,
+                      FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD);
     }
 
     if (m_nBoatFlags.bLockedToXY)
     {
         m_vecMoveSpeed.x = m_vecMoveSpeed.y = 0.0f;
 
-        if (fLockedHeading == -9999.99f)
+        if (fLockedHeading == BOAT_HEADING_NOT_LOCKED)
         {
             fLockedHeading = GetHeading();
         }

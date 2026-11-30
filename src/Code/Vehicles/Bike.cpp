@@ -67,6 +67,9 @@
 #include "../Renderer/specialfx.h"
 #include "../../RWMBR/SDK/world/baclump.h"
 
+// Name ours, not the original's (unconfirmed): a wheel line's start z before the suspension lines are first set up
+#define BIKE_LINE_UNSET_Z 99999.99f
+
 // the original's tweak constants (the DWARF's, Bike.cpp:104-115)
 static const float BRAKE_TO_REVERSE_DURATION = 20.0f;
 static TweakFloat BURST_GRIP_MULTIPLIER = 0.4f;
@@ -187,10 +190,10 @@ CBike::CBike(int nModelIndex, UInt8 CreatedBy)
     {
         pColData->m_nNoOfLines = 4;
         pColData->m_pLineArray = (CColLine *)CMemoryMgr::Malloc(4 * sizeof(CColLine));
-        pColData->m_pLineArray[1].m_vecStart.z = 99999.99f;
+        pColData->m_pLineArray[1].m_vecStart.z = BIKE_LINE_UNSET_Z;
     }
 
-    pColData->m_pLineArray[0].m_vecStart.z = 99999.99f;
+    pColData->m_pLineArray[0].m_vecStart.z = BIKE_LINE_UNSET_Z;
 
     SetupSuspensionLines();
 
@@ -246,9 +249,9 @@ void CBike::SetupSuspensionLines()
     RwFrame *pParentFrame;
     RwMatrix tempNodeMatrx;
 
-    bool bFirstTime = (pColData->m_pLineArray[1].m_vecStart.z == 99999.99f);
+    bool bFirstTime = (pColData->m_pLineArray[1].m_vecStart.z == BIKE_LINE_UNSET_Z);
 
-    bool bResetSuspension = (pColData->m_pLineArray[0].m_vecStart.z != 99999.99f);
+    bool bResetSuspension = (pColData->m_pLineArray[0].m_vecStart.z != BIKE_LINE_UNSET_Z);
 
     for (i = 0; i < 4; i++)
     {

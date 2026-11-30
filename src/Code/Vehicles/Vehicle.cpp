@@ -2362,14 +2362,14 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
     case FLIGHTMODEL_PLANE_LOWPOWER:
     case FLIGHTMODEL_PLANE_GLIDER:
     {
-        if (fYawControl == -9999.99f)
+        if (fYawControl == FLYING_CONTROL_FROM_PAD)
         {
             if (pPad)
                 fYawControl = pPad->GetSteeringLeftRight() / 128.0f;
             else
                 fYawControl = 0.0f;
         }
-        if (fPitchControl == -9999.99f)
+        if (fPitchControl == FLYING_CONTROL_FROM_PAD)
         {
             if (pPad)
             {
@@ -2404,7 +2404,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         if (nType == FLIGHTMODEL_RCPLANE)
             ApplyMoveForce(CVector(0.0f, 0.0f, 0.004f) * m_fMass * CTimer::GetTimeStep());
 
-        if (fThrottleControl == -9999.99f)
+        if (fThrottleControl == FLYING_CONTROL_FROM_PAD)
         {
             if (pPad)
                 fThrottleControl = (pPad->GetAccelerate() - pPad->GetBrake()) / 255.0f;
@@ -2484,7 +2484,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         vecRudderForce = GetMatrix().GetRight();
         // two statements SimplifyCFG sinks into one: the products have no line rows in either DWARF (their merged
         // locations are empty) and the ApplyTurnForce call is five lines after the test
-        if (fRollControl == -9999.99f)
+        if (fRollControl == FLYING_CONTROL_FROM_PAD)
             vecRudderForce *=
                 fYawControl * pFlyingHandling->fRollMult * fForwardSpd * m_fTurnMass * CTimer::GetTimeStep();
         else
@@ -2559,7 +2559,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         if (nType == FLIGHTMODEL_AUTOGYRO)
         {
             fSpeedThroRotor = DotProduct(vecAirSpeed, GetMatrix().GetForward());
-            if (fThrottleControl == -9999.99f)
+            if (fThrottleControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                     fThrottleControl = (pPad->GetAccelerate() - pPad->GetBrake()) / 255.0f;
@@ -2619,7 +2619,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             if (fSpeedThroRotor > 0.0f)
                 fSpeedThroRotor *= 2.0f;
 
-            if (fThrottleControl == -9999.99f)
+            if (fThrottleControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                 {
@@ -2675,21 +2675,21 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         if (!CHeli::bHeliControlsCheat)
         {
-            if (fPitchControl == -9999.99f)
+            if (fPitchControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                     fPitchControl = pPad->GetSteeringUpDown() / 128.0f;
                 else
                     fPitchControl = 0.0f;
             }
-            if (fRollControl == -9999.99f)
+            if (fRollControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                     fRollControl = -pPad->GetSteeringLeftRight() / 128.0f;
                 else
                     fRollControl = 0.0f;
             }
-            if (fYawControl == -9999.99f)
+            if (fYawControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                 {
@@ -2706,21 +2706,21 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         }
         else
         {
-            if (fPitchControl == -9999.99f)
+            if (fPitchControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                     fPitchControl = pPad->GetSteeringUpDown() / 128.0f;
                 else
                     fPitchControl = 0.0f;
             }
-            if (fRollControl == -9999.99f)
+            if (fRollControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                     fRollControl = pPad->GetLookLeft(true);
                 else
                     fRollControl = 0.0f;
             }
-            if (fYawControl == -9999.99f)
+            if (fYawControl == FLYING_CONTROL_FROM_PAD)
             {
                 if (pPad)
                 {
