@@ -99,17 +99,6 @@
 #define AIM_TARGET_FOUND_DIST 9000.0f  // below this, the auto-aims found one
 #define FIRED_PAD_SHAKE_DURATION 240  // CPad::StartShake_Distance's duration and frequency after a shot
 #define FIRED_PAD_SHAKE_FREQUENCY 128
-// the haptic effect each weapon plays when the player fires it
-#define HAPTIC_EFFECT_SHOTGUN 77
-#define HAPTIC_EFFECT_RIFLE 88
-#define HAPTIC_EFFECT_PISTOL 86
-#define HAPTIC_EFFECT_SMG 4
-#define HAPTIC_EFFECT_ASSAULT_RIFLE 22
-#define HAPTIC_EFFECT_ROCKETLAUNCHER 43
-#define HAPTIC_EFFECT_MINIGUN 121
-#define HAPTIC_EFFECT_FLAMETHROWER 111
-#define HAPTIC_EFFECT_MP5 87
-#define HAPTIC_EFFECT_FIXED_MACHINE_GUNS 666
 // CVehicle::FireFixedMachineGuns
 #define FIXED_GUNS_CLIP_SIZE 20
 #define FIXED_GUNS_RELOAD_TIME_MS 1400
@@ -519,7 +508,7 @@ bool CWeapon::FireFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool
         pVehicle->pDriver->m_PedWeaponAudioEntity.AddAudioEvent(AUDIO_EVENT_WEAPON_FIRE);
 
     if (FindPlayerVehicle(-1, false) == pVehicle)
-        CHaptics::PlayEffect(2, 3);
+        CHaptics::PlayEffect(2, HAPTIC_EFFECT_VEHICLE_GUN);
 
     if (!CCheat::IsCheatActive(CCheat::AMMO_CHEAT))
     {

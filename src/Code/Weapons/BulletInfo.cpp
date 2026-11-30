@@ -28,7 +28,6 @@
 #define MAX_BULLETS 8
 #define BULLET_LIFETIME_MS 1000
 #define BULLET_WORLD_LIMIT 3000.0f  // a bullet past this on x or y is removed
-#define FLAME_FIRE_TIME_MS 7000  // the fire a flamethrower's hit starts
 
 static CBulletInfo gaBulletInfo[MAX_BULLETS];
 char *pTempStrings[7] = {"Head", "Chest", "MidSection", "UArmL", "UArmR", "LegL", "LegR"};

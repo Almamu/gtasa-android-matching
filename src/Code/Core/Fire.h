@@ -36,8 +36,9 @@ public:
     void CreateFxSysForStrength(RwV3d *vecPosition, RwMatrix *parentMat);
 };
 
-// name ours, not the original's (unconfirmed)
+// names ours, not the original's (unconfirmed)
 #define MAX_FIRES 60  // m_Fires' size
+#define FLAME_FIRE_TIME_MS 7000  // the burn time of a fire a flame (a flamethrower's hit or shot) starts
 
 class CFireManager
 {

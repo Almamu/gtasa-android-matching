@@ -5887,7 +5887,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
     case 476:
         if (pad->GetCarGunFired(true, true) == 2)
         {
-            CHaptics::PlayEffect(2, 86);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_PISTOL);
             bFireGun = true;
         }
         iFireOrdnance = ORDNANCE_TYPE_NONE;
@@ -5898,13 +5898,13 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
         bool bUsingWeapon = false;
         if (pad->GetCarGunFired(true, true) == 2)
         {
-            CHaptics::PlayEffect(2, 86);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_PISTOL);
             bFireGun = true;
             bUsingWeapon = true;
         }
         if (pad->UseRocket() == true)
         {
-            CHaptics::PlayEffect(2, 44);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_VEHICLE_ROCKET);
             iFireOrdnance = ORDNANCE_TYPE_PRIMARY;
             return NULL;
         }
@@ -5938,7 +5938,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
 
         if (pad->UseRocket() == true)
         {
-            CHaptics::PlayEffect(2, 44);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_VEHICLE_ROCKET);
             if (CWeaponEffects::IsLockedOn(0) && plane->m_FireMissilePressedTime)
             {
                 CEntity *pTarget = ScanAndMarkTargetForHeatSeekingMissile(plane->m_pLastMissileTarget);
@@ -6008,7 +6008,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
         if (GetModelIndex() == 464 && bDisableRemoteDetonation && CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD &&
             pad->GetCarGunFired(false, false) == 1)
         {
-            CHaptics::PlayEffect(2, 86);
+            CHaptics::PlayEffect(2, HAPTIC_EFFECT_PISTOL);
             bFireGun = true;
         }
         iFireOrdnance = ORDNANCE_TYPE_NONE;

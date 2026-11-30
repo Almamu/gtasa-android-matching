@@ -1132,7 +1132,7 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
             else
             {
                 if (pVictim == FindPlayerPed(-1))
-                    CHaptics::PlayEffect(2, 101);
+                    CHaptics::PlayEffect(2, HAPTIC_EFFECT_PLAYER_PAIN);
                 if (m_fRawDamage < 5.0f && pVictim->m_nHealth > 10.0f)
                     pVictim->Say(CONTEXT_GLOBAL_PAIN_LOW, 0, 1.0f, 0, 0, 0);
                 else
