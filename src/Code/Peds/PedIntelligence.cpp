@@ -3446,7 +3446,7 @@ void CPedIntelligence::LookAtInterestingEntities()
                 int32 time = CGeneral::GetRandomNumberInRange(3000, 5000);
                 CVector offsetPos(0.0f, 0.0f, 0.0f);
                 g_ikChainMan.LookAt("InterestingEntities", m_pPed, validEntities[id], time, -1, &offsetPos, false,
-                                    0.25f, 500, 3, false);
+                                    IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
             }
         }
     }

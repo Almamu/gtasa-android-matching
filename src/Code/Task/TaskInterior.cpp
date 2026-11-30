@@ -210,8 +210,8 @@ void CTaskInteriorBeInShop::ScanForStuff(CPed *pPed)
                 pPed->GetPedIntelligence()->AddEvent(interiorInfoEvent, false);
             }
             else
-                g_ikChainMan.LookAt("TaskBeInShop", pPed, NULL, 3000, -1, &pInteriorInfo->pos, true, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("TaskBeInShop", pPed, NULL, 3000, -1, &pInteriorInfo->pos, true, IK_LOOK_AT_SPEED,
+                                    IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         }
         else if (pInteriorInfo->type == INTINFO_SHOP_COUNTER)
         {
@@ -646,8 +646,8 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
             if (pInteriorInfo)
             {
                 int32 timeToWatch = CGeneral::GetRandomNumberInRange(10000, 20000);
-                g_ikChainMan.LookAt("TaskSitInChair", pPed, NULL, timeToWatch, -1, &pInteriorInfo->pos, false, 0.25f,
-                                    500, 3, false);
+                g_ikChainMan.LookAt("TaskSitInChair", pPed, NULL, timeToWatch, -1, &pInteriorInfo->pos, false,
+                                    IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
             }
         }
     }

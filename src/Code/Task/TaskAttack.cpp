@@ -81,7 +81,6 @@
 #define FIGHT_CLOSE_OBJECT_RANGE 5.0f
 #define THROW_BUTTON_HOLD_MAX_MS 533  // how long holding the throw button counts
 #define PAD_WALK_STICK_THRESHOLD 50  // a walk stick pushed this far moves the aiming ped
-#define IK_LOOK_AT_FOREVER 9999999  // a look-at time that never runs out
 #define LAST_SEEN_POS_NONE_Z (-9999.9f)  // CTaskComplexKillPedOnFootStealth hasn't seen its target
 #define STEALTH_TARGET_LOST_TIMEOUT_MS 5000
 

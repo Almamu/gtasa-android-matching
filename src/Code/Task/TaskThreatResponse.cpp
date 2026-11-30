@@ -60,8 +60,8 @@ CTask *CTaskComplexInvestigateDeadPed::CreateNextSubTask(CPed *pPed)
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
-        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, m_iLookTime, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
-                            false);
+        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, m_iLookTime, BONETAG_HEAD, NULL, false,
+                            IK_LOOK_AT_SPEED, IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED:
@@ -127,7 +127,8 @@ CTask *CTaskComplexInvestigateDeadPed::CreateSubTask(const int iSubTaskType, CPe
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
         pSubTask = new CTaskSimpleStandStill(1000, false, false, 8.0f);
-        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, 1000, BONETAG_HEAD, NULL, false, 0.25f, 500, 3, false);
+        g_ikChainMan.LookAt("TaskInvDeadPed", pPed, m_pDeadPed, 1000, BONETAG_HEAD, NULL, false, IK_LOOK_AT_SPEED,
+                            IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
         ComputeTargetPos(pPed, m_vTargetPos);

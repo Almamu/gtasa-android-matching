@@ -2062,8 +2062,8 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
         CTaskComplexGangLeader::DoGangAbuseSpeech(pPed, m_pPed);
         if (!m_lookInitialised)
         {
-            g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, BONETAG_HEAD, NULL, true, 0.15f, 500, 3,
-                                false);
+            g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, IK_LOOK_AT_FOREVER, BONETAG_HEAD, NULL, true, 0.15f,
+                                500, 3, false);
             m_lookInitialised = true;
         }
         else
@@ -2072,8 +2072,8 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
             if (g_ikChainMan.GetLookAtEntity(pPed) != m_pPed)
                 triggerLook = true;
             if (triggerLook)
-                g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, 9999999, BONETAG_HEAD, NULL, true, 0.15f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed, IK_LOOK_AT_FOREVER, BONETAG_HEAD, NULL, true, 0.15f,
+                                    500, 3, false);
         }
 
         if (m_animsReferenced && m_pPed && m_pPedGroup && m_pPedGroup->GetGroupMembership()->GetLeader())
@@ -3005,7 +3005,8 @@ CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
-        g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed, 5000, -1, NULL, false, 0.25f, 500, 3, false);
+        g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed, 5000, -1, NULL, false, IK_LOOK_AT_SPEED,
+                            IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
@@ -3044,7 +3045,8 @@ CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed)
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed, 2500, -1, NULL, false, 0.25f, 500, 3, false);
+        g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed, 2500, -1, NULL, false, IK_LOOK_AT_SPEED,
+                            IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     }

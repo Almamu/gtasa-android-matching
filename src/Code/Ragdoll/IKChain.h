@@ -14,6 +14,12 @@ class CPed;
 class CVector;
 class IKChain_c;
 
+// IKChainManager_c::LookAt arguments (names ours, not the original's (unconfirmed))
+#define IK_LOOK_AT_FOREVER 9999999  // a look-at time that never runs out
+#define IK_LOOK_AT_SPEED 0.25f  // the speed, blend time and priority most look-ats pass
+#define IK_LOOK_AT_BLEND_TIME 500
+#define IK_LOOK_AT_PRIORITY 3
+
 class IKChain_c : public ListItem_c
 {
     CPed *m_pPed;

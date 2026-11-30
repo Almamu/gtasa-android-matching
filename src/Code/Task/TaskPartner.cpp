@@ -1393,8 +1393,8 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
             if (CGeneral::GetRandomNumberInRange(0, 100) > 80)
             {
                 int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
-                g_ikChainMan.LookAt("TaskBeInCouple", pPed, m_pPed, time, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("TaskBeInCouple", pPed, m_pPed, time, BONETAG_HEAD, NULL, false, IK_LOOK_AT_SPEED,
+                                    IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
             }
         }
 
@@ -1403,8 +1403,8 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
             if (CGeneral::GetRandomNumberInRange(0, 100) > 80)
             {
                 int32 time = CGeneral::GetRandomNumberInRange(2000, 4000);
-                g_ikChainMan.LookAt("TaskBeInCouple", m_pPed, pPed, time, BONETAG_HEAD, NULL, false, 0.25f, 500, 3,
-                                    false);
+                g_ikChainMan.LookAt("TaskBeInCouple", m_pPed, pPed, time, BONETAG_HEAD, NULL, false, IK_LOOK_AT_SPEED,
+                                    IK_LOOK_AT_BLEND_TIME, IK_LOOK_AT_PRIORITY, false);
             }
         }
     }
