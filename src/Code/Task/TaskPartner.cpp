@@ -208,20 +208,20 @@ CTask *CTaskComplexPartner::CreateFirstSubTask(CPed *pPed)
 {
     if (m_isLeader && m_taskType == CTaskTypes::TASK_COMPLEX_PARTNER_CHAT)
     {
-        CTaskComplexPartnerChat *pTaskChat = (CTaskComplexPartnerChat *)this;
-        if (pTaskChat->m_useAudio)
+        CTaskComplexPartnerChat *pChatTask = (CTaskComplexPartnerChat *)this;
+        if (pChatTask->m_useAudio)
         {
             if (CAEPedSpeechAudioEntity::RequestPedConversation(pPed, m_pPartner))
             {
-                pTaskChat->m_chatStarted = true;
+                pChatTask->m_chatStarted = true;
             }
             else
             {
-                if (!pTaskChat->m_defaultToNonAudio)
+                if (!pChatTask->m_defaultToNonAudio)
                 {
                     return NULL;
                 }
-                pTaskChat->m_useAudio = false;
+                pChatTask->m_useAudio = false;
             }
         }
     }
@@ -365,19 +365,20 @@ void CTaskComplexPartner::StreamRequiredAnims()
     if (m_animString[0] == '\0')
     {
         m_animsReferenced = true;
-        return;
-    }
-
-    int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
-    CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-    if (pAnimBlock->m_loaded != true)
-    {
-        CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
     }
     else
     {
-        CAnimManager::AddAnimBlockRef(blockIndex);
-        m_animsReferenced = true;
+        int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
+        CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
+        if (pAnimBlock->m_loaded != true)
+        {
+            CStreaming::RequestAnimations(blockIndex, STRFLAG_FORCE_LOAD);
+        }
+        else
+        {
+            CAnimManager::AddAnimBlockRef(blockIndex);
+            m_animsReferenced = true;
+        }
     }
 }
 
@@ -390,8 +391,8 @@ void CTaskComplexPartner::RemoveStreamedAnims()
 
     if (m_animString[0] != '\0')
     {
-        int32 animBlockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
-        CAnimManager::RemoveAnimBlockRef(animBlockIndex);
+        int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
+        CAnimManager::RemoveAnimBlockRef(blockIndex);
     }
     m_animsReferenced = false;
 }
@@ -711,9 +712,9 @@ CTaskComplexChat::~CTaskComplexChat()
 
 CTask *CTaskComplexChat::Clone() const
 {
-    CTaskComplexChat *pClone = new CTaskComplexChat(m_isChatter, m_pPartner, m_stage, m_GlobalSpeechContext);
-    pClone->m_taskFinished = m_taskFinished;
-    return pClone;
+    CTaskComplexChat *pTask = new CTaskComplexChat(m_isChatter, m_pPartner, m_stage, m_GlobalSpeechContext);
+    pTask->m_taskFinished = m_taskFinished;
+    return pTask;
 }
 
 CTask *CTaskComplexChat::CreateNextSubTask(CPed *pPed)
@@ -841,6 +842,11 @@ CTask *CTaskComplexPartnerShove::GetPartnerSequence()
     pTaskSeq->AddTask(new CTaskComplexTurnToFaceEntityOrCoord(
         m_pPartner, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac, 0.001f));
 
+    int32 perc;
+
+    float ratio1;
+    float ratio2;
+
     if (m_isLeader)
     {
         pTaskSeq->AddTask(new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_SHOVE, 4.0f, false));
@@ -885,13 +891,12 @@ CTask *CTaskComplexWalkAlongsidePed::CreateFirstSubTask(CPed *pPed)
         return NULL;
     }
 
-    int subTaskType = CTaskTypes::TASK_COMPLEX_SEEK_ENTITY;
     if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
     {
-        subTaskType = CTaskTypes::TASK_COMPLEX_LEAVE_CAR;
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     }
 
-    return CreateSubTask(subTaskType, pPed);
+    return CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
 }
 
 CTask *CTaskComplexWalkAlongsidePed::CreateNextSubTask(CPed *pPed)
@@ -901,19 +906,19 @@ CTask *CTaskComplexWalkAlongsidePed::CreateNextSubTask(CPed *pPed)
         return NULL;
     }
 
-    CTask *pSubTask = NULL;
+    CTask *pNewSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
+        pNewSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
-        pSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+        pNewSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
         break;
     }
 
-    return pSubTask;
+    return pNewSubTask;
 }
 
 CTask *CTaskComplexWalkAlongsidePed::CreateSubTask(const int iSubTaskType, CPed *pPed) const
@@ -928,13 +933,11 @@ CTask *CTaskComplexWalkAlongsidePed::CreateSubTask(const int iSubTaskType, CPed 
 
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
     {
-        TTaskComplexSeekEntityXYOffset *pSeekTask =
-            new TTaskComplexSeekEntityXYOffset(m_pTargetPed, 50000, 1000, 0.5f, 5.0f, 2.0f, false, false);
+        pSubTask = new TTaskComplexSeekEntityXYOffset(m_pTargetPed, 50000, 1000, 0.5f, 5.0f, 2.0f, false, false);
         CEntitySeekPosCalculatorXYOffset seekPosCalculator(m_Offset);
-        pSeekTask->SetEntitySeekPosCalculator(seekPosCalculator);
-        pSeekTask->SetTrackingEntity(true);
-        pSeekTask->SetMaximumMoveState(PEDMOVE_SPRINT);
-        pSubTask = pSeekTask;
+        ((TTaskComplexSeekEntityXYOffset *)pSubTask)->SetEntitySeekPosCalculator(seekPosCalculator);
+        ((TTaskComplexSeekEntityXYOffset *)pSubTask)->SetTrackingEntity(true);
+        ((TTaskComplexSeekEntityXYOffset *)pSubTask)->SetMaximumMoveState(PEDMOVE_SPRINT);
         break;
     }
 
@@ -1322,7 +1325,7 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
                 CTaskTypes::TASK_COMPLEX_WALK_ALONGSIDE_PED);
         if (pWalkAlongsidePedTask)
         {
-            const float fOffset = 1.05f;
+            float fOffset = 1.05f;
             if (currSide == SIDE_LEFT)
             {
                 pWalkAlongsidePedTask->SetTargetOffset(CVector(-fOffset, 0.0f, 0.0f));

@@ -611,7 +611,7 @@ CTask *CTaskComplexPolicePursuit::ControlSubTask(CPed *pPed)
         newTaskType = CTaskTypes::TASK_FINISHED;
     else if (pPed->m_pMyVehicle == NULL)
         newTaskType = CTaskTypes::TASK_SIMPLE_STAND_STILL;
-    else if (pWanted->GetWantedLevel() == WANTED_CLEAN)
+    else if (pWanted->m_WantedLevel == WANTED_CLEAN)
         newTaskType = CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER;
     else
     {
@@ -681,7 +681,8 @@ bool CTaskComplexPolicePursuit::SetPursuit(CPed *pPed)
 {
     CPlayerPed *pClosestPlayer = NULL;
     float fClosest2 = FLT_MAX;
-    for (int i = 0; i < 2; i++)
+    int i;
+    for (i = 0; i < 2; i++)
     {
         if (CWorld::Players[i].pPed)
         {
@@ -892,7 +893,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
 
     if (m_pCriminal == NULL || m_pCriminal->IsPlayer())
         return NULL;
-    if (FindPlayerPed(-1)->GetPlayerWanted()->GetWantedLevel() != 0)
+    if (FindPlayerPed(-1)->GetWantedLevel() != 0)
         return NULL;
     if (!g_LoadMonitor.IsAmbientCrimeEnabled())
         return NULL;
@@ -903,7 +904,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
     {
         if (m_pCriminal->m_pMyVehicle->pDriver && m_pCriminal->m_pMyVehicle->pDriver->IsPlayer())
             return NULL;
-        for (int i = 0; i < m_pCriminal->m_pMyVehicle->m_nMaxPassengers; i++)
+        for (int32 i = 0; i < m_pCriminal->m_pMyVehicle->m_nMaxPassengers; i++)
         {
             CPed *pPassenger = m_pCriminal->m_pMyVehicle->pPassengers[i];
             if (pPassenger && pPassenger->IsPlayer())
@@ -941,7 +942,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
             m_pCopPed->SetIAmDriver(true);
             if (m_pCopPed->GetPartner() == NULL)
             {
-                for (int i = 0; i < m_pCopPed->m_pMyVehicle->m_nMaxPassengers; i++)
+                for (int32 i = 0; i < m_pCopPed->m_pMyVehicle->m_nMaxPassengers; i++)
                 {
                     CPed *pPassenger = m_pCopPed->m_pMyVehicle->pPassengers[i];
                     if (pPassenger && pPassenger->GetPedType() == PEDTYPE_COP)
@@ -960,19 +961,15 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
         }
         else
         {
-            CPed *pDriver = m_pCopPed->m_pMyVehicle->pDriver;
-            if (pDriver && pDriver->GetPedType() == PEDTYPE_COP)
+            if (m_pCopPed->m_pMyVehicle->pDriver && m_pCopPed->m_pMyVehicle->pDriver->GetPedType() == PEDTYPE_COP)
             {
-                m_pCopPed->SetPartner((CCopPed *)pDriver);
+                m_pCopPed->SetPartner((CCopPed *)m_pCopPed->m_pMyVehicle->pDriver);
                 ((CCopPed *)m_pCopPed->m_pMyVehicle->pDriver)->SetIAmDriver(true);
             }
             if (m_pCopPed->GetPartner() == NULL)
             {
                 m_pCopPed->SetIAmDriver(true);
-                if (m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR)
-                    pSubTask = m_pSubTask;
-                else
-                    pSubTask = new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false);
+                pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed, false);
             }
             else if (m_pCopPed->GetPartner()->IAmDriver())
             {
@@ -1023,7 +1020,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
             {
                 m_pCriminal->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
                 m_pCriminal->SetCurrentWeapon(WEAPONTYPE_PISTOL);
-                for (int i = 0; i < m_pCriminal->m_pMyVehicle->m_nMaxPassengers; i++)
+                for (int32 i = 0; i < m_pCriminal->m_pMyVehicle->m_nMaxPassengers; i++)
                 {
                     CPed *pPassenger = m_pCriminal->m_pMyVehicle->pPassengers[i];
                     if (pPassenger)
@@ -1034,14 +1031,14 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
                     }
                 }
             }
-            else if (rand() & 1)
+            else if (CGeneral::GetRandomNumber() & 1)
             {
                 m_pCriminal->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
                 m_pCriminal->SetCurrentWeapon(WEAPONTYPE_PISTOL);
             }
         }
     }
-    else if (rand() & 1)
+    else if (CGeneral::GetRandomNumber() & 1)
     {
         m_pCriminal->GiveWeapon(WEAPONTYPE_PISTOL, 1000, true);
         m_pCriminal->SetCurrentWeapon(WEAPONTYPE_PISTOL);
@@ -1195,8 +1192,7 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed)
          m_pCriminal->GetPedType() >= PEDTYPE_MISSION1 || m_pCriminal->GetCharCreatedBy() == MISSION_CHAR))
         return NULL;
 
-    if (FindPlayerPed(-1)->GetPlayerWanted()->GetWantedLevel() != 0 &&
-        FindPlayerWanted(-1)->CanCopJoinPursuit((CCopPed *)pPed) == true)
+    if (FindPlayerPed(-1)->GetWantedLevel() != 0 && FindPlayerWanted(-1)->CanCopJoinPursuit((CCopPed *)pPed) == true)
     {
         if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
             return NULL;
@@ -1546,19 +1542,22 @@ CTask *CTaskComplexKillCriminal::CreateSubTask(const int iSubTaskType, CPed *pPe
 
 CPed *CTaskComplexKillCriminal::FindNextCriminalToKill(CPed *pPed, bool bAny)
 {
-    float closestDist = 0.0f;
     CPed *pNextCrim = NULL;
+    CVector dir;
+    float thisDist;
+    float closestDist = 0.0f;
+    int32 index;
     if (!bAny && m_pCriminal && m_pCriminal->m_nHealth > 0.0f)
     {
-        CVector dir = m_pCriminal->GetPosition() - pPed->GetPosition();
+        dir = m_pCriminal->GetPosition() - pPed->GetPosition();
         closestDist = dir.MagnitudeSqr();
     }
-    for (int i = 0; i < 5; i++)
+    for (int32 i = 0; i < 5; i++)
     {
         CPed *pCriminal = m_pCopPed->GetCriminalToKill(i);
         if (pCriminal && pCriminal->m_nHealth > 0.0f && pCriminal != m_pCriminal)
         {
-            float thisDist = (pCriminal->GetPosition() - pPed->GetPosition()).MagnitudeSqr();
+            thisDist = (pCriminal->GetPosition() - pPed->GetPosition()).MagnitudeSqr();
             if (thisDist < closestDist || closestDist == 0.0f)
                 pNextCrim = pCriminal;
         }
@@ -1659,72 +1658,86 @@ CTask *CTaskComplexCopInCar::CreateFirstSubTask(CPed *pPed)
     pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
     if (m_pColleague == NULL)
         m_bIsDriver = true;
-    return new CTaskSimpleCarDrive(m_pCopVehicle, NULL, false);
+    return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, pPed);
 }
 
 CTask *CTaskComplexCopInCar::CreateSubTask(const int iSubTaskType, CPed *pPed) const
 {
-    CTask *pSubTask = NULL;
     switch (iSubTaskType)
     {
     case CTaskTypes::TASK_FINISHED:
         break;
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
-        pSubTask = new CTaskSimpleCarDrive(m_pCopVehicle, NULL, false);
-        break;
+    {
+        CTaskSimpleCarDrive *task = new CTaskSimpleCarDrive(m_pCopVehicle, NULL, false);
+        return task;
+    }
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+    {
         pPed->GetPedIntelligence()->SetPedDecisionMakerType(1);
-        pSubTask = new CTaskComplexLeaveCar(m_pCopVehicle, 0, 0, true, false);
-        break;
+        CTaskComplexLeaveCar *task = new CTaskComplexLeaveCar(m_pCopVehicle, 0, 0, true, false);
+        return task;
+    }
     case CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT:
-        pSubTask = new CTaskComplexPolicePursuit();
-        break;
+    {
+        CTaskComplexPolicePursuit *task = new CTaskComplexPolicePursuit();
+        return task;
+    }
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
+    {
         pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
-        pSubTask = new CTaskComplexEnterCarAsDriver(m_pCopVehicle);
-        break;
+        CTaskComplexEnterCarAsDriver *task = new CTaskComplexEnterCarAsDriver(m_pCopVehicle);
+        return task;
+    }
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER:
+    {
         pPed->GetPedIntelligence()->SetPedDecisionMakerType(6);
-        pSubTask = new CTaskComplexEnterCarAsPassenger(m_pCopVehicle, 0, false);
-        break;
+        CTaskComplexEnterCarAsPassenger *task = new CTaskComplexEnterCarAsPassenger(m_pCopVehicle, 0, false);
+        return task;
+    }
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        pSubTask = new CTaskSimpleStandStill(1000, true, false, 8.0f);
-        break;
+    {
+        CTaskSimpleStandStill *task = new CTaskSimpleStandStill(1000, true, false, 8.0f);
+        return task;
+    }
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION:
     {
-        int32 mission;
-        float speed;
+        int iMissionType;
+        int iAvoidCarsStyle = 2;
+        float fDriveSpeed;
         if (m_pTargetPed->IsPlayer() == true)
         {
             if (m_pTargetPed->m_nPedFlags.bInVehicle)
             {
-                mission = CCarAI::FindPoliceCarMissionForWantedLevel();
-                speed = CCarAI::FindPoliceCarSpeedForWantedLevel(m_pCopVehicle);
+                iMissionType = CCarAI::FindPoliceCarMissionForWantedLevel();
+                fDriveSpeed = CCarAI::FindPoliceCarSpeedForWantedLevel(m_pCopVehicle);
             }
             else
             {
-                speed = CCarAI::FindPoliceCarSpeedForWantedLevel(m_pCopVehicle);
-                mission = 43;
+                fDriveSpeed = CCarAI::FindPoliceCarSpeedForWantedLevel(m_pCopVehicle);
+                iMissionType = 43;
             }
         }
         else
         {
-            speed = m_pCopVehicle->pHandling->Transmission.m_fMaxFlatVelocity * 60.0f * 0.9f;
+            fDriveSpeed = m_pCopVehicle->pHandling->Transmission.m_fMaxFlatVelocity * 60.0f * 0.9f;
             if (m_pTargetPed->m_nPedFlags.bInVehicle)
-                mission = (rand() & 3) < 2 ? 4 : 2;
+                iMissionType = (CGeneral::GetRandomNumber() & 3) < 2 ? 4 : 2;
             else
-                mission = 55;
+                iMissionType = 55;
         }
-        pSubTask = new CTaskComplexCarDriveMission(
+        CTaskComplexCarDriveMission *task = new CTaskComplexCarDriveMission(
             m_pCopVehicle, m_pTargetPed->m_nPedFlags.bInVehicle ? (CEntity *)m_pTargetPed->m_pMyVehicle : m_pTargetPed,
-            mission, (int32)speed, 10.0f);
-        break;
+            iMissionType, (int32)fDriveSpeed, 10.0f);
+        return task;
     }
     case CTaskTypes::TASK_COMPLEX_WANDER:
-        pSubTask = new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
-        break;
+    {
+        CTaskComplexWanderCop *task = new CTaskComplexWanderCop(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8));
+        return task;
     }
-    return pSubTask;
+    }
+    return NULL;
 }
 
 CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed)
@@ -1743,7 +1756,7 @@ CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed)
     {
         CTaskComplexPolicePursuit *taskPursuit = (CTaskComplexPolicePursuit *)m_pSubTask;
         CWanted *pWanted = FindPlayerWanted(-1);
-        if (pWanted->GetWantedLevel() == WANTED_CLEAN)
+        if (pWanted->m_WantedLevel == WANTED_CLEAN)
             return NULL;
         if (pWanted->CanCopJoinPursuit((CCopPed *)pPed) == true && taskPursuit->CouldJoinPursuit())
         {
@@ -1760,7 +1773,7 @@ CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed)
                 return CreateSubTask(CTaskTypes::TASK_COMPLEX_WANDER, pPed);
             }
             CVector vDiff = pPed->GetPosition() - m_pCopVehicle->GetPosition();
-            const float d2 = vDiff.MagnitudeSqr();
+            float d2 = vDiff.MagnitudeSqr();
             if (m_bIsDriver)
             {
                 if (pPed->m_nPedFlags.bInVehicle)
@@ -1854,7 +1867,7 @@ CTask *CTaskComplexCopInCar::ControlSubTask(CPed *pPed)
                 CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
                 float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
                 CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
-                float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
+                float fMoveSpeedSqr = CTimer::GetTimeStep() * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
                 if (fDistToTargetCarSqr > 100.0f || fMoveSpeedSqr > 1.0f)
                 {
                     if (pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
@@ -1886,7 +1899,7 @@ CTask *CTaskComplexCopInCar::ControlSubTask(CPed *pPed)
                 CVector vVecToTargetCar = pTargetVehicle->GetPosition() - pPed->GetPosition();
                 float fDistToTargetCarSqr = vVecToTargetCar.MagnitudeSqr();
                 CVector vTargetCarMoveSpeed = pTargetVehicle->m_vecMoveSpeed;
-                float fMoveSpeedSqr = CTimer::ms_fTimeStep * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
+                float fMoveSpeedSqr = CTimer::GetTimeStep() * vTargetCarMoveSpeed.MagnitudeSqr() * 50.0f;
                 if ((fMoveSpeedSqr > 1.0f || fDistToTargetCarSqr > 100.0f) && fDistToCopCarSqr < 16.0f &&
                     pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
                     pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);

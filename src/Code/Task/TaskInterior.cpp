@@ -34,15 +34,18 @@ CTaskInteriorBeInHouse::~CTaskInteriorBeInHouse()
 
 CTask *CTaskInteriorBeInHouse::Clone() const
 {
-    return new CTaskInteriorBeInHouse(m_pInteriorGroup);
+    CTaskInteriorBeInHouse *pTask = new CTaskInteriorBeInHouse(m_pInteriorGroup);
+    return pTask;
 }
 
 CTask *CTaskInteriorBeInHouse::CreateNextSubTask(CPed *pPed)
 {
-    int32 time;
     pPed->m_nPedFlags.bHasJustSoughtCover = true;
-    GetInfoForPedToUse(pPed, &time);
-    return new CTaskInteriorUseInfo(m_pCurrInteriorInfo, m_pCurrInterior, time, false);
+    {
+        int32 time;
+        GetInfoForPedToUse(pPed, &time);
+        return new CTaskInteriorUseInfo(m_pCurrInteriorInfo, m_pCurrInterior, time, false);
+    }
 }
 
 CTask *CTaskInteriorBeInHouse::CreateFirstSubTask(CPed *pPed)
@@ -125,7 +128,8 @@ CTaskInteriorBeInOffice::~CTaskInteriorBeInOffice()
 
 CTask *CTaskInteriorBeInOffice::Clone() const
 {
-    return new CTaskInteriorBeInOffice(m_pInteriorGroup);
+    CTaskInteriorBeInOffice *pTask = new CTaskInteriorBeInOffice(m_pInteriorGroup);
+    return pTask;
 }
 
 CTask *CTaskInteriorBeInOffice::CreateNextSubTask(CPed *pPed)
@@ -181,7 +185,8 @@ CTaskInteriorBeInShop::~CTaskInteriorBeInShop()
 
 CTask *CTaskInteriorBeInShop::Clone() const
 {
-    return new CTaskInteriorBeInShop(m_pInteriorGroup);
+    CTaskInteriorBeInShop *pTask = new CTaskInteriorBeInShop(m_pInteriorGroup);
+    return pTask;
 }
 
 void CTaskInteriorBeInShop::ScanForStuff(CPed *pPed)
@@ -288,7 +293,8 @@ CTaskInteriorGoToInfo::~CTaskInteriorGoToInfo()
 
 CTask *CTaskInteriorGoToInfo::Clone() const
 {
-    return new CTaskInteriorGoToInfo(m_pInteriorInfo, m_pInterior, m_doInstantly);
+    CTaskInteriorGoToInfo *pTask = new CTaskInteriorGoToInfo(m_pInteriorInfo, m_pInterior, m_doInstantly);
+    return pTask;
 }
 
 CTask *CTaskInteriorGoToInfo::CreateNextSubTask(CPed *pPed)
@@ -331,22 +337,26 @@ CTask *CTaskInteriorGoToInfo::CreateFirstSubTask(CPed *pPed)
         pPed->SetDesiredHeading(heading);
         pPed->SetCurrentHeading(heading);
         pPed->SetHeading(heading);
-        return NULL;
     }
-
-    Interior_c *pCurrInterior = g_interiorMan.GetPedsInterior(pPed);
-    if (pCurrInterior == m_pInterior)
+    else
     {
-        CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_WALK, CVector(m_pInteriorInfo->pos), 0.2f, false, false);
-        return p;
+        Interior_c *pCurrInterior = g_interiorMan.GetPedsInterior(pPed);
+        if (pCurrInterior == m_pInterior)
+        {
+            CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_WALK, CVector(m_pInteriorInfo->pos), 0.2f, false, false);
+            return p;
+        }
+        else
+        {
+            CVector doorPos = ThePaths.FindNodePointer(m_pInterior->m_doorAddr)->GetCoors();
+            CTaskComplexFollowNodeRoute *pTask = new CTaskComplexFollowNodeRoute(
+                PEDMOVE_WALK, doorPos, 0.2f, CTaskComplexFollowNodeRoute::ms_fSlowDownDistance,
+                CTaskComplexFollowNodeRoute::ms_fFollowNodeThresholdHeightChange, false, -1, true);
+            pTask->SetStartNode(pCurrInterior->m_doorAddr);
+            return pTask;
+        }
     }
-
-    CVector doorPos = ThePaths.FindNodePointer(m_pInterior->m_doorAddr)->GetCoors();
-    CTaskComplexFollowNodeRoute *pTask = new CTaskComplexFollowNodeRoute(
-        PEDMOVE_WALK, doorPos, 0.2f, CTaskComplexFollowNodeRoute::ms_fSlowDownDistance,
-        CTaskComplexFollowNodeRoute::ms_fFollowNodeThresholdHeightChange, false, -1, true);
-    pTask->SetStartNode(pCurrInterior->m_doorAddr);
-    return pTask;
+    return NULL;
 }
 
 CTask *CTaskInteriorGoToInfo::ControlSubTask(CPed *pPed)
@@ -374,14 +384,15 @@ CTaskInteriorUseInfo::~CTaskInteriorUseInfo()
 
 CTask *CTaskInteriorUseInfo::Clone() const
 {
-    return new CTaskInteriorUseInfo(m_pInteriorInfo, m_pInterior, m_duration, m_doInstantly);
+    CTaskInteriorUseInfo *pTask = new CTaskInteriorUseInfo(m_pInteriorInfo, m_pInterior, m_duration, m_doInstantly);
+    return pTask;
 }
 
 bool CTaskInteriorUseInfo::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
     if (m_pInteriorInfo->pNoCollisionEntity)
         pPed->m_pNOCollisionVehicle = NULL;
-    return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    return CTaskComplex::MakeAbortable(pPed, iPriority, pEvent);
 }
 
 CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
@@ -435,9 +446,9 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                 {
                     ((CTaskInteriorShopKeeper *)pShopKeeperTask)->m_startServeAnim = true;
                     pPed->Say(CONTEXT_GLOBAL_SHOP_BUY, 0, 1.0f, false, false, false);
-                    CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
-                    pTaskSeq->AddTask(new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_PAY, 4.0f, false));
-                    return pTaskSeq;
+                    CTaskComplexSequence *pSeqTask = new CTaskComplexSequence();
+                    pSeqTask->AddTask(new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_PAY, 4.0f, false));
+                    return pSeqTask;
                 }
             }
         }
@@ -511,11 +522,18 @@ bool CTaskInteriorSitInChair::MakeAbortable(CPed *pPed, const int iPriority, con
 
 bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
 {
-    int32 currAnimId = m_pAnim ? m_pAnim->GetAnimId() : -1;
+    int32 currAnimId = -1;
+    if (m_pAnim)
+        currAnimId = m_pAnim->GetAnimId();
     pPed->SetMoveState(PEDMOVE_STILL);
 
-    if (m_taskFinished && !RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_INT_LOUNGE_CHAIR_OUT))
-        return true;
+    if (m_taskFinished)
+    {
+        CAnimBlendAssociation *pAnim =
+            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_INT_LOUNGE_CHAIR_OUT);
+        if (pAnim == NULL)
+            return true;
+    }
 
     if (m_taskAborting)
     {
@@ -570,7 +588,7 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
         {
             CVector vec = CVector(m_pInteriorInfo->pos) - pPed->GetPosition();
             float len = vec.Magnitude();
-            float dist = CMaths::Min(len, 0.02f);
+            float dist = MIN(len, 0.02f);
             vec = vec / len * dist;
             CVector pedRight = pPed->GetMatrix().GetRight();
             CVector pedForward = pPed->GetMatrix().GetForward();
@@ -703,14 +721,20 @@ bool CTaskInteriorLieInBed::MakeAbortable(CPed *pPed, const int iPriority, const
 
 bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
 {
-    int32 currAnimId = m_pAnim ? m_pAnim->GetAnimId() : -1;
+    int32 currAnimId = -1;
+    if (m_pAnim)
+        currAnimId = m_pAnim->GetAnimId();
     pPed->SetMoveState(PEDMOVE_STILL);
 
-    if (m_taskFinished &&
-        !RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, (AnimationId)(m_animOffset + 2)))
+    if (m_taskFinished)
     {
-        pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(true, false, false);
-        return true;
+        CAnimBlendAssociation *pAnim =
+            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, (AnimationId)(m_animOffset + 2));
+        if (pAnim == NULL)
+        {
+            pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(true, false, false);
+            return true;
+        }
     }
 
     if (m_taskAborting)
@@ -810,7 +834,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
         {
             CVector vec = CVector(m_pInteriorInfo->pos) - pPed->GetPosition();
             float len = vec.Magnitude();
-            float dist = CMaths::Min(len, 0.02f);
+            float dist = MIN(len, 0.02f);
             vec = vec / len * dist;
             CVector pedRight = pPed->GetMatrix().GetRight();
             CVector pedForward = pPed->GetMatrix().GetForward();
@@ -885,16 +909,23 @@ bool CTaskInteriorSitAtDesk::MakeAbortable(CPed *pPed, const int iPriority, cons
 
 bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
 {
-    int32 currAnimId = m_pAnim ? m_pAnim->GetAnimId() : -1;
+    int32 currAnimId = -1;
+    if (m_pAnim)
+        currAnimId = m_pAnim->GetAnimId();
     pPed->SetMoveState(PEDMOVE_STILL);
 
-    if (m_taskFinished && !RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_DESK_OUT))
+    if (m_taskFinished)
     {
-        float heading = CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
-        pPed->SetDesiredHeading(heading);
-        pPed->SetCurrentHeading(heading);
-        pPed->SetHeading(heading);
-        return true;
+        CAnimBlendAssociation *pAnim =
+            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_DESK_OUT);
+        if (pAnim == NULL)
+        {
+            float heading = CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
+            pPed->SetDesiredHeading(heading);
+            pPed->SetCurrentHeading(heading);
+            pPed->SetHeading(heading);
+            return true;
+        }
     }
 
     if (m_taskAborting)
@@ -987,7 +1018,7 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
         {
             CVector vec = CVector(m_pInteriorInfo->pos) - pPed->GetPosition();
             float len = vec.Magnitude();
-            float dist = CMaths::Min(len, 0.02f);
+            float dist = MIN(len, 0.02f);
             vec = vec / len * dist;
             CVector pedRight = pPed->GetMatrix().GetRight();
             CVector pedForward = pPed->GetMatrix().GetForward();
