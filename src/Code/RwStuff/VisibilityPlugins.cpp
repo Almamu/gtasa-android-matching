@@ -23,6 +23,15 @@
 #include "../../RWMBR/SDK/world/bamateri.h"
 #include "../../RWMBR/SDK/world/pipe/p2/mbr/openglpipe.h"
 
+// the sorted lists' sizes and the distance of their tail entry; names ours, not the original's (unconfirmed)
+#define NUM_ALPHA_LIST_ENTRIES 20
+#define NUM_ALPHA_BOAT_LIST_ENTRIES 20
+#define NUM_ALPHA_ENTITY_LIST_ENTRIES 200
+#define NUM_ALPHA_UNDERWATER_LIST_ENTRIES 100
+#define NUM_ALPHA_DRAW_LAST_LIST_ENTRIES 50
+#define NUM_WEAPON_PEDS_LIST_ENTRIES 100
+#define ALPHA_LIST_TAIL_DIST 100000000.0f
+
 #define SQR(x) ((x) * (x))
 
 #define rwID_VISIBILITYATOMIC 0x0253F200
@@ -151,27 +160,27 @@ RwBool CVisibilityPlugins::PluginAttach()
 
 void CVisibilityPlugins::Initialise()
 {
-    m_alphaList.Init(20);
+    m_alphaList.Init(NUM_ALPHA_LIST_ENTRIES);
     m_alphaList.GetFirst()->item.dist = 0.0f;
-    m_alphaList.GetLast()->item.dist = 100000000.0f;
+    m_alphaList.GetLast()->item.dist = ALPHA_LIST_TAIL_DIST;
 
-    m_alphaBoatAtomicList.Init(20);
+    m_alphaBoatAtomicList.Init(NUM_ALPHA_BOAT_LIST_ENTRIES);
     m_alphaBoatAtomicList.GetFirst()->item.dist = 0.0f;
-    m_alphaBoatAtomicList.GetLast()->item.dist = 100000000.0f;
+    m_alphaBoatAtomicList.GetLast()->item.dist = ALPHA_LIST_TAIL_DIST;
 
-    m_alphaEntityList.Init(200);
+    m_alphaEntityList.Init(NUM_ALPHA_ENTITY_LIST_ENTRIES);
     m_alphaEntityList.GetFirst()->item.dist = 0.0f;
-    m_alphaEntityList.GetLast()->item.dist = 100000000.0f;
+    m_alphaEntityList.GetLast()->item.dist = ALPHA_LIST_TAIL_DIST;
 
-    m_alphaUnderwaterEntityList.Init(100);
+    m_alphaUnderwaterEntityList.Init(NUM_ALPHA_UNDERWATER_LIST_ENTRIES);
     m_alphaUnderwaterEntityList.GetFirst()->item.dist = 0.0f;
-    m_alphaUnderwaterEntityList.GetLast()->item.dist = 100000000.0f;
+    m_alphaUnderwaterEntityList.GetLast()->item.dist = ALPHA_LIST_TAIL_DIST;
 
-    m_alphaReallyDrawLastList.Init(50);
+    m_alphaReallyDrawLastList.Init(NUM_ALPHA_DRAW_LAST_LIST_ENTRIES);
     m_alphaReallyDrawLastList.GetFirst()->item.dist = 0.0f;
-    m_alphaReallyDrawLastList.GetLast()->item.dist = 100000000.0f;
+    m_alphaReallyDrawLastList.GetLast()->item.dist = ALPHA_LIST_TAIL_DIST;
 
-    ms_weaponPedsForPC.Init(100);
+    ms_weaponPedsForPC.Init(NUM_WEAPON_PEDS_LIST_ENTRIES);
 }
 
 void CVisibilityPlugins::Shutdown()
