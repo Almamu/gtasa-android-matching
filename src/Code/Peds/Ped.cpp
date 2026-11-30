@@ -85,6 +85,9 @@
 #include "../Renderer/color.h"
 #include "../Vehicles/WaterLevel.h"
 
+// Name ours, not the original's (unconfirmed): m_fHitHeadHeight with no head collision recorded
+#define PED_NO_HIT_HEAD_HEIGHT 99999.99f
+
 #define DEGTORAD(x) ((x) * PI / 180.0f)
 
 int32 CPed::nCloseBlockedLosWaitTime = 1500;
@@ -151,7 +154,7 @@ CPed::CPed(uint32 pedType)
     m_pEntLookEntity = NULL;
     m_fLookHeading = 0.0f;
     m_pEntityStandingOn = NULL;
-    m_fHitHeadHeight = 99999.99f;
+    m_fHitHeadHeight = PED_NO_HIT_HEAD_HEIGHT;
     m_fMass = 70.0f;
     m_fTurnMass = 100.0f;
     m_fAirResistance = 0.4f / m_fMass;
@@ -1732,7 +1735,7 @@ void CPed::ProcessControl()
     if (m_nPedFlags.bKnockedOffBike)
     {
         if ((GetIsStanding() || m_nPedFlags.bIsDrowning) && !m_pGroundPhysical && !m_nPedFlags.bHeadStuckInCollision &&
-            m_fHitHeadHeight == 99999.99f && m_vecMoveSpeed.MagnitudeSqr() < 0.01f)
+            m_fHitHeadHeight == PED_NO_HIT_HEAD_HEIGHT && m_vecMoveSpeed.MagnitudeSqr() < 0.01f)
         {
             if (m_pMyVehicle)
             {
@@ -1763,7 +1766,7 @@ void CPed::ProcessControl()
     m_nPedFlags.bPedHitWallLastFrame = false;
     m_nPedFlags.bTestForShotInVehicle = false;
 
-    m_fHitHeadHeight = 99999.99f;
+    m_fHitHeadHeight = PED_NO_HIT_HEAD_HEIGHT;
 
     if (m_nGunFlashBlendAmount > 0)
     {
@@ -2102,7 +2105,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                       DotProduct(aLegColPoints[0].m_vecNormal, m_vecMoveSpeed) > 0.0f)) &&
                     !bDownwardCollision)
                 {
-                    if (m_fHitHeadHeight < 99999.99f)
+                    if (m_fHitHeadHeight < PED_NO_HIT_HEAD_HEIGHT)
                     {
                         float fOldZ = GetMatrix().GetTranslate().z;
                         if (fTopOfCol + (aLegColPoints[0].m_vecPosition.z + 1.0f) > m_fHitHeadHeight)

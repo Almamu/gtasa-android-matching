@@ -2059,7 +2059,8 @@ void CAutomobile::ProcessFlyingCarStuff()
         if (CCheat::IsCheatActive(CCheat::FLYINGCARS_CHEAT) && GetMoveSpeed().Magnitude() > 0.0f &&
             CTimer::GetTimeStep() > 0.0f)
         {
-            FlyingControl(FLIGHTMODEL_PLANE, -9999.99f, -9999.99f, -9999.99f, -9999.99f);
+            FlyingControl(FLIGHTMODEL_PLANE, FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD, FLYING_CONTROL_FROM_PAD,
+                          FLYING_CONTROL_FROM_PAD);
         }
     }
 }

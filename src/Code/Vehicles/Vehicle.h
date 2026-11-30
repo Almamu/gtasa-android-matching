@@ -56,6 +56,9 @@ enum eCarLockState
     CARLOCK_LOCKED_BUT_CAN_BE_DAMAGED,
 };
 
+// Name ours, not the original's (unconfirmed): FlyingControl's controls given as this are read from the pad
+#define FLYING_CONTROL_FROM_PAD -9999.99f
+
 enum eFlightModel
 {
     FLIGHTMODEL_DODO,
