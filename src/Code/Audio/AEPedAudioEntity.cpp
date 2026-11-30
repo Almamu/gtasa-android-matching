@@ -307,6 +307,7 @@ void CAEPedAudioEntity::Service()
         }
         else
         {
+            fShirtFlapMaxVol = -7.0f;
             CAnimBlendAssociation *pAnim =
                 RpAnimBlendClumpGetAssociation((RpClump *)m_pParentPed->m_pRwObject, "FALL_SkyDive_accel");
             if (pAnim)
@@ -317,8 +318,6 @@ void CAEPedAudioEntity::Service()
             if (pAnim)
                 fParaDecelRatio = pAnim->GetBlendAmount();
             fParaDecelRatio = MAX(MIN(fParaDecelRatio, 1.0f), 0.0f);
-
-            fShirtFlapMaxVol = -7.0f;
         }
 
         fRatio = MAX(MIN(fRatio, 1.0f), 0.0f);

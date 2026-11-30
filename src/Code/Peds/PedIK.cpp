@@ -202,7 +202,7 @@ bool CPedIK::PointGunAtPosition(const CVector &pos, float fBlendAmount)
 
 bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch, float fBlendAmount)
 {
-    bool rt;
+    bool rt = true;
     float bodyYaw, bodyPitch;
     MoveLimbResult bodyRt;
 
@@ -227,20 +227,18 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch, float 
 
         if (bodyRt == CANT_REACH_TARGET)
             rt = false;
-        else
-        {
-            rt = true;
-            if (bodyRt == REACHED_TARGET)
-                SetFlag(PEDIK_GUN_REACHED_TARGET);
-        }
+        else if (bodyRt == REACHED_TARGET)
+            SetFlag(PEDIK_GUN_REACHED_TARGET);
     }
 
     RpHAnimHierarchy *pHierarchy2 = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
     int32 nTestBone = 2;
     RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy2)[nTestBone];
 
-    float fHipYaw = CMaths::ATan2(-pMatrix->at.y, -pMatrix->at.x);
-    fHipYaw = fHipYaw - m_pPed->GetCurrentHeading();
+    float fHipYaw = 0.0f;
+
+    fHipYaw = CMaths::ATan2(-pMatrix->at.y, -pMatrix->at.x);
+    fHipYaw = fHipYaw - m_pPed->m_fCurrentHeading;
     fHipYaw = CGeneral::LimitRadianAngle(fHipYaw);
     fHipYaw = -fHipYaw;
 
@@ -306,7 +304,7 @@ void CPedIK::RotateTorsoForArm(const CVector &vecTarget)
 
     if (fTargetHeading != 0.0f)
     {
-        const bool bTestMoveNeck = true;
+        static bool bTestMoveNeck = true;
         if (bTestMoveNeck)
         {
             RpHAnimBlendInterpFrame *iFrame2 = m_pPed->m_aPedFrames[PED_FRAME_NECK2]->pStdKeyFrame;
@@ -322,12 +320,12 @@ void CPedIK::PitchForSlope()
 {
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA((RpClump *)m_pPed->m_pRwObject);
     RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
-    bool bOnTheGround;
+    bool bOnTheGround = false;
 
     if (m_pPed->GetPedState() == PED_DIE || m_pPed->GetPedState() == PED_DEAD)
         bOnTheGround = true;
-    else
-        bOnTheGround = m_pPed->m_nPedFlags.bFallenDown;
+    else if (m_pPed->m_nPedFlags.bFallenDown)
+        bOnTheGround = true;
 
     if ((m_fSlopePitch > 0.01f || m_fSlopePitch < -0.01f) && m_pPed->GetPedState() != PED_DIE &&
         m_pPed->GetPedState() != PED_DEAD)
@@ -393,9 +391,9 @@ void CPedIK::PitchForSlope()
                 RtQuatRotate(&iFrame->q, &ZaxisIK, RADTODEG(-m_fSlopePitch) * 0.75f, rwCOMBINEPRECONCAT);
                 m_pPed->m_nPedFlags.bUpdateMatricesRequired = true;
 
-                float fHipAngle;
-                float fApplyAngle;
-                const bool TEST_ABS_FOR_HIPS = false;
+                float fHipAngle = 0.0f;
+                float fApplyAngle = 0.0f;
+                static bool TEST_ABS_FOR_HIPS = false;
 
                 RwMatrix *pMatrix =
                     &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, BONETAG_R_THIGH)];
@@ -458,7 +456,7 @@ void CPedIK::PitchForSlope()
             RpHAnimBlendInterpFrame *iFrame = pAnimBlendClump->GetFrameDataArray()[boneIndex].pStdKeyFrame;
             RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneIndex];
             float fFootYaw = CMaths::ATan2(pMatrix->at.y, pMatrix->at.x);
-            fFootYaw = fFootYaw - m_pPed->GetCurrentHeading();
+            fFootYaw = fFootYaw - m_pPed->m_fCurrentHeading;
             fFootYaw = CGeneral::LimitRadianAngle(fFootYaw);
 
             RwV3d PitchAxis = {0.0f, CMaths::Cos(fFootYaw), CMaths::Sin(fFootYaw)};
@@ -468,7 +466,7 @@ void CPedIK::PitchForSlope()
             iFrame = pAnimBlendClump->GetFrameDataArray()[boneIndex].pStdKeyFrame;
             pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneIndex];
             fFootYaw = CMaths::ATan2(pMatrix->at.y, pMatrix->at.x);
-            fFootYaw = fFootYaw - m_pPed->GetCurrentHeading();
+            fFootYaw = fFootYaw - m_pPed->m_fCurrentHeading;
             fFootYaw = CGeneral::LimitRadianAngle(fFootYaw);
 
             PitchAxis.y = CMaths::Cos(fFootYaw);

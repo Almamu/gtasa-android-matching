@@ -1285,7 +1285,11 @@ void CPed::CalculateNewVelocity()
         else
         {
             if (m_ik.GetSlopeAngle() != 0.0f || m_ik.GetSlopeRollAngle() != 0.0f)
-                fRate = CMaths::Pow(PED_SLOPE_RETURN_RATE, CTimer::GetTimeStep());
+            {
+                // two steps: the DWARF's fRate holds 0.9f before the Pow's result
+                fRate = PED_SLOPE_RETURN_RATE;
+                fRate = CMaths::Pow(fRate, CTimer::GetTimeStep());
+            }
 
             if (CMaths::Abs(m_ik.GetSlopeAngle()) > 0.01f)
                 m_ik.SetSlopeAngle(m_ik.GetSlopeAngle() * fRate);
@@ -1572,7 +1576,7 @@ void CPed::ProcessBuoyancy()
 
         ApplyMoveForce(BuoyancyForce);
 
-        float fPow;
+        float fPow = 0.0f;
         if (BuoyancyForce.z / m_fMass > 0.008f * CTimer::GetTimeStep() ||
             mod_Buoyancy.GetWaterLevel() > GetPosition().z + 0.6f)
         {
@@ -2558,16 +2562,16 @@ void CPed::PlayFootSteps()
         {
             CVector vec;
             const CRGBA colSand(170, 165, 140, 255);
-            float leftFootDown;
+            float leftFootDown = 0.0f;
             // unused: the DWARF lists them (lines 4880 and 4881, static locals at the function's scope, LLVM 5's
             // place for a block's statics) with no location and no value
             static float fWalkLeft;
             static float fWalkRight;
 
             if (pWalk->GetAnimId() == ANIM_STD_WALK)
-                leftFootDown = 8.0f / 15.0f;
+                rightFootDown = 8.0f / 15.0f;
             else
-                leftFootDown = 5.0f / 15.0f;
+                rightFootDown = 5.0f / 15.0f;
 
             float fVolume = 1.0f;
             switch (g_surfaceInfos.GetAdhesionGroup(m_LastMaterialToHaveBeenStandingOn))
@@ -2590,29 +2594,26 @@ void CPed::PlayFootSteps()
 
             if (fVolume > 0.0f)
             {
-                if (pWalk->GetCurrentTime() > 0.0f && pWalk->GetCurrentTime() - pWalk->GetTimeStep() <= 0.0f)
+                if (pWalk->GetCurrentTime() > leftFootDown &&
+                    pWalk->GetCurrentTime() - pWalk->GetTimeStep() <= leftFootDown)
                 {
                     if (m_PedAudioEntity.IsInitialised())
                     {
-                        float fFrequencyScaling;
+                        float fFrequencyScaling = 1.0f;
                         if (pWalk->GetAnimId() == ANIM_STD_WALK)
                             fFrequencyScaling = 0.75f;
-                        else
-                            fFrequencyScaling = 1.0f;
                         m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SKATE_LEFT, 20.0f * CMaths::Log10(fVolume),
                                                        fFrequencyScaling, NULL, 0, 0, 0);
                     }
                 }
-                else if (pWalk->GetCurrentTime() > leftFootDown &&
-                         pWalk->GetCurrentTime() - pWalk->GetTimeStep() <= leftFootDown)
+                else if (pWalk->GetCurrentTime() > rightFootDown &&
+                         pWalk->GetCurrentTime() - pWalk->GetTimeStep() <= rightFootDown)
                 {
                     if (m_PedAudioEntity.IsInitialised())
                     {
-                        float fFrequencyScaling;
+                        float fFrequencyScaling = 1.0f;
                         if (pWalk->GetAnimId() == ANIM_STD_WALK)
                             fFrequencyScaling = 0.75f;
-                        else
-                            fFrequencyScaling = 1.0f;
                         m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SKATE_RIGHT, 20.0f * CMaths::Log10(fVolume),
                                                        fFrequencyScaling, NULL, 0, 0, 0);
                     }
@@ -2634,7 +2635,9 @@ void CPed::PlayFootSteps()
                     switch (m_eMoveState)
                     {
                     case PEDMOVE_SPRINT:
-                        vol = bDoingRobbery ? 65.0f : 55.0f;
+                        vol = 65.0f;
+                        if (!bDoingRobbery)
+                            vol = 55.0f;
                         break;
                     case PEDMOVE_JOG:
                     case PEDMOVE_RUN:
@@ -2657,7 +2660,7 @@ void CPed::PlayFootSteps()
                     }
                 }
 
-                float fVolumeOffsetdB, fRelativeFrequency;
+                float fVolumeOffsetdB, fRelativeFrequency = 1.0f;
                 if (m_nPedFlags.bIsDucking)
                 {
                     fVolumeOffsetdB = -18.0f;
@@ -2697,7 +2700,7 @@ void CPed::PlayFootSteps()
             else if (pWalk->GetCurrentTime() >= rightFootLanded &&
                      pWalk->GetCurrentTime() - pWalk->GetTimeStep() < rightFootLanded)
             {
-                float fVolumeOffsetdB, fRelativeFrequency;
+                float fVolumeOffsetdB, fRelativeFrequency = 1.0f;
                 if (m_nPedFlags.bIsDucking)
                 {
                     fVolumeOffsetdB = -18.0f;
@@ -3179,7 +3182,7 @@ void CPed::ClearWeapon(eWeaponType weaponType)
 
 void CPed::ClearWeapons()
 {
-    Int16 i;
+    Int16 i = 0;
 
     RemoveWeaponModel(-1);
     RemoveGogglesModel();
@@ -3719,7 +3722,7 @@ void CPed::PreRenderAfterTest()
     }
 
     RwV3d axis = {0.0f, 0.0f, 1.0f};
-    float angleWobble;
+    float angleWobble = 0.0f;
     float wobbleDepth;
 
     if (m_wobble > 0.0f)
@@ -3848,23 +3851,23 @@ void CPed::PreRenderAfterTest()
                 {
                     CColSphere *sphere = &pColData->m_pSphereArray[i];
 
-                    if (sphere->m_data.m_nPieceType == PED_SPHERE_UPPERARM_L ||
-                        sphere->m_data.m_nPieceType == PED_SPHERE_UPPERARM_R ||
-                        sphere->m_data.m_nPieceType == PED_SPHERE_HEAD)
-                    {
-                        const float SPREAD_RADIUS = 0.08f;
+                    if (sphere->m_data.m_nPieceType != PED_SPHERE_UPPERARM_L &&
+                        sphere->m_data.m_nPieceType != PED_SPHERE_UPPERARM_R &&
+                        sphere->m_data.m_nPieceType != PED_SPHERE_HEAD)
+                        continue;
 
-                        FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.35f, 0.01f, 0.0f, 0.03f);
+                    const float SPREAD_RADIUS = 0.08f;
 
-                        CVector pos = sphere->m_vecCentre;
-                        pos.x += CGeneral::GetRandomNumberInRange(-SPREAD_RADIUS, SPREAD_RADIUS);
-                        pos.y += CGeneral::GetRandomNumberInRange(-SPREAD_RADIUS, SPREAD_RADIUS);
-                        pos.z += sphere->m_fRadius * 0.75f;
+                    FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.35f, 0.01f, 0.0f, 0.03f);
 
-                        RwV3d vel = {playerSpeed.x * 50.0f, playerSpeed.y * 50.0f, playerSpeed.z * 50.0f};
+                    CVector pos = sphere->m_vecCentre;
+                    pos.x += CGeneral::GetRandomNumberInRange(-SPREAD_RADIUS, SPREAD_RADIUS);
+                    pos.y += CGeneral::GetRandomNumberInRange(-SPREAD_RADIUS, SPREAD_RADIUS);
+                    pos.z += sphere->m_fRadius * 0.75f;
 
-                        g_fx.m_fxSysSplash->AddParticle(&pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
-                    }
+                    RwV3d vel = {playerSpeed.x * 50.0f, playerSpeed.y * 50.0f, playerSpeed.z * 50.0f};
+
+                    g_fx.m_fxSysSplash->AddParticle(&pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
                 }
             }
         }
@@ -4329,16 +4332,12 @@ void CPed::SetPedPositionInCar()
     // 532: a model index (no model ids in the DWARF); car node 1 (no names in the DWARF)
     else if (m_pMyVehicle->GetModelIndex() == 532)
     {
-        float fChassisZPos;
+        float fChassisZPos = 0.0f;
         if (((CAutomobile *)m_pMyVehicle)->m_aCarNodes[1])
         {
             Matrix2.Attach(RwFrameGetMatrix(((CAutomobile *)m_pMyVehicle)->m_aCarNodes[1]), false);
             fChassisZPos = Matrix2.GetTranslate().z;
             Matrix2.Detach();
-        }
-        else
-        {
-            fChassisZPos = 0.0f;
         }
 
         Matrix2.SetTranslate(0.0f, 0.0f, -fChassisZPos);
@@ -4816,15 +4815,16 @@ CEntity *CPed::GiveObjectToPedToHold(int32 modelIndex, bool8 dropCurrentObj)
 {
     CTaskSimpleHoldEntity *pTask =
         (CTaskSimpleHoldEntity *)GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY);
-    bool8 giveObject = true;
+    bool8 giveObject = false;
 
     if (GetEntityThatThisPedIsHolding() && dropCurrentObj)
     {
         DropEntityThatThisPedIsHolding(true);
+        giveObject = true;
     }
-    else if (pTask)
+    else if (!pTask)
     {
-        giveObject = false;
+        giveObject = true;
     }
 
     if (giveObject)
