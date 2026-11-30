@@ -377,7 +377,7 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone()
             }
 
             Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetRace();
-            if (PedRace != 0 && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
+            if (PedRace != RACE_UNKNOWN && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
                 bHappy = false;
 
             Tries++;
@@ -395,7 +395,7 @@ bool CPopCycle::IsPedAppropriateForCurrentZone(Int32 PedMI)
     // a ped's race N (0: any) must be in the zone's race mask, bit N - 1
     Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(PedMI))->GetRace();
 
-    if (PedRace != 0 && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
+    if (PedRace != RACE_UNKNOWN && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
         return false;
 
     for (Int32 TypeGroup = 0; TypeGroup < POPCYCLE_TYPEGROUPS; TypeGroup++)
@@ -417,7 +417,7 @@ bool CPopCycle::IsPedAppropriateForCurrentZone(Int32 PedMI)
 
 bool CPopCycle::IsPedInGroup(Int32 PedMI, Int32 PopGroup)
 {
-    for (Int32 WorldZone = 0; WorldZone < 3; WorldZone++)
+    for (Int32 WorldZone = POP_WORLD_ZONE_DEFAULT; WorldZone < POP_WORLD_ZONES; WorldZone++)
     {
         for (Int32 PedInGroup = 0; PedInGroup < CPopulation::GetNumPedsInGroup(PopGroup, WorldZone); PedInGroup++)
         {
@@ -575,7 +575,7 @@ bool CPopCycle::PedIsAcceptableInCurrentZone(Int32 MI)
 
     Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetRace();
 
-    if (PedRace != 0 && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
+    if (PedRace != RACE_UNKNOWN && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
         return false;
 
     return true;

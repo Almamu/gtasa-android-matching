@@ -19,10 +19,10 @@ CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy)
 {
     m_vehicleType = VEHICLE_TYPE_TRAILER;
 
-    m_aSupportRatios[0] = 1.0f;
-    m_aSupportRatios[1] = 1.0f;
+    m_aSupportRatios[0] = BILLS_EXTENSION_LIMIT;
+    m_aSupportRatios[1] = BILLS_EXTENSION_LIMIT;
     m_fSupportExtension = 1.0f;
-    m_fSupportMinRatio = 1.0f;
+    m_fSupportMinRatio = BILLS_EXTENSION_LIMIT;
 
     // these two models have no support legs: an extension of -1000 marks that, and the support
     // code then leaves the trailer to CAutomobile
@@ -330,7 +330,7 @@ void CTrailer::ProcessSuspension()
             }
         }
 
-        float fAdhesiveScalar = pHandling->fTractionMultiplier * (0.04f / 10.0f) * 0.25f;
+        float fAdhesiveScalar = pHandling->fTractionMultiplier * G_fGravity / nNumWheels;
 
         ProcessCarWheelPair(0, 1, 0.0f, aSpeeds, aOffsets, fAdhesiveScalar, 0.0f, 1000.0f, true);
 
@@ -393,8 +393,8 @@ void CTrailer::ResetSuspension()
 {
     CAutomobile::ResetSuspension();
 
-    m_aSupportRatios[0] = 1.0f;
-    m_aSupportRatios[1] = 1.0f;
+    m_aSupportRatios[0] = BILLS_EXTENSION_LIMIT;
+    m_aSupportRatios[1] = BILLS_EXTENSION_LIMIT;
 
     if (m_pTowingVehicle && m_fSupportExtension > -1000.0f)
     {
@@ -672,7 +672,7 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         {
             for (int32 i = 0; i < 4; i++)
             {
-                if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aWheelRatios[i])
+                if (aWheelRatios[i] < BILLS_EXTENSION_LIMIT && aWheelRatios[i] < m_aWheelRatios[i])
                 {
                     nNoOfWheelCollisions++;
 
@@ -702,7 +702,7 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
             // The DWARF's i starts at 0 (the support lines are 4 and 5)
             for (int i = 0; i < 2; i++)
             {
-                if (aWheelRatios[i + 4] < 1.0f && aWheelRatios[i + 4] < m_aSupportRatios[i])
+                if (aWheelRatios[i + 4] < BILLS_EXTENSION_LIMIT && aWheelRatios[i + 4] < m_aSupportRatios[i])
                 {
                     nNoOfWheelCollisions++;
 

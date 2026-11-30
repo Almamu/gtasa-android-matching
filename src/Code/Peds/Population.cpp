@@ -156,13 +156,13 @@ void CPopulation::Update(bool bAddPeds)
     case WEATHERREGION_DEFAULT:
     case WEATHERREGION_LA:
     case WEATHERREGION_DESERT:
-        CurrentWorldZone = 0;
+        CurrentWorldZone = POP_WORLD_ZONE_DEFAULT;
         break;
     case WEATHERREGION_SF:
-        CurrentWorldZone = 1;
+        CurrentWorldZone = POP_WORLD_ZONE_SF;
         break;
     case WEATHERREGION_VEGAS:
-        CurrentWorldZone = 2;
+        CurrentWorldZone = POP_WORLD_ZONE_VEGAS;
         break;
     }
 
@@ -1096,7 +1096,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
                     }
                     else
                     {
-                        CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(pThisPed, 0, NULL);
+                        CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(
+                            pThisPed, CScriptsForBrains::PED_STREAMED, NULL);
                     }
                 }
 
@@ -1845,7 +1846,9 @@ void CPopulation::CreateWaitingCoppers(CVector SpawnCoors, float SpawnOrientatio
                         }
 
                         CPed *pTargetPed = FindPlayerPed(-1);
-                        CTaskComplexKillPedOnFoot *pTask = new CTaskComplexKillPedOnFoot(pTargetPed, -1, 0, 0, 0, 2);
+                        CTaskComplexKillPedOnFoot *pTask =
+                            new CTaskComplexKillPedOnFoot(pTargetPed, -1, CTaskComplexKillPedOnFoot::NO_DUCKING, 0, 0,
+                                                          CTaskComplexKillPedOnFoot::COMPETENCE_GOOD);
                         pTask->SetAimImmediate(true);
                         pTask->SetWaitForPlayerToBeSafe(true);
                         CEventScriptCommand event(CTaskManager::TASK_PRIORITY_PRIMARY, pTask, false);
@@ -2254,27 +2257,27 @@ void CPopulation::LoadSpecificDriverModelsForCar(Int32 CarMI)
     switch (CarMI)
     {
     case 481:
-        CStreaming::RequestModel(23, 10);
+        CStreaming::RequestModel(23, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 448:
-        CStreaming::RequestModel(155, 10);
+        CStreaming::RequestModel(155, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 420:
     case 438:
-        CStreaming::RequestModel(CStreaming::GetDefaultCabDriverModel(), 10);
+        CStreaming::RequestModel(CStreaming::GetDefaultCabDriverModel(), STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 463:
-        CStreaming::RequestModel(247, 10);
-        CStreaming::RequestModel(248, 10);
+        CStreaming::RequestModel(247, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
+        CStreaming::RequestModel(248, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 409:
-        CStreaming::RequestModel(255, 10);
+        CStreaming::RequestModel(255, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 423:
-        CStreaming::RequestModel(264, 10);
+        CStreaming::RequestModel(264, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     case 428:
-        CStreaming::RequestModel(71, 10);
+        CStreaming::RequestModel(71, STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
         break;
     }
 }
@@ -2381,7 +2384,8 @@ void CPopulation::PopulateInterior(Int32 NumPeds, CVector Coors)
                         PedCoors.z += 0.9f;
                         CPed *pNewPed = AddPed(NewPedType, NewPedOccupation, PedCoors, true);
                         NumPeds--;
-                        pNewPed->GetPedIntelligence()->SetPedDecisionMakerType(7);
+                        pNewPed->GetPedIntelligence()->SetPedDecisionMakerType(
+                            CDecisionMakerTypes::DECISION_MAKER_PED_INDOORS);
 
                         Int32 Loop = 0;
                         bool bFound = false;

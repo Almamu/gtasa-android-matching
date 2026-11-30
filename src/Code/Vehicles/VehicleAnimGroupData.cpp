@@ -101,7 +101,7 @@ float CVehicleAnimGroup::ComputeCriticalBlendTime(const int index)
         break;
     case ANIM_VEH_JUMPOUT_LHS:
     case ANIM_VEH_JUMPOUT_RHS:
-        return m_criticalBlendTimes[1];
+        return m_criticalBlendTimes[JUMP_OUT];
     case ANIM_VEH_ALIGN_LHS:
     case ANIM_VEH_ALIGN_RHS:
     case ANIM_VEH_ALIGNHI_LHS:
@@ -115,18 +115,18 @@ float CVehicleAnimGroup::ComputeCriticalBlendTime(const int index)
     case ANIM_VEH_GETIN_REAR_LHS:
     case ANIM_VEH_GETIN_REAR_RHS:
     case ANIM_VEH_GETIN_WINDOW:
-        return m_criticalBlendTimes[0];
+        return m_criticalBlendTimes[GET_IN];
     case ANIM_VEH_GETOUT_FRONT_LHS:
     case ANIM_VEH_GETOUT_FRONT_RHS:
     case ANIM_VEH_GETOUT_REAR_LHS:
     case ANIM_VEH_GETOUT_REAR_RHS:
-        return m_criticalBlendTimes[2];
+        return m_criticalBlendTimes[GET_OUT];
     case ANIM_VEH_JACKED_LHS:
     case ANIM_VEH_JACKED_RHS:
-        return m_criticalBlendTimes[3];
+        return m_criticalBlendTimes[JACKED_OUT];
     case ANIM_VEH_FALL_OUT_LHS:
     case ANIM_VEH_FALL_OUT_RHS:
-        return m_criticalBlendTimes[4];
+        return m_criticalBlendTimes[FALL_OUT];
     }
 
     return 0.0f;

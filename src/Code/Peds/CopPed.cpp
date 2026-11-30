@@ -106,8 +106,9 @@ CCopPed::~CCopPed()
 
 void CCopPed::ProcessControl()
 {
-    if (FindPlayerWanted(-1)->GetWantedLevel() && GetPedIntelligence()->GetPedDecisionMakerType() == 7)
-        GetPedIntelligence()->SetPedDecisionMakerType(1);
+    if (FindPlayerWanted(-1)->GetWantedLevel() &&
+        GetPedIntelligence()->GetPedDecisionMakerType() == CDecisionMakerTypes::DECISION_MAKER_PED_INDOORS)
+        GetPedIntelligence()->SetPedDecisionMakerType(CDecisionMakerTypes::DECISION_MAKER_PED_COP);
     CPed::ProcessControl();
     if (GetWasPostponed())
         return;
