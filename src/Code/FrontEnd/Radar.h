@@ -85,6 +85,10 @@ enum
 // the radar map's tiles per side (gRadarTextures holds RADAR_NUM_TILES * RADAR_NUM_TILES); name ours, not the
 // original's (unconfirmed)
 #define RADAR_NUM_TILES 12
+// a radar tile's size in world units, and the map's half width: the tiles cover -3000 to 3000 on both axes
+// names ours, not the original's (unconfirmed)
+#define RADAR_TILE_SIZE 500
+#define RADAR_MAP_HALF_SIZE 3000
 
 // sRadarTrace::nColour's indices (CRadar::GetRadarTraceColour; 5 and 6 repeat red and blue): names ours, not the
 // original's (unconfirmed). Any other value is an RGBA colour

@@ -342,7 +342,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
 
     CFont::SetBackground(false, false);
     CFont::SetOrientation(FO_CENTRE);
-    CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
+    CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 640.0f);
     CFont::SetProportional(true);
     CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? FO_FONT_STYLE_STANDARD : FO_FONT_STYLE_STANDARD_JAPAN);
     CFont::SetEdge(1);

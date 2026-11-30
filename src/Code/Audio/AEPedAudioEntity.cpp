@@ -23,10 +23,10 @@
 // reads them as loads that only fold to constants once GlobalOpt marks them constant, which is what gives
 // UpdateJetPack's roar-frequency clamps the original's block layout and registers (literals don't).
 static float AE_JETPACK_MASTER_VOLUME = 0.0f;
-static float AE_JETPACK_GAS_MIN_VOLUME = -100.0f;
+static float AE_JETPACK_GAS_MIN_VOLUME = AE_VOLUME_SILENT_DB;
 static float AE_JETPACK_GAS_MAX_VOLUME = -17.0f;
 static float AE_JETPACK_GAS_MIN_FREQ = 0.56f;
-static float AE_JETPACK_THRUST_MIN_VOLUME = -100.0f;
+static float AE_JETPACK_THRUST_MIN_VOLUME = AE_VOLUME_SILENT_DB;
 static float AE_JETPACK_THRUST_MAX_VOLUME = -15.0f;
 static float AE_JETPACK_THRUST_MIN_FREQ = 0.93f;
 static float AE_JETPACK_THRUST_MAX_FREQ = 1.0f;
@@ -226,12 +226,12 @@ void CAEPedAudioEntity::Initialise(CEntity *pPed)
     m_nLastSwimWakeTriggerTimeMs = 0;
     m_bJetPackOn = false;
     m_pJetPackThrustSound = NULL;
-    m_fCurrentJetPackThrustVolume = -100.0f;
+    m_fCurrentJetPackThrustVolume = AE_VOLUME_SILENT_DB;
     m_pJetPackGasSound = NULL;
-    m_fCurrentJetPackGasVolume = -100.0f;
+    m_fCurrentJetPackGasVolume = AE_VOLUME_SILENT_DB;
     m_pWindRushSound = NULL;
-    m_fCurrentWindRushVolume = -100.0f;
-    m_fCurrentShirtFlapVolume = -100.0f;
+    m_fCurrentWindRushVolume = AE_VOLUME_SILENT_DB;
+    m_fCurrentShirtFlapVolume = AE_VOLUME_SILENT_DB;
     m_bInitialised = true;
 }
 
@@ -249,7 +249,7 @@ void CAEPedAudioEntity::Service()
 {
     float fRatio = 0.0f;
     float fLogRatio = 0.0f;
-    float fShirtFlapVolume = -100.0f;
+    float fShirtFlapVolume = AE_VOLUME_SILENT_DB;
     float fShirtFlapFrequency = 1.0f;
     Bool8 bOnBike = false;
     Bool8 bAllowAirNoise = true;
@@ -340,7 +340,7 @@ void CAEPedAudioEntity::Service()
     if (fShirtFlapVolume < -20.0f && m_fCurrentShirtFlapVolume < -20.0f)
         m_fCurrentShirtFlapVolume = fShirtFlapVolume;
 
-    if (m_fCurrentShirtFlapVolume <= -100.0f)
+    if (m_fCurrentShirtFlapVolume <= AE_VOLUME_SILENT_DB)
         m_ShirtFlapTwinLoopSound.StopSoundAndForget();
     else
         PlayShirtFlap(m_fCurrentShirtFlapVolume, fShirtFlapFrequency);
@@ -1311,19 +1311,19 @@ void CAEPedAudioEntity::TurnOnJetPack()
     m_fCurrentJetPackRoarFrequency = AE_JETPACK_ROAR_MIN_FREQ;
 
     ScratchSound.Initialise(SND_BANK_SLOT_VEHICLE_GEN, SND_GENRL_VEHICLE_GEN_THRUST, this, m_pParentPed->GetPosition(),
-                            -100.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                            AE_VOLUME_SILENT_DB, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
     ScratchSound.SetRelativeFrequency(1.0f);
     ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
     m_pJetPackThrustSound = AESoundManager.RequestNewSound(&ScratchSound);
 
     ScratchSound.Initialise(SND_BANK_SLOT_WEAPON_GEN, SND_GENRL_WEAPONS_GAS_LOOP, this, m_pParentPed->GetPosition(),
-                            -100.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                            AE_VOLUME_SILENT_DB, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
     ScratchSound.SetRelativeFrequency(1.0f);
     ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
     m_pJetPackGasSound = AESoundManager.RequestNewSound(&ScratchSound);
 
     ScratchSound.Initialise(SND_BANK_SLOT_FRONTEND_GAME, SND_GENRL_FRONTEND_GAME_CITY_NOISE_L, this,
-                            m_pParentPed->GetPosition(), -100.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                            m_pParentPed->GetPosition(), AE_VOLUME_SILENT_DB, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
     ScratchSound.SetRelativeFrequency(1.0f);
     ScratchSound.SetEnvironment(SOUND_REQUEST_UPDATES);
     m_pJetPackRoarSound = AESoundManager.RequestNewSound(&ScratchSound);

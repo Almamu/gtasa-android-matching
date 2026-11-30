@@ -1,4 +1,5 @@
 #include "AEStaticChannel.h"
+#include "AEBasicDefinitions.h"
 #include "AESmoothFadeThread.h"
 #include "OALManagement.h"
 #include "../Core/Timer.h"
@@ -125,7 +126,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
     oalSource->SetPlaybackPosition(offset);
     free(buf);
 
-    m_fVol = -100.0f;
+    m_fVol = AE_VOLUME_SILENT_DB;
     oalSource->SetVolume(m_fVol);
 
     return true;
@@ -178,7 +179,7 @@ Bool8 CAEStaticChannel::SetAudioBuffer(OALBuffer *buffer, UInt16 SoundID, Int16 
     oalSource->SetBuffer(buffer);
     oalSource->SetPlaybackPosition(0);
 
-    m_fVol = -100.0f;
+    m_fVol = AE_VOLUME_SILENT_DB;
     oalSource->SetVolume(m_fVol);
 
     return true;
@@ -254,7 +255,7 @@ void CAEStaticChannel::Stop()
 {
     if (oalSource && oalSource->GetState(false) == AL_PLAYING)
     {
-        if (!AESmoothFadeThread.RequestFade(oalSource, -100.0f, -1, true))
+        if (!AESmoothFadeThread.RequestFade(oalSource, AE_VOLUME_SILENT_DB, -1, true))
             oalSource->Stop();
     }
 

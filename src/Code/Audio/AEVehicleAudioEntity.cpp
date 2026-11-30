@@ -1225,11 +1225,11 @@ void CAEVehicleAudioEntity::Initialise(CEntity *pVehicle)
     m_ReverseSoundID = -1;
     m_ReverseSoundPtr = NULL;
     m_HornSoundPtr = NULL;
-    m_HornVolume = -100.0f;
+    m_HornVolume = AE_VOLUME_SILENT_DB;
     m_SirenSoundPtr = NULL;
     m_FastSirenSoundPtr = NULL;
 
-    m_CurrentDummyEngineVolume = -100.0f;
+    m_CurrentDummyEngineVolume = AE_VOLUME_SILENT_DB;
     m_CurrentDummyEngineFrequency = -1.0f;
     m_CurrentRotorFrequency = -1.0f;
     m_CurrentNitroRatio = -1.0f;
@@ -1368,8 +1368,8 @@ void CAEVehicleAudioEntity::Terminate()
         }
     }
 
-    PlaySkidSound(-1, 1.0f, -100.0f);
-    PlayTrainBrakeSound(-1, 1.0f, -100.0f);
+    PlaySkidSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
+    PlayTrainBrakeSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
 
     if (m_SurfaceSoundPtr)
     {
@@ -1883,7 +1883,7 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
     CVehicle *pVehicle = vp.pVehicle;
     Int16 i;
     float fFreq = 1.0f;
-    float fVol = -100.0f;
+    float fVol = AE_VOLUME_SILENT_DB;
     Bool8 bBackwards = FALSE;
 
     // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree), and clang
@@ -2033,13 +2033,13 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
             }
             else
             {
-                RequestNewPlayerCarEngineSound(AE_SOUND_CAR_ID, 1.0f, -100.0f);
+                RequestNewPlayerCarEngineSound(AE_SOUND_CAR_ID, 1.0f, AE_VOLUME_SILENT_DB);
                 m_State = AE_STATE_PLAYER_ID;
             }
         }
         else
         {
-            RequestNewPlayerCarEngineSound(AE_SOUND_CAR_ID, 1.0f, -100.0f);
+            RequestNewPlayerCarEngineSound(AE_SOUND_CAR_ID, 1.0f, AE_VOLUME_SILENT_DB);
             m_State = AE_STATE_PLAYER_ID;
         }
         break;
@@ -3029,7 +3029,7 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
         }
 
         m_CurrentRotorFrequency = -1.0f;
-        m_CurrentDummyEngineVolume = -100.0f;
+        m_CurrentDummyEngineVolume = AE_VOLUME_SILENT_DB;
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == AE_BMX)
     {
@@ -3130,7 +3130,7 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
             }
         }
 
-        PlayReverseSound(-1, 1.0f, -100.0f);
+        PlayReverseSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
         m_AudioGear = 0;
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == AE_AIRCRAFT_HELICOPTOR ||
@@ -3142,7 +3142,7 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
             CancelVehicleEngineSound(i);
         }
         m_CurrentRotorFrequency = -1.0f;
-        m_CurrentDummyEngineVolume = -100.0f;
+        m_CurrentDummyEngineVolume = AE_VOLUME_SILENT_DB;
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == AE_SPECIAL)
     {
@@ -3151,7 +3151,7 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == AE_TRAIN)
     {
-        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
+        PlayTrainBrakeSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
     }
 
     s_pPlayerDriver = NULL;
@@ -3247,7 +3247,7 @@ void CAEVehicleAudioEntity::JustWreckedVehicle()
         break;
     }
 
-    PlaySkidSound(-1, 1.0f, -100.0f);
+    PlaySkidSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
 
     if (m_SurfaceSoundPtr)
     {
@@ -3730,7 +3730,7 @@ void CAEVehicleAudioEntity::ProcessVehicleFlatTyre(cVehicleParams &VehicleParams
     Bool8 bFlatTyre = FALSE;
     UInt8 i;
 
-    float Volume = -100.0f;
+    float Volume = AE_VOLUME_SILENT_DB;
     float Frequency = 1.0f;
     Int16 RoadNoiseSoundID = -1;
 
@@ -3795,7 +3795,7 @@ void CAEVehicleAudioEntity::ProcessVehicleRoadNoise(cVehicleParams &VehicleParam
     float fAbsVel;
     float fRatio;
     UInt8 NumContactWheels;
-    float Volume = -100.0f;
+    float Volume = AE_VOLUME_SILENT_DB;
     float Frequency = 1.0f;
     Int16 RoadNoiseSoundID = -1;
     CVector PositionRelativeToCamera;
@@ -3879,7 +3879,7 @@ void CAEVehicleAudioEntity::ProcessReverseGear(cVehicleParams &VehicleParams)
     CAutomobile *pAutomobile;
     Int16 ReverseSoundID = -1;
     float Frequency = 1.0f;
-    float Volume = -100.0f;
+    float Volume = AE_VOLUME_SILENT_DB;
 
     if (VehicleParams.pVehicle->m_nVehicleFlags.bEngineOn)
     {
@@ -3926,7 +3926,7 @@ void CAEVehicleAudioEntity::ProcessVehicleSkidding(cVehicleParams &VehicleParams
     float fGasPedalAudioRevs;
     Int16 SurfaceSoundID = -1;
     float Frequency = 1.0f;
-    float Volume = -100.0f;
+    float Volume = AE_VOLUME_SILENT_DB;
     float VolumeAdjustment = 0.0f;
     float *pWheelCounts;
 
@@ -4044,16 +4044,16 @@ void CAEVehicleAudioEntity::ProcessVehicleSkidding(cVehicleParams &VehicleParams
     {
         Volume = CAEAudioUtility::AudioLog10(fMaxRatio) * 20.0f;
         Volume = VolumeAdjustment + Volume;
-        if (Volume < -100.0f)
+        if (Volume < AE_VOLUME_SILENT_DB)
         {
             SurfaceSoundID = -1;
-            Volume = -100.0f;
+            Volume = AE_VOLUME_SILENT_DB;
         }
     }
     else
     {
         SurfaceSoundID = -1;
-        Volume = -100.0f;
+        Volume = AE_VOLUME_SILENT_DB;
     }
 
     PlaySkidSound(SurfaceSoundID, Frequency, Volume);
@@ -4140,7 +4140,7 @@ void CAEVehicleAudioEntity::ProcessRainOnVehicle(cVehicleParams &VehicleParams)
 
     fVolume = CAEWeatherAudioEntity::m_sfRainVolume;
 
-    if (fVolume > -100.0f)
+    if (fVolume > AE_VOLUME_SILENT_DB)
     {
         m_nRainHitCount++;
 
@@ -4447,7 +4447,7 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -4687,7 +4687,7 @@ void CAEVehicleAudioEntity::ProcessDummyProp(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -4899,7 +4899,7 @@ void CAEVehicleAudioEntity::ProcessAIProp(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -5018,7 +5018,7 @@ void CAEVehicleAudioEntity::ProcessPlayerHeli(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -5131,7 +5131,7 @@ void CAEVehicleAudioEntity::ProcessDummyHeli(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -5236,7 +5236,7 @@ void CAEVehicleAudioEntity::ProcessAIHeli(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -5372,7 +5372,7 @@ void CAEVehicleAudioEntity::ProcessPlayerSeaPlane(cVehicleParams &vp)
     {
         if (fDistanceFromCamera < 48.0f)
         {
-            DistantVolume = -100.0f;
+            DistantVolume = AE_VOLUME_SILENT_DB;
         }
         else
         {
@@ -5447,13 +5447,13 @@ static float AE_LEARJET_REAR_MAX_VOL = 8.0f;  // line 7829
 static float AE_LEARJET_THRUST_MAX_VOL = 0.0f;  // line 7830
 static float AM_LEARJET_FAR_START_FADE_OUT_RADIUS = 0.0f;  // line 7831, unused: value unknown
 static float AM_LEARJET_FAR_FADED_OUT_RADIUS = 0.0f;  // line 7832, unused: value unknown
-static float AE_LEARJET_DISTANT_MAX_VOL = -100.0f;  // line 7833
+static float AE_LEARJET_DISTANT_MAX_VOL = AE_VOLUME_SILENT_DB;  // line 7833
 static float AE_HARRIER_FRONT_MAX_VOL = 8.0f;  // line 7835
 static float AE_HARRIER_REAR_MAX_VOL = 8.0f;  // line 7836
 static float AE_HARRIER_THRUST_MAX_VOL = 0.0f;  // line 7837
 static float AM_HARRIER_FAR_START_FADE_OUT_RADIUS = 0.0f;  // line 7838, unused: value unknown
 static float AM_HARRIER_FAR_FADED_OUT_RADIUS = 0.0f;  // line 7839, unused: value unknown
-static float AE_HARRIER_DISTANT_MAX_VOL = -100.0f;  // line 7840
+static float AE_HARRIER_DISTANT_MAX_VOL = AE_VOLUME_SILENT_DB;  // line 7840
 static float AE_JUMBO_FRONT_MAX_VOL = 20.0f;  // line 7842
 static float AE_JUMBO_REAR_MAX_VOL = 20.0f;  // line 7843
 static float AE_JUMBO_THRUST_MAX_VOL = 6.0f;  // line 7844
@@ -5944,7 +5944,7 @@ float CAEVehicleAudioEntity::GetFlyingMetalVolume(CPhysical *pPhysical)
     fTurnSpeedSqr = fTurnSpeedSqr / (0.75f * 0.75f);
 
     if (fTurnSpeedSqr < 0.00001f * 0.00001f)
-        Volume = -100.0f;
+        Volume = AE_VOLUME_SILENT_DB;
     else
         Volume = 10.0f * CAEAudioUtility::AudioLog10(fTurnSpeedSqr);
 
@@ -6112,10 +6112,10 @@ void CAEVehicleAudioEntity::PlayHornOrSiren(Bool8 bHornOn, Bool8 bSirenOn, Bool8
         }
         else
         {
-            m_HornVolume = MAX(m_HornVolume - AE_BIKE_BELL_VOLUME_DEC, -100.0f);
+            m_HornVolume = MAX(m_HornVolume - AE_BIKE_BELL_VOLUME_DEC, AE_VOLUME_SILENT_DB);
             if (m_HornSoundPtr)
             {
-                if (m_HornVolume > -100.0f)
+                if (m_HornVolume > AE_VOLUME_SILENT_DB)
                 {
                     m_HornSoundPtr->SetEmittedVolume(m_HornVolume);
                 }
@@ -6301,7 +6301,7 @@ void CAEVehicleAudioEntity::ProcessBoatEngine(cVehicleParams &VehicleParams)
 
     if (CWeather::UnderWaterness >= 0.5f)
     {
-        UpdateBoatSound(AE_SOUND_BOAT_ENGINE, m_DummySlot, 0, 1.0f, -100.0f);
+        UpdateBoatSound(AE_SOUND_BOAT_ENGINE, m_DummySlot, 0, 1.0f, AE_VOLUME_SILENT_DB);
         UpdateBoatSound(AE_SOUND_BOAT_DISTANT, SND_BANK_SLOT_VEHICLE_GEN, SND_GENRL_VEHICLE_GEN_UNDERWATER_BOAT_LOOP,
                         TargetFreq, TargetVol + AE_UNDER_WATER_VOLUME_INCREASE);
     }
@@ -6309,7 +6309,7 @@ void CAEVehicleAudioEntity::ProcessBoatEngine(cVehicleParams &VehicleParams)
     {
         UpdateBoatSound(AE_SOUND_BOAT_ENGINE, m_DummySlot, 0, TargetFreq, TargetVol);
         UpdateBoatSound(AE_SOUND_BOAT_DISTANT, SND_BANK_SLOT_VEHICLE_GEN, SND_GENRL_VEHICLE_GEN_UNDERWATER_BOAT_LOOP,
-                        1.0f, -100.0f);
+                        1.0f, AE_VOLUME_SILENT_DB);
     }
 
     m_CurrentDummyEngineVolume = TargetVol;
@@ -6402,7 +6402,7 @@ void CAEVehicleAudioEntity::ProcessBoatMovingOverWater(cVehicleParams &VehiclePa
 
     if (fLinearVolume < 0.00001f)
     {
-        fVolume = -100.0f;
+        fVolume = AE_VOLUME_SILENT_DB;
     }
     else
     {
@@ -6662,7 +6662,7 @@ void CAEVehicleAudioEntity::ProcessTrainTrackSound(cVehicleParams &VehicleParams
 
     fLinearVolume = fRatio;
     if (fLinearVolume < 0.00001f)
-        fVolume = -100.0f;
+        fVolume = AE_VOLUME_SILENT_DB;
     else
         fVolume = fMaxTrackVolume + CAEAudioUtility::AudioLog10(fLinearVolume) * 20.0f;
 
@@ -6729,13 +6729,13 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehiclePara
 
     if (pTrain->m_nTrainFlags.bDerailed)
     {
-        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
+        PlayTrainBrakeSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
         return;
     }
 
     if (!pTrain->m_nTrainFlags.bEngine)
     {
-        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
+        PlayTrainBrakeSound(-1, 1.0f, AE_VOLUME_SILENT_DB);
         return;
     }
 
@@ -6744,9 +6744,9 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehiclePara
     float fFrequency = fRatio * AE_TRAIN_BRAKE_FREQUENCY_RANGE + AE_TRAIN_BRAKE_MIN_FREQUENCY;
     float fLinearVolume = fNormalisedBrake * CAEAudioUtility::GetPiecewiseLinear(fRatio, 4, fTrainBrakeVolume);
 
-    if (fLinearVolume < -100.0f)
+    if (fLinearVolume < AE_VOLUME_SILENT_DB)
     {
-        PlayTrainBrakeSound(-1, fFrequency, -100.0f);
+        PlayTrainBrakeSound(-1, fFrequency, AE_VOLUME_SILENT_DB);
     }
     else
     {
@@ -7567,7 +7567,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp)
         return;
     }
 
-    if (fVolume > -100.0f)
+    if (fVolume > AE_VOLUME_SILENT_DB)
         UpdateGenericVehicleSound(AE_SOUND_MOVING_PARTS, nSlotID, nBankID, nSoundID, fFrequency, fVolume, 1.5f);
     else
         StopGenericEngineSound(AE_SOUND_MOVING_PARTS);

@@ -83,13 +83,13 @@ void CAEFireAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
             break;
         case 4:
             if (m_pParentEffectSystem && m_pParentEffectSystem->GetPlayStatus() == FX_STOPPED)
-                pSound->SetEmittedVolume(-100.0f);
+                pSound->SetEmittedVolume(AE_VOLUME_SILENT_DB);
             break;
         case 3:
             if (m_pParentEffectSystem && m_pParentEffectSystem->GetPlayStatus() == FX_STOPPED)
             {
                 fOldEmittedVolume = pSound->GetEmittedVolume();
-                if (fOldEmittedVolume > -100.0f)
+                if (fOldEmittedVolume > AE_VOLUME_SILENT_DB)
                     pSound->SetEmittedVolume(fOldEmittedVolume - 1.0f);
             }
             break;

@@ -958,7 +958,7 @@ void CAERadioTrackManager::UpdateRadioVolumes()
     else
     {
         if (CTimer::GetIsSlowMotionActive())
-            fRadioVolume = -100.0f;
+            fRadioVolume = AE_VOLUME_SILENT_DB;
         else if (TheCamera.m_WideScreenOn)
             fRadioVolume = -16.0f;
         else if (AEAudioHardware.GetEffectsMasterScalingFactor() > 0.0f &&

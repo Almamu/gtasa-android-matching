@@ -80,7 +80,7 @@ CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity()
     m_SoundID = -1;
     m_BankID = -1;
     m_PedSpeechSlotID = -1;
-    m_fEventVolume = -100.0f;
+    m_fEventVolume = AE_VOLUME_SILENT_DB;
     m_LastUsedGlobalSpeechContext = -1;
 }
 
@@ -950,7 +950,7 @@ void CAEPedSpeechAudioEntity::Initialise(CEntity *pPed)
 
     m_pGameEntity = pPed;
     m_pSound = NULL;
-    m_fEventVolume = -100.0f;
+    m_fEventVolume = AE_VOLUME_SILENT_DB;
     m_LastUsedGlobalSpeechContext = -1;
 
     for (i = 0; i < 19; i++)
@@ -994,7 +994,7 @@ void CAEPedSpeechAudioEntity::Terminate()
     m_SoundID = -1;
     m_BankID = -1;
     m_PedSpeechSlotID = -1;
-    m_fEventVolume = -100.0f;
+    m_fEventVolume = AE_VOLUME_SILENT_DB;
 }
 
 Bool8 CAEPedSpeechAudioEntity::GetPedTalking()
@@ -2036,7 +2036,7 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     m_pGameEntity = NULL;
     m_pEntityAttachedTo = NULL;
     m_pSound = NULL;
-    m_fEventVolume = -100.0f;
+    m_fEventVolume = AE_VOLUME_SILENT_DB;
     m_LastUsedGlobalSpeechContext = -1;
 
     for (i = 0; i < 19; i++)
@@ -2086,7 +2086,7 @@ void CAEPedlessSpeechAudioEntity::Terminate()
     m_SoundID = -1;
     m_BankID = -1;
     m_PedSpeechSlotID = -1;
-    m_fEventVolume = -100.0f;
+    m_fEventVolume = AE_VOLUME_SILENT_DB;
 
     if (m_pEntityAttachedTo)
     {

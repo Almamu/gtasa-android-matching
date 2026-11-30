@@ -20,7 +20,7 @@ void CAEWaterCannonAudioEntity::Terminate()
     Int16 i;
 
     for (i = 0; i < AE_WATER_CANNON_MAX; i++)
-        UpdateGenericWaterCannonSound(false, i, -1, -1, 1.0f, -100.0f, m_vSplashPosition, 1.0f);
+        UpdateGenericWaterCannonSound(false, i, -1, -1, 1.0f, AE_VOLUME_SILENT_DB, m_vSplashPosition, 1.0f);
 }
 
 void CAEWaterCannonAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPosition)

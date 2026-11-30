@@ -81,13 +81,13 @@ void CAETwinLoopSoundEntity::SwapSounds()
         if (m_bPlayingFirst)
         {
             m_pSecondSoundPtr->SetEmittedVolume(m_pFirstSoundPtr->GetEmittedVolume());
-            m_pFirstSoundPtr->SetEmittedVolume(-100.0f);
+            m_pFirstSoundPtr->SetEmittedVolume(AE_VOLUME_SILENT_DB);
             m_bPlayingFirst = false;
         }
         else
         {
             m_pFirstSoundPtr->SetEmittedVolume(m_pSecondSoundPtr->GetEmittedVolume());
-            m_pSecondSoundPtr->SetEmittedVolume(-100.0f);
+            m_pSecondSoundPtr->SetEmittedVolume(AE_VOLUME_SILENT_DB);
             m_bPlayingFirst = true;
         }
 
@@ -154,8 +154,9 @@ void CAETwinLoopSoundEntity::PlayTwinLoopSound(CVector Position, float Volume, f
     if (SoundStartPos == -1)
         SoundStartPos = CAEAudioUtility::GetRandomNumberInRange(0, 99);
 
-    LocalSound.Initialise(m_BankSlotID, m_SecondSoundID, this, Position, -100.0f, RollOffFactor, RelativeFrequency,
-                          Doppler, 0, Environment | SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE, 0.0f, 0);
+    LocalSound.Initialise(m_BankSlotID, m_SecondSoundID, this, Position, AE_VOLUME_SILENT_DB, RollOffFactor,
+                          RelativeFrequency, Doppler, 0, Environment | SOUND_REQUEST_UPDATES | SOUND_START_PERCENTAGE,
+                          0.0f, 0);
     LocalSound.SetPlayTime(SoundStartPos);
     m_pSecondSoundPtr = AESoundManager.RequestNewSound(&LocalSound);
 
@@ -206,7 +207,7 @@ float CAETwinLoopSoundEntity::GetEmittedVolume()
     if (m_pSecondSoundPtr && !m_bPlayingFirst)
         return m_pSecondSoundPtr->GetEmittedVolume();
 
-    return -100.0f;
+    return AE_VOLUME_SILENT_DB;
 }
 
 Bool8 CAETwinLoopSoundEntity::IsTwinLoopPlaying()
