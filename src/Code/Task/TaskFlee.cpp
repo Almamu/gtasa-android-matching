@@ -203,7 +203,7 @@ CTaskComplexFleeEntity::CTaskComplexFleeEntity(CEntity *pFleeEntity, const bool 
       m_fEntityPosChangeThreshold(fEntityPosChangeThreshold)
 {
     if (m_pFleeEntity)
-        m_pFleeEntity->RegisterReference(&m_pFleeEntity);
+        REGREF(m_pFleeEntity, &m_pFleeEntity);
 }
 
 CTaskComplexFleeEntity::~CTaskComplexFleeEntity()
@@ -474,7 +474,7 @@ CTaskComplexSmartFleeEntity::CTaskComplexSmartFleeEntity(CEntity *pFleeEntity, c
       m_timer()
 {
     if (m_pFleeEntity)
-        m_pFleeEntity->RegisterReference(&m_pFleeEntity);
+        REGREF(m_pFleeEntity, &m_pFleeEntity);
 }
 
 CTaskComplexSmartFleeEntity::~CTaskComplexSmartFleeEntity()
@@ -591,7 +591,7 @@ CTaskComplexFleeShooting::CTaskComplexFleeShooting(CEntity *pFleeEntity, const b
       m_iShootRecoverTime(iShootRecoverTime)
 {
     if (m_pFleeEntity)
-        m_pFleeEntity->RegisterReference(&m_pFleeEntity);
+        REGREF(m_pFleeEntity, &m_pFleeEntity);
 }
 
 CTaskComplexFleeShooting::~CTaskComplexFleeShooting()
@@ -679,7 +679,7 @@ CTaskComplexFleeAnyMeans::CTaskComplexFleeAnyMeans(CEntity *pFleeEntity, const b
       m_pStealVehicle(NULL)
 {
     if (m_pFleeEntity)
-        m_pFleeEntity->RegisterReference(&m_pFleeEntity);
+        REGREF(m_pFleeEntity, &m_pFleeEntity);
 }
 
 CTaskComplexFleeAnyMeans::~CTaskComplexFleeAnyMeans()
@@ -788,10 +788,9 @@ CTask *CTaskComplexFleeAnyMeans::ControlSubTask(CPed *pPed)
                 if (DotProduct(vDiff, pPed->GetMatrix().GetForward()) > 0.0f &&
                     CCarEnterExit::IsVehicleStealable(*pVehicle, *pPed) == true)
                 {
-                    if (m_pStealVehicle)
-                        m_pStealVehicle->CleanUpOldReference((CEntity **)&m_pStealVehicle);
+                    TIDYREF(m_pStealVehicle, (CEntity **)&m_pStealVehicle);
                     m_pStealVehicle = pVehicle;
-                    pVehicle->RegisterReference((CEntity **)&m_pStealVehicle);
+                    REGREF(pVehicle, (CEntity **)&m_pStealVehicle);
                     if (m_bAttackWhileFleeing)
                     {
                         if (m_pStealVehicle->pDriver && !m_pStealVehicle->pDriver->IsPlayer())

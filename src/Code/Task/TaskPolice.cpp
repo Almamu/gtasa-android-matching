@@ -48,7 +48,7 @@ CTaskSimpleArrestPed::CTaskSimpleArrestPed(CPed *pPed)
       m_pAnim(NULL)
 {
     if (m_pArrestedPed)
-        m_pArrestedPed->RegisterReference((CEntity **)&m_pArrestedPed);
+        REGREF(m_pArrestedPed, (CEntity **)&m_pArrestedPed);
 }
 
 CTaskSimpleArrestPed::~CTaskSimpleArrestPed()
@@ -56,8 +56,7 @@ CTaskSimpleArrestPed::~CTaskSimpleArrestPed()
     if (m_pAnim)
         m_pAnim->SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
 
-    if (m_pArrestedPed)
-        m_pArrestedPed->CleanUpOldReference((CEntity **)&m_pArrestedPed);
+    TIDYREF(m_pArrestedPed, (CEntity **)&m_pArrestedPed);
 
     if (m_pAnim)
     {
@@ -131,7 +130,7 @@ void CTaskSimpleArrestPed::StartAnim(CPed *pPed)
         if (pPlayerData->m_ArrestingOfficer == NULL)
         {
             pPlayerData->m_ArrestingOfficer = (CCopPed *)pPed;
-            pPed->RegisterReference((CEntity **)&pPlayerData->m_ArrestingOfficer);
+            REGREF(pPed, (CEntity **)&pPlayerData->m_ArrestingOfficer);
         }
     }
 
@@ -180,7 +179,7 @@ CTaskComplexArrestPed::CTaskComplexArrestPed(CPed *pTargetPed)
       m_pVehicleAttemptedWithLockedDoor(NULL)
 {
     if (m_pTargetPed)
-        m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
+        REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
 }
 
 CTaskComplexArrestPed::~CTaskComplexArrestPed()
@@ -699,14 +698,13 @@ bool CTaskComplexPolicePursuit::SetPursuit(CPed *pPed)
         }
     }
 
-    if (m_pClosestPlayer)
-        m_pClosestPlayer->CleanUpOldReference((CEntity **)&m_pClosestPlayer);
+    TIDYREF(m_pClosestPlayer, (CEntity **)&m_pClosestPlayer);
 
     CWanted *pWanted = FindPlayerWanted(-1);
     if (pClosestPlayer && pWanted->SetPursuitCop((CCopPed *)pPed) == true)
     {
         m_pClosestPlayer = pClosestPlayer;
-        m_pClosestPlayer->RegisterReference((CEntity **)&m_pClosestPlayer);
+        REGREF(m_pClosestPlayer, (CEntity **)&m_pClosestPlayer);
         return true;
     }
 
@@ -802,14 +800,13 @@ CTaskComplexKillCriminal::CTaskComplexKillCriminal(CPed *pCriminal, bool bRandom
             m_pCriminal->GetPedType() >= PEDTYPE_MISSION1 || m_pCriminal->GetCharCreatedBy() == MISSION_CHAR)
             m_pCriminal = NULL;
         else
-            m_pCriminal->RegisterReference((CEntity **)&m_pCriminal);
+            REGREF(m_pCriminal, (CEntity **)&m_pCriminal);
     }
 }
 
 CTaskComplexKillCriminal::~CTaskComplexKillCriminal()
 {
-    if (m_pCriminal)
-        m_pCriminal->CleanUpOldReference((CEntity **)&m_pCriminal);
+    TIDYREF(m_pCriminal, (CEntity **)&m_pCriminal);
 
     if (m_pCopPed)
     {
@@ -913,7 +910,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed)
     }
 
     m_pCopPed = (CCopPed *)pPed;
-    m_pCopPed->RegisterReference((CEntity **)&m_pCopPed);
+    REGREF(m_pCopPed, (CEntity **)&m_pCopPed);
 
     if (m_bRandomise && !m_pCriminal->m_nPedFlags.bWantedByPolice)
     {
@@ -1587,10 +1584,9 @@ bool CTaskComplexKillCriminal::ChangeTarget(CPed *pPed)
     if (i == 5)
         return false;
 
-    if (m_pCriminal)
-        m_pCriminal->CleanUpOldReference((CEntity **)&m_pCriminal);
+    TIDYREF(m_pCriminal, (CEntity **)&m_pCriminal);
     m_pCriminal = pPed;
-    m_pCriminal->RegisterReference((CEntity **)&m_pCriminal);
+    REGREF(m_pCriminal, (CEntity **)&m_pCriminal);
 
     CCopPed *pPartner = m_pCopPed->GetPartner();
     if (pPartner && pPartner->m_nPedFlags.bInVehicle)
@@ -1614,19 +1610,17 @@ CTaskComplexCopInCar::CTaskComplexCopInCar(CVehicle *pCopVehicle, CPed *pColleag
     m_bIsDriver = bIsDriver;
     m_bFirstTimeStoppedVehicle = true;
     if (m_pCopVehicle)
-        m_pCopVehicle->RegisterReference((CEntity **)&m_pCopVehicle);
+        REGREF(m_pCopVehicle, (CEntity **)&m_pCopVehicle);
     if (m_pColleague)
-        m_pColleague->RegisterReference((CEntity **)&m_pColleague);
+        REGREF(m_pColleague, (CEntity **)&m_pColleague);
     if (m_pTargetPed)
-        m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
+        REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
 }
 
 CTaskComplexCopInCar::~CTaskComplexCopInCar()
 {
-    if (m_pCopVehicle)
-        m_pCopVehicle->CleanUpOldReference((CEntity **)&m_pCopVehicle);
-    if (m_pColleague)
-        m_pColleague->CleanUpOldReference((CEntity **)&m_pColleague);
+    TIDYREF(m_pCopVehicle, (CEntity **)&m_pCopVehicle);
+    TIDYREF(m_pColleague, (CEntity **)&m_pColleague);
     if (m_pTargetPed)
         m_pTargetPed->CleanUpOldReference((CEntity **)&m_pTargetPed);
 }

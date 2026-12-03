@@ -82,7 +82,7 @@ CAESound::CAESound(CAESound &CS)
     {
         m_pPhysicalEntity = CS.GetpPhysicalEntity();
 
-        CS.GetpPhysicalEntity()->RegisterReference(&m_pPhysicalEntity);
+        REGREF(CS.GetpPhysicalEntity(), &m_pPhysicalEntity);
     }
 }
 
@@ -133,7 +133,7 @@ CAESound &CAESound::operator=(CAESound &CS)
     {
         m_pPhysicalEntity = CS.GetpPhysicalEntity();
 
-        CS.GetpPhysicalEntity()->RegisterReference(&m_pPhysicalEntity);
+        REGREF(CS.GetpPhysicalEntity(), &m_pPhysicalEntity);
     }
 
     return *this;
@@ -225,7 +225,7 @@ void CAESound::RegisterWithPhysicalEntity(CEntity *pPhysicalEntity)
     {
         m_pPhysicalEntity = pPhysicalEntity;
 
-        m_pPhysicalEntity->RegisterReference(&m_pPhysicalEntity);
+        REGREF(m_pPhysicalEntity, &m_pPhysicalEntity);
     }
 }
 

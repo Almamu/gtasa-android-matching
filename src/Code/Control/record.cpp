@@ -83,7 +83,7 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
     }
 
     pVehicleForPlayback[C] = pCar;
-    pCar->RegisterReference((CEntity **)&pVehicleForPlayback[C]);
+    REGREF(pCar, (CEntity **)&pVehicleForPlayback[C]);
     PlaybackIndex[C] = 0;
     PlaybackRunningTime[C] = 0.0f;
     PlaybackSpeed[C] = 1.0f;

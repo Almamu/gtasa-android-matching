@@ -792,7 +792,7 @@ void CPlantLocTri::Release()
 CPlantColEntEntry *CPlantColEntEntry::AddEntry(CEntity *pEntity)
 {
     m_pEntity = pEntity;
-    pEntity->RegisterReference(&m_pEntity);
+    REGREF(pEntity, &m_pEntity);
 
     CColModel *pColModel = &pEntity->GetColModel();
     CCollisionData *pColData = pColModel->GetCollisionData();

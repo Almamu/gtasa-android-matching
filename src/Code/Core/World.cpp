@@ -3207,7 +3207,7 @@ void CWorld::UseDetonator(CEntity *pUser)
                 pVeh->DelayedExplosion = 500;
                 pVeh->pDelayedExplosionInflictor = pUser;
                 if (pUser)
-                    pUser->RegisterReference(&pVeh->pDelayedExplosionInflictor);
+                    REGREF(pUser, &pVeh->pDelayedExplosionInflictor);
             }
         }
     }
@@ -3648,7 +3648,7 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius, Boo
                                 if (pVehicle->pDriver)
                                 {
                                     CPopulation::RemovePed(pVehicle->pDriver);
-                                    CLEAR_REFERENCE(pVehicle->pDriver);
+                                    TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
                                     pVehicle->pDriver = NULL;
                                 }
 
@@ -3724,7 +3724,7 @@ void CWorld::ClearCarsFromArea(float MinX, float MinY, float MinZ, float MaxX, f
                         if (pVehicle->pDriver)
                         {
                             CPopulation::RemovePed(pVehicle->pDriver);
-                            CLEAR_REFERENCE(pVehicle->pDriver);
+                            TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
                             pVehicle->pDriver = NULL;
                         }
 

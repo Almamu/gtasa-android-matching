@@ -360,7 +360,7 @@ void CEscalator::AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, 
     SpriteSize = (Point1 - SpriteCenter).Magnitude();
 
     pOwnerEntity = pOwner;
-    pOwner->RegisterReference(&pOwnerEntity);
+    REGREF(pOwner, &pOwnerEntity);
 }
 
 // The steps exist only near the camera: created within 20 m of the escalator (if the object pool has room) and

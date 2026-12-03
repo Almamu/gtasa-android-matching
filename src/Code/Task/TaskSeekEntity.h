@@ -216,7 +216,7 @@ public:
         m_iMoveState = PEDMOVE_RUN;
         if (m_pEntity)
         {
-            m_pEntity->RegisterReference(&m_pEntity);
+            REGREF(m_pEntity, &m_pEntity);
         }
     }
     virtual ~CTaskComplexSeekEntity();
@@ -363,10 +363,7 @@ protected:
 template <typename T>
 CTaskComplexSeekEntity<T>::~CTaskComplexSeekEntity()
 {
-    if (m_pEntity)
-    {
-        m_pEntity->CleanUpOldReference(&m_pEntity);
-    }
+    TIDYREF(m_pEntity, &m_pEntity);
 }
 
 template <typename T>
@@ -896,17 +893,14 @@ CTaskComplexSeekEntityAnyMeans<T>::CTaskComplexSeekEntityAnyMeans(CEntity *pEnti
 {
     if (m_pEntity)
     {
-        m_pEntity->RegisterReference(&m_pEntity);
+        REGREF(m_pEntity, &m_pEntity);
     }
 }
 
 template <typename T>
 CTaskComplexSeekEntityAnyMeans<T>::~CTaskComplexSeekEntityAnyMeans()
 {
-    if (m_pEntity)
-    {
-        m_pEntity->CleanUpOldReference(&m_pEntity);
-    }
+    TIDYREF(m_pEntity, &m_pEntity);
 }
 
 template <typename T>

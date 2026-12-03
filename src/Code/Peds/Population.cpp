@@ -1336,7 +1336,7 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos, CVehicle *pVeh
     pPed->m_MoneyCarried = 0;
     pPed->m_nPedFlags.bDeadPedInFrontOfCar = true;
     pPed->m_pMyAccidentVehicle = pVehicle;
-    pVehicle->RegisterReference((CEntity **)&pPed->m_pMyAccidentVehicle);
+    REGREF(pVehicle, (CEntity **)&pPed->m_pMyAccidentVehicle);
 
     CEntity *pCollidingObjects[3] = {NULL, NULL, NULL};
     if (!CPedPlacement::IsPositionClearForPed(vPedPos, fRadius, 3, pCollidingObjects, true, true, true))

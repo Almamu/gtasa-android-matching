@@ -601,7 +601,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
     if (free_index > -1)
     {
         EntitiesWaitingForScriptBrain[free_index].pEntity = pEntity;
-        pEntity->RegisterReference(&EntitiesWaitingForScriptBrain[free_index].pEntity);
+        REGREF(pEntity, &EntitiesWaitingForScriptBrain[free_index].pEntity);
         EntitiesWaitingForScriptBrain[free_index].ScriptBrainIndex = ScriptBrainToLoad;
     }
 }
@@ -789,10 +789,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY);
-        if (pVehicle->AutoPilot.pTargetEntity)
-            pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
+        TIDYREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-        pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->SetEngineOn(true);
         return 0;
@@ -962,10 +961,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_FOLLOW_ENTITY);
-        if (pVehicle->AutoPilot.pTargetEntity)
-            pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
+        TIDYREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-        pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
         return 0;
@@ -980,10 +978,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR);
-        if (pVehicle->AutoPilot.pTargetEntity)
-            pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
+        TIDYREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-        pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
         return 0;
@@ -1762,10 +1759,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         temp_float = *(float *)&ScriptParams[3];
         fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_KEEP_ENTITY_IN_VIEW);
-        if (pVehicle->AutoPilot.pTargetEntity)
-            pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
+        TIDYREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-        pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
         pVehicle->AutoPilot.HooverDistFromTarget = temp_float;

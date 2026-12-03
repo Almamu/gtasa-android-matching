@@ -1185,7 +1185,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
-        pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_LEFT);
         return 0;
     case 1522:  // COMMAND_SET_CAR_ESCORT_CAR_RIGHT
@@ -1193,7 +1193,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
-        pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_RIGHT);
         return 0;
     case 1523:  // COMMAND_SET_CAR_ESCORT_CAR_REAR
@@ -1201,7 +1201,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
-        pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_REAR);
         return 0;
     case 1524:  // COMMAND_SET_CAR_ESCORT_CAR_FRONT
@@ -1209,7 +1209,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pSecondVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
         pVehicle->AutoPilot.pTargetEntity = pSecondVehicle;
-        pVehicle->AutoPilot.pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
+        REGREF(pVehicle->AutoPilot.pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_ESCORT_FRONT);
         return 0;
     case 1525:  // COMMAND_TASK_FOLLOW_PATH_NODES_TO_COORD

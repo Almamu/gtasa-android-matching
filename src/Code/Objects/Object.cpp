@@ -360,7 +360,7 @@ Bool8 CObject::CanBeDeleted()
 void CObject::SetRelatedDummy(CDummyObject *pDummy)
 {
     m_pRelatedDummy = pDummy;
-    pDummy->RegisterReference((CEntity **)&m_pRelatedDummy);
+    REGREF(pDummy, (CEntity **)&m_pRelatedDummy);
 }
 
 static TweakFloat BOMB_TAIL_FORCEMULT = -0.05f;
@@ -1518,7 +1518,7 @@ void CObject::GrabObjectToCarryWithRope(CPhysical *pTarget)
 
     CRopes::aRopes[RopeIndex].ReleasePickedUpObject();
     CRopes::aRopes[RopeIndex].m_pWinchCarriedObject = pTarget;
-    pTarget->RegisterReference((CEntity **)&CRopes::aRopes[RopeIndex].m_pWinchCarriedObject);
+    REGREF(pTarget, (CEntity **)&CRopes::aRopes[RopeIndex].m_pWinchCarriedObject);
 
     CRopes::aRopes[RopeIndex].m_pWinchHookObject->SetPosition(
         CRopes::aRopes[RopeIndex].m_pWinchCarriedObject->GetMatrix() *

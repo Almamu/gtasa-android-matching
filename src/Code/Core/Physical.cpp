@@ -352,10 +352,9 @@ void CPhysical::SetDamagedPieceRecord(float fImpulseMagnitude, CEntity *pEntity,
     {
         m_nDamagedPieceType = colPoint.m_dataA.m_nPieceType;
         m_fDamageImpulseMagnitude = fImpulseMagnitude;
-        if (m_pDamageEntity)
-            m_pDamageEntity->CleanUpOldReference(&m_pDamageEntity);
+        TIDYREF(m_pDamageEntity, &m_pDamageEntity);
         m_pDamageEntity = pEntity;
-        pEntity->RegisterReference(&m_pDamageEntity);
+        REGREF(pEntity, &m_pDamageEntity);
         m_vecDamagePos = colPoint.m_vecPosition;
         m_vecDamageNormal = fReverseNormal * colPoint.GetNormal();
 
@@ -4165,7 +4164,7 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector vecPos, CVector 
         return NULL;
 
     m_pAttachToEntity = pEnt;
-    m_pAttachToEntity->RegisterReference(&m_pAttachToEntity);
+    REGREF(m_pAttachToEntity, &m_pAttachToEntity);
     m_vecAttachPosnOffset = vecPos;
     if (m_nPhysicalFlags.bHangingPhysics)
         m_vecAttachTiltOffset = GetPosition();
@@ -4197,7 +4196,7 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector *pVecPos, RtQuat
         return NULL;
 
     m_pAttachToEntity = pEnt;
-    m_pAttachToEntity->RegisterReference(&m_pAttachToEntity);
+    REGREF(m_pAttachToEntity, &m_pAttachToEntity);
 
     CMatrix sourceMatrix(pEnt->GetMatrix());
     if (GetIsTypeObject() && pEnt->GetModelIndex() == MODEL_FORKLIFT && ((CAutomobile *)pEnt)->m_aCarNodes[CAR_MISC_A])

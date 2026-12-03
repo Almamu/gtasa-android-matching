@@ -357,8 +357,7 @@ void CPedGroupMembership::AppointNewLeader()
 
 void CPedGroupMembership::RemoveMember(const int iSlot)
 {
-    if (m_pMembers[iSlot])
-        m_pMembers[iSlot]->CleanUpOldReference((CEntity **)&m_pMembers[iSlot]);
+    TIDYREF(m_pMembers[iSlot], (CEntity **)&m_pMembers[iSlot]);
 
     if (!m_pMembers[iSlot]->IsPlayer())
     {
@@ -380,7 +379,7 @@ void CPedGroupMembership::RemoveMember(const int iSlot)
 void CPedGroupMembership::AddMember(CPed *pPed, const int iSlot)
 {
     m_pMembers[iSlot] = pPed;
-    pPed->RegisterReference((CEntity **)&m_pMembers[iSlot]);
+    REGREF(pPed, (CEntity **)&m_pMembers[iSlot]);
 
     // Looks through the player group's followers and does nothing with the result (probably an assert): the PC
     // executable keeps the loop (gta_sa.exe 1.0, 0x5f6afb), clang removes it here and leaves only the reference that

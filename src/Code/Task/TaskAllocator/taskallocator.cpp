@@ -33,16 +33,13 @@ CTaskAllocatorKillOnFoot::CTaskAllocatorKillOnFoot(CPed *pTarget, int groupTarge
 {
     if (m_pTarget)
     {
-        m_pTarget->RegisterReference((CEntity **)&m_pTarget);
+        REGREF(m_pTarget, (CEntity **)&m_pTarget);
     }
 }
 
 CTaskAllocatorKillOnFoot::~CTaskAllocatorKillOnFoot()
 {
-    if (m_pTarget)
-    {
-        m_pTarget->CleanUpOldReference((CEntity **)&m_pTarget);
-    }
+    TIDYREF(m_pTarget, (CEntity **)&m_pTarget);
 }
 
 bool TaskIsFighting(Int32 TaskType)
@@ -157,24 +154,18 @@ CTaskAllocatorAttack::CTaskAllocatorAttack(CPed *pTarget, int groupTargetID, CPe
 {
     if (m_pTarget)
     {
-        m_pTarget->RegisterReference((CEntity **)&m_pTarget);
+        REGREF(m_pTarget, (CEntity **)&m_pTarget);
     }
     if (m_pOriginator)
     {
-        m_pOriginator->RegisterReference((CEntity **)&m_pOriginator);
+        REGREF(m_pOriginator, (CEntity **)&m_pOriginator);
     }
 }
 
 CTaskAllocatorAttack::~CTaskAllocatorAttack()
 {
-    if (m_pTarget)
-    {
-        m_pTarget->CleanUpOldReference((CEntity **)&m_pTarget);
-    }
-    if (m_pOriginator)
-    {
-        m_pOriginator->CleanUpOldReference((CEntity **)&m_pOriginator);
-    }
+    TIDYREF(m_pTarget, (CEntity **)&m_pTarget);
+    TIDYREF(m_pOriginator, (CEntity **)&m_pOriginator);
 }
 
 Bool CTaskAllocatorAttack::TargetIsArmed()
@@ -302,16 +293,13 @@ CTaskAllocatorKillThreatsBasic::CTaskAllocatorKillThreatsBasic(CPed *pThreatPed)
 {
     if (m_pThreatPed)
     {
-        m_pThreatPed->RegisterReference((CEntity **)&m_pThreatPed);
+        REGREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
     }
 }
 
 CTaskAllocatorKillThreatsBasic::~CTaskAllocatorKillThreatsBasic()
 {
-    if (m_pThreatPed)
-    {
-        m_pThreatPed->CleanUpOldReference((CEntity **)&m_pThreatPed);
-    }
+    TIDYREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
 }
 
 CTaskAllocator *CTaskAllocatorKillThreatsBasic::ProcessGroup(CPedGroupIntelligence *pGroupIntelligence)
@@ -570,16 +558,13 @@ CTaskAllocatorKillThreatsDriveby::CTaskAllocatorKillThreatsDriveby(CPed *pThreat
 {
     if (m_pThreatPed)
     {
-        m_pThreatPed->RegisterReference((CEntity **)&m_pThreatPed);
+        REGREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
     }
 }
 
 CTaskAllocatorKillThreatsDriveby::~CTaskAllocatorKillThreatsDriveby()
 {
-    if (m_pThreatPed)
-    {
-        m_pThreatPed->CleanUpOldReference((CEntity **)&m_pThreatPed);
-    }
+    TIDYREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
 }
 
 CTaskAllocator *CTaskAllocatorKillThreatsDriveby::ProcessGroup(CPedGroupIntelligence *pGroupIntelligence)
