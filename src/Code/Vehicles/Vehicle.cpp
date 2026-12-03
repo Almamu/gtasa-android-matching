@@ -3646,7 +3646,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
                     fForceMag = BOAT_SPLASH_FORCE_CAP;
             }
 
-            if (CTimer::m_FrameCounter % 3 == 0 && fForceMag > 0.15f)
+            if (EVERY_N_FRAMES(3) && fForceMag > 0.15f)
             {
                 float mult = fForceMag * 0.75f;
 

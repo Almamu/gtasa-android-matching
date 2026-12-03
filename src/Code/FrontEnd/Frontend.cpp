@@ -474,7 +474,7 @@ void CMenuManager::DrawBackground()
 
         static int anim_x = 320;
         static int dir = -1;
-        if (CTimer::m_FrameCounter & 4)
+        if (FLASH_EVERY_N_FRAME(4))
         {
             anim_x -= dir;
             if (anim_x >= 370)

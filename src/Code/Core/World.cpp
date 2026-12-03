@@ -1637,7 +1637,7 @@ void CWorld::Process()
     GetEventGlobalGroup()->Flush(false);
 
     // Every 64 frames
-    if ((CTimer::m_FrameCounter & 63) == 0)
+    if (EVERY_N_FRAMES(64))
         CReferences::PruneAllReferencesInWorld();
 
     // Only the cutscene's objects run, those in the world (on a sector's list)

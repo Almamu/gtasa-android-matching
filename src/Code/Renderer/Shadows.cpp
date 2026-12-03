@@ -1969,7 +1969,7 @@ void CShadows::UpdatePermanentShadows()
         }
     }
 
-    if ((CTimer::m_FrameCounter & 3) == 0)
+    if (EVERY_N_FRAMES(4))
     {
         for (int32 C = 0; C < MAX_PERMANENT_SHADOWS; C++)
         {

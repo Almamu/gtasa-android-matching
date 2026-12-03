@@ -3397,7 +3397,7 @@ void CStreaming::StreamVehiclesAndPeds_Always(const CVector &posn)
     if (PlayerIsFlyingFast())
         return;
 
-    if (!(CTimer::m_FrameCounter & 63))
+    if (EVERY_N_FRAMES(64))
     {
         if (CPopulation::m_AppropriateLoadedCars.CountMembers() < 3)
             StreamOneNewCar();

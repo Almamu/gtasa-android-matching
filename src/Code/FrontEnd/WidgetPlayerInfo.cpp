@@ -374,11 +374,11 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
 
 void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
 {
-    if (CHud::m_ItemToFlash == HUD_FLASH_HEALTH && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if (CHud::m_ItemToFlash == HUD_FLASH_HEALTH && !SHOULD_FLASH(200, 150))
         return;
 
     // flashing (hidden for 150 ms of every 350) when the script flashes it or the health is low
-    if ((int32)CWorld::Players[Player].pPed->m_nHealth < 10 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if ((int32)CWorld::Players[Player].pPed->m_nHealth < 10 && !SHOULD_FLASH(200, 150))
         return;
 
     {
@@ -394,7 +394,7 @@ void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
 
 void CWidgetPlayerInfo::RenderBreathBar(Int32 Player, float fTop)
 {
-    if (CHud::m_ItemToFlash == HUD_FLASH_BREATH && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if (CHud::m_ItemToFlash == HUD_FLASH_BREATH && !SHOULD_FLASH(200, 150))
         return;
 
     {
@@ -411,7 +411,7 @@ void CWidgetPlayerInfo::RenderBreathBar(Int32 Player, float fTop)
 void CWidgetPlayerInfo::RenderArmorBar(Int32 Player, float fTop)
 {
     // shown while the player has armour, or while the script flashes it
-    if ((CHud::m_ItemToFlash != HUD_FLASH_ARMOUR || CTimer::GetTimeInMilliseconds() % 350 > 150) &&
+    if ((CHud::m_ItemToFlash != HUD_FLASH_ARMOUR || SHOULD_FLASH(200, 150)) &&
         (CHud::m_ItemToFlash == HUD_FLASH_ARMOUR || CWorld::Players[Player].pPed->m_nArmour > 1.0f))
     {
         uint16 nArmorBarSize =
@@ -468,13 +468,13 @@ void CWidgetPlayerInfo::DrawWanted()
 
             if (nWantedLevel > ndxStar &&
                 (CTimer::GetTimeInMilliseconds() > FindPlayerWanted(-1)->m_LastTimeWantedLevelChanged + 2000 ||
-                 CTimer::GetTimeInMilliseconds() % 350 > 150))
+                 SHOULD_FLASH(200, 150)))
             {
                 CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, m_Color.alpha));
                 CFont::PrintString(fTextX, WantedStartY, GxtTempString);
                 CFont::RenderFontBuffer();
             }
-            else if (nWantedParole > ndxStar && CTimer::GetTimeInMilliseconds() % 350 > 150)
+            else if (nWantedParole > ndxStar && SHOULD_FLASH(200, 150))
             {
                 CFont::SetColor(CRGBA(HudColour.value[HUD_COLOUR_YELLOW].red * 0.8f,
                                       HudColour.value[HUD_COLOUR_YELLOW].green * 0.8f,

@@ -549,7 +549,7 @@ void CHud::DrawRadar()
         return;
 
     // flashing: hidden for 150 ms of every 350
-    if (m_ItemToFlash == HUD_FLASH_RADAR && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+    if (m_ItemToFlash == HUD_FLASH_RADAR && !SHOULD_FLASH(200, 150))
         return;
 
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);

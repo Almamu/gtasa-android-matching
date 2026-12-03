@@ -78,3 +78,11 @@ typedef Char16 GxtChar;
 // the camera's view window and aspect ratio before the game's settings change them (CameraSize)
 #define DEFAULT_VIEWWINDOW 0.7f
 #define DEFAULT_ASPECTRATIO (4.0f / 3.0f)
+
+// Frame timing. EVERY_N_FRAMES: true one frame in n. FLASH_EVERY_N_FRAME: on for n frames, then off for n, for n a
+// power of two: the frame counter's bit worth n. SHOULD_FLASH: by the game clock, off for `off` ms, then on for `on` ms.
+// EVERY_N_FRAMES spells `% n == 0`, with a 0 that `!(m_FrameCounter & 7)` doesn't have, so PC's count-fragile units
+// keep their written-out tests.
+#define EVERY_N_FRAMES(n) ((CTimer::m_FrameCounter % (n)) == 0)
+#define FLASH_EVERY_N_FRAME(n) (CTimer::m_FrameCounter & (n))
+#define SHOULD_FLASH(on, off) (CTimer::GetTimeInMilliseconds() % ((on) + (off)) > (off))

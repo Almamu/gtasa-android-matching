@@ -1460,7 +1460,7 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode)
                         }
                     }
 
-                    if ((CTimer::m_FrameCounter & 1) == 0)
+                    if (EVERY_N_FRAMES(2))
                     {
                         CVector pos = GetPosition();
                         CVector vel;
@@ -4568,7 +4568,7 @@ void CAutomobile::UpdateWheelMatrix(int32 nWheelIndex, int32 nOptionFlags)
 
             if (g_surfaceInfos.IsWater(m_aWheelColPoints[nWheelNumber].GetSurfaceTypeB()))
             {
-                if ((CTimer::m_FrameCounter & 1) == 0)
+                if (EVERY_N_FRAMES(2))
                 {
                     vel.z += 2.0f;
                     g_fx.m_fxSysWaterSplash->AddParticle(&pos, &vel, 0.0f, &fxMultsWater, -1.0f, 1.2f, 0.6f, false);
@@ -8409,7 +8409,7 @@ void CAutomobile::DoHeliDustEffect(float power, float radiusMult)
         float distToCamSqr = (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr();
         if (distToCamSqr < 50.0f * 50.0f && GetPosition().z - landlevel < fRadius)
         {
-            if (CTimer::m_FrameCounter % 20 == 0)
+            if (EVERY_N_FRAMES(20))
             {
                 float fleeRange = 20.0f;
                 if (GetModelIndex() == MODEL_HYDRA)

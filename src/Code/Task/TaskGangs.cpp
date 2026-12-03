@@ -162,7 +162,7 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
         m_animsReferenced = false;
     }
 
-    if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL && (CTimer::m_FrameCounter & 0xf) == 0)
+    if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL && EVERY_N_FRAMES(16))
     {
         CNodeAddress nodeAddr =
             ThePaths.FindNodeClosestToCoors(pPed->GetPosition(), 1, 2.0f, false, false, false, false, false);
