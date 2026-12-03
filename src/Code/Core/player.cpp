@@ -156,11 +156,10 @@ void CPlayerInfo::Clear()
 
 void CPlayerInfo::SetLastTargetVehicle(CVehicle *pTargetVehicle)
 {
-    if (pLastTargetVehicle)
-        pLastTargetVehicle->CleanUpOldReference((CEntity **)&pLastTargetVehicle);
+    TIDYREF(pLastTargetVehicle, (CEntity **)&pLastTargetVehicle);
     pLastTargetVehicle = pTargetVehicle;
     if (pTargetVehicle)
-        pTargetVehicle->RegisterReference((CEntity **)&pLastTargetVehicle);
+        REGREF(pTargetVehicle, (CEntity **)&pLastTargetVehicle);
 }
 
 void CPlayerInfo::Process(Int32 PlayerNumber)

@@ -49,7 +49,7 @@ CPedAttractor::CPedAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMo
       m_iMoveState(iMoveState)
 {
     if (m_pEntity)
-        m_pEntity->RegisterReference(&m_pEntity);
+        REGREF(m_pEntity, &m_pEntity);
 
     {
         CMatrix m;

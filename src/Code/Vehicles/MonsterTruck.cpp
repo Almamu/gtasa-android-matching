@@ -362,7 +362,7 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoi
                     if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
                     {
                         m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-                        pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
+                        REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
 
                         m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 

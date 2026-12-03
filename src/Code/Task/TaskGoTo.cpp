@@ -609,7 +609,7 @@ CTaskComplexGoToPointAiming::CTaskComplexGoToPointAiming(const int iMoveState, c
       m_vecAimPos(vecAimPos)
 {
     if (m_pAimEntity)
-        m_pAimEntity->RegisterReference(&m_pAimEntity);
+        REGREF(m_pAimEntity, &m_pAimEntity);
     SetTarget(vMovePos, fTargetRadius, fSlowDownDistance, false);
 }
 
@@ -2275,7 +2275,7 @@ CTaskComplexAvoidOtherPedWhileWandering::CTaskComplexAvoidOtherPedWhileWandering
     m_bWantsToQuit = false;
     m_bMovingTarget = false;
     if (m_pOtherPed)
-        m_pOtherPed->RegisterReference((CEntity **)&m_pOtherPed);
+        REGREF(m_pOtherPed, (CEntity **)&m_pOtherPed);
 }
 
 CTaskComplexAvoidOtherPedWhileWandering::~CTaskComplexAvoidOtherPedWhileWandering()
@@ -2582,7 +2582,7 @@ CTaskComplexAvoidEntity::CTaskComplexAvoidEntity(const int iMoveState, CEntity *
 {
     m_bDoingIK = false;
     if (m_pEntity)
-        m_pEntity->RegisterReference(&m_pEntity);
+        REGREF(m_pEntity, &m_pEntity);
 }
 
 CTaskComplexAvoidEntity::~CTaskComplexAvoidEntity()
@@ -3293,7 +3293,7 @@ CTaskComplexGoToPointAnyMeans::CTaskComplexGoToPointAnyMeans(const int iMoveStat
       m_forceMakeCarTimer()
 {
     if (m_pTargetVehicle)
-        m_pTargetVehicle->RegisterReference((CEntity **)&m_pTargetVehicle);
+        REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
 }
 
 CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans()
@@ -3389,7 +3389,7 @@ CTask *CTaskComplexGoToPointAnyMeans::ControlSubTask(CPed *pPed)
                 {
                     m_pTargetVehicle = pNearestVehicle;
                     pReturnTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
-                    m_pTargetVehicle->RegisterReference((CEntity **)&m_pTargetVehicle);
+                    REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
                 }
             }
         }
@@ -3437,7 +3437,7 @@ CTaskComplexTurnToFaceEntityOrCoord::CTaskComplexTurnToFaceEntityOrCoord(CEntity
       m_bFacingEntity(true)
 {
     if (m_pEntity)
-        m_pEntity->RegisterReference(&m_pEntity);
+        REGREF(m_pEntity, &m_pEntity);
     m_fHeadingChangeRateFrac = fHeadingChangeRateFrac;
     m_fHeadingTolerance = fHeadingTolerance;
 }
@@ -3785,7 +3785,7 @@ CTaskComplexGotoDoorAndOpen::CTaskComplexGotoDoorAndOpen(CObject *pDoor)
       m_bPlayerControlDisabled(false)
 {
     if (m_pDoor)
-        m_pDoor->RegisterReference((CEntity **)&m_pDoor);
+        REGREF(m_pDoor, (CEntity **)&m_pDoor);
 }
 
 CTaskComplexGotoDoorAndOpen::CTaskComplexGotoDoorAndOpen(const CVector &target1, const CVector &target2)
@@ -4077,7 +4077,7 @@ CTaskComplexInvestigateDisturbance::CTaskComplexInvestigateDisturbance(const CVe
       m_pSourceEntity(pSourceEntity)
 {
     if (m_pSourceEntity)
-        m_pSourceEntity->RegisterReference(&m_pSourceEntity);
+        REGREF(m_pSourceEntity, &m_pSourceEntity);
 }
 
 CTaskComplexInvestigateDisturbance::~CTaskComplexInvestigateDisturbance()

@@ -888,12 +888,12 @@ void CHeli::UpdateHelis()
             if (pHelis[0] == NULL)
             {
                 pHelis[0] = pNewHeli;
-                pHelis[0]->RegisterReference((CEntity **)&pHelis[0]);
+                REGREF(pHelis[0], (CEntity **)&pHelis[0]);
             }
             else if (pHelis[1] == NULL)
             {
                 pHelis[1] = pNewHeli;
-                pHelis[1]->RegisterReference((CEntity **)&pHelis[1]);
+                REGREF(pHelis[1], (CEntity **)&pHelis[1]);
             }
             // A loop that left no code (#966). The original's reload of pHelis[0] before the removal loop (both slots
             // full, or after RegisterReference) has no line-table row: GVN's load PRE inserted it (GVN gives it no

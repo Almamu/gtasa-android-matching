@@ -310,12 +310,10 @@ CFire *CFireManager::StartFire(CVector vecLocation, float fFireSize, bool8 bExti
     pNewFire->m_vLocation = vecLocation;
     pNewFire->m_nTimeToBurn =
         CTimer::GetTimeInMilliseconds() + ArgBurnTime * CGeneral::GetRandomNumberInRange(1.0f, 1.3f);
-    if (pNewFire->m_pEntityOnFire)
-        pNewFire->m_pEntityOnFire->CleanUpOldReference(&pNewFire->m_pEntityOnFire);
+    TIDYREF(pNewFire->m_pEntityOnFire, &pNewFire->m_pEntityOnFire);
     pNewFire->m_pEntityOnFire = NULL;
     pNewFire->m_bBeingExtinguished = false;
-    if (pNewFire->m_pEntityStartedFire)
-        pNewFire->m_pEntityStartedFire->CleanUpOldReference(&pNewFire->m_pEntityStartedFire);
+    TIDYREF(pNewFire->m_pEntityStartedFire, &pNewFire->m_pEntityStartedFire);
     pNewFire->m_pEntityStartedFire = pStartedFireEntity;
     pNewFire->m_nNumGenerationsAllowed = NumGenerationsAllowed < gFireManager.m_nMaxGenerationsAllowed
                                              ? NumGenerationsAllowed
@@ -323,7 +321,7 @@ CFire *CFireManager::StartFire(CVector vecLocation, float fFireSize, bool8 bExti
     pNewFire->m_Strength = 1.0f;
 
     if (pStartedFireEntity)
-        pStartedFireEntity->RegisterReference(&pNewFire->m_pEntityStartedFire);
+        REGREF(pStartedFireEntity, &pNewFire->m_pEntityStartedFire);
 
     pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, NULL);
 
@@ -415,16 +413,14 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEnt
             pNewFire->m_nTimeToBurn =
                 CTimer::GetTimeInMilliseconds() + ArgBurnTime + CGeneral::GetRandomNumberInRange(0, 1000);
 
-        if (pNewFire->m_pEntityOnFire)
-            pNewFire->m_pEntityOnFire->CleanUpOldReference(&pNewFire->m_pEntityOnFire);
+        TIDYREF(pNewFire->m_pEntityOnFire, &pNewFire->m_pEntityOnFire);
         pNewFire->m_pEntityOnFire = pBurningEntity;
-        pBurningEntity->RegisterReference(&pNewFire->m_pEntityOnFire);
+        REGREF(pBurningEntity, &pNewFire->m_pEntityOnFire);
 
-        if (pNewFire->m_pEntityStartedFire)
-            pNewFire->m_pEntityStartedFire->CleanUpOldReference(&pNewFire->m_pEntityStartedFire);
+        TIDYREF(pNewFire->m_pEntityStartedFire, &pNewFire->m_pEntityStartedFire);
         pNewFire->m_pEntityStartedFire = pStartedFireEntity;
         if (pStartedFireEntity)
-            pStartedFireEntity->RegisterReference(&pNewFire->m_pEntityStartedFire);
+            REGREF(pStartedFireEntity, &pNewFire->m_pEntityStartedFire);
 
         pNewFire->m_bMakesNoise = true;
         pNewFire->m_nNumGenerationsAllowed = NumGenerationsAllowed < gFireManager.m_nMaxGenerationsAllowed
@@ -731,8 +727,7 @@ void CFire::Extinguish()
             }
             }
 
-            if (m_pEntityOnFire)
-                m_pEntityOnFire->CleanUpOldReference(&m_pEntityOnFire);
+            TIDYREF(m_pEntityOnFire, &m_pEntityOnFire);
             m_pEntityOnFire = NULL;
         }
     }
@@ -864,14 +859,12 @@ Int32 CFireManager::StartScriptFire(const CVector &Coors, CEntity *pEntity, floa
                                              ? NumGenerationsAllowed
                                              : gFireManager.m_nMaxGenerationsAllowed;
 
-    if (pNewFire->m_pEntityOnFire)
-        pNewFire->m_pEntityOnFire->CleanUpOldReference(&pNewFire->m_pEntityOnFire);
+    TIDYREF(pNewFire->m_pEntityOnFire, &pNewFire->m_pEntityOnFire);
     pNewFire->m_pEntityOnFire = pEntity;
     if (pEntity)
-        pEntity->RegisterReference(&pNewFire->m_pEntityOnFire);
+        REGREF(pEntity, &pNewFire->m_pEntityOnFire);
 
-    if (pNewFire->m_pEntityStartedFire)
-        pNewFire->m_pEntityStartedFire->CleanUpOldReference(&pNewFire->m_pEntityStartedFire);
+    TIDYREF(pNewFire->m_pEntityStartedFire, &pNewFire->m_pEntityStartedFire);
     pNewFire->m_pEntityStartedFire = NULL;
 
     pNewFire->m_Strength = Strength;

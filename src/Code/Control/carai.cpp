@@ -1280,7 +1280,7 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle)
 void CCarAI::TellCarToRamOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle)
 {
     pOurVehicle->AutoPilot.pTargetEntity = pTargetVehicle;
-    pTargetVehicle->RegisterReference(&pOurVehicle->AutoPilot.pTargetEntity);
+    REGREF(pTargetVehicle, &pOurVehicle->AutoPilot.pTargetEntity);
 
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMCAR_FARAWAY;
@@ -1292,7 +1292,7 @@ void CCarAI::TellCarToRamOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicl
 void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle)
 {
     pOurVehicle->AutoPilot.pTargetEntity = pTargetVehicle;
-    pTargetVehicle->RegisterReference(&pOurVehicle->AutoPilot.pTargetEntity);
+    REGREF(pTargetVehicle, &pOurVehicle->AutoPilot.pTargetEntity);
 
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_FARAWAY;
@@ -1304,7 +1304,7 @@ void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehi
 void CCarAI::TellCarToFollowOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle, float FollowDistance)
 {
     pOurVehicle->AutoPilot.pTargetEntity = pTargetVehicle;
-    pTargetVehicle->RegisterReference(&pOurVehicle->AutoPilot.pTargetEntity);
+    REGREF(pTargetVehicle, &pOurVehicle->AutoPilot.pTargetEntity);
 
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = CAutoPilot::MISSION_FOLLOWCAR_FARAWAY;

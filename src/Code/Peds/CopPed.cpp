@@ -100,8 +100,7 @@ CCopPed::~CCopPed()
 {
     if (FindPlayerPed(-1))
         FindPlayerWanted(-1)->RemovePursuitCop(this);
-    if (m_pPartner)
-        m_pPartner->CleanUpOldReference((CEntity **)&m_pPartner);
+    TIDYREF(m_pPartner, (CEntity **)&m_pPartner);
     ClearCriminalsToKill();
 }
 
@@ -147,11 +146,10 @@ void CCopPed::ProcessControl()
 
 void CCopPed::SetPartner(CCopPed *pPed)
 {
-    if (m_pPartner)
-        m_pPartner->CleanUpOldReference((CEntity **)&m_pPartner);
+    TIDYREF(m_pPartner, (CEntity **)&m_pPartner);
     m_pPartner = pPed;
     if (m_pPartner)
-        m_pPartner->RegisterReference((CEntity **)&m_pPartner);
+        REGREF(m_pPartner, (CEntity **)&m_pPartner);
 }
 
 // Add a ped to the (up to 5) criminals this cop and its partner hunt, and return its slot, or -1. Players, cops,
@@ -186,7 +184,7 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
     if (index != -1)
     {
         m_aCriminalsImAfter[index] = pCriminal;
-        pCriminal->RegisterReference((CEntity **)&m_aCriminalsImAfter[index]);
+        REGREF(pCriminal, (CEntity **)&m_aCriminalsImAfter[index]);
         // The line table's order (620, 623, 624, 625): the two flags share one bitfield word pair, so the first flag's
         // line keeps the loads and the second's the stores; the columns (42 and 44, the `=`) say bWantedByPolice comes
         // first.
@@ -225,8 +223,7 @@ void CCopPed::ClearCriminalsToKill()
             m_aCriminalsImAfter[i]->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds();
             m_aCriminalsImAfter[i]->m_nPedFlags.bCullExtraFarAway = false;
             m_aCriminalsImAfter[i]->fRemoveRangeMultiplier = 1.0f;
-            if (m_aCriminalsImAfter[i])
-                m_aCriminalsImAfter[i]->CleanUpOldReference((CEntity **)&m_aCriminalsImAfter[i]);
+            TIDYREF(m_aCriminalsImAfter[i], (CEntity **)&m_aCriminalsImAfter[i]);
             m_aCriminalsImAfter[i] = NULL;
         }
     }

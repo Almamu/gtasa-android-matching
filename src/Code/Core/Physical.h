@@ -153,8 +153,7 @@ public:
     {
         m_nDamagedPieceType = 0;
         m_fDamageImpulseMagnitude = 0.0f;
-        if (m_pDamageEntity)
-            m_pDamageEntity->CleanUpOldReference(&m_pDamageEntity);
+        TIDYREF(m_pDamageEntity, &m_pDamageEntity);
         m_pDamageEntity = NULL;
     }
     void SetDamagedPieceRecord(float fImpulseMagnitude, CEntity *pEntity, CColPoint &colPoint, float fReverseNormal);

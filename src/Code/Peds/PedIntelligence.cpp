@@ -415,13 +415,13 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
     for (int nReference = 0; nReference < iNoOfEntities; nReference++)
     {
         if (m_entities[nReference])
-            m_entities[nReference]->RegisterReference(&m_entities[nReference]);
+            REGREF(m_entities[nReference], &m_entities[nReference]);
     }
 
     if (m_entities[0])
     {
         m_pClosestEntity = m_entities[0];
-        m_pClosestEntity->RegisterReference(&m_pClosestEntity);
+        REGREF(m_pClosestEntity, &m_pClosestEntity);
     }
 }
 
@@ -436,11 +436,10 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed &ped)
                 CEntityScanner::ScanForEntitiesInRange(VEHICLE_SCAN, ped);
             }
 
-            if (m_pClosestEntity)
-                m_pClosestEntity->CleanUpOldReference(&m_pClosestEntity);
+            TIDYREF(m_pClosestEntity, &m_pClosestEntity);
             m_pClosestEntity = ped.m_pMyVehicle;
             if (m_pClosestEntity)
-                m_pClosestEntity->RegisterReference(&m_pClosestEntity);
+                REGREF(m_pClosestEntity, &m_pClosestEntity);
         }
         else
         {
@@ -3452,18 +3451,16 @@ void CPedIntelligence::AddInterestingEntity(CEntity *pEntity)
 {
     for (int32 i = 2; i > 0; i--)
     {
-        if (m_pInterestingEntities[i])
-            m_pInterestingEntities[i]->CleanUpOldReference(&m_pInterestingEntities[i]);
+        TIDYREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
         m_pInterestingEntities[i] = m_pInterestingEntities[i - 1];
         if (m_pInterestingEntities[i])
-            m_pInterestingEntities[i]->RegisterReference(&m_pInterestingEntities[i]);
+            REGREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
     }
 
-    if (m_pInterestingEntities[0])
-        m_pInterestingEntities[0]->CleanUpOldReference(&m_pInterestingEntities[0]);
+    TIDYREF(m_pInterestingEntities[0], &m_pInterestingEntities[0]);
     m_pInterestingEntities[0] = pEntity;
     if (pEntity)
-        pEntity->RegisterReference(&m_pInterestingEntities[0]);
+        REGREF(pEntity, &m_pInterestingEntities[0]);
 }
 
 bool8 CPedIntelligence::RemoveInterestingEntity(CEntity *pEntity)
@@ -3475,14 +3472,12 @@ bool8 CPedIntelligence::RemoveInterestingEntity(CEntity *pEntity)
         {
             for (shift_loop = i; shift_loop < 2; shift_loop++)
             {
-                if (m_pInterestingEntities[shift_loop])
-                    m_pInterestingEntities[shift_loop]->CleanUpOldReference(&m_pInterestingEntities[shift_loop]);
+                TIDYREF(m_pInterestingEntities[shift_loop], &m_pInterestingEntities[shift_loop]);
                 m_pInterestingEntities[shift_loop] = m_pInterestingEntities[shift_loop + 1];
                 if (m_pInterestingEntities[shift_loop])
-                    m_pInterestingEntities[shift_loop]->RegisterReference(&m_pInterestingEntities[shift_loop]);
+                    REGREF(m_pInterestingEntities[shift_loop], &m_pInterestingEntities[shift_loop]);
             }
-            if (m_pInterestingEntities[2])
-                m_pInterestingEntities[2]->CleanUpOldReference(&m_pInterestingEntities[2]);
+            TIDYREF(m_pInterestingEntities[2], &m_pInterestingEntities[2]);
             m_pInterestingEntities[2] = NULL;
             return true;
         }
@@ -3494,8 +3489,7 @@ void CPedIntelligence::RemoveAllInterestingEntities()
 {
     for (int32 i = 0; i < 3; i++)
     {
-        if (m_pInterestingEntities[i])
-            m_pInterestingEntities[i]->CleanUpOldReference(&m_pInterestingEntities[i]);
+        TIDYREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
         m_pInterestingEntities[i] = NULL;
     }
 }
@@ -3860,14 +3854,13 @@ void CInterestingEvents::Add(CInterestingEvents::EType eType, CEntity *pEntity)
         if (eExistingType == ENone ||
             ((iPriority >= iExistingPriority || bDurationExpired) && bCanAddNewEventOfType && !bLookingAtThisEvent))
         {
-            if (pEvent.m_pEntity)
-                pEvent.m_pEntity->CleanUpOldReference(&pEvent.m_pEntity);
+            TIDYREF(pEvent.m_pEntity, &pEvent.m_pEntity);
 
             pEvent.m_eType = eType;
             pEvent.m_pEntity = pEntity;
             pEvent.m_iStartTime = iTimeMs;
 
-            pEntity->RegisterReference(&pEvent.m_pEntity);
+            REGREF(pEntity, &pEvent.m_pEntity);
 
             if (m_bUseTimeDelayBeforeAddingSimilarEvent)
                 iTimeMs += m_EventDurations[eType] / 2;
@@ -3950,8 +3943,7 @@ void CInterestingEvents::InvalidateNonVisibleEvents()
             if (!bLOS)
             {
                 pEvent->m_iStartTime = 0;
-                if (pEvent->m_pEntity)
-                    pEvent->m_pEntity->CleanUpOldReference(&pEvent->m_pEntity);
+                TIDYREF(pEvent->m_pEntity, &pEvent->m_pEntity);
                 pEvent->m_pEntity = NULL;
 
                 if (i == m_iLookingAtEvent)

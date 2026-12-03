@@ -1686,7 +1686,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 LastDamagedWeaponType = WEAPONTYPE_RAMMEDBYCAR;
                 pLastDamageEntity = pDamageEntity;
 
-                pLastDamageEntity->RegisterReference(&pLastDamageEntity);
+                REGREF(pLastDamageEntity, &pLastDamageEntity);
             }
         }
 
@@ -1990,7 +1990,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
             pEntityThatSetUsOnFire = GetDamageEntity();
             if (pEntityThatSetUsOnFire)
-                pEntityThatSetUsOnFire->RegisterReference(&pEntityThatSetUsOnFire);
+                REGREF(pEntityThatSetUsOnFire, &pEntityThatSetUsOnFire);
 
             CPed *pPassenger = PickRandomPassenger();
             if (pPassenger)
@@ -2913,7 +2913,7 @@ void CAutomobile::ProcessControl()
             DelayedExplosion = 1000;
             pDelayedExplosionInflictor = pBombOwner;
             if (pDelayedExplosionInflictor)
-                pDelayedExplosionInflictor->RegisterReference(&pDelayedExplosionInflictor);
+                REGREF(pDelayedExplosionInflictor, &pDelayedExplosionInflictor);
         }
         m_nVehicleFlags.bDriverLastFrame = true;
     }
@@ -5533,7 +5533,7 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
                     if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
                     {
                         m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-                        pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
+                        REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
                         m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 
                         if (pEntity->GetIsTypeVehicle())
@@ -7424,7 +7424,7 @@ bool CAutomobile::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
 
         SetStatus(STATUS_TRAILER);
         m_pTowingVehicle = pTractor;
-        pTractor->RegisterReference((CEntity **)&m_pTowingVehicle);
+        REGREF(pTractor, (CEntity **)&m_pTowingVehicle);
 
         pTractor->m_pVehicleBeingTowed = this;
         RegisterReference((CEntity **)&pTractor->m_pVehicleBeingTowed);

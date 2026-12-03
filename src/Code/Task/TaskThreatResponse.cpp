@@ -28,7 +28,7 @@ CTaskComplexInvestigateDeadPed::CTaskComplexInvestigateDeadPed(CPed *pDeadPed)
       m_iLookTime(0)
 {
     if (m_pDeadPed)
-        m_pDeadPed->RegisterReference((CEntity **)&m_pDeadPed);
+        REGREF(m_pDeadPed, (CEntity **)&m_pDeadPed);
 }
 
 CTaskComplexInvestigateDeadPed::~CTaskComplexInvestigateDeadPed()
@@ -158,7 +158,7 @@ CTaskComplexReactToGunAimedAt::CTaskComplexReactToGunAimedAt(CPed *pAggressorPed
     : m_pAggressorPed(pAggressorPed)
 {
     if (m_pAggressorPed)
-        m_pAggressorPed->RegisterReference((CEntity **)&m_pAggressorPed);
+        REGREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
 }
 
 CTaskComplexReactToGunAimedAt::~CTaskComplexReactToGunAimedAt()
@@ -288,24 +288,18 @@ CTaskComplexWaitForBackup::CTaskComplexWaitForBackup(CPed *pAggressorPed, CPed *
 {
     if (m_pAggressorPed)
     {
-        m_pAggressorPed->RegisterReference((CEntity **)&m_pAggressorPed);
+        REGREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
     }
     if (m_pBackupPed)
     {
-        m_pBackupPed->RegisterReference((CEntity **)&m_pBackupPed);
+        REGREF(m_pBackupPed, (CEntity **)&m_pBackupPed);
     }
 }
 
 CTaskComplexWaitForBackup::~CTaskComplexWaitForBackup()
 {
-    if (m_pAggressorPed)
-    {
-        m_pAggressorPed->CleanUpOldReference((CEntity **)&m_pAggressorPed);
-    }
-    if (m_pBackupPed)
-    {
-        m_pBackupPed->CleanUpOldReference((CEntity **)&m_pBackupPed);
-    }
+    TIDYREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
+    TIDYREF(m_pBackupPed, (CEntity **)&m_pBackupPed);
 }
 
 CTask *CTaskComplexWaitForBackup::CreateNextSubTask(CPed *pPed)

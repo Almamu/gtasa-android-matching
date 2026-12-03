@@ -1892,7 +1892,7 @@ void CGarages::SetTargetCarForMissionGarage(Int16 NumGarage, CAutomobile *pCar)
     else
     {
         aGarages[NumGarage].pCarToCollect = pCar;
-        ((CEntity *)pCar)->RegisterReference((CEntity **)&aGarages[NumGarage].pCarToCollect);
+        REGREF((CEntity *)pCar, (CEntity **)&aGarages[NumGarage].pCarToCollect);
         if (aGarages[NumGarage].GetState() == CGarage::GSTATE_MISSIONCOMPLETED)
             aGarages[NumGarage].SetState(CGarage::GSTATE_CLOSED);
     }

@@ -1795,7 +1795,7 @@ public:
           m_pTargetPed(pTargetPed)
     {
         if (m_pTargetPed)
-            m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
+            REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
         if (m_iMoveState > PEDMOVE_RUN)
             m_iMoveState = PEDMOVE_RUN;
     }

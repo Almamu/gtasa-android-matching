@@ -1,6 +1,6 @@
 // Update: the line table's columns show pPlayerInfo-> in the P loop and all three restart cases (assigned
 // &CWorld::Players[0] before the switch here, unconfirmed: a constant leaves no trace). Each case clears the driver's
-// reference with CLEAR_REFERENCE (Entity.h): the test and the call share the statement's row, and the `if`'s join
+// reference with TIDYREF (Core/dma.h): the test and the call share the statement's row, and the `if`'s join
 // makes GVN PRE the next line's Players[0].pPed load (a row-less load after the call), which in the WASTED and BUSTED
 // cases leaves the vehicle and status byte reloaded before SetStatus(STATUS_ABANDONED).
 // DWARF differences left (same bytes; tools/dwcmp.py): the static initializer's calls. The original's unit also has
@@ -282,7 +282,8 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
+                            (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -431,7 +432,8 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
+                            (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -518,7 +520,8 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
+                            (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -762,7 +765,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     pPlayerPed->m_PedAudioEntity.TurnOffJetPack();
 
     pPlayerPed->m_nPedFlags.bInVehicle = false;
-    CLEAR_REFERENCE(pPlayerPed->m_pMyVehicle);
+    TIDYREF(pPlayerPed->m_pMyVehicle, (CEntity **)&pPlayerPed->m_pMyVehicle);
     pPlayerPed->m_pMyVehicle = NULL;
 
     pPlayerPed->GetPlayerWanted()->Reset();
@@ -870,7 +873,7 @@ void CGameLogic::SetUpSkip(CVector DestCoors, float DestOrientation, bool bAfter
     SkipTimer = CTimer::GetTimeInMilliseconds();
     SkipVehicle = pSpecificVehicle;
     if (pSpecificVehicle)
-        pSpecificVehicle->RegisterReference((CEntity **)&SkipVehicle);
+        REGREF(pSpecificVehicle, (CEntity **)&SkipVehicle);
     SkipToBeFinishedByScript = bScriptToFinish;
 }
 

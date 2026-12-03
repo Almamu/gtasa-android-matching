@@ -1919,7 +1919,7 @@ void CCamera::Init()
 
     if (pTargetEntity)
     {
-        pTargetEntity->RegisterReference(&pTargetEntity);
+        REGREF(pTargetEntity, &pTargetEntity);
     }
 
     m_bInitialNodeFound = false;

@@ -143,7 +143,7 @@ CTaskComplexFollowLeaderInFormation::CTaskComplexFollowLeaderInFormation(CPedGro
 
     if (m_pLeader)
     {
-        m_pLeader->RegisterReference((CEntity **)&m_pLeader);
+        REGREF(m_pLeader, (CEntity **)&m_pLeader);
     }
 }
 
@@ -158,16 +158,13 @@ CTaskComplexFollowLeaderInFormation::CTaskComplexFollowLeaderInFormation(CPedGro
 {
     if (m_pLeader)
     {
-        m_pLeader->RegisterReference((CEntity **)&m_pLeader);
+        REGREF(m_pLeader, (CEntity **)&m_pLeader);
     }
 }
 
 CTaskComplexFollowLeaderInFormation::~CTaskComplexFollowLeaderInFormation()
 {
-    if (m_pLeader)
-    {
-        m_pLeader->CleanUpOldReference((CEntity **)&m_pLeader);
-    }
+    TIDYREF(m_pLeader, (CEntity **)&m_pLeader);
 }
 
 CTask *CTaskComplexFollowLeaderInFormation::CreateNextSubTask(CPed *pPed)
@@ -354,16 +351,13 @@ CTaskComplexFollowLeaderAnyMeans::CTaskComplexFollowLeaderAnyMeans(CPedGroup *pP
 {
     if (m_pLeader)
     {
-        m_pLeader->RegisterReference((CEntity **)&m_pLeader);
+        REGREF(m_pLeader, (CEntity **)&m_pLeader);
     }
 }
 
 CTaskComplexFollowLeaderAnyMeans::~CTaskComplexFollowLeaderAnyMeans()
 {
-    if (m_pLeader)
-    {
-        m_pLeader->CleanUpOldReference((CEntity **)&m_pLeader);
-    }
+    TIDYREF(m_pLeader, (CEntity **)&m_pLeader);
 }
 
 CTask *CTaskComplexFollowLeaderAnyMeans::CreateNextSubTask(CPed *pPed)
@@ -446,16 +440,13 @@ CTaskComplexSeekEntityAiming::CTaskComplexSeekEntityAiming(CEntity *pTargetEntit
 {
     if (m_pTargetEntity)
     {
-        m_pTargetEntity->RegisterReference(&m_pTargetEntity);
+        REGREF(m_pTargetEntity, &m_pTargetEntity);
     }
 }
 
 CTaskComplexSeekEntityAiming::~CTaskComplexSeekEntityAiming()
 {
-    if (m_pTargetEntity)
-    {
-        m_pTargetEntity->CleanUpOldReference(&m_pTargetEntity);
-    }
+    TIDYREF(m_pTargetEntity, &m_pTargetEntity);
 }
 
 CTask *CTaskComplexSeekEntityAiming::CreateNextSubTask(CPed *pPed)
@@ -560,7 +551,7 @@ CTaskComplexFollowPedFootsteps::CTaskComplexFollowPedFootsteps(CPed *pTargetPed)
 {
     if (m_pTargetPed)
     {
-        m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
+        REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
     }
 
     m_PointRoute = new CPointRoute;
@@ -570,10 +561,7 @@ CTaskComplexFollowPedFootsteps::CTaskComplexFollowPedFootsteps(CPed *pTargetPed)
 
 CTaskComplexFollowPedFootsteps::~CTaskComplexFollowPedFootsteps()
 {
-    if (m_pTargetPed)
-    {
-        m_pTargetPed->CleanUpOldReference((CEntity **)&m_pTargetPed);
-    }
+    TIDYREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
     if (m_PointRoute)
     {
         delete m_PointRoute;

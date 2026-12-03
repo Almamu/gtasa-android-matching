@@ -217,11 +217,11 @@ CTaskComplexMedicTreatInjuredPed::CTaskComplexMedicTreatInjuredPed(CVehicle *pAm
 {
     if (m_pAmbulance)
     {
-        m_pAmbulance->RegisterReference((CEntity **)&m_pAmbulance);
+        REGREF(m_pAmbulance, (CEntity **)&m_pAmbulance);
     }
     if (m_pColleague)
     {
-        m_pColleague->RegisterReference((CEntity **)&m_pColleague);
+        REGREF(m_pColleague, (CEntity **)&m_pColleague);
     }
 }
 
@@ -234,14 +234,8 @@ CTaskComplexMedicTreatInjuredPed::~CTaskComplexMedicTreatInjuredPed()
             m_pAccident->m_bBeingDealtWith = false;
         }
     }
-    if (m_pAmbulance)
-    {
-        m_pAmbulance->CleanUpOldReference((CEntity **)&m_pAmbulance);
-    }
-    if (m_pColleague)
-    {
-        m_pColleague->CleanUpOldReference((CEntity **)&m_pColleague);
-    }
+    TIDYREF(m_pAmbulance, (CEntity **)&m_pAmbulance);
+    TIDYREF(m_pColleague, (CEntity **)&m_pColleague);
 }
 
 CTask *CTaskComplexMedicTreatInjuredPed::CreateNextSubTask(CPed *pPed)
@@ -561,15 +555,12 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateSubTask(const int iSubTaskType)
 CTaskComplexPresentIDToCop::CTaskComplexPresentIDToCop(CPed *pHassleCop)
     : m_pHassleCop(pHassleCop)
 {
-    m_pHassleCop->RegisterReference((CEntity **)&m_pHassleCop);
+    REGREF(m_pHassleCop, (CEntity **)&m_pHassleCop);
 }
 
 CTaskComplexPresentIDToCop::~CTaskComplexPresentIDToCop()
 {
-    if (m_pHassleCop)
-    {
-        m_pHassleCop->CleanUpOldReference((CEntity **)&m_pHassleCop);
-    }
+    TIDYREF(m_pHassleCop, (CEntity **)&m_pHassleCop);
 }
 
 CTask *CTaskComplexPresentIDToCop::CreateNextSubTask(CPed *pPed)
@@ -637,24 +628,18 @@ CTaskComplexDriveFireTruck::CTaskComplexDriveFireTruck(CVehicle *pVehicle, CPed 
 {
     if (m_pVehicle)
     {
-        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
+        REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
     }
     if (m_pColleague)
     {
-        m_pColleague->RegisterReference((CEntity **)&m_pColleague);
+        REGREF(m_pColleague, (CEntity **)&m_pColleague);
     }
 }
 
 CTaskComplexDriveFireTruck::~CTaskComplexDriveFireTruck()
 {
-    if (m_pVehicle)
-    {
-        m_pVehicle->CleanUpOldReference((CEntity **)&m_pVehicle);
-    }
-    if (m_pColleague)
-    {
-        m_pColleague->CleanUpOldReference((CEntity **)&m_pColleague);
-    }
+    TIDYREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    TIDYREF(m_pColleague, (CEntity **)&m_pColleague);
 }
 
 CTask *CTaskComplexDriveFireTruck::CreateNextSubTask(CPed *pPed)
@@ -790,7 +775,7 @@ CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const int iRopeID, CHeli *pHeli
 {
     m_bAbseilingFromHeli = true;
     m_pHeli = pHeli;
-    m_pHeli->RegisterReference((CEntity **)&m_pHeli);
+    REGREF(m_pHeli, (CEntity **)&m_pHeli);
 }
 
 CTaskComplexUseSwatRope::~CTaskComplexUseSwatRope()

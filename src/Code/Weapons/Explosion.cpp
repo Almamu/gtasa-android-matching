@@ -141,17 +141,15 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
     pExplosion->m_fGroundZ = 0.0f;
     pExplosion->m_DamagePercentage = 1.0f;
 
-    if (pExplosion->m_pEntExplosionOwner)
-        pExplosion->m_pEntExplosionOwner->CleanUpOldReference(&pExplosion->m_pEntExplosionOwner);
+    TIDYREF(pExplosion->m_pEntExplosionOwner, &pExplosion->m_pEntExplosionOwner);
     pExplosion->m_pEntExplosionOwner = pEntExplosionOwner;
     if (pEntExplosionOwner)
-        pEntExplosionOwner->RegisterReference(&pExplosion->m_pEntExplosionOwner);
+        REGREF(pEntExplosionOwner, &pExplosion->m_pEntExplosionOwner);
 
-    if (pExplosion->m_pExplodingEntity)
-        pExplosion->m_pExplodingEntity->CleanUpOldReference(&pExplosion->m_pExplodingEntity);
+    TIDYREF(pExplosion->m_pExplodingEntity, &pExplosion->m_pExplodingEntity);
     pExplosion->m_pExplodingEntity = pExplodingEntity;
     if (pExplodingEntity)
-        pExplodingEntity->RegisterReference(&pExplosion->m_pExplodingEntity);
+        REGREF(pExplodingEntity, &pExplosion->m_pExplodingEntity);
 
     pExplosion->m_cExplosionActive = 1;
     pExplosion->m_nTriggerExplosionSfx = true;

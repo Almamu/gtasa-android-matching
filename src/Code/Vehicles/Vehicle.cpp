@@ -1475,7 +1475,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
         if (pInflictor)
         {
             pLastDamageEntity = pInflictor;
-            pInflictor->RegisterReference(&pLastDamageEntity);
+            REGREF(pInflictor, &pLastDamageEntity);
         }
 
         OldHealth = m_nHealth;
@@ -1515,7 +1515,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
                     ((CAutomobile *)this)->Damage.SetEngineStatus(ENGINE_STATUS_ON_FIRE);
                     ((CAutomobile *)this)->pEntityThatSetUsOnFire = pInflictor;
                     if (pInflictor)
-                        pInflictor->RegisterReference(&((CAutomobile *)this)->pEntityThatSetUsOnFire);
+                        REGREF(pInflictor, &((CAutomobile *)this)->pEntityThatSetUsOnFire);
                 }
             }
         }
@@ -1538,7 +1538,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float 
                 DelayedExplosion = (CGeneral::GetRandomNumber() & 2047) + 1000;
                 pDelayedExplosionInflictor = pInflictor;
                 if (pInflictor)
-                    pInflictor->RegisterReference(&pDelayedExplosionInflictor);
+                    REGREF(pInflictor, &pDelayedExplosionInflictor);
             }
             else
             {
@@ -1590,7 +1590,7 @@ bool CVehicle::AddPassenger(CPed *pPed)
         if (pPassengers[i] == NULL)
         {
             pPassengers[i] = pPed;
-            pPassengers[i]->RegisterReference((CEntity **)&pPassengers[i]);
+            REGREF(pPassengers[i], (CEntity **)&pPassengers[i]);
             m_nNumPassengers++;
             return true;
         }
@@ -1613,7 +1613,7 @@ bool CVehicle::AddPassenger(CPed *pPed, uint8 nSeat)
     if (nSeat < m_nMaxPassengers && pPassengers[nSeat] == NULL)
     {
         pPassengers[nSeat] = pPed;
-        pPassengers[nSeat]->RegisterReference((CEntity **)&pPassengers[nSeat]);
+        REGREF(pPassengers[nSeat], (CEntity **)&pPassengers[nSeat]);
         m_nNumPassengers++;
         return true;
     }
@@ -1655,10 +1655,9 @@ void CVehicle::RemovePassenger(CPed *pPed)
 
 void CVehicle::SetDriver(CPed *pPed)
 {
-    if (pDriver)
-        pDriver->CleanUpOldReference((CEntity **)&pDriver);
+    TIDYREF(pDriver, (CEntity **)&pDriver);
     pDriver = pPed;
-    pDriver->RegisterReference((CEntity **)&pDriver);
+    REGREF(pDriver, (CEntity **)&pDriver);
 
     if (m_nVehicleFlags.bFreebies && pPed == FindPlayerPed(-1))
     {
@@ -1741,8 +1740,7 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine)
         }
     }
 
-    if (pDriver)
-        pDriver->CleanUpOldReference((CEntity **)&pDriver);
+    TIDYREF(pDriver, (CEntity **)&pDriver);
     pDriver = NULL;
 }
 
@@ -2239,7 +2237,7 @@ void CVehicle::ActivateBombWhenEntered()
             DelayedExplosion = 1000;
             pDelayedExplosionInflictor = pBombOwner;
             if (pDelayedExplosionInflictor)
-                pDelayedExplosionInflictor->RegisterReference(&pDelayedExplosionInflictor);
+                REGREF(pDelayedExplosionInflictor, &pDelayedExplosionInflictor);
         }
         m_nVehicleFlags.bDriverLastFrame = true;
     }
@@ -7219,11 +7217,10 @@ CVector CVehicle::GetGasTankPosition()
 
 void CVehicle::SetTappedGasTankVehicle(CEntity *pTappedGasTankVehicle)
 {
-    if (m_pTappedGasTankVehicle)
-        m_pTappedGasTankVehicle->CleanUpOldReference(&m_pTappedGasTankVehicle);
+    TIDYREF(m_pTappedGasTankVehicle, &m_pTappedGasTankVehicle);
     m_pTappedGasTankVehicle = pTappedGasTankVehicle;
     if (pTappedGasTankVehicle)
-        pTappedGasTankVehicle->RegisterReference(&m_pTappedGasTankVehicle);
+        REGREF(pTappedGasTankVehicle, &m_pTappedGasTankVehicle);
 }
 
 bool CVehicle::GetHasDualExhausts()

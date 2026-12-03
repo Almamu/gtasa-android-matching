@@ -256,7 +256,7 @@ void CCover::AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 U
         }
         else
         {
-            pEntity->RegisterReference(&m_aPoints[NewSlot].m_pEntity);
+            REGREF(pEntity, &m_aPoints[NewSlot].m_pEntity);
         }
     }
 
@@ -274,8 +274,7 @@ void CCover::RemoveCoverPointsForThisEntity(CEntity *pEntity)
         {
             if (m_aPoints[C].m_pEntity == pEntity)
             {
-                if (m_aPoints[C].m_pEntity)
-                    m_aPoints[C].m_pEntity->CleanUpOldReference(&m_aPoints[C].m_pEntity);
+                TIDYREF(m_aPoints[C].m_pEntity, &m_aPoints[C].m_pEntity);
                 m_aPoints[C].m_Type = CCoverPoint::COVTYPE_NONE;
                 m_aPoints[C].m_pEntity = NULL;
                 m_NumPoints--;
@@ -638,7 +637,7 @@ void CCoverPoint::ReserveCoverPointForPed(CPed *pPed)
         if (m_pPedsUsingThisCover[C] == NULL)
         {
             m_pPedsUsingThisCover[C] = pPed;
-            pPed->RegisterReference((CEntity **)&m_pPedsUsingThisCover[C]);
+            REGREF(pPed, (CEntity **)&m_pPedsUsingThisCover[C]);
             return;
         }
     }
@@ -650,8 +649,7 @@ void CCoverPoint::ReleaseCoverPointForPed(CPed *pPed)
     {
         if (m_pPedsUsingThisCover[C] == pPed)
         {
-            if (m_pPedsUsingThisCover[C])
-                m_pPedsUsingThisCover[C]->CleanUpOldReference((CEntity **)&m_pPedsUsingThisCover[C]);
+            TIDYREF(m_pPedsUsingThisCover[C], (CEntity **)&m_pPedsUsingThisCover[C]);
             m_pPedsUsingThisCover[C] = NULL;
         }
     }

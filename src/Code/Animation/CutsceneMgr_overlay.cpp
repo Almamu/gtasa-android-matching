@@ -590,7 +590,7 @@ void CCutsceneMgr::HideRequestedObjects()
                 if (pFoundEnties[i]->GetIsVisible())
                 {
                     ms_pHiddenEntities[ms_iNumHiddenEntities] = pFoundEnties[i];
-                    pFoundEnties[i]->RegisterReference(&ms_pHiddenEntities[ms_iNumHiddenEntities]);
+                    REGREF(pFoundEnties[i], &ms_pHiddenEntities[ms_iNumHiddenEntities]);
                     ms_pHiddenEntities[ms_iNumHiddenEntities]->SetIsVisible(false);
                     ms_iNumHiddenEntities++;
                 }

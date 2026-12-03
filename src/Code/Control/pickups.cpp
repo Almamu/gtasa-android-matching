@@ -1719,7 +1719,7 @@ void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex)
         (*ppObject)->m_nObjectFlags.bDoPreRenderButDontRender = PickUpShouldBeInvisible();
         (*ppObject)->m_nFlags.bTunnelTransition = true;
 
-        (*ppObject)->RegisterReference((CEntity **)ppObject);
+        REGREF(*ppObject, (CEntity **)ppObject);
 
         if (MI == MI_PICKUP_BONUS || MI == MI_PICKUP_CLOTHES)
             (*ppObject)->ObjectMessage = MonetaryValue;
