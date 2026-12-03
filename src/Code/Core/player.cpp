@@ -793,7 +793,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
             if ((FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE ||
                  FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI) &&
                 FindPlayerVehicle(-1, false)->m_vecMoveSpeed.Magnitude() > 0.2f)
-                CStats::IncrementStat(FLIGHT_TIME, CTimer::GetTimeStep() * 16.0f);
+                CStats::IncrementStat(FLIGHT_TIME, EACH_FRAME(CTimer::GetTimeStep()));
         }
 
         if (FindPlayerTrain(-1) == NULL && FindPlayerVehicle(-1, false)->m_vecMoveSpeed.MagnitudeSqr() > 0.0f)
@@ -828,7 +828,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                 CStats::IncrementStat(DIST_SWIMMING, FindPlayerPed(-1)->m_fTrueDistanceTravelled);
         }
         else if (pPed->GetPedIntelligence()->GetTaskJetPack())
-            CStats::IncrementStat(FLIGHT_TIME_JETPACK, CTimer::GetTimeStep() * 16.0f);
+            CStats::IncrementStat(FLIGHT_TIME_JETPACK, EACH_FRAME(CTimer::GetTimeStep()));
         else
             CStats::IncrementStat(DIST_FOOT, FindPlayerPed(-1)->m_fTrueDistanceTravelled);
     }
