@@ -874,7 +874,7 @@ void CGarage::Update(Int32 MyIndex)
 
             if (DistanceSqr > 30.0f * 30.0f)
             {
-                if ((CTimer::m_FrameCounter & 31) == 0)
+                if (EVERY_N_FRAMES(32))
                 {
                     if (pCarToCollect == NULL || !IsEntityTouching3D(pCarToCollect))
                     {
@@ -1337,7 +1337,7 @@ void CGarage::Update(Int32 MyIndex)
 
             if (DistanceSqr > 30.0f * 30.0f)
             {
-                if ((CTimer::m_FrameCounter & 31) == 0)
+                if (EVERY_N_FRAMES(32))
                 {
                     if (!RightModTypeForThisGarage(FindPlayerVehicle(-1, false)) ||
                         !IsEntityTouching3D(FindPlayerVehicle(-1, false)))

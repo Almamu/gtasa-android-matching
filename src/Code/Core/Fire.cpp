@@ -778,7 +778,7 @@ bool CFireManager::ExtinguishPointWithWater(CVector Coors, float Radius, float f
 
                 m_Fires[FireIndex].m_Strength = OldStrength - fWaterPower;
 
-                if ((CTimer::m_FrameCounter & 3) == 0)
+                if (EVERY_N_FRAMES(4))
                 {
                     RwV3d pos = m_Fires[FireIndex].m_vLocation;
                     pos.x += ((CGeneral::GetRandomNumber() & 255) - 128) * 0.01f;

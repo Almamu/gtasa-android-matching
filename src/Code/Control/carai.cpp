@@ -290,7 +290,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                 pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
             }
             else if (Distance > pVehicle->AutoPilot.AISwitchToStraightLineDistance + STRAIGHT_LINE_DIST_MARGIN &&
-                     !(CTimer::m_FrameCounter & 7))
+                     EVERY_N_FRAMES(8))
             {
                 pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, pVehicle->AutoPilot.TargetCoors, true, false))
@@ -315,7 +315,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                 }
             }
             else if (Distance > pVehicle->AutoPilot.AISwitchToStraightLineDistance + STRAIGHT_LINE_DIST_MARGIN &&
-                     !(CTimer::m_FrameCounter & 7))
+                     EVERY_N_FRAMES(8))
             {
                 pVehicle->AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
                 if (CCarCtrl::JoinCarWithRoadSystemGotoCoors(pVehicle, pVehicle->AutoPilot.TargetCoors, true, false))

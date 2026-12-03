@@ -1877,8 +1877,7 @@ void CPed::ProcessControl()
         if (BleedingFrames)
             BleedingFrames--;
 
-        if ((CTimer::m_FrameCounter & 3) == 0 &&
-            (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() < PED_BLEEDING_DRAW_DIST_SQR)
+        if (EVERY_N_FRAMES(4) && (GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() < PED_BLEEDING_DRAW_DIST_SQR)
         {
             CVector vecTemp;
             float fSize = (CGeneral::GetRandomNumber() & 127) * 0.0015f + 0.15f;

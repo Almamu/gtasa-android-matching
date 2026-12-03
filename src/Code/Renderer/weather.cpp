@@ -146,7 +146,7 @@ void CWeather::Update()
     float NewInterpolationValue;
     float DesiredRain, DesiredSandstorm, NewWindyness, OldWindyness;
 
-    if (!(CTimer::m_FrameCounter & 15))
+    if (EVERY_N_FRAMES(16))
         UpdateWeatherRegion(NULL);
 
     NewInterpolationValue = (CClock::GetGameClockMinutes() + CClock::GetGameClockSeconds() / 60.0f) / 60.0f;
@@ -514,7 +514,7 @@ void CWeather::Update()
     if ((IsSunny(NewWeatherType) || IsExtraSunny(NewWeatherType)) && CGame::currArea == AREA_MAIN_MAP &&
         !CCutsceneMgr::IsCutsceneRunning())
     {
-        if (!(CTimer::m_FrameCounter & 7) && !bPlayerInAir)
+        if (EVERY_N_FRAMES(8) && !bPlayerInAir)
             FindPlayerPed(-1);
     }
 
