@@ -84,11 +84,10 @@ void CorrectAspect(float &x, float &y, float &width, float &height)
     f = OS_ScreenGetHeight();
 
     float widthAdjust = (4.0f / 3.0f) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
-    width *= (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * widthAdjust;
-    height *= RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT;
-    x = x * widthAdjust * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) +
-        (OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
-    y *= RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT;
+    width *= HUD_MULT_X * widthAdjust;
+    height *= HUD_MULT_Y;
+    x = x * widthAdjust * HUD_MULT_X + (OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
+    y *= HUD_MULT_Y;
 }
 
 void CRunningScript::ScriptTaskPickUpObject(Int32 CurrCommand)

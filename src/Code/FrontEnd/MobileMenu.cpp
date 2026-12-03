@@ -59,9 +59,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SCREEN_WIDTH ((float)RsGlobal.screenWidth)
-#define SCREEN_HEIGHT ((float)RsGlobal.screenHeight)
-
 // name ours, not the original's (unconfirmed): the menus draw in a virtual space MENU_HEIGHT high, centred on the
 // screen (MenuToScreen, ScreenToMenu)
 #define MENU_WIDTH 640.0f
@@ -796,7 +793,7 @@ bool MenuScreen::DoesTextWrap(GxtChar *text, int style, CVector2D bounds)
     CFont::SetFontStyle(style);
 
     float ySize = bounds.y * 0.05f * SCREEN_HEIGHT / MENU_HEIGHT;
-    bounds.x = bounds.x * SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH;
+    bounds.x = bounds.x * SCREEN_WIDTH / DEFAULT_HUD_WIDTH;
     CFont::SetScale(ySize);
     CFont::SetWrapx(SCREEN_WIDTH);
 
@@ -2219,21 +2216,21 @@ public:
                      CVector2D(220.0f, 18.0f), true);
         }
 
-        float fScaleX = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 70.0f;
-        float fScaleY = SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * 18.0f;
+        float fScaleX = SCREEN_WIDTH / DEFAULT_HUD_WIDTH * 70.0f;
+        float fScaleY = SCREEN_WIDTH / DEFAULT_HUD_WIDTH * 18.0f;
 
-        m_RectOnFoot = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 3.1f,
-                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
-                             SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 0.1f,
-                             SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
-        m_RectInCar = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 0.1f,
-                            SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f - fScaleY,
-                            SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 3.1f,
-                            SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 70.0f + fScaleY);
-        m_RectRestoreDefaults = CRect(SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH - fScaleX * 1.5f,
-                                      SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f - fScaleY,
-                                      SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH * MENU_HALF_WIDTH + fScaleX * 1.5f,
-                                      SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT * 30.0f + fScaleY);
+        m_RectOnFoot = CRect(SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH - fScaleX * 3.1f,
+                             SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 70.0f - fScaleY,
+                             SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH - fScaleX * 0.1f,
+                             SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 70.0f + fScaleY);
+        m_RectInCar = CRect(SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH + fScaleX * 0.1f,
+                            SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 70.0f - fScaleY,
+                            SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH + fScaleX * 3.1f,
+                            SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 70.0f + fScaleY);
+        m_RectRestoreDefaults = CRect(SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH - fScaleX * 1.5f,
+                                      SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 30.0f - fScaleY,
+                                      SCREEN_WIDTH / DEFAULT_HUD_WIDTH * MENU_HALF_WIDTH + fScaleX * 1.5f,
+                                      SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT * 30.0f + fScaleY);
 
         if (m_nAdjustmentMode == ADJUSTMENT_MODE_ON_FOOT)
             CSprite2d::DrawRect(m_RectOnFoot, CRGBA(240, 240, 240, opacity * 102.0f),
@@ -2932,7 +2929,7 @@ public:
                 DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, alpha * 255.0f), true,
                                CVector2D(GetMenuLeft(), ScreenY), CVector2D(630.0f - GetMenuLeft(), 20.0f), true,
                                &nLines);
-                ScreenY += (nLines + 1.5f) * CFont::GetHeight(false) / (SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT);
+                ScreenY += (nLines + 1.5f) * CFont::GetHeight(false) / (SCREEN_HEIGHT / DEFAULT_HUD_HEIGHT);
             }
         }
         CharSelectScreen::Render(stackPos);
@@ -2954,7 +2951,7 @@ public:
             int nLines = 0;
             DrawTextDirect(gGxtString, TA_Left, 1, CRGBA(255, 255, 255, 0), true, CVector2D(GetMenuLeft(), fHeight),
                            CVector2D(630.0f - GetMenuLeft(), 20.0f), true, &nLines);
-            fHeight += (nLines + 1.5f) * CFont::GetHeight(false) / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+            fHeight += (nLines + 1.5f) * CFont::GetHeight(false) / HUD_MULT_Y;
         }
         return fHeight;
     }

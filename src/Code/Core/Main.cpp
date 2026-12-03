@@ -160,7 +160,7 @@ void DisplayFPS()
     CFont::SetScale(1.12f);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
-    CFont::SetWrapx(DEFAULT_SCREEN_WIDTH);
+    CFont::SetWrapx(DEFAULT_HUD_WIDTH);
     CFont::SetProportional(false);
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetEdge(0);
@@ -168,8 +168,7 @@ void DisplayFPS()
 
     sprintf(TempString, "FPS: %.2f", Diag_GetFPS());
     AsciiToGxtChar(TempString, GxtTempString);
-    CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 4.0f,
-                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 200.0f, GxtTempString);
+    CFont::PrintString(SCALE_HUD_X(4.0f), SCALE_HUD_Y(200.0f), GxtTempString);
 }
 
 void IdleThread(void *pData)
@@ -1108,7 +1107,7 @@ RsEventStatus AppEventHandler(RsEvent event, void *param)
     case rsCAMERASIZE:
     {
         float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
-        CameraSize(Scene.camera, (RwRect *)param, ViewWindow, 4.0f / 3.0f);
+        CameraSize(Scene.camera, (RwRect *)param, ViewWindow, DEFAULT_ASPECTRATIO);
         return rsEVENTPROCESSED;
     }
 
@@ -1171,8 +1170,8 @@ void TemporaryFPSVisualization()
 
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetBackground(false, false);
-        CFont::SetWrapx(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 640.0f);
-        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.66);
+        CFont::SetWrapx(SCALE_HUD_X(640.0f));
+        CFont::SetScale(SCALE_HUD_Y(0.66));
         CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 0, 200));

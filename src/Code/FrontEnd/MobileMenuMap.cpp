@@ -43,19 +43,19 @@ float mapScroll;
 bool IsWideScreen()
 {
     bool wideScreen = false;
-    if ((float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight > 1.8f)
+    if (SCREEN_WIDTH / SCREEN_HEIGHT > 1.8f)
         wideScreen = true;
     return wideScreen;
 }
 
 inline float StretchX(float x)
 {
-    return x / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
+    return x / DEFAULT_HUD_HEIGHT * RsGlobal.screenHeight;
 }
 
 inline float StretchY(float y)
 {
-    return y / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
+    return y / DEFAULT_HUD_HEIGHT * RsGlobal.screenHeight;
 }
 
 void UpdateMapArea(bool bForceTouch)
@@ -70,8 +70,7 @@ void UpdateMapArea(bool bForceTouch)
     else
         LIB_PointerGetCoordinates(lastDevice, &nX, &nY, NULL);
 
-    CVector2D vTouch(nX * DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight,
-                     nY * DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight);
+    CVector2D vTouch(nX * DEFAULT_HUD_HEIGHT / RsGlobal.screenHeight, nY * DEFAULT_HUD_HEIGHT / RsGlobal.screenHeight);
 
     CVector2D vRadar;
     CRadar::TransformScreenSpaceToRadarPoint(vTouch, vRadar);
@@ -132,13 +131,13 @@ void Menu_MapInitPause()
 
     if (map_limit_left > 0.0f)
         gMobileMenu.MAP_OFFSET_X -= map_limit_left;
-    if (map_limit_right < DEFAULT_SCREEN_WIDTH)
-        gMobileMenu.MAP_OFFSET_X += DEFAULT_SCREEN_WIDTH - map_limit_right;
+    if (map_limit_right < DEFAULT_HUD_WIDTH)
+        gMobileMenu.MAP_OFFSET_X += DEFAULT_HUD_WIDTH - map_limit_right;
 
     if (map_limit_top > 0.0f)
         gMobileMenu.MAP_OFFSET_Y -= map_limit_top;
-    if (map_limit_bottom < DEFAULT_SCREEN_HEIGHT)
-        gMobileMenu.MAP_OFFSET_Y += DEFAULT_SCREEN_HEIGHT - map_limit_bottom;
+    if (map_limit_bottom < DEFAULT_HUD_HEIGHT)
+        gMobileMenu.MAP_OFFSET_Y += DEFAULT_HUD_HEIGHT - map_limit_bottom;
 
     CRadar::SetMapCentreToPlayerCoords();
 
@@ -273,7 +272,7 @@ void Menu_MapRender()
             CTheZones::GetCurrentZoneLockedOrUnlocked(gMobileMenu.MAP_AREA_X, gMobileMenu.MAP_AREA_Y))
         {
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
-            CFont::SetWrapx(DEFAULT_SCREEN_WIDTH);
+            CFont::SetWrapx(DEFAULT_HUD_WIDTH);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetScale(StretchY(0.8f));
             CFont::SetColor(CRGBA(240, 240, 240, 255));
@@ -299,8 +298,8 @@ void Menu_MapRender()
         Int32 halfy;
         Int32 x_position = MAX(StretchX(10.0f), (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) * 2);
         Int32 y_position =
-            MIN(StretchY(431.0f), RsGlobal.screenHeight - (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) -
-                                      RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f);
+            MIN(StretchY(431.0f),
+                RsGlobal.screenHeight - (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) - SCALE_HUD_X(16.0f));
 
         int columnPoint = MAX((CRadar::MapLegendCounter + 2) / 3, 4);
 
@@ -511,8 +510,7 @@ void Menu_MapRender()
             if (width > StretchX(125.0f))
                 CFont::SetScale(StretchY(0.55f) * StretchX(125.0f) / width);
 
-            CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 20.0f + x_position,
-                               RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 3.0f + y_position, pLegendString);
+            CFont::PrintString(SCALE_HUD_X(20.0f) + x_position, SCALE_HUD_Y(3.0f) + y_position, pLegendString);
 
             CRadar::DrawLegend(x_position, y_position, CRadar::MapLegendList[i]);
 
@@ -521,10 +519,10 @@ void Menu_MapRender()
                 x_position = StretchX(150.0f) + x_position;
                 y_position =
                     MIN(StretchY(431.0f), RsGlobal.screenHeight - (IsWideScreen() ? RsGlobal.screenHeight * 0.05 : 0) -
-                                              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f);
+                                              SCALE_HUD_X(16.0f));
             }
             else
-                y_position -= RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 16.0f;
+                y_position -= SCALE_HUD_X(16.0f);
         }
     }
 
@@ -582,7 +580,7 @@ void Menu_MapUpdate(float deltaTime)
 
         float fZoomPct = (gMobileMenu.NEW_MAP_SCALE + -300.0f) / 800.0f;
 
-        float fAspectDiff = (float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight - 1.0f;
+        float fAspectDiff = SCREEN_WIDTH / SCREEN_HEIGHT - 1.0f;
 
         float fWestMinZoom = fAspectDiff * 220.0f + 220.0f;
         float fWestMaxZoom = fAspectDiff * 250.0f + 200.0f;
@@ -592,7 +590,7 @@ void Menu_MapUpdate(float deltaTime)
         float fEastMinZoom = fAspectDiff * 530.0f + -410.0f;
         float fEastMaxZoom = fAspectDiff * 1300.0f + -400.0f;
 
-        max_e = fEastMinZoom + fZoomPct * (fEastMaxZoom - fEastMinZoom) + DEFAULT_SCREEN_WIDTH;
+        max_e = fEastMinZoom + fZoomPct * (fEastMaxZoom - fEastMinZoom) + DEFAULT_HUD_WIDTH;
     }
 
     float map_limit_top;
@@ -872,7 +870,7 @@ void Menu_MapUpdate(float deltaTime)
 
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_MAP, &vecTouch, 2) && CTouchInterface::GetNumTouches() <= 1)
     {
-        const float constant = DEFAULT_SCREEN_HEIGHT / RsGlobal.screenHeight;
+        const float constant = DEFAULT_HUD_HEIGHT / RsGlobal.screenHeight;
         curTouch = vecTouch * constant;
     }
     else

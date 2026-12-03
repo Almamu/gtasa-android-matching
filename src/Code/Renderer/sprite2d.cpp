@@ -290,7 +290,7 @@ void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value, i
 
     if (border)
     {
-        float fBorderWidth = MAX(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT, 1.0f);
+        float fBorderWidth = MAX(HUD_MULT_Y, 1.0f);
 
         DrawRect(CRect(x, y, x + w, y + fBorderWidth), CRGBA(0, 0, 0, c.alpha));
         DrawRect(CRect(x, y + h, x + w, y + h - fBorderWidth), CRGBA(0, 0, 0, c.alpha));

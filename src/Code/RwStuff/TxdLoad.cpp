@@ -18,7 +18,7 @@
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 
 // names ours, not the original's (unconfirmed)
-// ConvertingTexturesScreen's layout, on the DEFAULT_SCREEN_WIDTH x HEIGHT screen scaled to the real one: the progress bar, the panel behind
+// ConvertingTexturesScreen's layout, on the DEFAULT_HUD_WIDTH x HEIGHT screen scaled to the real one: the progress bar, the panel behind
 // the message (its sides and bottom as margins from the screen's edges) and the message
 #define CONVERT_BAR_LEFT 200.0f
 #define CONVERT_BAR_RIGHT 440.0f
@@ -269,34 +269,26 @@ void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
 
     float barSize = (float)num / (float)total;
 
-    CSprite2d::DrawRect(CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
-                              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
-                              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_RIGHT,
-                              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
+    CSprite2d::DrawRect(CRect(SCALE_HUD_X(CONVERT_BAR_LEFT), SCALE_HUD_Y(CONVERT_BAR_TOP),
+                              SCALE_HUD_X(CONVERT_BAR_RIGHT), SCALE_HUD_Y(CONVERT_BAR_BOTTOM)),
                         CRGBA(64, 64, 64, 255));
-    CSprite2d::DrawRect(
-        CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_BAR_LEFT,
-              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_TOP,
-              RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * (CONVERT_BAR_LEFT + barSize * CONVERT_BAR_WIDTH),
-              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_BAR_BOTTOM),
-        CRGBA(255, 217, 106, 255));
-    CSprite2d::DrawRect(
-        CRect(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
-              RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_PANEL_TOP,
-              RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_PANEL_MARGIN_X,
-              RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_PANEL_MARGIN_BOTTOM),
-        CRGBA(50, 50, 50, 210));
+    CSprite2d::DrawRect(CRect(SCALE_HUD_X(CONVERT_BAR_LEFT), SCALE_HUD_Y(CONVERT_BAR_TOP),
+                              HUD_MULT_X * (CONVERT_BAR_LEFT + barSize * CONVERT_BAR_WIDTH),
+                              SCALE_HUD_Y(CONVERT_BAR_BOTTOM)),
+                        CRGBA(255, 217, 106, 255));
+    CSprite2d::DrawRect(CRect(SCALE_HUD_X(CONVERT_PANEL_MARGIN_X), SCALE_HUD_Y(CONVERT_PANEL_TOP),
+                              HUD_RIGHT_X(CONVERT_PANEL_MARGIN_X), HUD_BOTTOM_Y(CONVERT_PANEL_MARGIN_BOTTOM)),
+                        CRGBA(50, 50, 50, 210));
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_TEXT_SCALE);
-    CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X);
+    CFont::SetScale(SCALE_HUD_Y(CONVERT_TEXT_SCALE));
+    CFont::SetWrapx(HUD_RIGHT_X(CONVERT_TEXT_MARGIN_X));
     CFont::SetOrientation(FO_LEFT);
     CFont::SetColor(CRGBA(255, 217, 106, 255));
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
-    CFont::PrintString(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * CONVERT_TEXT_MARGIN_X,
-                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * CONVERT_TEXT_Y, TheText.Get(pMsg));
+    CFont::PrintString(SCALE_HUD_X(CONVERT_TEXT_MARGIN_X), SCALE_HUD_Y(CONVERT_TEXT_Y), TheText.Get(pMsg));
 
     CFont::RenderFontBuffer();
     DoRWStuffEndOfFrame(false);

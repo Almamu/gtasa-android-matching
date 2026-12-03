@@ -129,7 +129,7 @@ void CWidgetButtonAnimated::Draw()
 
     if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & WIDGET_FLAG_DRAW_HELP_ICON) || CCheat::m_bShowMappings))
     {
-        float fScale = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 18.0f;
+        float fScale = SCALE_HUD_X(18.0f);
         CHID::DrawHelpIcon(NULL, m_HIDMapping, m_RectScreen.right - fScale, m_RectScreen.top - fScale, fScale,
                            m_Color.alpha, false);
     }

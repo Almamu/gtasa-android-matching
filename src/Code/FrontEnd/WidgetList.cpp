@@ -41,7 +41,7 @@ CWidgetList::CWidgetList(const char *pszSprite, const WidgetPosition &WidgetPos,
                 ItemData(pszEntries[ndx], NULL, CRect(0.0f, 0.0f, 1.0f, 1.0f), CRGBA(255, 255, 255, 255), false);
     }
 
-    m_fRowHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 15.0f;
+    m_fRowHeight = SCALE_HUD_Y(15.0f);
     m_fScroll = 0.0f;
     m_fScrollVelocity = 0.0f;
     m_nSelectedItem = -1;

@@ -1710,9 +1710,9 @@ void CPlayerPed::DisplayTargettingDebug()
 {
     CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
-    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+    CFont::SetScale(HUD_MULT_Y);
     CFont::SetOrientation(FO_CENTRE);
-    CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 640.0f);
+    CFont::SetCentreSize(SCALE_HUD_X(640.0f));
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(255, 255, 255, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -1754,14 +1754,10 @@ void CPlayerPed::DisplayTargettingDebug()
             if (CSprite::CalcScreenCoors(vecPedHead, &vecScreenCoorsHead, NULL, NULL, true, true) == true &&
                 CSprite::CalcScreenCoors(vecPedFeet, &vecScreenCoorsFeet, NULL, NULL, true, true) == true)
             {
-                vecScreenCoorsHead.x =
-                    CMaths::Min(CMaths::Max(vecScreenCoorsHead.x, 0.0f), (float)RsGlobal.screenWidth);
-                vecScreenCoorsHead.y =
-                    CMaths::Min(CMaths::Max(vecScreenCoorsHead.y, 0.0f), (float)RsGlobal.screenHeight);
-                vecScreenCoorsFeet.x =
-                    CMaths::Min(CMaths::Max(vecScreenCoorsFeet.x, 0.0f), (float)RsGlobal.screenWidth);
-                vecScreenCoorsFeet.y =
-                    CMaths::Min(CMaths::Max(vecScreenCoorsFeet.y, 0.0f), (float)RsGlobal.screenHeight);
+                vecScreenCoorsHead.x = CMaths::Min(CMaths::Max(vecScreenCoorsHead.x, 0.0f), SCREEN_WIDTH);
+                vecScreenCoorsHead.y = CMaths::Min(CMaths::Max(vecScreenCoorsHead.y, 0.0f), SCREEN_HEIGHT);
+                vecScreenCoorsFeet.x = CMaths::Min(CMaths::Max(vecScreenCoorsFeet.x, 0.0f), SCREEN_WIDTH);
+                vecScreenCoorsFeet.y = CMaths::Min(CMaths::Max(vecScreenCoorsFeet.y, 0.0f), SCREEN_HEIGHT);
 
                 float fWeaponRange = pWeaponInfo->GetTargetRange() * CWeapon::TargetWeaponRangeMultiplier(pPed, this);
                 float fPedDistance = (pPed->GetPosition() - GetPosition()).Magnitude();
@@ -1769,7 +1765,7 @@ void CPlayerPed::DisplayTargettingDebug()
                 {
                     GxtChar String[256];
                     AsciiToGxtChar(pPed->GetPedStateString(), String);
-                    CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.7f);
+                    CFont::SetScale(SCALE_HUD_Y(0.7f));
 
                     float fTargetValues[2] = {0.0f, 0.0f};
                     for (int ndx = 0; ndx < 2; ndx++)

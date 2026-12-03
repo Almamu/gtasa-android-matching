@@ -291,7 +291,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         {
             uint16 width = ScriptParams[2];
 
-            width *= RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH;
+            width *= HUD_MULT_X;
 
             CMenuSystem::SetColumnWidth(ScriptParams[0], ScriptParams[1], width);
         }
@@ -667,7 +667,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand)
         CFont::SetFontStyle(
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle);
         CFont::SetScale(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale *
-                        (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                        HUD_MULT_Y * 0.5f);
         ScriptParams[0] = CFont::GetStringWidth(GxtString, true, true);
     }
         StoreParameters(1);
@@ -1744,15 +1744,13 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
 
             CorrectAspect(x, y, width, height);
 
-            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX = x / HUD_MULT_X;
+            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY = y / HUD_MULT_Y;
 
             CFont::SetFontStyle(
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle);
             CFont::SetScale(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale *
-                            (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                            HUD_MULT_Y * 0.5f);
             float fInitialHeight = CFont::GetHeight(false);
 
             float fLength = CFont::GetStringWidth(TheText.Get(TextLabel), true, false);
@@ -1770,7 +1768,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
             }
 
             CFont::SetScale(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale *
-                            (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                            HUD_MULT_Y * 0.5f);
             float fHeightDifference = (fInitialHeight - CFont::GetHeight(false)) * 0.5f;
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY +=
                 fHeightDifference;
@@ -1798,10 +1796,8 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
 
             CorrectAspect(x, y, width, height);
 
-            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX = x / HUD_MULT_X;
+            CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY = y / HUD_MULT_Y;
 
             strncpy(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextLabel,
                     TextLabel, 8);
@@ -1811,7 +1807,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
             CFont::SetFontStyle(
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextFontStyle);
             CFont::SetScale(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale *
-                            (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                            HUD_MULT_Y * 0.5f);
             float fInitialHeight = CFont::GetHeight(false);
 
             GxtChar TempString[400];
@@ -1831,7 +1827,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
             }
 
             CFont::SetScale(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextYScale *
-                            (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                            HUD_MULT_Y * 0.5f);
             float fHeightDifference = (fInitialHeight - CFont::GetHeight(false)) * 0.5f;
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY +=
                 fHeightDifference;

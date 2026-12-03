@@ -20,8 +20,6 @@
 
 // names ours, not the original's (unconfirmed)
 #define RESOURCE_ARENA_SIZE 0x400000  // RenderWare's resource arena: 4 MB
-#define RS_DEFAULT_SCREEN_WIDTH 640  // RsGlobal's defaults before the video mode is chosen
-#define RS_DEFAULT_SCREEN_HEIGHT 480
 #define DEFAULT_MAX_FPS 30
 
 static RwUInt16 KeysNormal[256] = {
@@ -373,8 +371,8 @@ RwBool RsInitialize()
     RwBool result;
 
     RsGlobal.appName = "GTA: San Andreas";
-    RsGlobal.screenWidth = RS_DEFAULT_SCREEN_WIDTH;
-    RsGlobal.screenHeight = RS_DEFAULT_SCREEN_HEIGHT;
+    RsGlobal.screenWidth = DEFAULT_SCREEN_WIDTH;
+    RsGlobal.screenHeight = DEFAULT_SCREEN_HEIGHT;
     RsGlobal.maxFPS = DEFAULT_MAX_FPS;
 
     RsGlobal.quit = FALSE;

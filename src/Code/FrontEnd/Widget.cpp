@@ -138,21 +138,16 @@ void CWidget::Update()
     }
     else
     {
-        float fScaleX = m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-        float fScaleY =
-            m_fScaleY * ((m_nFlags & WIDGET_FLAG_PRESERVE_ASPECT) ? RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH
-                                                                  : RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+        float fScaleX = m_fScaleX * HUD_MULT_X;
+        float fScaleY = m_fScaleY * ((m_nFlags & WIDGET_FLAG_PRESERVE_ASPECT) ? HUD_MULT_X : HUD_MULT_Y);
 
-        m_RectScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScaleX,
-                             m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScaleY,
-                             m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScaleX,
-                             m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) + fScaleY);
+        m_RectScreen = CRect(m_fOriginX * HUD_MULT_X - fScaleX, m_fOriginY * HUD_MULT_Y - fScaleY,
+                             m_fOriginX * HUD_MULT_X + fScaleX, m_fOriginY * HUD_MULT_Y + fScaleY);
 
-        m_RectPaddedScreen =
-            CRect(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScaleX * m_fExtraPaddingScale,
-                  m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScaleY * m_fExtraPaddingScale,
-                  m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScaleX * m_fExtraPaddingScale,
-                  m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) + fScaleY * m_fExtraPaddingScale);
+        m_RectPaddedScreen = CRect(m_fOriginX * HUD_MULT_X - fScaleX * m_fExtraPaddingScale,
+                                   m_fOriginY * HUD_MULT_Y - fScaleY * m_fExtraPaddingScale,
+                                   m_fOriginX * HUD_MULT_X + fScaleX * m_fExtraPaddingScale,
+                                   m_fOriginY * HUD_MULT_Y + fScaleY * m_fExtraPaddingScale);
     }
 
     if (m_nFlags & WIDGET_FLAG_ALLLOW_SLIDING_TOUCH)
@@ -191,14 +186,13 @@ void CWidget::Visualize()
         if (m_fExtraPaddingScale > 1.0f)
         {
             CSprite2d::DrawCircleAtNearClip(CVector2D(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y),
-                                            m_fExtraPaddingScale *
-                                                ((RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH - m_fScaleX) * 2.0f),
+                                            m_fExtraPaddingScale * ((HUD_MULT_X - m_fScaleX) * 2.0f),
                                             CRGBA(255, 255, 0, 128), 15);
         }
 
         // original bug: the radius subtracts the scale where CoordsAreInsideWidget multiplies by it (both circles)
         CSprite2d::DrawCircleAtNearClip(CVector2D(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y),
-                                        (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH - m_fScaleX) * 2.0f,
+                                        (HUD_MULT_X - m_fScaleX) * 2.0f,
                                         m_bEnabled ? CRGBA(0, 255, 0, 128) : CRGBA(255, 0, 0, 128), 15);
     }
     else
@@ -219,7 +213,7 @@ void CWidget::Visualize()
     CFont::SetWrapx(RsGlobal.screenWidth);
     CFont::SetScale(0.75f);
     CFont::SetOrientation(FO_CENTRE);
-    CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * RsGlobal.screenWidth);
+    CFont::SetCentreSize(HUD_MULT_X * RsGlobal.screenWidth);
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(0, 0, 0, 255));
     CFont::SetDropColor(CRGBA(255, 255, 255, 255));
@@ -227,8 +221,7 @@ void CWidget::Visualize()
 
     GxtChar strGxt[256];
     AsciiToGxtChar(GetName(), strGxt);
-    CFont::PrintString(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
-                       m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT), strGxt);
+    CFont::PrintString(m_fOriginX * HUD_MULT_X, m_fOriginY * HUD_MULT_Y, strGxt);
 }
 
 // Android's back key (Escape) presses the widgets flagged for it, unless the radar widget is enabled
@@ -339,12 +332,10 @@ bool CWidget::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPa
     // from its components on one line (346)
     if (m_nFlags & WIDGET_FLAG_CIRCULAR)
     {
-        CVector2D vecClickDistance(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - vecCoords.x,
-                                   m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - vecCoords.y);
+        CVector2D vecClickDistance(m_fOriginX * HUD_MULT_X - vecCoords.x, m_fOriginY * HUD_MULT_Y - vecCoords.y);
 
         return vecClickDistance.Magnitude() <
-               (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) *
-                   (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+               (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) * HUD_MULT_X;
     }
     // a temporary copy of vecCoords: the DWARF's inlined IsInside copies have no location for their parameter v, which
     // passing vecCoords itself gives one (r1); the copy is what loads both coordinates before the branch (#275).
@@ -492,19 +483,18 @@ void CWidget::SetScreenRect(const CRect &Rect)
 {
     m_RectScreen = Rect;
 
-    m_fOriginX = m_RectScreen.GetCenter().x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-    m_fOriginY = m_RectScreen.GetCenter().y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
-    m_fScaleX = m_RectScreen.Width() / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) * 0.5f;
-    m_fScaleY = m_RectScreen.Height() / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f;
+    m_fOriginX = m_RectScreen.GetCenter().x / HUD_MULT_X;
+    m_fOriginY = m_RectScreen.GetCenter().y / HUD_MULT_Y;
+    m_fScaleX = m_RectScreen.Width() / HUD_MULT_X * 0.5f;
+    m_fScaleY = m_RectScreen.Height() / HUD_MULT_Y * 0.5f;
 
     if (m_nFlags & WIDGET_FLAG_PRESERVE_ASPECT)
         m_fScaleY = m_fScaleX;
 
-    m_RectPaddedScreen =
-        CRect(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - m_fScaleX * m_fExtraPaddingScale,
-              m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - m_fExtraPaddingScale * m_fScaleY,
-              m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + m_fScaleX * m_fExtraPaddingScale,
-              m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) + m_fExtraPaddingScale * m_fScaleY);
+    m_RectPaddedScreen = CRect(m_fOriginX * HUD_MULT_X - m_fScaleX * m_fExtraPaddingScale,
+                               m_fOriginY * HUD_MULT_Y - m_fExtraPaddingScale * m_fScaleY,
+                               m_fOriginX * HUD_MULT_X + m_fScaleX * m_fExtraPaddingScale,
+                               m_fOriginY * HUD_MULT_Y + m_fExtraPaddingScale * m_fScaleY);
 }
 
 void CWidget::ClearTapHistory()

@@ -24,7 +24,7 @@ float CWidgetRegion::StretchX(float x)
         return x;
     else
     {
-        float new_size = x / DEFAULT_SCREEN_WIDTH * RsGlobal.screenWidth;
+        float new_size = x / DEFAULT_HUD_WIDTH * RsGlobal.screenWidth;
         return new_size;
     }
 }
@@ -35,7 +35,7 @@ float CWidgetRegion::StretchY(float y)
         return y;
     else
     {
-        float new_size = y / DEFAULT_SCREEN_HEIGHT * RsGlobal.screenHeight;
+        float new_size = y / DEFAULT_HUD_HEIGHT * RsGlobal.screenHeight;
         return new_size;
     }
 }

@@ -144,9 +144,9 @@ void CWidgetSlider::Draw()
     {
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetBackground(false, false);
-        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+        CFont::SetScale(HUD_MULT_Y);
         CFont::SetOrientation(FO_CENTRE);
-        CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
+        CFont::SetCentreSize(SCALE_HUD_X(DEFAULT_HUD_WIDTH));
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 255, m_Color.alpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));

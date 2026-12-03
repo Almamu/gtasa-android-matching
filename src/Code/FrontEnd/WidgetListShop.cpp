@@ -26,7 +26,7 @@ CWidgetListShop::CWidgetListShop(const char *pszTitle, const char *pszSprite, co
 
     strcpy(m_szTitle, pszTitle ? pszTitle : "");
 
-    m_fRowHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 40.0f;
+    m_fRowHeight = SCALE_HUD_Y(40.0f);
     m_ColorBorder = CRGBA(0, 0, 0, 0);
     m_ColorSelectedItemLeft = CRGBA(255, 255, 255, 64);
     m_ColorSelectedItemRight = CRGBA(255, 255, 255, 32);
@@ -57,14 +57,14 @@ void CWidgetListShop::Draw()
     CFont::SetBackground(false, false);
     CFont::SetWrapx(RsGlobal.screenWidth);
     CFont::SetOrientation(FO_LEFT);
-    CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
+    CFont::SetCentreSize(SCALE_HUD_X(DEFAULT_HUD_WIDTH));
     CFont::SetProportional(true);
     CFont::SetEdge(1);
 
     CWidgetList::Draw();
 
     float fThumbSize = m_fRowHeight * 0.875f;
-    float fPadding = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 3.0f;
+    float fPadding = SCALE_HUD_X(3.0f);
 
     SetScissor(m_RectScissor);
 
@@ -174,8 +174,7 @@ void CWidgetListShop::Draw()
     CFont::SetColor(CRGBA(255, 255, 255, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 
-    float fTitleLeft = CMaths::Max(m_RectClient.left + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 5.0f,
-                                   RsGlobal.screenWidth * 0.0f);
+    float fTitleLeft = CMaths::Max(m_RectClient.left + SCALE_HUD_X(5.0f), RsGlobal.screenWidth * 0.0f);
 
     m_fTextScale = m_fRowHeight * 0.08f;
     CFont::SetScale(m_fTextScale);
@@ -184,10 +183,9 @@ void CWidgetListShop::Draw()
     {
         float fLength = CFont::GetStringWidth(pString, true, false);
 
-        if (fLength > m_RectClient.right - fTitleLeft - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 10.0f)
+        if (fLength > m_RectClient.right - fTitleLeft - SCALE_HUD_X(10.0f))
         {
-            m_fTextScale *=
-                (m_RectClient.right - fTitleLeft - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 10.0f) / fLength;
+            m_fTextScale *= (m_RectClient.right - fTitleLeft - SCALE_HUD_X(10.0f)) / fLength;
             CFont::SetScale(m_fTextScale);
         }
     }
