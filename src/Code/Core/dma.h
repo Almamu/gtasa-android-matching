@@ -86,3 +86,38 @@ typedef Char16 GxtChar;
 #define EVERY_N_FRAMES(n) ((CTimer::m_FrameCounter % (n)) == 0)
 #define FLASH_EVERY_N_FRAME(n) (CTimer::m_FrameCounter & (n))
 #define SHOULD_FLASH(on, off) (CTimer::GetTimeInMilliseconds() % ((on) + (off)) > (off))
+
+// The PC HUD's player info (CHud::DrawPlayerInfo and the bars it draws): places and sizes on the 640 x 448 screen, the
+// x's measured from the screen's right edge. Android's HUD is the touch widgets', which lay out on their own, so it has
+// these and uses none. Player 1's armour, breath and health bars are BAR_HEIGHT apart plus a gap of 5, then 6;
+// player 2's, below them in a co-op game, have gaps of 6 and 6.
+#define HUD_PLAYERINFO_RIGHT_MARGIN 32.0f  // the clock's, the money's and the weapon icon's right edge
+#define HUD_PLAYERINFO_CLOCK_Y 22.0f
+#define HUD_PLAYERINFO_MONEY_Y 89.0f
+#define HUD_PLAYERINFO_NUMBERS_SCALE_X 0.55f  // the clock's and the money's font scale
+#define HUD_PLAYERINFO_NUMBERS_SCALE_Y 1.1f
+#define HUD_PLAYERINFO_BAR_HEIGHT 9.0f  // the health, armour and breath bars'
+#define HUD_PLAYERINFO_ARMOUR_X 94.0f
+#define HUD_PLAYERINFO_ARMOUR_Y 48.0f
+#define HUD_PLAYERINFO_BREATH_X 94.0f
+#define HUD_PLAYERINFO_BREATH_Y (HUD_PLAYERINFO_ARMOUR_Y + HUD_PLAYERINFO_BAR_HEIGHT + 5.0f)
+#define HUD_PLAYERINFO_HEALTH_X 141.0f
+#define HUD_PLAYERINFO_HEALTH_Y (HUD_PLAYERINFO_BREATH_Y + HUD_PLAYERINFO_BAR_HEIGHT + 6.0f)
+#define HUD_PLAYERINFO_HEALTH_BAR_WIDTH 109.0f  // at the default maximum health
+#define HUD_PLAYERINFO_ARMOUR_BAR_WIDTH 62.0f
+#define HUD_PLAYERINFO_BREATH_BAR_WIDTH 62.0f
+#define HUD_PLAYERINFO_WEAPON_Y 20.0f  // the weapon icon's top
+#define HUD_PLAYERINFO_WEAPON_ICON_WIDTH 47.0f
+#define HUD_PLAYERINFO_WEAPON_ICON_HEIGHT 58.0f
+#define HUD_PLAYERINFO_AMMO_Y_OFFSET 43.0f  // the ammo count, below the weapon icon's top
+#define HUD_PLAYERINFO_PLAYER2_ARMOUR_Y 164.0f
+#define HUD_PLAYERINFO_PLAYER2_BREATH_Y (HUD_PLAYERINFO_PLAYER2_ARMOUR_Y + HUD_PLAYERINFO_BAR_HEIGHT + 6.0f)
+#define HUD_PLAYERINFO_PLAYER2_HEALTH_Y (HUD_PLAYERINFO_PLAYER2_BREATH_Y + HUD_PLAYERINFO_BAR_HEIGHT + 6.0f)
+#define HUD_PLAYERINFO_PLAYER2_WEAPON_Y 138.0f
+#define HUD_PLAYERINFO_PLAYER2_WEAPON_X_OFFSET 111.0f  // in pixels, unscaled
+// the wanted stars, right to left from HUD_PLAYERINFO_WANTED_X
+#define HUD_PLAYERINFO_WANTED_X 29.0f
+#define HUD_PLAYERINFO_WANTED_Y 114.0f
+#define HUD_PLAYERINFO_WANTED_STAR_SPACING 18.0f
+#define HUD_PLAYERINFO_WANTED_SCALE_X 0.605f
+#define HUD_PLAYERINFO_WANTED_SCALE_Y 1.21f
