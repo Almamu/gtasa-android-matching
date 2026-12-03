@@ -21,8 +21,8 @@ CTapEffect::CTapEffect(const char *pszSprite, CVector2D vecScreen)
     m_pChainTail = this;
 
     // Kept in the 640x448 base screen, scaled to the real one when drawn.
-    m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * DEFAULT_SCREEN_WIDTH,
-                            vecScreen.y / RsGlobal.screenHeight * DEFAULT_SCREEN_HEIGHT);
+    m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * DEFAULT_HUD_WIDTH,
+                            vecScreen.y / RsGlobal.screenHeight * DEFAULT_HUD_HEIGHT);
     m_fScale = 0.0f;
     m_fRate = 200.0f;
 
@@ -50,12 +50,10 @@ void CTapEffect::Update()
     m_fScale += CWidget::GetElapsedTime() * m_fRate;
     m_fRate = CMaths::Max(m_fRate - 250.0 * CWidget::GetElapsedTime(), 25.0f);
 
-    float fScale = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * m_fScale;
+    float fScale = HUD_MULT_X * m_fScale;
 
-    m_RectScreen = CRect(m_vecScreen.x * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScale,
-                         m_vecScreen.y * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScale,
-                         m_vecScreen.x * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScale,
-                         fScale + m_vecScreen.y * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT));
+    m_RectScreen = CRect(m_vecScreen.x * HUD_MULT_X - fScale, m_vecScreen.y * HUD_MULT_Y - fScale,
+                         m_vecScreen.x * HUD_MULT_X + fScale, fScale + m_vecScreen.y * HUD_MULT_Y);
 
     if (m_fScale > 60.0f)
         delete this;

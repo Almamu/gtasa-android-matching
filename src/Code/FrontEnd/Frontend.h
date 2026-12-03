@@ -10,11 +10,8 @@
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/baraster.h"
 
-// the 640 x 448 screen the menus and HUD are laid out on, scaled to the real one (RsGlobal.screenWidth and
-// screenHeight)
-// names ours, not the original's (unconfirmed)
-#define DEFAULT_SCREEN_WIDTH 640.0f
-#define DEFAULT_SCREEN_HEIGHT 448.0f
+// the 640 x 448 screen the menus and HUD are laid out on (DEFAULT_HUD_WIDTH and DEFAULT_HUD_HEIGHT) and its scaling
+// helpers are in Core/dma.h's shared helpers
 
 inline UInt32 GETTIMEINMILLISECONDS()
 {

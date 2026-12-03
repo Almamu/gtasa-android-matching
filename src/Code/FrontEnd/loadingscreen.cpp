@@ -131,8 +131,8 @@ void CLoadingScreen::RenderSplash()
     // The loading screens are 4:3. On a screen from 4:3 to 17:9 the picture fills the width and is cropped
     // vertically, each screen at its own height (cropPercent: 0 keeps its top edge, 1 its bottom, 0.5 its middle);
     // on any other screen (and for the title splash) it's drawn whole, centred, at the screen's height.
-    if (!m_currDisplayedSplash || (float)RsGlobal.screenWidth / RsGlobal.screenHeight < 4.0f / 3.0f ||
-        (float)RsGlobal.screenWidth / RsGlobal.screenHeight > 17.0f / 9.0f)
+    if (!m_currDisplayedSplash || SCREEN_WIDTH / RsGlobal.screenHeight < 4.0f / 3.0f ||
+        SCREEN_WIDTH / RsGlobal.screenHeight > 17.0f / 9.0f)
     {
         float width = ScreenRect.Height() * 2.0f / 3.0f;
         ScreenRect.left = RsGlobal.screenWidth * 0.5f - width;
@@ -282,11 +282,10 @@ void CLoadingScreen::RenderLoadingBar()
     BarColor.blue = HudColour.GetRGBA(HUD_COLOUR_WHITE).blue;
     BarColor.alpha = 255;
 
-    float barXPos = RsGlobal.screenWidth * 0.0f + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
-    float barYPos =
-        RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 14.0f;
-    int32 barWidth = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH - barXPos * 2.0f;
-    int32 barHeight = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
+    float barXPos = RsGlobal.screenWidth * 0.0f + SCALE_HUD_Y(10.0f);
+    float barYPos = RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - SCALE_HUD_Y(14.0f);
+    int32 barWidth = SCALE_HUD_X(DEFAULT_HUD_WIDTH) - barXPos * 2.0f;
+    int32 barHeight = SCALE_HUD_Y(10.0f);
 
     CWidget::DrawTitleSafeArea();
 

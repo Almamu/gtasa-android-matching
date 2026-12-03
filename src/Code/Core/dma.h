@@ -49,3 +49,32 @@ typedef Char16 GxtChar;
         (ent)->CleanUpOldReference(ref); \
     }
 #define REGREF(ent, ref) ((ent)->RegisterReference(ref))
+
+// Screen and HUD scaling. SCREEN_WIDTH/HEIGHT: the screen's size, as floats. DEFAULT_SCREEN_WIDTH/HEIGHT: the window
+// RsInitialize opens before the video mode is chosen. DEFAULT_HUD_WIDTH/HEIGHT: the 640 x 448 screen the HUD, the front
+// end and the scripts' coordinates are written for (name ours, not the report's: its DEFAULT_SCREEN_* are 640 x 480).
+// HUD_MULT_X/Y: that screen scaled to this one. SCALE_HUD_X/Y: a size on it, scaled, the size first: PC's cl folds the
+// two constants of `screenWidth / 640.0f * size` into one, which this order keeps apart. HUD_X/Y: a place measured from
+// the left or top edge. HUD_RIGHT_X, HUD_BOTTOM_Y: a place measured from the right or bottom edge. HUD_CENTER_Y: a place
+// above the screen's middle, whose half height is in whole pixels. Brackets are nodes for PC's cl scheduler
+// (docs/decompiling.md#the-scheduler): HUD_MULT_X/Y spell their ratio out, as PC's SCREEN_SCALE_X/Y did, rather than
+// going through SCREEN_WIDTH/HEIGHT, and PC's sites that write `(float)RsGlobal.screenWidth` keep it, since
+// SCREEN_WIDTH's brackets moved CCamera::CalculateFrustumPlanes' code.
+#define SCREEN_WIDTH ((float)RsGlobal.screenWidth)
+#define SCREEN_HEIGHT ((float)RsGlobal.screenHeight)
+#define DEFAULT_SCREEN_WIDTH 640
+#define DEFAULT_SCREEN_HEIGHT 480
+#define DEFAULT_HUD_WIDTH 640.0f
+#define DEFAULT_HUD_HEIGHT 448.0f
+#define HUD_MULT_X ((float)RsGlobal.screenWidth / DEFAULT_HUD_WIDTH)
+#define HUD_MULT_Y ((float)RsGlobal.screenHeight / DEFAULT_HUD_HEIGHT)
+#define SCALE_HUD_X(x) ((x) * HUD_MULT_X)
+#define SCALE_HUD_Y(y) ((y) * HUD_MULT_Y)
+#define HUD_X(x) (SCALE_HUD_X(x))
+#define HUD_Y(y) (SCALE_HUD_Y(y))
+#define HUD_RIGHT_X(x) (SCREEN_WIDTH - SCALE_HUD_X(x))
+#define HUD_BOTTOM_Y(y) (SCREEN_HEIGHT - SCALE_HUD_Y(y))
+#define HUD_CENTER_Y(y) (RsGlobal.screenHeight / 2 - SCALE_HUD_Y(y))
+// the camera's view window and aspect ratio before the game's settings change them (CameraSize)
+#define DEFAULT_VIEWWINDOW 0.7f
+#define DEFAULT_ASPECTRATIO (4.0f / 3.0f)

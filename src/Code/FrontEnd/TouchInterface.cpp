@@ -241,7 +241,7 @@ void CTouchInterface::LoadDefaultConfigFile()
     };
     int nConfig;
 
-    float fAspectRatio = (float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight;
+    float fAspectRatio = SCREEN_WIDTH / SCREEN_HEIGHT;
     OSDeviceForm DeviceForm = OS_SystemForm();
     if (DeviceForm == OSDF_Phone)
         nConfig = fAspectRatio >= 1.5f ? 3 : 2;

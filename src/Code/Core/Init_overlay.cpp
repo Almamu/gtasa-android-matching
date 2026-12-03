@@ -244,7 +244,7 @@ bool CGame::InitialiseRenderWare()
     RwCameraSetFarClipPlane(Scene.camera, 2000.0f);
     RwCameraSetNearClipPlane(Scene.camera, 0.9f);
 
-    CameraSize(Scene.camera, NULL, 0.7f, 4.0f / 3.0f);
+    CameraSize(Scene.camera, NULL, DEFAULT_VIEWWINDOW, DEFAULT_ASPECTRATIO);
 
     bbox.sup.x = bbox.sup.y = bbox.sup.z = 10000.0f;
     bbox.inf.x = bbox.inf.y = bbox.inf.z = -10000.0f;

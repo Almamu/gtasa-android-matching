@@ -77,8 +77,8 @@ bool CSprite::CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, f
             *pScaleX = recipZ * RsGlobal.screenWidth;
             *pScaleX *= 50.0f / CDraw::GetFOV();
 
-            float aspectAdjust = (DEFAULT_SCREEN_WIDTH / DEFAULT_SCREEN_HEIGHT) /
-                                 ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
+            float aspectAdjust =
+                (DEFAULT_HUD_WIDTH / DEFAULT_HUD_HEIGHT) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
             *pScaleX *= aspectAdjust;
         }
 

@@ -80,12 +80,10 @@ void CWidgetButton::Pulsate()
                         : m_fPulssateTime > 1.3f && m_fPulssateTime < 1.4f ? (m_fPulssateTime - 1.3f) * 1.45f + 1.0f
                                                                            : 1.0f;
 
-    float fScale = fPhaseScale * m_fScaleX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+    float fScale = fPhaseScale * m_fScaleX * HUD_MULT_X;
 
-    m_RectScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) - fScale,
-                         m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) - fScale,
-                         m_fOriginX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH) + fScale,
-                         fScale + m_fOriginY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT));
+    m_RectScreen = CRect(m_fOriginX * HUD_MULT_X - fScale, m_fOriginY * HUD_MULT_Y - fScale,
+                         m_fOriginX * HUD_MULT_X + fScale, fScale + m_fOriginY * HUD_MULT_Y);
 }
 
 void CWidgetButton::SetFillSprite(const char *pszSprite, float fTVTop, float fTVBottom)

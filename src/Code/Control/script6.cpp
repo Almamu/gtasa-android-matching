@@ -731,9 +731,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
                 CorrectAspect(x, y, width, height);
 
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                    x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+                    x / HUD_MULT_X;
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                    y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+                    y / HUD_MULT_Y;
             }
             CollectParameters(1);
 
@@ -758,9 +758,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
                 CorrectAspect(x, y, width, height);
 
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                    x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+                    x / HUD_MULT_X;
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                    y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+                    y / HUD_MULT_Y;
             }
             CollectParameters(2);
 

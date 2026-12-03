@@ -1058,9 +1058,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
                 float width = 1.0f, height = 1.0f;
                 CorrectAspect(x, y, width, height);
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtX =
-                    x / (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+                    x / HUD_MULT_X;
                 CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextAtY =
-                    y / (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+                    y / HUD_MULT_Y;
             }
             CollectParameters(2);
             temp_float = *(float *)&ScriptParams[0];

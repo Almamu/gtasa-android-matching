@@ -499,7 +499,7 @@ void CSpecialFX::Render2DFXs()
     {
         Int32 ScanLine, BarPos;
 
-        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.5f);
+        CFont::SetScale(SCALE_HUD_Y(1.5f));
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
         CFont::SetOrientation(FO_LEFT);
@@ -536,7 +536,7 @@ void CSpecialFX::Render2DFXs()
     {
         Int32 ScanLine, BarPos;
 
-        CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.5f);
+        CFont::SetScale(SCALE_HUD_Y(1.5f));
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_LEFT);
         CFont::SetProportional(true);

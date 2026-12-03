@@ -25,8 +25,8 @@ extern int lastDevice;
 
 // the touch layout's 640x448 virtual screen: wide screens lose 30 units of width, and sizes on screens wider than
 // 1.8 average the two scales
-#define SCREEN_SCALE_X ((RsGlobal.screenWidth - (IsWideAspect() ? 30.0f : 0.0f)) / DEFAULT_SCREEN_WIDTH)
-#define SCREEN_SCALE_Y (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT)
+#define SCREEN_SCALE_X ((RsGlobal.screenWidth - (IsWideAspect() ? 30.0f : 0.0f)) / DEFAULT_HUD_WIDTH)
+#define SCREEN_SCALE_Y HUD_MULT_Y
 // a tap on a selected button steps it to the next size up, from the largest back to the smallest
 #define NEXT_SCALE(cur, next) \
     if (fabsf(fButtonWidth - (cur)) < fSmallestDiff) \
@@ -35,8 +35,7 @@ extern int lastDevice;
         fNewScale = (next) * SCREEN_SCALE_X; \
     }
 #define SCREEN_SCALE_SIZE \
-    ((float)RsGlobal.screenWidth / (float)RsGlobal.screenHeight > 1.8f ? (SCREEN_SCALE_X + SCREEN_SCALE_Y) * 0.5f \
-                                                                       : SCREEN_SCALE_X)
+    (SCREEN_WIDTH / SCREEN_HEIGHT > 1.8f ? (SCREEN_SCALE_X + SCREEN_SCALE_Y) * 0.5f : SCREEN_SCALE_X)
 
 CTouchInterface::WidgetIDs WidgetIDs[NUM_ADJUSTABLE_BUTTONS] = {
     CTouchInterface::WIDGET_ENTER_CAR,

@@ -795,7 +795,7 @@ void CCredits::RenderCredits()
 void CCredits::PrintCreditText(float ScaleX, float ScaleY, GxtChar *pString, UInt32 &PixelsDown, float PixelsScrolled,
                                bool bHeader)
 {
-    float OnScreenY = (float)RsGlobal.screenHeight + PixelsDown - PixelsScrolled;
+    float OnScreenY = SCREEN_HEIGHT + PixelsDown - PixelsScrolled;
 
     if (OnScreenY > -CFont::GetHeight(false) && OnScreenY < RsGlobal.screenHeight)
     {

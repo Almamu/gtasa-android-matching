@@ -37,7 +37,7 @@ CWidgetHelpText::CWidgetHelpText(const char *pszSprite, const WidgetPosition &Po
     CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_HELP_TEXT, fOriginX, fOriginY, fScaleX,
                                        fScaleY);
 
-    m_fTextHeight = fScaleY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+    m_fTextHeight = fScaleY * HUD_MULT_Y;
 }
 
 CWidgetHelpText::~CWidgetHelpText()
@@ -408,8 +408,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     else
         fStatValue = CStats::GetStatValue(m_messages[0].m_nStatID);
 
-    float fBarChartX = fX + CFont::GetStringWidth(TheText.Get(gString), true, false) +
-                       RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 5.0f;
+    float fBarChartX = fX + CFont::GetStringWidth(TheText.Get(gString), true, false) + SCALE_HUD_X(5.0f);
     float fBarChartY = m_RectScreen.GetCenter().y + m_fTextHeight * -0.7f * 0.5f;
 
     if (bMidScreenStyle == true)
@@ -419,9 +418,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
         fBarChartY = fSpacing + m_RectClient.GetCenter().y;
     }
 
-    float fBarChartWidth =
-        CMaths::Min(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 75.0f,
-                    m_RectScreen.right - fBarChartX + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * -14.0f);
+    float fBarChartWidth = CMaths::Min(SCALE_HUD_X(75.0f), m_RectScreen.right - fBarChartX + SCALE_HUD_X(-14.0f));
 
     // a message that is just "+" (a stat going up) draws the bar's change in HUD_COLOUR_GREEN, anything else in
     // HUD_COLOUR_RED: the bool is the colour's index
@@ -434,8 +431,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
                             HudColour.GetRGB(HUD_COLOUR_WHITE, m_fTextAlpha * 255.0f),
                             HudColour.GetRGB(bPlusSign, m_fTextAlpha * 255.0f));
 
-    CFont::PrintString(fBarChartX + fBarChartWidth + RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 2.0f, fBarChartY,
-                       m_messages[0].m_GxtString);
+    CFont::PrintString(fBarChartX + fBarChartWidth + SCALE_HUD_X(2.0f), fBarChartY, m_messages[0].m_GxtString);
 }
 
 void CWidgetHelpText::Visualize()

@@ -8941,10 +8941,9 @@ void CCamera::GetScreenRect(CRect &rect)
     rect.right = RsGlobal.screenWidth;
     if (m_WideScreenOn)
     {
-        rect.top = m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) -
-                   RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 22.0f;
+        rect.top = m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) - SCALE_HUD_Y(22.0f);
         rect.bottom = RsGlobal.screenHeight - m_ScreenReductionPercentage / 100.0f * (RsGlobal.screenHeight / 2) -
-                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 14.0f;
+                      SCALE_HUD_Y(14.0f);
     }
     else
     {
@@ -10145,8 +10144,8 @@ void CCamera::CalculateFrustumPlanes(bool bMirrored)
     m_vecFrustumNormals[FRUSTUM_LEFT] = CVector(fCos, -fSin, 0.0f);
     m_vecFrustumNormals[FRUSTUM_RIGHT] = CVector(-fCos, -fSin, 0.0f);
 
-    fCos *= (float)RsGlobal.screenHeight / (float)RsGlobal.screenWidth;
-    fSin *= (float)RsGlobal.screenHeight / (float)RsGlobal.screenWidth;
+    fCos *= SCREEN_HEIGHT / SCREEN_WIDTH;
+    fSin *= SCREEN_HEIGHT / SCREEN_WIDTH;
 
     m_vecFrustumNormals[FRUSTUM_BOTTOM] = CVector(0.0f, -fSin, -fCos);
     m_vecFrustumNormals[FRUSTUM_TOP] = CVector(0.0f, -fSin, fCos);

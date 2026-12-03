@@ -47,9 +47,8 @@
 #include <string.h>
 #include "../Core/ModelIds.h"
 
-// one screen-height scale: DrawCrossHairs' ch_size_y loads, converts, divides and multiplies on the macro's column
-// (hud.cpp:1033:39 and 1049:22); name ours, not the original's (unconfirmed)
-#define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * (a))
+// DrawCrossHairs' ch_size_y loads, converts, divides and multiplies on SCALE_HUD_Y's column (hud.cpp:1033:39 and
+// 1049:22), as a macro does
 
 Int16 CHud::m_ItemToFlash;
 CSprite2d CHud::Sprites[HUD_END];
@@ -210,7 +209,7 @@ float CHud::GetYPosBasedOnHealth(uint8 player, float initial_pos, int8 adjuster)
     float y_position = initial_pos;
 
     if (CWorld::Players[player].MaxHealth <= 100)
-        y_position -= adjuster * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+        y_position -= adjuster * HUD_MULT_Y;
 
     return y_position;
 }
@@ -396,7 +395,7 @@ void CHud::DrawCrossHairs()
                     CRect(f3rdPersonAimX - 1.0f, f3rdPersonAimY - 1.0f, f3rdPersonAimX + 1.0f, f3rdPersonAimY + 1.0f),
                     CRGBA(255, 255, 255, 255));
 
-            float ch_size_y = fScopeSizeMult * SCREEN_SCALE_Y(64.0f);
+            float ch_size_y = fScopeSizeMult * SCALE_HUD_Y(64.0f);
             float ch_size_x = ch_size_y;
 
             // the crosshair sprite is one quarter, drawn four times mirrored around the aim point
@@ -422,7 +421,7 @@ void CHud::DrawCrossHairs()
                 (CameraMode == CCam::MODE_M16_1STPERSON || CameraMode == CCam::MODE_1STPERSON_RUNABOUT ||
                  CameraMode == CCam::MODE_M16_1STPERSON_RUNABOUT || CameraMode == CCam::MODE_HELICANNON_1STPERSON))
             {
-                float ch_size_y = SCREEN_SCALE_Y(64.0f);
+                float ch_size_y = SCALE_HUD_Y(64.0f);
                 float ch_size_x = ch_size_y;
 
                 float ch_pos_x = fCenterX - ch_size_x * 0.5f;
@@ -483,8 +482,8 @@ void CHud::DrawCrossHairs()
                     {
                         fSizex = fScreenSize * 0.04f;
                         fSizey = fSizex;
-                        fOffsetx = RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 20.0f;
-                        fOffsety = RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 20.0f;
+                        fOffsetx = SCALE_HUD_X(20.0f);
+                        fOffsety = SCALE_HUD_Y(20.0f);
                         pTexture = Sprites[HUD_ROCKET_CROSSHAIR].mpTexture;
                     }
                 }
@@ -760,10 +759,10 @@ void CHud::DrawAreaName()
 
                 CFont::SetProportional(true);
                 CFont::SetBackground(false, false);
-                CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.2f);
+                CFont::SetScale(SCALE_HUD_Y(1.2f));
                 CFont::SetEdge(2);
                 CFont::SetOrientation(FO_RIGHT);
-                CFont::SetRightJustifyWrap(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 180.0f);
+                CFont::SetRightJustifyWrap(SCALE_HUD_X(180.0f));
                 CFont::SetDropColor(CRGBA(0, 0, 0, ZoneTextAlpha));
                 CFont::SetFontStyle(FO_FONT_STYLE_BANK);
 
@@ -775,9 +774,8 @@ void CHud::DrawAreaName()
                     CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_LIGHTBLUE, ZoneTextAlpha));
 
                 CFont::PrintString(
-                    CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 10.0f,
-                                RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
-                    CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 30.0f,
+                    CMaths::Min(HUD_RIGHT_X(10.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                    CMaths::Min(HUD_BOTTOM_Y(30.0f),
                                 RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
                     m_ZoneToPrint);
                 CFont::SetSlant(0.0f);
@@ -884,7 +882,7 @@ void CHud::DrawVehicleName()
 
                 CFont::SetProportional(true);
                 CFont::SetBackground(false, false);
-                CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.9f);
+                CFont::SetScale(SCALE_HUD_Y(0.9f));
                 CFont::SetOrientation(FO_RIGHT);
                 CFont::SetRightJustifyWrap(0.0f);
                 CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
@@ -894,9 +892,8 @@ void CHud::DrawVehicleName()
 
                 if (CTheScripts::bDisplayHud)
                     CFont::PrintString(
-                        CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 10.0f,
-                                    RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
-                        CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 20.0f,
+                        CMaths::Min(HUD_RIGHT_X(10.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                        CMaths::Min(HUD_BOTTOM_Y(20.0f),
                                     RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
                         m_pVehicleNameToPrint);
 
@@ -940,8 +937,7 @@ void CHud::DrawScriptText(Bool8 bBeforeFade)
         {
             if (CTheScripts::IntroTextLines[loop].ScriptTextBeforeFade == bBeforeFade)
             {
-                CFont::SetScale(CTheScripts::IntroTextLines[loop].ScriptTextYScale *
-                                (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT) * 0.5f);
+                CFont::SetScale(CTheScripts::IntroTextLines[loop].ScriptTextYScale * HUD_MULT_Y * 0.5f);
                 CFont::SetColor(CTheScripts::IntroTextLines[loop].ScriptTextColor);
 
                 CFont::SetJustify(CTheScripts::IntroTextLines[loop].ScriptTextJustify);
@@ -953,10 +949,8 @@ void CHud::DrawScriptText(Bool8 bBeforeFade)
                 else
                     CFont::SetOrientation(FO_LEFT);
 
-                CFont::SetWrapx(CTheScripts::IntroTextLines[loop].ScriptTextWrapX *
-                                (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH));
-                CFont::SetCentreSize(CTheScripts::IntroTextLines[loop].ScriptTextCentreSize *
-                                     (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH));
+                CFont::SetWrapx(CTheScripts::IntroTextLines[loop].ScriptTextWrapX * HUD_MULT_X);
+                CFont::SetCentreSize(CTheScripts::IntroTextLines[loop].ScriptTextCentreSize * HUD_MULT_X);
                 CFont::SetBackground(CTheScripts::IntroTextLines[loop].ScriptTextBackgrnd, false);
                 CFont::SetBackgroundColor(CTheScripts::IntroTextLines[loop].ScriptTextBackgrndColor);
                 CFont::SetProportional(CTheScripts::IntroTextLines[loop].ScriptTextProportional);
@@ -976,10 +970,10 @@ void CHud::DrawScriptText(Bool8 bBeforeFade)
                                                 TempString);
 
                 CFont::PrintString(
-                    RsGlobal.screenWidth - (DEFAULT_SCREEN_WIDTH - CTheScripts::IntroTextLines[loop].ScriptTextAtX) *
-                                               (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
-                    RsGlobal.screenHeight - (DEFAULT_SCREEN_HEIGHT - CTheScripts::IntroTextLines[loop].ScriptTextAtY) *
-                                                (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT),
+                    RsGlobal.screenWidth -
+                        (DEFAULT_HUD_WIDTH - CTheScripts::IntroTextLines[loop].ScriptTextAtX) * HUD_MULT_X,
+                    RsGlobal.screenHeight -
+                        (DEFAULT_HUD_HEIGHT - CTheScripts::IntroTextLines[loop].ScriptTextAtY) * HUD_MULT_Y,
                     TempString);
 
                 CFont::SetEdge(0);
@@ -1016,12 +1010,10 @@ void CHud::DrawSubtitles()
 
             if (MobileSettings::Get(MS_Subtitles))
             {
-                CFont::SetCentreSize(RsGlobal.screenWidth -
-                                     MAX(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 40.0f,
-                                         RsGlobal.screenWidth * 0.0f + RsGlobal.screenWidth * 0.0f));
+                CFont::SetCentreSize(RsGlobal.screenWidth - MAX(SCALE_HUD_X(40.0f), RsGlobal.screenWidth * 0.0f +
+                                                                                        RsGlobal.screenWidth * 0.0f));
 
-                float fScale = OS_SystemForm() == OSDF_Phone ? RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.02f
-                                                             : RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.85f;
+                float fScale = OS_SystemForm() == OSDF_Phone ? SCALE_HUD_Y(1.02f) : SCALE_HUD_Y(0.85f);
 
                 CFont::SetScale(fScale);
 
@@ -1048,19 +1040,17 @@ void CHud::DrawSubtitles()
 
             AreWeInCutScene = false;
 
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.22f);
+            CFont::SetScale(SCALE_HUD_Y(1.22f));
 
             if (CTheScripts::bUseMessageFormatting)
             {
-                CFont::SetCentreSize(CTheScripts::MessageWidth * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH));
-                CFont::PrintString(CTheScripts::MessageCentre * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH),
-                                   RsGlobal.screenHeight + RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * -105.0f +
-                                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * -2.0f,
-                                   m_Message);
+                CFont::SetCentreSize(CTheScripts::MessageWidth * HUD_MULT_X);
+                CFont::PrintString(CTheScripts::MessageCentre * HUD_MULT_X,
+                                   RsGlobal.screenHeight + SCALE_HUD_Y(-105.0f) + SCALE_HUD_Y(-2.0f), m_Message);
             }
             else
             {
-                CFont::SetCentreSize(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 280.0f);
+                CFont::SetCentreSize(HUD_RIGHT_X(280.0f));
 
                 if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_WAGER) &&
                     CTouchInterface::GetWidget(CTouchInterface::WIDGET_WAGER)->GetEnabled() == true)
@@ -1074,13 +1064,11 @@ void CHud::DrawSubtitles()
                         RsGlobal.screenWidth -
                         CTouchInterface::GetWidget(CTouchInterface::WIDGET_SHOP)->GetScreenRect().Width() * 2.5f);
 
-                CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+                CFont::SetScale(HUD_MULT_Y);
 
                 int nHeight =
                     CFont::GetHeight(false) * CFont::GetNumberLines(RsGlobal.screenWidth / 2, 0.0f, m_Message);
-                CFont::PrintString(RsGlobal.screenWidth * 0.5f,
-                                   RsGlobal.screenHeight - nHeight +
-                                       RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * -25.0f,
+                CFont::PrintString(RsGlobal.screenWidth * 0.5f, RsGlobal.screenHeight - nHeight + SCALE_HUD_Y(-25.0f),
                                    m_Message);
             }
         }
@@ -1091,8 +1079,7 @@ void CHud::DrawSubtitles()
 
 void CHud::DrawSuccessFailedMessage()
 {
-    static float complete_y_position =
-        RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
+    static float complete_y_position = HUD_CENTER_Y(10.0f);
 
     // BigMessageInUse is 0 until the message starts, then counts frames: the message fades in while BigMessageX
     // runs to the right edge, stays 120 frames, then fades out and clears itself
@@ -1101,11 +1088,11 @@ void CHud::DrawSuccessFailedMessage()
         if (BigMessageInUse[BIG_MESSAGE_COMPLETE] != 0.0f)
         {
             CFont::SetBackground(false, false);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.8);
+            CFont::SetScale(SCALE_HUD_Y(1.8));
             CFont::SetProportional(true);
             CFont::SetJustify(false);
             CFont::SetOrientation(FO_CENTRE);
-            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 590.0f);
+            CFont::SetCentreSize(SCALE_HUD_X(590.0f));
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[BIG_MESSAGE_COMPLETE]));
@@ -1145,19 +1132,13 @@ void CHud::DrawSuccessFailedMessage()
             BigMessageAlpha[BIG_MESSAGE_COMPLETE] = 0.0f;
 
             if (m_BigMessage[BIG_MESSAGE_4][0] || m_BigMessage[BIG_MESSAGE_6][0])
-                complete_y_position = RsGlobal.screenHeight / 2 -
-                                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f +
-                                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 25.0f;
+                complete_y_position = RsGlobal.screenHeight / 2 - SCALE_HUD_Y(10.0f) + SCALE_HUD_Y(25.0f);
             else if (!m_BigMessage[BIG_MESSAGE_WASTED][0] &&
-                     CFont::GetNumberLines(RsGlobal.screenWidth / 2,
-                                           RsGlobal.screenHeight / 2 -
-                                               RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f,
+                     CFont::GetNumberLines(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 2 - SCALE_HUD_Y(10.0f),
                                            m_BigMessage[BIG_MESSAGE_COMPLETE]) >= 2)
-                complete_y_position = RsGlobal.screenHeight / 2 +
-                                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * -10.0f +
-                                      RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * -15.0f;
+                complete_y_position = RsGlobal.screenHeight / 2 + SCALE_HUD_Y(-10.0f) + SCALE_HUD_Y(-15.0f);
             else
-                complete_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 10.0f;
+                complete_y_position = HUD_CENTER_Y(10.0f);
         }
     }
     else
@@ -1168,8 +1149,7 @@ void CHud::DrawBustedWastedMessage()
 {
     if (m_BigMessage[BIG_MESSAGE_WASTED][0])
     {
-        static float wasted_y_position =
-            RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 30.0f;
+        static float wasted_y_position = HUD_CENTER_Y(30.0f);
 
         if (BigMessageInUse[BIG_MESSAGE_WASTED] == 0.0f)
         {
@@ -1181,7 +1161,7 @@ void CHud::DrawBustedWastedMessage()
             if (m_ZoneState != ZONE_OFF)
                 m_ZoneState = ZONE_OFF;
 
-            wasted_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 30.0f;
+            wasted_y_position = HUD_CENTER_Y(30.0f);
         }
         else
         {
@@ -1189,7 +1169,7 @@ void CHud::DrawBustedWastedMessage()
             BigMessageAlpha[BIG_MESSAGE_WASTED] = MIN(BigMessageAlpha[BIG_MESSAGE_WASTED], 255.0f);
 
             CFont::SetBackground(false, false);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 2.1f);
+            CFont::SetScale(SCALE_HUD_Y(2.1f));
             CFont::SetProportional(true);
             CFont::SetJustify(false);
             CFont::SetOrientation(FO_CENTRE);
@@ -1213,17 +1193,15 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
         {
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.35f);
+            CFont::SetScale(SCALE_HUD_Y(1.35f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
-            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 350.0f);
+            CFont::SetCentreSize(SCALE_HUD_X(350.0f));
             CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
-            CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2,
-                                         RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 140.0f,
-                                         m_BigMessage[BIG_MESSAGE_5]);
+            CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2, SCALE_HUD_Y(140.0f), m_BigMessage[BIG_MESSAGE_5]);
         }
     }
 
@@ -1233,26 +1211,25 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
         {
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.8f);
+            CFont::SetScale(SCALE_HUD_Y(1.8f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
-            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 500.0f);
+            CFont::SetCentreSize(SCALE_HUD_X(500.0f));
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
-            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 60.0f,
-                               m_BigMessage[BIG_MESSAGE_7]);
+            CFont::PrintString(RsGlobal.screenWidth / 2, SCALE_HUD_Y(60.0f), m_BigMessage[BIG_MESSAGE_7]);
         }
 
         if (m_BigMessage[BIG_MESSAGE_8][0])
         {
             CFont::SetBackground(false, false);
             CFont::SetJustify(true);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.8f);
+            CFont::SetScale(SCALE_HUD_Y(1.8f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
-            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 500.0f);
+            CFont::SetCentreSize(SCALE_HUD_X(500.0f));
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
             CFont::SetEdge(0);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -1266,16 +1243,15 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
         {
             CFont::SetBackground(false, false);
             CFont::SetJustify(false);
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.35f);
+            CFont::SetScale(SCALE_HUD_Y(1.35f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
-            CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 500.0f);
+            CFont::SetCentreSize(SCALE_HUD_X(500.0f));
             CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
-            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 155.0f,
-                               m_BigMessage[BIG_MESSAGE_4]);
+            CFont::PrintString(RsGlobal.screenWidth / 2, SCALE_HUD_Y(155.0f), m_BigMessage[BIG_MESSAGE_4]);
         }
 
         if (OddJob2OffTimer > 0.0f)
@@ -1327,18 +1303,17 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             if (!m_BigMessage[BIG_MESSAGE_TITLE][0])
             {
                 CFont::SetBackground(false, false);
-                CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.35f);
+                CFont::SetScale(SCALE_HUD_Y(1.35f));
                 CFont::SetOrientation(FO_CENTRE);
                 CFont::SetProportional(true);
-                CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 500.0f);
+                CFont::SetCentreSize(SCALE_HUD_X(500.0f));
 
                 CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetEdge(2);
                 CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 
                 CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_WHITE));
-                CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 217.0f,
-                                   m_BigMessage[BIG_MESSAGE_6]);
+                CFont::PrintString(RsGlobal.screenWidth / 2, SCALE_HUD_Y(217.0f), m_BigMessage[BIG_MESSAGE_6]);
             }
         }
     }
@@ -1368,7 +1343,7 @@ void CHud::DrawMissionTitle()
             CFont::SetOrientation(FO_RIGHT);
             CFont::SetFontStyle(FO_FONT_STYLE_HEADING);
 
-            CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 1.3f);
+            CFont::SetScale(SCALE_HUD_Y(1.3f));
 
             if (BigMessageX[BIG_MESSAGE_TITLE] < RsGlobal.screenWidth - 20)
             {
@@ -1399,10 +1374,8 @@ void CHud::DrawMissionTitle()
             CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, BigMessageAlpha[BIG_MESSAGE_TITLE]));
 
             CFont::PrintStringFromBottom(
-                CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * 20.0f,
-                            RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
-                RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 115.0f,
-                m_BigMessage[BIG_MESSAGE_TITLE]);
+                CMaths::Min(HUD_RIGHT_X(20.0f), RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                HUD_BOTTOM_Y(115.0f), m_BigMessage[BIG_MESSAGE_TITLE]);
             CFont::SetEdge(0);
         }
     }

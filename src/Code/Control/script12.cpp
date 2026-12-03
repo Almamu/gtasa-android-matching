@@ -601,9 +601,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
 
             int32 orientation = ScriptParams[6];
 
-            NewX = NewX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            column_size = column_size * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            NewY = NewY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+            NewX = NewX * HUD_MULT_X;
+            column_size = column_size * HUD_MULT_X;
+            NewY = NewY * HUD_MULT_Y;
 
             ScriptParams[0] = CMenuSystem::CreateNewMenu(MENU_TYPE_STANDARD, pTitle, NewX, NewY, column_size,
                                                          num_columns, bInput, bBorder, orientation);
@@ -1452,10 +1452,10 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
 
             int32 nSwirl = ScriptParams[0];
 
-            fPosXTop = fPosXTop * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            fPosXBottom = fPosXBottom * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
-            fPosYTop = fPosYTop * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
-            fPosYBottom = fPosYBottom * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+            fPosXTop = fPosXTop * HUD_MULT_X;
+            fPosXBottom = fPosXBottom * HUD_MULT_X;
+            fPosYTop = fPosYTop * HUD_MULT_Y;
+            fPosYBottom = fPosYBottom * HUD_MULT_Y;
 
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame].eWindowType =
                 WINDOW_HEADER_NO_TEXT;
@@ -1831,10 +1831,10 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         Bool bInput = ScriptParams[4];
         Bool bBorder = ScriptParams[5];
         int32 orientation = ScriptParams[6];
-        NewX = NewX * (RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH);
+        NewX = NewX * HUD_MULT_X;
         // scaled by the screen's height here, by its width in CREATE_MENU
-        column_size = column_size * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
-        NewY = NewY * (RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT);
+        column_size = column_size * HUD_MULT_Y;
+        NewY = NewY * HUD_MULT_Y;
         ScriptParams[0] = CMenuSystem::CreateNewMenu(MENU_TYPE_GRID, pTitle, NewX, NewY, column_size, num_columns,
                                                      bInput, bBorder, orientation);
         StoreParameters(1);

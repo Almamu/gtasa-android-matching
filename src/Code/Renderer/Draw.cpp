@@ -23,7 +23,7 @@ int32 gnNumMLO;
 
 void CDraw::SetFOV(float fFOV, bool isCinematic)
 {
-    fFOV += (ms_fAspectRatio - 4.0f / 3.0f) * 11.0f / 0.44444f;
+    fFOV += (ms_fAspectRatio - DEFAULT_ASPECTRATIO) * 11.0f / 0.44444f;
 
     ms_fFOV = fFOV;
 }

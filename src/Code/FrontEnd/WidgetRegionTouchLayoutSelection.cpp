@@ -54,7 +54,7 @@ void CWidgetRegionTouchLayoutSelection::Draw()
 
         CFont::SetBackground(false, false);
         CFont::SetWrapx(RsGlobal.screenWidth);
-        CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
+        CFont::SetCentreSize(SCALE_HUD_X(DEFAULT_HUD_WIDTH));
         CFont::SetProportional(true);
         CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));

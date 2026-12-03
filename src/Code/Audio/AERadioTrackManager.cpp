@@ -928,7 +928,7 @@ void CAERadioTrackManager::DisplayRadioStationName()
                 CFont::SetJustify(false);
                 CFont::SetBackground(false, false);
                 CFont::SetWrapx(RsGlobal.screenWidth);
-                CFont::SetScale(RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 0.9f);
+                CFont::SetScale(SCALE_HUD_Y(0.9f));
                 CFont::SetProportional(true);
                 CFont::SetOrientation(FO_LEFT);
                 CFont::SetRightJustifyWrap(0.0f);
@@ -940,7 +940,7 @@ void CAERadioTrackManager::DisplayRadioStationName()
                     CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
                 CFont::PrintString(
                     IsWideAspect() ? 100.0f : 0.0f,
-                    CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / DEFAULT_SCREEN_HEIGHT * 20.0f,
+                    CMaths::Min(HUD_BOTTOM_Y(20.0f),
                                 RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
                     pStationName);
                 CFont::RenderFontBuffer();

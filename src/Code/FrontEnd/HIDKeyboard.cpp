@@ -160,7 +160,7 @@ void CHIDKeyboard::InternalFlushQueuedText()
     {
         CFont::SetBackground(false, false);
         CFont::SetOrientation(FO_CENTRE);
-        CFont::SetCentreSize(RsGlobal.screenWidth / DEFAULT_SCREEN_WIDTH * DEFAULT_SCREEN_WIDTH);
+        CFont::SetCentreSize(SCALE_HUD_X(DEFAULT_HUD_WIDTH));
         CFont::SetProportional(true);
         CFont::SetEdge(1);
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
