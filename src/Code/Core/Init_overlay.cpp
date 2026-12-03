@@ -729,8 +729,7 @@ void CHud::Initialise()
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(hudTxdId, NULL);
 
-    // 6: HUD_END, the end of hud.h's anonymous enum of the sprites (HUD_FIST...; not in our hud.h yet)
-    for (uint8 Counter = 0; Counter < 6; Counter++)
+    for (uint8 Counter = 0; Counter < HUD_END; Counter++)
     {
         Sprites[Counter].SetTexture(WeaponFilenames[Counter].pBitmapFileName, WeaponFilenames[Counter].pMaskFileName);
     }
