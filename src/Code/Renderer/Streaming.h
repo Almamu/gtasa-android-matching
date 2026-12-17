@@ -141,6 +141,18 @@ public:
     static bool IsStreamingDisabled() { return ms_disableStreaming; }
     static bool IsModelRequested(int32);
     static bool HasModelLoaded(int32 index) { return ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED; }
+#ifdef SAMP_BUILD
+    static bool HasValidStreamEntry(int32 index)
+    {
+        if (index < 0 || index >= NUM_RESOURCE_IDS) return false;
+        CStreamingInfo &si = ms_aInfoForModel[index];
+        uint32 posn = 0, size = 0;
+        if (!si.GetCdPosnAndSize(posn, size) || size == 0) return false;
+        uint8 img = si.m_image;
+        if (img >= (sizeof(ms_files) / sizeof(ms_files[0]))) return false;
+        return ms_files[img].m_lsn != 0;
+    }
+#endif
     static uint32 GetModelFlags(int32 index) { return ms_aInfoForModel[index].GetFlags(); }
     static int32 GetModelSize(int32);
     static const char *GetModelCDName(int32 index);

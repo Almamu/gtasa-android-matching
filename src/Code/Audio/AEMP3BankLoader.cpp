@@ -465,6 +465,14 @@ float CAEMP3BankLoader::GetSoundHeadroom(UInt16 SoundID, Int16 BankSlotID)
     if (!m_bInitialised)
         return 0.0f;
 
+#ifdef SAMP_BUILD
+    if (BankSlotID < 0 || BankSlotID >= 45)
+        return 0.0f;
+    UInt32 sIdx = bankSlots[BankSlotID].singleSound == SoundID ? 0 : SoundID;
+    if (sIdx >= (UInt32)bankSlots[BankSlotID].sounds.n())
+        return 0.0f;
+#endif
+
     return bankSlots[BankSlotID].sounds[bankSlots[BankSlotID].singleSound == SoundID ? 0 : SoundID].info.Headroom /
            100.0f;
 }

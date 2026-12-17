@@ -1,0 +1,121 @@
+#pragma once
+
+#include <stdint.h>
+
+// Platform-independent SA-MP 0.3.7 World Pools (Remote Players, Vehicles, Objects)
+// built directly on top of decompiled GTA:SA C++ classes (CCivilianPed, CVehicle,
+// CObject, CCarCtrl, CWorld, CStreaming) with zero binary hooks.
+
+class CPed;
+class CVehicle;
+class CObject;
+
+#pragma pack(push, 1)
+struct SampOnFootSyncData {
+    uint16_t lrAnalog;
+    uint16_t udAnalog;
+    uint16_t keys;
+    float pos[3];
+    float quat[4];
+    uint8_t health;
+    uint8_t armour;
+    uint8_t currentWeapon;
+    uint8_t specialAction;
+    float moveSpeed[3];
+    float surfOffsets[3];
+    uint16_t surfInfo;
+    uint16_t animId;
+    uint16_t animFlags;
+};
+static_assert(sizeof(SampOnFootSyncData) == 68, "SampOnFootSyncData must be 68 bytes");
+
+struct SampInCarSyncData {
+    uint16_t vehicleId;
+    uint16_t lrAnalog;
+    uint16_t udAnalog;
+    uint16_t keys;
+    float quat[4];
+    float pos[3];
+    float moveSpeed[3];
+    float carHealth;
+    uint8_t playerHealth;
+    uint8_t playerArmour;
+    uint8_t currentWeapon;
+    uint8_t sirenOn;
+    uint8_t landingGearState;
+    uint16_t trailerId;
+    float trainSpeed;
+};
+static_assert(sizeof(SampInCarSyncData) == 63, "SampInCarSyncData must be 63 bytes");
+
+struct SampPassengerSyncData {
+    uint16_t vehicleId;
+    uint8_t seatFlags;
+    uint8_t currentWeapon;
+    uint8_t playerHealth;
+    uint8_t playerArmour;
+    uint16_t lrAnalog;
+    uint16_t udAnalog;
+    uint16_t keys;
+    float pos[3];
+};
+static_assert(sizeof(SampPassengerSyncData) == 24, "SampPassengerSyncData must be 24 bytes");
+
+struct SampUnoccupiedSyncData {
+    uint16_t vehicleId;
+    uint8_t seatId;
+    float roll[3];
+    float direction[3];
+    float pos[3];
+    float moveSpeed[3];
+    float turnSpeed[3];
+    float health;
+};
+static_assert(sizeof(SampUnoccupiedSyncData) == 67, "SampUnoccupiedSyncData must be 67 bytes");
+#pragma pack(pop)
+
+namespace SampWorldPools {
+
+constexpr int kMaxPlayers = 1004;
+constexpr int kMaxVehicles = 2000;
+constexpr int kMaxObjects = 2000;
+
+void ResetAll();
+
+// Remote Player Pool
+void OnServerJoin(uint16_t playerId, uint32_t color, bool isNpc, const char *name);
+void OnServerQuit(uint16_t playerId);
+void AddRemotePlayer(uint16_t playerId, uint8_t team, uint32_t skin,
+                     float x, float y, float z, float rotZ, uint32_t color);
+void RemoveRemotePlayer(uint16_t playerId);
+void SetRemotePlayerSkin(uint16_t playerId, uint32_t skin);
+void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync);
+void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync);
+void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sync);
+const char *GetPlayerName(uint16_t playerId);
+int GetStreamedPlayerCount();
+
+// Vehicle Pool
+void AddVehicle(uint16_t vehicleId, int modelId, float x, float y, float z, float rotZ,
+                int color1, int color2, float health, uint8_t interior);
+void RemoveVehicle(uint16_t vehicleId);
+void SetVehiclePos(uint16_t vehicleId, float x, float y, float z);
+void SetVehicleZAngle(uint16_t vehicleId, float rotZ);
+void SetVehicleHealth(uint16_t vehicleId, float health);
+void ApplyUnoccupiedSync(const SampUnoccupiedSyncData &sync);
+CVehicle *GetVehicle(uint16_t vehicleId);
+uint16_t FindVehicleId(CVehicle *veh);
+int GetVehicleCount();
+
+// Object Pool
+void CreateObject(uint16_t objectId, int modelId, float x, float y, float z,
+                  float rxDeg, float ryDeg, float rzDeg);
+void DestroyObject(uint16_t objectId);
+void SetObjectPos(uint16_t objectId, float x, float y, float z);
+void SetObjectRot(uint16_t objectId, float rxDeg, float ryDeg, float rzDeg);
+int GetObjectCount();
+
+// Per-frame interpolation & cleanup (called from SampClient::OnGameProcess)
+void UpdateAll(float dt);
+
+} // namespace SampWorldPools

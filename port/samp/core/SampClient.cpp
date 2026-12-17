@@ -37,6 +37,11 @@ extern void gen_auth_key(char *buf, char *auth_in);
 #include "Code/Peds/PlayerPed.h"
 #include "Code/Renderer/Streaming.h"
 #include "Code/Renderer/Weather.h"
+#include "Code/Vehicles/Vehicle.h"
+#include "Code/skeleton/skeleton.h"
+
+#include "pools/SampWorldPools.h"
+#include "ui/SampOverlay.h"
 
 namespace samp {
 
@@ -167,8 +172,14 @@ static void ApplyPlayerSkin(int32_t skinId) {
     CPlayerPed *ped = GetLocalPed();
     if (!ped || skinId < 0 || skinId > 311) return;
     if (skinId == 74) skinId = 0;  // invalid GTA:SA ped slot
-    CStreaming::RequestModel(skinId, STRFLAG_PRIORITY_LOAD);
-    CStreaming::LoadAllRequestedModels(true);
+    if (!CStreaming::HasModelLoaded(skinId)) {
+        if (!CStreaming::HasValidStreamEntry(skinId)) {
+            SAMP_LOGW("Skin model %d has no valid stream entry, keeping current skin", skinId);
+            return;
+        }
+        CStreaming::RequestModel(skinId, STRFLAG_PRIORITY_LOAD);
+        CStreaming::LoadAllRequestedModels(true);
+    }
     if (CStreaming::HasModelLoaded(skinId)) {
         ped->SetModelIndex((uint32)skinId);
         SAMP_LOGI("Applied local player skin=%d", skinId);
@@ -284,6 +295,7 @@ static void RPC_OnClientMessage(RPCParameters *params) {
     if (len > 0) bs.Read(msg, len);
     msg[len] = '\0';
     SAMP_LOGI("[CHAT #%08X] %s", color, msg);
+    SampOverlay::AddChatMessage(color, msg);
 }
 
 static void RPC_OnInitGame(RPCParameters *params) {
@@ -520,16 +532,389 @@ static void RPC_OnSetPlayerTime(RPCParameters *params) {
 static void RPC_OnShowDialog(RPCParameters *params) {
     if (!params || !params->input) return;
     RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
-    uint16_t dialogId = 0;
-    uint8_t style = 0, titleLen = 0;
+    int16_t dialogId = -1;
+    uint8_t style = 0, len = 0;
     char title[128] = {};
+    char button1[64] = {};
+    char button2[64] = {};
+    char info[4096] = {};
+
     bs.Read(dialogId);
     bs.Read(style);
-    bs.Read(titleLen);
-    if (titleLen > 127) titleLen = 127;
-    if (titleLen > 0) bs.Read(title, titleLen);
-    title[titleLen] = '\0';
-    SAMP_LOGI("RPC_ScrShowDialog: id=%u style=%u title='%s'", dialogId, style, title);
+
+    bs.Read(len);
+    if (len > 0) {
+        uint8_t readLen = len < sizeof(title) - 1 ? len : (uint8_t)(sizeof(title) - 1);
+        bs.Read(title, readLen);
+        if (len > readLen) bs.IgnoreBits((int)(len - readLen) * 8);
+        title[readLen] = '\0';
+    }
+
+    bs.Read(len);
+    if (len > 0) {
+        uint8_t readLen = len < sizeof(button1) - 1 ? len : (uint8_t)(sizeof(button1) - 1);
+        bs.Read(button1, readLen);
+        if (len > readLen) bs.IgnoreBits((int)(len - readLen) * 8);
+        button1[readLen] = '\0';
+    }
+
+    bs.Read(len);
+    if (len > 0) {
+        uint8_t readLen = len < sizeof(button2) - 1 ? len : (uint8_t)(sizeof(button2) - 1);
+        bs.Read(button2, readLen);
+        if (len > readLen) bs.IgnoreBits((int)(len - readLen) * 8);
+        button2[readLen] = '\0';
+    }
+
+    StringCompressor::Instance()->DecodeString(info, sizeof(info), &bs);
+    SAMP_LOGI("RPC_DialogBox: id=%d style=%u title='%s' btn1='%s' btn2='%s'",
+              dialogId, style, title, button1, button2);
+    SampOverlay::ShowDialog(dialogId, style, title, button1, button2, info);
+}
+
+static void SendDialogResponse(int16_t dialogId, uint8_t response, int16_t listItem, const char *inputText) {
+    if (!g_rakClient) return;
+    const char *txt = inputText ? inputText : "";
+    uint8_t txtLen = (uint8_t)strlen(txt);
+    if (txtLen > 128) txtLen = 128;
+
+    RakNet::BitStream bs;
+    bs.Write(dialogId);
+    bs.Write(response);
+    bs.Write(listItem);
+    bs.Write(txtLen);
+    if (txtLen > 0) bs.Write(txt, txtLen);
+    g_rakClient->RPC(&RPC_DialogResponse, &bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+    SAMP_LOGI("Sent RPC_DialogResponse: id=%d resp=%u item=%d input='%s'", dialogId, response, listItem, txt);
+}
+
+static void SendChatOrCommand(const char *text) {
+    if (!g_rakClient || !text || text[0] == '\0') return;
+    if (text[0] == '/') {
+        uint32_t len = (uint32_t)strlen(text);
+        RakNet::BitStream bs;
+        bs.Write(len);
+        bs.Write(text, len);
+        g_rakClient->RPC(&RPC_ServerCommand, &bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+        SAMP_LOGI("Sent RPC_ServerCommand: %s", text);
+    } else {
+        uint8_t len = (uint8_t)strlen(text);
+        RakNet::BitStream bs;
+        bs.Write(len);
+        bs.Write(text, len);
+        g_rakClient->RPC(&RPC_Chat, &bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
+        SAMP_LOGI("Sent RPC_Chat: %s", text);
+    }
+}
+
+// --- World Pool RPC Handlers (Remote Players, Vehicles, Objects) ---
+
+static void RPC_OnChat(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    uint8_t len = 0;
+    char msg[256] = {};
+    bs.Read(playerId);
+    bs.Read(len);
+    if (len > 0) bs.Read(msg, len);
+    msg[len] = '\0';
+
+    char formatted[300];
+    const char *name = SampWorldPools::GetPlayerName(playerId);
+    snprintf(formatted, sizeof(formatted), "%s (%u): %s",
+             (name && name[0]) ? name : "Player", playerId, msg);
+    SampOverlay::AddChatMessage(0xFFFFFFFF, formatted);
+}
+
+static void RPC_OnServerJoin(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    uint32_t color = 0xFFFFFFFF;
+    uint8_t isNpc = 0, nameLen = 0;
+    char name[64] = {};
+    bs.Read(playerId);
+    bs.Read(color);
+    bs.Read(isNpc);
+    bs.Read(nameLen);
+    if (nameLen > 63) nameLen = 63;
+    if (nameLen > 0) bs.Read(name, nameLen);
+    name[nameLen] = '\0';
+    SampWorldPools::OnServerJoin(playerId, color, isNpc != 0, name);
+}
+
+static void RPC_OnServerQuit(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    uint8_t reason = 0;
+    bs.Read(playerId);
+    bs.Read(reason);
+    SampWorldPools::OnServerQuit(playerId);
+}
+
+static void RPC_OnWorldPlayerAdd(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    uint8_t team = 255;
+    uint32_t skin = 0;
+    float x = 0, y = 0, z = 0, rotZ = 0;
+    uint32_t color = 0xFFFFFFFF;
+    bs.Read(playerId);
+    bs.Read(team);
+    bs.Read(skin);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    bs.Read(rotZ);
+    bs.Read(color);
+    if (playerId != g_localPlayerId) {
+        SampWorldPools::AddRemotePlayer(playerId, team, skin, x, y, z, rotZ, color);
+    }
+}
+
+static void RPC_OnWorldPlayerRemove(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    bs.Read(playerId);
+    SampWorldPools::RemoveRemotePlayer(playerId);
+}
+
+#pragma pack(push, 1)
+struct NewVehicleWire {
+    uint16_t vehicleId;
+    int32_t modelId;
+    float pos[3];
+    float rotZ;
+    uint8_t color1;
+    uint8_t color2;
+    float health;
+    uint8_t interior;
+    uint32_t doorDamage;
+    uint32_t panelDamage;
+    uint8_t lightDamage;
+    uint8_t tireDamage;
+    uint8_t addSiren;
+    uint8_t modSlots[14];
+    uint8_t paintJob;
+    int32_t bodyColor1;
+    int32_t bodyColor2;
+};
+#pragma pack(pop)
+
+static void RPC_OnWorldVehicleAdd(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    NewVehicleWire nv{};
+    bs.Read((char *)&nv, sizeof(NewVehicleWire));
+    int c1 = (nv.bodyColor1 >= 0 && nv.bodyColor1 <= 255) ? nv.bodyColor1 : (int)nv.color1;
+    int c2 = (nv.bodyColor2 >= 0 && nv.bodyColor2 <= 255) ? nv.bodyColor2 : (int)nv.color2;
+    SampWorldPools::AddVehicle(nv.vehicleId, nv.modelId, nv.pos[0], nv.pos[1], nv.pos[2],
+                               nv.rotZ, c1, c2, nv.health, nv.interior);
+}
+
+static void RPC_OnWorldVehicleRemove(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t vehId = 0;
+    bs.Read(vehId);
+    SampWorldPools::RemoveVehicle(vehId);
+}
+
+static void RPC_OnSetVehiclePos(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t vehId = 0;
+    float x = 0, y = 0, z = 0;
+    bs.Read(vehId);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    SampWorldPools::SetVehiclePos(vehId, x, y, z);
+}
+
+static void RPC_OnSetVehicleZAngle(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t vehId = 0;
+    float angle = 0;
+    bs.Read(vehId);
+    bs.Read(angle);
+    SampWorldPools::SetVehicleZAngle(vehId, angle);
+}
+
+static void RPC_OnSetVehicleHealth(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t vehId = 0;
+    float hp = 1000.0f;
+    bs.Read(vehId);
+    bs.Read(hp);
+    SampWorldPools::SetVehicleHealth(vehId, hp);
+}
+
+static void RPC_OnCreateObject(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t objId = 0;
+    uint32_t modelId = 0;
+    float x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0;
+    bs.Read(objId);
+    bs.Read(modelId);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    bs.Read(rx);
+    bs.Read(ry);
+    bs.Read(rz);
+    SampWorldPools::CreateObject(objId, (int)modelId, x, y, z, rx, ry, rz);
+}
+
+static void RPC_OnDestroyObject(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t objId = 0;
+    bs.Read(objId);
+    SampWorldPools::DestroyObject(objId);
+}
+
+static void RPC_OnSetObjectPos(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t objId = 0;
+    float x = 0, y = 0, z = 0;
+    bs.Read(objId);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    SampWorldPools::SetObjectPos(objId, x, y, z);
+}
+
+static void RPC_OnSetObjectRot(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t objId = 0;
+    float rx = 0, ry = 0, rz = 0;
+    bs.Read(objId);
+    bs.Read(rx);
+    bs.Read(ry);
+    bs.Read(rz);
+    SampWorldPools::SetObjectRot(objId, rx, ry, rz);
+}
+
+// --- Incoming Sync Packet Decoders (SA-MP 0.3.7 compressed wire format) ---
+
+static uint8_t UnpackHealthNibble(uint8_t nibble) {
+    if (nibble == 0xF) return 100;
+    if (nibble == 0) return 0;
+    return (uint8_t)(nibble * 7);
+}
+
+static void HandleIncomingPlayerSync(Packet *pkt) {
+    if (!pkt || !pkt->data || pkt->length < 4) return;
+    RakNet::BitStream bs(pkt->data, pkt->length, false);
+    uint8_t pktId = 0;
+    uint16_t playerId = 0;
+    SampOnFootSyncData sync{};
+
+    bs.Read(pktId);
+    bs.Read(playerId);
+
+    bool hasLR = false, hasUD = false;
+    bs.Read(hasLR);
+    if (hasLR) bs.Read(sync.lrAnalog);
+    bs.Read(hasUD);
+    if (hasUD) bs.Read(sync.udAnalog);
+
+    bs.Read(sync.keys);
+    bs.Read((char *)sync.pos, sizeof(sync.pos));
+
+    float w = 1.0f, x = 0.0f, y = 0.0f, z = 0.0f;
+    bs.ReadNormQuat(w, x, y, z);
+    sync.quat[0] = w;
+    sync.quat[1] = x;
+    sync.quat[2] = y;
+    sync.quat[3] = z;
+
+    uint8_t hpAr = 0;
+    bs.Read(hpAr);
+    sync.health = UnpackHealthNibble(hpAr >> 4);
+    sync.armour = UnpackHealthNibble(hpAr & 0x0F);
+
+    uint8_t wpnByte = 0;
+    bs.Read(wpnByte);
+    sync.currentWeapon = wpnByte & 0x3F;
+    bs.Read(sync.specialAction);
+    bs.ReadVector(sync.moveSpeed[0], sync.moveSpeed[1], sync.moveSpeed[2]);
+
+    SampWorldPools::ApplyRemoteOnFootSync(playerId, sync);
+}
+
+static void HandleIncomingVehicleSync(Packet *pkt) {
+    if (!pkt || !pkt->data || pkt->length < 8) return;
+    RakNet::BitStream bs(pkt->data, pkt->length, false);
+    uint8_t pktId = 0;
+    uint16_t playerId = 0;
+    SampInCarSyncData sync{};
+
+    bs.Read(pktId);
+    bs.Read(playerId);
+    bs.Read(sync.vehicleId);
+    bs.Read(sync.lrAnalog);
+    bs.Read(sync.udAnalog);
+    bs.Read(sync.keys);
+
+    float w = 1.0f, x = 0.0f, y = 0.0f, z = 0.0f;
+    bs.ReadNormQuat(w, x, y, z);
+    sync.quat[0] = w;
+    sync.quat[1] = x;
+    sync.quat[2] = y;
+    sync.quat[3] = z;
+
+    bs.Read((char *)sync.pos, sizeof(sync.pos));
+    bs.ReadVector(sync.moveSpeed[0], sync.moveSpeed[1], sync.moveSpeed[2]);
+
+    uint16_t vehHp = 1000;
+    bs.Read(vehHp);
+    sync.carHealth = (float)vehHp;
+
+    uint8_t hpAr = 0;
+    bs.Read(hpAr);
+    sync.playerHealth = UnpackHealthNibble(hpAr >> 4);
+    sync.playerArmour = UnpackHealthNibble(hpAr & 0x0F);
+
+    uint8_t wpnByte = 0;
+    bs.Read(wpnByte);
+    sync.currentWeapon = wpnByte & 0x3F;
+
+    SampWorldPools::ApplyRemoteInCarSync(playerId, sync);
+}
+
+static void HandleIncomingPassengerSync(Packet *pkt) {
+    if (!pkt || !pkt->data || pkt->length < 3 + sizeof(SampPassengerSyncData)) return;
+    RakNet::BitStream bs(pkt->data, pkt->length, false);
+    uint8_t pktId = 0;
+    uint16_t playerId = 0;
+    SampPassengerSyncData sync{};
+    bs.Read(pktId);
+    bs.Read(playerId);
+    bs.Read((char *)&sync, sizeof(sync));
+    SampWorldPools::ApplyRemotePassengerSync(playerId, sync);
+}
+
+static void HandleIncomingUnoccupiedSync(Packet *pkt) {
+    if (!pkt || !pkt->data || pkt->length < 3 + sizeof(SampUnoccupiedSyncData)) return;
+    RakNet::BitStream bs(pkt->data, pkt->length, false);
+    uint8_t pktId = 0;
+    uint16_t playerId = 0;
+    SampUnoccupiedSyncData sync{};
+    bs.Read(pktId);
+    bs.Read(playerId);
+    bs.Read((char *)&sync, sizeof(sync));
+    SampWorldPools::ApplyUnoccupiedSync(sync);
 }
 
 static void SendClientJoin(uint16_t playerId, uint32_t challenge) {
@@ -603,11 +988,27 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldTime, RPC_OnSetWorldTime);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_SetTimeEx, RPC_OnSetPlayerTime);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_DialogBox, RPC_OnShowDialog);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_Chat, RPC_OnChat);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ServerJoin, RPC_OnServerJoin);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ServerQuit, RPC_OnServerQuit);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldPlayerAdd, RPC_OnWorldPlayerAdd);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldPlayerRemove, RPC_OnWorldPlayerRemove);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldVehicleAdd, RPC_OnWorldVehicleAdd);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldVehicleRemove, RPC_OnWorldVehicleRemove);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetVehiclePos, RPC_OnSetVehiclePos);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetVehicleZAngle, RPC_OnSetVehicleZAngle);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetVehicleHealth, RPC_OnSetVehicleHealth);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrCreateObject, RPC_OnCreateObject);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrDestroyObject, RPC_OnDestroyObject);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetObjectPos, RPC_OnSetObjectPos);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetObjectRotation, RPC_OnSetObjectRot);
 }
 
 static void OnGameInitOnce() {
     SAMP_LOGI("SampClient::OnGameInitOnce");
     LoadSettingsIni();
+    SampOverlay::SetCallbacks(SendDialogResponse, SendChatOrCommand);
+    SampOverlay::AddChatMessage(0x88CCFFFF, "Hookless SA-MP 0.3.7 Client (Decompiled GTA:SA v2.10)");
 }
 
 static void OnGameInitialised() {
@@ -691,6 +1092,19 @@ static void OnGameProcess() {
                 SAMP_LOGW("RakNet: Banned from server");
                 break;
 
+            case ID_PLAYER_SYNC:
+                HandleIncomingPlayerSync(pkt);
+                break;
+            case ID_VEHICLE_SYNC:
+                HandleIncomingVehicleSync(pkt);
+                break;
+            case ID_PASSENGER_SYNC:
+                HandleIncomingPassengerSync(pkt);
+                break;
+            case ID_UNOCCUPIED_SYNC:
+                HandleIncomingUnoccupiedSync(pkt);
+                break;
+
             // Real Life Roleplay custom protocols (ready to wire subsystems)
             case 220:
                 SAMP_LOGI("Custom Packet 220 (Aurora CEF): %u bytes", pkt->length);
@@ -714,10 +1128,37 @@ static void OnGameProcess() {
         g_rakClient->DeallocatePacket(pkt);
     }
 
+    // Smoothly interpolate all streamed remote players & vehicles
+    SampWorldPools::UpdateAll(1.0f / 60.0f);
+
+    // Update overlay stats pill
+    SampOverlayStats stats{};
+    stats.connected = g_connected;
+    stats.spawned = g_spawned;
+    stats.localPlayerId = g_localPlayerId;
+    stats.remotePlayers = SampWorldPools::GetStreamedPlayerCount();
+    stats.vehicles = SampWorldPools::GetVehicleCount();
+    stats.objects = SampWorldPools::GetObjectCount();
+    if (CPlayerPed *ped = GetLocalPed()) {
+        CVector p = ped->GetPosition();
+        stats.posX = p.x;
+        stats.posY = p.y;
+        stats.posZ = p.z;
+    }
+    SampOverlay::UpdateStats(stats);
+
     // Send On-Foot sync every 2 frames (~30 Hz at 60 FPS) once spawned
     if (g_spawned && (g_frameCount % 2) == 0) {
         SendOnFootSync();
     }
+}
+
+static void OnRender2D() {
+    SampOverlay::Render(RsGlobal.screenWidth, RsGlobal.screenHeight);
+}
+
+static bool OnTouchEvent(int actionType, int pointerId, int x, int y) {
+    return SampOverlay::OnTouch(actionType, pointerId, x, y);
 }
 
 }  // namespace
@@ -727,6 +1168,8 @@ void RegisterClientHooks() {
     h.on_game_init_once = OnGameInitOnce;
     h.on_game_initialised = OnGameInitialised;
     h.on_game_process = OnGameProcess;
+    h.on_render_2d = OnRender2D;
+    h.on_touch_event = OnTouchEvent;
 }
 
 }  // namespace samp

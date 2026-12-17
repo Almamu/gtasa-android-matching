@@ -255,14 +255,23 @@ unsigned int CdStreamThread(void *data)
 
         if (pReadInfo->error == 0)
         {
-            OS_FileSetPosition(pReadInfo->hImgFile, pReadInfo->posn * CDSTREAM_SECTOR_SIZE);
-            OSFileError err =
-                OS_FileRead(pReadInfo->hImgFile, pReadInfo->pBuffer, pReadInfo->size * CDSTREAM_SECTOR_SIZE);
-
-            if (err == OSFE_NoError)
-                pReadInfo->error = 0;
-            else
+#ifdef SAMP_BUILD
+            if (pReadInfo->hImgFile == NULL)
+            {
                 pReadInfo->error = CDSTREAM_STATUS_READ_ERROR;
+            }
+            else
+#endif
+            {
+                OS_FileSetPosition(pReadInfo->hImgFile, pReadInfo->posn * CDSTREAM_SECTOR_SIZE);
+                OSFileError err =
+                    OS_FileRead(pReadInfo->hImgFile, pReadInfo->pBuffer, pReadInfo->size * CDSTREAM_SECTOR_SIZE);
+
+                if (err == OSFE_NoError)
+                    pReadInfo->error = 0;
+                else
+                    pReadInfo->error = CDSTREAM_STATUS_READ_ERROR;
+            }
         }
 
         RemoveFirstInQueue(&gChannelRequestQ);

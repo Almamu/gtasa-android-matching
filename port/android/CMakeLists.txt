@@ -68,17 +68,31 @@ if(GTASA_ARCH STREQUAL "armv7")
 endif()
 target_compile_options(samp_raknet PRIVATE -w -fno-strict-aliasing -std=gnu++17)
 
+# Dear ImGui static library (reused directly from app/src/main/cpp/samp/vendor/imgui)
+get_filename_component(SAMP_IMGUI_DIR "${ROOT}/../app/src/main/cpp/samp/vendor/imgui" ABSOLUTE)
+add_library(samp_imgui STATIC
+  "${SAMP_IMGUI_DIR}/imgui.cpp"
+  "${SAMP_IMGUI_DIR}/imgui_draw.cpp"
+  "${SAMP_IMGUI_DIR}/imgui_widgets.cpp"
+)
+target_include_directories(samp_imgui PUBLIC "${SAMP_IMGUI_DIR}")
+target_compile_options(samp_imgui PRIVATE -w -fno-exceptions -fno-rtti)
+
 add_library(GTASA SHARED
   ${GAME_SOURCES}
   "${CMAKE_CURRENT_SOURCE_DIR}/Stubs.cpp"
   "${ROOT}/port/samp/samp_engine_hooks.cpp"
   "${ROOT}/port/samp/core/SampClient.cpp"
+  "${ROOT}/port/samp/pools/SampWorldPools.cpp"
+  "${ROOT}/port/samp/ui/SampOverlay.cpp"
 )
 
 target_include_directories(GTASA PRIVATE
   "${ROOT}/src"
   "${ROOT}/port/samp"
   "${ROOT}/port/samp/core"
+  "${ROOT}/port/samp/pools"
+  "${ROOT}/port/samp/ui"
 )
 
 target_compile_definitions(GTASA PRIVATE
@@ -101,6 +115,7 @@ endif()
 
 target_link_libraries(GTASA PRIVATE
   samp_raknet
+  samp_imgui
   android
   log
   EGL

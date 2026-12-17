@@ -1,0 +1,544 @@
+#include "SampWorldPools.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#if defined(__ANDROID__)
+#include <android/log.h>
+#define POOL_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTASASampPools", __VA_ARGS__)
+#define POOL_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "GTASASampPools", __VA_ARGS__)
+#else
+#define POOL_LOGI(...) do { printf("[GTASASampPools] " __VA_ARGS__); printf("\n"); } while (0)
+#define POOL_LOGW(...) do { fprintf(stderr, "[GTASASampPools] " __VA_ARGS__); fprintf(stderr, "\n"); } while (0)
+#endif
+
+#include "Code/Control/CarCtrl.h"
+#include "Code/Core/World.h"
+#include "Code/Maths/Quaternion.h"
+#include "Code/ModelInfo/ModelInfo.h"
+#include "Code/Objects/Object.h"
+#include "Code/Peds/CivilianPed.h"
+#include "Code/Peds/Ped.h"
+#include "Code/Renderer/Streaming.h"
+#include "Code/Vehicles/Vehicle.h"
+
+namespace {
+
+constexpr float kPi = 3.14159265358979323846f;
+constexpr float kDegToRad = kPi / 180.0f;
+
+struct RemotePlayerSlot {
+    bool connected = false;
+    bool isNpc = false;
+    bool streamedIn = false;
+    char name[32] = {};
+    uint32_t color = 0xFFFFFFFF;
+    uint32_t skin = 0;
+    CPed *ped = nullptr;
+
+    // Sync state for smooth interpolation
+    bool hasSync = false;
+    float targetPos[3] = {};
+    float moveSpeed[3] = {};
+    float targetHeading = 0.0f;
+    uint16_t inVehicleId = 0xFFFF;
+    uint8_t seatId = 0;
+};
+
+struct VehicleSlot {
+    bool active = false;
+    int modelId = 0;
+    CVehicle *veh = nullptr;
+    bool hasSync = false;
+    float targetPos[3] = {};
+    float targetQuat[4] = {1.0f, 0.0f, 0.0f, 0.0f}; // w, x, y, z (SA-MP wire order)
+    float moveSpeed[3] = {};
+};
+
+struct ObjectSlot {
+    bool active = false;
+    int modelId = 0;
+    CObject *obj = nullptr;
+};
+
+RemotePlayerSlot g_players[SampWorldPools::kMaxPlayers];
+VehicleSlot g_vehicles[SampWorldPools::kMaxVehicles];
+ObjectSlot g_objects[SampWorldPools::kMaxObjects];
+
+int g_streamedPlayerCount = 0;
+int g_vehicleCount = 0;
+int g_objectCount = 0;
+
+static bool IsFinitePos(float x, float y, float z) {
+    return isfinite(x) && isfinite(y) && isfinite(z) &&
+           fabsf(x) < 20000.0f && fabsf(y) < 20000.0f && fabsf(z) < 20000.0f;
+}
+
+static bool EnsureModelLoaded(int modelId, bool requireColModel = false) {
+    if (modelId < 0 || modelId >= 20000) return false;
+    CBaseModelInfo *mi = CModelInfo::GetModelInfo(modelId);
+    if (!mi) return false;
+
+    if (!CStreaming::HasModelLoaded(modelId)) {
+        if (!CStreaming::HasValidStreamEntry(modelId)) {
+            return false;
+        }
+        CStreaming::RequestModel(modelId, 2);
+        CStreaming::LoadAllRequestedModels(false);
+    }
+    if (!CStreaming::HasModelLoaded(modelId)) {
+        return false;
+    }
+    if (requireColModel && !mi->HasColModel()) {
+        return false;
+    }
+    return true;
+}
+
+static float QuatToHeadingRad(const float q[4]) {
+    // SA-MP sends quaternion as (w, x, y, z)
+    float w = q[0], x = q[1], y = q[2], z = q[3];
+    float sinyCosp = 2.0f * (w * z + x * y);
+    float cosyCosp = 1.0f - 2.0f * (y * y + z * z);
+    return atan2f(sinyCosp, cosyCosp);
+}
+
+static void ApplySampQuatToMatrix(CMatrix &mat, const float sampQ[4]) {
+    // SA-MP quaternion is (w, x, y, z); GTA's CQuaternion is (x, y, z, w) with inverted conjugate for RwMatrix.
+    CQuaternion q(sampQ[1], sampQ[2], sampQ[3], sampQ[0]);
+    if (q.GetLengthSquared() < 0.0001f) return;
+    q.Normalise();
+    q.Invert();
+    RwMatrix rwMat;
+    q.Get(&rwMat);
+    mat.xx = rwMat.right.x; mat.yx = rwMat.right.y; mat.zx = rwMat.right.z;
+    mat.xy = rwMat.up.x;    mat.yy = rwMat.up.y;    mat.zy = rwMat.up.z;
+    mat.xz = rwMat.at.x;    mat.yz = rwMat.at.y;    mat.zz = rwMat.at.z;
+}
+
+} // namespace
+
+namespace SampWorldPools {
+
+void ResetAll() {
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        RemoveRemotePlayer((uint16_t)i);
+        g_players[i] = RemotePlayerSlot{};
+    }
+    for (int i = 0; i < kMaxVehicles; ++i) {
+        RemoveVehicle((uint16_t)i);
+        g_vehicles[i] = VehicleSlot{};
+    }
+    for (int i = 0; i < kMaxObjects; ++i) {
+        DestroyObject((uint16_t)i);
+        g_objects[i] = ObjectSlot{};
+    }
+    g_streamedPlayerCount = 0;
+    g_vehicleCount = 0;
+    g_objectCount = 0;
+}
+
+void OnServerJoin(uint16_t playerId, uint32_t color, bool isNpc, const char *name) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &slot = g_players[playerId];
+    slot.connected = true;
+    slot.isNpc = isNpc;
+    slot.color = color;
+    if (name) {
+        strncpy(slot.name, name, sizeof(slot.name) - 1);
+        slot.name[sizeof(slot.name) - 1] = '\0';
+    }
+}
+
+void OnServerQuit(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return;
+    RemoveRemotePlayer(playerId);
+    g_players[playerId].connected = false;
+    g_players[playerId].name[0] = '\0';
+}
+
+void AddRemotePlayer(uint16_t playerId, uint8_t /*team*/, uint32_t skin,
+                     float x, float y, float z, float rotZ, uint32_t color) {
+    if (playerId >= kMaxPlayers) return;
+    if (!IsFinitePos(x, y, z)) return;
+
+    // Clean up existing ped if re-streaming
+    RemoveRemotePlayer(playerId);
+
+    if (skin == 74 || skin > 299) skin = 0;
+    auto isSafePedModel = [](int id) -> bool {
+        if (!EnsureModelLoaded(id)) return false;
+        CBaseModelInfo *mi = CModelInfo::GetModelInfo(id);
+        return mi && mi->GetModelType() == 7 && mi->GetRwObject() != nullptr;
+    };
+    if (!isSafePedModel((int)skin)) {
+        skin = 0;
+        if (!isSafePedModel(0)) return;
+    }
+
+    CPed *ped = new CCivilianPed(PEDTYPE_CIVMALE, skin);
+    if (!ped) return;
+
+    ped->SetCharCreatedBy(2); // MISSION_CHAR (prevent GTA traffic AI from despawning)
+    ped->Teleport(CVector(x, y, z), false);
+    float rad = rotZ * kDegToRad;
+    ped->SetHeading(rad);
+    ped->m_fCurrentHeading = rad;
+    ped->m_fDesiredHeading = rad;
+    CWorld::Add(ped);
+
+    RemotePlayerSlot &slot = g_players[playerId];
+    slot.connected = true;
+    slot.streamedIn = true;
+    slot.skin = skin;
+    slot.color = color;
+    slot.ped = ped;
+    slot.hasSync = true;
+    slot.targetPos[0] = x;
+    slot.targetPos[1] = y;
+    slot.targetPos[2] = z;
+    slot.moveSpeed[0] = 0.0f;
+    slot.moveSpeed[1] = 0.0f;
+    slot.moveSpeed[2] = 0.0f;
+    slot.targetHeading = rad;
+    slot.inVehicleId = 0xFFFF;
+    g_streamedPlayerCount++;
+
+    POOL_LOGI("Streamed IN player %u ('%s') skin=%u at (%.1f, %.1f, %.1f) [total=%d]",
+              playerId, slot.name, skin, x, y, z, g_streamedPlayerCount);
+}
+
+void RemoveRemotePlayer(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &slot = g_players[playerId];
+    if (slot.ped) {
+        if (slot.inVehicleId < kMaxVehicles && g_vehicles[slot.inVehicleId].veh) {
+            CVehicle *v = g_vehicles[slot.inVehicleId].veh;
+            if (v->pDriver == slot.ped) {
+                v->RemoveDriver(false);
+            } else {
+                v->RemovePassenger(slot.ped);
+            }
+        }
+        CWorld::Remove(slot.ped);
+        delete slot.ped;
+        slot.ped = nullptr;
+        if (g_streamedPlayerCount > 0) g_streamedPlayerCount--;
+    }
+    slot.streamedIn = false;
+    slot.hasSync = false;
+    slot.inVehicleId = 0xFFFF;
+}
+
+void SetRemotePlayerSkin(uint16_t playerId, uint32_t skin) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &slot = g_players[playerId];
+    slot.skin = skin;
+    if (slot.ped && skin <= 311 && skin != 74 && EnsureModelLoaded((int)skin)) {
+        slot.ped->SetModelIndex(skin);
+    }
+}
+
+void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &slot = g_players[playerId];
+    if (!slot.ped || !IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
+
+    slot.inVehicleId = 0xFFFF;
+    slot.hasSync = true;
+    slot.targetPos[0] = sync.pos[0];
+    slot.targetPos[1] = sync.pos[1];
+    slot.targetPos[2] = sync.pos[2];
+    slot.moveSpeed[0] = sync.moveSpeed[0];
+    slot.moveSpeed[1] = sync.moveSpeed[1];
+    slot.moveSpeed[2] = sync.moveSpeed[2];
+    slot.targetHeading = QuatToHeadingRad(sync.quat);
+
+    slot.ped->m_nHealth = (float)sync.health;
+    slot.ped->m_nArmour = (float)sync.armour;
+}
+
+void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync) {
+    if (playerId >= kMaxPlayers || sync.vehicleId >= kMaxVehicles) return;
+    RemotePlayerSlot &pSlot = g_players[playerId];
+    VehicleSlot &vSlot = g_vehicles[sync.vehicleId];
+    if (!IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
+
+    if (vSlot.active && vSlot.veh) {
+        vSlot.hasSync = true;
+        vSlot.targetPos[0] = sync.pos[0];
+        vSlot.targetPos[1] = sync.pos[1];
+        vSlot.targetPos[2] = sync.pos[2];
+        vSlot.targetQuat[0] = sync.quat[0];
+        vSlot.targetQuat[1] = sync.quat[1];
+        vSlot.targetQuat[2] = sync.quat[2];
+        vSlot.targetQuat[3] = sync.quat[3];
+        vSlot.moveSpeed[0] = sync.moveSpeed[0];
+        vSlot.moveSpeed[1] = sync.moveSpeed[1];
+        vSlot.moveSpeed[2] = sync.moveSpeed[2];
+        if (sync.carHealth > 0.0f && sync.carHealth <= 10000.0f) {
+            vSlot.veh->m_nHealth = sync.carHealth;
+        }
+    }
+
+    if (pSlot.ped) {
+        pSlot.inVehicleId = sync.vehicleId;
+        pSlot.seatId = 0;
+        pSlot.hasSync = true;
+        pSlot.targetPos[0] = sync.pos[0];
+        pSlot.targetPos[1] = sync.pos[1];
+        pSlot.targetPos[2] = sync.pos[2];
+        pSlot.ped->m_nHealth = (float)sync.playerHealth;
+        pSlot.ped->m_nArmour = (float)sync.playerArmour;
+    }
+}
+
+void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sync) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &pSlot = g_players[playerId];
+    if (!pSlot.ped || !IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
+
+    pSlot.inVehicleId = sync.vehicleId;
+    pSlot.seatId = sync.seatFlags & 0x7F;
+    pSlot.hasSync = true;
+    pSlot.targetPos[0] = sync.pos[0];
+    pSlot.targetPos[1] = sync.pos[1];
+    pSlot.targetPos[2] = sync.pos[2];
+    pSlot.ped->m_nHealth = (float)sync.playerHealth;
+    pSlot.ped->m_nArmour = (float)sync.playerArmour;
+}
+
+const char *GetPlayerName(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return "";
+    return g_players[playerId].name;
+}
+
+int GetStreamedPlayerCount() {
+    return g_streamedPlayerCount;
+}
+
+// ---------------------------------------------------------------------------
+// Vehicle Pool
+// ---------------------------------------------------------------------------
+
+void AddVehicle(uint16_t vehicleId, int modelId, float x, float y, float z, float rotZ,
+                int color1, int color2, float health, uint8_t /*interior*/) {
+    if (vehicleId >= kMaxVehicles) return;
+    if (modelId < 400 || modelId > 611) return;
+    if (!IsFinitePos(x, y, z)) return;
+
+    RemoveVehicle(vehicleId);
+
+    if (!EnsureModelLoaded(modelId)) {
+        POOL_LOGW("AddVehicle(%u): failed to load vehicle model %d", vehicleId, modelId);
+        return;
+    }
+
+    CVehicle *veh = CCarCtrl::CreateCarForScript(modelId, CVector(x, y, z), false);
+    if (!veh) {
+        POOL_LOGW("AddVehicle(%u): CreateCarForScript(%d) returned null", vehicleId, modelId);
+        return;
+    }
+
+    veh->SetHeading(rotZ * kDegToRad);
+    if (color1 >= 0 && color1 <= 255) veh->m_colour1 = (uint8_t)color1;
+    if (color2 >= 0 && color2 <= 255) veh->m_colour2 = (uint8_t)color2;
+    if (health > 0.0f && health <= 10000.0f) veh->m_nHealth = health;
+
+    VehicleSlot &slot = g_vehicles[vehicleId];
+    slot.active = true;
+    slot.modelId = modelId;
+    slot.veh = veh;
+    slot.hasSync = false;
+    slot.targetPos[0] = x;
+    slot.targetPos[1] = y;
+    slot.targetPos[2] = z;
+    g_vehicleCount++;
+
+    POOL_LOGI("Streamed IN vehicle %u model=%d at (%.1f, %.1f, %.1f) [total=%d]",
+              vehicleId, modelId, x, y, z, g_vehicleCount);
+}
+
+void RemoveVehicle(uint16_t vehicleId) {
+    if (vehicleId >= kMaxVehicles) return;
+    VehicleSlot &slot = g_vehicles[vehicleId];
+    if (slot.veh) {
+        // Clear any remote player references to this vehicle
+        for (int i = 0; i < kMaxPlayers; ++i) {
+            if (g_players[i].inVehicleId == vehicleId) {
+                g_players[i].inVehicleId = 0xFFFF;
+            }
+        }
+        CWorld::Remove(slot.veh);
+        delete slot.veh;
+        slot.veh = nullptr;
+        if (g_vehicleCount > 0) g_vehicleCount--;
+    }
+    slot.active = false;
+    slot.hasSync = false;
+}
+
+void SetVehiclePos(uint16_t vehicleId, float x, float y, float z) {
+    if (vehicleId >= kMaxVehicles || !g_vehicles[vehicleId].veh) return;
+    if (!IsFinitePos(x, y, z)) return;
+    g_vehicles[vehicleId].veh->Teleport(CVector(x, y, z), false);
+    g_vehicles[vehicleId].targetPos[0] = x;
+    g_vehicles[vehicleId].targetPos[1] = y;
+    g_vehicles[vehicleId].targetPos[2] = z;
+}
+
+void SetVehicleZAngle(uint16_t vehicleId, float rotZ) {
+    if (vehicleId >= kMaxVehicles || !g_vehicles[vehicleId].veh) return;
+    g_vehicles[vehicleId].veh->SetHeading(rotZ * kDegToRad);
+}
+
+void SetVehicleHealth(uint16_t vehicleId, float health) {
+    if (vehicleId >= kMaxVehicles || !g_vehicles[vehicleId].veh) return;
+    g_vehicles[vehicleId].veh->m_nHealth = health;
+}
+
+void ApplyUnoccupiedSync(const SampUnoccupiedSyncData &sync) {
+    if (sync.vehicleId >= kMaxVehicles || !g_vehicles[sync.vehicleId].veh) return;
+    if (!IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
+    VehicleSlot &slot = g_vehicles[sync.vehicleId];
+    slot.veh->Teleport(CVector(sync.pos[0], sync.pos[1], sync.pos[2]), false);
+    slot.veh->m_vecMoveSpeed = CVector(sync.moveSpeed[0], sync.moveSpeed[1], sync.moveSpeed[2]);
+    if (sync.health > 0.0f && sync.health <= 10000.0f) {
+        slot.veh->m_nHealth = sync.health;
+    }
+}
+
+CVehicle *GetVehicle(uint16_t vehicleId) {
+    if (vehicleId >= kMaxVehicles) return nullptr;
+    return g_vehicles[vehicleId].veh;
+}
+
+uint16_t FindVehicleId(CVehicle *veh) {
+    if (!veh) return 0xFFFF;
+    for (int i = 0; i < kMaxVehicles; ++i) {
+        if (g_vehicles[i].active && g_vehicles[i].veh == veh) {
+            return (uint16_t)i;
+        }
+    }
+    return 0xFFFF;
+}
+
+int GetVehicleCount() {
+    return g_vehicleCount;
+}
+
+// ---------------------------------------------------------------------------
+// Object Pool
+// ---------------------------------------------------------------------------
+
+void CreateObject(uint16_t objectId, int modelId, float x, float y, float z,
+                  float rxDeg, float ryDeg, float rzDeg) {
+    if (objectId >= kMaxObjects) return;
+    if (modelId <= 0 || modelId >= 20000) return;
+    if (!IsFinitePos(x, y, z)) return;
+
+    DestroyObject(objectId);
+
+    // Require valid ColModel before CWorld::Add to prevent GetBoundCentre null deref
+    if (!EnsureModelLoaded(modelId, true)) {
+        return;
+    }
+
+    CObject *obj = CObject::Create(modelId, true);
+    if (!obj) return;
+
+    obj->ObjectCreatedBy = MISSION_OBJECT;
+    obj->Teleport(CVector(x, y, z), false);
+    obj->SetOrientation(rxDeg * kDegToRad, ryDeg * kDegToRad, rzDeg * kDegToRad);
+    CWorld::Add(obj);
+
+    ObjectSlot &slot = g_objects[objectId];
+    slot.active = true;
+    slot.modelId = modelId;
+    slot.obj = obj;
+    g_objectCount++;
+}
+
+void DestroyObject(uint16_t objectId) {
+    if (objectId >= kMaxObjects) return;
+    ObjectSlot &slot = g_objects[objectId];
+    if (slot.obj) {
+        CWorld::Remove(slot.obj);
+        delete slot.obj;
+        slot.obj = nullptr;
+        if (g_objectCount > 0) g_objectCount--;
+    }
+    slot.active = false;
+}
+
+void SetObjectPos(uint16_t objectId, float x, float y, float z) {
+    if (objectId >= kMaxObjects || !g_objects[objectId].obj) return;
+    if (!IsFinitePos(x, y, z)) return;
+    g_objects[objectId].obj->Teleport(CVector(x, y, z), false);
+}
+
+void SetObjectRot(uint16_t objectId, float rxDeg, float ryDeg, float rzDeg) {
+    if (objectId >= kMaxObjects || !g_objects[objectId].obj) return;
+    g_objects[objectId].obj->SetOrientation(rxDeg * kDegToRad, ryDeg * kDegToRad, rzDeg * kDegToRad);
+}
+
+int GetObjectCount() {
+    return g_objectCount;
+}
+
+// ---------------------------------------------------------------------------
+// Per-frame smooth interpolation for all remote entities
+// ---------------------------------------------------------------------------
+
+void UpdateAll(float dt) {
+    float alpha = dt * 12.0f;
+    if (alpha > 1.0f) alpha = 1.0f;
+    if (alpha < 0.05f) alpha = 0.05f;
+
+    // 1. Update synced vehicles first
+    for (int i = 0; i < kMaxVehicles; ++i) {
+        VehicleSlot &slot = g_vehicles[i];
+        if (!slot.active || !slot.veh || !slot.hasSync) continue;
+
+        CVector cur = slot.veh->GetPosition();
+        float dx = slot.targetPos[0] - cur.x;
+        float dy = slot.targetPos[1] - cur.y;
+        float dz = slot.targetPos[2] - cur.z;
+        float distSq = dx * dx + dy * dy + dz * dz;
+
+        if (distSq > 25.0f) {
+            slot.veh->Teleport(CVector(slot.targetPos[0], slot.targetPos[1], slot.targetPos[2]), false);
+        } else if (distSq > 0.0004f) {
+            slot.veh->Teleport(CVector(cur.x + dx * alpha, cur.y + dy * alpha, cur.z + dz * alpha), false);
+        }
+
+        ApplySampQuatToMatrix(slot.veh->GetMatrix(), slot.targetQuat);
+        slot.veh->m_vecMoveSpeed = CVector(slot.moveSpeed[0], slot.moveSpeed[1], slot.moveSpeed[2]);
+    }
+
+    // 2. Update synced remote players
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        RemotePlayerSlot &slot = g_players[i];
+        if (!slot.streamedIn || !slot.ped || !slot.hasSync) continue;
+
+        CVector cur = slot.ped->GetPosition();
+        float dx = slot.targetPos[0] - cur.x;
+        float dy = slot.targetPos[1] - cur.y;
+        float dz = slot.targetPos[2] - cur.z;
+        float distSq = dx * dx + dy * dy + dz * dz;
+
+        if (distSq > 16.0f) {
+            slot.ped->Teleport(CVector(slot.targetPos[0], slot.targetPos[1], slot.targetPos[2]), false);
+        } else if (distSq > 0.0004f) {
+            slot.ped->Teleport(CVector(cur.x + dx * alpha, cur.y + dy * alpha, cur.z + dz * alpha), false);
+        }
+
+        slot.ped->SetHeading(slot.targetHeading);
+        slot.ped->m_fCurrentHeading = slot.targetHeading;
+        slot.ped->m_fDesiredHeading = slot.targetHeading;
+        slot.ped->m_vecMoveSpeed = CVector(slot.moveSpeed[0], slot.moveSpeed[1], slot.moveSpeed[2]);
+    }
+}
+
+} // namespace SampWorldPools
