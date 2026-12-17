@@ -603,6 +603,10 @@ void CGame::InitialiseWhenRestarting()
     Menu_ApplyAudioSettings();
 }
 
+#ifdef SAMP_BUILD
+#include "samp_engine_hooks.h"
+#endif
+
 void CGame::Process()
 {
     uint32 millisecondTimer;
@@ -810,6 +814,10 @@ void CGame::Process()
     CCheat::ProcessAllCheats();
 
     CWaterLevel::PreRenderWater();
+
+#ifdef SAMP_BUILD
+    SampHook_OnGameProcess();
+#endif
 }
 
 void CGame::GenerateTempPedAtStartOfNetworkGame()

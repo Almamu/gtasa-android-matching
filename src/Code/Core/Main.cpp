@@ -618,11 +618,19 @@ void MemoryCardVersionCheck()
 {
 }
 
+#ifdef SAMP_BUILD
+#include "samp_engine_hooks.h"
+#endif
+
 void TheGame()
 {
     CTimer::Initialise();
 
+#ifdef SAMP_BUILD
+    CGame::Initialise(SampHook_GetGtaDatPath());
+#else
     CGame::Initialise("DATA\\GTA.DAT");
+#endif
 
     LoadingScreen("Starting Game", NULL, NULL);
 }
@@ -787,6 +795,10 @@ void RenderEffects()
 
     CRenderer::RenderFirstPersonVehicle();
 
+#ifdef SAMP_BUILD
+    SampHook_OnRenderWorld();
+#endif
+
     CPostEffects::MobileRender();
 }
 
@@ -861,6 +873,10 @@ void Render2dStuffAfterFade()
     CMessages::Display(false);
     CFont::RenderFontBuffer();
     CCredits::Render();
+
+#ifdef SAMP_BUILD
+    SampHook_OnRender2D();
+#endif
 
     emu_GammaSet(false);
 }
@@ -1081,7 +1097,12 @@ void InitialiseGame()
 
     ProcessShaderCache();
 
+#ifdef SAMP_BUILD
+    CGame::Initialise(SampHook_GetGtaDatPath());
+    SampHook_OnGameInitialised();
+#else
     CGame::Initialise("DATA\\GTA.DAT");
+#endif
 
     AudioEngine.Restart();
 

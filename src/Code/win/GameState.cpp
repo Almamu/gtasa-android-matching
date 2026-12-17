@@ -44,6 +44,10 @@ bool IsPlayingGame()
     return gGameState == GS_PLAYING_GAME;
 }
 
+#ifdef SAMP_BUILD
+#include "samp_engine_hooks.h"
+#endif
+
 void DoGameState()
 {
     static bool needsDownload;
@@ -116,7 +120,19 @@ void DoGameState()
 
         CGame::InitialiseCoreDataAfterRW();
 
+#ifdef SAMP_BUILD
+        SampHook_OnGameInitOnce();
+        if (SampHook_WantSkipFrontend())
+        {
+            gGameState = GS_INIT_PLAYING_GAME;
+        }
+        else
+        {
+            gGameState = GS_INIT_FRONTEND;
+        }
+#else
         gGameState = GS_INIT_FRONTEND;
+#endif
 
         CheckAniso();
 
@@ -190,6 +206,9 @@ void DoGameState()
     case GS_PLAYING_GAME:
     {
         RsGlobal.maxFPS = (!gMobileMenu.IsActive() && MobileSettings::Get(MS_FrameLimiter)) ? 20 : 30;
+#ifdef SAMP_BUILD
+        RsGlobal.maxFPS = SampHook_GetMaxFps(RsGlobal.maxFPS);
+#endif
 
         float microsecondsPassed = CTimer::GetCurrentTimeInCycles() / (CTimer::GetCyclesPerMillisecond() * 0.001f);
 

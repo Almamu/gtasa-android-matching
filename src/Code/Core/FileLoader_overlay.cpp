@@ -1,4 +1,7 @@
 #include "FileLoader.h"
+#ifdef SAMP_BUILD
+#include "samp_engine_hooks.h"
+#endif
 #include "Debug.h"
 #include "fileMgr.h"
 #include "Game.h"
@@ -164,7 +167,11 @@ void CFileLoader::LoadLevel(const char *pDatFilename)
                     strncpy(pFilename, "TEXDB", 5);
                 }
                 if (!strcmp(pFilename, "DATA\\SCRIPT\\SCRIPT.IMG"))
+#ifdef SAMP_BUILD
+                    CStreaming::AddImageToList(SampHook_GetScriptImgPath(), true);
+#else
                     CStreaming::AddImageToList("DATA\\SCRIPT\\SCRIPTV1.IMG", true);
+#endif
                 else
                     CStreaming::AddImageToList(pFilename, true);
             }

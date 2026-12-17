@@ -34,6 +34,16 @@ class CWeaponModelInfo;
 #define NUM_MODEL_INFOS 20000
 
 // the model info stores' sizes (CModelInfo's CStores); names ours, not the original's (unconfirmed)
+#ifdef SAMP_BUILD
+#define NUM_ATOMIC_MODEL_INFOS 20000
+#define NUM_DAMAGE_ATOMIC_MODEL_INFOS 256
+#define NUM_TIME_MODEL_INFOS 300
+#define NUM_WEAPON_MODEL_INFOS 128
+#define NUM_CLUMP_MODEL_INFOS 256
+#define NUM_VEHICLE_MODEL_INFOS 300
+#define NUM_PED_MODEL_INFOS 512
+#define NUM_2DEFFECTS 256
+#else
 #define NUM_ATOMIC_MODEL_INFOS 14000
 #define NUM_DAMAGE_ATOMIC_MODEL_INFOS 70
 #define NUM_TIME_MODEL_INFOS 169
@@ -42,6 +52,7 @@ class CWeaponModelInfo;
 #define NUM_VEHICLE_MODEL_INFOS 212
 #define NUM_PED_MODEL_INFOS 278
 #define NUM_2DEFFECTS 100
+#endif
 
 class CModelInfo
 {

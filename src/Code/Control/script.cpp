@@ -1,4 +1,7 @@
 #include "script.h"
+#ifdef SAMP_BUILD
+#include "samp_engine_hooks.h"
+#endif
 
 int DoPrintCmd;
 
@@ -1827,11 +1830,19 @@ void CTheScripts::Init()
     {
         UInt32 fpos = 0;  // unused
 
+#ifdef SAMP_BUILD
+        const char *scmDir = SampHook_GetMainScmDir();
+        const char *scmFile = SampHook_GetMainScmFile();
+        CFileMgr::SetDir(scmDir);
+        u_native id = CFileMgr::OpenFile(scmFile, "rb");
+        CheckScriptVersion(id, (char *)scmFile);
+#else
         CFileMgr::SetDir("data\\script");
         u_native id = CFileMgr::OpenFile("mainV1.scm", "rb");
         // Folded away (it returns true), but the original lays CheckScriptVersion out right after AddScriptToList,
         // so Init referenced it; where and with which arguments is unconfirmed
         CheckScriptVersion(id, (char *)"mainV1.scm");
+#endif
         CFileMgr::ReadBytes(id, (char *)ScriptSpace, SIZE_MAIN_SCRIPT);
         CFileMgr::CloseFile(id);
     }
