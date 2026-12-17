@@ -2564,7 +2564,11 @@ void CStreaming::LoadCdDirectory()
     // original bug: the name is read before the bound is tested, so with all eight images in use it reads past
     // ms_files
     i = 0;
+#ifdef SAMP_BUILD
+    while (i < NUM_STREAMING_FILES && ms_files[i].m_name[0] != '\0')
+#else
     while (ms_files[i].m_name[0] != '\0' && i < 8)
+#endif
     {
         if (ms_files[i].m_bRegister)
             LoadCdDirectory(ms_files[i].m_name, i);

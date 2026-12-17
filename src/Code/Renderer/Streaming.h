@@ -323,7 +323,12 @@ private:
     static bool ms_bLoadingBigModel;
     static CDirectory *ms_pExtraObjectsDir;
     static CLinkList<CEntity *> ms_rwObjectInstances;
-    static CStreamingFile ms_files[8];
+#ifdef SAMP_BUILD
+#define NUM_STREAMING_FILES 16
+#else
+#define NUM_STREAMING_FILES 8
+#endif
+    static CStreamingFile ms_files[NUM_STREAMING_FILES];
     static bool m_bBoatsNeeded;
 public:
     static int32 ms_numPedsLoaded;

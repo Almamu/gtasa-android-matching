@@ -47,15 +47,38 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 )
 include("${CMAKE_BINARY_DIR}/units.cmake")
 
+# Optional SA-MP RakNet static library (reused directly from app/src/main/cpp/samp/vendor/raknet)
+get_filename_component(SAMP_RAKNET_DIR "${ROOT}/../app/src/main/cpp/samp/vendor/raknet" ABSOLUTE)
+file(GLOB SAMP_RAKNET_SOURCES CONFIGURE_DEPENDS
+  "${SAMP_RAKNET_DIR}/*.cpp"
+  "${SAMP_RAKNET_DIR}/SAMP/*.cpp"
+)
+add_library(samp_raknet STATIC ${SAMP_RAKNET_SOURCES})
+target_include_directories(samp_raknet PUBLIC
+  "${SAMP_RAKNET_DIR}"
+  "${SAMP_RAKNET_DIR}/SAMP"
+)
+target_include_directories(samp_raknet PRIVATE
+  "${ROOT}/port/samp/raknet_shim"
+)
+target_compile_definitions(samp_raknet PRIVATE SAMP_STANDALONE_RAKNET=1 RAKSAMP_CLIENT=1)
+set_target_properties(samp_raknet PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS ON)
+if(GTASA_ARCH STREQUAL "armv7")
+  target_compile_definitions(samp_raknet PRIVATE VER_x32=1)
+endif()
+target_compile_options(samp_raknet PRIVATE -w -fno-strict-aliasing -std=gnu++17)
+
 add_library(GTASA SHARED
   ${GAME_SOURCES}
   "${CMAKE_CURRENT_SOURCE_DIR}/Stubs.cpp"
   "${ROOT}/port/samp/samp_engine_hooks.cpp"
+  "${ROOT}/port/samp/core/SampClient.cpp"
 )
 
 target_include_directories(GTASA PRIVATE
   "${ROOT}/src"
   "${ROOT}/port/samp"
+  "${ROOT}/port/samp/core"
 )
 
 target_compile_definitions(GTASA PRIVATE
@@ -77,6 +100,7 @@ elseif(GTASA_ARCH STREQUAL "armv7")
 endif()
 
 target_link_libraries(GTASA PRIVATE
+  samp_raknet
   android
   log
   EGL

@@ -135,7 +135,7 @@ CStreaming::StreamChannel CStreaming::ms_channel[2];
 int32 CStreaming::ms_streamingBufferSize;
 char *CStreaming::ms_pStreamingBuffer[2];
 bool CStreaming::ms_bLoadingBigModel;
-CStreamingFile CStreaming::ms_files[8];
+CStreamingFile CStreaming::ms_files[NUM_STREAMING_FILES];
 bool CStreaming::m_bBoatsNeeded;
 CDirectory *CStreaming::ms_pExtraObjectsDir;
 CLinkList<CEntity *> CStreaming::ms_rwObjectInstances;
@@ -276,26 +276,45 @@ bool CStreaming::IsInitialised()
 
 void CStreaming::InitImageList()
 {
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < NUM_STREAMING_FILES; i++)
     {
         ms_files[i].m_name[0] = '\0';
         ms_files[i].m_lsn = 0;
     }
 
+#ifdef SAMP_BUILD
+    // Register RealLife override archive first if present on disk, then stock + SA-MP archives.
+    AddImageToList("TEXDB\\REALLIFE.IMG", true);
     gGta3ImageIndex = AddImageToList("TEXDB\\GTA3.IMG", true);
     AddImageToList("TEXDB\\GTA_INT.IMG", true);
+    AddImageToList("TEXDB\\SAMP.IMG", true);
+    AddImageToList("TEXDB\\SAMPCOL.IMG", true);
+#else
+    gGta3ImageIndex = AddImageToList("TEXDB\\GTA3.IMG", true);
+    AddImageToList("TEXDB\\GTA_INT.IMG", true);
+#endif
 }
 
 int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles)
 {
-    for (int32 i = 0; i < 8; i++)
+    for (int32 i = 0; i < NUM_STREAMING_FILES; i++)
     {
         if (ms_files[i].m_name[0] == '\0')
         {
+#ifdef SAMP_BUILD
+            int32 handle = CdStreamOpen(pImageName, false);
+            if (handle == 0)
+                return -1;
+            strcpy(ms_files[i].m_name, pImageName);
+            ms_files[i].m_lsn = handle;
+            ms_files[i].m_bRegister = bRegisterFiles;
+            return i;
+#else
             strcpy(ms_files[i].m_name, pImageName);
             ms_files[i].m_lsn = CdStreamOpen(pImageName, false);
             ms_files[i].m_bRegister = bRegisterFiles;
             return i;
+#endif
         }
     }
     return 0;
