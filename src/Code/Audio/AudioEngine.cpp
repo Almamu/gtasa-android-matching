@@ -140,6 +140,10 @@ void CAudioEngine::InitialisePostLoading()
              AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_SWIMMING, SND_BANK_SLOT_SWIMMING) &&
              AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_APACHE_D, SND_BANK_SLOT_COP_HELI)))
     {
+#ifdef SAMP_BUILD
+        if ((int)OS_TimeMS() - lastPump > 2000)
+            break;
+#endif
         OS_ThreadSleep(20000);
         AEAudioHardware.Service();
     }
