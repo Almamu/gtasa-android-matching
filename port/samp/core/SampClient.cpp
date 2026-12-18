@@ -132,6 +132,8 @@ uint32_t g_syncCounter = 0;
 uint16_t g_lastVehicleId = 0xFFFF;
 bool g_wasDead = false;
 uint32_t g_deathFrame = 0;
+bool g_serverControllable = true;
+bool g_cefControlsLocked = false;
 uint8_t g_lastWeaponId = 0;
 uint32_t g_lastWeaponAmmo = 0;
 PlayerSpawnInfo g_spawnInfo;
@@ -874,8 +876,9 @@ static void RPC_OnTogglePlayerControllable(RPCParameters *params) {
     RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
     uint8_t controllable = 1;
     bs.Read(controllable);
+    g_serverControllable = (controllable != 0);
     if (CPad *pad = CPad::GetPad(0)) {
-        pad->DisablePlayerControls = controllable ? 0 : 1;
+        pad->DisablePlayerControls = (g_serverControllable && !g_cefControlsLocked) ? 0 : 1;
     }
 }
 
@@ -1988,6 +1991,17 @@ static void OnGameProcess() {
     // Smoothly interpolate all streamed remote players & vehicles
     SampWorldPools::UpdateAll(1.0f / 60.0f);
     RealLifeProtocols::Process();
+
+    // Lock GTA player controls whenever an interactive CEF UI or ImGui dialog/chat is focused
+    {
+        bool wantLock = OmpCefHandshake::HasFocusedBrowser() || SampOverlay::IsInputCaptured();
+        if (wantLock != g_cefControlsLocked) {
+            g_cefControlsLocked = wantLock;
+            if (CPad *pad = CPad::GetPad(0)) {
+                pad->DisablePlayerControls = (g_serverControllable && !g_cefControlsLocked) ? 0 : 1;
+            }
+        }
+    }
 
     // Project 3D nametags & 3D text labels
     SampNametagEntry nametags[64];

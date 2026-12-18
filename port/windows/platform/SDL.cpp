@@ -378,6 +378,8 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
                 CefWebView2Win::ToggleVisible();
                 break;
             }
+            if (CefWebView2Win::IsVisible())
+                break;
 #endif
 #ifdef SAMP_BUILD
         {
