@@ -2,7 +2,9 @@
 // Included by OSWrapperWindows.cpp.
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#include <SDL_syswm.h>
 #include <sys/stat.h>
+#include "CefWebView2Win.h"
 
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
@@ -49,6 +51,16 @@ bool NVEventEGLInit()
     SDL_GL_SetSwapInterval(0);
     SDL_GL_MakeCurrent(Window, NULL);
     printf("[GTASA-Win] SDL/ANGLE window + GLES2 context created (%dx%d)\n", windowSize[0], windowSize[1]);
+#if defined(_WIN32) && defined(SAMP_BUILD)
+    {
+        SDL_SysWMinfo wmInfo;
+        SDL_VERSION(&wmInfo.version);
+        if (SDL_GetWindowWMInfo(Window, &wmInfo))
+        {
+            CefWebView2Win::Init(wmInfo.info.win.window);
+        }
+    }
+#endif
     return true;
 }
 
@@ -296,6 +308,11 @@ static void UpdateInputMode()
     bool wantRelative = PointerLocked;
 #ifdef SAMP_BUILD
     bool uiCaptured = SampOverlay::IsInputCaptured();
+#ifdef _WIN32
+    CefWebView2Win::Tick();
+    if (CefWebView2Win::IsVisible())
+        uiCaptured = true;
+#endif
     if (uiCaptured)
         wantRelative = false;
     static bool textInputActive = false;
@@ -336,11 +353,17 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
         switch (event.type)
         {
         case SDL_QUIT:
+#if defined(_WIN32) && defined(SAMP_BUILD)
+            CefWebView2Win::Shutdown();
+#endif
             ev->m_type = NV_EVENT_QUIT;
             return true;
         case SDL_WINDOWEVENT:
             if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
             {
+#if defined(_WIN32) && defined(SAMP_BUILD)
+                CefWebView2Win::Resize(event.window.data1, event.window.data2);
+#endif
                 ev->m_type = NV_EVENT_WINDOW_SIZE;
                 ev->m_data.m_size.m_w = event.window.data1;
                 ev->m_data.m_size.m_h = event.window.data2;
@@ -349,6 +372,13 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP:
+#if defined(_WIN32) && defined(SAMP_BUILD)
+            if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.scancode == SDL_SCANCODE_F8)
+            {
+                CefWebView2Win::ToggleVisible();
+                break;
+            }
+#endif
 #ifdef SAMP_BUILD
         {
             int sk = SAMP_KEY_NONE;

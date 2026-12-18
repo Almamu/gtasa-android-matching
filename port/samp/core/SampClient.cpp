@@ -836,6 +836,26 @@ static void RPC_OnSetCameraBehindPlayer(RPCParameters *) {
     TheCamera.RestoreWithJumpCut();
 }
 
+static void RPC_OnInterpolateCamera(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    bool bSetPos = true;
+    float fx = 0, fy = 0, fz = 0, tx = 0, ty = 0, tz = 0;
+    int32_t timeMs = 0;
+    uint8_t cutType = 2;
+    bs.Read(bSetPos);
+    bs.Read(fx); bs.Read(fy); bs.Read(fz);
+    bs.Read(tx); bs.Read(ty); bs.Read(tz);
+    bs.Read(timeMs);
+    bs.Read(cutType);
+    if (bSetPos) {
+        g_camPos = CVector(tx, ty, tz);
+        TheCamera.SetCamPositionForFixedMode(g_camPos, CVector(0.0f, 0.0f, 0.0f));
+    } else {
+        TheCamera.TakeControlNoEntity(CVector(tx, ty, tz), (Int16)cutType, 1);
+    }
+}
+
 static void RPC_OnTogglePlayerControllable(RPCParameters *params) {
     if (!params || !params->input) return;
     RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
@@ -1773,6 +1793,7 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetCameraPos, RPC_OnSetCameraPos);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetCameraLookAt, RPC_OnSetCameraLookAt);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetCameraBehindPlayer, RPC_OnSetCameraBehindPlayer);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrInterpolateCamera, RPC_OnInterpolateCamera);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrTogglePlayerControllable, RPC_OnTogglePlayerControllable);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_Weather, RPC_OnSetWeather);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldTime, RPC_OnSetWorldTime);

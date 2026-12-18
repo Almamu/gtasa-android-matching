@@ -72,6 +72,7 @@ add_executable(gtasa
   "${ROOT}/port/samp/reallife/OmpCefCrypto.cpp"
   "${ROOT}/port/samp/reallife/OmpCefKcp.cpp"
   "${ROOT}/port/samp/reallife/OmpCefHandshake.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/CefWebView2Win.cpp"
 )
 
 target_include_directories(gtasa PRIVATE
@@ -86,6 +87,7 @@ target_include_directories(gtasa PRIVATE
   "${ROOT}/thirdparty/zlib-1.1.3"
   "${ROOT}/thirdparty/libpng-1.6.34"
   "${ROOT}/thirdparty/mpg123-1.13.3/Mobile"
+  "${ROOT}/thirdparty/webview2"
   "${ROOT}/port/samp"
   "${ROOT}/port/samp/core"
   "${ROOT}/port/samp/pools"
@@ -128,5 +130,12 @@ target_link_libraries(gtasa PRIVATE
   pthread
   ws2_32
   winmm
+  ole32
   m
+)
+
+add_custom_command(TARGET gtasa POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${ROOT}/thirdparty/webview2/WebView2Loader.dll"
+    "$<TARGET_FILE_DIR:gtasa>/WebView2Loader.dll"
 )
