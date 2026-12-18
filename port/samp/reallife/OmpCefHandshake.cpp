@@ -863,6 +863,8 @@ static const char *GuessMime(const std::string &path) {
 static const char *kCefBridgeJs = R"JS(
 (function(){
   if (window.cef && window.cef.__rlInit) return;
+  const __qsBid = parseInt(new URLSearchParams(window.location.search).get('__bid') || '0', 10);
+  if (!isNaN(__qsBid) && __qsBid !== 0) window.__cefBrowserId = __qsBid;
   const listeners = {};
   const api = {
     __rlInit: true,
@@ -927,7 +929,7 @@ function handleCmd(msg) {
     if (browsers.has(id)) browsers.get(id).el.remove();
     const f = document.createElement('iframe');
     const rec = { el: f, loaded: false, queue: [] };
-    f.src = url;
+    f.src = url + (url.includes('?') ? '&' : '?') + '__bid=' + encodeURIComponent(id);
     f.allow = 'autoplay';
     f.onload = () => {
       rec.loaded = true;
