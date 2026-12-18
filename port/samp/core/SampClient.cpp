@@ -45,6 +45,7 @@ extern void gen_auth_key(char *buf, char *auth_in);
 #include "Code/skeleton/skeleton.h"
 
 #include "pools/SampWorldPools.h"
+#include "reallife/OmpCefHandshake.h"
 #include "reallife/RealLifeProtocols.h"
 #include "ui/SampOverlay.h"
 
@@ -1715,8 +1716,21 @@ static void SendClientJoin(uint16_t playerId, uint32_t challenge) {
     bs.Write(verLen);
     bs.Write(kClientVersion, verLen);
 
+    // Append SampVoice v3.1 ConnectPacket trailer (0xDeadBeef, v11, micro=1)
+    {
+        const uint32_t svSig = 0xDeadBeef;
+        const uint8_t svVer = 11;
+        const uint8_t svMicro = 1;
+        bs.Write(svSig);
+        bs.Write(svVer);
+        bs.Write(svMicro);
+    }
+
     g_rakClient->RPC(&RPC_ClientJoin, &bs, HIGH_PRIORITY, RELIABLE, 0, false, UNASSIGNED_NETWORK_ID, nullptr);
-    SAMP_LOGI("Sent RPC_ClientJoin: name=%s playerId=%u challenge=0x%08X", g_cfg.name, playerId, challenge);
+    SAMP_LOGI("Sent RPC_ClientJoin: name=%s playerId=%u challenge=0x%08X (SampVoice v11)", g_cfg.name, playerId, challenge);
+
+    // Start Aurora/OMP CEF UDP+KCP+X25519 handshake on gamePort + 2
+    OmpCefHandshake::Start(g_cfg.host, (uint16_t)g_cfg.port, (int32_t)playerId);
 }
 
 static void HandleAuthKey(Packet *pkt) {
@@ -2029,6 +2043,7 @@ static bool OnTouchEvent(int actionType, int pointerId, int x, int y) {
 
 static void OnGameShutdown() {
     SAMP_LOGI("SampClient::OnGameShutdown: cleaning up world pools & RakNet");
+    OmpCefHandshake::Stop();
     SampOverlay::ClearAllTextDraws();
     SampWorldPools::ResetAll();
     RealLifeProtocols::ResetAll();
