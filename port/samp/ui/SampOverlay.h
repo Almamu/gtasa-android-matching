@@ -56,6 +56,25 @@ struct SampTextLabel3DEntry {
     char text[160] = {};
 };
 
+struct SampTextDrawEntry {
+    uint16_t id = 0;
+    bool active = false;
+    bool useBox = false;
+    bool selectable = false;
+    uint8_t align = 0; // 0=left, 1=center, 2=right
+    uint8_t style = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float letterW = 0.4f;
+    float letterH = 1.0f;
+    float lineW = 640.0f;
+    float lineH = 0.0f;
+    uint32_t letterColor = 0xFFFFFFFF; // ABGR (SA-MP wire format)
+    uint32_t boxColor = 0x80000000;
+    uint32_t bgColor = 0xFF000000;
+    char text[512] = {};
+};
+
 enum SampKey {
     SAMP_KEY_NONE = 0,
     SAMP_KEY_ENTER,
@@ -76,6 +95,7 @@ enum SampKey {
 
 using SampDialogResponseFn = void (*)(int16_t dialogId, uint8_t response, int16_t listItem, const char *inputText);
 using SampChatSubmitFn = void (*)(const char *text);
+using SampTextDrawClickFn = void (*)(uint16_t textDrawId);
 
 namespace SampOverlay {
 
@@ -83,6 +103,7 @@ void Init();
 void Shutdown();
 
 void SetCallbacks(SampDialogResponseFn onDialogResponse, SampChatSubmitFn onChatSubmit);
+void SetTextDrawClickCallback(SampTextDrawClickFn onClick);
 
 void AddChatMessage(uint32_t rgbaColor, const char *text);
 void ShowDialog(int16_t dialogId, uint8_t style, const char *title,
@@ -99,6 +120,13 @@ void SetScoreboard(const SampScoreboardEntry *entries, int count);
 void AddKillFeedEntry(const char *killer, uint32_t killerRgba,
                       const char *victim, uint32_t victimRgba, uint8_t weaponId);
 bool IsScoreboardOpen();
+
+void ShowTextDraw(const SampTextDrawEntry &td);
+void HideTextDraw(uint16_t id);
+void SetTextDrawString(uint16_t id, const char *text);
+void SetTextDrawSelectionMode(bool active, uint32_t hoverColorAbgr);
+void ClearAllTextDraws();
+void ShowGameText(int style, int timeMs, const char *text);
 
 // Called from SampHook_OnRender2D (inside RenderWare's 2D pass, valid GLES2 context).
 void Render(int screenWidth, int screenHeight);

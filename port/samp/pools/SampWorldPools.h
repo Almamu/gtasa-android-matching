@@ -136,8 +136,30 @@ void CreateTextLabel3D(uint16_t labelId, uint32_t rgbaColor, float x, float y, f
 void DeleteTextLabel3D(uint16_t labelId);
 int GatherTextLabels3D(SampTextLabel3DEntry *out, int maxCount);
 
+// Checkpoints & Race Checkpoints (rendered via RenderWare RwIm3D)
+void SetCheckpoint(float x, float y, float z, float radius);
+void DisableCheckpoint();
+void SetRaceCheckpoint(uint8_t type, float x, float y, float z,
+                       float nextX, float nextY, float nextZ, float radius);
+void DisableRaceCheckpoint();
+
+// Pickups (up to 4096 slots)
+using SampPickupTriggerFn = void (*)(int32_t pickupId);
+void SetPickupCallback(SampPickupTriggerFn fn);
+void CreatePickup(int32_t pickupId, int32_t modelId, int32_t type, float x, float y, float z);
+void DestroyPickup(int32_t pickupId);
+
+// Player Animations (direct CAnimManager + CTaskSimpleRunNamedAnim)
+void ApplyPlayerAnimation(CPed *ped, const char *animLib, const char *animName,
+                          float fDelta, bool loop, bool lockX, bool lockY, bool freeze, uint32_t timeMs);
+void ClearPlayerAnimations(CPed *ped);
+CPed *GetRemotePlayerPed(uint16_t playerId);
+
 // Per-frame interpolation & cleanup (called from SampClient::OnGameProcess)
 void UpdateAll(float dt);
+
+// 3D world-pass rendering for checkpoints & pickup markers (called from OnRenderWorld)
+void Render3D();
 
 // Project visible streamed remote players to screen space for 3D nametags
 int GatherNametags(SampNametagEntry *out, int maxCount, float maxDist = 70.0f);

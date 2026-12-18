@@ -1339,6 +1339,248 @@ static void RPC_OnUpdate3DTextLabel(RPCParameters *params) {
     SampWorldPools::DeleteTextLabel3D(id);
 }
 
+#pragma pack(push, 1)
+struct WireTextDrawTransmit {
+    uint8_t byteFlags;
+    float fLetterWidth;
+    float fLetterHeight;
+    uint32_t dwLetterColor;
+    float fLineWidth;
+    float fLineHeight;
+    uint32_t dwBoxColor;
+    uint8_t byteShadow;
+    uint8_t byteOutline;
+    uint32_t dwBackgroundColor;
+    uint8_t byteStyle;
+    uint8_t byteSelectable;
+    float fX;
+    float fY;
+    uint16_t wModelID;
+    float fRotX;
+    float fRotY;
+    float fRotZ;
+    float fZoom;
+    uint16_t wColor1;
+    uint16_t wColor2;
+};
+
+struct WirePickup {
+    int32_t model;
+    int32_t type;
+    float x;
+    float y;
+    float z;
+};
+#pragma pack(pop)
+
+static void RPC_OnShowTextDraw(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t id = 0;
+    WireTextDrawTransmit tx{};
+    uint16_t textLen = 0;
+    bs.Read(id);
+    bs.Read((char *)&tx, sizeof(tx));
+    bs.Read(textLen);
+
+    char text[512] = {};
+    if (textLen > 0) {
+        uint16_t readLen = textLen < (sizeof(text) - 1) ? textLen : (uint16_t)(sizeof(text) - 1);
+        bs.Read(text, readLen);
+        text[readLen] = '\0';
+    }
+
+    SampTextDrawEntry td{};
+    td.id = id;
+    td.active = true;
+    td.useBox = (tx.byteFlags & 1) != 0;
+    if (tx.byteFlags & 8) td.align = 1;       // center
+    else if (tx.byteFlags & 4) td.align = 2;  // right
+    else td.align = 0;                        // left
+    td.selectable = tx.byteSelectable != 0;
+    td.style = tx.byteStyle;
+    td.x = tx.fX;
+    td.y = tx.fY;
+    td.letterW = tx.fLetterWidth;
+    td.letterH = tx.fLetterHeight;
+    td.lineW = tx.fLineWidth;
+    td.lineH = tx.fLineHeight;
+    td.letterColor = tx.dwLetterColor;
+    td.boxColor = tx.dwBoxColor;
+    td.bgColor = tx.dwBackgroundColor;
+    strncpy(td.text, text, sizeof(td.text) - 1);
+    td.text[sizeof(td.text) - 1] = '\0';
+    SampOverlay::ShowTextDraw(td);
+}
+
+static void RPC_OnHideTextDraw(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t id = 0;
+    bs.Read(id);
+    SampOverlay::HideTextDraw(id);
+}
+
+static void RPC_OnTextDrawSetString(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t id = 0;
+    uint16_t textLen = 0;
+    bs.Read(id);
+    bs.Read(textLen);
+    char text[512] = {};
+    if (textLen > 0) {
+        uint16_t readLen = textLen < (sizeof(text) - 1) ? textLen : (uint16_t)(sizeof(text) - 1);
+        bs.Read(text, readLen);
+        text[readLen] = '\0';
+    }
+    SampOverlay::SetTextDrawString(id, text);
+}
+
+static void RPC_OnSelectTextDraw(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    bool enable = false;
+    uint32_t hoverColor = 0xFF00AAFF;
+    bs.Read(enable);
+    bs.Read(hoverColor);
+    SampOverlay::SetTextDrawSelectionMode(enable, hoverColor);
+}
+
+static void SendClickTextDraw(uint16_t textDrawId) {
+    if (!g_rakClient || !g_connected) return;
+    RakNet::BitStream bs;
+    bs.Write(textDrawId);
+    g_rakClient->RPC(&RPC_ClickTextDraw, &bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0, false,
+                     UNASSIGNED_NETWORK_ID, nullptr);
+}
+
+static void RPC_OnDisplayGameText(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    int32_t style = 3, timeMs = 3000, len = 0;
+    bs.Read(style);
+    bs.Read(timeMs);
+    bs.Read(len);
+    if (len <= 0 || len > 250) return;
+    char text[256] = {};
+    bs.Read(text, len);
+    text[len] = '\0';
+    SampOverlay::ShowGameText(style, timeMs, text);
+}
+
+static void RPC_OnSetCheckpoint(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    float x = 0, y = 0, z = 0, radius = 3.0f;
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    bs.Read(radius);
+    SampWorldPools::SetCheckpoint(x, y, z, radius);
+}
+
+static void RPC_OnDisableCheckpoint(RPCParameters *) {
+    SampWorldPools::DisableCheckpoint();
+}
+
+static void RPC_OnSetRaceCheckpoint(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint8_t type = 0;
+    float x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0, radius = 5.0f;
+    bs.Read(type);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    bs.Read(nx);
+    bs.Read(ny);
+    bs.Read(nz);
+    bs.Read(radius);
+    SampWorldPools::SetRaceCheckpoint(type, x, y, z, nx, ny, nz, radius);
+}
+
+static void RPC_OnDisableRaceCheckpoint(RPCParameters *) {
+    SampWorldPools::DisableRaceCheckpoint();
+}
+
+static void RPC_OnPickup(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    int32_t id = -1;
+    WirePickup p{};
+    bs.Read(id);
+    bs.Read((char *)&p, sizeof(p));
+    SampWorldPools::CreatePickup(id, p.model, p.type, p.x, p.y, p.z);
+}
+
+static void RPC_OnDestroyPickup(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    int32_t id = -1;
+    bs.Read(id);
+    SampWorldPools::DestroyPickup(id);
+}
+
+static void SendPickedUpPickup(int32_t pickupId) {
+    if (!g_rakClient || !g_connected) return;
+    RakNet::BitStream bs;
+    bs.Write(pickupId);
+    g_rakClient->RPC(&RPC_PickedUpPickup, &bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0, false,
+                     UNASSIGNED_NETWORK_ID, nullptr);
+}
+
+static void RPC_OnApplyPlayerAnimation(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0xFFFF;
+    uint8_t libLen = 0, nameLen = 0;
+    char lib[64] = {}, name[64] = {};
+    float fDelta = 4.0f;
+    bool loop = false, lockX = false, lockY = false, freeze = false;
+    uint32_t timeMs = 0;
+
+    bs.Read(playerId);
+    bs.Read(libLen);
+    if (libLen > 0) {
+        uint8_t r = libLen < sizeof(lib) - 1 ? libLen : (uint8_t)(sizeof(lib) - 1);
+        bs.Read(lib, r);
+        if (libLen > r) bs.IgnoreBits((int)(libLen - r) * 8);
+        lib[r] = '\0';
+    }
+    bs.Read(nameLen);
+    if (nameLen > 0) {
+        uint8_t r = nameLen < sizeof(name) - 1 ? nameLen : (uint8_t)(sizeof(name) - 1);
+        bs.Read(name, r);
+        if (nameLen > r) bs.IgnoreBits((int)(nameLen - r) * 8);
+        name[r] = '\0';
+    }
+    bs.Read(fDelta);
+    bs.Read(loop);
+    bs.Read(lockX);
+    bs.Read(lockY);
+    bs.Read(freeze);
+    bs.Read(timeMs);
+
+    CPed *ped = (playerId == g_localPlayerId) ? (CPed *)GetLocalPed()
+                                              : SampWorldPools::GetRemotePlayerPed(playerId);
+    if (ped) {
+        SampWorldPools::ApplyPlayerAnimation(ped, lib, name, fDelta, loop, lockX, lockY, freeze, timeMs);
+    }
+}
+
+static void RPC_OnClearPlayerAnimations(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0xFFFF;
+    bs.Read(playerId);
+    CPed *ped = (playerId == g_localPlayerId) ? (CPed *)GetLocalPed()
+                                              : SampWorldPools::GetRemotePlayerPed(playerId);
+    if (ped) {
+        SampWorldPools::ClearPlayerAnimations(ped);
+    }
+}
+
 // --- Incoming Sync Packet Decoders (SA-MP 0.3.7 compressed wire format) ---
 
 static uint8_t UnpackHealthNibble(uint8_t nibble) {
@@ -1550,12 +1792,27 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrDeathMessage, RPC_OnDeathMessage);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrCreate3DTextLabel, RPC_OnCreate3DTextLabel);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrUpdate3DTextLabel, RPC_OnUpdate3DTextLabel);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrShowTextDraw, RPC_OnShowTextDraw);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrHideTextDraw, RPC_OnHideTextDraw);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrTextDrawSetString, RPC_OnTextDrawSetString);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ClickTextDraw, RPC_OnSelectTextDraw);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrDisplayGameText, RPC_OnDisplayGameText);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_SetCheckpoint, RPC_OnSetCheckpoint);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_DisableCheckpoint, RPC_OnDisableCheckpoint);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_SetRaceCheckpoint, RPC_OnSetRaceCheckpoint);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_DisableRaceCheckpoint, RPC_OnDisableRaceCheckpoint);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_Pickup, RPC_OnPickup);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_DestroyPickup, RPC_OnDestroyPickup);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrApplyPlayerAnimation, RPC_OnApplyPlayerAnimation);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrClearPlayerAnimations, RPC_OnClearPlayerAnimations);
 }
 
 static void OnGameInitOnce() {
     SAMP_LOGI("SampClient::OnGameInitOnce");
     LoadSettingsIni();
     SampOverlay::SetCallbacks(SendDialogResponse, SendChatOrCommand);
+    SampOverlay::SetTextDrawClickCallback(SendClickTextDraw);
+    SampWorldPools::SetPickupCallback(SendPickedUpPickup);
     SampOverlay::AddChatMessage(0x88CCFFFF, "Hookless SA-MP 0.3.7 Client (Decompiled GTA:SA v2.10)");
 }
 
@@ -1758,6 +2015,7 @@ static void OnGameProcess() {
 }
 
 static void OnRenderWorld() {
+    SampWorldPools::Render3D();
     RealLifeProtocols::Render3D();
 }
 
@@ -1771,6 +2029,7 @@ static bool OnTouchEvent(int actionType, int pointerId, int x, int y) {
 
 static void OnGameShutdown() {
     SAMP_LOGI("SampClient::OnGameShutdown: cleaning up world pools & RakNet");
+    SampOverlay::ClearAllTextDraws();
     SampWorldPools::ResetAll();
     RealLifeProtocols::ResetAll();
     if (g_rakClient) {

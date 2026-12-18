@@ -23,11 +23,15 @@
 #include "Code/Objects/Object.h"
 #include "Code/Peds/CivilianPed.h"
 #include "Code/Peds/Ped.h"
+#include "Code/Peds/PedIntelligence.h"
+#include "Code/Peds/PlayerPed.h"
 #include "Code/Renderer/Sprite.h"
 #include "Code/Renderer/Streaming.h"
+#include "Code/Task/TaskAnims.h"
 #include "Code/Task/TaskCarAccessories.h"
 #include "Code/Vehicles/Vehicle.h"
 #include "Code/Weapons/WeaponInfo.h"
+#include "RWMBR/SDK/src/pipe/p2/baim3d.h"
 
 #include "ui/SampOverlay.h"
 
@@ -123,11 +127,52 @@ struct TextLabel3DSlot {
 };
 
 constexpr int kMaxTextLabels3D = 2048;
+constexpr int kMaxPickups = 4096;
+
+struct CheckpointState {
+    bool active = false;
+    float pos[3] = {};
+    float radius = 3.0f;
+};
+
+struct RaceCheckpointState {
+    bool active = false;
+    uint8_t type = 0;
+    float pos[3] = {};
+    float nextPos[3] = {};
+    float radius = 5.0f;
+};
+
+struct PickupSlot {
+    bool active = false;
+    int32_t modelId = 0;
+    int32_t type = 0;
+    float pos[3] = {};
+    CObject *obj = nullptr;
+    int32 objHandle = -1;
+    float cooldown = 0.0f;
+};
+
+static CObject *GetValidPickupObj(PickupSlot &s) {
+    if (!s.obj || s.objHandle < 0) return nullptr;
+    CObject *o = CPools::GetObject(s.objHandle);
+    if (o != s.obj) {
+        s.obj = nullptr;
+        s.objHandle = -1;
+        return nullptr;
+    }
+    return o;
+}
 
 RemotePlayerSlot g_players[SampWorldPools::kMaxPlayers];
 VehicleSlot g_vehicles[SampWorldPools::kMaxVehicles];
 ObjectSlot g_objects[SampWorldPools::kMaxObjects];
 TextLabel3DSlot g_labels3D[kMaxTextLabels3D];
+PickupSlot g_pickups[kMaxPickups];
+CheckpointState g_checkpoint;
+RaceCheckpointState g_raceCheckpoint;
+SampWorldPools::SampPickupTriggerFn g_onPickupTrigger = nullptr;
+float g_worldAnimTime = 0.0f;
 
 int g_streamedPlayerCount = 0;
 int g_vehicleCount = 0;
@@ -200,6 +245,12 @@ void ResetAll() {
     for (int i = 0; i < kMaxTextLabels3D; ++i) {
         g_labels3D[i] = TextLabel3DSlot{};
     }
+    for (int i = 0; i < kMaxPickups; ++i) {
+        DestroyPickup(i);
+        g_pickups[i] = PickupSlot{};
+    }
+    g_checkpoint = CheckpointState{};
+    g_raceCheckpoint = RaceCheckpointState{};
     g_streamedPlayerCount = 0;
     g_vehicleCount = 0;
     g_objectCount = 0;
@@ -788,6 +839,30 @@ void UpdateAll(float dt) {
             slot.ped->SetMoveAnim();
         }
     }
+
+    // Update pickups (gentle spin + proximity trigger for local player)
+    g_worldAnimTime += dt;
+    CPlayerPed *localPed = CWorld::Players[0].pPed;
+    CVector localPos = localPed ? localPed->GetPosition() : CVector(0.0f, 0.0f, 0.0f);
+    for (int i = 0; i < kMaxPickups; ++i) {
+        PickupSlot &p = g_pickups[i];
+        if (!p.active) continue;
+        if (p.cooldown > 0.0f) p.cooldown -= dt;
+        if (CObject *obj = GetValidPickupObj(p)) {
+            obj->SetHeading(g_worldAnimTime * 1.8f);
+            obj->UpdateRwMatrix();
+            obj->UpdateRwFrame();
+        }
+        if (localPed && p.cooldown <= 0.0f && g_onPickupTrigger) {
+            float dx = localPos.x - p.pos[0];
+            float dy = localPos.y - p.pos[1];
+            float dz = localPos.z - p.pos[2];
+            if (dx * dx + dy * dy + dz * dz < (1.75f * 1.75f)) {
+                p.cooldown = 3.0f;
+                g_onPickupTrigger(i);
+            }
+        }
+    }
 }
 
 int GatherNametags(SampNametagEntry *out, int maxCount, float maxDist) {
@@ -954,6 +1029,174 @@ int GatherTextLabels3D(SampTextLabel3DEntry *out, int maxCount) {
         e.text[sizeof(e.text) - 1] = '\0';
     }
     return count;
+}
+
+void SetCheckpoint(float x, float y, float z, float radius) {
+    if (!IsFinitePos(x, y, z)) return;
+    g_checkpoint.active = true;
+    g_checkpoint.pos[0] = x;
+    g_checkpoint.pos[1] = y;
+    g_checkpoint.pos[2] = z;
+    g_checkpoint.radius = (radius > 0.5f && radius < 100.0f) ? radius : 3.0f;
+}
+
+void DisableCheckpoint() {
+    g_checkpoint.active = false;
+}
+
+void SetRaceCheckpoint(uint8_t type, float x, float y, float z,
+                       float nextX, float nextY, float nextZ, float radius) {
+    if (!IsFinitePos(x, y, z)) return;
+    g_raceCheckpoint.active = true;
+    g_raceCheckpoint.type = type;
+    g_raceCheckpoint.pos[0] = x;
+    g_raceCheckpoint.pos[1] = y;
+    g_raceCheckpoint.pos[2] = z;
+    g_raceCheckpoint.nextPos[0] = nextX;
+    g_raceCheckpoint.nextPos[1] = nextY;
+    g_raceCheckpoint.nextPos[2] = nextZ;
+    g_raceCheckpoint.radius = (radius > 0.5f && radius < 100.0f) ? radius : 5.0f;
+}
+
+void DisableRaceCheckpoint() {
+    g_raceCheckpoint.active = false;
+}
+
+void SetPickupCallback(SampPickupTriggerFn fn) {
+    g_onPickupTrigger = fn;
+}
+
+void CreatePickup(int32_t pickupId, int32_t modelId, int32_t type, float x, float y, float z) {
+    if (pickupId < 0 || pickupId >= kMaxPickups) return;
+    if (!IsFinitePos(x, y, z)) return;
+    DestroyPickup(pickupId);
+
+    PickupSlot &slot = g_pickups[pickupId];
+    slot.active = true;
+    slot.modelId = modelId;
+    slot.type = type;
+    slot.pos[0] = x;
+    slot.pos[1] = y;
+    slot.pos[2] = z;
+    slot.cooldown = 0.5f;
+
+    if (EnsureModelLoaded(modelId, false)) {
+        CObject *obj = CObject::Create(modelId, false);
+        if (obj) {
+            obj->SetPosition(CVector(x, y, z));
+            obj->SetUsesCollision(false);
+            obj->UpdateRwMatrix();
+            obj->UpdateRwFrame();
+            CWorld::Add(obj);
+            slot.obj = obj;
+            slot.objHandle = CPools::GetObjectRef(obj);
+        }
+    }
+}
+
+void DestroyPickup(int32_t pickupId) {
+    if (pickupId < 0 || pickupId >= kMaxPickups) return;
+    PickupSlot &slot = g_pickups[pickupId];
+    if (CObject *obj = GetValidPickupObj(slot)) {
+        CWorld::Remove(obj);
+        delete obj;
+    }
+    slot.obj = nullptr;
+    slot.objHandle = -1;
+    slot.active = false;
+}
+
+CPed *GetRemotePlayerPed(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return nullptr;
+    return GetValidPed(g_players[playerId]);
+}
+
+void ApplyPlayerAnimation(CPed *ped, const char *animLib, const char *animName,
+                          float fDelta, bool loop, bool lockX, bool lockY, bool freeze, uint32_t timeMs) {
+    if (!ped || !ped->m_pRwObject || !animLib || !animLib[0] || !animName || !animName[0]) return;
+
+    int32 blockIdx = CAnimManager::GetAnimationBlockIndex(animLib);
+    if (blockIdx >= 0) {
+        CAnimBlock *blk = CAnimManager::GetAnimationBlock(blockIdx);
+        if (blk && !blk->m_loaded) {
+            CStreaming::RequestAnimations(blockIdx, STRFLAG_PRIORITY_LOAD);
+            CStreaming::LoadAllRequestedModels(false);
+        }
+        if (!blk || !blk->m_loaded) return;
+    }
+
+    int32 flags = ABA_FLAG_ISPLAYING;
+    if (loop) flags |= ABA_FLAG_ISLOOPED;
+    if (!lockX || !lockY) flags |= ABA_FLAG_CANEXTRACTVELOCITY | ABA_FLAG_CANEXTRACTXVELOCITY;
+    if (!freeze) flags |= ABA_FLAG_ISFINISHAUTOREMOVE;
+
+    int duration = (timeMs > 0) ? (int)timeMs : -1;
+    float blend = (fDelta > 0.1f && fDelta < 20.0f) ? fDelta : 4.0f;
+
+    CTaskSimpleRunNamedAnim *task = new CTaskSimpleRunNamedAnim(
+        animName, animLib, flags, blend, duration, false, false, false, freeze);
+    if (task && ped->GetPedIntelligence()) {
+        ped->GetPedIntelligence()->GetTaskManager()->SetTask(task, CTaskManager::TASK_PRIORITY_PRIMARY, false);
+    }
+}
+
+void ClearPlayerAnimations(CPed *ped) {
+    if (!ped || !ped->GetPedIntelligence()) return;
+    ped->GetPedIntelligence()->GetTaskManager()->SetTask(nullptr, CTaskManager::TASK_PRIORITY_PRIMARY, false);
+}
+
+static void DrawCylinder3D(float cx, float cy, float cz, float radius, float height,
+                           uint8_t r, uint8_t g, uint8_t b, uint8_t alpha) {
+    constexpr int kSegs = 28;
+    RwIm3DVertex verts[kSegs * 2 + 2];
+    for (int i = 0; i <= kSegs; ++i) {
+        float ang = (float)i * (2.0f * kPi / (float)kSegs);
+        float vx = cx + cosf(ang) * radius;
+        float vy = cy + sinf(ang) * radius;
+
+        RwIm3DVertex &vb = verts[i * 2];
+        RwIm3DVertexSetPos(&vb, vx, vy, cz - 0.5f);
+        RwIm3DVertexSetRGBA(&vb, r, g, b, alpha);
+        RwIm3DVertexSetU(&vb, 0.0f);
+        RwIm3DVertexSetV(&vb, 0.0f);
+
+        RwIm3DVertex &vt = verts[i * 2 + 1];
+        RwIm3DVertexSetPos(&vt, vx, vy, cz + height);
+        RwIm3DVertexSetRGBA(&vt, r, g, b, (uint8_t)(alpha / 5));
+        RwIm3DVertexSetU(&vt, 0.0f);
+        RwIm3DVertexSetV(&vt, 1.0f);
+    }
+    if (RwIm3DTransform(verts, kSegs * 2 + 2, nullptr, rwIM3D_VERTEXRGBA)) {
+        RwIm3DRenderPrimitive(rwPRIMTYPETRISTRIP);
+        RwIm3DEnd();
+    }
+}
+
+void Render3D() {
+    if (!g_checkpoint.active && !g_raceCheckpoint.active) return;
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+
+    float pulse = 0.85f + 0.15f * sinf(g_worldAnimTime * 4.0f);
+    if (g_checkpoint.active) {
+        DrawCylinder3D(g_checkpoint.pos[0], g_checkpoint.pos[1], g_checkpoint.pos[2],
+                       g_checkpoint.radius, 6.0f, 230, 35, 35, (uint8_t)(135.0f * pulse));
+    }
+    if (g_raceCheckpoint.active) {
+        uint8_t r = (g_raceCheckpoint.type == 1 || g_raceCheckpoint.type == 4) ? 255 : 230;
+        uint8_t g = (g_raceCheckpoint.type == 1 || g_raceCheckpoint.type == 4) ? 210 : 40;
+        uint8_t b = 40;
+        DrawCylinder3D(g_raceCheckpoint.pos[0], g_raceCheckpoint.pos[1], g_raceCheckpoint.pos[2],
+                       g_raceCheckpoint.radius, 8.0f, r, g, b, (uint8_t)(150.0f * pulse));
+    }
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
 }
 
 } // namespace SampWorldPools

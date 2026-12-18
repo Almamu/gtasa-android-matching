@@ -94,6 +94,17 @@ constexpr int kMaxNametags = 128;
 SampNametagEntry g_nametags[kMaxNametags];
 int g_nametagCount = 0;
 
+SampTextDrawClickFn g_onTextDrawClick = nullptr;
+constexpr int kMaxTextDraws = 2304;
+SampTextDrawEntry g_textDraws[kMaxTextDraws];
+bool g_tdSelectActive = false;
+uint32_t g_tdHoverColorAbgr = 0xFF00AAFF;
+
+bool g_gameTextActive = false;
+int g_gameTextStyle = 3;
+float g_gameTextTimer = 0.0f;
+char g_gameTextBuf[256] = {};
+
 // 3D Text Labels snapshot
 constexpr int kMaxTextLabels3D = 128;
 SampTextLabel3DEntry g_labels3D[kMaxTextLabels3D];
@@ -636,6 +647,157 @@ static void DrawScoreboard(float sw, float sh) {
     ImGui::PopStyleColor(2);
 }
 
+static ImU32 AbgrToImCol(uint32_t abgr) {
+    uint8_t a = (abgr >> 24) & 0xFF;
+    uint8_t b = (abgr >> 16) & 0xFF;
+    uint8_t g = (abgr >> 8) & 0xFF;
+    uint8_t r = (abgr) & 0xFF;
+    return IM_COL32(r, g, b, a);
+}
+
+static void StripGtaFormatTags(const char *src, char *dst, size_t dstSize) {
+    if (!dst || dstSize == 0) return;
+    if (!src) { dst[0] = '\0'; return; }
+    size_t out = 0;
+    for (const char *p = src; *p && out + 1 < dstSize; ) {
+        if (*p == '~' && p[1] && p[2] == '~') {
+            if (p[1] == 'n' || p[1] == 'N') {
+                dst[out++] = '\n';
+            }
+            p += 3;
+            continue;
+        }
+        dst[out++] = *p++;
+    }
+    dst[out] = '\0';
+}
+
+static void DrawGtaFormattedText(ImDrawList *dl, ImFont *font, float fontSize,
+                                 float x, float y, uint8_t align,
+                                 ImU32 defaultCol, const char *text) {
+    if (!dl || !text || !text[0]) return;
+    char clean[512];
+    StripGtaFormatTags(text, clean, sizeof(clean));
+
+    const char *lineStart = clean;
+    float curY = y;
+    float lineStep = fontSize * 1.12f;
+    ImU32 shadowCol = IM_COL32(0, 0, 0, (defaultCol >> 24) & 0xFF);
+
+    while (*lineStart) {
+        const char *nl = strchr(lineStart, '\n');
+        size_t len = nl ? (size_t)(nl - lineStart) : strlen(lineStart);
+        char lineBuf[256];
+        if (len >= sizeof(lineBuf)) len = sizeof(lineBuf) - 1;
+        memcpy(lineBuf, lineStart, len);
+        lineBuf[len] = '\0';
+
+        if (len > 0) {
+            ImVec2 sz = font ? font->CalcTextSizeA(fontSize, 2000.0f, 0.0f, lineBuf)
+                             : ImGui::CalcTextSize(lineBuf);
+            float drawX = x;
+            if (align == 1) drawX -= sz.x * 0.5f;
+            else if (align == 2) drawX -= sz.x;
+
+            dl->AddText(font, fontSize, ImVec2(drawX + 1.0f, curY + 1.0f), shadowCol, lineBuf);
+            dl->AddText(font, fontSize, ImVec2(drawX, curY), defaultCol, lineBuf);
+        }
+        curY += lineStep;
+        if (!nl) break;
+        lineStart = nl + 1;
+    }
+}
+
+static void DrawTextDraws(float sw, float sh) {
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    if (!dl) return;
+    ImFont *font = ImGui::GetFont();
+    float sx = sw / 640.0f;
+    float sy = sh / 480.0f;
+    ImGuiIO &io = ImGui::GetIO();
+    bool clicked = g_tdSelectActive && ImGui::IsMouseClicked(0);
+
+    for (int i = 0; i < kMaxTextDraws; ++i) {
+        const SampTextDrawEntry &td = g_textDraws[i];
+        if (!td.active) continue;
+
+        bool isSprite = (td.style == 4 || td.style == 5);
+        float px = td.x * sx;
+        float py = td.y * sy;
+        float fontSize = td.letterH * 11.5f * sy;
+        if (fontSize < 11.0f) fontSize = 11.0f;
+        if (fontSize > 44.0f) fontSize = 44.0f;
+
+        float boxMinX = px, boxMinY = py, boxMaxX = px + 60.0f * sx, boxMaxY = py + fontSize + 4.0f;
+        if (td.useBox || isSprite) {
+            float bw = (td.lineW > 0.0f) ? (td.lineW * sx) : (80.0f * sx);
+            float bh = (td.lineH > 0.0f) ? (td.lineH * sy) : (fontSize + 6.0f);
+            if (isSprite) {
+                boxMinX = px;
+                boxMinY = py;
+                boxMaxX = px + bw;
+                boxMaxY = py + bh;
+            } else if (td.align == 1) {
+                boxMinX = px - bw * 0.5f;
+                boxMaxX = px + bw * 0.5f;
+                boxMinY = py - 2.0f;
+                boxMaxY = py + bh;
+            } else {
+                boxMinX = px - 2.0f;
+                boxMaxX = (bw > px) ? bw : (px + bw);
+                boxMinY = py - 2.0f;
+                boxMaxY = py + bh;
+            }
+            if (td.useBox) {
+                dl->AddRectFilled(ImVec2(boxMinX, boxMinY), ImVec2(boxMaxX, boxMaxY),
+                                  AbgrToImCol(td.boxColor), 2.0f);
+            } else if (isSprite) {
+                dl->AddRectFilled(ImVec2(boxMinX, boxMinY), ImVec2(boxMaxX, boxMaxY),
+                                  AbgrToImCol(td.bgColor), 2.0f);
+            }
+        }
+
+        bool hovered = false;
+        if (g_tdSelectActive && td.selectable) {
+            ImVec2 mp = io.MousePos;
+            if (mp.x >= boxMinX && mp.x <= boxMaxX && mp.y >= boxMinY && mp.y <= boxMaxY) {
+                hovered = true;
+                dl->AddRect(ImVec2(boxMinX, boxMinY), ImVec2(boxMaxX, boxMaxY),
+                            AbgrToImCol(g_tdHoverColorAbgr), 2.0f, 0, 2.0f);
+                if (clicked && g_onTextDrawClick) {
+                    g_onTextDrawClick(td.id);
+                }
+            }
+        }
+
+        if (!isSprite && td.text[0] != '\0') {
+            ImU32 col = hovered ? AbgrToImCol(g_tdHoverColorAbgr) : AbgrToImCol(td.letterColor);
+            DrawGtaFormattedText(dl, font, fontSize, px, py, td.align, col, td.text);
+        }
+    }
+}
+
+static void DrawGameText(float sw, float sh) {
+    if (!g_gameTextActive || g_gameTextBuf[0] == '\0') return;
+    g_gameTextTimer -= (1.0f / 60.0f);
+    if (g_gameTextTimer <= 0.0f) {
+        g_gameTextActive = false;
+        return;
+    }
+
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    if (!dl) return;
+    ImFont *font = ImGui::GetFont();
+
+    float alpha = (g_gameTextTimer < 0.4f) ? (g_gameTextTimer / 0.4f) : 1.0f;
+    float fontSize = (g_gameTextStyle == 0 || g_gameTextStyle == 1 || g_gameTextStyle == 2) ? 32.0f : 24.0f;
+    float cy = (g_gameTextStyle == 4 || g_gameTextStyle == 5) ? (sh * 0.25f)
+             : (g_gameTextStyle == 3) ? (sh * 0.65f) : (sh * 0.42f);
+
+    ImU32 col = IM_COL32(245, 225, 130, (uint8_t)(alpha * 255.0f));
+    DrawGtaFormattedText(dl, font, fontSize, sw * 0.5f, cy, 1, col, g_gameTextBuf);
+}
+
 static void DrawStatusPill(float sw) {
     ImGui::SetNextWindowPos(ImVec2(sw - 14.0f, 12.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.04f, 0.06f, 0.10f, 0.68f));
@@ -827,6 +989,53 @@ void SetCallbacks(SampDialogResponseFn onDialogResponse, SampChatSubmitFn onChat
     g_onChatSubmit = onChatSubmit;
 }
 
+void SetTextDrawClickCallback(SampTextDrawClickFn onClick) {
+    g_onTextDrawClick = onClick;
+}
+
+void ShowTextDraw(const SampTextDrawEntry &td) {
+    if (td.id >= kMaxTextDraws) return;
+    g_textDraws[td.id] = td;
+    g_textDraws[td.id].active = true;
+}
+
+void HideTextDraw(uint16_t id) {
+    if (id >= kMaxTextDraws) return;
+    g_textDraws[id].active = false;
+}
+
+void SetTextDrawString(uint16_t id, const char *text) {
+    if (id >= kMaxTextDraws || !g_textDraws[id].active) return;
+    strncpy(g_textDraws[id].text, text ? text : "", sizeof(g_textDraws[id].text) - 1);
+    g_textDraws[id].text[sizeof(g_textDraws[id].text) - 1] = '\0';
+}
+
+void SetTextDrawSelectionMode(bool active, uint32_t hoverColorAbgr) {
+    g_tdSelectActive = active;
+    if (active) g_tdHoverColorAbgr = hoverColorAbgr ? hoverColorAbgr : 0xFF00AAFF;
+}
+
+void ClearAllTextDraws() {
+    for (int i = 0; i < kMaxTextDraws; ++i) {
+        g_textDraws[i].active = false;
+    }
+    g_tdSelectActive = false;
+    g_gameTextActive = false;
+}
+
+void ShowGameText(int style, int timeMs, const char *text) {
+    if (!text || !text[0] || timeMs <= 0) {
+        g_gameTextActive = false;
+        return;
+    }
+    g_gameTextStyle = style;
+    g_gameTextTimer = (float)timeMs / 1000.0f;
+    if (g_gameTextTimer > 15.0f) g_gameTextTimer = 15.0f;
+    strncpy(g_gameTextBuf, text, sizeof(g_gameTextBuf) - 1);
+    g_gameTextBuf[sizeof(g_gameTextBuf) - 1] = '\0';
+    g_gameTextActive = true;
+}
+
 void AddChatMessage(uint32_t rgbaColor, const char *text) {
     if (!text) return;
     ChatLine &slot = g_chat[g_chatHead];
@@ -1005,6 +1214,8 @@ void Render(int screenWidth, int screenHeight) {
 
     DrawNametags();
     DrawTextLabels3D();
+    DrawTextDraws((float)screenWidth, (float)screenHeight);
+    DrawGameText((float)screenWidth, (float)screenHeight);
     {
         KillFxHudBanner kb = RealLifeProtocols::GetKillFxBanner();
         if (kb.active && kb.alpha > 0.01f) {
@@ -1075,6 +1286,11 @@ bool OnKeyEvent(int sampKey, bool pressed) {
     if (pressed && !g_dialog.active && !g_chatInputOpen) {
         if (sampKey == SAMP_KEY_TAB) {
             g_scoreboardOpen = !g_scoreboardOpen;
+            return true;
+        }
+        if (sampKey == SAMP_KEY_ESCAPE && g_tdSelectActive) {
+            g_tdSelectActive = false;
+            if (g_onTextDrawClick) g_onTextDrawClick(0xFFFF);
             return true;
         }
         if (sampKey == SAMP_KEY_ESCAPE && g_scoreboardOpen) {
