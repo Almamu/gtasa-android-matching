@@ -32,15 +32,20 @@ bool g_inputEnabled = true;
 static void SetWebViewInputEnabled(bool enabled) {
     if (!g_parentHwnd || enabled == g_inputEnabled) return;
     g_inputEnabled = enabled;
-    // Enable/disable child WebView2 host window so mouse/keyboard clicks pass straight through to GTA:SA
-    // while keeping the transparent CEF HUD & Chat visible on top!
+    printf("[GTASA-Win] WebView2 input -> %s\n", enabled ? "CEF (interactive)" : "GAME (click-through)");
     HWND child = GetWindow(g_parentHwnd, GW_CHILD);
     while (child) {
+        LONG_PTR ex = GetWindowLongPtrA(child, GWL_EXSTYLE);
+        if (enabled) ex &= ~WS_EX_TRANSPARENT;
+        else ex |= WS_EX_TRANSPARENT;
+        SetWindowLongPtrA(child, GWL_EXSTYLE, ex);
         EnableWindow(child, enabled ? TRUE : FALSE);
         child = GetWindow(child, GW_HWNDNEXT);
     }
     if (!enabled) {
         SetFocus(g_parentHwnd);
+    } else if (g_controller) {
+        g_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
 }
 

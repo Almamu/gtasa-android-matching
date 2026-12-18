@@ -284,9 +284,10 @@ static void PerformLocalSpawn() {
     }
     TheCamera.RestoreWithJumpCut();
 
+    g_serverControllable = true;
     CPad *pad = CPad::GetPad(0);
     if (pad) {
-        pad->DisablePlayerControls = 0;
+        pad->DisablePlayerControls = g_cefControlsLocked ? 1 : 0;
     }
 
     g_wasDead = false;

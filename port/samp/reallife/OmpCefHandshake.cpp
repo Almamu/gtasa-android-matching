@@ -687,20 +687,28 @@ static void DrainKcpLocked() {
                 if (evName == "FocusBrowser" && args.size() >= 2 && args[0].type == kArgInt && args[1].type == kArgBool) {
                     if (args[1].boolVal) g_sess.focusedBrowsers.insert(args[0].intVal);
                     else g_sess.focusedBrowsers.erase(args[0].intVal);
-                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                    bool nowFocused = !g_sess.focusedBrowsers.empty();
+                    if (nowFocused != g_sess.hasFocusedBrowser.load()) {
+                        g_sess.hasFocusedBrowser = nowFocused;
+                        CEF_LOGI("CEF interactive focus -> %s (active=%zu)", nowFocused ? "ON" : "OFF", g_sess.focusedBrowsers.size());
+                    }
                 } else if (evName == "DestroyBrowser" && !args.empty() && args[0].type == kArgInt) {
                     g_sess.focusedBrowsers.erase(args[0].intVal);
-                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                    bool nowFocused = !g_sess.focusedBrowsers.empty();
+                    if (nowFocused != g_sess.hasFocusedBrowser.load()) {
+                        g_sess.hasFocusedBrowser = nowFocused;
+                        CEF_LOGI("CEF interactive focus -> %s (active=%zu)", nowFocused ? "ON" : "OFF", g_sess.focusedBrowsers.size());
+                    }
                 } else if (evName == "SetBrowserVisible" && args.size() >= 2 && args[0].type == kArgInt &&
                            args[1].type == kArgBool && !args[1].boolVal) {
                     g_sess.focusedBrowsers.erase(args[0].intVal);
-                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                    bool nowFocused = !g_sess.focusedBrowsers.empty();
+                    if (nowFocused != g_sess.hasFocusedBrowser.load()) {
+                        g_sess.hasFocusedBrowser = nowFocused;
+                        CEF_LOGI("CEF interactive focus -> %s (active=%zu)", nowFocused ? "ON" : "OFF", g_sess.focusedBrowsers.size());
+                    }
                 }
                 if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
-                    if (args.size() >= 3 && args[2].type == kArgBool && args[2].boolVal) {
-                        g_sess.focusedBrowsers.insert(args[0].intVal);
-                        g_sess.hasFocusedBrowser = true;
-                    }
                     int32_t realBid = args[0].intVal;
                     const char *urlStr = (args.size() >= 2 && args[1].type == kArgString) ? args[1].strVal.c_str() : "";
                     CEF_LOGI("  -> CreateBrowser id=%d url='%s'", realBid, urlStr);
