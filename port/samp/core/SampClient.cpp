@@ -121,6 +121,7 @@ bool g_connected = false;
 bool g_inited = false;
 bool g_hasSpawnInfo = false;
 bool g_spawned = false;
+int32_t g_spawnsAvailable = 0;
 uint16_t g_localPlayerId = 0xFFFF;
 char g_hostName[128] = {};
 int32_t g_localScore = 0;
@@ -697,6 +698,7 @@ static void RPC_OnInitGame(RPCParameters *params) {
 
     g_localPlayerId = playerId;
     g_inited = true;
+    g_spawnsAvailable = iSpawnsAvailable;
     strncpy(g_hostName, hostName, sizeof(g_hostName) - 1);
     g_hostName[sizeof(g_hostName) - 1] = '\0';
 
@@ -706,15 +708,13 @@ static void RPC_OnInitGame(RPCParameters *params) {
     SAMP_LOGI("RPC_InitGame: '%s' playerId=%u weather=%u time=%u spawns=%d",
               hostName, playerId, byteWeather, byteWorldTime, iSpawnsAvailable);
 
-    if (g_rakClient && iSpawnsAvailable > 0) {
+    if (g_rakClient) {
         RakNet::BitStream bsReq;
         int32_t classId = 0;
         bsReq.Write(classId);
         g_rakClient->RPC(&RPC_RequestClass, &bsReq, HIGH_PRIORITY, RELIABLE, 0, false,
                          UNASSIGNED_NETWORK_ID, nullptr);
         SAMP_LOGI("Sent RPC_RequestClass(0)");
-    } else {
-        SAMP_LOGI("spawns=0: waiting for server auth/spawn RPCs (skipping auto RequestClass)");
     }
 }
 
@@ -729,7 +729,7 @@ static void RPC_OnRequestClass(RPCParameters *params) {
               requestOutcome, g_spawnInfo.iSkin, g_spawnInfo.vecPos[0],
               g_spawnInfo.vecPos[1], g_spawnInfo.vecPos[2]);
 
-    if (g_hasSpawnInfo && g_rakClient && !g_spawned) {
+    if (g_hasSpawnInfo && g_rakClient && !g_spawned && g_spawnsAvailable > 0) {
         RakNet::BitStream bsReqSpawn;
         g_rakClient->RPC(&RPC_RequestSpawn, &bsReqSpawn, HIGH_PRIORITY, RELIABLE, 0, false,
                          UNASSIGNED_NETWORK_ID, nullptr);
