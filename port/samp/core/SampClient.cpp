@@ -880,9 +880,15 @@ static void RPC_OnTogglePlayerControllable(RPCParameters *params) {
     uint8_t controllable = 1;
     bs.Read(controllable);
     g_serverControllable = (controllable != 0);
-    SAMP_LOGI("RPC_ScrTogglePlayerControllable: %u", controllable);
     if (CPad *pad = CPad::GetPad(0)) {
-        pad->DisablePlayerControls = (g_serverControllable && !g_cefControlsLocked) ? 0 : 1;
+        if (g_serverControllable && !g_cefControlsLocked) {
+            pad->Clear(false, true);
+            pad->DisablePlayerControls = 0;
+        } else {
+            pad->DisablePlayerControls = 0x20; // PLAYERCONTROL_SCRIPT
+        }
+        SAMP_LOGI("RPC_ScrTogglePlayerControllable: %u -> DisablePlayerControls=0x%X cefLocked=%d",
+                  controllable, (unsigned)pad->DisablePlayerControls, g_cefControlsLocked ? 1 : 0);
     }
 }
 
@@ -2002,7 +2008,12 @@ static void OnGameProcess() {
         if (wantLock != g_cefControlsLocked) {
             g_cefControlsLocked = wantLock;
             if (CPad *pad = CPad::GetPad(0)) {
-                pad->DisablePlayerControls = (g_serverControllable && !g_cefControlsLocked) ? 0 : 1;
+                if (g_serverControllable && !g_cefControlsLocked) {
+                    pad->Clear(false, true);
+                    pad->DisablePlayerControls = 0;
+                } else {
+                    pad->DisablePlayerControls = 0x20;
+                }
             }
         }
     }
