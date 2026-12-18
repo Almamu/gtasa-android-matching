@@ -309,9 +309,16 @@ static void UpdateInputMode()
 #ifdef SAMP_BUILD
     bool uiCaptured = SampOverlay::IsInputCaptured();
 #ifdef _WIN32
+    static bool prevCefInteractive = false;
     CefWebView2Win::Tick();
-    if (CefWebView2Win::IsVisible())
+    bool cefInteractive = CefWebView2Win::IsVisible();
+    if (cefInteractive)
         uiCaptured = true;
+    if (prevCefInteractive && !cefInteractive && Window)
+    {
+        SDL_RaiseWindow(Window);
+    }
+    prevCefInteractive = cefInteractive;
 #endif
     if (uiCaptured)
         wantRelative = false;

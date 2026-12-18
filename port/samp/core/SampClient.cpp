@@ -285,8 +285,10 @@ static void PerformLocalSpawn() {
     TheCamera.RestoreWithJumpCut();
 
     g_serverControllable = true;
+    g_cefControlsLocked = OmpCefHandshake::HasFocusedBrowser() || SampOverlay::IsInputCaptured();
     CPad *pad = CPad::GetPad(0);
     if (pad) {
+        pad->Clear(false, true);
         pad->DisablePlayerControls = g_cefControlsLocked ? 1 : 0;
     }
 
