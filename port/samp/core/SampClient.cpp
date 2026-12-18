@@ -880,6 +880,7 @@ static void RPC_OnTogglePlayerControllable(RPCParameters *params) {
     uint8_t controllable = 1;
     bs.Read(controllable);
     g_serverControllable = (controllable != 0);
+    SAMP_LOGI("RPC_ScrTogglePlayerControllable: %u", controllable);
     if (CPad *pad = CPad::GetPad(0)) {
         pad->DisablePlayerControls = (g_serverControllable && !g_cefControlsLocked) ? 0 : 1;
     }

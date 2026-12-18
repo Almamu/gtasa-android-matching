@@ -93,9 +93,16 @@ static void SetWebViewInputEnabled(bool enabled) {
             g_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
         }
     } else if (g_parentHwnd) {
+        HWND fg = GetForegroundWindow();
+        DWORD curTid = GetCurrentThreadId();
+        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+        if (fgTid && fgTid != curTid) AttachThreadInput(fgTid, curTid, TRUE);
         SetForegroundWindow(g_parentHwnd);
         SetActiveWindow(g_parentHwnd);
         SetFocus(g_parentHwnd);
+        if (fgTid && fgTid != curTid) AttachThreadInput(fgTid, curTid, FALSE);
+        printf("[GTASA-Win] Reclaimed focus to SDL HWND: %s\n",
+               (GetFocus() == g_parentHwnd) ? "OK" : "FAILED");
     }
 }
 
