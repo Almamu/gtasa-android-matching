@@ -21,6 +21,10 @@ bool HasFocusedBrowser();
 uint16_t GetHttpPort();
 std::string GetLocalHostUrl();
 
+// Forward a keyboard event (Windows VK code) if enabled via EnableKey / SetKeyCapture.
+// Returns true if the key was consumed by CEF.
+bool OnKeyEvent(int32_t vkCode, int32_t scancode, bool isDown, int32_t modifiers);
+
 // Lookup a decrypted file in the in-memory VFS.
 bool LookupVfs(const std::string &resource, const std::string &internalPath, std::vector<uint8_t> &out);
 

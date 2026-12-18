@@ -12,6 +12,7 @@
 #ifdef SAMP_BUILD
 #include "../../../port/samp/samp_engine_hooks.h"
 #include "../../../port/samp/core/SampClient.h"
+#include "../../../port/samp/reallife/OmpCefHandshake.h"
 #include "../../../port/samp/ui/SampOverlay.h"
 #endif
 #include "../../../src/Code/Core/fileMgr.h"
@@ -109,6 +110,30 @@ static OSKeyboardKey KeyFromScancode(SDL_Scancode code)
 #undef KEY
     default:
         return KK_MAX;
+    }
+}
+
+static int32_t SdlScancodeToWinVk(SDL_Scancode sc)
+{
+    if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'A' + (sc - SDL_SCANCODE_A);
+    if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + (sc - SDL_SCANCODE_1);
+    if (sc == SDL_SCANCODE_0) return '0';
+    if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F12) return 0x70 + (sc - SDL_SCANCODE_F1);
+    switch (sc)
+    {
+    case SDL_SCANCODE_TAB: return 0x09;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER: return 0x0D;
+    case SDL_SCANCODE_ESCAPE: return 0x1B;
+    case SDL_SCANCODE_SPACE: return 0x20;
+    case SDL_SCANCODE_BACKSPACE: return 0x08;
+    case SDL_SCANCODE_LEFT: return 0x25;
+    case SDL_SCANCODE_UP: return 0x26;
+    case SDL_SCANCODE_RIGHT: return 0x27;
+    case SDL_SCANCODE_DOWN: return 0x28;
+    case SDL_SCANCODE_GRAVE: return 0xC0;
+    case SDL_SCANCODE_SLASH: return 0xBF;
+    default: return 0;
     }
 }
 
@@ -387,6 +412,22 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
             }
             if (CefWebView2Win::IsVisible())
                 break;
+            if (!event.key.repeat && !SampOverlay::IsInputCaptured())
+            {
+                int32_t vk = SdlScancodeToWinVk(event.key.keysym.scancode);
+                if (vk != 0)
+                {
+                    int32_t mods = 0;
+                    if (event.key.keysym.mod & KMOD_SHIFT) mods |= 1;
+                    if (event.key.keysym.mod & KMOD_CTRL) mods |= 2;
+                    if (event.key.keysym.mod & KMOD_ALT) mods |= 4;
+                    if (OmpCefHandshake::OnKeyEvent(vk, (int32_t)event.key.keysym.scancode,
+                                                    event.type == SDL_KEYDOWN, mods))
+                    {
+                        break;
+                    }
+                }
+            }
 #endif
 #ifdef SAMP_BUILD
         {

@@ -451,6 +451,8 @@ struct Session {
     std::deque<std::string> eventQueue;
     std::unordered_set<int32_t> focusedBrowsers;
     std::atomic<bool> hasFocusedBrowser{false};
+    bool keyCaptureEnabled = false;
+    std::unordered_set<int32_t> enabledKeys;
 };
 
 Session g_sess;
@@ -683,6 +685,17 @@ static void DrainKcpLocked() {
                 // Extract real browserId from args[0] for CreateBrowser and reply BrowserCreateResult
                 if (evName == "SetBrowserVisible" || evName == "FocusBrowser") {
                     CEF_LOGI("  -> %s args=%s", evName.c_str(), ArgsToJson(args).c_str());
+                }
+                if (evName == "SetKeyCapture" && !args.empty()) {
+                    bool en = (args[0].type == kArgBool) ? args[0].boolVal : (args[0].intVal != 0);
+                    g_sess.keyCaptureEnabled = en;
+                    CEF_LOGI("  -> SetKeyCapture=%d", en ? 1 : 0);
+                } else if (evName == "EnableKey" && args.size() >= 2 && args[0].type == kArgInt) {
+                    int32_t vk = args[0].intVal;
+                    bool en = (args[1].type == kArgBool) ? args[1].boolVal : (args[1].intVal != 0);
+                    if (en) g_sess.enabledKeys.insert(vk);
+                    else g_sess.enabledKeys.erase(vk);
+                    CEF_LOGI("  -> EnableKey vk=0x%X (%d) enabled=%d", vk, vk, en ? 1 : 0);
                 }
                 if (evName == "FocusBrowser" && args.size() >= 2 && args[0].type == kArgInt && args[1].type == kArgBool) {
                     if (args[1].boolVal) g_sess.focusedBrowsers.insert(args[0].intVal);
@@ -1315,6 +1328,8 @@ void Start(const char *host, uint16_t gamePort, int32_t playerId) {
         g_sess.downloadStarted = false;
         g_sess.focusedBrowsers.clear();
         g_sess.hasFocusedBrowser = false;
+        g_sess.keyCaptureEnabled = false;
+        g_sess.enabledKeys.clear();
         g_sess.running = true;
     }
 
@@ -1349,6 +1364,25 @@ bool IsConnected() { return g_sess.connected.load(); }
 bool IsResourcesReady() { return g_sess.resourcesReady.load(); }
 bool HasFocusedBrowser() { return g_sess.hasFocusedBrowser.load(); }
 uint16_t GetHttpPort() { return g_sess.httpPort.load(); }
+
+bool OnKeyEvent(int32_t vkCode, int32_t scancode, bool isDown, int32_t modifiers) {
+    if (vkCode <= 0) return false;
+    std::lock_guard<std::mutex> lock(g_sess.mutex);
+    if (g_sess.state != 3 || !g_sess.kcp || !g_sess.keyCaptureEnabled) return false;
+    if (g_sess.enabledKeys.find(vkCode) == g_sess.enabledKeys.end()) return false;
+
+    // Emit PressKey packet (aurora-mp/omp-cef ClientEmitEvent format: key, scancode, modifiers, isDown)
+    std::vector<OmpArg> args(4);
+    args[0].type = kArgInt;  args[0].intVal = vkCode;
+    args[1].type = kArgInt;  args[1].intVal = scancode;
+    args[2].type = kArgInt;  args[2].intVal = modifiers;
+    args[3].type = kArgBool; args[3].boolVal = isDown;
+    SendKcpLocked(EncodeClientEmit(0, "PressKey", args));
+    if (isDown) {
+        CEF_LOGI("Forwarded CEF hotkey: vk=0x%X (%d)", vkCode, vkCode);
+    }
+    return true;
+}
 
 std::string GetLocalHostUrl() {
     uint16_t p = g_sess.httpPort.load();
