@@ -49,10 +49,11 @@ struct RemotePlayerSlot {
     float targetPos[3] = {};
     float moveSpeed[3] = {};
     float targetHeading = 0.0f;
+    float smoothSpeed = 0.0f;
     uint16_t inVehicleId = 0xFFFF;
     uint8_t seatId = 0;
     uint8_t currentWeapon = 0;
-    int lastMoveAnim = -1;
+    int lastMoveState = PEDMOVE_STILL;
 };
 
 struct VehicleSlot {
@@ -211,9 +212,10 @@ void AddRemotePlayer(uint16_t playerId, uint8_t /*team*/, uint32_t skin,
     slot.moveSpeed[1] = 0.0f;
     slot.moveSpeed[2] = 0.0f;
     slot.targetHeading = rad;
+    slot.smoothSpeed = 0.0f;
     slot.inVehicleId = 0xFFFF;
     slot.currentWeapon = 0;
-    slot.lastMoveAnim = -1;
+    slot.lastMoveState = PEDMOVE_STILL;
     g_streamedPlayerCount++;
 
     POOL_LOGI("Streamed IN player %u ('%s') skin=%u at (%.1f, %.1f, %.1f) [total=%d]",
@@ -632,36 +634,76 @@ void UpdateAll(float dt) {
             continue;
         }
 
+        // Advance target slightly by synced velocity (dead-reckoning between 30Hz ticks)
+        slot.targetPos[0] += slot.moveSpeed[0] * dt * 0.5f;
+        slot.targetPos[1] += slot.moveSpeed[1] * dt * 0.5f;
+        slot.targetPos[2] += slot.moveSpeed[2] * dt * 0.5f;
+
         CVector cur = slot.ped->GetPosition();
         float dx = slot.targetPos[0] - cur.x;
         float dy = slot.targetPos[1] - cur.y;
         float dz = slot.targetPos[2] - cur.z;
         float distSq = dx * dx + dy * dy + dz * dz;
 
-        if (distSq > 16.0f) {
+        if (distSq > 25.0f) {
             slot.ped->Teleport(CVector(slot.targetPos[0], slot.targetPos[1], slot.targetPos[2]), false);
-        } else if (distSq > 0.0004f) {
-            slot.ped->Teleport(CVector(cur.x + dx * alpha, cur.y + dy * alpha, cur.z + dz * alpha), false);
+        } else if (distSq > 0.0001f) {
+            // Smooth position update without Teleport() resetting tasks/ground state
+            CVector nextPos(cur.x + dx * alpha, cur.y + dy * alpha, cur.z + dz * alpha);
+            slot.ped->SetPosition(nextPos);
+            slot.ped->UpdateRwMatrix();
+            slot.ped->UpdateRwFrame();
         }
 
-        slot.ped->SetHeading(slot.targetHeading);
-        slot.ped->m_fCurrentHeading = slot.targetHeading;
+        // Smooth shortest-angle heading interpolation
+        float curH = slot.ped->m_fCurrentHeading;
+        float diffH = slot.targetHeading - curH;
+        while (diffH > kPi) diffH -= 2.0f * kPi;
+        while (diffH < -kPi) diffH += 2.0f * kPi;
+        float nextH = curH + diffH * alpha;
+        slot.ped->m_fCurrentHeading = nextH;
         slot.ped->m_fDesiredHeading = slot.targetHeading;
-        slot.ped->m_vecMoveSpeed = CVector(slot.moveSpeed[0], slot.moveSpeed[1], slot.moveSpeed[2]);
+        slot.ped->SetHeading(nextH);
 
-        // Drive walk / run / sprint / idle locomotion animation from synced velocity
+        // Zero GTA physics velocity so gravity/collisions don't fight synced interpolation
+        slot.ped->m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
+
+        // Smooth horizontal speed with hysteresis -> native GTA:SA CPed::SetMoveState + SetMoveAnim
         if (slot.ped->m_pRwObject && slot.ped->m_nHealth > 0.0f) {
-            float spd = hypotf(slot.moveSpeed[0], slot.moveSpeed[1]);
-            int desiredAnim = ANIM_STD_IDLE;
-            if (spd > 0.13f) desiredAnim = ANIM_STD_RUNFAST;
-            else if (spd > 0.045f) desiredAnim = ANIM_STD_RUN;
-            else if (spd > 0.008f) desiredAnim = ANIM_STD_WALK;
+            float rawSpd = hypotf(slot.moveSpeed[0], slot.moveSpeed[1]);
+            slot.smoothSpeed = slot.smoothSpeed * 0.78f + rawSpd * 0.22f;
+            float s = slot.smoothSpeed;
 
-            if (desiredAnim != slot.lastMoveAnim) {
-                CAnimManager::BlendAnimation((RpClump *)slot.ped->m_pRwObject, ANIM_STD_PED,
-                                             (AnimationId)desiredAnim, 4.0f);
-                slot.lastMoveAnim = desiredAnim;
+            int desired = slot.lastMoveState;
+            switch (slot.lastMoveState) {
+                case PEDMOVE_STILL:
+                    if (s > 0.16f) desired = PEDMOVE_SPRINT;
+                    else if (s > 0.08f) desired = PEDMOVE_RUN;
+                    else if (s > 0.022f) desired = PEDMOVE_WALK;
+                    break;
+                case PEDMOVE_WALK:
+                    if (s < 0.012f) desired = PEDMOVE_STILL;
+                    else if (s > 0.16f) desired = PEDMOVE_SPRINT;
+                    else if (s > 0.085f) desired = PEDMOVE_RUN;
+                    break;
+                case PEDMOVE_RUN:
+                    if (s < 0.012f) desired = PEDMOVE_STILL;
+                    else if (s < 0.055f) desired = PEDMOVE_WALK;
+                    else if (s > 0.165f) desired = PEDMOVE_SPRINT;
+                    break;
+                case PEDMOVE_SPRINT:
+                    if (s < 0.012f) desired = PEDMOVE_STILL;
+                    else if (s < 0.055f) desired = PEDMOVE_WALK;
+                    else if (s < 0.125f) desired = PEDMOVE_RUN;
+                    break;
+                default:
+                    desired = PEDMOVE_STILL;
+                    break;
             }
+
+            slot.lastMoveState = desired;
+            slot.ped->SetMoveState((eMoveState)desired);
+            slot.ped->SetMoveAnim();
         }
     }
 }
