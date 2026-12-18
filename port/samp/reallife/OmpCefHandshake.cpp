@@ -679,6 +679,8 @@ static void DrainKcpLocked() {
                 // Extract real browserId from args[0] for CreateBrowser and reply BrowserCreateResult
                 if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
                     int32_t realBid = args[0].intVal;
+                    const char *urlStr = (args.size() >= 2 && args[1].type == kArgString) ? args[1].strVal.c_str() : "";
+                    CEF_LOGI("  -> CreateBrowser id=%d url='%s'", realBid, urlStr);
                     if (g_sess.resourcesReady) {
                         std::vector<OmpArg> reply(3);
                         reply[0].type = kArgBool;   reply[0].boolVal = true;
@@ -986,6 +988,16 @@ static void SendHttpResponse(SocketHandle c, const char *status, const char *mim
 }
 
 static void HandleHttpClient(SocketHandle c) {
+#if defined(_WIN32)
+    // On Winsock2, accepted sockets inherit FIONBIO=1 from the listening socket!
+    u_long blocking = 0;
+    ioctlsocket(c, FIONBIO, &blocking);
+    DWORD timeoutMs = 2000;
+    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeoutMs, sizeof(timeoutMs));
+#else
+    int flags = fcntl(c, F_GETFL, 0);
+    if (flags >= 0) fcntl(c, F_SETFL, flags & ~O_NONBLOCK);
+#endif
     char reqBuf[16384];
     int n = (int)recv(c, reqBuf, sizeof(reqBuf) - 1, 0);
     if (n <= 0) { CloseSock(c); return; }
@@ -1078,7 +1090,33 @@ static void HandleHttpClient(SocketHandle c) {
             SendHttpResponse(c, "404 Not Found", "text/plain", "Not Found", 9);
         }
     } else {
-        SendHttpResponse(c, "404 Not Found", "text/plain", "Not Found", 9);
+        // Fallback: root-relative asset request from a /vfs/<resource>/ page (via Referer header)
+        std::vector<uint8_t> data;
+        bool served = false;
+        const char *ref = strstr(reqBuf, "Referer:");
+        if (!ref) ref = strstr(reqBuf, "referer:");
+        if (ref) {
+            const char *vp = strstr(ref, "/vfs/");
+            const char *eol = strstr(ref, "\r\n");
+            if (vp && (!eol || vp < eol)) {
+                vp += 5;
+                const char *sl = strchr(vp, '/');
+                if (sl && (!eol || sl < eol)) {
+                    std::string res(vp, sl - vp);
+                    std::string inner = path;
+                    while (!inner.empty() && inner.front() == '/') inner.erase(inner.begin());
+                    if (LookupVfs(res, inner, data)) {
+                        const char *mime = GuessMime(inner);
+                        SendHttpResponse(c, "200 OK", mime, data.data(), data.size());
+                        served = true;
+                    }
+                }
+            }
+        }
+        if (!served) {
+            CEF_LOGW("HTTP 404: %s %s", method, path.c_str());
+            SendHttpResponse(c, "404 Not Found", "text/plain", "Not Found", 9);
+        }
     }
     CloseSock(c);
 }
