@@ -150,7 +150,7 @@ public:
         if (!si.GetCdPosnAndSize(posn, size) || size == 0) return false;
         uint8 img = si.m_image;
         if (img >= (sizeof(ms_files) / sizeof(ms_files[0]))) return false;
-        return ms_files[img].m_lsn != 0;
+        return ms_files[img].m_name[0] != '\0' && ms_files[img].m_lsn != -1;
     }
 #endif
     static uint32 GetModelFlags(int32 index) { return ms_aInfoForModel[index].GetFlags(); }
