@@ -90,11 +90,17 @@ void AddRemotePlayer(uint16_t playerId, uint8_t team, uint32_t skin,
                      float x, float y, float z, float rotZ, uint32_t color);
 void RemoveRemotePlayer(uint16_t playerId);
 void SetRemotePlayerSkin(uint16_t playerId, uint32_t skin);
+void SetRemotePlayerColor(uint16_t playerId, uint32_t color);
+void OnRemotePlayerDeath(uint16_t playerId);
 void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync);
 void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync);
 void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sync);
 const char *GetPlayerName(uint16_t playerId);
 int GetStreamedPlayerCount();
+
+// Shared ped/vehicle seating helpers (used for both remote and local players)
+void PutPedInVehicle(CPed *ped, uint16_t vehicleId, uint8_t seatId);
+void RemovePedFromVehicle(CPed *ped);
 
 // Vehicle Pool
 void AddVehicle(uint16_t vehicleId, int modelId, float x, float y, float z, float rotZ,

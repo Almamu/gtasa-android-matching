@@ -31,6 +31,7 @@ extern void gen_auth_key(char *buf, char *auth_in);
 // Decompiled GTA:SA engine headers (direct C++ access, zero binary hooking!)
 #include "Code/Core/Camera.h"
 #include "Code/Core/Clock.h"
+#include "Code/Core/Game.h"
 #include "Code/Core/Pad.h"
 #include "Code/Core/World.h"
 #include "Code/Core/fileMgr.h"
@@ -297,9 +298,41 @@ static void SendDeathRpc(uint8_t reason, uint16_t killerId) {
     SAMP_LOGI("Sent RPC_Death: reason=%u killer=%u", reason, killerId);
 }
 
+static void PackOnFootKeys(CPed *ped, uint16_t &lr, uint16_t &ud, uint16_t &keys) {
+    lr = 0;
+    ud = 0;
+    keys = 0;
+    CPad *pad = CPad::GetPad(0);
+    if (!pad || pad->DisablePlayerControls) return;
+
+    lr = (uint16_t)pad->GetPedWalkLeftRight();
+    ud = (uint16_t)pad->GetPedWalkUpDown();
+    if (pad->GetWeapon(ped, true) > 0) keys |= 4;       // KEY_FIRE
+    if (pad->GetSprint(0)) keys |= 8;                   // KEY_SPRINT
+    if (pad->GetJump()) keys |= 32;                     // KEY_JUMP
+    if (pad->GetTarget(false)) keys |= 128;             // KEY_HANDBRAKE / AIM
+    if (pad->GetDuck()) keys |= 2;                      // KEY_CROUCH
+    if (pad->GetPedWalk()) keys |= 1024;                // KEY_WALK
+}
+
+static void PackInCarKeys(uint16_t &lr, uint16_t &ud, uint16_t &keys) {
+    lr = 0;
+    ud = 0;
+    keys = 0;
+    CPad *pad = CPad::GetPad(0);
+    if (!pad || pad->DisablePlayerControls) return;
+
+    lr = (uint16_t)pad->GetSteeringLeftRight();
+    ud = (uint16_t)pad->GetSteeringUpDown();
+    if (pad->GetAccelerate() > 0) keys |= 8;            // KEY_SPRINT (accelerate)
+    if (pad->GetBrake() > 0) keys |= 32;                // KEY_JUMP (brake/reverse)
+    if (pad->GetHorn(false)) keys |= 2;                 // KEY_CROUCH (horn)
+}
+
 static void SendInCarSync(CPlayerPed *ped, CVehicle *veh, uint16_t vehId) {
     SampInCarSyncData sync{};
     sync.vehicleId = vehId;
+    PackInCarKeys(sync.lrAnalog, sync.udAnalog, sync.keys);
 
     const CVector &pos = veh->GetPosition();
     sync.pos[0] = pos.x;
@@ -410,6 +443,7 @@ static void SendLocalSync() {
     }
 
     OnFootSyncData sync{};
+    PackOnFootKeys(ped, sync.lrAnalog, sync.udAnalog, sync.wKeys);
     const CVector &pos = ped->GetPosition();
     sync.vecPos[0] = pos.x;
     sync.vecPos[1] = pos.y;
@@ -617,6 +651,8 @@ static void RPC_OnSetPlayerSkin(RPCParameters *params) {
     bs.Read(skinId);
     if (playerId == (int32_t)g_localPlayerId) {
         ApplyPlayerSkin((int32_t)skinId);
+    } else if (playerId >= 0 && playerId < SampWorldPools::kMaxPlayers) {
+        SampWorldPools::SetRemotePlayerSkin((uint16_t)playerId, skinId);
     }
 }
 
@@ -1003,10 +1039,78 @@ static void RPC_OnSetArmedWeapon(RPCParameters *params) {
 }
 
 static void RPC_OnRemovePlayerFromVehicle(RPCParameters *) {
+    if (CPlayerPed *ped = GetLocalPed()) {
+        SampWorldPools::RemovePedFromVehicle(ped);
+    }
+}
+
+static void RPC_OnPutPlayerInVehicle(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t vehId = 0;
+    uint8_t seatId = 0;
+    bs.Read(vehId);
+    bs.Read(seatId);
+    if (CPlayerPed *ped = GetLocalPed()) {
+        SampWorldPools::PutPedInVehicle(ped, vehId, seatId);
+        SAMP_LOGI("RPC_ScrPutPlayerInVehicle: vehId=%u seat=%u", vehId, seatId);
+    }
+}
+
+static void RPC_OnWorldPlayerDeath(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    bs.Read(playerId);
+    SampWorldPools::OnRemotePlayerDeath(playerId);
+}
+
+static void RPC_OnSetPlayerColor(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t playerId = 0;
+    uint32_t color = 0xFFFFFFFF;
+    bs.Read(playerId);
+    bs.Read(color);
+    SampWorldPools::SetRemotePlayerColor(playerId, color);
+}
+
+static void RPC_OnSetInterior(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint8_t interior = 0;
+    bs.Read(interior);
+    CGame::currArea = (eVisibleArea)interior;
+    if (CPlayerPed *ped = GetLocalPed()) {
+        ped->SetAreaCode(interior);
+    }
+}
+
+static void RPC_OnSetPlayerVelocity(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    float vx = 0, vy = 0, vz = 0;
+    bs.Read(vx);
+    bs.Read(vy);
+    bs.Read(vz);
+    if (CPlayerPed *ped = GetLocalPed()) {
+        ped->m_vecMoveSpeed = CVector(vx, vy, vz);
+    }
+}
+
+static void RPC_OnSetVehicleVelocity(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint8_t turn = 0;
+    float vx = 0, vy = 0, vz = 0;
+    bs.Read(turn);
+    bs.Read(vx);
+    bs.Read(vy);
+    bs.Read(vz);
     CPlayerPed *ped = GetLocalPed();
     if (ped && ped->m_nPedFlags.bInVehicle && ped->m_pMyVehicle) {
-        CVector p = ped->GetPosition();
-        ped->Teleport(CVector(p.x, p.y, p.z + 1.5f), false);
+        if (turn) ped->m_pMyVehicle->m_vecTurnSpeed = CVector(vx, vy, vz);
+        else ped->m_pMyVehicle->m_vecMoveSpeed = CVector(vx, vy, vz);
     }
 }
 
@@ -1210,7 +1314,13 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrGivePlayerWeapon, RPC_OnGivePlayerWeapon);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrResetPlayerWeapons, RPC_OnResetPlayerWeapons);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetArmedWeapon, RPC_OnSetArmedWeapon);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrPutPlayerInVehicle, RPC_OnPutPlayerInVehicle);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrRemovePlayerFromVehicle, RPC_OnRemovePlayerFromVehicle);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_WorldPlayerDeath, RPC_OnWorldPlayerDeath);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerColor, RPC_OnSetPlayerColor);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetInterior, RPC_OnSetInterior);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerVelocity, RPC_OnSetPlayerVelocity);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetVehicleVelocity, RPC_OnSetVehicleVelocity);
 }
 
 static void OnGameInitOnce() {

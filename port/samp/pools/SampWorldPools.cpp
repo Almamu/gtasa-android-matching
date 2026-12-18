@@ -13,6 +13,7 @@
 #define POOL_LOGW(...) do { fprintf(stderr, "[GTASASampPools] " __VA_ARGS__); fprintf(stderr, "\n"); } while (0)
 #endif
 
+#include "Code/Animation/AnimManager.h"
 #include "Code/Control/CarCtrl.h"
 #include "Code/Core/Camera.h"
 #include "Code/Core/World.h"
@@ -23,7 +24,9 @@
 #include "Code/Peds/Ped.h"
 #include "Code/Renderer/Sprite.h"
 #include "Code/Renderer/Streaming.h"
+#include "Code/Task/TaskCarAccessories.h"
 #include "Code/Vehicles/Vehicle.h"
+#include "Code/Weapons/WeaponInfo.h"
 
 #include "ui/SampOverlay.h"
 
@@ -48,6 +51,8 @@ struct RemotePlayerSlot {
     float targetHeading = 0.0f;
     uint16_t inVehicleId = 0xFFFF;
     uint8_t seatId = 0;
+    uint8_t currentWeapon = 0;
+    int lastMoveAnim = -1;
 };
 
 struct VehicleSlot {
@@ -170,7 +175,7 @@ void AddRemotePlayer(uint16_t playerId, uint8_t /*team*/, uint32_t skin,
     // Clean up existing ped if re-streaming
     RemoveRemotePlayer(playerId);
 
-    if (skin == 74 || skin > 299) skin = 0;
+    if (skin == 74 || skin > 311) skin = 0;
     auto isSafePedModel = [](int id) -> bool {
         if (!EnsureModelLoaded(id)) return false;
         CBaseModelInfo *mi = CModelInfo::GetModelInfo(id);
@@ -207,6 +212,8 @@ void AddRemotePlayer(uint16_t playerId, uint8_t /*team*/, uint32_t skin,
     slot.moveSpeed[2] = 0.0f;
     slot.targetHeading = rad;
     slot.inVehicleId = 0xFFFF;
+    slot.currentWeapon = 0;
+    slot.lastMoveAnim = -1;
     g_streamedPlayerCount++;
 
     POOL_LOGI("Streamed IN player %u ('%s') skin=%u at (%.1f, %.1f, %.1f) [total=%d]",
@@ -235,12 +242,78 @@ void RemoveRemotePlayer(uint16_t playerId) {
     slot.inVehicleId = 0xFFFF;
 }
 
+static void EquipPedWeapon(CPed *ped, uint8_t weaponId) {
+    if (!ped) return;
+    if (weaponId == 0 || weaponId > 46) {
+        ped->SetCurrentWeapon(WEAPONTYPE_UNARMED);
+        return;
+    }
+    CWeaponInfo *wi = CWeaponInfo::GetWeaponInfo((eWeaponType)weaponId, 1);
+    if (wi) {
+        int m1 = wi->GetModelId();
+        int m2 = wi->GetModelId2();
+        if (m1 > 0) EnsureModelLoaded(m1);
+        if (m2 > 0) EnsureModelLoaded(m2);
+    }
+    ped->GiveWeapon((eWeaponType)weaponId, 9999, true);
+    ped->SetCurrentWeapon((eWeaponType)weaponId);
+}
+
+void PutPedInVehicle(CPed *ped, uint16_t vehicleId, uint8_t seatId) {
+    if (!ped || vehicleId >= kMaxVehicles) return;
+    CVehicle *veh = g_vehicles[vehicleId].veh;
+    if (!veh) return;
+
+    if (ped->m_nPedFlags.bInVehicle && ped->m_pMyVehicle == veh) {
+        return;
+    }
+    if (ped->m_nPedFlags.bInVehicle && ped->m_pMyVehicle) {
+        RemovePedFromVehicle(ped);
+    }
+
+    if (seatId == 0) {
+        CTaskSimpleCarSetPedInAsDriver task(veh, nullptr);
+        task.SetIsWarpingPedIntoCar();
+        task.ProcessPed(ped);
+    } else {
+        // Door IDs for passenger seats: 8=front-right, 11=rear-left, 9=rear-right
+        static const int kSeatDoors[3] = {8, 11, 9};
+        int door = (seatId >= 1 && seatId <= 3) ? kSeatDoors[seatId - 1] : 8;
+        CTaskSimpleCarSetPedInAsPassenger task(veh, door, nullptr);
+        task.SetIsWarpingPedIntoCar();
+        task.ProcessPed(ped);
+    }
+}
+
+void RemovePedFromVehicle(CPed *ped) {
+    if (!ped || !ped->m_nPedFlags.bInVehicle || !ped->m_pMyVehicle) return;
+    CVehicle *veh = ped->m_pMyVehicle;
+    CTaskSimpleCarSetPedOut task(veh, 0, false);
+    task.ProcessPed(ped);
+}
+
 void SetRemotePlayerSkin(uint16_t playerId, uint32_t skin) {
     if (playerId >= kMaxPlayers) return;
     RemotePlayerSlot &slot = g_players[playerId];
     slot.skin = skin;
     if (slot.ped && skin <= 311 && skin != 74 && EnsureModelLoaded((int)skin)) {
-        slot.ped->SetModelIndex(skin);
+        CBaseModelInfo *mi = CModelInfo::GetModelInfo((int)skin);
+        if (mi && mi->GetModelType() == 7 && mi->GetRwObject() != nullptr) {
+            slot.ped->SetModelIndex(skin);
+        }
+    }
+}
+
+void SetRemotePlayerColor(uint16_t playerId, uint32_t color) {
+    if (playerId >= kMaxPlayers) return;
+    g_players[playerId].color = color;
+}
+
+void OnRemotePlayerDeath(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return;
+    RemotePlayerSlot &slot = g_players[playerId];
+    if (slot.ped) {
+        slot.ped->m_nHealth = 0.0f;
     }
 }
 
@@ -249,7 +322,11 @@ void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync) {
     RemotePlayerSlot &slot = g_players[playerId];
     if (!slot.ped || !IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
 
-    slot.inVehicleId = 0xFFFF;
+    if (slot.inVehicleId != 0xFFFF || slot.ped->m_nPedFlags.bInVehicle) {
+        RemovePedFromVehicle(slot.ped);
+        slot.inVehicleId = 0xFFFF;
+    }
+
     slot.hasSync = true;
     slot.targetPos[0] = sync.pos[0];
     slot.targetPos[1] = sync.pos[1];
@@ -261,6 +338,11 @@ void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync) {
 
     slot.ped->m_nHealth = (float)sync.health;
     slot.ped->m_nArmour = (float)sync.armour;
+
+    if (sync.currentWeapon != slot.currentWeapon) {
+        slot.currentWeapon = sync.currentWeapon;
+        EquipPedWeapon(slot.ped, sync.currentWeapon);
+    }
 }
 
 void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync) {
@@ -287,6 +369,10 @@ void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync) {
     }
 
     if (pSlot.ped) {
+        if (vSlot.active && vSlot.veh &&
+            (pSlot.inVehicleId != sync.vehicleId || !pSlot.ped->m_nPedFlags.bInVehicle)) {
+            PutPedInVehicle(pSlot.ped, sync.vehicleId, 0);
+        }
         pSlot.inVehicleId = sync.vehicleId;
         pSlot.seatId = 0;
         pSlot.hasSync = true;
@@ -295,6 +381,10 @@ void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync) {
         pSlot.targetPos[2] = sync.pos[2];
         pSlot.ped->m_nHealth = (float)sync.playerHealth;
         pSlot.ped->m_nArmour = (float)sync.playerArmour;
+        if (sync.currentWeapon != pSlot.currentWeapon) {
+            pSlot.currentWeapon = sync.currentWeapon;
+            EquipPedWeapon(pSlot.ped, sync.currentWeapon);
+        }
     }
 }
 
@@ -303,14 +393,25 @@ void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sy
     RemotePlayerSlot &pSlot = g_players[playerId];
     if (!pSlot.ped || !IsFinitePos(sync.pos[0], sync.pos[1], sync.pos[2])) return;
 
+    uint8_t seat = sync.seatFlags & 0x7F;
+    if (seat == 0) seat = 1;
+    if (sync.vehicleId < kMaxVehicles && g_vehicles[sync.vehicleId].veh &&
+        (pSlot.inVehicleId != sync.vehicleId || !pSlot.ped->m_nPedFlags.bInVehicle)) {
+        PutPedInVehicle(pSlot.ped, sync.vehicleId, seat);
+    }
+
     pSlot.inVehicleId = sync.vehicleId;
-    pSlot.seatId = sync.seatFlags & 0x7F;
+    pSlot.seatId = seat;
     pSlot.hasSync = true;
     pSlot.targetPos[0] = sync.pos[0];
     pSlot.targetPos[1] = sync.pos[1];
     pSlot.targetPos[2] = sync.pos[2];
     pSlot.ped->m_nHealth = (float)sync.playerHealth;
     pSlot.ped->m_nArmour = (float)sync.playerArmour;
+    if (sync.currentWeapon != pSlot.currentWeapon) {
+        pSlot.currentWeapon = sync.currentWeapon;
+        EquipPedWeapon(pSlot.ped, sync.currentWeapon);
+    }
 }
 
 const char *GetPlayerName(uint16_t playerId) {
@@ -526,6 +627,11 @@ void UpdateAll(float dt) {
         RemotePlayerSlot &slot = g_players[i];
         if (!slot.streamedIn || !slot.ped || !slot.hasSync) continue;
 
+        // If seated in a streamed vehicle, let GTA:SA keep the ped attached to the seat
+        if (slot.inVehicleId != 0xFFFF && slot.ped->m_nPedFlags.bInVehicle && slot.ped->m_pMyVehicle) {
+            continue;
+        }
+
         CVector cur = slot.ped->GetPosition();
         float dx = slot.targetPos[0] - cur.x;
         float dy = slot.targetPos[1] - cur.y;
@@ -542,6 +648,21 @@ void UpdateAll(float dt) {
         slot.ped->m_fCurrentHeading = slot.targetHeading;
         slot.ped->m_fDesiredHeading = slot.targetHeading;
         slot.ped->m_vecMoveSpeed = CVector(slot.moveSpeed[0], slot.moveSpeed[1], slot.moveSpeed[2]);
+
+        // Drive walk / run / sprint / idle locomotion animation from synced velocity
+        if (slot.ped->m_pRwObject && slot.ped->m_nHealth > 0.0f) {
+            float spd = hypotf(slot.moveSpeed[0], slot.moveSpeed[1]);
+            int desiredAnim = ANIM_STD_IDLE;
+            if (spd > 0.13f) desiredAnim = ANIM_STD_RUNFAST;
+            else if (spd > 0.045f) desiredAnim = ANIM_STD_RUN;
+            else if (spd > 0.008f) desiredAnim = ANIM_STD_WALK;
+
+            if (desiredAnim != slot.lastMoveAnim) {
+                CAnimManager::BlendAnimation((RpClump *)slot.ped->m_pRwObject, ANIM_STD_PED,
+                                             (AnimationId)desiredAnim, 4.0f);
+                slot.lastMoveAnim = desiredAnim;
+            }
+        }
     }
 }
 
