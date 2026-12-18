@@ -282,5 +282,10 @@ public:
 
 inline float CEntity::GetBoundRadius() const
 {
+#ifdef SAMP_BUILD
+    CBaseModelInfo *pMi = CModelInfo::GetModelInfo(m_nModelIndex);
+    if (!pMi || !pMi->HasColModel())
+        return 1.0f;
+#endif
     return CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundRadius();
 }

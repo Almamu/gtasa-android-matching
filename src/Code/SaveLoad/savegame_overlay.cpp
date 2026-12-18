@@ -547,7 +547,7 @@ void CPedSaveStructure::Construct(CPed *pPed)
     // per architecture: the arm64 DWARF has a loop (a block-scoped `int i` on line 640, the copy on 641) where armv7's
     // has one copy on line 645 (CWeapon is 32 bytes on arm64, 28 on armv7, as CWeaponSaveStructure); which macro the
     // original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     for (int i = 0; i < 13; i++)
         memcpy(&m_WeaponSlots[i], &pPed->m_WeaponSlots[i], sizeof(CWeaponSaveStructure));
 #else
@@ -2309,7 +2309,7 @@ void CTheScripts::SaveAfter()
 
 // arm64 only (the armv7 build has neither): a script is saved as a CRunningScriptSerialize, its name and everything
 // from StackDepth on (lines 2478-2486; CopyFromSerializedScript's body is indented with spaces, its columns say)
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
 void CopyFromSerializedScript(CRunningScript *pNewScript, CRunningScriptSerialize &pNewScriptSerialize)
 {
     memcpy(pNewScript->ScriptName, pNewScriptSerialize.ScriptName, 8);
@@ -2492,7 +2492,7 @@ void CTheScripts::Save()
                 SaveMissionArea = true;
             }
             // per architecture: arm64 saves a CRunningScriptSerialize (lines 2717-2719), armv7 the script (2721)
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
             CRunningScriptSerialize pNewScriptSerialize;
             CopyToSerializedScript(pCurrActiveScript, pNewScriptSerialize);
             CGenericGameStorage::SaveDataToWorkBuffer(&pNewScriptSerialize, sizeof(CRunningScriptSerialize));
@@ -2704,7 +2704,7 @@ void CTheScripts::Load()
         pTempNext = pNewScript->pNext;
         pTempPrevious = pNewScript->pPrevious;
         // per architecture: arm64 loads a CRunningScriptSerialize (lines 3070-3072), armv7 the script (3077)
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         CRunningScriptSerialize pNewScriptSerialize;
         CGenericGameStorage::LoadDataFromWorkBuffer(&pNewScriptSerialize, sizeof(CRunningScriptSerialize));
         CopyFromSerializedScript(pNewScript, pNewScriptSerialize);
@@ -2838,7 +2838,7 @@ bool CPickups::Save()
         // per architecture: the arm64 DWARF saves a local CPickupSerialize (lines 3273-3277: the value, the object
         // pointer cut to 32 bits, the rest copied in one go), armv7's the pickup itself (line 3279); which macro the
         // original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         CPickupSerialize pickupSerialize;
         pickupSerialize.CurrentValue = aPickUps[Pickup].CurrentValue;
         pickupSerialize.pObject = (fakePtr)(u_native)aPickUps[Pickup].pObject;
@@ -2865,7 +2865,7 @@ bool CPickups::Load()
     {
         // per architecture: on arm64 the saved CPickupSerialize is read into the pickup and its tail moved up past the
         // wider pointer (lines 3317-3318, the DWARF's size 32); which macro the original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUps[Pickup], sizeof(CPickupSerialize));
         memmove(&aPickUps[Pickup].MonetaryValue, (UInt8 *)&aPickUps[Pickup] + offsetof(CPickupSerialize, MonetaryValue),
                 sizeof(CPickupSerialize) - offsetof(CPickupSerialize, MonetaryValue));
@@ -3024,7 +3024,7 @@ bool CRadar::Save()
         }
         // per architecture: the arm64 DWARF saves a local sRadarTraceSerialize (lines 3576-3578), armv7's the trace
         // itself (line 3580); which macro the original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         sRadarTraceSerialize radarTrace;
         CopyToRadarTraceSerialize(&radarTrace, ms_RadarTrace[loop]);
         CGenericGameStorage::SaveDataToWorkBuffer(&radarTrace, sizeof(sRadarTraceSerialize));
@@ -3052,7 +3052,7 @@ bool CRadar::Load()
     {
         // per architecture: the arm64 DWARF loads a local sRadarTraceSerialize (lines 3611-3613), armv7's the trace
         // itself (line 3615); which macro the original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         sRadarTraceSerialize radarTrace;
         CGenericGameStorage::LoadDataFromWorkBuffer(&radarTrace, sizeof(sRadarTraceSerialize));
         CopyFromRadarTraceSerialize(&ms_RadarTrace[loop], radarTrace);

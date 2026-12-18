@@ -299,7 +299,7 @@ void CCollisionData::SetLinkPtr(CLink<CCollisionData *> *pLink)
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     ptr = (ptr + 7) & ~7;
 #else
     ptr = (ptr + 3) & ~3;
@@ -312,7 +312,7 @@ CLink<CCollisionData *> *CCollisionData::GetLinkPtr()
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     ptr = (ptr + 7) & ~7;
 #else
     ptr = (ptr + 3) & ~3;

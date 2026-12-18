@@ -545,6 +545,10 @@ void CHud::DrawVitalStats()
 
 void CHud::DrawRadar()
 {
+#ifdef SAMP_BUILD
+    if (!gMobileMenu.DisplayingMap && !CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
+        return;
+#endif
     if (CEntryExitManager::GetEnterState() == EE_ENTERING || CEntryExitManager::GetEnterState() == EE_CAMERA_FADE)
         return;
 

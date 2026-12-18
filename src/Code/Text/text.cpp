@@ -40,7 +40,7 @@ bool8 CKeyArray::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead
     // the file's entries are 8 bytes (a 32-bit offset and the key), CKeyEntry is 16 on arm64: the arm64 DWARF has its
     // own locals (tmpBuffer, pTempMem, the loop's C) and lines 76-92 against armv7's 95-114, so the original chose by
     // target, arm64's first
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     Int32 C;
     Int32 SizeRead;
     Char CharacterFromFile;
@@ -370,6 +370,11 @@ void CText::Load(bool8 bKeepMissionText)
     case 6:
         strcpy(Filename, "JAPANESE.GXT");
         break;
+#ifdef SAMP_BUILD
+    default:
+        strcpy(Filename, "AMERICAN.GXT");
+        break;
+#endif
     }
 
     u_native FileId = CFileMgr::OpenFile(Filename, "rb");

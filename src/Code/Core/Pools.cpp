@@ -37,6 +37,25 @@ CPedAttractorPool *CPools::ms_pPedAttractorPool;
 
 void CPools::Initialise()
 {
+#ifdef SAMP_BUILD
+    ms_pPtrNodeSingleLinkPool = new CPtrNodeSingleLinkPool(150000, "PtrNode SingleLink");
+    ms_pPtrNodeDoubleLinkPool = new CPtrNodeDoubleLinkPool(16000, "PtrNode DoubleLink");
+    ms_pEntryInfoNodePool = new CEntryInfoNodePool(2000, "EntryInfoNode");
+    ms_pPedPool = new CPedPool(240, "Peds");
+    ms_pVehiclePool = new CVehiclePool(300, "Vehicles");
+    ms_pBuildingPool = new CBuildingPool(14000, "Buildings");
+    ms_pObjectPool = new CObjectPool(2000, "Objects");
+    ms_pDummyPool = new CDummyPool(3500, "Dummys");
+    ms_pColModelPool = new CColModelPool(20000, "ColModel");
+    ms_pTaskPool = new CTaskPool(1000, "Task");
+    ms_pEventPool = new CEventPool(400, "Event");
+    ms_pPointRoutePool = new CPointRoutePool(64, "PointRoute");
+    ms_pPatrolRoutePool = new CPatrolRoutePool(32, "PatrolRoute");
+    ms_pNodeRoutePool = new CNodeRoutePool(64, "NodeRoute");
+    ms_pTaskAllocatorPool = new CTaskAllocatorPool(16, "TaskAllocator");
+    ms_pPedIntelligencePool = new CPedIntelligencePool(240, "PedIntelligence");
+    ms_pPedAttractorPool = new CPedAttractorPool(64, "PedAttractors");
+#else
     ms_pPtrNodeSingleLinkPool = new CPtrNodeSingleLinkPool(75000, "PtrNode SingleLink");
     ms_pPtrNodeDoubleLinkPool = new CPtrNodeDoubleLinkPool(6000, "PtrNode DoubleLink");
     ms_pEntryInfoNodePool = new CEntryInfoNodePool(500, "EntryInfoNode");
@@ -54,6 +73,7 @@ void CPools::Initialise()
     ms_pTaskAllocatorPool = new CTaskAllocatorPool(16, "TaskAllocator");
     ms_pPedIntelligencePool = new CPedIntelligencePool(140, "PedIntelligence");
     ms_pPedAttractorPool = new CPedAttractorPool(64, "PedAttractors");
+#endif
 }
 
 void CPools::ShutDown()

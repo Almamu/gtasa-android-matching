@@ -212,6 +212,10 @@ bool TextureDatabaseRuntime::isWriteMode;
 
 int TextureDatabaseRuntime::GetEntry(const char *name, bool &hasSibling)
 {
+#ifdef SAMP_BUILD
+    if (!name || numHashes == 0 || hashOffsets.n() == 0)
+        return -1;
+#endif
     unsigned int nameHash = HashString(name);
     unsigned int hashEntry = nameHash % numHashes;
     unsigned int startSearch = hashOffsets[hashEntry];
@@ -573,6 +577,10 @@ RwTexture *TextureDatabaseRuntime::GetTexture(const char *name)
 
         for (unsigned int i = 0; i < registered.n(); i++)
         {
+#ifdef SAMP_BUILD
+            if (!registered[i])
+                continue;
+#endif
             int entryNum = registered[i]->GetEntry(name, hasSibling);
 
             if (entryNum != -1)
@@ -590,6 +598,10 @@ RwTexture *TextureDatabaseRuntime::GetTexture(const char *name)
 
             for (unsigned int i = 0; i < registered.n(); i++)
             {
+#ifdef SAMP_BUILD
+                if (!registered[i])
+                    continue;
+#endif
                 int entryNum = registered[i]->GetEntry(parentedName, hasSibling);
 
                 if (entryNum != -1)

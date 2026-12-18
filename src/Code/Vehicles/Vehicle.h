@@ -658,7 +658,7 @@ public:
     // per architecture: the arm64 DWARF declares m_Matrix as CMatrixSerialize on line 846, armv7's as CMatrix on line
     // 848 (m_VehicleCreatedBy is on 850 in both), so the original chose with a conditional, 64-bit first; which macro
     // it tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     CMatrixSerialize m_Matrix;
 #else
     CMatrix m_Matrix;

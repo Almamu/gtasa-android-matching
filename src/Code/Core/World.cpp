@@ -1201,6 +1201,11 @@ bool CWorld::ProcessVerticalLineSectorList(CPtrList &list, const CColLine &Line,
         {
             pEntity9->SetScanCode(GetCurrentScanCode());
 
+#ifdef SAMP_BUILD
+            CBaseModelInfo *pMi9 = CModelInfo::GetModelInfo(pEntity9->GetModelIndex());
+            if (!pMi9 || !pMi9->HasColModel())
+                continue;
+#endif
             if (CCollision::ProcessVerticalLine(Line, pEntity9->GetMatrix(), pEntity9->GetColModel(), colPoint, fRatio,
                                                 bSeeThroughStuff, false, pStoredPoly))
             {
@@ -2058,6 +2063,11 @@ bool CWorld::GetIsLineOfSightSectorListClear(CPtrList &list, const CColLine &lin
             {
                 if (!(bIgnoreSomeObjectsForCamera && CameraToIgnoreThisObject(pEntity7)))
                 {
+#ifdef SAMP_BUILD
+                    CBaseModelInfo *pMi7 = CModelInfo::GetModelInfo(pEntity7->GetModelIndex());
+                    if (!pMi7 || !pMi7->HasColModel())
+                        continue;
+#endif
                     if (CCollision::TestLineOfSight(line, pEntity7->GetMatrix(), pEntity7->GetColModel(),
                                                     bSeeThroughStuff, false))
                         return false;
@@ -3333,6 +3343,11 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors, floa
 
                 if (Distance < pEntity->GetBoundRadius() + Radius)
                 {
+#ifdef SAMP_BUILD
+                    CBaseModelInfo *pMiSph = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+                    if (!pMiSph || !pMiSph->HasColModel())
+                        continue;
+#endif
                     NumCols =
                         CCollision::ProcessColModels(OurMat, OurColModel, pEntity->GetMatrix(), pEntity->GetColModel(),
                                                      gaTempSphereColPoints, NULL, NULL, false);
@@ -3385,6 +3400,11 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
         {
             pEntity9->SetScanCode(GetCurrentScanCode());
             fCollisionRatio = 1.0f;
+#ifdef SAMP_BUILD
+            CBaseModelInfo *pMi9g = CModelInfo::GetModelInfo(pEntity9->GetModelIndex());
+            if (!pMi9g || !pMi9g->HasColModel())
+                continue;
+#endif
             if (CCollision::ProcessVerticalLine(LocalLine, pEntity9->GetMatrix(), pEntity9->GetColModel(), colPoint,
                                                 fCollisionRatio, bSeeThroughStuff, false, NULL))
             {

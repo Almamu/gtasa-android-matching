@@ -23,8 +23,13 @@ public:
     static float GetATanOfXY(float X, float Y);
     static uint16 GetNodeHeadingFromVector(float x, float y);
     static void SetRandomSeed(uint32 seed) { srand(seed); }
+#ifdef GTASA_WINDOWS
+    static int32 GetRandomNumber16() { return GetRandomNumber() & 0xffff; }
+    static int32 GetRandomNumber() { return ((rand() & 0x7fff) << 16) | ((rand() & 0x7fff) << 1) | (rand() & 1); }
+#else
     static int32 GetRandomNumber16() { return rand() & 0xffff; }
     static int32 GetRandomNumber() { return rand(); }
+#endif
     static float GetRandomNumberInRange(float min, float max)
     {
         float num = GetRandomNumber() / 2147483648.0f;

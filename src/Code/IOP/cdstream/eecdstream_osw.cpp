@@ -142,13 +142,23 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
 
     lastPosnRead = posn + size;
 
+#ifdef SAMP_BUILD
+    unsigned int imgIdx = posn >> CDSTREAM_IMAGE_SHIFT;
+    OSFile hFile = (imgIdx < MAX_CDIMAGES) ? gImgHandleArray[imgIdx] : NULL;
+#else
     OSFile hFile = gImgHandleArray[posn >> CDSTREAM_IMAGE_SHIFT];
+#endif
     posn &= CDSTREAM_SECTOR_MASK;
 
     pReadInfo->hImgFile = hFile;
 
     if (pReadInfo->size || pReadInfo->loading)
         return 0;
+
+#ifdef SAMP_BUILD
+    if (size == 0)
+        return 1;
+#endif
 
     pReadInfo->error = 0;
     pReadInfo->posn = posn;
@@ -250,6 +260,10 @@ unsigned int CdStreamThread(void *data)
         OS_SemaphoreWait(cdSemaphore);
 
         i = GetFirstInQueue(&gChannelRequestQ);
+#ifdef SAMP_BUILD
+        if (i < 0 || i >= gNumChannels)
+            continue;
+#endif
         pReadInfo = &gpReadInfo[i];
         pReadInfo->loading = true;
 
@@ -317,7 +331,11 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
     OSFileError err = OS_FileOpen(OSFDA_Storage, &gImgHandleArray[i], pFilename, OSFAT_Read);
 
     if (gImgHandleArray[i] == NULL)
+#ifdef SAMP_BUILD
+        return -1;
+#else
         return 0;
+#endif
 
     strcpy(gCdImageNames[i], pFilename);
 

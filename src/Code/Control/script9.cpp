@@ -140,6 +140,10 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY, floa
     {
         Index++;
     }
+#ifdef SAMP_BUILD
+    if (Index >= 8)
+        return -1;
+#endif
 
     ScriptSearchLightArray[Index].bUsed = TRUE;
     ScriptSearchLightArray[Index].bClipIfColliding = FALSE;

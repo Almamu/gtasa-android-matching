@@ -315,7 +315,7 @@ static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object,
         // only in the arm64 build: its line table has this on line 723, between the read (716) and the allocation
         // (729), which armv7's lacks (the stream holds armv7's size; arm64's frames are 8 bytes larger). Which macro
         // the original tested is unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         maxInterpKeyFrameSize += 8;
 #endif
 

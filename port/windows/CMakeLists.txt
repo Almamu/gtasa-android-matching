@@ -1,0 +1,128 @@
+# Native Windows (CLANG64 / x86_64) build of decompiled GTA:SA v2.10 + Hookless SA-MP 0.3.7.
+# Shares the exact same src/ and port/samp/ codebase as Android and iOS.
+cmake_minimum_required(VERSION 3.16)
+project(gtasa-windows C CXX)
+
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_EXTENSIONS ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+
+get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+  COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/units.py" "${ROOT}"
+  OUTPUT_FILE "${CMAKE_BINARY_DIR}/units.cmake"
+  RESULT_VARIABLE UNITS_RESULT
+)
+if(UNITS_RESULT)
+  message(FATAL_ERROR "port/windows/units.py failed")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${ROOT}/config/units.csv"
+  "${ROOT}/config/thirdparty.csv"
+  "${CMAKE_CURRENT_SOURCE_DIR}/units.py"
+)
+include("${CMAKE_BINARY_DIR}/units.cmake")
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL2 REQUIRED sdl2)
+pkg_check_modules(OPENAL REQUIRED openal)
+
+# SA-MP RakNet static library (reused directly from app/src/main/cpp/samp/vendor/raknet)
+get_filename_component(SAMP_RAKNET_DIR "${ROOT}/../app/src/main/cpp/samp/vendor/raknet" ABSOLUTE)
+file(GLOB SAMP_RAKNET_SOURCES CONFIGURE_DEPENDS
+  "${SAMP_RAKNET_DIR}/*.cpp"
+  "${SAMP_RAKNET_DIR}/SAMP/*.cpp"
+)
+add_library(samp_raknet STATIC ${SAMP_RAKNET_SOURCES})
+target_include_directories(samp_raknet PUBLIC
+  "${SAMP_RAKNET_DIR}"
+  "${SAMP_RAKNET_DIR}/SAMP"
+)
+target_include_directories(samp_raknet PRIVATE
+  "${ROOT}/port/samp/raknet_shim"
+)
+target_compile_definitions(samp_raknet PRIVATE SAMP_STANDALONE_RAKNET=1 RAKSAMP_CLIENT=1)
+set_target_properties(samp_raknet PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS ON)
+target_compile_options(samp_raknet PRIVATE -w -fno-strict-aliasing -std=gnu++17)
+
+# Dear ImGui static library (reused directly from app/src/main/cpp/samp/vendor/imgui)
+get_filename_component(SAMP_IMGUI_DIR "${ROOT}/../app/src/main/cpp/samp/vendor/imgui" ABSOLUTE)
+add_library(samp_imgui STATIC
+  "${SAMP_IMGUI_DIR}/imgui.cpp"
+  "${SAMP_IMGUI_DIR}/imgui_draw.cpp"
+  "${SAMP_IMGUI_DIR}/imgui_widgets.cpp"
+)
+target_include_directories(samp_imgui PUBLIC "${SAMP_IMGUI_DIR}")
+target_compile_options(samp_imgui PRIVATE -w -fno-exceptions -fno-rtti)
+
+add_executable(gtasa
+  ${GAME_SOURCES}
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/OSWrapperWindows.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/Input.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/Stubs.cpp"
+  "${ROOT}/port/samp/samp_engine_hooks.cpp"
+  "${ROOT}/port/samp/core/SampClient.cpp"
+  "${ROOT}/port/samp/pools/SampWorldPools.cpp"
+  "${ROOT}/port/samp/ui/SampOverlay.cpp"
+)
+
+target_include_directories(gtasa PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  "${ROOT}/port/linux/include"
+  "${ROOT}/src"
+  "${ROOT}/src/OSWrapper"
+  "${ROOT}/src/OSWrapper/OS_AND/BUILD/jnilibs"
+  "${ROOT}/thirdparty/nvidia-tegra"
+  "${ROOT}/thirdparty"
+  "${ROOT}/thirdparty/jpeg-6b"
+  "${ROOT}/thirdparty/zlib-1.1.3"
+  "${ROOT}/thirdparty/libpng-1.6.34"
+  "${ROOT}/thirdparty/mpg123-1.13.3/Mobile"
+  "${ROOT}/port/samp"
+  "${ROOT}/port/samp/core"
+  "${ROOT}/port/samp/pools"
+  "${ROOT}/port/samp/ui"
+  ${SDL2_INCLUDE_DIRS}
+  ${OPENAL_INCLUDE_DIRS}
+)
+
+target_compile_definitions(gtasa PRIVATE
+  SAMP_BUILD=1
+  GTASA_WINDOWS=1
+  PNG_ARM_NEON_OPT=0
+)
+
+target_compile_options(gtasa PRIVATE
+  -fno-strict-aliasing
+  -fno-math-errno
+  -w
+  -include "${CMAKE_CURRENT_SOURCE_DIR}/include/gtasa_windows_compat.h"
+  $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+  $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
+)
+
+set_property(SOURCE "${ROOT}/src/RWMBR/SDK/tool/png/rtpng.cpp" APPEND PROPERTY COMPILE_OPTIONS
+  -include "${CMAKE_CURRENT_SOURCE_DIR}/include/rtpng_compat.h"
+)
+
+target_link_directories(gtasa PRIVATE
+  ${SDL2_LIBRARY_DIRS}
+  ${OPENAL_LIBRARY_DIRS}
+)
+
+target_link_libraries(gtasa PRIVATE
+  samp_raknet
+  samp_imgui
+  ${SDL2_LIBRARIES}
+  GLESv2
+  EGL
+  ${OPENAL_LIBRARIES}
+  pthread
+  ws2_32
+  winmm
+  m
+)

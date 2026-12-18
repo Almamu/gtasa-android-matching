@@ -844,8 +844,13 @@ inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *p
     RwObject *pRwObject = pModelInfo->GetRwObject();
     CEntity *pLod = pEntity->GetLod();
     float fadeDist = LOD_FADE_LENGTH;
+#ifdef SAMP_BUILD
+    float boundRadius = pModelInfo->HasColModel() ? pModelInfo->GetColModel().GetBoundRadius() : 5.0f;
+    float lodDist = CMaths::Min(pModelInfo->GetLodDistance(), ms_fFarClipPlane + boundRadius);
+#else
     float lodDist =
         CMaths::Min(pModelInfo->GetLodDistance(), ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius());
+#endif
 
     if (!pEntity->m_nFlags.bTunnelTransition)
     {

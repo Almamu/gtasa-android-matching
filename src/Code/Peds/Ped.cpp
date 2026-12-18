@@ -1918,7 +1918,7 @@ void CPed::ProcessControl()
     // The arm64 original has no code for this block (lines 3440-3452 have rows in armv7's line table only, and its
     // FindPlayerPed call is gone too, which only leaving the block out of the build does): a per-architecture
     // conditional, the original's macro unconfirmed
-#if !defined(__aarch64__)
+#if !defined(__aarch64__) && !defined(__x86_64__)
     if (FindPlayerPed(-1) == this && GetPedState() != PED_ATTACK)
     {
         if (GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW ||

@@ -432,6 +432,11 @@ bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex, int16 
 bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating,
                                         uint8 maxAngle)
 {
+#ifdef SAMP_BUILD
+    CBaseModelInfo *pMi = CModelInfo::GetModelInfo(modelIndex);
+    if (!pMi || !pMi->HasColModel())
+        return false;
+#endif
     if (g_currFurnitureId < 256)
     {
         Furniture_c *pFurn = &g_furnitureStore[g_currFurnitureId++];

@@ -110,7 +110,9 @@ void CLoadingScreen::NewChunkLoaded()
 
     m_PercentLoaded = (m_numChunksLoaded - 1) * 99.999f / m_nChunksToLoad;
 
+#ifndef GTASA_WINDOWS
     DisplayPCScreen();
+#endif
 }
 
 void CLoadingScreen::RenderSplash()
@@ -187,11 +189,15 @@ void CLoadingScreen::DoPCTitleFadeIn()
     for (i = 0; i < 50; i++)
     {
         m_FadeAlpha = i * 5.0f;
-        DisplayPCScreen();
+    #ifndef GTASA_WINDOWS
+    DisplayPCScreen();
+#endif
     }
 
     m_FadeAlpha = 255;
+#ifndef GTASA_WINDOWS
     DisplayPCScreen();
+#endif
 
     m_bFading = false;
 }
@@ -207,13 +213,17 @@ void CLoadingScreen::DoPCTitleFadeOut()
     for (i = 0; i < 200; i++)
     {
         m_FadeAlpha = 255;
-        DisplayPCScreen();
+    #ifndef GTASA_WINDOWS
+    DisplayPCScreen();
+#endif
     }
 
     for (i = 50; i > 0; i--)
     {
         m_FadeAlpha = i * 5.0f;
-        DisplayPCScreen();
+    #ifndef GTASA_WINDOWS
+    DisplayPCScreen();
+#endif
     }
 
     m_bFadeInNextSplashFromBlack = true;
@@ -245,7 +255,9 @@ void CLoadingScreen::DoPCScreenChange(Bool bLastOne, Bool change)
     }
 
     m_FadeAlpha = 255;
+#ifndef GTASA_WINDOWS
     DisplayPCScreen();
+#endif
 
     m_bFadeInNextSplashFromBlack = false;
     m_bFading = false;

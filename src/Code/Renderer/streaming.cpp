@@ -303,7 +303,7 @@ int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles)
         {
 #ifdef SAMP_BUILD
             int32 handle = CdStreamOpen(pImageName, false);
-            if (handle == 0)
+            if (handle == -1)
                 return -1;
             strcpy(ms_files[i].m_name, pImageName);
             ms_files[i].m_lsn = handle;

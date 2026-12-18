@@ -53,10 +53,12 @@ public:
     static void NewChunkLoaded();
     static void Pump()
     {
+#ifndef GTASA_WINDOWS
         if (m_bActive)
             DisplayPCScreen();
         else if (bLoadingScene)
             Pump_SwapBuffers();
+#endif
     }
     static void SetChunksToLoad(int num, bool AddTo);
     static void DoPCTitleFadeIn();

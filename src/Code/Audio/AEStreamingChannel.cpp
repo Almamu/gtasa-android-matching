@@ -264,7 +264,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
             while (read < dwSize && !done)
             {
                 m_pCurrentStream->SetCursor(1);
-                read += m_pCurrentStream->FillBuffer((void *)((unsigned long)pBuf + read), dwSize - read, &done);
+                read += m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read), dwSize - read, &done);
             }
         }
         else if (m_pNextStream)
@@ -276,7 +276,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                 m_pCurrentStream = m_pNextStream;
                 m_pNextStream = NULL;
 
-                unsigned short *curSample = (unsigned short *)((unsigned long)pBuf + read - 2);
+                unsigned short *curSample = (unsigned short *)((uintptr_t)pBuf + read - 2);
                 while (read > 1 && IsBadSample(*curSample))
                 {
                     curSample--;
@@ -289,8 +289,8 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                     toRead = toRead / 0x480 * 0x480;
                     unsigned long lastRead;
                     unsigned long amountRead =
-                        m_pCurrentStream->FillBuffer((void *)((unsigned long)pBuf + read), toRead, &done);
-                    unsigned short *curSample = (unsigned short *)((unsigned long)pBuf + read);
+                        m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read), toRead, &done);
+                    unsigned short *curSample = (unsigned short *)((uintptr_t)pBuf + read);
                     unsigned long chopFront = 0;
                     while (chopFront < amountRead && IsBadSample(*curSample))
                     {
@@ -299,7 +299,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                     }
                     if (chopFront < amountRead)
                     {
-                        memmove((void *)((unsigned long)pBuf + read), (void *)((unsigned long)pBuf + read + chopFront),
+                        memmove((void *)((uintptr_t)pBuf + read), (void *)((uintptr_t)pBuf + read + chopFront),
                                 amountRead - chopFront);
                         read += amountRead - chopFront;
                     }
@@ -307,7 +307,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
             }
             else
             {
-                memset((void *)((unsigned long)pBuf + read), 0, dwSize - read);
+                memset((void *)((uintptr_t)pBuf + read), 0, dwSize - read);
                 m_bSilenced = true;
                 read = dwSize;
             }

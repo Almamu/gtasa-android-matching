@@ -20,7 +20,7 @@ extern "C"
 
     struct png_struct_def
     {
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         png_byte pad[0x140];
 #else
         png_byte pad[0x120];
@@ -61,7 +61,11 @@ extern "C"
     typedef void (*png_flush_ptr)(png_structp);
     typedef png_voidp (*png_malloc_ptr)(png_structp, png_size_t);
     typedef void (*png_free_ptr)(png_structp, png_voidp);
+#ifdef GTASA_WINDOWS
+    typedef void (*png_longjmp_ptr)(_JBTYPE *, int);
+#else
     typedef void (*png_longjmp_ptr)(long int *, int);
+#endif
 
     png_structp png_create_read_struct_2(png_const_charp user_png_ver, png_voidp error_ptr, png_error_ptr error_fn,
                                          png_error_ptr warn_fn, png_voidp mem_ptr, png_malloc_ptr malloc_fn,

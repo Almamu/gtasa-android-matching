@@ -116,7 +116,7 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region)
     if (NumNodes[Region])
     {
         pNodes[Region] = (CPathNode *)CMemoryMgr::Malloc(NumNodes[Region] * sizeof(CPathNode));
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         // arm64 (its DWARF and line table, lines 656-666): the file holds 32-bit list pointers, read into a
         // temporary array and widened node by node
         CPathNodeSerialize *pathNode =

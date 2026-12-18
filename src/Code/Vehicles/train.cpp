@@ -288,15 +288,22 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNode
             pos = 0;
             while (pFileBuffer[fpos] != '\n')
                 gString[pos++] = pFileBuffer[fpos++];
+#ifdef SAMP_BUILD
+            gString[pos] = 0;
+#endif
             fpos++;
 
-            float X, Y, Z;
-            Int32 Station;
+            float X = 0.0f, Y = 0.0f, Z = 0.0f;
+            Int32 Station = 0;
             sscanf(gString, "%f %f %f %d", &X, &Y, &Z, &Station);
             (*ppTrackNodes)[Node].SetCoorsX(X);
             (*ppTrackNodes)[Node].SetCoorsY(Y);
             (*ppTrackNodes)[Node].SetCoorsZ(Z);
+#ifdef SAMP_BUILD
+            if (TrackType == TTYPE_MAIN && Station && NumStations < NUM_TRAIN_STATIONS)
+#else
             if (TrackType == TTYPE_MAIN && Station)
+#endif
             {
                 aStationCoors[NumStations++] = CVector(X, Y, Z);
             }

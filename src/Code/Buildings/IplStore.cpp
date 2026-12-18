@@ -183,7 +183,7 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
 
     if (strncmp((char *)pData, "bnry", 4) == 0)
     {
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         // The file stores the offsets as 32-bit values: widen them into a header of pointers (arm64 DWARF and line
         // table, lines 298-312 and 355)
         CIPLFileBinaryHeaderSerialize *p_HeaderSerialize = (CIPLFileBinaryHeaderSerialize *)(pData + 4);
@@ -239,7 +239,7 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size)
                 CFileLoader::LoadCarGenerator(&p_Header->pCarGenerators[i], index);
         }
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         free(p_Header);
 #endif
     }

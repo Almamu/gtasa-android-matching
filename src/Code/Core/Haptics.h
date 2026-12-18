@@ -23,7 +23,7 @@
 #define HAPTIC_EFFECT_MINIGUN 121
 #define HAPTIC_EFFECT_FIXED_MACHINE_GUNS 666  // CVehicle::FireFixedMachineGuns
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
 
 // The arm64 build has no haptics: the arm64 original has no TouchSense symbol and no CHaptics in its DWARF, and its
 // callers keep only what their arguments do (CPedDamageResponseCalculator::ComputeWillKillPed still calls

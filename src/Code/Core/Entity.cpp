@@ -496,6 +496,16 @@ void CEntity::DeleteRwObject()
 CRect CEntity::GetBoundRect() const
 {
     CRect rect;
+#ifdef SAMP_BUILD
+    CBaseModelInfo *mi = CModelInfo::GetModelInfo(m_nModelIndex);
+    if (!mi || !mi->HasColModel())
+    {
+        CVector p = GetPosition();
+        rect.Add(p.x - 1.0f, p.y - 1.0f);
+        rect.Add(p.x + 1.0f, p.y + 1.0f);
+        return rect;
+    }
+#endif
     CVector boundBoxMin = CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundBoxMin();
     CVector boundBoxMax = CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundBoxMax();
     CVector result;
@@ -520,6 +530,11 @@ CRect CEntity::GetBoundRect() const
 
 CVector CEntity::GetBoundCentre() const
 {
+#ifdef SAMP_BUILD
+    CBaseModelInfo *pMi = CModelInfo::GetModelInfo(m_nModelIndex);
+    if (!pMi || !pMi->HasColModel())
+        return GetPosition();
+#endif
     CVector result;
     TransformIntoWorldSpace(result, CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundOffset());
     return result;
@@ -527,6 +542,14 @@ CVector CEntity::GetBoundCentre() const
 
 void CEntity::GetBoundCentre(CVector &centre) const
 {
+#ifdef SAMP_BUILD
+    CBaseModelInfo *pMi = CModelInfo::GetModelInfo(m_nModelIndex);
+    if (!pMi || !pMi->HasColModel())
+    {
+        centre = GetPosition();
+        return;
+    }
+#endif
     TransformIntoWorldSpace(centre, CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundOffset());
 }
 

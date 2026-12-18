@@ -142,7 +142,7 @@ RtAnimAnimation *RpHAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *pA
         // only its RpHAnimKeyFrame has, and divides the offset by the stream's 36 bytes, signed (367); armv7's reads
         // the 8 reals at once (354) and divides by the frame's size (369). Which macro the original tested is
         // unconfirmed
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         if (!RwStreamReadReal(stream, &pFrames[i].time, sizeof(RwReal)))
             return NULL;
 
@@ -156,7 +156,7 @@ RtAnimAnimation *RpHAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *pA
         if (!RwStreamReadInt32(stream, &temp, sizeof(RwInt32)))
             return NULL;
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         pFrames[i].prevFrame = &pFrames[temp / 36];
 #else
         pFrames[i].prevFrame = &pFrames[temp / sizeof(RpHAnimKeyFrame)];

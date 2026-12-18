@@ -225,6 +225,10 @@ static void RpAnimBlendClumpInitNonSkinned(RpClump *pClump)
 
 void RpAnimBlendClumpInit(RpClump *pClump)
 {
+#ifdef SAMP_BUILD
+    if (!pClump)
+        return;
+#endif
     if (IsClumpSkinned(pClump))
         RpAnimBlendClumpInitSkinned(pClump);
     else

@@ -369,20 +369,20 @@ static RwStream *UVAnimRead(RwStream *stream, RwInt32 binaryLength, void *object
                 RtAnimInterpolator **interp = &matExt->interp[i];
 
                 // arm64 only (lines 742, 750 and 756, which armv7's line table lacks), as in RpMaterialSetUVAnim
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
                 Set360UVAnimHack(true);
 #endif
                 *interp =
                     RtAnimInterpolatorCreate(RtAnimAnimationGetNumNodes(anim), anim->interpInfo->interpKeyFrameSize);
                 if (!*interp || !RtAnimInterpolatorSetCurrentAnim(*interp, anim))
                 {
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
                     Set360UVAnimHack(false);
 #endif
                     RpUVAnimDestroy(anim);
                     return NULL;
                 }
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
                 Set360UVAnimHack(false);
 #endif
             }
@@ -663,11 +663,11 @@ RpMaterial *RpMaterialSetUVAnim(RpMaterial *material, RpUVAnim *anim, RwUInt32 s
         // arm64 only: the arm64 line table has these two calls' lines (1273 and 1276, at another indentation: column 3)
         // around the call on 1275; armv7's has neither (docs/symptoms/arm64-per-arch-lines-in-the-line-table.md).
         // The macro the original tested is unconfirmed.
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         Set360UVAnimHack(true);
 #endif
         RtAnimInterpolatorSetCurrentAnim(*interp, anim);
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
         Set360UVAnimHack(false);
 #endif
 

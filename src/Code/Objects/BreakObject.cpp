@@ -101,7 +101,7 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
     if (*ppInfo == NULL)
         return pStream;
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     // the header as stored (32-bit array pointers), widened into the runtime BreakInfo_t below
     BreakInfo_tSerialize info;
     RwStreamRead(pStream, &info, sizeof(BreakInfo_tSerialize));
@@ -136,7 +136,7 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
     *ppInfo = (BreakInfo_t *)new char[allocSize];
     BreakInfo_t *pInfo = *ppInfo;
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__x86_64__)
     pInfo->version = info.version;
     pInfo->numVerts = info.numVerts;
     pInfo->numTris = info.numTris;

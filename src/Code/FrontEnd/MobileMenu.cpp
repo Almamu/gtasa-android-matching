@@ -1679,7 +1679,7 @@ public:
         AddItem(new SettingSelection(MS_CamHeight));
         // Not in the arm64 build: its line table has no line 2219 (this AddItem) between 2214 and 2229, as it has no
         // Immersion TouchSense (OSWrapperInt.cpp)
-#if !defined(__aarch64__)
+#if !defined(__aarch64__) && !defined(__x86_64__)
         AddItem(new SettingSelection(MS_VibrationFeedback));
 #endif
         AddItem(new SettingSelection(MS_FrameLimiter));
