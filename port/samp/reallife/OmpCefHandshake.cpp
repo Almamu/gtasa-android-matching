@@ -862,9 +862,10 @@ static const char *GuessMime(const std::string &path) {
 
 static const char *kCefBridgeJs = R"JS(
 (function(){
-  if (window.cef) return;
+  if (window.cef && window.cef.__rlInit) return;
   const listeners = {};
-  window.cef = {
+  const api = {
+    __rlInit: true,
     emit: function(name) {
       const args = Array.prototype.slice.call(arguments, 1);
       const bid = window.__cefBrowserId || 0;
@@ -883,8 +884,12 @@ static const char *kCefBridgeJs = R"JS(
       listeners[name] = listeners[name].filter(function(f){ return f !== cb; });
     },
     set_focus: function(f) {},
-    hide: function(h) {}
+    hide: function(h) {},
+    isChatInputOpen: function() { return false; },
+    exitGame: function() {}
   };
+  window.cef = api;
+  window.gecko = api;
   window.addEventListener('message', function(ev) {
     if (!ev.data || ev.data.__ompCef !== true) return;
     if (typeof ev.data.browserId === 'number') window.__cefBrowserId = ev.data.browserId;
@@ -919,35 +924,50 @@ function handleCmd(msg) {
   if (ev === 'CreateBrowser') {
     const id = args[0] ?? msg.browserId;
     const url = rewriteUrl(args[1] || '');
-    if (browsers.has(id)) browsers.get(id).remove();
+    if (browsers.has(id)) browsers.get(id).el.remove();
     const f = document.createElement('iframe');
+    const rec = { el: f, loaded: false, queue: [] };
     f.src = url;
     f.allow = 'autoplay';
-    f.onload = () => { try { f.contentWindow.__cefBrowserId = id; } catch(e){} };
+    f.onload = () => {
+      rec.loaded = true;
+      try { f.contentWindow.__cefBrowserId = id; } catch(e){}
+      while (rec.queue.length > 0) {
+        const m = rec.queue.shift();
+        try { f.contentWindow.postMessage(m, '*'); } catch(e){}
+      }
+    };
     document.body.appendChild(f);
-    browsers.set(id, f);
+    browsers.set(id, rec);
   } else if (ev === 'DestroyBrowser') {
     const id = args[0] ?? msg.browserId;
-    if (browsers.has(id)) { browsers.get(id).remove(); browsers.delete(id); }
+    if (browsers.has(id)) { browsers.get(id).el.remove(); browsers.delete(id); }
   } else if (ev === 'SetBrowserVisible') {
     const id = args[0] ?? msg.browserId;
     const vis = !!args[1];
-    if (browsers.has(id)) browsers.get(id).style.display = vis ? '' : 'none';
+    if (browsers.has(id)) browsers.get(id).el.style.display = vis ? '' : 'none';
   } else if (ev === 'SetBrowserLayer') {
     const id = args[0] ?? msg.browserId;
     const z = args[1] || 0;
-    if (browsers.has(id)) browsers.get(id).style.zIndex = String(z);
+    if (browsers.has(id)) browsers.get(id).el.style.zIndex = String(z);
   } else if (ev === 'LoadUrl') {
     const id = args[0] ?? msg.browserId;
-    if (browsers.has(id)) browsers.get(id).src = rewriteUrl(args[1] || '');
+    if (browsers.has(id)) {
+      const rec = browsers.get(id);
+      rec.loaded = false;
+      rec.el.src = rewriteUrl(args[1] || '');
+    }
   } else {
     const target = browsers.get(msg.browserId);
     const payload = { __ompCef: true, browserId: msg.browserId, event: ev, args: args };
-    if (target && target.contentWindow) {
-      target.contentWindow.postMessage(payload, '*');
+    if (target) {
+      if (target.loaded && target.el.contentWindow) target.el.contentWindow.postMessage(payload, '*');
+      else target.queue.push(payload);
     } else {
-      browsers.forEach((f, id) => {
-        if (f.contentWindow) f.contentWindow.postMessage({ __ompCef: true, browserId: id, event: ev, args: args }, '*');
+      browsers.forEach((rec, id) => {
+        const p = { __ompCef: true, browserId: id, event: ev, args: args };
+        if (rec.loaded && rec.el.contentWindow) rec.el.contentWindow.postMessage(p, '*');
+        else rec.queue.push(p);
       });
     }
   }
@@ -1063,6 +1083,9 @@ static void HandleHttpClient(SocketHandle c) {
         std::vector<uint8_t> data;
         if (LookupVfs(res, inner, data)) {
             const char *mime = GuessMime(inner);
+            if (strstr(mime, "text/html") != nullptr) {
+                CEF_LOGI("HTTP 200 HTML: /vfs/%s/%s (%zu bytes)", res.c_str(), inner.c_str(), data.size());
+            }
             bool isText = (strstr(mime, "text/") != nullptr || strstr(mime, "javascript") != nullptr);
             if (isText) {
                 std::string text((const char *)data.data(), data.size());
