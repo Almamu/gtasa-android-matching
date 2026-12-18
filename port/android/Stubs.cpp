@@ -9,6 +9,11 @@
 #include <stdint.h>
 #include <ucontext.h>
 
+#ifdef SAMP_BUILD
+#include "reallife/OmpCefHandshake.h"
+#include "ui/SampOverlay.h"
+#endif
+
 void NvAPKInit(jobject assetManager);
 
 static void gtasa_crash_handler(int sig, siginfo_t *info, void *ucontext_ptr) {
@@ -57,6 +62,38 @@ void Java_com_reallife_gtasatest_BootTestActivity_initApkAssets(JNIEnv *, jobjec
     sigaction(SIGILL, &sa, nullptr);
     NvAPKInit(assetManager);
 }
+
+#ifdef SAMP_BUILD
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeIsCefReady(JNIEnv *, jobject) {
+    return OmpCefHandshake::IsResourcesReady() ? JNI_TRUE : JNI_FALSE;
+}
+
+jstring Java_com_reallife_gtasatest_BootTestActivity_nativeGetCefUrl(JNIEnv *env, jobject) {
+    std::string url = OmpCefHandshake::GetLocalHostUrl();
+    return env->NewStringUTF(url.c_str());
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeHasCefFocus(JNIEnv *, jobject) {
+    return OmpCefHandshake::HasFocusedBrowser() ? JNI_TRUE : JNI_FALSE;
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeIsOverlayInputCaptured(JNIEnv *, jobject) {
+    return SampOverlay::IsInputCaptured() ? JNI_TRUE : JNI_FALSE;
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeOnKeyEvent(JNIEnv *, jobject, jint key, jboolean pressed) {
+    return SampOverlay::OnKeyEvent((int)key, pressed == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+}
+
+void Java_com_reallife_gtasatest_BootTestActivity_nativeOnTextInput(JNIEnv *env, jobject, jstring text) {
+    if (!text) return;
+    const char *utf8 = env->GetStringUTFChars(text, nullptr);
+    if (utf8) {
+        SampOverlay::OnTextInput(utf8);
+        env->ReleaseStringUTFChars(text, utf8);
+    }
+}
+#endif
 
 // Social Club (libSCAnd.so) symbols referenced by src/SC/ and src/Code/
 bool SigningOutfromApp = false;
