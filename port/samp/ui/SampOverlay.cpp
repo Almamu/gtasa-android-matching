@@ -1,5 +1,9 @@
 #include "SampOverlay.h"
+#include "reallife/OmpCefHandshake.h"
 #include "reallife/RealLifeProtocols.h"
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 
 #include "imgui.h"
 
@@ -104,6 +108,7 @@ bool g_gameTextActive = false;
 int g_gameTextStyle = 3;
 float g_gameTextTimer = 0.0f;
 char g_gameTextBuf[256] = {};
+bool g_loadedTtfFont = false;
 
 // 3D Text Labels snapshot
 constexpr int kMaxTextLabels3D = 128;
@@ -417,6 +422,26 @@ static void DrawChatWindow(float sw, float sh) {
         ImGui::SameLine();
         if (ImGui::SmallButton("TAB")) {
             g_scoreboardOpen = !g_scoreboardOpen;
+        }
+        if (OmpCefHandshake::IsResourcesReady()) {
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.10f, 0.55f, 0.78f, 0.90f));
+            if (ImGui::SmallButton("CEF UI")) {
+#if defined(_WIN32)
+                std::string url = OmpCefHandshake::GetLocalHostUrl();
+                if (!url.empty()) {
+                    std::string cmd = "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --app=" + url + " --window-size=1280,720";
+                    STARTUPINFOA si{};
+                    si.cb = sizeof(si);
+                    PROCESS_INFORMATION pi{};
+                    if (CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                        CloseHandle(pi.hProcess);
+                        CloseHandle(pi.hThread);
+                    }
+                }
+#endif
+            }
+            ImGui::PopStyleColor();
         }
 
         float chatChildH = g_chatInputOpen ? -34.0f : 0.0f;
@@ -952,6 +977,76 @@ void Init() {
 
     io.FontGlobalScale = 1.35f;
 
+    // Load crisp TTF UI font + merge Khmer Unicode glyph ranges (U+1780..U+17FF, U+19E0..U+19FF)
+    {
+        static const ImWchar kLatinRanges[] = {
+            0x0020, 0x00FF, // Basic Latin + Latin Supplement
+            0x0100, 0x024F, // Latin Extended
+            0x2000, 0x206F, // General Punctuation
+            0,
+        };
+        static const ImWchar kKhmerRanges[] = {
+            0x1780, 0x17FF, // Khmer
+            0x19E0, 0x19FF, // Khmer Symbols
+            0,
+        };
+
+        auto fileExists = [](const char *p) -> bool {
+            FILE *f = fopen(p, "rb");
+            if (!f) return false;
+            fclose(f);
+            return true;
+        };
+
+#if defined(_WIN32)
+        const char *baseCandidates[] = {
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        };
+        const char *khmerCandidates[] = {
+            "C:/Windows/Fonts/KhmerUI.ttf",
+            "C:/Windows/Fonts/LeelawUI.ttf",
+        };
+#elif defined(__ANDROID__)
+        const char *baseCandidates[] = {
+            "/system/fonts/Roboto-Regular.ttf",
+            "/system/fonts/DroidSans.ttf",
+        };
+        const char *khmerCandidates[] = {
+            "/system/fonts/NotoSansKhmer-Regular.ttf",
+            "/system/fonts/NotoSansKhmerUI-Regular.ttf",
+        };
+#else
+        const char *baseCandidates[] = { "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" };
+        const char *khmerCandidates[] = { "/usr/share/fonts/truetype/noto/NotoSansKhmer-Regular.ttf" };
+#endif
+
+        ImFont *loaded = nullptr;
+        for (const char *path : baseCandidates) {
+            if (fileExists(path)) {
+                loaded = io.Fonts->AddFontFromFileTTF(path, 17.0f, nullptr, kLatinRanges);
+                if (loaded) {
+                    g_loadedTtfFont = true;
+                    UI_LOGI("Loaded base UI font: %s", path);
+                    break;
+                }
+            }
+        }
+        if (loaded) {
+            for (const char *kpath : khmerCandidates) {
+                if (fileExists(kpath)) {
+                    ImFontConfig mergeCfg;
+                    mergeCfg.MergeMode = true;
+                    mergeCfg.PixelSnapH = true;
+                    if (io.Fonts->AddFontFromFileTTF(kpath, 19.0f, &mergeCfg, kKhmerRanges)) {
+                        UI_LOGI("Merged Khmer font: %s", kpath);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     // Map portable SampKey indices to ImGuiKey for keyboard navigation & text editing
     io.KeyMap[ImGuiKey_Tab] = SAMP_KEY_TAB;
     io.KeyMap[ImGuiKey_LeftArrow] = SAMP_KEY_LEFT;
@@ -1155,7 +1250,7 @@ void Render(int screenWidth, int screenHeight) {
     float scale = (float)screenHeight / 720.0f;
     if (scale < 1.0f) scale = 1.0f;
     if (scale > 2.2f) scale = 2.2f;
-    io.FontGlobalScale = 1.25f * scale;
+    io.FontGlobalScale = (g_loadedTtfFont ? 1.0f : 1.25f) * scale;
 
     if (g_touchX >= 0.0f && g_touchY >= 0.0f) {
         io.MousePos = ImVec2(g_touchX, g_touchY);

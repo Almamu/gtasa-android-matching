@@ -2,9 +2,20 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace zonaapple { namespace ompcef {
+
+// SHA-256 (FIPS 180-4)
+void sha256(uint8_t out32[32], const uint8_t* data, size_t len);
+std::string sha256Hex(const uint8_t* data, size_t len);
+
+// AES-128/192/256-CBC decrypt with PKCS#7 unpadding
+bool aesCbcDecrypt(const uint8_t* ct, size_t ctLen,
+                   const uint8_t* key, size_t keyLen,
+                   const uint8_t iv[16],
+                   std::vector<uint8_t>& outPlain);
 
 // Fill buf with cryptographically secure random bytes.
 void randomBytes(uint8_t* buf, size_t len);
