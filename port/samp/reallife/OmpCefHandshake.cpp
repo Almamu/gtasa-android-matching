@@ -677,6 +677,9 @@ static void DrainKcpLocked() {
                 CEF_LOGI("Server CEF event: browser=%d event='%s' args=%u",
                          browserId, evName.c_str(), argc);
                 // Extract real browserId from args[0] for CreateBrowser and reply BrowserCreateResult
+                if (evName == "SetBrowserVisible" || evName == "FocusBrowser") {
+                    CEF_LOGI("  -> %s args=%s", evName.c_str(), ArgsToJson(args).c_str());
+                }
                 if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
                     int32_t realBid = args[0].intVal;
                     const char *urlStr = (args.size() >= 2 && args[1].type == kArgString) ? args[1].strVal.c_str() : "";
@@ -912,6 +915,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:transpa
 </style></head><body>
 <script>
 const browsers = new Map();
+let topZ = 10;
 function rewriteUrl(url) {
   if (!url) return '';
   const low = url.toLowerCase();
@@ -926,9 +930,14 @@ function handleCmd(msg) {
   if (ev === 'CreateBrowser') {
     const id = args[0] ?? msg.browserId;
     const url = rewriteUrl(args[1] || '');
+    const focused = !!args[2];
+    const hidden = !!args[3];
     if (browsers.has(id)) browsers.get(id).el.remove();
     const f = document.createElement('iframe');
     const rec = { el: f, loaded: false, queue: [] };
+    f.style.display = hidden ? 'none' : '';
+    f.style.pointerEvents = focused ? 'auto' : 'none';
+    f.style.zIndex = focused ? String(++topZ) : '1';
     f.src = url + (url.includes('?') ? '&' : '?') + '__bid=' + encodeURIComponent(id);
     f.allow = 'autoplay';
     f.onload = () => {
@@ -947,7 +956,23 @@ function handleCmd(msg) {
   } else if (ev === 'SetBrowserVisible') {
     const id = args[0] ?? msg.browserId;
     const vis = !!args[1];
-    if (browsers.has(id)) browsers.get(id).el.style.display = vis ? '' : 'none';
+    if (browsers.has(id)) {
+      const rec = browsers.get(id);
+      rec.el.style.display = vis ? '' : 'none';
+      if (vis) rec.el.style.zIndex = String(++topZ);
+    }
+  } else if (ev === 'FocusBrowser') {
+    const id = args[0] ?? msg.browserId;
+    const foc = !!args[1];
+    if (browsers.has(id)) {
+      const rec = browsers.get(id);
+      rec.el.style.pointerEvents = foc ? 'auto' : 'none';
+      if (foc) {
+        rec.el.style.display = '';
+        rec.el.style.zIndex = String(++topZ);
+        try { rec.el.focus(); } catch(e){}
+      }
+    }
   } else if (ev === 'SetBrowserLayer') {
     const id = args[0] ?? msg.browserId;
     const z = args[1] || 0;
