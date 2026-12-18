@@ -68,6 +68,14 @@ if(GTASA_ARCH STREQUAL "armv7")
 endif()
 target_compile_options(samp_raknet PRIVATE -w -fno-strict-aliasing -std=gnu++17)
 
+# Opus codec static library (reused directly from app/src/main/cpp/opus)
+get_filename_component(OPUS_DIR "${ROOT}/../app/src/main/cpp/opus" ABSOLUTE)
+set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+add_subdirectory("${OPUS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/opus_build" EXCLUDE_FROM_ALL)
+
 # Dear ImGui static library (reused directly from app/src/main/cpp/samp/vendor/imgui)
 get_filename_component(SAMP_IMGUI_DIR "${ROOT}/../app/src/main/cpp/samp/vendor/imgui" ABSOLUTE)
 add_library(samp_imgui STATIC
@@ -89,6 +97,7 @@ add_library(GTASA SHARED
   "${ROOT}/port/samp/reallife/OmpCefCrypto.cpp"
   "${ROOT}/port/samp/reallife/OmpCefKcp.cpp"
   "${ROOT}/port/samp/reallife/OmpCefHandshake.cpp"
+  "${ROOT}/port/samp/reallife/SampVoiceClient.cpp"
 )
 
 target_include_directories(GTASA PRIVATE
@@ -97,6 +106,8 @@ target_include_directories(GTASA PRIVATE
   "${ROOT}/port/samp/core"
   "${ROOT}/port/samp/pools"
   "${ROOT}/port/samp/ui"
+  "${ROOT}/src/OSWrapper/OAL/Soft"
+  "${OPUS_DIR}/include"
 )
 
 target_compile_definitions(GTASA PRIVATE
@@ -120,6 +131,7 @@ endif()
 target_link_libraries(GTASA PRIVATE
   samp_raknet
   samp_imgui
+  opus
   android
   log
   EGL

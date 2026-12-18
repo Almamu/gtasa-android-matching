@@ -47,6 +47,7 @@ extern void gen_auth_key(char *buf, char *auth_in);
 #include "pools/SampWorldPools.h"
 #include "reallife/OmpCefHandshake.h"
 #include "reallife/RealLifeProtocols.h"
+#include "reallife/SampVoiceClient.h"
 #include "ui/SampOverlay.h"
 
 namespace samp {
@@ -1777,6 +1778,9 @@ static void SendClientJoin(uint16_t playerId, uint32_t challenge) {
 
     // Start Aurora/OMP CEF UDP+KCP+X25519 handshake on gamePort + 2
     OmpCefHandshake::Start(g_cfg.host, (uint16_t)g_cfg.port, (int32_t)playerId);
+
+    // Prepare SampVoice v3.1 client (connects UDP once server sends Packet 222 kCtrlServerInfo)
+    SampVoiceClient::OnConnect(g_cfg.host, (uint16_t)g_cfg.port);
 }
 
 static void HandleAuthKey(Packet *pkt) {
@@ -1869,12 +1873,25 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrClearPlayerAnimations, RPC_OnClearPlayerAnimations);
 }
 
+static void SendSampVoiceControl(uint16_t packetType, const void *data, uint16_t len) {
+    if (!g_rakClient || !g_connected) return;
+    RakNet::BitStream bs;
+    bs.Write((uint8_t)222);
+    bs.Write(packetType);
+    bs.Write(len);
+    if (data && len > 0) {
+        bs.Write((const char *)data, len);
+    }
+    g_rakClient->Send(&bs, HIGH_PRIORITY, RELIABLE, 0);
+}
+
 static void OnGameInitOnce() {
     SAMP_LOGI("SampClient::OnGameInitOnce");
     LoadSettingsIni();
     SampOverlay::SetCallbacks(SendDialogResponse, SendChatOrCommand);
     SampOverlay::SetTextDrawClickCallback(SendClickTextDraw);
     SampWorldPools::SetPickupCallback(SendPickedUpPickup);
+    SampVoiceClient::SetSendControlCallback(SendSampVoiceControl);
     SampOverlay::AddChatMessage(0x88CCFFFF, "Hookless SA-MP 0.3.7 Client (Decompiled GTA:SA v2.10)");
 }
 
@@ -2077,6 +2094,7 @@ static void OnGameProcess() {
         stats.posX = p.x;
         stats.posY = p.y;
         stats.posZ = p.z;
+        SampVoiceClient::UpdateListener(p.x, p.y, p.z);
     }
     SampOverlay::UpdateStats(stats);
 
@@ -2107,6 +2125,7 @@ static bool OnTouchEvent(int actionType, int pointerId, int x, int y) {
 
 static void OnGameShutdown() {
     SAMP_LOGI("SampClient::OnGameShutdown: cleaning up world pools & RakNet");
+    SampVoiceClient::OnDisconnect();
     OmpCefHandshake::Stop();
     SampOverlay::ClearAllTextDraws();
     SampWorldPools::ResetAll();

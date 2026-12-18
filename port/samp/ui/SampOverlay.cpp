@@ -1,6 +1,7 @@
 #include "SampOverlay.h"
 #include "reallife/OmpCefHandshake.h"
 #include "reallife/RealLifeProtocols.h"
+#include "reallife/SampVoiceClient.h"
 #if defined(_WIN32)
 #include <windows.h>
 #endif
@@ -426,6 +427,21 @@ static void DrawChatWindow(float sw, float sh) {
         ImGui::SameLine();
         if (ImGui::SmallButton("TAB")) {
             g_scoreboardOpen = !g_scoreboardOpen;
+        }
+        if (SampVoiceClient::IsConnected()) {
+            ImGui::SameLine();
+            const bool talking = SampVoiceClient::IsTalking();
+            const bool muted = SampVoiceClient::IsServerMuted();
+            ImGui::PushStyleColor(ImGuiCol_Button,
+                muted   ? ImVec4(0.45f, 0.20f, 0.20f, 0.90f) :
+                talking ? ImVec4(0.15f, 0.70f, 0.25f, 0.95f) :
+                          ImVec4(0.25f, 0.30f, 0.38f, 0.85f));
+            if (ImGui::SmallButton(muted ? "Mic (Muted)" : (talking ? "Mic: ON" : "Mic"))) {
+                if (!muted) {
+                    SampVoiceClient::SetTalking(!talking);
+                }
+            }
+            ImGui::PopStyleColor();
         }
         if (OmpCefHandshake::IsResourcesReady()) {
             ImGui::SameLine();

@@ -11,6 +11,7 @@
 
 #ifdef SAMP_BUILD
 #include "reallife/OmpCefHandshake.h"
+#include "reallife/SampVoiceClient.h"
 #include "ui/SampOverlay.h"
 #endif
 
@@ -92,6 +93,22 @@ void Java_com_reallife_gtasatest_BootTestActivity_nativeOnTextInput(JNIEnv *env,
         SampOverlay::OnTextInput(utf8);
         env->ReleaseStringUTFChars(text, utf8);
     }
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeOnCefKey(JNIEnv *, jobject, jint vkCode, jboolean pressed) {
+    return OmpCefHandshake::OnKeyEvent((int32_t)vkCode, 0, pressed == JNI_TRUE, 0) ? JNI_TRUE : JNI_FALSE;
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeIsVoiceConnected(JNIEnv *, jobject) {
+    return SampVoiceClient::IsConnected() ? JNI_TRUE : JNI_FALSE;
+}
+
+jboolean Java_com_reallife_gtasatest_BootTestActivity_nativeIsVoiceTalking(JNIEnv *, jobject) {
+    return SampVoiceClient::IsTalking() ? JNI_TRUE : JNI_FALSE;
+}
+
+void Java_com_reallife_gtasatest_BootTestActivity_nativeSetVoiceTalking(JNIEnv *, jobject, jboolean talking) {
+    SampVoiceClient::SetTalking(talking == JNI_TRUE);
 }
 #endif
 

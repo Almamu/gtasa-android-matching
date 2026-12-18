@@ -72,6 +72,7 @@ add_executable(gtasa
   "${ROOT}/port/samp/reallife/OmpCefCrypto.cpp"
   "${ROOT}/port/samp/reallife/OmpCefKcp.cpp"
   "${ROOT}/port/samp/reallife/OmpCefHandshake.cpp"
+  "${ROOT}/port/samp/reallife/SampVoiceClient.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/platform/CefWebView2Win.cpp"
 )
 
@@ -88,6 +89,7 @@ target_include_directories(gtasa PRIVATE
   "${ROOT}/thirdparty/libpng-1.6.34"
   "${ROOT}/thirdparty/mpg123-1.13.3/Mobile"
   "${ROOT}/thirdparty/webview2"
+  "${ROOT}/../app/src/main/cpp/opus/include"
   "${ROOT}/port/samp"
   "${ROOT}/port/samp/core"
   "${ROOT}/port/samp/pools"
@@ -120,9 +122,16 @@ target_link_directories(gtasa PRIVATE
   ${OPENAL_LIBRARY_DIRS}
 )
 
+set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+add_subdirectory("${ROOT}/../app/src/main/cpp/opus" opus_build EXCLUDE_FROM_ALL)
+
 target_link_libraries(gtasa PRIVATE
   samp_raknet
   samp_imgui
+  opus
   ${SDL2_LIBRARIES}
   GLESv2
   EGL

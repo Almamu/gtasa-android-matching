@@ -1,4 +1,5 @@
 #include "RealLifeProtocols.h"
+#include "SampVoiceClient.h"
 
 #include <algorithm>
 #include <chrono>
@@ -281,10 +282,7 @@ void OnVoicePacket(const uint8_t *data, size_t len) {
     if (g_onVoice) {
         g_onVoice(data, len);
     } else {
-        static int s_voiceLog = 0;
-        if (++s_voiceLog <= 3) {
-            RL_LOGI("Packet 222 (SampVoice): %zu bytes (no platform Opus bridge attached yet)", len);
-        }
+        SampVoiceClient::OnControlPacket(data + 1, (uint32_t)(len - 1));
     }
 }
 
