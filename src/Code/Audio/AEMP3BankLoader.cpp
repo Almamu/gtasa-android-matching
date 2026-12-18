@@ -398,10 +398,18 @@ void CAEMP3BankLoader::Service()
 
 OALBuffer *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID, UInt16 *frequency)
 {
+#ifdef SAMP_BUILD
+    if (BankSlotID < 0 || BankSlotID >= (Int16)bankSlots.n())
+        return NULL;
+#endif
     const CAEMP3BankLoader::LoadedBankData &slot = bankSlots[BankSlotID];
 
     if (slot.singleSound == SoundID)
     {
+#ifdef SAMP_BUILD
+        if (slot.sounds.n() == 0)
+            return NULL;
+#endif
         *frequency = slot.sounds[0].frequency;
         return slot.sounds[0].buffer;
     }
@@ -440,7 +448,12 @@ void CAEMP3BankLoader::LoadSoundBank(UInt16 BankID, Int16 BankSlotID)
 
     tBankLookup *bankLookup = GetBankLookup(BankID);
 
+#ifdef SAMP_BUILD
+    if (bankLookup && bankLookup->PackFile < zipFiles.n())
+        LoadRequest(zipFiles[bankLookup->PackFile], BankID, -1, BankSlotID);
+#else
     LoadRequest(zipFiles[bankLookup->PackFile], BankID, -1, BankSlotID);
+#endif
 }
 
 void CAEMP3BankLoader::LoadSound(UInt16 BankID, UInt16 SoundID, Int16 BankSlotID)
