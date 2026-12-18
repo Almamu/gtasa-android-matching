@@ -384,13 +384,27 @@ static void DrawChatWindow(float sw, float sh) {
         ImGui::EndChild();
 
         if (g_chatInputOpen) {
+            static bool s_moveCursorEnd = false;
             if (g_chatInputFocusNext) {
                 ImGui::SetKeyboardFocusHere();
                 g_chatInputFocusNext = false;
+                s_moveCursorEnd = (g_chatInputBuf[0] != '\0');
             }
+            auto cursorEndCb = [](ImGuiInputTextCallbackData *data) -> int {
+                bool *flag = (bool *)data->UserData;
+                if (flag && *flag) {
+                    data->CursorPos = data->BufTextLen;
+                    data->SelectionStart = data->BufTextLen;
+                    data->SelectionEnd = data->BufTextLen;
+                    *flag = false;
+                }
+                return 0;
+            };
             ImGui::SetNextItemWidth(-64.0f);
             bool submitted = ImGui::InputText("##ChatInput", g_chatInputBuf, sizeof(g_chatInputBuf),
-                                              ImGuiInputTextFlags_EnterReturnsTrue);
+                                              ImGuiInputTextFlags_EnterReturnsTrue |
+                                                  ImGuiInputTextFlags_CallbackAlways,
+                                              cursorEndCb, &s_moveCursorEnd);
             ImGui::SameLine();
             if (ImGui::Button("Send", ImVec2(56.0f, 0.0f))) {
                 submitted = true;
@@ -401,6 +415,7 @@ static void DrawChatWindow(float sw, float sh) {
                 }
                 g_chatInputBuf[0] = '\0';
                 g_chatInputOpen = false;
+                ImGui::GetIO().KeysDown[SAMP_KEY_ENTER] = false;
             }
         }
     }
@@ -833,6 +848,13 @@ bool OnKeyEvent(int sampKey, bool pressed) {
     }
 
     if (!g_dialog.active && !g_chatInputOpen) {
+        // Always drain key-up events so io.KeysDown never gets stuck after closing chat/dialogs
+        if (!pressed) {
+            std::lock_guard<std::mutex> lock(g_inputMutex);
+            if (g_keyQueueCount < kMaxQueuedKeys) {
+                g_keyQueue[g_keyQueueCount++] = {sampKey, false};
+            }
+        }
         return false;
     }
 
