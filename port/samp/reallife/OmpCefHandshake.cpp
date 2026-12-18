@@ -1019,9 +1019,27 @@ static void HandleHttpClient(SocketHandle c) {
     if (flags >= 0) fcntl(c, F_SETFL, flags & ~O_NONBLOCK);
 #endif
     char reqBuf[16384];
-    int n = (int)recv(c, reqBuf, sizeof(reqBuf) - 1, 0);
-    if (n <= 0) { CloseSock(c); return; }
-    reqBuf[n] = '\0';
+    int total = 0;
+    int headerEnd = -1;
+    int contentLength = 0;
+    while (total < (int)sizeof(reqBuf) - 1) {
+        int n = (int)recv(c, reqBuf + total, (int)sizeof(reqBuf) - 1 - total, 0);
+        if (n <= 0) break;
+        total += n;
+        reqBuf[total] = '\0';
+        if (headerEnd < 0) {
+            const char *he = strstr(reqBuf, "\r\n\r\n");
+            if (he) {
+                headerEnd = (int)(he - reqBuf) + 4;
+                const char *cl = strstr(reqBuf, "Content-Length:");
+                if (!cl) cl = strstr(reqBuf, "content-length:");
+                if (cl && cl < he) contentLength = atoi(cl + 15);
+            }
+        }
+        if (headerEnd >= 0 && total >= headerEnd + contentLength) break;
+    }
+    if (total <= 0) { CloseSock(c); return; }
+    reqBuf[total] = '\0';
 
     char method[16] = {}, rawPath[1024] = {};
     if (sscanf(reqBuf, "%15s %1023s", method, rawPath) != 2) {
@@ -1071,6 +1089,7 @@ static void HandleHttpClient(SocketHandle c) {
             const char *ap = strstr(body, "\"args\":");
             if (ap) argsJson = ap + 7;
             if (!evName.empty()) {
+                CEF_LOGI("Client CEF emit: browser=%d event='%s' args=%s", bid, evName.c_str(), argsJson.c_str());
                 SendClientEventJson(bid, evName, argsJson);
             }
         }
