@@ -660,6 +660,15 @@ static void DrainKcpLocked() {
             if (ok) {
                 CEF_LOGI("Server CEF event: browser=%d event='%s' args=%u",
                          browserId, evName.c_str(), argc);
+                // Extract real browserId from args[0] for CreateBrowser and reply BrowserCreateResult
+                if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
+                    int32_t realBid = args[0].intVal;
+                    std::vector<OmpArg> reply(3);
+                    reply[0].type = kArgBool;   reply[0].boolVal = true;
+                    reply[1].type = kArgInt;    reply[1].intVal = 0;
+                    reply[2].type = kArgString; reply[2].strVal = "Successfully created";
+                    SendKcpLocked(EncodeClientEmit(realBid, "BrowserCreateResult", reply));
+                }
                 PushServerEventJson(browserId, evName, args);
             }
         }
@@ -870,8 +879,11 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:transpa
 const browsers = new Map();
 function rewriteUrl(url) {
   if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  if (url.startsWith('cef://')) return '/vfs/' + url.slice(6);
+  const low = url.toLowerCase();
+  if (low.startsWith('http://cef/')) return '/vfs/' + url.slice(11);
+  if (low.startsWith('https://cef/')) return '/vfs/' + url.slice(12);
+  if (low.startsWith('cef://')) return '/vfs/' + url.slice(6);
+  if (low.startsWith('http://') || low.startsWith('https://')) return url;
   return '/vfs/' + url.replace(/^\/+/, '');
 }
 function handleCmd(msg) {
@@ -1013,13 +1025,26 @@ static void HandleHttpClient(SocketHandle c) {
         std::vector<uint8_t> data;
         if (LookupVfs(res, inner, data)) {
             const char *mime = GuessMime(inner);
-            if (strstr(mime, "text/html") != nullptr) {
-                const char *inject = "<script src=\"/__cef_bridge.js\"></script>";
-                std::string html((const char *)data.data(), data.size());
-                size_t hpos = html.find("<head>");
-                if (hpos != std::string::npos) html.insert(hpos + 6, inject);
-                else html.insert(0, inject);
-                SendHttpResponse(c, "200 OK", mime, html.data(), html.size());
+            bool isText = (strstr(mime, "text/") != nullptr || strstr(mime, "javascript") != nullptr);
+            if (isText) {
+                std::string text((const char *)data.data(), data.size());
+                auto replaceAll = [](std::string &s, const char *from, const char *to) {
+                    size_t flen = strlen(from), tlen = strlen(to), p = 0;
+                    while ((p = s.find(from, p)) != std::string::npos) {
+                        s.replace(p, flen, to);
+                        p += tlen;
+                    }
+                };
+                replaceAll(text, "http://cef/", "/vfs/");
+                replaceAll(text, "https://cef/", "/vfs/");
+                replaceAll(text, "cef://", "/vfs/");
+                if (strstr(mime, "text/html") != nullptr) {
+                    const char *inject = "<script src=\"/__cef_bridge.js\"></script>";
+                    size_t hpos = text.find("<head>");
+                    if (hpos != std::string::npos) text.insert(hpos + 6, inject);
+                    else text.insert(0, inject);
+                }
+                SendHttpResponse(c, "200 OK", mime, text.data(), text.size());
             } else {
                 SendHttpResponse(c, "200 OK", mime, data.data(), data.size());
             }
