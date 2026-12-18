@@ -6,5 +6,6 @@
 namespace samp {
 
 void RegisterClientHooks();
+void OnRawKey(int vkCode, bool pressed);
 
 }  // namespace samp

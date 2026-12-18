@@ -133,6 +133,8 @@ static int32_t SdlScancodeToWinVk(SDL_Scancode sc)
     case SDL_SCANCODE_DOWN: return 0x28;
     case SDL_SCANCODE_GRAVE: return 0xC0;
     case SDL_SCANCODE_SLASH: return 0xBF;
+    case SDL_SCANCODE_LALT:
+    case SDL_SCANCODE_RALT: return 0x12;
     default: return 0;
     }
 }
@@ -454,6 +456,12 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
             bool pressed = (event.type == SDL_KEYDOWN);
             if (SampOverlay::OnKeyEvent(sk, pressed) || SampOverlay::IsInputCaptured())
                 break;
+            if (!event.key.repeat)
+            {
+                int32_t vk = SdlScancodeToWinVk(event.key.keysym.scancode);
+                if (vk != 0)
+                    samp::OnRawKey(vk, pressed);
+            }
         }
 #endif
             SendKey(event.key);

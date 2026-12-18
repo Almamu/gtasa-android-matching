@@ -335,21 +335,31 @@ static void SendDeathRpc(uint8_t reason, uint16_t killerId) {
     SAMP_LOGI("Sent RPC_Death: reason=%u killer=%u", reason, killerId);
 }
 
+static uint16_t g_rawHeldKeys = 0;
+static uint16_t g_rawLatchedKeys = 0;
+static uint8_t  g_pendingExKey = 0; // 1=Y (KEY_YES), 2=N (KEY_NO), 3=H (KEY_CTRL_BACK)
+
 static void PackOnFootKeys(CPed *ped, uint16_t &lr, uint16_t &ud, uint16_t &keys) {
     lr = 0;
     ud = 0;
     keys = 0;
     CPad *pad = CPad::GetPad(0);
-    if (!pad || pad->DisablePlayerControls) return;
+    if (!pad || pad->DisablePlayerControls) {
+        g_rawLatchedKeys = 0;
+        return;
+    }
 
     lr = (uint16_t)pad->GetPedWalkLeftRight();
     ud = (uint16_t)pad->GetPedWalkUpDown();
     if (pad->GetWeapon(ped, true) > 0) keys |= 4;       // KEY_FIRE
     if (pad->GetSprint(0)) keys |= 8;                   // KEY_SPRINT
+    if (pad->GetExitVehicle()) keys |= 16;              // KEY_SECONDARY_ATTACK
     if (pad->GetJump()) keys |= 32;                     // KEY_JUMP
     if (pad->GetTarget(false)) keys |= 128;             // KEY_HANDBRAKE / AIM
     if (pad->GetDuck()) keys |= 2;                      // KEY_CROUCH
     if (pad->GetPedWalk()) keys |= 1024;                // KEY_WALK
+    keys |= (g_rawHeldKeys | g_rawLatchedKeys);
+    g_rawLatchedKeys = 0;
 }
 
 static void PackInCarKeys(uint16_t &lr, uint16_t &ud, uint16_t &keys) {
@@ -357,13 +367,35 @@ static void PackInCarKeys(uint16_t &lr, uint16_t &ud, uint16_t &keys) {
     ud = 0;
     keys = 0;
     CPad *pad = CPad::GetPad(0);
-    if (!pad || pad->DisablePlayerControls) return;
+    if (!pad || pad->DisablePlayerControls) {
+        g_rawLatchedKeys = 0;
+        return;
+    }
 
     lr = (uint16_t)pad->GetSteeringLeftRight();
     ud = (uint16_t)pad->GetSteeringUpDown();
     if (pad->GetAccelerate() > 0) keys |= 8;            // KEY_SPRINT (accelerate)
+    if (pad->GetExitVehicle()) keys |= 16;              // KEY_SECONDARY_ATTACK
     if (pad->GetBrake() > 0) keys |= 32;                // KEY_JUMP (brake/reverse)
     if (pad->GetHorn(false)) keys |= 2;                 // KEY_CROUCH (horn)
+    keys |= (g_rawHeldKeys | g_rawLatchedKeys);
+    g_rawLatchedKeys = 0;
+}
+
+static uint8_t ConsumeAdditionalKeys() {
+    CPad *pad = CPad::GetPad(0);
+    if (!pad || pad->DisablePlayerControls) {
+        g_pendingExKey = 0;
+        return 0;
+    }
+    uint8_t ex = g_pendingExKey;
+    g_pendingExKey = 0;
+    if (ex == 0) {
+        if (pad->ConversationYesJustDown()) ex = 1;
+        else if (pad->ConversationNoJustDown()) ex = 2;
+        else if (pad->GroupControlBackJustDown(false)) ex = 3;
+    }
+    return ex;
 }
 
 static void SendInCarSync(CPlayerPed *ped, CVehicle *veh, uint16_t vehId) {
@@ -400,7 +432,9 @@ static void SendInCarSync(CPlayerPed *ped, CVehicle *veh, uint16_t vehId) {
     sync.playerArmour = (uint8_t)ar;
 
     CWeapon *wpn = ped->GetWeapon();
-    sync.currentWeapon = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t wpnType = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t exKeys = ConsumeAdditionalKeys();
+    sync.currentWeapon = (uint8_t)((wpnType & 0x3F) | ((exKeys & 0x03) << 6));
     sync.trailerId = 0xFFFF;
 
     RakNet::BitStream bs;
@@ -421,7 +455,9 @@ static void SendPassengerSync(CPlayerPed *ped, CVehicle *veh, uint16_t vehId, ui
     sync.seatFlags = seatId;
 
     CWeapon *wpn = ped->GetWeapon();
-    sync.currentWeapon = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t wpnType = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t exKeys = ConsumeAdditionalKeys();
+    sync.currentWeapon = (uint8_t)((wpnType & 0x3F) | ((exKeys & 0x03) << 6));
 
     float hp = ped->m_nHealth;
     float ar = ped->m_nArmour;
@@ -503,7 +539,9 @@ static void SendLocalSync() {
     sync.byteArmour = (uint8_t)ar;
 
     CWeapon *wpn = ped->GetWeapon();
-    sync.byteCurrentWeapon = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t wpnType = wpn ? (uint8_t)wpn->m_eWeaponType : 0;
+    uint8_t exKeys = ConsumeAdditionalKeys();
+    sync.byteCurrentWeapon = (uint8_t)((wpnType & 0x3F) | ((exKeys & 0x03) << 6));
 
     sync.vecMoveSpeed[0] = ped->m_vecMoveSpeed.x;
     sync.vecMoveSpeed[1] = ped->m_vecMoveSpeed.y;
@@ -2137,6 +2175,9 @@ static void OnGameShutdown() {
     }
     g_connected = false;
     g_spawned = false;
+    g_rawHeldKeys = 0;
+    g_rawLatchedKeys = 0;
+    g_pendingExKey = 0;
 }
 
 }  // namespace
@@ -2150,6 +2191,34 @@ void RegisterClientHooks() {
     h.on_render_2d = OnRender2D;
     h.on_touch_event = OnTouchEvent;
     h.on_game_shutdown = OnGameShutdown;
+}
+
+void OnRawKey(int vkCode, bool pressed) {
+    uint16_t mask = 0;
+    switch (vkCode) {
+    case 0x09: mask = 1; break;    // TAB -> KEY_ACTION
+    case 'C':  mask = 2; break;    // C -> KEY_CROUCH
+    case 'F':
+    case 0x0D: mask = 16; break;   // F / Enter -> KEY_SECONDARY_ATTACK
+    case 'E':  mask = 64; break;   // E -> KEY_LOOK_RIGHT
+    case 'Q':  mask = 256; break;  // Q -> KEY_LOOK_LEFT
+    case '2':  mask = 512; break;  // 2 -> KEY_SUBMISSION
+    case 0x12: mask = 1024; break; // Alt -> KEY_WALK
+    default: break;
+    }
+    if (mask != 0) {
+        if (pressed) {
+            g_rawHeldKeys |= mask;
+            g_rawLatchedKeys |= mask;
+        } else {
+            g_rawHeldKeys &= (uint16_t)~mask;
+        }
+    }
+    if (pressed) {
+        if (vkCode == 'Y') g_pendingExKey = 1;      // KEY_YES
+        else if (vkCode == 'N') g_pendingExKey = 2; // KEY_NO
+        else if (vkCode == 'H') g_pendingExKey = 3; // KEY_CTRL_BACK
+    }
 }
 
 }  // namespace samp
