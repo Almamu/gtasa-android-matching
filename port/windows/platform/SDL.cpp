@@ -179,7 +179,7 @@ int OS_PointerGetNumber() { return 1; }
 void OS_PointerLock(bool bLock)
 {
 #ifdef SAMP_BUILD
-    if (SampOverlay::IsDialogActive())
+    if (SampOverlay::IsInputCaptured())
         bLock = false;
 #endif
     PointerLocked = bLock;
@@ -295,8 +295,16 @@ static void UpdateInputMode()
     static bool relative;
     bool wantRelative = PointerLocked;
 #ifdef SAMP_BUILD
-    if (SampOverlay::IsDialogActive())
+    bool uiCaptured = SampOverlay::IsInputCaptured();
+    if (uiCaptured)
         wantRelative = false;
+    static bool textInputActive = false;
+    if (uiCaptured != textInputActive)
+    {
+        textInputActive = uiCaptured;
+        if (textInputActive) SDL_StartTextInput();
+        else SDL_StopTextInput();
+    }
 #endif
     if (wantRelative != relative)
     {
@@ -341,8 +349,40 @@ int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP:
+#ifdef SAMP_BUILD
+        {
+            int sk = SAMP_KEY_NONE;
+            switch (event.key.keysym.scancode)
+            {
+            case SDL_SCANCODE_RETURN:
+            case SDL_SCANCODE_KP_ENTER: sk = SAMP_KEY_ENTER; break;
+            case SDL_SCANCODE_ESCAPE: sk = SAMP_KEY_ESCAPE; break;
+            case SDL_SCANCODE_BACKSPACE: sk = SAMP_KEY_BACKSPACE; break;
+            case SDL_SCANCODE_DELETE: sk = SAMP_KEY_DELETE; break;
+            case SDL_SCANCODE_LEFT: sk = SAMP_KEY_LEFT; break;
+            case SDL_SCANCODE_RIGHT: sk = SAMP_KEY_RIGHT; break;
+            case SDL_SCANCODE_UP: sk = SAMP_KEY_UP; break;
+            case SDL_SCANCODE_DOWN: sk = SAMP_KEY_DOWN; break;
+            case SDL_SCANCODE_HOME: sk = SAMP_KEY_HOME; break;
+            case SDL_SCANCODE_END: sk = SAMP_KEY_END; break;
+            case SDL_SCANCODE_TAB: sk = SAMP_KEY_TAB; break;
+            case SDL_SCANCODE_F6: sk = SAMP_KEY_F6; break;
+            case SDL_SCANCODE_T: sk = SAMP_KEY_T; break;
+            case SDL_SCANCODE_SLASH: sk = SAMP_KEY_SLASH; break;
+            default: break;
+            }
+            bool pressed = (event.type == SDL_KEYDOWN);
+            if (SampOverlay::OnKeyEvent(sk, pressed) || SampOverlay::IsInputCaptured())
+                break;
+        }
+#endif
             SendKey(event.key);
             break;
+#ifdef SAMP_BUILD
+        case SDL_TEXTINPUT:
+            SampOverlay::OnTextInput(event.text.text);
+            break;
+#endif
         case SDL_MOUSEMOTION:
             if (SDL_GetRelativeMouseMode())
             {

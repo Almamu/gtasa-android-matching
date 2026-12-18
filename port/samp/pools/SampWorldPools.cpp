@@ -14,14 +14,18 @@
 #endif
 
 #include "Code/Control/CarCtrl.h"
+#include "Code/Core/Camera.h"
 #include "Code/Core/World.h"
 #include "Code/Maths/Quaternion.h"
 #include "Code/ModelInfo/ModelInfo.h"
 #include "Code/Objects/Object.h"
 #include "Code/Peds/CivilianPed.h"
 #include "Code/Peds/Ped.h"
+#include "Code/Renderer/Sprite.h"
 #include "Code/Renderer/Streaming.h"
 #include "Code/Vehicles/Vehicle.h"
+
+#include "ui/SampOverlay.h"
 
 namespace {
 
@@ -539,6 +543,44 @@ void UpdateAll(float dt) {
         slot.ped->m_fDesiredHeading = slot.targetHeading;
         slot.ped->m_vecMoveSpeed = CVector(slot.moveSpeed[0], slot.moveSpeed[1], slot.moveSpeed[2]);
     }
+}
+
+int GatherNametags(SampNametagEntry *out, int maxCount, float maxDist) {
+    if (!out || maxCount <= 0) return 0;
+
+    CVector camPos = TheCamera.GetPosition();
+    float maxDistSq = maxDist * maxDist;
+    int count = 0;
+
+    for (int i = 0; i < kMaxPlayers && count < maxCount; ++i) {
+        const RemotePlayerSlot &slot = g_players[i];
+        if (!slot.streamedIn || !slot.ped) continue;
+
+        CVector pos = slot.ped->GetPosition();
+        float dx = pos.x - camPos.x;
+        float dy = pos.y - camPos.y;
+        float dz = pos.z - camPos.z;
+        float distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq > maxDistSq || distSq < 0.01f) continue;
+
+        RwV3d worldPos = {pos.x, pos.y, pos.z + 1.15f};
+        RwV3d screenPos = {0.0f, 0.0f, 0.0f};
+        float sx = 0.0f, sy = 0.0f;
+        if (!CSprite::CalcScreenCoors(worldPos, &screenPos, &sx, &sy, true, true)) continue;
+        if (screenPos.z <= 0.1f) continue;
+
+        SampNametagEntry &e = out[count++];
+        e.playerId = (uint16_t)i;
+        strncpy(e.name, slot.name[0] ? slot.name : "Player", sizeof(e.name) - 1);
+        e.name[sizeof(e.name) - 1] = '\0';
+        e.rgbaColor = (slot.color != 0) ? slot.color : 0xFFFFFFFF;
+        e.screenX = screenPos.x;
+        e.screenY = screenPos.y;
+        e.distance = sqrtf(distSq);
+        e.health = slot.ped->m_nHealth;
+        e.armour = slot.ped->m_nArmour;
+    }
+    return count;
 }
 
 } // namespace SampWorldPools

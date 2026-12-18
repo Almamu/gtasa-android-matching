@@ -9,6 +9,7 @@
 class CPed;
 class CVehicle;
 class CObject;
+struct SampNametagEntry;
 
 #pragma pack(push, 1)
 struct SampOnFootSyncData {
@@ -117,5 +118,8 @@ int GetObjectCount();
 
 // Per-frame interpolation & cleanup (called from SampClient::OnGameProcess)
 void UpdateAll(float dt);
+
+// Project visible streamed remote players to screen space for 3D nametags
+int GatherNametags(SampNametagEntry *out, int maxCount, float maxDist = 70.0f);
 
 } // namespace SampWorldPools

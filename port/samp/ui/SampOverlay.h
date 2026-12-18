@@ -30,6 +30,35 @@ struct SampDialogData {
     char info[4096] = {};
 };
 
+struct SampNametagEntry {
+    uint16_t playerId = 0;
+    char name[32] = {};
+    uint32_t rgbaColor = 0xFFFFFFFF;
+    float screenX = 0.0f;
+    float screenY = 0.0f;
+    float distance = 0.0f;
+    float health = 100.0f;
+    float armour = 0.0f;
+};
+
+enum SampKey {
+    SAMP_KEY_NONE = 0,
+    SAMP_KEY_ENTER,
+    SAMP_KEY_ESCAPE,
+    SAMP_KEY_BACKSPACE,
+    SAMP_KEY_DELETE,
+    SAMP_KEY_LEFT,
+    SAMP_KEY_RIGHT,
+    SAMP_KEY_UP,
+    SAMP_KEY_DOWN,
+    SAMP_KEY_HOME,
+    SAMP_KEY_END,
+    SAMP_KEY_TAB,
+    SAMP_KEY_F6,
+    SAMP_KEY_T,
+    SAMP_KEY_SLASH,
+};
+
 using SampDialogResponseFn = void (*)(int16_t dialogId, uint8_t response, int16_t listItem, const char *inputText);
 using SampChatSubmitFn = void (*)(const char *text);
 
@@ -45,8 +74,11 @@ void ShowDialog(int16_t dialogId, uint8_t style, const char *title,
                 const char *button1, const char *button2, const char *info);
 void CloseDialog();
 bool IsDialogActive();
+bool IsChatInputOpen();
+bool IsInputCaptured();
 
 void UpdateStats(const SampOverlayStats &stats);
+void SetNametags(const SampNametagEntry *entries, int count);
 
 // Called from SampHook_OnRender2D (inside RenderWare's 2D pass, valid GLES2 context).
 void Render(int screenWidth, int screenHeight);
@@ -54,5 +86,10 @@ void Render(int screenWidth, int screenHeight);
 // Called from SampHook_OnTouchEvent (type: 1=up, 2=down, 3=move, 4=cancel).
 // Returns true if the overlay consumed the touch event.
 bool OnTouch(int actionType, int pointerId, int x, int y);
+
+// Platform-independent keyboard & UTF-8 text input (SDL2 on PC, soft keyboard on Android/iOS).
+// Returns true if the overlay consumed the key event.
+bool OnKeyEvent(int sampKey, bool pressed);
+void OnTextInput(const char *utf8);
 
 } // namespace SampOverlay

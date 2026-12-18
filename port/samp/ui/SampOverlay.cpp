@@ -10,6 +10,7 @@
 
 #include <ctype.h>
 #include <math.h>
+#include <mutex>
 #include <stdio.h>
 #include <string.h>
 
@@ -67,6 +68,29 @@ float g_touchX = -1.0f;
 float g_touchY = -1.0f;
 bool g_wantCaptureMouse = false;
 bool g_showChatControls = false;
+
+// Chat input state
+bool g_chatInputOpen = false;
+bool g_chatInputFocusNext = false;
+char g_chatInputBuf[256] = {};
+
+// Thread-safe keyboard & UTF-8 text queues (SDL main thread -> RenderWare thread)
+constexpr int kMaxQueuedKeys = 64;
+constexpr int kMaxQueuedText = 512;
+struct QueuedKey {
+    int sampKey;
+    bool pressed;
+};
+std::mutex g_inputMutex;
+QueuedKey g_keyQueue[kMaxQueuedKeys];
+int g_keyQueueCount = 0;
+char g_textQueue[kMaxQueuedText];
+int g_textQueueLen = 0;
+
+// 3D Nametags snapshot
+constexpr int kMaxNametags = 128;
+SampNametagEntry g_nametags[kMaxNametags];
+int g_nametagCount = 0;
 
 static bool IsHexChar(char c) {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
@@ -334,8 +358,16 @@ static void DrawChatWindow(float sw, float sh) {
             ImGui::SameLine();
             if (ImGui::SmallButton("Hi!") && g_onChatSubmit) g_onChatSubmit("Hello from hookless SA-MP!");
         }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(g_chatInputOpen ? "Close" : "Chat [T]")) {
+            g_chatInputOpen = !g_chatInputOpen;
+            if (g_chatInputOpen) {
+                g_chatInputFocusNext = true;
+            }
+        }
 
-        ImGui::BeginChild("##ChatScroll", ImVec2(0, 0), false, ImGuiWindowFlags_None);
+        float chatChildH = g_chatInputOpen ? -34.0f : 0.0f;
+        ImGui::BeginChild("##ChatScroll", ImVec2(0, chatChildH), false, ImGuiWindowFlags_None);
         int startIdx = (g_chatHead - g_chatCount + kMaxChatLines) % kMaxChatLines;
         for (int i = 0; i < g_chatCount; ++i) {
             const ChatLine &line = g_chat[(startIdx + i) % kMaxChatLines];
@@ -350,11 +382,83 @@ static void DrawChatWindow(float sw, float sh) {
             ImGui::SetScrollHereY(1.0f);
         }
         ImGui::EndChild();
+
+        if (g_chatInputOpen) {
+            if (g_chatInputFocusNext) {
+                ImGui::SetKeyboardFocusHere();
+                g_chatInputFocusNext = false;
+            }
+            ImGui::SetNextItemWidth(-64.0f);
+            bool submitted = ImGui::InputText("##ChatInput", g_chatInputBuf, sizeof(g_chatInputBuf),
+                                              ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::SameLine();
+            if (ImGui::Button("Send", ImVec2(56.0f, 0.0f))) {
+                submitted = true;
+            }
+            if (submitted) {
+                if (g_chatInputBuf[0] != '\0' && g_onChatSubmit) {
+                    g_onChatSubmit(g_chatInputBuf);
+                }
+                g_chatInputBuf[0] = '\0';
+                g_chatInputOpen = false;
+            }
+        }
     }
     ImGui::End();
 
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(2);
+}
+
+static void DrawNametags() {
+    if (g_nametagCount <= 0) return;
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    if (!dl) return;
+
+    for (int i = 0; i < g_nametagCount; ++i) {
+        const SampNametagEntry &e = g_nametags[i];
+        char label[64];
+        snprintf(label, sizeof(label), "%s (%u)", e.name[0] ? e.name : "Player", e.playerId);
+
+        ImVec2 textSz = ImGui::CalcTextSize(label);
+        float tx = e.screenX - textSz.x * 0.5f;
+        float ty = e.screenY - textSz.y - 14.0f;
+
+        uint8_t r = (e.rgbaColor >> 24) & 0xFF;
+        uint8_t g = (e.rgbaColor >> 16) & 0xFF;
+        uint8_t b = (e.rgbaColor >> 8) & 0xFF;
+        ImU32 textCol = IM_COL32(r, g, b, 255);
+        ImU32 shadowCol = IM_COL32(0, 0, 0, 210);
+
+        dl->AddText(ImVec2(tx + 1.0f, ty + 1.0f), shadowCol, label);
+        dl->AddText(ImVec2(tx, ty), textCol, label);
+
+        // Health bar
+        float barW = 54.0f;
+        float barH = 5.0f;
+        float bx = e.screenX - barW * 0.5f;
+        float by = ty + textSz.y + 3.0f;
+        float hpFrac = e.health / 100.0f;
+        if (hpFrac < 0.0f) hpFrac = 0.0f;
+        if (hpFrac > 1.0f) hpFrac = 1.0f;
+
+        dl->AddRectFilled(ImVec2(bx - 1.0f, by - 1.0f), ImVec2(bx + barW + 1.0f, by + barH + 1.0f),
+                          IM_COL32(0, 0, 0, 190), 2.0f);
+        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + barW, by + barH), IM_COL32(70, 20, 20, 210), 1.0f);
+        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + barW * hpFrac, by + barH),
+                          IM_COL32(220, 50, 50, 240), 1.0f);
+
+        // Armour bar (if > 0)
+        if (e.armour > 0.5f) {
+            float armFrac = e.armour / 100.0f;
+            if (armFrac > 1.0f) armFrac = 1.0f;
+            float ay = by - barH - 2.0f;
+            dl->AddRectFilled(ImVec2(bx - 1.0f, ay - 1.0f), ImVec2(bx + barW + 1.0f, ay + barH + 1.0f),
+                              IM_COL32(0, 0, 0, 190), 2.0f);
+            dl->AddRectFilled(ImVec2(bx, ay), ImVec2(bx + barW * armFrac, ay + barH),
+                              IM_COL32(215, 225, 240, 240), 1.0f);
+        }
+    }
 }
 
 static void DrawStatusPill(float sw) {
@@ -503,6 +607,19 @@ void Init() {
 
     io.FontGlobalScale = 1.35f;
 
+    // Map portable SampKey indices to ImGuiKey for keyboard navigation & text editing
+    io.KeyMap[ImGuiKey_Tab] = SAMP_KEY_TAB;
+    io.KeyMap[ImGuiKey_LeftArrow] = SAMP_KEY_LEFT;
+    io.KeyMap[ImGuiKey_RightArrow] = SAMP_KEY_RIGHT;
+    io.KeyMap[ImGuiKey_UpArrow] = SAMP_KEY_UP;
+    io.KeyMap[ImGuiKey_DownArrow] = SAMP_KEY_DOWN;
+    io.KeyMap[ImGuiKey_Home] = SAMP_KEY_HOME;
+    io.KeyMap[ImGuiKey_End] = SAMP_KEY_END;
+    io.KeyMap[ImGuiKey_Delete] = SAMP_KEY_DELETE;
+    io.KeyMap[ImGuiKey_Backspace] = SAMP_KEY_BACKSPACE;
+    io.KeyMap[ImGuiKey_Enter] = SAMP_KEY_ENTER;
+    io.KeyMap[ImGuiKey_Escape] = SAMP_KEY_ESCAPE;
+
     g_imguiCreated = true;
     UI_LOGI("SampOverlay::Init complete");
 }
@@ -566,8 +683,26 @@ bool IsDialogActive() {
     return g_dialog.active;
 }
 
+bool IsChatInputOpen() {
+    return g_chatInputOpen;
+}
+
+bool IsInputCaptured() {
+    return g_dialog.active || g_chatInputOpen;
+}
+
 void UpdateStats(const SampOverlayStats &stats) {
     g_stats = stats;
+}
+
+void SetNametags(const SampNametagEntry *entries, int count) {
+    if (!entries || count <= 0) {
+        g_nametagCount = 0;
+        return;
+    }
+    if (count > kMaxNametags) count = kMaxNametags;
+    memcpy(g_nametags, entries, sizeof(SampNametagEntry) * count);
+    g_nametagCount = count;
 }
 
 void Render(int screenWidth, int screenHeight) {
@@ -602,14 +737,52 @@ void Render(int screenWidth, int screenHeight) {
         io.MouseDown[0] = g_touchDown;
     }
 
+    // Drain thread-safe keyboard & UTF-8 text input queues into ImGui
+    {
+        std::lock_guard<std::mutex> lock(g_inputMutex);
+        for (int i = 0; i < g_keyQueueCount; ++i) {
+            int k = g_keyQueue[i].sampKey;
+            bool down = g_keyQueue[i].pressed;
+            if (k > 0 && k < 512) {
+                io.KeysDown[k] = down;
+            }
+            if (down) {
+                if (g_dialog.active) {
+                    if (k == SAMP_KEY_ESCAPE) {
+                        SendDialogResp(0);
+                    } else if (k == SAMP_KEY_ENTER) {
+                        SendDialogResp(1);
+                    } else if (k == SAMP_KEY_UP && g_selectedListItem > 0) {
+                        g_selectedListItem--;
+                    } else if (k == SAMP_KEY_DOWN && g_selectedListItem + 1 < g_dialogRowCount) {
+                        g_selectedListItem++;
+                    }
+                } else if (g_chatInputOpen) {
+                    if (k == SAMP_KEY_ESCAPE) {
+                        g_chatInputOpen = false;
+                        g_chatInputBuf[0] = '\0';
+                    }
+                }
+            }
+        }
+        g_keyQueueCount = 0;
+
+        if (g_textQueueLen > 0) {
+            g_textQueue[g_textQueueLen] = '\0';
+            io.AddInputCharactersUTF8(g_textQueue);
+            g_textQueueLen = 0;
+        }
+    }
+
     ImGui::NewFrame();
 
+    DrawNametags();
     DrawChatWindow((float)screenWidth, (float)screenHeight);
     DrawStatusPill((float)screenWidth);
     DrawDialogModal((float)screenWidth, (float)screenHeight);
 
     ImGui::Render();
-    g_wantCaptureMouse = io.WantCaptureMouse || g_dialog.active;
+    g_wantCaptureMouse = io.WantCaptureMouse || g_dialog.active || g_chatInputOpen;
 
     RenderDrawDataRW(ImGui::GetDrawData());
 }
@@ -638,6 +811,48 @@ bool OnTouch(int actionType, int pointerId, int x, int y) {
         return g_wantCaptureMouse;
     }
     return false;
+}
+
+bool OnKeyEvent(int sampKey, bool pressed) {
+    if (sampKey == SAMP_KEY_NONE) return false;
+
+    // Hotkeys to open chat when not already in a dialog or typing
+    if (pressed && !g_dialog.active && !g_chatInputOpen) {
+        if (sampKey == SAMP_KEY_T || sampKey == SAMP_KEY_F6 || sampKey == SAMP_KEY_SLASH) {
+            g_chatInputOpen = true;
+            g_chatInputFocusNext = true;
+            if (sampKey == SAMP_KEY_SLASH) {
+                g_chatInputBuf[0] = '/';
+                g_chatInputBuf[1] = '\0';
+            } else {
+                g_chatInputBuf[0] = '\0';
+            }
+            return true;
+        }
+        return false;
+    }
+
+    if (!g_dialog.active && !g_chatInputOpen) {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(g_inputMutex);
+    if (g_keyQueueCount < kMaxQueuedKeys) {
+        g_keyQueue[g_keyQueueCount++] = {sampKey, pressed};
+    }
+    return true;
+}
+
+void OnTextInput(const char *utf8) {
+    if (!utf8 || !utf8[0]) return;
+    if (!g_dialog.active && !g_chatInputOpen) return;
+
+    std::lock_guard<std::mutex> lock(g_inputMutex);
+    size_t len = strlen(utf8);
+    if (g_textQueueLen + (int)len + 1 < kMaxQueuedText) {
+        memcpy(g_textQueue + g_textQueueLen, utf8, len);
+        g_textQueueLen += (int)len;
+    }
 }
 
 } // namespace SampOverlay
