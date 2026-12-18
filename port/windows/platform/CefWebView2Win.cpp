@@ -27,6 +27,22 @@ bool g_initializing = false;
 bool g_ready = false;
 bool g_navigated = false;
 bool g_visible = false;
+bool g_inputEnabled = true;
+
+static void SetWebViewInputEnabled(bool enabled) {
+    if (!g_parentHwnd || enabled == g_inputEnabled) return;
+    g_inputEnabled = enabled;
+    // Enable/disable child WebView2 host window so mouse/keyboard clicks pass straight through to GTA:SA
+    // while keeping the transparent CEF HUD & Chat visible on top!
+    HWND child = GetWindow(g_parentHwnd, GW_CHILD);
+    while (child) {
+        EnableWindow(child, enabled ? TRUE : FALSE);
+        child = GetWindow(child, GW_HWNDNEXT);
+    }
+    if (!enabled) {
+        SetFocus(g_parentHwnd);
+    }
+}
 
 static void UpdateBounds() {
     if (!g_controller || !g_parentHwnd) return;
@@ -180,6 +196,10 @@ void Tick() {
     if (g_ready && !g_navigated) {
         NavigateIfReady();
     }
+    if (g_ready && g_navigated && g_visible) {
+        bool wantFocus = OmpCefHandshake::HasFocusedBrowser();
+        SetWebViewInputEnabled(wantFocus);
+    }
 }
 
 void Resize(int, int) {
@@ -196,7 +216,7 @@ void ToggleVisible() {
 }
 
 bool IsVisible() {
-    return g_visible && g_controller != nullptr;
+    return g_visible && g_controller != nullptr && g_inputEnabled;
 }
 
 void Shutdown() {

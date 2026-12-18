@@ -449,6 +449,8 @@ struct Session {
     // Queued JSON server events for /__cef_poll
     std::mutex evMutex;
     std::deque<std::string> eventQueue;
+    std::unordered_set<int32_t> focusedBrowsers;
+    std::atomic<bool> hasFocusedBrowser{false};
 };
 
 Session g_sess;
@@ -465,6 +467,8 @@ static void PushServerEventJson(int32_t browserId, const std::string &eventName,
 static SocketHandle CreateNonBlockingUdp() {
     SocketHandle s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == kInvalidSocket) return kInvalidSocket;
+    int rcvBuf = 2 * 1024 * 1024;
+    setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char *)&rcvBuf, sizeof(rcvBuf));
 #if defined(_WIN32)
     u_long mode = 1;
     ioctlsocket(s, FIONBIO, &mode);
@@ -680,7 +684,23 @@ static void DrainKcpLocked() {
                 if (evName == "SetBrowserVisible" || evName == "FocusBrowser") {
                     CEF_LOGI("  -> %s args=%s", evName.c_str(), ArgsToJson(args).c_str());
                 }
+                if (evName == "FocusBrowser" && args.size() >= 2 && args[0].type == kArgInt && args[1].type == kArgBool) {
+                    if (args[1].boolVal) g_sess.focusedBrowsers.insert(args[0].intVal);
+                    else g_sess.focusedBrowsers.erase(args[0].intVal);
+                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                } else if (evName == "DestroyBrowser" && !args.empty() && args[0].type == kArgInt) {
+                    g_sess.focusedBrowsers.erase(args[0].intVal);
+                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                } else if (evName == "SetBrowserVisible" && args.size() >= 2 && args[0].type == kArgInt &&
+                           args[1].type == kArgBool && !args[1].boolVal) {
+                    g_sess.focusedBrowsers.erase(args[0].intVal);
+                    g_sess.hasFocusedBrowser = !g_sess.focusedBrowsers.empty();
+                }
                 if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
+                    if (args.size() >= 3 && args[2].type == kArgBool && args[2].boolVal) {
+                        g_sess.focusedBrowsers.insert(args[0].intVal);
+                        g_sess.hasFocusedBrowser = true;
+                    }
                     int32_t realBid = args[0].intVal;
                     const char *urlStr = (args.size() >= 2 && args[1].type == kArgString) ? args[1].strVal.c_str() : "";
                     CEF_LOGI("  -> CreateBrowser id=%d url='%s'", realBid, urlStr);
@@ -827,7 +847,7 @@ static void WorkerLoop() {
                 g_sess.kcp->update((uint32_t)now);
                 DrainKcpLocked();
                 if (g_sess.downloadStarted && !g_sess.resourcesReady &&
-                    g_sess.lastFileDataMs != 0 && (now - g_sess.lastFileDataMs) > 3000) {
+                    g_sess.lastFileDataMs != 0 && (now - g_sess.lastFileDataMs) > 6000) {
                     CEF_LOGW("CEF download stall timeout (%zu/%zu loaded) -> proceeding",
                              g_sess.completed.size(), g_sess.manifest.size());
                     FinishResourcesLocked();
@@ -1156,7 +1176,10 @@ static void HandleHttpClient(SocketHandle c) {
                 SendHttpResponse(c, "200 OK", mime, data.data(), data.size());
             }
         } else {
-            SendHttpResponse(c, "404 Not Found", "text/plain", "Not Found", 9);
+            // Return transparent empty HTML instead of opaque plain-text "Not Found" so it never blacks out the 3D scene
+            CEF_LOGW("VFS miss: /vfs/%s/%s", res.c_str(), inner.c_str());
+            const char *emptyHtml = "<!DOCTYPE html><html><body style=\"margin:0;background:transparent;\"></body></html>";
+            SendHttpResponse(c, "200 OK", "text/html; charset=utf-8", emptyHtml, strlen(emptyHtml));
         }
     } else {
         // Fallback: root-relative asset request from a /vfs/<resource>/ page (via Referer header)
@@ -1282,6 +1305,8 @@ void Start(const char *host, uint16_t gamePort, int32_t playerId) {
         g_sess.assembling.clear();
         g_sess.completed.clear();
         g_sess.downloadStarted = false;
+        g_sess.focusedBrowsers.clear();
+        g_sess.hasFocusedBrowser = false;
         g_sess.running = true;
     }
 
@@ -1314,6 +1339,7 @@ void Stop() {
 
 bool IsConnected() { return g_sess.connected.load(); }
 bool IsResourcesReady() { return g_sess.resourcesReady.load(); }
+bool HasFocusedBrowser() { return g_sess.hasFocusedBrowser.load(); }
 uint16_t GetHttpPort() { return g_sess.httpPort.load(); }
 
 std::string GetLocalHostUrl() {

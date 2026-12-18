@@ -17,6 +17,7 @@ void Start(const char *host, uint16_t gamePort, int32_t playerId);
 void Stop();
 bool IsConnected();
 bool IsResourcesReady();
+bool HasFocusedBrowser();
 uint16_t GetHttpPort();
 std::string GetLocalHostUrl();
 
