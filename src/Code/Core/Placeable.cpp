@@ -336,7 +336,11 @@ Bool8 CPlaceable::IsWithinArea(float x1, float y1, float z1, float x2, float y2,
 
 void CPlaceable::InitMatrixArray()
 {
+#ifdef SAMP_BUILD
+    gMatrixList.Init(16000);
+#else
     gMatrixList.Init(900);
+#endif
 }
 
 void CPlaceable::ShutdownMatrixArray()
