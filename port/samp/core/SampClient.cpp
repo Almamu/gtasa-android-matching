@@ -706,13 +706,15 @@ static void RPC_OnInitGame(RPCParameters *params) {
     SAMP_LOGI("RPC_InitGame: '%s' playerId=%u weather=%u time=%u spawns=%d",
               hostName, playerId, byteWeather, byteWorldTime, iSpawnsAvailable);
 
-    if (g_rakClient) {
+    if (g_rakClient && iSpawnsAvailable > 0) {
         RakNet::BitStream bsReq;
         int32_t classId = 0;
         bsReq.Write(classId);
         g_rakClient->RPC(&RPC_RequestClass, &bsReq, HIGH_PRIORITY, RELIABLE, 0, false,
                          UNASSIGNED_NETWORK_ID, nullptr);
         SAMP_LOGI("Sent RPC_RequestClass(0)");
+    } else {
+        SAMP_LOGI("spawns=0: waiting for server auth/spawn RPCs (skipping auto RequestClass)");
     }
 }
 
@@ -758,6 +760,17 @@ static void RPC_OnSetSpawnInfo(RPCParameters *params) {
 static void RPC_OnSpawnPlayer(RPCParameters *) {
     SAMP_LOGI("RPC_ScrSpawnPlayer");
     PerformLocalSpawn();
+}
+
+static void RPC_OnTogglePlayerSpectating(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint32_t spectating = 0;
+    bs.Read(spectating);
+    SAMP_LOGI("RPC_ScrTogglePlayerSpectating: %u", spectating);
+    if (!spectating && g_hasSpawnInfo) {
+        PerformLocalSpawn();
+    }
 }
 
 static void RPC_OnSetPlayerPos(RPCParameters *params) {
@@ -1784,6 +1797,7 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_RequestSpawn, RPC_OnRequestSpawn);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetSpawnInfo, RPC_OnSetSpawnInfo);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_Spawn, RPC_OnSpawnPlayer);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrTogglePlayerSpectating, RPC_OnTogglePlayerSpectating);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerPos, RPC_OnSetPlayerPos);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerPosFindZ, RPC_OnSetPlayerPos);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerFacingAngle, RPC_OnSetPlayerFacingAngle);

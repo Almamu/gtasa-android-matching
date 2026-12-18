@@ -380,6 +380,10 @@ static void SendDialogResp(uint8_t response) {
 }
 
 static void DrawChatWindow(float sw, float sh) {
+    // When Aurora CEF UI is active, hide fallback ImGui chat unless chat input is open
+    if (OmpCefHandshake::IsResourcesReady() && !g_chatInputOpen) {
+        return;
+    }
     float chatW = sw * 0.44f;
     if (chatW < 360.0f) chatW = 360.0f;
     if (chatW > 640.0f) chatW = 640.0f;
