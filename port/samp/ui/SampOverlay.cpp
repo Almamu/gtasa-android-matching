@@ -52,6 +52,7 @@ int g_chatHead = 0;
 SampDialogData g_dialog;
 int g_selectedListItem = 0;
 char g_dialogInput[256] = {};
+bool g_dialogFocusInputNext = false;
 char g_dialogRows[kMaxDialogRows][256];
 int g_dialogRowCount = 0;
 char g_dialogHeader[256] = {};
@@ -570,9 +571,17 @@ static void DrawDialogModal(float sw, float sh) {
             ImGui::EndChild();
 
             if (g_dialog.style == 1 || g_dialog.style == 3) {
+                if (g_dialogFocusInputNext) {
+                    ImGui::SetKeyboardFocusHere();
+                    g_dialogFocusInputNext = false;
+                }
                 ImGui::SetNextItemWidth(-1.0f);
-                ImGuiInputTextFlags inFlags = (g_dialog.style == 3) ? ImGuiInputTextFlags_Password : 0;
-                ImGui::InputText("##DlgInput", g_dialogInput, sizeof(g_dialogInput), inFlags);
+                ImGuiInputTextFlags inFlags = ImGuiInputTextFlags_EnterReturnsTrue;
+                if (g_dialog.style == 3) inFlags |= ImGuiInputTextFlags_Password;
+                if (ImGui::InputText("##DlgInput", g_dialogInput, sizeof(g_dialogInput), inFlags)) {
+                    SendDialogResp(1);
+                    ImGui::GetIO().KeysDown[SAMP_KEY_ENTER] = false;
+                }
             }
         }
 
@@ -687,6 +696,7 @@ void ShowDialog(int16_t dialogId, uint8_t style, const char *title,
     strncpy(g_dialog.info, info ? info : "", sizeof(g_dialog.info) - 1);
     g_dialog.info[sizeof(g_dialog.info) - 1] = '\0';
     g_dialogInput[0] = '\0';
+    g_dialogFocusInputNext = (style == 1 || style == 3);
     ParseDialogRows();
 }
 
@@ -765,8 +775,10 @@ void Render(int screenWidth, int screenHeight) {
                 if (g_dialog.active) {
                     if (k == SAMP_KEY_ESCAPE) {
                         SendDialogResp(0);
-                    } else if (k == SAMP_KEY_ENTER) {
+                        io.KeysDown[SAMP_KEY_ESCAPE] = false;
+                    } else if (k == SAMP_KEY_ENTER && g_dialog.style != 1 && g_dialog.style != 3) {
                         SendDialogResp(1);
+                        io.KeysDown[SAMP_KEY_ENTER] = false;
                     } else if (k == SAMP_KEY_UP && g_selectedListItem > 0) {
                         g_selectedListItem--;
                     } else if (k == SAMP_KEY_DOWN && g_selectedListItem + 1 < g_dialogRowCount) {
@@ -776,6 +788,7 @@ void Render(int screenWidth, int screenHeight) {
                     if (k == SAMP_KEY_ESCAPE) {
                         g_chatInputOpen = false;
                         g_chatInputBuf[0] = '\0';
+                        io.KeysDown[SAMP_KEY_ESCAPE] = false;
                     }
                 }
             }
