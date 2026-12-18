@@ -440,6 +440,8 @@ struct Session {
     std::unordered_map<std::string, AssemblingFile> assembling;
     std::unordered_set<std::string> completed;
     bool downloadStarted = false;
+    uint64_t lastFileDataMs = 0;
+    std::vector<std::pair<int32_t, std::string>> pendingBrowserAcks;
 
     std::mutex vfsMutex;
     std::unordered_map<std::string, std::unordered_map<std::string, std::vector<uint8_t>>> vfs;
@@ -547,7 +549,19 @@ static void FinishResourcesLocked() {
     std::vector<uint8_t> dc = {kTypeDownloadComplete};
     SendKcpLocked(dc);
     g_sess.resourcesReady = true;
-    CEF_LOGI("Aurora CEF resources READY! Local bridge: %s", GetLocalHostUrl().c_str());
+
+    // Flush any CreateBrowser acks that arrived while downloading
+    for (const auto &ack : g_sess.pendingBrowserAcks) {
+        std::vector<OmpArg> reply(3);
+        reply[0].type = kArgBool;   reply[0].boolVal = true;
+        reply[1].type = kArgInt;    reply[1].intVal = 0;
+        reply[2].type = kArgString; reply[2].strVal = "Successfully created";
+        SendKcpLocked(EncodeClientEmit(ack.first, "BrowserCreateResult", reply));
+    }
+    g_sess.pendingBrowserAcks.clear();
+
+    CEF_LOGI("Aurora CEF resources READY (%zu/%zu)! Local bridge: %s",
+             g_sess.completed.size(), g_sess.manifest.size(), GetLocalHostUrl().c_str());
     if (g_sess.readyCb) {
         std::string url = GetLocalHostUrl();
         g_sess.readyCb(url.c_str());
@@ -584,6 +598,7 @@ static void DrainKcpLocked() {
                 FinishResourcesLocked();
             } else {
                 g_sess.downloadStarted = true;
+                g_sess.lastFileDataMs = NowMs();
                 SendKcpLocked(EncodeClientEmit(0, "DownloadStart", {}));
                 std::vector<uint8_t> req;
                 WriteU8(req, kTypeRequestFiles);
@@ -619,6 +634,7 @@ static void DrainKcpLocked() {
                 af.chunks[(size_t)chunkIdx] = std::move(data);
                 af.present[(size_t)chunkIdx] = true;
                 af.receivedBytes += af.chunks[(size_t)chunkIdx].size();
+                g_sess.lastFileDataMs = NowMs();
             }
             bool allPresent = true;
             for (bool ok : af.present) { if (!ok) { allPresent = false; break; } }
@@ -663,11 +679,15 @@ static void DrainKcpLocked() {
                 // Extract real browserId from args[0] for CreateBrowser and reply BrowserCreateResult
                 if (evName == "CreateBrowser" && !args.empty() && args[0].type == kArgInt) {
                     int32_t realBid = args[0].intVal;
-                    std::vector<OmpArg> reply(3);
-                    reply[0].type = kArgBool;   reply[0].boolVal = true;
-                    reply[1].type = kArgInt;    reply[1].intVal = 0;
-                    reply[2].type = kArgString; reply[2].strVal = "Successfully created";
-                    SendKcpLocked(EncodeClientEmit(realBid, "BrowserCreateResult", reply));
+                    if (g_sess.resourcesReady) {
+                        std::vector<OmpArg> reply(3);
+                        reply[0].type = kArgBool;   reply[0].boolVal = true;
+                        reply[1].type = kArgInt;    reply[1].intVal = 0;
+                        reply[2].type = kArgString; reply[2].strVal = "Successfully created";
+                        SendKcpLocked(EncodeClientEmit(realBid, "BrowserCreateResult", reply));
+                    } else {
+                        g_sess.pendingBrowserAcks.emplace_back(realBid, evName);
+                    }
                 }
                 PushServerEventJson(browserId, evName, args);
             }
@@ -801,6 +821,12 @@ static void WorkerLoop() {
             } else if (g_sess.state == 3 && g_sess.kcp) {
                 g_sess.kcp->update((uint32_t)now);
                 DrainKcpLocked();
+                if (g_sess.downloadStarted && !g_sess.resourcesReady &&
+                    g_sess.lastFileDataMs != 0 && (now - g_sess.lastFileDataMs) > 3000) {
+                    CEF_LOGW("CEF download stall timeout (%zu/%zu loaded) -> proceeding",
+                             g_sess.completed.size(), g_sess.manifest.size());
+                    FinishResourcesLocked();
+                }
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
