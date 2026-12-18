@@ -43,7 +43,16 @@ static void SetWebViewInputEnabled(bool enabled) {
         child = GetWindow(child, GW_HWNDNEXT);
     }
     if (!enabled) {
+        HWND fg = GetForegroundWindow();
+        DWORD curTid = GetCurrentThreadId();
+        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+        if (fgTid && fgTid != curTid) AttachThreadInput(fgTid, curTid, TRUE);
+        SetForegroundWindow(g_parentHwnd);
+        SetActiveWindow(g_parentHwnd);
         SetFocus(g_parentHwnd);
+        if (fgTid && fgTid != curTid) AttachThreadInput(fgTid, curTid, FALSE);
+        printf("[GTASA-Win] Reclaimed focus to SDL HWND: %s\n",
+               (GetFocus() == g_parentHwnd) ? "OK" : "FAILED");
     } else if (g_controller) {
         g_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
@@ -204,6 +213,9 @@ void Tick() {
     if (g_ready && g_navigated && g_visible) {
         bool wantFocus = OmpCefHandshake::HasFocusedBrowser();
         SetWebViewInputEnabled(wantFocus);
+        if (!wantFocus && GetForegroundWindow() == g_parentHwnd && GetFocus() != g_parentHwnd) {
+            SetFocus(g_parentHwnd);
+        }
     }
 }
 
