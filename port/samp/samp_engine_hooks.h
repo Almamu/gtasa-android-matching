@@ -21,6 +21,7 @@ struct SampEngineHooks {
     void (*on_game_init_once)() = nullptr;
     void (*on_game_initialised)() = nullptr;
     void (*on_game_process)() = nullptr;
+    void (*on_game_shutdown)() = nullptr;
 
     // Render hooks
     void (*on_render_world)() = nullptr;
@@ -43,6 +44,7 @@ int SampHook_GetMaxFps(int fallbackFps);
 void SampHook_OnGameInitOnce();
 void SampHook_OnGameInitialised();
 void SampHook_OnGameProcess();
+void SampHook_OnGameShutdown();
 void SampHook_OnRenderWorld();
 void SampHook_OnRender2D();
 bool SampHook_OnTouchEvent(int type, int pointer_id, int x, int y);

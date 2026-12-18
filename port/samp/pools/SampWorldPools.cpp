@@ -43,6 +43,8 @@ struct RemotePlayerSlot {
     char name[32] = {};
     uint32_t color = 0xFFFFFFFF;
     uint32_t skin = 0;
+    int32_t score = 0;
+    uint32_t ping = 0;
     CPed *ped = nullptr;
     int32 pedHandle = -1;
 
@@ -109,9 +111,23 @@ static CObject *GetValidObject(ObjectSlot &s) {
     return o;
 }
 
+struct TextLabel3DSlot {
+    bool active = false;
+    uint32_t color = 0xFFFFFFFF;
+    float pos[3] = {};
+    float drawDist = 50.0f;
+    bool testLOS = false;
+    uint16_t attachPlayerId = 0xFFFF;
+    uint16_t attachVehicleId = 0xFFFF;
+    char text[160] = {};
+};
+
+constexpr int kMaxTextLabels3D = 2048;
+
 RemotePlayerSlot g_players[SampWorldPools::kMaxPlayers];
 VehicleSlot g_vehicles[SampWorldPools::kMaxVehicles];
 ObjectSlot g_objects[SampWorldPools::kMaxObjects];
+TextLabel3DSlot g_labels3D[kMaxTextLabels3D];
 
 int g_streamedPlayerCount = 0;
 int g_vehicleCount = 0;
@@ -180,6 +196,9 @@ void ResetAll() {
     for (int i = 0; i < kMaxObjects; ++i) {
         DestroyObject((uint16_t)i);
         g_objects[i] = ObjectSlot{};
+    }
+    for (int i = 0; i < kMaxTextLabels3D; ++i) {
+        g_labels3D[i] = TextLabel3DSlot{};
     }
     g_streamedPlayerCount = 0;
     g_vehicleCount = 0;
@@ -805,6 +824,134 @@ int GatherNametags(SampNametagEntry *out, int maxCount, float maxDist) {
         e.distance = sqrtf(distSq);
         e.health = slot.ped->m_nHealth;
         e.armour = slot.ped->m_nArmour;
+    }
+    return count;
+}
+
+uint32_t GetPlayerColor(uint16_t playerId) {
+    if (playerId >= kMaxPlayers) return 0xFFFFFFFF;
+    uint32_t c = g_players[playerId].color;
+    return (c != 0) ? c : 0xFFFFFFFF;
+}
+
+void UpdatePlayerScorePing(uint16_t playerId, int32_t score, uint32_t ping) {
+    if (playerId >= kMaxPlayers) return;
+    g_players[playerId].score = score;
+    g_players[playerId].ping = ping;
+}
+
+int GatherScoreboard(SampScoreboardEntry *out, int maxCount,
+                     uint16_t localId, const char *localName,
+                     int32_t localScore, uint32_t localPing) {
+    if (!out || maxCount <= 0) return 0;
+    int count = 0;
+
+    // Local player first
+    if (localId < kMaxPlayers && count < maxCount) {
+        SampScoreboardEntry &e = out[count++];
+        e.playerId = localId;
+        strncpy(e.name, (localName && localName[0]) ? localName : "Player", sizeof(e.name) - 1);
+        e.name[sizeof(e.name) - 1] = '\0';
+        e.rgbaColor = 0x66EEAAFF;
+        e.score = localScore;
+        e.ping = localPing;
+    }
+
+    for (int i = 0; i < kMaxPlayers && count < maxCount; ++i) {
+        if ((uint16_t)i == localId) continue;
+        const RemotePlayerSlot &slot = g_players[i];
+        if (!slot.connected) continue;
+        SampScoreboardEntry &e = out[count++];
+        e.playerId = (uint16_t)i;
+        strncpy(e.name, slot.name[0] ? slot.name : "Player", sizeof(e.name) - 1);
+        e.name[sizeof(e.name) - 1] = '\0';
+        e.rgbaColor = (slot.color != 0) ? slot.color : 0xFFFFFFFF;
+        e.score = slot.score;
+        e.ping = slot.ping;
+    }
+    return count;
+}
+
+void CreateTextLabel3D(uint16_t labelId, uint32_t color, float x, float y, float z,
+                       float drawDist, uint16_t attachPlayerId,
+                       uint16_t attachVehicleId, const char *text) {
+    if (labelId >= kMaxTextLabels3D) return;
+    TextLabel3DSlot &slot = g_labels3D[labelId];
+    slot.active = true;
+    slot.color = (color != 0) ? color : 0xFFFFFFFF;
+    slot.pos[0] = x;
+    slot.pos[1] = y;
+    slot.pos[2] = z;
+    slot.drawDist = (drawDist > 1.0f && drawDist < 500.0f) ? drawDist : 50.0f;
+    slot.testLOS = false;
+    slot.attachPlayerId = attachPlayerId;
+    slot.attachVehicleId = attachVehicleId;
+    if (text) {
+        strncpy(slot.text, text, sizeof(slot.text) - 1);
+        slot.text[sizeof(slot.text) - 1] = '\0';
+    } else {
+        slot.text[0] = '\0';
+    }
+}
+
+void DeleteTextLabel3D(uint16_t labelId) {
+    if (labelId >= kMaxTextLabels3D) return;
+    g_labels3D[labelId].active = false;
+}
+
+int GatherTextLabels3D(SampTextLabel3DEntry *out, int maxCount) {
+    if (!out || maxCount <= 0) return 0;
+
+    CVector camPos = TheCamera.GetPosition();
+    int count = 0;
+
+    for (int i = 0; i < kMaxTextLabels3D && count < maxCount; ++i) {
+        const TextLabel3DSlot &slot = g_labels3D[i];
+        if (!slot.active || slot.text[0] == '\0') continue;
+
+        float wx = slot.pos[0];
+        float wy = slot.pos[1];
+        float wz = slot.pos[2];
+
+        if (slot.attachPlayerId != 0xFFFF) {
+            if (slot.attachPlayerId >= kMaxPlayers) continue;
+            CPed *p = GetValidPed(g_players[slot.attachPlayerId]);
+            if (!p) continue;
+            CVector base = p->GetPosition();
+            wx += base.x;
+            wy += base.y;
+            wz += base.z;
+        } else if (slot.attachVehicleId != 0xFFFF) {
+            if (slot.attachVehicleId >= kMaxVehicles) continue;
+            CVehicle *v = GetValidVehicle(g_vehicles[slot.attachVehicleId]);
+            if (!v) continue;
+            CVector base = v->GetPosition();
+            wx += base.x;
+            wy += base.y;
+            wz += base.z;
+        }
+
+        if (!IsFinitePos(wx, wy, wz)) continue;
+
+        float dx = wx - camPos.x;
+        float dy = wy - camPos.y;
+        float dz = wz - camPos.z;
+        float distSq = dx * dx + dy * dy + dz * dz;
+        float maxDistSq = slot.drawDist * slot.drawDist;
+        if (distSq > maxDistSq || distSq < 0.01f) continue;
+
+        RwV3d worldPos = {wx, wy, wz};
+        RwV3d screenPos = {0.0f, 0.0f, 0.0f};
+        float sx = 0.0f, sy = 0.0f;
+        if (!CSprite::CalcScreenCoors(worldPos, &screenPos, &sx, &sy, true, true)) continue;
+        if (screenPos.z <= 0.1f) continue;
+
+        SampTextLabel3DEntry &e = out[count++];
+        e.screenX = screenPos.x;
+        e.screenY = screenPos.y;
+        e.rgbaColor = slot.color;
+        strncpy(e.text, slot.text, sizeof(e.text) - 1);
+        e.text[sizeof(e.text) - 1] = '\0';
     }
     return count;
 }

@@ -121,6 +121,10 @@ bool g_inited = false;
 bool g_hasSpawnInfo = false;
 bool g_spawned = false;
 uint16_t g_localPlayerId = 0xFFFF;
+char g_hostName[128] = {};
+int32_t g_localScore = 0;
+uint32_t g_localPing = 0;
+uint32_t g_lastScoreReqFrame = 0;
 uint32_t g_frameCount = 0;
 uint32_t g_syncCounter = 0;
 uint16_t g_lastVehicleId = 0xFFFF;
@@ -692,6 +696,8 @@ static void RPC_OnInitGame(RPCParameters *params) {
 
     g_localPlayerId = playerId;
     g_inited = true;
+    strncpy(g_hostName, hostName, sizeof(g_hostName) - 1);
+    g_hostName[sizeof(g_hostName) - 1] = '\0';
 
     CClock::SetGameClock(byteWorldTime, 0, 0);
     CWeather::ForceWeatherNow((Int16)byteWeather);
@@ -1244,6 +1250,95 @@ static void RPC_OnSetVehicleVelocity(RPCParameters *params) {
     }
 }
 
+static void RPC_OnUpdateScoresPingsIPs(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    while (bs.GetNumberOfUnreadBits() >= 80) {
+        uint16_t pid = 0;
+        int32_t score = 0;
+        uint32_t ping = 0;
+        bs.Read(pid);
+        bs.Read(score);
+        bs.Read(ping);
+        if (pid == g_localPlayerId) {
+            g_localScore = score;
+            g_localPing = ping;
+        } else {
+            SampWorldPools::UpdatePlayerScorePing(pid, score, ping);
+        }
+    }
+}
+
+static void RPC_OnDeathMessage(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t killerId = 0xFFFF;
+    uint16_t victimId = 0xFFFF;
+    uint8_t reason = 0;
+    bs.Read(killerId);
+    bs.Read(victimId);
+    bs.Read(reason);
+
+    const char *killerName = "";
+    uint32_t killerColor = 0xFFFFFFFF;
+    if (killerId != 0xFFFF) {
+        if (killerId == g_localPlayerId) {
+            killerName = g_cfg.name;
+            killerColor = 0x66EEAAFF;
+        } else {
+            killerName = SampWorldPools::GetPlayerName(killerId);
+            killerColor = SampWorldPools::GetPlayerColor(killerId);
+        }
+    }
+
+    const char *victimName = "";
+    uint32_t victimColor = 0xFFFFFFFF;
+    if (victimId != 0xFFFF) {
+        if (victimId == g_localPlayerId) {
+            victimName = g_cfg.name;
+            victimColor = 0x66EEAAFF;
+        } else {
+            victimName = SampWorldPools::GetPlayerName(victimId);
+            victimColor = SampWorldPools::GetPlayerColor(victimId);
+        }
+    }
+
+    SampOverlay::AddKillFeedEntry(killerName, killerColor, victimName, victimColor, reason);
+}
+
+static void RPC_OnCreate3DTextLabel(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t id = 0;
+    uint32_t color = 0xFFFFFFFF;
+    float x = 0, y = 0, z = 0, drawDist = 50.0f;
+    uint8_t testLOS = 0;
+    uint16_t attachPlayer = 0xFFFF, attachVeh = 0xFFFF;
+    char text[256] = {};
+
+    bs.Read(id);
+    bs.Read(color);
+    bs.Read(x);
+    bs.Read(y);
+    bs.Read(z);
+    bs.Read(drawDist);
+    bs.Read(testLOS);
+    bs.Read(attachPlayer);
+    bs.Read(attachVeh);
+    StringCompressor::Instance()->DecodeString(text, sizeof(text), &bs);
+
+    SampWorldPools::CreateTextLabel3D(id, color, x, y, z, drawDist,
+                                      attachPlayer, attachVeh, text);
+}
+
+static void RPC_OnUpdate3DTextLabel(RPCParameters *params) {
+    if (!params || !params->input) return;
+    RakNet::BitStream bs(params->input, (params->numberOfBitsOfData / 8) + 1, false);
+    uint16_t id = 0;
+    bs.Read(id);
+    SampWorldPools::DeleteTextLabel3D(id);
+}
+
 // --- Incoming Sync Packet Decoders (SA-MP 0.3.7 compressed wire format) ---
 
 static uint8_t UnpackHealthNibble(uint8_t nibble) {
@@ -1451,6 +1546,10 @@ static void RegisterCoreRpcs() {
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetInterior, RPC_OnSetInterior);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetPlayerVelocity, RPC_OnSetPlayerVelocity);
     g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrSetVehicleVelocity, RPC_OnSetVehicleVelocity);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_UpdateScoresPingsIPs, RPC_OnUpdateScoresPingsIPs);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrDeathMessage, RPC_OnDeathMessage);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrCreate3DTextLabel, RPC_OnCreate3DTextLabel);
+    g_rakClient->RegisterAsRemoteProcedureCall(&RPC_ScrUpdate3DTextLabel, RPC_OnUpdate3DTextLabel);
 }
 
 static void OnGameInitOnce() {
@@ -1584,10 +1683,28 @@ static void OnGameProcess() {
     SampWorldPools::UpdateAll(1.0f / 60.0f);
     RealLifeProtocols::Process();
 
-    // Project 3D nametags for visible remote players
+    // Project 3D nametags & 3D text labels
     SampNametagEntry nametags[64];
     int ntCount = SampWorldPools::GatherNametags(nametags, 64, 70.0f);
     SampOverlay::SetNametags(nametags, ntCount);
+
+    SampTextLabel3DEntry labels3D[64];
+    int lblCount = SampWorldPools::GatherTextLabels3D(labels3D, 64);
+    SampOverlay::SetTextLabels3D(labels3D, lblCount);
+
+    // Refresh scoreboard while TAB is open
+    if (SampOverlay::IsScoreboardOpen()) {
+        if (g_connected && (g_lastScoreReqFrame == 0 || (g_frameCount - g_lastScoreReqFrame) >= 120)) {
+            g_lastScoreReqFrame = g_frameCount;
+            RakNet::BitStream bsReq;
+            g_rakClient->RPC(&RPC_UpdateScoresPingsIPs, &bsReq, LOW_PRIORITY, RELIABLE, 0, false,
+                             UNASSIGNED_NETWORK_ID, nullptr);
+        }
+        SampScoreboardEntry sb[128];
+        int sbCount = SampWorldPools::GatherScoreboard(sb, 128, g_localPlayerId, g_cfg.name,
+                                                       g_localScore, g_localPing);
+        SampOverlay::SetScoreboard(sb, sbCount);
+    }
 
     // Detect local player death and respawn cleanly without singleplayer hospital freeze
     if (g_spawned) {
@@ -1614,6 +1731,8 @@ static void OnGameProcess() {
     SampOverlayStats stats{};
     stats.connected = g_connected;
     stats.spawned = g_spawned;
+    strncpy(stats.hostName, g_hostName, sizeof(stats.hostName) - 1);
+    stats.hostName[sizeof(stats.hostName) - 1] = '\0';
     stats.localPlayerId = g_localPlayerId;
     stats.remotePlayers = SampWorldPools::GetStreamedPlayerCount();
     stats.vehicles = SampWorldPools::GetVehicleCount();
@@ -1650,6 +1769,19 @@ static bool OnTouchEvent(int actionType, int pointerId, int x, int y) {
     return SampOverlay::OnTouch(actionType, pointerId, x, y);
 }
 
+static void OnGameShutdown() {
+    SAMP_LOGI("SampClient::OnGameShutdown: cleaning up world pools & RakNet");
+    SampWorldPools::ResetAll();
+    RealLifeProtocols::ResetAll();
+    if (g_rakClient) {
+        g_rakClient->Disconnect(0);
+        RakNetworkFactory::DestroyRakClientInterface(g_rakClient);
+        g_rakClient = nullptr;
+    }
+    g_connected = false;
+    g_spawned = false;
+}
+
 }  // namespace
 
 void RegisterClientHooks() {
@@ -1660,6 +1792,7 @@ void RegisterClientHooks() {
     h.on_render_world = OnRenderWorld;
     h.on_render_2d = OnRender2D;
     h.on_touch_event = OnTouchEvent;
+    h.on_game_shutdown = OnGameShutdown;
 }
 
 }  // namespace samp

@@ -93,6 +93,10 @@ void SampHook_OnGameProcess() {
     if (g_hooks.on_game_process) g_hooks.on_game_process();
 }
 
+void SampHook_OnGameShutdown() {
+    if (g_hooks.on_game_shutdown) g_hooks.on_game_shutdown();
+}
+
 void SampHook_OnRenderWorld() {
     if (g_hooks.on_render_world) g_hooks.on_render_world();
 }

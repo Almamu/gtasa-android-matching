@@ -94,6 +94,42 @@ constexpr int kMaxNametags = 128;
 SampNametagEntry g_nametags[kMaxNametags];
 int g_nametagCount = 0;
 
+// 3D Text Labels snapshot
+constexpr int kMaxTextLabels3D = 128;
+SampTextLabel3DEntry g_labels3D[kMaxTextLabels3D];
+int g_label3DCount = 0;
+
+// Scoreboard snapshot
+constexpr int kMaxScoreboard = 256;
+SampScoreboardEntry g_scoreboard[kMaxScoreboard];
+int g_scoreboardCount = 0;
+bool g_scoreboardOpen = false;
+
+// Kill Feed (top-right, last 5 kills)
+constexpr int kMaxKillFeed = 5;
+struct KillFeedRow {
+    char killer[32] = {};
+    uint32_t killerRgba = 0xFFFFFFFF;
+    char victim[32] = {};
+    uint32_t victimRgba = 0xFFFFFFFF;
+    uint8_t weaponId = 0;
+};
+KillFeedRow g_killFeed[kMaxKillFeed];
+int g_killFeedCount = 0;
+
+static const char *WeaponShortName(uint8_t id) {
+    switch (id) {
+        case 0: return "Fist"; case 4: return "Knife"; case 5: return "Bat";
+        case 22: return "9mm"; case 23: return "Silenced"; case 24: return "Deagle";
+        case 25: return "Shotgun"; case 26: return "Sawnoff"; case 27: return "SPAZ";
+        case 28: return "Uzi"; case 29: return "MP5"; case 30: return "AK-47";
+        case 31: return "M4"; case 32: return "Tec-9"; case 33: return "Rifle";
+        case 34: return "Sniper"; case 35: return "RPG"; case 38: return "Minigun";
+        case 49: return "Vehicle"; case 51: return "Explosion"; case 53: return "Drowned";
+        case 54: return "Splat"; default: return "Killed";
+    }
+}
+
 static bool IsHexChar(char c) {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
@@ -367,6 +403,10 @@ static void DrawChatWindow(float sw, float sh) {
                 g_chatInputFocusNext = true;
             }
         }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("TAB")) {
+            g_scoreboardOpen = !g_scoreboardOpen;
+        }
 
         float chatChildH = g_chatInputOpen ? -34.0f : 0.0f;
         ImGui::BeginChild("##ChatScroll", ImVec2(0, chatChildH), false, ImGuiWindowFlags_None);
@@ -476,6 +516,124 @@ static void DrawNametags() {
                               IM_COL32(215, 225, 240, 240), 1.0f);
         }
     }
+}
+
+static void DrawTextLabels3D() {
+    if (g_label3DCount <= 0) return;
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    if (!dl) return;
+
+    for (int i = 0; i < g_label3DCount; ++i) {
+        const SampTextLabel3DEntry &e = g_labels3D[i];
+        char clean[160];
+        StripSampColorTags(e.text, clean, sizeof(clean));
+        if (!clean[0]) continue;
+
+        uint8_t r = (e.rgbaColor >> 24) & 0xFF;
+        uint8_t g = (e.rgbaColor >> 16) & 0xFF;
+        uint8_t b = (e.rgbaColor >> 8) & 0xFF;
+        ImU32 col = IM_COL32(r, g, b, 245);
+        ImU32 shd = IM_COL32(0, 0, 0, 210);
+
+        ImVec2 sz = ImGui::CalcTextSize(clean);
+        float tx = e.screenX - sz.x * 0.5f;
+        float ty = e.screenY - sz.y * 0.5f;
+        dl->AddText(ImVec2(tx + 1.0f, ty + 1.0f), shd, clean);
+        dl->AddText(ImVec2(tx, ty), col, clean);
+    }
+}
+
+static void DrawKillFeed(float sw) {
+    if (g_killFeedCount <= 0) return;
+    ImGui::SetNextWindowPos(ImVec2(sw - 14.0f, 96.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.03f, 0.05f, 0.08f, 0.52f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 5.0f));
+
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize |
+                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs |
+                             ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("##SampKillFeed", nullptr, flags)) {
+        for (int i = 0; i < g_killFeedCount; ++i) {
+            const KillFeedRow &k = g_killFeed[i];
+            if (k.killer[0]) {
+                ImVec4 kc(((k.killerRgba >> 24) & 0xFF) / 255.0f,
+                          ((k.killerRgba >> 16) & 0xFF) / 255.0f,
+                          ((k.killerRgba >> 8) & 0xFF) / 255.0f, 1.0f);
+                ImGui::TextColored(kc, "%s", k.killer);
+                ImGui::SameLine();
+            }
+            ImGui::TextColored(ImVec4(0.85f, 0.85f, 0.85f, 0.9f), "[%s]", WeaponShortName(k.weaponId));
+            ImGui::SameLine();
+            ImVec4 vc(((k.victimRgba >> 24) & 0xFF) / 255.0f,
+                      ((k.victimRgba >> 16) & 0xFF) / 255.0f,
+                      ((k.victimRgba >> 8) & 0xFF) / 255.0f, 1.0f);
+            ImGui::TextColored(vc, "%s", k.victim[0] ? k.victim : "Player");
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(1);
+}
+
+static void DrawScoreboard(float sw, float sh) {
+    if (!g_scoreboardOpen) return;
+
+    float w = sw * 0.52f;
+    if (w < 420.0f) w = 420.0f;
+    if (w > 680.0f) w = 680.0f;
+    float h = sh * 0.68f;
+    if (h < 280.0f) h = 280.0f;
+
+    ImGui::SetNextWindowPos(ImVec2(sw * 0.5f, sh * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.05f, 0.07f, 0.11f, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.28f, 0.68f, 1.0f, 0.65f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 12.0f));
+
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+                             ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("##SampScoreboard", nullptr, flags)) {
+        ImGui::TextColored(ImVec4(0.45f, 0.82f, 1.0f, 1.0f), "%s  (%d players)",
+                           g_stats.hostName[0] ? g_stats.hostName : "SA-MP Scoreboard", g_scoreboardCount);
+        ImGui::SameLine(w - 92.0f);
+        if (ImGui::SmallButton("Close")) g_scoreboardOpen = false;
+        ImGui::Separator();
+
+        ImGui::Columns(4, "##SBCols", false);
+        ImGui::SetColumnWidth(0, 64.0f);
+        ImGui::SetColumnWidth(1, w - 230.0f);
+        ImGui::SetColumnWidth(2, 84.0f);
+        ImGui::TextDisabled("ID"); ImGui::NextColumn();
+        ImGui::TextDisabled("Name"); ImGui::NextColumn();
+        ImGui::TextDisabled("Score"); ImGui::NextColumn();
+        ImGui::TextDisabled("Ping"); ImGui::NextColumn();
+        ImGui::Columns(1);
+        ImGui::Separator();
+
+        ImGui::BeginChild("##SBScroll", ImVec2(0, 0), false);
+        ImGui::Columns(4, "##SBRows", false);
+        ImGui::SetColumnWidth(0, 64.0f);
+        ImGui::SetColumnWidth(1, w - 230.0f);
+        ImGui::SetColumnWidth(2, 84.0f);
+        for (int i = 0; i < g_scoreboardCount; ++i) {
+            const SampScoreboardEntry &e = g_scoreboard[i];
+            ImVec4 col(((e.rgbaColor >> 24) & 0xFF) / 255.0f,
+                       ((e.rgbaColor >> 16) & 0xFF) / 255.0f,
+                       ((e.rgbaColor >> 8) & 0xFF) / 255.0f, 1.0f);
+            ImGui::TextColored(col, "%u", e.playerId); ImGui::NextColumn();
+            ImGui::TextColored(col, "%s", e.name); ImGui::NextColumn();
+            ImGui::Text("%d", e.score); ImGui::NextColumn();
+            ImGui::Text("%u", e.ping); ImGui::NextColumn();
+        }
+        ImGui::Columns(1);
+        ImGui::EndChild();
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
 }
 
 static void DrawStatusPill(float sw) {
@@ -731,6 +889,46 @@ void SetNametags(const SampNametagEntry *entries, int count) {
     g_nametagCount = count;
 }
 
+void SetTextLabels3D(const SampTextLabel3DEntry *entries, int count) {
+    if (!entries || count <= 0) {
+        g_label3DCount = 0;
+        return;
+    }
+    if (count > kMaxTextLabels3D) count = kMaxTextLabels3D;
+    memcpy(g_labels3D, entries, sizeof(SampTextLabel3DEntry) * count);
+    g_label3DCount = count;
+}
+
+void SetScoreboard(const SampScoreboardEntry *entries, int count) {
+    if (!entries || count <= 0) {
+        g_scoreboardCount = 0;
+        return;
+    }
+    if (count > kMaxScoreboard) count = kMaxScoreboard;
+    memcpy(g_scoreboard, entries, sizeof(SampScoreboardEntry) * count);
+    g_scoreboardCount = count;
+}
+
+void AddKillFeedEntry(const char *killer, uint32_t killerRgba,
+                      const char *victim, uint32_t victimRgba, uint8_t weaponId) {
+    if (g_killFeedCount == kMaxKillFeed) {
+        memmove(&g_killFeed[0], &g_killFeed[1], sizeof(KillFeedRow) * (kMaxKillFeed - 1));
+        g_killFeedCount = kMaxKillFeed - 1;
+    }
+    KillFeedRow &row = g_killFeed[g_killFeedCount++];
+    strncpy(row.killer, killer ? killer : "", sizeof(row.killer) - 1);
+    row.killer[sizeof(row.killer) - 1] = '\0';
+    row.killerRgba = killerRgba ? killerRgba : 0xFFFFFFFF;
+    strncpy(row.victim, victim ? victim : "", sizeof(row.victim) - 1);
+    row.victim[sizeof(row.victim) - 1] = '\0';
+    row.victimRgba = victimRgba ? victimRgba : 0xFFFFFFFF;
+    row.weaponId = weaponId;
+}
+
+bool IsScoreboardOpen() {
+    return g_scoreboardOpen;
+}
+
 void Render(int screenWidth, int screenHeight) {
     if (screenWidth <= 0 || screenHeight <= 0) return;
     if (!g_imguiCreated) Init();
@@ -806,6 +1004,7 @@ void Render(int screenWidth, int screenHeight) {
     ImGui::NewFrame();
 
     DrawNametags();
+    DrawTextLabels3D();
     {
         KillFxHudBanner kb = RealLifeProtocols::GetKillFxBanner();
         if (kb.active && kb.alpha > 0.01f) {
@@ -833,6 +1032,8 @@ void Render(int screenWidth, int screenHeight) {
     }
     DrawChatWindow((float)screenWidth, (float)screenHeight);
     DrawStatusPill((float)screenWidth);
+    DrawKillFeed((float)screenWidth);
+    DrawScoreboard((float)screenWidth, (float)screenHeight);
     DrawDialogModal((float)screenWidth, (float)screenHeight);
 
     ImGui::Render();
@@ -870,8 +1071,16 @@ bool OnTouch(int actionType, int pointerId, int x, int y) {
 bool OnKeyEvent(int sampKey, bool pressed) {
     if (sampKey == SAMP_KEY_NONE) return false;
 
-    // Hotkeys to open chat when not already in a dialog or typing
+    // Hotkeys to open chat or toggle scoreboard when not already in a dialog or typing
     if (pressed && !g_dialog.active && !g_chatInputOpen) {
+        if (sampKey == SAMP_KEY_TAB) {
+            g_scoreboardOpen = !g_scoreboardOpen;
+            return true;
+        }
+        if (sampKey == SAMP_KEY_ESCAPE && g_scoreboardOpen) {
+            g_scoreboardOpen = false;
+            return true;
+        }
         if (sampKey == SAMP_KEY_T || sampKey == SAMP_KEY_F6 || sampKey == SAMP_KEY_SLASH) {
             g_chatInputOpen = true;
             g_chatInputFocusNext = true;

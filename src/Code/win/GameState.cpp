@@ -280,6 +280,9 @@ bool DoGameRestart()
 
     if (gGameState == GS_PLAYING_GAME)
     {
+#ifdef SAMP_BUILD
+        SampHook_OnGameShutdown();
+#endif
         CGame::Shutdown();
     }
 

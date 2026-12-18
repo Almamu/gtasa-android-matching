@@ -41,6 +41,21 @@ struct SampNametagEntry {
     float armour = 0.0f;
 };
 
+struct SampScoreboardEntry {
+    uint16_t playerId = 0;
+    char name[32] = {};
+    uint32_t rgbaColor = 0xFFFFFFFF;
+    int32_t score = 0;
+    uint32_t ping = 0;
+};
+
+struct SampTextLabel3DEntry {
+    float screenX = 0.0f;
+    float screenY = 0.0f;
+    uint32_t rgbaColor = 0xFFFFFFFF;
+    char text[160] = {};
+};
+
 enum SampKey {
     SAMP_KEY_NONE = 0,
     SAMP_KEY_ENTER,
@@ -79,6 +94,11 @@ bool IsInputCaptured();
 
 void UpdateStats(const SampOverlayStats &stats);
 void SetNametags(const SampNametagEntry *entries, int count);
+void SetTextLabels3D(const SampTextLabel3DEntry *entries, int count);
+void SetScoreboard(const SampScoreboardEntry *entries, int count);
+void AddKillFeedEntry(const char *killer, uint32_t killerRgba,
+                      const char *victim, uint32_t victimRgba, uint8_t weaponId);
+bool IsScoreboardOpen();
 
 // Called from SampHook_OnRender2D (inside RenderWare's 2D pass, valid GLES2 context).
 void Render(int screenWidth, int screenHeight);

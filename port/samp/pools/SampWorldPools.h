@@ -10,6 +10,8 @@ class CPed;
 class CVehicle;
 class CObject;
 struct SampNametagEntry;
+struct SampScoreboardEntry;
+struct SampTextLabel3DEntry;
 
 #pragma pack(push, 1)
 struct SampOnFootSyncData {
@@ -96,6 +98,10 @@ void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync);
 void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync);
 void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sync);
 const char *GetPlayerName(uint16_t playerId);
+uint32_t GetPlayerColor(uint16_t playerId);
+void UpdatePlayerScorePing(uint16_t playerId, int32_t score, uint32_t ping);
+int GatherScoreboard(SampScoreboardEntry *out, int maxCount,
+                     uint16_t localPlayerId, const char *localName, int32_t localScore, uint32_t localPing);
 uint16_t FindPlayerId(CPed *ped);
 int GetStreamedPlayerCount();
 
@@ -122,6 +128,13 @@ void DestroyObject(uint16_t objectId);
 void SetObjectPos(uint16_t objectId, float x, float y, float z);
 void SetObjectRot(uint16_t objectId, float rxDeg, float ryDeg, float rzDeg);
 int GetObjectCount();
+
+// 3D Text Label Pool (up to 2048 labels)
+void CreateTextLabel3D(uint16_t labelId, uint32_t rgbaColor, float x, float y, float z,
+                       float drawDistance, uint16_t attachedPlayerId, uint16_t attachedVehicleId,
+                       const char *text);
+void DeleteTextLabel3D(uint16_t labelId);
+int GatherTextLabels3D(SampTextLabel3DEntry *out, int maxCount);
 
 // Per-frame interpolation & cleanup (called from SampClient::OnGameProcess)
 void UpdateAll(float dt);
