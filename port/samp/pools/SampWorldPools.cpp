@@ -16,6 +16,7 @@
 #include "Code/Animation/AnimManager.h"
 #include "Code/Control/CarCtrl.h"
 #include "Code/Core/Camera.h"
+#include "Code/Core/Pools.h"
 #include "Code/Core/World.h"
 #include "Code/Maths/Quaternion.h"
 #include "Code/ModelInfo/ModelInfo.h"
@@ -43,6 +44,7 @@ struct RemotePlayerSlot {
     uint32_t color = 0xFFFFFFFF;
     uint32_t skin = 0;
     CPed *ped = nullptr;
+    int32 pedHandle = -1;
 
     // Sync state for smooth interpolation
     bool hasSync = false;
@@ -60,6 +62,7 @@ struct VehicleSlot {
     bool active = false;
     int modelId = 0;
     CVehicle *veh = nullptr;
+    int32 vehHandle = -1;
     bool hasSync = false;
     float targetPos[3] = {};
     float targetQuat[4] = {1.0f, 0.0f, 0.0f, 0.0f}; // w, x, y, z (SA-MP wire order)
@@ -70,7 +73,41 @@ struct ObjectSlot {
     bool active = false;
     int modelId = 0;
     CObject *obj = nullptr;
+    int32 objHandle = -1;
 };
+
+static CPed *GetValidPed(RemotePlayerSlot &s) {
+    if (!s.ped || s.pedHandle < 0) return nullptr;
+    CPed *p = CPools::GetPed(s.pedHandle);
+    if (p != s.ped) {
+        s.ped = nullptr;
+        s.pedHandle = -1;
+        return nullptr;
+    }
+    return p;
+}
+
+static CVehicle *GetValidVehicle(VehicleSlot &s) {
+    if (!s.veh || s.vehHandle < 0) return nullptr;
+    CVehicle *v = CPools::GetVehicle(s.vehHandle);
+    if (v != s.veh) {
+        s.veh = nullptr;
+        s.vehHandle = -1;
+        return nullptr;
+    }
+    return v;
+}
+
+static CObject *GetValidObject(ObjectSlot &s) {
+    if (!s.obj || s.objHandle < 0) return nullptr;
+    CObject *o = CPools::GetObject(s.objHandle);
+    if (o != s.obj) {
+        s.obj = nullptr;
+        s.objHandle = -1;
+        return nullptr;
+    }
+    return o;
+}
 
 RemotePlayerSlot g_players[SampWorldPools::kMaxPlayers];
 VehicleSlot g_vehicles[SampWorldPools::kMaxVehicles];
@@ -204,6 +241,7 @@ void AddRemotePlayer(uint16_t playerId, uint8_t /*team*/, uint32_t skin,
     slot.skin = skin;
     slot.color = color;
     slot.ped = ped;
+    slot.pedHandle = CPools::GetPedRef(ped);
     slot.hasSync = true;
     slot.targetPos[0] = x;
     slot.targetPos[1] = y;
@@ -226,17 +264,20 @@ void RemoveRemotePlayer(uint16_t playerId) {
     if (playerId >= kMaxPlayers) return;
     RemotePlayerSlot &slot = g_players[playerId];
     if (slot.ped) {
-        if (slot.inVehicleId < kMaxVehicles && g_vehicles[slot.inVehicleId].veh) {
-            CVehicle *v = g_vehicles[slot.inVehicleId].veh;
-            if (v->pDriver == slot.ped) {
-                v->RemoveDriver(false);
-            } else {
-                v->RemovePassenger(slot.ped);
+        CPed *validPed = GetValidPed(slot);
+        if (validPed) {
+            if (slot.inVehicleId < kMaxVehicles) {
+                CVehicle *v = GetValidVehicle(g_vehicles[slot.inVehicleId]);
+                if (v) {
+                    if (v->pDriver == validPed) v->RemoveDriver(false);
+                    else v->RemovePassenger(validPed);
+                }
             }
+            CWorld::Remove(validPed);
+            delete validPed;
         }
-        CWorld::Remove(slot.ped);
-        delete slot.ped;
         slot.ped = nullptr;
+        slot.pedHandle = -1;
         if (g_streamedPlayerCount > 0) g_streamedPlayerCount--;
     }
     slot.streamedIn = false;
@@ -467,6 +508,7 @@ void AddVehicle(uint16_t vehicleId, int modelId, float x, float y, float z, floa
     slot.active = true;
     slot.modelId = modelId;
     slot.veh = veh;
+    slot.vehHandle = CPools::GetVehicleRef(veh);
     slot.hasSync = false;
     slot.targetPos[0] = x;
     slot.targetPos[1] = y;
@@ -487,9 +529,13 @@ void RemoveVehicle(uint16_t vehicleId) {
                 g_players[i].inVehicleId = 0xFFFF;
             }
         }
-        CWorld::Remove(slot.veh);
-        delete slot.veh;
+        CVehicle *validVeh = GetValidVehicle(slot);
+        if (validVeh) {
+            CWorld::Remove(validVeh);
+            delete validVeh;
+        }
         slot.veh = nullptr;
+        slot.vehHandle = -1;
         if (g_vehicleCount > 0) g_vehicleCount--;
     }
     slot.active = false;
@@ -574,6 +620,7 @@ void CreateObject(uint16_t objectId, int modelId, float x, float y, float z,
     slot.active = true;
     slot.modelId = modelId;
     slot.obj = obj;
+    slot.objHandle = CPools::GetObjectRef(obj);
     g_objectCount++;
 }
 
@@ -581,9 +628,13 @@ void DestroyObject(uint16_t objectId) {
     if (objectId >= kMaxObjects) return;
     ObjectSlot &slot = g_objects[objectId];
     if (slot.obj) {
-        CWorld::Remove(slot.obj);
-        delete slot.obj;
+        CObject *validObj = GetValidObject(slot);
+        if (validObj) {
+            CWorld::Remove(validObj);
+            delete validObj;
+        }
         slot.obj = nullptr;
+        slot.objHandle = -1;
         if (g_objectCount > 0) g_objectCount--;
     }
     slot.active = false;
@@ -616,7 +667,8 @@ void UpdateAll(float dt) {
     // 1. Update synced vehicles first
     for (int i = 0; i < kMaxVehicles; ++i) {
         VehicleSlot &slot = g_vehicles[i];
-        if (!slot.active || !slot.veh || !slot.hasSync) continue;
+        if (!slot.active || !slot.hasSync) continue;
+        if (!GetValidVehicle(slot)) { slot.active = false; continue; }
 
         CVector cur = slot.veh->GetPosition();
         float dx = slot.targetPos[0] - cur.x;
@@ -637,7 +689,8 @@ void UpdateAll(float dt) {
     // 2. Update synced remote players
     for (int i = 0; i < kMaxPlayers; ++i) {
         RemotePlayerSlot &slot = g_players[i];
-        if (!slot.streamedIn || !slot.ped || !slot.hasSync) continue;
+        if (!slot.streamedIn || !slot.hasSync) continue;
+        if (!GetValidPed(slot)) { slot.streamedIn = false; continue; }
 
         // If seated in a streamed vehicle, let GTA:SA keep the ped attached to the seat
         if (slot.inVehicleId != 0xFFFF && slot.ped->m_nPedFlags.bInVehicle && slot.ped->m_pMyVehicle) {
