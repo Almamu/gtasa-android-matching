@@ -1,4 +1,5 @@
 #include "SampOverlay.h"
+#include "reallife/RealLifeProtocols.h"
 
 #include "imgui.h"
 
@@ -805,6 +806,31 @@ void Render(int screenWidth, int screenHeight) {
     ImGui::NewFrame();
 
     DrawNametags();
+    {
+        KillFxHudBanner kb = RealLifeProtocols::GetKillFxBanner();
+        if (kb.active && kb.alpha > 0.01f) {
+            ImDrawList *dl = ImGui::GetForegroundDrawList();
+            if (dl) {
+                ImVec2 sz = ImGui::CalcTextSize(kb.title);
+                float cx = screenWidth * 0.5f;
+                float cy = screenHeight * 0.80f;
+                uint8_t r = (kb.rgbaColor >> 24) & 0xFF;
+                uint8_t g = (kb.rgbaColor >> 16) & 0xFF;
+                uint8_t b = (kb.rgbaColor >> 8) & 0xFF;
+                uint8_t a = (uint8_t)(kb.alpha * 255.0f);
+                dl->AddRectFilled(ImVec2(cx - sz.x * 0.65f - 18.0f, cy - sz.y * 0.6f - 10.0f),
+                                  ImVec2(cx + sz.x * 0.65f + 18.0f, cy + sz.y * 0.6f + 10.0f),
+                                  IM_COL32(8, 12, 20, (uint8_t)(a * 0.78f)), 10.0f);
+                dl->AddRect(ImVec2(cx - sz.x * 0.65f - 18.0f, cy - sz.y * 0.6f - 10.0f),
+                            ImVec2(cx + sz.x * 0.65f + 18.0f, cy + sz.y * 0.6f + 10.0f),
+                            IM_COL32(r, g, b, a), 10.0f, 0, 2.0f);
+                dl->AddText(ImVec2(cx - sz.x * 0.5f + 1.0f, cy - sz.y * 0.5f + 1.0f),
+                            IM_COL32(0, 0, 0, a), kb.title);
+                dl->AddText(ImVec2(cx - sz.x * 0.5f, cy - sz.y * 0.5f),
+                            IM_COL32(r, g, b, a), kb.title);
+            }
+        }
+    }
     DrawChatWindow((float)screenWidth, (float)screenHeight);
     DrawStatusPill((float)screenWidth);
     DrawDialogModal((float)screenWidth, (float)screenHeight);

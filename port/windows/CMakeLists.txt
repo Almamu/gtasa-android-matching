@@ -68,6 +68,7 @@ add_executable(gtasa
   "${ROOT}/port/samp/core/SampClient.cpp"
   "${ROOT}/port/samp/pools/SampWorldPools.cpp"
   "${ROOT}/port/samp/ui/SampOverlay.cpp"
+  "${ROOT}/port/samp/reallife/RealLifeProtocols.cpp"
 )
 
 target_include_directories(gtasa PRIVATE

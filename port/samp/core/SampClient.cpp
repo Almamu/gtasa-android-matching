@@ -29,6 +29,7 @@
 extern void gen_auth_key(char *buf, char *auth_in);
 
 // Decompiled GTA:SA engine headers (direct C++ access, zero binary hooking!)
+#include "Code/Collision/ColPoint.h"
 #include "Code/Core/Camera.h"
 #include "Code/Core/Clock.h"
 #include "Code/Core/Game.h"
@@ -44,6 +45,7 @@ extern void gen_auth_key(char *buf, char *auth_in);
 #include "Code/skeleton/skeleton.h"
 
 #include "pools/SampWorldPools.h"
+#include "reallife/RealLifeProtocols.h"
 #include "ui/SampOverlay.h"
 
 namespace samp {
@@ -88,8 +90,29 @@ struct OnFootSyncData {
     uint16_t wSurfInfo;
     uint32_t dwAnimation;
 };
+
+struct SampAimSyncData {
+    uint8_t byteCamMode;
+    float vecAimf1[3];
+    float vecAimPos[3];
+    float fAimZ;
+    uint8_t byteCamExtZoom : 6;
+    uint8_t byteWeaponState : 2;
+    uint8_t bAspectRatio;
+};
+
+struct SampBulletSyncData {
+    uint8_t byteHitType;
+    uint16_t wHitID;
+    float vecOrigin[3];
+    float vecHitPos[3];
+    float vecOffsets[3];
+    uint8_t byteWeaponID;
+};
 #pragma pack(pop)
 static_assert(sizeof(OnFootSyncData) == 68, "ONFOOT_SYNC_DATA must be 68 bytes");
+static_assert(sizeof(SampAimSyncData) == 31, "SampAimSyncData must be 31 bytes");
+static_assert(sizeof(SampBulletSyncData) == 40, "SampBulletSyncData must be 40 bytes");
 
 ClientConfig g_cfg;
 RakClientInterface *g_rakClient = nullptr;
@@ -103,6 +126,8 @@ uint32_t g_syncCounter = 0;
 uint16_t g_lastVehicleId = 0xFFFF;
 bool g_wasDead = false;
 uint32_t g_deathFrame = 0;
+uint8_t g_lastWeaponId = 0;
+uint32_t g_lastWeaponAmmo = 0;
 PlayerSpawnInfo g_spawnInfo;
 CVector g_camPos(0.0f, 0.0f, 0.0f);
 
@@ -482,6 +507,111 @@ static void SendLocalSync() {
         SAMP_LOGI("Sent OnFootSync #%u pos=(%.1f, %.1f, %.1f) hp=%u",
                   g_syncCounter, pos.x, pos.y, pos.z, sync.byteHealth);
     }
+}
+
+static void SendAimSync() {
+    if (!g_rakClient || !g_connected || !g_spawned) return;
+    const CCam &cam = TheCamera.Cams[TheCamera.ActiveCam];
+    SampAimSyncData aim{};
+    aim.byteCamMode = (uint8_t)cam.Mode;
+    aim.vecAimf1[0] = cam.Front.x;
+    aim.vecAimf1[1] = cam.Front.y;
+    aim.vecAimf1[2] = cam.Front.z;
+    aim.vecAimPos[0] = cam.Source.x;
+    aim.vecAimPos[1] = cam.Source.y;
+    aim.vecAimPos[2] = cam.Source.z;
+    aim.fAimZ = asinf(cam.Front.z < -1.0f ? -1.0f : (cam.Front.z > 1.0f ? 1.0f : cam.Front.z));
+    float fov = cam.FOV;
+    if (fov < 35.0f) fov = 35.0f;
+    if (fov > 70.0f) fov = 70.0f;
+    aim.byteCamExtZoom = (uint8_t)((fov - 35.0f) / 35.0f * 63.0f);
+    aim.byteWeaponState = 2; // WS_MORE_BULLETS
+    aim.bAspectRatio = 0x55;
+
+    RakNet::BitStream bs;
+    bs.Write((uint8_t)ID_AIM_SYNC);
+    bs.Write((const char *)&aim, sizeof(SampAimSyncData));
+    g_rakClient->Send(&bs, HIGH_PRIORITY, UNRELIABLE_SEQUENCED, 0);
+}
+
+static void CheckAndSendBulletSync() {
+    if (!g_rakClient || !g_connected || !g_spawned) return;
+    CPlayerPed *ped = GetLocalPed();
+    if (!ped) return;
+    CWeapon *wpn = ped->GetWeapon();
+    if (!wpn) return;
+
+    uint8_t wid = (uint8_t)wpn->m_eWeaponType;
+    uint32_t ammo = (wpn->m_nAmmoTotal > 0) ? (uint32_t)wpn->m_nAmmoTotal : 0;
+    bool fired = (wid == g_lastWeaponId && wid >= 22 && wid <= 34 && g_lastWeaponAmmo > 0 && ammo < g_lastWeaponAmmo);
+    g_lastWeaponId = wid;
+    g_lastWeaponAmmo = ammo;
+    if (!fired) return;
+
+    const CCam &cam = TheCamera.Cams[TheCamera.ActiveCam];
+    CVector origin = cam.Source;
+    CVector dir = cam.Front;
+    float len = dir.Magnitude();
+    if (len < 0.001f) return;
+    dir.x /= len; dir.y /= len; dir.z /= len;
+    CVector end(origin.x + dir.x * 120.0f, origin.y + dir.y * 120.0f, origin.z + dir.z * 120.0f);
+
+    CColPoint colPt;
+    CEntity *hitEnt = nullptr;
+    bool hit = CWorld::ProcessLineOfSight(origin, end, colPt, hitEnt, true, true, true, true, false, false, false, false);
+    CVector hitPos = hit ? colPt.GetPosition() : end;
+
+    SampBulletSyncData bul{};
+    bul.byteHitType = 0; // BULLET_HIT_TYPE_NONE
+    bul.wHitID = 0xFFFF;
+    bul.vecOrigin[0] = origin.x; bul.vecOrigin[1] = origin.y; bul.vecOrigin[2] = origin.z;
+    bul.vecHitPos[0] = hitPos.x; bul.vecHitPos[1] = hitPos.y; bul.vecHitPos[2] = hitPos.z;
+    bul.vecOffsets[0] = hitPos.x; bul.vecOffsets[1] = hitPos.y; bul.vecOffsets[2] = hitPos.z;
+    bul.byteWeaponID = wid;
+
+    if (hit && hitEnt) {
+        if (hitEnt->GetType() == ENTITY_TYPE_PED) {
+            uint16_t pid = SampWorldPools::FindPlayerId((CPed *)hitEnt);
+            if (pid != 0xFFFF) {
+                bul.byteHitType = 1; // BULLET_HIT_TYPE_PLAYER
+                bul.wHitID = pid;
+                CVector ep = hitEnt->GetPosition();
+                bul.vecOffsets[0] = hitPos.x - ep.x;
+                bul.vecOffsets[1] = hitPos.y - ep.y;
+                bul.vecOffsets[2] = hitPos.z - ep.z;
+            }
+        } else if (hitEnt->GetType() == ENTITY_TYPE_VEHICLE) {
+            uint16_t vid = SampWorldPools::FindVehicleId((CVehicle *)hitEnt);
+            if (vid != 0xFFFF) {
+                bul.byteHitType = 2; // BULLET_HIT_TYPE_VEHICLE
+                bul.wHitID = vid;
+                CVector ep = hitEnt->GetPosition();
+                bul.vecOffsets[0] = hitPos.x - ep.x;
+                bul.vecOffsets[1] = hitPos.y - ep.y;
+                bul.vecOffsets[2] = hitPos.z - ep.z;
+            }
+        }
+    }
+
+    RakNet::BitStream bs;
+    bs.Write((uint8_t)ID_BULLET_SYNC);
+    bs.Write((const char *)&bul, sizeof(SampBulletSyncData));
+    g_rakClient->Send(&bs, HIGH_PRIORITY, RELIABLE_ORDERED, 0);
+
+    RealLifeProtocols::AddBulletTracer(origin.x, origin.y, origin.z, hitPos.x, hitPos.y, hitPos.z, 0xFFDD55FF);
+}
+
+static void HandleIncomingBulletSync(Packet *pkt) {
+    if (!pkt || !pkt->data || pkt->length < 3 + sizeof(SampBulletSyncData)) return;
+    RakNet::BitStream bs(pkt->data, pkt->length, false);
+    uint8_t pktId = 0;
+    uint16_t shooterId = 0;
+    SampBulletSyncData bul{};
+    bs.Read(pktId);
+    bs.Read(shooterId);
+    bs.Read((char *)&bul, sizeof(SampBulletSyncData));
+    RealLifeProtocols::AddBulletTracer(bul.vecOrigin[0], bul.vecOrigin[1], bul.vecOrigin[2],
+                                       bul.vecHitPos[0], bul.vecHitPos[1], bul.vecHitPos[2], 0xFF5533FF);
 }
 
 // --- Core SA-MP 0.3.7 RPC Handlers ---
@@ -1423,22 +1553,25 @@ static void OnGameProcess() {
             case ID_UNOCCUPIED_SYNC:
                 HandleIncomingUnoccupiedSync(pkt);
                 break;
+            case ID_BULLET_SYNC:
+                HandleIncomingBulletSync(pkt);
+                break;
 
-            // Real Life Roleplay custom protocols (ready to wire subsystems)
+            // Real Life Roleplay custom protocols
             case 220:
-                SAMP_LOGI("Custom Packet 220 (Aurora CEF): %u bytes", pkt->length);
+                RealLifeProtocols::OnCefPacket(pkt->data, pkt->length);
                 break;
             case 222:
-                SAMP_LOGI("Custom Packet 222 (SampVoice): %u bytes", pkt->length);
+                RealLifeProtocols::OnVoicePacket(pkt->data, pkt->length);
                 break;
             case 252:
-                SAMP_LOGI("Custom Packet 252 (KillFx): %u bytes", pkt->length);
+                RealLifeProtocols::OnKillFxPacket(pkt->data, pkt->length);
                 break;
             case 253:
-                SAMP_LOGI("Custom Packet 253 (ZoneDome): %u bytes", pkt->length);
+                RealLifeProtocols::OnZoneDomePacket(pkt->data, pkt->length);
                 break;
             case 254:
-                SAMP_LOGI("Custom Packet 254 (PedClothes/Outfit): %u bytes", pkt->length);
+                RealLifeProtocols::OnPedClothesPacket(pkt->data, pkt->length);
                 break;
 
             default:
@@ -1449,6 +1582,7 @@ static void OnGameProcess() {
 
     // Smoothly interpolate all streamed remote players & vehicles
     SampWorldPools::UpdateAll(1.0f / 60.0f);
+    RealLifeProtocols::Process();
 
     // Project 3D nametags for visible remote players
     SampNametagEntry nametags[64];
@@ -1493,9 +1627,19 @@ static void OnGameProcess() {
     SampOverlay::UpdateStats(stats);
 
     // Send On-Foot / In-Car / Passenger sync every 2 frames (~30 Hz at 60 FPS) once spawned
-    if (g_spawned && (g_frameCount % 2) == 0) {
-        SendLocalSync();
+    if (g_spawned) {
+        if ((g_frameCount % 2) == 0) {
+            SendLocalSync();
+        }
+        if ((g_frameCount % 6) == 0) {
+            SendAimSync();
+        }
+        CheckAndSendBulletSync();
     }
+}
+
+static void OnRenderWorld() {
+    RealLifeProtocols::Render3D();
 }
 
 static void OnRender2D() {
@@ -1513,6 +1657,7 @@ void RegisterClientHooks() {
     h.on_game_init_once = OnGameInitOnce;
     h.on_game_initialised = OnGameInitialised;
     h.on_game_process = OnGameProcess;
+    h.on_render_world = OnRenderWorld;
     h.on_render_2d = OnRender2D;
     h.on_touch_event = OnTouchEvent;
 }

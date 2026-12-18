@@ -425,6 +425,16 @@ int GetStreamedPlayerCount() {
     return g_streamedPlayerCount;
 }
 
+uint16_t FindPlayerId(CPed *ped) {
+    if (!ped) return 0xFFFF;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        if (g_players[i].streamedIn && g_players[i].ped == ped) {
+            return (uint16_t)i;
+        }
+    }
+    return 0xFFFF;
+}
+
 // ---------------------------------------------------------------------------
 // Vehicle Pool
 // ---------------------------------------------------------------------------

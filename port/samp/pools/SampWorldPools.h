@@ -96,6 +96,7 @@ void ApplyRemoteOnFootSync(uint16_t playerId, const SampOnFootSyncData &sync);
 void ApplyRemoteInCarSync(uint16_t playerId, const SampInCarSyncData &sync);
 void ApplyRemotePassengerSync(uint16_t playerId, const SampPassengerSyncData &sync);
 const char *GetPlayerName(uint16_t playerId);
+uint16_t FindPlayerId(CPed *ped);
 int GetStreamedPlayerCount();
 
 // Shared ped/vehicle seating helpers (used for both remote and local players)
