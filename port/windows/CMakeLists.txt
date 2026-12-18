@@ -131,6 +131,7 @@ target_link_libraries(gtasa PRIVATE
   ws2_32
   winmm
   ole32
+  dwmapi
   m
 )
 
