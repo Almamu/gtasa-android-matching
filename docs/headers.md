@@ -383,3 +383,11 @@ The rest of the accessors are plain field reads and writes (**unconfirmed**). `C
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
 - Confirm the entity hierarchy's unconfirmed inlines as units use them.
+
+## Enums for other tools
+
+`tools/export-enums.py [libGTASA.so] [-o <file>]` writes every enum the DWARF declares in the project's files, and every
+integer `#define` in `src/`'s headers, one per line with its value and the revision, in the format
+gtasa-windows-matching's `tools/export-enums.py` writes, so the two builds compare name by name (gtasamf builds the game
+values it gives mods from both). With no binary it reads `build/split/libGTASA.so`: `make split`, then
+`sh build/split/link.sh`, which links the pieces' DWARF into one file without the game's files.
